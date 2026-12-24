@@ -3,10 +3,11 @@
 import { Color, Container, Rectangle } from "pixi.js";
 import { tex } from "../../core/assets";
 import { glow, ring, sheen } from "../../fx/textures";
-import { lerp, TAU } from "../../fx/curves";
+import { clamp01, D2R, grey, lerp, TAU } from "../../fx/curves";
 import { ease, palette } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
+import { sapperLife } from "../../design/parts/sapperLife";
 import { dust, stars, type Field } from "./field";
 import { Body, light, move, Part, play, Rig } from "./parts";
 import type { Opened } from "./opened";
@@ -55,9 +56,12 @@ export class Hat extends Container {
   /** squash and jumps, from the hat's foot; inside it the turn round the hat's middle */
   readonly body = new Body();
   readonly turn = new Body();
+  /** under all of that the field's own life (life.ts `carry`): where the hat is from its podium, on the floor (its shadow) and over it */
+  readonly ride = new Container({ label: "ride" });
+  private floor = new Container({ label: "floor" });
   private up = new Rig(A.up.layers, A.k, A.up.mid[0] * A.up.size[0], A.up.mid[1] * A.up.size[1]);
-  private podium: Part;
-  private ringS = light(ring(), G.ring.w, G.ring.h);
+  readonly podium: Part;
+  readonly ringS = light(ring(), G.ring.w, G.ring.h);
   private shadow = new Part(glow(), 0, 0, G.shadow.w, G.shadow.h);
   private beam = new Part(sheen(), 0, G.beam.y - G.stand, G.beam.w, G.beam.h);
   private smear = light(sheen(), F.smear.w, F.smear.h, palette[F.smear.color]);
@@ -84,10 +88,27 @@ export class Hat extends Container {
     this.up.stand(UP.x, UP.y);
     this.turn.addChild(this.smear, this.up);
     this.body.addChild(this.turn);
-    this.addChild(this.beam, this.podium, this.ringS, this.shadow, this.body, this.front);
+    this.ride.addChild(this.body);
+    this.floor.addChild(this.shadow);
+    this.addChild(this.beam, this.podium, this.ringS, this.floor, this.ride, this.front);
     this.hitArea = new Rectangle(-G.w / 2, -G.stand, G.w, G.h);
     this.eventMode = "static";
     this.cursor = "pointer";
+  }
+  /** The life's motion of the hat: from its podium along the floor (x, y), its height over the floor, how near it is (1: as it stands), its lean, how
+   *  flat it is pressed, how lit. All of it at 0 and 1: it stands as the game has it. */
+  carry(x: number, y: number, up: number, near: number, deg: number, flat: number, lit: number): void {
+    const r = this.ride, g = this.floor, S = sapperLife.shadow, h = clamp01(up / S.high);
+    r.position.set(x, y - up);
+    r.rotation = deg * D2R;
+    r.scale.set(near * (1 + flat * sapperLife.body.wide), near * (1 - flat));
+    r.tint = grey(lit);
+    g.position.set(x, y);
+    g.scale.set(near * (1 - S.k * h));
+    g.alpha = 1 - S.alpha * h;
+  }
+  get flags(): readonly Part[] {
+    return this.up.all("flag");
   }
   /** how lit the cell is: 1 as drawn, less: darker (a tint, so the layers of the hat do not show through each other) */
   private lit = 1;

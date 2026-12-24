@@ -7,7 +7,7 @@ import { Container, Sprite, Texture } from "pixi.js";
 import { runAhead, type Step } from "../core/ahead";
 import { acquire, cool, drop, park, release, warm } from "../core/assets";
 import type { Layout } from "../core/layout";
-import { onFrame, quietFor, setRest } from "../core/loop";
+import { onFrame, quietFor, setIdle, setRest } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
 import { probeHook } from "../core/probe";
 import { haptic, on as tgOn } from "../core/telegram";
@@ -16,6 +16,7 @@ import { layout, onLayout } from "../core/viewport";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { sapperLook } from "../design/parts/sapper";
+import { sapperLife } from "../design/parts/sapperLife";
 import { uiLook } from "../design/parts/ui";
 import { ease, palette } from "../design/tokens";
 import type { Prize } from "../design/catalog";
@@ -140,7 +141,9 @@ class Sapper implements Scene {
   private build(): void {
     this.built = true;
     this.left = this.alone = this.firstOpened = false;
-    this.bd = new Backdrop({ still: true });
+    // how the field lives while no hat opens: `?sapLife=1|2` in the demo, until the owner chooses (2026-12-24)
+    const way = variant("sapLife", sapperLife.chosen, sapperLife.ways);
+    this.bd = new Backdrop(way ? { bare: true } : { still: true });
     this.bd.light = L.room.lights.rest;
     this.shade = new Shade();
     this.under = new Container({ label: "stageUnder" });
@@ -158,7 +161,7 @@ class Sapper implements Scene {
       if (deckLeft() && this.free() && !this.turns.play) return void this.openLeft(h);
       this.coach?.picked();
       void this.turns.tap(h);
-    }, bgLook);
+    }, bgLook, way);
     this.turns = new Turns<Hat>(this.board, {
       can: () => !this.win && !this.deck && !this.rulesDue && !this.coach?.holds && !navBusy() && top()?.id === ID,
       afford: () => nextSpin() !== "none" || sapperLost(), ask: this.ask, say: (l) => this.said(l),
@@ -196,7 +199,8 @@ class Sapper implements Scene {
     addEventListener("pointerdown", this.stir);
     this.stops.push(() => document.removeEventListener("visibilitychange", back), () => removeEventListener("pointerdown", this.stir), tgOn("activated", back));
     setRest(this.still);
-    this.stops.push(() => setRest(null));
+    // a field that lives by itself is drawn 30 times a second between its jumps; one that stands under a window, as the window alone asks
+    this.stops.push(() => setRest(null), setIdle(() => (this.board.living ? !this.board.acting && this.board.quiet : this.still())));
     probeHook("sapper", () => this.report());
     this.stops.push(() => probeHook("sapper", null));
     this.stir();
@@ -489,19 +493,21 @@ class Sapper implements Scene {
   };
   /** nothing on the screen moves: the picture may stand (core/loop.ts setRest; the lesson on the screen keeps it drawn, its window's
    *  rim pulses) */
-  private still = (): boolean => !this.win && !this.deck && !this.coach?.busy && !navBusy() && this.board.quiet && performance.now() - this.stirred > L.idle.awake * 1000;
+  private still = (): boolean => !this.win && !this.deck && !this.coach?.busy && !navBusy() && this.board.quiet && !this.board.living && performance.now() - this.stirred > L.idle.awake * 1000;
   private frame = (dt: number, now: number): void => {
+    this.board.live(!this.rulesFirst && !this.coach?.busy && !this.win && !this.deck && !navBusy() && top()?.id === ID);
     this.board.step(dt);
     this.priceTag.show(!this.turns.busy && !this.turns.play && !this.win && !this.deck && spinForStars() && !sapperLost());
     // the work ahead never runs while a window or the lesson is on the screen (a piece taking 20 ms would jerk it: the pieces of «не
     // хватает звёзд» ran under the rising «КАК ИГРАТЬ»). The rules' own steps are small and go first, a few a frame, the hats still
     // landing; the win window's and the sheet's pieces one a frame, once the field stands and nothing else moves (a window going
     // down: a piece of 30 ms under it showed as a jerk of its last frames)
+    // (where the field lives by itself, between two of its jumps)
     // the window rises in a frame of its own: the queue's last steps (pictures sent to the graphics card) are a frame behind it
     const made = !this.rulesQ.length;
     if (!this.coach?.busy && top()?.id === ID) {
       if (this.rulesQ.length) runAhead(this.rulesQ);
-      else if (!this.rulesFirst && this.board.quiet && quietFor(0)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
+      else if (!this.rulesFirst && this.board.quiet && !this.board.acting && quietFor(0)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
     }
     if (this.rulesMade && made && !navBusy()) {
       this.rulesMade();
@@ -522,7 +528,7 @@ class Sapper implements Scene {
   /** for the checks (tests/e2e/sapper.spec.ts) */
   private report(): Record<string, unknown> {
     return {
-      s: this.s, coach: this.coach?.report() ?? null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
+      s: this.s, coach: this.coach?.report() ?? null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, living: this.board.living, win: !!this.win, deck: this.deck,
       // nothing is left to make ahead (tests/bot/open-budget.spec.ts opens a window only then)
       made: !this.warmDue && !this.warm.length && !this.ahead.length && !this.rulesQ.length,
       shade: this.shade.power, light: this.bd.light,

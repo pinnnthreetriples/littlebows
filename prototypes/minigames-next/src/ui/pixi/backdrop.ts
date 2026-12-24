@@ -65,8 +65,9 @@ export class Backdrop extends Container {
   /** how much of what lies round the wheel shows (its glow and shadow, the spotlights), 0 … 1: none until the wheel is there */
   aura = 1;
 
-  /** `still`: the foyer stands still behind a game of its own (no sway, no motes, no wheel's shadow and glow) */
-  constructor(o: { still?: boolean } = {}) {
+  /** `still`: the foyer stands still behind a game of its own (no sway, no motes, no wheel's shadow and glow); `bare`: it lives there,
+   *  without the wheel's shadow and glow */
+  constructor(o: { still?: boolean; bare?: boolean } = {}) {
     super({ label: "backdrop" });
     // pictures only: a finger's move is never tested against them
     this.eventMode = "none";
@@ -88,6 +89,7 @@ export class Backdrop extends Container {
     this.portal.anchor.set(0.5, BD.stage.anchorY);
     for (const s of this.spots) s.anchor.set(0.5, BD.spots.hang);
     this.addChild(this.far, this.frame, ...this.bulbs, this.curtainL, this.curtainR, ...this.spots, this.shadow, this.halo, this.portal, ...this.pBulbs, ...this.flies);
+    if (o.bare) this.shadow.visible = this.halo.visible = false;
     if (o.still) {
       this.still = true;
       for (const s of [this.shadow, this.halo, ...this.flies]) s.visible = false;

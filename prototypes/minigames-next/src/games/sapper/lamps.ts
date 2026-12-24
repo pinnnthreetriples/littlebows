@@ -3,9 +3,10 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import { panel } from "../../ui/pixi/frames";
 import { glow, sheen } from "../../fx/textures";
-import { clamp01, outQuad } from "../../fx/curves";
+import { clamp01, outQuad, TAU } from "../../fx/curves";
 import { ease, palette, rgba } from "../../design/tokens";
 import { sapperLook, type FrameLook } from "../../design/parts/sapper";
+import { sapperLife } from "../../design/parts/sapperLife";
 import { light, type Part } from "./parts";
 import { canvasSource } from "../../ui/pixi/canvasSource";
 
@@ -122,6 +123,18 @@ export class Frame extends Container {
   }
   set power(v: number) {
     for (const l of this.lamps) l.alpha = v;
+  }
+  /** The lights run along the lamps while the field lives (life.ts), `k` of it (0: they burn as at rest, and the game has them); `flash`: all at once. */
+  private chasing = false;
+  chase(t: number, k: number, flash: number): void {
+    if (!k && !this.chasing) return;
+    this.chasing = k > 0;
+    const C = sapperLife.lamps, rest = sapperLook.frame.lamps.rest;
+    for (let i = 0; i < this.lamps.length; i++) {
+      const b = Math.max(flash, (0.5 + 0.5 * Math.cos(TAU * (t / C.period - i / C.wave))) ** C.sharp) * k;
+      this.lamps[i].alpha = rest + (1 - rest) * b;
+      this.lamps[i].k = 1 + (C.k - 1) * b;
+    }
   }
   /** The lamps light up one after another, round the frame, twice. One clock for all of them. */
   wave(tl: gsap.core.Timeline, at: number): void {

@@ -11,6 +11,9 @@ import { Bomb, type Room } from "./bomb";
 import { stars, type Field } from "./field";
 import { Hat, Pose } from "./hat";
 import { Frame } from "./lamps";
+import type { Life } from "./life";
+import { LightsLife } from "./lifeLights";
+import { ShuffleLife } from "./lifeShuffle";
 import { Nests } from "./nests";
 import { Opened, OVER } from "./opened";
 import { Body, glint, move, play } from "./parts";
@@ -57,8 +60,14 @@ export class Board {
   private edge = glint("fx_glint", I.edge.size);
   private rest: gsap.core.Tween | null = null;
   private lately: number[] = [];
+  /** the field lives by itself while no hat opens (life.ts); null: only the little life at rest, as before 2026-12-24 */
+  private alive: Life | null = null;
+  /** the scene lets it live: no window, no lesson over the field; a hat opens now */
+  private free = false;
+  private opening = false;
 
-  constructor(private host: BoardHost, onHat: (h: Hat) => void, look?: FrameLook) {
+  /** `way`: how the field lives (design/parts/sapperLife.ts) */
+  constructor(private host: BoardHost, onHat: (h: Hat) => void, look?: FrameLook, way = 0) {
     this.frame = new Frame(look);
     this.f = { lights: this.lights, mist: this.mist, shown: host.shown, timeline: () => this.timeline() };
     for (let i = 0; i < L.grid.n; i++) {
@@ -71,6 +80,11 @@ export class Board {
     this.nests = new Nests(this.f);
     this.bomb = new Bomb(this.f);
     this.field.addChild(this.frame, ...this.hats);
+    if (way) {
+      this.alive = new (way === 1 ? LightsLife : ShuffleLife)({ hats: this.hats, frame: this.frame, field: this.field, of: this.f });
+      this.field.addChildAt(this.alive.back, 1);
+      this.field.addChild(this.alive.front);
+    }
     this.top.addChild(this.nests, this.bomb.blast, this.mist, this.bomb.fire, this.wand, this.nests.above, this.showLayer, this.paper, this.lights);
     this.top.eventMode = "none";
     this.room = {
@@ -96,7 +110,22 @@ export class Board {
   get quiet(): boolean {
     return !this.running.size && !this.trembling && !this.lights.count && !this.mist.count && !this.paper.count;
   }
+  /** the field moves by itself: the picture may not stand; a hat jumps by itself: the full pace */
+  get living(): boolean {
+    return !!this.alive?.living;
+  }
+  get acting(): boolean {
+    return !!this.alive?.acting;
+  }
+  /** Nothing stands over the field (the scene says it every frame): it lives, or goes still. */
+  live(free: boolean): void {
+    if (free === this.free) return;
+    this.free = free;
+    if (!free) this.alive?.hush();
+    else if (!this.opening) this.alive?.go();
+  }
   step(dt: number): void {
+    this.alive?.step(dt / 1000);
     this.lights.step(dt);
     this.mist.step(dt);
     this.paper.step(dt);
@@ -175,6 +204,7 @@ export class Board {
       if (this.air === up) this.air = null;
       r();
     }, [], leave));
+    if (!o.last) this.goOn();
   }
   /** Two of a kind: the nests call, some hats hop: which one? The room stays lit. */
   private pair(tl: gsap.core.Timeline, at: number, same: readonly number[]): void {
@@ -257,6 +287,7 @@ export class Board {
     }));
     this.pose.visible = false;
     await tl;
+    this.alive?.reset();
     this.wake();
   }
   /** The field arrives with the scene. */
@@ -272,12 +303,19 @@ export class Board {
   // ---- at rest ----
   /** the little life of the closed hats starts (or goes on) */
   private wake(): void {
+    if (this.alive) return this.goOn();
     this.rest?.kill();
     this.rest = gsap.delayedCall(I.first, () => this.life());
   }
   private calm(): void {
+    this.opening = true;
+    this.alive?.hush();
     this.rest?.kill();
     this.rest = null;
+  }
+  private goOn(): void {
+    this.opening = false;
+    if (this.free) this.alive?.go();
   }
   private life(): void {
     const free = this.hats.filter((h) => h.state === "closed" && !this.lately.includes(h.i));
@@ -307,6 +345,7 @@ export class Board {
 
   dispose(): void {
     this.calm();
+    this.alive?.dispose();
     this.trembling?.kill();
     for (const tl of this.running) tl.kill();
     this.running.clear();
