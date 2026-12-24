@@ -16,6 +16,7 @@ import { Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import { noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
+import { pressable } from "../../ui/pixi/kit";
 import { LampButton, violetGlassSteps } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sheen } from "../../ui/pixi/sheen";
@@ -302,11 +303,12 @@ export class Sale {
     this.crownLights.scale.set(S.k);
     this.crown.addChildAt(this.sign, 0);
   }
+  /** the cross of the app's own windows, with their answer to a touch */
   private crossButton(): void {
     const X = C.cross;
     this.cross = new Container({ label: "close" });
-    this.cross.addChild(spr("rl_sl_cross", 0, 0, X.base));
-    this.tap(this.cross, X.hit, X.hit, () => this.ask());
+    this.cross.addChild(spr("cx_base", 0, 0, X.base), spr("cx_x", 0, 0, X.sign));
+    pressable(this.cross, () => this.ask(), { hit: { x: -X.hit / 2, y: -X.hit / 2, w: X.hit, h: X.hit } });
     this.crown.addChild(this.cross);
   }
   private button(name: BtnName, text: string, act: () => void): void {

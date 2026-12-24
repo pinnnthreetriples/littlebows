@@ -29,18 +29,18 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_sc_vbody: [513, 450], rl_sc_varm: [513, 220],
   rl_fm_frame: [880, 960], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
-  rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [152, 211], rl_cd_back: [152, 211], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
+  rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [136, 214], rl_cd_back: [136, 214], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   rl_bw_t0: [1103, 356], rl_bw_t1a: [572, 248], rl_bw_t1b: [582, 248], rl_bw_t1c: [848, 403], rl_bw_t2a: [1186, 398], rl_bw_t2b: [1128, 347], rl_bw_h0: [1358, 609], rl_bw_h1a: [826, 497], rl_bw_h1b: [833, 497], rl_bw_h1c: [1099, 658], rl_bw_h2a: [1435, 651], rl_bw_h2b: [1379, 602],
   rl_bw_crown: [355, 218], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360], rl_bw_star: [176, 167],
-  rl_bw_f0: [260, 384], rl_bw_f1: [260, 384], rl_bw_f2: [260, 384], rl_bw_hat: [640, 627], rl_bw_g0: [300, 652], rl_bw_g1: [300, 652], rl_bw_drape: [440, 614], rl_bw_k0: [200, 290], rl_bw_k1: [200, 290], rl_bw_k2: [200, 290], rl_bw_horse: [400, 449], rl_bw_n0: [312, 312], rl_bw_n1: [272, 362],
+  rl_bw_f0: [260, 384], rl_bw_f1: [260, 384], rl_bw_f2: [260, 384], rl_bw_hat: [640, 627], rl_bw_g0: [300, 652], rl_bw_g1: [300, 652], rl_bw_drape: [440, 614], rl_bw_k0: [186, 292], rl_bw_k1: [186, 292], rl_bw_k2: [186, 292], rl_bw_horse: [400, 449], rl_bw_n0: [312, 312], rl_bw_n1: [258, 364],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_b0: [251, 318], rl_bw_b1: [251, 318], rl_bw_b2: [251, 318], rl_bw_b3: [251, 318], rl_bw_b4: [251, 318], rl_bw_b5: [251, 318], rl_bw_b6: [251, 318], rl_bw_b7: [251, 318], rl_bw_b8: [251, 318], rl_bw_b9: [251, 318], rl_bw_sm: [207, 260],
   rl_bw_e0: [207, 260], rl_bw_e1: [207, 260], rl_bw_e2: [207, 260], rl_bw_e3: [207, 260], rl_bw_e4: [207, 260], rl_bw_e5: [207, 260], rl_bw_e6: [207, 260], rl_bw_e7: [207, 260], rl_bw_e8: [207, 260], rl_bw_e9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
   rl_video: [260, 255], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855], rl_sl_cross: [76, 76],
+  rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
   rl_ct_gear1: [283, 326], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [181, 181], rl_wd_wheel: [200, 200], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [384, 212], rl_wd_shank: [84, 168], rl_wd_screw: [66, 66], rl_wd_lamp: [40, 40], rl_wd_dim: [40, 40], rl_wd_chip: [34, 18], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
   rl_ct_w0: [799, 245], rl_ct_h0: [1040, 486], rl_ct_w1: [1040, 197], rl_ct_h1: [1281, 438], rl_ct_w2: [1052, 198], rl_ct_h2: [1293, 439], rl_ct_w3: [959, 180], rl_ct_h3: [1200, 421], rl_ct_w4: [1053, 160], rl_ct_h4: [1294, 401], rl_ct_w5: [1053, 178], rl_ct_h5: [1294, 419],
@@ -298,7 +298,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
     /** What is said under the sign: the main screen's ribbon (its middle under the arch, how big, how far its tails hang under that) and its violet plate with a line of plain words under it.
      *  `alone`: after a purchase the line stands in the ribbon's place; `room`: the widest it may be, px of the main screen */
-    now: { y: 141, ribbon: 0.78, low: 192, line: 264, alone: 10, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** as the way back (tools/make-discount.py), its touch zone */ cross: { base: 1.74, hit: 160 },
+    now: { y: 141, ribbon: 0.78, low: 192, line: 264, alone: 10, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
     /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as its «ЗАБРАТЬ ВСЕ 3» (games/chest/saleParts.ts) */
     btns: {
       all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, w: 280, violet: true },

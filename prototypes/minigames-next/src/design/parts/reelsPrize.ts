@@ -10,7 +10,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffd6a4, warm: 0xffe8cc, amber: 0xffc896, cream: 0xfff4e8 },
 
   /** the cards of a great fan (saleFan.ts), from its middle one outwards, over and over */
-  cards: ["rl_cf_star", "rl_cf_back", "rl_cf_moon"],
+  cards: ["rl_cf_star", "rl_cf_back", "rl_cf_moon", "rl_cf_back", "rl_cf_gear", "rl_cf_back"],
 
   /** The velvet: its net (points across and down a tile, tiles on the height); the share of the picture that is the braid and how wide it is hung;
    *  the picture's repeated rows; the links of the chain it hangs by: [pull, drag]; the ripple of the folds; how the halves strike */
@@ -49,7 +49,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
      *  shut it leaps out of the blow (from, s, over), then opens from the middle outwards: when, how much later each next pair, how long one takes, how far it
      *  goes over; edge on it is so narrow and so short */
     fan: {
-      n: 11, pivot: 1.5, y: 34, k: 0.97, spread: 1.27, born: { from: 0.25, s: 0.2, over: 2.4, turn: -0.5 }, open: { at: 0.07, lag: 0.035, s: 0.34, over: 2.1, thin: 0.3, short: 0.72 },
+      n: 11, pivot: 1.5, y: 34, k: 0.91, spread: 1.27, born: { from: 0.25, s: 0.2, over: 2.4, turn: -0.5 }, open: { at: 0.07, lag: 0.035, s: 0.34, over: 2.1, thin: 0.3, short: 0.72 },
       /** the blades are springs, each tied to its neighbours: [pull, drag, tie]: a blow runs through them as a wave. `turn`: aside, `long`: outwards */
       turn: [260, 9, 420], long: [420, 13, 300], most: 0.16,
       /** what a sign that strikes gives the blades over it (aside, outwards; how wide it is felt), the opening's click, the velvet */
@@ -100,7 +100,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  a blow, their own breath */
   hall: {
     fan: {
-      n: 11, pivot: 1.5, y: 40, k: 1.56, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
+      n: 11, pivot: 1.5, y: 40, k: 1.47, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
       tints: [0x8f86c8, 0xf4f0ff], calm: { at: 0.3, s: 0.5 }, dusk: 0xaca191, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
       turn: [190, 6.5, 420], long: [320, 10, 300], most: 0.12, click: 0.7,
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.6, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },

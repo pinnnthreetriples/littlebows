@@ -1,11 +1,13 @@
 # The one velvet of «Барабаны» (src/games/reels/curtain.ts): python3 tools/make-velvet.py   (numpy and Pillow alone). Violet navy, hung in narrow pleats of
-# many widths that lean and lie over one another; a nap that is bright where the cloth turns away from the eye; the braid of aged gold on its
+# many widths that lean and lie over one another; a nap that is bright where the cloth turns away from the eye; the braid of the app's gold on its
 # leading edge. The picture repeats down without a seam: every wave in it has a whole number of rounds, the braid a whole number of leaves.
 import importlib.util
 import pathlib
 
 import numpy as np
 from PIL import Image
+
+from relief import GOLD  # the gold of the whole app
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parent / "art/home/rl_velvet.png"
@@ -15,7 +17,6 @@ _spec.loader.exec_module(_show)
 blur, ramp = _show.blur, _show.ramp
 W, H, CLOTH = 600, 1200, 528  # the cloth's share: the braid begins there
 VIOLET = [(0, "#080528"), (0.16, "#100b42"), (0.36, "#231768"), (0.56, "#38278c"), (0.74, "#4f3bb0"), (0.9, "#6f5cd2"), (1, "#a998f4")]
-GOLD = [(0, "#1a0c14"), (0.18, "#4a2a16"), (0.4, "#8c5c26"), (0.6, "#c08c3e"), (0.78, "#e2b867"), (0.92, "#f6dc9c"), (1, "#fff3cc")]
 TAU = 2 * np.pi
 
 
@@ -90,7 +91,7 @@ def braid():
     for side in (-1, 1):
         r = np.abs(X - side * 27.5) / 7.2
         cord = np.sqrt(np.clip(1 - r * r, 0, 1))
-        twist = 0.78 + 0.22 * np.sin((y * 0.62 + side * (X - side * 27.5) * 0.55) * 1.0 * (TAU / (0.62 * pitch / 6)) * 0.62)
+        twist = 0.73 + 0.27 * np.sin((y * 0.62 + side * (X - side * 27.5) * 0.55) * 1.0 * (TAU / (0.62 * pitch / 6)) * 0.62)
         h = np.maximum(h, cord * twist)
         r = np.abs(X - side * 17.6) / 1.7
         h = np.maximum(h, 0.62 * np.sqrt(np.clip(1 - r * r, 0, 1)))
@@ -102,9 +103,12 @@ def braid():
     h = np.maximum(h, leaves)
     m = np.clip(h * 5, 0, 1)
     gy, gx = np.gradient(blur(h, 1.0))
-    lit = 0.46 + 0.26 * h - 1.5 * gx * 1.1 - 1.2 * gy
-    lit += 0.12 * np.sin(y / H * TAU * 3 + 1)
+    lit = 0.17 + 0.47 * h - 2.1 * gx - 1.7 * gy
+    lit += 0.06 * np.sin(y / H * TAU * 3 + 1)
+    # amber where it turns away, the hard bright line of lacquer where it faces the light
     gold = ramp(np.clip(lit, 0, 1), GOLD)
+    shine = np.clip((lit - 0.8) / 0.2, 0, 1)[..., None] * 0.35
+    gold = gold * (1 - shine) + np.array([255, 253, 230.0]) * shine
     ground = ramp(np.clip(0.1 + 0.16 * (1 - np.abs(X) / 18), 0, 1), VIOLET)
     dark = 1 - 0.75 * np.clip(blur(m, 2.4), 0, 1)
     c = ground * dark[..., None] * (1 - m[..., None]) + gold * m[..., None]

@@ -10,15 +10,19 @@ Every symbol is laid of its parts, and its whole picture is those same parts whe
   rl_p_<id>_*    the parts that move (games/reels/rig.ts)
   rl_sh_<id>     what it throws on the cloth: a shadow in its colours; the best payers a faint light of their own round it
   rl_lit_<id>    its shape in white light, its rim brighter; the game tints it
-  rl_cf_<name>   a card of the great fan of a discount (games/reels/saleFan.ts); rl_tag: the small one the winners turn into
+  rl_cf_<name>   a card of the great fan of a discount (games/reels/saleFan.ts); rl_tag: the small one the winners turn into; rl_cd_*: the cards that fly from the ribbon
+                 of a launch (magic.ts); art/rl_bw_k*: those the big shows throw (then tools/make-show.py near). All of them are of one pack: the symbol's, stood upright
   rl_w_love, rl_w_bit: what flies off a heart, off the box: a small heart, a white bit of paper
 and design/parts/reelsParts.ts: how big each stands (units of the stage) and where its middle is from the middle of the symbol; the points of its outline for the star dust."""
+import functools
 import json
 import pathlib
 import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+from relief import GOLD
 
 HERE = pathlib.Path(__file__).resolve().parent
 SRC, ART, LOOK = HERE / "symbols", HERE.parent / "art/home", HERE.parent / "src/design/parts/reelsParts.ts"
@@ -481,9 +485,10 @@ def jester():
     return [["ruff", ruff], ["head", a], *bells, *lids]
 
 
-def cards():
-    """a hand of cards: the ivory one with the ruby star before those with their lozenges to the eye; both pictures lean as the front one does"""
-    src, s, mid = original("n_cards", 900)[0], 0.289, (450, 444)
+@functools.cache
+def pack():
+    """The one pack of the game, as its front card lies in the painting (leaning a little): its face with the ruby star, the face with no sign on it, its other side"""
+    src = original("n_cards", 900)[0]
     front = within(src, (470, -6), (868, 91), (890, 107), (903, 135), (903, 170), (773, 836), (757, 870), (736, 888), (700, 891), (405, 838), (294, 813), (267, 797), (255, 768), (259, 735), (399, 62), (411, 30), (436, 5))
     page = within(src, (433, 20), (878, 122), (738, 853), (276, 765), soft=1)  # inside of the gold border
     r, g, b = src[..., 0], src[..., 1], src[..., 2]
@@ -491,17 +496,20 @@ def cards():
     corners = np.maximum.reduce([within(src, *c) for c in (((380, -10), (580, 20), (562, 60), (440, 152), (380, 152)), ((742, 60), (900, 90), (880, 250), (822, 242)), ((270, 636), (332, 643), (414, 780), (405, 830), (240, 800)), ((600, 880), (622, 790), (725, 706), (790, 706), (770, 880)))])
     leaf = np.maximum(on(((r - b) / np.maximum(r, 1) - 0.58) / 0.08) * smooth(r, 20, 60), on((0.3 - lum(src)) / 0.08)) * corners
     leaf = blur(wider(wider(leaf > 0.5, 3), -3).astype(float), 0.9)  # with the white glints on them
+    leaf = np.maximum(leaf, on(9 - np.hypot(*(np.mgrid[0 : src.shape[0], 0 : src.shape[1]] - np.array([843, 734])[:, None, None]))))  # a hole between the last leaf and the border
     border = blur((page < 0.5).astype(float), 1)
     # the ivory whole again: its light from round the stone, a grain as it has
     clean = (blur(page, 12) > 0.97) & ~wider(gem, 26) & (blur(corners, 6) < 0.3)
     k = clean.astype(float)
-    low = np.stack([blur(src[..., i] * k, 46) / np.maximum(blur(k, 46), 1e-4) for i in range(3)], -1)
+    near = blur(k, 46)
+    low = np.stack([(blur(src[..., i] * k, 46) + 0.02 * blur(src[..., i] * k, 130) / np.maximum(blur(k, 130), 1e-4)) / (near + 0.02) for i in range(3)], -1)  # in the middle of the stone's place none is near: there from farther off
     rnd = np.random.default_rng(7)
     grain = sum(w * n / n.std() for w, n in ((2.2, blur(rnd.normal(size=k.shape), 1.4)), (2.6, blur(rnd.normal(size=k.shape), 7)), (3.4, blur(rnd.normal(size=k.shape), 26))))
     ivory = np.clip(low + grain[..., None] * np.array([1, 1.05, 1.25]), 0, 255)
     fill = blur((wider(gem, 24)).astype(float), 6)[..., None]
     card = src.copy()
     card[..., :3] = card[..., :3] * (1 - fill) + ivory * fill
+    blank = only(card, front)
     # the star of our own card, as big as the stone was, in the light the stone had
     star, kk = original("p_card_star", 1060)
     ink = within(star, *((x * kk, y * kk) for x, y in ((528, 436), (632, 616), (853, 642), (701, 783), (767, 1021), (528, 910), (294, 1018), (359, 780), (208, 640), (428, 615))), soft=0.7)
@@ -548,9 +556,14 @@ def cards():
     dark = blur(leaf, 6) * 0.6 * put
     mix(face_, dark, np.array([8, 2, 6.0]))
     back[..., :3] = src[..., :3] * (1 - 0.8 * halo * page)[..., None] * (1 - put[..., None]) + face_ * put[..., None]
+    return {"star": card, "blank": blank, "back": back}
+
+
+def cards():
+    """a hand of cards: the ivory one with the ruby star before those with their lozenges to the eye; both pictures lean as the front one does"""
     out = {}
-    for name, a in (("back", back), ("star", card)):
-        a = lay((a, 1), s, mid)
+    for name in ("back", "star"):
+        a = lay((pack()[name], 1), 0.289, (450, 444))
         curve(a, 0.06)
         a = lined(lit(a, rim=0.55, bounce=0.35, soft=2), 3.4)
         # it lies on the one under it: a soft dark edge goes with it wherever it is
@@ -896,72 +909,115 @@ def write(made):
     )
 
 
-# the cards of the discount: enamel under tone-on-tone scrolls; gold is the border, the medallion, the rim of the stone
-FAN_ENAMEL = {
-    "star": ([(0, "#4a2a18"), (0.3, "#b08a62"), (0.6, "#e6cfa8"), (0.82, "#fff3da"), (1, "#fffdf4")], 0.78),
-    "moon": ([(0, "#12033a"), (0.3, "#340e86"), (0.6, "#5c22bc"), (0.82, "#7c44e4"), (1, "#dcc4ff")], 0.95),
-    "back": ([(0, "#030a3a"), (0.3, "#08247c"), (0.6, "#1248b8"), (0.82, "#2f70ea"), (1, "#c6e0ff")], 0.95),
-}
-# the moon's card in the magenta it has in the symbol: the small fan and the great one are the same pack, turned over
-FAN_ENAMEL["rose"] = ([(0, "#2c0428"), (0.3, "#7a0e5e"), (0.6, "#c21e8e"), (0.82, "#ec4cb4"), (1, "#ffc8ec")], 0.95)
-FAN_FACE = {"star": (1060, (530, 730), 440, 1.0), "back": (1060, (530, 718), 440 * 930 / 880, 880 / 930), "moon": (1254, (627, 608), 399, 880 / 798)}
-fan_faces = {}
+# ---- the pack upright: the discount's fans, what flies from the launch, what the big shows throw ----
+PAGE = ((433, 20), (878, 122), (738, 853), (276, 765))  # the corners of the face inside of its gold, as it lies in the painting
+FACE, BORDER = (463, 752), (26, 24, 26, 46)  # that face stood upright, px; what of the card is round it: left, top, right, below (there its thickness is seen)
+CARD = (FACE[0] + BORDER[0] + BORDER[2], FACE[1] + BORDER[1] + BORDER[3])
+CARD_MID = (BORDER[0] + FACE[0] / 2, BORDER[1] + FACE[1] / 2)
+AMETHYST = [(0, "#14002e"), (0.12, "#3a0684"), (0.28, "#6c1ad6"), (0.46, "#9a3cff"), (0.66, "#c98aff"), (0.86, "#f0dcff"), (1, "#ffffff")]
+SAPPHIRE = [(0, "#000826"), (0.14, "#021a66"), (0.3, "#0636b4"), (0.46, "#0f5cf0"), (0.64, "#3f9aff"), (0.84, "#b4deff"), (1, "#ffffff")]
 
 
-def fan_face(name, enamel=None):
-    """a painted card with its ground in enamel (its own, or another one); once made it is kept"""
-    key = (name, enamel or name)
-    if key in fan_faces:
-        return fan_faces[key]
-    wide, (mx, my), half, _ = FAN_FACE[name]
-    a, k = original(f"p_card_{name}", wide)
+def upright(a):
+    """what leans in the painting stands straight, square to the eye"""
+    (w, h), (left, top, _, _) = FACE, BORDER
+    m = []
+    for (x, y), (u, v) in zip(PAGE, ((0, 0), (w, 0), (w, h), (0, h))):
+        m += [[u, v, 1, 0, 0, 0, -u * x, -v * x], [0, 0, 0, u, v, 1, -u * y, -v * y]]
+    k = np.linalg.solve(np.array(m, float), np.array(PAGE, float).ravel())
+    v, u = np.mgrid[0 : CARD[1], 0 : CARD[0]].astype(float)
+    u, v = u - left, v - top
+    d = k[6] * u + k[7] * v + 1
+    q = a.copy()
+    q[..., :3] *= q[..., 3:] / 255
+    out = read(q, (k[3] * u + k[4] * v + k[5]) / d, (k[0] * u + k[1] * v + k[2]) / d)
+    out[..., :3] = np.where(out[..., 3:] > 0.5, out[..., :3] * 255 / np.maximum(out[..., 3:], 0.5), 0)
+    return np.clip(out, 0, 255)
+
+
+def rimmed(d, wide):
+    """the gold rim of a stone out of the distance to the stone's outer edge: RGB and how much of it there is"""
+    r = on(1 - ((d - wide / 2) / (wide / 2)) ** 2)
+    h = np.sqrt(r) * wide / 2
+    gy, gx = np.gradient(blur(h, 1.1))
+    lit_ = 0.6 - 0.34 * gx - 0.46 * gy - 0.3 * np.exp(-((d / 1.6) ** 2)) - 0.34 * np.exp(-(((d - wide) / 2.2) ** 2))
+    return ramp(on(lit_), GOLD), on(d + 0.5) * on(wide + 0.5 - d)
+
+
+def moon_():
+    """the amethyst moon of the old card, cut out along its gold"""
+    a, k = original("n_moon", 1254)
     y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]] / k
-    x, y = x - mx, y - my
-    solid = a[..., 3] > 128
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    top, low = np.flatnonzero(solid.any(1))[[0, -1]] / k - my
-    # how far inside of the border, 0..1 over a few px
-    room = np.minimum(half - np.abs(x), np.minimum(y - top, low - y))
-    within = smooth(room, half * 0.165, half * 0.2)
-    v = lum(a)
-    violet_ = on((b - g * 1.2 - 14) / 30) * on((b - r * 0.75) / 24)
-    ruby = on((r - np.maximum(g, b) * 1.9 - 14) / 40)
-    ivory = on((np.minimum(np.minimum(r, g), b) / np.maximum(np.maximum(np.maximum(r, g), b), 1) - 0.62) / 0.12) * on((v - 0.5) / 0.1)
-    if name == "moon":
-        stone = wider((blur(violet_, 2) > 0.45) & (np.hypot(x - 30, y) < 250), round(20 * k))
-        keep = blur(stone.astype(float), 2)
-    elif name == "star":
-        keep = blur(wider((blur(ruby, 2) > 0.45) & (np.hypot(x, y) < 335), round(21 * k)).astype(float), 2)
-    else:
-        keep = 1 - smooth(np.hypot(x, y + 4), half * 0.56, half * 0.6)
-    stops, much = FAN_ENAMEL[key[1]]
-    ground = violet_ if name == "back" else ivory
-    # the scrolls: the same relief, its light and its dark in the enamel's own colours, a breath of the gold left
-    relief = ramp(on(v * 0.98 + 0.02), stops)
-    flat = ramp(on(0.52 + (v - (0.16 if name == "back" else 0.88)) * (1.6 if name == "back" else 1.1)) if name != "star" else on(v), stops)
-    jewels = blur(on(ruby + ivory * on((v - 0.9) / 0.05) * (name == "back")), 1)
-    gilt = 1 - 0.55 * smooth(v, 0.6, 0.84) * (name != "star")
-    mix(a, within * (1 - keep) * much * gilt * (1 - ground) * (1 - jewels), relief)
-    mix(a, blur(ground, 0.7) * within * (1 - keep), flat)
-    if name == "moon":
-        mix(a, blur(violet_ * stone, 0.8), ramp(on(v * 1.5), [(0, "#6c4a86"), (0.2, "#b99ac4"), (0.42, "#f0dcc6"), (0.7, "#fff6e4"), (1, "#ffffff")]))
-    fan_faces[key] = (a, k)
-    return fan_faces[key]
+    cover = on((MOON[0][2] - np.hypot(x - MOON[0][0], y - MOON[0][1])) * k / 1.4 + 0.5) * on((np.hypot(x - MOON[1][0], y - MOON[1][1]) - MOON[1][2]) * k / 1.4 + 0.5)
+    a[..., 3] *= cover
+    stone = 1 - smooth(gilt(a), 0.2, 0.6)
+    mix(a, 0.85 * stone, ramp(lum(a), AMETHYST))
+    return a, k, MOON[2]
 
 
-def card(name, scale, at=(0, 0), turn=0.0, enamel=None):
-    """one of the three cards, its middle at `at`"""
-    _, mid, _, k = FAN_FACE[name]
-    return lay(fan_face(name, enamel), scale * k, mid, at, turn)
+def gear_():
+    """a sapphire cut as a gear: its facets are those of the great ruby, seen in blue; gold round it and round its hub"""
+    n = 1000
+    y, x = (np.mgrid[0:n, 0:n] + 0.5 - n / 2).astype(float)
+    r, t = np.hypot(x, y), np.arctan2(y, x) + np.pi / 8
+    # eight teeth, narrower at their tips; no corner is sharper than its rim can go round
+    aside = np.abs(np.mod(t / (np.pi / 4), 1) - 0.5) * np.pi / 4 * r
+    solid = blur(((r < 340) | ((r < 456) & (aside < 118 - (r - 340) * 0.26))).astype(float), 12) > 0.5
+    d = np.minimum(nearest(~solid, 128)[2], 200) * solid
+    d = np.where(solid, np.minimum(d, np.maximum(r - 112, 0)), 0)
+    src = original("n_cards", 900)[0]
+    k, wide = 0.31, 38
+    a = np.zeros((n, n, 4))
+    c, sn = np.cos(0.35) * k, np.sin(0.35) * k
+    v = lum(read(src[..., :3], 432 + x * sn + y * c, 582 + x * c - y * sn, False))
+    # a bevel inside of the gold: the side to the light is bright, the other deep
+    cut_ = wide + 26
+    gy, gx = np.gradient(blur(np.minimum(d, cut_), 1.5))
+    v = on((v - 0.24) * 1.45 + 0.24 + (d < cut_) * (-0.1 * gx - 0.16 * gy) + 0.12 * np.exp(-(((d - cut_) / 3) ** 2)))
+    a[..., :3] = ramp(v, SAPPHIRE) * (1 - 0.7 * np.exp(-np.maximum(d - wide, 0) / 8))[..., None]
+    gold, cover = rimmed(d, wide)
+    mix(a, cover, gold)
+    a[..., 3] = 255 * on(d)
+    return a, 1.0, (n / 2, n / 2)
+
+
+MOON = ((659.5, 609, 276.5), (828, 568, 178), (668, 606))  # its outer circle, the one bitten out of it, its middle: px of the original
+
+
+@functools.cache
+def face(name):
+    """a card of the pack upright, its picture CARD px: star, back; moon and gear are the same ivory with another stone"""
+    if name in ("star", "back"):
+        return upright(pack()[name])
+    card = upright(pack()["blank"])
+    sign, k, mid = moon_() if name == "moon" else gear_()
+    grow, lean = {"moon": (0.68, -0.2), "gear": (0.42, 0.0)}[name]
+    y, x = np.mgrid[0 : CARD[1], 0 : CARD[0]].astype(float)
+    x, y = x - CARD_MID[0], y - CARD_MID[1]
+    c, s = np.cos(lean) / grow, np.sin(lean) / grow
+    q = sign.copy()
+    q[..., :3] *= q[..., 3:] / 255
+    q = np.stack([blur(q[..., i], k / grow * 0.4) for i in range(4)], -1)
+    top = read(q, (mid[1] + y * c - x * s) * k, (mid[0] + x * c + y * s) * k)
+    cover = top[..., 3:] / 255
+    for away, soft, much in (((14, 8), 11, 0.5), ((4, 2), 3, 0.5)):
+        mix(card, np.roll(blur(cover[..., 0], soft), away, (0, 1)) * much, np.array([92, 36, 14.0]))
+    card[..., :3] = card[..., :3] * (1 - cover) + top[..., :3]
+    return card
+
+
+def dealt(name, high, at=(0, 0), turn=0.0, line=4.0, rim=0.55, lift=0.06):
+    """a card on the table, `high` units, in the light the symbol has"""
+    a = lay((face(name), 1), high / CARD[1], (CARD[0] / 2, CARD[1] / 2), at, turn)
+    curve(a, lift)
+    return lined(lit(a, rim=rim, bounce=0.35, soft=2), line)
 
 
 def fan():
-    """the cards of the great fan, and the small fan with «%» that the winners of a discount turn into"""
+    """the cards of the great fan; the small fan with «%» that the winners of a discount turn into; the two that fly from the launch's magic; the three the big shows throw"""
     size = {}
-    for name in ("star", "back", "moon"):
-        a = card(name, 0.258, enamel="rose" if name == "moon" else None)
-        curve(a, 0.05)
-        a = lined(lit(a, rim=0.6, bounce=0.35, soft=2), 4)
+    for name in ("star", "back", "moon", "gear"):
+        a = dealt(name, 372)
         # it lies on the one under it: a soft dark edge
         full = np.maximum(a[..., 3] / 255, blur(a[..., 3] / 255, 4 * FINE) * 0.7)
         a[..., :3] = np.where(full[..., None] > 0, (a[..., :3] * a[..., 3:] / 255 + INK * (full[..., None] - a[..., 3:] / 255)) / np.maximum(full, 1e-3)[..., None], 0)
@@ -970,10 +1026,8 @@ def fan():
         save(small(im, w, h, 1.3), f"rl_cf_{name}")
         size[f"rl_cf_{name}"] = [w, h]
     out = None
-    for name, turn in (("back", -0.95), ("back", 0.95), ("moon", -0.48), ("moon", 0.48), ("star", 0.0)):
-        a = card(name, 0.113, (np.sin(turn) * 96, 62 - np.cos(turn) * 96), turn, "rose" if name == "moon" else None)
-        curve(a, 0.05)
-        a = lined(lit(a, rim=0.6, bounce=0.35, soft=2), 3.2)
+    for name, turn in (("moon", -0.92), ("gear", 0.92), ("back", -0.47), ("back", 0.47), ("star", 0.0)):
+        a = dealt(name, 160, (np.sin(turn) * 96, 62 - np.cos(turn) * 96), turn, 3.2)
         out = a if out is None else over(shaded(out, a, 0, 2, 4, 0.5), a)
     pct = Image.open(ART / "rl_tag_pct.png").convert("RGBA")
     w = 136 * FINE
@@ -984,7 +1038,18 @@ def fan():
     im, (w, h, _, _) = cut(over(shaded(out, top, 0, 4, 7, 0.7), top), True)
     save(small(im, w, h, 1.4), "rl_tag")
     size["rl_tag"] = [w, h]
+    # small and on the move: a stronger line, no shadow of their own
+    for name, sign, wide, high, k in (("rl_cd_star", "star", 136, 214, 1.44), ("rl_cd_back", "back", 136, 214, 1.44), ("rl_bw_k0", "star", 186, 292, 1.0), ("rl_bw_k1", "moon", 186, 292, 1.0), ("rl_bw_k2", "back", 186, 292, 1.0)):
+        im = whole(dealt(sign, high - 8, line=3.4 if k > 1 else 2.6, lift=0.09), wide, high)
+        im = small(im, wide, high, k)
+        save(im, name) if k > 1 else im.save(ART.parent / f"{name}.png", optimize=True)
     return {"size": size, "place": {}, "turns": {}, "dust": []}
+
+
+def whole(a, w, h):
+    """the middle of the table, w by h units"""
+    x, y = (N - w * FINE) // 2, (N - h * FINE) // 2
+    return Image.fromarray(np.uint8(np.clip(a, 0, 255))).crop((x, y, x + w * FINE, y + h * FINE))
 
 
 def bits():
