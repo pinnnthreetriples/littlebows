@@ -47,7 +47,8 @@ export class Flock extends Container {
       s.visible = tail.visible = false;
       this.items.push({ s, tail, kind: "none", lead: "no", t: 0, n: 0, coin: false, k: 1, x0: 0, y0: 0, mx: 0, my: 0, nx: 0, ny: 0, x1: 0, y1: 0 });
       this.tails.addChild(tail);
-      this.addChild(s);
+      // the first of a volley over all that follow it
+      this.addChildAt(s, 0);
     }
     this.ring.blendMode = "add";
     this.ring.tint = H.ring.tint;
@@ -79,11 +80,11 @@ export class Flock extends Container {
     for (let i = 0; i < n; i++) {
       const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && i % coins === coins - 1);
       if (!o) break;
-      // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle
+      // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle, each behind it is smaller
       const side = m ? (((m * H.scatter) % 1) * 2 - 1) * H.wide : 0; // not-look: to both sides
       o.lead = m ? "no" : v === last ? "last" : "volley";
       if (o.coin) o.k *= H.coin / P.coin;
-      o.k *= size * (m ? lerp(H.sizes[0], H.sizes[1], Math.random()) : H.sizes[1]);
+      o.k *= size * (m ? lerp(H.sizes[1] * H.next, H.sizes[0], (m - 1) / Math.max(1, each - 2)) : H.sizes[1]); // not-look: from the second one to the last
       o.x0 = x + H.aside + side * H.spread;
       o.y0 = y + H.low;
       o.x1 = toX;
