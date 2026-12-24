@@ -91,17 +91,20 @@ async def _rest(request: web.Request, play_id: int, action: str) -> web.Response
 
 
 async def post_sale(request: web.Request) -> web.Response:
-    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «all», then
-    «rest» after «one», or «skip» (the player closed them). Too few stars: error "no_stars", the
-    page offers to top up and asks again."""
+    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «some» (with
+    `chests`: one to three of them), «all», then «rest» after either of the first two, or «skip»
+    (the player closed them). Too few stars: error "no_stars", the page offers to top up and asks
+    again."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
     chest = _int(body.get("chest"), nullable=True)
-    if play_id is None or action not in sale.ACTIONS:
+    picked = body.get("chests") if action == sale.SOME else [] if chest is None else [chest]
+    if play_id is None or action not in sale.ACTIONS or not isinstance(picked, list):
         raise Notice(t(BAD_REQUEST))
+    picked = [n for one in picked if (n := _int(one)) is not None]
     try:
-        answer, sent = await sale.choose(uow, user_id, play_id, action, chest, utc_now())
+        answer, sent = await sale.choose(uow, user_id, play_id, action, picked, utc_now())
     except sale.NoStars as notice:
         return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
     if sent is not None:  # the bought videos go to the chat
