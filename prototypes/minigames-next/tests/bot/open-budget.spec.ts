@@ -178,7 +178,7 @@ async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "fil
   await markAtOpening(page, 1, "", `reels.${flag}`);
   await tapLabel(page, "gem");
   await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
-  const open = await take(page, spans * SPAN);
+  const open = await take(page, spans * SPAN, FRAMES);
   return { open, over: open.drawsMax - alone };
 }
 /** the sheet of pictures is on the graphics card */
@@ -279,7 +279,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page, 1, "", "reels");
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
-    const open = await take(page, SPAN);
+    const open = await take(page, SPAN, FRAMES);
     await reelsReady(page);
     return { open, over: await draws(page) };
   },
@@ -289,7 +289,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page);
     await tapLabel(page, "gem");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
-    const open = await take(page, 3 * SPAN);
+    const open = await take(page, 3 * SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
   "reels-bought": async (page) => {
@@ -303,7 +303,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page, 1, "", "reels.bought");
     await tapLabel(page, "all", 60_000); // drawn by software its stage gives a few frames a second
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
-    const open = await take(page, 4 * SPAN);
+    const open = await take(page, 4 * SPAN, FRAMES);
     return { open, over: open.drawsMax - alone };
   },
   "reels-catch": (page) => reelsShow(page, 0, "catch", 4),
