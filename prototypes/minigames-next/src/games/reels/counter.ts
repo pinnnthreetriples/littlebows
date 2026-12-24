@@ -74,6 +74,9 @@ export class Counter extends Container {
   private last = Infinity;
   /** what it says is at stake now: it burns so hot, 0..1 */
   burns = 0;
+  /** the chance it says waits for the next spin: light goes round its edge, again and again */
+  vows = false;
+  private vowT = 0;
   /** it is so for its edge, s since then or since it was over; the edge's light at that moment */
   private staked = false;
   private stakedT: number = E.outS;
@@ -311,12 +314,24 @@ export class Counter extends Container {
       this.staked = on;
       this.stakedT = 0;
       this.edgeA = edge.alpha;
-    } else if (!on && !edge.visible) return;
+    } else if (!on && this.vows) return this.vow(dt);
+    else if (!on && !edge.visible) return;
+    this.vowT = 0;
     this.stakedT += dt;
     const t = this.stakedT - E.wait, u = clamp01(t / E.runS), v = clamp01(this.stakedT / E.outS);
     edge.alpha = !on ? Math.max(this.edgeA * (1 - v), E.a * bell(v)) : t < E.runS ? E.a * u : lerp(E.low, E.a, (1 + Math.cos((TAU * (t - E.runS)) / E.beat)) / 2);
     edge.visible = on || v < 1;
     runner.visible = on && u > 0 && u < 1;
+    if (runner.visible) this.run(u);
+  }
+  /** nothing runs yet: the edge breathes low, once in each `every` s light goes round it */
+  private vow(dt: number): void {
+    const { edge, runner } = this, V = E.vow;
+    this.vowT += dt;
+    const u = ((this.vowT - V.wait) % V.every) / V.runS;
+    edge.visible = this.vowT > 0;
+    edge.alpha = clamp01(this.vowT / V.wait) * (V.low + (V.a - V.low) * bell(clamp01(u)));
+    runner.visible = u > 0 && u < 1;
     if (runner.visible) this.run(u);
   }
   /** the light at the share `u` of its way round, from the middle of the upper edge to the right */

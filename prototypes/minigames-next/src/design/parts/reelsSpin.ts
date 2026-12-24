@@ -55,7 +55,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   charged: { heat: 0.5, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
     /** the counter's gold edge: its middle, its size, its line from the soft to the sharp ([width, light]), room round it; light runs once round it as the reels are
      *  thrown (`wait` after the press), then it beats between `low` and `a`, the last time (`outS`) as the fourth reel strikes; the light's length and width, shorter in the bends */
-    edge: { x: 584.5, y: 266.5, w: 743, h: 129, line: [[24, 0.12], [13, 0.22], [5, 0.9]], pad: 14, wait: 0.12, runS: 0.5, beat: 0.9, a: 0.6, low: 0.18, outS: 0.55, tail: [0.36, 0.7], bend: 0.4 },
+    edge: { x: 584.5, y: 266.5, w: 743, h: 129, line: [[24, 0.12], [13, 0.22], [5, 0.9]], pad: 14, wait: 0.12, runS: 0.5, beat: 0.9, a: 0.6, low: 0.18, outS: 0.55, tail: [0.36, 0.7], bend: 0.4, /** it waits for the spin: so soon after it was won, how often light goes round it, how long that takes, its light between and as it goes round */ vow: { wait: 0.4, every: 2.4, runS: 0.95, low: 0.14, a: 0.5 } },
     /** embers that rise off the two ends of the counter's upper edge while the reels run, clear of the digits and of «WIN»: s between two, from where to where beside its middle, how far over it, how they fly */
     ember: { every: 0.055, x: [225, 345], y: 62, v: 170, up: 330, size: 44, sizeMax: 96, life: 0.75, fade: 1.8, sway: 40 } },
   rushStops: [[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.92, "rgba(255,255,255,1)"], [1, "rgba(255,255,255,0)"]] as Stops,

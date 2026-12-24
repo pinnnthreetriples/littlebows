@@ -11,7 +11,7 @@ import type { Emitter } from "../../../fx/particles";
 import { words } from "../../../i18n/reels/ru";
 import { Lettering } from "../lettering";
 import { spr } from "../parts";
-import { type Blows, throwBits, throwLights } from "./blow";
+import { type Blows, throwBits, throwFounts, throwLights } from "./blow";
 import { Letters } from "./letters";
 import { SumRow } from "./score";
 import { Title } from "./title";
@@ -24,7 +24,7 @@ const KINDS: readonly Say[] = ["chance", "all"];
 
 export interface LastHost {
   sparks: Emitter; coins: Emitter; blows: Blows;
-  shake: (y: number, s: number) => void; lamps: (k: number) => void;
+  shake: (y: number, s: number) => void; lamps: (k: number) => void; /** the lamps go out and come back; light runs through them there and back */ dark: (on: boolean) => void; laps: () => void;
   /** the emerald takes it; all eight: the whole is there */
   gem: () => void; whole: () => void;
 }
@@ -64,8 +64,12 @@ export class Last {
   /** all eight: how near the leap to the whole, the leap has been */
   private strain = 0;
   private leapt = false;
-  /** all eight: how far the light behind the whole has gone over to ruby, 0..1 */
+  /** all eight: how far the light behind the whole has gone over to ruby, 0..1; s since the leap; how much of its first blaze is left; its second hoop has run out */
   private ruby = 0;
+  private since = 0;
+  private blaze = 0;
+  private echoed = false;
+  private dimmed = false;
   /** which of the numbers on the way to the whole it shows */
   private ran = -1;
   private rain = 0;
@@ -134,7 +138,8 @@ export class Last {
     this.n = n;
     this.y = n ? this.sumY : this.lowY;
     this.all = n === of;
-    this.t = this.rain = this.strain = this.beat = this.ruby = 0;
+    this.t = this.rain = this.strain = this.beat = this.ruby = this.since = this.blaze = 0;
+    this.echoed = this.dimmed = false;
     this.struck = this.crowned = this.leapt = this.fed = false;
     this.landed = 1;
     this.ran = -1;
@@ -149,6 +154,10 @@ export class Last {
     for (const k of KINDS) this.says[k].hide();
     this.line.visible = false;
     this.step(0);
+  }
+  /** all eight: how hot the cloth is to be, 0..1 */
+  get heat(): number {
+    return this.leapt ? lerp(L.grand.cloth[1], L.grand.cloth[0], this.blaze) : 0;
   }
   /** how long it lasts, s; when it begins to go */
   get whole(): number {
@@ -212,6 +221,7 @@ export class Last {
   }
   /** all eight: the sum trembles and leaps to the whole */
   private rise(t: number): void {
+    const { h } = this;
     this.strain = t < J.at ? smooth(J.from, J.at, t) : 0;
     const left = J.at - t, i = J.run.length - Math.ceil(left / J.runS);
     if (left > 0 && i > this.ran) {
@@ -219,7 +229,13 @@ export class Last {
       this.sum.write(J.run[i], true);
       haptic("tick");
     }
+    // the lamps hold their breath
+    if (!this.dimmed && this.strain > 0) h.dark((this.dimmed = true));
     if (left <= 0 && !this.leapt) this.leap();
+    if (this.leapt && !this.echoed && this.since > L.grand.echo) {
+      this.echoed = true;
+      h.blows.hit(this.x, this.y, 0, L.grand.echoHoop);
+    }
     this.festive(t);
   }
   /** all eight: small gears and stars fall at the sides while it stands */
@@ -239,7 +255,9 @@ export class Last {
     this.sum.write(FULL, false);
     this.beat = 0;
     haptic("big");
-    this.blow(L.bits * 2, L.blow.hoop);
+    this.blaze = 1;
+    this.blow(L.bits, L.blow.hoop);
+    throwFounts(h.coins, this.gemY - L.fount.up);
     h.shake(gearsLook.start.shake, 0.4); // not-look: as long as its own rings
     h.lamps(1);
     h.whole();
@@ -248,7 +266,11 @@ export class Last {
     const a = clamp01((t + this.train.whole - A.s) / L.rays.inS) * (1 - out) * lerp(1, L.rays.calm, clamp01(t - (this.all ? B.allAt : B.at) - L.rays.calmAt)), swell = 1 + D.land * (1 - clamp01(this.landed / D.landS)) ** 2 / 2 - J.draw * this.strain; // not-look: the light swells half as much as the numbers
     this.rays.alpha = a;
     this.rays.visible = a > 0;
-    if (this.leapt) this.ruby = approach(this.ruby, 1, L.grand.rate, dt);
+    if (this.leapt) {
+      this.since += dt;
+      this.ruby = approach(this.ruby, 1, L.grand.rate, dt);
+      if (this.since > L.grand.s) this.blaze = approach(this.blaze, 0, L.grand.calm, dt);
+    }
     this.glow.tint = mixTint(K.gold, L.grand.glow, this.ruby);
     this.star.tint = mixTint(L.burst.tint, L.grand.tint, this.ruby);
     for (let i = 0; i < 2; i++) {
@@ -256,12 +278,12 @@ export class Last {
       f.tint = mixTint(L.tint, L.grand.tint, this.ruby);
       f.scale.set(L.rays.k * swell * (i ? 0.8 : 1)); // not-look: the second fan is smaller
       f.rotation += dt * L.rays.turn * (i ? -1 : 1);
-      f.alpha = L.rays.a;
+      f.alpha = lerp(L.rays.a, lerp(L.grand.rays[1], L.grand.rays[0], this.blaze), this.ruby);
     }
     // the light of a blow is behind the sum: it is read at once
     const pop = this.power * Math.exp(-this.landed * L.blow.out);
     this.glow.scale.set(L.glow.k * swell);
-    this.glow.alpha = lerp(L.glow.a, L.grand.a, this.ruby) * (1 - J.draw * this.strain);
+    this.glow.alpha = lerp(L.glow.a, lerp(L.grand.a[1], L.grand.a[0], this.blaze), this.ruby) * (1 - J.draw * this.strain);
     this.star.scale.set(L.burst.k * swell * (1 + L.blow.pop * pop));
     this.star.alpha = lerp(L.burst.a, L.burst.hot, pop);
     this.star.rotation -= dt * L.burst.turn;
@@ -328,6 +350,9 @@ export class Last {
     crown.scale.set(big * (1 + q), big * (1 - q));
     if (v < 1 || this.crowned) return;
     this.crowned = true;
+    this.h.dark(false);
+    this.h.lamps(1);
+    throwFounts(this.h.coins, this.gemY - L.fount.up);
     this.train.dip();
     haptic("land");
     this.h.blows.hit(this.x, this.y + this.train.top + X.y, 1, 2);

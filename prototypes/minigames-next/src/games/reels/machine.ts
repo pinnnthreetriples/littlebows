@@ -79,7 +79,13 @@ export class Machine {
   /** how many big wins he has seen in this visit in the quick mode */
   private seen = 0;
   /** the chance the caught gears gave stands in the counter */
-  private promised = false;
+  private get promised(): boolean {
+    return this.stage.counter.vows;
+  }
+  /** a chance waits for the next spin: the light on the arch and round the ruby lives until it is thrown */
+  private set promised(on: boolean) {
+    this.stage.counter.vows = this.stage.gears.vow.kept = on;
+  }
   private readonly won = new Set<Cell>();
   private dark = 0;
   /** it is a big win or a discount: the night round it is warm, as its show is; an ordinary win: the losers stay jewels, the drums take the winners' light */
