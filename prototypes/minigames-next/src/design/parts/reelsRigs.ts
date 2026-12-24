@@ -27,7 +27,7 @@ export const rigs: Readonly<Record<Sym, RigLook>> = {
     main: "rl_s_hat", turned: "rl_p_hat_front", light: 0xb45cff, top: [],
     low: [
       { art: "rl_p_hat_mouth", pivot: [0, -60], off: true }, { art: "rl_p_cards_moon", pivot: [-66, -2], at: [-18, 6], k: 0.56, off: true },
-      { art: "rl_p_cards_back", pivot: [66, -2], at: [18, 6], k: 0.56, off: true }, { art: "rl_p_cards_star", pivot: [0, -36], at: [0, 8], k: 0.56, off: true },
+      { art: "rl_p_cards_back", pivot: [66, -2], at: [18, 6], k: 0.56, off: true }, { art: "rl_p_cards_star", pivot: [0, -46], at: [0, 8], k: 0.52, off: true },
     ],
   },
   seven: { main: "rl_s_seven", light: 0xff2e4d, low: [], top: [{ art: "rl_p_seven_gear", pivot: [26, -34] }] },

@@ -335,7 +335,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // the parts of them that move (games/reels/rig.ts), in a sheet of their own; all of these: tools/make-symbols.py
   rl_p_hat_mouth: a("rl_p_hat_mouth.png", "reels", 154, ACTS), rl_p_hat_front: a("rl_p_hat_front.png", "reels", 154, ACTS),
   rl_p_seven_gear: a("rl_p_seven_gear.png", "reels", 29, ACTS),
-  rl_p_cards_moon: a("rl_p_cards_moon.png", "reels", 129, ACTS), rl_p_cards_back: a("rl_p_cards_back.png", "reels", 126, ACTS), rl_p_cards_star: a("rl_p_cards_star.png", "reels", 113, ACTS), rl_p_cards_clasp: a("rl_p_cards_clasp.png", "reels", 79, ACTS),
+  rl_p_cards_moon: a("rl_p_cards_moon.png", "reels", 129, ACTS), rl_p_cards_back: a("rl_p_cards_back.png", "reels", 126, ACTS), rl_p_cards_star: a("rl_p_cards_star.png", "reels", 122, ACTS), rl_p_cards_clasp: a("rl_p_cards_clasp.png", "reels", 79, ACTS),
   rl_p_orb_ball: a("rl_p_orb_ball.png", "reels", 119, ACTS), rl_p_orb_whirl: a("rl_p_orb_whirl.png", "reels", 82, ACTS), rl_p_orb_gloss: a("rl_p_orb_gloss.png", "reels", 65, ACTS), rl_p_orb_stand: a("rl_p_orb_stand.png", "reels", 149, ACTS),
   rl_p_horse_pole: a("rl_p_horse_pole.png", "reels", 155, ACTS), rl_p_horse_body: a("rl_p_horse_body.png", "reels", 151, ACTS),
   rl_p_watch_case: a("rl_p_watch_case.png", "reels", 183, ACTS), rl_p_watch_short: a("rl_p_watch_short.png", "reels", 43, ACTS), rl_p_watch_long: a("rl_p_watch_long.png", "reels", 60, ACTS),

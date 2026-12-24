@@ -388,9 +388,9 @@ def cards():
     foot = (0, 128)
     s = 0.152  # units a px of a card of 1060
     out = []
-    for name, turn, reach in (("moon", -0.47, 146), ("back", 0.47, 146), ("star", 0.0, 164)):
+    for name, turn, reach in (("moon", -0.47, 146), ("back", 0.47, 146), ("star", 0.0, 174)):
         mid = (627, 608) if name == "moon" else (530, 730 if name == "star" else 718)
-        k = s * (880 / 798 if name == "moon" else 880 / 930 if name == "back" else 1)
+        k = s * (880 / 798 if name == "moon" else 880 / 930 if name == "back" else 1.09)  # the one before them is the greatest
         a = lay(face(name), k, mid, (foot[0] + np.sin(turn) * reach, foot[1] - np.cos(turn) * reach), turn)
         curve(a, 0.04)
         out.append([name, lined(lit(a, rim=0.6, bounce=0.35, soft=2), 3.6)])

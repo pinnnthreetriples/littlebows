@@ -74,7 +74,7 @@ export const fieldLook = {
   },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
-  fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [300, 0.76], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [296, 0.82], jester: [250, 0.93] },
+  fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [300, 0.78], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [296, 0.82], jester: [250, 0.93] },
   /** in a cell this low, units, it takes so much more of its height, and no more than `most` of it: on a short phone the air goes first */
   tight: { from: 420, to: 340, k: 1.11, most: 0.94 },
 } as const;
