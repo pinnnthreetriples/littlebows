@@ -40,13 +40,25 @@ async function slowChest(page: Page): Promise<() => void> {
   await page.route("**/assets/chest/**", async (r) => (await gate, r.fallback()));
   return open;
 }
-/** Back the moment the chests' screen is in the history (over the wheel's game). */
-const backAtOnce = (page: Page) => page.waitForFunction(() => {
-  const p = (window as unknown as Probe).__probe;
-  if (p.depth() < 3 || p.busy()) return false;
-  p.back();
-  return true;
-}, undefined, LONG);
+/** Runs in the page: Telegram's Back is pressed the moment the chests' screen is in the history, once. The game shows the button again at each
+ *  change of the history: first for the wheel's game under the chests, then for them. Looked for frame by frame, the screen was found
+ *  over a second late on a slow machine, and by then a Back is no second tap of a double one (design/parts/chest.ts `backWait`; CI
+ *  2026-12-25). Not by __probe: at the start the chests can stand before it is there. */
+function backAtOnce(): void {
+  const w = window as unknown as { Telegram: { WebApp: { BackButton: { show(): void; onClick(fn: () => void): void } } }; __backed?: boolean };
+  const button = w.Telegram.WebApp.BackButton, { show, onClick } = button;
+  let press: () => void, shown = 0;
+  button.onClick = (fn) => (onClick(fn), void (press = fn));
+  button.show = () => {
+    show();
+    if (++shown !== 2) return;
+    queueMicrotask(() => {
+      press();
+      w.__backed = true;
+    });
+  };
+}
+const backed = (page: Page) => page.waitForFunction(() => (window as unknown as { __backed?: boolean }).__backed, undefined, LONG);
 
 for (const gap of [60, 250])
   test(`two Backs ${gap} ms apart on a video's win window: its chest stands or waits, and the home works`, async ({ page }) => {
@@ -90,8 +102,9 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   const { w, at } = await server(page), errs = errors(page);
   at.played = true;
   const arrive = await slowChest(page);
+  await page.addInitScript(backAtOnce);
   await start(page);
-  await backAtOnce(page);
+  await backed(page);
   expect(await depth(page), "the second tap of a double one").toBe(3);
   await page.waitForTimeout(1500);
   await leave(page);
@@ -116,8 +129,10 @@ test("a discount's chests left before they came are not given up", async ({ page
   await home(page);
   const arrive = await slowChest(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
+  await expect.poll(sees(page, /^ОТКРЫТЬ СУНДУКИ$/), LONG).toBe(true);
+  await page.evaluate(backAtOnce);
   await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
-  await backAtOnce(page);
+  await backed(page);
   await page.waitForTimeout(1500);
   await leave(page);
   arrive();
