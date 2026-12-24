@@ -49,7 +49,10 @@ class Reels implements Scene {
   private machine!: Machine;
   /** the page's colour round the reels, in the theatre: over them, under them, at both sides */
   private ground!: Sprite[];
+  /** the way back, in the theatre too (it shares a batch with what flies there), and where it stands on the screen: no blow moves it */
   private arrow!: ReturnType<typeof backArrow>;
+  private arrowX = 0;
+  private arrowY = 0;
   private face!: Sprite;
   private built = false;
   /** the home under the game has given the GPU back */
@@ -85,12 +88,9 @@ class Reels implements Scene {
     await this.warm([wind.words, wind.fire, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, life.shine]);
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
-    for (const c of [root, this.arrow]) {
-      const at = this.root.getChildIndex(c);
-      drawAhead(c, stand);
-      this.root.addChildAt(c, at);
-      await nextFrame();
-    }
+    drawAhead(root, stand);
+    this.root.addChild(root);
+    await nextFrame();
     stand.destroy();
   }
   /** The pictures of the big win, the video, the discount and the gears come once the reels stand: the way in does not wait for them.
@@ -148,7 +148,8 @@ class Reels implements Scene {
     this.face = spr("rl_back");
     this.arrow = backArrow(() => back(), this.face);
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
-    this.root.addChild(this.machine.stage.root, this.arrow);
+    this.machine.stage.root.addChild(this.arrow);
+    this.root.addChild(this.machine.stage.root);
   }
   /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
   private async warm(all: Container[], gone = (): boolean => false): Promise<void> {
@@ -262,9 +263,18 @@ class Reels implements Scene {
     });
     this.face.setSize(Math.min(BK.most, Math.max(BK.least, BK.size * one)));
     const side = Math.max(BK.x * one, this.face.width / 2 + BK.air);
-    this.arrow.position.set(l.rtl ? l.width - side : side, y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side)));
-    this.machine.stage.sale.seat((l.width - this.arrow.x - x) / this.s, (this.arrow.y - y) / this.s);
+    this.arrowX = l.rtl ? l.width - side : side;
+    this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
+    this.still();
+    this.machine.stage.sale.seat((l.width - this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
+  }
+
+  /** the arrow keeps its place and its size on the screen while the theatre shakes */
+  private still(): void {
+    const { x, y, scale } = this.machine.stage.root;
+    this.arrow.scale.set(1 / scale.x); // not-look: its own size
+    this.arrow.position.set((this.arrowX - x) / scale.x, (this.arrowY - y) / scale.x);
   }
 
   // ---- what the machine asks for ----
@@ -291,6 +301,7 @@ class Reels implements Scene {
   private quiet = (): boolean => this.machine.quiet && quietFor(0);
   private frame = (dt: number): void => {
     this.machine.step(dt);
+    this.still();
     if (this.asked && top()?.id !== ID) {
       this.asked = false;
       this.deaf = performance.now() + DEAF;
