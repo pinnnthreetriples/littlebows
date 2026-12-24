@@ -296,6 +296,7 @@ export const art = {
   sp_tix_body: a("sp_tix_body.webp", "sapper", 114), sp_tix_arrow: a("sp_tix_arrow.webp", "sapper", 52), sp_tag_body: a("sp_tag_body.webp", "sapper", 114), sp_tag_pct: a("sp_tag_pct.webp", "sapper", 53), sp_tag_cord: a("sp_tag_cord.webp", "sapper", 60),
   sp_nest: a("hb_ring.webp", "sapper", 64), // the wheel's gold ring, small: the wheel's own sheet stays off the GPU here
   sp_podium: a("sp_podium.webp", "sapper", 120),
+  sp_beam: a("boot_beam.webp", "sapper", 128), // the game's one spotlight (parts/spotlight.ts), for the field's life (parts/sapperLife.ts)
   sp_bomb_body: a("sp_bomb_body.webp", "sapper", 68), sp_bomb_belt: a("sp_bomb_belt.webp", "sapper", 64), sp_bomb_ruby: a("sp_bomb_ruby.webp", "sapper", 29), sp_bomb_collar: a("sp_bomb_collar.webp", "sapper", 26),
   sp_bomb_fuse4: a("sp_bomb_fuse4.webp", "sapper", 17), sp_bomb_fuse3: a("sp_bomb_fuse3.webp", "sapper", 12), sp_bomb_fuse2: a("sp_bomb_fuse2.webp", "sapper", 12), sp_bomb_fuse1: a("sp_bomb_fuse1.webp", "sapper", 12),
   sp_bomb_flame: a("sp_bomb_flame.webp", "sapper", 34), sp_wand_tip: a("sp_wand_tip.webp", "sapper", 42), sp_wand_shaft: a("sp_wand_shaft.webp", "sapper", 68), sp_wand_base: a("sp_wand_base.webp", "sapper", 30),
@@ -315,10 +316,17 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // the columns between the drums (tools/home_theatre.py): a link of the shaft, the stone at a row's joint, the capital, the base
   rl_col: a("rl_col.png", "reels", 42), rl_col_joint: a("rl_col_joint.png", "reels", 23), rl_col_cap: a("rl_col_cap.png", "reels", 29), rl_col_base: a("rl_col_base.png", "reels", 26),
   rl_dw: a("rl_dw.png", "reels", 518),
-  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 585, DESK),
-  // the console (tools/make-desk.py, make-ruby.py): the ruby, its fire, what flashes on it as the light goes round; the ring, the bezel, the signs in the stone
+  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 300, DESK),
+  // the parts of the console that move (tools/make-console.py; games/reels/deskRig.ts)
+  rl_dk_arch: a("rl_dk_arch.png", "reels", 585, DESK), rl_dk_foot: a("rl_dk_foot.png", "reels", 585, DESK), rl_dk_ring: a("rl_dk_ring.png", "reels", 170, DESK), rl_dk_num: a("rl_dk_num.png", "reels", 190, DESK), rl_dk_drape: a("rl_dk_drape.png", "reels", 165, DESK),
+  rl_dk_shade: a("rl_dk_shade.png", "reels", 125, DESK), rl_dk_shade2: a("rl_dk_shade2.png", "reels", 80, DESK), rl_dk_gear_a: a("rl_dk_gear_a.png", "reels", 86, DESK), rl_dk_gear_b: a("rl_dk_gear_b.png", "reels", 44, DESK), rl_dk_gear_c: a("rl_dk_gear_c.png", "reels", 27, DESK),
+  rl_dk_seat_top: a("rl_dk_seat_top.png", "reels", 172, DESK), rl_dk_seat_bet: a("rl_dk_seat_bet.png", "reels", 189, DESK), rl_dk_seat_key: a("rl_dk_seat_key.png", "reels", 93, DESK), rl_dk_scallop: a("rl_dk_scallop.png", "reels", 30, DESK), rl_dk_tassel: a("rl_dk_tassel.png", "reels", 19, DESK),
+  rl_dk_orn: a("rl_dk_orn.png", "reels", 16, DESK), rl_dk_rosette: a("rl_dk_rosette.png", "reels", 11, DESK), rl_dk_star: a("rl_dk_star.png", "reels", 13, DESK), rl_dk_star_back: a("rl_dk_star_back.png", "reels", 8, DESK), rl_dk_scroll: a("rl_dk_scroll.png", "reels", 72, DESK),
+  rl_dk_loz: a("rl_dk_loz.png", "reels", 41, DESK), rl_dk_stone: a("rl_dk_stone.png", "reels", 17, DESK), rl_dk_bulb: a("rl_dk_bulb.png", "reels", 21, DESK), rl_dk_ruby: a("rl_dk_ruby.png", "reels", 13, DESK), rl_dk_rope: a("rl_dk_rope.png", "reels", 14, DESK),
+  rl_dk_bead: a("rl_dk_bead.png", "reels", 8, DESK), rl_dk_petal: a("rl_dk_petal.png", "reels", 34, DESK), rl_dk_leaf: a("rl_dk_leaf.png", "reels", 24, DESK),
+  // the console (tools/make-desk.py, make-ruby.py): the ruby, its fire, what flashes on it as the light goes round; the signs in the stone
   rl_gem: a("rl_gem.png", "reels", 135, DESK), rl_gem_hot: a("rl_gem_hot.png", "reels", 70, DESK), rl_gem_a: a("rl_gem_a.png", "reels", 100, DESK), rl_gem_b: a("rl_gem_b.png", "reels", 100, DESK), rl_gem_c: a("rl_gem_c.png", "reels", 100, DESK),
-  rl_ring: a("rl_ring.png", "reels", 184, DESK), rl_bezel: a("rl_bezel.png", "reels", 184, DESK), rl_arrow: a("rl_arrow.png", "reels", 90, DESK), rl_stop: a("rl_stop.png", "reels", 74, DESK), rl_stop_in: a("rl_stop_in.png", "reels", 38, DESK), rl_pip: a("rl_pip.png", "reels", 14, DESK), rl_lamp_off: a("rl_lamp_off.png", "reels", 14, DESK), rl_plate: a("rl_plate.png", "reels", 104, DESK),
+  rl_arrow: a("rl_arrow.png", "reels", 90, DESK), rl_stop: a("rl_stop.png", "reels", 74, DESK), rl_stop_in: a("rl_stop_in.png", "reels", 38, DESK),
   rl_star: a("rl_star.png", "reels", 72), rl_ticket: a("rl_ticket.png", "reels", 50, DESK), rl_btn_minus: a("rl_btn_minus.png", "reels", 36, DESK), rl_btn_plus: a("rl_btn_plus.png", "reels", 36, DESK), rl_cap_l: a("rl_cap_l.png", "reels", 135, DESK), rl_cap_b: a("rl_cap_b.png", "reels", 150, DESK), rl_cap_s: a("rl_cap_s.png", "reels", 73, DESK),
   rl_cap_on: a("rl_cap_on.png", "reels", 73, DESK), rl_i_minus: a("rl_i_minus.png", "reels", 22, DESK), rl_i_plus: a("rl_i_plus.png", "reels", 22, DESK), rl_i_play: a("rl_i_play.png", "reels", 17, DESK),
   rl_i_fast: a("rl_i_fast.png", "reels", 29, DESK), rl_i_auto: a("rl_i_auto.png", "reels", 39, DESK), rl_dl: a("rl_dl.png", "reels", 320, DESK),

@@ -171,22 +171,22 @@ export const reelsLook = /* @__PURE__ */ skinned({
   sink: { s: 0.4, wait: 0.62, more: 120 },
   console: {
     k: 0.585, h: 857, baseY: 60, over: 72,
-    /** the middles of its lamps on the drawing, the left half (tools/make-desk.py `seated`) */
-    bulbs: [[278, 226], [362.2, 219.4], [447.4, 208.6], [532.5, 191.4], [614.9, 164.7], [695.1, 121.7], [778, 81.5], [873, 59.6]], bulb: 1.55, bulbTint: 0xffae3c,
+    /** the middles of its lamps on the drawing, the left half (tools/make-console.py prints them) */
+    bulbs: [[261, 244.3], [406.4, 235.1], [550.7, 207.6], [692.7, 147.4], [806.1, 94.8], [934.1, 73.7]], bulb: 1.7, /** a lamp burns as brightly as its light, and so much more */ lampK: 2.4, bulbTint: 0xffae3c,
     /** the plates the numbers stand on: the app's capsules */
-    plates: { stars: { art: "rl_cap_l", x: 352, y: 440 }, bet: { art: "rl_cap_b", x: 385, y: 698 }, tickets: { art: "rl_cap_l", x: 1648, y: 440 } },
+    plates: { stars: { art: "rl_cap_l", x: 325, y: 464 }, bet: { art: "rl_cap_b", x: 354.5, y: 701 }, tickets: { art: "rl_cap_l", x: 1675, y: 464 } },
     /** A number stands in the middle of what is free on its plate, `left` to `right`: its digits at their biggest, the window its drums turn in. `pad`: the least air at its sides */
     drums: {
-      stars: { left: 226, right: 624, y: 438, n: 7, digit: 0.98, from: 367, to: 511 },
-      bet: { left: 224, right: 546, y: 696, n: 3, digit: 1.08, from: 629, to: 767 },
-      tickets: { left: 1528, right: 1770, y: 438, n: 4, digit: 0.98, from: 367, to: 511 },
+      stars: { left: 212, right: 570, y: 462, n: 7, digit: 0.9, from: 398, to: 528 },
+      bet: { left: 217, right: 492, y: 699, n: 3, digit: 0.98, from: 638, to: 764 },
+      tickets: { left: 1567, right: 1779, y: 462, n: 4, digit: 0.9, from: 398, to: 528 },
     },
     group: { pad: 6, /** the bet: from «×» to its digits; how much smaller two digits are */ times: { after: 10, two: 0.94 }, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 22, from: 4 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
     gap: 9, follow: 0.035,
     rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
     /** the app's star and ticket at their plates' ends */
-    icons: { star: { x: 152, y: 438, k: 1.2 }, ticket: { x: 1440, y: 440, k: 0.98 } },
+    icons: { star: { x: 145, y: 462, k: 1.08 }, ticket: { x: 1488, y: 464, k: 0.88 } },
     /** `fall`: how far the stone sinks into its bed for the whole of its size */
     gem: { x: 1000, y: 474, r: 300, hitY: 462, down: 0.9, downS: 0.05, upS: 0.34, /** how dark it is under the finger */ held: 0.3, /** the darkest it gets */ dull: 0x7f7aa2, fall: 90 },
     arrow: { x: 1000, y: 474, k: 1.06, s: 0.8, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 3.4, home: 7, homeLeast: 0.4, /** its gold while a press does nothing new */ spent: 0xb0968a },
@@ -212,17 +212,16 @@ export const reelsLook = /* @__PURE__ */ skinned({
     want: { k: 1.1, after: 0.12, x: -10, y: -8, turn: 0, plus: { k: 0.62, x: 84, y: 66 }, s: 0.5 },
     /** a press that is refused: how far the stone shakes, how often */
     nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
-    teeth: 30,
+    /** a tooth of the ring round the ruby, as the winding turns it: so many a round */ teeth: 36,
     flash: { x: 1000, y: 474, k: 5.2, tint: 0x9e6d2b, press: 0.55, pressS: 0.4 },
-    /** the scroll with a small ruby that holds the two sides together under the ring */ plate: { x: 1000, y: 801 },
     /** its picture, the same burning, its sign; the plate it stands on (without a picture the plate itself is the button), the side the plate leans to; place, the touch zone (x, y to x, y) */
     buttons: {
-      minus: { art: "rl_btn_minus", sign: "rl_i_minus", plate: "bet", lean: -1, x: 148, y: 698, zone: [0, 574, 300, 857] },
-      plusB: { art: "rl_btn_minus", sign: "rl_i_plus", plate: "bet", lean: 1, x: 622, y: 698, zone: [442, 574, 752, 857] },
-      plusS: { plate: "stars", x: 352, y: 440, zone: [12, 318, 672, 566] },
-      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", plate: "tickets", x: 1848, y: 440, zone: [1328, 318, 1988, 566] },
-      fast: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_fast", x: 1437.5, y: 698, zone: [1255, 574, 1614, 857] },
-      auto: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_auto", x: 1792.5, y: 698, zone: [1614, 574, 2000, 857] },
+      minus: { art: "rl_btn_minus", sign: "rl_i_minus", plate: "bet", lean: -1, x: 142, y: 701, zone: [0, 582, 290, 857] },
+      plusB: { art: "rl_btn_minus", sign: "rl_i_plus", plate: "bet", lean: 1, x: 567, y: 701, zone: [420, 582, 752, 857] },
+      plusS: { plate: "stars", x: 325, y: 464, zone: [0, 340, 672, 582] },
+      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", plate: "tickets", x: 1859, y: 464, zone: [1328, 340, 2000, 582] },
+      fast: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_fast", x: 1479, y: 701, zone: [1255, 582, 1645, 857] },
+      auto: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_auto", x: 1811, y: 701, zone: [1645, 582, 2000, 857] },
     },
     button: { down: 0.94, /** and so far down */ fall: 6, downS: 0.045, upS: 0.32, up: ease.popStrong, /** in the shade under the finger; one that can do nothing, its sign */ tint: 0xc4b8e4, dull: 0xa898b8, dullSign: 0xc4b8d8, /** it is let go: a flash over it that runs out: how bright, how much bigger, s */ click: { a: 0.7, k: 1.14, s: 0.24 }, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, /** its colour on a key that burns */ warm: 0xffa032, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, /** the sign of a dull one; the plus that invites */ off: 0.6, invite: 0.6, inviteS: 1.1 },
     hop: { k: 1.35, s: 0.5, ease: ease.spring },

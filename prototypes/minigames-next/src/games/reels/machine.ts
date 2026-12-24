@@ -489,6 +489,7 @@ export class Machine {
     const { reels, spin } = this.stage, show = this.shown, last = R.cols.length - 1;
     // light, light, light, then heavier; the heaviest is for a line that is whole
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
+    this.stage.desk.moves.struck(i, this.stage.wind.brisk ? 0.6 : 1); // not-look: the quick mode strikes more softly
     if (i === last) {
       this.stage.lamps.chasing = false;
       this.stage.counter.burns = 0;
@@ -503,6 +504,7 @@ export class Machine {
         this.stage.gears.summon(true);
       }
       if (show && !show.lines.length && !show.catch) {
+        this.stage.desk.moves.lose();
         // in the quick mode the lamps alone sigh
         if (this.stage.wind.brisk) this.sigh = 0;
         else this.breath();
@@ -629,6 +631,7 @@ export class Machine {
     const { stage } = this;
     this.sets = false;
     this.laid = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell, this.quick);
+    stage.desk.moves.win(stage.win.strength);
     this.won.clear();
     this.big = show.stars >= F.big || !!show.sale;
     this.bright = !show.sale && !show.video;
@@ -792,6 +795,7 @@ export class Machine {
   private cheer(k: number): void {
     const { stage } = this, C = winLook.counter.last, A = R.arch.counter;
     stage.counter.finish(k);
+    stage.desk.moves.win(k);
     stage.win.lights(A.x, A.y, C.streaks * k, C.side);
     stage.win.coins(A.x, A.y, C.coins * k, C.side);
     this.blaze = Math.max(this.blaze, winLook.lamps.last * k);

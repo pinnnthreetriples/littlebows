@@ -15,7 +15,7 @@ import { light } from "./lights";
 import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
 import { type Cell, LID, type Reel } from "./reel";
 
-const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, C = L.climb, REELS = reelsLook.cols.length;
+const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, C = L.climb, REELS = reelsLook.cols.length, ARCHED = reelsLook.arch.bulbs.length;
 const EDGES = reelsLook.edges, SIDES = [-1, 1] as const;
 /** a piece that is not on: its age */
 const OFF = -1;
@@ -474,10 +474,10 @@ export class SpinFx {
     for (let i = 0; i < REELS; i++) {
       if (this.lamps[i] <= 0) continue;
       this.lamps[i] -= dt / B.lamps.s;
-      const a = B.lamps.a * clamp01(this.lamps[i]) ** 2, b = this.h.bulbs, arch = (b.length - 4 * REELS) / REELS; // not-look: four lamps of the console a reel
+      const a = B.lamps.a * clamp01(this.lamps[i]) ** 2, b = this.h.bulbs, arch = ARCHED / REELS, own = (b.length - ARCHED) / REELS;
       for (let n = 0; n < arch; n++) b[arch * i + n].alpha = Math.max(b[arch * i + n].alpha, a);
-      for (let n = 0; n < 4; n++) { // not-look: as above
-        const l = b[arch * REELS + 4 * i + n];
+      for (let n = 0; n < own; n++) {
+        const l = b[ARCHED + own * i + n];
         l.alpha = Math.max(l.alpha, a);
       }
     }

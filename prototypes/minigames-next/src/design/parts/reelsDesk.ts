@@ -1,14 +1,19 @@
-// The look of the console's parts that move (games/reels/desk.ts, stone.ts, knobs.ts): the light in the ruby, the small stones of its bezel, the drums of the numbers, the
+// The look of the console's parts that move (games/reels/desk.ts, stone.ts, knobs.ts): the light in the ruby, the drums of the numbers, the
 // buttons' answers. Units of the console's drawing, 2000 wide; times in s, turns in rad. Where everything stands and what a press means: `console` in reels.ts. The pictures: tools/make-desk.py, make-ruby.py.
 import type { ArtName } from "../art";
 import { ease } from "../tokens";
 
 /** how big each picture of the console stands, units of its drawing */
 export const deskSize = {
-  rl_base: [2000, 797], rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462], rl_ring: [628, 628], rl_bezel: [628, 628],
-  rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_pip: [56, 56], rl_lamp_off: [60, 60], rl_plate: [356, 124], rl_ticket: [172, 150],
-  rl_cap_l: [624, 220], rl_cap_b: [690, 210], rl_cap_s: [335, 210], rl_cap_on: [335, 210], rl_btn_minus: [144, 144], rl_btn_plus: [144, 144],
-  rl_i_minus: [87, 87], rl_i_plus: [87, 87], rl_i_fast: [124, 164], rl_i_auto: [176, 176], rl_i_play: [72, 72], rl_dl: [1232, 130],
+  // the painted parts (tools/make-console.py)
+  rl_base: [2000, 797], rl_dk_arch: [2000, 330], rl_dk_foot: [2000, 44], rl_dk_ring: [580, 580], rl_dk_num: [895.7, 895.7], rl_dk_drape: [700, 466.7], rl_dk_shade: [2000, 778], rl_dk_shade2: [622, 194],
+  rl_dk_gear_a: [290, 290], rl_dk_gear_b: [150, 150], rl_dk_gear_c: [92, 92], rl_dk_seat_top: [588, 221], rl_dk_seat_bet: [647, 221], rl_dk_seat_key: [316, 221], rl_dk_scallop: [101, 71], rl_dk_tassel: [62, 126.8],
+  rl_dk_orn: [54, 54.1], rl_dk_rosette: [34, 43.3], rl_dk_star: [43, 40.6], rl_dk_star_back: [24, 22.5], rl_dk_scroll: [246, 119.7], rl_dk_loz: [138, 154.5], rl_dk_stone: [58, 81.3], rl_dk_bulb: [70.4, 70.4],
+  rl_dk_ruby: [44.8, 44.8], rl_dk_rope: [18.6, 19.6], rl_dk_bead: [13, 13], rl_dk_petal: [115.6, 97.6], rl_dk_leaf: [80, 116.4],
+  rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462],
+  rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_ticket: [172, 150],
+  rl_cap_l: [562, 195], rl_cap_b: [621, 195], rl_cap_s: [290, 195], rl_cap_on: [290, 195], rl_btn_minus: [138, 138], rl_btn_plus: [138, 138],
+  rl_i_minus: [83, 83], rl_i_plus: [83, 83], rl_i_fast: [118, 156], rl_i_auto: [167, 167], rl_i_play: [68, 68], rl_dl: [1232, 130],
   // the words of «Завод», units of the stage
   rl_ww_hint: [883, 400], rl_ww_more: [621, 307], rl_ww_go: [863, 266], rl_ww_peak: [1023, 462], rl_ww_lasts: [790, 183],
   rl_vw_0: [762, 221], rl_vw_1: [993, 210], rl_vw_2: [915, 188], rl_vw_3: [899, 181],
@@ -21,8 +26,6 @@ export const deskLook = {
     /** a press lights it: how much more heat, flashes and pace, how soon that is over (a s) */ press: { heat: 0.9, glint: 0.7, pace: 26, rate: 2.6 },
     /** the heart beats with the ring that calls: so much more heat */ beat: 0.55, /** under a win that stands over the reels */ dusk: 0.8,
   },
-  /** The small stones in the bezel: the spins of a row stand round the ruby like the hours of a clock and go out one by one from the top. `chase`: at a press a light runs round them once */
-  pips: { n: 20, r: 247.5, x: 1000, y: 474, rate: 14, out: { s: 0.38, k: 1.1 }, chase: { s: 0.42, wide: 3.2, a: 0.95 } },
   /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges: only while it turns (a s) */
   drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 38, w: 160, end: 28, color: "50,28,128", from: 0, on: 22, off: 9 } },
   /** each digit's width in its box, then «×»; how big «×» is beside the number */
