@@ -524,7 +524,7 @@ export class Sale {
     this.stands[i] = true;
     haptic("land");
     this.press(i === 1 ? G.dip.mid : G.dip.chest, i - 1);
-    this.drum.flare(0.6);
+    this.drum.flare(M.drum.land);
     this.air.ring(i, x, y, k);
     this.hall.blow(i - 1);
     burst(h.sparks, x, y, C.bangs, C.chest.dustW);

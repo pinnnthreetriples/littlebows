@@ -113,7 +113,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** a chest that falls, a kick from inside, a purchase: how hard the blades feel it, aside and outwards; how wide */
     blow: { turn: 0.55, long: -1.1, wide: 0.45 }, joy: { turn: 0.8, long: 1.7, wide: 2 },
     /** what stands behind a purchase goes darker, by so much of it; the fan in its full light again, s */ dusk: 0xcabfb0, duskS: 0.4, bought: 0.45, /** in its full colours so long after the blow, s */ standS: 0.7, gladS: 0.3,
-    drape: { /** its outer edge hangs out of sight, units */ out: 10, spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
+    drape: { spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
   },
   /** At rest: a chest breathes; one after another something in them knocks on the lid (`thumps`: when, how hard), light leaks out under it; the gold glitters */
   chest: {

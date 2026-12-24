@@ -48,7 +48,7 @@ export const marqueeLook = {
   /** now and then something on it glitters: every so many s, where */
   glint: { every: 0.9, at: [[-22, 118], [16, 172], [-382, 513], [382, 513], [-237, 166], [237, 166], [-468, 744], [468, 744], [-402, 700], [402, 700]] },
   /** the podium's lamps, from its left end to its right one, from the middle of the picture and from its top */
-  drum: { at: both(DRUM, [[0, 159.9, 1]]), size: 48.5, glow: 1.05, base: 0.74, more: 0.8, flareS: 0.7 },
+  drum: { at: both(DRUM, [[0, 159.9, 1]]), size: 48.5, glow: 1.05, base: 0.74, more: 0.8, flareS: 0.7, /** how much a chest that lands flares them */ land: 0.6 },
   /** The cloth behind the stage: a net of so many points; its folds ripple, the lower the more: units, waves across, how they lean, rad a s; a blow stirs it */
   cloth: { net: [15, 7], a: 3.4, folds: 15, slant: 4, hz: 0.75, lift: 1.6, stir: 20, calm: 1.6, most: 14 },
   /** the side curtains: how wide, how much of one hangs beside the stage, how far under the floor's edge the hem is; the clasp and its tassel, from the stage's edge and in the share of the height */

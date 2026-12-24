@@ -13,8 +13,8 @@ import pathlib
 import sys
 
 import numpy as np
-from PIL import Image, ImageFilter
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

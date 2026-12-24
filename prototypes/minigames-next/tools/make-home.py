@@ -13,7 +13,7 @@ import types
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, find_objects, grey_opening, label, map_coordinates
+from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, find_objects, grey_opening, label
 from scipy.ndimage import distance_transform_edt as edt
 from scipy.ndimage import gaussian_filter as blur
 
@@ -319,7 +319,6 @@ def broken():
 SILKY = [(0, "#0a0430"), (0.12, "#1c0b63"), (0.28, "#351a9a"), (0.45, "#4425b6"), (0.65, "#5636cc"), (0.85, "#7d5fee"), (1, "#d6caff")]  # violet enamel where the honey has white silk
 CLARET = [(0, "#2c000e"), (0.12, "#5c0420"), (0.28, "#8a0828"), (0.45, "#ac0e34"), (0.65, "#cc1a42"), (0.85, "#e8385e"), (1, "#ff8ba4")]  # the home's chest
 WALLS = [(0, "#02041a"), (0.2, "#081236"), (0.45, "#14255f"), (0.7, "#2c48a0"), (1, "#8aa6f4")]
-DRAPE = [(0, "#02041c"), (0.12, "#070f38"), (0.28, "#0f1f5e"), (0.45, "#1a3286"), (0.65, "#2c4cb0"), (0.85, "#5478dc"), (1, "#a8c0ff")]  # the home's curtain
 
 
 def sale():
@@ -338,8 +337,7 @@ def sale():
     m.FAN = script("make-fan.py", DARK=INK)
     m.SATIN = [(0, "#02041c"), (0.2, "#081240"), (0.42, "#14286c"), (0.62, "#23409c"), (0.82, "#4468cc"), (1, "#a4bcfa")]
     m.velvet()
-    m.podium()
-    m.canopy()
+    m.window()
     m.SILK = CLARET
     m.chest()
     lining(m.was("rl_sc_open"))
@@ -356,9 +354,6 @@ def sale():
     star = (np.hypot(x - a.shape[1] / 2, y - a.shape[0] * 0.53) < a.shape[1] * 0.2) * on((b - g * 0.62) / 14)
     put(a, np.maximum(star, violet(a)), ramp(on(lum(a) * 1.7), NIGHT))
     save(a, "rl_sc_lock")
-    m.SILK = DRAPE
-    m.hall()
-    hung()
     # the ribbon is the ticket's blue
     # so dark that the small gold letters stand on it, a light only along its rim
     m.SILK = [(0, "#041444"), (0.4, "#0d347e"), (0.62, "#1446a0"), (0.98, "#1f63c4"), (1, "#3a86e4")]
@@ -366,7 +361,7 @@ def sale():
     # the close button: the home's violet glass with its white cross
     m.GLASS, m.SILK = ENAMEL, [(0, "#a48be6"), (0.5, "#e4daff"), (1, "#ffffff")]
     glass(m)
-    cooled("rl_sc_box", "rl_sc_lid", "rl_sc_open", "rl_sc_podium", "rl_sc_sign", "rl_sl_plaque", "rl_sc_btn", "rl_sc_btns", "rl_sc_btnd")
+    cooled("rl_sc_box", "rl_sc_lid", "rl_sc_open", "rl_sc_btn", "rl_sc_btns", "rl_sc_btnd")
     thinned()
     # the chest itself is the main screen's: it goes over the ones painted here
     subprocess.run([sys.executable, str(HERE / "make-chest.py")], check=True)
@@ -416,20 +411,6 @@ def thinned():
         cool = grey_opening((a[..., 2] > a[..., 0] * 1.15) * 1.0, footprint=disc(25)) > 0.5
         return [(cool & (y < 160), 13), (cool & (y > 235) & (x > 330) & (x < 1020), 13), (foot(a, 13), 1)]
 
-    # crumbs of pink beside the podium's drapes
-    a = np.asarray(Image.open(HOME / "rl_sc_podium.png")).astype(float)
-    r, g, b = rgb(a)
-    y, x = grid(a)
-    crumbs = ((r > b) & (b > g * 1.03) & (r > 70) & (y > 160) & (y < 222) & ((x < 240) | (x > 1110))) * 1.0
-    put(a, on(blur(binary_dilation(crumbs > 0.5, iterations=2) * 1.0, 0.8) * 1.3), INK * 1.4)
-    save(a, "rl_sc_podium")
-    # the sign's silk is deep: the gold letters stand on it
-    a = np.asarray(Image.open(HOME / "rl_sc_sign.png")).astype(float)
-    put(a, violet(a), ramp(on(lum(a) * 1.05), [(0, "#0a0430"), (0.18, "#1c0b63"), (0.45, "#331a92"), (0.75, "#4a28b4"), (1, "#6240d0")]))
-    save(a, "rl_sc_sign")
-    slim("rl_sc_podium", 7, rims=drum)
-    slim("rl_sl_plaque", 13, lamps=False, rims=lambda a, x, y: [(grey_opening((a[..., 2] > a[..., 0] * 1.2) * 1.0, footprint=disc(31)) > 0.5, 15)])
-    slim("rl_sc_sign", 9, rims=lambda a, x, y: [((y > 396) & (np.abs(np.abs(x - 748) - 552) < 40), 1)])
     for name in ("rl_sc_box", "rl_sc_lid", "rl_sc_open"):
         slim(name, 9, stops=SHELL, base=0.05, lamps=name == "rl_sc_lid")
 
@@ -460,37 +441,6 @@ def shadowed(name, old):
         k = k * (grid(a)[0] >= 104)
     put(a, k, ramp(on(lum(old) * 2.2), [(0, "#3c0014"), (0.5, "#7a0c2e"), (1, "#a01440")]))
     save(a, name)
-
-
-def hung():
-    """the drape at the side: smooth silk, darker; the hem of its near fold ends in a fringe, not in the edge of the picture"""
-    a = np.asarray(Image.open(HOME / "rl_sl_drape.png")).astype(float)
-    h, w = a.shape[:2]
-    y, x = grid(a)
-    # the near fold is drawn up by 24 px over its last two hundred, the fringe goes on down
-    fold = on(x - np.interp(y, [600, 855], [247, 229]) + 0.5)
-    from_y = np.minimum(y + 24 * smooth(y, 640, 800), h - 3)
-    b = np.stack([map_coordinates(a[..., i], [from_y, x], order=1) for i in range(4)], -1)
-    # a thread's end is round, no two alike
-    turn = (x + 0.18 * (y - 820)) / 8.4
-    end = np.interp(x, [229, 279], [838, 850]) - 5 * (2 * (turn - np.floor(turn)) - 1) ** 2 - 2.2 * np.sin(np.floor(turn) * 2.4)
-    b[..., 3] *= np.where(y > 800, on(end - y + 0.5), 1)
-    b[..., :3] *= (1 - 0.4 * smooth(y, end - 12, end))[..., None]
-    a = a * (1 - fold[..., None]) + b * fold[..., None]
-    r, g, c = rgb(a)
-    blue = on((c - r * 1.15 - 6) / 20) * (a[..., 3] > 60)
-    t = np.maximum(blur(blue, 1.6), 0.02)
-    l = blur((0.3 * r + 0.4 * g + 0.3 * c) / 255 * blue, 1.6) / t
-    put(a, blue, ramp(on(0.04 + 0.62 * l ** 0.8), [(0, "#020518"), (0.14, "#0a1748"), (0.3, "#142a72"), (0.46, "#22419a"), (0.66, "#3c60c0")]))
-    # along its outline the old gold beam behind it shone through; the fringes and the brooch are broad, they stay
-    broad = binary_dilation(grey_opening((1 - blue) * (a[..., 3] > 60) * 1.0, footprint=disc(9)) > 0.5, iterations=3)
-    rim = (edt(np.pad(a[..., 3] > 60, ((3, 3), (3, 3)), "edge"))[3:-3, 3:-3] < 6) & ~broad
-    put(a, blur(rim * 1.0, 0.8) * (1 - blue), np.array([16, 34, 92.0]))
-    # at the picture's edge the last fold goes into the shade
-    a[..., :3] *= (1 - 0.6 * smooth(x, w - 26, w - 1))[..., None]
-    # its outline had the steps of the cutting
-    a[..., 3] = np.minimum(np.maximum(a[..., 3], 0), 255 * on(blur((np.pad(a[..., 3], ((3, 3), (3, 3)), "edge") > 128) * 1.0, 1.5)[3:-3, 3:-3] * 1.7 - 0.35))
-    save(a, "rl_sl_drape")
 
 
 def glass(m):

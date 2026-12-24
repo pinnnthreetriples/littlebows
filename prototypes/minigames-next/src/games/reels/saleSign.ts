@@ -84,13 +84,13 @@ export class SaleSign {
   }
   /** a small piece a step */
   steps(): (() => void)[] {
-    return [() => this.frame(), () => this.wording(), () => this.capsule()];
+    return [() => this.marquee(), () => this.wording(), () => this.capsule()];
   }
-  private frame(): void {
+  private marquee(): void {
     const { body } = this, { rope: R, scroll: S, tassel: T, star, crest } = M;
     for (const d of [-1, 1]) {
       const r = spr("rl_sc_rope", d * R.x, R.foot);
-      r.anchor.y = 1;
+      r.anchor.y = 1; // not-look: it hangs by its foot
       body.addChild(r);
     }
     for (const d of [-1, 1]) {
@@ -190,7 +190,7 @@ export class SaleSign {
     this.acts.line().to(this.cap.scale, { y: 0, duration: out, ease: ease.in }).add(() => {
       this.tell(line);
       this.kick(M.blows.clack);
-    }).to(this.cap.scale, { y: 1, duration: back, ease: ease.popStrong });
+    }).to(this.cap.scale, { ...ONE, duration: back, ease: ease.popStrong });
   }
   name(bought: boolean): void {
     this.sold.visible = bought;
@@ -324,6 +324,6 @@ export class SaleSign {
     if (this.up > 0 || (this.glint -= dt) > 0) return;
     const G = M.glint, Q = winLook.glint, p = G.at[Math.floor(Math.random() * G.at.length)];
     this.glint = G.every;
-    this.sparks.add({ art: "fx_glint", x: MID + p[0] * this.k, y: this.y0 + p[1] * this.k, vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow, life: Q.life, fade: Q.fade, vr: Q.turn });
+    this.sparks.add({ art: "fx_glint", x: MID + p[0] * this.k, y: this.y0 + p[1] * this.k, vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow, life: Q.life, fade: Q.fade, vr: Q.turn }); // frame-ok: one glint now and then
   }
 }

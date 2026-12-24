@@ -346,7 +346,8 @@ export class Reveal {
       s.position.set(this.at[i] * lerp(S.side, 1, q * q), 0);
       s.scale.set(lerp(S.from, 1, q * q) * (1 - S.over * Math.sin(Math.PI * clamp01(after / S.overS)) * (1 - clamp01(after / S.overS))));
       s.alpha = smooth(0, S.inU, q);
-      if (!i && u > 0) s.scale.set(1 - smooth(R.minus[0], R.minus[1], u));
+      const left = 1 - smooth(R.minus[0], R.minus[1], u);
+      if (!i && u > 0) s.scale.set(left);
       if (q < 1 || v - S.s >= this.t - this.was) continue;
       const last = i === this.used - 1;
       haptic(last ? "land" : "tick");
