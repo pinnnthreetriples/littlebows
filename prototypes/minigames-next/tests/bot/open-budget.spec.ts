@@ -9,7 +9,7 @@ import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
 import { homeAtRest } from "./tg";
-import { backHome, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
+import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
@@ -135,9 +135,20 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
 /** the sheet of pictures is on the graphics card */
 const onCard = (page: Page, sheet: string) => page.evaluate((s) => (window as unknown as { __probe: Probe }).__probe.textures().some((t) => t.label.includes(`/${s}-`)), sheet);
 
+/** Waits until `done`, counting the frames the page draws and not the seconds: what the game does a piece in so many frames takes the
+ *  same frames on any machine, and any number of seconds. Fails once `most` frames have gone by without it. */
+async function withinFrames(page: Page, done: () => Promise<boolean>, most: number, what: string): Promise<void> {
+  const from = await frame(page);
+  while (!(await done())) {
+    expect(await frame(page) - from, `${what}: the frames drawn without it`).toBeLessThanOrEqual(most);
+    await page.waitForTimeout(250);
+  }
+}
+
 /** A play that brings the gift of the third day: its window opens by itself once the win is taken. The gifts' big pictures (10 MiB of the
  *  graphics card) are there for the window and the flight alone: they lay there all day once, «Сапёр» did not fit its budget with them. */
 async function streakGift(page: Page): Promise<Cost> {
+  test.slow(); // at 3 frames a second the making ahead alone is 80 s (CI 2026-12-24)
   await install(page);
   await installTelegram(page);
   await mockServer(page);
@@ -156,8 +167,9 @@ async function streakGift(page: Page): Promise<Cost> {
   await settle(page);
   expect.soft(await onCard(page, "streak"), "the gifts' pictures on the card while the home rests").toBe(false);
   await spinOnce(page, () => asked);
-  // made a piece in every eighth frame (screens/sheets/streak.ts): 5 s on a graphics card, 16 s drawn by software, over 30 s on a slow runner
-  await expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made)) , { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+  // made a piece in every eighth frame (screens/sheets/streak.ts): about 250 frames in all, twice as many at the idle pace; 4 s on a
+  // graphics card, over a minute on a runner that draws 3 frames a second
+  await withinFrames(page, () => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made === true), 600, "the window is made ahead");
   await expect.poll(has(page, "КРУТИТЬ ЕЩЁ"), { timeout: 20_000, message: "the win window" }).toBe(true);
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
