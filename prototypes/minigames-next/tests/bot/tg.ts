@@ -356,12 +356,12 @@ export function stillness<T>(page: Page, look: () => Promise<T>, same: (a: T, b:
 /** How far a text may move between two looks and still count as standing: some only breathe or bob a little (the home's
  *  «КРУТИТЬ», its tiles, a pulsing button). */
 const STILL_PX = 2;
-const stands = (a: TextReport, b: TextReport) => [a.x - b.x, a.y - b.y, a.w - b.w, a.h - b.h].every((d) => Math.abs(d) <= STILL_PX);
+const near = (a: number, b: number) => Math.abs(a - b) <= STILL_PX;
 
 /** Waits until every text of the stage stands, for `max` at the most. Bobbing within STILL_PX is standing: the home never
  *  holds still to the pixel, and each wait there used to last the whole `max` (2026-12-24: 4 of a start's 8.5 seconds). */
 export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
-  const still = stillness(page, () => texts(page), (a, b) => a.length === b.length && a.every((t, i) => t.text === b[i].text && stands(t, b[i])));
+  const still = stillness(page, () => texts(page), (a, b) => a.length === b.length && a.every((t, i) => t.text === b[i].text && near(t.x, b[i].x) && near(t.y, b[i].y)));
   const end = Date.now() + max;
   await still();
   while (Date.now() < end) {
@@ -375,7 +375,7 @@ export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
 export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise<void> {
   let hit: TextReport | undefined;
   const still = stillness(page, async () => (hit = (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off)),
-    (a, b) => !!a && !!b && stands(a, b));
+    (a, b) => !!a && !!b && near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h));
   await expect.poll(still, { timeout, intervals: [150], message: `a text ${re} on the stage, holding still` }).toBe(true);
   await page.mouse.click(hit!.x + hit!.w / 2, hit!.y + hit!.h / 2);
 }
