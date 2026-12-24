@@ -105,7 +105,7 @@ for (const [name, stars, title, far] of [
 ] as const)
   test(`«not enough» with ${name}: an honest title, a struck price only for a cheaper pack`, async ({ page }) => {
     await installTelegram(page);
-    await mockServer(page, stateBody({ tries: 0, wallet: { play: stars, out: 0 }, free: false }));
+    await mockServer(page, stateBody({ tries: 0, wallet: { play: stars, out: 0 }, free: false, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }] }));
     const w = watch(page);
     await openGame(page);
     await home(page);
