@@ -10,7 +10,7 @@ export interface Wait { id: number; show: ReelsPlay; play: Play | null; until: n
 const MINUTE = 60_000;
 /** The server's times to choose (services/games/hold.py, sale.py), from when the page got the prize: the real end may be sooner, and then
  *  the server says so. */
-const TIME = { video: 15 * MINUTE, sale: 30 * MINUTE };
+export const TIME = { video: 15 * MINUTE, sale: 30 * MINUTE };
 export const until = (show: ReelsPlay): number => (!asks(show) ? Infinity : Date.now() + (show.sale ? TIME.sale : TIME.video));
 
 const waits: Wait[] = [];

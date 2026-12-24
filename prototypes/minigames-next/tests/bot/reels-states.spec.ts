@@ -2,8 +2,9 @@
 // there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
 import { expect, type Page, test } from "@playwright/test";
 import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
+import { demo } from "./demo";
 import { answerCall, enter, enterAgain, reels, server, tapBoard, until } from "./reelsPage";
-import { backHome, downShown, errors, home, json, settle, tapLabel, tapText, texts, toasts, watch } from "./tg";
+import { backHome, downShown, errors, HASH, home, json, settle, stateBody, tapLabel, tapText, texts, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
 const player = () => ({ tries: 6, stars: 100, keys: 1 });
@@ -242,4 +243,37 @@ test("blocked: the game ends in the server's words", async ({ page }) => {
   await settle(page);
   await tapLabel(page, "gem");
   await expect(downShown(page)).toContainText("Вы заблокированы.", { timeout: 30_000 });
+});
+
+test("the picture of the reels' card does not come: the game starts without it, no page starts over, «КОСТИ» stands", async ({ page }) => {
+  await server(page, player());
+  let asked = 0;
+  await page.route(/assets\/reelsTile\//, (r) => (asked++, r.abort()));
+  await page.goto(`${await demo()}${HASH}`);
+  await home(page);
+  await expect.poll(() => asked, { timeout: 30_000, message: "the picture was asked for" }).toBeGreaterThan(0);
+  await page.evaluate(() => ((window as unknown as { __old: boolean }).__old = true));
+  await page.waitForTimeout(5000);
+  expect(await page.evaluate(() => (window as unknown as { __old?: boolean }).__old), "the same page").toBe(true);
+  await says(page, "КОСТИ");
+  expect((await texts(page)).map((t) => t.text)).not.toContain("БАРАБАНЫ");
+  await expect(downShown(page)).toBeHidden();
+});
+
+test("closed to him: nothing of the reels is fetched at the start; opened while he is there, their card comes", async ({ page }) => {
+  await server(page, player());
+  let open = false, asked = 0;
+  await page.route("**/api/state", (r) => json(r, stateBody({ reels: open, tries: 6 })));
+  await page.route(/assets\/reelsTile\//, (r) => (asked++, r.continue()));
+  await page.goto(`${await demo()}${HASH}`);
+  await home(page);
+  await says(page, "КОСТИ");
+  await page.waitForTimeout(4000);
+  expect(asked, "the picture of a closed game").toBe(0);
+  open = true;
+  // a return is let go by while the page is busy: he comes back until it is heard
+  await expect.poll(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    return (await texts(page)).some((t) => t.text === "БАРАБАНЫ");
+  }, { timeout: 60_000, intervals: [3500], message: "the card has come" }).toBe(true);
 });

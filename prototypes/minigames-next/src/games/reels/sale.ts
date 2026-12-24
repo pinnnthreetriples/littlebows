@@ -53,13 +53,13 @@ export interface SaleHost {
   shake: (y: number, s: number) => void; /** a blow the whole theatre feels, units */ quake: (a: number) => void; camera: (k: number, x: number, y: number) => void;
   /** the lamps blaze, how much */
   lamps: (k: number) => void;
-  /** the player goes for stars: so many are needed for what was chosen */
+  /** the player goes for tries: so many are needed for what was chosen */
   topup: (need: number) => void;
-  /** pays for these chests, all or none; «short»: not enough stars, «gone»: the offer is over */
+  /** pays for these chests, all or none; «short»: not enough tries, «gone»: the offer is over */
   buy: (chests: readonly number[], price: number) => Promise<Purchase>;
   /** the chests that are bought by the server's word */
   taken: () => readonly number[];
-  /** the stars the player has */
+  /** the tries the player has */
   balance: () => number;
   /** the arch loses its word and counter, or has them back */
   arch: (bare: boolean) => void;

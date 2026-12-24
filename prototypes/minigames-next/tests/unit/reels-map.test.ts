@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reelsLook, SYMBOLS } from "../../src/design/parts/reels";
 import { videoLook } from "../../src/design/parts/reelsVideo";
 import type { Play } from "../../src/services/api";
+import { words } from "../../src/i18n/reels/ru";
 import { asks, fits, PICTURES, playOf, prizesOf } from "../../src/services/reels/map";
+import { TIME } from "../../src/services/reels/queue";
 import { reelsGears, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, TERMS } from "../bot/reels";
 
 vi.mock("../../src/services/api", () => ({ ApiError: Error }));
@@ -21,6 +23,8 @@ describe("the list both sides keep (tests/bot/reels-terms.json)", () => {
   it("the gears count as the server counts them, and the film runs as long as the server lets it burn", () => {
     expect({ all: reelsLook.catch.n, step: reelsLook.catch.percent }).toEqual(TERMS.gears);
     expect(videoLook.think).toBe(TERMS.choice_seconds);
+    expect(TIME).toEqual({ video: TERMS.wait_minutes.videos * 60_000, sale: TERMS.wait_minutes.discount * 60_000 });
+    expect(words.couponLives).toBe(`${TERMS.coupon_hours} ЧАСА`);
   });
 });
 

@@ -47,7 +47,7 @@ import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
 import { Avatar } from "./homeAvatar";
-import { buildGames, cardsFor, layoutGames, REELS, type HomeAnim } from "./homeGames";
+import { bringTile, buildGames, cardsFor, layoutGames, REELS, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
@@ -345,6 +345,7 @@ class Home implements Scene {
   }
   private cards = "";
   private syncCards(): void {
+    bringTile(() => this.syncCards());
     if (this.L && this.now.mode === "home" && !this.now.busy && this.buildCards()) this.layoutAll(this.L);
   }
 
@@ -917,6 +918,8 @@ class Home implements Scene {
     await tl;
     this.gameUI.visible = false;
     this.now.busy = false;
+    // a game opened or closed while he was at the wheel
+    this.syncCards();
   }
 
   private openTopup(): void {

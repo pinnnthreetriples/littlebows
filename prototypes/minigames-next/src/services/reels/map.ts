@@ -45,9 +45,9 @@ export const prizesOf = (list: ServerReels["prizes"]): ReelsPrize[] =>
     return p.kind !== "empty" && p.free + p.bought > 0 && (SYMBOLS as readonly string[]).includes(symbol) ? [{ kind: p.kind, amount: p.amount, symbol: symbol as Sym, length: p.length, rows: p.rows, paid: !p.free }] : [];
   });
 
-/** The most of each prize that the reels can say today. A bigger one, or one with nothing here, comes without its lines: the machine would
- *  have nothing to show for them. Its win is the player's all the same and stands in his numbers. */
-const SAYS = { empty: 0, stars: Infinity, videos: Infinity, tries: Infinity, discount: Infinity, coupon: Infinity } as const satisfies Record<ReelsKind, number>;
+/** The prizes the reels can say, any number of each. One of a newer server comes without its lines: the machine would have nothing to show for it. Its
+ *  win is the player's all the same and stands in his numbers. */
+const SAYS: Record<ReelsKind, true> = { empty: true, stars: true, videos: true, tries: true, discount: true, coupon: true };
 
 /** The grid as it can be drawn. A symbol this script does not know (a newer server) would throw in every frame of its reel: it stands as one that is
  *  nowhere else on the grid, the same for the same name, so a line stays a line and no other appears. */
@@ -78,11 +78,11 @@ export function fits(p: Play): void {
 
 /** What the reels show of a spin (`fits` has let it through). */
 export function playOf(p: Play): ReelsPlay {
-  const r = p.reels!, { kind, amount } = r, other = !(kind in SAYS), said = !other && amount <= SAYS[kind];
+  const r = p.reels!, { kind, amount } = r, other = !(kind in SAYS);
   const cards = p.held && p.cards?.length ? p.cards : null, sale = p.sale && p.sale.state !== "done" ? p.sale : null;
-  const stars = said && kind === "stars" ? amount : 0, won = said && kind === "videos" && cards ? cards.length : 0, video = won === 1, percent = said && kind === "discount" && sale ? sale.percent : 0;
-  const tries = said && kind === "tries" ? amount : 0, coupon = said && p.coupon ? amount : 0;
-  const late = said && !p.coupon && ((kind === "videos" && !cards) || (kind === "discount" && !sale));
+  const stars = kind === "stars" ? amount : 0, won = kind === "videos" && cards ? cards.length : 0, video = won === 1, percent = kind === "discount" && sale ? sale.percent : 0;
+  const tries = kind === "tries" ? amount : 0, coupon = !other && p.coupon ? amount : 0;
+  const late = !p.coupon && ((kind === "videos" && !cards) || (kind === "discount" && !sale));
   return {
     // a line with nothing to pay would hold the machine for ever
     grid: drawable(r.grid.map((line) => line.map(picture))), lines: stars || won || percent || tries || coupon ? r.lines : [], stars, video, sale: percent,

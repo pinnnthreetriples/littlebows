@@ -89,8 +89,8 @@ function own(bundle: string, owner: string): Set<string> {
 
 /** `spread`: the bundle's pictures go to the GPU one per frame before this resolves (for bundles that arrive while the
  * player is already playing; a bundle fetched ahead or taken off the GPU goes back up the same way). `mild`: the game goes on
- * without it, only who asked is told (the page still starts over once: a new build may have taken the files away). */
-export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void, spread = false, mild = false): Promise<void> {
+ * without it, only who asked is told (the page still starts over once: a new build may have taken the files away); «quiet»: nor does the page. */
+export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void, spread = false, mild: boolean | "quiet" = false): Promise<void> {
   const set = own(bundle, owner);
   const i = order.indexOf(bundle);
   if (i >= 0) order.splice(i, 1);
@@ -111,7 +111,7 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
     if (set.size) stay(bundle, true);
   } catch (e) {
     set.delete(owner);
-    onLost?.(e, mild);
+    if (mild !== "quiet") onLost?.(e, mild);
     throw e;
   }
 }

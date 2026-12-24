@@ -1,7 +1,7 @@
 // THE TWO GAME CARDS of the home, «Кости» and «Сапёр»: their pictures, the dimmed look of a game still to come, their places.
 import gsap from "gsap";
 import { Container, Graphics, type RenderLayer, Sprite } from "pixi.js";
-import { tex } from "../core/assets";
+import { acquire, addLazyBundles, tex } from "../core/assets";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
 import { palette, rgba } from "../design/tokens";
@@ -22,8 +22,28 @@ export interface HomeAnim { el: Container; fn: (t: number) => void }
 export const REELS = import.meta.env.MODE !== "bot";
 /** the admin's own tag on a game the players do not see yet: Russian, as everything that is for him alone */
 const PREVIEW = "видишь только ты";
+/** The picture of the reels' card is asked for only where they are open, and the start of the game does not wait for it: until it is here, and when it
+ *  does not come, the card of «Кости» stands. */
+let tile: Promise<boolean> | null = null, tileHere = false;
+const reelsCard = (): boolean => tileHere && reelsOpen();
+async function fetchTile(): Promise<boolean> {
+  try {
+    await addLazyBundles();
+    // «quiet»: a card is no reason to start the page over, let alone to stop the game
+    await acquire("reelsTile", "app", undefined, false, "quiet");
+    return (tileHere = true);
+  } catch {
+    return false;
+  }
+}
+/** `then`: once it has come. Asked for once a page. */
+export function bringTile(then?: () => void): void {
+  if (!REELS || tileHere || !reelsOpen()) return;
+  tile ??= fetchTile();
+  if (then) void tile.then((come) => come && then());
+}
 /** what the cards were built for: another answer, and they are built anew */
-export const cardsFor = (): string => [REELS && reelsOpen(), REELS && reelsPreview(), sapperOpen()].join();
+export const cardsFor = (): string => [reelsCard(), reelsCard() && reelsPreview(), sapperOpen()].join();
 type CardArt = "dice_sq" | "mines_sq" | "reels_sq";
 
 // A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
@@ -96,7 +116,7 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     return c;
   };
   // open to this player, or closed again while a prize he won there still waits for his answer
-  const first = REELS && reelsOpen() ? mk("reels_sq", tr("home.reels"), 0, open.reels, reelsPreview() ? PREVIEW : "") : mk("dice_sq", tr("home.dice"), 0);
+  const first = reelsCard() ? mk("reels_sq", tr("home.reels"), 0, open.reels, reelsPreview() ? PREVIEW : "") : mk("dice_sq", tr("home.dice"), 0);
   games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined));
 }
 

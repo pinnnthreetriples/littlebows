@@ -1,9 +1,9 @@
 // What the server answers about «Барабаны» (/api/reels, /api/reels/spin, /api/play/sale), made up once for the unit tests and for the page's
-// checks in the browser (tg.ts). reels-terms.json beside it is the list both sides keep: the names of the symbols, the seconds to choose, the gears.
+// checks in the browser (tg.ts). reels-terms.json beside it is the list both sides keep: the names of the symbols, the seconds to choose, how long a prize waits, the gears.
 import { readFileSync } from "node:fs";
 
 type Body = Record<string, unknown>;
-export const TERMS = JSON.parse(readFileSync(new URL("./reels-terms.json", import.meta.url), "utf8")) as { symbols: string[]; choice_seconds: number; gears: { all: number; step: number } };
+export const TERMS = JSON.parse(readFileSync(new URL("./reels-terms.json", import.meta.url), "utf8")) as { symbols: string[]; choice_seconds: number; wait_minutes: { videos: number; discount: number }; coupon_hours: number; gears: { all: number; step: number } };
 
 /** no three alike side by side from the first reel */
 const PLAIN = [["s1", "s2", "s3", "s4"], ["s5", "s6", "s7", "s8"], ["s2", "s1", "s4", "s3"], ["s6", "s5", "s8", "s7"]];
