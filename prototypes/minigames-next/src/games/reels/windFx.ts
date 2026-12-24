@@ -243,7 +243,7 @@ export class WindFx {
     this.runT = 0;
     this.runK = k;
   }
-  /** the 4th or the 8th pair of lamps */
+  /** the 3rd or the 8th pair of lamps */
   stage(i: number): void {
     const S = L.stage;
     this.dial.stage();
