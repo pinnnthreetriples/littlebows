@@ -102,7 +102,7 @@ export class Hat extends Container {
     r.position.set(x, y - up);
     r.rotation = deg * D2R;
     r.scale.set(near * (1 + flat * sapperLife.body.wide), near * (1 - flat));
-    r.tint = grey(lit);
+    r.tint = this.podium.tint = grey(lit);
     g.position.set(x, y);
     g.scale.set(near * (1 - S.k * h));
     g.alpha = 1 - S.alpha * h;

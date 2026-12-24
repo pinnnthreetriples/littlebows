@@ -52,6 +52,9 @@ export const sapperLife = {
       /** a lamp strikes: its light flickers up over these seconds */
       strike: [[0, 0], [0.04, 1.5], [0.1, 0.35], [0.17, 1.35], [0.34, 1]] as Keys,
       up: 5, down: 12,
+      /** a picked hat has both lamps: they rush to it on this spring, their beams narrow to it and grow stronger, the rest of the room
+       *  goes this dark (0 … 1 of the opening's dark) at `rate` */
+      pick: { chase: [15, 0.78], up: 11, wide: 0.27, alpha: 0.95, halo: 1.7, dark: 0.64, rate: 9 },
       /** its aim over the hat's foot */
       aimY: -40,
       /** the light round its aim between two hats */

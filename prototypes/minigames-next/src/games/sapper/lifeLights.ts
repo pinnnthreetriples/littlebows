@@ -1,7 +1,7 @@
 // The first way the field lives: two spotlights wander over the hats, and the hat they find shows off. It lifts its brim and light and
 // sparks come out from under it, it bows, something inside it rattles; the others dance on their podiums. Now and then the wand flies
 // over the rows and every hat it passes hops. After «ИГРАТЬ» the room goes dark, the lamps strike one after the other and meet on the middle hat, and with
-// its jump all the lights are on. Its numbers: design/parts/sapperLife.ts `lights`.
+// its jump all the lights are on. A hat the player picks has both lamps on it, the rest of the room a little darker. Its numbers: design/parts/sapperLife.ts `lights`.
 import { Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { fly, scaled } from "../../fx/particles";
@@ -15,7 +15,8 @@ import { hop, Life, Swing, type Act, type Actor, type LifeStage } from "./life";
 import { Body, glint, light, type Part, Rig } from "./parts";
 
 const L = sapperLife.lights, S = L.spot, P = L.peek, W = L.wand, O = L.opening, FX = sapperLife.fx, STAGE = sapperLook.stage;
-const chase = new Swing(...S.chase);
+/** a spotlight that wanders, and one that rushes to the picked hat */
+const roam = new Swing(...S.chase), rush = new Swing(...S.pick.chase);
 /** the sparks out of a hat lifted on its left and on its right side */
 const LEAK = [-1, 1].map((side) => {
   const up = -Math.PI / 2 + side * P.rays.deg * D2R;
@@ -110,6 +111,10 @@ class Spot {
   private vy = 0;
   /** how near a hat it is, 0 … 1: between two hats the light finds nothing to lie on */
   near = 0;
+  /** it is on a hat the player has picked: quick, still and bright */
+  keen = false;
+  /** how far it has narrowed to that hat, 0 … 1 */
+  private narrow = 0;
   /** where it is to aim */
   tx: number;
   ty: number;
@@ -134,20 +139,22 @@ class Spot {
     this.vx = this.vy = 0;
   }
   move(dt: number, t: number): void {
+    const chase = this.keen ? rush : roam, K = S.pick;
     chase.tune(dt);
+    const n = (this.narrow = approach(this.narrow, this.keen ? 1 : 0, this.keen ? K.up : S.up, dt));
     const dx = this.x - this.tx, dy = this.y - this.ty, vx = this.vx, vy = this.vy;
     this.x = this.tx + chase.place(dx, vx);
     this.vx = chase.pace(dx, vx);
     this.y = this.ty + chase.place(dy, vy);
     this.vy = chase.pace(dy, vy);
-    const A = S.sway, x = this.x + A.x * Math.sin(TAU * (t / A.period + this.i / 2)), y = this.y + A.y * Math.cos(TAU * (t / A.period + this.i / 4)), from = S.lamps[this.i];
+    const A = S.sway, sway = 1 - n, x = this.x + sway * A.x * Math.sin(TAU * (t / A.period + this.i / 2)), y = this.y + sway * A.y * Math.cos(TAU * (t / A.period + this.i / 4)), from = S.lamps[this.i];
     const far = Math.hypot(x - from.x, y - from.y), k = (far * S.len) / this.beam.texture.height;
     this.beam.position.set(from.x, from.y);
     this.beam.rotation = -Math.atan2(x - from.x, y - from.y);
-    this.beam.scale.set(k * S.wide, k);
-    this.beam.alpha = S.alpha * this.lit;
+    this.beam.scale.set(k * lerp(S.wide, K.wide, n), k);
+    this.beam.alpha = lerp(S.alpha, K.alpha, n) * this.lit;
     this.halo.stand(x, y);
-    this.halo.alpha = S.halo.alpha * this.lit * lerp(S.empty, 1, this.near);
+    this.halo.alpha = S.halo.alpha * this.lit * lerp(S.empty, 1, this.near) * lerp(1, K.halo, n);
     this.pool.stand(x, y - S.aimY + S.pool.y - S.pool.h / 2);
     this.pool.alpha = S.pool.alpha * this.lit * this.near;
     this.beam.visible = this.halo.visible = this.pool.visible = this.lit > 0;
@@ -246,6 +253,8 @@ export class LightsLife extends Life {
   /** the light of the motes and the dance of all */
   private glowing = 0;
   private lately: Actor[] = [];
+  /** the hat the player has picked, while it opens */
+  private picked: Actor | null = null;
 
   constructor(stage: LifeStage) {
     super(stage);
@@ -267,7 +276,7 @@ export class LightsLife extends Life {
     this.front.addChild(this.flight.wand);
   }
   protected override get busy(): boolean {
-    return this.intro >= 0 || this.flight.up;
+    return this.intro >= 0 || this.flight.up || !!this.picked;
   }
 
   protected open(): void {
@@ -282,34 +291,55 @@ export class LightsLife extends Life {
     });
   }
   protected again(): void {
+    this.light(null);
     this.spots.forEach((s, i) => this.seek(s, i / 4));
   }
-  protected stop(): void {
+  protected stop(picked: Actor | null): void {
     this.intro = -1;
     this.flight.stop();
+    this.light(picked);
+  }
+  /** both lamps go to the picked hat (null: they are free again) */
+  private light(a: Actor | null): void {
+    this.picked = a;
+    for (const s of this.spots) {
+      s.keen = !!a;
+      if (!a) continue;
+      s.hat = null;
+      s.shows = false;
+      s.tx = a.hat.x;
+      s.ty = a.hat.y + S.aimY;
+    }
+  }
+  protected override get shining(): boolean {
+    return !!this.picked || this.dark > 0 || this.glowing > 0 || this.spots[0].lit > 0 || this.spots[1].lit > 0;
   }
 
   protected direct(dt: number): void {
+    const K = S.pick, off = sapperLife.level.off;
     this.glowing = approach(this.glowing, this.on ? 1 : 0, this.on ? S.up : S.down, dt);
+    if (!this.on && this.glowing < off) this.glowing = 0;
     if (this.intro >= 0) this.overture(dt);
     else {
-      this.dark = approach(this.dark, 0, L.veil.down, dt);
+      this.dark = approach(this.dark, this.picked ? K.dark : 0, this.picked ? K.rate : L.veil.down, dt);
+      if (!this.picked && this.dark < off) this.dark = 0;
       for (let i = 0; i < 2; i++) {
         const s = this.spots[i];
-        s.lit = approach(s.lit, this.on ? 1 : 0, this.on ? S.up : S.down, dt);
-        if (!this.on && s.lit < sapperLife.level.off) s.lit = 0;
+        if (this.picked) s.lit = approach(s.lit, 1, K.up, dt);
+        else s.lit = approach(s.lit, this.on ? 1 : 0, this.on ? S.up : S.down, dt);
+        if (!this.on && !this.picked && s.lit < off) s.lit = 0;
         if (this.on) this.lead(s, dt);
       }
     }
     if (this.flight.up) {
       this.flight.move(dt, this.actors);
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 2 && !this.picked; i++) {
         this.spots[i].tx = this.flight.x;
         this.spots[i].ty = this.flight.y;
       }
     }
     this.veil.alpha = this.dark * L.veil.alpha;
-    this.veil.visible = this.dark > sapperLife.level.off;
+    this.veil.visible = this.dark > 0;
     for (let i = 0; i < 2; i++) {
       const s = this.spots[i];
       let near = 0;
@@ -399,7 +429,7 @@ export class LightsLife extends Life {
     const D = L.dance, G = L.lit;
     for (let i = 0; i < this.actors.length; i++) {
       const a = this.actors[i], h = a.hat, k = a.level * a.idle;
-      if (!a.level && !this.glowing) continue;
+      if (!a.level && !this.glowing && !this.dark) continue;
       const p = this.t / D.period - h.col * D.col - h.row * D.row, w = Math.sin(Math.PI * p), up = Math.abs(w);
       const tide = lerp(D.ebb, 1, 0.5 + 0.5 * Math.sin(TAU * (this.t / D.tide - h.row * D.tideRow))) * k;
       a.up += D.high * up * tide;

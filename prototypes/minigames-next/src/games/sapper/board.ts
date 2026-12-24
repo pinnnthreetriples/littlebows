@@ -134,7 +134,7 @@ export class Board {
   // ---- one hat ----
   /** The finger is on the hat: it gives, the wand comes and touches it. Resolves at the touch. */
   async pick(h: Hat): Promise<void> {
-    this.calm();
+    this.calm(h);
     this.hasty = false;
     h.state = "busy";
     const tl = this.timeline();
@@ -235,6 +235,7 @@ export class Board {
     const next = this.timeline(), end = this.bomb.blow(next, 0, h, opened, this.room);
     this.nests.smoke(next, end - L.bomb.blast.end + L.bomb.blast.nestAt, nest, { x: h.x, y: h.y + OVER.y / 2 });
     await new Promise<void>((r) => void next.call(r, [], end));
+    this.alive?.hush();
   }
   private near(h: Hat): Hat[] {
     return this.hats.filter((x) => x !== h && x.state === "closed" && Math.abs(x.row - h.row) <= 1 && Math.abs(x.col - h.col) <= 1);
@@ -249,6 +250,7 @@ export class Board {
   async finish(): Promise<{ x: number; y: number }> {
     const Q = L.win, M = Q.meet, tl = this.timeline(), show = this.ready();
     haptic("win");
+    this.alive?.hush();
     this.host.shade(tl, 0, L.room.shade.win, L.room.shadeIn);
     this.frame.wave(tl, 0);
     this.won.forEach(({ hat: h, nest }, i) => {
@@ -307,9 +309,10 @@ export class Board {
     this.rest?.kill();
     this.rest = gsap.delayedCall(I.first, () => this.life());
   }
-  private calm(): void {
+  /** the field goes still, the light on the picked hat */
+  private calm(h: Hat | null = null): void {
     this.opening = true;
-    this.alive?.hush();
+    this.alive?.hush(h);
     this.rest?.kill();
     this.rest = null;
   }

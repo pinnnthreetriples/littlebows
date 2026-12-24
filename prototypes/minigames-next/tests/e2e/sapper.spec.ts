@@ -313,6 +313,13 @@ const away = (page: Page) => page.evaluate(() => {
   const field = find((window as unknown as Win).__probe.stage() as N, "field")!;
   return Array.from({ length: 9 }, (_, i) => ((r) => Math.hypot(r.position.x, r.position.y) + Math.abs(r.rotation) * 100)(find(find(field, `hat${i}`)!, "ride")!));
 });
+/** how lit each hat is now, 0 … 1 */
+const shine = (page: Page) => page.evaluate(() => {
+  type N = Node & { tint: number };
+  const find = (c: N, l: string): N | undefined => (c.label === l ? c : (c.children as N[]).reduce<N | undefined>((r, k) => r ?? find(k, l), undefined));
+  const field = find((window as unknown as Win).__probe.stage() as N, "field")!;
+  return Array.from({ length: 9 }, (_, i) => (find(find(field, `hat${i}`)!, "ride")!.tint & 255) / 255);
+});
 for (const way of [1, 2])
   for (const [w, h] of [[320, 568], [390, 844]] as const)
     test(`the living field, way ${way}: it moves with no tap, a tap in the middle of it opens its hat, ${w}x${h}`, async ({ page }) => {
@@ -332,6 +339,10 @@ for (const way of [1, 2])
       await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 10_000 });
       // every hat is back on its podium, and stays there while the hat opens
       await expect.poll(async () => Math.max(...(await away(page))), { timeout: 20_000, intervals: [30] }).toBe(0);
+      // the light is on the picked hat, the others are a little darker (owner 2026-12-24)
+      if (way === 1) {
+        await expect.poll(async () => ((s) => s[4] > 0.97 && s.every((v, i) => i === 4 || v < 0.85))(await shine(page)), { timeout: 20_000, intervals: [30] }).toBe(true);
+      }
       await free(page);
       expect((await state(page))!.hats.map((x) => x.state)).toEqual(["closed", "closed", "closed", "closed", "open", "closed", "closed", "closed", "closed"]);
       // and goes on by itself; the opened one stays where it is
@@ -342,6 +353,7 @@ for (const way of [1, 2])
       }
       expect((await tap(page, 6)).win).toBe(true);
       await expect.poll(async () => (await state(page))!.living, { timeout: 20_000, message: "under the window it stands" }).toBe(false);
+      expect(Math.min(...(await shine(page))), "and no light of its own is left on it").toBe(1);
       expect(errors).toEqual([]);
     });
 

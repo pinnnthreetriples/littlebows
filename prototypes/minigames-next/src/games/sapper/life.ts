@@ -77,6 +77,8 @@ export class Actor {
   private px = 0;
   private py = 0;
   private still = true;
+  /** how lit it was put last */
+  private shone = 1;
 
   constructor(readonly hat: Hat, private landed: (a: Actor, power: number) => void) {}
   get closed(): boolean {
@@ -125,8 +127,9 @@ export class Actor {
   /** The pose goes on the hat; its springs follow it. */
   put(dt: number, t: number): void {
     const h = this.hat;
-    if (this.level > 0 || this.act) this.still = false;
+    if (this.level > 0 || this.act || this.lit !== this.shone) this.still = false;
     if (this.still) return;
+    this.shone = this.lit;
     const d = this.sq - this.squash, v = this.sqV;
     this.sq = this.squash + squashS.place(d, v);
     this.sqV = squashS.pace(d, v);
@@ -239,7 +242,7 @@ export abstract class Life {
   }
   /** something of it is on the screen: the picture may not stand */
   get living(): boolean {
-    if (this.on || this.lamps > 0 || this.sparks.count || this.mist.count) return true;
+    if (this.on || this.lamps > 0 || this.sparks.count || this.mist.count || this.shining) return true;
     for (let i = 0; i < this.actors.length; i++) if (!this.actors[i].asleep) return true;
     return false;
   }
@@ -260,11 +263,12 @@ export abstract class Life {
       this.open();
     }
   }
-  /** A finger has a hat (or a window opens): what is in the air lands at once, everything goes still. */
-  hush(): void {
+  /** A finger has picked `h` (or a window opens: none): what is in the air lands at once, everything goes still. The picked one has the
+   *  light until the life goes on or is hushed again. */
+  hush(h: Hat | null = null): void {
     this.on = false;
     for (const a of this.actors) a.want = 0;
-    this.stop();
+    this.stop(h && this.actors[h.i]);
   }
   /** a new game: its opening is to come */
   reset(): void {
@@ -294,12 +298,16 @@ export abstract class Life {
   /** the opening after «ИГРАТЬ»; the life goes on after a hat has opened; it is cut short */
   protected abstract open(): void;
   protected abstract again(): void;
-  protected abstract stop(): void;
+  protected abstract stop(picked: Actor | null): void;
   /** who does what now: poses, lights */
   protected abstract direct(dt: number): void;
   /** after the acts of the frame */
   protected after(): void {}
   protected get busy(): boolean {
+    return false;
+  }
+  /** lights of its own are on, or still going out */
+  protected get shining(): boolean {
     return false;
   }
 
