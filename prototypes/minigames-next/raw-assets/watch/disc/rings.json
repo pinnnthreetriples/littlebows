@@ -1,0 +1,82 @@
+{
+ "disc1": {
+  "file": "disc1.png",
+  "file_clear_outside": "disc1_cut.png",
+  "size": [
+   3072,
+   3072
+  ],
+  "center": [
+   1536.0,
+   1536.0
+  ],
+  "radius": 1480.0,
+  "hole_radius": 185.6,
+  "first_repeat_at": "top (12 o'clock), clockwise",
+  "rings": [
+   {
+    "name": "gear",
+    "outer": 1480.0,
+    "inner": 1205.7,
+    "repeats": 36,
+    "same_after_deg": 10.0,
+    "teeth": 36,
+    "note": "teeth outside; holes and gaps are clear in disc1_cut.png"
+   },
+   {
+    "name": "filigree",
+    "outer": 1205.7,
+    "inner": 982.2,
+    "repeats": 24,
+    "same_after_deg": 15.0
+   },
+   {
+    "name": "rope",
+    "outer": 982.2,
+    "inner": 871.1,
+    "repeats": 72,
+    "same_after_deg": 5.0
+   },
+   {
+    "name": "numerals",
+    "outer": 871.1,
+    "inner": 671.7,
+    "repeats": 12,
+    "same_after_deg": 360,
+    "content": "I to XII, feet to the centre, XII at the top; band and ornaments repeat every 30 deg, the numerals do not"
+   },
+   {
+    "name": "gears",
+    "outer": 671.7,
+    "inner": 482.9,
+    "repeats": 24,
+    "same_after_deg": 15.0,
+    "content": "24 wheels of 12 teeth, in mesh"
+   },
+   {
+    "name": "amethyst",
+    "outer": 482.9,
+    "inner": 357.7,
+    "repeats": 8,
+    "same_after_deg": 45.0,
+    "content": "star, moon, small gear in every repeat (24 figures)"
+   },
+   {
+    "name": "rubies",
+    "outer": 357.7,
+    "inner": 242.2,
+    "repeats": 12,
+    "same_after_deg": 30.0
+   },
+   {
+    "name": "inner",
+    "outer": 242.2,
+    "inner": 185.6,
+    "repeats": 24,
+    "same_after_deg": 15.0,
+    "teeth": 24,
+    "note": "teeth point to the centre"
+   }
+  ]
+ }
+}
