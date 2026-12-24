@@ -28,6 +28,8 @@ WORDS = {
     "rl_vw_0": (("ВИДЕО!",), 700, 138, VIOLET),
     "rl_vw_1": (("ТВОЁ ВИДЕО!",), 940, 116, VIOLET),
     "rl_vw_2": (("ТВОЙ КЛЮЧ!",), 860, 116, VIOLET),
+    # nobody chose
+    "rl_vw_3": (("НЕ УСПЕЛ!",), 840, 128, RUBY),
 }
 # «Лови шестерёнки»: their letters are thrown one by one (gears/letters.ts), so each lies in an enamel of its own and none reaches over the line between two of them:
 # the text, how wide it all is, how high its capitals are, units; the letters are drawn in till it fits. It prints where the lines are (`cuts` in reelsGears.ts)

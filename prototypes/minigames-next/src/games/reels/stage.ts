@@ -195,7 +195,7 @@ export class Stage {
       },
     });
     for (const l of this.archLights.children) l.blendMode = "add";
-    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y) });
+    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
     this.life = new Life({ reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
@@ -422,12 +422,13 @@ export class Stage {
     this.seek(dt);
     this.lamps.wait = this.tense.on ? this.tense.gone : -1;
     this.lamps.beat = this.tense.beat;
+    this.lamps.gloom = this.film.gloom;
     this.lamps.step(dt);
     this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;
-    // the reels rest while the discount's scenery, or the gears' velvet, stands before them
-    const covered = this.sale.covers || this.gears.covers;
+    // the reels rest while the discount's scenery, or the velvet of the gears or of the video, stands before them
+    const covered = this.sale.covers || this.gears.covers || this.film.covers;
     if (covered !== this.hidden) this.field.visible = !(this.hidden = covered);
     if (!this.spot || this.tense.on) return;
     this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);
