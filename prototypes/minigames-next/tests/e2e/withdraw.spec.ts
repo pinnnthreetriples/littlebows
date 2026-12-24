@@ -116,8 +116,8 @@ test.describe("the flows", () => {
     await page.waitForTimeout(120);
     await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
     await waitFor(page, MESSAGES.ru["wd.done"]);
-    const res = await shown(page);
-    expect(res.some((t) => flat(t.text) === "600"), `the sum taken out: ${res.map((t) => t.text).join(" | ")}`).toBe(true);
+    // the number counts up to it
+    await expect.poll(async () => (await shown(page)).map((t) => flat(t.text)), { timeout: 30_000, message: "the sum taken out" }).toContain("600");
     await shot(page, "sheet-done");
     await tap(page, MESSAGES.ru["deck.toWheel"]);
     // back on the home: its wallet says 0; the profile's history has one «Вывод звёзд»

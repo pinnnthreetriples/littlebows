@@ -11,11 +11,15 @@ const title = async (page: Parameters<typeof probe>[0]): Promise<TextReport | un
 test("the profile ribbon keeps its title on every visit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=lite");
+  // the page is there, or gone, and no change of screen plays: a tap made during one is not taken
+  const there = (yes: boolean) => expect.poll(async () => !!(await title(page)) === yes && !(await probe<boolean>(page, "busy")), { timeout: 30_000, message: yes ? "the profile is open" : "the home is back" }).toBe(true);
   const visit = async (): Promise<TextReport | undefined> => {
     await page.mouse.click(40, 40);
+    await there(true);
     await page.waitForTimeout(2500);
     const t = await title(page);
     await page.mouse.click(37, 65);
+    await there(false);
     await page.waitForTimeout(1500);
     return t;
   };
@@ -24,6 +28,7 @@ test("the profile ribbon keeps its title on every visit", async ({ page }) => {
   expect(first?.off).toBe(false);
   for (let i = 0; i < 3; i++) {
     const again = await visit();
+    expect(again, "the title on its ribbon").toBeDefined();
     expect(Math.abs((again?.x ?? 0) - (first?.x ?? 0))).toBeLessThanOrEqual(2);
     expect(Math.abs((again?.y ?? 0) - (first?.y ?? 0))).toBeLessThanOrEqual(6);
   }

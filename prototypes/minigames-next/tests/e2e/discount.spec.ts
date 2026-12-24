@@ -188,8 +188,11 @@ async function spinHome(page: Page, atWin?: () => Promise<void>): Promise<void> 
   await probe(page, "back");
   await expect.poll(depth, { timeout: 10_000 }).toBe(2);
   await page.waitForTimeout(1500);
-  await probe(page, "back");
-  await expect.poll(depth, { timeout: 10_000 }).toBe(1);
+  // the game keeps the player till the win window has left (scenes/home.ts backFromGame), then a Back takes: pressed until it does
+  await expect.poll(async () => {
+    if ((await depth()) > 1) await probe(page, "back");
+    return depth();
+  }, { timeout: 10_000 }).toBe(1);
 }
 
 for (const [had, won, shown] of [[10, 20, 20], [50, 20, 50], [0, 20, 20]] as const)

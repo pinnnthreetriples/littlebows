@@ -1,7 +1,7 @@
 // «Сапёр» (scenes/sapper.ts): its tile on the home, the two ends of a game, the words on every screen, what it takes of the
 // memory and what it gives back, and that a still field is not drawn again and again.
 import { test, expect, type Page } from "./fast";
-import { clashes, open, probe, settle, SIZES, texts } from "./helpers";
+import { clashes, open, probe, rested, settle, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
@@ -11,7 +11,7 @@ interface Node { label?: string; visible: boolean; children: Node[]; getBounds()
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as Win).__probe.hook("sapper"));
 const tele = (page: Page) => page.evaluate(() => (window as unknown as Win).__tele.snapshot());
-/** the sapper's tile on the home is tapped and the field has arrived */
+/** the sapper's tile on the home is tapped, the field has arrived and takes taps (none while the change of scene plays) */
 async function enter(page: Page): Promise<void> {
   const at = await page.evaluate(() => {
     const find = (c: Node): Node | undefined => (c.label === "mines_sq" && c.children.length ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k), undefined));
@@ -19,7 +19,7 @@ async function enter(page: Page): Promise<void> {
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   });
   await page.mouse.click(at.x, Math.min(at.y, page.viewportSize()!.height - 8));
-  await page.waitForFunction(() => !!(window as unknown as Win).__probe.hook("sapper"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => !!(window as unknown as Win).__probe.hook("sapper") && !(window as unknown as { __probe: { busy(): boolean } }).__probe.busy(), null, { timeout: 30_000 });
   await page.waitForTimeout(1200);
 }
 const free = (page: Page) => page.waitForFunction(() => ((s) => !s!.busy || s!.win)((window as unknown as Win).__probe.hook("sapper")), null, { timeout: 60_000 });
@@ -167,13 +167,16 @@ test("left in the middle of a won game: the home opens its chest", async ({ page
 const LIMIT: Record<string, number> = { ultra: 86, high: 86, low: 86, lite: 32 };
 for (const q of ["ultra", "high", "low", "lite"])
   test(`memory ${q}: within the level's budget, and given back`, async ({ page }) => {
+    test.setTimeout(360_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const errors = await open(page, `q=${q}&keys=2&sapper=win&tr=99`);
     await page.waitForTimeout(3500);
+    // the resting home makes its windows ahead: they are not the game's
+    await rested(page);
     const home = (await tele(page)).textureMiB;
     const most: number[] = [];
     const sprites: number[] = [], left: number[] = [];
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 5; n++) {
       await enter(page);
       for (const i of [4, 0, 8, 2, 6]) most.push((await tap(page, i), await tele(page)).textureMiB);
       await page.waitForTimeout(1500);
@@ -189,9 +192,11 @@ for (const q of ["ultra", "high", "low", "lite"])
     console.log(`sapper ${q}: home ${home}, game ${Math.max(...most)}, home again ${left.join(" ")} MiB; sprites ${sprites.join(" ")}`);
     expect(Math.max(...most)).toBeLessThanOrEqual(LIMIT[q]);
     // the window's pictures and a page of its letters stay for the next win, as after the wheel; every game after that adds nothing
-    expect(left[0]).toBeLessThanOrEqual(home + 8);
-    expect(left[2]).toBeLessThanOrEqual(left[0] + 0.5);
-    expect(sprites[2]).toBeLessThanOrEqual(sprites[0] + 10);
+    // (the last two games against the first two: every game makes two pictures of 512x512 anew, 1 MiB each, and on slow frames one of
+    // them is missing after some games, the first one too, which is no growth; a real one, of more than 0.25 MiB a game, is still seen)
+    expect(Math.max(...left.slice(0, 2))).toBeLessThanOrEqual(home + 8);
+    expect(Math.min(...left.slice(-2))).toBeLessThanOrEqual(Math.max(...left.slice(0, 2)) + 0.5);
+    expect(sprites.at(-1)!).toBeLessThanOrEqual(sprites[0] + 10);
     expect(errors).toEqual([]);
   });
 

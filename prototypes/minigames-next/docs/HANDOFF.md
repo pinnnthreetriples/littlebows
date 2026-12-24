@@ -87,6 +87,8 @@ npm run build && npx vitest run
 PW_BASE=http://127.0.0.1:5181/ npx playwright test tests/e2e/<спеки затронутых экранов>.spec.ts
 ```
 
+Каждую ночь (03:41 МСК) весь `tests/e2e` проходит сам на GitHub: Actions → «Game at night», красная ночь пишет владельцу в Telegram, трассы упавших тестов — в артефактах запуска; что не входит и почему — `playwright.night.config.ts` (`npm run e2e:night`).
+
 Полный набор — один раз перед выкладкой пачки: `npm run e2e` (все тесты сразу на половине ядер, время игры в 8 раз быстрее — `tests/e2e/fast.ts`; ~1,5 мин на 16 ядрах):
 
 | Спек | Что проверяет |
