@@ -121,7 +121,8 @@ export class Machine {
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
       press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, topup: (need) => h.topup(need), balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
         this.clear();
-        this.stage.desk.sleep(false);
+        // its buttons wait until the discount has gone: a finger that still drums on «ГОТОВО» would open the shop, whose plus rises under it
+        this.stage.desk.wake();
       },
       touch: () => {
         const { wind } = this.stage, G = R.console;
