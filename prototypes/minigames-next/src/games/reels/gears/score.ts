@@ -44,7 +44,8 @@ export class Scores extends Container {
     }
     p.t = p.since = 0;
     p.k = lerp(S.k[0], S.k[1], u) * (more ? 1 + S.joined : 1);
-    const edge = Math.max(S.edge, p.half * p.k + S.air);
+    // (it swells past its size as it leaps out, and leans)
+    const edge = Math.max(S.edge, p.half * p.k * S.wide + S.air);
     p.x = Math.max(edge, Math.min(W - edge, x < W / 2 ? Math.min(x - S.aside, W / 2 - S.clear) : Math.max(x + S.aside, W / 2 + S.clear)));
     p.y = Math.max(roof + S.roof + S.rise, Math.min(floor - S.low, y - S.up));
     // a wide one would cover the number of the dial

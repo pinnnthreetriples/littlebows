@@ -103,7 +103,7 @@ export class Hall {
   private light(dt: number, rays: number, hot: number): void {
     const here = smooth(H.inS, H.inS + H.litS, this.t) * (this.gone < 0 ? 1 : 1 - clamp01(this.gone / H.darkS)), beat = Math.exp(-this.struck * G.calm);
     this.lit = approach(this.lit, rays, R.rate, dt);
-    this.pool.alpha = H.pool.a * here;
+    this.pool.alpha = H.pool.a * here * (1 - G.clear * hot);
     this.pool.visible = here > 0;
     this.quiet = approach(this.quiet, this.words ? 1 : 0, H.hush.rate, dt);
     this.hush.alpha = H.hush.a * this.quiet * here;
