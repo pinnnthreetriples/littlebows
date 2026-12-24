@@ -345,7 +345,7 @@ export class WinShow {
     let n = 0;
     const quick = !this.again && (this.kept?.[4] ?? false);
     for (const a of this.actors) if (a.on) a.leave(slow ? Q.wait + (quick ? 0 : Q.lag * n++) : -1, quick ? Q.quick : Q.s);
-    if (was || !slow) this.room.sink(slow ? V.room.sinkS : V.room.outS);
+    if (was || !slow) this.room.sink(slow ? (quick ? V.room.quickS : V.room.sinkS) : V.room.outS);
     this.calm();
   }
   /** where each prize stands now; how many there are */
@@ -358,7 +358,7 @@ export class WinShow {
   hand(): void {
     this.going = false;
     for (const l of this.lines) l.fade();
-    this.room.sink(V.room.sinkS);
+    this.room.sink(V.room.handS);
     let n = 0;
     for (const a of this.actors) {
       if (!a.on || !a.cell) continue;
@@ -445,6 +445,11 @@ export class WinShow {
     this.word = s;
     this.plain = plain;
     this.desk = y;
+  }
+  /** a finger is in a hurry and the word has not struck yet: it does so many times sooner; how many s from now, 0: it has struck */
+  hasten(k: number): number {
+    if (this.word === Infinity) return 0;
+    return (this.word /= k);
   }
   /** the word has struck, and that is the blow of the win: the coins shoot up, then all of them leap together, and slam */
   private crowns(): void {
