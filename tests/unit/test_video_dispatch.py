@@ -1,25 +1,15 @@
 from datetime import timedelta
 
-import pytest
 from sqlalchemy import func, select, update
 
-from shop_bot.db import session as db_session
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.repos.uow import Uow
 from shop_bot.services import video_delivery, video_dispatch
 from shop_bot.services.lifetime import utc_now
 from tests.unit.video_delivery_fakes import FlakySession, bot_with
-from tests.write_turns import queued_writers
 
 
-@pytest.fixture
-def no_sleeping_writers(monkeypatch):
-    """For `filedb`, asked for before it: eight workers write at once a thousand times."""
-    monkeypatch.setattr(db_session, "_Connection", queued_writers())
-
-
-@pytest.mark.usefixtures("no_sleeping_writers")
 async def test_thousand_customers_are_drained_without_loss_or_duplicate(filedb, monkeypatch):
     start = utc_now()
     clock = [start]
