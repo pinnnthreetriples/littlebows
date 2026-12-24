@@ -2,7 +2,7 @@
 // chest, the gift of the day, its number in the counter, and only then the shop or the next spin. And what happens when it is broken
 // off in the middle: a chest that cannot open, an answer that was lost, Back while the wheel turns.
 import { test, expect, type Page } from "@playwright/test";
-import { errors, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
+import { allFrames, errors, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
 
 const LONG = { timeout: 60_000 };
 const GIFT = { streak_bonus: 1, streak_days: 3, streak_gift: { kind: "try", amount: 1 } };
@@ -41,6 +41,7 @@ async function start(page: Page, state = stateBody({ tries: 0, stars: 0 })): Pro
 }
 
 test("the window, the chest, the gift of the day, its try in the counter: one after another, and nothing spins by itself", async ({ page }) => {
+  allFrames(page.context());
   test.slow();
   // the gift is two tries, so that its number is not taken for the day's free try: that one stands in the counter as «1» until the
   // answer of the play is read, and on a slow machine `follow` is there before it

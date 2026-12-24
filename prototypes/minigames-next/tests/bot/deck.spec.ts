@@ -1,7 +1,7 @@
 // The deck's choice refused by the server (contract C6, row "Deck commit refused with a status (e.g. 409 TOO_LATE)"):
 // the server's message is shown with the exit buttons, the state is read again, no endless retry.
 import { test, expect, type Page } from "@playwright/test";
-import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch } from "./tg";
+import { allFrames, backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch } from "./tg";
 
 /** the facing card of the deck on a 390×844 screen (as tests/e2e/deck.spec.ts) */
 const CARD = { x: 195, y: 425 };
@@ -52,6 +52,7 @@ test("409 TOO_LATE on the deck's choice: the server's message is shown, state re
 });
 
 test("a card let go and swiped at once keeps its choice's tag: the way back does not wipe it", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page);
   await mockServer(page);
   await page.route("**/api/plays/last", (r) => json(r, playBody()));

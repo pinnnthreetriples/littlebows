@@ -187,7 +187,7 @@ function fewerFrames(gap: number): void {
 }
 
 /** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
- *  measure frames (`allFrames`), the frames over PW_FPS a second. */
+ *  need every frame (`allFrames`), the frames over PW_FPS a second. */
 const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
 async function spare(page: Page): Promise<void> {
   const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
@@ -196,7 +196,8 @@ async function spare(page: Page): Promise<void> {
   await less(ctx);
   if (fps && !counted.has(ctx)) await ctx.addInitScript(fewerFrames, 1000 / fps);
 }
-/** The pages of this context draw as many frames as the machine can: for a test that measures them. Called before anything else. */
+/** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
+ *  short. Called before anything else. */
 export const allFrames = (ctx: BrowserContext): void => void counted.add(ctx);
 
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
