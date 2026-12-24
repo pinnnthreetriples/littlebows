@@ -1,7 +1,7 @@
 // The game's animations play on every phone (owner 2026-12-22): on the weak quality levels, in a browser that has no WebGL2, and after
 // a Telegram that says «deactivated» and never «activated». The quality level may only thin the particles and lower the resolution.
 import { test, expect, type Page } from "@playwright/test";
-import { errors, go, HASH, home, installTelegram, json, mockServer, openGame, QUERY, stateBody, withdrawBody } from "./tg";
+import { errors, go, HASH, home, homeAtRest, installTelegram, json, mockServer, openGame, QUERY, stateBody, withdrawBody } from "./tg";
 
 interface Pic { visible: boolean; alpha: number; x: number; y: number }
 interface Node extends Pic { label?: string; children: Node[]; flies?: Pic[]; pBulbs?: Pic[]; lamps?: Pic[]; lit?: { v: number }[]; rays?: Pic & { rotation: number } }
@@ -60,7 +60,8 @@ test("«deactivated» with no «activated» after it: the first touch brings the
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  await home(page);
+  // all that the home makes by itself is made: a new animation wakes GSAP's clock, and the picture moved on (CI 2026-12-24)
+  await homeAtRest(page);
   await lightsMove(page);
   await page.evaluate(() => {
     for (const [name, event, fn] of (window as unknown as { __tgCalls: [string, string, () => void][] }).__tgCalls) if (name === "onEvent" && event === "deactivated") fn();
