@@ -138,10 +138,14 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the shaft the drums fall into: dark, violet light deep in it; seen until they hang */
     shaft: [[0, "#03031c"], [0.3, "#0b0a3c"], [0.62, "#241070"], [0.8, "#140a4a"], [1, "#03031c"]] as readonly (readonly [number, string])[],
     arch: 130, desk: 190, power: 0.72,
-    drums: { up: 1500, at: -0.03, lag: 0.075, fallS: 0.33, pow: 2.1, back: 46, more: 0.22, w: 30, damp: 9.5, s: 0.36 },
-    /** the columns fall after them, in between them, the middle one first, and stand as the console claps on their feet: from how far, when, how long; how they swing; the dark under the drums until then */
-    columns: { up: 1500, at: 0.3, lag: 0.012, fallS: 0.24, pow: 2.2, back: 26 }, pit: 0x03031c,
-    clap: { at: 0.3, s: 0.42, hit: 0.6, back: 0.12, flare: 1, run: 0.08, give: 0.8 },
+    /** the arch and the console clap shut over an empty shaft; then the drums drop into it one after another, each strikes the console that stands and pushes it down (`give`: a share of
+     *  what a press does) */
+    drums: { up: 1500, at: 0.16, lag: 0.085, fallS: 0.33, pow: 2.1, back: 46, more: 0.22, w: 30, damp: 9.5, s: 0.36, give: [0.5, 0.55, 0.6, 0.75] },
+    /** the columns fall after them, in between them, the middle one first, and stand with the last of them: when, how long; how they swing; the dark under the drums until then */
+    columns: { at: 0.5, lag: 0.012, fallS: 0.24, pow: 2.2, back: 26 }, pit: 0x03031c,
+    clap: { at: 0.04, s: 0.42, hit: 0.6, back: 0.12, flare: 1, run: 0.08, give: 0.8 },
+    /** all stands: a bow of the house: a wave through the symbols so long after it (as `hop`), then the ruby beats twice: when, how big, up, back, from one to the next */
+    bow: { at: 0.06, up: 26, lag: 0.045, s: 0.3, big: 0.05, gem: 0.36, k: [1.12, 1.2], upS: 0.07, backS: 0.2 },
     outS: 0.2, outEase: ease.in, /** so much of their way in; the console goes down less: under it the drums' dark ends */ outArch: 0.45, outDesk: 0.3, veil: { at: 0.05, s: 0.17 },
   },
   /** The answer is slow to come: after `at` s a light goes to and fro over the arch's lamps, the rest of them low, and the emerald's arrow turns bright

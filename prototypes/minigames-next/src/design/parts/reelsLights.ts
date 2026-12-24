@@ -1,5 +1,5 @@
 // How the soft lights of a spin fall off («Барабаны», games/reels/lights.ts): the sheen on a symbol at speed, the flash of a whole reel, the bar that runs up it,
-// the ribbon of magic. Each is painted once, light by light, on one small page of its own. A fall is all look, so it lives here (as the
+// the ribbon of magic, the snap of the glove. Each is painted once, light by light, on one small page of its own. A fall is all look, so it lives here (as the
 // shader of the fire does). `x`: -1..1 across, `y`: 0..1 down (of the ribbon: from its tail to its head); `out`: red, green, blue (0..1) and how much the light hides.
 type Out = Float32Array;
 interface Light { readonly w: number; readonly h: number; readonly paint: (x: number, y: number, out: Out) => void }
@@ -51,7 +51,16 @@ export const lights = {
     const d = (y - 0.34) * 2, side = 1 - up(0.6, 1, Math.abs(x)) * 0.75;
     grey(out, (bump(d, 0, 0.055) + 0.5 * bump(d, 0.06, d > 0 ? 0.62 : 0.16)) * side * (1 - up(0.72, 1, y)) * up(0, 0.1, y));
   } },
+  /** the snap of the glove's fingers, seen from behind the hand: a white heart, a lilac halo, rays of unequal length */
+  snap: { w: 120, h: 120, paint: (x, y, out) => {
+    const v = 2 * y - 1, r = Math.hypot(x, v), turn = (Math.atan2(v, x) / (2 * Math.PI) + 1) * 13, n = Math.floor(turn), own = (n * 0.618) % 1, off = Math.abs(turn - n - 0.5) * r;
+    const core = Math.exp(-((r / 0.13) ** 2)), halo = 0.34 * Math.exp(-((r / 0.46) ** 2)), ray = 0.8 * Math.exp(-((off / 0.035) ** 2)) * (1 - up(0.3 + 0.3 * own, 0.6 + 0.4 * own, r)) * up(0, 0.12, r), edge = 1 - up(0.86, 1, r);
+    out[0] = Math.min(1, core + 0.74 * halo + 0.9 * ray) * edge;
+    out[1] = Math.min(1, core + 0.6 * halo + 0.82 * ray) * edge;
+    out[2] = Math.min(1, core + halo + ray) * edge;
+    out[3] = 0.5 * Math.min(1, core + 0.3 * halo) * edge;
+  } },
 } as const satisfies Record<string, Light>;
 export type LightName = keyof typeof lights;
 /** the page they stand on, px, and the clear room round each */
-export const lightPage = { w: 256, h: 328, gap: 2 } as const;
+export const lightPage = { w: 256, h: 384, gap: 2 } as const;

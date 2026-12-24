@@ -422,7 +422,7 @@ def light():
     left, right = x + CELL_W / 2 - 17, CELL_W / 2 - 17 - x
     top = np.interp(w, [0, 0.03, 0.1, 0.2, 0.3, 0.38], [0.8, 0.64, 0.4, 0.16, 0.04, 0])
     foot = np.interp(w, [0.55, 0.66, 0.76, 0.86, 0.95, 1], [0, 0.06, 0.2, 0.4, 0.6, 0.72])
-    pool = np.exp(-(((x + 4) / (62 + 70 * w / 0.2)) ** 2)) * np.exp(-((np.maximum(w - 0.045, 0) / 0.105) ** 1.35)) * smooth(w, -0.02, 0.03)
+    pool = np.exp(-(((x + 4) / (62 + 70 * w / 0.2)) ** 2)) * np.exp(-((np.maximum(w - 0.045, 0) / 0.105) ** 1.35)) * smooth(w - 0.022 * (x / 110) ** 2, 0.004, 0.07)  # it begins round and soft: a straight edge under the arch is a line
     dark = 1 - (1 - top * (1 - 0.97 * pool)) * (1 - foot)
     side = 0.72 * np.exp(-((np.maximum(left, 0) / 21) ** 1.3)) + 0.62 * np.exp(-((np.maximum(right, 0) / 11) ** 1.3)) + 0.2 * (np.abs(x) / 146) ** 3
     dark = 1 - (1 - dark) * (1 - on(side))

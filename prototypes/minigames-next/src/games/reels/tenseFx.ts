@@ -8,6 +8,7 @@ import { spinLook } from "../../design/parts/reelsSpin";
 import { bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { Fire } from "./fire";
+import { light } from "./lights";
 import { bake, down, middle, part, round, spr, whiteLight } from "./parts";
 import type { Reel } from "./reel";
 
@@ -43,7 +44,7 @@ const shadeTex = (): Texture => bake("rl:tenseShade", 96, 8, (c) => { // not-loo
 }, 1); // not-look: a unit left off the picture's clear edge
 
 export class TenseFx {
-  /** the dark on the other papers and the rays of the blow (under the symbols); the frame (over them); what is added to the picture */
+  /** the dark on the other papers and the rays of the blow (under the symbols); the frame, the fire of the snap and the glove before it (over them); what is added to the picture */
   readonly veil = new Container({ label: "tenseVeil" });
   private readonly dark = middle(Texture.WHITE);
   readonly frame = new Container({ label: "tenseFrame" });
@@ -61,7 +62,7 @@ export class TenseFx {
   private readonly reach = [(V.grip[0] - V.wrist[0]) * this.held.width * V.k, (V.grip[1] - V.wrist[1]) * this.held.height * V.k] as const;
   private readonly star = spr("rl_vd_burst");
   private readonly clap = middle(hoop());
-  private readonly core = middle(whiteLight());
+  private readonly core = light("snap");
   readonly glare = new Container({ label: "tenseGlare" });
   private readonly sides: Sprite[] = [];
   private readonly up = spr("rl_tn_top");
@@ -106,7 +107,7 @@ export class TenseFx {
   private ran = 0;
   private flareT = Infinity;
   private inhaled = 0;
-  private light = 0xffffff; // not-look: no tint
+  private hue = 0xffffff; // not-look: no tint
   /** the frame's pieces: where each stands (x, y), how it flies apart (x, y, turn) */
   private readonly bits: Sprite[] = [];
   private readonly seats: Float32Array;
@@ -132,12 +133,11 @@ export class TenseFx {
     this.flies = new Float32Array(3 * this.bits.length); // not-look: x, y, turn
     this.glove.anchor.set(V.wrist[0], V.wrist[1]);
     this.glove.visible = this.star.visible = this.clap.visible = this.core.visible = false;
-    this.core.tint = N.white;
     this.lid.anchor.set(1, 0);
     this.sill.anchor.set(1, 1);
     this.lid.tint = this.sill.tint = T.bed.lid;
-    this.frame.addChild(this.lid, this.sill, this.box, this.glove);
-    this.glare.addChild(this.fire, this.flash, ...this.rings, this.clap, this.core, this.star);
+    this.frame.addChild(this.lid, this.sill, this.box, this.core, this.glove);
+    this.glare.addChild(this.fire, this.flash, ...this.rings, this.clap, this.star);
     for (const s of this.glare.children) s.blendMode = "add";
     this.flash.tint = N.white;
     for (const c of [this.veil, this.frame, this.glare]) {
@@ -193,10 +193,10 @@ export class TenseFx {
     return this.t === OFF || this.late > 0 ? 0 : this.end === OFF ? smooth(0, T.bed.inS, this.t) : 1 - smooth(0, T.bed.outS, this.end);
   }
   /** The wait begins; it will last about `span` s; `quick`: its end does not hold up what comes after. `y`: the height everything waits for; `high`: the winner beside it stands
-   *  in the upper half, the glove comes from below; `way`: the heights of the line on every reel, `light`: the colour of what stands on it */
-  begin(span: number, quick: boolean, y: number, high: boolean, way: readonly number[], light: number): void {
+   *  in the upper half, the glove comes from below; `way`: the heights of the line on every reel, `hue`: the colour of what stands on it */
+  begin(span: number, quick: boolean, y: number, high: boolean, way: readonly number[], hue: number): void {
     this.lineY = y;
-    this.light = light;
+    this.hue = hue;
     this.way.set(way);
     this.runT = OFF;
     this.flareT = Infinity;
@@ -322,7 +322,7 @@ export class TenseFx {
     this.inhaled = 0;
     // most of them close to the line
     const far = lerp(I.far[0], I.far[1], Math.random()), y = lerp(this.lineY, this.way[LAST - 1], far / I.far[1]) + I.off * (Math.random() + Math.random() - 1), v = (far * I.pull) / (Math.exp(I.pull * I.s) - 1); // not-look: so that it is there as it goes out
-    this.h.sparks.add({ art: I.art, x: F.x[0] - far, y, vx: v, vy: ((this.lineY - y) * I.pull * I.bend) / (Math.exp(I.pull * I.s) - 1), g: 0, drag: -I.pull, align: true, size: lerp(I.size[0], I.size[1], Math.random()) * lerp(0.6, 1, u), life: I.s, fade: I.fade, tint: this.light }); // not-look: as above; smaller at first
+    this.h.sparks.add({ art: I.art, x: F.x[0] - far, y, vx: v, vy: ((this.lineY - y) * I.pull * I.bend) / (Math.exp(I.pull * I.s) - 1), g: 0, drag: -I.pull, align: true, size: lerp(I.size[0], I.size[1], Math.random()) * lerp(0.6, 1, u), life: I.s, fade: I.fade, tint: this.hue }); // not-look: as above; smaller at first
   }
   /** every symbol that goes by the middle is felt; the beat of what stands on the line grows quicker */
   private tick(dt: number, u: number, e: number): void {
@@ -419,6 +419,7 @@ export class TenseFx {
       if (!this.hasGlove || e !== OFF || lets > V.inAt) return;
       this.gloveT = 0;
       g.texture = this.held;
+      g.tint = V.tint;
       g.visible = true;
     }
     this.gloveT += dt;
@@ -441,19 +442,21 @@ export class TenseFx {
     if (out >= 1) (g.visible = false), (this.hasGlove = false);
     if (this.snapT === OFF) return;
     const S = V.star, q = clamp01(this.snapT / S.s);
+    g.tint = mixTint(V.flash, V.tint, clamp01(this.snapT / S.s));
     this.star.position.set(x - this.mid.x, y - this.mid.y);
     this.star.scale.set(S.k * outCubic(q));
     this.star.rotation = q;
-    this.star.alpha = (1 - q) ** 1.5; // not-look: quick at first
+    this.star.alpha = S.a * (1 - q) ** 1.5; // not-look: quick at first
     this.star.visible = q < 1;
     const o = clamp01(this.snapT / S.ringS), h = clamp01(this.snapT / S.coreS);
-    this.core.position.copyFrom(this.star.position);
-    this.core.scale.set(S.core * (0.6 + 0.4 * outCubic(h))); // not-look: it is there at once
-    this.core.alpha = (1 - h) ** 2;
+    this.core.position.set(x, y);
+    this.core.setSize(S.core * (0.6 + 0.4 * outCubic(h))); // not-look: it is there at once
+    this.core.rotation = -q;
+    this.core.alpha = 1 - h * h;
     this.core.visible = h < 1;
     this.clap.position.copyFrom(this.star.position);
     this.clap.scale.set(S.ring * outCubic(o));
-    this.clap.alpha = (1 - o) ** 2;
+    this.clap.alpha = S.ringA * (1 - o) ** 2;
     this.clap.visible = o < 1;
   }
   private blow(e: number): void {
