@@ -216,7 +216,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
     say: 1.25, offS: 0.2,
     /** how dark the reels behind a won video are */
-    behind: 0.85,
+    behind: 0.5,
     /** how long the reels run for the pictures of a rare show on a slow net, s */
     patience: 15 },
   win: {

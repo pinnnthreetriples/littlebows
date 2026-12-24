@@ -33,8 +33,8 @@ export class Scores extends Container {
       p.box.visible = false;
     }
   }
-  /** `u` 0 to 1: how late a catch it is, the later the bigger; `roof`: no higher than this */
-  leap(i: number, x: number, y: number, u: number, roof: number): void {
+  /** `u` 0 to 1: how late a catch it is, the later the bigger; `mid`: the dial's middle, `roof`: no higher than this, `floor`: no lower */
+  leap(i: number, x: number, y: number, u: number, mid: number, roof: number, floor: number): void {
     const p = this.pops[i % this.pops.length], last = i > 0 ? this.pops[(i - 1) % this.pops.length] : null, more = last !== null && last.t >= 0 && last.since < S.join;
     // caught one after another at once: one number that grows
     this.write(p, this.value + (more ? last.v : 0));
@@ -46,7 +46,9 @@ export class Scores extends Container {
     p.k = lerp(S.k[0], S.k[1], u) * (more ? 1 + S.joined : 1);
     const edge = Math.max(S.edge, p.half * p.k + S.air);
     p.x = Math.max(edge, Math.min(W - edge, x < W / 2 ? Math.min(x - S.aside, W / 2 - S.clear) : Math.max(x + S.aside, W / 2 + S.clear)));
-    p.y = Math.max(roof + S.roof + S.rise, y - S.up);
+    p.y = Math.max(roof + S.roof + S.rise, Math.min(floor - S.low, y - S.up));
+    // a wide one would cover the number of the dial
+    if (Math.abs(p.x - W / 2) - p.half * p.k < S.count[0]) p.y = p.y > mid ? Math.max(p.y, mid + S.count[1] + S.rise) : Math.min(p.y, mid - S.count[1] + S.rise / 2);
     p.push = p.up = 0;
     p.turn = (i % 2 ? 1 : -1) * S.tilt;
     this.part(i, roof);

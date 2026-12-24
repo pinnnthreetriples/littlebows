@@ -174,7 +174,7 @@ export class Stage {
       field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
     });
     this.gears = new Catch({
-      sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y),
+      sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), wake: () => this.desk.wake(), camera: (k, x, y) => this.nearer(k, x, y),
       turn: (by) => void (this.wind.gear += by),
       // the light leaves the emerald and the console sleeps under the gears; their sum strikes it awake
       gem: () => {
@@ -394,8 +394,9 @@ export class Stage {
     this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;
-    // the reels rest while the discount's scenery stands before them
-    if (this.sale.covers !== this.hidden) this.field.visible = !(this.hidden = this.sale.covers);
+    // the reels rest while the discount's scenery, or the gears' velvet, stands before them
+    const covered = this.sale.covers || this.gears.covers;
+    if (covered !== this.hidden) this.field.visible = !(this.hidden = covered);
     if (!this.spot || this.tense.on) return;
     this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);
     this.lastPaper();

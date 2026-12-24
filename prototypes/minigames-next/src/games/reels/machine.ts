@@ -447,6 +447,8 @@ export class Machine {
       this.relax();
       // the beam does not wait for the reel to come to rest: it sets off with its blow, as soon as its cells stand where they belong
       this.sets = !!show?.lines.length && this.h.free();
+      // nothing came, but the gears: the glove calls the velvet while the reel still rings
+      if (show?.catch && !show.lines.length && this.h.free()) this.stage.gears.summon();
       return;
     }
     if (!show || !i || this.stage.wind.brisk) return;

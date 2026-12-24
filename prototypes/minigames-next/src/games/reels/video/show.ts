@@ -122,11 +122,11 @@ export class Show extends Container {
     }
   }
   /** Painted words: they fall at the player's side of the stage, `t` s since they were let go, strike in `L.s`, are pressed and ring; `out`: how far they have gone. True in the frame they strike. */
-  private say(s: Sprite, t: number, y: number, k: number, out: number): void {
+  private say(s: Sprite, t: number, y: number, k: number, out: number, from: number = L.from): void {
     const { kit } = this, u = clamp01(t / L.s), q = t - L.s;
     s.visible = t > 0 && out < 1;
     if (!s.visible) return;
-    const big = k * kit.fit * lerp(L.from, 1, Math.pow(u, L.pow)) * (1 + L.breath * Math.sin(Math.max(0, q) * L.breathHz)) * lerp(1, L.out, out), press = q > 0 ? L.press * ring(q, L.hz, L.damp) : 0;
+    const big = k * kit.fit * lerp(from, 1, Math.pow(u, L.pow)) * (1 + L.breath * Math.sin(Math.max(0, q) * L.breathHz)) * lerp(1, L.out, out), press = q > 0 ? L.press * ring(q, L.hz, L.damp) : 0;
     s.position.set(kit.goalX, kit.goalY + y * kit.fit);
     s.scale.set(big * (1 + press), big * (1 - press));
     s.alpha = Math.min(1, u * 3) * (1 - out); // not-look: it is whole in a third of its way
@@ -354,7 +354,7 @@ export class Show extends Container {
     }
     // «ТВОЁ ВИДЕО!»: a second blow right after the first
     const strike = b - L.yours.at;
-    this.say(this.yours[side], strike + L.s, L.yours.y, L.yours.k, clamp01((b - Q.hold) / L.outS));
+    this.say(this.yours[side], strike + L.s, L.yours.y, L.yours.k, clamp01((b - Q.hold) / L.outS), L.yours.from);
     if (this.at(Q.at + L.yours.at)) {
       kit.bang(x0, kit.goalY + L.yours.y * kit.fit, L.yours.power, N.gold);
       kit.h.quake(L.yours.quake);

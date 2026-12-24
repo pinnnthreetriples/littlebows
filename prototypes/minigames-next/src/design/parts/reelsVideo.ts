@@ -18,7 +18,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** the symbols leave the stage to it: a wave out of the clap takes them, so fast, each in `s`, down to `small`; they come back row by row from the arch: how much later the next row and the next one in it, how long, how small, how far past */
   stage: { speed: 2900, s: 0.2, small: 0.55, row: 0.055, col: 0.012, backS: 0.3, from: 0.62, over: 2.4 },
   /** its words: «ВИДЕО!» over the window, what it has become under it. From how big they fall, how long, how they are pressed and ring, how they breathe, how they go */
-  words: { y: -520, k: 1.02, from: 1.7, s: 0.13, pow: 3, press: 0.09, hz: 34, damp: 9, breath: 0.012, breathHz: 3.4, outS: 0.14, out: 0.7, power: 0.35, quake: 18, /** under the clapper, under the key: when after the blow it strikes */ yours: { y: 400, k: 1, at: 0.1, quake: 12, power: 0.3 } },
+  words: { y: -520, k: 1.02, from: 1.7, s: 0.13, pow: 3, press: 0.09, hz: 34, damp: 9, breath: 0.012, breathHz: 3.4, outS: 0.14, out: 0.7, power: 0.35, quake: 18, /** under the clapper, under the key: when after the blow it strikes */ yours: { y: 400, k: 1, /** wide as it is, it falls from nearer */ from: 1.16, at: 0.1, quake: 12, power: 0.3 } },
   edge: { from: 0.78, to: 1.36, stops: [[0, "rgba(255,120,20,0)"], [0.45, "rgba(255,120,20,.07)"], [1, "rgba(255,120,20,.42)"]] as Stops },
   back: { a: 0.75, k: 18, rays: { r: 640, a: 0.26, turn: 0.35 }, beams: { k: 3.1, a: 0.85, turn: 0.22, breath: 0.07, hz: 5 } },
   /** a blow: the round light out of its point, the flare, the rings, how the reels jump */

@@ -21,6 +21,9 @@ const wellTex = (): Texture => bake("rl:gearWell", R.well.d, R.well.d, (c) => {
 export class ClockRing {
   /** the dial and the number (under the gears); their lights */
   readonly body = new Container({ label: "clockRing" });
+  /** what steps back behind the gears: the dial itself; the number and the caught stones do not */
+  private readonly dial = new Container({ label: "dial" });
+  private readonly plate = spr("rl_shade");
   readonly lights = new Container({ label: "clockLights" });
   /** what a quick quarter draws behind it */
   readonly trails = new Container({ label: "clockTrails" });
@@ -75,7 +78,10 @@ export class ClockRing {
       this.shines.push(shine);
       this.lights.addChild(shine);
     }
-    this.body.addChild(this.well, ...this.blades, ...this.quarters, ...this.sockets, ...this.stones, this.old, this.num);
+    this.plate.tint = R.plate.tint;
+    this.plate.scale.set(R.plate.k);
+    this.dial.addChild(this.well, ...this.blades, ...this.quarters, ...this.sockets);
+    this.body.addChild(this.dial, this.plate, ...this.stones, this.old, this.num);
     for (let i = 0; i < L.n; i++) {
       const s = spr("rl_glow"), a = UP + (i / L.n) * TAU;
       s.position.set(Math.cos(a) * L.r * R.d, Math.sin(a) * L.r * R.d);
@@ -176,7 +182,9 @@ export class ClockRing {
     this.body.scale.set(k);
     this.lights.scale.set(k);
     this.body.y = this.lights.y = this.y + sink;
-    this.body.alpha = lerp(1, G.a + G.hot * hot, this.back);
+    this.dial.alpha = lerp(1, G.a + G.hot * hot, this.back);
+    this.plate.alpha = R.plate.a * this.back;
+    this.plate.visible = this.back > 0;
     this.lights.alpha = lerp(1, G.lights, this.back) * clamp01((this.t - R.inS) / R.beat.s) * (over ? 1 - clamp01((this.gone - slam - E.wait) / E.outS) : 1);
     this.frame(dt, hot, over ? clamp01((this.gone - slam - E.wait) / E.apartS) : 0);
     this.shutter(over);
