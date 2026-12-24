@@ -1,4 +1,4 @@
-// The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windGale.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
+// The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windRush.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
 // takes it further apart and winds it (its parts: reelsWorks.ts), fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
 // reels in a storm. Units of the stage 1170 wide, times in s, turns in rad. When things happen and how fast the reels run: `wind` in reels.ts.
 import { skinned } from "../reelsSkin";
@@ -47,7 +47,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** a stage: a hoop out of the dial; what is thrown open is the blow */
   stage: { burst: 0, hoop: 2.8, streaks: 9, quick: 3, soft: 0.5 },
   /** the eye: nearer with every tap that winds, never back again; thrown by a tap, a stage, the blow; it trembles in the storm */
-  camera: { k: 0.075, tap: 0.12, stage: 0.5, blow: 1.1, breath: 0.088, storm: 0.05, tremble: 0, hz: 47, stiff: 300, damp: 32, outS: 0.2 },
+  camera: { k: 0.075, tap: 0.1, stage: 0.28, blow: 1.1, breath: 0.088, storm: 0.05, tremble: 0, hz: 47, stiff: 300, damp: 32, outS: 0.2 },
 
   /** it bursts: the flash over the field, one hoop, what flies; `lock`: the key falls in (the sparks) and is turned to its end (the hoop) */
   blast: { flash: 0.8, flashS: 0.12, flashK: 24, burst: 0.9, hoop: 6.5, quick: 5, soft: 0.2, streaks: 30, jolt: 9, lock: { burst: 0, hoop: 5.4, streaks: 14, quick: 3, soft: 0 } },

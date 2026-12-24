@@ -14,7 +14,7 @@ export const rushLook = {
   /** Gold that falls past with the streams: motes that drift at first, long threads at last. `v`: units a s; `open`: s of its way that one thread is long, never shorter than `least`; `lanes`: [x, how far to either side,
    *  how bright], the outermost first (they come first as it speeds up), the one behind the watch the weakest */
   thread: {
-    n: 34, few: 0.42, v: [1100, 14500] as Pair, vary: 0.45, open: 0.075, least: 40, most: 1250, wide: [0.13, 0.9] as Pair, a: [0.45, 1] as Pair, up: 0.14, /** a short one is a round glint: at most so wide for a unit of its length */ round: 0.0045,
+    n: 38, few: 0.42, v: [1100, 14500] as Pair, vary: 0.45, open: 0.095, least: 40, most: 1500, wide: [0.12, 0.5] as Pair, /** one is so much thicker or thinner than another */ thick: 0.4, a: [0.45, 1] as Pair, up: 0.14, /** a short one is a round glint: at most so wide for a unit of its length */ round: 0.0045,
     lanes: [[14, 20, 1], [1156, 20, 1], [66, 40, 0.8], [1104, 40, 0.8], [291, 16, 0.85], [876, 16, 0.85], [150, 60, 0.55], [1020, 60, 0.55], [586, 200, 0.4]] as readonly (readonly [number, number, number])[],
     tints: [0xffe2a0, 0xffc04a, 0xfff3d2, 0xffb03a, 0xff7a4a, 0xffd070], inS: 0.12, outS: 0.16,
   },

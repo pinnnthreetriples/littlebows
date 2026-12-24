@@ -9,7 +9,7 @@ import { scaled } from "../../fx/particles";
 import { spr } from "./parts";
 
 const T = rushLook.thread, F = rushLook.swell, S = rushLook.shift, WIDE = reelsLook.stage.w, LANES = T.lanes.length;
-interface Thread { s: Sprite; lane: readonly [number, number, number]; /** its head */ y: number; v: number; /** how lit it is, 0..1: 0 while it waits */ on: number }
+interface Thread { s: Sprite; lane: readonly [number, number, number]; /** its head */ y: number; v: number; /** how thick it is */ k: number; /** how lit it is, 0..1: 0 while it waits */ on: number }
 interface Swell { s: Sprite; /** 0..1 of its way */ u: number; long: number; a: number }
 
 export class Rush extends Container {
@@ -32,7 +32,7 @@ export class Rush extends Container {
       s.anchor.x = gearsLook.gear.tail.ax;
       s.rotation = Math.PI / 2;
       s.tint = T.tints[i % T.tints.length];
-      this.threads.push({ s, lane: T.lanes[i % LANES], y: Infinity, v: 1, on: 0 });
+      this.threads.push({ s, lane: T.lanes[i % LANES], y: Infinity, v: 1, k: 1, on: 0 });
       this.addChild(s);
     }
     for (const s of this.children) {
@@ -77,12 +77,13 @@ export class Rush extends Container {
         // the first of them are all over the field already, the next ones come in from under the arch
         const first = t.y === Infinity;
         t.v = 1 + T.vary * (2 * Math.random() - 1);
+        t.k = 1 + T.thick * (2 * Math.random() - 1);
         t.y = first ? lerp(this.top, this.foot, Math.random()) : this.top - own * T.up * Math.random();
         s.x = t.lane[0] + t.lane[1] * (2 * Math.random() - 1);
       }
       t.y += own * dt;
       s.y = t.y;
-      s.scale.set(long / s.texture.width, Math.min(wide, long * T.round));
+      s.scale.set(long / s.texture.width, Math.min(wide * t.k, long * T.round));
       s.alpha = a * t.lane[2] * t.on;
     }
     for (let i = 0; i < this.swells.length; i++) {
