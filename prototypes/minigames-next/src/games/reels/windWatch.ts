@@ -1,12 +1,18 @@
-// The antique watch of «Тапай, заводи»: it comes up out of the console's stone and stands in the middle of the running reels. A tap never moves it aside: it is pressed straight in and its hands
-// run faster. Wound to the top its hands meet at the twelve and it holds its breath; the rest is the finale's (windFinale.ts).
-import { Container, type Sprite } from "pixi.js";
+// The antique pocket watch of «Тапай, заводи»: it comes up out of the console's stone, the chain comes down to it out of the arch, and it stands in the middle of the running reels. A tap never moves
+// it aside: it is pressed straight in, its crown is pushed and clicks round, one more numeral burns and its hands (windHands.ts) run faster, the movement with them. Wound to the top its hands meet at
+// the twelve and it holds its breath; the rest is the finale's (windFinale.ts).
+import { Container, type Sprite, type Texture } from "pixi.js";
+import type { ArtName } from "../../design/art";
 import { watchLook as L } from "../../design/parts/reelsWatch";
-import { approach, clamp01, inCubic, lerp, TAU } from "../../fx/curves";
-import { spr } from "./parts";
+import { approach, clamp01, inCubic, lerp, outBack, smooth, TAU } from "../../fx/curves";
+import { type Emitter, scaled } from "../../fx/particles";
+import { part, spr } from "./parts";
+import { Hands } from "./windHands";
 
 export type Mood = "wind" | "breath" | "storm";
-const H = L.hands;
+const H = L.hands, T = L.train, N = L.lit, D = L.dust, C = L.crown, ALL = L.numerals, OFF = -1;
+const between = (p: readonly [number, number]): number => lerp(p[0], p[1], Math.random());
+const NUMERALS = Array.from({ length: ALL }, (_, i) => `rl_wa_n${i + 1}` as ArtName);
 
 export class Watch {
   readonly body = new Container({ label: "windWatch" });
@@ -14,8 +20,26 @@ export class Watch {
   readonly lights = new Container({ label: "windWatchLights" });
   /** how fast its hands run, a share of the fastest: all that speeds up with it follows this one number */
   pace = 0;
-  private readonly minute: Sprite;
-  private readonly hour: Sprite;
+  /** how many of its numerals burn; the finale may set it: they are lit and go out one after another */
+  burn = 0;
+  readonly hands = new Hands();
+  private readonly chain = spr("rl_wa_chain");
+  private readonly gears = [spr("rl_wa_gear0"), spr("rl_wa_gear1"), spr("rl_wa_gear2")] as const;
+  private readonly spring = spr("rl_wa_spring", T.at[0][0], T.at[0][1]);
+  private readonly balance = spr("rl_wa_balance", T.balance.x, T.balance.y);
+  private readonly crown = spr("rl_wa_crown0", 0, C.y);
+  private readonly turns: readonly Texture[];
+  /** the numerals that burn; since when (under 0: dark); how bright; the flash one is thrown out of the enamel with; the fire of the last ones */
+  private readonly lit: Sprite[] = [];
+  private readonly litT = new Float32Array(ALL).fill(OFF);
+  private readonly litK = new Float32Array(ALL);
+  private readonly flashes: Sprite[] = [];
+  private readonly hot: Sprite[] = [];
+  private readonly glow = spr("rl_glow", L.window.x, L.window.y, L.window.glow);
+  private readonly glass = spr("rl_glow", 0, 0, L.tap.k);
+  private readonly sheen = spr("rl_wa_fan1", 0, 0, L.sheen.k);
+  private readonly rims = [spr("rl_wa_rim"), spr("rl_wa_rim")] as const;
+  private readonly trail = spr("rl_fm_streak");
   private x = 0;
   private y = 0;
   private fit = 1;
@@ -28,15 +52,44 @@ export class Watch {
   private wide = 0;
   private struck = false;
   private early = 0;
-  /** rounds a second; what the last taps have thrown on it; where the minute hand is */
-  private speed = 0;
-  private kick = 0;
-  private turn = 0;
+  /** how far it is wound, as its spring shows it; how far the crown has clicked round and is to; the glass lights up under a tap; the wheel's swing */
+  private wind = 0;
+  private click = 0;
+  private clicks = 0;
+  private tapT = OFF;
+  private tapA = 0;
+  private swing = 0;
+  private dustT = 0;
+  private clock = 0;
 
-  constructor() {
-    this.minute = spr("rl_fm_streak");
-    this.hour = spr("rl_fm_streak");
-    this.body.addChild(spr("rl_wd_plate"), this.hour, this.minute);
+  /** `dust`: where the gold off its hands flies */
+  constructor(private readonly dust: Emitter) {
+    this.turns = Array.from({ length: C.frames }, (_, i) => part(`rl_wa_crown${i}` as ArtName));
+    const shell = spr("rl_wa_case");
+    shell.anchor.y = L.parts.case;
+    this.chain.anchor.y = L.parts.chain;
+    this.gears.forEach((g, i) => g.position.set(T.at[i][0], T.at[i][1]));
+    for (let i = 0; i < ALL; i++) {
+      const at = this.numeral(i), s = spr(NUMERALS[i], at.x, at.y), f = spr(NUMERALS[i], at.x, at.y);
+      s.rotation = f.rotation = ((i + 1) / ALL) * TAU;
+      s.visible = false;
+      this.lit.push(s);
+      this.flashes.push(f);
+      if (i < N.hot) continue;
+      const g = spr("rl_glow", at.x, at.y, N.glow);
+      g.tint = N.tint;
+      this.hot.push(g);
+    }
+    const [g0, g1, g2] = this.gears;
+    this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.crown, shell, this.hands.body);
+    this.glow.tint = L.window.tint;
+    this.glass.tint = L.tap.tint;
+    this.sheen.tint = L.sheen.tint;
+    this.trail.tint = L.trail.tint;
+    this.trail.anchor.x = 1; // not-look: its head is its end
+    this.lights.addChild(this.trail, this.glow, this.sheen, this.hands.secondRing, ...this.rims, ...this.hot, ...this.flashes, this.glass);
+    for (const r of this.rims) r.tint = L.rim.tint;
+    for (const s of this.lights.children) s.blendMode = "add";
     this.show(false);
   }
   private show(on: boolean): void {
@@ -66,7 +119,7 @@ export class Watch {
   /** the numeral `i` (0: the one a tap lights first), from the middle of the watch, in its own units */
   readonly at = { x: 0, y: 0 };
   numeral(i: number): { x: number; y: number } {
-    const a = ((i + 1) / L.numerals) * TAU - TAU / 4;
+    const a = ((i + 1) / ALL) * TAU - TAU / 4;
     this.at.x = Math.cos(a) * L.numeralR;
     this.at.y = Math.sin(a) * L.numeralR;
     return this.at;
@@ -74,9 +127,12 @@ export class Watch {
   open(): void {
     if (this.on && this.out < 0) return;
     this.t = 0;
-    this.out = -1;
-    this.k = this.kv = this.speed = this.kick = this.early = this.pace = 0;
+    this.out = this.tapT = OFF;
+    this.k = this.kv = this.early = this.pace = this.wind = this.dustT = this.burn = this.tapA = 0;
+    this.litT.fill(OFF);
+    this.litK.fill(0);
     this.struck = false;
+    this.hands.fresh();
     this.show(true);
   }
   /** it goes back into the stone */
@@ -93,16 +149,26 @@ export class Watch {
   hit(h: number): void {
     this.k = Math.min(this.k, -lerp(L.press[0], L.press[1], h));
     this.kv = 0;
-    this.kick += H.kick;
+    this.hands.hit();
+    this.clicks += C.clicks;
+    this.tapT = 0;
+    this.tapA = lerp(L.tap.a[0], L.tap.a[1], h);
+    for (let i = 0, n = scaled(lerp(D.tap[0], D.tap[1], h)); i < n; i++) this.shed(h, true);
   }
   /** a tap while it is thrown in */
   wait(): void {
     if (this.on && this.out < 0) this.early++;
   }
+  /** gold off the end of the minute hand, the way it turns; `streak`: a long one, off a tap */
+  private shed(h: number, streak: boolean): void {
+    const a = this.hands.angle - TAU / 4 - Math.random() * TAU * Math.min(1, 0.1 + h), v = lerp(D.v[0], D.v[1], h) * (0.5 + Math.random()), r = D.r * this.wide, c = Math.cos(a), s = Math.sin(a); // not-look: from the hand back as far as its fan goes; not one like another
+    this.dust.add({ art: streak ? "rl_fm_streak" : "rl_glow", x: this.body.x + c * r, y: this.body.y + s * r, vx: (c * D.out - s) * v, vy: (s * D.out + c) * v, g: D.g, drag: D.drag, size: between(streak ? D.streak : D.size), life: between(D.life), fade: D.fade, align: streak, tint: D.tints[Math.floor(Math.random() * D.tints.length)] });
+  }
   /** True in the frame it strikes its place */
   step(dt: number, mood: Mood, heat: number): boolean {
     if (!this.on) return false;
     this.t += dt;
+    this.clock += dt;
     if (this.out >= 0) this.out += dt;
     this.kv += (-this.k * L.spring.stiff - this.kv * L.spring.damp) * Math.min(dt, 0.02); // not-look: a long frame does not throw the spring
     this.k += this.kv * Math.min(dt, 0.02); // not-look: the same
@@ -112,23 +178,104 @@ export class Watch {
       this.kv += L.slam;
       for (; this.early > 0; this.early--) this.hit(heat);
     }
-    this.kick = approach(this.kick, 0, H.damp, dt);
-    this.speed = mood === "breath" ? approach(this.speed, 0, 1 / H.breathS, dt) : approach(this.speed, lerp(H.rest, H.top, heat * heat), H.rate, dt);
-    const v = mood === "breath" ? this.speed : this.speed + this.kick;
-    this.turn += v * TAU * dt;
-    this.pace = clamp01(v / H.top);
-    this.minute.rotation = this.turn - TAU / 4;
-    this.hour.rotation = this.turn / H.hour - TAU / 4;
+    const { hands } = this, leaves = this.out >= 0;
+    hands.step(dt, leaves ? "down" : mood, heat);
+    this.pace = clamp01(hands.felt / H.top);
+    // the finale rules them in its storm
+    if (mood !== "storm") this.burn = Math.floor((leaves ? Math.min(heat, 1 - this.out / L.downS) : heat) * ALL + 0.05); // not-look: the rounding of a share
+    this.works(dt, heat);
+    this.numerals(dt);
+    this.shine(dt);
     this.draw();
+    this.dustT += dt;
+    if (this.struck && !leaves && mood !== "breath" && this.dustT > lerp(D.every[0], D.every[1], this.pace)) {
+      this.dustT = 0;
+      this.shed(this.pace, false);
+    }
     if (this.out >= L.outS) this.gone();
     return now;
   }
+  /** the train under the open middle: every tooth in a gap of the next gear */
+  private works(dt: number, heat: number): void {
+    const { gears, hands } = this, B = T.balance, S = T.spring, n = T.teeth;
+    this.wind = approach(this.wind, heat, S.rate, dt);
+    gears[0].rotation = (hands.run / T.slow) * TAU;
+    for (let i = 1; i < gears.length; i++) {
+      const a = T.at[i - 1], b = T.at[i], to = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      gears[i].rotation = to + Math.PI * (1 - 1 / n[i]) + ((to - gears[i - 1].rotation) * n[i - 1]) / n[i];
+    }
+    this.spring.rotation = gears[0].rotation - this.wind * S.turn;
+    this.spring.scale.set(lerp(S.k[0], S.k[1], this.wind));
+    this.swing += TAU * lerp(B.hz[0], B.hz[1], this.pace) * dt * (hands.v > 0 ? 1 : 0);
+    this.balance.rotation = lerp(B.swing[0], B.swing[1], this.pace) * Math.sin(this.swing);
+    this.click = approach(this.click, this.clicks, C.rate, dt);
+    const turn = this.turns[Math.round(this.click) % C.frames];
+    if (this.crown.texture !== turn) this.crown.texture = turn;
+    this.crown.y = C.y + C.push * clamp01(-this.k / L.press[1]);
+  }
+  /** the numeral `i` flashes */
+  flare(i: number): void {
+    this.litT[i] = N.late;
+  }
+  private numerals(dt: number): void {
+    const { lit, flashes, hot, litT, litK, hands } = this;
+    for (let i = 0; i < ALL; i++) {
+      const on = i < this.burn, s = lit[i], f = flashes[i];
+      if (!on) litT[i] = OFF;
+      else litT[i] = litT[i] < 0 ? 0 : litT[i] + dt;
+      const u = (litT[i] - N.late) / N.s, k = (litK[i] = on ? (u > 0 ? 1 : litK[i]) : Math.max(0, litK[i] - dt / N.outS));
+      s.visible = k > 0;
+      f.visible = u > 0 && u < 1;
+      if (i >= N.hot) {
+        const g = hot[i - N.hot];
+        g.visible = s.visible;
+        g.alpha = k * N.a * (0.75 + 0.25 * Math.sin(this.clock * TAU * N.hz + i)); // not-look: a fire breathes
+      }
+      if (!s.visible) continue;
+      // it is thrown out of the enamel and answers the hand that passes it
+      s.alpha = k;
+      s.scale.set((u < 1 ? lerp(N.from, 1, clamp01(u * (2 - u))) : 1) + N.pass * Math.pow(Math.max(0, Math.cos(hands.angle - s.rotation)), 12)); // not-look: only as it is over it
+      if (!f.visible) continue;
+      f.alpha = (1 - u) * (1 - u);
+      f.scale.set(lerp(1, N.flash, u));
+    }
+  }
+  /** all that shines on it */
+  private shine(dt: number): void {
+    const { pace, hands, glass, rims, sheen } = this, R = L.rim, S = L.sheen, G = L.tap;
+    this.glow.alpha = lerp(L.window.a[0], L.window.a[1], pace);
+    sheen.alpha = lerp(S.a[0], S.a[1], pace);
+    sheen.rotation = hands.angle + S.lag;
+    for (let i = 0; i < 2; i++) {
+      rims[i].rotation = hands.run * R.slow * TAU + i * Math.PI;
+      rims[i].alpha = lerp(R.a[0], R.a[1], pace) * (i ? smooth(0.2, 0.6, pace) : 1); // not-look: the second one comes with the speed
+      rims[i].visible = rims[i].alpha > 0.01; // not-look: as good as out
+    }
+    if (this.tapT >= 0) this.tapT += dt;
+    const u = this.tapT < 0 ? 1 : clamp01(this.tapT / G.s);
+    glass.visible = u < 1;
+    glass.alpha = this.tapA * (1 - u) * (1 - u);
+  }
   private draw(): void {
-    const u = clamp01(this.t / L.inS), low = 1 - Math.pow(u, L.rise), go = inCubic(clamp01(this.out / L.outS)), down = low + (1 - low) * go;
-    this.wide = this.fit * lerp(1, L.from, low) * lerp(1, L.away, go) * (1 + this.k);
-    this.body.position.set(lerp(this.x, this.toX, down), lerp(this.y, this.toY, down));
-    this.body.scale.set(this.wide);
-    this.lights.position.copyFrom(this.body.position);
-    this.lights.scale.set(this.wide);
+    const { body, lights, chain, trail, fit, out } = this, u = clamp01(this.t / L.inS), low = 1 - Math.pow(u, L.rise), v = clamp01((out - L.downS) / (L.outS - L.downS)), go = inCubic(v), down = low + (1 - low) * go;
+    // nearer for a moment before it goes; drawn out along its way
+    const lift = out < 0 ? 0 : L.lift * smooth(0, L.downS, out) * (1 - v), way = u < 1 ? u : v, long = L.long * Math.sin(way * Math.PI);
+    this.wide = fit * lerp(1, L.from, low) * lerp(1, L.away, go) * (1 + this.k + lift);
+    body.position.set(lerp(this.x, this.toX, down), lerp(this.y, this.toY, down));
+    body.scale.set(this.wide * (1 - long / 2), this.wide * (1 + long));
+    lights.position.copyFrom(body.position);
+    lights.scale.copyFrom(body.scale);
+    // the chain keeps its size and hangs from the arch: it is there as the watch strikes its place, and up again as it falls
+    const S = L.chain, off = u < 1 ? 1 - outBack((u - S.from) / (1 - S.from), 0.8) : smooth(0, 0.6, v); // not-look: it swings past its end a little
+    chain.scale.set(fit / body.scale.x, fit / body.scale.y);
+    chain.position.set((this.x - body.x) / body.scale.x, (this.y + fit * (L.bow * (1 + this.k + lift) - S.drop * off) - body.y) / body.scale.y);
+    chain.visible = off < 1;
+    trail.visible = way > 0 && way < 1;
+    if (!trail.visible) return;
+    const V = L.trail;
+    const a = (trail.rotation = Math.atan2(this.y - this.toY, this.x - this.toX) + (out < 0 ? 0 : Math.PI));
+    trail.position.set(-Math.cos(a) * V.back, -Math.sin(a) * V.back);
+    trail.alpha = V.a * Math.sin(way * Math.PI);
+    trail.scale.set(V.long / lerp(0.4, 1, way), V.wide); // not-look: in units of the watch, which grows on its way
   }
 }

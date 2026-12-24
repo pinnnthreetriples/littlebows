@@ -40,8 +40,7 @@ export const windLook = /* @__PURE__ */ skinned({
   },
   /** under the finger: a burst, soon out, and a ring that runs out from under it; `soft`: how much of its own light it has. The last tap jams it: all of it is jolted once, then it is still */
   touch: { /** wider than a fingertip, and wider still as it is wound */ burst: [0.5, 0.85] as Pair, hoop: [2.3, 3.4] as Pair, calm: 0.42, calmHoop: 1.5, quick: 3.2, soft: 0.8, last: { burst: 0.5, hoop: 1.1, quick: 6, y: 12, s: 0.12, eye: 0.5 } },
-  /** a tap: sparks off the teeth under the pawl; embers that rise off it all the time, more as it is wound */
-  shed: { arts: ["rl_fm_streak"], n: 3, /** the place round the gear */ at: [-2.5, -2.1] as Pair, v: [700, 1500] as Pair, size: [90, 210] as Pair, life: [0.22, 0.42] as Pair, fade: 5, g: 900, drag: 1.8, r: 232 },
+  /** embers that rise off it all the time, more as it is wound (`ember`) */
   /** the light a blow throws out of it: thin streaks, out as soon as they are slow (`least`, units a s): a slow one is a scratch on the glass */
   streak: { arts: ["rl_fm_streak"], vMin: 1000, vMax: 2700, sizeMin: 130, sizeMax: 340, lifeMin: 0.2, lifeMax: 0.42, fade: 5.5, g: 0, drag: 3, align: true, least: 620 },
   ember: { every: [0.09, 0.03] as Pair, v: [90, 380] as Pair, up: 240, size: [18, 46] as Pair, life: 0.8, fade: 2.2, drag: 0.8, r: [300, 400] as Pair, sway: 60 },

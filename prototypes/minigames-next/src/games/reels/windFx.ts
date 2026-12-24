@@ -8,7 +8,7 @@ import { gearsLook } from "../../design/parts/reelsGears";
 import { windLook } from "../../design/parts/reelsWind";
 import { watchLook } from "../../design/parts/reelsWatch";
 import { approach, clamp01, lerp, outCubic, smooth, TAU } from "../../fx/curves";
-import { type Emitter, fly, scaled } from "../../fx/particles";
+import { type Emitter, fly } from "../../fx/particles";
 import type { Desk } from "./desk";
 import { Blows } from "./gears/blow";
 import { Hand } from "./gears/hand";
@@ -47,7 +47,7 @@ export class WindFx {
   /** the first stage has been wound: the wind comes */
   private windy = false;
   private mood: Mood = "wind";
-  private readonly watch = new Watch();
+  private readonly watch: Watch;
   private readonly rush = new Rush();
   private readonly finale: Finale;
   private readonly hand = new Hand();
@@ -102,6 +102,7 @@ export class WindFx {
 
   constructor(private readonly h: FxHost, texts: Container) {
     this.words = new WindWords(texts);
+    this.watch = new Watch(h.sparks);
     this.finale = new Finale({ watch: this.watch, words: this.words, blows: this.blows, sparks: h.sparks, coins: h.coins, shake: h.shake, quake: h.quake, flash: () => void (this.flashT = 0), race: (k) => this.race(k) });
     this.veil.tint = L.veil.color;
     this.pool.tint = L.pool.color;
@@ -221,7 +222,6 @@ export class WindFx {
     if (this.mood === "breath") return;
     this.watch.hit(h);
     this.words.hop(poke < 0 ? L.words.hop : L.words.poke);
-    this.shed();
   }
   /** a tap that counts: the console's stone is punched; a light runs from the finger to each lamp of the dial it has earned (`level`: how far it is wound now) */
   wound(level: number): void {
@@ -252,14 +252,6 @@ export class WindFx {
   /** a stage: a star flies to each of the two lamps it has lit */
   lamps(a: number, b: number): void {
     for (const lamp of [a, b]) this.launch(this.x, this.y, this.lampX[lamp], this.lampY[lamp]);
-  }
-  /** sparks off the teeth under the pawl, the way they turn */
-  private shed(): void {
-    const S = L.shed, k = this.watch.size;
-    for (let i = 0, n = scaled(S.n * (1 + this.heat)); i < n; i++) {
-      const a = between(S.at), v = between(S.v), out = 0.35; // not-look: a little outwards
-      this.h.sparks.add({ art: S.arts[0], x: this.x + Math.cos(a) * S.r * k, y: this.y + Math.sin(a) * S.r * k, vx: (Math.cos(a) * out - Math.sin(a)) * v, vy: (Math.sin(a) * out + Math.cos(a)) * v, g: S.g, drag: S.drag, size: between(S.size), life: between(S.life), fade: S.fade, align: true });
-    }
   }
   private launch(x0: number, y0: number, x1: number, y1: number, s: number = L.fly.s): void {
     const f = this.flyers[this.flyAt++ % this.flyers.length], V = L.fly;
@@ -371,7 +363,8 @@ export class WindFx {
   private struck(): void {
     if (this.leaving) return;
     if (this.asks) this.ask();
-    this.shed();
+    const S = watchLook.land;
+    this.blows.hit(this.x, this.y, S.burst, S.hoop, S.quick, S.soft);
     this.h.shake(W.tap.y[0], W.tap.s);
   }
   /** it is in the stone: the light runs up the reels; one that was not wound to the top goes in with a small splash */

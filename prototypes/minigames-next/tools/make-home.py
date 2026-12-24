@@ -24,7 +24,6 @@ HERE = pathlib.Path(__file__).resolve().parent
 ART = HERE.parent / "art"
 HOME = ART / "home"
 RED, BASE = "512d6ae33", "ad448d21"
-CLOCK = "9f163072"  # the clockwork of «Тапай, заводи» with its new key, small gears, lamps and chips
 
 # ---- the home's materials, from their dark to their light ----
 ENAMEL = [(0, "#0a0430"), (0.2, "#1c0b63"), (0.42, "#371a9e"), (0.6, "#4f2bc4"), (0.78, "#7452ea"), (0.92, "#b09cff"), (1, "#ece6ff")]
@@ -261,24 +260,6 @@ def lettering():
 # ---- «Тапай, заводи» and «Лови шестерёнки» ----
 SHADE = [("[52, 22, 4]", "[8, 4, 34]"), ("[74, 30, 4]", "[34, 12, 40]")]
 GLAZE = ["#1c0b63", "#3a1ca4", "#4f2bc4", "#7452ea", "#cfc2ff"]  # the enamel of a dial, from its dark
-
-
-def clockwork():
-    """through make-clockwork.py: violet enamel for the white, the ruby for the honey stone, a night plate under it all"""
-    m = script("make-clockwork.py", [
-        *SHADE,
-        ("champagne = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(champagne)\nramp = champagne.ramp", "ramp = None"),
-        ("enamel[..., None]) + ramp(lum, IVORY, [0, 0.07, 0.16, 0.36, 0.7])", "enamel[..., None]) + ramp(lum, IVORY, [0, 0.05, 0.13, 0.3, 0.7])"),
-        ("np.array([112, 60, 14]) + (lum * 255)[..., None] * np.array([1, 0.7, 0.3])", "np.array([22, 8, 70]) + (lum * 255)[..., None] * np.array([0.5, 0.3, 0.9])"),
-        ('["#2c1002", "#7a3c08", "#c4801c"]', '["#04041e", "#1b2478", "#4458c8"]'),
-        ('["#3a1702", "#7a3e08", "#b8700f", "#e6a233"]', '["#03051e", "#0c1348", "#1a2674", "#3c56b8"]'),
-        ("np.array([66, 28, 5])", "np.array([12, 6, 52])"),
-    ], at=CLOCK, IVORY=GLAZE)
-    m.ramp = lambda v, colors, stops: ramp(v, list(zip(stops, colors)))
-    for part in (m.dial, m.gear, m.stone, m.plate, m.spring, m.pawl, m.key, m.shank, m.screw, m.lamp, m.chip):
-        part()
-    m.pinion(7, "rl_wd_pinion.png", 0)
-    m.pinion(8, "rl_wd_wheel.png", 4)
 
 
 def gears():
@@ -756,7 +737,7 @@ def tile():
     page.convert("RGB").resize((size, size), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=88)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "lettering": lettering, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
+PARTS = {"field": field, "arch": arch, "sky": sky, "lettering": lettering, "gears": gears, "sale": sale, "fan": fan, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()
