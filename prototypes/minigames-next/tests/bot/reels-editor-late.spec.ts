@@ -3,7 +3,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { adminServer } from "./owner";
 import { sees, shows } from "./ownerList";
-import { bring, chance, openReels, sent, take } from "./reelsPage";
+import { bring, chance, openReels, sent, take } from "./reelsTabPage";
 import { GONE, MOVED } from "./reelsServer";
 import { errors, json, settle, tapText, texts, toasts, watch } from "./tg";
 
