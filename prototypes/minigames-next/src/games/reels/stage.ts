@@ -141,7 +141,10 @@ export class Stage {
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
-      this.quake.hit(this.wind.blow(i));
+      const k = this.wind.blow(i);
+      this.quake.hit(k);
+      // the console it strikes gives under it, the later the reel the deeper
+      if (k) (this.given = 0), (this.giveK = k * spinLook.blow.give);
       // what stands beside it hops, the nearest first
       for (let c = 0; c < i; c++) this.reels[c].hop((i - c) * spinLook.reel.hop.lag, spinLook.reel.hop.up);
       this.wind.struck();

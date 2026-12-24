@@ -62,7 +62,7 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */
   blow: {
-    power: [0.74, 0.82, 0.9, 1.02], quick: 0.6, /** the foot of a reel that was waited for: the eye is on the line, not there */ waited: 0.6,
+    power: [0.74, 0.82, 0.9, 1.02], quick: 0.6, /** the console gives under it: so much of what a press does for a unit of the quake (reelsQuake.ts: 6 to 16) */ give: 0.075, /** the foot of a reel that was waited for: the eye is on the line, not there */ waited: 0.6,
     wash: { h: 1700, a: 0.5, s: 0.5, /** so long it lights up */ inS: 0.05, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.3, s: 0.24, a: 0.8, turn: 0.4 },
     /** the whole reel flashes: how bright, how long, its colour; then a bar of light runs up it: how high it is, how bright, how long */
