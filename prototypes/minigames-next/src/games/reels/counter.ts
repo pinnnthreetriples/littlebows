@@ -10,7 +10,7 @@ import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, spr } from "./parts";
 import { shock } from "./win/ring";
 
-const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10;
+const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10, QUIET = 3; // not-look: frames
 /** the pictures among its glyphs (-1: nothing) */
 const PICS = { video: -2, key: -3 } as const;
 /** a sign or a digit of the word, or a picture in its cell */
@@ -79,7 +79,7 @@ export class Counter extends Container {
   private edgeA = 0;
   private force = 1;
   private dyed = 0;
-  /** the sum runs on the field: here it is only repeated, in duller gold; s since it was told to, the sum stands when nobody tells it any more */
+  /** the sum runs on the field: here it is only repeated, in duller gold; frames since it was told to: the sum stands when nobody tells it any more */
   private echo = false;
   private still = 0;
   /** s since a sum struck home: a light over its digits from left to right, the gears run on */
@@ -166,7 +166,7 @@ export class Counter extends Container {
   /** the sum that runs on the field: it is repeated here in duller gold until `set` says that it has come; where it stands on its way it shines */
   follow(v: number): void {
     if (this.said) this.leave(v);
-    if (!this.echo || v !== this.roll.v) this.still = 0;
+    this.still = 0;
     this.roll.set(v);
     this.fit(places(v));
     this.echo = this.dirty = true;
@@ -268,7 +268,7 @@ export class Counter extends Container {
     hoop.scale.set(lerp(L.hoop.from, L.hoop.to * this.force, outCubic(v)));
     hoop.alpha = (1 - v) ** 2;
     // a word keeps its colours: only a sum grows warm
-    const hotter = this.echo && this.still < C.still ? -1 : this.said ? 0 : Math.min(1, this.warm);
+    const hotter = this.echo && this.still < QUIET ? -1 : this.said ? 0 : Math.min(1, this.warm);
     if (hotter === this.dyed) return;
     this.dyed = hotter;
     this.digits.tint = hotter < 0 ? K.echo : mixTint(winLook.colors.white, H.tint, hotter);
@@ -278,13 +278,9 @@ export class Counter extends Container {
   /** a sum that has landed: its digits hop one after another, each in a flash, the gears are thrown round and light runs once round the plate */
   private land(dt: number): void {
     const { edge, runner, flare } = this;
-    if (this.echo) {
-      const was = this.still;
-      this.still += dt;
-      if (was < C.still && this.still >= C.still && this.roll.v > 0) {
-        this.hit = this.won = 0;
-        this.top = C.punch.k;
-      }
+    if (this.echo && ++this.still === QUIET && this.roll.v > 0) {
+      this.hit = this.won = 0;
+      this.top = C.punch.k;
     }
     if (this.won >= L.s) return;
     this.won += dt;

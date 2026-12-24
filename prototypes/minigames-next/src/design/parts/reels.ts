@@ -111,10 +111,9 @@ export const reelsLook = /* @__PURE__ */ skinned({
   arch: {
     counter: {
       x: 584.5, y: 269, most: 6, /** so many drums are always there */ least: 4, step: 103, digit: 1, roll: 116, dy: 1, h: 110, open: 0.42, shut: 0.22, spin: 110, openEase: ease.pop, icon: 92, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.12, s: 0.55 },
-      
-      /** a sum repeated here stands when it has not changed so long, s. As it lands: how long the light is on it, how strong, on the plate's edge; how fast the gears are thrown; the light runs
+      /** as a sum lands: how long the light is on it, how strong, on the plate's edge; how fast the gears are thrown; the light runs
        *  once round the plate; its digits hop one after another */
-      still: 0.07, land: { s: 0.62, a: 0.95, edge: 0.9, spin: 620, runS: 0.42, lag: 0.05, hop: { s: 0.2, k: 0.13, y: 7 } },
+      land: { s: 0.62, a: 0.95, edge: 0.9, spin: 620, runS: 0.42, lag: 0.05, hop: { s: 0.2, k: 0.13, y: 7 } },
       /** the gears on the shaft: how far from the drums and never farther than the bearing; the small one that bites into each; the shaft's pieces */
       gear: 0.82, gearX: 53, gearMost: 320, gearR: 30, pinion: { x: -33, y: -34, k: 0.62, ratio: 1.95, turn: 0.2 }, axle: { x: 264 },
       /** a drum comes after its number so quickly, `near`: it is there; at `blurAt` digits a s its digit is drawn out by `blur`; as it stops it swings `far` units, drum after drum */
@@ -125,7 +124,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
   digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [95, 56, 87, 88, 91, 85, 88, 83, 92, 88], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
   bulbs: {
-    base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9, /** the arch's lamps are painted out: how bright each burns at the least, how much the figure adds */ arch: { base: 0.34, amp: 0.66 },
+    base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9, /** the arch's lamps are painted out: how bright each burns at the least, how much the figure adds */ arch: { base: 0.46, amp: 0.54 },
     /** what they play at rest: so many figures (games/reels/marquee.ts), s of its clock a figure, how long one melts into the next; rad a s, rad from the crown to the ends */
     marquee: {
       figures: 5, every: 5.6, melt: 0.9, own: 0.618, fall: { w: 3, step: 2.6 }, pairs: { w: 3.1, hard: 2.6 }, wave: { w: 1.5, wide: 0.75 }, twinkle: { w: 1.7, low: 0.12 },
