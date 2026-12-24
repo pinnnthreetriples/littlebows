@@ -12,6 +12,8 @@ const E = editorLook.px;
 export interface Host {
   /** the finger is dragging the page: its lift is not a tap */
   moved(): boolean;
+  /** a finger is on the page: `fn` is called once it is lifted, after its tap; false: there is none, and `fn` is not called */
+  held(fn: () => void): boolean;
   /** the tab's height or its unsaved changes changed */
   changed(): void;
   /** the owner is about to be taken off the editor: false when he stays with what is not saved */
@@ -78,8 +80,9 @@ export class Page implements Tab {
   tap = (fn: () => void) => (): void => void (!this.host.moved() && fn());
   /** drawn again after the tap is over: the tapped piece is taken apart by it */
   again = (): void => queueMicrotask(this.render);
+  /** An answer may come while a finger is on a button: drawn anew now, the page would lose that tap. */
   render = (): void => {
-    if (this.root.destroyed) return;
+    if (this.root.destroyed || this.host.held(this.render)) return;
     clear(this.body);
     const col = column(this.body, 0, E.gap);
     this.draw(col);
