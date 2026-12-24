@@ -16,6 +16,7 @@ import type { Cell } from "./reel";
 import { Stage } from "./stage";
 import { theme } from "./theme";
 import { Visit } from "./visit";
+import { onward } from "./wish";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
 const LOSSES = 4, SURE = 100; // not-look: per cent
@@ -64,6 +65,8 @@ export class Machine {
   private skip: (() => void) | null = null;
   /** the emerald was pressed while a win still stood: the next spin starts at once */
   private again = false;
+  /** a press came while the last reel still rang and there was nothing to hurry yet: the win is hurried from its first moment */
+  private early = false;
   /** the player has ended the row: this spin is its last */
   private ended = false;
   /** the win stands: a press starts the next spin */
@@ -229,9 +232,14 @@ export class Machine {
     if (sale.on || film.visible || gears.on) return;
     if (wind.on) return void (this.rowGoes() && !wind.slipped && this.endRow());
     if (wind.drumming) return;
-    if (this.skip) return this.skip();
+    if (this.skip) {
+      this.wish();
+      return this.skip();
+    }
     if (this.rowGoes()) return this.endRow();
     if (!this.busy) this.begin();
+    // the reels stand, and what they stand on has not begun yet
+    else this.wish();
   }
   private begin(): void {
     if (this.owes()) return;
@@ -258,17 +266,26 @@ export class Machine {
     const { shown } = this, { win, flock } = this.stage;
     if (this.dark > 0) this.acts.call(Math.max(this.shown?.lines.length ? flock.left + F.savour.s : F.glowS, win.tour(flock.left)), () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
   }
-  /** a press while the last reel still rings: with nothing to show the next spin starts at once. Not one of the many taps that wound the reels, nor one before a prize or the gears */
-  private wish(): void {
-    const { shown } = this;
-    if (shown && !shown.lines.length && !shown.catch && !this.stage.wind.winding) this.again = true;
+  /** A press while the last reel still rings, or before what it stands on begins. With nothing to show the next spin starts at once; a win on the line is struck at once, and one that
+   *  is shown whole is not waited for either. Not one of the many taps that wound the reels, nor one before a prize or the gears. `calls`: it was the emerald, the reels start no spin */
+  private wish(calls = true): void {
+    const { shown } = this, { wind, win } = this.stage;
+    if (!shown || wind.winding) return;
+    if (shown.stars) {
+      // the beam runs already: its line stands now
+      if (this.laid > 0 && !this.early) win.hurry();
+      this.early = true;
+    }
+    if (calls && onward(shown, this.quick)) this.again = true;
   }
-  /** a tap on the reels hurries the win on them, but starts no spin */
+  /** a tap on the reels hurries the win on them, but starts no spin; one that the emerald has asked for still comes */
   private nudge(): void {
-    this.stage.win.together();
-    if (this.stage.wind.drumming) return;
+    const was = this.again, { win, wind } = this.stage;
+    win.together();
+    if (this.busy && !this.skip) this.wish(false);
+    if (wind.drumming) return;
     this.skip?.();
-    this.again = false;
+    this.again = was;
   }
   private next(): void {
     const { acts } = this, { wind } = this.stage, out = this.tries < 1 && (this.auto || this.again || this.left > 0);
@@ -360,7 +377,7 @@ export class Machine {
     if (this.busy) return;
     if (this.tries < 1 && !ready) return this.broke();
     this.busy = true;
-    this.ended = this.stands = false;
+    this.ended = this.stands = this.early = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
     // the reels start under the finger; what they will stand on comes while they run
     const asked = ready ?? this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised, { chance } = kept;
@@ -624,8 +641,8 @@ export class Machine {
     this.pace = B.win;
     // a tap while the beam runs: all is struck at once, and the whole sum comes with it
     stage.wind.watched = !!show.stars;
-    const hasty = !!show.stars && await this.tapped(said);
-    if (hasty) win.hurry();
+    const hasty = !!show.stars && (this.early || await this.tapped(said));
+    if (hasty && !(this.early && going)) win.hurry();
     // all of them are seen to be struck before a big win takes them away
     if (!show.stars || (hasty && big)) await acts.wait(hasty ? winLook.beat.big : said);
     if (show.sale) {
@@ -655,10 +672,10 @@ export class Machine {
         if (stage.big.hurry()) this.again = true;
       };
       await sum;
-      this.skip = null;
       this.cheer(1);
       stage.desk.wake();
       await stage.big.away();
+      this.skip = null;
       win.recall();
       this.pay(show.stars, R.arch.counter);
       if (!this.again) await this.hold(F.bigHold);
@@ -771,12 +788,12 @@ export class Machine {
     this.skip = null;
     return was;
   }
-  /** the win stands for `s` seconds, or until the emerald asks for the next spin */
+  /** the win stands for `s` seconds, or until the emerald asks for the next spin; has it done so already, the sum is only seen */
   private async hold(s: number): Promise<void> {
     this.stands = true;
     this.mark();
     await new Promise<void>((done) => {
-      const end = this.acts.call(s, done);
+      const end = this.acts.call(this.again ? Math.min(s, F.glance) : s, done);
       this.skip = () => {
         end.kill();
         this.again = true;

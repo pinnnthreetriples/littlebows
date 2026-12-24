@@ -164,14 +164,23 @@ export class Counter extends Container {
     // at once: whoever sets it shows the same sum in this very frame
     this.place();
   }
-  /** the sum that runs on the field: it is repeated here in duller gold until `set` says that it has come; where it stands on its way it shines */
-  follow(v: number): void {
+  /** the sum that runs on the field: it is repeated here in duller gold until `set` says that it has come; where it stands on its way it shines. `now`: it is struck: its
+   *  drums stand on it in this very frame, for the blow holds the picture */
+  follow(v: number, now = false): void {
     if (this.said) this.leave(v);
     this.wipe = OFF;
     this.still = 0;
     this.roll.set(v);
     this.fit(places(v));
     this.echo = this.dirty = true;
+    if (!now) return;
+    for (let i = 0; i < C.most; i++) {
+      const s = this.slots[i];
+      s.rot = this.spot(v, i);
+      s.v = 0;
+      s.open = s.goal;
+    }
+    this.place();
   }
   /** rolls to a sum; resolves when it stands */
   to(v: number, s: number, ease: (u: number) => number): Promise<void> {

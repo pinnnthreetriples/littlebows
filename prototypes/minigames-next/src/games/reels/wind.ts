@@ -142,6 +142,8 @@ export class Wind {
     this.zone.eventMode = "none";
     this.zone.on("pointerdown", (e) => {
       if (!this.on) return h.hurry();
+      // the last reel only rings: what it stands on is hurried
+      if (this.stops.all) h.hurry();
       const p = h.over.toLocal(e.global);
       this.tap(p.x, p.y);
     });
@@ -466,13 +468,13 @@ export class Wind {
     } else this.level = Math.round(this.lit * (1 - this.stopped / this.h.reels.length));
   }
   private over(): void {
-    this.on = this.watched = false;
+    this.on = false;
     this.drum.rest(this.clock);
     if (!this.quick && !this.later) this.untapped = this.taps ? 0 : this.untapped + 1;
     if (!this.h.rowGoes()) this.reset();
     else if (this.wound && !this.quick) this.level = Math.max(0, Math.floor(this.level) - 1);
     this.h.acts.call(this.quick ? 0 : W.end, () => {
-      this.gauge = false;
+      this.gauge = this.watched = false;
       this.done?.();
     });
   }

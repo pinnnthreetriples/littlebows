@@ -26,7 +26,7 @@ type Act = "none" | "in" | "one" | "two" | "three" | "out";
 export interface BigHost {
   sparks: Emitter; /** paper: it lies under the lights */ flakes: Emitter; tap: () => void;
   /** the sum runs: the counter says it too, dimly; it has flown into the counter */
-  follow: (v: number) => void; value: (v: number) => void;
+  follow: (v: number, now?: boolean) => void; value: (v: number) => void;
   /** the reels under it: all of them, their symbols, how near the eye is */
   field: Container; cells: () => readonly Cell[]; camera: (k: number, x: number, y: number) => void;
   /** the theatre round it: a blow it feels, its lamps blaze, its lamps themselves, the light on the arch and on the console */
@@ -236,9 +236,9 @@ export class Big extends Container {
     this.setChildIndex(this.coins.front, this.getChildIndex(this.heart) + 2); // not-look: over the hat's near lip
     this.crown.body.visible = this.drapes.body.visible = this.tail.visible = false;
   }
-  /** A tap: the last title at once, the sum with it; when the whole sum stands already, on. Says whether it stood. */
+  /** A tap: the last title at once, the sum with it; when the whole sum stands already, on. Says whether it stood, or is on its way out. */
   hurry(): boolean {
-    if (this.act === "none" || this.act === "out") return false;
+    if (this.act === "none" || this.act === "out") return this.act === "out";
     if (this.landed) {
       this.leave();
       return true;
@@ -323,7 +323,7 @@ export class Big extends Container {
     this.stood = this.gush = 0;
     this.count.set(this.total);
     sum.write(this.total);
-    this.h.follow(this.total);
+    this.h.follow(this.total, true);
     sum.land();
     coins.jump(B.coins.cannon[i]);
     if (!alone) return;
