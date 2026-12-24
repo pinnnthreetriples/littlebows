@@ -26,7 +26,8 @@ const ALL = reelsLook.cols.length;
 const HARD = 5, TOP = 9; // not-look: three strengths for eleven taps
 const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
 /** the two lamps of pair `n`: the console's from its stone to its ends, then the arch's from its ends to its stone */
-const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
+const RUNGS = SIDE + ARCH / 2;
+const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: RUNGS }, (_, n) =>
   n < SIDE ? [ARCH + SIDE - 1 - n, ARCH + SIDE + n] : [n - SIDE, ARCH - 1 - (n - SIDE)]);
 
 const coverTex = (r: number): Texture => bake(`rl:cover:${r}`, 2 * r, 2 * r, (c) => {
@@ -116,7 +117,7 @@ export class Wind {
   private litT = 0;
   private clock = 0;
   private done: (() => void) | null = null;
-  private readonly lamp = new Float32Array(W.full);
+  private readonly lamp = new Float32Array(RUNGS);
   private readonly covers: Sprite[];
   private readonly glow: Sprite;
   private readonly streaks: Sprite[];
@@ -127,9 +128,10 @@ export class Wind {
   constructor(private readonly h: WindHost) {
     // a lamp that is painted lit has a dark glass over it: it says that it is out
     this.covers = h.bulbs.map((b, i) => {
-      const c = i >= ARCH ? spr("rl_lamp_off", b.x, b.y) : middle(W.cover.archR ? coverTex(W.cover.archR) : Texture.EMPTY, b.x, b.y);
+      const c = middle(i < ARCH && W.cover.archR ? coverTex(W.cover.archR) : Texture.EMPTY, b.x, b.y);
       c.alpha = 0;
-      (i < ARCH ? h.arch : h.desk).addChild(c);
+      // the console's own lamps are dark by themselves when their light is out
+      if (i < ARCH) h.arch.addChild(c);
       return c;
     });
     this.glow = spr("rl_glow", DESK.flash.x, DESK.flash.y, W.emerald.k);
@@ -332,7 +334,7 @@ export class Wind {
     this.level = Math.min(W.full, this.level + W.perLamp);
     const now = Math.floor(this.level);
     if (now === was || this.wound) return true;
-    const stage = (W.stages as readonly number[]).indexOf(now), pair = PAIRS[now - 1];
+    const stage = (W.stages as readonly number[]).indexOf(now), pair = PAIRS[Math.max(0, Math.ceil((now * RUNGS) / W.full) - 1)];
     if (stage >= 0 && this.seen <= stage) {
       this.stage(stage);
       this.fx.lamps(pair[0], pair[1]);
@@ -459,17 +461,18 @@ export class Wind {
     ring.rotation += this.spin * h;
   }
   private light(dt: number): void {
-    const lit = Math.floor(this.level), glow = this.gauge ? (this.level / W.full) * W.glow : 0, dark = this.dark, B = this.h.bulbs;
+    this.h.desk.moves.wound = Math.floor(this.level);
+    const lit = Math.floor((Math.floor(this.level) * RUNGS) / W.full), glow = this.gauge ? (this.level / W.full) * W.glow : 0, dark = this.dark, B = this.h.bulbs;
     this.glow.alpha += (glow - this.glow.alpha) * Math.min(1, dt * W.glowRate);
     // so near the top the next lamp calls for the tap that lights it
     this.litT += dt;
-    const lure = this.on && !this.full && !this.locked && !this.wound && lit >= LURE.from && lit < W.full ? LURE.a * (0.5 + 0.5 * Math.sin(this.litT * LURE.w)) : 0; // not-look: from nothing to all of it
+    const lure = this.on && !this.full && !this.locked && !this.wound && this.level >= LURE.from && this.level < W.full ? LURE.a * (0.5 + 0.5 * Math.sin(this.litT * LURE.w)) : 0; // not-look: from nothing to all of it
     this.flash = Math.max(0, this.flash - dt);
     const blaze = Math.min(1, this.flash / W.flash.outS);
     // what is out is not drawn
     this.glow.visible = this.glow.alpha > 0.004; // not-look: nobody sees it
     for (let i = 0; i < this.streaks.length; i++) this.streaks[i].visible = this.streaks[i].alpha > 0;
-    for (let n = 0; n < W.full; n++) {
+    for (let n = 0; n < RUNGS; n++) {
       const to = n < lit ? (this.dimmed ? W.dim : 1) : 0;
       const on = (this.lamp[n] += (to - this.lamp[n]) * Math.min(1, dt * (to ? W.onRate : W.offRate)));
       const run = this.wave ? Math.max(0, 1 - Math.abs((1 - this.wave) * W.wave.span - n) / 2) * W.wave.k : 0;

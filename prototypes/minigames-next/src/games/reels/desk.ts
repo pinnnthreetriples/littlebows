@@ -49,10 +49,17 @@ const lid = (): Texture => {
   });
 };
 
+/** the light of each lamp on the arch, from left to right */
+const garland = (): Sprite[] => [1, -1].flatMap((side) => (side > 0 ? D.bulbs : [...D.bulbs].reverse()).map(([x, y]) => {
+  const b = spr("rl_glow", D.gem.x + side * (x - D.gem.x), y + D.baseY, D.bulb);
+  b.tint = D.bulbTint;
+  return b;
+}));
+
 export class Desk extends Container {
   /** the console's lights, in its own units: the scene lays them over everything */
   readonly lights = new Container({ label: "deskLights" });
-  readonly bulbs: Sprite[] = [];
+  readonly bulbs: readonly Sprite[] = garland();
   /** the plate of each number: what stands on it is in the console's units */
   private readonly plates = { stars: this.plate("stars"), bet: this.plate("bet"), tickets: this.plate("tickets") } satisfies Record<NumName, Container>;
   private readonly digits = { stars: this.drums("stars"), bet: this.drums("bet"), tickets: this.drums("tickets") } satisfies Record<NumName, Digits>;
@@ -66,12 +73,12 @@ export class Desk extends Container {
   /** the shade over the edges of each drum while it turns */
   private readonly shades = { stars: this.lids("stars"), bet: this.lids("bet"), tickets: this.lids("tickets") } satisfies Record<NumName, Sprite[]>;
   readonly ruby = new Ruby();
-  private readonly rig = new DeskRig();
+  private readonly rig = new DeskRig(this.bulbs);
   /** what all that moves on the console answers to */
   readonly moves = this.rig.moves;
   readonly gem: Container = this.ruby.gem;
   readonly arrow: Sprite = this.ruby.arrow;
-  readonly ring: Sprite;
+  readonly ring: Container = this.rig.ring;
   readonly flash: Sprite;
   private readonly knobs: Knobs;
   readonly icons: Record<"star" | "ticket", Sprite>;
@@ -85,7 +92,6 @@ export class Desk extends Container {
     base.anchor.set(0);
     base.y = D.baseY;
     this.icons = { star: middle(star(), S.x, S.y, S.k), ticket: spr("rl_ticket", T.x, T.y, T.k) };
-    this.ring = spr("rl_ring", D.gem.x, D.gem.y);
     for (const k of NUMS) plates[k].addChild(this.digits[k], ...this.shades[k]);
     plates.stars.addChild(this.icons.star);
     plates.tickets.addChild(this.icons.ticket);
@@ -107,18 +113,9 @@ export class Desk extends Container {
       s.visible = false;
     }
     this.addChild(
-      base, rig.works, rig.arch, rig.crown, middle(bed(D.bed.r, D.bed.rim, D.bed.line, D.bed.color), D.gem.x, D.gem.y), ...NUMS.map((k) => plates[k]),
-      ruby.gem, this.ring, spr("rl_bezel", D.gem.x, D.gem.y), ruby.pips, ruby.arrow, spr("rl_plate", D.plate.x, D.plate.y),
+      base, rig.works, rig.arch, ...NUMS.map((k) => plates[k]), rig.crown, middle(bed(D.bed.r, D.bed.rim, D.bed.line, D.bed.color), D.gem.x, D.gem.y), ruby.gem, rig.ring, ruby.arrow,
     );
     this.lights.addChild(this.flash, rig.lights, ruby.fire, ...NUMS.map((k) => this.shines[k]), this.knobs.lights);
-    for (const side of [1, -1]) {
-      const row = side > 0 ? D.bulbs : [...D.bulbs].reverse();
-      for (const [x, y] of row) {
-        const b = spr("rl_glow", D.gem.x + side * (x - D.gem.x), y + D.baseY, D.bulb);
-        b.tint = D.bulbTint;
-        this.bulbs.push(b);
-      }
-    }
     this.lights.addChild(...this.bulbs);
     const hit = new Container({ label: "spin" });
     hit.eventMode = "static";
@@ -375,9 +372,9 @@ export class Desk extends Container {
     const S = spinLook.sigh;
     this.acts.fromTo(this.flash, { alpha: 0 }, { alpha: S.gem, duration: S.gemS, delay: after, ease: ease.wave, yoyo: true, repeat: 1, overwrite: true });
   }
-  /** the small stones round the ruby: one a spin of the row, they go out one by one */
+  /** the lamps round the ruby: they go out one by one as the spins of a row do */
   row(total: number, lit: number): void {
-    this.ruby.row(total, lit);
+    this.moves.row(total, lit);
   }
   /** a stage or a video stands over the reels: the console waits in the half-dark */
   sleep(on: boolean): void {

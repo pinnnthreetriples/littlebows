@@ -20,8 +20,8 @@ STONE, BEZEL, ROOT, TEETH = 230, (226, 266), 281, 307
 # the ground: calm, deep at its foot
 GROUND = [(0, "#0b0430"), (0.22, "#170b50"), (0.42, "#201268"), (0.62, "#3a2296"), (0.8, "#5838c4"), (0.92, "#9a84f8"), (1, "#e6dfff")]
 # the plates, units: the stars' and the tickets' (from the left), the row of spins, «fast» and «auto»; how high each row is, its middle
-PLATE, ROW, KEY = (40, 664), (40, 730), ((1270, 1605), (1625, 1960))
-HIGH_T, HIGH_B, MID_T, MID_B = 220, 210, 380, 638
+PLATE, ROW, KEY = (44, 606), (44, 665), ((1334, 1624), (1666, 1956))
+HIGH_T, HIGH_B, MID_T, MID_B = 195, 195, 404, 641
 DEEP, RAIL = 33, 61  # the middle of the lamps' channel under the console's edge, its lower rail
 ENAMEL = [(0, "#070322"), (0.18, "#160852"), (0.4, "#2f168e"), (0.6, "#4a28bd"), (0.78, "#7350e6"), (0.92, "#ab97ff"), (1, "#e9e3ff")]
 AMETHYST = [(0, "#0a0328"), (0.2, "#260d72"), (0.42, "#4a22b4"), (0.62, "#6f42e0"), (0.8, "#a585ff"), (0.93, "#dccfff"), (1, "#ffffff")]

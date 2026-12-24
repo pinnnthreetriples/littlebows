@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { Moment } from "../../src/design/parts/reelsDeskMoves";
 import { DeskMoves } from "../../src/games/reels/deskMoves";
 
-const FRAME = 1 / 60, PETALS = 32, REELS = [250, 750, 1250, 1750];
-const made = (): DeskMoves => new DeskMoves({ x: 1000, reels: REELS, petals: PETALS, curls: [[742, -1], [1258, -1]], tassels: [28, 640, 1360, 1972], gems: [58, 500, 1500, 1942] });
+const FRAME = 1 / 60, PETALS = 32, LAMPS = 12, REELS = [250, 750, 1250, 1750];
+const made = (): DeskMoves => new DeskMoves({ x: 1000, reels: REELS, petals: PETALS, curls: [742, 1258], tassels: [28, 640, 1360, 1972], scallops: [60, 500, 950, 1050, 1500, 1940], coins: [100, 500, 900, 1100, 1500, 1900], gems: [58, 500, 1500, 1942], lamps: LAMPS });
 /** `s` seconds of one moment */
 function live(m: DeskMoves, now: Moment, s: number, pace = 1, hits = 0, gone = 0): void {
   m.now = now;
   for (let t = 0; t < s; t += FRAME) m.step(FRAME, pace, hits, gone);
 }
-const finite = (m: DeskMoves): boolean => [m.trains.x, m.petals.x, m.rope.x, m.curls.x, m.tassels.x, m.cords.x, m.gems, m.rings].every((a) => a.every(Number.isFinite));
+const finite = (m: DeskMoves): boolean => [m.trains.x, m.petals.x, m.rope.x, m.curls.x, m.tassels.turn.x, m.tassels.cord.x, m.valance.turn.x, m.valance.cord.x, m.dial.x, m.coins.x, m.lamps, m.gems, m.rings].every((a) => a.every(Number.isFinite));
 
 describe("the console's moving parts", () => {
   it("ticks at rest, a tooth at a time, the trains by turns", () => {
@@ -40,8 +40,8 @@ describe("the console's moving parts", () => {
     let near = 0, far = 0;
     for (let i = 0; i < 12; i++) {
       m.step(FRAME, 0, 1, 0);
-      near = Math.max(near, Math.abs(m.cords.x[0]));
-      far = Math.max(far, Math.abs(m.cords.x[3]));
+      near = Math.max(near, Math.abs(m.tassels.cord.x[0]));
+      far = Math.max(far, Math.abs(m.tassels.cord.x[3]));
     }
     expect(near).toBeGreaterThan(3 * far);
   });
@@ -55,6 +55,40 @@ describe("the console's moving parts", () => {
     m.win(1);
     live(m, "win", 2, 0, 4);
     expect(m.petals.x.reduce((a, b) => a + b, 0) / PETALS).toBeGreaterThan(0.4);
+  });
+  it("puts the lamps round the ruby out in the wait and lights them one by one, then flashes them by turns in a win", () => {
+    const m = made(), lit = (): number => m.lamps.filter((v) => v > 0.8).length;
+    live(m, "wait", 1, 1, 3, 0);
+    expect(lit()).toBe(0);
+    live(m, "wait", 1, 1, 3, 0.5);
+    expect(lit()).toBe(LAMPS / 2);
+    m.win(1);
+    let most = 0, least = LAMPS;
+    for (let i = 0; i < 60; i++) {
+      live(m, "win", FRAME, 0, 4);
+      most = Math.max(most, lit());
+      least = Math.min(least, lit());
+    }
+    expect(most).toBe(LAMPS / 2);
+    expect(least).toBeLessThan(most);
+  });
+  it("lights a lamp round the ruby with each tap of the watch, and shows what is left of a row", () => {
+    const m = made(), lit = (): number => m.lamps.filter((v) => v > 0.8).length;
+    m.wound = 5;
+    live(m, "wind", 1);
+    expect(lit()).toBe(5);
+    m.row(10, 5);
+    live(m, "storm", 1);
+    for (let i = LAMPS / 2; i < LAMPS; i++) expect(m.lamps[i]).toBeLessThan(0.1);
+  });
+  it("turns the stars over whole, whenever they are struck", () => {
+    const m = made();
+    live(m, "run", 2);
+    m.struck(1);
+    m.tap(1);
+    live(m, "loss", 4, 0, 4);
+    for (const v of m.coins.x) expect(Math.abs(Math.cos(v) - 1)).toBeLessThan(0.01);
+    expect(Math.max(...m.coins.x)).toBeGreaterThan(6);
   });
   it("hangs its head for a while after a loss and no longer", () => {
     const m = made();
@@ -84,6 +118,6 @@ describe("the console's moving parts", () => {
     expect(finite(m)).toBe(true);
     expect(Math.max(...m.petals.x.map(Math.abs))).toBeLessThan(8);
     live(m, "rest", 4, 0, 4);
-    expect(Math.max(...m.cords.x.map(Math.abs), ...m.tassels.x.map(Math.abs))).toBeLessThan(0.2);
+    expect(Math.max(...m.tassels.cord.x.map(Math.abs), ...m.tassels.turn.x.map(Math.abs))).toBeLessThan(0.2);
   });
 });

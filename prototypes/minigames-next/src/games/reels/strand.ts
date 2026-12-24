@@ -44,8 +44,8 @@ export class Strand extends Mesh<MeshGeometry> {
   private readonly uv: Float32Array;
   private readonly most: number;
   private was = NaN;
-  /** `h`: how thick it lies, `over`: how far over the curve its middle is; `mid`: the x both sides mirror at */
-  constructor(art: ArtName, private readonly curve: Curve, private readonly h: number, private readonly over: number, private readonly mid: number) {
+  /** `h`: how thick it lies; `mid`: the x both sides mirror at */
+  constructor(art: ArtName, private readonly curve: Curve, private readonly h: number, private readonly mid: number) {
     const texture = part(art), tile = (h * texture.orig.width) / texture.orig.height, most = Math.ceil(curve.long / tile) + 1, all = 2 * most, idx = new Uint32Array(all * SIDES.length);
     for (let i = 0; i < idx.length; i++) idx[i] = Math.floor(i / SIDES.length) * 4 + SIDES[i % SIDES.length];
     const geometry = new MeshGeometry({ positions: new Float32Array(all * CORNERS), uvs: new Float32Array(all * CORNERS), indices: idx });
@@ -63,10 +63,10 @@ export class Strand extends Mesh<MeshGeometry> {
   run(s: number, bow: ((u: number) => number) | null = null): void {
     if (s === this.was && !bow) return;
     this.was = bow ? NaN : s;
-    const { curve, pitch: tile, most, pos, uv, h, over, mid } = this, from = mod(s, tile) - tile, half = most * CORNERS;
+    const { curve, pitch: tile, most, pos, uv, h, mid } = this, from = mod(s, tile) - tile, half = most * CORNERS;
     for (let i = 0; i < most; i++) {
       const a = from + i * tile, d0 = Math.max(0, Math.min(curve.long, a)), d1 = Math.max(0, Math.min(curve.long, a + tile)), o = i * CORNERS, u0 = (d0 - a) / tile, u1 = (d1 - a) / tile;
-      const b0 = over + (bow ? bow(d0 / curve.long) : 0), b1 = over + (bow ? bow(d1 / curve.long) : 0);
+      const b0 = bow ? bow(d0 / curve.long) : 0, b1 = bow ? bow(d1 / curve.long) : 0;
       curve.point(d0, b0 + h / 2, pos, o);
       curve.point(d1, b1 + h / 2, pos, o + 2);
       curve.point(d1, b1 - h / 2, pos, o + 4);

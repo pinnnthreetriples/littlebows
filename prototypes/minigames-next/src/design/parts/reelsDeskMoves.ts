@@ -1,4 +1,4 @@
-// How the parts of the console move with what the reels do (games/reels/deskMoves.ts, deskRig.ts): clockwork, petals round the ruby, rope and beads along the arch, scrolls, tassels, small rubies, stars.
+// How the parts of the console move with what the reels do (games/reels/deskMoves.ts, deskRig.ts): clockwork, the great dial, petals and lamps round the ruby, rope and beads along the arch, scallops, scrolls, tassels, stars, small rubies.
 // Every kind of part has its own answer to each moment. Times in s, turns in rad, `teeth` of a wheel, lengths in units of the console's drawing (2000 wide).
 
 /** what goes on: nobody spins; the reels run; the last one is waited for; a win stands; nothing has come; the watch is being wound; the watch has burst; no tickets */
@@ -24,7 +24,7 @@ export const movesLook = {
     spring: { stiff: 300, damp: 15 }, /** pressed shut under the finger; let go they burst open one after another */ held: -0.85, burst: 9, lag: 0.012,
     /** a blow, a beat, a tap: how hard they are thrown open, a s; a blow reaches only so much of the ring */ blow: 6.5, beat: 4, tap: [4, 8], reach: 1.1,
     /** after a loss those at the top fold, those at the foot hang */ droop: 0.5,
-    /** how long a petal is when shut and when wide open, how far it moves out, how dark it is shut */ long: [0.62, 1.16], out: [-14, 9], shut: 0x9c7a86,
+    /** how long a petal is when shut, as it is painted, when wide open; how far it moves out; how dark it is shut */ long: [0.62, 1, 1.17], out: [-10, 0, 12], shut: 0x9c7a86,
   },
   /** The rope along the arch and the beads under it: how fast they run to the ruby, units a s (below 0: away from it); a tap pulls them on; `taut`: the rope trembles like a string in the wait, units */
   rope: {
@@ -40,6 +40,23 @@ export const movesLook = {
     lean: { rest: 0, run: 0.5, wait: 0, win: 0.05, loss: 0, wind: 0.16, storm: 0.85, none: 0 } satisfies By<number>, gust: { rest: 0.045, run: 0.16, wait: 0.012, win: 0.2, loss: 0.03, wind: 0.09, storm: 0.3, none: 0.03 } satisfies By<number>,
     hz: { rest: 0.35, run: 5, wait: 9, win: 2.6, loss: 0.3, wind: 3, storm: 7, none: 0.25 } satisfies By<number>, spring: { stiff: 62, damp: 2.6 }, blow: 5.5, tap: [1.4, 3.4], near: 420, most: 1.15,
     cord: { stiff: 340, damp: 11, blow: 3.2, tap: [1, 2.4], win: 3.6, most: 0.35 },
+  },
+  /** the scallops and the rosettes under the arch: light cloth, it ripples */
+  valance: {
+    lean: { rest: 0, run: 0.16, wait: 0, win: 0, loss: 0, wind: 0.06, storm: 0.34, none: 0 } satisfies By<number>, gust: { rest: 0.035, run: 0.13, wait: 0.006, win: 0.2, loss: 0.015, wind: 0.08, storm: 0.24, none: 0.02 } satisfies By<number>,
+    hz: { rest: 0.4, run: 3.4, wait: 1, win: 2.2, loss: 0.25, wind: 2.4, storm: 5, none: 0.25 } satisfies By<number>, spring: { stiff: 150, damp: 7 }, blow: 5, tap: [1, 2.6], near: 300, most: 0.6,
+    cord: { stiff: 420, damp: 13, blow: 3, tap: [0.8, 2], win: 3, most: 0.3 }, /** how far one is behind the one before it, of a round */ apart: 0.11,
+  },
+  /** the great dial behind it all: it may only rock, rad: where it leans, how it ticks, what throws it */
+  dial: { at: { rest: 0, run: 0.09, wait: 0, win: 0, loss: -0.07, wind: 0.03, storm: 0.12, none: 0 } satisfies By<number>, tick: 0.016, spring: { stiff: 90, damp: 6 }, blow: 0.55, tap: 0.4, win: 1.1, most: 0.14 },
+  /** The stars of the enamel and the great end stones flip over like coins: `every`: one of them at rest, s; in a spin one after another towards the ruby, so many a s; a blow flips the near ones, a win and a tap all of them in a wave */
+  flips: { every: { rest: 1.7, run: 0.11, wait: Infinity, win: 0.3, loss: Infinity, wind: 0.26, storm: 0.05, none: 4 } satisfies By<number>, spring: { stiff: 55, damp: 9 }, near: 260 },
+  /** The twelve lamps round the ruby. At rest one light goes round, in a spin two chase each other; in the wait they are out and light up one by one; a win: the even and the odd ones by turns; after a loss they die down;
+   *  the watch lights one a tap. `rate`: how soon a lamp follows, a s */
+  lamps: {
+    low: { rest: 0.5, run: 0.22, wait: 0.03, win: 0.25, loss: 0.05, wind: 0.08, storm: 0.3, none: 0.12 } satisfies By<number>, hz: { rest: 0.22, run: 1.5, wait: 0, win: 2.6, loss: 0, wind: 0, storm: 5, none: 0 } satisfies By<number>,
+    /** after a loss the lamps of the arch die down too: how far, how soon, how soon they come back */ arch: { low: 0.1, rate: 3.2, back: 2.4 },
+    many: { rest: 1, run: 2, wait: 1, win: 1, loss: 1, wind: 1, storm: 3, none: 1 } satisfies By<number>, tail: 3, rate: 16, die: 2.4, /** a spin of the row that is over */ gone: 0.06,
   },
   /** The small rubies and the stars of the enamel: how bright they are and how far that goes up and down, how fast; `apart`: how far each is behind the one before it, of a round. A blow lights the ones of its reel */
   gems: {

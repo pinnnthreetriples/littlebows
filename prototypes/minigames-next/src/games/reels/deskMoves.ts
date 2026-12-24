@@ -1,5 +1,5 @@
 // How the parts of the console move (the numbers: design/parts/reelsDeskMoves.ts; the pictures that follow them: deskRig.ts): only numbers, no pictures, so that it can be tried without a screen.
-// What goes on is one `Moment`; the clockwork, the petals, the rope, the scrolls, the tassels and the small stones each answer it in their own way, and each answers a blow, a beat, a tap, a win on its own.
+// What goes on is one `Moment`; the clockwork, the dial, the petals, the lamps, the rope, the scrolls, the cloth, the tassels, the stars and the small stones each answer it in their own way, and each answers a blow, a beat, a tap, a win on its own.
 import { movesLook, type Moment } from "../../design/parts/reelsDeskMoves";
 import { reelsLook } from "../../design/parts/reels";
 import { approach, clamp01, lerp, mod, TAU } from "../../fx/curves";
@@ -44,8 +44,54 @@ export class Springs {
   }
 }
 
+interface HangLook {
+  readonly lean: Readonly<Record<Moment, number>>; readonly gust: Readonly<Record<Moment, number>>; readonly hz: Readonly<Record<Moment, number>>; readonly spring: { readonly stiff: number; readonly damp: number };
+  readonly blow: number; readonly tap: Pair; readonly near: number; readonly most: number; readonly apart?: number; readonly cord: { readonly stiff: number; readonly damp: number; readonly blow: number; readonly tap: Pair; readonly win: number; readonly most: number };
+}
+/** What hangs and swings: tassels, scallops. The wind of the reels leans it away from the ruby and flutters it, a blow throws it and draws it out. */
+export class Hanging {
+  readonly turn: Springs;
+  readonly cord: Springs;
+  private round = 0;
+  constructor(private readonly look: HangLook, private readonly xs: readonly number[], private readonly mid: number) {
+    this.turn = new Springs(xs.length, look.spring);
+    this.cord = new Springs(xs.length, look.cord);
+  }
+  /** thrown away from the ruby by `turn`, drawn out by `cord`; it comes to each as a wave from the ruby */
+  throw(turn: number, cord: number): void {
+    const { xs, mid } = this;
+    for (let i = 0; i < xs.length; i++) {
+      const after = Math.abs(xs[i] - mid) / M.wave.v;
+      if (turn) this.turn.throw(i, xs[i] < mid ? turn : -turn, after);
+      if (cord) this.cord.throw(i, cord, after);
+    }
+  }
+  /** a blow at `x`: what is near it feels it, and is thrown aside */
+  blow(x: number, k: number): void {
+    const { xs, look } = this;
+    for (let i = 0; i < xs.length; i++) {
+      const near = k / (1 + ((xs[i] - x) / look.near) ** 2);
+      this.turn.throw(i, (xs[i] < x ? 1 : -1) * look.blow * near);
+      this.cord.throw(i, look.cord.blow * near);
+    }
+  }
+  step(dt: number, now: Moment, pace: number): void {
+    const { xs, mid, look: S, turn } = this, blown = S.lean[now] * (now === "run" ? pace : 1), t = (this.round = (this.round + S.hz[now] * dt) % 100), apart = (S.apart ?? 0.3) * TAU; // not-look: a whole number of rounds; no two tassels alike
+    for (let i = 0; i < xs.length; i++) turn.to[i] = (xs[i] < mid ? 1 : -1) * blown + S.gust[now] * Math.sin(TAU * t + i * apart) * (0.75 + 0.25 * Math.sin(TAU * t * 0.3 + i * 2.4)); // not-look: gusts of their own
+    turn.step(dt);
+    this.cord.step(dt);
+  }
+  /** its turn, how much longer it is than it hangs; never more than looks right */
+  angle(i: number): number {
+    return Math.max(-this.look.most, Math.min(this.look.most, this.turn.x[i]));
+  }
+  long(i: number): number {
+    return 1 + Math.max(-this.look.cord.most, Math.min(this.look.cord.most, this.cord.x[i]));
+  }
+}
+
 /** Where the parts stand, units of the console's drawing: what is near a reel that strikes answers it, a wave from the ruby comes to each in its own time. */
-export interface Places { /** the ruby's middle */ readonly x: number; /** of each reel */ readonly reels: readonly number[]; readonly petals: number; /** of each scroll: its x, the side it winds to */ readonly curls: readonly (readonly [number, 1 | -1])[]; readonly tassels: readonly number[]; readonly gems: readonly number[] }
+export interface Places { /** the ruby's middle */ readonly x: number; /** of each reel */ readonly reels: readonly number[]; readonly petals: number; /** of each scroll */ readonly curls: readonly number[]; readonly tassels: readonly number[]; readonly scallops: readonly number[]; /** what flips like a coin */ readonly coins: readonly number[]; readonly gems: readonly number[]; /** round the ruby */ readonly lamps: number }
 
 export class DeskMoves {
   now: Moment = "rest";
@@ -58,9 +104,22 @@ export class DeskMoves {
   readonly rope = new Springs(1, M.rope.spring);
   hum = 0;
   readonly curls: Springs;
-  /** the tassels: their turn, how far their cords are drawn out */
-  readonly tassels: Springs;
-  readonly cords: Springs;
+  readonly tassels: Hanging;
+  readonly valance: Hanging;
+  /** how far the great dial has rocked */
+  readonly dial = new Springs(1, M.dial.spring);
+  /** how far each star and end stone has flipped over, rad */
+  readonly coins: Springs;
+  private readonly flipIn: Float32Array;
+  private flipT = 0;
+  private flip = 0;
+  /** how brightly each lamp round the ruby burns, 0..1 */
+  readonly lamps: Float32Array;
+  /** how much of its light the arch has left after a loss, 0..1 */
+  dim = 1;
+  /** how much of a row of spins is still to come: so many of the lamps stay alight; how far the watch is wound, lamps */
+  private rowLeft = 1;
+  wound = 0;
   /** how brightly each stone burns, 0..1 */
   readonly gems: Float32Array;
   private readonly lit: Float32Array;
@@ -74,7 +133,7 @@ export class DeskMoves {
   private ticked = 0;
   private odd = 0;
   /** what goes round and round never jumps as its pace changes */
-  private readonly turned = { petals: 0, curls: 0, tassels: 0, gems: 0 };
+  private readonly turned = { petals: 0, curls: 0, gems: 0, lamps: 0 };
   private lossT = Infinity;
   private waves = 0;
   private waveIn = 0;
@@ -83,8 +142,11 @@ export class DeskMoves {
   constructor(private readonly at: Places) {
     this.petals = new Springs(at.petals, M.petals.spring);
     this.curls = new Springs(at.curls.length, M.curls.spring);
-    this.tassels = new Springs(at.tassels.length, M.swing.spring);
-    this.cords = new Springs(at.tassels.length, M.swing.cord);
+    this.tassels = new Hanging(M.swing, at.tassels, at.x);
+    this.valance = new Hanging(M.valance, at.scallops, at.x);
+    this.coins = new Springs(at.coins.length, M.flips.spring);
+    this.flipIn = new Float32Array(at.coins.length).fill(Infinity);
+    this.lamps = new Float32Array(at.lamps);
     this.gems = new Float32Array(at.gems.length);
     this.lit = new Float32Array(at.gems.length);
     this.litIn = new Float32Array(at.gems.length).fill(Infinity);
@@ -101,17 +163,18 @@ export class DeskMoves {
   }
   /** the reels start: the petals burst open one after another from the foot up, the scrolls let go, the tassels jump */
   go(): void {
-    const { petals, curls, tassels, cords } = this, n = petals.n;
+    const { petals, curls } = this, n = petals.n;
     this.held = false;
     this.lossT = Infinity;
     this.waves = 0;
     for (let i = 0; i < n; i++) petals.throw(i, M.petals.burst, Math.min(i, n - i) * M.petals.lag);
     for (let i = 0; i < curls.n; i++) curls.throw(i, -M.curls.press);
-    for (let i = 0; i < tassels.n; i++) cords.throw(i, M.swing.cord.blow, this.far(this.at.tassels[i]));
+    this.tassels.throw(0, M.swing.cord.blow);
+    this.valance.throw(M.valance.tap[1], M.valance.cord.blow);
   }
   /** The reel `i` has struck: its train jams, the petals on its side, the scrolls, tassels and stones near it feel the blow; `k`: how hard. */
   struck(i: number, k = 1): void {
-    const { trains, petals, curls, tassels, cords, at } = this, x = at.reels[i], n = petals.n, a = Math.atan2(-1, (x - at.x) / M.swing.near);
+    const { trains, petals, curls, at } = this, x = at.reels[i], n = petals.n, a = Math.atan2(-1, (x - at.x) / M.swing.near);
     this.speed[i] = 0;
     // it stops on a whole tooth, a little farther than it can go
     trains.to[i] = Math.ceil(trains.x[i]);
@@ -120,12 +183,11 @@ export class DeskMoves {
       const off = Math.abs(mod((p / n) * TAU - TAU / 4 - a + Math.PI, TAU) - Math.PI);
       if (off < M.petals.reach) petals.throw(p, M.petals.blow * k * (1 - off / M.petals.reach));
     }
-    for (let c = 0; c < curls.n; c++) curls.throw(c, M.curls.blow * k * this.near(at.curls[c][0], x));
-    for (let t = 0; t < tassels.n; t++) {
-      const near = this.near(at.tassels[t], x), side = at.tassels[t] < x ? -1 : 1;
-      tassels.throw(t, side * M.swing.blow * k * near);
-      cords.throw(t, M.swing.cord.blow * k * near);
-    }
+    for (let c = 0; c < curls.n; c++) curls.throw(c, M.curls.blow * k * this.near(at.curls[c], x));
+    this.tassels.blow(x, k);
+    this.valance.blow(x, k);
+    this.dial.throw(0, (x < at.x ? 1 : -1) * M.dial.blow * k);
+    for (let c = 0; c < at.coins.length; c++) if (Math.abs(at.coins[c] - x) < M.flips.near) this.turnOver(c, 0);
     this.rope.throw(0, -M.rope.jam * M.rope.spring.damp * k * (i === REELS - 1 ? 1 : 0.4)); // not-look: the last blow stops it
     for (let g = 0; g < at.gems.length; g++) this.light(g, M.gems.blow * k * this.near(at.gems[g], x), 0);
   }
@@ -135,19 +197,20 @@ export class DeskMoves {
     this.trains.to[REELS - 1] += M.train.beat;
     for (let i = 0; i < petals.n; i++) petals.throw(i, i % 2 ? M.petals.beat : -M.petals.beat);
     for (let i = 0; i < curls.n; i++) curls.throw(i, M.curls.beat);
+    this.dial.throw(0, M.dial.tap);
     for (let g = 0; g < this.lit.length; g++) this.light(g, M.gems.beat, 0);
   }
   /** a tap winds the watch: it is `u` wound, 0..1; everything is thrown on by it, the clockwork by whole teeth */
   tap(u: number): void {
-    const { trains, petals, curls, tassels, cords } = this, n = petals.n;
+    const { trains, petals, curls, tassels, valance } = this, n = petals.n;
     for (let i = 0; i < REELS; i++) trains.to[i] += Math.round(by(M.train.tap, u));
     for (let i = 0; i < n; i++) petals.throw(i, by(M.petals.tap, u), Math.min(i, n - i) * M.petals.lag);
     this.rope.to[0] += by(M.rope.tap, u);
     for (let i = 0; i < curls.n; i++) curls.throw(i, -by(M.curls.tap, u));
-    for (let i = 0; i < tassels.n; i++) {
-      tassels.throw(i, (this.at.tassels[i] < this.at.x ? 1 : -1) * by(M.swing.tap, u));
-      cords.throw(i, by(M.swing.cord.tap, u), this.far(this.at.tassels[i]));
-    }
+    tassels.throw(by(M.swing.tap, u), by(M.swing.cord.tap, u));
+    valance.throw(by(M.valance.tap, u), by(M.valance.cord.tap, u));
+    this.dial.throw(0, M.dial.tap);
+    this.flipAll();
     for (let g = 0; g < this.lit.length; g++) this.light(g, lerp(0.5, 1, u), this.far(this.at.gems[g])); // not-look: half of it at the first tap
   }
   /** a button has been pressed: the trains behind it go on by so many teeth */
@@ -167,6 +230,10 @@ export class DeskMoves {
     for (let i = 0; i < REELS; i++) this.trains.to[i] += M.train.loss;
     this.rope.to[0] += M.rope.loss;
   }
+  /** the spins of a row: `left` of `total` are still to come */
+  row(total: number, left: number): void {
+    this.rowLeft = total > 1 ? left / total : 1;
+  }
   get sad(): boolean {
     return this.lossT < M.loss.s;
   }
@@ -181,20 +248,22 @@ export class DeskMoves {
     this.open(dt, gone);
     this.run(dt, pace, hits);
     this.wind(dt);
-    this.hang(dt, pace);
+    this.tassels.step(dt, this.now, pace);
+    this.valance.step(dt, this.now, pace);
+    this.over(dt, pace);
     this.burn(dt);
+    this.shine(dt, gone);
   }
   private wave(): void {
-    const { petals, tassels, cords, at } = this, k = lerp(0.6, 1, this.share), n = petals.n; // not-look: a small win: a softer one
+    const { petals, at } = this, k = lerp(0.6, 1, this.share), n = petals.n; // not-look: a small win: a softer one
     this.waves--;
     this.waveIn = M.wave.every;
     for (let i = 0; i < n; i++) petals.throw(i, M.wave.petals * k, Math.min(i, n - i) * M.petals.lag);
-    for (let i = 0; i < tassels.n; i++) {
-      const after = this.far(at.tassels[i]);
-      cords.throw(i, M.wave.cords * k, after);
-      tassels.throw(i, (at.tassels[i] < at.x ? 1 : -1) * M.swing.tap[1] * k, after);
-    }
-    for (let i = 0; i < this.curls.n; i++) this.curls.throw(i, -M.curls.tap[1] * k, this.far(at.curls[i][0]));
+    this.tassels.throw(M.swing.tap[1] * k, M.swing.cord.win * k);
+    this.valance.throw(M.valance.tap[1] * k, M.valance.cord.win * k);
+    this.dial.throw(0, M.dial.win * k * (this.waves % 2 ? 1 : -1));
+    this.flipAll();
+    for (let i = 0; i < this.curls.n; i++) this.curls.throw(i, -M.curls.tap[1] * k, this.far(at.curls[i]));
     for (let g = 0; g < this.lit.length; g++) this.light(g, M.wave.gems * k, this.far(at.gems[g]));
   }
   private drive(dt: number, pace: number, hits: number): void {
@@ -204,6 +273,7 @@ export class DeskMoves {
     if (ticks) {
       this.ticked = 0;
       this.odd ^= 1;
+      this.dial.to[0] = this.odd ? M.dial.tick : -M.dial.tick;
     }
     for (let i = 0; i < REELS; i++) {
       const runs = now === "win" || now === "storm" || i >= hits;
@@ -213,6 +283,8 @@ export class DeskMoves {
       if (ticks && i % 2 === this.odd) trains.to[i] = Math.round(trains.to[i]) + 1;
     }
     trains.step(dt);
+    if (tick <= 0) this.dial.to[0] = M.dial.at[now] * (now === "run" ? pace : 1);
+    this.dial.step(dt);
   }
   private open(dt: number, gone: number): void {
     const { petals, now, held } = this, P = M.petals, n = petals.n, t = (this.turned.petals = (this.turned.petals + P.hz[now] * dt) % 1);
@@ -250,14 +322,28 @@ export class DeskMoves {
     for (let i = 0; i < curls.n; i++) curls.to[i] = C.at[now] + C.breath * Math.sin(TAU * (t + i / curls.n));
     curls.step(dt);
   }
-  private hang(dt: number, pace: number): void {
-    const { tassels, cords, now, at } = this, S = M.swing, t = (this.turned.tassels = (this.turned.tassels + S.hz[now] * dt) % 100), blown = S.lean[now] * (now === "run" ? pace : 1); // not-look: a whole number of rounds
-    for (let i = 0; i < tassels.n; i++) {
-      const side = at.tassels[i] < at.x ? 1 : -1;
-      tassels.to[i] = side * blown + S.gust[now] * Math.sin(TAU * t + i * 1.9) * (0.7 + 0.3 * Math.sin(t * 2 + i * 2.4)); // not-look: no two alike
+  /** stars and end stones: one flips now and then, in a spin one after another from the ends to the ruby */
+  private over(dt: number, pace: number): void {
+    const { coins, flipIn, now } = this, n = coins.n, every = M.flips.every[now] / (now === "run" ? Math.max(0.35, pace) : 1); // not-look: as the trains
+    this.flipT += dt;
+    if (this.flipT > every) {
+      this.flipT = 0;
+      this.flip = (this.flip + (now === "rest" || now === "none" ? 5 : 1)) % n; // not-look: at rest not one beside the last
+      this.turnOver(this.flip, 0);
     }
-    tassels.step(dt);
-    cords.step(dt);
+    for (let i = 0; i < n; i++)
+      if (flipIn[i] < Infinity && (flipIn[i] -= dt) <= 0) {
+        flipIn[i] = Infinity;
+        coins.to[i] += TAU;
+      }
+    coins.step(dt);
+  }
+  private turnOver(i: number, after: number): void {
+    // one that is still turning finishes first
+    if (this.coins.to[i] - this.coins.x[i] < Math.PI) this.flipIn[i] = Math.min(this.flipIn[i], after);
+  }
+  private flipAll(): void {
+    for (let i = 0; i < this.coins.n; i++) this.turnOver(i, this.far(this.at.coins[i]));
   }
   private burn(dt: number): void {
     const { gems, lit, litIn, now } = this, G = M.gems, t = (this.turned.gems = (this.turned.gems + G.hz[now] * dt) % 1);
@@ -269,6 +355,25 @@ export class DeskMoves {
       lit[i] = approach(lit[i], 0, G.fade, dt);
       const w = Math.pow(0.5 + 0.5 * Math.sin(TAU * (t - i * G.apart)), G.sharp); // not-look: from nothing to all of it
       gems[i] = approach(gems[i], clamp01(G.base[now] + G.amp[now] * w), G.follow, dt);
+    }
+  }
+  private shine(dt: number, gone: number): void {
+    const A = M.lamps.arch, lost = this.now === "loss";
+    this.dim = approach(this.dim, lost ? A.low : 1, lost ? A.rate : A.back, dt);
+    const { lamps, now } = this, L = M.lamps, n = lamps.length, t = (this.turned.lamps = (this.turned.lamps + L.hz[now] * dt) % 1), many = L.many[now];
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      let to: number = L.low[now];
+      if (now === "win") to = i % 2 === (t < 0.5 ? 0 : 1) ? 1 : to; // not-look: by turns
+      else if (now === "wait") to = u < gone ? 1 : to;
+      else if (now === "wind") to = i < this.wound ? 1 : to;
+      else if (now !== "loss" && now !== "none") {
+        // a light with a tail behind it goes round
+        const behind = (mod(t - u, 1 / many) * n) / L.tail;
+        to = Math.max(to, 1 - behind);
+      }
+      if (u >= this.rowLeft && now !== "wait" && now !== "win") to = L.gone;
+      lamps[i] = approach(lamps[i], to, now === "loss" ? L.die : L.rate, dt);
     }
   }
   /** how brightly the stone `i` burns with what has struck it, 0..1 */

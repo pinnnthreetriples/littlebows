@@ -1,13 +1,13 @@
 // The ruby that starts the reels: the stone with the light that lives in it, its signs (the round arrow, the square of «stop» with the spins still to come, a ticket with a
-// plus), and the small stones of its bezel that count a row. What it shows is a function of what a press does now (`modes`); nothing is made after the constructor.
+// plus). What it shows is a function of what a press does now (`modes`); nothing is made after the constructor.
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { deskLook } from "../../design/parts/reelsDesk";
-import { approach, clamp01, mixTint, outCubic, TAU } from "../../fx/curves";
+import { approach, clamp01, mixTint, TAU } from "../../fx/curves";
 import { Digits, long } from "./digits";
 import { spr } from "./parts";
 
-const D = reelsLook.console, L = deskLook, F = L.fire, P = L.pips, TEN = 10, NEAR = 0.004; // not-look: ten digits; a share that is as good as reached
+const D = reelsLook.console, L = deskLook, F = L.fire, TEN = 10, NEAR = 0.004; // not-look: ten digits; a share that is as good as reached
 /** what the ruby does at a press, as it is seen on it (design/parts/reels.ts `modes`) */
 export type Mode = keyof typeof D.modes;
 
@@ -17,7 +17,6 @@ export class Ruby {
   readonly arrow: Sprite;
   /** what is added to it: over all the console, in the run of its lights */
   readonly fire = new Container({ label: "fire" });
-  readonly pips = new Container({ label: "pips" });
   private readonly stone = spr("rl_gem");
   private readonly hot = spr("rl_gem_hot");
   private readonly glints: Sprite[];
@@ -25,12 +24,6 @@ export class Ruby {
   private readonly frame = spr("rl_stop");
   private readonly full = spr("rl_stop_in");
   private readonly want = new Container({ label: "want" });
-  private readonly small: Sprite[];
-  /** of each small stone: whether it burns, how brightly, what is left of its going out */
-  private readonly on = new Uint8Array(P.n);
-  private readonly lit = new Float32Array(P.n);
-  private readonly gone = new Float32Array(P.n);
-  private chase = 1;
   now: Mode = "rest";
   held = false;
   /** how strongly it calls «press me», 0..1 (life.ts) */
@@ -60,12 +53,6 @@ export class Ruby {
     this.glints = F.glints.map((name) => spr(name));
     this.fire.addChild(this.hot, ...this.glints);
     for (const s of this.fire.children) s.blendMode = "add";
-    this.small = Array.from({ length: P.n }, (_, i) => {
-      const a = (i / P.n) * TAU - Math.PI / 2, s = spr("rl_pip", P.x + P.r * Math.cos(a), P.y + P.r * Math.sin(a));
-      s.visible = false;
-      return s;
-    });
-    this.pips.addChild(...this.small);
   }
   /** `n`: how many spins are still to come. True: the number in it is a new one */
   mode(m: Mode, n: number): boolean {
@@ -93,20 +80,9 @@ export class Ruby {
     }
     this.count.end();
   }
-  /** the reels start: it flares, a light runs round its bezel */
+  /** the reels start: it flares */
   go(): void {
     this.energy = 1;
-    this.chase = 0;
-  }
-  /** The spins of a row, evenly round the ruby; those that are over have gone out, from the top on. One spin alone needs none. */
-  row(total: number, left: number): void {
-    const { on, gone } = this;
-    for (let i = 0; i < P.n; i++) {
-      // the spin this small stone stands for, if it does
-      const spin = total > 1 && total <= P.n ? Math.round((i * total) / P.n) : -1, mine = spin >= 0 && spin < total && Math.round((spin * P.n) / total) === i, burns = mine && spin >= total - left;
-      if (on[i] && mine && !burns) gone[i] = 1;
-      on[i] = burns ? 1 : 0;
-    }
   }
   /** `dusk`: how dark the console is under what stands over the reels */
   step(dt: number, dusk: number): void {
@@ -134,7 +110,6 @@ export class Ruby {
     gem.y = G.y + (1 - gem.scale.y) * G.fall;
     arrow.y = D.arrow.y + (1 - arrow.scale.y / D.arrow.k) * G.fall;
     this.burn(dt, near, dusk);
-    this.count20(dt);
   }
   /** the fire in its heart, the flashes of its facets as the light goes round */
   private burn(dt: number, near: number, dusk: number): void {
@@ -156,19 +131,6 @@ export class Ruby {
       if (!s.visible) continue;
       s.alpha = a * u * (2 - u);
       s.rotation = (round % 4) * F.quarter; // not-look: four quarters
-    }
-  }
-  private count20(dt: number): void {
-    const { small, on, lit, gone } = this, C = P.chase, O = P.out;
-    this.chase = Math.min(1, this.chase + dt / C.s);
-    const run = this.chase < 1 ? outCubic(this.chase) * (P.n + C.wide) : -P.n;
-    for (let i = 0; i < P.n; i++) {
-      lit[i] = this.toward(lit[i], on[i], 1 - Math.exp(-dt * P.rate));
-      gone[i] = Math.max(0, gone[i] - dt / O.s);
-      const wave = C.a * Math.max(0, 1 - Math.abs(run - i) / C.wide), s = small[i];
-      s.alpha = Math.max(lit[i], wave, gone[i]);
-      s.visible = s.alpha > NEAR;
-      s.scale.set(1 + O.k * gone[i] * (1 - gone[i]) * 4); // not-look: the top of its arc is 1
     }
   }
   private toward(v: number, to: number, near: number): number {
