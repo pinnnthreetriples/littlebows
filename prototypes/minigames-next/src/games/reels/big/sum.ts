@@ -299,7 +299,8 @@ export class Sum {
       s.x = h.x = end - this.places.x[i];
       s.y = h.y = this.hop(i);
       const late = (this.count - 1 - i) * D.lockLag, own = this.stands < 0 ? -1 : (this.stands - late) / D.lockS, lock = own < 0 || own >= 1 ? 0 : 1 - own, over = this.flip < 0 ? 1 : lerp(D.flip.from, 1, outBack((this.flip - i * D.flip.lag) / D.flip.s, 2)); // not-look: it goes a little too far back
-      const round = this.turned < 0 ? 1 : Math.cos(TAU * smooth(0, 1, (this.turned - (this.count - 1 - i) * D.turn.lag) / D.turn.s));
+      // both its sides read the same: a «1» is never seen from behind
+      const round = this.turned < 0 ? 1 : Math.abs(Math.cos(TAU * smooth(0, 1, (this.turned - (this.count - 1 - i) * D.turn.lag) / D.turn.s)));
       s.scale.set(D.k * D.narrow * (1 + D.lock * lock * lock) * round, D.k * high * (1 + D.lock * lock * lock) * over);
       h.scale.copyFrom(s.scale);
       const sheen = run < 0 ? 0 : D.sheen.a * bell((run - (D.most - i) * D.sheen.lag) / D.sheen.s);

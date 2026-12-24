@@ -251,7 +251,8 @@ export class Desk extends Container {
     // its window is as wide as four digits: what it cannot give to the sides it gives upwards
     const high = name === "stars" ? Math.max(size, k * this.tall) : size, y = N.y - ((high - size) * reelsLook.digit.h) / 2, to = (N.left + N.right - head - sum * k) / 2 + (1 - u) * G.seal.aside, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
     if (lead !== to) this.dirty = true;
-    icon.x = lead + pic / 2;
+    // it steps aside for the number that swells, or the first digit would stand on it
+    icon.x = lead + pic / 2 - (sum / 2) * (size - k);
     this.shines[name].x = lead + head + (sum * k) / 2;
     if (name === "stars") {
       this.sealed = u;
