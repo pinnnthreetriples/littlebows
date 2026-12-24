@@ -1,18 +1,24 @@
-// The tab «НАСТРОЙКИ», three groups: the games (the wheel and «Сапёр» for the players, what the wheel's free tries really gave),
-// the tries (the price of one in cents, the reminder and its hour, the gifts for days in a row) and the hidden limits of the free
-// game. Every setting saves itself; a refusal of the server stands under its group.
+// The tab «НАСТРОЙКИ», four groups: all the chances at once (set.ts), the games (the wheel and «Сапёр» for the players, what the
+// wheel's free tries really gave), the tries (the price of one in cents, the reminder and its hour, the gifts for days in a row) and
+// the hidden limits of the free game. Every setting saves itself; a refusal of the server stands under its group.
+import { editorLook } from "../../design/parts/editor";
 import {
-  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, setsPrices, wording,
+  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SET_PATH, SETTINGS_PATH, setsPrices, wording,
   type EditorState, type GameInfo, type Settings,
 } from "../../services/admin";
-import { notice } from "../../ui/notice";
+import type { SetAnswer } from "../../services/economySet";
+import { notice, noticeError } from "../../ui/notice";
 import { dollars } from "./fmt";
-import { infoRow, noteBlock, tk } from "./kit";
+import { centred, infoRow, noteBlock, textButton, tk } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
+import { openSet } from "./set";
+
+const E = editorLook.px;
 
 type Group = "games" | "tries" | "limits";
 
-export function buildSettings(state: EditorState, width: number, host: Host): Tab {
+/** `set`: the numbers of a whole set, and whether there is one to go back to */
+export function buildSettings(state: EditorState, set: SetAnswer, width: number, host: Host): Tab {
   let now: Settings = state;
   let game = state.games.find((g) => g.kind === "wheel");
   let err: { at: Group; text: string } | null = null;
@@ -35,7 +41,29 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
   const patch = (at: Group, body: Record<string, number | boolean>): void => void send(at, async () => void (now = await admin<Settings>("PATCH", SETTINGS_PATH, body)));
   const said = (at: Group): string | null => (err?.at === at ? err.text : null);
 
+  /** the sheet of a whole set, over the numbers of this moment: another tab may have changed them since */
+  async function whole(back: boolean): Promise<void> {
+    if (!(await host.mayLeave())) return;
+    page.busy(true);
+    try {
+      const fresh = await admin<SetAnswer>("GET", SET_PATH);
+      if (!page.root.destroyed) openSet(fresh, back ? fresh.before : null, host.reload);
+    } catch (e) {
+      noticeError(e);
+    } finally {
+      if (!page.root.destroyed) page.busy(false);
+    }
+  }
+
   function draw(col: Column): void {
+    page.group(col, tk("editor.allTitle"), (c, rw) => {
+      const row = (text: string, kind: "gold" | "cap", back: boolean): void => void c.put(centred(rw, textButton(text, kind, page.tap(() => void whole(back)), { h: E.act.addH, w: rw, rowH: E.act.addH }), E.act.addH));
+      row(tk("editor.allPaste"), "gold", false);
+      if (!set.before) return;
+      c.space(E.gap);
+      row(tk("editor.allBack"), "cap", true);
+    }, { hint: tk("editor.hintAll") });
+
     page.group(col, tk("editor.setGames"), (c, rw) => {
       const wheel = game;
       if (wheel) {

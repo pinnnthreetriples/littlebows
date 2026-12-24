@@ -55,9 +55,9 @@ def _routes(web: TestClient) -> list[tuple[str, str]]:
 async def test_every_admin_endpoint_refuses_a_player_and_a_forged_login(web: TestClient) -> None:
     routes = _routes(web)
     # the 8 editor endpoints (the payout by two numbers among them), the 2 of the room's wheel,
-    # the 4 of the scenarios, the 4 of the samples, the address of its code (owner_js), the owner's
-    # practice and the «ДЕНЬГИ» report
-    assert len(routes) == 21
+    # the 2 of the whole set, the 4 of the scenarios, the 4 of the samples, the address of its code
+    # (owner_js), the owner's practice and the «ДЕНЬГИ» report
+    assert len(routes) == 23
     for method, path in routes:
         player = await web.request(method, path, json={}, headers=auth(PLAYER))
         assert player.status == 403 and (await player.json())["error"] == "forbidden"
