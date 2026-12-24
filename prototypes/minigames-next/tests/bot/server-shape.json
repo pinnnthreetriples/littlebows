@@ -52,6 +52,7 @@
   "state.name": "string",
   "state.offer": "null",
   "state.reels": "boolean",
+  "state.reels_preview": "boolean",
   "state.reels_waits": "boolean",
   "state.reminder": "object",
   "state.reminder.enabled": "boolean",
