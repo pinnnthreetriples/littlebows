@@ -9,9 +9,9 @@ import { quakeLook } from "../../design/parts/reelsQuake";
 import { windLook } from "../../design/parts/reelsWind";
 import { worksLook } from "../../design/parts/reelsWorks";
 import { approach, clamp01, lerp, outCubic, smooth, TAU } from "../../fx/curves";
-import { type Emitter, scaled } from "../../fx/particles";
+import { type Emitter, fly, scaled } from "../../fx/particles";
 import type { Desk } from "./desk";
-import { Blows, throwLights } from "./gears/blow";
+import { Blows } from "./gears/blow";
 import { Hand } from "./gears/hand";
 import { middle, spr } from "./parts";
 import { Dial, type Mood } from "./windDial";
@@ -80,6 +80,8 @@ export class WindFx {
   /** it was wound to the top: its dive is a great one */
   private full = false;
   private flashT = OFF;
+  /** s since it burst */
+  private stormT = 0;
   /** the eye: how near, its speed; it is not at home */
   private eye = 0;
   private eyeV = 0;
@@ -278,7 +280,7 @@ export class WindFx {
     this.race(0);
     this.eyeV += C.stage;
     this.blows.hit(this.x, this.y, S.burst, S.hoop, S.quick, S.soft);
-    throwLights(this.h.sparks, this.x, this.y, S.streaks);
+    fly(this.h.sparks, L.streak, this.x, this.y, S.streaks);
   }
   /** wound to the top by the last tap: it jams with a jolt and draws breath */
   breath(): void {
@@ -297,20 +299,20 @@ export class WindFx {
   strike(): void {
     const { x, y, h } = this;
     this.mood = "storm";
-    this.flashT = 0;
+    this.flashT = this.stormT = 0;
     this.full = true;
     this.dial.burst();
     this.gale.turn();
     this.race(1);
     this.eyeV += C.blow;
-    throwLights(h.sparks, x, y, B.streaks);
+    fly(h.sparks, L.streak, x, y, B.streaks);
     this.blows.hit(x, y, B.burst, B.hoop, B.quick, B.soft);
   }
   /** the reels are to brake: the night goes, the clockwork dives into the stone */
   close(): void {
     if (this.leaving) return;
     this.leaving = true;
-    this.words.hush();
+    this.words.leave();
     this.hand.hide();
     this.dial.close();
   }
@@ -324,9 +326,11 @@ export class WindFx {
     if (this.heat < 0.004) this.heat = 0; // not-look: as good as out
     if (this.dial.step(dt, this.mood, Math.min(1, level))) this.struck();
     this.landed = dove && !this.dial.on;
+    if (this.leaving) this.words.struck(this.dial.foot, !this.dial.on);
     if (this.landed) this.home();
     this.strikes();
-    this.gale.step(dt, this.leaving || !this.dial.on || !this.windy || this.mood === "breath" ? 0 : this.heat, storm);
+    this.stormT += dt;
+    this.gale.step(dt, this.leaving || !this.dial.on || !this.windy || this.mood === "breath" || (storm && !this.dial.works.whole && this.stormT > L.gale.out.gust) ? 0 : this.heat, storm);
     this.lift = Math.max(0, this.lift - dt * this.lifts);
     const Q = L.calm, back = this.dial.on && (stands || this.leaving) ? (storm ? Q.storm : 1) : 0;
     this.calm = back >= this.calm ? Math.min(back, this.calm + dt / Q.inS) : Math.max(back, this.calm - dt / Q.outS);
@@ -358,7 +362,7 @@ export class WindFx {
       if (last) this.keyed();
       else {
         if (k) this.blows.hit(x, y, k, 0, T.quick, T.soft);
-        throwLights(this.h.sparks, x, y, D.sparks);
+        fly(this.h.sparks, L.streak, x, y, D.sparks);
       }
     }
     for (let i = 0; i < works.seamN; i++) this.dust(works.seams[i]);
@@ -367,7 +371,7 @@ export class WindFx {
   /** the key has fallen in */
   private keyed(): void {
     this.eyeV += worksLook.land.jolt;
-    throwLights(this.h.sparks, this.x, this.y, B.lock.streaks);
+    fly(this.h.sparks, L.streak, this.x, this.y, B.lock.streaks);
     this.h.shake(B.jolt * 2, 0);
     this.h.quake(quakeLook.at.wind.key);
     haptic("spinStart");
@@ -399,7 +403,7 @@ export class WindFx {
   private home(): void {
     const S = this.full ? L.dive : L.dive.weak;
     this.blows.hit(this.gemX, this.gemY, S.burst, S.hoop, S.quick, S.soft);
-    throwLights(this.h.sparks, this.gemX, this.gemY, S.streaks);
+    fly(this.h.sparks, L.streak, this.gemX, this.gemY, S.streaks);
     if (this.full) this.race(2);
     this.punch = OFF;
     this.dent = 0;

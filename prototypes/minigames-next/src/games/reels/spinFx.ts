@@ -2,12 +2,13 @@
 // reel flashes, a bar of light runs up it, gold up the paper, sparks and dust to the sides, light up the hoops, the field gives), the symbols that may make a line. Every piece
 // is made once and stands in one of three layers, so that a blow costs no draw call more: `behind` and `over` are drawn with the symbols, `glare`
 // (added to the picture) lies over them inside the field, `air` with the lamps. What happens only writes how old a piece is; `step` moves it.
-import { Container, type Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
+import { blit } from "../../ui/pixi/painter";
 import { ember } from "./ember";
 import { light } from "./lights";
 import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
@@ -52,9 +53,17 @@ const duskTex = (): Texture => bake("rl:spinDusk", 128, 384, (c) => { // not-loo
   }
 }, 1); // not-look: a unit left off the picture's clear edge
 
-/** the dark box a hopeful symbol shines in: near black inside, a thin gold edge */
-const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
-  const { w, h, r, pad, line, fill, edge, rim } = H.box;
+/** the dark box a hopeful symbol shines in: near black inside, a double gold edge, a leaf with a ruby on each corner */
+const boxTex = (h: number): Texture => bake(`rl:spinBox:${h}`, H.box.w, h, (c) => {
+  const { w, r, pad, line, fill, edge, rim, seat, thread, groove, inner, leaf } = H.box;
+  const lined = (inset: number, width: number, style: string | CanvasGradient): void => {
+    c.beginPath();
+    c.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, Math.max(1, r + pad - inset));
+    c.lineWidth = width;
+    c.strokeStyle = style;
+    c.stroke();
+  };
+  const gold = down(c, 0, h, edge);
   c.beginPath();
   c.roundRect(pad, pad, w - 2 * pad, h - 2 * pad, r);
   c.fillStyle = down(c, 0, h, fill);
@@ -68,13 +77,34 @@ const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
     c.stroke();
   }
   c.restore();
-  c.lineWidth = line;
-  c.strokeStyle = down(c, 0, h, edge);
-  c.stroke();
+  lined(pad, seat.line, seat.color);
+  lined(pad + (line + groove.line) / 2, groove.line, groove.color);
+  lined(pad + line / 2 + groove.line + inner.line / 2, inner.line, inner.color);
+  lined(pad, line, gold);
+  lined(pad - thread.up, thread.line, thread.color);
+  const T = leaf.tongue, at = pad + leaf.in;
+  for (const [x, y] of [[at, at], [w - at, at], [at, h - at], [w - at, h - at]] as const) {
+    const sx = x < w / 2 ? 1 : -1, sy = y < h / 2 ? 1 : -1;
+    // widest at the leaf, out to a point along the line
+    const tongue = (dx: number, dy: number, wide: number, to: number): void => {
+      const mid = lerp(T.from, to, 0.4); // not-look: where it bends in
+      c.beginPath();
+      c.moveTo(x + dx * T.from + dy * wide, y + dy * T.from + dx * wide);
+      c.quadraticCurveTo(x + dx * mid + dy * wide, y + dy * mid + dx * wide, x + dx * to, y + dy * to);
+      c.quadraticCurveTo(x + dx * mid - dy * wide, y + dy * mid - dx * wide, x + dx * T.from - dy * wide, y + dy * T.from - dx * wide);
+      c.fill();
+    };
+    for (const [style, wide, to] of [[seat.color, T.wide + T.seat, T.to + T.seat], [gold, T.wide, T.to], [thread.color, thread.line, T.to]] as const) {
+      c.fillStyle = style;
+      tongue(sx, 0, wide, to);
+      tongue(0, sy, wide, to);
+    }
+    blit(c, "rl_col_joint", x - leaf.size / 2, y - leaf.size / 2, leaf.size, leaf.size);
+  }
 });
 
 interface Light { box: readonly Sprite[]; t: number; k: number }
-interface Hope { cell: Cell | null; /** its reel */ col: number; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
+interface Hope { cell: Cell | null; /** its reel */ col: number; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; /** its own colour over it, with every beat of the wait */ flush: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
 interface Drop { s: Sprite; y: number; v: number; far: number }
 
 export class SpinFx {
@@ -148,7 +178,7 @@ export class SpinFx {
       s.anchor.set(0, 1);
       return { box: [s], t: OFF, k: 1 };
     });
-    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
+    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(middle(Texture.EMPTY), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), flush: gold(spr("rl_glow"), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
     this.sheets = reelsLook.cols.map((x) => ({ box: [gold(light("sheet", x), B.sheet.tint)], t: OFF, k: 1 }));
     this.bars = reelsLook.cols.map((x) => ({ box: [gold(light("bar", x), B.bar.tint)], t: OFF, k: 1 }));
@@ -162,7 +192,7 @@ export class SpinFx {
     this.over.addChild(this.dust, ...this.sheets.map((l) => l.box[0]), ...this.bars.map((l) => l.box[0]));
     this.feet = reelsLook.cols.map((x) => ({ box: [gold(spr("rl_glow", x), N.ember), gold(middle(whiteLight(), x), N.white), gold(spr("rl_vd_burst", x), 0xffffff)], t: OFF, k: 1 })); // not-look: no tint
     this.rails = EDGES.map((x) => ({ box: [gold(spr("rl_glow", x), N.gold), gold(middle(whiteLight(), x), N.white)], t: OFF, k: 1 }));
-    this.glare.addChild(...this.feet.flatMap((f) => f.box), ...this.rails.flatMap((r) => r.box), ...this.hopes.map((o) => o.glint));
+    this.glare.addChild(...this.feet.flatMap((f) => f.box), ...this.rails.flatMap((r) => r.box), ...this.hopes.map((o) => o.flush), ...this.hopes.map((o) => o.glint));
     for (const s of this.glare.children) s.blendMode = "add";
     this.core.tint = N.emerald;
     this.star.tint = N.mint;
@@ -179,6 +209,8 @@ export class SpinFx {
     this.top = top;
     this.foot = foot;
     this.cell = (foot + G.over - top) / REELS;
+    const box = boxTex(Math.max(1, Math.round(this.cell / H.box.step)) * H.box.step);
+    for (const o of this.hopes) o.dark.texture = box;
     this.gemX = G.gem.x * G.k;
     this.gemY = foot + G.gem.y * G.k;
     this.washes.forEach((w, i) => {
@@ -284,6 +316,7 @@ export class SpinFx {
     if (!o.cell) o.sure = more;
     o.lit *= 1 - o.out;
     o.cell = cell;
+    o.flush.tint = L.jewel[cell.id];
     o.col = EDGES.findIndex((x) => x > cell.x) - 1;
     o.y = y;
     o.t = -wait;
@@ -308,7 +341,7 @@ export class SpinFx {
     o.t = OFF;
     o.lit = o.out = 0;
     o.cell = null;
-    o.dark.visible = o.halo.visible = o.rays.visible = o.glint.visible = false;
+    o.dark.visible = o.halo.visible = o.rays.visible = o.glint.visible = o.flush.visible = false;
   }
 
   // ---- every frame ----
@@ -480,8 +513,8 @@ export class SpinFx {
       o.sure = approach(o.sure, o.more, H.rate, dt);
       const on = clamp01(3 * o.lit) * clamp01(1 - o.out), a = on * lerp(H.pair, 1, o.sure), k = 1 + H.breath * beat, grow = outCubic(o.lit); // not-look: it opens three times as long as it lights up
       o.dark.visible = o.halo.visible = o.rays.visible = true;
-      const back = o.held && o.col < REELS - 1 ? this.push : 0, less = 1 - L.tense.push.k[o.col] * back;
-      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back - (o.col === REELS - 2 ? L.tense.push.half * L.tense.pulse * beat : 0); // not-look: the one beside the frame
+      const back = o.held && o.col < REELS - 1 ? outQuad(Math.min(1, this.push)) : 0, less = 1 - L.tense.push.k * back;
+      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back;
       const wide = EDGES[1] * H.box.k * less, tall = this.cell * H.box.k * less, open = lerp(H.box.from, 1, grow);
       o.dark.setSize(wide * open, tall * open);
       o.dark.position.set(c.x, o.y);
@@ -494,6 +527,13 @@ export class SpinFx {
       // it burns lower and higher with the heart of the wait
       o.halo.alpha = a * lerp(H.low, H.high, this.fuel);
       o.rays.alpha = a * H.rayA;
+      const F = H.flush, lit = back > 0 ? beat * lerp(F.a[0], F.a[1], Math.min(1, this.push)) : 0;
+      o.flush.visible = lit > 0;
+      if (lit > 0) {
+        o.flush.position.set(c.x, o.y);
+        o.flush.scale.set(F.k * less);
+        o.flush.alpha = lit;
+      }
       const g = o.t / H.glint.s;
       o.glint.visible = g < 1;
       if (g < 1) {
@@ -507,7 +547,7 @@ export class SpinFx {
         if (u >= 1) c.pivot.y = 0;
         continue;
       }
-      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0) - (1 - less);
+      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0) - (1 - less) - (1 - H.box.sym) * back;
       c.pivot.y = (J.up + J.upMore * o.more) * up;
       c.scale.set(big + J.squash * press * 0.5, big - J.squash * press * 0.5);
     }

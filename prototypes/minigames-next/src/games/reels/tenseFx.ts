@@ -335,7 +335,7 @@ export class TenseFx {
     const every = lerp(I.every[0], I.every[1], u);
     if (this.inhaled < every) return;
     this.inhaled = 0;
-    // most of them close to the line
+    // they leave the third symbol's heart, not the air beside it
     const far = lerp(I.far[0], I.far[1], Math.random()), y = lerp(this.lineY, this.way[LAST - 1], far / I.far[1]) + I.off * (Math.random() + Math.random() - 1), v = (far * I.pull) / (Math.exp(I.pull * I.s) - 1); // not-look: so that it is there as it goes out
     this.h.sparks.add({ art: I.art, x: F.x[0] - far, y, vx: v, vy: ((this.lineY - y) * I.pull * I.bend) / (Math.exp(I.pull * I.s) - 1), g: 0, drag: -I.pull, align: true, size: lerp(I.size[0], I.size[1], Math.random()) * lerp(0.6, 1, u), life: I.s, fade: I.fade, tint: this.hue }); // not-look: as above; smaller at first
   }

@@ -36,12 +36,14 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the wind: lights drawn into the clockwork from the first stage on, close round it (far from it they are scratches on a film); in the storm they burst out of it */
   gale: {
     n: 22, far: [430, 620] as Pair, near: 330, s: [0.5, 0.3] as Pair, curl: 0.5, long: [0.5, 0.95] as Pair, wide: [0.16, 0.3] as Pair, a: [0.3, 0.6] as Pair,
-    out: { from: 300, to: 1250, s: [0.26, 0.46] as Pair, long: [0.9, 1.8] as Pair, wide: [0.2, 0.42] as Pair }, /** they go out so near the arch and the console, the stage's sides */ edge: 130, side: 50, tints: [0xffd070, 0xffb84a, 0xfff3d2],
+    out: { from: 300, to: 1250, s: [0.2, 0.34] as Pair, /** short and full: a long thin one is a scratch */ long: [0.55, 1.1] as Pair, wide: [0.36, 0.62] as Pair, /** they leave it so long after the burst; then not before the key is in */ gust: 0.16 }, /** they go out so near the arch and the console, the stage's sides */ edge: 130, side: 50, tints: [0xffd070, 0xffb84a, 0xfff3d2],
   },
   /** under the finger: a small burst, soon out, and a ring that runs out from under it; `soft`: how much of its own light it has. The last tap jams it: all of it is jolted once, then it is still */
   touch: { burst: 0.25, calm: 0.2, hoop: 0.8, quick: 3, soft: 0.4, last: { burst: 0.5, hoop: 1.1, quick: 6, y: 12, s: 0.12, eye: 0.5 } },
   /** a tap: sparks off the teeth under the pawl; embers that rise off it all the time, more as it is wound */
   shed: { arts: ["rl_fm_streak"], n: 2, /** the place round the gear */ at: [-2.5, -2.1] as Pair, v: [700, 1500] as Pair, size: [90, 210] as Pair, life: [0.22, 0.42] as Pair, fade: 5, g: 900, drag: 1.8, r: 232 },
+  /** the light a blow throws out of it: thin streaks, out as soon as they are slow (`least`, units a s): a slow one is a scratch on the glass */
+  streak: { arts: ["rl_fm_streak"], vMin: 1000, vMax: 2700, sizeMin: 130, sizeMax: 340, lifeMin: 0.2, lifeMax: 0.42, fade: 5.5, g: 0, drag: 3, align: true, least: 620 },
   ember: { every: [0.09, 0.03] as Pair, v: [90, 380] as Pair, up: 240, size: [18, 46] as Pair, life: 0.8, fade: 2.2, drag: 0.8, r: [300, 400] as Pair, sway: 60 },
   /** at a stage a star of light flies from the dial to each lamp it lights, the lamp bursts */
   fly: { n: 4, s: 0.2, arc: 220, k: 0.18, trail: 0.5, wide: 1.2 }, pop: { n: 4, s: 0.26, glow: 2, star: 0.32 },
@@ -61,7 +63,8 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the words, always under the clockwork (from its middle, in its own units): how they are popped */
   words: { y: 640, from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: 0.07, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: it slams in from the glass */
-    peak: { y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, at: 1.02 } },
+    peak: { y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, at: 1.02 },
+    /** both stand till the dial, on its way into the stone, runs into them: when its lower edge is so near their middle; they are pressed flat and thrown down before it */ struck: { near: 70, outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.14, 0.26, 0.42] as readonly number[] },
 } as const, home.wind);
 
