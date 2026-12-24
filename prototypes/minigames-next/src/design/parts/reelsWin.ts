@@ -125,12 +125,12 @@ export const winLook = /* @__PURE__ */ skinned({
   /** To the wallet: one thick stream leaves from under the counter's digits, sweeps to the left edge and falls down along it, faster and faster (`rush`). `by`: from so many stars won: how many fly, how big, how close one behind another, s, how wide the stream is (from 1 on it is two, wound about each other), every which of
    *  them is a coin (0: none). `quick`: the quick mode's s, its lag */
   home: {
-    by: [[0, 12, 0.95, 0.028, 0.6, 0], [100, 20, 1, 0.026, 0.8, 4], [500, 30, 1.08, 0.024, 1.5, 3], [1000, 42, 1.18, 0.022, 1.9, 3]], s: 0.44, quick: [0.27, 0.014],
+    by: [[0, 12, 0.95, 0.028, 0.6, 0], [100, 20, 1, 0.026, 0.8, 4], [500, 42, 1.04, 0.019, 1.6, 3], [1000, 60, 1.12, 0.015, 2.1, 3]], s: 0.44, quick: [0.27, 0.014],
     /** where they start, how far to the sides; the two bends of the way: how far from the edge, how far they lie under the counter and over the wallet; how far the stream sways there, rad from one to the next */
     low: 74, spread: 130, edge: 112, more: 46, under: 60, over: 760, sway: 58, step: 0.62, vary: 46, k: 1, /** half way it is nearest */ swell: 0.42,
     /** the light behind each */ tail: 1.05, tailH: 1.8, tailA: 0.95, /** no two of one size, nor evenly one behind another */ differ: 0.28, late: 0.7, end: 0.72, born: 0.1, thin: 3, rush: 2, coin: 78, sparks: { n: 2, size: 0.24, v: 760 }, /** the last one */ last: { n: 16, size: 0.3, v: 1500 }, ring: { from: 0.6, to: 3.4, s: 0.28, a: 1, tint: 0xffcf70 },
   },
-  flock: { pool: 64 },
+  flock: { pool: 72 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */
   counter: {
     /** while the sum stands on the field the counter is empty and its wheels turn so much slower than in a count */ idle: 0.4, /** a big win's sum runs on the field: here it is repeated in this colour */ echo: 0x7c78a6,
