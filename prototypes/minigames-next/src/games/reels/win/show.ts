@@ -16,6 +16,7 @@ import { burst } from "../parts";
 import type { Cell, Reel } from "../reel";
 import { Actor } from "./actor";
 import { Forks } from "./forks";
+import { main } from "./pose";
 import { Room } from "./room";
 import { Trace } from "./trace";
 
@@ -421,7 +422,7 @@ export class WinShow {
   private beat(a: Actor): void {
     // shown once more, or paid, it only lives: the stars on their way to the wallet are the news, and nothing hangs in the air as the next scene comes
     if (this.again || this.spent) return;
-    const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === 1 ? 0 : 1, share = this.live > V.frame.few ? V.jump.crowd : lerp(V.jump.crowd, 1, this.power); // not-look: the place of the act's own blow in each list
+    const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === main(a.id) ? 0 : 1, share = this.live > V.frame.few ? V.jump.crowd : lerp(V.jump.crowd, 1, this.power); // not-look: the place of the act's own blow in each list
     const many = (of: readonly [number, number]): number => Math.max(1, Math.round(of[first] * share)), px = (p: readonly [number, number]): number => a.x + p[0] * k, py = (p: readonly [number, number]): number => a.y + p[1] * k; // frame-ok: once a beat
     const shine = (of: readonly (readonly [number, number])[], n: number): void => { // frame-ok: as above
       for (let i = 0, at = Math.floor(Math.random() * of.length); i < n; i++) this.glint(px(of[(at + i) % of.length]), py(of[(at + i) % of.length]));

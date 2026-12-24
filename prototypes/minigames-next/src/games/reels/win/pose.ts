@@ -373,9 +373,15 @@ export class Pose {
     this.spring(stay + L.spring * Math.sin(2 * w) * soft, L.lean * Math.sin(w) * soft, L.lean * Math.sin(was) * soft, stay + L.spring * Math.sin(2 * was) * soft);
   }
 }
+/** the small blows before the one of the act: the heart beats twice before it claps */
+const EARLY = A.heart.win.early;
+/** which of its blows is the one of the act */
+export const main = (id: Sym): number => (id === "heart" ? EARLY.length : 0) + 1;
 /** how many blows of its act there have been, `t` s after it began to live: the one of the act, then one a loop */
 export function blows(id: Sym, t: number): number {
-  const { win, loop } = A[id];
-  if (t < win.hit) return 0;
-  return t < win.s ? 1 : 1 + Math.floor((t - win.s) / loop.s - loop.at + 1);
+  const { win, loop } = A[id], act = main(id);
+  if (t >= win.hit) return t < win.s ? act : act + Math.floor((t - win.s) / loop.s - loop.at + 1);
+  let n = 0;
+  if (act > 1) for (let i = 0; i < EARLY.length; i++) if (t >= EARLY[i]) n++;
+  return n;
 }

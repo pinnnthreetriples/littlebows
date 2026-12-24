@@ -11,7 +11,7 @@ import { middle, part, spr } from "../parts";
 import type { Cell } from "../reel";
 import { Rig } from "../rig";
 import { light } from "./lights";
-import { blows, Pose } from "./pose";
+import { blows, main, Pose } from "./pose";
 import { Ring, shock } from "./ring";
 import { Gleam } from "./sheet";
 
@@ -384,14 +384,14 @@ export class Actor {
   }
   /** what shines in the symbol itself, in its own colour, and the ring that runs out of the blow of its act */
   private lit(stay: number): void {
-    const { id, pose, lamp, echo } = this, on = this.turned ? 0 : stay, L = V.lamp, E = V.echo, [x, y] = L.at[id], a = pose.glow * L.a * on, kx = this.body.scale.x, ky = Math.abs(this.body.scale.y);
+    const { id, pose, lamp, echo } = this, on = this.turned ? 0 : stay, L = V.lamp, E = V.echo, big = this.beats === main(id), [x, y] = L.at[id], a = pose.glow * L.a * on, kx = this.body.scale.x, ky = Math.abs(this.body.scale.y);
     lamp.visible = a > 0;
     if (lamp.visible) {
       lamp.position.set(this.x + x * kx, this.y + y * ky);
       lamp.scale.set(L.k * (1 + pose.glow / 4));
       lamp.alpha = Math.min(1, a);
     }
-    this.wave(echo, this.rang / E.s, E.from, this.beats > 1 ? E.next : E.to, (this.beats > 1 ? E.low : E.a) * on, this.x + x * kx, this.y + y * ky);
+    this.wave(echo, this.rang / E.s, E.from, big ? E.to : E.next, (big ? E.a : E.low) * on, this.x + x * kx, this.y + y * ky);
   }
   /** the light that runs over it, or over its prize; the white of the strike */
   private shimmer(t: number, stay: number): void {

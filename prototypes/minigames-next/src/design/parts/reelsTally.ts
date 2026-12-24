@@ -8,7 +8,7 @@ export const tallyLook = /* @__PURE__ */ skinned({
   /** where it stands in the free rows: how near to the winners (0: in the row beside them, 1: in the middle of what is free) */
   far: 0.36,
   /** the numbers: 207x260 each; between two of them; the star after them; how big the row is as it starts and with the whole sum on it, a small win and the full one; the widest it may be */
-  digit: { most: 4, gap: 14, k: 1, starW: 178, star: 0.66, /** the dark line round the star, as the numbers have one */ rim: { k: 1.09, tint: 0x1a0c3a }, grow: [0.72, 1.16, 1.36], room: 1010, /** with a blow in it */ inner: 1120, fit: 13 },
+  digit: { most: 4, gap: 14, k: 1, starW: 192, star: 0.66, /** the dark line round the star, as the numbers have one */ rim: { k: 1.09, tint: 0x1a0c3a }, grow: [0.72, 1.16, 1.36], room: 1010, /** with a blow in it */ inner: 1120, fit: 13 },
   /** it springs up; a number that has changed hops, every eighth of the sum is a punch, a star that has come knocks */
   open: { s: 0.3, from: 0.45, over: 2.6, /** its dark is there at once, the numbers bright so soon after it */ wait: 0.04, inS: 0.05, /** it does not begin at nothing: a share of the sum */ first: 0.06 }, hop: { y: 9, s: 0.12 }, punch: { parts: 8, k: 0.09, s: 0.16, white: 0.4 }, knock: { k: 0.045, s: 0.12 },
   /** it runs up faster and faster to so much of the sum, holds its breath there `s` s and trembles harder and harder (units, rad/s); its light sinks meanwhile */
