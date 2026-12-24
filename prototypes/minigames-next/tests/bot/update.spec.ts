@@ -26,7 +26,7 @@ async function clock(page: Page): Promise<void> {
 }
 
 async function open(page: Page, state = stateBody(), query = QUERY) {
-  let build = "";
+  let build = "", answer: Promise<void> = Promise.resolve();
   await clock(page);
   const w = watch(page), opened = entries(page);
   // what the page that is coming up waits for
@@ -37,7 +37,10 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
   for (const end of ["requestfinished", "requestfailed"] as const) page.on(end as "requestfinished", (r) => void asked.delete(r.url().split(/[?#]/)[0]));
   await installTelegram(page);
   await mockServer(page, state);
-  await page.route("**/api/state", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: build ? { "X-Game-Build": build } : {}, body: JSON.stringify(state) }));
+  await page.route("**/api/state", async (r) => {
+    await answer;
+    await r.fulfill({ status: 200, contentType: "application/json", headers: build ? { "X-Game-Build": build } : {}, body: JSON.stringify(state) });
+  });
   return {
     w, opened,
     start: async () => {
@@ -46,6 +49,12 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
     },
     own: () => page.evaluate(() => document.querySelector<HTMLScriptElement>("script[type=module][src]")!.src.split("/").pop()!),
     deploy: (name = NEXT) => void (build = name),
+    /** the server keeps its answers until the returned call */
+    hold: () => {
+      let go = (): void => undefined;
+      answer = new Promise((done) => (go = done));
+      return go;
+    },
     /** `ms` go by; measures that the page stays: a fixed wait on purpose */
     stays: async (why: string, ms = LOOK) => {
       const n = opened.length;
@@ -217,8 +226,11 @@ test("back from the background and touched: the page waits until the player is s
   await seen(page, false);
   g.deploy();
   await g.stays("hidden", MINUTE);
+  // the look of the page that is back starts it over as soon as the server has answered: on a slow machine that came before the touch
+  const answer = g.hold();
   await seen(page, true);
   await page.mouse.click(195, 780);
+  answer();
   await g.stays("the player is here", 1000);
   await g.startsOver("half a minute without a touch");
 });
