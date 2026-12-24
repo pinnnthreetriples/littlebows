@@ -117,7 +117,8 @@ export class Pose {
         return;
       case "cards":
         this.y += this.a;
-        this.x = x * (1 - this.d) + this.b * Math.sin((y - this.c) / A.cards.foot) * clamp01((A.cards.foot - y) / A.cards.foot);
+        const over = A.cards.mid[0] + (A.cards.mid[1] - y) * A.cards.lean; // not-look: its own axis at this height
+        this.x = over + (x - over) * (1 - this.d) + this.b * Math.sin((y - this.c) / A.cards.foot) * clamp01((A.cards.foot - y) / A.cards.foot);
         return;
       case "orb": {
         const [mx, my] = A.orb.mid;
@@ -226,8 +227,9 @@ export class Pose {
   }
   /** how far the left and the right card are shut (1) or thrown open (below 0) */
   private spread(l: number, r: number): void {
-    this.bits[0].turn = A.cards.shut * l * this.live;
-    this.bits[1].turn = -A.cards.shut * r * this.live;
+    const { shut, wide } = A.cards;
+    this.bits[0].turn = (l > 0 ? shut[0] : wide[0]) * l * this.live;
+    this.bits[1].turn = (r > 0 ? shut[1] * r : -wide[1] * r) * this.live;
   }
   /** how far each has turned over, 1: round */
   private over(l: number, mid: number, r: number): void {
@@ -236,7 +238,7 @@ export class Pose {
     this.bits[1].kx = Math.cos(TAU * r * this.live);
   }
   private wave(q: number, soft: number): void {
-    const C = A.cards, L = C.loop, w = q * TAU, open = end(C.win.open), k = (L.wave / C.shut) * soft;
+    const C = A.cards, L = C.loop, w = q * TAU, open = end(C.win.open), k = L.wave * soft;
     this.spread(open + k * Math.sin(w), open - k * Math.sin(w));
     this.over(0, track(L.flip, q), 0);
     this.a = C.hop * track(L.hop, q) * this.live;
@@ -352,8 +354,8 @@ export class Pose {
     wheel.kx = wheel.ky = 1 + this.a * 1.3; // not-look: what is in the middle comes nearest
     b.kx = Math.cos(key * H.key * this.live);
     // it is pushed out along itself
-    b.x = this.a * H.r / 2;
-    b.y = -b.x;
+    b.x = this.a * H.r * H.push[0];
+    b.y = this.a * H.r * H.push[1];
   }
   private beat(x: number, y: number): void {
     const [mx, my] = A.heart.mid, dx = x - mx, dy = y - my, r = Math.hypot(dx, dy) / A.heart.r, k = 1 + this.a * (1.3 - 0.45 * r); // not-look: it swells from the middle
@@ -367,16 +369,16 @@ export class Pose {
     this.pulse(b, end(W.gear) + (L.gear * t) / L.s, end(W.key) + smooth(0, 1, (t / L.s) % 1) + Math.floor(t / L.s), 0.3 + 4 * Math.max(0, b)); // not-look: its light beats with it
   }
 
-  // ---- the jester: the cap bobs on its spring, its horns come after; or it is wound up, held, and flies out ----
+  // ---- the jester: its head nods in the collar, its horns come after; or it sinks, holds its breath and flies out on a spring; it winks ----
   private jester(t: number, won: boolean): void {
     const J = A.jester, L = won ? J.win : this.bold ? J.more : J.rest, shake = track(L.shake, t), was = Math.max(0, t - 0.07); // not-look: the horns come so much later
     this.spring(this.of(L.spring, t), track(L.lean, t), track(L.lean, was), this.of(L.spring, was));
     this.mx = J.tremble.a * shake * Math.sin(t * J.tremble.hz) * this.live;
-    this.bits[LOW + 2].ky = Math.cos(J.crank[won ? 1 : 0] * clamp01(t / (won ? L.hit : L.s)) * this.live);
+    this.wink(track(L.wink, t) > 0.5); // not-look: shut or not
   }
   /** `k`: how long the spring is now; `lean`: how far it leans; how both were a moment ago */
   private spring(k: number, lean: number, wasLean: number, was: number): void {
-    const J = A.jester, coil = this.bits[LOW], on = this.live;
+    const J = A.jester, coil = this.bits[1], on = this.live;
     this.a = lerp(1, k, on);
     this.cast = clamp01(this.a);
     this.b = lean * on;
@@ -384,8 +386,19 @@ export class Pose {
     this.d = (k - was) * on;
     coil.ky = Math.max(0.05, this.a); // not-look: a spring pressed flat
     coil.turn = this.b;
-    // the box feels it
+    // its collar feels it
     this.press(1 - 0.05 * (this.a - 1), J.box, 1); // not-look: a little
+  }
+  /** the eyelid lies on the bent face */
+  private wink(shut: boolean): void {
+    const [x, y] = A.jester.wink, lid = this.bits[LOW];
+    lid.a = shut ? 1 : 0;
+    if (!shut) return;
+    this.cap(x, y);
+    lid.x = this.x - x;
+    lid.y = this.y - y;
+    lid.turn = this.b;
+    lid.kx = lid.ky = lerp(A.jester.least, 1, clamp01(this.a / 0.7)); // not-look: as the cap
   }
   private cap(x: number, y: number): void {
     const J = A.jester, H = J.horns, [cx, cy] = J.coil, small = lerp(J.least, 1, clamp01(this.a / 0.7)); // not-look: from here on it fits
@@ -399,6 +412,8 @@ export class Pose {
   private bob(w: number, soft: number): void {
     const J = A.jester, L = J.loop, was = w - 0.7, stay = end(J.win.spring); // not-look: the horns come so much later
     this.spring(stay + L.spring * Math.sin(2 * w) * soft, L.lean * Math.sin(w) * soft, L.lean * Math.sin(was) * soft, stay + L.spring * Math.sin(2 * was) * soft);
+    const q = w / TAU;
+    this.wink(q > L.wink[0] && q < L.wink[1]);
   }
 }
 /** what it does at rest, its small move or its trick */

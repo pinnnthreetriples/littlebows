@@ -388,25 +388,46 @@ def face(name):
 
 
 def cards():
-    foot, out = (0, 122), []
-    # [name, how it leans, how far its middle is from the foot, how wide it is, how much taller than painted]
-    for name, turn, reach, wide, tall in (("moon", -0.56, 127, 120, 1.0), ("back", 0.56, 127, 120, 1.0), ("star", 0.0, 176, 128, 1.05)):
-        mid = (627, 608) if name == "moon" else (530, 730 if name == "star" else 718)
-        a = lay(face(name), wide / {"moon": 797, "back": 929, "star": 879}[name], mid, (foot[0] + np.sin(turn) * reach, foot[1] - np.cos(turn) * reach), turn, tall)
-        curve(a, 0.04)
-        out.append([name, lined(lit(a, rim=0.6, bounce=0.3, soft=2), 3.4)])
-    k, low = 0.13, 90
-    a = lay(original("s_cards"), k, (640, 906), (0, low))
+    # the ruby diamond, two harlequin backs under it; all three turn about one foot: [name, how it leans, how far its middle is from the foot]
+    (fx, fy), s, out = PIVOT["cards"], 0.232, []
+    lean = TURN["cards"]
+    front, k = original("s_cards", 700)
+    for name, src, turn, reach in (("moon", harlequin(front), 0.0, 141), ("back", harlequin(front), 0.0, 143), ("star", front, STAR, 141)):
+        a = lay((src, k), s, (350, 490), (fx + np.sin(turn) * reach, fy - np.cos(turn) * reach), turn)
+        curve(a, 0.05)
+        out.append(lined(lit(a, rim=0.6, bounce=0.3, soft=2), 3.4))
+    moon, back, star = out
+    # what lies on a card darkens it where both of them rest
+    fall = spun(star, fx, fy, -lean["back"])
+    under = spun(spun(back, fx, fy, lean["back"]), fx, fy, -lean["moon"])
+    return [["moon", shaded(moon, under, 0, 4, 6, 0.32), lean["moon"]], ["back", shaded(back, fall, 0, 4, 6, 0.32), lean["back"]], ["star", star]]
 
-    def at(*p):
-        return [((x - 640) * k, (y - 906) * k + low) for x, y in p]
 
-    clasp = inside(*at((262, 915), (345, 878), (352, 852), (420, 825), (500, 808), (520, 785), (570, 768), (640, 764), (700, 772), (752, 790), (772, 812), (860, 830), (916, 868), (930, 890), (1010, 915), (1010, 1010), (900, 1070), (780, 1160), (640, 1180), (480, 1160), (380, 1070), (262, 1010)))
-    a = only(a, clasp)
-    curve(a, 0.08)
-    a = lined(lit(a, rim=0.6, bounce=0.5), 3.6)
-    moon, back, star = (p[1] for p in out)
-    return [["moon", shaded(shaded(moon, star, 0, 4, 6, 0.42), a)], ["back", shaded(shaded(back, star, 0, 4, 6, 0.42), a)], ["star", shaded(star, a)], ["clasp", a]]
+def harlequin(front):
+    """the back of the same card: its frame and its corners, and silk diamonds, black and ruby, a gold thread between them, where the ivory was"""
+    a = front.copy()
+    y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]].astype(float)
+    r, b = a[..., 0], a[..., 2]
+    room = np.minimum(np.minimum(x - 27, 664 - x), np.minimum(y - 31, 930 - y))
+    rich = on(((r - b) / np.maximum(r, 1) - 0.5) / 0.08)  # the ivory is paler than the gold of its leaves
+    # each corner keeps its leaves, on ruby behind a gold thread
+    away = np.hypot(np.minimum(np.abs(x - 20), np.abs(671 - x)), np.minimum(np.abs(y - 24), np.abs(937 - y)))
+    nook = on(206 - away)
+    rich = smooth(blur(rich, 2.2), 0.34, 0.6)
+    u, v = (x - 345.5) / 127.4, (y - 480.5) / 224.75  # five diamonds across, four down
+    p, q = u + v, u - v
+    dark = (np.floor(p) + np.floor(q)) % 2 == 0
+    fold = on(1 - np.abs(p % 1 - 0.5) * 2) * on(1 - np.abs(q % 1 - 0.5) * 2)
+    shine = on(0.2 + 0.55 * fold + 0.3 * (1 - (q % 1)) - 0.12 * (y / 980))
+    cloth = np.where(dark[..., None], ramp(shine, [(0, "#0a040e"), (0.5, "#20122a"), (1, "#8a70a0")]), ramp(shine, [(0, "#8c0018"), (0.35, "#d80c28"), (0.7, "#ff3246"), (1, "#ffa79c")]))
+    near = np.minimum(np.minimum(p % 1, 1 - p % 1), np.minimum(q % 1, 1 - q % 1)) * 111
+    thread = on(4.4 - near)
+    cloth = cloth * (1 - thread[..., None]) + ramp(on(0.5 + 0.4 * np.sin(x / 40 + y / 55)), GOLD) * thread[..., None]
+    k = on(room / 2)
+    mix(a, k * nook * (1 - rich), ramp(lum(a), [(0, "#1c0006"), (0.45, "#5c0412"), (0.8, "#a80c22"), (1, "#c8142c")]))
+    mix(a, k * (1 - nook), cloth * (1 - 0.6 * np.exp(-np.maximum(room, 0) / 16))[..., None])
+    mix(a, k * on(5 - np.abs(away - 206)), ramp(on(0.55 + 0.4 * np.sin(x / 40 + y / 55)), GOLD))
+    return a
 
 
 def orb():
@@ -465,154 +486,143 @@ def horse():
 
 
 def watch():
-    s, mid = 0.268, (640, 640)
-    a = lay(original("p_watch_nohands"), s, mid)
-    cx, cy = PIVOT["watch"]  # its hands turn here
-    d = np.hypot(X - cx, Y - cy)
-    ruby = only(a, disc(cx, cy, 12.2))
-    # the enamel goes on under the works: its painted light from where it is whole
-    way = np.arctan2(Y - cy, X - cx)
-    enamel = np.zeros((N, N, 3)) + ramp(on(0.62 - (X - cx) / 260 - (Y - cy) / 190 + 0.05 * np.sin(way * 48) * smooth(d, 20, 60)), [(0, "#0b2a8c"), (0.35, "#1756dc"), (0.7, "#3f92ff"), (1, "#a8d6ff")])
-    dial = disc(cx, cy, 97)[..., None]
-    a[..., :3] = a[..., :3] * (1 - dial) + enamel * dial
-    # the works, small and bright, in a well of their own with a gold rim
-    k, well = 0.66, 41
-    works = lay(original("p_watch_nohands"), s * k, (mid[0] + cx / s + 4, mid[1] + cy / s + 26), (cx, cy))
-    curve(works, 0.2)
-    mix(works, np.full((N, N), 0.34), ramp(lum(works), [(0, "#1c0a2e"), (0.2, "#7a4412"), (0.45, "#e8b050"), (0.75, "#ffe9a6"), (1, "#ffffff")]))
-    in_well = disc(cx, cy, well)[..., None]
-    a[..., :3] = a[..., :3] * (1 - in_well) + works[..., :3] * in_well
-    mix(a, 0.55 * smooth(d, well - 9, well) * (d < well), INK)
-    hoop(a, cx, cy, well, 4.6)
-    # the ivory ring with its twelve numbers, a minute's dots between them
-    lo, hi = 66, 95
-    ring = on(d - lo + 0.5) * on(hi - d + 0.5)
-    mix(a, ring, ramp(on(0.75 - (X - cx) / 420 - (Y - cy) / 330), [(0, "#d8b98a"), (0.4, "#fff1d0"), (1, "#fffdf6")]))
-    mix(a, numbers(cx, cy, (lo + hi) / 2 + 0.5, 17), np.array([26, 10, 58.0]))
-    minute = on(1.5 - np.hypot(d - hi + 4.6, (np.mod(way + np.pi / 60, np.pi / 30) - np.pi / 60) * d) + 0.5)
-    mix(a, minute * ring, np.array([150, 60, 30.0]))
-    mix(a, 0.4 * smooth(d, hi - 5, hi + 1) * (d < hi + 1), INK)
-    hoop(a, cx, cy, lo, 3.6)
-    curve(a, 0.07)
-    case = lined(lit(a, rim=0.6, bounce=0.55), 3.8)
-    long, short = hand((859, 1080), 88, 1045, cx, cy), hand((407, 1021), 62, 679, cx, cy)
+    s, mid, wide = 0.268, (580, 659), 1145
+    src, k = original("s_watch", wide)
+    ox, oy = 558, 752
+    h, w = src.shape[:2]
+    y, x = np.mgrid[0:h, 0:w] / k
+    # its painted hands go: the lower half of the dial has the same rays and the same strokes of the hours, turned over it takes their place
+    near = np.zeros((h, w))
+    for tx, ty in ((338, 586), (828, 580)):
+        dx, dy = tx - ox, ty - oy
+        u = on(((x - ox) * dx + (y - oy) * dy) / (dx * dx + dy * dy))
+        near = np.maximum(near, smooth(56 - np.hypot(x - ox - u * dx, y - oy - u * dy), 0, 10))
+    near = near * smooth(330 - np.hypot(x - ox, y - oy), 0, 8)
+    clean = src.copy()
+    mix(clean, near, read(src, (2 * oy - y) * k, x * k)[..., :3])
+    a = lay((clean, k), s, mid)
+    curve(a, 0.06)
+    cx, cy = PIVOT["watch"]
+    ruby = only(lay((src, k), s, mid), disc(cx, cy, 56 * s))
+    curve(ruby, 0.06)
+    # the left hand is whole: both are made of it
+    left = np.arctan2(338 - ox, oy - 586)
+    hands = []
+    for much in (0.86, 1.1):
+        q = lay((src, k), s * much, (ox, oy), (cx, cy), -left)
+        f = s * much
+        arrow = inside(*[(cx + px * f, cy - py * f) for px, py in ((-17, 0), (-17, 188), (-41, 194), (-41, 206), (-5, 284), (5, 284), (41, 206), (41, 194), (17, 188), (17, 0))])
+        gold = on((q[..., 0] - q[..., 2] - 30) / 30)
+        q = only(q, arrow * blur(gold, 0.4 * FINE))
+        curve(q, 0.08)
+        hands.append(lined(q, 2.2))
     at = TURN["watch"]
     # (no shadow of the hands is painted on the dial: they move, and it would stay)
-    return [["case", case], ["short", short, at["short"]], ["long", over(long, lined(ruby, 2)), at["long"]]]
-
-
-def hoop(a, x, y, r, wide):
-    """a round gold wire laid on the picture, lit from the upper left"""
-    d = np.hypot(X - x, Y - y)
-    k = on(wide / 2 - np.abs(d - r) + 0.5)
-    face = 0.55 + 0.45 * np.where(d < r, 1, -1) * ((X - x) * 0.6 + (Y - y) * 0.8) / np.maximum(d, 1) * on(np.abs(d - r) / wide * 3)
-    mix(a, on(wide / 2 + 1.6 - np.abs(d - r) + 0.5) * 0.75, INK)
-    mix(a, k, ramp(face, GOLD))
-
-
-def numbers(x, y, r, high):
-    """the twelve in Roman strokes round a dial, their feet to its middle: how much ink"""
-    im = Image.new("L", (N, N))
-    pen = ImageDraw.Draw(im)
-    for hour, word in enumerate("XII I II III IIII V VI VII VIII IX X XI".split()):
-        t = hour * np.pi / 6
-        wide = [{"I": 4.4, "V": 9.0, "X": 9.4}[c] for c in word]
-        at = -sum(wide) / 2
-        for c, w in zip(word, wide):
-            l, m = at + 0.9, at + w - 0.9
-            for (px, py), (qx, qy), line in {"I": [((at + w / 2, -1), (at + w / 2, 1), 2.9)], "V": [((l, -1), (at + w / 2, 1), 2.9), ((m, -1), (at + w / 2, 1), 1.7)], "X": [((l, -1), (m, 1), 2.9), ((m, -1), (l, 1), 1.7)]}[c]:
-                ends = []
-                for ux, uy in ((px, py * high / 2), (qx, qy * high / 2)):
-                    vx, vy = ux, uy - r
-                    ends.append(((x + vx * np.cos(t) - vy * np.sin(t) + FIELD / 2) * FINE, (y + vx * np.sin(t) + vy * np.cos(t) + FIELD / 2) * FINE))
-                pen.line(ends, fill=255, width=round(line * FINE))
-            at += w
-    return blur(np.asarray(im) / 255.0, 0.8)
-
-
-def hand(hole, high, px, cx, cy):
-    """a hand of the watch that points up: the painted one in blued steel with a bright gold edge, read on the ivory as on the enamel"""
-    k = high / px
-    a = lay(original("p_watch_hands"), k, hole, (cx, cy), 0.0)
-    a = only(a, (np.abs(X - cx) < 130 * k).astype(float))
-    solid = a[..., 3] / 255
-    a[..., 3] = 255 * on(blur(solid, 0.55 * FINE) * 2.6 - 0.25)  # its openwork is closed: it is one dark arrow to the eye
-    v = lum(a)
-    mix(a, np.full(v.shape, 0.94), ramp(v, [(0, "#0e0222"), (0.4, "#1c0a48"), (0.62, "#34208c"), (0.82, "#8c78f0"), (1, "#ffffff")]))
-    return lined(lined(a, 1.5, np.array([255, 226, 140.0])), 1.3)
+    return [["case", lined(lit(a, rim=0.6, bounce=0.55), 3.8)], ["short", hands[0], at["short"]], ["long", over(hands[1], lined(ruby, 2)), at["long"]]]
 
 
 def heart():
-    s, mid = 0.262, (628, 640)
-    src, k = original("s_heart")
-    # its medallion drawn in, the facets round it drawn on to its new edge: the ruby rules
-    h, w = src.shape[:2]
-    y, x = np.mgrid[0:h, 0:w] / k
-    ox, oy, was, now, far = 637, 686, 272, 204, 345
-    d = np.hypot(x - ox, y - oy)
-    r = np.where(d < now, d * was / now, np.where(d < far, was + 4 + (d - now) * (far - was - 4) / (far - now), d))
-    q = src.copy()
-    q[..., :3] *= q[..., 3:] / 255
-    q = read(q, (oy + (y - oy) * r / np.maximum(d, 1)) * k, (ox + (x - ox) * r / np.maximum(d, 1)) * k)
-    q[..., :3] = np.where(q[..., 3:] > 0.5, q[..., :3] * 255 / np.maximum(q[..., 3:], 0.5), 0)
-    rim = np.exp(-(((d - now - 9) / 11) ** 2))
-    mix(q, 0.55 * rim * (d > now - 2), INK)
-    a = lay((np.where((d < far)[..., None], q, src), k), s, mid)
+    s, mid, wide = 0.232, (580, 686), 1145
+    src = original("s_heart", wide)
+    a = lay(src, s, mid)
 
     def at(x, y):
         return (x - mid[0]) * s, (y - mid[1]) * s
 
+    # the key that turns stands upright in its picture; its shank goes into the collar on the heart from behind
+    px, py = PIVOT["heart"]
+    lean = TURN["heart"]["key"]
+    key = lay(src, s, (860, 303), (px, py), -lean)
+    key = only(key, on((py - Y) * FINE + 0.5) * inside((px - 75, py + 4), (px + 75, py + 4), (px + 75, py - 100), (px - 75, py - 100)))
+    out = ((X - px) * np.sin(lean) - (Y - py) * np.cos(lean)) * FINE
+    body = only(a, 1 - on(out + 0.5) * (X > at(690, 0)[0]) * (Y < at(0, 345)[1]))
+    gx, gy = at(550, 751)
+    d = np.hypot(X - gx, Y - gy)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    gem = on((r - g * 1.6 - 8) / 30) * on((b - g * 1.02) / 16)
-    curve(a, 0.16, gem)
-    mix(a, 0.34 * gem * smooth(lum(a), 0.04, 0.35), np.array([255, 74, 164.0]))
-    curve(a, 0.06)
-    # the painted key goes as far as its collar; the wind-up key that turns goes into it from behind
-    body = only(a, 1 - inside(at(921, 276), at(1002, 348), at(1064, 424), at(1300, 424), at(1300, -40), at(894, -40)))
-    gear = only(a, disc(*at(ox, oy), 92 * s * now / was))
-    key = lay(original("p_heart_gem"), 0.066, (627, 930), PIVOT["heart"])
-    curve(key, 0.05)
-    return [["key", lined(lit(key, rim=0.4), 3.6), TURN["heart"]["key"]], ["body", lined(lit(body, bounce=0.45), 4)], ["gear", gear]]
+    teeth = blur(on((g - b - 2) / 14), 0.3 * FINE)
+    gear = only(a, np.maximum(disc(gx, gy, 148 * s), teeth * disc(gx, gy, 199 * s)))
+    # under the gear the stone goes on, in its shadow: between the teeth as they turn it is seen
+    body = healed(body, d < 203 * s, 1.2)
+    mix(body, 0.62 * smooth(d, 212 * s, 150 * s), np.array([70, 2, 44.0]))
+    gem = on((body[..., 0] - body[..., 1] * 1.6 - 8) / 30) * on((body[..., 2] - body[..., 1] * 1.02) / 16)
+    curve(body, 0.08, gem)
+    curve(body, 0.03)
+    for q in (key, gear):
+        curve(q, 0.04)
+    return [["key", lined(lit(key, rim=0.4), 3.6), lean], ["body", lined(lit(body, bounce=0.45), 4)], ["gear", lined(gear, 1.6)]]
+
+
+JAW = [(296, 800), (300, 830), (318, 870), (338, 915), (364, 952), (390, 987), (410, 1010), (440, 1041), (470, 1066), (500, 1089), (530, 1108), (560, 1119), (580, 1121), (605, 1118), (635, 1103), (665, 1081), (700, 1045), (730, 1010), (755, 975), (775, 945), (797, 910), (812, 880), (828, 840), (834, 800)]
 
 
 def jester():
-    k, mid, foot = 0.21, (640, 1228), 168
+    """the head in its cap stands on a spring in the neck of its collar; an eyelid for its wink"""
+    s, mid, wide = 0.26, (572, 688), 1145
+    src = original("s_jester", wide)
+    a = lay(src, s, mid)
 
     def at(x, y):
-        return (x - mid[0]) * k, (y - mid[1]) * k + foot
+        return (x - mid[0]) * s, (y - mid[1]) * s
 
-    a = lay(original("p_box"), k, mid, (0, foot))
-    emerald(a)
-    # its lid is off: under it the rod of the hinge
-    a = only(a, 1 - inside(at(541, 470), at(556, 474), at(900, 582), at(960, 612), at(1300, 612), at(1300, 0), at(500, 0)))
-    arm = inside(at(868, 792), at(960, 772), at(1300, 800), at(1300, 1040), at(1000, 1040), at(940, 880), at(868, 868))
-    crank = only(a, arm)
-    solid = a[..., 3].copy()
-    hole = (arm > 0.4) & (X < at(938, 0)[0])
-    a = healed(a, hole, 1.5)
-    a[..., 3] = np.where(X < at(938, 0)[0], np.maximum(a[..., 3], solid), solid * (1 - arm))
-    box = lined(lit(a, bounce=0.55), 4)
-    # its front walls with their rail: the spring stands behind them
-    front = only(box, inside(at(150, 645), at(250, 636), at(672, 716), at(930, 640), at(1000, 640), at(1000, 1400), at(100, 1400)))
-    x = at(575, 0)[0]
-    c = 0.176
-    cap = lay(original("p_cap"), c, (625, 985), (x, -12))
-    emerald(cap)
-    cap = lined(lit(cap), 4)
-    spring = lay(original("p_spring"), 0.166, (631, 60), (x, -16), tall=0.86)
-    spring = lined(lit(only(spring, on((64 - Y) + 0.5)), rim=0.2, bounce=0.3), 2.6)
-    cap = shaded(cap, spring, 0, -2, 4, 0.5)
-    return [["box", box], ["cap", cap], ["spring", spring], ["front", shaded(front, cap, 0, 6, 8, 0.4)], ["crank", lined(lit(crank, bounce=0.4), 3.6)]]
+    jaw = inside(*[at(*p) for p in JAW], soft=0.25)
+    low = on((Y - at(0, 889)[1]) * FINE + 0.5) * ((X > at(214, 0)[0]) & (X < at(930, 0)[0]) | (Y > at(0, 985)[1]))
+    head = only(a, 1 - low * (1 - jaw))
+    ruff = only(a, low * (1 - jaw))
+    # the collar goes on behind the head: its folds run in to a dark neck with a gold wire round it
+    mx, my = at(574, 1000)
+    dish = on((1 - np.hypot((X - mx) / (262 * s), (Y - my) / (112 * s))) * 60)
+    seen = ruff[..., 3] / 255
+    behind = healed(ruff, seen < 0.9, 0.9)
+    behind[..., 3] = 255 * dish
+    back = smooth(np.hypot((X - mx) / (262 * s), (Y - my) / (112 * s)), 0.9, 0.95) * (Y < my)
+    mix(behind, back, ramp(on(0.7 - (X - mx) / 200), GOLD))
+    ruff = over(behind, ruff)
+    neck = np.hypot((X - mx) / (108 * s), (Y - my - 4) / (46 * s))
+    mix(ruff, 0.5 * smooth(neck, 2.1, 1.0), INK)
+    mix(ruff, on((1.14 - neck) * 12), ramp(on(0.62 - (X - mx) / 90 - (Y - my) / 60), GOLD))
+    mix(ruff, on((1 - neck) * 12), INK)
+    x, y = at(580, 1046)
+    spring = lay(original("p_spring"), 0.1, (631, 640), (x, y), tall=0.9)
+    spring = lined(lit(only(spring, on((y + 2 - Y) + 0.5)), rim=0.2, bounce=0.3), 2.2)
+    for q in (head, ruff):
+        curve(q, 0.05)
+    # what is black on it would be lost on the navy: a cold breath along its edge
+    head = lit(head, rim=0.8, bounce=0.5)
+    return [["ruff", lined(lit(ruff, rim=0.5), 3.8)], ["-spring", spring], ["cap", lined(head, 3.8)], ["-lid", lid(at)]]
 
 
-def emerald(a):
-    """its green and its ruby up out of the dark"""
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    green = on((g - np.maximum(r, b) * 1.12 - 4) / 24)
-    ruby = on((r - np.maximum(g, b) * 1.6 - 8) / 30)
-    curve(a, 0.18, green)
-    mix(a, 0.32 * green * smooth(lum(a), 0.03, 0.3), np.array([32, 226, 122.0]))
-    curve(a, 0.12, ruby)
+def lid(at):
+    """the eye on the right, shut: the painted skin over it, the thick lash on its lower edge"""
+    top = [(630, 777), (644, 748), (660, 727), (676, 710), (693, 698), (712, 690), (731, 686), (752, 686), (770, 690), (784, 700)]
+    low = [(786, 722), (770, 742), (748, 756), (728, 763), (709, 767), (688, 770), (665, 773), (645, 777)]
+    k = inside(*[at(*p) for p in top + low], soft=0.35)
+    _, y0 = at(0, 686)
+    _, y1 = at(0, 772)
+    x0, x1 = at(630, 0)[0], at(790, 0)[0]
+    v, u = (Y - y0) / (y1 - y0), (X - x0) / (x1 - x0)
+    a = np.zeros((N, N, 4))
+    a[..., :3] = ramp(on(0.18 + 0.95 * np.exp(-(((v - 0.42) / 0.34) ** 2) - ((u - 0.5) / 0.42) ** 2)), [(0, "#b98a62"), (0.35, "#e6c7a2"), (0.7, "#fbeedb"), (1, "#fffdf6")])
+    a[..., 3] = 255 * k
+    im = Image.new("L", (N, N))
+    pen = ImageDraw.Draw(im)
+
+    def big(p):
+        x, y = at(*p)
+        return (x + FIELD / 2) * FINE, (y + FIELD / 2) * FINE
+
+    gold = im.copy()
+    line = [(628, 779), *low[::-1], (800, 706), (818, 684)]
+    ImageDraw.Draw(gold).line([big((x, y + 5)) for x, y in line], fill=255, width=round(3.6 * FINE), joint="curve")
+    pen.line([big(p) for p in line], fill=255, width=round(3.4 * FINE), joint="curve")
+    pen.polygon([big(p) for p in ((770, 736), (792, 706), (822, 676), (808, 716), (782, 748))], fill=255)
+    for x, y in ((700, 768), (728, 764), (752, 756)):
+        pen.line([big((x, y)), big((x + 9, y + 15))], fill=255, width=round(1.3 * FINE))
+    for layer, colour in ((gold, (232, 164, 40)), (im, (30, 10, 14))):
+        q = np.zeros((N, N, 4))
+        q[..., :3] = colour
+        q[..., 3] = blur(np.asarray(layer).astype(float), 0.25 * FINE)
+        a = over(a, q)
+    return a
 
 
 # ---- what goes out ----
@@ -685,17 +695,18 @@ SILKS = {
     "royal": [(0, "#0a106a"), (0.3, "#1434b4"), (0.55, "#2a6cf6"), (0.8, "#64aaff"), (1, "#eef6ff")],
     "rose": [(0, "#50063a"), (0.3, "#a60e62"), (0.55, "#ee2886"), (0.8, "#ff70b4"), (1, "#ffe0f0")],
     "emerald": [(0, "#043028"), (0.3, "#06724a"), (0.55, "#0eb866"), (0.8, "#4eee94"), (1, "#e6ffe0")],
+    "night": [(0, "#0a0420"), (0.3, "#1e0c44"), (0.55, "#3c1c78"), (0.8, "#7a4cd0"), (1, "#e6d4ff")],
     "ivory": [(0, "#7a2c50"), (0.3, "#d4688c"), (0.55, "#ffbc9c"), (0.8, "#ffe8c4"), (1, "#ffffff")],
 }
 WOVEN = {
     "seven": ["ruby", ("gold", -0.7, 0.16, 0.6), ("gold", 0.72, 0.14, 0.5), ("rose", 0.1, 0.5, 0.28)],
     "hat": ["violet", ("ruby", -0.08, 0.32, 0.36), ("magenta", 0.72, 0.25, 0.8), ("gold", -0.72, 0.1, 0.5)],
-    "cards": ["ruby", ("magenta", -0.72, 0.26, 1.3), ("royal", 0.72, 0.26, 1.3), ("ivory", -0.28, 0.12, 0.5), ("ivory", 0.28, 0.12, 0.5)],
+    "cards": ["ivory", ("ruby", -0.62, 0.3, 1.2), ("ruby", 0.24, 0.24, 1.0), ("gold", -0.24, 0.07, 0.7), ("gold", 0.78, 0.1, 0.7)],
     "orb": ["teal", ("royal", -0.4, 0.4, 0.4), ("emerald", 0.36, 0.3, 0.3), ("gold", -0.8, 0.1, 0.6), ("gold", 0.8, 0.1, 0.6)],
     "horse": ["gold", ("ivory", 0.24, 0.3, 0.5), ("ruby", -0.24, 0.16, 0.6), ("royal", 0.0, 0.12, 0.6)],
     "watch": ["royal", ("teal", 0.0, 0.4, 0.4), ("ivory", -0.46, 0.06, 0.6), ("ivory", 0.46, 0.06, 0.6), ("gold", -0.78, 0.12, 0.7), ("gold", 0.76, 0.12, 0.7)],
     "heart": ["rose", ("magenta", 0.3, 0.4, 0.4), ("ruby", -0.36, 0.3, 0.34), ("gold", 0.0, 0.08, 0.5)],
-    "jester": ["emerald", ("ruby", -0.34, 0.17, 1.2), ("ruby", 0.38, 0.13, 1.2), ("gold", 0.02, 0.09, 0.6)],
+    "jester": ["night", ("ruby", -0.44, 0.22, 1.2), ("ruby", 0.5, 0.2, 1.2), ("ivory", 0.0, 0.2, 0.9), ("gold", -0.78, 0.08, 0.6), ("gold", 0.8, 0.08, 0.6)],
 }
 FINEST = (0.8, 0.24)  # px a unit across and down: its threads are thin, along them nothing is
 HOT = 5  # white-hot threads in it
@@ -810,8 +821,9 @@ def paint(sid):
 
 
 # what turns stands upright in its picture and is turned at rest: about here, units; and the parts that are the whole picture itself
-PIVOT = {"watch": ((627 - 640) * 0.268, (697 - 640) * 0.268), "heart": ((965 - 628) * 0.262, (318 - 640) * 0.262)}
-TURN = {"watch": {"short": -0.92, "long": 0.92}, "heart": {"key": 0.785}}
+PIVOT = {"watch": ((558 - 580) * 0.268, (752 - 659) * 0.268), "heart": ((860 - 580) * 0.232, (303 - 686) * 0.232), "cards": (18, 130)}
+TURN = {"watch": {"short": -0.92, "long": 0.92}, "heart": {"key": 0.46}, "cards": {"moon": -0.38, "back": -0.13}}
+STAR = 0.17  # how the card on top leans
 ALONE = {("hat", "body"), ("seven", "body")}
 COARSE = {"rl_p_orb_gloss": 0.6, "rl_p_orb_whirl": 0.9}  # soft light needs fewer px
 KEPT = HERE / "symbols" / "made.json"

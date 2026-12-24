@@ -102,10 +102,10 @@ export const winLook = /* @__PURE__ */ skinned({
   grid: { x: 12, y: 14 },
   /** what a symbol's act shines and throws (how it moves: reelsRigs.ts): its own light, where from the middle; the ring that runs out of its blow, the later ones smaller;
    *  the coins of the hat, the lightning of the ball, the tips of the cards, the small hearts and the confetti */
-  lamp: { k: 2.1, a: 0.5, at: { hat: [0, -84], seven: [0, 120], cards: [0, -40], orb: [0, -50], horse: [0, 0], watch: [-4, 15], heart: [-4, 18], jester: [-14, 30] } as Readonly<Record<Sym, readonly [number, number]>> },
+  lamp: { k: 2.1, a: 0.5, at: { hat: [0, -84], seven: [0, 120], cards: [42, -9], orb: [0, -50], horse: [0, 0], watch: [-6, 25], heart: [-7, 15], jester: [0, 24] } as Readonly<Record<Sym, readonly [number, number]>> },
   echo: { from: 0.35, to: 1.5, next: 0.85, s: 0.5, a: 0.85, low: 0.4, /** a heart's is its own shape */ heart: { from: 1.1, to: 2.3, next: 1.65 } },
   flies: {
-    tips: [[-112, -96], [0, -128], [112, -96]] as readonly (readonly [number, number])[], /** the act's own blow, each later one of the loop: how many of them fly */
+    tips: [[-104, -78], [70, -112], [112, -70]] as readonly (readonly [number, number])[], /** the act's own blow, each later one of the loop: how many of them fly */
     coins: [13, 5], cards: [4, 1], hearts: [14, 5], bits: [26, 7], stones: [9, 4], gears: [5, 2], stars: [7, 3], hours: [12, 4],
     /** the hat pours: the next one so much later, s; how wide, how fast */ pour: { lag: 0.055, spread: 0.42, v: 1050, vMax: 1650, size: 50, sizeMax: 88 },
     pinks: [0xffffff, 0xffc4e0, 0xff9ccc], colours: [0xffcf4a, 0x2be38a, 0xff4668, 0xb45cff, 0xffffff], rubies: [0xff2a48, 0xffd27a, 0xff5a6a], brass: [0xffffff, 0xffe2a0], packs: ["rl_p_cards_star", "rl_p_cards_moon", "rl_p_cards_back"],
