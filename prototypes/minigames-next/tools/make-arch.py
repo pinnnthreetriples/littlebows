@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The arch of «Барабаны» with «WIN», and the capsules under the clockwork's words, out of their painted parts:
-python3 tools/make-arch.py <folder with arc_*.png, cap_*.png, layers.json> <folder with con2_*.png>   (numpy, Pillow)
+python3 tools/make-arch.py <folder with arc_*.png, cap_*.png, layers.json> <folder with con2_*.png>   (numpy, Pillow, scipy)
 
 The parts are big and not in the repository; `layers.json` says where each stands on the stage, 1170 units wide. What moves on its own is a picture of its own; the rope, the beads, the stars, the rosettes and the
-burning bulbs are the console's (tools/make-console.py, rl_dk_*). It writes art/home/rl_ar_*, rl_cp_*, rl_dk_dark, lays the card of the home (make-home.py `tile`) and prints the places for
+burning bulbs are the console's (tools/make-console.py, rl_dk_*). It writes art/home/rl_ar_*, rl_cp_*, rl_dk_dark, art/rl_top_sh, lays the card of the home (make-home.py `tile`) and prints the places for
 design/parts/reelsArch.ts. How they move: design/parts/reelsArchMoves.ts.
 """
 import importlib.util
@@ -14,13 +14,14 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter as blur
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 HOME = TOOLS.parent / "art" / "home"
 ARC, CON = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 DATA = json.loads((ARC / "layers.json").read_text())
 LAY = {l["name"]: l for l in DATA["layers"]}
-W, MID = 1170, 584.5
+W, MID, SHADE = 1170, 584.5, np.array([3, 5, 26.0])  # the dark it throws
 
 
 def read(file):
@@ -93,11 +94,11 @@ def capsules():
         print("   size", [2 * end + mid, h], "end", end, "of", w)
 
 
-def whole(k):
+def whole(k, without=("shade", "plate", "orn", "cloth", "swag")):
     """the arch without its counter, lit, `k` px a unit"""
     out = Image.new("RGBa", (round(W * k), round(352 * k)))
     for l in DATA["layers"]:
-        if l["name"] in ("shade", "plate", "orn", "cloth", "swag"):
+        if l["name"] in without:
             continue
         if "path" in l:
             strand(out, l, k)
@@ -128,6 +129,17 @@ def strand(out, l, k):
         over(out, p, round(x * k - p.width / 2), round(y * k - p.height / 2))
 
 
+def thrown():
+    """what it throws on the drums and on the symbols under it (reelsField.ts): from 274 units on, 156 high"""
+    a = np.zeros((560, W))
+    a[26:378] = np.asarray(whole(1, ("shade", "win")))[..., 3] / 255
+    s = np.maximum(0.86 * blur(a, 8), 0.6 * blur(np.roll(a, 12, 0), 20))[300:456] * 0.9
+    u = np.clip((156 - np.arange(156)[:, None]) / 60, 0, 1)
+    s = np.clip(s, 0, 1) * u * u * (3 - 2 * u)
+    out = Image.fromarray(np.uint8(np.dstack([np.broadcast_to(SHADE, (*s.shape, 3)), s * 255]) + 0.5))
+    out.resize((292, 39), Image.LANCZOS).save(HOME.parent / "rl_top_sh.png", optimize=True)
+
+
 def places():
     left = lambda n: [[round(p["x"], 1), round(p["y"], 1), round(math.radians(p["rot"]), 3)] for p in sorted(LAY[n]["at"], key=lambda p: p["x"]) if p["x"] <= MID + 0.1]
     for n in ("swag", "star", "rosette", "scroll", "wing", "palm", "side", "orn"):
@@ -138,6 +150,7 @@ def places():
 
 pictures()
 capsules()
+thrown()
 places()
 spec = importlib.util.spec_from_file_location("make_home", TOOLS / "make-home.py")
 home = importlib.util.module_from_spec(spec)

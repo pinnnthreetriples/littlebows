@@ -31,7 +31,7 @@ export class WindWords {
     this.full = new Letters(P.lines, (x, y) => h.letter(this.x + x * this.fit, this.peakY + y * this.fit), () => h.slam(this.x, this.peakY), h.stone);
     this.signs = SIGNS.map((k) => new WindSign(k, (hard) => h.board(this.x, this.low, hard)));
     this.lasts.box.visible = false;
-    parent.addChild(this.full.under, ...this.signs.map((s) => s.body), this.lasts.box, this.full.body, this.full.shine, ...this.signs.map((s) => s.shine));
+    parent.addChild(this.full.under, ...this.signs.map((s) => s.body), this.lasts.box, this.full.body, this.full.shine);
   }
   /** `y`: the middle of the watch, the climax stands there; `low`: the middle of what is left under it; how big a word is there, and a capsule */
   place(x: number, y: number, low: number, fit: number, snug: number): void {

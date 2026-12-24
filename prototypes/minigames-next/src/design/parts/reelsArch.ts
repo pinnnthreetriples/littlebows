@@ -18,7 +18,7 @@ interface Pin { readonly x: number; readonly y: number }
 interface Gem { readonly x: number; readonly y: number; readonly k: number }
 
 export const archLook = {
-  x: 584.5,
+  x: 584.5, middle: { x: 0.5, y: 0.5 } as Pin,
   /** what stands from its upper left corner */
   shade: [0, 101], cloth: [150, 156], band: [0, 87],
   plate: [584.5, 268.75], board: [584.5, 145.5], orns: [[196, 268.8, 0]] as readonly Spot[], /** the console's palmette, star and rosette are so many times as big here as a unit of theirs on the stage */ con: { orn: 0.62, star: 0.8, rosette: 0.8, scroll: 0.4065, bulb: 0.8005 },
@@ -27,7 +27,7 @@ export const archLook = {
   rope: { h: 15.7, path: [[-77.4, 270.5], [-36.8, 242.4], [5.6, 217.1], [49.5, 194.7], [94.9, 175.2], [141.4, 158.6], [188.9, 144.7], [237.2, 133.2], [286, 124.1], [335.2, 116.8], [384.8, 111.4], [434.6, 107.3], [484.5, 104.6], [534.5, 103.1], [584.5, 102.5]] },
   beads: { h: 10.1, path: [[-37.5, 303.6], [2, 277.3], [43.3, 253.9], [86.1, 233.3], [130.4, 215.5], [176, 200.5], [222.8, 188], [270.5, 177.8], [319.1, 169.8], [368.4, 163.5], [418.1, 158.9], [468.3, 155.7], [518.7, 153.7], [584.5, 152.8]] },
   stars: [[11.9, 244.6, -0.516], [86.7, 207.7, -0.4], [166.7, 179, -0.292], [252.1, 157.8, -0.199]] as readonly Spot[],
-  rosettes: { at: [[25.8, 268.9, -0.515], [97.6, 233.5, -0.4], [174.8, 205.8, -0.292], [247.5, 187.3, -0.209]] as readonly Spot[], hang: 0.386 },
+  rosettes: { at: [[25.8, 268.9, -0.515], [97.6, 233.5, -0.4], [174.8, 205.8, -0.292], [247.5, 187.3, -0.209]] as readonly Spot[], /** they hang by the middle of the flower */ pin: { x: 0.5, y: 0.386 } as Pin },
   /** they turn about their stones or great volutes; `gem`: the small ruby in each */
   scrolls: { at: [[161.8, 131.1, 0.014]] as readonly Spot[], gem: { x: -72.3, y: 8.6, k: 0.24 } as Gem },
   palms: { at: [[229.2, 120.2, -0.213]] as readonly Spot[], pin: { x: 0.498, y: 0.789 } as Pin, gem: { x: 0.2, y: 0.8, k: 0.28 } as Gem },

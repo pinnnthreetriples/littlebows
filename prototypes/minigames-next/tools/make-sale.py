@@ -1,6 +1,6 @@
 # The discount's stage of «Барабаны» in white enamel, silk and pale old gold: python3 tools/make-sale.py [name ...]   (numpy, Pillow, scipy, opencv)
 # It reads the violet and ruby pictures as they were at the commit WAS, so it can be run again. What it makes, all in art/:
-#   rl_sc_box, rl_sc_lid, rl_sc_open, rl_sc_lock, rl_sc_card, rl_sc_podium, rl_sl_plaque, rl_sl_tube, rl_cut, rl_sc_arch: the same things, recoloured;
+#   rl_sc_box, rl_sc_lid, rl_sc_open, rl_sc_lock, rl_sc_card, rl_sc_podium, rl_sl_plaque, rl_sl_tube, rl_cut: the same things, recoloured;
 #   rl_sc_btn, rl_sc_btns (dark glass with embers under it), rl_sc_btnd (cognac glass); rl_velvet: the curtain, honey; rl_sc_video: the clapper of a purchase; rl_sl_cross;
 #   rl_sc_back, rl_sc_floor: the hall; rl_sl_drape: its white silk by itself, the great fan opens between the two.
 import io
@@ -194,23 +194,11 @@ def podium():
     save(a, "rl_sl_tube")
 
     a = was("rl_cut")
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    r, g = a[..., 0], a[..., 1]
     red = np.clip((r - g * 1.6 - 10) / 40, 0, 1)
     lum = np.clip(r / 255, 0, 1)
     put(a, red, ramp(np.clip(lum * 1.1 - 0.05, 0, 1), [(0, "#7a2c04"), (0.5, "#d96a0c"), (0.85, "#ff9d2e"), (1, "#ffe2a0")]))
     save(a, "rl_cut")
-
-    a = was("rl_sc_arch")
-    v = violet(a)
-    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    middle = blur(((x > 215) & (x < 955)) * 1.0, 6)[..., None]
-    silk = ramp(np.clip(blur(light(a), 0.6) * 2.6 - 0.02, 0, 1), SILK)
-    put(a, v, silk * (1 - middle) + night(a, 1.6) * middle)
-    # what is dark violet and nearly black is brown
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    put(a, np.clip((b - g - 4) / 8, 0, 1) * np.clip((b - r * 0.5) / 8, 0, 1), night(a, 1.6))
-    stones(a)
-    save(a, "rl_sc_arch")
 
 
 # ---- buttons ----

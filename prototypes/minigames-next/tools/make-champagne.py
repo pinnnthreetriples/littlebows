@@ -1,6 +1,6 @@
 # The light drums of «Барабаны» and the champagne stones: python3 tools/make-champagne.py [cloth] [stones] [arrow] [clockwork]   (numpy, Pillow, scipy)
 # cloth: the white-gold cloth of a cell, chased (the reels at rest) and with rays (in play), and its run-together strip, on make-drums.py's tools.
-# stones: every red or green stone of the arch, the console, the bars and the crest in honey champagne. It reads the pictures as they were with
+# stones: every red or green stone of the console, the bars and the crest in honey champagne. It reads the pictures as they were with
 #         the ruby and the emerald, from the commit RED, so it can be run again.
 # arrow: the button's arrow, one clean cut silhouette.
 # clockwork: the dial and the gear of «Тапай, заводи» out of those of «Лови шестерёнки»: white enamel, the button's stone in the gear, honey on the dial.
@@ -119,7 +119,6 @@ def big():
 def stones():
     small("rl_crest.png", 1.9, True)
     small("rl_row_i.png", 1.9, True)
-    small("rl_top.png", 2.4, False)
     small("rl_base.png", 2.4, False)
     big()
     a = was("rl_ring.png")  # the emerald's green line on the gear ring's inner edge

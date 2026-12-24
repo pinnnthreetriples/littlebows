@@ -1,6 +1,6 @@
-# The last touch on two pictures of «Барабаны» that looked softer than what stands beside them (art/home): python3 tools/make-crisp.py
-# The arch: a light sharpening of its gold, its lamps' rings and the word, not of the drapes under it. The glove that snaps its fingers: deeper violet folds in the silk, then the same.
-# Each picture once: it carries the mark `crisp`; after make-home.py, home_theatre.py or make-glove.py have painted it anew run this again. numpy and Pillow only.
+# The last touch on a picture of «Барабаны» that looked softer than what stands beside it (art/home): python3 tools/make-crisp.py
+# The glove that snaps its fingers: deeper violet folds in the silk, then a light sharpening.
+# Each picture once: it carries the mark `crisp`; after make-glove.py has painted it anew run this again. numpy and Pillow only.
 import pathlib
 
 import numpy as np
@@ -70,16 +70,6 @@ def crisp(name, paint):
     print(name, i.size, p.stat().st_size)
 
 
-def arch(a):
-    c = a[..., :3]
-    # the cloth of the drapes and the enamel are blue: what is gold, ruby or a lamp is not
-    blue = smooth(c[..., 2] - c[..., 0], 10, 40)
-    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(float)
-    # the drapes' fringe hangs under the band, outside the counter
-    drape = smooth(y, 240, 262) * (np.minimum(x, a.shape[1] - 1 - x) < 214)
-    sharp(a, 1.2, 1.0, 3, (1 - blue) * (1 - 0.8 * drape))
-
-
 def glove(a):
     silk(a)
     # it is shown at two thirds of this size: one of its px there is one and a half here
@@ -87,7 +77,5 @@ def glove(a):
 
 
 if __name__ == "__main__":
-    for n in ("rl_top", "rl_sc_arch"):
-        crisp(n, arch)
     for n in ("rl_gv_a", "rl_gv_b"):
         crisp(n, glove)

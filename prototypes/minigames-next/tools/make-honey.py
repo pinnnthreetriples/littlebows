@@ -1,5 +1,5 @@
-# The light «Барабаны» in one key, after make-champagne.py: python3 tools/make-honey.py [arch] [frames] [button] [desk]   (numpy, Pillow, scipy)
-# arch: the stones of the arch, the crests, the bars and the console wholly honey, the plaque under WIN brown. frames: the rubies of the win's and
+# The light «Барабаны» in one key, after make-champagne.py: python3 tools/make-honey.py [bars] [frames] [button] [desk]   (numpy, Pillow, scipy)
+# bars: the stones of the crests, the bars and the console wholly honey. frames: the rubies of the win's and
 # the fourth reel's frames; button: the cream arrow, the stone's deeper heart. desk: the violet signs, the lamps' slot. It reads the pictures as they were at the commit WAS, so it can be run again.
 import io
 import pathlib
@@ -58,22 +58,8 @@ def reddish(a, much=1.45):
     return on(red + on((b - g * 0.86) / 14) * on((r - g * 1.08) / 14))
 
 
-def arch():
-    a = was("rl_top")
-    h, w = a.shape[:2]
-    s = w / 1170
-    y, x = np.mgrid[:h, :w] / s
-    r, g, b = rgb(a)
-    # the three stones by their place: all in it that is not the rim's gold
-    for cx, cy, rx, ry, p in ((582, 62, 37, 39, 2.8), (236, 130, 20, 20, 2), (933, 130, 20, 20, 2)):
-        m = on((1 - (np.abs((x - cx) / rx) ** p + np.abs((y - cy) / ry) ** p) ** (1 / p)) * rx * s / 1.5 + 0.5)
-        k = np.maximum(on((r * 0.47 - g) / 14), on((b - g * 0.45) / 18))
-        honey(a, on(blur(k * m, 1.2) * 2.2) * m)
-    box = (x > 390) & (x < 780) & (y > 97) & (y < 225)
-    r, g, b = rgb(a)
-    k = box * on((r - g * 1.95 - 12) / 22) * on((r - b * 1.25) / 20)
-    lay(a, ramp(on(r / 200), ["#2e1604", "#5e2e06", "#8a4a12"], [0, 0.5, 1]), k)
-    save(a, "rl_top")
+def bars():
+    """the crests, the bars and the console: their stones wholly honey"""
     for name in ("rl_crest", "rl_row_i", "rl_base"):
         a = was(name)
         k = reddish(a)
@@ -123,5 +109,5 @@ def desk():
 
 
 if __name__ == "__main__":
-    for job in sys.argv[1:] or ["arch", "frames", "button", "desk"]:
-        {"arch": arch, "frames": frames, "button": button, "desk": desk}[job]()
+    for job in sys.argv[1:] or ["bars", "frames", "button", "desk"]:
+        {"bars": bars, "frames": frames, "button": button, "desk": desk}[job]()

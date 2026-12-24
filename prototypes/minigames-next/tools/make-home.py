@@ -161,37 +161,7 @@ def field():
     theatre.crest()
 
 
-# ---- the arch over them and the theatre's top ----
-def arch():
-    a = was("rl_top", RED)
-    h, w = a.shape[:2]
-    y, x = grid(a)
-    # the face of the lamps' band between its two gold edges, the lamps left in it
-    left = [(-9, 247), (0, 240), (40, 208), (100, 176), (160, 154), (240, 132), (320, 116), (372, 108), (366, 120), (338, 131), (326, 142), (318, 160), (312, 164), (240, 176), (160, 192), (100, 214), (40, 244), (-9, 282)]
-    face = polygon((h, w), left, 0.6)
-    face = np.maximum(face, face[:, ::-1])
-    lamp, warm = np.zeros((h, w)), np.zeros((h, w))
-    for lx, ly in ((48.5, 225), (125, 191), (208, 167), (295.5, 148.5), (868, 148.5), (956.5, 168.5), (1043.5, 191.5), (1120.5, 225)):
-        q = np.hypot(x - lx, y - ly)
-        lamp, warm = np.maximum(lamp, on(15.5 - q)), np.maximum(warm, np.exp(-((q / 24) ** 2)))
-    l = lum(a)
-    c = ramp(on(0.34 + 0.5 * (blur(l, 3) - blur(l, 14)) + 0.16 * smooth(face * 1.0, 0, 1)), ENAMEL) + warm[..., None] * np.array([92, 34, -40.0])
-    put(a, face * (1 - lamp), np.clip(c, 0, 255))
-    # the counter's window
-    window = box((h, w), 221, 213, 948, 325, 54, 0.7)
-    r, g, b = rgb(a)
-    window = window * (1 - on((r - 150) / 40))
-    v = on(l * 2.1 + 0.02)
-    put(a, window, ramp(v, NIGHT))
-    # the drapes in the home's violet, the shade under them indigo
-    drape = violet(a) * (1 - face) * (1 - window) * (y > 150)
-    put(a, drape, ramp(on(l * 2.7), ENAMEL))
-    k = brown(a) * smooth(a[..., 3], 250, 200) * (y > 250)
-    put(a, k, INK)
-    # its lamps, its enamel and its velvet are carved anew
-    a = theatre.arch(a, face, window, drape)
-    save(a, "rl_top")
-    save(theatre.bare(a), "rl_sc_arch")
+# ---- the theatre's top ----
 
 
 def sky():
@@ -349,7 +319,6 @@ def sale():
     a = m.was("rl_sc_card")
     put(a, violet(a), ramp(on(lum(a) * 2.4 + 0.08), ENAMEL))
     save(a, "rl_sc_card")
-    save(theatre.bare(np.asarray(Image.open(HOME / "rl_top.png").convert("RGBA")).astype(float)), "rl_sc_arch")
     a = m.was("rl_sc_lock")
     y, x = grid(a)
     r, g, b = rgb(a)
@@ -682,7 +651,7 @@ def tile(arch):
     page.convert("RGB").resize((size, size), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=88)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "star": star, "gears": gears, "sale": sale, "tube": tube, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays}
+PARTS = {"field": field, "sky": sky, "star": star, "gears": gears, "sale": sale, "tube": tube, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

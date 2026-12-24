@@ -87,7 +87,7 @@ export const windLook = /* @__PURE__ */ skinned({
     two: { art: "rl_cp_two", end: 206, bulbs: [[0, -171], [340, -171], [457, 0], [340, 171], [0, 171], [-340, 171], [-457, 0], [-340, -171]] as readonly Pair[] },
     words: { hint: { board: "two", k: 0.78, y: 4 }, more: { board: "one", k: 0.78, y: 2 }, go: { board: "one", k: 0.73, y: 2 } } as const,
     /** the soft dark it throws on what is behind it: how much wider and taller than it, how far down; how dark; how far up it is thrown from the light as it falls */
-    shade: { tint: 0x05021c, wide: 1.42, tall: 2.3, y: 40, a: 1, far: 60 },
+    shade: { tint: 0x05021c, wide: 1.55, tall: 2.8, y: 56, a: 1, far: 60 },
     bulb: 0.8, /** the light over a burning bulb */ glow: { k: 1.05, tint: 0xffae3c, a: 0.8, hot: 0.55 },
     /** it falls out of the clockwork: from so high, so small, s; drawn out on its way; one that turns over (another word stood there) comes on edge */
     fall: { y: -190, k: 0.55, s: 0.13, long: 0.24, thin: 0.12 }, flip: { s: 0.15, over: 2.2, y: 26, /** so thick is its edge, a share of its height */ edge: 0.1 },

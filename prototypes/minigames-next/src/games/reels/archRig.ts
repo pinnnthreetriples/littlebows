@@ -23,7 +23,7 @@ interface Spark { s: Sprite; k: number; on: Piece; x: number; y: number }
 
 const mirror = (x: number, side: number): number => X + side * (x - X);
 /** on both sides, from left to right; a mirrored picture is turned over (`over`: the left one is, for it is painted for the right side) */
-function pair(art: ArtName, spots: readonly Spot[], pin: Pin = { x: 0.5, y: 0.5 }, k = 1, over = 1): Piece[] {
+function pair(art: ArtName, spots: readonly Spot[], pin: Pin = L.middle, k = 1, over = 1): Piece[] {
   const make = ([x, y, lean]: Spot, side: 1 | -1): Piece => {
     const s = pinned(art, mirror(x, side), y, pin, k);
     s.scale.x = side * over * k;
@@ -71,7 +71,7 @@ export class ArchRig {
   private readonly row = new Curve(L.beads.path);
   private readonly beads = new Strand("rl_dk_bead", this.row, L.beads.h, X);
   private readonly stars = pair("rl_dk_star", L.stars, undefined, CON.star);
-  private readonly drops = pair("rl_dk_rosette", L.rosettes.at, { x: 0.5, y: L.rosettes.hang }, CON.rosette);
+  private readonly drops = pair("rl_dk_rosette", L.rosettes.at, L.rosettes.pin, CON.rosette);
   private readonly scrolls = pair("rl_dk_scroll", L.scrolls.at, undefined, CON.scroll, -1);
   private readonly palms = pair("rl_ar_palm", L.palms.at, L.palms.pin);
   private readonly wings = pair("rl_ar_wing", L.wings.at, L.wings.pin);

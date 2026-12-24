@@ -4,7 +4,8 @@ import { Container, NineSliceSprite, type Sprite } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
 import { approach, bell, clamp01, lerp, outBack, TAU } from "../../fx/curves";
 import { Springs } from "./deskMoves";
-import { part, spr } from "./parts";
+import { middle, part, spr } from "./parts";
+import { light } from "./win/lights";
 
 const W = windLook.words, S = windLook.sign, HALF = Math.PI / 2, NEAR = 0.01; // not-look: a light nobody sees
 export type Signed = keyof typeof S.words;
@@ -12,8 +13,6 @@ const within = (v: number, most: number): number => Math.max(-most, Math.min(mos
 
 export class WindSign {
   readonly body = new Container({ label: "windSign" });
-  /** the light of its bulbs, added */
-  readonly shine = new Container({ label: "windSignShine" });
   on = false;
   /** s since it came (under 0: it waits), since it is to go (under 0: it stays) */
   private t = 0;
@@ -27,6 +26,7 @@ export class WindSign {
   private readonly word: Sprite;
   private readonly shade: Sprite;
   private readonly lit: Sprite[];
+  /** the light of its bulbs, in the plain blend (win/lights.ts): the capsule and all that is on it are one call */
   private readonly glows: Sprite[];
   /** how bright each bulb is, the flare as it was lit */
   private readonly lamp: Float32Array;
@@ -50,16 +50,14 @@ export class WindSign {
     this.k = O.k;
     this.lit = B.bulbs.map(([x, y]) => spr("rl_dk_bulb", x, y, S.bulb));
     this.glows = B.bulbs.map(([x, y]) => {
-      const g = spr("rl_glow", x, y, S.glow.k);
+      const g = middle(light("soft"), x, y, S.glow.k);
       g.tint = S.glow.tint;
-      g.blendMode = "add";
       return g;
     });
     this.lamp = new Float32Array(B.bulbs.length);
     this.hot = new Float32Array(B.bulbs.length);
-    this.body.addChild(this.shade, board, ...B.bulbs.map(([x, y]) => spr("rl_dk_dark", x, y, S.bulb)), ...this.lit, this.word);
-    this.shine.addChild(...this.glows);
-    this.body.visible = this.shine.visible = false;
+    this.body.addChild(this.shade, board, ...B.bulbs.map(([x, y]) => spr("rl_dk_dark", x, y, S.bulb)), ...this.lit, ...this.glows, this.word);
+    this.body.visible = false;
   }
   /** it stands and is not on its way out */
   get stays(): boolean {
@@ -99,7 +97,7 @@ export class WindSign {
     if (this.out >= 0) this.out += dt;
     const O = S.out, q = clamp01(this.out / O.s), seen = this.t >= 0 && q < 1;
     this.on = q < 1 && !(this.t < 0 && this.out >= 0);
-    this.body.visible = this.shine.visible = seen;
+    this.body.visible = seen;
     if (!seen) return;
     const F = S.fall, V = S.flip, inS = this.turned ? V.s : F.s, u = clamp01(this.t / inS);
     if (u >= 1 && !this.landed) this.land();
@@ -126,12 +124,9 @@ export class WindSign {
       wide *= lerp(1, O.k, over);
       turn += O.tilt * over;
     }
-    for (let i = 0; i < 2; i++) {
-      const c = i ? this.shine : this.body;
-      c.position.set(x, at);
-      c.scale.set(wide, tall);
-      c.rotation = turn;
-    }
+    this.body.position.set(x, at);
+    this.body.scale.set(wide, tall);
+    this.body.rotation = turn;
     // the higher it is, the farther its shadow lies from it, and the weaker
     this.shade.y = S.shade.y + S.shade.far * (this.turned ? 0 : left);
     this.shade.alpha = S.shade.a * (1 - left * (this.turned ? 0 : 0.7)) * (1 - q); // not-look: a share of it is there from the first frame
