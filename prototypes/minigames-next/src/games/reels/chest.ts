@@ -11,7 +11,9 @@ import { Peek } from "./cuts";
 import { spr } from "./parts";
 
 const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take, B = C.bought, G = C.gone;
-interface At { x: number; y: number }
+export interface At { x: number; y: number }
+/** where a chest stands, how big it is there */
+export interface Place extends At { k: number }
 
 const Q = prizeLook.chest, E = Q.peep, J = prizeLook.joy.clap;
 /** what a chest has done in a frame: something in it threw the lid up, the lid flew open, it fell shut */
@@ -51,7 +53,7 @@ export class Chest extends Container {
   open = false;
   looks = false;
   /** where it stands on the stage */
-  home = { x: 0, y: 0, k: 1 };
+  home: Place = { x: 0, y: 0, k: 1 };
   /** `front`: it stands before the others and throws a shadow on them */
   constructor(private readonly acts: Acts, front: boolean) {
     super({ label: "chest" });
@@ -129,6 +131,21 @@ export class Chest extends Container {
     film.y = K.rest;
     film.scale.set(P.filmK);
   }
+  /** it has another place on the stage: at once, or it moves there in `s` */
+  move(to: Place, s: number): void {
+    const { home, acts: A, looks } = this, { x, y, k } = to;
+    if (!s) {
+      this.home = to;
+      this.position.set(x, y);
+      this.scale.set(k);
+    }
+    if (x === home.x && y === home.y && k === home.k) return;
+    this.home = to;
+    if (!s) return;
+    A.to(this, { x, y, duration: s, ease: ease.pop, overwrite: "auto" });
+    // it has just given under the tap: it springs up to its new size
+    A.to(this.scale, { x: k, y: k, duration: looks ? L.inS : s, ease: looks ? ease.spring : ease.out, overwrite: true });
+  }
   /** it gives under the finger */
   press(on: boolean): void {
     if (on === this.pressed || this.destroyed) return;
@@ -186,16 +203,16 @@ export class Chest extends Container {
     else A.to(this.card.scale, { x: big, y: big, duration: K.growS, delay: wait + K.lockS, ease: ease.popStrong, overwrite: true });
     this.looks = false;
   }
-  /** Its video flies up to its place in the row, then to where they all meet (both in the stage's units); `k`: the stage's size of things. */
-  fly(row: At, to: At, k: number, wait: number): void {
-    const c = this.card, h = this.home, U = B.up, M = B.merge, lean = Math.sign(row.x - to.x), big = (U.k * k) / h.k, small = big * M.k, at = U.s + M.at;
+  /** Its video flies up to its place in the row, then to where they all meet (both in the stage's units); `k`: the stage's size of things; `up`, `merge`: s of both ways. */
+  fly(row: At, to: At, k: number, wait: number, up: number, merge: number): void {
+    const c = this.card, h = this.home, U = B.up, M = B.merge, lean = Math.sign(row.x - to.x), big = (U.k * k) / h.k, small = big * M.k, at = up + M.at;
     this.acts.line({ delay: wait })
-      .to(this, { high: 0, out: 0, less: 1, duration: U.s, ease: ease.inOut, overwrite: "auto" }, 0)
-      .to(c, { x: (row.x - h.x) / h.k, duration: U.s, ease: ease.inOut }, 0)
-      .to(c, { y: (row.y - h.y) / h.k, rotation: lean * U.turn, duration: U.s, ease: ease.pop }, 0)
-      .to(c.scale, { x: big, y: big, duration: U.s, ease: ease.out }, 0)
-      .to(c, { x: (to.x - h.x) / h.k, y: (to.y - h.y) / h.k, rotation: lean * M.turn, duration: M.s, ease: ease.windup }, at)
-      .to(c.scale, { x: small, y: small, duration: M.s, ease: ease.in }, at)
+      .to(this, { high: 0, out: 0, less: 1, duration: up, ease: ease.inOut, overwrite: "auto" }, 0)
+      .to(c, { x: (row.x - h.x) / h.k, duration: up, ease: ease.inOut }, 0)
+      .to(c, { y: (row.y - h.y) / h.k, rotation: lean * U.turn, duration: up, ease: ease.pop, overwrite: "auto" }, 0)
+      .to(c.scale, { x: big, y: big, duration: up, ease: ease.out, overwrite: "auto" }, 0)
+      .to(c, { x: (to.x - h.x) / h.k, y: (to.y - h.y) / h.k, rotation: lean * M.turn, duration: merge, ease: ease.windup }, at)
+      .to(c.scale, { x: small, y: small, duration: merge, ease: ease.in }, at)
       .add(() => {
         c.visible = false;
         c.x = 0;

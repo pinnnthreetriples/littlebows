@@ -18,6 +18,9 @@ import { Money } from "./lettering";
 import { burst, part, spr } from "./parts";
 
 const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors, K = Y.clap;
+/** s in which the videos rise and fall together; one alone is quicker */
+const MANY = { up: B.up.s, merge: B.merge.s }, SINGLE = { up: B.one.up, merge: B.one.merge };
+const pace = (n: number): { up: number; merge: number } => (n > 1 ? MANY : SINGLE);
 const even = (u: number): number => smooth(0, 1, u);
 
 export class Bought extends Container {
@@ -100,14 +103,14 @@ export class Bought extends Container {
     acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
   }
 
-  /** The balance runs from `had` down by `price`. */
-  pay(had: number, price: number): void {
+  /** The balance runs from `had` down by `price`, `n` videos' worth. */
+  pay(had: number, price: number, n: number): void {
     const { acts } = this.h, P = B.pay;
     this.purse.visible = true;
     this.purse.set(had);
     this.roll.set(had);
     acts.fromTo(this.purse, { alpha: 0 }, { alpha: 1, duration: P.inS, delay: P.inAt, overwrite: true });
-    acts.call(P.at, () => void this.roll.go(had - price, P.s, even).then(() => {
+    acts.call(P.at, () => void this.roll.go(had - price, n > 1 ? P.s : B.one.pay, even).then(() => {
       haptic("land");
       this.purse.set(had - price);
       acts.fromTo(this.purse.body.scale, { x: P.pop, y: P.pop }, { ...ONE, duration: P.popS, ease: ease.popStrong, overwrite: true });
@@ -115,17 +118,18 @@ export class Bought extends Container {
   }
   /** s from the first move of `n` videos to the blow */
   static meets(n: number): number {
-    return B.up.s + B.merge.at + B.merge.s + (n - 1) * B.up.lag;
+    const { up, merge } = pace(n);
+    return up + B.merge.at + merge + (n - 1) * B.up.lag;
   }
   /** The videos of these chests rise in a row, come together and are one; resolves when it stands. */
   async join(from: readonly Chest[]): Promise<void> {
-    const { acts, sparks } = this.h, { x, y } = this.prize, U = B.up, M = B.merge, n = from.length;
-    from.forEach((c, i) => c.fly({ x: x + (i - (n - 1) / 2) * U.dx * this.k, y: y + U.dy * this.k }, { x, y }, this.k, i * U.lag));
+    const { acts, sparks } = this.h, { x, y } = this.prize, U = B.up, M = B.merge, n = from.length, { up, merge } = pace(n);
+    from.forEach((c, i) => c.fly({ x: x + (i - (n - 1) / 2) * U.dx * this.k, y: y + U.dy * this.k }, { x, y }, this.k, i * U.lag, up, merge));
     // the light they fly into: it is there before the first comes, each that falls into it strikes sparks
-    const C = Y.core, { flash } = this, last = M.s + (n - 1) * U.lag;
-    acts.fromTo(flash, { alpha: 0 }, { alpha: 1, duration: M.s, delay: U.s, ease: ease.out, overwrite: true });
-    acts.fromTo(flash.scale, { x: C.from, y: C.from }, { x: C.k, y: C.k, duration: M.at + last, delay: U.s, ease: ease.in, overwrite: true });
-    for (let i = 0; i < n - 1; i++) acts.call(U.s + M.at + M.s + i * U.lag, () => {
+    const C = Y.core, { flash } = this, last = merge + (n - 1) * U.lag, soon = n > 1 ? up : up * B.one.core;
+    acts.fromTo(flash, { alpha: 0 }, { alpha: 1, duration: merge, delay: soon, ease: ease.out, overwrite: true });
+    acts.fromTo(flash.scale, { x: C.from, y: C.from }, { x: C.k, y: C.k, duration: up - soon + M.at + last, delay: soon, ease: ease.in, overwrite: true });
+    for (let i = 0; i < n - 1; i++) acts.call(up + M.at + merge + i * U.lag, () => {
       haptic("tick");
       fly(sparks, winLook.streak, x, y, C.streaks);
     });

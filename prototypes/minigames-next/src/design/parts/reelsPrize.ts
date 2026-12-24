@@ -152,7 +152,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     core: { from: 2, k: 9, streaks: 12 },
     /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
     paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
-    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, tint: 0xffe6c6 }, streaks: 14,
+    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, /** it goes with its chest, a s */ follow: 16, tint: 0xffe6c6 }, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
     rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 3.3, /** the warm ones within */ k2: 2.3, a: 0.46, /** after the blow: so bright, till then, gone back in so many s */ hot: 0.78, hotTill: 0.9, hotOut: 0.6, a2: 0.3, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1, warm: 0xffa63a }, meet: { streaks: 30 },
     /** The clapper never stands still: its arm goes up, snaps, all of it gives under the blow. In the pictures' units: the middle of the body under the middle of the whole, the rivet

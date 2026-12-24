@@ -50,8 +50,12 @@ export class Film extends Container {
   /** s of the hint's hand; Infinity: it has gone */
   private lesson = Infinity;
   private done: ((f: Fate) => void) | null = null;
+  /** where a finger counts: the field; the winning cells */
+  private readonly area = new Rectangle(0, reelsLook.top, reelsLook.stage.w, 0);
+  private cells: readonly Cell[] = [];
   constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; gone: () => void; shake: (y: number, s: number) => void; quake: (a: number) => void; lamps: (k: number) => void; run: () => void; /** the console's half-dark, 0..1 */ desk: (k: number) => void; camera: (k: number, x: number, y: number) => void }) {
     super({ label: "film" });
+    this.hitArea = this.area;
     this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, quake: h.quake, lamps: h.lamps, run: h.run, camera: h.camera, landed: h.landed, gone: h.gone, choose: (f) => Math.abs(this.moved) < S.tap && this.ask(f) });
     this.scene = new Show(this.kit);
     this.hand = spr("rl_ct_glove", 0, 0, F.hand.k);
@@ -90,7 +94,8 @@ export class Film extends Container {
   /** The show, then the choice; `cells`: the winning ones; `around`: all that stand on the reels; `floor`: where the console begins. Resolves with what became of the video. */
   show(cells: readonly Cell[], around: readonly Cell[], floor: number): Promise<Fate> {
     const { top } = reelsLook, c = this.choice;
-    this.hitArea = new Rectangle(0, top, reelsLook.stage.w, floor - top);
+    this.cells = cells;
+    this.area.height = floor - top;
     c.left = V.think;
     c.dx = c.near = c.side = c.u = c.ding = this.moved = this.shift = this.caught = 0;
     this.held = this.open = false;
@@ -105,6 +110,14 @@ export class Film extends Container {
     this.h.desk(V.desk);
     haptic("press");
     return new Promise((done) => (this.done = done));
+  }
+  /** The field has another height now (`floor`: where the console begins; the cells stand in their new places): all of it stands anew, the time runs on. */
+  place(floor: number): void {
+    if (!this.visible) return;
+    const { top } = reelsLook, { x, y } = this.cells[MID];
+    this.area.height = floor - top;
+    this.kit.seat(top, floor, x, y);
+    this.scene.place();
   }
   private offer(): void {
     this.open = this.held = true;

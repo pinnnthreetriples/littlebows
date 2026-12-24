@@ -8,6 +8,8 @@ export const words = {
   // «ВИДЕО!», «ТВОЁ ВИДЕО!» and «ТВОЙ КЛЮЧ!» are painted (rl_vw_*, tools/make-words.py)
   keep: "ЗАБРАТЬ",
   sell: "НА КЛЮЧ",
+  // as the wheel says it of a video that was kept: «Видео придёт в чат» (trio.toChat)
+  toChat: "ПРИДЁТ В ЧАТ",
   sale: "СКИДКА",
   only: ["ТОЛЬКО СЕЙЧАС: 1 ВИДЕО", "ТОЛЬКО СЕЙЧАС: 2 ВИДЕО", "ТОЛЬКО СЕЙЧАС: 3 ВИДЕО"],
   sure: "ЗАКРЫТЬ? СКИДКА СГОРИТ",
