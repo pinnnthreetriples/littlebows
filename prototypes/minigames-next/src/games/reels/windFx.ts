@@ -151,17 +151,17 @@ export class WindFx {
     for (const b of this.blows.children) (b.children[1] as Sprite).tint = L.colors.warm;
   }
   place(top: number, tall: number): void {
-    const S = L.seat, fit = clamp01(Math.max(S.least, tall / S.tall)), desk = top + tall - DESK.over;
+    const S = L.seat, fit = Math.min(S.most, Math.max(S.least, tall / S.tall)), rest = tall - S.foot * fit, desk = top + tall - DESK.over;
     this.top = top;
     this.tall = tall;
     this.x = MID;
-    this.y = top + tall * S.y;
+    this.y = top + S.y * fit;
     this.gemX = DESK.gem.x * DESK.k;
     this.gemY = desk + DESK.gem.y * DESK.k;
     this.watch.place(this.x, this.y, fit, this.gemX, this.gemY);
     this.finale.place(this.x, this.y, fit, top, desk);
     this.rush.place(top, desk);
-    this.words.place(this.x, this.y, fit);
+    this.words.place(this.x, this.y, top + tall - rest / 2, clamp01(rest / S.words));
     this.veil.position.set(0, top);
     this.veil.setSize(STAGE, tall + reelsLook.field.down);
     this.pool.position.set(this.x, this.y + L.pool.y * fit);

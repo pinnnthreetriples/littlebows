@@ -262,9 +262,11 @@ export class LampButton extends Container {
     super.destroy(options);
   }
 
-  update(t: number): void {
+  /** `quiet`: no light runs over it now (something greater plays) */
+  update(t: number, quiet = false): void {
     const tt = t + this.t0;
-    this.light.tick(tt);
+    if (quiet) this.light.rest();
+    else this.light.tick(tt);
     // the frame's stars catch the light one after the other: a fine four-ray glint opens, turns a little and closes
     const G = L.glint;
     this.glints.forEach((g, i) => {

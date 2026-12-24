@@ -7,13 +7,14 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import distance_transform_edt
 from scipy.ndimage import gaussian_filter as blur
 
 ART = pathlib.Path(__file__).resolve().parent.parent / "art" / "home"
 SRC = pathlib.Path(sys.argv[1])
 P, TAU = 2, 2 * np.pi
 K = 0.46  # units in a pixel of the painted case; the other parts against it
-DIAL, HOUR, MINUTE, SECOND, CAP, CHAIN = K * 0.7634, K * 0.2588, K * 0.3545, K * 0.4394, K * 0.2222, 0.245
+DIAL, HOUR, MINUTE, CAP, CHAIN = K * 0.7634, K * 0.2588, K * 0.3545, K * 0.2222, 0.245
 MODULE = 5.6  # of the train: a gear of n teeth has its pitch circle at n * MODULE / 2
 
 
@@ -103,7 +104,7 @@ def dial():
     # what is seen through its middle: deep under the train
     b = read("dial")
     b = b * smooth(r, 400, 392)[..., None]
-    b[..., :3] = np.dstack([blur(b[..., i], 3) for i in range(3)]) * np.array([0.5, 0.44, 0.62])
+    b[..., :3] = np.dstack([blur(b[..., i], 3) for i in range(3)]) * np.array([0.34, 0.3, 0.5])
     save("rl_wa_plate", b[412:-412, 412:-412], DIAL)
 
 
@@ -143,12 +144,26 @@ def balance():
 
 
 # ---- the hands, the chain ----
+def ruby(a):
+    """the hand that leads: ruby enamel in a rim of its own gold, or it is lost over golden gears and numerals"""
+    v = a[..., :3] @ np.array([0.45, 0.45, 0.1], np.float32) / np.maximum(a[..., 3], 1 / 255)
+    stops, at = np.array([(44, 0, 14), (150, 4, 40), (236, 22, 62), (255, 92, 110), (255, 226, 226)], np.float32) / 255, (0.2, 0.55, 0.78, 0.93, 1)
+    red = np.dstack([np.interp(v, at, stops[:, i]) for i in range(3)])
+    deep = smooth(distance_transform_edt(a[..., 3] > 0.5), 9, 15)[..., None]
+    a[..., :3] = a[..., :3] * (1 - deep) + red * a[..., 3:] * deep
+    return a
+
+
 def hands():
-    for name, k in (("hour", HOUR), ("minute", MINUTE), ("second", SECOND)):
-        pad = round(8 / k)
-        a = shadow(read(name), 4 / k, 0.85, pad)
+    for name, k in (("hour", HOUR), ("minute", MINUTE)):
+        a, pad = read(name), round(8 / k)
+        if name == "minute":
+            # broader than it was painted: it is what the eye follows
+            a = np.clip(np.dstack([np.asarray(Image.fromarray(a[..., i]).resize((round(a.shape[1] * 1.5), a.shape[0]), Image.LANCZOS)) for i in range(4)]), 0, 1)
+            a = ruby(a)
+        a = shadow(a, 5 / k, 0.95, pad)
         save(f"rl_wa_{name}", a, k)
-        pivot = {"hour": 1419.2, "minute": 1526.6, "second": 1256.2}[name]
+        pivot = {"hour": 1419.2, "minute": 1526.6}[name]
         print("   its pivot", round((pivot + pad) * k, 1), "/", round(a.shape[0] * k))
     save("rl_wa_hub", shadow(read("cap"), 26, 0.7, 40), CAP)
 
@@ -161,8 +176,8 @@ def chain():
 
 
 # ---- the light of speed: white, tinted where it is used, laid on ----
-def light(name, half, k, size):
-    a = np.dstack([np.full((*k.shape, 3), 255, np.float32), np.clip(k, 0, 1) * 255]).astype(np.uint8)
+def light(name, half, k, size, colour=255):
+    a = np.dstack([np.broadcast_to(np.float32(colour), (*k.shape, 3)), np.clip(k, 0, 1) * 255]).astype(np.uint8)
     Image.fromarray(a).convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA").save(ART / f"{name}.png", optimize=True)
     print(f"{name}: [{2 * half}, {2 * half}]", size)
 
@@ -176,9 +191,13 @@ def lights():
     edge = smooth(r, 1, 0.95) * smooth(r, 0.05, 0.2)
     body = edge * (0.24 + 0.76 * smooth(r, 0.4, 0.86))  # the movement in the middle is seen through it
     grain = 1 + 0.18 * np.cos(r * 90) * smooth(r, 0.3, 0.6) + 0.12 * np.cos(r * 151 + 1)
-    for i, deg in enumerate((70, 170, 335)):
-        u = back / (deg / 360)
-        light(f"rl_wa_fan{i}", 250, np.clip(1 - u, 0, 1) ** 1.5 * body * grain, 360 if i == 0 else 300)
+    # the trail behind the hand that leads: the game draws it together or out to any length
+    # in its own colours: gold at the hand, then ruby, which over the sapphire dies away in violet (gold over it would be grey)
+    u = back / (335 / 360)
+    fire = np.array([(255, 226, 120), (255, 160, 24), (240, 44, 40), (150, 14, 90)], np.float32)
+    ramp = np.dstack([np.interp(u, (0, 0.2, 0.58, 1), fire[:, i]) for i in range(3)])
+    light("rl_wa_sweep", 250, np.clip(1 - u, 0, 1) ** 0.8 * edge * (0.42 + 0.58 * smooth(r, 0.45, 0.8)) * (1 + 0.08 * np.cos(r * 60)), 440, ramp)
+    light("rl_wa_fan1", 250, np.clip(1 - back / (170 / 360), 0, 1) ** 1.5 * body * grain, 300)
     rng = np.random.default_rng(12)
     ray = np.zeros_like(a)
     for f in (3, 5, 7, 11, 17, 29, 43):

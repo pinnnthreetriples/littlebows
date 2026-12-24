@@ -43,9 +43,9 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
   rl_ct_gear1: [283, 326], rl_wd_gear: [470, 470], rl_wd_dim: [40, 40], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
-  rl_wa_case: [733, 979], rl_wa_dial: [570, 570], rl_wa_plate: [287, 287], rl_wa_gear0: [179, 179], rl_wa_gear1: [117, 117], rl_wa_gear2: [80, 80], rl_wa_balance: [99, 99], rl_wa_spring: [105, 105], rl_wa_minute: [80, 287], rl_wa_hour: [80, 207], rl_wa_second: [53, 351], rl_wa_hub: [45, 45],
+  rl_wa_case: [733, 979], rl_wa_dial: [570, 570], rl_wa_plate: [287, 287], rl_wa_gear0: [179, 179], rl_wa_gear1: [117, 117], rl_wa_gear2: [80, 80], rl_wa_balance: [99, 99], rl_wa_spring: [105, 105], rl_wa_minute: [80, 287], rl_wa_hour: [80, 207], rl_wa_hub: [45, 45],
   rl_wa_chain: [67, 554], rl_wa_crown: [175, 124], rl_wa_n1: [132, 100], rl_wa_n2: [132, 100], rl_wa_n3: [132, 100], rl_wa_n4: [132, 100], rl_wa_n5: [132, 100], rl_wa_n6: [132, 100], rl_wa_n7: [132, 100], rl_wa_n8: [132, 100], rl_wa_n9: [132, 100], rl_wa_n10: [132, 100], rl_wa_n11: [132, 100], rl_wa_n12: [132, 100],
-  rl_wa_fan0: [500, 500], rl_wa_fan1: [500, 500], rl_wa_fan2: [500, 500], rl_wa_disc: [500, 500], rl_wa_rim: [732, 732],
+  rl_wa_fan1: [500, 500], rl_wa_sweep: [500, 500], rl_wa_disc: [500, 500], rl_wa_rim: [732, 732],
   rl_ct_w0: [799, 245], rl_ct_h0: [1040, 486], rl_ct_w1: [1040, 197], rl_ct_h1: [1281, 438], rl_ct_w2: [1052, 198], rl_ct_h2: [1293, 439], rl_ct_w3: [959, 180], rl_ct_h3: [1200, 421], rl_ct_w4: [1053, 160], rl_ct_h4: [1294, 401], rl_ct_w5: [1053, 178], rl_ct_h5: [1294, 419],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };

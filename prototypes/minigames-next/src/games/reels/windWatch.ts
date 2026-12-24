@@ -10,7 +10,7 @@ import { spr } from "./parts";
 import { Hands } from "./windHands";
 
 export type Mood = "wind" | "breath" | "storm";
-const H = L.hands, T = L.train, N = L.lit, D = L.dust, C = L.crown, ALL = L.numerals, OFF = -1;
+const T = L.train, N = L.lit, D = L.dust, C = L.crown, ALL = L.numerals, OFF = -1;
 const between = (p: readonly [number, number]): number => lerp(p[0], p[1], Math.random());
 const NUMERALS = Array.from({ length: ALL }, (_, i) => `rl_wa_n${i + 1}` as ArtName);
 
@@ -35,7 +35,6 @@ export class Watch {
   private readonly flashes: Sprite[] = [];
   private readonly hot: Sprite[] = [];
   private readonly glow = spr("rl_glow", L.window.x, L.window.y, L.window.glow);
-  private readonly glass = spr("rl_glow", 0, 0, L.tap.k);
   private readonly sheen = spr("rl_wa_fan1", 0, 0, L.sheen.k);
   private readonly rims = [spr("rl_wa_rim"), spr("rl_wa_rim")] as const;
   private readonly trail = spr("rl_fm_streak");
@@ -51,7 +50,7 @@ export class Watch {
   private wide = 0;
   private struck = false;
   private early = 0;
-  /** how far it is wound, as its spring shows it; the glass lights up under a tap; the wheel's swing */
+  /** how far it is wound, as its spring shows it; the rim lights up under a tap; the wheel's swing */
   private wind = 0;
   private tapT = OFF;
   private tapA = 0;
@@ -78,11 +77,10 @@ export class Watch {
     const [g0, g1, g2] = this.gears;
     this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.crown, shell, this.hands.body);
     this.glow.tint = L.window.tint;
-    this.glass.tint = L.tap.tint;
     this.sheen.tint = L.sheen.tint;
     this.trail.tint = L.trail.tint;
     this.trail.anchor.x = 1; // not-look: its head is its end
-    this.lights.addChild(this.trail, this.glow, this.sheen, this.hands.secondRing, ...this.rims, ...this.hot, ...this.flashes, this.glass);
+    this.lights.addChild(this.trail, this.glow, this.sheen, ...this.rims, ...this.hot, ...this.flashes);
     for (const r of this.rims) r.tint = L.rim.tint;
     for (const s of this.lights.children) s.blendMode = "add";
     this.show(false);
@@ -144,9 +142,9 @@ export class Watch {
   hit(h: number): void {
     this.k = Math.min(this.k, -lerp(L.press[0], L.press[1], h));
     this.kv = 0;
-    this.hands.hit();
+    this.hands.hit(Math.min(1, h + 1 / ALL));
     this.tapT = 0;
-    this.tapA = lerp(L.tap.a[0], L.tap.a[1], h);
+    this.tapA = L.tap.a;
     for (let i = 0, n = scaled(lerp(D.tap[0], D.tap[1], h)); i < n; i++) this.shed(h, true);
   }
   /** a tap while it is thrown in */
@@ -174,7 +172,7 @@ export class Watch {
     }
     const { hands } = this, leaves = this.out >= 0;
     hands.step(dt, leaves ? "down" : mood, heat);
-    this.pace = clamp01(hands.felt / H.top);
+    this.pace = hands.climb;
     // the finale rules them in its storm
     if (mood !== "storm") this.burn = Math.floor((leaves ? Math.min(heat, 1 - this.out / L.downS) : heat) * ALL + 0.05); // not-look: the rounding of a share
     this.works(dt, heat);
@@ -233,19 +231,18 @@ export class Watch {
   }
   /** all that shines on it */
   private shine(dt: number): void {
-    const { pace, hands, glass, rims, sheen } = this, R = L.rim, S = L.sheen, G = L.tap;
+    const { pace, hands, rims, sheen } = this, R = L.rim, S = L.sheen, G = L.tap;
+    if (this.tapT >= 0) this.tapT += dt;
+    // a tap runs round the rim, never over the dial: there the hand is to be seen
+    const u = this.tapT < 0 ? 1 : clamp01(this.tapT / G.s), hit = this.tapA * (1 - u) * (1 - u);
     this.glow.alpha = lerp(L.window.a[0], L.window.a[1], pace);
     sheen.alpha = lerp(S.a[0], S.a[1], pace);
     sheen.rotation = hands.angle + S.lag;
     for (let i = 0; i < 2; i++) {
       rims[i].rotation = hands.run * R.slow * TAU + i * Math.PI;
-      rims[i].alpha = lerp(R.a[0], R.a[1], pace) * (i ? smooth(0.2, 0.6, pace) : 1); // not-look: the second one comes with the speed
+      rims[i].alpha = Math.min(1, hit + lerp(R.a[0], R.a[1], pace) * (i ? smooth(0.2, 0.6, pace) : 1)); // not-look: the second one comes with the speed
       rims[i].visible = rims[i].alpha > 0.01; // not-look: as good as out
     }
-    if (this.tapT >= 0) this.tapT += dt;
-    const u = this.tapT < 0 ? 1 : clamp01(this.tapT / G.s);
-    glass.visible = u < 1;
-    glass.alpha = this.tapA * (1 - u) * (1 - u);
   }
   private draw(): void {
     const { body, lights, chain, trail, fit, out } = this, u = clamp01(this.t / L.inS), low = 1 - Math.pow(u, L.rise), v = clamp01((out - L.downS) / (L.outS - L.downS)), go = inCubic(v), down = low + (1 - low) * go;

@@ -426,7 +426,7 @@ export class Stage {
   private silk(): void {
     const S = spinLook.reel.smear, R = rushLook.smear, { pace, dim } = this.wind, dye = mixTint(S.tint, R.hot, pace);
     for (let i = 0; i < ROWS; i++) {
-      const own = mixTint(dye, S.calm, dim * (1 - pace * (i % (ROWS - 1) ? R.inner : R.free)));
+      const own = mixTint(dye, R.calm, dim * (1 - pace * (i % (ROWS - 1) ? R.inner : R.free)));
       this.reels[i].dye = i < ROWS - 1 ? own : mixTint(own, S.lit, this.tense.lone);
     }
   }
