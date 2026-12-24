@@ -1,41 +1,11 @@
 // «Барабаны» against a made-up server (services/reels.ts and what is behind it): a spin is paid once and none is lost, the numbers tell of a win
 // once it is seen, what waits for the player comes to him once, and in the practice nothing is asked at all.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reelsClosed, reelsList, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, REFUSED, refusal, saleBody } from "../bot/reels";
-import { bodies, changing, fresh, type Game, open, server } from "./game-server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reelsClosed, reelsGears, reelsList, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, REFUSED, refusal, saleBody } from "../bot/reels";
+import { bodies, changing, server } from "./game-server";
+import { asked, CHOOSE, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, SPIN, start, take } from "./reels-game";
 
-type Reels = typeof import("../../src/services/reels");
-const SPIN = "/api/reels/spin", LIST = "/api/reels", CHOOSE = "/api/play/choose", SALE = "/api/play/sale";
-let game: Game, reels: Reels;
-/** a player with 5 tickets, 30 stars topped up and 70 won, one key */
-const player = (over: Record<string, unknown> = {}): void => void (server.state = { tries: { balance: 5, price_stars: 25, packs: [], methods: [] }, reels: true, reels_waits: false, ...over });
-async function start(search = ""): Promise<void> {
-  game = await open(search);
-  reels = await import("../../src/services/reels");
-}
-const lost = { status: 500, body: null };
-const numbers = () => (({ tries, stars, play, out, keys }) => ({ tries, stars, play, out, keys }))(game.getWallet());
-const asked = (path: string): number => server.sent.filter((x) => x.path === path).length;
-/** lets the pauses and the answers of so many seconds go by */
-const pass = (s: number): Promise<unknown> => vi.advanceTimersByTimeAsync(s * 1000);
-/** the reels rest: what waits is taken, as the machine does it */
-function take(): ReturnType<Reels["reelsWaits"]> {
-  const show = reels.reelsWaits();
-  if (show) reels.reelsKeep(null);
-  return show;
-}
-
-beforeEach(async () => {
-  fresh();
-  vi.useFakeTimers();
-  vi.stubGlobal("addEventListener", () => undefined);
-  vi.stubGlobal("removeEventListener", () => undefined);
-  player();
-  server.usual[LIST] = reelsList();
-  await start();
-  server.sent.length = 0;
-});
-afterEach(() => void vi.useRealTimers());
+setUp();
 
 describe("a spin", () => {
   it("is asked for one ticket; its stars stand in the wallet when they have flown there", async () => {
@@ -53,7 +23,7 @@ describe("a spin", () => {
   it("a reading of the state while the reels run does not tell what is coming", async () => {
     server.answers[SPIN] = [{ body: reelsStars(50) }];
     await reels.reelsPlay();
-    player({ tries: { balance: 4, price_stars: 25, packs: [], methods: [] }, stars: 150, wallet: { play: 30, out: 120 } });
+    player({ stars: 150, wallet: { play: 30, out: 120 } }, 4);
     await game.refresh();
     expect(numbers()).toEqual({ tries: 4, stars: 100, play: 30, out: 70, keys: 1 });
     reels.reelsPaid(50);
@@ -67,7 +37,7 @@ describe("a spin", () => {
     const show = await reels.reelsPlay();
     expect(show).toMatchObject({ lines: [], kind: "tries", amount: 3 });
     expect(game.getWallet().tries).toBe(4);
-    player({ tries: { balance: 7, price_stars: 25, packs: [], methods: [] } });
+    player({}, 7);
     await game.refresh();
     expect(game.getWallet().tries).toBe(4);
     reels.reelsSeen();
@@ -135,7 +105,8 @@ describe("a spin", () => {
 describe("a spin whose answer was lost", () => {
   it("the server took the ticket: the same request brings it, and it waits for the reels to rest", async () => {
     server.answers[SPIN] = [lost, { body: reelsStars(50) }];
-    player({ tries: { balance: 4, price_stars: 25, packs: [], methods: [] }, stars: 150, wallet: { play: 30, out: 120 } });
+    server.usual[LIST] = made();
+    player({ stars: 150, wallet: { play: 30, out: 120 } }, 4);
     await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
     expect(game.unsettled()).toBe(true);
     await pass(1);
@@ -162,9 +133,9 @@ describe("a spin whose answer was lost", () => {
     expect(b).toEqual(a);
     expect(numbers()).toMatchObject({ tries: 4 });
   });
-  it("it won a try in place of its own: the gears that came with it say that it was made", async () => {
-    server.answers[SPIN] = [lost, { body: reelsTries(1, { reels: { ...(reelsTries(1).reels as object), gears: { offered: true, used: null, added: false } } }) }];
-    server.usual[LIST] = reelsList({ gears: { round: 500, all: 8, step: 5 } });
+  it("it brought the gears too: it comes whole, not the gears alone", async () => {
+    server.answers[SPIN] = [lost, { body: reelsTries(1, { reels: { ...(reelsTries(1).reels as object), gears: reelsGears({ offered: true }) } }) }];
+    server.usual[LIST] = made({ gears: { round: 500, all: 8, step: 5 } });
     await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
     await pass(1);
     expect(take()).toMatchObject({ play: 500, kind: "tries", catch: true });
@@ -176,7 +147,7 @@ describe("a spin whose answer was lost", () => {
   it("a press while it is asked again gets it, and it comes once", async () => {
     let answer = (): void => undefined;
     server.answers[SPIN] = [lost, { body: reelsVideos(1), wait: new Promise((r) => (answer = r)) }];
-    player({ tries: { balance: 4, price_stars: 25, packs: [], methods: [] } });
+    server.usual[LIST] = made();
     await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
     await pass(1);
     const pressed = reels.reelsPlay();
@@ -188,7 +159,7 @@ describe("a spin whose answer was lost", () => {
   });
   it("a server that keeps failing is not asked without end", async () => {
     server.answers[SPIN] = Array.from({ length: 40 }, () => lost);
-    player({ tries: { balance: 4, price_stars: 25, packs: [], methods: [] } });
+    server.usual[LIST] = made();
     await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
     await pass(300);
     expect(asked(SPIN)).toBeLessThanOrEqual(6);
@@ -235,7 +206,7 @@ describe("the way in", () => {
     expect(game.getWallet().tries).toBe(5);
   });
   it("he left the prize before he saw it: it waits, and its stars are his", async () => {
-    server.answers[SPIN] = [{ body: reelsStars(50, { reels: { ...(reelsStars(50).reels as object), gears: { offered: true, used: null, added: false } } }) }];
+    server.answers[SPIN] = [{ body: reelsStars(50, { reels: { ...(reelsStars(50).reels as object), gears: reelsGears({ offered: true }) } }) }];
     const show = await reels.reelsPlay();
     reels.reelsPaid(show.stars);
     reels.reelsKeep({ ...show, stars: 0, lines: [] });
@@ -470,9 +441,9 @@ describe("a won discount", () => {
 });
 
 describe("the gears", () => {
-  const offered = { gears: { offered: true, used: null, added: false } };
+  const offered = { gears: reelsGears({ offered: true }) }, used = (n: number) => ({ gears: reelsGears({ used: n }) });
   it("what was caught goes with the next spin and no other, none too", async () => {
-    server.answers[SPIN] = [{ body: reelsSpin(offered) }, { body: reelsSpin({}, { play_id: 501 }) }, { body: reelsSpin({}, { play_id: 502 }) }];
+    server.answers[SPIN] = [{ body: reelsSpin(offered) }, { body: reelsSpin(used(3), { play_id: 501 }) }, { body: reelsSpin({}, { play_id: 502 }) }];
     expect(await reels.reelsPlay()).toMatchObject({ catch: true });
     reels.reelsCaught(3);
     expect(reels.reelsChance()).toBe(15);
@@ -480,7 +451,7 @@ describe("the gears", () => {
     expect(reels.reelsChance()).toBe(0);
     await reels.reelsPlay();
     expect(bodies(SPIN).map(({ round, caught }) => [round, caught])).toEqual([[undefined, undefined], [500, 3], [undefined, undefined]]);
-    server.answers[SPIN] = [{ body: reelsSpin(offered, { play_id: 503 }) }, { body: reelsSpin({}, { play_id: 504 }) }];
+    server.answers[SPIN] = [{ body: reelsSpin(offered, { play_id: 503 }) }, { body: reelsSpin(used(0), { play_id: 504 }) }];
     await reels.reelsPlay();
     reels.reelsCaught(0);
     expect(reels.reelsChance()).toBe(0);
@@ -498,7 +469,7 @@ describe("the gears", () => {
     await reels.reelsEnter();
     expect(reels.reelsWaits(), "they are not offered again").toBeNull();
     expect(reels.reelsChance()).toBe(100);
-    server.answers[SPIN] = [{ body: reelsSpin({}, { play_id: 501 }) }];
+    server.answers[SPIN] = [{ body: reelsSpin(used(8), { play_id: 501 }) }];
     await reels.reelsPlay();
     expect(bodies(SPIN).at(-1)).toMatchObject({ round: 500, caught: 8 });
     await start();
@@ -556,7 +527,7 @@ describe("the owner's practice", () => {
     expect(numbers()).toEqual(before);
   });
   it("he has tickets for it when his own are over", async () => {
-    server.state.tries = { balance: 0, price_stars: 25, packs: [], methods: [] };
+    player({ admin: true }, 0);
     await game.refresh();
     expect(game.getWallet().tries).toBe(0);
     expect(reels.reelsWallet().tries).toBe(1);

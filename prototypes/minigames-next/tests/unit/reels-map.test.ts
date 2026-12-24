@@ -4,7 +4,7 @@ import { reelsLook, SYMBOLS } from "../../src/design/parts/reels";
 import { videoLook } from "../../src/design/parts/reelsVideo";
 import type { Play } from "../../src/services/api";
 import { fits, PICTURES, playOf } from "../../src/services/reels/map";
-import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, TERMS } from "../bot/reels";
+import { reelsGears, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, TERMS } from "../bot/reels";
 
 vi.mock("../../src/services/api", () => ({ ApiError: Error }));
 const show = (b: Record<string, unknown>) => {
@@ -35,7 +35,7 @@ describe("a spin on the reels", () => {
     expect(show(reelsSale())).toMatchObject({ stars: 0, video: false, sale: 25, peeks: ["/api/peek/a.jpg", "", "/api/peek/c.jpg"], lines: [{ n: 3 }] });
   });
   it("nothing, and the gears after it", () => {
-    expect(show(reelsSpin({ gears: { offered: true, used: null, added: false } }))).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, catch: true, kind: "empty" });
+    expect(show(reelsSpin({ gears: reelsGears({ offered: true }) }))).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, catch: true, kind: "empty" });
   });
   it("a prize the reels cannot say yet comes without its lines, and is named for the owner's numbers", () => {
     for (const [b, kind, amount] of [[reelsTries(3), "tries", 3], [reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { discount: 20, coupon: true }), "coupon", 20], [reelsVideos(5), "videos", 5]] as const)
@@ -86,15 +86,20 @@ describe("what waits", () => {
   it("an older list of the server does not bring back what was answered", () => {
     q.fill([wait(3), wait(5)]);
     q.answer(3);
-    expect(q.fill([wait(3), wait(5)])).toBe(false);
+    q.fill([wait(3), wait(5)]);
     expect(ids()).toEqual([5]);
   });
   it("a new list takes the place of the old one, but not of what the page itself has found", () => {
     q.put(wait(4, { ours: true }));
     q.fill([wait(3)]);
-    expect(q.fill([wait(4), wait(6)])).toBe(true);
+    q.fill([wait(4), wait(6)]);
     expect(q.first()).toMatchObject({ id: 4, ours: true });
     expect(ids()).toEqual([4, 6]);
+  });
+  it("a list that is older than what the page knows takes nothing away", () => {
+    q.put(wait(5));
+    q.fill([wait(3)], true);
+    expect(ids()).toEqual([3, 5]);
   });
   it("a video waits a quarter of an hour, a discount half an hour, the gears for ever", () => {
     vi.useFakeTimers();

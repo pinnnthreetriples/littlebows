@@ -36,10 +36,8 @@ export function answer(id: number): void {
   answered.add(id);
   drop(id);
 }
-/** The server's list takes the place of the one before it. It says whether something new was in it. */
-export function fill(list: readonly Wait[]): boolean {
-  const had = waits.map((w) => w.id);
-  for (let i = waits.length - 1; i >= 0; i--) if (!waits[i].ours) waits.splice(i, 1);
+/** The server's list takes the place of the one before it. `old`: it is older than what the page knows, it only adds. */
+export function fill(list: readonly Wait[], old = false): void {
+  for (let i = waits.length - 1; i >= 0; i--) if (!waits[i].ours && !old) waits.splice(i, 1);
   list.forEach(put);
-  return waits.some((w) => !had.includes(w.id));
 }

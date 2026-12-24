@@ -48,6 +48,13 @@ export const reelsCaught = (n: number): void => (here() ? demo.caught(n) : serve
 /** The chance that the caught gears add to the next spin, per cent (0: none wait for it). */
 export const reelsChance = (): number => (here() ? demo.chance() : chanceOf(caughtNow()?.caught ?? 0));
 
+/** How many spins until the gears may come: 1, the next one may bring them; null: they are switched off, or the server has not said. They come only to
+ *  a player who has a ticket left, so the spin that takes the last one is not to be kept free for them. */
+export function reelsGearsNext(): number | null {
+  const n = here() ? demo.gearsNext() : server.gearsNext();
+  return n === 1 && !spinsForNothing() && getWallet().tries <= 1 ? 2 : n;
+}
+
 // ---- a won video ----
 /** The film is over. Never throws; the server's word is what counts, and it may be another than the player's. */
 export async function reelsFate(f: answers.Fate): Promise<answers.Fated> {

@@ -1,12 +1,13 @@
 // The demo build on a port of its own, for the checks of a scene the bot's build has not got yet («Барабаны», tools/asset-list.ts LAZY):
-// built from this source once a worker (its pictures too, when they are not there), served by Vite as `npm run preview` does.
+// built from this source once a worker, each into a folder of its own (its pictures too, when they are not there), served by Vite as `npm run
+// preview` does.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url)), OUT = "dist-reels";
+const ROOT = fileURLToPath(new URL("../..", import.meta.url)), OUT = `dist-reels-${process.env.TEST_PARALLEL_INDEX ?? 0}`;
 let up: Promise<string> | null = null;
 
 async function serve(): Promise<string> {

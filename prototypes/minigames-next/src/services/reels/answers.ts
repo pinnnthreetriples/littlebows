@@ -3,7 +3,7 @@
 import { ApiError, isUndecided, type Sale } from "../api";
 import { buyLost, buyReels, buySettled, choiceGivenUp, chooseReels, recount, refresh, skipReels, untilBack, videoUnit } from "../game";
 import { answer, type Wait } from "./queue";
-import { codeOf, list, onReels } from "./server";
+import { acted, codeOf, list, onReels } from "./server";
 
 /** What the film ends with: kept, sold for a key, or its time ran out. */
 export type Fate = "keep" | "sell" | "gone";
@@ -38,67 +38,71 @@ export async function fate(f: Fate): Promise<Fated> {
 /** «short»: not enough stars (the wallet is read again); «gone»: the offer is over, nothing was bought */
 export type Purchase = "bought" | "short" | "gone";
 /** the discount on the screen, with what was bought of it since it came */
-let sale: { of: Wait; now: Sale } | null = null;
-function current(): Sale | null {
+interface Open { of: Wait; now: Sale }
+let sale: Open | null = null;
+function current(): Open | null {
   const w = onReels();
   if (sale?.of !== w) sale = w?.play?.sale && w.show.sale ? { of: w, now: w.play.sale } : null;
-  return sale?.now ?? null;
+  return sale;
 }
 const COUNT = 3;
 
 /** The price of a video in stars without the discount and with it, and the chests (0..2) bought before: he left the discount and is back. */
 export interface SaleTerms { full: number; unit: number; taken: readonly number[] }
 export function terms(): SaleTerms {
-  const s = current();
+  const s = current()?.now;
   return s ? { full: s.price, unit: s.unit, taken: s.taken ?? [] } : { full: videoUnit(), unit: videoUnit(), taken: [] };
 }
 /** Buys these chests, all of them or none. `price`: what they cost on the screen. Throws ApiError when the server did not say what came of it, or in
- *  its own words. */
+ *  its own words, and when these were not sold though the offer goes on: another device has bought some of them, `terms` says which. */
 export async function buy(chests: readonly number[], price: number): Promise<Purchase> {
-  const id = onReels()?.id;
-  let s = current();
-  if (!s || id === undefined || s.state === "done") return "gone";
+  const on = current();
+  if (!on || on.now.state === "done") return "gone";
+  const { id } = on.of;
   // the last answer was lost: what came of it is known before anything else is bought
   if (buyLost(id)) {
-    const r = await settle(id, s);
-    s = sale!.now;
-    if (r === "gone" || (r === "bought" && chests.every((c) => s!.taken?.includes(c)))) return r;
-    // others than these were bought: `terms` says which, and the player chooses again
-    if (r === "bought") throw new ApiError("network", "network");
+    const had = on.now.bought, r = await settle(on, chests);
+    if (r !== "open") return r;
+    // others than these were bought: the player chooses again
+    if (on.now.bought > had) throw new ApiError("network", "network");
   }
-  const left = (s.count ?? COUNT) - (s.taken?.length ?? 0), whole = chests.length >= left;
+  const { count = COUNT, taken = [], state } = on.now, whole = chests.length >= count - taken.length;
+  let r: Purchase | "open", why: unknown = new ApiError("network", "network");
   try {
-    return came(s, await buyReels(id, !whole ? "some" : s.state === "rest" ? "rest" : "all", chests));
+    r = came(on, await buyReels(id, !whole ? "some" : state === "rest" ? "rest" : "all", chests).finally(acted), chests);
   } catch (e) {
     if (codeOf(e) === "no_stars") {
       await recount(price);
       return "short";
     }
-    const r = isUndecided(e) ? await settle(id, s) : "open";
-    if (r === "open") throw e;
-    return r;
+    if (!isUndecided(e)) throw e;
+    why = e;
+    r = await settle(on, chests);
   }
+  if (r === "open") throw why;
+  return r;
 }
-/** The answer is the discount as it stands now. */
-function came(was: Sale, r: Sale): Purchase {
-  if (sale) sale.now = { ...was, ...r };
-  if (r.state === "done" && sale) answer(sale.of.id);
-  return r.bought > was.bought ? "bought" : "gone";
+/** The answer is the discount as it stands now. These chests are his only if it names them; «open»: they are not, and the offer goes on. */
+function came(on: Open, r: Sale, chests: readonly number[]): Purchase | "open" {
+  on.now = { ...on.now, ...r };
+  if (r.state === "done") answer(on.of.id);
+  return chests.every((c) => r.taken?.includes(c)) ? "bought" : r.state === "done" ? "gone" : "open";
 }
-/** A purchase whose answer was lost: was it made? The server's list has the discount as it stands; when it is there no more it is over, and the
- *  same request asked again can buy nothing: it only says how many were bought. «open»: nothing was, and it can be asked for anew. Throws when
- *  the server is still away. */
-async function settle(id: number, was: Sale): Promise<Purchase | "open"> {
-  const { plays } = await list(), now = plays.find((p) => p.play_id === id)?.sale;
+/** A purchase whose answer was lost: are these chests his? The server's list has the discount as it stands; when it is there no more it is over, and
+ *  the same request asked again can buy nothing: it only says what was bought. Throws when the server is still away. */
+async function settle(on: Open, chests: readonly number[]): Promise<Purchase | "open"> {
+  const { id } = on.of, had = on.now.bought, { plays } = await list(), now = plays.find((p) => p.play_id === id)?.sale;
   if (now) buySettled(id);
-  const r = now ?? (await buyReels(id, "rest", [])), got = came(was, r);
-  if (now && got === "bought") await refresh().catch(() => undefined);
-  return got === "gone" && r.state !== "done" ? "open" : got;
+  const r = came(on, now ?? (await buyReels(id, "rest", [])), chests);
+  if (now && now.bought > had) await refresh().catch(() => undefined);
+  return r;
 }
-/** The player has closed the discount: what he did not buy goes back. */
+/** The player has closed the discount: what he did not buy goes back. A purchase in doubt is not asked for again, the numbers say what came of it. */
 export function closed(): void {
-  const s = current(), id = onReels()?.id;
-  if (!s || id === undefined) return;
+  const on = current();
+  if (!on) return;
+  const { id } = on.of, doubt = buyLost(id);
   answer(id);
-  if (s.state !== "done") void skipReels(id);
+  if (doubt) buySettled(id);
+  if (on.now.state !== "done") void skipReels(id).then(() => (doubt ? refresh() : undefined)).catch(() => undefined);
 }

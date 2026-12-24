@@ -32,6 +32,8 @@ export async function paid<T>(path: string, fresh: () => Record<string, unknown>
 }
 /** Its last answer was lost: asked again, it is the same request. */
 export const isLost = (key: string): boolean => pending.has(key);
+/** The number of that request, by which the server knows it (null: nothing is asked under this key). */
+export const lostId = (key: string): string | null => (pending.get(key)?.request_id as string | undefined) ?? null;
 /** The server is known to have done it: nothing is left to ask again. */
 export const forget = (key: string): void => void pending.delete(key);
 /** the plays of each game are asked for apart */

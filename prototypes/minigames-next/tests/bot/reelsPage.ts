@@ -5,24 +5,45 @@ import { demo } from "./demo";
 import { reelsList } from "./reels";
 import { HASH, home, installTelegram, json, mockServer, stateBody, tapLabel } from "./tg";
 
-export interface Report { busy: boolean; film: boolean; sale: boolean; answers: boolean; stars: number; wallet: number }
+export interface Report { busy: boolean; still: boolean; film: boolean; sale: boolean; answers: boolean; stars: number; wallet: number }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
 /** what the scene says of itself; undefined: it is not there */
 export const reels = (page: Page): Promise<Report | undefined> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("reels"));
 export const until = (page: Page, what: (r: Report) => boolean, message: string): Promise<void> =>
   expect.poll(async () => what((await reels(page))!), { timeout: 60_000, message }).toBe(true);
 
-/** The player's numbers as the server has them, and what waits for him: a test changes both, the state and the list say the same. */
-export async function server(page: Page, has: { tries: number; stars: number; keys: number }, waits: Record<string, unknown>[] = []): Promise<void> {
+/** The player's numbers as the server has them (`last`: the number of his newest spin), and what waits for him: a test changes both, the state and the list
+ *  say the same. */
+export async function server(page: Page, has: { tries: number; stars: number; keys: number; last?: string }, waits: Record<string, unknown>[] = []): Promise<void> {
   await installTelegram(page);
   await mockServer(page, stateBody({ reels: true }));
   await page.route("**/api/state", (r) => json(r, stateBody({ reels: true, reelsWaits: waits.length > 0, free: false, tries: has.tries, wallet: { play: 0, out: has.stars }, keys: has.keys })));
-  await page.route("**/api/reels", (r) => json(r, reelsList({ waits })));
+  await page.route("**/api/reels", (r) => json(r, reelsList({ waits, last: has.last ?? null })));
 }
 /** From the start to the reels, by their card on the home. */
 export async function enter(page: Page): Promise<void> {
   await page.goto(`${await demo()}${HASH}`);
   await home(page);
+  await enterAgain(page);
+}
+export async function enterAgain(page: Page): Promise<void> {
   await tapLabel(page, "reels_sq");
   await expect.poll(async () => !!(await reels(page)) && !(await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.busy())), { timeout: 60_000, message: "the reels are on the screen" }).toBe(true);
+}
+/** From now on: did the star on the console leap while the reels ran, did it leap when they stood? A win that is told too soon moves it. */
+export async function watchStar(page: Page): Promise<() => Promise<{ running: boolean; standing: boolean }>> {
+  await page.evaluate(() => {
+    interface Node { label?: string; children?: Node[]; scale: { x: number }; texture?: unknown }
+    const w = window as unknown as { __probe: Probe & { stage(): Node }; __star: { running: boolean; standing: boolean } };
+    const find = (n: Node, label: string): Node | null => (n.label === label ? n : (n.children ?? []).reduce<Node | null>((got, c) => got ?? find(c, label), null));
+    const pictures = find(w.__probe.stage(), "plate:stars")!.children!.filter((c) => c.texture), rest = pictures.map((c) => c.scale.x);
+    w.__star = { running: false, standing: false };
+    const look = (): void => {
+      const r = w.__probe.hook("reels");
+      if (r && pictures.some((c, i) => Math.abs(c.scale.x / rest[i] - 1) > 0.02)) w.__star[r.still ? "standing" : "running"] = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return () => page.evaluate(() => (window as unknown as { __star: { running: boolean; standing: boolean } }).__star);
 }

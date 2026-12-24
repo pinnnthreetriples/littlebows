@@ -2,8 +2,8 @@
 // here the scene itself plays through it.
 import { expect, type Route, test } from "@playwright/test";
 import { reelsSpin, reelsStars, reelsVideos } from "./reels";
-import { enter, reels, server, until } from "./reelsPage";
-import { errors, json, settle, tapLabel, watch } from "./tg";
+import { enter, enterAgain, reels, server, until, watchStar } from "./reelsPage";
+import { backHome, errors, json, settle, tapLabel, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
 
@@ -25,12 +25,50 @@ test("«Барабаны»: what waited comes by itself, and a sold video gives 
   expect(wrong).toEqual([]);
 });
 
+test("«Барабаны»: he leaves during a slow spin and is back before its answer: the won video comes once, and he sells it", async ({ page }) => {
+  const has = { tries: 2, stars: 100, keys: 1, last: "" }, waits: Record<string, unknown>[] = [], w = watch(page);
+  await server(page, has, waits);
+  let answer = (): void => undefined;
+  const slow = new Promise<void>((r) => (answer = r)), video = reelsVideos(1, { play_id: 495, tries: 1 });
+  await page.route("**/api/reels/spin", async (r) => {
+    has.tries = 1;
+    has.last = (r.request().postDataJSON() as { request_id: string }).request_id;
+    waits.push(video);
+    await slow;
+    return json(r, video);
+  });
+  await page.route("**/api/play/choose", (r) => {
+    waits.length = 0;
+    has.keys = 2;
+    return json(r, { keys: 2, sold: 1, kept: 0 });
+  });
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await expect.poll(() => w.count("/api/reels/spin"), { timeout: 30_000 }).toBe(1);
+  await backHome(page);
+  await enterAgain(page);
+  // the reels stand before him for a while: the list may have named the video, its own answer has not come yet
+  await page.waitForTimeout(3000);
+  answer();
+  await until(page, (r) => r.film, "the video comes by itself");
+  await tapLabel(page, "sell", 60_000);
+  await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 60_000 }).toEqual([{ play_id: 495, sell: [1], burn: [] }]);
+  await until(page, (r) => !r.busy, "the reels rest");
+  await page.waitForTimeout(2000);
+  expect(await reels(page), "it came once").toMatchObject({ busy: false, film: false });
+  // a request that gets no answer for ten seconds is sent again as it was
+  expect(new Set(w.of("/api/reels/spin").map((h) => h.body!.request_id)).size, "one spin").toBe(1);
+  expect(await toasts(page)).toEqual([]);
+});
+
 test("«Барабаны»: a spin takes one ticket, its stars stand in the wallet; a lost one comes by itself, once", async ({ page }) => {
-  const has = { tries: 3, stars: 100, keys: 1 }, w = watch(page);
+  const has = { tries: 3, stars: 100, keys: 1, last: "" }, w = watch(page);
   await server(page, has);
   let spins = 0;
   const answer = (r: Route) => {
     spins++;
+    has.last = (r.request().postDataJSON() as { request_id: string }).request_id;
     if (spins === 1) {
       has.tries = 2;
       has.stars = 150;
@@ -47,8 +85,10 @@ test("«Барабаны»: a spin takes one ticket, its stars stand in the wall
   await page.route("**/api/reels/spin", answer);
   await enter(page);
   await settle(page);
+  const star = await watchStar(page);
   await tapLabel(page, "gem");
   await until(page, (r) => !r.busy && r.wallet === 150 && r.stars === 150, "fifty stars more, on the console too");
+  expect(await star(), "nothing on the console tells of the win while the reels run").toEqual({ running: false, standing: true });
   await tapLabel(page, "gem");
   await expect.poll(() => w.count("/api/reels/spin"), { timeout: 60_000, message: "it is asked again without a press" }).toBe(3);
   const [, lost, again] = w.of("/api/reels/spin").map((h) => h.body);

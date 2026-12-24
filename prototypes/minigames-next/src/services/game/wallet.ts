@@ -62,8 +62,6 @@ export function setTries(balance: number): void {
   untold.tries = Math.min(untold.tries, Math.max(0, balance));
   wallet.tries = balance - hidden.tries - untold.tries + (wallet.free ? 1 : 0);
 }
-/** Every try the player has, those not told yet too. */
-export const allTries = (): number => wallet.tries + hidden.tries + untold.tries;
 /** The numbers have these already: they wait for the player to see them won (`tellWon`). */
 export function holdWon(stars: number, tries: number): void {
   const s = Math.min(stars, wallet.out), n = Math.min(tries, wallet.tries);

@@ -4,34 +4,31 @@ import { once, requestId, type Play, type Sale, type SaleAction } from "../api";
 import { setWithdraw, wdOf } from "./numbers";
 import { offerOf, setOffer, type Offer } from "./offer";
 import { alone, took } from "./play";
-import { forget, isLost, paid, wrote } from "./requests";
-import { allTries, emit, hidden, holdWon, setCounts, setTotal, setTries, tellWon } from "./wallet";
+import { forget, isLost, lostId, paid, wrote } from "./requests";
+import { emit, hidden, holdWon, setCounts, setTotal, setTries, tellWon } from "./wallet";
 
 const SPIN = "/api/reels/spin";
-let triesBefore = 0;
-/** A spin whose answer was lost. «made»: the server took its try, so asked again it answers with that spin; «asked»: it is not known to have
- *  taken it (it may have, and won tries again); null: there is none. */
-export const reelsLost = (): "made" | "asked" | null => (!isLost(SPIN) ? null : allTries() < triesBefore ? "made" : "asked");
+/** The number of a spin whose answer has not come (null: there is none). Only the server knows whether it was made: it names the last one it
+ *  has made for the player. Asked again, a made one is answered as it was, any other takes a ticket. */
+export const reelsLost = (): string | null => lostId(SPIN);
 /** the discount the player has since that spin: the home says it once it is seen */
 let offer: Offer | null = null;
 
 /** One spin for a ticket. A spin whose answer was lost is asked again as it was. `gears`: the round that was caught for it; `fits` throws when
- *  the answer cannot be shown: nothing of it is written then. The numbers have all of the win; `reelsHold` keeps it back. Throws ApiError
- *  (ReelsRefusal). */
+ *  the answer cannot be shown: nothing of it is written then. The numbers have all of the win and nobody has heard of it yet: `reelsHold` keeps
+ *  back what is not seen and tells the rest. Throws ApiError (ReelsRefusal). */
 export function askReels(gears: { round: number; caught: number } | null, fits: (p: Play) => void): Promise<Play> {
   return alone(async () => {
-    if (!isLost(SPIN)) triesBefore = allTries();
-    const res = await paid<Play>("/api/reels/spin", () => ({ request_id: requestId(), pay: null, price: null, ...gears }));
+    const res = await paid<Play>(SPIN, () => ({ request_id: requestId(), pay: null, price: null, ...gears }));
     fits(res);
     took(res, false);
     setTries(res.tries);
     if (res.withdraw) setWithdraw(wdOf(res.withdraw));
     offer = offerOf(res.offer) ?? offer;
-    emit();
     return res;
   });
 }
-/** Its win waits until the player has seen it. */
+/** The spin is in the numbers; so much of its win waits until the player has seen it. */
 export function reelsHold(stars: number, tries: number): void {
   holdWon(stars, tries);
   emit();

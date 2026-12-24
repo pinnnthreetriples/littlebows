@@ -5,7 +5,7 @@
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 import type { TextReport } from "../e2e/helpers";
 import type { ServerGifts } from "../../src/services/api";
-import { reelsClosed, reelsList, reelsSpin, refusal } from "./reels";
+import { reelsClosed, reelsGears, reelsList, reelsSpin, refusal } from "./reels";
 
 export type InvoiceOutcome = "paid" | "pending" | "failed" | "cancelled";
 export interface TgOptions {
@@ -244,7 +244,7 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/play", (r) => json(r, playBody({ keys: state.keys, gifts_spent: state.gifts.spent })));
   await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
   await page.route("**/api/reels", (r) => json(r, state.reels ? reelsList() : reelsClosed()));
-  await page.route("**/api/reels/spin", (r) => (state.reels ? json(r, reelsSpin({}, { keys: state.keys, stars_balance: state.stars, gifts_spent: state.gifts.spent })) : json(r, refusal("reels_off"), 409)));
+  await page.route("**/api/reels/spin", (r) => (state.reels ? json(r, reelsSpin({ gears: reelsGears({ used: (r.request().postDataJSON() as { caught?: number }).caught }) }, { keys: state.keys, stars_balance: state.stars, gifts_spent: state.gifts.spent })) : json(r, refusal("reels_off"), 409)));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
   await page.route("**/api/room/enter", (r) => json(r, { withdraw: state.withdraw, opened_now: false }));
   await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администраторам." }, 403));

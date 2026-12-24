@@ -24,6 +24,14 @@ const BONUS: ReelsPlay = { ...NONE, grid: rows("watch hat cards heart", "horse h
 /** the demo's rules of the gears: after every fourth spin, but not after one that «Тапай, заводи» comes in (every `watch`th); `base`: how often a spin wins without them */
 const CATCH = { every: 4, watch: 3, base: 0.59, notAfter: 500 };
 let got = 0, spins = 0, since = 0;
+/** may the gears come after the spin that is `n` from now? `?catch`: after any */
+const due = (n: number): boolean => dev("catch") !== null || (since + n >= CATCH.every && (spins + n) % CATCH.watch > 0);
+/** How many spins until they may come (1: after the next one; the spin made with some of them brings no more). */
+export function gearsNext(): number {
+  let n = got ? 2 : 1;
+  while (!due(n)) n++;
+  return n;
+}
 /** The gears caught: they are for the next spin alone. */
 export const caught = (n: number): void => void (got = n);
 export const chance = (): number => chanceOf(got);
@@ -37,13 +45,13 @@ let turn = Number(dev("reels")) || 0;
 
 /** the owner himself needs no ticket in his practice */
 const tickets = (): boolean => spinsForNothing() || getWallet().tries > 0;
-/** Do the gears come after this spin (`more`: it was made with some)? `?catch`: after every plain one. If something else comes with it they wait for
- *  the next one; never without a ticket for the spin they are for */
+/** Do the gears come after this spin (`more`: it was made with some)? If something else comes with it they wait for the next one; never without a
+ *  ticket for the spin they are for */
 function gears(show: ReelsPlay, more: boolean): boolean {
+  const now = due(1);
   spins++;
   since++;
-  const due = dev("catch") !== null || (since >= CATCH.every && spins % CATCH.watch > 0);
-  if (!due || more || show.video || show.sale || show.stars >= CATCH.notAfter || !tickets()) return false;
+  if (!now || more || show.video || show.sale || show.stars >= CATCH.notAfter || !tickets()) return false;
   since = 0;
   return true;
 }
