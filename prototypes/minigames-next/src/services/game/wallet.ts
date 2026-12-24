@@ -62,6 +62,8 @@ export function setTries(balance: number): void {
   untold.tries = Math.min(untold.tries, Math.max(0, balance));
   wallet.tries = balance - hidden.tries - untold.tries + (wallet.free ? 1 : 0);
 }
+/** The tries a video can be paid with: the day's free one is for a play alone. */
+export const triesToPay = (): number => Math.max(0, wallet.tries - (wallet.free ? 1 : 0));
 /** The numbers have these already: they wait for the player to see them won (`tellWon`). */
 export function holdWon(stars: number, tries: number): void {
   const s = Math.min(stars, wallet.out), n = Math.min(tries, wallet.tries);

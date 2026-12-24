@@ -1,7 +1,7 @@
 // What the player answers to a prize of «Барабаны»: what becomes of a won video, which chests of a discount he buys. The server's answer decides
 // what has come of it, not what was asked.
 import { ApiError, isUndecided, type Sale } from "../api";
-import { buyLost, buyReels, buySettled, choiceGivenUp, chooseReels, recount, refresh, skipReels, untilBack, videoUnit } from "../game";
+import { buyLost, buyReels, buySettled, choiceGivenUp, chooseReels, refresh, skipReels, triesToPay, untilBack } from "../game";
 import { answer, type Wait } from "./queue";
 import { acted, codeOf, list, onReels } from "./server";
 
@@ -35,7 +35,7 @@ export async function fate(f: Fate): Promise<Fated> {
 }
 
 // ---- the discount ----
-/** «short»: not enough stars (the wallet is read again); «gone»: the offer is over, nothing was bought */
+/** «short»: not enough tries (the wallet is read again); «gone»: the offer is over, nothing was bought */
 export type Purchase = "bought" | "short" | "gone";
 /** the discount on the screen, with what was bought of it since it came */
 interface Open { of: Wait; now: Sale }
@@ -47,11 +47,11 @@ function current(): Open | null {
 }
 const COUNT = 3;
 
-/** The price of a video in stars without the discount and with it, and the chests (0..2) bought before: he left the discount and is back. */
+/** The price of a video in tries without the discount and with it, and the chests (0..2) bought before: he left the discount and is back. */
 export interface SaleTerms { full: number; unit: number; taken: readonly number[] }
 export function terms(): SaleTerms {
   const s = current()?.now;
-  return s ? { full: s.price, unit: s.unit, taken: s.taken ?? [] } : { full: videoUnit(), unit: videoUnit(), taken: [] };
+  return s ? { full: s.price, unit: s.unit, taken: s.taken ?? [] } : { full: 0, unit: 0, taken: [] };
 }
 /** Buys these chests, all of them or none. `price`: what they cost on the screen. Throws ApiError when the server did not say what came of it, or in
  *  its own words, and when these were not sold though the offer goes on: another device has bought some of them, `terms` says which. */
@@ -69,10 +69,10 @@ export async function buy(chests: readonly number[], price: number): Promise<Pur
   const { count = COUNT, taken = [], state } = on.now, whole = chests.length >= count - taken.length;
   let r: Purchase | "open", why: unknown = new ApiError("network", "network");
   try {
-    r = came(on, await buyReels(id, !whole ? "some" : state === "rest" ? "rest" : "all", chests).finally(acted), chests);
+    r = came(on, await buyReels(id, !whole ? "some" : state === "rest" ? "rest" : "all", chests, price / chests.length).finally(acted), chests);
   } catch (e) {
-    if (codeOf(e) === "no_stars") {
-      await recount(price);
+    if (codeOf(e) === "no_tries") {
+      if (triesToPay() >= price) await refresh().catch(() => undefined);
       return "short";
     }
     if (!isUndecided(e)) throw e;
@@ -93,7 +93,7 @@ function came(on: Open, r: Sale, chests: readonly number[]): Purchase | "open" {
 async function settle(on: Open, chests: readonly number[]): Promise<Purchase | "open"> {
   const { id } = on.of, had = on.now.bought, { plays } = await list(), now = plays.find((p) => p.play_id === id)?.sale;
   if (now) buySettled(id);
-  const r = came(on, now ?? (await buyReels(id, "rest", [])), chests);
+  const r = came(on, now ?? (await buyReels(id, "rest", [], on.now.unit)), chests);
   if (now && now.bought > had) await refresh().catch(() => undefined);
   return r;
 }

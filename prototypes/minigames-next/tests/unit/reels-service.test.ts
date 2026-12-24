@@ -336,7 +336,7 @@ describe("a won video", () => {
   it("today's call of the scene sells it", async () => {
     await won();
     server.answers[CHOOSE] = [{ body: { keys: 2, sold: 1, kept: 0 } }];
-    reels.reelsSold();
+    void reels.reelsFate("sell");
     await pass(0);
     expect(bodies(CHOOSE)).toEqual([{ play_id: 500, sell: [1], burn: [] }]);
   });
@@ -348,76 +348,75 @@ describe("a won discount", () => {
     await reels.reelsPlay();
     server.sent.length = 0;
   });
-  const bought = (taken: number[], left: number) => ({ body: saleBody({ state: taken.length === 3 ? "done" : "rest", bought: taken.length, taken, stars_balance: left }) });
+  const bought = (taken: number[], left: number) => ({ body: saleBody({ state: taken.length === 3 ? "done" : "rest", bought: taken.length, taken, tries: left }) });
   it("its prices are the server's", () => {
-    expect(reels.reelsVideo()).toBe(75);
-    expect(reels.reelsSale(25)).toEqual({ full: 75, unit: 57, taken: [] });
+    expect(reels.reelsSale(25)).toEqual({ full: 3, unit: 2, taken: [] });
   });
   it("some of the chests, then the rest; success is what the server says was bought", async () => {
     server.answers[SALE] = [bought([0, 2], 0), bought([0, 1, 2], 0)];
-    expect(await reels.reelsBuyChests([0, 2], 114)).toBe("bought");
+    expect(await reels.reelsBuyChests([0, 2], 4)).toBe("bought");
     expect(reels.reelsSale(25).taken).toEqual([0, 2]);
-    expect(game.getWallet().stars).toBe(0);
-    expect(await reels.reelsBuyChests([1], 57)).toBe("bought");
-    expect(bodies(SALE)).toEqual([{ play_id: 500, action: "some", chest: null, chests: [0, 2] }, { play_id: 500, action: "rest", chest: null }]);
+    expect(game.getWallet().tries).toBe(0);
+    expect(await reels.reelsBuyChests([1], 2)).toBe("bought");
+    expect(bodies(SALE)).toEqual([{ play_id: 500, action: "some", chest: null, chests: [0, 2], price: 2 }, { play_id: 500, action: "rest", chest: null, price: 2 }]);
     reels.reelsSaleClosed();
     expect(asked(SALE)).toBe(2);
   });
   it("all three at once", async () => {
     server.answers[SALE] = [bought([0, 1, 2], 10)];
-    expect(await reels.reelsBuyChests([0, 1, 2], 171)).toBe("bought");
-    expect(bodies(SALE)).toEqual([{ play_id: 500, action: "all", chest: null }]);
+    expect(await reels.reelsBuyChests([0, 1, 2], 6)).toBe("bought");
+    expect(bodies(SALE)).toEqual([{ play_id: 500, action: "all", chest: null, price: 2 }]);
   });
-  it("not enough stars: the wallet is read again when the page thought there were", async () => {
-    server.answers[SALE] = [{ status: 400, body: refusal("no_stars") }, { status: 400, body: refusal("no_stars") }];
-    expect(await reels.reelsBuyChests([0], 57)).toBe("short");
+  it("not enough tries: the wallet is read again when the page thought there were", async () => {
+    server.answers[SALE] = [{ status: 400, body: refusal("no_tries") }, { status: 400, body: refusal("no_tries") }];
+    expect(await reels.reelsBuyChests([0], 2)).toBe("short");
     expect(asked("/api/state")).toBe(1);
-    expect(await reels.reelsBuyChests([0, 1, 2], 171)).toBe("short");
+    expect(await reels.reelsBuyChests([0, 1, 2], 6)).toBe("short");
     expect(asked("/api/state")).toBe(1);
   });
   it("the offer is over: nothing was bought, and it is told apart", async () => {
-    server.answers[SALE] = [{ body: saleBody({ state: "done", stars_balance: 100 }) }];
-    expect(await reels.reelsBuyChests([0], 57)).toBe("gone");
-    expect(await reels.reelsBuyChests([0], 57)).toBe("gone");
+    server.answers[SALE] = [{ body: saleBody({ state: "done", tries: 5 }) }];
+    expect(await reels.reelsBuyChests([0], 2)).toBe("gone");
+    expect(await reels.reelsBuyChests([0], 2)).toBe("gone");
     expect(asked(SALE)).toBe(1);
   });
   it("a lost answer, bought: the list says so, and nothing is bought twice", async () => {
     server.answers[SALE] = [lost];
     server.usual[LIST] = reelsList({ waits: [reelsSale({ state: "rest", bought: 1, taken: [1] })] });
-    player({ stars: 43, wallet: { play: 0, out: 43 } });
-    expect(await reels.reelsBuyChests([1], 57)).toBe("bought");
+    player({}, 3);
+    expect(await reels.reelsBuyChests([1], 2)).toBe("bought");
     expect(asked(SALE)).toBe(1);
-    expect(game.getWallet().stars).toBe(43);
+    expect(game.getWallet().tries).toBe(3);
     expect(game.unsettled()).toBe(false);
   });
   it("a lost answer, all bought: the discount is over, and the same request says how many", async () => {
     server.answers[SALE] = [lost, bought([0, 1, 2], 0)];
-    expect(await reels.reelsBuyChests([0, 1, 2], 171)).toBe("bought");
+    expect(await reels.reelsBuyChests([0, 1, 2], 6)).toBe("bought");
     const [a, b] = bodies(SALE);
     expect(b).toEqual(a);
   });
   it("a lost answer, not bought: he is told, and may choose anew", async () => {
-    server.answers[SALE] = [lost, bought([2], 43)];
+    server.answers[SALE] = [lost, bought([2], 3)];
     server.usual[LIST] = reelsList({ waits: [reelsSale()] });
-    await expect(reels.reelsBuyChests([1], 57)).rejects.toMatchObject({ status: 500 });
-    expect(await reels.reelsBuyChests([2], 57)).toBe("bought");
+    await expect(reels.reelsBuyChests([1], 2)).rejects.toMatchObject({ status: 500 });
+    expect(await reels.reelsBuyChests([2], 2)).toBe("bought");
     expect(bodies(SALE).map((b) => b.chests)).toEqual([[1], [2]]);
   });
   it("the server stayed away: the next press learns first what came of the last one", async () => {
     server.answers[SALE] = [lost];
     server.answers[LIST] = [{ status: 500, body: null }];
-    await expect(reels.reelsBuyChests([1], 57)).rejects.toMatchObject({ status: 500 });
+    await expect(reels.reelsBuyChests([1], 2)).rejects.toMatchObject({ status: 500 });
     expect(game.unsettled()).toBe(true);
     server.usual[LIST] = reelsList({ waits: [reelsSale({ state: "rest", bought: 1, taken: [1] })] });
     // other chests than those: they are not bought in their place
-    await expect(reels.reelsBuyChests([0, 2], 114)).rejects.toMatchObject({ code: "network" });
+    await expect(reels.reelsBuyChests([0, 2], 4)).rejects.toMatchObject({ code: "network" });
     expect(reels.reelsSale(25).taken).toEqual([1]);
     expect(asked(SALE)).toBe(1);
     server.answers[SALE] = [bought([0, 1, 2], 0)];
-    expect(await reels.reelsBuyChests([0, 2], 114)).toBe("bought");
+    expect(await reels.reelsBuyChests([0, 2], 4)).toBe("bought");
   });
   it("closed with chests left: they go back, and it does not come again", async () => {
-    server.answers[SALE] = [{ body: saleBody({ state: "done", stars_balance: 100 }) }];
+    server.answers[SALE] = [{ body: saleBody({ state: "done", tries: 5 }) }];
     reels.reelsSaleClosed();
     await pass(0);
     expect(bodies(SALE)).toEqual([{ play_id: 500, action: "skip", chest: null }]);
@@ -429,14 +428,7 @@ describe("a won discount", () => {
     server.usual[LIST] = reelsList({ waits: [reelsSale({ state: "rest", bought: 1, taken: [1] })] });
     await reels.reelsEnter();
     expect(take()).toMatchObject({ play: 500, sale: 25 });
-    expect(reels.reelsSale(25)).toEqual({ full: 75, unit: 57, taken: [1] });
-  });
-  it("today's call of the scene names no chests: it buys all that are left, or nothing", async () => {
-    server.answers[SALE] = [{ status: 400, body: refusal("no_stars") }, bought([0, 1, 2], 0)];
-    expect(await reels.reelsBuy(171)).toBe(false);
-    expect(await reels.reelsBuy(171)).toBe(true);
-    await expect(reels.reelsBuy(57)).rejects.toMatchObject({ code: "gone" });
-    expect(bodies(SALE).map((b) => b.action)).toEqual(["all", "all"]);
+    expect(reels.reelsSale(25)).toEqual({ full: 3, unit: 2, taken: [1] });
   });
 });
 
@@ -542,7 +534,7 @@ describe("the owner's practice", () => {
     expect(numbers()).toMatchObject({ stars: 200 + s.stars, out: s.stars });
     expect(await reels.reelsFate("sell")).toBe("sold");
     expect(game.getWallet().keys).toBe(1);
-    expect(reels.reelsSale(25)).toEqual({ full: 90, unit: 68, taken: [] });
+    expect(reels.reelsSale(25)).toEqual({ full: 3, unit: 2, taken: [] });
     expect(changing()).toEqual([]);
   });
 });

@@ -1,9 +1,8 @@
 // «Барабаны» and the server: the scene takes everything it asks or tells from here. The server decides what a spin brings and what comes of an
 // answer (services/reels/server.ts, answers.ts); in the demo and in the owner's practice the page makes it up (demo.ts).
 //   reels/map: what the server says and what the reels show of it; reels/queue: what waits for the player; reels/gears: the caught gears.
-import { ApiError, DEMO } from "./api";
-import { getWallet, inPractice, reelsTold, spinsForNothing, type Wallet } from "./game";
-import { t } from "./i18n";
+import { DEMO } from "./api";
+import { getWallet, inPractice, reelsTold, spinsForNothing, triesToPay, type Wallet } from "./game";
 import * as answers from "./reels/answers";
 import * as demo from "./reels/demo";
 import { caughtNow, chanceOf } from "./reels/gears";
@@ -16,7 +15,7 @@ export type { Fate, Fated, Purchase, SaleTerms } from "./reels/answers";
 
 /** nothing goes to the server */
 const here = (): boolean => DEMO || inPractice();
-/** the usual price of a video, tickets, when nothing says it */
+/** the demo's price of a video, tickets (the owner's; in the game the server says it) */
 const VIDEO = 3;
 
 // ---- the way in ----
@@ -29,6 +28,9 @@ export function reelsWallet(): Wallet {
   const w = getWallet();
   return spinsForNothing() && w.tries < 1 ? { ...w, tries: 1 } : w;
 }
+
+/** The tickets a video can be paid with: the day's free one is for a spin alone. */
+export const reelsPays = (): number => (here() ? reelsWallet().tries : triesToPay());
 
 // ---- a spin ----
 /** One spin: a try is spent. A spin whose answer was lost is asked again as it was. Throws ApiError (ReelsRefusal). */
@@ -62,16 +64,11 @@ export async function reelsFate(f: answers.Fate): Promise<answers.Fated> {
   if (f === "sell") demo.sold();
   return f === "sell" ? "sold" : f === "keep" ? "kept" : "burned";
 }
-/** The won video was sold for a key. */
-export const reelsSold = (): void => void reelsFate("sell");
 
 // ---- a won discount ----
-/** what a video costs without a discount, tickets */
-export const reelsVideo = (): number => (here() ? 0 : answers.terms().full) || VIDEO;
 /** The prices of the discount on the screen, tickets, by the server's own count (`percent` is for the made-up ones), and the chests bought before. */
 export function reelsSale(percent: number): answers.SaleTerms {
-  const full = reelsVideo();
-  return here() ? { full, unit: Math.max(1, Math.floor((full * (100 - percent)) / 100)), taken: demo.taken() } : { ...answers.terms(), full };
+  return here() ? { full: VIDEO, unit: Math.max(1, Math.floor((VIDEO * (100 - percent)) / 100)), taken: demo.taken() } : answers.terms();
 }
 /** Buys these chests (0..2), all or none; `price`: what they cost together on the screen. Throws ApiError when it is not known what came of it. */
 export async function reelsBuyChests(chests: readonly number[], price: number): Promise<answers.Purchase> {
@@ -80,14 +77,6 @@ export async function reelsBuyChests(chests: readonly number[], price: number): 
 }
 /** The discount is closed: the chests that are left go back. */
 export const reelsSaleClosed = (): void => void (here() || answers.closed());
-/** Videos bought at the won price; false: not enough tickets. The scene does not say which chests: only all that are left can be bought so. */
-export async function reelsBuy(price: number): Promise<boolean> {
-  if (here()) return demo.buy([], price);
-  const { unit, taken } = answers.terms(), left = [0, 1, 2].filter((i) => !taken.includes(i)); // the three chests
-  const came = price === unit * left.length ? await answers.buy(left, price) : "gone";
-  if (came === "gone") throw new ApiError(t("trio.restGone"), "gone", 400);
-  return came === "bought";
-}
 
 /** The demo's button asks for a won video: the next spin brings it, for no ticket. */
 export const reelsWant = demo.want;

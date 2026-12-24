@@ -285,6 +285,8 @@ export interface Sale {
   percent: number; price: number; unit: number; state: "held" | "rest" | "done"; chest: number | null; bought: number;
   /** the chests bought so far (any one, in any order); `peeks[n]` is chest n's piece ("" once bought) */
   taken?: number[]; count?: number; peeks?: string[]; stars_balance?: number;
+  /** what is left after a purchase that was paid with tries (without the day's free one) */
+  tries?: number;
 }
 /** «some»: several chests at once (`chests`), all of them or none; only «Барабаны» ask for it */
 export type SaleAction = "one" | "all" | "rest" | "skip" | "some";

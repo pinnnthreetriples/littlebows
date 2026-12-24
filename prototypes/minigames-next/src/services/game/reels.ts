@@ -5,7 +5,7 @@ import { setWithdraw, wdOf } from "./numbers";
 import { offerOf, setOffer, type Offer } from "./offer";
 import { alone, took } from "./play";
 import { forget, isLost, lostId, paid, wrote } from "./requests";
-import { emit, hidden, holdWon, setCounts, setTotal, setTries, tellWon } from "./wallet";
+import { emit, hidden, holdWon, setCounts, setTries, tellWon } from "./wallet";
 
 const SPIN = "/api/reels/spin";
 /** The number of a spin whose answer has not come (null: there is none). Only the server knows whether it was made: it names the last one it
@@ -57,11 +57,11 @@ export async function chooseReels(play: number, sell: number[], burn: number[]):
 export const choiceGivenUp = (play: number): void => forget(chooseKey(play));
 
 const saleKey = (play: number): string => `/api/play/sale:${play}`;
-/** Chests of a spin's discount: «all» or «rest», or «some» of them (`chests`). A lost answer: asked again, it is the same purchase. */
-export async function buyReels(play: number, action: SaleAction, chests: readonly number[]): Promise<Sale> {
-  const r = await paid<Sale>("/api/play/sale", () => ({ play_id: play, action, chest: null, ...(action === "some" ? { chests } : {}) }), saleKey(play));
+/** Chests of a spin's discount: «all» or «rest», or «some» of them (`chests`), for tries; `unit`: what one costs on the screen, the server takes no other price. A lost answer: asked again, it is the same purchase. */
+export async function buyReels(play: number, action: SaleAction, chests: readonly number[], unit: number): Promise<Sale> {
+  const r = await paid<Sale>("/api/play/sale", () => ({ play_id: play, action, chest: null, price: unit, ...(action === "some" ? { chests } : {}) }), saleKey(play));
   wrote();
-  if (r.stars_balance !== undefined) setTotal(r.stars_balance, "out");
+  if (r.tries !== undefined) setTries(r.tries);
   emit();
   return r;
 }
