@@ -206,7 +206,7 @@ export class Word {
     const name = look.art, t = part(name);
     this.word = new Bend(t);
     this.halo = spr(look.halo);
-    this.halo.tint = H.tint;
+    this.halo.tint = look.veil ?? H.tint;
     this.blaze = spr(look.halo);
     this.blaze.tint = look.hot ?? Z.tint;
     this.blaze.blendMode = "add";

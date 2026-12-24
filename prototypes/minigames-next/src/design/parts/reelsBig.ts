@@ -14,20 +14,20 @@ export interface BigTrim { art: ArtName; flip: 1 | -1; ax: number; ay: number; x
 /** a word of a title: its picture, the light in its shape, where it stands, how many s after the first one it strikes and how hard, how long it flies and how big it sets off (under 1: it grows
  *  out of the point of light, or rises from `rise` units under its place), how it leans as it comes, how many pieces it breaks into; `grow`: how much bigger than its drawing it stands, across and
  *  up; `high`: how far over its middle it all reaches; `wave`: from where a wave runs through its letters after the blow (-1 its left end, 0 its middle, 1 its right end) */
-export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; rise?: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; /** the light in its shape behind it at the blow, added to what is there */ hot?: number; trims: readonly BigTrim[]; /** how much sooner its pieces are gone as it breaks */ haste?: number }
+export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; rise?: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; /** the light in its shape behind it at the blow, added to what is there; the night behind it at rest: of the hue of the rays round it, or its edge is mud */ hot?: number; veil?: number; trims: readonly BigTrim[]; /** how much sooner its pieces are gone as it breaks */ haste?: number }
 const word = { lean: 0, cut: [5, 2], high: 0, wave: 0, trims: [], hit: 0.13 } as const;
 const titles: readonly (readonly BigWord[])[] = [
-  [{ ...word, art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -505, at: 0.07, k: 0.9, hit: 0.3, from: 0.45, rise: 880, hot: 0xffa63a, grow: [0.97, 0.97] }],
+  [{ ...word, art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -505, at: 0.07, k: 0.9, hit: 0.3, from: 0.45, rise: 880, hot: 0xff8a2a, grow: [0.97, 0.97] }],
   // three blows, each throws those before it
   [
-    { ...word, art: "rl_bw_t1a", halo: "rl_bw_h1a", hot: 0xff4aa0, x: -268, y: -594, at: 0, k: 0.5, from: 3, lean: 0.3, grow: [0.94, 0.94], wave: 1 },
-    { ...word, art: "rl_bw_t1b", halo: "rl_bw_h1b", hot: 0xff4aa0, x: 268, y: -594, at: 0.24, k: 0.62, from: 3, lean: -0.3, grow: [0.94, 0.94], wave: -1 },
-    { ...word, art: "rl_bw_t1c", halo: "rl_bw_h1c", hot: 0xff4aa0, x: 0, y: -240, at: 0.6, k: 1, hit: 0.12, from: 3.4, lean: 0.1, grow: [1.04, 1.04] },
+    { ...word, art: "rl_bw_t1a", halo: "rl_bw_h1a", hot: 0xff4aa0, x: -268, y: -594, at: 0, k: 0.5, from: 3, lean: 0.3, grow: [0.94, 0.94], wave: 1, veil: 0x5c0670 },
+    { ...word, art: "rl_bw_t1b", halo: "rl_bw_h1b", hot: 0xff4aa0, x: 268, y: -594, at: 0.24, k: 0.62, from: 3, lean: -0.3, grow: [0.94, 0.94], wave: -1, veil: 0x5c0670 },
+    { ...word, art: "rl_bw_t1c", halo: "rl_bw_h1c", hot: 0xff4aa0, x: 0, y: -240, at: 0.6, k: 1, hit: 0.12, from: 3.4, lean: 0.1, grow: [1.04, 1.04], veil: 0x5c0670 },
   ],
   // two blows: the largest letters of the game
   [
-    { ...word, art: "rl_bw_t2a", halo: "rl_bw_h2a", hot: 0xff2a5a, x: 0, y: -520, at: 0, k: 0.8, from: 4, lean: -0.06, grow: [0.92, 0.92] },
-    { ...word, art: "rl_bw_t2b", halo: "rl_bw_h2b", hot: 0xff2a5a, x: 0, y: -232, at: 0.24, k: 1.1, from: 4, lean: 0.06, grow: [0.92, 0.92] },
+    { ...word, art: "rl_bw_t2a", halo: "rl_bw_h2a", hot: 0xff2a5a, x: 0, y: -520, at: 0, k: 0.8, from: 4, lean: -0.06, grow: [0.92, 0.92], veil: 0x640416 },
+    { ...word, art: "rl_bw_t2b", halo: "rl_bw_h2b", hot: 0xff2a5a, x: 0, y: -232, at: 0.24, k: 1.1, from: 4, lean: 0.06, grow: [0.92, 0.92], veil: 0x640416 },
   ],
 ];
 
@@ -67,15 +67,15 @@ export const bigLook = /* @__PURE__ */ skinned({
   ],
   fan: { blades: 2, r: 1000, /** where its rings lie: closer to the heart they are denser */ rings: [0, 0.09, 0.22, 0.45, 1], reach: 1.12, /** a blow makes it swell, and turns it on */ swell: 0.06, kick: 3.2, dark: 0x120a30, pulse: 0.012 },
   /** the night at the screen's edges, and how it lies in each show */
-  edge: { a: [0.6, 0.62, 0.5], tint: [0x12083e, 0x3a0438, 0x3a041c], stops: [[0, "rgba(255,255,255,0)"], [0.45, "rgba(255,255,255,.06)"], [0.75, "rgba(255,255,255,.5)"], [1, "rgba(255,255,255,.95)"]] as Stops },
+  edge: { a: [0.6, 0.62, 0.3], tint: [0x12083e, 0x3a0438, 0x4a0620], stops: [[0, "rgba(255,255,255,0)"], [0.45, "rgba(255,255,255,.06)"], [0.75, "rgba(255,255,255,.5)"], [1, "rgba(255,255,255,.95)"]] as Stops },
   shade: { stops: [[0, "rgba(38,16,3,0)"], [0.35, "rgba(38,16,3,.1)"], [0.7, "rgba(28,11,2,.6)"], [1, "rgba(16,6,1,.94)"]] as Stops, size: 128, wide: 1.25, tall: 1.2, /** past the phone's width it melts into the hall: what is taken off it, from side to side */ melt: [[0, "rgba(0,0,0,1)"], [0.1, "rgba(0,0,0,0)"], [0.9, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,1)"]] as Stops },
 
   /** the lights on it, a number a show: the glow at its heart, rays that turn against each other, the light it throws on the arch and on the console */
   light: {
-    y: [330, -150, -210], glow: { tint: [0xffa030, 0xff5a9a, 0xffd890], k: 13, a: [0.4, 0.42, 0.42], breath: 0.1, hz: 3.4 },
+    y: [330, -150, -210], glow: { tint: [0xffa030, 0xff5a9a, 0xffd890], k: 13, a: [0.4, 0.42, 0.52], breath: 0.1, hz: 3.4 },
     rays: [{ k: 4, turn: 0.17, a: [0.3, 0.3, 0.3] }, { k: 3.3, turn: -0.26, a: [0.18, 0.24, 0.22] }], rayTint: [0xffc86a, 0xffc6a0, 0xffd0b0],
     rim: { w: 1500, desk: 300, deskY: 70, a: 0.4, kick: 0.5, /** on the arch it lies on its two shoulders: the counter between them has a light of its own */ arch: { w: 660, h: 330, x: 520, y: -90 } },
-    /** the light the last show stands on, behind its horses */ floor: { a: [0, 0, 0.5], w: 1500, h: 760, y: -60, tint: 0xffa040, kick: 0.6 },
+    /** the light the last show stands on, behind its horses */ floor: { a: [0, 0, 0.62], w: 1500, h: 760, y: -60, tint: 0xffa040, kick: 0.6 },
     kick: 0.5, damp: 4.2,
     /** what is left of the lights when the lamps are out */ hush: { left: 0.05, rate: 24 },
   },
@@ -150,7 +150,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     rear: { s: 1.25, inS: 0.2, outS: 0.26, over: 2.2, y: 118, turn: -0.35, slow: 0.25, near: 0.16, apart: 0.12 }, /** how quickly they turn at the ends of the ring; narrower than `thin` they are not drawn */ round: 3.4, thin: 0.28 },
   /** the ribbon of magic round the frame: how many places along it, points and pieces of its way; how fast its head goes and how long it is (shares of its way); the cards that fly in it */
   ribbon: { n: 96, points: 44, fine: 200, s: 1.9, turns: 2.2, long: 0.62, swell: 0.12, /** the thin one, the broad one (../ribbon: Wear) */
-    wear: [{ wide: 92, turns: 5.2, edge: 0.45, swing: 74, waves: 7, a: 0.95, turnW: -8 }, { wide: 210, turns: 3.4, edge: 0.4, swing: 14, waves: 4, a: 1, turnW: -5 }], /** the silk under the light of the broad one, from its lower edge to the upper: two threads of gold in it; its tail thins out */ silk: { w: 64, h: 128, a: 0.94, wide: 116, tail: 0.3, stops: [[0, "#35105e"], [0.1, "#4a1690"], [0.15, "#ffb63c"], [0.2, "#fff0b0"], [0.24, "#c06a10"], [0.28, "#6a1cc8"], [0.5, "#b63cf0"], [0.6, "#e08cff"], [0.7, "#a834ec"], [0.78, "#7a22d8"], [0.81, "#ffb63c"], [0.85, "#fff0b0"], [0.89, "#c06a10"], [0.93, "#5a1cb0"], [1, "#7a3ae0"]] as Stops },
+    wear: [{ wide: 92, turns: 5.2, edge: 0.45, swing: 74, waves: 7, a: 0.95, turnW: -8 }, { wide: 210, turns: 3.4, edge: 0.4, swing: 14, waves: 4, a: 0.7, turnW: -5 }], /** the silk under the light of the broad one, from its lower edge to the upper: two threads of gold in it; its tail thins out */ silk: { w: 64, h: 128, a: 0.96, wide: 138, tail: 0.3, stops: [[0, "rgba(53,16,94,0)"], [0.06, "#35105e"], [0.12, "#4a1690"], [0.15, "#ffb02c"], [0.2, "#ffe89a"], [0.25, "#c06a10"], [0.29, "#6a1cc8"], [0.5, "#b63cf0"], [0.58, "#e08cff"], [0.68, "#a834ec"], [0.74, "#7a22d8"], [0.78, "#ffb02c"], [0.83, "#ffe89a"], [0.88, "#c06a10"], [0.91, "#5a1cb0"], [0.95, "#7a3ae0"], [1, "rgba(122,58,224,0)"]] as Stops },
     /** round the frame, then round the title: how wide, where its middle is, how far under it and over it goes; when it climbs from one to the other */ rx: [540, 545], y: [224, -390], low: [440, 270], high: [345, 330], climb: [0.47, 0.68], /** how much its way is bent out towards the corners of what it goes round */ box: 0.42, /** how wide the glints of its head lie */ dust: 60, cards: 5, card: 0.62, /** how often its head throws a glint, a share of the frames */ often: 0.5 },
 
   /** the count's own pulse: quicker and stronger as the next step comes near: a beat throws the light and the title out, coins jump up from the corners */
@@ -181,7 +181,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     floor: { y: -20, side: 118, pow: 1.6, up: 0.4, vx: [160, 420], n: 1, spin: 1.5 },
     /** The fountain out of the hat: a blast, then handfuls, `n` in `gush` s, `lag` after the hat has gathered itself: when each comes, how hard the first and the last are; a thin stream between them (`rate`, so
      *  high: `low`). A handful heats its mouth, throws the title up, lights the room and jolts it. A coin is small as it leaves the mouth (`young`) and whole `grown` units over it; how it leans, rad. */
-    jet: { burst: 60, /** the blast throws them wider, and they are on their way already, up to so many s */ apart: 1.15, ahead: 0.13, n: 34, gush: 0.09, lag: 0.06, pulses: [0.42, 0.84, 1.24, 1.54, 1.78, 1.96], hard: [0.86, 1.14], low: 0.7, hot: 1, toss: 1, swell: 0.5, quake: 7, young: 0.55, grown: 200, rate: 12, wide: 190, size: 96, sizeMax: 165, /** three streams, so that it opens like a flower round the plate and the title and few fly behind either: how many of them, how they lean to either side, rad, how fast */ ways: [{ n: 0.5, lean: [0.42, 0.9], v: [1350, 2150] }, { n: 0.32, lean: [0.2, 0.4], v: [2050, 2750] }, { n: 0.18, lean: [0, 0.16], v: [1300, 2000] }] },
+    jet: { burst: 60, /** the blast throws them higher and wider, and they are on their way already, up to so many s */ high: 1.25, apart: 1, ahead: 0.13, n: 34, gush: 0.09, lag: 0.06, pulses: [0.42, 0.84, 1.24, 1.54, 1.78, 1.96], hard: [0.86, 1.14], low: 0.7, hot: 1, toss: 1, swell: 0.5, quake: 7, young: 0.55, grown: 200, rate: 12, wide: 190, size: 96, sizeMax: 165, /** three streams, so that it opens like a flower round the plate and the title and few fly behind either: how many of them, how they lean to either side, rad, how fast */ ways: [{ n: 0.5, lean: [0.5, 1.05], v: [1050, 1750] }, { n: 0.32, lean: [0.2, 0.4], v: [2050, 2750] }, { n: 0.18, lean: [0, 0.16], v: [1300, 2000] }] },
     rain: { rate: [2, 12, 18], vy: 420, vyMax: 950, vx: 60, size: 62, sizeMax: 150 },
     burst: { r: 160, v: 900, vMax: 2500, spread: 1.5, size: 80, sizeMax: 170 },
     /** a beat's handful out of both lower corners; a cannon's at the end of the count */

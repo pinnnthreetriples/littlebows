@@ -91,7 +91,7 @@ export class Big extends Container {
   /** how much of the light is out, 0..1; how many of the lamps are, a share: they go first */
   private gloom = 0;
   private outs = 0;
-  /** the fountain: which handful is next, s since the hat gathered itself for the last one */
+  /** the fountain: which handful is next (then, which beat of a sum that stands), s since the hat gathered itself for the last one */
   private pulse = 0;
   private spout = Infinity;
   /** s since the lamps set off on their laps; how many rockets have been heard; how much nearer it all has come */
@@ -364,7 +364,7 @@ export class Big extends Container {
     this.light.flood(B.white.burst);
     this.guard(0);
     this.coins.mouth = hat.mouth;
-    this.coins.jet(hat.mouth, J.burst, 1, J.apart, J.ahead);
+    this.coins.jet(hat.mouth, J.burst, J.high, J.apart, J.ahead);
     this.coins.hue = B.coins.back.tints[0];
     this.shock(1);
     this.h.lamps(1);
@@ -717,6 +717,8 @@ export class Big extends Container {
     const hot = this.landed ? Q.after[i] : heat;
     this.light.swell(lerp(Q.light[0], Q.light[1], hot));
     this.light.ring(this.plateY(i), hot);
+    // a sum that ends here leaps at every other beat (the last show has blows of its own)
+    if (this.landed && i < TOP && this.pulse++ % 2) this.sum.beat();
     this.coins.jump(lerp(Q.coins[i][0], Q.coins[i][1], hot));
   }
 

@@ -290,8 +290,8 @@ FANS = {
     ],
     # the tent's: gold and ruby silk with gold cords, the brightest of the three
     "rl_bw_f2": [
-        dict(stops=[(0, "#fffbe0"), (0.09, "#ffe9a0"), (0.26, "#ffc84c"), (0.48, "#f79a2a"), (0.72, "#d2541e"), (1, "#6e1420")], seam=CORD, folds=4, seed=4, dark=0.34),
-        dict(stops=[(0, "#fff0d0"), (0.07, "#ff9a7a"), (0.2, "#f43a56"), (0.5, "#da1c44"), (0.78, "#980c40"), (1, "#480430")], seam=CORD, folds=4, seed=9, dark=0.4),
+        dict(stops=[(0, "#fffbe0"), (0.09, "#ffe9a0"), (0.26, "#ffc84c"), (0.5, "#fba832"), (0.76, "#f07a28"), (1, "#a8301e")], seam=CORD, folds=4, seed=4, dark=0.26),
+        dict(stops=[(0, "#fff0d0"), (0.07, "#ff9a7a"), (0.2, "#f43a56"), (0.5, "#e42048"), (0.78, "#b81044"), (1, "#700838")], seam=CORD, folds=4, seed=9, dark=0.32),
     ],
 }
 
