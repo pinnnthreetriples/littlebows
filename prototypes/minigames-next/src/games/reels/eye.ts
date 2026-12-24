@@ -48,7 +48,7 @@ export class Eye {
       this.near = E.press.k * (u < 1 ? outQuad(u) : 1 - smooth(0, 1, (this.t - E.press.s) / E.press.backS));
       this.speed = 0;
     } else {
-      const left = 1 - this.hits / ALL, run = runs ? (lerp(E.run.k[0], E.run.k[1], smooth(E.run.from, E.run.to, drive)) + E.run.heat * heat) * left : 0, to = aside ? 0 : Math.max(run, win > 0 ? win * lerp(E.win.k[0], E.win.k[1], share) : 0);
+      const left = 1 - this.hits / ALL, run = runs ? (lerp(E.run.k[0], E.run.k[1], smooth(E.run.from, E.run.to, drive)) + E.run.heat * heat + E.run.creep[0] * Math.min(this.t, E.run.creep[1])) * left : 0, to = aside ? 0 : Math.max(run, win > 0 ? win * lerp(E.win.k[0], E.win.k[1], share) : 0);
       for (let s = Math.min(dt, STEP * 8); s > 0; s -= STEP) { // not-look: never more than eight
         const h = Math.min(s, STEP);
         this.speed += ((to - this.near) * E.w * E.w - 2 * E.damp * E.w * this.speed) * h;

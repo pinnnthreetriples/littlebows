@@ -309,6 +309,21 @@ export class SpinFx {
         this.dust.add({ art: "rl_smoke", x: at, y: y - D.up * Math.random(), vx: side * D.v * (0.3 + Math.random()), vy: -D.up * 2 * Math.random(), g: -D.up, drag: D.drag, size: lerp(D.size, D.sizeMax, Math.random()) * k, life: D.life, fade: D.fade, grow: D.grow, alpha: D.a, tint: D.tint }); // not-look: not one like another
     }
   }
+  /** nothing has come: as the symbols spring up again, `wait` s from now, a soft light runs up the reels, one after another */
+  breeze(wait: number): void {
+    this.airT = -wait;
+    this.aired = 0;
+  }
+  private airT = 0;
+  private aired: number = REELS;
+  private breath(dt: number): void {
+    const S = L.reel.shrug;
+    if (this.aired === REELS) return;
+    this.airT += dt;
+    // a spin that has begun meanwhile has its own light
+    if (this.h.reels[this.aired].speed > 0) return void (this.aired = REELS);
+    if (this.airT >= this.aired * S.reel) this.flare(this.bars[this.aired++], S.light);
+  }
   /** the last blow of a quick spin: all the reels answer it together, each in its own light */
   private chord(): void {
     const Q = B.chord;
@@ -376,6 +391,7 @@ export class SpinFx {
     this.lit(dt);
     this.rush(dt);
     this.hoped(dt, beat);
+    this.breath(dt);
     this.dust.step(dt * 1000); // not-look: it counts in ms
     this.sag = 0;
     if (this.joltT !== OFF) {

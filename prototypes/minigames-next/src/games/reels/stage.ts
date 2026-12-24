@@ -307,6 +307,7 @@ export class Stage {
   shrug(): void {
     const S = spinLook.reel.shrug;
     this.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
+    this.spin.breeze(S.at + S.s * S.down);
     this.thump(spinLook.sigh.again.at);
   }
   /** s since the console gave under a press, or under what clapped on it */

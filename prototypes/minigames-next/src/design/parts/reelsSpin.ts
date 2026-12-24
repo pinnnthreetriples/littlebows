@@ -24,7 +24,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
     /** Nothing has come: every symbol drops its shoulders and leans, now left, now right, and springs up past its place, row after row, reel after reel: a wave that is over in a moment. `down`: the share of it that it sinks for; how far it sinks and springs up, units; how it spreads; how it leans, rad */
-    shrug: { /** so long after the last blow: the last reel has come to rest as its turn comes */ at: 0.17, s: 0.36, lag: 0.035, reel: 0.045, down: 0.5, y: 40, up: 30, x: 0.07, turn: 0.2, /** its light sinks with it */ dim: 0.3 },
+    shrug: { /** so long after the last blow: the last reel has come to rest as its turn comes */ at: 0.17, s: 0.36, lag: 0.035, reel: 0.045, down: 0.5, y: 46, up: 48, x: 0.09, turn: 0.27, /** a bar of light runs up each reel as they spring up */ light: 0.6, /** its light sinks with it */ dim: 0.3 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
     dent: { x: 0.07, y: 0.125, foot: 0.36, w: 32, damp: 11, /** as deep as this at so many cells a s, at most `most` times it */ at: 11, most: 1.5 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
@@ -33,7 +33,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** The eye (games/reels/eye.ts): it leaps to the reels with the press (`k` nearer, in `s`) and is drawn back with them (`backS`: they are let go then); running it is so much nearer, slow and at `to` cells a s, and more
    *  with the clockwork's heat; the spring it hangs on: rad a s, how soon it is calm. A blow throws it down (each reel harder) and to its side, units, on a spring of its own, and `recoil` back. A win: how near it stays, how hard it
    *  leaps, the smallest and the full one. `tall`: from its middle to the nearer end of the screen */
-  eye: { press: { k: 0.038, s: 0.05, backS: 0.12 }, run: { k: [0.012, 0.034], from: 14, to: 30, heat: 0.005 }, w: 26, damp: 0.42, kick: { y: [14, 18, 25, 40], x: 12, w: 34, damp: 0.3, rest: 0.4 }, recoil: 0.22, quick: 0.8, win: { k: [0.008, 0.032], leap: [0.35, 1.3] }, tall: 1150, rest: 0.0004 },
+  eye: { press: { k: 0.038, s: 0.05, backS: 0.12 }, run: { k: [0.012, 0.034], from: 14, to: 30, heat: 0.005, /** and it creeps nearer all the while: so much a s, for so long */ creep: [0.005, 2] }, w: 26, damp: 0.42, kick: { y: [14, 18, 25, 40], x: 12, w: 34, damp: 0.3, rest: 0.4 }, recoil: 0.22, quick: 0.8, win: { k: [0.008, 0.032], leap: [0.35, 1.3] }, tall: 1150, rest: 0.0004 },
   /** seconds between the starts of neighbours */
   gap: { normal: 0.05, quick: 0.028 },
 
@@ -66,7 +66,7 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */
   blow: {
-    power: [0.86, 1, 1.18, 1.4], quick: 0.75, /** the quick mode's four blows are one roll, and its last one a chord: every reel flashes with it, each in the light of the symbol in its middle; so strong; units of the quake */ chord: { k: 0.85, quake: 24, row: 1 }, /** the console gives under it: so much of what a press does for a unit of the quake (reelsQuake.ts: 6 to 16) */ give: 0.075, /** the foot of a reel that was waited for: the eye is on the line, not there */ waited: 0.6,
+    power: [0.86, 1, 1.18, 1.4], quick: 0.75, /** the quick mode's four blows are one roll, and its last one a chord: every reel flashes with it, each in the light of the symbol in its middle; so strong; units of the quake */ chord: { k: 1.3, quake: 24, row: 1 }, /** the console gives under it: so much of what a press does for a unit of the quake (reelsQuake.ts: 6 to 16) */ give: 0.075, /** the foot of a reel that was waited for: the eye is on the line, not there */ waited: 0.6,
     wash: { h: 1700, a: 0.5, s: 0.5, /** so long it lights up */ inS: 0.05, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.3, s: 0.24, a: 0.8, turn: 0.4 },
     /** the whole reel flashes: how bright, how long, its colour; then a bar of light runs up it: how high it is, how bright, how long */
