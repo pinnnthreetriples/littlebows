@@ -95,7 +95,7 @@ async def _start(
     uow: Uow, user_id: int, prizes: Sequence[GamePrize], now: datetime, rng: random.Random
 ) -> Scripted | None:
     """A newbie's first play: a random enabled scenario whose first step this game can give."""
-    if await uow.scenarios.has_played(user_id):
+    if await uow.scenarios.has_played_pool(user_id):
         return None
     fits = [
         (s, prize)

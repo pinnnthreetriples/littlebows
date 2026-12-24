@@ -12,6 +12,8 @@ export default defineConfig({
   testDir: "tests/bot",
   timeout: 120_000,
   fullyParallel: true,
+  // one test left alone in a file would leave out all the others, and the machines without it would be green with none
+  forbidOnly: !!process.env.CI,
   workers: Number(process.env.PW_WORKERS) || 2,
   reporter: [["list"]],
   webServer: {

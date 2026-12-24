@@ -170,6 +170,7 @@ ALWAYS = frozenset(
     ServerState.spin_price ServerState.topup.min ServerState.topup.max ServerState.admin
     ServerState.lang ServerState.name ServerState.wins_feed ServerState.withdraw
     ServerState.gifts ServerState.settled ServerState.reports ServerState.events
+    ServerState.reels ServerState.reels_waits ServerState.reels_preview
     ServerWithdraw.need_deposit ServerWithdraw.wager_left ServerWithdraw.pending
     RoomSpin.withdraw RoomSpin.opened_now
     ServerOffer.scope ServerOffer.options.hot ServerOffer.videos_url
@@ -182,9 +183,6 @@ ALWAYS = frozenset(
 SOMETIMES = frozenset(
     {
         "ServerState.telegram_only",  # only in a browser on the site (webapp/site_gate.py)
-        "ServerState.reels",  # «Барабаны»: only a server that has them (api.py)
-        "ServerState.reels_waits",  # the same
-        "ServerState.reels_preview",  # the same
         "ServerOffer.options",  # only a discount won in a game (game_discount_offer.py)
         "ServerOffer.pack",  # only the newbie's discount (newbie_offer.py)
         "Play.sale",  # only a discount's chests while they are offered (sale.py)

@@ -2,7 +2,7 @@
 // chest, the gift of the day, its number in the counter, and only then the shop or the next spin. And what happens when it is broken
 // off in the middle: a chest that cannot open, an answer that was lost, Back while the wheel turns.
 import { test, expect, type Page } from "@playwright/test";
-import { errors, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
+import { allFrames, errors, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
 
 const LONG = { timeout: 60_000 };
 const GIFT = { streak_bonus: 1, streak_days: 3, streak_gift: { kind: "try", amount: 1 } };
@@ -41,6 +41,7 @@ async function start(page: Page, state = stateBody({ tries: 0, stars: 0 })): Pro
 }
 
 test("the window, the chest, the gift of the day, its try in the counter: one after another, and nothing spins by itself", async ({ page }) => {
+  allFrames(page.context());
   test.slow();
   // the gift is two tries, so that its number is not taken for the day's free try: that one stands in the counter as «1» until the
   // answer of the play is read, and on a slow machine `follow` is there before it
@@ -60,6 +61,11 @@ test("the window, the chest, the gift of the day, its try in the counter: one af
   await tapText(page, /^ПРОДАТЬ$/, 40_000);
   await tapText(page, /^К КОЛЕСУ$/, 40_000);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
+  // read under the window that stands: between two windows the counter can be alone for less than a frame, and `follow` misses it
+  const top = async () => (await texts(page)).filter((t) => !t.off && t.y < 60 && /^\d+$/.test(t.text)).map((t) => t.text);
+  await expect.poll(async () => (await top()).length, LONG).toBe(2);
+  await settle(page);
+  expect((await top())[1], "the tries in the counter before the gift is taken").toBe("0");
   await tapText(page, /^ЗАБРАТЬ$/);
   await expect.poll(async () => (await order(page)).at(-1), LONG).toBe("tries 2");
   // the tries of the gift are not in the counter before its window has given them (the old numbers flash by between the windows)
@@ -227,8 +233,12 @@ test("a tap on the ruby while the camera still comes in: the wheel spins once it
   await home(page);
   await page.mouse.click(195, 376);
   await page.waitForTimeout(250);
-  const at = await page.evaluate(() => ((window as unknown as Page_).__probe.hook("spinShow") as { wheel: { x: number; y: number } }).wheel);
-  await page.mouse.click(at.x, at.y);
+  // in one go: a frame drawn between the look and the tap moves the ruby from under it
+  await page.evaluate(() => {
+    const at = ((window as unknown as Page_).__probe.hook("spinShow") as { wheel: { x: number; y: number } }).wheel, cv = document.querySelector("canvas")!;
+    for (const [type, buttons] of [["pointerdown", 1], ["pointerup", 0]] as const)
+      cv.dispatchEvent(new PointerEvent(type, { clientX: at.x, clientY: at.y, buttons, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+  });
   await expect.poll(spins(w), LONG).toBe(1);
   await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(1);

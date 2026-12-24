@@ -22,7 +22,7 @@ The body of `state` (the contract of GET /api/state):
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name (only while the new game is closed: its page has wins_feed)
     The new game's fields, only while it is open to the player (new_game.is_open):
-    keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
+    keys, stars: the player's keys and game stars; won_total: the stars won so far
     wallet: play, out (the two accounts of `stars`: bought, only to play with; won, can be taken out)
     wins_feed[]: who, kind, n (the latest real wins of everybody for the running line on top: who is
                  the first letter of the name and «***», "" when it has none; kind is videos / tries /
@@ -34,13 +34,17 @@ The body of `state` (the contract of GET /api/state):
     topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)
     withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
     gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]
+    reels: whether «Барабаны» are open to the player (webapp/api_reels.py)
+    reels_preview: they are closed to the players, this admin alone sees them
+    reels_waits: a prize of theirs waits for his answer, closed or not, whatever it is: which of them
+             the page can show it tells by `waits` of GET /api/reels
     settled[]: the player's last invoices of the game that are paid and given (the page waits for its own)"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from shop_bot.db.models.games import Game, GamePrize, GameTier
+from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
@@ -53,6 +57,8 @@ from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, pool_of
 from shop_bot.services.games.prize import label_of, prize_name, prize_value_stars
+from shop_bot.services.games.reels.terms import SWITCH as REELS
+from shop_bot.services.games.reels.view import reels_json, waits
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
@@ -85,6 +91,7 @@ SETTINGS = (
     PACKS_KEY,
     *gifts.SETTINGS,
     *sapper.SWITCHES,  # with the new game's
+    REELS,
 )
 
 
@@ -214,10 +221,20 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     }
     if new_game:
         body |= await _new_game_json(uow, user, user_id, prices[1], cfg)
+        body["reels"] = is_admin or cfg[REELS] == "1"
+        body["reels_preview"] = is_admin and cfg[REELS] != "1"
+        body["reels_waits"] = bool(await waits(uow, user_id, utc_now()))  # closed or not
     else:
         wins = await uow.games.recent_wins(RECENT_WINS)
         body["recent_wins"] = [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins]
     return body
+
+
+async def _held_json(uow: Uow, play: GamePlay, now: datetime) -> dict[str, Any]:
+    chest = await uow.chests.of_play(play.id)
+    if chest is not None:  # the newbie's chests: what they hold stays unknown to the page
+        return {"held": True, "chests": await chests_json(uow, chest, play, now)}
+    return {"held": True, "cards": await cards_json(uow, play)}
 
 
 async def play_json(
@@ -227,7 +244,8 @@ async def play_json(
     the new game is open to the player (`new_game`) it adds `sector`, `stars_balance`, `keys`,
     `gifts_spent` and `price_stars`, and a deck still waiting for the player's choice (`now` is UTC) adds `held`
     and its `cards` — or, for the newbie's chests (chests.py), `chests` (count, price, left) and
-    no cards. A discount's chests while they are offered add `sale` (sale.py `sale_json`)."""
+    no cards. A discount's chests while they are offered add `sale` (sale.py `sale_json`). A spin of
+    «Барабаны» adds `reels`: grid, lines, kind, amount (webapp/api_reels.py)."""
     play = await uow.games.play_by_id(result.play_id)
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
@@ -261,23 +279,19 @@ async def play_json(
     body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)
     body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars
     now = now or utc_now()
+    body |= await reels_json(uow, play)
     body |= await sale_json(uow, play, now)  # a discount's chests while they are offered
-    if waiting(play, now):
-        chest = await uow.chests.of_play(play.id)
-        body["held"] = True
-        if chest is not None:  # the newbie's chests: what they hold stays unknown to the page
-            body["chests"] = await chests_json(uow, chest, play, now)
-        else:
-            body["cards"] = await cards_json(uow, play)
-    return body
+    return body | (await _held_json(uow, play, now) if waiting(play, now) else {})
 
 
 async def last_play_json(
-    uow: Uow, user_id: int, now: datetime, new_game: bool = False
+    uow: Uow, user_id: int, now: datetime, new_game: bool = False, reels: bool = False
 ) -> dict[str, Any] | None:
     """The player's latest play if it is fresh (`now` and `created_at` are UTC), else None. In the
-    new game a deck still waiting for the choice is returned however old (it lasts HOLD_TIMEOUT)."""
-    play = await uow.games.waiting_play(user_id, now - HOLD_TIMEOUT) if new_game else None
+    new game a deck still waiting for the choice is returned however old (it lasts HOLD_TIMEOUT);
+    while «Барабаны» are open to him (`reels`) theirs come on their own page instead."""
+    since = now - HOLD_TIMEOUT
+    play = await uow.games.waiting_play(user_id, since, reels=not reels) if new_game else None
     play = play or await uow.games.last_play(user_id)
     held = new_game and play is not None and waiting(play, now)
     if play is None or (not held and now - play.created_at > REPLAY_WINDOW):

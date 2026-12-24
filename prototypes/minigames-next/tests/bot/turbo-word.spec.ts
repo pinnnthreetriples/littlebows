@@ -1,7 +1,7 @@
 // «ТУРБО!» on its winged plaque in full screen: it slammed in between Telegram's «Назад» and menu, right under the clock
 // (owner 2026-12-24). It stands below them now, and where it stood in a window without a phone's bar over it.
 import { test, expect, type Page } from "@playwright/test";
-import { home, installTelegram, mockServer, openGame, spinOnce, watch } from "./tg";
+import { allFrames, home, installTelegram, mockServer, openGame, spinOnce, watch } from "./tg";
 
 interface Seen { top: number; middle: number; left: number; right: number }
 
@@ -46,6 +46,7 @@ async function plaque(page: Page): Promise<Seen[]> {
 }
 
 test("in full screen the turbo's plaque stands below Telegram's buttons, whole", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 59, content: 46 } });
   const seen = await plaque(page);
   // (the pictures' boxes: a wing's clear corner may reach a few px higher than the wing in the bounce)
@@ -55,6 +56,7 @@ test("in full screen the turbo's plaque stands below Telegram's buttons, whole",
 });
 
 test("in a window with nothing over it the turbo's plaque keeps its place over the wheel's crown", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page);
   const seen = await plaque(page);
   // 0.075 of the screen's 844 px
