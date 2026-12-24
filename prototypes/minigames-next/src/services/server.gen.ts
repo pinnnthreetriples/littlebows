@@ -76,13 +76,13 @@ export interface ServerOffer {
    */
   tip?: ServerOfferTip | null;
   /**
-   * Only the newbie's discount (services/newbie_offer.py `offer_json`), which has no `options`.
+   * Only the newbie's discount (services/newbie_offer.py `offer_json`), which has no `options`: the shop's
+   * price of one video in stars before the discount (0: Stars do not pay).
    */
-  pack?: ServerOfferPack;
+  video_stars?: number;
 }
 /**
- * A count of videos to buy with the won discount; the only place the server states a video's price
- * in stars to the game.
+ * A count of videos to buy with the won discount.
  */
 export interface ServerOfferOption {
   count: number;
@@ -111,17 +111,6 @@ export interface ServerOfferTip {
   one: string;
   many: string;
   count: string;
-}
-/**
- * The newbie's pack of tries, at its usual price.
- */
-export interface ServerOfferPack {
-  count: number;
-  /**
-   * 0: Stars do not pay.
-   */
-  stars: number;
-  cents: number;
 }
 /**
  * The three closed chests of one won video (services/games/chests.py): the server says nothing of

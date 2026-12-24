@@ -70,9 +70,9 @@ async def test_the_page_gets_the_offer_after_that_win_and_in_the_lobby(
         bodies.append(await (await web.post("/api/play", headers=auth(), json=body)).json())
     assert [b["offer"] is None for b in bodies] == [True, True, False]
     offer = bodies[-1]["offer"]
-    check(bodies[-1], "Play")  # the newbie's discount has a pack and no counts
+    check(bodies[-1], "Play")  # the newbie's discount has a video's price and no counts
     assert offer["percent"] == 50 and 86000 < offer["left"] <= 86400
-    assert offer["pack"]["count"] == 5 and offer["pack"]["stars"] > 0
+    assert offer["video_stars"] == 80  # one video, by the default price
     assert offer["videos_url"] == "https://t.me/shop_test_bot?start=videos"
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     assert last["play_id"] == bodies[-1]["play_id"] and last["offer"]["percent"] == 50

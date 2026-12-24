@@ -9,8 +9,7 @@ from shop_bot.services.games.shapes import STRICT
 
 @with_config(STRICT)
 class ServerOfferOption(TypedDict):
-    """A count of videos to buy with the won discount; the only place the server states a video's price
-    in stars to the game."""
+    """A count of videos to buy with the won discount."""
 
     count: int
     price: str
@@ -21,16 +20,6 @@ class ServerOfferOption(TypedDict):
     """The count the offer pushes."""
     url: str
     """Opens the bot on the payment screen of this count."""
-
-
-@with_config(STRICT)
-class ServerOfferPack(TypedDict):
-    """The newbie's pack of tries, at its usual price."""
-
-    count: int
-    stars: int
-    """0: Stars do not pay."""
-    cents: int
 
 
 @with_config(STRICT)
@@ -62,5 +51,6 @@ class ServerOffer(TypedDict):
     """Only a discount won in a game: its counts with their prices ([]: the bot's name was not known)."""
     tip: NotRequired[ServerOfferTip | None]
     """Only a discount won in a game; null: the pushed count cannot be bought."""
-    pack: NotRequired[ServerOfferPack]
-    """Only the newbie's discount (services/newbie_offer.py `offer_json`), which has no `options`."""
+    video_stars: NotRequired[int]
+    """Only the newbie's discount (services/newbie_offer.py `offer_json`), which has no `options`: the shop's
+    price of one video in stars before the discount (0: Stars do not pay)."""

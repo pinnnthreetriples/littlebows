@@ -794,9 +794,9 @@
           ],
           "description": "Only a discount won in a game; null: the pushed count cannot be bought."
         },
-        "pack": {
-          "$ref": "#/$defs/ServerOfferPack",
-          "description": "Only the newbie's discount (services/newbie_offer.py `offer_json`), which has no `options`."
+        "video_stars": {
+          "description": "Only the newbie's discount (services/newbie_offer.py `offer_json`), which has no `options`: the shop's\nprice of one video in stars before the discount (0: Stars do not pay).",
+          "type": "integer"
         }
       },
       "required": [
@@ -810,7 +810,7 @@
     },
     "ServerOfferOption": {
       "additionalProperties": false,
-      "description": "A count of videos to buy with the won discount; the only place the server states a video's price\nin stars to the game.",
+      "description": "A count of videos to buy with the won discount.",
       "properties": {
         "count": {
           "type": "integer"
@@ -840,29 +840,6 @@
         "url"
       ],
       "title": "ServerOfferOption",
-      "type": "object"
-    },
-    "ServerOfferPack": {
-      "additionalProperties": false,
-      "description": "The newbie's pack of tries, at its usual price.",
-      "properties": {
-        "count": {
-          "type": "integer"
-        },
-        "stars": {
-          "description": "0: Stars do not pay.",
-          "type": "integer"
-        },
-        "cents": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "count",
-        "stars",
-        "cents"
-      ],
-      "title": "ServerOfferPack",
       "type": "object"
     },
     "ServerOfferTip": {
