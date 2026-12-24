@@ -1,4 +1,4 @@
-// The look of the console's parts that move (games/reels/desk.ts, stone.ts, knobs.ts): the light in the ruby, the small stones of its bezel, the drums of the numbers, the
+// The look of the console's parts that move (games/reels/desk.ts, stone.ts, knobs.ts): the light in the ruby, the drums of the numbers, the
 // buttons' answers. Units of the console's drawing, 2000 wide; times in s, turns in rad. Where everything stands and what a press means: `console` in reels.ts. The pictures: tools/make-desk.py, make-ruby.py.
 import type { ArtName } from "../art";
 import { ease } from "../tokens";

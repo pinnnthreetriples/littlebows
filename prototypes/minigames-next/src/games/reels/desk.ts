@@ -1,4 +1,4 @@
-// The console: the ruby that starts the reels (stone.ts), the clockwork ring that turns round it under its bezel, the three numbers on the drums of the app's own plates,
+// The console: the ruby that starts the reels (stone.ts), the ring of lamps and the petals round it with all else that moves by itself (deskRig.ts), the three numbers on the drums of the app's own plates,
 // the buttons (knobs.ts), the lamps along its edge, and all that moves round them with what the reels do: clockwork, petals, rope, tassels (deskRig.ts). Its lights (they are added to the picture) stand in a layer of their own, so the whole console is one draw call and they another.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
