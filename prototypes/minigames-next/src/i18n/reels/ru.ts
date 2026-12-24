@@ -1,7 +1,7 @@
 // The words of «Барабаны» (scenes/reels.ts), in the scene's own piece of the page. Russian only while the game is open in the demo alone:
 // the other languages come with its opening to the players.
 export const words = {
-  // «ТАПАЙ ЗАВОДИ!», «ЕЩЁ!», «ДАВАЙ!», «ПОЛНЫЙ ЗАВОД!» and «ЗАВОДА ХВАТИТ НА ВЕСЬ РЯД» are painted (rl_ww_*, tools/make-words.py)
+  // «ТАПАЙ, ЗАВОДИ!», «ЕЩЁ!», «ДАВАЙ!», «ПОЛНЫЙ ЗАВОД!» and «ЗАВОДА ХВАТИТ НА ВЕСЬ РЯД» are painted (rl_ww_*, tools/make-words.py)
   // «ЛОВИ ШЕСТЕРЁНКИ!», «ШЕСТЕРЁНКИ УБЕЖАЛИ», «ШАНС НА ПРИЗ» and «ВСЕ 8 ПОЙМАНЫ!» are painted (rl_ct_w*, tools/make-gears.py)
   catchSure: "СЛЕДУЮЩАЯ ТОЧНО С ПРИЗОМ",
   big: ["ОТЛИЧНО!", "ВОТ ЭТО ДА!", "СУПЕРПРИЗ!"],

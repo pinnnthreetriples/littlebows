@@ -5,7 +5,7 @@ import { bell, clamp01, inCubic, lerp, outBack, ring, TAU } from "../../fx/curve
 import { spr } from "./parts";
 
 const W = windLook.words, P = W.peak, R = W.lasts;
-/** «ТАПАЙ ЗАВОДИ!», «ЕЩЁ!», «ДАВАЙ!», «ПОЛНЫЙ ЗАВОД!», «ЗАВОДА ХВАТИТ НА ВЕСЬ РЯД» */
+/** «ТАПАЙ, ЗАВОДИ!», «ЕЩЁ!», «ДАВАЙ!», «ПОЛНЫЙ ЗАВОД!», «ЗАВОДА ХВАТИТ НА ВЕСЬ РЯД» */
 const SAYS = ["hint", "more", "go", "peak", "lasts"] as const;
 export type Say = (typeof SAYS)[number];
 interface One { box: Sprite; on: boolean; t: number; out: number }
