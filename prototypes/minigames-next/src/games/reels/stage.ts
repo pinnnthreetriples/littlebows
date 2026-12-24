@@ -139,8 +139,6 @@ export class Stage {
   private readonly low = new Container({ label: "low" });
   /** a wide screen's own columns, before the ends of the arch and of the console */
   private readonly posts = new Posts();
-  /** outside of them it is dark: the light of a win stays between them */
-  private readonly aside = [plain(R.stage.back), plain(R.stage.back)] as const;
   private readonly archBody = new Container({ label: "arch" });
   readonly arch = new ArchRig(this.counter);
   /** the console stands (0) or has sunk under the screen (1); how far that is */
@@ -172,7 +170,6 @@ export class Stage {
     this.win = new WinShow({ ticket: (x, y) => this.tickets.leap(x, y), sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), leap: (k) => this.eyes.leap(k), pass: (cell) => this.spin.pass(cell), throws: (i, x, y) => this.coupon.piece(i, x, y), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
 
     this.sky = new Sky(this.arch.bulbs);
-    this.field.addChildAt(this.sky.wings, 0);
     arch.addChild(this.sky.body, this.arch.body);
     this.desk = new Desk(acts, on);
     this.foot.width = W;
@@ -201,10 +198,10 @@ export class Stage {
     this.lamps = new Lamps(this.bulbs);
     this.shaft.anchor.set(0);
     this.shaft.visible = this.pit.visible = false;
-    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, ...this.aside, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
+    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.big = new Big({
-      sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = tint),
+      sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = this.sky.wings.tint = tint),
       field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
     });
     this.gears = new Catch({
@@ -234,6 +231,7 @@ export class Stage {
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
+    this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
@@ -257,14 +255,9 @@ export class Stage {
     this.shaft.setSize(R.stage.w, low + R.entry.desk - this.shaft.y);
     this.pit.y = this.deskY + fieldLook.shadeDown - 1; // not-look: no crack
     this.pit.setSize(R.stage.w, R.entry.desk + F.down);
-    this.sky.place(over, wide);
+    this.sky.place(over, h + foot, wide);
     this.posts.place(h + foot, top, this.deskY, wide);
     this.drums.columns.ends = !this.posts.visible;
-    this.aside.forEach((s, i) => {
-      s.visible = this.posts.visible;
-      s.position.set(i ? W : -wide, 0);
-      s.setSize(wide, h + foot);
-    });
     this.depth = h + foot - this.deskY + R.sink.more;
     this.quake.tall = h;
     this.room = quakeLook.foot.room + foot;
@@ -496,12 +489,12 @@ export class Stage {
   shake(y: number, s: number): void {
     this.spin.shake(y, s);
   }
-  /** the arch and the console go dark round the last reel, `k` how far, 0..1 */
+  /** all round the reels goes dark for the last one, `k` how far, 0..1 */
   private darkened = 0;
   private darken(k: number): void {
     if (k === this.darkened) return;
     this.darkened = k;
-    this.archBody.tint = this.low.tint = mixTint(0xffffff, spinLook.tense.room.tint, k); // not-look: from no tint
+    this.archBody.tint = this.low.tint = this.posts.tint = this.sky.wings.tint = mixTint(0xffffff, spinLook.tense.room.tint, k); // not-look: from no tint
   }
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
