@@ -146,13 +146,14 @@ export class Numerals {
       p.falls = true;
     }
   }
-  /** The whole sum: its places turn over for the last time, from the last to the first; a new one rams them as the last of them comes round. How many s till the last of them has locked. */
+  /** The whole sum: its places turn over for the last time, from the last to the first; if it has a new one they go over in a wave and that one rams them. How many s till the last of them has locked. */
   land(v: number): number {
     const had = this.n;
     this.write(v);
+    const lag = this.n > had ? L.wave : L.lag;
     for (let i = 0; i < this.n; i++) {
       const p = this.places[i];
-      if (i >= had) p.age = -Math.max(0, (had - 1) * L.lag + (i - had) * N.s - L.ram);
+      if (i >= had) p.age = -Math.max(0, (had - 1) * lag + L.ram + (i - had) * N.s - N.s);
       else {
         p.last = true;
         p.runs = false;
@@ -161,10 +162,14 @@ export class Numerals {
         p.digit = p.goal;
         this.put(p, 1, p.digit);
         p.s = L.s;
-        p.t = -i * L.lag;
+        p.t = -i * lag;
       }
     }
-    return had < this.n ? N.s - this.places[this.n - 1].age : (had - 1) * L.lag + L.s;
+    return Math.max((had - 1) * lag + L.s, had < this.n ? N.s - this.places[this.n - 1].age : 0);
+  }
+  /** s until the last of the places that fall in now (`now`) has struck */
+  get falling(): number {
+    return N.s + (this.n - 1) * N.lag;
   }
   /** every place turns over to the same number again, from the first to the last */
   tumble(): void {
