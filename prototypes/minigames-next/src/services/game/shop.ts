@@ -36,12 +36,11 @@ const paidBills: number[] = [];
 export const billPaid = (id: number | undefined): void => void (id !== undefined && paidBills.push(id));
 const seenPaid = (): { paid?: number[] } => (paidBills.length ? { paid: paidBills } : {});
 
-const BUY = "/api/tries/buy";
 /** `price`: what the page shows for them. `method` «wallet»: the game's own stars, the tries come with the answer. */
 export async function buyTries(count: number, method: string, price: number): Promise<Bill> {
   if (DEMO || inPractice()) return triesHere(count, method === "wallet" ? price : 0);
   try {
-    const r = await (method === "wallet" ? buyForOwn(count, price) : call<Bill>(BUY, { count, method, price, ...seenPaid() }));
+    const r = await (method === "wallet" ? buyForOwn(count, price) : call<Bill>("/api/tries/buy", { count, method, price, ...seenPaid() }));
     if (!r.url) await refresh().catch(() => undefined);
     return r;
   } catch (e) {
@@ -52,7 +51,7 @@ export async function buyTries(count: number, method: string, price: number): Pr
 /** The game's own stars are taken in the answer itself, so it is a paid request (requests.ts): the answer lost, the same one goes again, by
  *  itself once the server answers at all, else with the next tap, and the stars are taken once. */
 async function buyForOwn(count: number, price: number): Promise<Bill> {
-  const ask = (): Promise<Bill> => paid<Bill>(BUY, () => ({ count, method: "wallet", price, request_id: requestId() }), `${BUY}:${count}`);
+  const ask = (): Promise<Bill> => paid<Bill>("/api/tries/buy", () => ({ count, method: "wallet", price, request_id: requestId() }), `/api/tries/buy:${count}`);
   try {
     return await ask();
   } catch (e) {
