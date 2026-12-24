@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import room, wallet
+from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves
 
@@ -118,6 +119,8 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2)
+    now = utc_now()
+    monkeypatch.setattr(room, "utc_now", lambda: now)  # `withdraw.left` counts the seconds
     monkeypatch.setattr(room, "_RNG", Fixed(6))
     spin = {"request_id": "spin-req-0001"}
     before = await (await web.post("/api/room/spin", headers=auth(), json=spin)).json()
