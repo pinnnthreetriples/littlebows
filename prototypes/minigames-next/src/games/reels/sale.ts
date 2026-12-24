@@ -12,7 +12,7 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { lerp, mixTint } from "../../fx/curves";
-import { type Emitter, fly, scaled } from "../../fx/particles";
+import { Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import { noticeError } from "../../ui/notice";
 import type { Acts } from "./acts";
@@ -36,7 +36,7 @@ const TAKES: readonly BtnName[] = ["all", "one", "some", "topup"];
 
 export interface SaleHost {
   acts: Acts; sparks: Emitter; coins: Emitter;
-  shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void;
+  shake: (y: number, s: number) => void; /** a blow the whole theatre feels, units */ quake: (a: number) => void; camera: (k: number, x: number, y: number) => void;
   /** the lamps blaze, how much */
   lamps: (k: number) => void;
   /** the player goes for stars: so many are needed for what was chosen */
@@ -73,6 +73,10 @@ export class Sale {
   /** the button's aura */
   private readonly halo = spr("rl_glow");
   private readonly motes: { s: Sprite; x: number; d: number }[] = [];
+  /** what a purchase throws up from behind its clapper */
+  private readonly paper = new Emitter();
+  /** s since the lamps began to run round */
+  private laps = Infinity;
   private readonly podium = new Container({ label: "podium" });
   private readonly podiumLamps = new Container();
   /** the podium in the floor: it goes where a line of words comes */
@@ -150,9 +154,9 @@ export class Sale {
   constructor(private readonly h: SaleHost) {
     this.reveal = new Reveal(h);
     this.glows.eventMode = "none";
-    this.bought = new Bought(h, (y) => this.press(y), (k) => this.hall.joy(k));
+    this.bought = new Bought(h, (y) => this.press(y), (k) => this.hall.joy(k), () => this.blast());
     this.lack = new Lack(h, (x, y) => ({ x: this.podium.x + x * this.podium.scale.x, y: this.podium.y + (C.podium.window + y) * this.podium.scale.y }));
-    this.root.addChild(this.hall.body, this.bought.rays, this.hall.wings, this.show, this.glows);
+    this.root.addChild(this.hall.body, this.bought.rays, this.hall.wings, this.paper, this.show, this.glows);
     // a tap anywhere hurries the way in
     for (const c of [this.root, this.reveal.body]) {
       c.eventMode = "static";
@@ -674,9 +678,10 @@ export class Sale {
   private room(): void {
     const [a, mid, b] = this.chests, H = C.chest, any = a.looks || mid.looks || b.looks;
     const high = mid.looks && (a.looks || b.looks);
-    mid.raise(high ? this.rise : 0);
+    const all = a.looks && mid.looks && b.looks, less = all ? H.less : 1; // not-look: as laid out
+    mid.raise(high ? this.rise : 0, 0, less);
     // on a short phone it cannot hang high enough: the ones at the sides give way downwards
-    for (const c of [a, b]) c.raise(high && c.looks ? (this.rise - H.up * this.plateK) * H.give : 0);
+    for (const c of [a, b]) c.raise(high && c.looks ? (this.rise - H.up * this.plateK) * H.give : 0, high ? H.out * (c === a ? -1 : 1) : 0, less);
     this.chests.forEach((c, i) => this.hall.heated(i, this.got[i] ? 0 : c.looks ? Z.hall.warm.open : 1)); // not-look: its own light
     this.h.acts.to(this.hall, { dusk: any ? H.dusk : 0, duration: Z.hall.duskS, overwrite: true });
   }
@@ -705,13 +710,12 @@ export class Sale {
     burst(this.h.sparks, MID, this.barY, C.bangs, C.sign.thudW);
     this.press(G.dip.mid);
     this.h.lamps(1);
-    const { acts } = this.h, T = C.take, X = C.gone, L = C.bought, chests = want.map((i) => this.chests[i]);
+    const { acts } = this.h, T = C.take, L = C.bought, chests = want.map((i) => this.chests[i]);
     acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.counting?.kill();
     acts.to(this.sum, { alpha: 0, duration: C.bar.outS, overwrite: "auto" });
     this.bought.pay(had, price);
-    // the fan comes to its full colours and stands a little back: the light of the purchase is seen before it
-    acts.to(this.hall, { dusk: Z.hall.bought, duration: Z.hall.duskS, overwrite: true });
+    // the fan comes to its full colours
     acts.to(this.hall, { glad: 1, duration: Z.hall.gladS }); // not-look: all of its light
     acts.to(this.mirror, { alpha: 0, duration: Z.hall.duskS, overwrite: true });
     this.payStars(chests);
@@ -723,10 +727,7 @@ export class Sale {
       acts.call(at + T.lockS, () => this.opened(c));
     });
     await acts.wait(T.wait);
-    this.chests.forEach((c, i) => {
-      this.hall.heated(i, 0);
-      if (c.go(X.at + i * X.lag)) acts.call(X.at + i * X.lag + X.s, () => this.dust(c.home.x, c.home.y - K.poofY * c.home.k));
-    });
+    this.clearOff(want);
     this.flip();
     await this.bought.join(chests);
     this.page(true);
@@ -734,6 +735,30 @@ export class Sale {
     acts.fromTo(this.now, { alpha: 0 }, { alpha: 1, duration: L.sayS, overwrite: true });
     this.arrange(this.left ? [this.left > 1 ? "more" : "last", "back"] : ["alone"]);
     this.busy = false;
+  }
+  /** The bought chests fly into the blow, the middle one last; what stands there besides hops off the stage. */
+  private clearOff(want: readonly number[]): void {
+    const X = C.gone, meet = Bought.meets(want.length), to = this.bought.at, last = want.includes(1) ? 1 : want[want.length - 1];
+    let n = want.length;
+    for (const i of want) if (i !== last) this.chests[i].dive(to, meet - --n * X.lag - Chest.dives);
+    this.chests[last].dive(to, meet - Chest.dives);
+    ALL.forEach((i) => {
+      this.hall.heated(i, 0);
+      if (!want.includes(i)) this.chests[i].hop(i - 1 || (want[0] ? 1 : -1), (i * X.lag) / 2); // not-look: one just after another
+    });
+  }
+  /** the videos have met: the theatre jumps, the fan fires, paper and cards fly up from behind the clapper, the lamps run round */
+  private blast(): void {
+    const { h, hall, paper } = this, J = Z.joy.blast, { x, y } = this.bought.at;
+    h.quake(J.quake);
+    this.laps = 0;
+    hall.fire();
+    h.acts.line({ overwrite: true }).to(hall, { dusk: 0, duration: C.bar.outS, overwrite: true }).to(hall, { dusk: Z.hall.bought, duration: Z.hall.duskS }, Z.hall.standS);
+    for (const P of [J.paper, J.cards]) for (let i = 0, n = scaled(P.n); i < n; i++) {
+      // from the middle straight up, from its sides aslant
+      const d = 2 * ((i + Math.random()) / n) - 1, a = -Math.PI / 2 + d * J.lean, v = J.up + J.more * Math.random();
+      paper.add({ art: P.arts[i % P.arts.length], x: x + d * J.dx * this.plateK, y: y + J.dy * this.plateK, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: J.g, drag: J.drag, size: P.size + P.more * Math.random(), life: J.life * (0.7 + 0.3 * Math.random()), fade: J.fade, vf: J.flip * (Math.random() - 0.5) * 2, vr: J.spin * (Math.random() - 0.5) * 2 }); // not-look: they differ
+    }
   }
   /** The payment did not go through: it is said, nothing is bought, the button is back. */
   private refused(e: unknown): void {
@@ -907,6 +932,7 @@ export class Sale {
     await this.close(V.endS);
     await acts.wait(Z.curtain.settleS);
     this.root.visible = false;
+    this.paper.clear();
     this.h.hidden();
     const away = this.draw(0, V.awayS, ease.out);
     await (empty ?? this.unhook());
@@ -953,6 +979,8 @@ export class Sale {
     if (this.crown.visible) this.shudder(dt);
     if (!this.root.visible) return;
     this.t += dt;
+    this.paper.step(dt * 1000); // not-look: ms
+    this.lap(dt);
     const M = C.motes, L = C.beam;
     for (const { s, d } of this.beams) s.rotation = d * L.turn + L.sway * Math.sin(this.t * L.w0 + d);
     for (const m of this.motes) {
@@ -972,6 +1000,15 @@ export class Sale {
     }
     this.give(dt);
     this.alive(dt);
+  }
+  /** after a purchase light runs round the lamps of the podium and the sign */
+  private lap(dt: number): void {
+    const J = Z.joy.blast.lamps, { bulbs } = this;
+    if ((this.laps += dt) >= J.s) return;
+    for (let i = 0; i < bulbs.length; i++) {
+      const u = i / bulbs.length - (this.laps / J.s) * J.laps, d = u - Math.round(u);
+      bulbs[i].alpha = Math.max(bulbs[i].alpha * J.long, 1 - Math.abs(d) / J.long); // not-look: the rest is dark
+    }
   }
   /** the mist creeps over the floor, embers rise from it */
   private floorAir(dt: number): void {

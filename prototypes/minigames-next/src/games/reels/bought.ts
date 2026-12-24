@@ -40,13 +40,15 @@ export class Bought extends Container {
   private power = 1;
   private clap = 0;
   private fresh = true;
+  /** s since the videos met */
+  private stood = Infinity;
   /** all of the clapper: it gives under a blow */
   private readonly body = new Container();
   private readonly shade: Sprite;
   private readonly roll = new Roll();
   private k = 1;
   private t = 0;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void, private readonly wave: (k: number) => void) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void, private readonly wave: (k: number) => void, private readonly blast: () => void) {
     super({ label: "bought" });
     this.eventMode = this.rays.eventMode = "none";
     this.halo = spr("rl_glow", 0, 0, B.halo.k);
@@ -84,6 +86,10 @@ export class Bought extends Container {
     this.hoop.visible = false;
     this.since = Infinity;
   }
+  /** where the videos meet */
+  get at(): { x: number; y: number } {
+    return this.prize;
+  }
   /** it bursts into light: the chests come back */
   away(): void {
     const { acts, sparks } = this.h, { x, y } = this.prize, F = B.flash;
@@ -107,6 +113,10 @@ export class Bought extends Container {
       acts.fromTo(this.purse.body.scale, { x: P.pop, y: P.pop }, { ...ONE, duration: P.popS, ease: ease.popStrong, overwrite: true });
     }));
   }
+  /** s from the first move of `n` videos to the blow */
+  static meets(n: number): number {
+    return B.up.s + B.merge.at + B.merge.s + (n - 1) * B.up.lag;
+  }
   /** The videos of these chests rise in a row, come together and are one; resolves when it stands. */
   async join(from: readonly Chest[]): Promise<void> {
     const { acts, sparks } = this.h, { x, y } = this.prize, U = B.up, M = B.merge, n = from.length;
@@ -119,13 +129,15 @@ export class Bought extends Container {
       haptic("tick");
       fly(sparks, winLook.streak, x, y, C.streaks);
     });
-    await acts.wait(U.s + M.at + M.s + (n - 1) * U.lag);
+    await acts.wait(Bought.meets(n));
     this.write(n);
     this.visible = this.rays.visible = true;
     haptic("big");
     burst(sparks, x, y, B.bangs);
     fly(sparks, winLook.streak, x, y, Y.meet.streaks);
     this.blow(1);
+    this.blast();
+    this.stood = 0;
     // its arm is up as it comes, and snaps
     this.clap = -K.first;
     this.fresh = true;
@@ -196,7 +208,7 @@ export class Bought extends Container {
     star.scale.set(R.k * (1 + R.pop * this.power * Math.exp(-this.since * R.popOut)) * (1 + R.breath * Math.sin(this.t * R.hz)));
     fan.scale.set(R.k2 * (1 - R.breath * Math.sin(this.t * R.hz)));
     star.alpha = R.a2;
-    fan.alpha = R.a;
+    fan.alpha = lerp(R.hot, R.a, clamp01(((this.stood += dt) - R.hotTill) / R.hotOut));
     hoop.visible = u < 1;
     if (hoop.visible) {
       hoop.scale.set(lerp(H.from, H.to, outCubic(u)));

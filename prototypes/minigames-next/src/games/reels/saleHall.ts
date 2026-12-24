@@ -41,6 +41,8 @@ export class Hall {
   private t = 0;
   private k = 1;
   private dark = 0;
+  /** s since the blow of a purchase */
+  private flare = Infinity;
   /** how the silk hangs: rad, rad a second */
   private readonly hang = { a: 0, v: 0 };
   constructor() {
@@ -122,6 +124,7 @@ export class Hall {
   start(): void {
     this.fan.start();
     this.since = this.glad = 0;
+    this.flare = Infinity;
     this.heat.fill(0);
     this.want.fill(0);
     this.hang.a = 0;
@@ -144,6 +147,12 @@ export class Hall {
     this.fan.strike(0, H.joy.turn * k, H.joy.long * k, H.joy.wide);
     this.hang.v -= D.blow * 2;
   }
+  /** the blow of a purchase: the fan fires its blades outwards, all the lights of the hall flare */
+  fire(): void {
+    this.fan.fire();
+    this.flare = 0;
+    this.hang.v -= D.wind;
+  }
   /** `lit`: how much light the stage has; `rays`: the slow wheel of light is there */
   step(dt: number, lit: number, rays: boolean): void {
     this.t += dt;
@@ -156,8 +165,9 @@ export class Hall {
     hang.v += (-D.spring[0] * hang.a - D.spring[1] * hang.v) * dt;
     hang.a = Math.max(-D.most, Math.min(D.most, hang.a + hang.v * dt));
     for (let i = 0; i < 4; i++) this.drapes[i].skew.x = (i % 2 ? 1 : -1) * (hang.a + D.breath * Math.sin(t * D.hz + (i % 2)));
-    this.light.alpha = G.light.a * lit * (1 - C.light.breath * clamp01(flash(t * C.light.w0, 1)));
-    this.pool.alpha = G.pool.a * lit * (1 - C.light.breath * 0.5 * (1 + Math.sin(t * C.light.w0))); // not-look: a slow wave
+    const Q = H.fire, more = (this.flare += dt) < Q.s ? Q.more * (1 - this.flare / Q.s) ** 2 : 0;
+    this.light.alpha = (G.light.a + more) * lit * (1 - C.light.breath * clamp01(flash(t * C.light.w0, 1)));
+    this.pool.alpha = (G.pool.a + more) * lit * (1 - C.light.breath * 0.5 * (1 + Math.sin(t * C.light.w0))); // not-look: a slow wave
     for (let i = 0; i < C.n; i++) {
       const s = this.warm[i], k = (this.heat[i] += (this.want[i] - this.heat[i]) * Math.min(1, dt * W.ease));
       s.visible = k > W.few;

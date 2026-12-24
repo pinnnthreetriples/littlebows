@@ -250,7 +250,7 @@ export class ClockRing {
       s.scale.set((R.d / Q.whole) * lerp(1, Q.big, far + out / 2));
       s.alpha = clamp01((1 - apart) / Q.melt);
       s.tint = tint;
-      this.trail(q, x, y, dt, apart > 0 ? s.alpha * T.out : 1);
+      this.trail(q, x, y, dt, apart > 0 ? s.alpha * T.out : this.locked ? 0 : 1);
       if (since < 0 || this.struckAt[q] >= 0) continue;
       this.struckAt[q] = this.t;
       throwLights(this.sparks, this.body.x + x, this.body.y + y, Q.streaks);
