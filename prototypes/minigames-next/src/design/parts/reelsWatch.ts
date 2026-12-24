@@ -4,15 +4,15 @@ type Pair = readonly [number, number];
 
 export const watchLook = {
   /** across; so many numerals: each tap that counts lights one; how far from the middle they stand */
-  ring: 733, numerals: 12, numeralR: 214,
+  ring: 733, numerals: 12, numeralR: 201.6,
   /** where the pivot of a picture lies in it (shares of its height; across it is always its middle) */
-  parts: { case: 1316.4 / 2129, chain: 548 / 554, minute: 256.9 / 287, hour: 176.9 / 207 },
+  parts: { case: 1320.1 / 2136, chain: 548 / 554, minute: 256.8 / 287, hour: 176.9 / 206 },
   /** the crown with its ruby over the neck of the case, how far a tap pushes it in */
-  crown: { x: 2.8, y: -483.6, push: 26 },
+  crown: { x: 0, y: -481.3, push: 26 },
   /** the bow, where the chain holds it; the chain comes down out of the arch as the watch comes up: by so much, so late, and goes up again */
-  bow: -560, chain: { drop: 560, from: 0.3 },
+  bow: -568, chain: { drop: 560, from: 0.3 },
   /** the open middle; how it glows from within, at rest and at full speed */
-  window: { x: 0, y: 0, r: 138, glow: 2.8, a: [0.1, 0.34] as Pair, tint: 0xff7a18 },
+  window: { x: 0, y: 0, r: 141, /** and the round of the case that holds the dial */ hole: 269.6, glow: 2.8, a: [0.1, 0.34] as Pair, tint: 0xff7a18 },
   /** the movement: the gears' places, their teeth, how big a tooth is (its module), how many rounds of the minute hand one of the first gear takes; the wheel that swings (hz and rad, at rest and at full speed); the spring, which is
    *  drawn together and turned as it is wound */
   train: {
@@ -38,7 +38,7 @@ export const watchLook = {
   /** what the hand has swept in this frame (from .. to, rounds a second): it thins out so little that it is always seen */
   blur: { from: 1.6, to: 5, hand: 0.86, ghost: 0.42, ghosts: 2 },
   /** the trail behind it, a sector of the golden fan: how long (rad) unwound and wound, how bright; from where to where on the dial; in the storm it is a whole disc that shimmers */
-  sweep: { long: [0.24, 5.7] as Pair, a: [0.8, 1] as Pair, r: [96, 250] as Pair, turn: 5.85, segs: 40, rate: 14 },
+  sweep: { long: [0.24, 5.7] as Pair, a: [0.8, 1] as Pair, r: [96, 243] as Pair, turn: 5.85, segs: 40, rate: 14 },
   disc: { from: 6, to: 11, a: 0.6, tints: [0xc04a04, 0xffbe3c], turns: [0.31, -0.23] as Pair },
   /** the light on the blue enamel that sweeps after the hands; the gleams that run round the polished rim */
   sheen: { k: 1.16, a: [0.34, 0] as Pair, tint: 0x3f74ff, lag: -0.5 }, rim: { a: [0.35, 1] as Pair, tint: 0xfff0c4, slow: 0.5 },

@@ -57,7 +57,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the words, always under the clockwork (from its middle, in its own units): how they are popped */
   words: { from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: 0.07, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, /** what calls for the first tap beats like a heart */ beg: 0.035, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: it springs out of the watch that has broken open, over its place */
-    peak: { y: 30, from: 0.35, inS: 0.13, beat: 0.018 }, lasts: { y: 372, at: 0.62 },
+    peak: { y: 30, from: 0.35, inS: 0.13, beat: 0.018 }, lasts: { y: 372, at: 0.42 },
     /** both stand till the dial, on its way into the stone, runs into them: when its lower edge is so near their middle; they are pressed flat and thrown down before it */ struck: { near: 70, outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.26, 0.4, 0.56] as readonly number[], /** a ring runs out of the clockwork from under its poke */ hoop: 3.2 },
 } as const, home.wind);

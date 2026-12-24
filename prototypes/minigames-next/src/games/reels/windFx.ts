@@ -36,6 +36,10 @@ export interface FxHost {
 
 export class WindFx {
   readonly words: WindWords;
+  /** what swallows the page: over all of it */
+  get mouth(): Container {
+    return this.finale.hole.root;
+  }
   /** how hard the spin is driven now, for the lines of speed on the reels (spinFx.ts) */
   heat = 0;
   /** how fast all that is behind the watch runs, 0..1: the pace of its hands; how much of the time still runs (0: it stands as the clock strikes) */
@@ -319,7 +323,7 @@ export class WindFx {
     this.watch.open();
     this.finale.strike();
   }
-  /** time is let go: the watch swells, the storm begins */
+  /** time is let go: the watch opens its dial and draws the screen in */
   strike(): void {
     this.mood = "storm";
     this.stormT = 0;
@@ -327,7 +331,7 @@ export class WindFx {
     this.finale.start();
     this.rush.push(1, true);
   }
-  /** and breaks open */
+  /** and it bursts */
   private broke(): void {
     this.flashT = 0;
     this.race(1);
@@ -361,7 +365,7 @@ export class WindFx {
     if (this.heat < 0.004) this.heat = 0; // not-look: as good as out
     if (this.watch.step(dt, this.mood, Math.min(1, level))) this.struck();
     this.landed = dove && !this.watch.on && this.leaving;
-    if (this.finale.step(dt)) this.landed = true;
+    if (this.finale.step(dt, this.level, this.flow)) this.landed = true;
     if (this.leaving) this.words.struck(this.watch.foot, !this.watch.on);
     if (this.landed) this.home();
     this.stormT += dt;

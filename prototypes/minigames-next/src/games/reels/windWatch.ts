@@ -75,7 +75,7 @@ export class Watch {
       this.hot.push(g);
     }
     const [g0, g1, g2] = this.gears;
-    this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.crown, shell, this.hands.body);
+    this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, shell, this.crown, this.hands.body);
     this.glow.tint = L.window.tint;
     this.sheen.tint = L.sheen.tint;
     this.trail.tint = L.trail.tint;

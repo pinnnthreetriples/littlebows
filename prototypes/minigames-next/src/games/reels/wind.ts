@@ -3,6 +3,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { finaleLook } from "../../design/parts/reelsFinale";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
@@ -61,6 +62,8 @@ export class Wind {
   readonly zone = new Container({ label: "windZone" });
   /** its words and the glove of the hint: over all the lights, or the storm burns them out */
   readonly words = new Container({ label: "windWords" });
+  /** the mouth of the watch, over all the page */
+  readonly mouth: Container;
   private gauge = false;
   private quick = false;
   /** this spin is a quick one: there is nothing to wind */
@@ -144,6 +147,7 @@ export class Wind {
       return s;
     });
     this.fx = new WindFx(h, this.words);
+    this.mouth = this.fx.mouth;
     this.fx.under.addChild(...this.streaks);
     this.words.eventMode = "none";
     this.zone.eventMode = "none";
@@ -349,19 +353,23 @@ export class Wind {
     this.full = this.back = this.dimmed = true;
     this.fulls++;
     // the reels brake once the storm has blown itself out, and strike one right after another: that is what it was wound for
-    this.brake = this.t + H.backS + (row && !this.told ? W.stormTold : W.storm);
+    this.brake = this.t + H.backS + finaleLook.swallow.s + (row && !this.told ? W.stormTold : W.storm);
     this.stops.beat(W.fullGap);
     this.gear -= TOOTH * H.back;
     this.fx.breath();
     acts.to(desk.gem.scale, { x: H.press, y: H.press, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.to(desk.arrow.scale, { x: H.press * DESK.arrow.k, y: H.press * DESK.arrow.k, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.call(H.backS, () => {
-      const S = W.streak, k = DESK.arrow.k, up = 1 + H.upK;
       this.back = this.dimmed = false;
       haptic("big");
       if (row) this.wound = true;
       this.v = W.peak;
       this.fx.strike();
+      this.flash = W.flash.s;
+    });
+    // the screen is in the watch by then: all of the theatre answers the blow it comes back with
+    acts.call(H.backS + finaleLook.swallow.s, () => {
+      const S = W.streak, k = DESK.arrow.k, up = 1 + H.upK;
       this.h.quake(BLOW.burst);
       this.flash = W.flash.s;
       if (row && !this.told) {

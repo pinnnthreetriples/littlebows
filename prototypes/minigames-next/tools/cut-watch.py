@@ -1,5 +1,5 @@
 # The antique pocket watch of «Тапай, заводи» in its parts: python3 tools/cut-watch.py <folder with the painted parts>   (numpy, Pillow, scipy)
-# The painted parts (wd2_*.png, their pivots beside them) are large and not in the repository. Here they are brought to one measure and made ready to run: the crown is cut off the case to be pushed,
+# The painted parts (wd4_*.png the case and the dial, wd2_*.png the rest, their pivots beside them) are large and not in the repository. Here they are brought to one measure and made ready to run: the crown is cut off the case to be pushed,
 # the numerals off the dial to burn one by one (those no tap has lit yet are dimmed), the balance is put together, every hand throws its shadow. The light of speed is drawn: fans, a brushed disc, a
 # gleam on the rim. P px a unit of the scene; sizes in units: `reelsSprites` in src/design/parts/reels.ts, where the parts stand: src/design/parts/reelsWatch.ts.
 import pathlib
@@ -13,14 +13,15 @@ from scipy.ndimage import gaussian_filter as blur
 ART = pathlib.Path(__file__).resolve().parent.parent / "art" / "home"
 SRC = pathlib.Path(sys.argv[1])
 P, TAU = 2, 2 * np.pi
-K = 0.46  # units in a pixel of the painted case; the other parts against it
-DIAL, HOUR, MINUTE, CAP, CHAIN = K * 0.7634, K * 0.2588, K * 0.3545, K * 0.2222, 0.245
+K = 0.4654  # units in a pixel of the painted case
+MID = (812.3, 1320.1)  # of the case: where the hands turn
+DIAL, PLATE, HOUR, MINUTE, CAP, CHAIN = K * 0.7291, 0.365, 0.119, 0.163, 0.1022, 0.245
 MODULE = 5.6  # of the train: a gear of n teeth has its pitch circle at n * MODULE / 2
 
 
 def read(name):
     """premultiplied, 0..1"""
-    a = np.asarray(Image.open(SRC / f"wd2_{name}.png").convert("RGBA"), np.float32) / 255
+    a = np.asarray(Image.open(SRC / f"{name if name.startswith('wd4') else 'wd2_' + name}.png").convert("RGBA"), np.float32) / 255
     a = a.copy()
     a[..., :3] *= a[..., 3:]
     return a
@@ -69,27 +70,31 @@ def lay(sheet, part, cx, cy, k):
 
 # ---- the case and its crown ----
 def case():
-    a = read("case")
-    x, y = grid(a, 803, 0)
-    # the fluted knob and the ruby on it; the band of the neck under it stays with the case
-    e = np.maximum(1 - np.hypot(x / 181, (y - 320) / 71), np.where((np.abs(x) < 140) & (y < 300) & (y > 130), 1, -1))
-    knob = np.clip(e * 60 + 0.5, 0, 1)[..., None]
-    # under the neck it goes on: pushed in, no gap is seen
-    crown = (a * np.clip(e * 60 + 3, 0, 1)[..., None])[130:400, 803 - 190 : 803 + 190]
-    save("rl_wa_crown", crown, K)
-    save("rl_wa_case", a * (1 - knob), K)
+    a = read("wd4_case")
+    x, y = grid(a, MID[0], 0)
+    # the crown with its ruby and the collar under it: nothing touches them down to the 429th row, and there the bow goes behind the collar; the collar's lower edge is an arc
+    foot = 442.5 - 7 * (x / 160) ** 2 - 8 * np.clip((np.abs(x) - 152) / 12, 0, 1) ** 2
+    side = np.interp(y, (124, 140, 165, 200, 216, 300, 372, 420, 429), (55, 95, 128, 155, 212, 212, 176, 164, 162))
+    inside = np.clip(side - np.abs(x) + 0.5, 0, 1) * (y > 126)
+    knob = (inside * np.clip(foot - y + 0.5, 0, 1))[..., None]
+    top, mid, low, wide = 124, 286, 448, 216
+    left = round(MID[0]) - wide
+    save("rl_wa_crown", (a * knob)[top:low, left : left + 2 * wide], K)
+    print("   its middle", round((left + wide - MID[0]) * K, 1), round((mid - MID[1]) * K, 1))
+    # a hair of the collar stays under its own edge: no seam is seen
+    save("rl_wa_case", a * (1 - inside * np.clip(foot - 3 - y + 0.5, 0, 1))[..., None], K)
 
 
 # ---- the dial and its numerals ----
 def dial():
-    a = read("dial_open")
+    a = read("wd4_dial_open")
     x, y = grid(a, 820, 820)
     r, t = np.hypot(x, y), np.arctan2(x, -y)
-    gold = np.clip((a[..., 0] - a[..., 2]) * 7, 0, 1) * smooth(r, 436, 444) * smooth(r, 738, 730)
+    gold = np.clip((a[..., 0] - a[..., 2]) * 7, 0, 1) * smooth(r, 464, 470) * smooth(r, 714, 708)
     for i in range(12):
         b = (i + 1) / 12 * TAU
         mine = gold * (np.abs((t - b + np.pi) % TAU - np.pi) < TAU / 24)
-        cx, cy, w, h = round(820 + np.sin(b) * 609), round(820 - np.cos(b) * 609), 188, 142
+        cx, cy, w, h = round(820 + np.sin(b) * 594), round(820 - np.cos(b) * 594), 188, 142
         k = np.pad(mine, 200)[cy - h + 200 : cy + h + 200, cx - w + 200 : cx + w + 200]
         rgb = np.pad(a[..., :3], ((200, 200), (200, 200), (0, 0)))[cy - h + 200 : cy + h + 200, cx - w + 200 : cx + w + 200]
         # white gold with a warm halo of its own
@@ -105,7 +110,7 @@ def dial():
     b = read("dial")
     b = b * smooth(r, 400, 392)[..., None]
     b[..., :3] = np.dstack([blur(b[..., i], 3) for i in range(3)]) * np.array([0.34, 0.3, 0.5])
-    save("rl_wa_plate", b[412:-412, 412:-412], DIAL)
+    save("rl_wa_plate", b[412:-412, 412:-412], PLATE)
 
 
 # ---- the movement ----
@@ -130,7 +135,7 @@ def spring():
 
 
 def balance():
-    # its rim: the round of the case, the lower half and its mirror
+    # its rim: the round of the first case, the lower half and its mirror
     a = read("case")
     low = a[1316 : 1316 + 812, 797 - 812 + 15 : 797 + 812 - 15]
     ring = np.pad(np.concatenate([low[::-1], low]), ((0, 0), (15, 15), (0, 0)))
@@ -192,11 +197,12 @@ def lights():
     body = edge * (0.24 + 0.76 * smooth(r, 0.4, 0.86))  # the movement in the middle is seen through it
     grain = 1 + 0.18 * np.cos(r * 90) * smooth(r, 0.3, 0.6) + 0.12 * np.cos(r * 151 + 1)
     # the trail behind the hand that leads: the game draws it together or out to any length
-    # in its own colours: gold at the hand, then ruby, which over the sapphire dies away in violet (gold over it would be grey)
+    # in its own colours: gold at the hand, then ruby, which over the sapphire dies away in violet. Thin gold over blue is mud: as long as it is gold it covers what is under it
     u = back / (335 / 360)
-    fire = np.array([(255, 226, 120), (255, 160, 24), (240, 44, 40), (150, 14, 90)], np.float32)
-    ramp = np.dstack([np.interp(u, (0, 0.2, 0.58, 1), fire[:, i]) for i in range(3)])
-    light("rl_wa_sweep", 250, np.clip(1 - u, 0, 1) ** 0.8 * edge * (0.42 + 0.58 * smooth(r, 0.45, 0.8)) * (1 + 0.08 * np.cos(r * 60)), 440, ramp)
+    at, fire = (0, 0.1, 0.28, 0.52, 0.78, 1), np.array([(255, 238, 160), (255, 182, 44), (255, 76, 40), (222, 16, 74), (140, 20, 150), (70, 40, 190)], np.float32)
+    ramp = np.dstack([np.interp(u, at, fire[:, i]) for i in range(3)])
+    thick = np.interp(u, at, (0.98, 0.96, 0.88, 0.72, 0.42, 0))
+    light("rl_wa_sweep", 250, thick * edge * (0.34 + 0.66 * smooth(r, 0.54, 0.64)) * (1 - 0.06 * (1 + np.cos(r * 60))), 440, ramp)
     light("rl_wa_fan1", 250, np.clip(1 - back / (170 / 360), 0, 1) ** 1.5 * body * grain, 300)
     rng = np.random.default_rng(12)
     ray = np.zeros_like(a)
