@@ -44,6 +44,8 @@ export class Sum {
   private charging = 0;
   /** where the light is that runs round the theatre, 0..1 of a round from the top; below 0: none */
   runs = -1;
+  /** how near the eye is to the show now: a blow draws all of it bigger */
+  near = 1;
   /** how hard it holds its breath; how much of the light is out */
   shiver = 0;
   hush = 0;
@@ -193,6 +195,9 @@ export class Sum {
     row.scale.set(k);
     row.rotation = P.sway * Math.sin(this.t * P.swayHz);
     numbers.step(dt, this.tall, fly, (x - cx) / k, (y - cy) / k);
+    // under a blow the star would be cut by the screen's edge: the whole row stays inside
+    const over = fly < 0 ? (2 * numbers.reach * k * this.near) / P.inner : 1; // not-look: on its way it goes to the middle
+    if (over > 1) row.scale.set(k / over);
     row.tint = mixTint(WHITE, P.dark, this.hush);
     glow.position.copyFrom(row.position);
     glow.scale.copyFrom(row.scale);

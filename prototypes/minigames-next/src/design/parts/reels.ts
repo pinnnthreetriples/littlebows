@@ -167,7 +167,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   console: {
     k: 0.585, h: 857, baseY: 60, over: 72,
     /** the middles of its lamps on the drawing, the left half (tools/make-desk.py `seated`) */
-    bulbs: [[278, 226], [362.2, 219.4], [447.4, 208.6], [532.5, 191.4], [614.9, 164.7], [695.1, 121.7], [778, 81.5], [873, 59.6]], bulb: 1.85, bulbTint: 0xffae3c,
+    bulbs: [[278, 226], [362.2, 219.4], [447.4, 208.6], [532.5, 191.4], [614.9, 164.7], [695.1, 121.7], [778, 81.5], [873, 59.6]], bulb: 1.55, bulbTint: 0xffae3c,
     /** the plates the numbers stand on: the app's capsules */
     plates: { stars: { art: "rl_cap_l", x: 352, y: 440 }, bet: { art: "rl_cap_b", x: 385, y: 698 }, tickets: { art: "rl_cap_l", x: 1648, y: 440 } },
     /** A number stands in the middle of what is free on its plate, `left` to `right`: its digits at their biggest, the window its drums turn in. `pad`: the least air at its sides */
