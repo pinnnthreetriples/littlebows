@@ -14,6 +14,7 @@ from shop_bot.webapp import (
     admin_api,
     admin_economy,
     admin_practice,
+    admin_reels,
     admin_room,
     admin_samples,
     admin_scenarios,
@@ -77,6 +78,7 @@ def build_app(
     admin_api.add_routes(app)
     admin_room.add_routes(app)
     admin_economy.add_routes(app)
+    admin_reels.add_routes(app)
     admin_practice.add_routes(app)
     admin_scenarios.add_routes(app)
     admin_set.add_routes(app)

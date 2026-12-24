@@ -12,6 +12,13 @@ class Who:
     username: str | None = None
     first_name: str | None = None
 
+    @property
+    def label(self) -> str:
+        """«@ник», else the profile name with its spaces and line breaks folded into one line, else
+        «—»; never the id."""
+        named = f"@{self.username}" if self.username else " ".join((self.first_name or "").split())
+        return named or "—"
+
 
 @dataclass(frozen=True)
 class Totals:
@@ -50,6 +57,21 @@ class PlayRow:
     prize: str | None
     discount: int = 0
     stars: int = 0  # game stars won: only «Барабаны» give them
+
+
+@dataclass(frozen=True)
+class SpinRow:
+    """One spin of «Барабаны»."""
+
+    play_id: int
+    at: datetime
+    who: Who
+    source: str
+    kind: str
+    amount: int
+    cost: int  # the stars really paid for it
+    gears: int | None  # caught in the round it used; None: it used none
+    added: bool  # they brought the prize
 
 
 @dataclass(frozen=True)

@@ -25,6 +25,7 @@ SWITCH = "reels_enabled"
 PRICE = "game_try_price_stars"
 MAX_FREE = 0.25
 LIMITS = {BOUGHT: MAX_RTP, FREE: MAX_FREE}
+SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
 CHECKED = (PRICE, SWITCH, gears.SWITCH, fund.BIG_STARS)  # what the editors' checks read
 GENEROUS = {
     BOUGHT: "Нельзя: в «Барабанах» купленный билет стал бы возвращать {share:.1f}% своей цены{gears}, "
@@ -73,7 +74,7 @@ def check_shares(
         before, after = (terms.share(prizes, source) for terms, prizes in (was, now))
         if before is None or after is None:
             continue
-        if after > limit + 1e-9 and after > before + 1e-9:
+        if after > limit + SLACK and after > before + SLACK:
             told = ALL_CAUGHT if now[0].gears else ""
             raise Notice(refusals[source].format(share=after * 100, limit=limit * 100, gears=told))
 

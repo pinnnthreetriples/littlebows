@@ -52,7 +52,7 @@ def _plays_json(found: Plays) -> dict[str, Any]:
 
 
 async def _reels_json(uow: Uow, span: Span) -> dict[str, Any]:
-    groups, worth = await money_of(uow, span)
+    groups, worth, _all = await money_of(uow, span)
     spent = sum(group.cost for group in groups)
     return {
         "plays": sum(group.spins for group in groups),

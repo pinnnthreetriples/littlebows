@@ -11,7 +11,9 @@ from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.reels import KIND, ReelConfig, ReelRefusal, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import User
+from shop_bot.repos.list_rows import SpinRow, Who
 from shop_bot.repos.sale import DONE
+from shop_bot.repos.span import others
 
 
 def pool_plays() -> ColumnElement[bool]:
@@ -89,6 +91,36 @@ class ReelRepo:
             .limit(limit)
         )
         return [(str(n), int(s), int(i), at) for n, s, i, at in await self.session.execute(stmt)]
+
+    async def latest(
+        self, before: int | None, limit: int, without: frozenset[int]
+    ) -> list[SpinRow]:
+        """The latest spins, the newest first; only those older than the spin `before`."""
+        used = case((ReelSpin.round_of.is_not(None), ReelSpin.gears))
+        stmt = (
+            select(
+                ReelSpin.play_id,
+                ReelSpin.created_at,
+                ReelSpin.user_id,
+                User.username,
+                User.first_name,
+                GamePlay.source,
+                ReelSpin.kind,
+                ReelSpin.amount,
+                ReelSpin.cost,
+                used,
+                ReelSpin.added,
+            )
+            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
+            .join(User, User.id == ReelSpin.user_id)
+            .where(ReelSpin.admin.is_(False), *others(ReelSpin.user_id, without))
+            .order_by(ReelSpin.play_id.desc())
+            .limit(limit)
+        )
+        if before is not None:
+            stmt = stmt.where(ReelSpin.play_id < before)
+        rows = (await self.session.execute(stmt)).all()
+        return [SpinRow(row[0], row[1], Who(*row[2:5]), *row[5:]) for row in rows]
 
     async def money(self, source: str) -> tuple[int, int]:
         """(stars really paid for all the spins, stars won by the tries of this `source`). An
