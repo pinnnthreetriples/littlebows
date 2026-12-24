@@ -1106,7 +1106,8 @@ export class Sale {
     }
     // the main screen's things live by their own clocks: the light that runs over a button, the ribbon in the wind
     if (this.ribbon.visible && this.now.alpha > 0) this.ribbon.update(this.t);
-    for (const n of BTNS) if (this.btns[n].visible) this.faces[n].update(this.t);
+    // (no light runs over them while the velvet moves or a chest is opened: all that at once was nine draw calls)
+    for (const n of BTNS) if (this.btns[n].visible) this.faces[n].update(this.t, this.busy);
   }
   private glint(x: number, y: number): void {
     const Q = winLook.glint;

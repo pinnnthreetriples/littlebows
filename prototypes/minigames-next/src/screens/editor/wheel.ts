@@ -8,7 +8,7 @@ import { Container } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { editorLook } from "../../design/parts/editor";
 import {
-  admin, amountOf, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PAYOUT_PATH, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
+  admin, amountOf, GIVES, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PAYOUT_PATH, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
   type Pool, type Prize, type PrizeKind,
 } from "../../services/admin";
 import { notice } from "../../ui/notice";
@@ -25,8 +25,6 @@ const E = editorLook.px;
 const KINDS: PrizeKind[] = ["videos", "tries", "discount", "coupon", "empty"];
 const LABEL: Record<PrizeKind, string> = { videos: "editor.kindVideos", tries: "editor.kindTries", discount: "editor.kindDiscount", coupon: "editor.kindCoupon", empty: "editor.kindEmpty" };
 const NOUN: Record<PrizeKind, string> = { videos: "editor.nounVideos", tries: "editor.nounTries", discount: "editor.nounDiscount", coupon: "editor.nounCoupon", empty: "" };
-/** what a prize gives, as its line says it: «1 видео», «3 попытки», «Скидка 20 %», «Пусто» */
-const GIVES: Record<PrizeKind, string> = { videos: "editor.amtVideos", tries: "editor.amtTries", discount: "editor.amtDiscount", coupon: "editor.amtCoupon", empty: "editor.kindEmpty" };
 /** the hint under each setting of a prize, and under the three numbers */
 const HINT = {
   Sums: "editor.hintSums", Kind: "editor.hintKind", Amount: "editor.hintAmount", Weight: "editor.hintWeight", Paid: "editor.hintPaid", Name: "editor.hintName",

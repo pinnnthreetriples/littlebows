@@ -1,8 +1,8 @@
 // Every way into the Mini App: the old address, the previews («Пробники») and their owner's tools, the web version's session, the
 // editor (its file comes by a signed address). The game's own start is in start.spec.ts.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, watch } from "./tg";
-import { adminServer, openSamples } from "./owner";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
+import { adminServer, openEditor, openSamples, shows } from "./owner";
 import { open as scrollAndTap } from "./ownerList";
 
 const bought = async (page: Page) => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
@@ -85,16 +85,6 @@ test("the web version: a session the server ended says so and is forgotten", asy
 });
 
 // The editor is drawn on the canvas: the checks read its texts through the probe and tap where they stand.
-const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text));
-/** from the home: the profile, its gear (it has no text: its place on a 390×844 screen), the editor with its tabs */
-async function openEditor(page: Page): Promise<void> {
-  await go(page, "profile");
-  await settle(page);
-  await page.waitForTimeout(1000);
-  await page.mouse.click(353, 41);
-  await expect.poll(() => shows(page, /^НАСТРОЙКИ$/), { timeout: 30_000, message: "the editor's tabs" }).toBe(true);
-  await settle(page);
-}
 /** the line of the setting named `name`: its name, and the «?» at the end of the line */
 async function line(page: Page, name: RegExp): Promise<{ y: number; end: number }> {
   let found: { y: number; end: number } | undefined;
@@ -228,7 +218,89 @@ async function saveRoom(page: Page): Promise<void> {
   await tapText(page, /^СОХРАНИТЬ$/);
   await page.waitForTimeout(900);
 }
-const WHY = /^Цены меняет только главный админ\.$/;
+/** a set as the owner's text has it (invented numbers); the prizes are the mock wheel's in another order */
+const SET = {
+  sectors: [5, 15, 25, 60].map((stars) => ({ stars, weight: 9 })), top_deposit: 210, free_cap: 350,
+  prizes: [{ videos: 0, tries: 0, discount: 0, weight: 19, paid_weight: 20 }, { videos: 1, tries: 0, discount: 0, weight: 31, paid_weight: 30 }, { videos: 0, tries: 1, discount: 0, weight: 25, paid_weight: 25 },
+    { videos: 0, tries: 0, discount: 10, weight: 20, paid_weight: 20 }, { videos: 5, tries: 0, discount: 0, weight: 5, paid_weight: 5 }],
+  week_video_cap: 4, first_plays: 0, first_boost: 200,
+};
+test("«НАБОР ЦЕЛИКОМ»: a text is read, only what changes is listed, nothing is written before «ПРИМЕНИТЬ», and all of it comes back", async ({ page }) => {
+  const errs = errors(page);
+  const w = watch(page);
+  await adminServer(page);
+  await openGame(page);
+  await home(page);
+  await openEditor(page);
+  await tapText(page, /^НАСТРОЙКИ$/);
+  await expect.poll(() => shows(page, /^ВСТАВИТЬ НАБОР$/), { timeout: 15_000 }).toBe(true);
+  expect(await shows(page, /^ВЕРНУТЬ КАК БЫЛО$/), "nothing to go back to yet").toBe(false);
+  const puts = () => w.of("/api/admin/set").filter((h) => h.method === "PUT").map((h) => h.body);
+  const sheet = page.getByRole("dialog"), field = sheet.locator("textarea"), rows = sheet.locator(".ed-change"), apply = sheet.getByRole("button", { name: "ПРИМЕНИТЬ" });
+  const paste = async (): Promise<void> => {
+    await tapText(page, /^ВСТАВИТЬ НАБОР$/);
+    await expect(sheet).toBeVisible();
+  };
+
+  await paste();
+  await expect(apply, "nothing to put yet").toBeDisabled();
+  await field.fill('{"sectors": [');
+  await expect(sheet.getByRole("alert")).toHaveText(/^Это не похоже на набор/);
+  await expect(rows).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await field.fill(JSON.stringify(SET, null, 2));
+  await expect(sheet.getByRole("alert")).toBeHidden();
+  const list = [...[[0, 5, 40], [5, 15, 30], [10, 25, 20], [50, 60, 10]].flatMap(([was, to, chance], i) => [`Сектор ${i + 1}, звёзд${was} → ${to}`, `Сектор ${i + 1}, шанс, %${chance} → 25`]),
+    "Порог пополнений, звёзд200 → 210", "1 видео: шанс, %30 → 31", "Пусто: шанс, %20 → 19", "Насколько чаще, %180 → 200", "Видео игроку в неделю3 → 4"];
+  await expect(rows).toHaveText(list);
+  await sheet.getByRole("button", { name: "ОТМЕНА" }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(puts(), "looked at, not written").toEqual([]);
+
+  await paste();
+  await field.fill(JSON.stringify(SET));
+  await apply.click();
+  await expect(sheet).toHaveCount(0);
+  expect(puts()).toEqual([SET]);
+  // the other tabs are built anew: no way out of the editor and back
+  await expect.poll(() => shows(page, /^ВЕРНУТЬ КАК БЫЛО$/), { timeout: 15_000 }).toBe(true);
+  await settle(page);
+  await tapText(page, /^КОМНАТА$/);
+  for (const re of [/^210$/, /^60$/]) await expect.poll(() => shows(page, re), { timeout: 15_000, message: `the room has ${re}` }).toBe(true);
+  await tapText(page, /^КОЛЕСО$/);
+  await tapText(page, /^1 видео$/);
+  await expect.poll(() => shows(page, /^31$/), { timeout: 15_000, message: "the prize's new weight" }).toBe(true);
+
+  await tapText(page, /^НАСТРОЙКИ$/);
+  await tapText(page, /^ВЕРНУТЬ КАК БЫЛО$/);
+  await expect(sheet).toBeVisible();
+  await expect(field, "the set is there: nothing to paste").toHaveCount(0);
+  await expect(rows).toHaveCount(list.length);
+  await expect(rows.first()).toHaveText("Сектор 1, звёзд5 → 0");
+  await page.route("**/api/admin/set", (r) => json(r, { error: "notice", message: "Отдача станет слишком большой." }, 400), { times: 1 });
+  await apply.click();
+  await expect(sheet.getByRole("alert"), "the server's own words, the sheet stays").toHaveText("Отдача станет слишком большой.");
+  // the sheet closed while the server thinks: its refusal is not lost, and the tabs are asked for again
+  let answer!: () => void;
+  const sent = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/admin/set", async (r) => (await sent, json(r, { error: "notice", message: "Комната стала дороже." }, 400)), { times: 1 });
+  await apply.click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  answer();
+  await expect.poll(() => toasts(page), { timeout: 15_000 }).toContain("Комната стала дороже.");
+  await expect.poll(() => shows(page, /^ВЕРНУТЬ КАК БЫЛО$/), { timeout: 15_000 }).toBe(true);
+  await settle(page);
+  await tapText(page, /^ВЕРНУТЬ КАК БЫЛО$/);
+  await expect(rows).toHaveCount(list.length);
+  await apply.click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => puts().at(-1)).toMatchObject({ top_deposit: 200, sectors: [0, 5, 10, 50].map((stars, i) => ({ stars, weight: 40 - i * 10 })) });
+  // (the browser itself logs the refused request)
+  expect(errs.filter((e) => !/400/.test(e))).toEqual([]);
+});
+
+const WHY = /^Цены меняет только главный админ\.$/, WHY_TERMS = /^Подарки и условия вывода меняет только главный админ\.$/;
 for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (an old one)", {}]] as const) {
   test(`the editor, prices: the main admin changes them, the server ${server}`, async ({ page }) => {
     const w = watch(page);
@@ -264,7 +336,7 @@ for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (
   });
 }
 
-test("the editor, prices: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
+test("the editor, prices, gifts and withdrawal: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
   const errs = errors(page);
   const w = watch(page);
   const { room } = await adminServer(page, undefined, { main_admin: false });
@@ -288,6 +360,11 @@ test("the editor, prices: another admin sees them and why he cannot change them;
   await still(/^25$/);
   await still(/^50 · 100$/);
   expect((await texts(page)).filter((t) => WHY.test(t.text)), "why, under the price and under the packs").toHaveLength(2);
+  await still(/^21$/); // the days of the withdrawal
+  await still(/^1000$/); // the goal of «СУПЕР-ПРИЗ»
+  expect((await texts(page)).filter((t) => WHY_TERMS.test(t.text)), "why, under the withdrawal and under the gifts").toHaveLength(2);
+  await page.mouse.wheel(0, -4000);
+  await settle(page);
   await saveRoom(page);
   const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT").map((h) => h.body);
   expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
@@ -296,8 +373,8 @@ test("the editor, prices: another admin sees them and why he cannot change them;
   Object.assign(room, { spin_price: 33, packs: [60, 120] }); // the main admin changes them meanwhile
   await saveRoom(page);
   await expect.poll(() => puts().length).toBe(1);
-  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }], withdraw_days: 21, gift_super_stars: 1000 });
-  expect(Object.keys(puts()[0]!).filter((k) => k === "spin_price" || k === "packs"), "the prices are not his to send").toEqual([]);
+  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }] });
+  expect(Object.keys(puts()[0]!).filter((k) => /^(spin_price|packs|withdraw_|gift_)/.test(k)), "the prices, the gifts and the withdrawal are not his to send").toEqual([]);
   for (const now of [/^33$/, /^60 · 120$/]) await expect.poll(() => shows(page, now), { message: `the server's ${now} after the save` }).toBe(true);
   expect(w.of("/api/admin/settings"), "no price was sent").toHaveLength(0);
   expect(errs).toEqual([]);

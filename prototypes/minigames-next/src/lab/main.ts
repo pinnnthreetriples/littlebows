@@ -151,7 +151,7 @@ async function main(): Promise<void> {
   let y = 96;
   plugStars(starRigs);
   // the room's star prizes (games/wheel/starRigs.ts), each playing its win over and over
-  const stars = [100, 125, 150, 200, 250, 350, 500, 750].map((n) => {
+  const stars = [30, 40, 75, 100, 200, 300, 500, 1000].map((n) => {
     const rig = rigOf(prizeOf({ stars: n }));
     for (const bake of fineSteps(rig, 2)) bake();
     const under = new Container(), over = new Container(), p = new Painter(under, over);

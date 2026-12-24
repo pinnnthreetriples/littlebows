@@ -3,6 +3,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { finaleLook } from "../../design/parts/reelsFinale";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
@@ -33,6 +34,9 @@ const coverTex = (r: number): Texture => bake(`rl:cover:${r}`, 2 * r, 2 * r, (c)
   round(c, r + W.cover.sx * r, r + W.cover.sy * r, W.cover.sr * r, W.cover.shine);
 });
 
+/** the spins since the clockwork came by itself: they are counted on from one visit to the next */
+let turns = 0;
+
 export interface WindHost {
   acts: Acts; desk: Desk; reels: readonly Reel[]; sparks: Emitter; coins: Emitter; bulbs: readonly Sprite[];
   /** under the lights, in the arch's units: the dark glasses of its lamps */
@@ -61,6 +65,8 @@ export class Wind {
   readonly zone = new Container({ label: "windZone" });
   /** its words and the glove of the hint: over all the lights, or the storm burns them out */
   readonly words = new Container({ label: "windWords" });
+  /** the mouth of the watch, over all the page */
+  readonly mouth: Container;
   private gauge = false;
   private quick = false;
   /** this spin is a quick one: there is nothing to wind */
@@ -95,16 +101,11 @@ export class Wind {
   private stopped = 0;
   /** the player's taps on the turning reels in this spin */
   taps = 0;
-  private untapped = 0;
-  private fulls = 0;
-  private hints = 0;
   /** in this spin the clockwork comes by itself, if nobody taps; it has come */
   private calls = false;
   private hinting = false;
   private told = false;
   private later = false;
-  /** the spins of this visit that were not of a row */
-  private spins = 0;
   private beat = 0;
   /** where the gear is to turn to, the light's wave along the lamps (1 to 0) */
   gear = 0;
@@ -144,6 +145,7 @@ export class Wind {
       return s;
     });
     this.fx = new WindFx(h, this.words);
+    this.mouth = this.fx.mouth;
     this.fx.under.addChild(...this.streaks);
     this.words.eventMode = "none";
     this.zone.eventMode = "none";
@@ -225,16 +227,15 @@ export class Wind {
     this.fx.fresh();
     // the press throws the clockwork on: it leaps two teeth and settles on its spring
     this.gear = this.h.desk.ring.rotation + TOOTH * W.throws;
-    if (!this.later) this.spins++;
     if (this.wound && this.level < 1) this.unwind();
     const wound = this.wound;
     this.base = this.v = quick || wound ? W.wound : W.base;
     this.stops.start(quick ? W.quickGap : wound ? W.woundGap : W.gap, !quick && !wound);
     this.aimed = false;
-    // who has not answered it is not kept waiting for it again but twice; who knows it all needs no hint, only time for his first tap
-    const lone = !quick && !this.later, green = this.untapped < W.lazy;
-    this.calls = lone && this.fulls < 2 && this.hints < W.hintMost && (green || (W.hintAgain as readonly number[]).includes(this.spins));
-    this.brake = quick ? W.quickFirst : wound ? W.woundFirst : this.calls ? W.first : lone && green ? W.ready : W.plain;
+    // it comes by itself again and again, whatever he did the last time; where there is nothing to wind it waits for the next spin
+    this.calls = ++turns >= W.every && !quick && !wound;
+    if (this.calls) turns = 0;
+    this.brake = quick ? W.quickFirst : wound ? W.woundFirst : this.calls ? W.first : this.later ? W.plain : W.ready;
     this.zone.eventMode = "static";
     return new Promise((done) => (this.done = done));
   }
@@ -347,21 +348,24 @@ export class Wind {
   private top(): void {
     const { acts, desk } = this.h, H = W.hit, row = this.h.rowGoes();
     this.full = this.back = this.dimmed = true;
-    this.fulls++;
     // the reels brake once the storm has blown itself out, and strike one right after another: that is what it was wound for
-    this.brake = this.t + H.backS + (row && !this.told ? W.stormTold : W.storm);
+    this.brake = this.t + H.backS + finaleLook.swallow.s + (row && !this.told ? W.stormTold : W.storm);
     this.stops.beat(W.fullGap);
     this.gear -= TOOTH * H.back;
     this.fx.breath();
     acts.to(desk.gem.scale, { x: H.press, y: H.press, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.to(desk.arrow.scale, { x: H.press * DESK.arrow.k, y: H.press * DESK.arrow.k, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.call(H.backS, () => {
-      const S = W.streak, k = DESK.arrow.k, up = 1 + H.upK;
       this.back = this.dimmed = false;
       haptic("big");
       if (row) this.wound = true;
       this.v = W.peak;
       this.fx.strike();
+      this.flash = W.flash.s;
+    });
+    // the screen is in the watch by then: all of the theatre answers the blow it comes back with
+    acts.call(H.backS + finaleLook.swallow.s, () => {
+      const S = W.streak, k = DESK.arrow.k, up = 1 + H.upK;
       this.h.quake(BLOW.burst);
       this.flash = W.flash.s;
       if (row && !this.told) {
@@ -415,7 +419,7 @@ export class Wind {
       this.brake = Math.min(this.brake, Math.max(this.t, W.quickLeast));
       this.stops.beat(W.quickSlam);
     }
-    if (!this.locked && this.t > this.brake - W.lockAt) {
+    if (!this.locked && this.t > this.brake - (this.full ? W.lockFull : this.fx.holds ? W.lockAt : W.lockBare)) {
       this.locked = true;
       this.lit = Math.floor(this.level);
       this.fx.close();
@@ -493,7 +497,6 @@ export class Wind {
   private over(): void {
     this.on = false;
     this.drum.rest(this.clock);
-    if (!this.quick && !this.later) this.untapped = this.taps ? 0 : this.untapped + 1;
     if (!this.h.rowGoes()) this.reset();
     else if (this.wound && !this.quick) this.level = Math.max(0, Math.floor(this.level) - 1);
     this.h.acts.call(this.quick ? 0 : W.end, () => {
@@ -506,7 +509,6 @@ export class Wind {
   private hintOn(): void {
     if (this.hinting) return;
     this.hinting = true;
-    this.hints++;
     this.fx.open(true);
   }
 }

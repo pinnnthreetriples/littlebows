@@ -221,7 +221,7 @@ export class Stage {
     lights.addChildAt(this.sky.dust, 0);
     lights.addChildAt(this.sale.runs, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.words, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
   }
   /** What it still needs, a small piece a step. */
@@ -426,7 +426,7 @@ export class Stage {
   private silk(): void {
     const S = spinLook.reel.smear, R = rushLook.smear, { pace, dim } = this.wind, dye = mixTint(S.tint, R.hot, pace);
     for (let i = 0; i < ROWS; i++) {
-      const own = mixTint(dye, S.calm, dim * (1 - pace * (i % (ROWS - 1) ? R.inner : R.free)));
+      const own = mixTint(dye, R.calm, dim * (1 - pace * (i % (ROWS - 1) ? R.inner : R.free)));
       this.reels[i].dye = i < ROWS - 1 ? own : mixTint(own, S.lit, this.tense.lone);
     }
   }

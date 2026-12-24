@@ -19,6 +19,7 @@ export class WindWords {
   private clock = 0;
   private x = 0;
   private y = 0;
+  private low = 0;
   private fit = 1;
   constructor(parent: Container) {
     for (const [, { box }] of this.list) {
@@ -26,7 +27,9 @@ export class WindWords {
       parent.addChild(box);
     }
   }
-  place(x: number, y: number, fit: number): void {
+  /** `y`: the middle of the watch, the climax stands there; `low`: the middle of what is left under it */
+  place(x: number, y: number, low: number, fit: number): void {
+    this.low = low;
     this.x = x;
     this.y = y;
     this.fit = fit;
@@ -70,7 +73,7 @@ export class WindWords {
   }
   /** the middle of a word */
   private at(k: Say): number {
-    return this.y + this.fit * (k === "peak" ? P.y : k === "lasts" ? R.y : W.y);
+    return k === "peak" || k === "lasts" ? this.y + this.fit * (k === "peak" ? P : R).y : this.low;
   }
   hop(k: number): void {
     this.hopT = 0;

@@ -66,7 +66,9 @@ export async function addLazyBundles(): Promise<void> {
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
 /** a picture of the sheet that is drawn at very different sizes: the gifts of «ДНИ ПОДРЯД» fly from far away up to the eyes */
-const MIPS: Readonly<Record<string, string>> = { streak: "sk_ticket" };
+const MIPS: Readonly<Record<string, string>> = { streak: "sk_ticket", reels: "rl_wa_rings" };
+/** and this one goes on into itself, along and across: the strip the clockwork of «Барабаны» is cut from */
+const ENDLESS = "rl_wa_rings";
 /** Loads a bundle; the sheet named in MIPS gets its smaller copies on the graphics card: shrunk three times and more without them
  *  a picture's edges come out ragged. */
 async function loadBundle(bundle: string, onProgress?: (p: number) => void): Promise<Record<string, unknown>> {
@@ -75,6 +77,7 @@ async function loadBundle(bundle: string, onProgress?: (p: number) => void): Pro
   if (src && !src.autoGenerateMipmaps) {
     src.autoGenerateMipmaps = true;
     src.style.maxAnisotropy = 4; // not-look: a picture turned edge-on stays clean
+    if (MIPS[bundle] === ENDLESS) src.style.addressMode = "repeat";
   }
   return res;
 }

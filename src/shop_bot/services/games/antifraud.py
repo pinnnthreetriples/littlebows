@@ -3,17 +3,21 @@ the admin risk dossier attached to payout alerts (services/games/pay_out.py)."""
 
 import hashlib
 import hmac
+from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.stars_pool import HOLD
 
 DEPOSIT_KEY = "withdraw_require_deposit"
 WAGER_KEY = "withdraw_wager_x"
 WAGER_MAX = 20
-HIGH_RATIO = 5  # flag payouts larger than 5x lifetime deposits for manual review
+HIGH_RATIO = 5  # flag a player whose payouts in all are over 5x their lifetime deposits
+BIG_TOPUP = 1000  # stars paid within HOLD in all: Telegram may still take them back, better to wait
 DEPOSIT_REQUIRED = mark("Для вывода нужно хотя бы одно пополнение или покупка попыток.")
 WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
 
@@ -81,15 +85,30 @@ async def check_eligible(uow: Uow, user_id: int, amount: int) -> None:
         raise WagerRequired(t(WAGER_REQUIRED, need=wager_left))
 
 
-async def build_dossier(uow: Uow, user_id: int, amount: int) -> Dossier:
-    """Builds the risk summary shown to admins on a new payout notification."""
+async def wait_until(uow: Uow, user_ids: Collection[int], now: datetime) -> dict[int, datetime]:
+    """The players who paid BIG_TOPUP stars or more in all within the last HOLD, and when what is left of
+    that is less: the payment that makes up the sum, newest first, is then too old to be taken back."""
+    if not user_ids:
+        return {}
+    paid: dict[int, int] = {}
+    until: dict[int, datetime] = {}
+    for user_id, stars, at in await uow.antifraud.topups_since(user_ids, now - HOLD):
+        paid[user_id] = paid.get(user_id, 0) + stars
+        if paid[user_id] >= BIG_TOPUP:
+            until.setdefault(user_id, at + HOLD)
+    return until
+
+
+async def build_dossier(uow: Uow, user_id: int) -> Dossier:
+    """Builds the risk summary shown to admins on a payout: the payouts and the deposits are all the
+    player ever made, this one included, without the rejected and the refunded ones."""
     act = await uow.antifraud.activity(user_id)
     linked = await uow.antifraud.linked_signals(user_id)
     reasons: list[str] = []
     if act.deposited_stars <= 0:
         reasons.append("0 пополнений")
-    elif amount > act.deposited_stars * HIGH_RATIO:
-        reasons.append(f"вывод > депозита ×{HIGH_RATIO}")
+    elif act.withdrawn_stars > act.deposited_stars * HIGH_RATIO:
+        reasons.append(f"все выводы ⭐ {act.withdrawn_stars} > пополнений ×{HIGH_RATIO}")
     if act.paid_spins == 0:
         reasons.append("0 платных спинов")
     if linked.same_pair_users > 0:

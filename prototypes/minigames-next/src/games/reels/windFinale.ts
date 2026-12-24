@@ -1,65 +1,37 @@
-// The climax of «Тапай, заводи»: the watch, wound to the top, strikes twelve; then all the time wound into it is let go. It swells in its place and breaks open: numerals, hands, gears, rubies and
-// cards scatter over the reels and bounce off their edges, a hand of light wipes the empty watch away, time all but stands, and then all of it is drawn down into the four reels, a share into each,
-// and each reel strikes home as its share falls in. Everything is made in the constructor; every piece is moved by `step` alone.
-import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
-import type { ArtName } from "../../design/art";
+// The climax of «Тапай, заводи»: the watch, wound to the top, strikes twelve and opens its dial, and the whole screen goes down into it as into a black hole (windHole.ts), cards and rubies with it. It
+// shrinks to a point of light and bursts: numerals, hands, gears, rubies and cards scatter over the reels and bounce off their edges, time all but stands, and then all of it is drawn down into the four
+// reels, a share into each, and each reel strikes home as its share falls in. Everything is made in the constructor; every piece is moved by `step` alone.
+import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { finaleLook as L } from "../../design/parts/reelsFinale";
 import { gearsLook } from "../../design/parts/reelsGears";
+import { holeLook } from "../../design/parts/reelsHole";
+import { watchLook } from "../../design/parts/reelsWatch";
 import { approach, bell, clamp01, inCubic, lerp, outBack, outCubic, outQuad, ring, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly, scaled } from "../../fx/particles";
-import { part, spr } from "./parts";
+import { spr } from "./parts";
+import { Hole } from "./windHole";
 import { type Body, scatter } from "./windScatter";
 import type { Watch } from "./windWatch";
 import type { WindWords } from "./windWords";
+import type { Works } from "./windWorks";
 
-const F = L.fly, H = L.hang, D = L.dent, Q = L.fall, S = L.swell, X = L.strike, P = L.parts, T = L.tints, COLS = reelsLook.cols, ALL = COLS.length, UP = -TAU / 4, TWELVE = P.numerals.length;
+const F = L.fly, H = L.hang, D = L.dent, Q = L.fall, G = L.swallow, X = L.strike, P = L.parts, T = L.tints, COLS = reelsLook.cols, ALL = COLS.length, UP = -TAU / 4, TWELVE = P.numerals.length;
 const OFF = -1;
 /** a light of each reel's share */
 const SHARE = [T.gold, T.ruby, T.royal, T.amber] as const;
 
 export interface FinaleHost {
-  watch: Watch; words: WindWords; sparks: Emitter;
+  watch: Watch; works: Works; words: WindWords; sparks: Emitter;
   shake: (y: number, s: number) => void; quake: (a: number) => void;
+  /** what only shines on the reels: it is not taken with the screen */
+  glare: readonly Container[];
   /** it breaks open: the flash of the field, the light up the bars, the blow in the eye */
   burst: () => void;
 }
 
-/** What is left of the watch, wiped away round its middle from the twelve on: a fan of its picture that closes. */
-class Husk extends Mesh<MeshGeometry> {
-  private static readonly SEG = 36; // not-look: smooth enough for a round thing
-  private readonly pos: Float32Array;
-  private readonly uv: Float32Array;
-  constructor(name: ArtName, /** its middle, a share of its height */ private readonly mid: number) {
-    const n = Husk.SEG, idx = new Uint32Array(n * 3), t = part(name);
-    for (let i = 0; i < n; i++) idx.set([0, i + 1, i + 2], i * 3);
-    const geometry = new MeshGeometry({ positions: new Float32Array((n + 2) * 2), uvs: new Float32Array((n + 2) * 2), indices: idx });
-    super({ geometry, texture: t });
-    this.pos = geometry.getBuffer("aPosition").data as Float32Array;
-    this.uv = geometry.getBuffer("aUV").data as Float32Array;
-    this.wipe(0);
-  }
-  /** `u`: how much of it is gone, 0..1 */
-  wipe(u: number): void {
-    const { pos, uv, mid, texture: t } = this, n = Husk.SEG, w = t.width / 2, h = t.height;
-    uv[0] = 0.5;
-    uv[1] = mid;
-    for (let j = 0; j <= n; j++) {
-      const a = UP + TAU * lerp(u, 1, j / n), c = Math.cos(a), s = Math.sin(a), r = Math.min(w / Math.max(Math.abs(c), 1e-6), (h * (s < 0 ? mid : 1 - mid)) / Math.max(Math.abs(s), 1e-6)); // not-look: never by nothing
-      const i = 2 * j + 2;
-      pos[i] = c * r;
-      pos[i + 1] = s * r;
-      uv[i] = 0.5 + (c * r) / (2 * w);
-      uv[i + 1] = mid + (s * r) / h;
-    }
-    this.geometry.getBuffer("aPosition").update();
-    this.geometry.getBuffer("aUV").update();
-    this.onViewUpdate();
-  }
-}
-
 interface Piece extends Body {
-  s: Sprite; trail: Sprite; k: number; w: number; /** s since an edge struck it */ hit: number;
+  s: Sprite; trail: Sprite; k: number; w: number; /** it is drawn in first: the how manieth, or -1 */ far: number; /** s since an edge struck it */ hit: number;
   /** the fall: into which reel, the how manieth from below, from where */ reel: number; n: number; x0: number; y0: number; rot0: number;
 }
 interface Dent { s: Sprite; t: number; up: boolean }
@@ -69,7 +41,9 @@ export class Finale {
   readonly body = new Container({ label: "windFinale" });
   readonly lights = new Container({ label: "windFinaleLights" });
   readonly trails = new Container({ label: "windFinaleTrails" });
-  /** s: since the last tap, since time was let go, since it broke open; the time the pieces live by */
+  /** the dial that swallows the screen */
+  readonly hole: Hole;
+  /** s: since the last tap, since time was let go, since it burst */
   private rung = OFF;
   private t = OFF;
   private open = OFF;
@@ -79,12 +53,10 @@ export class Finale {
   private y = 0;
   private fit = 1;
   private more = 0;
-  private wide = 1;
   /** the field's top and the console's edge: what flies bounces off them and off the sides */
   private top = 0;
   private foot = 0;
   private readonly all: Piece[] = [];
-  private readonly husk: Husk[] = P.husk.map(([n, mid]) => new Husk(n, mid));
   private readonly beams: Sprite[] = [];
   private readonly shafts: Sprite[];
   private readonly nums: Sprite[] = [];
@@ -96,7 +68,6 @@ export class Finale {
   private readonly hoops = L.burst.hoops.map((_, i) => this.light("rl_bw_hoop", i ? T.amber : T.gold, this.lights));
   private readonly heart = this.light("rl_glow", T.pale, this.lights);
   private readonly star = this.light("rl_vd_burst", T.gold, this.lights);
-  private readonly hand = this.light("rl_fm_streak", T.pale, this.lights);
   private dentAt = 0;
   /** of each reel: s until it strikes, how much of its share's way is done, how many are in it */
   private readonly left = new Float32Array(ALL);
@@ -106,16 +77,16 @@ export class Finale {
   private readonly lined = new Float32Array(ALL);
 
   constructor(private readonly h: FinaleHost) {
-    this.hand.anchor.x = 0;
-    for (let i = 0; i < S.beams; i++) this.beams.push(this.tail(i % 3 ? T.gold : T.amber));
+    this.hole = new Hole(h.works);
+    for (let i = 0; i < G.beams.n; i++) this.beams.push(this.tail(SHARE[i % 3])); // not-look: gold, ruby, sapphire
     this.shafts = SHARE.map((c) => this.tail(c));
-    this.body.addChild(...this.husk);
+    let far = 0;
     const many = TWELVE + Math.min(P.things.length, scaled(P.things.length));
     for (let i = 0; i < many; i++) {
       const numeral = i < TWELVE, o = numeral ? null : P.things[i - TWELVE], art = o ? o.art : P.numerals[i], k = o ? o.k : P.numeralK;
       const s = spr(art), trail = this.tail(numeral ? T.gold : T.amber);
       this.body.addChild(s);
-      this.all.push({ s, trail, k, w: o ? o.w : (i % 4) / 12, r: Math.min(s.texture.width, s.texture.height) * k * F.r, x: 0, y: 0, vx: 0, vy: 0, rot: 0, spin: 0, nx: 0, ny: 0, blow: 0, hit: 1, reel: 0, n: 0, x0: 0, y0: 0, rot0: 0 }); // not-look: no numeral flies like its neighbour
+      this.all.push({ s, trail, k, w: o ? o.w : (i % 4) / 12, far: o?.far ? far++ : -1, r: Math.min(s.texture.width, s.texture.height) * k * F.r, x: 0, y: 0, vx: 0, vy: 0, rot: 0, spin: 0, nx: 0, ny: 0, blow: 0, hit: 1, reel: 0, n: 0, x0: 0, y0: 0, rot0: 0 }); // not-look: no numeral flies like its neighbour
       if (i % H.shine.every === 0) this.shines.push(this.light("rl_twinkle", T.pale, this.lights));
     }
     for (let i = 0; i < TWELVE; i++) this.nums.push(this.light("rl_twinkle", T.pale, this.lights));
@@ -136,7 +107,7 @@ export class Finale {
     s.anchor.x = gearsLook.gear.tail.ax;
     return s;
   }
-  /** it plays: from the first swell on, not while the clock strikes */
+  /** it plays: from the first breath on, not while the clock strikes */
   get on(): boolean {
     return this.t >= 0;
   }
@@ -146,12 +117,15 @@ export class Finale {
     this.fit = fit;
     this.top = top;
     this.foot = foot;
+    this.hole.place();
   }
   /** nothing of the last one is left */
   fresh(): void {
     this.rung = this.t = this.open = OFF;
     this.falls = false;
     this.more = 0;
+    this.hole.off();
+    this.h.watch.hands.gold.visible = this.trails.visible = this.lights.visible = true;
     for (const c of [this.body, this.lights, this.trails]) for (const s of c.children) s.visible = false;
     for (const d of this.dents) d.t = OFF;
     this.struck.fill(OFF);
@@ -164,9 +138,9 @@ export class Finale {
   start(): void {
     this.t = 0;
   }
-  /** a tap while it runs: the watch swells with it, what flies is thrown away from the finger */
+  /** a tap while it runs: the watch grows with it, what flies is thrown away from the finger */
   tap(x: number, y: number): void {
-    if (this.open < 0) return void (this.more += S.tap);
+    if (this.open < 0) return void (this.more += G.tap);
     if (this.falls) return;
     const B = L.push;
     for (const o of this.all) {
@@ -217,13 +191,16 @@ export class Finale {
 
   // ---- every frame, after the watch's own step ----
   /** true in the frame all of it begins to fall */
-  step(dt: number): boolean {
+  step(dt: number, /** how far it is wound; how much of the time still runs */ level: number, flow: number): boolean {
     if (this.rung >= 0) this.ring(dt);
-    if (this.t < 0) return false;
+    if (this.t < 0) {
+      this.lure(dt * flow, this.h.watch.stands ? smooth(G.beams.early[0], G.beams.early[1], level) : 0);
+      return false;
+    }
     this.t += dt;
     if (this.open < 0) {
-      this.swell();
-      if (this.t < S.s) return false;
+      this.swallow(dt);
+      if (this.t < G.s) return false;
       this.break();
     }
     const was = this.open, began = this.falls && !this.fell;
@@ -231,7 +208,7 @@ export class Finale {
     this.open += dt;
     if (was < L.burst.sayAt && this.open >= L.burst.sayAt && !this.falls) this.h.words.say("peak");
     this.shock();
-    this.wipe(dt);
+    this.reveal(dt);
     this.dent(dt);
     if (!this.falls) this.flight(dt);
     else if (this.sink(dt)) this.fresh();
@@ -255,42 +232,91 @@ export class Finale {
     }
     if (t > X.at + X.round + X.s) this.rung = OFF;
   }
-  /** it is drawn together, then swells faster and faster; the light breaks out from behind it */
-  private swell(): void {
-    const { watch } = this.h, u = clamp01(this.t / S.s), q = clamp01((u - S.down) / (1 - S.down)), out = q * q, { heart, star } = this;
-    this.wide = this.fit * (1 - S.sink * bell(clamp01(u / S.down) / 2) * (1 - q) + (S.k + this.more) * out);
+  /** The screen goes into the dial. The watch drinks it, gulps, falls together into a point of light. */
+  private swallow(dt: number): void {
+    const { hole, t } = this, { watch } = this.h, C = G.crush, u = clamp01((t - G.pull[0]) / (G.pull[1] - G.pull[0])), c = clamp01((t - C.at) / C.s), drunk = u * u;
+    // the frame that takes the screen draws it twice: all that only shines waits for the next one
+    const takes = !hole.on && t >= G.take;
+    this.trails.visible = this.lights.visible = !takes;
+    if (takes) {
+      // the dial opens: what the hand has left behind it on the enamel is gone
+      watch.hands.gold.visible = false;
+      hole.take([this.trails, watch.body, watch.lights, this.lights], watch.hands.body, this.body, this.h.glare);
+    }
+    // together for a moment, then greater and greater; it throws itself up a last time before it is gone
+    const size = this.fit * (1 - G.breath * bell(t / G.open[0] / 2) * (1 - u) + (G.grow + this.more) * drunk + G.throb.k * u * Math.sin(t * TAU * G.throb.hz) + G.gulp.k * bell((t - G.gulp.at) / G.gulp.s)) * (1 - c * c * ((C.back + 1) * c - C.back)); // not-look: the breath is over as the dial opens
     // its own step has just set its size
-    watch.body.scale.set(this.wide);
-    watch.lights.scale.set(this.wide);
-    heart.visible = true;
-    heart.position.set(this.x, this.y);
-    heart.scale.set(lerp(S.heart.k[0], S.heart.k[1], out) * this.fit);
-    heart.alpha = S.heart.a * q;
-    star.visible = true;
-    star.position.set(this.x, this.y);
-    star.scale.set(S.star * lerp(0.4, 1, out) * this.fit); // not-look: it opens
-    star.rotation = u;
-    star.alpha = q;
+    watch.body.scale.set(size);
+    watch.lights.scale.set(size);
+    watch.body.visible = watch.hands.body.visible = c < 1;
+    watch.lights.visible = c < 1 && !takes;
+    if (!hole.on) return;
+    const { pull, run } = hole, Z = G.star, I = G.iris, fast = u * u;
+    hole.aim(this.x, this.y, size, this.fit, watchLook.window.hole);
+    pull[0] = u ** G.pow;
+    pull[1] = outBack(clamp01((t - G.open[0]) / (G.open[1] - G.open[0])), 1); // not-look: a little past its rim
+    pull[3] = smooth(G.night[0], G.night[1], t);
+    run[0] = holeLook.wide * (1 - inCubic(clamp01((t - I.at) / I.s)));
+    run[1] = smooth(Z.at, Z.at + Z.inS, t);
+    run[3] = t;
+    this.h.works.fall(dt, lerp(G.run[0], G.run[1], fast), G.wind * fast, smooth(G.pull[0], G.pull[0] + G.lit, t));
+    this.stream(t, u, 1 - pull[3]);
+    this.drawn(t);
+  }
+  /** near the top the watch begins to draw light in */
+  private lure(dt: number, k: number): void {
+    this.called = approach(this.called, k, 1 / G.breath, dt);
+    if (this.called > 0.01) this.stream((this.clock += dt * lerp(0.5, 1, k)), this.called, this.called * G.beams.soft); // not-look: as good as out; quicker with every tap
+    else if (this.beams[0].visible) for (const b of this.beams) b.visible = false;
+  }
+  private called = 0;
+  private clock = 0;
+  /** light runs in from all sides, winding round the watch */
+  private stream(t: number, u: number, a: number): void {
+    const B = G.beams;
     for (let i = 0; i < this.beams.length; i++) {
-      const b = this.beams[i], v = clamp01(q * 1.5 - (i % 3) / 4), a = (i / this.beams.length) * TAU + S.turn * u * (i % 2 ? 1 : -1), r = lerp(S.from, S.from + S.out, v * v) * this.fit; // not-look: not all at once
-      b.visible = v > 0;
-      b.position.set(this.x + Math.cos(a) * r, this.y + Math.sin(a) * r);
-      b.rotation = a;
-      b.scale.set(lerp(S.long[0], S.long[1], v), lerp(S.wide[0], S.wide[1], v));
-      b.alpha = v;
+      const b = this.beams[i], q = (t * B.rate * (0.7 + (i % 5) / 8) + i * 0.618) % 1, r = lerp(B.from, B.to, q ** 1.6), way = i * 2.4 + B.wind * q * q; // not-look: no two alike; the golden angle: to all sides
+      b.visible = a > 0;
+      b.position.set(this.x + Math.cos(way) * r, this.y + Math.sin(way) * r);
+      b.rotation = way + Math.PI - 0.9 * q; // not-look: along its way
+      b.scale.set(lerp(B.long[0], B.long[1], q * u), lerp(B.wide[0], B.wide[1], q));
+      b.alpha = a * B.a * Math.min(1, q * 4) * u; // not-look: it comes out of nothing
     }
   }
-  /** it breaks open */
+  /** cards and rubies fall in along a spiral */
+  private drawn(t: number): void {
+    const D = G.things;
+    for (let i = 0; i < this.all.length; i++) {
+      const o = this.all[i], q = (t - D.at - o.far * D.lag) / D.s, u = q ** D.pow, a = o.far * 2.4 + D.wind * u, r = D.from * (1 - u); // not-look: the golden angle: from all sides
+      o.s.visible = o.far >= 0 && q > 0 && q < 1;
+      if (!o.s.visible) continue;
+      o.s.position.set(this.x + Math.cos(a) * r, this.y + Math.sin(a) * r);
+      o.s.rotation = a + 6 * u; // not-look: it tumbles
+      o.s.scale.set(o.k * lerp(D.k[0], D.k[1], u));
+    }
+  }
+  /** a ring of light runs out of the point: within it the page is back */
+  private reveal(dt: number): void {
+    const { hole } = this, u = this.open / L.burst.ringS;
+    if (!hole.on) return;
+    if (u >= 1) return hole.off();
+    // the rings are thrown out past the edges of the screen before it
+    this.h.works.fall(dt, -L.burst.out * (1 - u), 0, 1);
+    hole.pull[2] = holeLook.nova * outQuad(u);
+    hole.run[0] = 2 * holeLook.wide; // not-look: it stands wide open
+    hole.run[1] = 1 - u;
+    hole.run[3] = this.t;
+  }
+  /** it bursts */
   private break(): void {
-    const { h, x, y } = this, k = this.wide;
+    const { h, x, y } = this;
     this.open = 0;
     this.fell = false;
-    this.wide = k;
     for (let i = 0; i < this.all.length; i++) {
       const o = this.all[i], numeral = i < TWELVE, at = numeral ? h.watch.numeral(i) : P.things[i - TWELVE].at, wild = (Math.random() - 0.5) * 2 * F.wild;
       const a = (at ? Math.atan2(at.y, at.x) : i * 2.4) + wild, v = lerp(F.v[0], F.v[1], o.w) * (0.85 + 0.3 * Math.random()); // not-look: the golden angle: to all sides; not one like another
-      o.x = x + (at ? at.x * k : Math.cos(a) * F.core * k);
-      o.y = y + (at ? at.y * k : Math.sin(a) * F.core * k);
+      o.x = x + Math.cos(a) * F.core;
+      o.y = y + Math.sin(a) * F.core;
       o.vx = Math.cos(a) * v;
       o.vy = Math.sin(a) * v - F.lift;
       o.rot = at ? 0 : a;
@@ -299,11 +325,7 @@ export class Finale {
       o.s.visible = o.trail.visible = true;
     }
     for (const b of this.beams) b.visible = false;
-    for (const m of this.husk) {
-      m.visible = true;
-      m.position.set(x, y);
-      m.scale.set(k);
-    }
+    this.hole.burst();
     h.watch.gone();
     h.burst();
     h.quake(L.burst.quake);
@@ -317,7 +339,7 @@ export class Finale {
     star.scale.set(B.k * lerp(0.6, 1, outCubic(u))); // not-look: it opens
     star.alpha = (1 - u) ** 2;
     heart.position.set(this.x, this.y);
-    heart.scale.set(S.heart.k[1] * lerp(1, 1.6, u)); // not-look: it runs out
+    heart.scale.set(B.heart * lerp(1, 1.6, u)); // not-look: it runs out
     heart.alpha = (1 - u) ** 3;
     for (let i = 0; i < hoops.length; i++) {
       const O = B.hoops[i], q = (this.open - O.at) / O.s, s = hoops[i];
@@ -326,25 +348,6 @@ export class Finale {
       s.position.set(this.x, this.y);
       s.scale.set(O.to * outCubic(q));
       s.alpha = O.a * (1 - q) ** 2;
-    }
-  }
-  /** a hand of light goes once round and wipes the empty watch away; it runs out into gold dust */
-  private wipe(dt: number): void {
-    const V = L.wipe, U = V.dust, u = clamp01((this.open - V.at) / V.s) ** V.pow, on = u < 1 && !(this.falls && this.open > V.s * 2), a = UP + TAU * u, { hand } = this, k = this.wide;
-    for (const m of this.husk) {
-      if (!m.visible) continue;
-      m.visible = on;
-      if (on) m.wipe(u);
-    }
-    hand.visible = on;
-    if (!on || u <= 0) return;
-    hand.position.set(this.x, this.y);
-    hand.rotation = a;
-    hand.scale.set(V.hand * k, V.wide);
-    hand.alpha = 1;
-    for (let i = dt > 0 ? scaled(V.n) : 0; i > 0; i--) {
-      const r = V.r * k * Math.sqrt(Math.random()), v = lerp(U.v[0], U.v[1], Math.random()), c = Math.cos(a), s = Math.sin(a), side = Math.random();
-      this.h.sparks.add({ art: i % 2 ? "rl_glow" : "rl_twinkle", x: this.x + c * r, y: this.y + s * r, vx: (-s * side + c / 2) * v, vy: (c * side + s / 2) * v, g: U.g, drag: U.drag, size: lerp(U.size[0], U.size[1], Math.random()), life: U.life, fade: U.fade, tint: T.gold }); // frame-ok: dust is born
     }
   }
   /** they fly, bounce off the four edges; for a moment time all but stands */
@@ -359,7 +362,7 @@ export class Finale {
       o.s.position.set(o.x, o.y);
       o.s.rotation = o.rot;
       o.s.scale.set(k * (1 + b), k * (1 - b));
-      this.drawn(o, Math.atan2(o.vy, o.vx), R.long * q, R.wide * (0.5 + o.w), R.a * q);
+      this.tailed(o, Math.atan2(o.vy, o.vx), R.long * q, R.wide * (0.5 + o.w), R.a * q);
     }
     const Z = H.shine, w = (t - H.at) / Z.s;
     for (let i = 0; i < this.shines.length; i++) {
@@ -371,7 +374,7 @@ export class Finale {
       s.rotation = u;
     }
   }
-  private drawn(o: Piece, a: number, long: number, wide: number, alpha: number): void {
+  private tailed(o: Piece, a: number, long: number, wide: number, alpha: number): void {
     const { trail } = o;
     trail.visible = alpha > 0.02; // not-look: nobody sees it
     if (!trail.visible) return;
@@ -451,7 +454,7 @@ export class Finale {
       o.s.position.set(o.x, o.y);
       o.s.rotation = o.rot0 * (1 - on);
       o.s.scale.set(o.k * (1 - Q.thin * down), o.k * (1 + Q.long * down));
-      this.drawn(o, -UP, Q.trail * down, F.trail.wide, F.trail.a * clamp01(down * 4)); // not-look: it comes with the speed
+      this.tailed(o, -UP, Q.trail * down, F.trail.wide, F.trail.a * clamp01(down * 4)); // not-look: it comes with the speed
     }
     return over;
   }
@@ -465,7 +468,7 @@ export class Finale {
   }
   /** a share is in its reel: it strikes home */
   private home(c: number): void {
-    const M = L.home, U = L.wipe.dust, x = COLS[c], y = this.foot + M.y;
+    const M = L.home, U = M.gold, x = COLS[c], y = this.foot + M.y;
     this.struck[c] = 0;
     this.glow(x, y, false);
     fly(this.h.sparks, M.spark, x, y, M.sparks);

@@ -63,7 +63,7 @@ export class Rush extends Container {
   /** `pace`: how fast the hands run; `flow`: how much of the time still runs, 0: it stands; `on`: there is something to see */
   step(dt: number, pace: number, flow: number, on: boolean): void {
     this.shifted = approach(this.shifted, 0, S.rate, dt);
-    const fast = pace + this.shifted, v = T.v[0] * (T.v[1] / T.v[0]) ** fast * flow, n = this.threads.length * lerp(T.few, 1, Math.min(1, fast * 1.4)), wide = lerp(T.wide[0], T.wide[1], fast), a = lerp(T.a[0], T.a[1], Math.min(1, fast)); // not-look: all of them are there before the top
+    const fast = pace + this.shifted, v = T.v[0] * (T.v[1] / T.v[0]) ** fast * flow, n = this.threads.length * lerp(T.few, 1, Math.min(1, fast * 1.15)), wide = lerp(T.wide[0], T.wide[1], fast), a = lerp(T.a[0], T.a[1], Math.min(1, fast)); // not-look: all of them are there before the top
     for (let i = 0; i < this.threads.length; i++) {
       const t = this.threads[i], { s } = t, live = on && i < n;
       t.on = clamp01(t.on + (live ? dt / T.inS : -dt / T.outS));
