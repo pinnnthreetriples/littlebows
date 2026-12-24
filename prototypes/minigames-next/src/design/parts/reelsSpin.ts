@@ -102,7 +102,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     fire: { pad: 150, inner: 130, reach: 30, low: 0.3, more: 1.5, near: 0.6, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 0.9, flareS: 0.3, tick: 0.3, tickS: 0.22, winS: 0.32, winK: 0.6, missS: 0.22, pulse: 0.0052, run: 9, bolt: 7 },
     /** The last reel steps out to the player: at once `k` nearer as the frame slams on (s, how it swings), then `more` till the end, faster and faster, a hair more as it hangs; the
      *  frame is so much wider and only a little taller; the shadow it throws on its neighbour. It ends with a blow (`hit` nearer, back in s) or drops back (`miss`). */
-    step: { k: 0.065, s: 0.24, w: 24, damp: 9, more: 0.05, hang: 0.012, tall: 0.1, /** its symbols keep to the middle of the frame */ dx: -13, /** it shivers in it: so far at the end, as it hangs, rad a s */ shiver: 4, edge: 3, hz: 190, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
+    step: { k: 0.065, s: 0.24, w: 24, damp: 9, more: 0.05, hang: 0.012, tall: 0.1, /** its symbols keep to the middle of the frame */ dx: -10, /** it shivers in it: so far at the end, as it hangs, rad a s */ shiver: 4, edge: 3, hz: 190, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
     /** What stands on the line steps back from the frame as it grows: each reel so far (units), so much smaller */
     push: { x: [0, 16, 46, 0], k: [0.01, 0.045, 0.09, 0] },
     /** the theatre round it goes dark: at once `at` of it, the rest till the end */ room: { tint: 0x5c5896, at: 0.35, inS: 0.3, outS: 0.3 },
@@ -111,7 +111,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** what it draws in: s from one to the next at first and at last, how far it comes from, how much quicker it gets, how far it bends to the line */
     inhale: { art: "rl_fm_streak", every: [0.05, 0.012], far: [120, 620], s: 0.42, pull: 6, bend: 0.4, size: [70, 190], fade: 9, rose: 0.45 },
     /** what the last reel turns before: its own violet light, from the arch down */
-    bed: { stops: [[0, "#05062a"], [0.2, "#150f58"], [0.42, "#3b23b4"], [0.5, "#4a2ed0"], [0.6, "#3820a8"], [0.82, "#140e54"], [1, "#05062a"]] as Stops, inS: 0.14, outS: 0.24 },
+    bed: { stops: [[0, "#05062a"], [0.2, "#150f58"], [0.42, "#3b23b4"], [0.5, "#4a2ed0"], [0.6, "#3820a8"], [0.82, "#140e54"], [1, "#05062a"]] as Stops, /** its dark over the frame */ lid: 0x05062a, inS: 0.14, outS: 0.24 },
     /** the glove that snaps its fingers over it: how long before the reel is let go it comes and it snaps; where its fingers are (x; units from the arch's foot down, or from the console up
      *  when the winner beside it stands high); how big, how it leans in, how far it draws back; the star of the snap */
     glove: { inAt: 0.62, inS: 0.3, snap: 0.17, x: 776, y: 400, low: 345, k: 1.22, /** in its picture: the wrist it turns about, where its fingers meet */ wrist: [0.6, 0.84], grip: [0.73, 0.17], from: [-150, -520], lean: 0.1, turn: -0.3, back: 0.22, /** it trembles as it is drawn back */ shiver: 0.018, kick: 0.3, kickS: 0.16, outS: 0.2, wait: 0.06, star: { k: 2.6, s: 0.26, ring: 1.7, ringS: 0.28, /** the hot heart of it */ core: 3.4, coreS: 0.13 }, /** the frame's lamps flare as it snaps, so much, for so long */ lit: 2.4, litS: 0.05,

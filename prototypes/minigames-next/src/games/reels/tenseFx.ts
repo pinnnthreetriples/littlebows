@@ -51,6 +51,8 @@ export class TenseFx {
   private readonly box = new Container({ label: "tenseBox" });
   private readonly bed = middle(bedTex());
   private readonly shadow = middle(shadeTex());
+  /** over the frame, up to the arch: what turns there is not seen past its top bar */
+  private readonly lid = middle(Texture.WHITE);
   private readonly glove = spr("rl_gv_a");
   /** its picture before and after the snap; from its wrist to where its fingers meet, units */
   private readonly held = part("rl_gv_a");
@@ -129,7 +131,9 @@ export class TenseFx {
     this.glove.anchor.set(V.wrist[0], V.wrist[1]);
     this.glove.visible = this.star.visible = this.clap.visible = this.core.visible = false;
     this.core.tint = N.white;
-    this.frame.addChild(this.box, this.glove);
+    this.lid.anchor.set(1, 0);
+    this.lid.tint = T.bed.lid;
+    this.frame.addChild(this.lid, this.box, this.glove);
     this.glare.addChild(this.fire, this.flash, ...this.rings, this.clap, this.core, this.star);
     for (const s of this.glare.children) s.blendMode = "add";
     this.flash.tint = N.white;
@@ -152,6 +156,7 @@ export class TenseFx {
     this.shadow.y = this.bed.y = this.dark.y;
     this.shadow.height = this.bed.height = deep - this.dark.y;
     this.bed.x = reelsLook.edges[LAST + 1];
+    this.lid.position.set(this.bed.x, this.dark.y);
     this.hand.top = top;
     this.hand.foot = foot;
     this.box.position.set(this.mid.x, this.mid.y);
@@ -393,11 +398,13 @@ export class TenseFx {
     this.box.visible = this.box.alpha > 0;
     const lone = this.lone, S = P.shadow;
     this.bed.alpha = lone;
-    this.bed.width = this.bed.x - F.x[1] + w * wide;
+    this.bed.width = this.lid.width = this.bed.x - F.x[1] + w * wide;
+    this.lid.height = this.mid.y - (this.tall / 2) * tall - this.lid.y; // not-look: to the middle of its top bar
+    this.lid.alpha = lone;
     this.shadow.x = F.x[1] - w * wide;
     this.shadow.width = S.w;
     this.shadow.alpha = S.a * lone * a;
-    this.bed.visible = this.shadow.visible = lone > 0;
+    this.bed.visible = this.shadow.visible = this.lid.visible = lone > 0;
   }
   /** The white glove: it leans in from behind the arch (or up from the console), draws its fingers together, snaps them the moment before the reel falls, and is gone. */
   private wave(dt: number, e: number): void {

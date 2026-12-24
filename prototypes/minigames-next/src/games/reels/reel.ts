@@ -423,7 +423,7 @@ export class Reel {
     const way = this.end - C.hang - this.pos, mean = way / s;
     this.phase = "creep";
     this.from = this.pos;
-    this.v0 = v;
+    this.v0 = this.even = v;
     this.pow = Math.max(C.soft, (v - C.v) / Math.max(C.v, mean - C.v));
     this.long = way / (C.v + (v - C.v) / this.pow);
     this.t = 0;
