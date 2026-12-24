@@ -345,9 +345,10 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_velvet: a("rl_velvet.png", "reels", 600, CLOTH), rl_smoke: a("rl_smoke.png", "reels", 110),
   rl_frag0: a("rl_frag0.png", "reels", 148, FILMED), rl_frag1: a("rl_frag1.png", "reels", 148, FILMED), rl_frag2: a("rl_frag2.png", "reels", 148, FILMED),
   rl_frag3: a("rl_frag3.png", "reels", 148, FILMED), rl_frag4: a("rl_frag4.png", "reels", 148, FILMED),
-  rl_sc_box: a("rl_sc_box.png", "reels", 134, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 134, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 134, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 48, STAGED),
+  // the chest of a discount, layer by layer (tools/make-chest.py)
+  rl_sc_box: a("rl_sc_box.png", "reels", 210, STAGED), rl_sc_heap: a("rl_sc_heap.png", "reels", 170, STAGED), rl_sc_front: a("rl_sc_front.png", "reels", 210, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 210, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 194, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 58, STAGED),
   rl_sc_arch: a("rl_sc_arch.png", "reels", 390, STAGED),
-  rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btns: a("rl_sc_btns.png", "reels", 180, STAGED), rl_sc_btnd: a("rl_sc_btnd.png", "reels", 180, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS),
+  rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS),
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_vbody: a("rl_sc_vbody.png", "reels", 200, STAGED), rl_sc_varm: a("rl_sc_varm.png", "reels", 200, STAGED), // the big clapper of the bought videos and its arm (tools/make-discount.py)
   // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold; the cut through the old price
