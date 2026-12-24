@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reelsLook, SYMBOLS } from "../../src/design/parts/reels";
 import { videoLook } from "../../src/design/parts/reelsVideo";
 import type { Play } from "../../src/services/api";
-import { fits, PICTURES, playOf } from "../../src/services/reels/map";
+import { asks, fits, PICTURES, playOf, prizesOf } from "../../src/services/reels/map";
 import { reelsGears, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, TERMS } from "../bot/reels";
 
 vi.mock("../../src/services/api", () => ({ ApiError: Error }));
@@ -38,8 +38,26 @@ describe("a spin on the reels", () => {
     expect(show(reelsSpin({ gears: reelsGears({ offered: true }) }))).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, catch: true, kind: "empty" });
   });
   it("a prize the reels cannot say yet comes without its lines, and is named for the owner's numbers", () => {
-    for (const [b, kind, amount] of [[reelsTries(3), "tries", 3], [reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { discount: 20, coupon: true }), "coupon", 20], [reelsVideos(5), "videos", 5]] as const)
+    for (const [b, kind, amount] of [[reelsTries(3), "tries", 3], [reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { discount: 20, coupon: true }), "coupon", 20]] as const)
       expect(show(b)).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, kind, amount, late: false });
+  });
+  it("several videos at once: their lines, one choice for all of them", () => {
+    const s = show(reelsVideos(5));
+    expect(s).toMatchObject({ video: false, videos: 5, sale: 0, stars: 0, late: false, kind: "videos", amount: 5 });
+    expect(s.lines).toHaveLength(1);
+    expect(show(reelsVideos(10, { held: false, cards: undefined }))).toMatchObject({ lines: [], late: true });
+    expect([asks(s), asks(show(reelsVideos(1))), asks(show(reelsSale())), asks(show(reelsStars(5))), asks(show(reelsTries(1)))]).toEqual([true, true, true, false, false]);
+  });
+  it("a prize of a newer server: the reels stand on it without its line, and it is in his numbers", () => {
+    expect(show(reelsSpin({ kind: "gold", amount: 5, lines: [{ path: [1, 1, 1, 1], n: 3 }] }))).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, late: false, other: true });
+    expect(show(reelsStars(5)).other).toBeUndefined();
+  });
+  it("the rules show what can be won, by the pictures the reels have", () => {
+    const p = (over: Record<string, unknown>) => ({ kind: "stars" as const, amount: 5, symbol: "s1", length: 3, rows: 1, free: 0.1, bought: 0.1, ...over });
+    expect(prizesOf([p({}), p({ amount: 1000, symbol: "s4", length: 4, free: 0 }), p({ kind: "empty" }), p({ free: 0, bought: 0 }), p({ symbol: "s99" })])).toEqual([
+      { kind: "stars", amount: 5, symbol: "horse", length: 3, rows: 1, paid: false },
+      { kind: "stars", amount: 1000, symbol: "seven", length: 4, rows: 1, paid: true },
+    ]);
   });
   it("a repeat after the prize's time: nothing to choose, and it says so", () => {
     expect(show(reelsVideos(1, { held: false, cards: undefined }))).toMatchObject({ lines: [], video: false, late: true });
@@ -55,7 +73,7 @@ describe("a spin on the reels", () => {
     for (const bad of [
       null, {}, { ...good, reels: undefined }, { ...good, tries: undefined }, { ...good, stars_balance: "100" }, { ...good, play_id: null },
       ...[{ grid: grid.slice(1) }, { grid: grid.map((r) => r.slice(1)) }, { grid: "s1" }, { grid: grid.map((r) => r.map(() => 1)) }, { lines: null }, { lines: [{ path: [0, 1, 2], n: 3 }] },
-        { lines: [{ path: [0, 1, 2, 4], n: 3 }] }, { lines: [{ path: [0, 1, 2, 3], n: 2 }] }, { lines: [null] }, { kind: "gold" }, { amount: -1 }, { amount: null }].map((r) => ({ ...good, reels: { ...reels, ...r } })),
+        { lines: [{ path: [0, 1, 2, 4], n: 3 }] }, { lines: [{ path: [0, 1, 2, 3], n: 2 }] }, { lines: [null] }, { kind: 7 }, { kind: undefined }, { amount: -1 }, { amount: null }].map((r) => ({ ...good, reels: { ...reels, ...r } })),
     ]) expect(() => fits(bad as unknown as Play), JSON.stringify(bad)).toThrow();
     say.mockRestore();
   });
@@ -78,10 +96,14 @@ describe("what waits", () => {
     [7, 3, 5, 3, 7].forEach((id) => q.put(wait(id)));
     expect(ids()).toEqual([3, 5, 7]);
   });
-  it("not after its time", () => {
+  it("after its time only a word is left of it", () => {
     q.put(wait(3, { until: Date.now() - 1 }));
     q.put(wait(5, { until: Date.now() + 60_000 }));
-    expect(q.first()?.id).toBe(5);
+    expect(q.first()).toMatchObject({ id: 3, show: { lines: [], stars: 0, video: false, sale: 0, late: true, lapsed: true, kind: "videos" } });
+    expect(q.first(), "nothing is made twice").toBe(q.first());
+    q.drop(3);
+    expect(q.first()).toMatchObject({ id: 5, show: { video: true, late: false } });
+    expect(q.first()!.show.lapsed).toBeUndefined();
   });
   it("an older list of the server does not bring back what was answered", () => {
     q.fill([wait(3), wait(5)]);
@@ -105,6 +127,7 @@ describe("what waits", () => {
     vi.useFakeTimers();
     const now = Date.now(), s = playOf(reelsSpin() as unknown as Play);
     expect(q.until({ ...s, video: true })).toBe(now + 15 * 60_000);
+    expect(q.until({ ...s, videos: 5 })).toBe(now + 15 * 60_000);
     expect(q.until({ ...s, sale: 25 })).toBe(now + 30 * 60_000);
     expect(q.until({ ...s, catch: true })).toBe(Infinity);
     vi.useRealTimers();

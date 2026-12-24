@@ -1,10 +1,11 @@
 // THE TWO GAME CARDS of the home, «Кости» and «Сапёр»: their pictures, the dimmed look of a game still to come, their places.
+import gsap from "gsap";
 import { Container, Graphics, type RenderLayer, Sprite } from "pixi.js";
 import { tex } from "../core/assets";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
 import { palette, rgba } from "../design/tokens";
-import { reelsOpen, sapperOpen } from "../services/game";
+import { reelsOpen, reelsPreview, sapperOpen } from "../services/game";
 import { t as tr } from "../services/i18n";
 import { notice } from "../ui/notice";
 import { atlasPiece } from "../ui/pixi/atlas";
@@ -19,6 +20,10 @@ export interface HomeAnim { el: Container; fn: (t: number) => void }
 
 /** «Барабаны» is not in the bot's build yet: nothing of it is fetched or shown there */
 export const REELS = import.meta.env.MODE !== "bot";
+/** the admin's own tag on a game the players do not see yet: Russian, as everything that is for him alone */
+const PREVIEW = "видишь только ты";
+/** what the cards were built for: another answer, and they are built anew */
+export const cardsFor = (): string => [REELS && reelsOpen(), REELS && reelsPreview(), sapperOpen()].join();
 type CardArt = "dice_sq" | "mines_sq" | "reels_sq";
 
 // A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
@@ -51,7 +56,14 @@ function cardArt(art: CardArt, w: number, h: number): ReturnType<typeof atlasPie
  *  tap says so on a plate off the tile. A game that is open to this player is bright and opens (`free`: nothing else opens now). */
 export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[], open: { free: () => boolean; sapper: () => Promise<void>; reels: () => Promise<void> }): void {
   const GC = H.gameCard, SN = GC.soon;
-  const mk = (art: CardArt, name: string, k: number, into?: () => Promise<void>) => {
+  for (const c of games.removeChildren()) {
+    anims.splice(anims.findIndex((a) => a.el === c), 1);
+    (c as Container & { p: { answer: CardAnswer | null } }).p.answer?.stop();
+    gsap.killTweensOf(c);
+    gsap.killTweensOf(c.scale);
+    c.destroy({ children: true });
+  }
+  const mk = (art: CardArt, name: string, k: number, into?: () => Promise<void>, tag = into ? "" : tr("home.soonTag")) => {
     const c = new Container({ label: art });
     const fr = panel(GC.w, GC.h, GC.r);
     fr.label = "frame";
@@ -62,11 +74,11 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     const nm = new Sticker({ text: name, role: "head", letters: true, hot: true, layer: glow });
     if (!into) nm.alpha = SN.nameAlpha;
     const soon = new Container({ label: "soon" });
-    const st = new Sticker({ text: tr("home.soonTag"), role: "btnS" });
+    const st = new Sticker({ text: tag, role: "btnS" });
     const sw = Math.max(SN.minW, Math.ceil(st.textWidth) + uiLook.tag.pad * 2);
     st.position.set(sw / 2, uiLook.tag.h / 2);
     soon.addChild(capsule(sw, uiLook.tag.h), st);
-    soon.visible = !into;
+    soon.visible = !!tag;
     c.addChild(fr, pic0, shade, nm, soon);
     const answer = into ? new CardAnswer(c, pic0) : null;
     if (answer) c.addChild(answer.lights);
@@ -84,7 +96,7 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     return c;
   };
   // open to this player, or closed again while a prize he won there still waits for his answer
-  const first = REELS && reelsOpen() ? mk("reels_sq", tr("home.reels"), 0, open.reels) : mk("dice_sq", tr("home.dice"), 0);
+  const first = REELS && reelsOpen() ? mk("reels_sq", tr("home.reels"), 0, open.reels, reelsPreview() ? PREVIEW : "") : mk("dice_sq", tr("home.dice"), 0);
   games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined));
 }
 

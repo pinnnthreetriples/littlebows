@@ -164,6 +164,8 @@ export class Desk extends Container {
   /** `s`: how long it runs, if not as long as ever */
   show(name: NumName, v: number, still = false, s: number = D.rollS[name]): void {
     const r = this.rolls[name];
+    // more than its drums can show: the most they can (its first digits are never lost)
+    v = Math.min(v, 10 ** D.drums[name].n - 1);
     if (still) {
       r.set(v);
       this.wide[name].fill(0);

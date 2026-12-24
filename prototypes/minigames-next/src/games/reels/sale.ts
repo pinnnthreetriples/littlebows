@@ -27,6 +27,7 @@ import { sameSize } from "../../ui/pixi/sticker";
 import type { Acts } from "./acts";
 import { Bought } from "./bought";
 import { Bulbs } from "./bulbs";
+import type { Piece } from "../chest/peek";
 import { Chest, KNOCK, OPENED, type Place, SLAM } from "./chest";
 import { Curtain } from "./curtain";
 import { beam, type Cut } from "./cut";
@@ -44,7 +45,7 @@ const C = reelsLook.sale, E = C.enter, Z = prizeLook, G = Z.stage, K = Z.chest, 
 type BtnName = keyof typeof C.btns;
 const BTNS = Object.keys(C.btns) as BtnName[];
 /** the lines of the plate under the sign; the ones of a purchase stand on the sign's capsule */
-type Asked = "hint" | "sure" | "wait";
+type Asked = "price" | "hint" | "sure" | "wait";
 type Line = Asked | "bought" | "all";
 
 export interface SaleHost {
@@ -217,7 +218,7 @@ export class Sale {
         this.chests[i] = c;
         this.show.addChild(c);
       }),
-      text("hint", words.hint), text("sure", words.sure), text("wait", words.wait),
+      text("hint", words.hint), text("price", words.hintPrice), text("sure", words.sure), text("wait", words.wait),
       () => {
         this.now.addChild(this.plate);
         this.show.addChild(this.bought, this.fare, this.now);
@@ -238,8 +239,16 @@ export class Sale {
       () => sameSize(BTNS.filter((n) => C.btns[n].small).map((n) => this.faces[n].word)),
     ];
   }
+  /** some of the chests have a piece of their video to look at; without any the hint speaks of the price */
+  private peeks = true;
+  /** The pieces of the chests' videos (null: none). They may come while the chests stand already. */
+  load(pieces: readonly (Piece | null)[]): void {
+    this.chests.forEach((c, i) => c.load(pieces[i] ?? null));
+    this.peeks = pieces.some((p) => p);
+    if (this.on && (this.tips.hint.visible || this.tips.price.visible)) this.say();
+  }
   /** how big one px of the main screen's things is on the screen here: their letters are drawn for that */
-  private get onScreen(): number {
+  get onScreen(): number {
     const { width, height, safe } = layout();
     return (C.px * Math.min(width, (height - safe.top - safe.bottom) * reelsLook.stage.ratio)) / STAGE;
   }
@@ -590,7 +599,7 @@ export class Sale {
     }
   }
   /** A line of words: on the plate under the sign; after a purchase on the sign's capsule. With none the hint, till a chest was tapped */
-  private say(line: Line | null = this.knows ? null : "hint"): void {
+  private say(line: Line | null = this.knows ? null : this.peeks ? "hint" : "price"): void {
     for (const [k, w] of Object.entries(this.tips)) w.visible = k === line;
     const said = line === "bought" || line === "all" ? line : "only";
     if (this.root.visible) this.sign.retell(said);
@@ -668,7 +677,7 @@ export class Sale {
     // who takes a chest stays, and needs no hint
     this.knows = true;
     if (this.asking) this.stay();
-    else if (this.tips.hint.visible) this.speak();
+    else if (this.tips.hint.visible || this.tips.price.visible) this.speak();
     haptic("tick");
     const c = this.chests[i], before = this.lacks ? 0 : this.wanted.length;
     if (this.lacks) this.rest();

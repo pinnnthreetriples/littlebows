@@ -102,6 +102,16 @@ describe("a spin", () => {
   });
 });
 
+describe("a prize of a newer server", () => {
+  it("costs one ticket like any other, and the numbers are read again", async () => {
+    server.answers[SPIN] = [{ body: reelsSpin({ kind: "gold", amount: 5 }) }];
+    expect(await reels.reelsPlay()).toMatchObject({ other: true, lines: [] });
+    await pass(0);
+    expect(asked("/api/state")).toBe(1);
+    expect(asked(SPIN)).toBe(1);
+  });
+});
+
 describe("a spin whose answer was lost", () => {
   it("the server took the ticket: the same request brings it, and it waits for the reels to rest", async () => {
     server.answers[SPIN] = [lost, { body: reelsStars(50) }];
@@ -235,9 +245,27 @@ describe("the way in", () => {
     server.answers[LIST] = [{ status: 500, body: null }];
     expect(await reels.reelsEnter()).toBe("in");
   });
+  it("the prize he stands on is over when the server's time is", async () => {
+    server.usual[LIST] = reelsList({ waits: [reelsVideos(1)] });
+    await reels.reelsEnter();
+    expect(reels.reelsOver()).toBe(false);
+    take();
+    expect(reels.reelsOver()).toBe(false);
+    await pass(15 * 60 + 1);
+    expect(reels.reelsOver()).toBe(true);
+  });
+  it("what can be won is known from the way in on, and a closed game does not take it away", async () => {
+    expect(reels.reelsPrizes()).toEqual([]);
+    await reels.reelsEnter();
+    const all = reels.reelsPrizes();
+    expect(all.map((p) => [p.symbol, p.kind])).toEqual([["horse", "stars"], ["orb", "videos"]]);
+    server.usual[LIST] = reelsClosed();
+    await reels.reelsEnter();
+    expect(reels.reelsPrizes()).toBe(all);
+  });
   it("a prize the reels cannot show is left to the server, a broken one spoils nothing", async () => {
     const say = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    server.usual[LIST] = reelsList({ waits: [reelsVideos(5), { play_id: 501 }, reelsVideos(1, { play_id: 502 })] });
+    server.usual[LIST] = reelsList({ waits: [reelsTries(5), { play_id: 501 }, reelsVideos(1, { play_id: 502 })] });
     await reels.reelsEnter();
     expect(take()).toMatchObject({ play: 502 });
     expect(reels.reelsWaits()).toBeNull();

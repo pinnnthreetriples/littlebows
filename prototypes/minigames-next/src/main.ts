@@ -39,7 +39,7 @@ async function main(): Promise<void> {
   // a lazy piece of the page that the server no longer has (a deploy since the page opened): start over through /next/
   addEventListener("vite:preloadError", (e) => lostPiece((e as Event & { payload?: unknown }).payload));
   // the owner's switch turned off (404), or the sign-in gone (401): the game says so and stops
-  setFatalHandler((kind) => fatal(kind));
+  setFatalHandler(fatal);
   tgBoot(hex(role.pageBg));
   bootStep("lang");
   await bootNap();
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
   startAdaptive(q);
   panelOnlyFor(wasOwner);
   // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)
-  onBundleLost(lostPiece);
+  onBundleLost(lostPiece); // (a scene that can do without itself asks mildly: a second failure leaves the player on the home)
   onGpuGone(() => {
     gpuGone();
     lostPiece();

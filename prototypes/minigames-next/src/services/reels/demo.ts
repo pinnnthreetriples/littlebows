@@ -3,7 +3,7 @@
 import { ApiError, dev } from "../api";
 import { getWallet, reelsHere, spinsForNothing } from "../game";
 import { chanceOf } from "./gears";
-import { drawable, type ReelsLine, type ReelsPlay } from "./map";
+import { asks, drawable, type ReelsLine, type ReelsPlay, type ReelsPrize } from "./map";
 
 const rows = (...r: string[]): ReelsPlay["grid"] => drawable(r.map((x) => x.split(" ")));
 const line = (path: string, n: number): ReelsLine => ({ path: [...path].map(Number), n });
@@ -18,6 +18,18 @@ const SHOWS: readonly ReelsPlay[] = [
   { ...NONE, grid: rows("watch hat cards horse", "jester heart seven orb", "hat cards watch heart", "orb horse jester seven"), lines: [] },
   { ...NONE, grid: rows("hat heart watch cards", "seven seven seven seven", "seven seven seven seven", "jester orb horse hat"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
   { ...NONE, grid: rows("orb seven horse heart", "cards watch jester hat", "heart orb cards seven", "hat horse watch jester"), lines: [] },
+];
+/** several videos at once: `?reels=` with the number after the last one of `SHOWS` (5) and the next (10) */
+const MANY: readonly ReelsPlay[] = [
+  { ...NONE, grid: rows("orb hat watch heart", "seven orb horse cards", "cards heart orb hat", "watch horse seven orb"), videos: 5, lines: [line("0123", 4)] },
+  { ...NONE, grid: rows("orb orb orb orb", "seven hat horse cards", "orb orb orb orb", "watch horse seven jester"), videos: 10, lines: [line("0000", 4), line("2222", 4)] },
+];
+const gives = (kind: string, symbol: ReelsPrize["symbol"], amount: number, length = 3, rows = 1, paid = false): ReelsPrize => ({ kind, amount, symbol, length, rows, paid });
+/** what the server starts with (services/seed_reels.py) */
+export const PRIZES: readonly ReelsPrize[] = [
+  gives("stars", "horse", 5), gives("stars", "horse", 25, 4), gives("stars", "heart", 15), gives("stars", "heart", 50, 4), gives("stars", "hat", 30), gives("stars", "hat", 100, 4, 1, true),
+  gives("stars", "seven", 250, 3, 1, true), gives("stars", "seven", 1000, 4, 1, true), gives("tries", "watch", 1), gives("tries", "watch", 3, 4, 1, true), gives("discount", "cards", 25), gives("discount", "cards", 50, 4),
+  gives("coupon", "jester", 20), gives("videos", "orb", 1), gives("videos", "orb", 5, 4, 1, true), gives("videos", "orb", 10, 4, 2, true),
 ];
 /** what the caught gears bring: only a small prize is added */
 const BONUS: ReelsPlay = { ...NONE, grid: rows("watch hat cards heart", "horse horse horse orb", "jester orb watch hat", "hat heart seven cards"), stars: 5, lines: [line("1111", 3)] };
@@ -42,6 +54,7 @@ function boosted(): ReelsPlay {
 }
 /** `?reels=5` in the demo: the first spin shows the sixth result */
 let turn = Number(dev("reels")) || 0;
+let many: ReelsPlay | null = MANY[turn - SHOWS.length] ?? null;
 
 /** the owner himself needs no ticket in his practice */
 const tickets = (): boolean => spinsForNothing() || getWallet().tries > 0;
@@ -51,7 +64,7 @@ function gears(show: ReelsPlay, more: boolean): boolean {
   const now = due(1);
   spins++;
   since++;
-  if (!now || more || show.video || show.sale || show.stars >= CATCH.notAfter || !tickets()) return false;
+  if (!now || more || asks(show) || show.stars >= CATCH.notAfter || !tickets()) return false;
   since = 0;
   return true;
 }
@@ -69,7 +82,9 @@ export async function spin(): Promise<ReelsPlay> {
   }
   if (!tickets()) throw new ApiError("no tries", "no_tries", 400);
   reelsHere({ tries: -1 });
-  const more = got > 0, show = more ? boosted() : SHOWS[turn++ % SHOWS.length];
+  const more = got > 0, show = more ? boosted() : many ?? SHOWS[turn++ % SHOWS.length];
+  many = null;
+  won = show.videos ?? 1;
   // `?stars=700`: a win of stars in the demo is of so many
   const asked = Number(dev("stars"));
   // `drawable`: the server's grid goes through it too
@@ -80,7 +95,9 @@ export const paid = (stars: number): void => reelsHere({ stars });
 let waits: ReelsPlay | null = null;
 export const waiting = (): ReelsPlay | null => waits;
 export const keep = (show: ReelsPlay | null): void => void (waits = show);
-export const sold = (): void => reelsHere({ keys: 1 });
+/** the videos of the last spin */
+let won = 1;
+export const sold = (): void => reelsHere({ keys: won });
 
 /** the chests bought of the discount on the screen */
 let sale: number[] | null = null;

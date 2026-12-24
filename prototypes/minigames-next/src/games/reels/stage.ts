@@ -36,6 +36,7 @@ import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
+import { Board } from "./states/board";
 import { Sky } from "./sky";
 import { Wind } from "./wind";
 
@@ -88,6 +89,8 @@ export class Stage {
   readonly big: Big;
   readonly gears: Catch;
   readonly flock: Flock;
+  /** what the machine says for itself: a prize waits, the prizes are over */
+  readonly board: Board;
   /** the sum of a good win as it grows on the field */
   readonly tally = new Tally(() => haptic("tick"));
   /** the light and the weight of a spin; the wait for the fourth reel */
@@ -191,6 +194,7 @@ export class Stage {
     this.shaft.visible = this.pit.visible = false;
     this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, ...this.aside, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
+    this.board = new Board(acts);
     this.big = new Big({
       sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = tint),
       field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
@@ -210,18 +214,18 @@ export class Stage {
       },
     });
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
+    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => !!this.board.says || this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
     lights.addChildAt(this.sale.runs, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
+    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.board.steps(this.sale.onScreen)];
   }
   /** where the reels stand from edge to edge and nothing behind them is seen: from the arch's foot to the console, units */
   get solid(): { from: number; to: number } {
@@ -260,6 +264,7 @@ export class Stage {
     this.big.place(top, this.deskY + C.over, wide);
     this.gears.place(top, this.deskY, h);
     this.film.place(this.deskY + F.floor);
+    this.board.place(top, this.deskY);
     this.spin.place(top, this.deskY);
     this.tense.place(top, this.deskY, low, this.posts.visible);
     this.win.place(this.cell, this.posts.visible);

@@ -30,16 +30,17 @@ export class Visit {
     n.cost += show.cost ?? 0;
     n.stars += show.stars;
     // the server names the prize, one the reels cannot show too; the demo's written results are told by what they show
-    const kind = show.kind ?? (show.video ? "videos" : show.sale ? "discount" : show.stars ? "stars" : "empty");
-    n[KIND[kind]]++;
-    if (kind === "videos") n.videos += show.amount ?? 1; // not-look: one
+    const kind = show.kind ?? (show.video || show.videos ? "videos" : show.sale ? "discount" : show.stars ? "stars" : "empty");
+    if (kind in KIND) n[KIND[kind]]++;
+    if (kind === "videos") n.videos += show.amount ?? show.videos ?? 1; // not-look: one
     if (kind === "tries") n.tries += show.amount ?? 1; // not-look: one
   }
   tapped(taps: number): void {
     this.n.taps += taps;
   }
-  fate(f: Fate): void {
-    this.n[FATE[f]]++;
+  /** `videos`: how many had one choice */
+  fate(f: Fate, videos = 1): void {
+    this.n[FATE[f]] += videos;
   }
   offered(): void {
     this.n.bonus_offered++;

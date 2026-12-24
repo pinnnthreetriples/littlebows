@@ -172,7 +172,7 @@ export function peekDown(kind: DownKind): void {
 }
 
 /** Does the page's own address answer? (a reload without a connection leaves the player with the browser's error page) */
-async function reach(): Promise<void> {
+export async function reach(): Promise<void> {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), shellLook.down.reachMs);
   const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store", signal: ctl.signal }).catch(() => null);
   clearTimeout(timer);
@@ -181,14 +181,14 @@ async function reach(): Promise<void> {
 let losing = false;
 /** A piece of the page did not arrive (a lazy chunk, a bundle of pictures): the page starts over through /next/, once
  * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. Without a connection there is nothing to start over
- * from: the screen says so and the page starts over once it is back. */
-export function lostPiece(e?: unknown): void {
+ * from: the screen says so and the page starts over once it is back. `mild`: the game goes on without the piece. */
+export function lostPiece(e?: unknown, mild = false): void {
   if (e) console.error(e);
   if (losing) return; // several pieces are lost together
   losing = true;
   void untilUp(reach).then(() => {
     losing = false;
-    if (!reloadOnce()) fatal("boot");
+    if (!reloadOnce() && !mild) fatal("boot");
   });
 }
 

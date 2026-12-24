@@ -5,7 +5,7 @@ import { demo } from "./demo";
 import { reelsList } from "./reels";
 import { HASH, home, installTelegram, json, mockServer, stateBody, tapLabel } from "./tg";
 
-export interface Report { busy: boolean; still: boolean; film: boolean; sale: boolean; answers: boolean; stars: number; wallet: number }
+export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; film: boolean; sale: boolean; answers: boolean; stars: number; wallet: number }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
 /** what the scene says of itself; undefined: it is not there */
 export const reels = (page: Page): Promise<Report | undefined> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("reels"));
@@ -14,8 +14,10 @@ export const until = (page: Page, what: (r: Report) => boolean, message: string)
 
 /** The player's numbers as the server has them (`last`: the number of his newest spin), and what waits for him: a test changes both, the state and the list
  *  say the same. */
-export async function server(page: Page, has: { tries: number; stars: number; keys: number; last?: string }, waits: Record<string, unknown>[] = []): Promise<void> {
+export async function server(page: Page, has: { tries: number; stars: number; keys: number; last?: string }, waits: Record<string, unknown>[] = [], first = false): Promise<void> {
   await installTelegram(page);
+  // he has seen «КАК ИГРАТЬ» before, unless the test is about his first entry
+  if (!first) await page.addInitScript(() => localStorage.setItem("lbReelsIntro.done", "1"));
   await mockServer(page, stateBody({ reels: true }));
   await page.route("**/api/state", (r) => json(r, stateBody({ reels: true, reelsWaits: waits.length > 0, free: false, tries: has.tries, wallet: { play: 0, out: has.stars }, keys: has.keys })));
   await page.route("**/api/reels", (r) => json(r, reelsList({ waits, last: has.last ?? null })));
@@ -29,6 +31,14 @@ export async function enter(page: Page): Promise<void> {
 export async function enterAgain(page: Page): Promise<void> {
   await tapLabel(page, "reels_sq");
   await expect.poll(async () => !!(await reels(page)) && !(await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.busy())), { timeout: 60_000, message: "the reels are on the screen" }).toBe(true);
+}
+/** A prize that came by itself waits for one tap on its board: it is given. */
+export async function answerCall(page: Page, board: "video" | "sale" | "gears"): Promise<void> {
+  await until(page, (r) => r.board === board, `the board calls: ${board}`);
+  await expect(async () => {
+    await tapLabel(page, "boardMain");
+    await until(page, (r) => r.board !== board, "it is answered");
+  }).toPass({ timeout: 30_000 });
 }
 /** From now on: did the star on the console leap while the reels ran, did it leap when they stood? A win that is told too soon moves it. */
 export async function watchStar(page: Page): Promise<() => Promise<{ running: boolean; standing: boolean }>> {

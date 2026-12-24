@@ -1,7 +1,7 @@
 // What the server says of a spin of «Барабаны» and what the reels show of it. The only place where a symbol's name on the server meets its
 // picture, and the shape of the answer is looked at before anything of it is used.
 import { SYMBOLS, type Sym } from "../../design/parts/reels";
-import { ApiError, type Play, type PlayReels, type ReelsKind } from "../api";
+import { ApiError, type Play, type PlayReels, type ReelsKind, type ServerReels } from "../api";
 
 /** `path`: the line's row (from the top) on each reel; `n`: how many of its symbols from the left are alike */
 export interface ReelsLine { path: readonly number[]; n: number }
@@ -19,6 +19,12 @@ export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly 
   peeks?: readonly string[];
   /** the time to choose was over before he saw it: the videos are in the chat, or the discount is gone */
   late?: boolean;
+  /** it waited longer than the server keeps it, before the reels could take it: only a word is left of it */
+  lapsed?: boolean;
+  /** several videos at once, with one choice for all of them (`video` is one alone) */
+  videos?: number;
+  /** a prize this page does not know (a newer server): it is in the player's numbers */
+  other?: boolean;
   /** its stars opened the window of the withdrawal */
   opened?: boolean }
 
@@ -26,10 +32,19 @@ export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly 
 export const PICTURES = { s1: "horse", s2: "heart", s3: "hat", s4: "seven", s5: "watch", s6: "cards", s7: "jester", s8: "orb" } as const satisfies Record<string, Sym>;
 const picture = (id: string): string => (id in PICTURES ? PICTURES[id as keyof typeof PICTURES] : id);
 
+/** What a picture gives, in how many alike and on how many lines. `paid`: with a bought ticket alone. */
+export interface ReelsPrize { kind: string; amount: number; symbol: Sym; length: number; rows: number; paid: boolean }
+/** The server's list as the rules show it: what can be won now, by the pictures the reels have. */
+export const prizesOf = (list: ServerReels["prizes"]): ReelsPrize[] =>
+  list.flatMap((p) => {
+    const symbol = picture(p.symbol);
+    return p.kind !== "empty" && p.free + p.bought > 0 && (SYMBOLS as readonly string[]).includes(symbol) ? [{ kind: p.kind, amount: p.amount, symbol: symbol as Sym, length: p.length, rows: p.rows, paid: !p.free }] : [];
+  });
+
 /** The most of each prize that the reels can say today. A bigger one, or one with nothing here, comes without its lines: the machine would
- *  have nothing to show for them. Its win is the player's all the same and stands in his numbers. When the machine learns to show tries, a
- *  coupon or several videos, the guard is lifted here, one number each. */
-const SAYS = { empty: 0, stars: Infinity, videos: 1, tries: 0, discount: Infinity, coupon: 0 } as const satisfies Record<ReelsKind, number>;
+ *  have nothing to show for them. Its win is the player's all the same and stands in his numbers. When the machine learns to show tries or a
+ *  coupon, the guard is lifted here, one number each. */
+const SAYS = { empty: 0, stars: Infinity, videos: Infinity, tries: 0, discount: Infinity, coupon: 0 } as const satisfies Record<ReelsKind, number>;
 
 /** The grid as it can be drawn. A symbol this script does not know (a newer server) would throw in every frame of its reel: it stands as one that is
  *  nowhere else on the grid, the same for the same name, so a line stays a line and no other appears. */
@@ -39,6 +54,9 @@ export function drawable(grid: readonly (readonly string[])[]): Sym[][] {
   const free = [...SYMBOLS.filter((s) => !all.includes(s)), ...SYMBOLS];
   return grid.map((r) => r.map((id) => (known(id) ? id : free[odd.indexOf(id)])));
 }
+
+/** It waits for an answer of the player: the server keeps it for him a while. */
+export const asks = (s: Pick<ReelsPlay, "video" | "videos" | "sale">): boolean => s.video || !!s.videos || s.sale > 0;
 
 /** four reels of four rows */
 const SIDE = 4;
@@ -50,21 +68,22 @@ export function fits(p: Play): void {
   const r = p?.reels as Partial<PlayReels> | undefined;
   const grid = !!r && four(r.grid, (line) => four(line, (id) => typeof id === "string"));
   const lines = !!r && Array.isArray(r.lines) && r.lines.every((l) => four(l?.path, row) && (l.n === SIDE || l.n === SIDE - 1));
-  if (grid && lines && r.kind! in SAYS && count(r.amount) && count(p.play_id) && count(p.tries) && count(p.won_tries) && count(p.stars_balance)) return;
+  if (grid && lines && typeof r.kind === "string" && count(r.amount) && count(p.play_id) && count(p.tries) && count(p.won_tries) && count(p.stars_balance)) return;
   console.error("reels: an answer of another shape", JSON.stringify(p).slice(0, 500));
   throw new ApiError("network", "network");
 }
 
 /** What the reels show of a spin (`fits` has let it through). */
 export function playOf(p: Play): ReelsPlay {
-  const r = p.reels!, { kind, amount } = r, said = amount <= SAYS[kind];
+  const r = p.reels!, { kind, amount } = r, other = !(kind in SAYS), said = !other && amount <= SAYS[kind];
   const cards = p.held && p.cards?.length ? p.cards : null, sale = p.sale && p.sale.state !== "done" ? p.sale : null;
-  const stars = said && kind === "stars" ? amount : 0, video = said && kind === "videos" && !!cards, percent = said && kind === "discount" && sale ? sale.percent : 0;
+  const stars = said && kind === "stars" ? amount : 0, won = said && kind === "videos" && cards ? cards.length : 0, video = won === 1, percent = said && kind === "discount" && sale ? sale.percent : 0;
   const late = said && !p.coupon && ((kind === "videos" && !cards) || (kind === "discount" && !sale));
   return {
     // a line with nothing to pay would hold the machine for ever
-    grid: drawable(r.grid.map((line) => line.map(picture))), lines: stars || video || percent ? r.lines : [], stars, video, sale: percent,
+    grid: drawable(r.grid.map((line) => line.map(picture))), lines: stars || won || percent ? r.lines : [], stars, video, sale: percent,
     catch: !!r.gears?.offered, ticket: r.ticket, cost: r.cost, play: p.play_id, kind, amount, late, opened: !!p.opened_now,
+    ...(won > 1 ? { videos: won } : {}), ...(other ? { other } : {}),
     ...(video ? { peeks: cards!.map((c) => c.peek ?? "") } : percent ? { peeks: sale!.peeks ?? [] } : {}),
   };
 }

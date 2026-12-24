@@ -38,11 +38,12 @@ const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
 /** The address of a path of the server (`/api/…`, `/report`). */
 export const apiUrl = (path: string): string => BASE.replace(/\/$/, "") + path;
 
-/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401). The owner's
+/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401), or the player himself was
+ * blocked (403 `blocked`, in the server's words). The owner's
  * editor (/api/admin/) answers these for its own reasons and is left out. */
-export type Fatal = "off" | "auth";
-let onFatal: ((kind: Fatal) => void) | null = null;
-export const setFatalHandler = (fn: (kind: Fatal) => void): void => void (onFatal = fn);
+export type Fatal = "off" | "auth" | "said";
+let onFatal: ((kind: Fatal, e: unknown) => void) | null = null;
+export const setFatalHandler = (fn: (kind: Fatal, e: unknown) => void): void => void (onFatal = fn);
 
 /** What the server was asked to change and has not answered yet, a paid action with its repeats. */
 const writing = new Set<Promise<unknown>>();
@@ -95,7 +96,8 @@ async function ask<T>(path: string, body?: unknown, method?: string): Promise<T>
       const e = new ApiError(said || "network", data?.error ?? (said ? undefined : "network"), r.status);
       e.said = !!said;
       if (r.status === 401) endSession();
-      if (!path.startsWith("/api/admin/") && (r.status === 404 || r.status === 401)) onFatal?.(r.status === 404 ? "off" : "auth");
+      const end: Fatal | null = r.status === 404 ? "off" : r.status === 401 ? "auth" : r.status === 403 && e.code === "blocked" ? "said" : null;
+      if (end && !path.startsWith("/api/admin/")) onFatal?.(end, e);
       throw e;
     }
     return data as T;
@@ -192,6 +194,8 @@ export interface ServerState {
   reels?: boolean;
   /** a prize won in «Барабаны» waits for his answer, open or not */
   reels_waits?: boolean;
+  /** «Барабаны» are closed to the players and open to this admin alone */
+  reels_preview?: boolean;
 }
 export type GiftKind = "super" | "full";
 export type GiftState = "save" | "ready" | "taken";

@@ -39,6 +39,8 @@ export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!game
 
 /** «Барабаны» are open to this player, or a prize he won there waits for his answer. */
 export const reelsOpen = (): boolean => DEMO || !!(state?.reels || state?.reels_waits);
+/** … to this admin alone: the players do not see them yet. */
+export const reelsPreview = (): boolean => state?.reels_preview === true;
 
 /** Never played: no spin, no key, no stars won, an empty wallet history (so no paid spin or top-up either). The demo has
  * no past: it stands in for a newcomer only when asked (`&intro=auto`). */

@@ -2,7 +2,7 @@
 // server's price, a video that nobody took is smoke for the server too, and reels closed meanwhile lead home.
 import { expect, type Page, test } from "@playwright/test";
 import { reelsClosed, reelsSale, reelsVideos, refusal, saleBody } from "./reels";
-import { enter, reels, server, until } from "./reelsPage";
+import { answerCall, enter, reels, server, until } from "./reelsPage";
 import { errors, home, json, tapLabel, watch } from "./tg";
 
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
@@ -18,18 +18,19 @@ const rightChest = (page: Page) =>
 test.beforeEach(() => test.setTimeout(300_000));
 
 test("«Барабаны»: the chests that are left of a discount are bought one by one, by their numbers", async ({ page }) => {
-  const has = { tries: 2, stars: 500, keys: 1 }, waits = [reelsSale({ state: "rest", bought: 1, taken: [1] }, { play_id: 491 })], wrong = errors(page), w = watch(page);
+  const has = { tries: 9, stars: 500, keys: 1 }, waits = [reelsSale({ state: "rest", bought: 1, taken: [1] }, { play_id: 491 })], wrong = errors(page), w = watch(page);
   await server(page, has, waits);
   const taken = [1];
   await page.route("**/api/play/sale", (r) => {
     const { action, chests } = r.request().postDataJSON() as { action: string; chests?: number[] };
     const now = action === "some" ? chests! : [0, 1, 2].filter((i) => !taken.includes(i));
-    has.stars -= 57 * now.length;
+    has.tries -= 2 * now.length;
     taken.push(...now);
     if (taken.length === 3) waits.length = 0;
-    return json(r, saleBody({ state: taken.length === 3 ? "done" : "rest", bought: taken.length, taken: [...taken], stars_balance: has.stars }));
+    return json(r, saleBody({ state: taken.length === 3 ? "done" : "rest", bought: taken.length, taken: [...taken], tries: has.tries }));
   });
   await enter(page);
+  await answerCall(page, "sale");
   const answers = () => until(page, (r) => r.sale && r.answers, "the discount's buttons answer");
   await answers();
   const at = await rightChest(page);
@@ -41,10 +42,11 @@ test("«Барабаны»: the chests that are left of a discount are bought on
   await tapLabel(page, "alone", 60_000);
   await until(page, (r) => !r.sale && !r.busy, "the reels rest");
   expect(w.of("/api/play/sale").map((h) => h.body)).toEqual([
-    { play_id: 491, action: "some", chest: null, chests: [2] },
-    { play_id: 491, action: "rest", chest: null },
+    { play_id: 491, action: "some", chest: null, chests: [2], price: 2 },
+    { play_id: 491, action: "rest", chest: null, price: 2 },
   ]);
-  expect((await reels(page))!.wallet).toBe(500 - 2 * 57);
+  expect(has.tries).toBe(9 - 2 * 2);
+  expect((await reels(page))!.wallet, "stars are for the withdrawal alone").toBe(500);
   expect(wrong).toEqual([]);
 });
 
@@ -56,6 +58,7 @@ test("«Барабаны»: a video that nobody took is burned on the server too
     return json(r, { keys: 1, sold: 0, kept: 0 });
   });
   await enter(page);
+  await answerCall(page, "video");
   await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 90_000 }).toEqual([{ play_id: 490, sell: [], burn: [1] }]);
 });
 

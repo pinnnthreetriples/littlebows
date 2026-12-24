@@ -4,7 +4,7 @@ import { ApiError, call, isUndecided, type Play, type ServerReels } from "../api
 import { askReels, onReturn, reelsHold, reelsLost, reelsTold, refresh, streakGift, unseenStreak, untilBack } from "../game";
 import { REELS_START } from "./demo";
 import { caughtNow, keepCaught, type Caught } from "./gears";
-import { fits, playOf, type ReelsPlay } from "./map";
+import { asks, fits, playOf, prizesOf, type ReelsPlay, type ReelsPrize } from "./map";
 import { answer, drop, fill, first, put, until, type Wait } from "./queue";
 
 const quiet = (): undefined => undefined;
@@ -79,11 +79,12 @@ export async function spin(): Promise<ReelsPlay> {
     if (visit === visits) {
       hand(w);
       reelsHold(w.show.stars, p.won_tries);
+      if (w.show.other) void refresh().catch(quiet);
       return w.show;
     }
     // he has left and is back: the reels before him take it when they rest, and those he left have nothing to pay and nothing to put away
     found(w);
-    return { ...w.show, lines: [], stars: 0, video: false, sale: 0, catch: false };
+    return { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, catch: false, kind: "empty", amount: 0, late: false, opened: false };
   } catch (e) {
     if (reelsLost()) void find();
     else await refused(codeOf(e));
@@ -129,6 +130,9 @@ const FIND = { times: 5, ms: 3000 };
 let reading: Promise<{ open: boolean; plays: Play[] }> | null = null;
 /** Reads what the server keeps for the player. */
 export const list = (): NonNullable<typeof reading> => (reading ??= read().finally(() => (reading = null)));
+/** what can be won, by the server's last word (a closed game says nothing of it) */
+let table: ReelsPrize[] = [];
+export const prizes = (): readonly ReelsPrize[] => table;
 /** a list that the page's own deeds have overtaken is asked for anew, but he may spin faster than the lists come */
 const READS = 3;
 async function read(): Promise<{ open: boolean; plays: Play[] }> {
@@ -138,6 +142,7 @@ async function read(): Promise<{ open: boolean; plays: Play[] }> {
     r = await call<ServerReels>("/api/reels");
   } while (at !== deeds && ++n < READS);
   const old = at !== deeds;
+  if (r.prizes.length) table = prizesOf(r.prizes);
   const all = r.waits.flatMap((p) => {
     try {
       fits(p);
@@ -145,7 +150,7 @@ async function read(): Promise<{ open: boolean; plays: Play[] }> {
     } catch {
       return []; // a prize this page cannot show goes to the chat by itself
     }
-  }).filter((w) => w.show.video || w.show.sale);
+  }).filter((w) => asks(w.show));
   if (r.open) {
     const got = caughtNow();
     if (got && !old && got.round !== r.gears?.round) keepCaught(null);
@@ -169,6 +174,8 @@ export function waiting(): ReelsPlay | null {
   reelsTold(Infinity, true);
   return first()?.show ?? null;
 }
+/** What the reels stand on has waited for his answer longer than the server keeps it. */
+export const over = (): boolean => !!shown && shown.until < Date.now();
 /** The reels take it, or the player has left `show` before he saw it. */
 export function keep(show: ReelsPlay | null): void {
   if (show) {

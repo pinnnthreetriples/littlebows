@@ -6,11 +6,11 @@ import { getWallet, inPractice, reelsTold, spinsForNothing, triesToPay, type Wal
 import * as answers from "./reels/answers";
 import * as demo from "./reels/demo";
 import { caughtNow, chanceOf } from "./reels/gears";
-import type { ReelsPlay } from "./reels/map";
+import type { ReelsPlay, ReelsPrize } from "./reels/map";
 import * as server from "./reels/server";
 
 export { REELS_START } from "./reels/demo";
-export { drawable, type ReelsLine, type ReelsPlay } from "./reels/map";
+export { asks, drawable, type ReelsLine, type ReelsPlay, type ReelsPrize } from "./reels/map";
 export type { Fate, Fated, Purchase, SaleTerms } from "./reels/answers";
 
 /** nothing goes to the server */
@@ -32,6 +32,9 @@ export function reelsWallet(): Wallet {
 /** The tickets a video can be paid with: the day's free one is for a spin alone. */
 export const reelsPays = (): number => (here() ? reelsWallet().tries : triesToPay());
 
+/** What the pictures give, for the rules; none while the server has not said. */
+export const reelsPrizes = (): readonly ReelsPrize[] => (DEMO ? demo.PRIZES : server.prizes());
+
 // ---- a spin ----
 /** One spin: a try is spent. A spin whose answer was lost is asked again as it was. Throws ApiError (ReelsRefusal). */
 export const reelsPlay = (): Promise<ReelsPlay> => (here() ? demo.spin() : server.spin());
@@ -44,6 +47,9 @@ export const reelsPaid = (stars: number): void => (here() ? demo.paid(stars) : r
 export const reelsWaits = (): ReelsPlay | null => (here() ? demo.waiting() : server.waiting());
 /** null: the reels take what waits; else he has gone before he saw `show`. */
 export const reelsKeep = (show: ReelsPlay | null): void => (here() ? demo.keep(show) : server.keep(show));
+
+/** The prize the reels stand on is out of time: the server has given it out, or put it back. */
+export const reelsOver = (): boolean => !here() && server.over();
 
 // ---- the gears ----
 export const reelsCaught = (n: number): void => (here() ? demo.caught(n) : server.caught(n));

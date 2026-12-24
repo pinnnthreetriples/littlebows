@@ -1,7 +1,7 @@
 // What was won in «Барабаны» and waits for the player: a video without his choice, a discount with chests left, a round of gears, a spin whose
 // answer had been lost. The oldest comes first; none comes twice, and none after its time.
 import type { Play } from "../api";
-import type { ReelsPlay } from "./map";
+import { asks, type ReelsPlay } from "./map";
 
 /** `id`: the server's number of the spin; `play`: its answer (null: only the gears are left of it); `until`: when it is over (the device's clock);
  *  `ours`: the page itself has got it, the server's list may not name it */
@@ -11,7 +11,7 @@ const MINUTE = 60_000;
 /** The server's times to choose (services/games/hold.py, sale.py), from when the page got the prize: the real end may be sooner, and then
  *  the server says so. */
 const TIME = { video: 15 * MINUTE, sale: 30 * MINUTE };
-export const until = (show: ReelsPlay): number => (show.video ? Date.now() + TIME.video : show.sale ? Date.now() + TIME.sale : Infinity);
+export const until = (show: ReelsPlay): number => (!asks(show) ? Infinity : Date.now() + (show.sale ? TIME.sale : TIME.video));
 
 const waits: Wait[] = [];
 /** the spins he has answered: an older list of the server does not bring them back */
@@ -24,9 +24,12 @@ export function put(w: Wait): void {
 }
 /** The first of them (asked every frame while the reels rest: nothing is made here). */
 export function first(): Wait | null {
-  while (waits.length && waits[0].until < Date.now()) waits.shift();
-  return waits.length ? waits[0] : null;
+  if (!waits.length) return null;
+  if (waits[0].until < Date.now()) waits[0] = lapsed(waits[0]);
+  return waits[0];
 }
+/** Its time is over: the reels only say so. */
+const lapsed = (w: Wait): Wait => ({ ...w, until: Infinity, show: { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, late: true, lapsed: true } });
 export function drop(id: number): void {
   const at = waits.findIndex((x) => x.id === id);
   if (at >= 0) waits.splice(at, 1);

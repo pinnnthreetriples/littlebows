@@ -22,7 +22,7 @@ export { alwaysNewcomer, setAlwaysNewcomer, setPractice, setPretend } from "./ga
 export { askReels, buyLost, buyReels, buySettled, choiceGivenUp, chooseReels, reelsHold, reelsLost, reelsTold, skipReels } from "./game/reels";
 export { payBegun } from "./game/requests";
 export { billPaid, buyTries, methods, packs, settled, topup, topupMax, topupMin, topupPacks, videoUnit } from "./game/shop";
-export { gameOf, isNewcomer, isOwner, playerName, reelsOpen, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
+export { gameOf, isNewcomer, isOwner, playerName, reelsOpen, reelsPreview, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
 export { streakCoupon, streakGift, streakLanded, takeStreakGift, unseenStreak, type StreakGift } from "./game/streak";
 export { load, onReturn, recount, resync, starsCome, unsettled, untilBack, watchWallet } from "./game/sync";
 export { getWallet, moveOut, onWallet, triesToPay, tryComing, type Account, type Wallet } from "./game/wallet";
