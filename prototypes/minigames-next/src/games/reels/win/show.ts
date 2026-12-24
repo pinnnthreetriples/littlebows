@@ -433,7 +433,7 @@ export class WinShow {
         this.lumps("stones", px([0, X.seven.foot]), py([0, X.seven.foot]), "rl_w_bit", many(F.stones), F.rubies);
         return shine(X.seven.gems, first || share < 1 ? 1 : 3); // not-look: how many stones flash
       case "cards":
-        for (let i = 0, n = many(F.cards); i < n; i++) this.lumps("cards", px(F.tips[1]), py(F.tips[1]), F.packs[(a.beats + a.order + i) % F.packs.length], 1); // not-look: another card each time, one at a time
+        for (let i = 0, n = scaled(many(F.cards)); i < n; i++) this.lumps("cards", px(F.tips[1]), py(F.tips[1]), F.packs[(a.beats + a.order + i) % F.packs.length], 1); // not-look: another card each time, one at a time
         return shine(F.tips, first ? 1 : F.tips.length);
       case "orb": return this.discharge(a, k);
       case "horse":
@@ -467,15 +467,15 @@ export class WinShow {
   /** the light of the hours flies out of the watch */
   private hours(x: number, y: number, n: number): void {
     const Q = F.hour;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const a = (i / m) * TAU, c = Math.cos(a), s = Math.sin(a);
       this.h.sparks.add({ art: V.streak.arts[0], x: x + c * Q.r, y: y + s * Q.r, vx: c * Q.v, vy: s * Q.v, g: 0, drag: Q.drag, size: Q.size, life: Q.life, fade: Q.fade, align: true, tint: Q.tint });
     }
   }
   /** things with a weight thrown up and to both sides: cards, gears, stars, stones, hearts */
   private lumps(what: "cards" | "gears" | "stars" | "stones" | "hearts", x: number, y: number, art: ArtName, n: number, tints: readonly number[] = WHITE): void {
     const Q = V.lump, P = Q[what], love = what === "hearts";
-    for (let i = 0; i < n; i++)
+    for (let i = 0, m = scaled(n); i < m; i++)
       this.h.coins.add({
         art, x, y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: love ? V.bit.g : Q.g, drag: love ? V.bit.drag : Q.drag, size: between(P.size, P.sizeMax), life: Q.life, fade: Q.fade, tint: tints[i % tints.length], // not-look: the lowest go half as high
         rot: love ? 0 : between(0, TAU), vr: love ? 0 : between(-Q.spin, Q.spin), vf: P.flipMax ? between(P.flip, P.flipMax) : 0, sway: love ? V.bit.sway : 0,
@@ -484,7 +484,7 @@ export class WinShow {
   /** small light things thrown up that turn and sway down: confetti */
   private bits(x: number, y: number, art: ArtName, n: number, tints: readonly number[]): void {
     const P = V.bit;
-    for (let i = 0; i < n; i++)
+    for (let i = 0, m = scaled(n); i < m; i++)
       this.h.coins.add({ art, x: x + between(-P.wide, P.wide), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: tints[i % tints.length] });
   }
 

@@ -223,6 +223,8 @@ export class Big extends Container {
     this.jolt = this.spout = Infinity;
     this.brisk = 1;
     this.landed = this.hasty = this.spat = false;
+    // a tap may have cut the second show between its curtain and the tear that brings them back
+    this.coins.back.visible = true;
     this.count.set(0);
     for (const words of this.titles) for (const w of words) w.hide();
     for (const p of [this.sum, this.hat, this.curtain, this.glove, this.horses, this.ribbon, this.light]) p.hide();
@@ -455,6 +457,7 @@ export class Big extends Container {
   /** from the hush, or (after a tap) from the sign itself */
   private third(t: number): void {
     this.go("three", t - bigLook.few);
+    this.coins.back.visible = true;
     if (t) this.gloom = this.outs = 1;
     this.count.go(this.total - 1, K.three.snap, 1 / K.pow);
     haptic("press");

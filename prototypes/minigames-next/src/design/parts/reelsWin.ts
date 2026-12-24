@@ -28,7 +28,7 @@ export const winLook = /* @__PURE__ */ skinned({
     /** how much deeper than the winners' own colour it is */ deep: 0.75,
     heart: { w: 1700, h: 1050, a: [1, 0.86] }, wide: { w: 2900, h: 3000, a: [1, 0.7] },
     /** it begins so far on: the hit-stop holds a lit room */ at: 0.045, inS: 0.033, s: 0.34, openS: 0.24, from: 0.22, breath: 0.12, hz: 5.4, outS: 0.18, sinkS: 0.75, moveS: 0.22,
-    rays: { n: 18, turn: 0.32, a: [1, 0.62], len: [900, 1800], w: [40, 150], sway: 0.16, hz: 1.9, from: 60, tint: 0.12, steps: 5 },
+    rays: { n: 18, turn: 0.32, a: [1, 0.62], len: [900, 1800], w: [40, 150], sway: 0.16, hz: 1.9, from: 60, tint: 0.12, steps: 5, /** half of them on a phone that is given fewer rays than this (core/quality.ts) */ few: 3 },
     wave: { from: 0.4, to: 15, s: 0.6, a: 0.85 },
     /** how much more the lamps burn while it stands */ lamps: 0.42, /** the won stars fly: the eye is to follow them. So much of it is left, so soon */ aside: 0.45, asideS: 0.15,
   },

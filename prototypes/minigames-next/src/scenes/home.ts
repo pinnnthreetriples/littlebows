@@ -683,8 +683,10 @@ class Home implements Scene {
       if (answer) c.addChild(answer.lights);
       (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon, answer };
       pressable(c, open ? () => {
+        // a second tap while the scene loads opens nothing, and must not put out the answer to the first
+        if (this.busy || this.mode !== "home" || navBusy()) return;
         // the tap is answered at once: the game's scene is fetched and built meanwhile
-        if (!this.busy && this.mode === "home" && !navBusy()) answer?.start();
+        answer?.start();
         void open().finally(() => answer?.stop());
       } : (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
       this.homeAnims.push({ el: c, fn: (t) => {

@@ -328,6 +328,8 @@ export class Machine {
     this.mark();
     const late = this.h.scenery();
     if (late) await Promise.race([late, this.acts.wait(F.patience)]);
+    // he has gone again before they came: `quit` has put the prize away for him
+    if (this.dead) return;
     while (!this.stage.landed) await this.acts.wait(F.rest);
     await this.give(show);
   }
