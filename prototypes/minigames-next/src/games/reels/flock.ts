@@ -1,19 +1,20 @@
 // What was won in flight: stars and coins that pour out of the winning symbols into the arch's counter while it counts, then the stars from
-// the counter to the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
+// the counter to the wallet, one thick stream down the left edge. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { reelsLook } from "../../design/parts/reels";
 import { winLook } from "../../design/parts/reelsWin";
-import { clamp01, lerp, smooth } from "../../fx/curves";
+import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import { smooth as small } from "../../ui/pixi/smooth";
 import { burst, middle, spr } from "./parts";
+import { light } from "./win/lights";
 
 const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter;
 interface Point { readonly x: number; readonly y: number }
 type Kind = "none" | "pour" | "home";
-/** `t`: s since it left (below 0: it waits); its way is a bow through `mx`, `my` */
-interface Item { s: Sprite; tail: Sprite; kind: Kind; t: number; n: number; coin: boolean; k: number; x0: number; y0: number; mx: number; my: number; x1: number; y1: number }
+/** `t`: s since it left (below 0: it waits); its way is a bow through `mx`, `my`, on the way home then through `nx`, `ny` */
+interface Item { s: Sprite; tail: Sprite; kind: Kind; t: number; n: number; coin: boolean; k: number; x0: number; y0: number; mx: number; my: number; nx: number; ny: number; x1: number; y1: number }
 
 export class Flock extends Container {
   private readonly items: Item[] = [];
@@ -27,6 +28,12 @@ export class Flock extends Container {
   private spread: number = P.endX;
   private fast = 1;
   private busy = false;
+  /** how long one flies home now, s; how many are on their way there */
+  private homeS: number = H.s;
+  private out = 0;
+  /** the ring that runs out of the wallet as the last one strikes it, s since then */
+  private readonly ring = middle(light("hoop"));
+  private rang = Infinity;
   /** drawn small: whole pixels at its edge */
   private readonly star = small("rl_star", P.star, P.star);
   constructor(private readonly sparks: Emitter) {
@@ -37,10 +44,14 @@ export class Flock extends Container {
       tail.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
       tail.blendMode = "add";
       s.visible = tail.visible = false;
-      this.items.push({ s, tail, kind: "none", t: 0, n: 0, coin: false, k: 1, x0: 0, y0: 0, mx: 0, my: 0, x1: 0, y1: 0 });
+      this.items.push({ s, tail, kind: "none", t: 0, n: 0, coin: false, k: 1, x0: 0, y0: 0, mx: 0, my: 0, nx: 0, ny: 0, x1: 0, y1: 0 });
       this.tails.addChild(tail);
       this.addChild(s);
     }
+    this.ring.blendMode = "add";
+    this.ring.tint = H.ring.tint;
+    this.ring.visible = false;
+    this.tails.addChild(this.ring);
   }
   private take(kind: Kind, t: number, n: number, coin: boolean): Item | null {
     for (const o of this.items) {
@@ -56,23 +67,30 @@ export class Flock extends Container {
     }
     return null;
   }
-  /** `first`: called when the first of them has come; `stars`: how many were won */
-  fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number): void {
+  /** `first`: called when the first of them has come; `stars`: how many were won: the more, the thicker the stream */
+  fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number, quick = false): void {
     this.first?.();
     this.first = first;
-    const [, n, size, lag] = H.by[Math.max(0, H.by.filter((b) => stars >= b[0]).length - 1)];
+    let row: (typeof H.by)[number] = H.by[0];
+    for (const b of H.by) if (stars >= b[0]) row = b;
+    const [, n, size, gap, wide, coins] = row, [quickS, quickGap] = H.quick, lag = quick ? quickGap : gap;
+    this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
-      const o = this.take("home", -H.wait - i * lag, i, false);
+      const o = this.take("home", -i * lag, i, coins > 0 && i % coins === coins - 1);
       if (!o) break;
-      // out of the plate's two ends, never over its digits, then in two arcs that meet in the wallet
-      const down = toY > y, right = i % 2;
-      o.x0 = x + (Math.random() - 0.5) * 2 * H.spread + (down ? (right ? H.aside : -H.aside) : 0);
-      o.y0 = y + (down ? H.low : 0);
+      // the stream sways as it runs, and every one keeps a little aside of the one before
+      const sway = wide * H.sway * Math.sin(i * H.step), aside = wide * H.vary * 2 * (Math.random() - 0.5); // not-look: to both sides
+      this.out++;
+      if (o.coin) o.k *= H.coin / P.coin;
       o.k *= size * lerp(1 - H.differ, 1 + H.differ, Math.random());
+      o.x0 = x + wide * H.spread * (Math.random() - 0.5) * 2; // not-look: as above
+      o.y0 = y + H.low;
       o.x1 = toX;
       o.y1 = toY;
-      o.mx = down ? H.edge[right] + H.vary * (Math.random() - 0.5) : lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
-      o.my = down ? y + lerp(H.under[0], H.under[1], Math.random()) : lerp(y, toY, 0.5) - H.bow / 2;
+      o.mx = H.edge + sway + aside;
+      o.my = y + H.under;
+      o.nx = H.edge - sway + aside;
+      o.ny = toY - H.over;
     }
   }
   /** `n` of them leave the winners; the last one is there in `s` seconds, with the last number of the sum; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so far from its middle, on either side; `quick`: how much sooner */
@@ -88,7 +106,7 @@ export class Flock extends Container {
   /** s until the last of them is in the wallet */
   get left(): number {
     let s = 0;
-    for (const o of this.items) if (o.kind === "home") s = Math.max(s, H.s - o.t);
+    for (const o of this.items) if (o.kind === "home") s = Math.max(s, this.homeS - o.t);
     return s;
   }
   /** the counter is hurried: what has not left stays, what flies comes sooner */
@@ -98,7 +116,7 @@ export class Flock extends Container {
   }
   step(dt: number): void {
     if (!this.busy) return;
-    this.busy = false;
+    this.busy = this.ripple(dt);
     for (let i = 0; i < this.items.length; i++) {
       const o = this.items[i];
       if (o.kind === "none") continue;
@@ -120,13 +138,34 @@ export class Flock extends Container {
     o.mx = lerp(o.x0, o.x1, 0.3) + side * P.side * (0.4 + Math.random()); // not-look: they differ
     o.my = o.y0 + lerp(P.lift[0], P.lift[1], Math.random()) * (o.y0 - o.y1 > P.lift[1] ? 1 : -1);
   }
+  /** the ring of the last one; is it still there? */
+  private ripple(dt: number): boolean {
+    const { ring } = this, R = H.ring;
+    this.rang += dt;
+    const u = this.rang / R.s;
+    ring.visible = u < 1;
+    if (!ring.visible) return false;
+    ring.scale.set(lerp(R.from, R.to, outCubic(u)));
+    ring.alpha = R.a * (1 - u) ** 2;
+    return true;
+  }
   private move(o: Item): void {
-    const pour = o.kind === "pour", Q = pour ? P : H, u = clamp01(o.t / Q.s), { s, tail } = o;
+    const pour = o.kind === "pour", Q = pour ? P : H, u = clamp01(o.t / (pour ? P.s : this.homeS)), { s, tail } = o;
     if (u >= 1) return this.come(o);
-    const e = Math.pow(u, Q.rush), a = (1 - e) * (1 - e), b = 2 * e * (1 - e), c = e * e;
+    const e = Math.pow(u, Q.rush), f = 1 - e;
     s.visible = tail.visible = true;
-    s.position.set(a * o.x0 + b * o.mx + c * o.x1, a * o.y0 + b * o.my + c * o.y1);
-    const vx = (1 - e) * (o.mx - o.x0) + e * (o.x1 - o.mx), vy = (1 - e) * (o.my - o.y0) + e * (o.y1 - o.my), born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born, go = Math.min(1, 2 * e); // not-look: the first moments
+    let vx = 0, vy = 0;
+    if (pour) {
+      s.position.set(f * f * o.x0 + 2 * f * e * o.mx + e * e * o.x1, f * f * o.y0 + 2 * f * e * o.my + e * e * o.y1);
+      vx = f * (o.mx - o.x0) + e * (o.x1 - o.mx);
+      vy = f * (o.my - o.y0) + e * (o.y1 - o.my);
+    } else {
+      const a = f * f * f, b = 3 * f * f * e, c = 3 * f * e * e, d = e * e * e; // not-look: a bow with two bends
+      s.position.set(a * o.x0 + b * o.mx + c * o.nx + d * o.x1, a * o.y0 + b * o.my + c * o.ny + d * o.y1);
+      vx = f * f * (o.mx - o.x0) + 2 * f * e * (o.nx - o.mx) + e * e * (o.x1 - o.nx);
+      vy = f * f * (o.my - o.y0) + 2 * f * e * (o.ny - o.my) + e * e * (o.y1 - o.ny);
+    }
+    const born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born * (pour ? 1 : 1 + H.swell * Math.sin(Math.PI * e)), go = Math.min(1, 2 * e); // not-look: the first moments
     s.scale.set(o.coin ? k * Math.cos(o.t * P.flip + o.n) : k, k);
     s.rotation = o.coin ? 0 : o.n + P.spin * o.t;
     tail.position.copyFrom(s.position);
@@ -139,11 +178,16 @@ export class Flock extends Container {
     o.kind = "none";
     o.s.visible = o.tail.visible = false;
     if (pour) return this.came?.();
-    burst(this.sparks, o.x1, o.y1, H.sparks);
+    const last = --this.out < 1;
+    burst(this.sparks, o.x1, o.y1, last ? H.last : H.sparks);
     this.first?.();
     this.first = null;
-    this.landed?.();
+    if (last) {
+      this.rang = 0;
+      this.ring.position.set(o.x1, o.y1);
+    }
+    this.landed?.(o.n, last);
   }
-  /** a star has come to the wallet */
-  landed: (() => void) | null = null;
+  /** the `n`-th star has come to the wallet; is it the last one? */
+  landed: ((n: number, last: boolean) => void) | null = null;
 }

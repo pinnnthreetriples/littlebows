@@ -5,21 +5,23 @@
 import { Container } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
-import { reelsLook } from "../../../design/parts/reels";
+import { reelsLook, type Sym } from "../../../design/parts/reels";
 import { actLook } from "../../../design/parts/reelsRigs";
 import { winLook } from "../../../design/parts/reelsWin";
-import { clamp01, hump, lerp } from "../../../fx/curves";
-import { type Emitter, fly, scaled } from "../../../fx/particles";
+import { clamp01, hump, lerp, smooth, TAU } from "../../../fx/curves";
+import { type Emitter, scaled } from "../../../fx/particles";
 import type { ReelsLine } from "../../../services/reels";
 import { WinLine } from "../line";
+import { burst } from "../parts";
 import type { Cell, Reel } from "../reel";
 import { Actor } from "./actor";
 import { Forks } from "./forks";
 import { Room } from "./room";
 import { Trace } from "./trace";
 
-const V = winLook, R = reelsLook, B = V.beat, A = V.wave, S = V.streaks, J = V.jump, X = V.trick, W = R.stage.w;
+const V = winLook, R = reelsLook, B = V.beat, A = V.wave, S = V.streaks, J = V.jump, X = V.trick, G = V.grand, F = V.flies, W = R.stage.w;
 export type Prize = "stars" | "video" | "sale";
+const WHITE: readonly number[] = [V.colors.white];
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
 export interface WinHost {
@@ -42,6 +44,8 @@ export class WinShow {
   readonly under = new Container({ label: "winLightUnder" });
   readonly mid = new Container({ label: "winners" });
   readonly over = new Container({ label: "winLightOver" });
+  /** the bolts from ball to ball */
+  private readonly bolts = new Forks(true);
   readonly lines: WinLine[];
   private readonly actors: Actor[];
   private readonly forks = new Forks();
@@ -54,9 +58,14 @@ export class WinShow {
   /** when all of them are struck together; the lines of the win, the colour of each */
   private all = 0;
   private many = 0;
-  private readonly hues: number[] = [];
+  private readonly ids: Sym[] = [];
   private tier: (typeof V.tiers)[number] = V.tiers[0];
   private tricky = false;
+  /** a big win: the line has its moment before the show: when all of them slam, how the light holds its breath, they have */
+  private grand = false;
+  private slam = 0;
+  private held = false;
+  private slammed = false;
   /** the lines are shown one by one: s since then (below 0: they stand together); which one is alone, -1 all; the lines each winner is on, a bit a line */
   private touring = -1;
   private lead = 0;
@@ -73,6 +82,8 @@ export class WinShow {
   private kept: Parameters<WinShow["begin"]> | null = null;
   private going = false;
   private readonly heart = { x: 0, y: 0 };
+  /** how high a place is */
+  private tall = 1;
   /** the waves that run through the neighbours */
   private readonly waves = Array.from({ length: A.most }, () => ({ x: 0, y: 0, k: 0, t: Infinity }));
   private wave = 0;
@@ -88,7 +99,7 @@ export class WinShow {
     this.dark.addChild(...this.actors.map((a) => a.ring.back), ...this.actors.map((a) => a.burst));
     this.under.addChild(...this.lines, this.forks);
     this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.ring.lights), ...this.traces, ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
-    this.over.addChild(this.room.wave, ...this.actors.map((a) => a.over), ...this.lines.map((l) => l.head));
+    this.over.addChild(this.room.wave, ...this.actors.map((a) => a.over), this.bolts, ...this.lines.map((l) => l.head));
     for (const c of [this.ground, this.dark, this.under, this.mid, this.over]) {
       c.eventMode = "none";
       c.visible = false;
@@ -104,30 +115,35 @@ export class WinShow {
     this.tier = V.tiers[0];
     for (const o of V.tiers) if (!paid || stars >= o.from) this.tier = o;
     this.tricky = this.tier.trick && paid && !quick && stars < R.flow.big;
+    this.grand = paid && !quick && stars >= R.flow.big;
+    this.tall = size;
     this.many = some.length;
-    this.hues.length = this.live = 0;
-    const hits = new Map<Cell, number>(), owns = new Map<Cell, number>(), rests = new Map<Cell, number>();
+    this.ids.length = this.live = 0;
+    const hits = new Map<Cell, number>(), cols = new Map<Cell, number>(), owns = new Map<Cell, number>(), rests = new Map<Cell, number>();
     let last = 0;
     some.forEach((l, i) => {
-      const at = i * B.next * pace, beats = B.hits.map((s) => s * pace), ys = this.h.reels.map((r, c) => r.rest(l.path[c])), hue = V.hues[this.h.reels[0].row(l.path[0]).id].light;
-      this.hues.push(hue);
+      const at = i * B.next * pace, beats = B.hits.map((s) => s * pace), ys = this.h.reels.map((r, c) => r.rest(l.path[c])), id = this.h.reels[0].row(l.path[0]).id, hue = V.hues[id].light;
+      this.ids.push(id);
       this.lines[i].lay(R.cols, ys, l.n, beats, at, hue);
       for (let c = 0; c < l.n; c++) {
         const cell = this.h.reels[c].row(l.path[c]);
         if (!hits.has(cell)) hits.set(cell, at + beats[c]);
         rests.set(cell, ys[c]);
+        cols.set(cell, c);
         owns.set(cell, (owns.get(cell) ?? 0) | (1 << i));
       }
       last = Math.max(last, at + beats[l.n - 1]);
     });
     this.all = last + B.all * pace + (this.tricky ? X.outS + X.gapS + X.inS : 0);
+    this.slam = Math.max(G.slam, actLook[this.ids[0]].win.hit + (R.cols.length - 1) * G.lag);
+    this.held = this.slammed = false;
     let x = 0, y = 0;
     for (const [cell, s] of hits) {
       const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!;
       this.owners[order] = owns.get(cell)!;
       x += cell.x / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? cols.get(cell)! * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -160,17 +176,26 @@ export class WinShow {
     this.hasty = this.again = this.struckAll = true;
     for (const l of this.lines) l.stand();
     for (const a of this.actors) if (a.on) a.stand();
-    this.room.open(this.heart.x, this.heart.y, this.hue, this.tier.room, true);
+    this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room, true);
   }
   /** the colour of the win: its first line's */
   get hue(): number {
-    return this.hues[0] ?? V.colors.warm;
+    return this.ids.length ? V.hues[this.ids[0]].light : V.colors.warm;
+  }
+  /** from the count's moment on a big win's line has so many s of its own before its show */
+  get finale(): number {
+    return this.grand ? this.slam + G.after - B.count : B.big;
+  }
+  /** the won stars fly to the wallet: the room steps back */
+  aside(): void {
+    this.room.aside();
   }
   /** how much of the room's light there is, 0..1; how low the lamps are in the breath of the trick, 0..1 */
   get glory(): number {
     return this.on ? this.room.level : 0;
   }
   get hush(): number {
+    if (this.held) return X.lamps * smooth(0, G.hush, this.t - this.all - this.slam + G.hush);
     const t = this.t - this.all + X.gapS + X.inS;
     return this.on && this.tricky && t > -X.outS && t < X.gapS + X.inS ? X.lamps * clamp01(1 + t / X.outS) : 0;
   }
@@ -215,7 +240,7 @@ export class WinShow {
       y += this.actors[i].ring.back.y;
       m++;
     }
-    if (m) this.room.move(x / m, y / m, n < 0 ? this.hue : this.hues[n]);
+    if (m) this.room.move(x / m, y / m, this.ids[Math.max(0, n)]);
   }
   /** how long the sum counts, s */
   get counts(): number {
@@ -280,6 +305,7 @@ export class WinShow {
     for (const c of this.traces) c.stop();
     this.touring = this.alone = -1;
     this.forks.still();
+    this.bolts.still();
     this.room.still();
     this.calm();
   }
@@ -297,33 +323,55 @@ export class WinShow {
     // struck all at once: what a blow does round itself is left to the one of them all
     if (this.hasty) return;
     haptic("tick");
-    fly(h.sparks, V.streak, x, y, S.hit * power);
+    this.shoot(x, y, S.hit * power);
     this.forks.strike(x, y, lerp(0.7, 1, power), V.hues[a.id].light); // not-look: the smallest win's share
     this.ripple(x, y, A.push * power);
     h.lamps(V.lamps.hit * power);
   }
   private blow(): void {
-    const { h, power, tier } = this;
+    const { h, power, tier, grand } = this;
     haptic(power < V.power.heavy ? "spinStart" : "big");
     this.struckAll = true;
     for (let i = 0; i < this.live; i++) {
       const a = this.actors[i];
       if (!a.cell) continue;
-      fly(h.sparks, V.streak, a.x, a.y, tier.sparks);
-      this.coins(a.x, a.y, tier.coins);
+      this.shoot(a.x, a.y, tier.sparks);
+      // a big win keeps its gold for its show
+      if (!grand) this.coins(a.x, a.y, tier.coins);
     }
     for (let i = 0; i < this.many; i++) {
       this.lines[i].dim(false);
       this.lines[i].swell();
     }
-    this.room.open(this.heart.x, this.heart.y, this.hue, tier.room);
+    this.room.open(this.heart.x, this.heart.y, this.ids[0], tier.room);
     this.ripple(this.heart.x, this.heart.y, A.all * power);
     h.lamps(V.lamps.all);
-    h.quake(tier.quake);
+    h.quake(grand ? G.quake[0] : tier.quake);
+  }
+  /** a big win: the light holds its breath, then all that hung over the player has slammed at once */
+  private moment(): void {
+    const at = this.t - this.all;
+    if (!this.held && !this.slammed && at >= this.slam - G.hush) {
+      this.held = true;
+      for (let i = 0; i < this.many; i++) this.lines[i].dim(true);
+    }
+    if (this.slammed || at < this.slam) return;
+    this.held = false;
+    this.slammed = true;
+    haptic("big");
+    for (let i = 0; i < this.many; i++) {
+      this.lines[i].dim(false);
+      this.lines[i].swell();
+    }
+    for (let i = 0; i < this.live; i++) this.shoot(this.actors[i].x, this.actors[i].y, G.sparks);
+    this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room);
+    this.ripple(this.heart.x, this.heart.y, A.all);
+    this.h.lamps(G.lamps);
+    this.h.quake(G.quake[1]);
   }
   /** the trick: it is not there any more */
   private gone(a: Actor): void {
-    fly(this.h.sparks, V.streak, a.x, a.y, X.sparks);
+    this.shoot(a.x, a.y, X.sparks);
     this.glint(a.x, a.y);
     if (a.order === 0) haptic("tick");
   }
@@ -343,49 +391,88 @@ export class WinShow {
       this.h.sparks.add({ art: S.arts[0], x: x + d * side, y, vx: d * Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: between(S.sizeMin, S.sizeMax), life: between(S.lifeMin, S.lifeMax), fade: S.fade, align: true });
     }
   }
+  /** lights that fly up and down from the edge of a winner's frame: what stands in it stays clear */
+  private shoot(x: number, y: number, n: number): void {
+    const Q = V.streak, w = ((R.edges[1] - R.edges[0]) / 2) * S.edge, high = (this.tall / 2) * S.edge;
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const d = i % 2 ? 1 : -1, a = between(-S.fan, S.fan), dx = Math.sin(a), dy = d * Math.cos(a), r = Math.min(w / Math.max(Math.abs(dx), 1e-3), high / Math.abs(dy)), v = between(Q.vMin, Q.vMax); // not-look: never through nothing
+      this.h.sparks.add({ art: Q.arts[0], x: x + dx * r, y: y + dy * r, vx: dx * v, vy: dy * v, g: Q.g, drag: Q.drag, size: between(Q.sizeMin, Q.sizeMax), life: between(Q.lifeMin, Q.lifeMax), fade: Q.fade, align: true });
+    }
+  }
   /** it has turned over into what was won */
   private born(a: Actor): void {
     haptic("tick");
-    fly(this.h.sparks, V.streak, a.x, a.y, V.prize.streaks);
+    this.shoot(a.x, a.y, V.prize.streaks);
     this.glint(a.x, a.y);
   }
   private glint(x: number, y: number): void {
     const Q = V.glint;
     this.h.sparks.add({ art: "fx_glint", x, y, vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow, life: Q.life, fade: Q.fade, vr: Q.turn });
   }
-  /** the blow of a symbol's own act */
+  /** the blow of a symbol's own act: what it is known for flies out of it */
   private beat(a: Actor): void {
     // shown once more it only lives: the stars on their way to the wallet are the news
     if (this.again) return;
-    const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === 1, F = V.flies, at = (p: readonly [number, number], n = 0): void => {
-      const x = a.x + p[0] * k, y = a.y + p[1] * k;
-      if (n) fly(h.sparks, V.streak, x, y, n);
-      else this.glint(x, y);
-    }; // frame-ok: once a beat
-    const some = (of: readonly (readonly [number, number])[]): void => at(of[Math.floor(Math.random() * of.length)]);
+    const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === 1 ? 0 : 1, share = this.live > V.frame.few ? V.jump.crowd : lerp(V.jump.crowd, 1, this.power); // not-look: the place of the act's own blow in each list
+    const many = (of: readonly [number, number]): number => Math.max(1, Math.round(of[first] * share)), px = (p: readonly [number, number]): number => a.x + p[0] * k, py = (p: readonly [number, number]): number => a.y + p[1] * k; // frame-ok: once a beat
+    const shine = (of: readonly (readonly [number, number])[], n: number): void => { // frame-ok: as above
+      for (let i = 0, at = Math.floor(Math.random() * of.length); i < n; i++) this.glint(px(of[(at + i) % of.length]), py(of[(at + i) % of.length]));
+    };
     switch (a.id) {
-      case "hat":
-        this.coins(a.x + X.hat.mouth[0] * k, a.y + X.hat.mouth[1] * k, first ? F.coins : 1);
-        if (first) at(X.hat.mouth, S.beat);
-        return;
+      case "hat": return this.spout(px(X.hat.mouth), py(X.hat.mouth), many(F.coins));
       case "seven":
-        at([0, X.seven.foot], first ? S.hit : S.beat);
-        for (let i = 0; i < 3; i++) some(X.seven.gems);
-        return;
-      case "cards": return some(F.tips);
-      case "orb":
-        at(X.orb.mid);
-        if (first) for (let i = 0; i < 3; i++) this.forks.strike(a.x + X.orb.mid[0] * k, a.y + X.orb.mid[1] * k, F.fork, V.hues.orb.light);
-        return;
-      case "horse": return at(X.horse.hoof, first ? S.hit : 2);
-      case "watch": return some(X.watch.gems);
-      case "heart": return this.bits(a.x, a.y, "rl_w_love", first ? F.hearts : 2, F.pinks);
+        this.lumps("stones", px([0, X.seven.foot]), py([0, X.seven.foot]), "rl_w_bit", many(F.stones), F.rubies);
+        return shine(X.seven.gems, first || share < 1 ? 1 : 3); // not-look: how many stones flash
+      case "cards":
+        for (let i = 0, n = many(F.cards); i < n; i++) this.lumps("cards", px(F.tips[1]), py(F.tips[1]), F.packs[(a.beats + a.order + i) % F.packs.length], 1);
+        return shine(F.tips, first ? 1 : F.tips.length);
+      case "orb": return this.discharge(a, k);
+      case "horse":
+        this.lumps("stars", px(X.horse.hoof), py(X.horse.hoof), "rl_star", many(F.stars));
+        return burst(h.sparks, px(X.horse.hoof), py(X.horse.hoof), F.dust);
+      case "watch":
+        this.hours(a.x + X.watch.hub[0] * k, a.y + X.watch.hub[1] * k, F.hours[first]);
+        this.lumps("gears", a.x, a.y, "rl_gear_g", many(F.gears), F.brass);
+        return shine(X.watch.gems, 1);
+      case "heart": return this.lumps("hearts", a.x, a.y, "rl_w_love", many(F.hearts), F.pinks);
       case "jester":
-        some(X.jester.bells);
-        if (first) this.bits(a.x, a.y, "rl_w_bit", F.bits, F.colours);
+        shine(X.jester.bells, 1);
+        this.bits(a.x, a.y, "rl_w_bit", many(F.bits), F.colours);
     }
   }
-  /** small light things thrown up that turn and sway down: hearts, confetti */
+  /** the hat pours: coins shoot up out of its mouth one after another and fall down round it */
+  private spout(x: number, y: number, n: number): void {
+    const C = V.coin, P = F.pour;
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const a = between(-P.spread, P.spread), v = Math.min(between(P.v, P.vMax), Math.sqrt(2 * C.g * Math.max(C.sizeMax, y - C.ceil))); // not-look: how high it gets
+      this.h.coins.add({ art: "fx_coin", x, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, g: C.g, drag: C.drag, size: between(P.size, P.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0, delay: i * P.lag });
+    }
+  }
+  /** the ball strikes: at the next ball of its line over the field, and all round itself */
+  private discharge(a: Actor, k: number): void {
+    const O = V.line.fork.bolt, [mx, my] = actLook.orb.mid, x = a.x + mx * k, y = a.y + my * k, to = this.actors[(a.order + (a.beats % 2 ? 1 : this.live - 1)) % Math.max(1, this.live)]; // not-look: now the one after it, now the one before
+    this.glint(x, y);
+    this.forks.strike(x, y, O.own, V.hues.orb.light);
+    if (to !== a && to.cell) this.bolts.leap(x, y, to.x + mx * k, to.y + my * k, O.tint);
+  }
+  /** the light of the hours flies out of the watch */
+  private hours(x: number, y: number, n: number): void {
+    const Q = F.hour;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a);
+      this.h.sparks.add({ art: V.streak.arts[0], x: x + c * Q.r, y: y + s * Q.r, vx: c * Q.v, vy: s * Q.v, g: 0, drag: Q.drag, size: Q.size, life: Q.life, fade: Q.fade, align: true, tint: Q.tint });
+    }
+  }
+  /** things with a weight thrown up and to both sides: cards, gears, stars, stones, hearts */
+  private lumps(what: "cards" | "gears" | "stars" | "stones" | "hearts", x: number, y: number, art: ArtName, n: number, tints: readonly number[] = WHITE): void {
+    const Q = V.lump, P = Q[what], love = what === "hearts";
+    for (let i = 0; i < n; i++)
+      this.h.coins.add({
+        art, x, y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: love ? V.bit.g : Q.g, drag: love ? V.bit.drag : Q.drag, size: between(P.size, P.sizeMax), life: Q.life, fade: Q.fade, tint: tints[i % tints.length], // not-look: the lowest go half as high
+        rot: love ? 0 : between(0, TAU), vr: love ? 0 : between(-Q.spin, Q.spin), vf: P.flipMax ? between(P.flip, P.flipMax) : 0, sway: love ? V.bit.sway : 0,
+      });
+  }
+  /** small light things thrown up that turn and sway down: confetti */
   private bits(x: number, y: number, art: ArtName, n: number, tints: readonly number[]): void {
     const P = V.bit;
     for (let i = 0; i < n; i++)
@@ -437,10 +524,12 @@ export class WinShow {
       const n = Math.floor((this.touring - this.lead) / V.tour.each);
       this.single(n < this.many ? n : -1);
     }
+    if (this.going && this.grand && this.struckAll && !this.hasty) this.moment();
     for (let i = 0; i < this.lines.length; i++) this.lines[i].step(dt);
     for (let i = 0; i < this.actors.length; i++) this.actors[i].step(dt);
     for (let i = 0; i < this.traces.length; i++) this.traces[i].step(dt);
     this.forks.step(dt);
+    this.bolts.step(dt);
     this.room.step(dt);
     for (let j = 0; j < A.most; j++) {
       const w = this.waves[j];
