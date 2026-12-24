@@ -1,351 +1,212 @@
-// The number of a big win: painted digits side by side and a star after them, on a gold plate that springs up out of the hat; the last show opens a grand frame in its place.
-// A place whose digit has changed hops, a whole hundred is a punch, a held breath trembles; the whole sum strikes. At the end it goes into the hat
-// and is spat up into the counter.
-import { Container, type Sprite, Texture } from "pixi.js";
-import { tex } from "../../../core/assets";
-import type { ArtName } from "../../../design/art";
+// The number of a big win: free gold digits before the whole scene, on no plate. It falls in digit by digit; before each next show it draws itself together, trembles and glows, and the show's blow
+// makes it of another stuff: gold on violet, gold in violet fire, white gold on ruby. Every hundred is a punch, a beat of the show makes it leap. While the hat takes all the rest it springs clear
+// of it, and at the end its digits go up into the counter one after another.
+import { Container } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { bell, clamp01, flash, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
-import { long, Places } from "../digits";
-import { middle, part, spr, whiteLight } from "../parts";
-import { Sheen } from "./title";
+import { digitsLook } from "../../../design/parts/reelsDigits";
+import { bell, clamp01, lerp, mixTint, outBack, outCubic } from "../../../fx/curves";
+import { type Metal, Numerals } from "../numerals";
+import { middle, whiteLight } from "../parts";
 
-const D = bigLook.digit, P = bigLook.plate, L = P.lamps, F = bigLook.frame, Z = F.rubies, S = bigLook.swallow, Y = bigLook.fly, TEN = 10, WHITE = 0xffffff; // not-look: no tint
+const P = bigLook.sum, C = P.charge, B = P.blow, A = P.aura, WHITE = 0xffffff; // not-look: no tint
 
 export class Sum {
-  /** the plate; the lights over it */
+  /** the night behind it; the lights over it */
   readonly body = new Container({ label: "bigSum" });
   readonly shine = new Container({ label: "bigSumShine" });
-  private readonly plate = spr("rl_bw_plate");
-  /** the grand frame, the white of its birth, the light that runs over it, its rubies */
-  private readonly frame = spr("rl_bw_case");
-  private readonly hotFrame = spr("rl_bw_case");
-  private readonly sheen = new Sheen(part("rl_bw_case"), F.sheen.w, undefined, F.sheen.rows);
-  private readonly rubies: Sprite[] = [];
-  private readonly glints: Sprite[] = [];
-  private readonly round = new Container({ label: "bigLamps" });
-  /** the lamps' own bodies: they lie on the violet glass and hide it, so that a light is warm, not lilac */
-  private readonly glass = new Container({ label: "bigLampGlass" });
-  /** the digits and their light: they stand on the plate, but do not go with it; where they stand while the show lasts */
-  readonly row = new Container({ label: "bigRow" });
-  readonly glow = new Container({ label: "bigRowShine" });
+  /** where the digits stand while the show lasts */
   readonly seat = new Container({ label: "bigRowSeat" });
-  private readonly pics: Texture[] = Array.from({ length: TEN }, (_, i) => part(`rl_bw_d${i}` as ArtName));
-  private readonly digits: Sprite[] = [];
-  private readonly hot: Sprite[] = [];
-  /** what each place shows (from the right), s since it changed */
-  private readonly shown: number[] = [];
-  private readonly since: number[] = [];
-  private readonly places = new Places(D.k * D.narrow, D.gap);
-  private readonly star = spr("rl_bw_star", 0, 0, D.star);
-  private readonly halos: Sprite[] = [];
-  private readonly lamps: Sprite[] = [];
+  readonly numbers = new Numerals(["d", "e"], "rl_bw_star");
+  readonly row = this.numbers.row;
+  readonly glow = this.numbers.glow;
+  private readonly night = middle(whiteLight());
+  private readonly aura = middle(whiteLight());
   private value = -1;
   /** each whole one of this is a punch */
   unit = 100;
-  /** how far each show is drawn out in its field */
+  /** how far each show is drawn out in its field; how much higher its number stands in a low field, the show's units */
   readonly stretch: number[] = P.y.map(() => 1);
-  /** how much higher the plate of each show stands in a low field, the show's units */
   readonly up: number[] = P.y.map(() => 0);
-  /** which show it stands in; where the plate is, how big */
+  /** which show it stands in; where it is, how big, and what it is made of */
   private tier = 0;
   private y = 0;
   private k = 1;
-  /** how small the row is and how wide: they come to their new values softly */
-  private fit = 1;
-  private wide = 0;
-  private long = 0;
-  /** how big the row is on its plate, how far under its middle it stands */
-  private size = 1;
-  private dy = 0;
-  /** s since: the plate sprang up, a blow pressed it, a hundred came, the whole sum stood, the frame opened, the crown landed, its digits struck */
+  private made = -1;
+  /** s since: it came, a blow pressed it, a hundred came, the whole sum began to lock, a beat, the show's blow made it new, a light ran over it; it gathers itself, for how long */
   private t = -1;
-  private hit = -1;
-  private hundred = -1;
+  private hit = Infinity;
+  private hundred = Infinity;
   private stands = -1;
-  private grand = -1;
-  private lit = -1;
-  private flip = -1;
-  private turned = -1;
-  private beaten = -1;
-  /** where the light is that runs round the frame's stones, 0..1 of a round from the top; below 0: none */
+  private beaten = Infinity;
+  private struck = Infinity;
+  private gleam = 0;
+  private charged = -1;
+  private charging = 0;
+  /** where the light is that runs round the theatre, 0..1 of a round from the top; below 0: none */
   runs = -1;
-  private count = 0;
-  /** how much of the lamps' round the words of a title have lit; how hard it holds its breath; how much of the light is out */
-  private share = 0;
+  /** how hard it holds its breath; how much of the light is out */
   shiver = 0;
   hush = 0;
-  private flies = false;
-  private clock = 0;
   constructor() {
-    this.plate.anchor.set(P.ax, P.ay);
-    this.body.addChild(this.plate, this.glass, this.frame);
+    this.night.tint = P.night.tint;
+    this.aura.blendMode = "add";
+    this.body.addChild(this.night);
+    this.shine.addChild(this.aura);
     this.seat.addChild(this.row);
-    this.row.addChild(this.star);
-    for (let i = 0; i < D.most; i++) {
-      const s = middle(Texture.EMPTY), h = middle(Texture.EMPTY);
-      h.blendMode = "add";
-      h.tint = D.hot;
-      this.digits.push(s);
-      this.hot.push(h);
-      this.shown.push(-1);
-      this.since.push(1);
-      this.row.addChild(s);
-      this.glow.addChild(h);
-    }
-    for (const [x, y] of L.at) {
-      const h = middle(whiteLight(), x, y, L.halo), s = middle(whiteLight(), x, y, L.k);
-      h.blendMode = "add";
-      h.tint = L.haloTint;
-      this.halos.push(h);
-      this.lamps.push(s);
-      this.round.addChild(h);
-      this.glass.addChild(s);
-    }
-    for (const [x, y] of Z.at) {
-      const s = middle(whiteLight(), x, y);
-      s.tint = Z.tint;
-      s.blendMode = "add";
-      this.rubies.push(s);
-      const g = middle(tex("fx_glint"));
-      g.blendMode = "add";
-      this.glints.push(g);
-    }
-    this.hotFrame.blendMode = "add";
-    this.hotFrame.tint = F.hotTint;
-    this.frame.tint = F.tint;
-    this.shine.addChild(this.round, this.hotFrame, this.sheen, ...this.rubies, ...this.glints);
     this.hide();
   }
   hide(): void {
-    this.body.visible = this.shine.visible = this.row.visible = this.glow.visible = this.flies = false;
+    this.body.visible = this.shine.visible = this.row.visible = this.glow.visible = false;
     this.seat.addChild(this.row);
-    this.t = this.hit = this.hundred = this.stands = this.grand = this.lit = this.flip = this.turned = this.beaten = this.runs = this.value = -1;
-    this.share = this.shiver = this.hush = this.long = this.tier = 0;
-    this.shown.fill(-1);
-    this.places.clear();
-    this.dress();
+    this.t = this.stands = this.charged = this.runs = this.value = this.made = -1;
+    this.hit = this.hundred = this.beaten = this.struck = Infinity;
+    this.shiver = this.hush = this.tier = this.gleam = 0;
+    this.row.tint = WHITE;
+    this.row.alpha = 1;
+    this.numbers.clear();
+    this.become(0);
   }
-  /** it springs up in the show `tier` */
+  /** it falls in, in the show `tier` */
   open(tier: number): void {
-    this.t = this.clock = 0;
+    this.t = 0;
     this.move(tier, true);
+    this.become(tier);
     this.body.visible = this.shine.visible = this.row.visible = this.glow.visible = true;
   }
   /** the next show: it goes over there, or is there at once */
   move(tier: number, at: boolean): void {
     this.tier = tier;
     if (!at) return;
-    this.y = P.y[tier] * this.stretch[tier] - this.up[tier];
-    this.k = P.step[tier];
-    this.dy = D.dy[this.room];
+    this.y = this.seatY;
+    this.k = this.size;
+  }
+  private get seatY(): number {
+    return P.y[this.tier] * this.stretch[this.tier] - this.up[this.tier];
+  }
+  /** as big as the show lets it be, no wider than its room */
+  private get size(): number {
+    return Math.min(P.size[this.tier], P.room[this.tier] / Math.max(1, this.numbers.wide));
   }
   get on(): boolean {
     return this.t >= 0;
   }
-  /** the plate opens into the grand frame */
-  bloom(): void {
-    this.grand = 0;
-    this.dress();
+  /** how far from its middle its ends are, the show's units */
+  get half(): number {
+    return (this.numbers.wide * this.k) / 2;
   }
-  /** the crown has landed: the stones light up one after another */
-  crowned(): void {
-    this.lit = 0;
+  private become(tier: number): void {
+    if (this.made === tier) return;
+    this.made = tier;
+    this.numbers.dress(P.metal[tier] as Metal, P.body[tier]);
+    this.aura.tint = A.tint[tier];
   }
-  /** the words of a title light its lamps, each its share of them */
-  fill(share: number): void {
-    this.share = share;
+  /** the next show is near: for `s` s it draws itself together, trembles and glows */
+  charge(s: number): void {
+    this.charged = 0;
+    this.charging = s;
   }
-  private dress(): void {
-    const big = this.grand >= 0;
-    this.plate.visible = this.round.visible = this.glass.visible = !big;
-    this.frame.visible = big;
-    this.hotFrame.visible = this.sheen.visible = false;
-    for (const r of this.rubies) r.visible = big;
-    for (const g of this.glints) g.visible = false;
+  /** the blow of the show: it is of another stuff, springs out and swings back */
+  strike(tier: number): void {
+    this.become(tier);
+    this.charged = -1;
+    this.struck = 0;
+    this.shiver = 0;
+    this.numbers.press(B.give, 1);
+    this.numbers.spin();
+    this.numbers.sweep();
   }
   /** a title has struck over it */
   press(): void {
     this.hit = 0;
+    this.numbers.press(P.press);
   }
-  /** the whole of it is here: its digits strike */
-  land(): void {
-    this.stands = 0;
-    this.hundred = -1;
+  /** the whole of it is here: its places turn over for the last time, one after another; in how many s the last of them has locked */
+  land(v: number): number {
+    this.value = v;
+    this.stands = this.gleam = 0;
     this.shiver = 0;
-    this.flip = 0;
-    // a new place: the row is in its room at once, the blow may hold the picture still just now
-    this.long = 0;
+    return this.numbers.land(v);
   }
   /** a beat of the show: the number leaps out and comes back */
   beat(): void {
     this.beaten = 0;
+    this.numbers.wave();
   }
-  /** how much of that beat is left */
-  private get leap(): number {
-    const { inS, s } = D.beat, t = this.beaten;
-    return t < 0 ? 0 : t < inS ? t / inS : 1 - outCubic((t - inS) / s);
-  }
-  /** its digits turn over one after another */
+  /** its digits turn over one after another, a light runs over it */
   turn(): void {
-    this.turned = 0;
+    this.beaten = 0;
+    this.numbers.tumble();
+    this.numbers.spin();
+    this.numbers.sweep();
   }
-  /** it strikes once more, the light runs round it */
+  /** the summit: it strikes once more */
   lap(): void {
-    this.stands = 0;
+    this.struck = 0;
+    this.numbers.press(B.give, 1);
+    this.numbers.spin();
+    this.numbers.sweep();
   }
-  /** Shows `v`; says whether a whole unit has come. */
+  /** Shows `v`; says whether a whole unit or a new place has come. */
   write(v: number): boolean {
     if (v === this.value) return false;
-    const was = this.value, n = Math.min(D.most, long(v));
+    const was = Math.max(0, this.value), fresh = Math.floor(v / this.unit) > Math.floor(was / this.unit);
     this.value = v;
-    this.count = n;
-    let x = v;
-    for (let i = 0; i < D.most; i++) {
-      const s = this.digits[i], h = this.hot[i], g = i < n ? x % TEN : -1;
-      x = Math.floor(x / TEN);
-      s.visible = h.visible = i < n;
-      if (g !== this.shown[i]) {
-        this.shown[i] = g;
-        this.since[i] = 0;
-        if (g >= 0) s.texture = h.texture = this.pics[g];
-      }
+    const grew = this.numbers.write(v);
+    if (fresh) {
+      this.hundred = 0;
+      this.numbers.press(P.punch.give, P.punch.hot);
     }
-    const fresh = Math.floor(v / this.unit) > Math.floor(Math.max(0, was) / this.unit);
-    if (fresh) this.hundred = 0;
-    return fresh;
+    return fresh || (grew && v >= 10); // not-look: its first place comes with it
   }
-  /** where the digits are to be spat from: they lie in the layer `to` now, over the arch */
+  /** its digits lie in the layer `to` now, over the arch: they are about to go up */
   leave(to: Container): void {
     to.addChild(this.row);
-    this.row.visible = this.flies = true;
-    this.row.alpha = 1;
-    this.row.rotation = 0;
+    this.body.visible = false;
     this.row.tint = WHITE;
-    this.body.visible = this.shine.visible = this.glow.visible = false;
   }
-  /** the share `u` of its way up from `y0` to `x`, `y` */
-  fly(u: number, y0: number, x: number, y: number): void {
-    const { row } = this, up = outCubic(u);
-    row.position.set(x * u, lerp(y0, y, up));
-    row.scale.set(this.size * (u < 0.35 ? lerp(Y.from, Y.way, outCubic(u / 0.35)) : lerp(Y.way, Y.end, Math.pow((u - 0.35) / 0.65, Y.pow)))); // not-look: it is whole after a third of its way
-  }
-  /** how high a place jumps `t` s after its digit changed: the last ones run too fast to be seen jumping */
-  private hop(i: number): number {
-    return i ? -D.hop * Math.min(i, 2) * bell(this.since[i] / D.hopS) : 0;
-  }
-  /** `heat`: how near the next step, 0..1; `thump`: what is left of a beat; `out`, `last`: how far the plate and the digits have gone into the hat's `mouth` */
-  step(dt: number, heat: number, thump: number, out: number, last: number, mouth: number): void {
+  /** `heat`: how near the next step, 0..1; `thump`: what is left of a beat; `out`: how far the hat has taken all the rest, 0..1; `fly`: how far the digits are on their way to `x`, `y`, under 0: not yet */
+  step(dt: number, heat: number, thump: number, out: number, fly: number, x: number, y: number): void {
     if (this.t < 0) return;
-    const { tier } = this, soft = 1 - Math.exp(-dt * P.rate);
+    const { numbers, row, glow, night, aura } = this, soft = 1 - Math.exp(-dt * P.rate);
     this.t += dt;
-    this.clock += dt * lerp(L.hz[tier], L.hz[L.hz.length - 1], heat);
-    if (this.hit >= 0) this.hit += dt;
-    if (this.hundred >= 0) this.hundred += dt;
+    this.hit += dt;
+    this.hundred += dt;
+    this.beaten += dt;
+    this.struck += dt;
     if (this.stands >= 0) this.stands += dt;
-    if (this.lit >= 0) this.lit += dt;
-    if (this.flip >= 0) this.flip += dt;
-    if (this.turned >= 0) this.turned += dt;
-    if (this.beaten >= 0) this.beaten += dt;
-    const come = outBack(this.t / P.s, P.over), dip = this.hit < 0 ? 0 : P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp);
-    this.y = lerp(this.y, P.y[tier] * this.stretch[tier] - this.up[tier], soft);
-    this.k = lerp(this.k, P.step[tier], soft);
-    const punch = this.hundred < 0 ? 0 : clamp01(1 - this.hundred / D.punchS), land = this.stands < 0 ? 0 : clamp01(1 - this.stands / D.lastS);
-    const { body, shine } = this, k = P.k * this.k * lerp(P.from, 1, come) * (1 + P.thump * thump + P.slam * land * land), y = this.y + dip + P.rise * (1 - outCubic(this.t / P.s));
-    shine.alpha = (1 - out) * (1 - this.hush);
-    body.tint = mixTint(WHITE, P.dark, this.hush);
-    body.position.set(0, lerp(y, mouth, out));
-    body.scale.set(k * Math.pow(1 - out, S.thin), k * Math.pow(1 - out, S.tall));
-    body.rotation = shine.rotation = S.turn * out;
-    shine.position.copyFrom(body.position);
-    shine.scale.copyFrom(body.scale);
-    this.numbers(dt, punch, land);
-    if (!this.flies) this.stand(k, y, last, mouth);
-    if (this.grand >= 0) this.show(dt, thump, land);
-    else this.blaze(heat, Math.max(land, punch));
-  }
-  /** the digits on the plate: they tremble as they hold their breath, and go into the hat by themselves, after all the rest */
-  private stand(k: number, y: number, last: number, mouth: number): void {
-    const { row, glow, size, clock, shiver: q } = this, a = D.shiver * q, w = D.shiverHz * (this.t + clock / TEN);
-    row.position.set(a * Math.sin(w * 1.13), lerp(y + this.dy * k, mouth, last) + a * Math.sin(w)); // not-look: not on one line
-    const big = size * k * (1 + (this.turned < 0 ? 0 : D.turn.pop * (1 - outCubic(this.turned / D.turn.popS)))) * (1 + D.beat.k * this.leap);
-    row.scale.set(big * Math.pow(1 - last, S.thin), big * Math.pow(1 - last, S.tall));
-    row.rotation = S.turn * last;
-    row.tint = mixTint(WHITE, D.dark, this.hush);
+    if (this.charged >= 0) this.charged += dt;
+    if (this.stands > 0 && (this.gleam += dt) > P.gleam) {
+      this.gleam = 0;
+      numbers.sweep();
+    }
+    this.y = lerp(this.y, this.seatY, soft);
+    this.k = lerp(this.k, this.size, soft);
+    const q = this.charged < 0 ? 0 : clamp01(this.charged / this.charging), tight = Math.max(q * q, this.shiver * C.held), E = P.beat, s = this.beaten, leap = s < E.inS ? s / E.inS : 1 - outCubic((s - E.inS) / E.s);
+    const blow = B.k * Math.exp(-this.struck * B.damp) * Math.cos(this.struck * B.w), punch = P.punch.k * clamp01(1 - this.hundred / P.punch.s) ** 2, dip = P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp);
+    const k = Math.min(P.inner / Math.max(1, numbers.wide), this.k * (1 - C.k * tight) * (1 + (this.struck < B.s ? blow : 0) + punch + E.k * leap + P.thump * thump + P.near * heat + P.breath * Math.sin(this.t * P.breathHz)) * (1 + P.out.k * out)), a = C.shake * tight, w = C.hz * this.t;
+    // the light that runs round the theatre passes under it, from its right end to its left
+    if (this.runs >= 0) numbers.light(Math.floor(clamp01((P.round[1] - this.runs) / (P.round[1] - P.round[0])) * numbers.many), 1);
+    numbers.heat = Math.min(1, C.hot * tight + P.heat * heat + A.beat * leap + (fly >= 0 ? P.out.hot * bell(fly) : 0));
+    const cx = a * Math.sin(w * 1.13), cy = lerp(this.y, P.out.y, outBack(out, P.out.over)) + (this.hit < P.dipS ? dip : 0) + a * Math.sin(w); // not-look: not on one line
+    row.position.set(cx, cy);
+    row.scale.set(k);
+    row.rotation = P.sway * Math.sin(this.t * P.swayHz);
+    numbers.step(dt, this.tall, fly, (x - cx) / k, (y - cy) / k);
+    row.tint = mixTint(WHITE, P.dark, this.hush);
     glow.position.copyFrom(row.position);
     glow.scale.copyFrom(row.scale);
     glow.rotation = row.rotation;
-    glow.alpha = (1 - last) * (1 - this.hush);
+    const wide = numbers.wide * k, high = digitsLook.box[1] * k, on = clamp01(this.t / P.inS) * (1 - out);
+    night.position.copyFrom(row.position);
+    night.setSize(wide * P.night.w, high * P.night.h);
+    night.alpha = P.night.a[this.made] * on;
+    aura.position.copyFrom(row.position);
+    const lit = Math.min(1, A.a + A.kick * Math.max(tight, leap, clamp01(1 - this.struck / A.s)) + A.breath * Math.sin(this.t * A.hz));
+    aura.setSize(wide * A.w, high * A.h * (1 + lit / 4)); // not-look: a brighter one is a quarter higher
+    aura.alpha = lit * on * (1 - this.hush);
   }
-  /** whose room the number has now: the wide one is there once the grand frame has opened */
-  private get room(): number {
-    return this.grand < F.s / 2 ? Math.min(this.tier, 1) : this.tier;
-  }
-  private numbers(dt: number, punch: number, last: number): void {
-    const at = this.room, soft = this.long ? 1 - Math.exp(-dt * D.fit) : 1, all = D.size[at];
-    this.wide = this.places.step(this.shown, this.long ? 1 - Math.exp(-dt * D.snug) : 1) + D.starW;
-    // a new place makes the row longer: it moves over, it does not jump
-    this.long = lerp(this.long, this.wide, soft);
-    this.fit = lerp(this.fit, Math.min(all, D.room[at] / this.wide), soft);
-    this.size = Math.min(D.room[at] / this.long, this.fit * (1 + Math.max(D.punch * punch * punch, D.last * last * last * last) + D.breath * Math.sin(this.t * D.breathHz)));
-    const end = this.long / 2 - D.starW;
-    this.dy = lerp(this.dy, D.dy[at], soft);
-    // a long number is drawn higher: the plate is filled, however many places it has
-    const run = this.stands < 0 ? -1 : this.stands % D.sheen.every, high = Math.max(1, Math.min(D.tall, D.high[at] / (this.fit * D.k * this.pics[0].height)));
-    for (let i = 0; i < D.most; i++) {
-      const s = this.digits[i], h = this.hot[i];
-      this.since[i] += dt;
-      if (!s.visible) continue;
-      s.x = h.x = end - this.places.x[i];
-      s.y = h.y = this.hop(i);
-      const late = (this.count - 1 - i) * D.lockLag, own = this.stands < 0 ? -1 : (this.stands - late) / D.lockS, lock = own < 0 || own >= 1 ? 0 : 1 - own, over = this.flip < 0 ? 1 : lerp(D.flip.from, 1, outBack((this.flip - i * D.flip.lag) / D.flip.s, 2)); // not-look: it goes a little too far back
-      // both its sides read the same: a «1» is never seen from behind
-      const round = this.turned < 0 ? 1 : Math.abs(Math.cos(TAU * smooth(0, 1, (this.turned - (this.count - 1 - i) * D.turn.lag) / D.turn.s)));
-      s.scale.set(D.k * D.narrow * (1 + D.lock * lock * lock) * round, D.k * high * (1 + D.lock * lock * lock) * over);
-      h.scale.copyFrom(s.scale);
-      const sheen = run < 0 ? 0 : D.sheen.a * bell((run - (D.most - i) * D.sheen.lag) / D.sheen.s);
-      h.alpha = Math.min(1, D.lit * punch * punch + D.white * lock * lock + sheen);
-      h.visible = h.alpha > bigLook.few;
-    }
-    this.star.x = end + D.starW / 2; // the gap of the last digit stands before it
-    this.star.scale.set(D.star * (1 + D.punch * last) * lerp(1, high, D.starHigh)); // a hundred punches the digits alone
-    this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch + (this.stands < 0 ? 0 : TAU * outCubic(this.stands / D.spinS)) + (this.beaten < 0 ? 0 : Math.PI * outCubic(this.beaten / D.beat.star)); // (its five rays: half a turn and a whole one end alike but for a tenth)
-  }
-  /** the grand frame springs open; a light runs over it, its rubies glow with the beats */
-  private show(dt: number, thump: number, last: number): void {
-    this.grand += dt;
-    const { grand, frame, hotFrame, sheen } = this, k = lerp(F.from, 1, outBack(grand / F.s, F.over)), hot = clamp01(1 - grand / F.hotS), run = ((grand % F.sheen.every) - (F.sheen.every - F.sheen.s)) / F.sheen.s;
-    frame.scale.set(k);
-    hotFrame.scale.set(k);
-    hotFrame.alpha = F.hot * hot * hot;
-    hotFrame.visible = hot > 0;
-    sheen.visible = run > 0;
-    if (run > 0) {
-      sheen.alpha = Sheen.share(F.sheen.a * bell(run));
-      sheen.lay(smooth(0, 1, run));
-    }
-    for (let i = 0; i < this.rubies.length; i++) {
-      const r = this.rubies[i], on = Math.max(this.leap, this.lit < 0 ? 0 : bell((this.lit - i * Z.lag) / Z.litS)), beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i), far = Math.abs(this.runs - Z.phase[i]), by = this.runs < 0 ? 0 : clamp01(1 - Math.min(far, 1 - far) / Z.near); // not-look: it never goes out
-      r.scale.set(Z.k[i] * k * (1 + thump / 3 + Math.max(on, by))); // not-look: a share of the beat
-      const up = Math.max(on, by), g = this.glints[i], own = Z.k[i] * k;
-      r.alpha = Math.min(1, Z.a * Math.min(1, beat + thump + last) + Z.lit * up);
-      g.visible = up > bigLook.faint;
-      if (!g.visible) continue;
-      g.position.set(r.x + Z.glint.at[0] * own, r.y + Z.glint.at[1] * own);
-      g.setSize(Z.glint.size * own * up);
-      g.rotation = grand * Z.glint.turn;
-      g.alpha = up;
-    }
-  }
-  private blaze(heat: number, all: number): void {
-    const tint = mixTint(L.tint, L.hot, Math.max(heat, all)), whole = this.stands < 0 ? 0 : smooth(0, 1, this.stands / D.lastS) * (0.5 + Math.sin(this.stands * L.blink) / 2);
-    const n = this.lamps.length, lap = this.stands >= 0 && this.stands < L.lap ? (this.stands / L.lap) * (n + L.tail) : -1;
-    for (let i = 0; i < n; i++) {
-      const run = lap < i ? 0 : Math.max(0, 1 - (lap - i) / L.tail);
-      const a = Math.max(run, i < this.share * n ? 1 : 0, lerp(L.dim, 1, flash(this.clock - i * L.step, L.pow)), all, whole), h = this.halos[i], s = this.lamps[i];
-      s.tint = tint;
-      s.alpha = a * (1 - this.hush);
-      h.alpha = a * L.haloA;
-    }
+  /** a long number is no higher than a short one, only drawn up a little */
+  private get tall(): number {
+    return Math.min(P.tall, Math.max(1, P.size[this.tier] / Math.max(0.01, this.k))); // not-look: not by nought
   }
 }

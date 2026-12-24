@@ -1,6 +1,6 @@
 # The ornaments of the big win of «Барабаны» in white enamel, honey and champagne stones: python3 tools/make-big.py   (numpy, Pillow, scipy, fontTools, brotli)
 # It reads the violet and ruby pictures as they were, from the commit WAS, so it can be run again. What it makes, all in art/:
-#   rl_bw_plate, rl_bw_case (the grand frame: silk drapes, no painted crown: the real one falls), rl_bw_crown: white and honey, the numbers' field dark;
+#   rl_bw_crown: white and honey;
 #   rl_bw_scroll: a leaf of gold (make-fan.py and make-show.py take pieces of it).
 # The words, the light the shows stand in, the hat and the rest: tools/make-show.py.
 import io
@@ -73,48 +73,6 @@ def lay(under, over):
     return np.dstack([(over[..., :3] * a + under[..., :3] * b * (1 - a)) / np.maximum(full, 1e-4), full * 255])
 
 
-def plate():
-    a = was("rl_bw_plate")
-    v, l = violet(a), light(a)
-    inner = box(v.shape, 84, 160, 942, 402, 34, 0.6)
-    field = ramp(np.clip(l * 1.9, 0, 1), NIGHT)
-    y = np.mgrid[0:v.shape[0], 0:v.shape[1]][0]
-    near = blur(l * (v > 0.5), 9) / np.maximum(blur((v > 0.5) * 1.0, 9), 0.05)
-    rim = ramp(np.clip(0.62 + (l - near) * 2.2 - (y - 280) / 2600 + np.clip(l - 0.16, 0, 1), 0, 1), SILK)
-    put(a, v, field * inner[..., None] + rim * (1 - inner[..., None]))
-    stones(a)
-    save(a, "rl_bw_plate")
-
-
-def case():
-    a = was("rl_bw_case")
-    v, l = violet(a), light(a)
-    h, w = v.shape
-    y, x = np.mgrid[0:h, 0:w]
-    # the opening: what is violet and lies between the two drapes, under the swags
-    side = np.interp(y, [280, 330, 400, 470, 560, 640, 720, 800, 900], [262, 250, 215, 165, 152, 172, 205, 235, 260])
-    top = np.interp(np.abs(x - w / 2), [0, 420, 470, 520, 560, 800], [290, 330, 322, 305, 300, 300])
-    inner = blur(((x > side) & (x < w - side) & (y > top - 24)) * 1.0, 1.2)
-    drape = np.clip(blur(l, 0.6) * 2.5 - 0.02, 0, 1)
-    put(a, v, ramp(np.clip(l * 1.9, 0, 1), NIGHT) * inner[..., None] + ramp(drape, SILK) * (1 - inner[..., None]))
-    stones(a)
-    # the great stone of the foot is nearly all shadow: it is cut anew from its own light
-    k = blur((np.hypot((x - 777) / 52, (y - 896) / 60) < 1) * 1.0, 1)
-    put(a, k, ramp(np.clip(l * 1.7 + 0.1, 0, 1.2), HONEY))
-    # the painted crown goes (the board of the title stands there): a gold bar goes on where it stood
-    far = np.abs(x - w / 2)
-    a[..., 3] *= 1 - blur(((far < 322) & (y < 258)) * 1.0, 1)
-    # what is left of the crown's foot under the bar becomes the field
-    foot = blur(((far < 226) & (y > 250) & (y < 345)) * 1.0, 3) * (y > 240)
-    put(a, foot, ramp(np.full(v.shape, 0.24), NIGHT))
-    a[..., 3] = np.maximum(a[..., 3], foot * 255)
-    u = (y - 246) / 21
-    bar = np.zeros((h, w, 4))
-    bar[..., :3] = ramp(np.clip(0.62 - 0.5 * u - 0.35 * np.exp(-(((u - 0.1) / 0.16) ** 2)) + 0.35 * np.exp(-(((u + 0.55) / 0.2) ** 2)), 0, 1), GOLD)
-    bar[..., 3] = np.clip((1 - np.abs(u)) * 21, 0, 1) * np.clip((330 - far) / 3, 0, 1) * 255
-    save(lay(a, bar), "rl_bw_case")
-
-
 def crown():
     a = was("rl_bw_crown")
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -142,5 +100,5 @@ def scroll():
     save(a[36:412, 10:330], "rl_bw_scroll")
 
 
-for make in (plate, case, crown, scroll):
+for make in (crown, scroll):
     make()

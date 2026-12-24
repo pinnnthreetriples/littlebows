@@ -1,7 +1,6 @@
 # The three great shows of a big win of «Барабаны» (src/games/reels/big/): python3 tools/make-show.py [part ...]   (numpy and Pillow alone)
 #   words: «ОТЛИЧНО!» in warm gold, «ВОТ», «ЭТО» in white gold, «ДА!» in magenta and orange, «СУПЕР» «ПРИЗ!» in ruby, the largest letters of the game; the night in their shape
 #   fans: the light each show stands in, blades side by side from the middle (up) to the edge (down): gold for the hat, magenta and orange for the blast, the gold and ruby stripes of a tent
-#   frame: the grand frame with a crest where its painted crown was
 #   cut: the painted things (the hat, the cards, the horse, the glove), cut and brought to their size, from the folder PAINTED (the painter's pictures of 1254 px, not kept here)
 #   star: the star after a number, in the numbers' own dark line
 #   near: a coin and a card so near the eye that they are out of focus
@@ -308,41 +307,6 @@ def fans():
         save(np.concatenate(pair, 1), name)
 
 
-# ---- the grand frame ----
-def frame():
-    """a crest of its own foot stands where the painted crown was; its great stone is the arch's ruby"""
-    a = Image.open(ART / "home" / "rl_bw_case.png").convert("RGBA")
-    if a.height != 1044 or np.asarray(a)[250, 777, 3] < 200 or np.asarray(a)[150, 777, 3] > 200:
-        return print("the frame has its crest already")
-    foot = a.crop((112, 772, 1444, 1012))
-    # of the foot only its gold and its stone: the dark of the opening and the drapes behind it stay there
-    f = np.asarray(foot).astype(float)
-    y, x = np.mgrid[0:foot.height, 0:foot.width]
-    gold = on((f[..., 0] - f[..., 2] - 24) / 30) * on((f[..., 1] - f[..., 0] * 0.3 - 4) / 10)
-    side = np.abs(x - 666)
-    whole = (np.hypot(side / 74, (y - 122) / 88) < 1) | (y > np.interp(side, [80, 380, 500, 666], [190, 190, 150, 150]))
-    f[..., 3] *= on(blur(np.where(whole, 1.0, gold), 1.1) * 1.5) * on(blur(((side < 544) | (y > 110)) * 1.0, 1.5))
-    crest = small(Image.fromarray(np.uint8(f)), foot.width * 0.68, foot.height * 0.68)
-    # the bar that stood there goes: behind the crest it is night
-    n = np.asarray(a).astype(float)
-    v, u = np.mgrid[0:a.height, 0:a.width]
-    bar = on(blur(((np.abs(u - 777.5) < np.where(v > 244, 224, 322)) & (v > 214) & (v < 276)) * 1.0, 1))[..., None]
-    n[..., :3] = n[..., :3] * (1 - bar) + np.array([7, 7, 44]) * bar
-    n[..., 3] *= 1 - on(blur(((np.abs(u - 777.5) < 322) & (v < 238)) * 1.0, 1.5))
-    out = Image.fromarray(np.uint8(np.clip(n, 0, 255)))
-    # a leaf with a ruby where the crest meets the drapes
-    leaf = Image.open(ART / "home" / "rl_bw_scroll.png").convert("RGBA")
-    leaf = small(leaf, leaf.width * 0.64, leaf.height * 0.64)
-    out.alpha_composite(crest, (round(778 - crest.width / 2), 118))
-    out.alpha_composite(leaf, (322, 84))
-    out.alpha_composite(leaf.transpose(Image.FLIP_LEFT_RIGHT), (a.width - 322 - leaf.width, 84))
-    b = np.asarray(out).astype(float)
-    r, g, bl = b[..., 0], b[..., 1], b[..., 2]
-    k = (on((r - g * 1.6 - 18) / 40) * on((bl - g * 0.7) / 20) * on((r - bl * 1.15) / 20) * 0.6)[..., None]
-    b[..., :3] = b[..., :3] * (1 - k) + k * ramp(on(lum(b) * 1.25), [(0, "#3c0010"), (0.35, "#a00c24"), (0.7, "#ff3a4c"), (1, "#ffd0d0")])
-    save(b, "rl_bw_case", own=True)
-
-
 # ---- the painted things ----
 def crop(name, box=None):
     """to its own edges, or to `box` as it is"""
@@ -415,7 +379,7 @@ def near():
         save(small(out, out.width * 0.4, out.height * 0.4), f"rl_bw_n{i}")
 
 
-PARTS = {"star": star, "words": words, "fans": fans, "frame": frame, "cut": cut, "near": near}
+PARTS = {"star": star, "words": words, "fans": fans, "cut": cut, "near": near}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()
