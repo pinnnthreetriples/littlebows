@@ -1,6 +1,7 @@
 """The eight symbols of «Барабаны», the set of an illusionist and clockmaker, out of the painted originals in tools/symbols/ (WebP; they stand on a square of 1254).
     python3 tools/make-symbols.py            all of them (numpy, Pillow), then node tools/build-assets.mjs
     python3 tools/make-symbols.py hat orb    only these are painted again; bits: the hearts and the confetti; fan: the discount's cards
+    python3 tools/make-symbols.py smears     only what a reel at speed shows of them, out of the finished pictures
     python3 tools/make-symbols.py sheet      a look at them on the cloth: /tmp/symbols.png
 Every symbol is laid of its parts, and its whole picture is those same parts where they rest: a part that begins to move leaves nothing behind and nothing jumps. Into art/home/:
   rl_s_<id>      the symbol at rest
@@ -665,7 +666,7 @@ def thrown(a, sid, w, h):
     return W, H
 
 
-SMEAR = {"near": 210, "more": 150}  # units: how far a reel at speed carries it while the eye looks, the room for its tail
+SMEAR = 1000  # units: how long the stroke is that a reel at speed draws of a symbol: over two cells, so that three of them are woven at any height and none has an edge
 # the silk a symbol is seen as at speed, from the shade to the shine; it is woven of its own colours only: [the ground of it, then the threads in it: whose, where, how wide, how many]
 SILKS = {
     "ruby": [(0, "#46001e"), (0.3, "#9c0430"), (0.55, "#e4183e"), (0.8, "#ff5450"), (1, "#ffc890")],
@@ -688,15 +689,16 @@ WOVEN = {
     "heart": ["rose", ("magenta", 0.3, 0.4, 0.4), ("ruby", -0.36, 0.3, 0.34), ("gold", 0.0, 0.08, 0.5)],
     "jester": ["emerald", ("ruby", -0.34, 0.17, 1.2), ("ruby", 0.38, 0.13, 1.2), ("gold", 0.02, 0.09, 0.6)],
 }
-FINEST = (0.8, 0.36)  # px a unit across and down: its threads are thin, along them nothing is
+FINEST = (0.8, 0.24)  # px a unit across and down: its threads are thin, along them nothing is
+HOT = 5  # white-hot threads in it
 
 
 def smeared(im, sid, w, h):
-    """What the eye sees of it on a reel at speed: silk of its own colours. Run together px by px its drawing drips (a dial leaves a cup, gold goes khaki), so it is woven: threads
-    of one colour each, as wide as the symbol is, the light on them as on the folds of a cloth. It falls: its front is close, round and bright, its tail comes apart into threads,
-    each as long as it likes, and sinks into its own deep colour"""
+    """What the eye sees of it on a reel at speed: a stroke of silk in its own colours. Run together px by px its drawing drips (a dial leaves a cup, gold goes khaki), so it is woven:
+    threads of one colour each, as wide as the symbol is, the light on them as on the folds of a cloth. Every thread begins and ends where it likes, over the better part of a
+    cell, so that it runs in between those of its neighbours: a stream of colours, not a row of tiles. A few of them are white-hot and longer than all the others"""
     solid = np.asarray(im.convert("RGBA").resize((w, h), Image.LANCZOS)).astype(float)[..., 3] / 255
-    H = h + SMEAR["near"] + SMEAR["more"]
+    H = SMEAR
     rnd = np.random.default_rng(IDS.index(sid) + 5)
     x, y = np.arange(w), np.arange(H)[:, None] / H  # y 1: its front
     xs = np.flatnonzero(solid.sum(0) > h * 0.12)
@@ -707,23 +709,31 @@ def smeared(im, sid, w, h):
         knots = np.arange(0, w + step, step)
         return np.interp(x, knots, rnd.uniform(low, high, len(knots)))
 
-    # the light on the folds: broad ones, narrow ones, single threads; more of it to the front
-    fold = 0.47 + 0.15 * noise(30) + 0.11 * noise(9) + 0.13 * noise(2.6) + 0.1 * (1 - side**2)
-    v = on(fold[None] + 0.17 * smooth(y, 0.3, 0.8) - 0.12 * smooth(y, 0.5, 0.0))
+    # the light on the folds: broad ones, narrow ones, single threads; the most of it in the front half
+    fold = 0.49 + 0.13 * noise(34) + 0.13 * noise(10) + 0.17 * noise(3) + 0.1 * (1 - side**2)
+    v = on(fold[None] + 0.15 * np.exp(-(((y - 0.62) / 0.2) ** 2)) - 0.1 * smooth(y, 0.45, 0.0))
     ground, *threads = WOVEN[sid]
     c = ramp(v, SILKS[ground])
     for name, at, wide, many in threads:
         k = blur(on((many * np.exp(-(((side - at) / wide) ** 2)) - noise(3.2, 0.04, 1)) * 5)[None], (0, 0.6))[0]
         mix(c, np.repeat(k[None], H, 0), ramp(v, SILKS[name]))
     # its sides turn away into its own deep colour: gold half seen through on the navy would be khaki
-    rim = 1 - smooth(np.minimum(x - xs[0], xs[-1] - x), 2, 22)
-    mix(c, 0.85 * np.repeat(rim[None], H, 0), ramp(np.full((1, 1), 0.26), SILKS[ground])[0, 0])
-    line = np.arange(H)[:, None]
-    front = H - 40 - 30 * np.abs(side) ** 2.4 + 24 * noise(16) + 56 * noise(2.6)
-    tail = 0.03 * H + 0.1 * H * noise(18) + 0.14 * H * noise(2.6)
-    k = smooth(front[None] - line, 0, 0.25 * H) * on((line - tail[None]) / (0.44 * H))
-    k = k * smooth(np.minimum(line, H - 1 - line), 0, 14) * smooth(np.minimum(x - xs[0], xs[-1] - x), -1, 12)[None]
-    mix(c, 0.5 * (1 - smooth(k, 0.1, 0.7)), ramp(np.full((1, 1), 0.36), SILKS[ground])[0, 0])
+    rim = 1 - smooth(np.minimum(x - xs[0], xs[-1] - x), 2, 18)
+    mix(c, 0.8 * np.repeat(rim[None], H, 0), ramp(np.full((1, 1), 0.3), SILKS[ground])[0, 0])
+    # where every thread begins and ends: bundles of them, then each by itself
+    tail = on(0.12 + 0.07 * noise(46) + 0.1 * noise(14) + 0.12 * noise(4.5))
+    front = 1 - on(0.12 + 0.07 * noise(38) + 0.1 * noise(13) + 0.12 * noise(4.5))
+    k = smooth(y - tail[None], 0, 0.14) * smooth(front[None] - y, 0, 0.09)
+    # white-hot ones: thin, over the whole length, brightest at their front
+    shine = ramp(np.full((1, 1), 1.0), SILKS[ground])[0, 0] * 0.4 + 255 * 0.6
+    for n in range(HOT):
+        at, wide, ends = mid + half * (-0.8 + 1.6 * (n + rnd.uniform(0.2, 0.8)) / HOT), rnd.uniform(1.2, 2.6), rnd.uniform(0.75, 0.96)
+        long = rnd.uniform(0.45, 0.75)
+        one = np.exp(-(((x - at) / wide) ** 2))[None] * smooth(y, ends - long, ends - 0.05) * (1 - smooth(y, ends - 0.03, ends + 0.02))
+        halo = 0.4 * np.exp(-(((x - at) / (wide * 4)) ** 2))[None] * smooth(y, ends - long * 0.8, ends - 0.05) * (1 - smooth(y, ends - 0.03, ends + 0.02))
+        mix(c, on(one + halo), shine)
+        k = np.maximum(k, one)
+    k = k * smooth(np.minimum(y, 1 - y), 0, 0.02) * smooth(np.minimum(x - xs[0], xs[-1] - x), -1, 12)[None]
     a = np.concatenate([np.clip(c, 0, 255), 255 * k[..., None]], -1)
     save(Image.fromarray(np.uint8(a)).convert("RGBa").resize((round(w * FINEST[0]), round(H * FINEST[1])), Image.LANCZOS).convert("RGBA"), f"rl_s_{sid}_b")
     return w, H
@@ -950,6 +960,10 @@ if __name__ == "__main__":
     todo = sys.argv[1:] or ALL
     if todo != ["sheet"]:
         made = json.loads(KEPT.read_text()) if KEPT.exists() else {}
+        if todo == ["smears"]:
+            todo = []
+            for sid in IDS:
+                made[sid]["size"][f"rl_s_{sid}_b"] = smeared(Image.open(ART / f"rl_s_{sid}.png"), sid, *made[sid]["size"][f"rl_s_{sid}"])
         for sid in todo:
             made[sid] = paint(sid) if sid in IDS else globals()[sid]()
             print(sid, list(made[sid]["size"].items())[-1])

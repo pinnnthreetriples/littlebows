@@ -18,20 +18,22 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the symbols are pressed as it draws back, drawn out as it is thrown */
     crouch: 0.07,
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
-    brakeS: 0.17, /** each reel harder than the one before */ strike: [0.3, 0.33, 0.37, 0.44], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
+    brakeS: 0.17, /** each reel harder than the one before */ strike: [0.32, 0.38, 0.45, 0.56], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xe6defa, calm: 0x8f82c8, lit: 0xffffff, /** its picture is so long at most, cells: it runs into its neighbours and leaves no dark between them */ most: 1.46, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
-    /** the sheen of its colour on the smear: how wide (units), narrower at first (`from`), how long (cells) and how far down its middle is, where that is in its picture, how strong */
-    comet: { w: 285, from: 0.8, long: 1.1, /** of what the smear is drawn out it takes so much */ stretch: 1, down: 0.3, head: 0.82, a: 0.26 },
+    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0x8f82c8, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
-    /** nothing has come: every symbol sinks and spreads a little and comes back, row after row, reel after reel */
-    shrug: { /** so long after the last blow: the last reel has come to rest as its turn comes */ at: 0.17, s: 0.32, lag: 0.04, reel: 0.05, y: 44, x: 0.05, /** its light sinks with it */ dim: 0.36 },
+    /** Nothing has come: every symbol drops its shoulders and leans, now left, now right, and springs up past its place, row after row, reel after reel: a wave that is over in a moment. `down`: the share of it that it sinks for; how far it sinks and springs up, units; how it spreads; how it leans, rad */
+    shrug: { /** so long after the last blow: the last reel has come to rest as its turn comes */ at: 0.17, s: 0.36, lag: 0.035, reel: 0.045, down: 0.5, y: 40, up: 30, x: 0.07, turn: 0.2, /** its light sinks with it */ dim: 0.3 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
-    dent: { x: 0.065, y: 0.12, foot: 0.36, w: 32, damp: 12, /** as deep as this at so many cells a s, at most `most` times it */ at: 12, most: 1.25 },
+    dent: { x: 0.07, y: 0.125, foot: 0.36, w: 32, damp: 11, /** as deep as this at so many cells a s, at most `most` times it */ at: 11, most: 1.5 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
     creep: { s: 1.03, quick: 0.45, way: 5, /** or so many cells for a second of it */ rate: 6.8, /** the share of it that it hangs still at the end, on top of it */ hold: 0.27, /** a pawl holds it back at every symbol and lets it slip: how much of its speed */ pawl: 0.6, v: 1.15, hang: 0.44, drop: 95, soft: 1, /** its smear (as `smear`): until it creeps nothing on it is read */ smear: { from: 6, to: 12 } },
   },
+  /** The eye (games/reels/eye.ts): it leaps to the reels with the press (`k` nearer, in `s`) and is drawn back with them (`backS`: they are let go then); running it is so much nearer, slow and at `to` cells a s, and more
+   *  with the clockwork's heat; the spring it hangs on: rad a s, how soon it is calm. A blow throws it down (each reel harder) and to its side, units, on a spring of its own, and `recoil` back. A win: how near it stays, how hard it
+   *  leaps, the smallest and the full one. `tall`: from its middle to the nearer end of the screen */
+  eye: { press: { k: 0.038, s: 0.05, backS: 0.12 }, run: { k: [0.012, 0.034], from: 14, to: 30, heat: 0.005 }, w: 26, damp: 0.42, kick: { y: [14, 18, 25, 40], x: 12, w: 34, damp: 0.3, rest: 0.4 }, recoil: 0.22, quick: 0.8, win: { k: [0.008, 0.032], leap: [0.35, 1.3] }, tall: 1150, rest: 0.0004 },
   /** seconds between the starts of neighbours */
   gap: { normal: 0.05, quick: 0.028 },
 
@@ -48,7 +50,9 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** light that runs up a gold hoop: its size, how long, its tail */
   rail: { w: 0.62, h: 3.4, s: 0.42, a: 1, heart: 0.42 },
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
-  rush: { n: 6, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.26, gold: 0.4, from: 13, to: 26, edge: 30, up: 220 },
+  rush: { n: 6, w: 9, h: 340, wide: 2.6, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.42, gold: 0.62, from: 13, to: 26, edge: 30, up: 220 },
+  /** Light that runs up the gold between the drums while they run, against the stream, column after column: how wide and long one is (its picture falls: it is turned over), s from one to the next, the share of that it is on its way, how much later on the next column, how strong; the quick mode has more of them */
+  climb: { w: 190, h: 900, every: 0.6, quick: 0.3, way: 0.62, lag: 0.19, a: 1, tints: [0xffd27a, 0xff9ad6, 0xffe6a8, 0x9fd0ff, 0xffd27a], from: 17, to: 26 },
   /** The round of a running drum: dark at its top and its foot and a little at its sides (from the arch down: [place, how dark]; `side`) */
   dusk: { a: 0.88, color: "3,4,30", stops: [[0, 0.86], [0.12, 0.62], [0.3, 0.14], [0.46, 0], [0.62, 0.1], [0.84, 0.6], [1, 0.9]] as readonly (readonly [number, number])[], side: 0.42 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
@@ -62,15 +66,15 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */
   blow: {
-    power: [0.74, 0.82, 0.9, 1.02], quick: 0.6, /** the console gives under it: so much of what a press does for a unit of the quake (reelsQuake.ts: 6 to 16) */ give: 0.075, /** the foot of a reel that was waited for: the eye is on the line, not there */ waited: 0.6,
+    power: [0.86, 1, 1.18, 1.4], quick: 0.75, /** the quick mode's four blows are one roll, and its last one a chord: every reel flashes with it, each in the light of the symbol in its middle; so strong; units of the quake */ chord: { k: 0.85, quake: 24, row: 1 }, /** the console gives under it: so much of what a press does for a unit of the quake (reelsQuake.ts: 6 to 16) */ give: 0.075, /** the foot of a reel that was waited for: the eye is on the line, not there */ waited: 0.6,
     wash: { h: 1700, a: 0.5, s: 0.5, /** so long it lights up */ inS: 0.05, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.3, s: 0.24, a: 0.8, turn: 0.4 },
     /** the whole reel flashes: how bright, how long, its colour; then a bar of light runs up it: how high it is, how bright, how long */
-    sheet: { a: 1, s: 0.17, tint: 0xcf9aff, quick: 0.6 }, bar: { h: 150, a: 1, s: 0.24, tint: 0xffd070, late: 0.02 },
+    sheet: { a: 1, s: 0.2, tint: 0xcf9aff, quick: 0.6 }, bar: { h: 170, a: 1, s: 0.26, tint: 0xffd070, late: 0.02 },
     streaks: { n: 12, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.16, lifeMax: 0.34, fade: 6, g: 2600, drag: 2.2, align: true, /** how far from straight up they fly, rad: along the foot, not over the symbols */ out: [0.75, 1.4], side: 0.4 },
     /** beside them glowing sparks, every other one rose */ embers: { n: 10, vMin: 500, vMax: 1700, sizeMin: 34, sizeMax: 92, lifeMin: 0.3, lifeMax: 0.62, fade: 3, g: 3000, drag: 1.4, out: [0.15, 1.1] },
     dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xe8cfa0 },
-    jolt: { y: 5, s: 0.05 }, /** the clockwork was wound to the top (its heat went over `from`): the reels strike heavier, with so many more sparks in the violet of its storm */ wound: { from: 1.2, jolt: 1.35, dust: 1.45, sparks: 2, tint: 0xb06cff }, lamps: { a: 1, s: 0.55 },
+    jolt: { y: 13, s: 0.05 }, /** the clockwork was wound to the top (its heat went over `from`): the reels strike heavier, with so many more sparks in the violet of its storm */ wound: { from: 1.2, jolt: 1.35, dust: 1.45, sparks: 2, tint: 0xb06cff }, lamps: { a: 1, s: 0.55 },
   },
   /** symbols that may make a line: each in a dark jewel box with a gold edge, gold light in it, rays that turn, a leap */
   hope: {
@@ -83,7 +87,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     ember: { kx: 0.92, ky: 0.9, w: 72, h: 108, round: 2.1, cover: 0.86, stops: [[0, [0, 0, 0]], [0.2, [40, 14, 12]], [0.42, [150, 74, 14]], [0.62, [246, 158, 34]], [0.82, [255, 212, 96]], [1, [255, 244, 190]]] as readonly (readonly [number, readonly [number, number, number]])[] },
     low: 0.62, high: 1, pair: 0.72, pairS: 0.95, rate: 9, inS: 0.12, outS: 0.28, breath: 0.07,
     /** with every beat of the wait the symbol shines in its own colour: how big, how strong at first and at last */ flush: { k: 2.9, a: [0.16, 0.5] },
-    leap: { at: 0.07, s: 0.46, up: 58, upMore: 30, k: 0.16, kMore: 0.08, squash: 0.12, down: 0.72, lag: 0.05 }, glint: { k: 1.1, s: 0.34 },
+    leap: { at: 0.07, s: 0.46, up: 58, upMore: 30, /** one in the top row has the counter over it: it comes down so far instead */ down1: 70, k: 0.16, kMore: 0.08, squash: 0.12, down: 0.72, lag: 0.05 }, glint: { k: 1.1, s: 0.34 },
   },
 
   /** nothing has come: a breath of the lamps runs down from the arch's crown round to the emerald, which answers. How long it is on its way down one of the

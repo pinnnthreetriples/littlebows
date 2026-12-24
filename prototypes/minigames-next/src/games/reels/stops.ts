@@ -25,11 +25,11 @@ export class Stops {
     this.wants = this.thrown = false;
     this.beat(gap, free);
   }
-  /** `gap` s from one to the next. Now and then (`free`) the first two strike as one, or the last one lets itself be waited for: it says nothing of the result. */
+  /** `gap` s from one to the next, on the mean. Now and then (`free`) the first two strike as one, or the last one lets itself be waited for: it says nothing of the result. */
   beat(gap: number, free = false, x = Math.random()): void {
     const B = W.beats, pair = free && x < B.pair;
     this.lags = free && !pair && x < B.pair + B.late;
-    for (let i = 0; i < ALL; i++) this.after[i] = Math.max(0, pair ? i - 1 : i) * gap;
+    for (let i = 0; i < ALL; i++) this.after[i] = (pair ? Math.max(0, B.at[i] - B.at[1]) : B.at[i]) * gap;
     if (this.lags) this.after[LAST] += B.lateS;
   }
   /** what the last one is waited for; without a wait it may lag */

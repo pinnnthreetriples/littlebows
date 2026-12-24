@@ -33,6 +33,8 @@ export interface WinHost {
   camera: (k: number, x: number, y: number) => void; lamps: (k: number) => void;
   /** a blow the whole theatre feels, units */
   quake: (k: number) => void;
+  /** the eye leaps nearer, 0..1 how far */
+  leap: (k: number) => void;
   /** the drums are lit for a moment, `k` how far, 0..1 */
   glare: (tint: number, k: number) => void;
   /** the beam has struck this one: what lit it before goes out */
@@ -144,7 +146,9 @@ export class WinShow {
       }
       last = Math.max(last, at + beats[l.n - 1]);
     });
-    this.sum.gilt = V.gilt.of.includes(this.ids[0]);
+    // a sum worth it is lit by gold whatever has won it: the light says how much, not what
+    this.rich = paid && stars >= V.gilt.sum[0] ? lerp(V.gilt.more[0], V.gilt.more[1], clamp01(Math.log(stars / V.gilt.sum[0]) / Math.log(V.gilt.sum[1] / V.gilt.sum[0]))) : 0;
+    this.sum.gilt = this.gilt;
     this.all = last + B.all * pace + (this.tricky ? X.outS + X.gapS + X.inS : 0);
     this.slam = Math.max(G.slam, actLook[this.ids[0]].win.hit + (R.cols.length - 1) * G.lag);
     this.held = this.slammed = false;
@@ -154,7 +158,7 @@ export class WinShow {
       this.owners[order] = owns.get(cell)!;
       x += mid / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], size: prize === "stars" ? 1 : V.prize.k[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], size: prize === "stars" ? 1 : V.prize.k[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, gilt: this.rich > 0 || V.gilt.of.includes(cell.id), w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -189,7 +193,7 @@ export class WinShow {
     this.hasty = this.again = this.struckAll = true;
     for (const l of this.lines) l.stand();
     for (const a of this.actors) if (a.on) a.stand();
-    this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room, true);
+    this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room, this.rich, true);
   }
   /** The reels have another height, `posts`: columns stand beside them. The winners that stood on them stand up again where their places are now. */
   place(size: number, posts: boolean): void {
@@ -208,11 +212,16 @@ export class WinShow {
   }
   /** how much of its light the drums take */
   get dye(): number {
-    return V.gilt.of.includes(this.ids[0]) ? V.gilt.dusk : V.dusk.hue;
+    return this.gilt ? V.gilt.dusk : V.dusk.hue;
   }
+  /** it is lit by gold: its symbol's own light, or it is a great sum (`rich`: how much greater its fire is, 0: it is none) */
+  private get gilt(): boolean {
+    return this.rich > 0 || V.gilt.of.includes(this.ids[0]);
+  }
+  private rich = 0;
   /** the light of the ring that its sum strikes */
   get ring(): number {
-    return V.hues[this.ids[0] ?? "horse"].ring;
+    return V.hues[this.rich > 0 ? "horse" : (this.ids[0] ?? "horse")].ring;
   }
   /** from the count's moment on a big win's line has so many s of its own before its show */
   get finale(): number {
@@ -382,10 +391,11 @@ export class WinShow {
       this.lines[i].dim(false);
       this.lines[i].swell();
     }
-    this.room.open(this.heart.x, this.heart.y, this.ids[0], tier.room);
+    this.room.open(this.heart.x, this.heart.y, this.ids[0], tier.room, this.rich);
     this.ripple(this.heart.x, this.heart.y, A.all * power);
     h.lamps(V.lamps.all);
     h.quake(grand ? G.quake[0] : tier.quake);
+    h.leap(this.share);
   }
   /** a big win: the light holds its breath, then all that hung over the player has slammed at once */
   private moment(): void {
@@ -403,7 +413,7 @@ export class WinShow {
       this.lines[i].swell();
     }
     for (let i = 0; i < this.live; i++) this.shoot(this.actors[i].x, this.actors[i].y, G.sparks);
-    this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room);
+    this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room, this.rich);
     this.ripple(this.heart.x, this.heart.y, A.all);
     this.h.lamps(G.lamps);
     this.h.quake(G.quake[1]);

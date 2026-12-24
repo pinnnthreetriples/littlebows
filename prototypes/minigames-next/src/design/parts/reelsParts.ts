@@ -2,14 +2,14 @@
 // turned there; where the dust of a symbol that has gone hangs: x, y after x, y from its middle.
 import type { Sym } from "./reels";
 export const symbolSize = {
-  rl_p_hat_mouth: [288, 110], rl_p_hat_front: [288, 224], rl_s_hat: [282, 276], rl_s_hat_b: [282, 636], rl_sh_hat: [374, 368], rl_lit_hat: [330, 324],
-  rl_p_seven_gear: [54, 54], rl_s_seven: [270, 310], rl_s_seven_b: [270, 670], rl_sh_seven: [362, 402], rl_lit_seven: [318, 358],
-  rl_p_cards_moon: [200, 218], rl_p_cards_back: [196, 214], rl_p_cards_star: [140, 212], rl_p_cards_clasp: [108, 62], rl_s_cards: [334, 320], rl_s_cards_b: [334, 680], rl_sh_cards: [426, 412], rl_lit_cards: [382, 368],
-  rl_p_orb_ball: [222, 218], rl_p_orb_whirl: [182, 182], rl_p_orb_gloss: [216, 216], rl_p_orb_stand: [278, 232], rl_s_orb: [278, 322], rl_s_orb_b: [278, 682], rl_sh_orb: [370, 414], rl_lit_orb: [326, 370],
-  rl_p_horse_pole: [54, 290], rl_p_horse_body: [282, 274], rl_s_horse: [290, 290], rl_s_horse_b: [290, 650], rl_sh_horse: [382, 382], rl_lit_horse: [338, 338],
-  rl_p_watch_case: [272, 342], rl_p_watch_short: [30, 78], rl_p_watch_long: [34, 110], rl_s_watch: [278, 348], rl_s_watch_b: [278, 708], rl_sh_watch: [370, 440], rl_lit_watch: [326, 396],
-  rl_p_heart_key: [74, 92], rl_p_heart_body: [272, 262], rl_p_heart_gear: [42, 42], rl_s_heart: [306, 306], rl_s_heart_b: [306, 666], rl_sh_heart: [398, 398], rl_lit_heart: [354, 354],
-  rl_p_jester_box: [178, 172], rl_p_jester_cap: [230, 172], rl_p_jester_spring: [72, 94], rl_p_jester_front: [178, 134], rl_p_jester_crank: [88, 60], rl_s_jester: [258, 350], rl_s_jester_b: [258, 710], rl_sh_jester: [350, 442], rl_lit_jester: [306, 398],
+  rl_p_hat_mouth: [288, 110], rl_p_hat_front: [288, 224], rl_s_hat: [282, 276], rl_s_hat_b: [282, 1000], rl_sh_hat: [374, 368], rl_lit_hat: [330, 324],
+  rl_p_seven_gear: [54, 54], rl_s_seven: [270, 310], rl_s_seven_b: [270, 1000], rl_sh_seven: [362, 402], rl_lit_seven: [318, 358],
+  rl_p_cards_moon: [200, 218], rl_p_cards_back: [196, 214], rl_p_cards_star: [140, 212], rl_p_cards_clasp: [108, 62], rl_s_cards: [334, 320], rl_s_cards_b: [334, 1000], rl_sh_cards: [426, 412], rl_lit_cards: [382, 368],
+  rl_p_orb_ball: [222, 218], rl_p_orb_whirl: [182, 182], rl_p_orb_gloss: [216, 216], rl_p_orb_stand: [278, 232], rl_s_orb: [278, 322], rl_s_orb_b: [278, 1000], rl_sh_orb: [370, 414], rl_lit_orb: [326, 370],
+  rl_p_horse_pole: [54, 290], rl_p_horse_body: [282, 274], rl_s_horse: [290, 290], rl_s_horse_b: [290, 1000], rl_sh_horse: [382, 382], rl_lit_horse: [338, 338],
+  rl_p_watch_case: [272, 342], rl_p_watch_short: [30, 78], rl_p_watch_long: [34, 110], rl_s_watch: [278, 348], rl_s_watch_b: [278, 1000], rl_sh_watch: [370, 440], rl_lit_watch: [326, 396],
+  rl_p_heart_key: [74, 92], rl_p_heart_body: [272, 262], rl_p_heart_gear: [42, 42], rl_s_heart: [306, 306], rl_s_heart_b: [306, 1000], rl_sh_heart: [398, 398], rl_lit_heart: [354, 354],
+  rl_p_jester_box: [178, 172], rl_p_jester_cap: [230, 172], rl_p_jester_spring: [72, 94], rl_p_jester_front: [178, 134], rl_p_jester_crank: [88, 60], rl_s_jester: [258, 350], rl_s_jester_b: [258, 1000], rl_sh_jester: [350, 442], rl_lit_jester: [306, 398],
   rl_cf_star: [254, 366], rl_cf_back: [254, 360], rl_cf_moon: [254, 372], rl_tag: [334, 228],
   rl_w_love: [44, 40], rl_w_bit: [26, 34],
 } as const satisfies Readonly<Record<string, readonly [number, number]>>;

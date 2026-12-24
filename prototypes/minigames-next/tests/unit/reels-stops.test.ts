@@ -13,13 +13,19 @@ const made = (x = PLAIN, tense = 0): Stops => {
   s.wait(tense);
   return s;
 };
+/** when the reel `i` strikes, s after the first */
+const at = (i: number): number => B.at[i] * W.gap;
 const near = (a: number[], b: number[]): void => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 4));
 
 describe("the stops of the reels", () => {
   it("one after another, now and then two as one or the last one late", () => {
-    near(all(made(), 1), [1, 1 + W.gap, 1 + 2 * W.gap, 1 + 3 * W.gap]);
-    near(all(made(B.pair / 2), 1), [1, 1, 1 + W.gap, 1 + 2 * W.gap]);
-    near(all(made(B.pair + B.late / 2), 1), [1, 1 + W.gap, 1 + 2 * W.gap, 1 + 3 * W.gap + B.lateS]);
+    near(all(made(), 1), [1, 1 + at(1), 1 + at(2), 1 + at(3)]);
+    // each one is waited for longer than the one before, and the whole of it is no longer than an even beat
+    expect(at(1)).toBeLessThan(at(2) - at(1));
+    expect(at(2) - at(1)).toBeLessThan(at(3) - at(2));
+    expect(at(3)).toBeCloseTo(3 * W.gap, 4);
+    near(all(made(B.pair / 2), 1), [1, 1, 1 + at(2) - at(1), 1 + at(3) - at(1)]);
+    near(all(made(B.pair + B.late / 2), 1), [1, 1 + at(1), 1 + at(2), 1 + at(3) + B.lateS]);
   });
   it("a wait takes the place of the late last one", () => {
     const s = made(B.pair + B.late / 2, W.tense.s);
@@ -36,10 +42,10 @@ describe("the stops of the reels", () => {
   it("a tap between two blows throws down only those that run; the last of them strikes for all", () => {
     const s = made();
     s.struck(1.2);
-    s.struck(1.6);
-    expect(s.slam(1.7)).toBe(true);
-    expect(s.slam(1.75)).toBe(false);
-    near(all(s, 1).slice(2), [1.7, 1.7 + W.slam.gap]);
+    s.struck(1.4);
+    expect(s.slam(1.5)).toBe(true);
+    expect(s.slam(1.55)).toBe(false);
+    near(all(s, 1).slice(2), [1.5, 1.5 + W.slam.gap]);
     expect([0, 1, 2, 3].map((i) => s.common(i))).toEqual([null, null, false, true]);
   });
   it("it never puts a stop off", () => {
@@ -66,7 +72,7 @@ describe("the stops of the reels", () => {
     s.struck(1.2);
     s.slam(1.3);
     s.start(W.gap, false);
-    near(all(s, 1), [1, 1 + W.gap, 1 + 2 * W.gap, 1 + 3 * W.gap]);
+    near(all(s, 1), [1, 1 + at(1), 1 + at(2), 1 + at(3)]);
     expect(s.common(3)).toBeNull();
   });
 });

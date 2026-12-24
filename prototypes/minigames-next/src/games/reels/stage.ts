@@ -18,6 +18,7 @@ import { Big } from "./big/show";
 import { Catch } from "./catch";
 import { Counter } from "./counter";
 import { Desk, type ButtonName } from "./desk";
+import { Eye } from "./eye";
 import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
@@ -67,6 +68,8 @@ export class Stage {
   readonly root = new Container({ label: "reelsStage", isRenderGroup: true });
   /** a blow the whole theatre feels */
   readonly quake = new Quake(this.root, W / 2); // not-look: the middle
+  /** the eye that lives with a spin and comes nearer at a win */
+  private readonly eyes = new Eye(this.quake);
   /** everything on the paper: it jumps when a reel lands */
   readonly field = new Container({ label: "field" });
   /** a win on the lines: the beam, the winners in their light */
@@ -141,8 +144,10 @@ export class Stage {
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
-      const k = this.wind.blow(i);
+      // the quick mode's last blow stands for all four
+      const k = this.wind.brisk && i === ROWS - 1 ? spinLook.blow.chord.quake : this.wind.blow(i);
       this.quake.hit(k);
+      this.eyes.blow(i, k / quakeLook.at.reels[i]);
       // the console it strikes gives under it, the later the reel the deeper
       if (k) (this.given = 0), (this.giveK = k * spinLook.blow.give);
       // what stands beside it hops, the nearest first
@@ -150,7 +155,7 @@ export class Stage {
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), pass: (cell) => this.spin.pass(cell), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
+    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), leap: (k) => this.eyes.leap(k), pass: (cell) => this.spin.pass(cell), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
 
     const top = spr("rl_top");
     top.anchor.set(0);
@@ -280,6 +285,7 @@ export class Stage {
     this.given = 0;
     this.giveK = 1;
     this.quake.hit(quakeLook.at.launch * (brief ? quakeLook.quick : 1));
+    this.eyes.launch(quick);
     for (const [o, k] of [[gem, 1], [arrow, A]] as const) this.acts.line({ overwrite: true })
       .to(o.scale, { x: k * P.squeeze.k, y: k * P.squeeze.k, duration: P.squeeze.s, ease: ease.out, overwrite: true })
       .to(o.scale, { x: k * P.burst.k, y: k * P.burst.k, duration: P.burst.s, ease: ease.popStrong })
@@ -480,6 +486,7 @@ export class Stage {
     this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;
+    this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.film.visible || this.sale.on || this.gears.on);
     // the reels rest while the discount's scenery, or the velvet of the gears or of the video, stands before them
     const covered = this.sale.covers || this.gears.covers || this.film.covers;
     if (covered !== this.hidden) this.field.visible = !(this.hidden = covered);

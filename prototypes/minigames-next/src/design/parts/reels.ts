@@ -88,7 +88,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** when the first reel brakes (s from the start) and the gap to the next ones: a spin of its own, a plain one of a row, a wound row, the quick mode */
     first: 2.3, plain: 1.15, /** a spin of one who has wound the last one and needs no hint: time for his first tap */ ready: 1.3, gap: 0.41, /** wound to the top the stops are its reward */ fullGap: 0.16, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09, /** a tap in the quick mode: they may brake now, but not before they have run */ quickLeast: 0.3, /** and then all but together */ quickSlam: 0.03,
     /** the beat of the stops: how often the first two strike as one, how often the last one comes `lateS` later, with a beat of the ruby */
-    beats: { pair: 0.15, late: 0.15, lateS: 0.25 },
+    beats: { /** never even: the second one follows at once, the last one lets the eye wait; gaps after the first blow */ at: [0, 0.68, 1.62, 3], pair: 0.15, late: 0.15, lateS: 0.25 },
     /** a tap when nothing winds any more stops the reels: s between those that are left; the last one's wait, if it was waited for already */
     slam: { gap: 0.05, wait: 0.3 },
     /** the result has not come from the server yet: the reels run at least so long after it */
