@@ -201,7 +201,7 @@ export class Kit {
     }
     this.veil.alpha = this.edge.alpha = this.lit = this.fanned = 0;
     for (const all of [this.to, this.half]) all.dark = all.red = all.light = all.fan = 0;
-    this.wide = this.width = 1;
+    this.wide = this.width = 1; // not-look: a factor back at rest, the light at its own size
     this.color = this.to.color = N.gold;
     this.blow = -1;
   }
