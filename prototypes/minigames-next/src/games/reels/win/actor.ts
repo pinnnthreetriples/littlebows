@@ -148,6 +148,8 @@ export class Actor {
     this.lamp.tint = this.echo.tint = rigs[id].light;
     this.prize.visible = false;
     if (o.prize) this.prize.texture = part(o.prize);
+    // out of a heart beats a heart of light
+    this.echo.texture = id === "heart" ? part("rl_p_heart_body") : shock();
     this.gift = o.size;
     this.hoop.tint = V.hues[id].ring;
     this.burst.tint = mixTint(N.white, o.hue, H.burst.tint);
@@ -410,7 +412,9 @@ export class Actor {
       lamp.scale.set(L.k * (1 + pose.glow / 4));
       lamp.alpha = Math.min(1, a);
     }
-    this.wave(echo, this.rang / E.s, E.from, big ? E.to : E.next, (big ? E.a : E.low) * on, this.x + x * kx, this.y + y * ky);
+    const beats = id === "heart", Z = E.heart;
+    this.wave(echo, this.rang / E.s, beats ? Z.from : E.from, beats ? (big ? Z.to : Z.next) : big ? E.to : E.next, (big ? E.a : E.low) * on, this.x + x * kx, this.y + y * ky);
+    echo.rotation = beats ? pose.turn : 0;
   }
   /** the light that runs over it, or over its prize; the white of the strike */
   private shimmer(t: number, stay: number): void {

@@ -103,7 +103,7 @@ export const winLook = /* @__PURE__ */ skinned({
   /** what a symbol's act shines and throws (how it moves: reelsRigs.ts): its own light, where from the middle; the ring that runs out of its blow, the later ones smaller;
    *  the coins of the hat, the lightning of the ball, the tips of the cards, the small hearts and the confetti */
   lamp: { k: 2.1, a: 0.5, at: { hat: [0, -84], seven: [0, 120], cards: [0, -40], orb: [0, -50], horse: [0, 0], watch: [-4, 15], heart: [-4, 18], jester: [-14, 30] } as Readonly<Record<Sym, readonly [number, number]>> },
-  echo: { from: 0.35, to: 1.5, next: 0.85, s: 0.5, a: 0.85, low: 0.4 },
+  echo: { from: 0.35, to: 1.5, next: 0.85, s: 0.5, a: 0.85, low: 0.4, /** a heart's is its own shape */ heart: { from: 1.1, to: 2.3, next: 1.65 } },
   flies: {
     tips: [[-112, -96], [0, -128], [112, -96]] as readonly (readonly [number, number])[], /** the act's own blow, each later one of the loop: how many of them fly */
     coins: [13, 5], cards: [4, 1], hearts: [14, 5], bits: [26, 7], stones: [9, 4], gears: [5, 2], stars: [7, 3], hours: [12, 4],
@@ -114,7 +114,7 @@ export const winLook = /* @__PURE__ */ skinned({
   },
   bit: { wide: 40, v: 520, up: 980, g: 1250, drag: 1.3, size: 24, sizeMax: 40, life: 1.5, fade: 2.4, sway: 90, flip: 3, flipMax: 9 },
   /** heavier than paper: cards, gears, stars, stones: how far to the sides, how high */
-  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 52, sizeMax: 92, flip: 0, flipMax: 0 }, /** edge on a star is a black dash: they only spin */ stars: { v: 620, up: 1000, size: 40, sizeMax: 72, flip: 0, flipMax: 0 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 460, up: 1080, size: 32, sizeMax: 58, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
+  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 52, sizeMax: 92, flip: 0, flipMax: 0 }, /** edge on a star is a black dash: they only spin */ stars: { v: 620, up: 1000, size: 40, sizeMax: 72, flip: 0, flipMax: 0 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 520, up: 1120, size: 34, sizeMax: 74, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
   /** the link of a line's winners: one ribbon of light through the middles of their cells, gently bent: a wide glow in their colour, a bright heart, two thin threads wound about it; waves of light run along it */
   line: {
     points: 120, past: 30, /** how far the bend reaches from cell to cell, a share of the way */ bend: 0.5, runOff: 0.1,

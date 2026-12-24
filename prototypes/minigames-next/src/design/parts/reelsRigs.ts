@@ -97,21 +97,26 @@ export const actLook = {
     win: { s: 1.05, hit: 0.9, up: [[0, 0], [0.14, -0.14], [0.42, 1, "out"], [0.72, 0.9], [0.9, 0, "hit"], [0.96, -0.14, "out"], [1.05, 0]], rock: [[0, 0], [0.16, -0.16], [0.4, -0.2], [0.78, 0.05], [0.9, 0.1], [1.05, 0]], whirl: [[0, 0], [0.36, 0], [0.84, 1]] },
     loop: { s: 0.76, at: 0.75, rise: 0.33, rock: 0.11 },
   },
-  /** Its hands jump and it swings. Won: the hands race to twelve, it rings. */
+  /** Its hands jump and it swings. Won: it swings wider and wider while the hands race to twelve, and it rings: it leaps and shakes like an alarm. */
   watch: {
-    hub, bow: [-3.5, -160] as Spot, /** the chain, so far from the hub, comes so much later, s, and is flung so far, units a rad */ chain: { from: 124, to: 166, lag: 0.13, k: 130 }, stop: { long: -0.92, short: 0.92 }, turns: [3, 1], /** a jump of the hands: how much of it is over at once, how it rings */ jump: { s: 0.09, hz: 34, damp: 11, over: 0.4 }, gems: [[-94, -60], [88, -60], [-4, 132]] as readonly Spot[],
+    hub, bow: [-3.5, -160] as Spot, hop: 84, /** the chain, so far from the hub, comes so much later, s, and is flung so far, units a rad */ chain: { from: 124, to: 166, lag: 0.13, k: 130 }, stop: { long: -0.92, short: 0.92 }, turns: [3, 1], /** a jump of the hands: how much of it is over at once, how it rings */ jump: { s: 0.09, hz: 34, damp: 11, over: 0.4 }, gems: [[-94, -60], [88, -60], [-4, 132]] as readonly Spot[],
     rest: { s: 1.2, hit: 0.7, press: whole, swing: [[0, 0], [0.12, -0.06], [0.3, 0.19], [0.54, -0.15], [0.75, 0.08], [0.92, -0.03], [1.06, 0]], /** when the hands jump */ jumps: [0.1, 0.32, 0.54, 0.76], race: none, glow: none },
     more: { s: 1.35, hit: 0.86, press: [[0, 1], [0.12, 0.95, "out"], [0.8, 1.05], [0.87, 0.95, "in"], [0.96, 1.06, "out"], [1.1, 0.99], [1.35, 1]], swing: [[0, 0], [0.14, -0.05], [0.84, 0.05], [0.93, -0.14, "out"], [1.03, 0.1], [1.13, -0.06], [1.23, 0.02], [1.35, 0]], jumps: [], race: none, glow: none, /** both hands run round, the long one three times */ gone: [[0, 0], [0.12, -0.02], [0.86, 1, "in"], [1.35, 1]] },
-    win: { s: 1.2, hit: 0.86, press: [[0, 1], [0.1, 0.93, "out"], [0.2, 1.02], [0.82, 1.04], [0.86, 0.95], [0.92, 1.18, "out"], [1.06, 0.98], [1.2, 1]], swing: [[0, 0], [0.86, 0], [0.91, 0.12, "out"], [0.97, -0.11], [1.03, 0.08], [1.1, -0.05], [1.2, 0]], jumps: [], race: [[0, 0], [0.14, -0.04], [0.86, 1, "in"]], glow: [[0, 0], [0.84, 0.1, "in"], [0.88, 1, "out"], [1.2, 0.2]] },
+    win: { s: 1.3, hit: 0.86, press: [[0, 1], [0.1, 0.93, "out"], [0.2, 1.02], [0.72, 1.04], [0.85, 0.88, "in"], [0.92, 1.2, "out"], [1.1, 1.03], [1.15, 0.95, "out"], [1.3, 1]], swing: [[0, 0], [0.12, -0.1], [0.3, 0.15], [0.48, -0.2], [0.66, 0.24], [0.8, -0.1], [0.86, 0, "in"], [0.9, 0.17, "out"], [0.95, -0.16], [1, 0.15], [1.05, -0.13], [1.1, 0.1], [1.15, -0.07], [1.21, 0.04], [1.3, 0]], /** it leaps as it rings */ up: [[0, 0], [0.84, 0], [0.97, 1, "out"], [1.12, 0, "in"], [1.19, 0.18, "out"], [1.26, 0, "in"], [1.3, 0]], jumps: [], race: [[0, 0], [0.14, -0.04], [0.86, 1, "in"]], glow: [[0, 0], [0.84, 0.1, "in"], [0.88, 1, "out"], [1.3, 0.2]] },
     loop: { s: 1.2, at: 0.5, swing: 0.16, ticks: 2 },
   },
-  /** Beats twice; its gear and its key turn. Won: two hard beats, the gear races, a clap. */
+  /** Beats twice; its gear and its key turn. Won: it hops from one side to the other with two hard beats, presses itself together, its gear races, and it leaps up in a clap. */
   heart: {
-    mid: [2, 14] as Spot, key: 3.1416, r: 166,
+    mid: [2, 14] as Spot, key: 3.1416, r: 166, foot: 150, hop: 104, wide: 0.6,
     rest: { s: 1.15, hit: 0.14, beat: [[0, 0], [0.07, -0.04], [0.15, 0.13, "out"], [0.27, 0], [0.35, 0.17, "out"], [0.52, -0.015], [0.62, -0.03], [0.7, 0.1, "out"], [0.84, 0], [0.9, 0.12, "out"], [1.15, 0]], gear: [[0, 0], [0.1, -0.3], [0.44, 3.3, "out"], [0.62, 3.1], [1.05, 6.283, "out"]], key: [[0, 0], [0.3, 0.04], [0.8, 2]], glow: [[0, 0], [0.15, 0.8, "out"], [0.3, 0.2], [0.36, 1, "out"], [0.8, 0.3], [1.1, 0]] },
     more: { s: 1.3, hit: 0.9, beat: [[0, 0], [0.08, -0.06], [0.17, 0.13, "out"], [0.3, 0], [0.38, 0.16, "out"], [0.54, 0.01], [0.82, -0.1, "in"], [0.9, 0.24, "out"], [1.04, 0], [1.14, 0.04], [1.3, 0]], gear: [[0, 0], [0.3, 0.5], [0.9, 12, "in"], [1.2, 12.566, "out"]], key: [[0, 0], [0.3, 0], [0.86, 4, "in"], [1.3, 4]], glow: [[0, 0], [0.18, 0.7, "out"], [0.3, 0.3], [0.38, 0.9, "out"], [0.6, 0.4], [0.9, 1.4, "in"], [1.3, 0]] },
-    win: { s: 1.15, hit: 0.9, /** its two beats before the clap throw something too */ early: [0.17, 0.37], beat: [[0, 0], [0.08, -0.08], [0.18, 0.18, "out"], [0.3, 0], [0.38, 0.25, "out"], [0.54, 0.02], [0.82, -0.12, "in"], [0.9, 0.34, "out"], [1.02, 0.03], [1.15, 0]], gear: [[0, 0], [0.3, 0.5], [0.9, 12, "in"], [1.15, 12.566, "out"]], key: [[0, 0], [0.36, 0], [0.86, 4, "in"]], glow: [[0, 0], [0.18, 0.7, "out"], [0.3, 0.3], [0.38, 1, "out"], [0.6, 0.4], [0.9, 1.5, "in"], [1.15, 0.5]] },
-    loop: { s: 0.95, at: 0.34, beat: [[0, 0], [0.08, -0.03], [0.16, 0.09, "out"], [0.27, 0.01], [0.35, 0.16, "out"], [0.6, 0], [0.95, 0]], gear: 3.1416 },
+    win: {
+      s: 1.36, hit: 0.9, /** its two beats before the clap throw something too */ early: [0.17, 0.37], beat: [[0, 0], [0.08, -0.08], [0.18, 0.2, "out"], [0.3, 0], [0.38, 0.27, "out"], [0.54, 0.02], [0.82, -0.14, "in"], [0.92, 0.36, "out"], [1.08, 0.03], [1.18, 0.12, "out"], [1.36, 0]],
+      up: [[0, 0], [0.09, 0], [0.19, 0.3, "out"], [0.29, 0, "in"], [0.4, 0.44, "out"], [0.52, 0, "in"], [0.84, 0], [0.99, 1, "out"], [1.15, 0, "hit"], [1.36, 0]], turn: [[0, 0], [0.09, 0.05], [0.2, -0.2, "out"], [0.3, -0.05], [0.4, 0.22, "out"], [0.54, 0.05], [0.7, 0], [0.86, 0], [0.99, -0.12, "out"], [1.15, 0.05], [1.36, 0]],
+      press: [[0, 1], [0.09, 0.9], [0.19, 1.05, "out"], [0.31, 0.9, "out"], [0.4, 1.06, "out"], [0.54, 0.9, "out"], [0.66, 0.97], [0.84, 0.79, "out"], [0.93, 1.12, "out"], [1.12, 1.03], [1.18, 0.78, "out"], [1.28, 1.05, "out"], [1.36, 1]],
+      gear: [[0, 0], [0.3, 0.5], [0.9, 12, "in"], [1.15, 12.566, "out"]], key: [[0, 0], [0.36, 0], [0.86, 4, "in"]], glow: [[0, 0], [0.18, 0.7, "out"], [0.3, 0.3], [0.38, 1, "out"], [0.6, 0.4], [0.9, 1.5, "in"], [1.15, 0.5]],
+    },
+    loop: { s: 0.95, at: 0.34, beat: [[0, 0], [0.08, -0.03], [0.16, 0.1, "out"], [0.27, 0.01], [0.35, 0.19, "out"], [0.6, 0], [0.95, 0]], /** it hops with its second beat, rocks from one side to the other */ up: [[0, 0], [0.24, 0], [0.37, 0.24, "out"], [0.52, 0, "in"], [0.95, 0]], rock: 0.075, gear: 3.1416 },
   },
   /** The cap bobs on its spring, its bells ring. Won: the box trembles, holds its breath, the cap flies out. */
   jester: {

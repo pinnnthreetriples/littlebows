@@ -295,10 +295,11 @@ export class Pose {
     this.y = by + (bx - H.pole) * this.b + this.a;
   }
 
-  // ---- the watch: its hands jump and it swings on its bow; or the hands race to twelve and it rings ----
+  // ---- the watch: its hands jump and it swings on its bow; or the hands race to twelve and it rings and leaps ----
   private watch(t: number, won: boolean): void {
     const W = A.watch, L = won ? W.win : this.bold ? W.more : W.rest, p = track(L.press, t), race = track(L.race, t), back = this.late * end(L.race), jumps = L.jumps.length;
     this.hang(track(L.swing, t) * this.live, track(L.swing, Math.max(0, t - W.chain.lag)) * this.live);
+    if (won) this.my -= W.hop * track(W.win.up, t) * this.live;
     this.kx = this.ky = lerp(1, p, this.live);
     let long = 0;
     for (let i = 0; i < jumps; i++) long += (TAU / jumps) * this.jump(t - L.jumps[i]);
@@ -332,9 +333,14 @@ export class Pose {
     this.glow = end(W.win.glow);
   }
 
-  // ---- the heart: lub-dub; its gear and its key turn ----
+  // ---- the heart: lub-dub; its gear and its key turn; won, it hops with its beats and leaps with its clap ----
   private heart(t: number, won: boolean): void {
-    const L = won ? A.heart.win : this.bold ? A.heart.more : A.heart.rest;
+    const H = A.heart, L = won ? H.win : this.bold ? H.more : H.rest;
+    if (won) {
+      this.press(track(H.win.press, t), H.foot, H.wide);
+      this.my -= H.hop * track(H.win.up, t) * this.live;
+      this.turn = track(H.win.turn, t) * this.live;
+    }
     this.pulse(track(L.beat, t), track(L.gear, t), track(L.key, t), this.of(L.glow, t));
   }
   private pulse(k: number, gear: number, key: number, glow: number): void {
@@ -355,6 +361,8 @@ export class Pose {
   }
   private throb(q: number, t: number): void {
     const L = A.heart.loop, W = A.heart.win, b = track(L.beat, q * L.s);
+    this.my -= A.heart.hop * track(L.up, q * L.s) * this.live;
+    this.turn = L.rock * Math.sin(((t / L.s) % 2) * Math.PI) * this.live; // not-look: this way in one loop, that way in the next
     this.pulse(b, end(W.gear) + (L.gear * t) / L.s, end(W.key) + smooth(0, 1, (t / L.s) % 1) + Math.floor(t / L.s), 0.3 + 4 * Math.max(0, b)); // not-look: its light beats with it
   }
 
