@@ -11,8 +11,6 @@ from shop_bot.repos.uow import Uow
 BY_HAND = ("promo_codes.owner_id",)  # moved by `move_codes`
 
 _ADMIN = "an admin's id: admins act in the bot, not as a guest of the site"
-# No code writes the support tables. If support comes back, the client's ids must move.
-_SUPPORT = "support is not in use, no code writes it"
 _NOT_A_PERSON = "not a person's id"
 
 # Integer columns that look like a person's id and stay as they are: "table.column" -> why.
@@ -25,18 +23,6 @@ NOT_MOVED = {
     # site makes only messages and button presses, and a guest's pay button opens Telegram.
     "stars_payments.payer_id": "always a Telegram account: a guest cannot pay with Stars",
     "web_guests.merged_into": "the Telegram account itself (merge refuses a guest)",
-    "support_admin_reads.admin_id": _SUPPORT,
-    "support_drafts.admin_id": _SUPPORT,
-    "support_events.actor_id": _SUPPORT,
-    "support_leases.admin_id": _SUPPORT,
-    "support_messages.author_id": _SUPPORT,
-    "support_messages.source_bot_id": _SUPPORT,
-    "support_messages.source_chat_id": _SUPPORT,
-    "support_outbox.actor_id": _SUPPORT,
-    "support_outbox.recipient_id": _SUPPORT,
-    "support_telegram_refs.bot_id": _SUPPORT,
-    "support_telegram_refs.chat_id": _SUPPORT,
-    "support_threads.assigned_admin_id": _SUPPORT,
     "game_gifts.order_id": _NOT_A_PERSON,
     "game_plays.prize_id": _NOT_A_PERSON,
     "promo_codes.per_user": _NOT_A_PERSON,  # a limit

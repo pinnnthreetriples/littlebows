@@ -210,7 +210,8 @@ export async function upload(root: Container): Promise<void> {
 }
 /** pictures of the screen under the present one, off the GPU until that screen comes back (`upload`) */
 const parked = new Set<TextureSource>();
-const PARK_PX = 512 * 512;
+/** a big picture's side at one pixel a point: Lite loads and draws the pictures so, a quarter of the pixels the other levels have in the same ones */
+const PARK_SIDE = 256;
 /** A screen that stands over another built one (the game over the home) takes the GPU for itself: the big pictures that
  *  neither it nor `keep` (sources it is going to show, whole bundles by name) needs go off it. Their pixels stay in the memory. */
 export function park(root: Container, keep: { sources?: TextureSource[]; bundles?: string[] } = {}): void {
@@ -224,7 +225,8 @@ export function park(root: Container, keep: { sources?: TextureSource[]; bundles
   walk(root);
   const all = (app.renderer.texture as unknown as { managedTextures?: readonly TextureSource[] }).managedTextures ?? [];
   // a picture without a resource was drawn on the GPU itself: it would not come back
-  const off = [...all].filter((s) => s && !stay.has(s) && s.resource && s.pixelWidth * s.pixelHeight >= PARK_PX);
+  const big = (PARK_SIDE * Q[currentQuality()].artRes) ** 2;
+  const off = [...all].filter((s) => s && !stay.has(s) && s.resource && s.pixelWidth * s.pixelHeight >= big);
   for (const s of off) {
     parked.add(s);
     s.unload();

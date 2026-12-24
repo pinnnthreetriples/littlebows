@@ -213,6 +213,33 @@ test("a still field is not drawn again and again", async ({ page }) => {
   expect(share).toBeLessThan(0.75);
 });
 
+// The shared atlas never gives a page back (5.33 MiB of Lite's 32), so the win's own words have to fit in the three the home has.
+// Three tries: the number counts 1, 2, 3, each a picture of its own (four pages and 36 MiB until 2026-12-24)
+test("memory lite, three tries won: the count-up takes no page more, and the sheets' light is off the card", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=lite&keys=2&sapper=1.0.1.2.1&tr=99");
+  // the resting home has made its windows ahead: their pieces are in the atlas
+  await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("prizes")?.made, null, { timeout: 60_000 });
+  await enter(page);
+  // and the standing field «не хватает звёзд», with its light
+  await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("sapper")?.made, null, { timeout: 60_000 });
+  for (const i of [4, 0, 8, 2]) await tap(page, i);
+  expect((await tap(page, 6)).win).toBe(true);
+  let most = 0;
+  for (let t = 0; t < 16; t++) {
+    await page.waitForTimeout(500);
+    most = Math.max(most, (await tele(page)).textureMiB);
+  }
+  const { pages } = (await probe<{ atlas: { pages: number } }>(page, "mem")).atlas;
+  // the window's two (the prize's own and the white one, 360 px on Lite); the third is the sheets' own copy of the white one
+  const lights = (await probe<{ w: number; h: number }[]>(page, "textures")).filter((t) => t.w === 360 && t.h === 360).length;
+  console.log(`sapper lite, three tries: ${most} MiB, ${pages} pages of the atlas, ${lights} lights`);
+  expect.soft(most).toBeLessThanOrEqual(LIMIT.lite);
+  expect.soft(pages).toBeLessThanOrEqual(3);
+  expect.soft(lights).toBe(2);
+  expect(errors).toEqual([]);
+});
+
 // ---- the first-game lesson (games/sapper/coach.ts) ----
 const step = (page: Page, n: number) => page.waitForFunction((k) => (window as unknown as Win).__probe.hook("sapper")!.coach?.step === k, n, { timeout: 30_000 });
 for (const [w, h] of [[320, 480], [390, 844], [844, 390]] as const)
