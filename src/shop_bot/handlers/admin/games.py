@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import (
-    PRIZE_HOW,
     ask,
     chance_base,
     game_cb,
     prize_cb,
+    prize_how,
     prize_line,
 )
 from shop_bot.handlers.admin.game_chests import ACTIONS as CHEST_ACTIONS
@@ -212,7 +212,7 @@ async def _title(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
 
 
 async def _prize_add(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
-    text = f"🎁 Новый приз. Что получит игрок?\n\n{PRIZE_HOW}"
+    text = f"🎁 Новый приз. Что получит игрок?\n\n{prize_how(ctx)}"
     return await ask(ctx, "prize_new_videos", text, game_cb("item", game.id), game_id=game.id)
 
 

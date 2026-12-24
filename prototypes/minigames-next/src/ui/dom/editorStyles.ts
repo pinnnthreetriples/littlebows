@@ -1,6 +1,7 @@
-// Styles of the owner's tools of «🎞 Пробники» (screens/editor/samples.ts): the text field, the on/off choice, the question and the
-// rows of buttons. Only the design system's variables and editorLook; logical properties, so dir="rtl" mirrors everything.
-// The editor itself is drawn in Pixi (screens/editor.ts) and has no CSS.
+// Styles of the owner's tools of «🎞 Пробники» (screens/editor/samples.ts) and of «НАБОР ЦЕЛИКОМ» (screens/editor/set.ts): the text
+// field, the on/off choice, the question, the rows of buttons and the list of changes. Only the design system's variables and
+// editorLook; logical properties, so dir="rtl" mirrors everything. The rest of the editor is drawn in Pixi (screens/editor.ts) and has
+// no CSS.
 import { editorLook } from "../../design/parts/editor";
 
 const C = editorLook.css;
@@ -25,6 +26,11 @@ const css = `
 .ed-seg.ed-two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ed-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(${C.flowMin}px,1fr));gap:var(--sp-2)}
 .ed-ask{display:grid;gap:var(--sp-3)}
+/* «было → станет»: a long list scrolls by itself, the buttons stay in sight; its lower edge fades, so that what is under it is not missed */
+.ed-changes{display:grid;gap:var(--sp-1);max-block-size:${C.listMaxH}vh;max-block-size:${C.listMaxH}dvh;overflow-y:auto;overscroll-behavior:contain;padding-block-end:var(--sp-4);-webkit-mask-image:linear-gradient(var(--c-white) calc(100% - var(--sp-4)),transparent);mask-image:linear-gradient(var(--c-white) calc(100% - var(--sp-4)),transparent)}
+.ed-changes[hidden]{display:none}
+.ed-change{display:flex;justify-content:space-between;gap:var(--sp-3);margin:0;font:var(--fw-body) var(--fs-caption)/var(--lh-caption) var(--ff-text);color:var(--c-white)}
+.ed-change b{flex:none;color:var(--c-gold5);direction:ltr}
 `;
 
 let done = false;

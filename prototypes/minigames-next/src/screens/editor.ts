@@ -16,7 +16,8 @@ import { editorLook } from "../design/parts/editor";
 import { profileLook } from "../design/parts/profile";
 import { ease } from "../design/tokens";
 import { DEMO } from "../services/api";
-import { admin, EDITOR_PATH, notOwner, ROOM_PATH, useTransport, type EditorState, type RoomState } from "../services/admin";
+import { admin, EDITOR_PATH, notOwner, ROOM_PATH, SET_PATH, useTransport, type EditorState, type RoomState } from "../services/admin";
+import type { SetAnswer } from "../services/economySet";
 import { untilUp } from "../ui/dom/down";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
@@ -36,7 +37,7 @@ import { buildWheel } from "./editor/wheel";
 
 const E = editorLook.px, L = profileLook.layout, M = profileLook.motion;
 
-interface Data { room: RoomState; editor: EditorState }
+interface Data { room: RoomState; editor: EditorState; set: SetAnswer }
 type TabId = "wheel" | "room" | "newbies" | "settings" | "money" | "screens";
 /** two strips of three */
 const TABS: { id: TabId; text: string }[][] = [
@@ -171,12 +172,12 @@ class Editor implements Scene {
     const d = this.data;
     // the list of screens needs nothing of the server: what the others show is asked for with the first of them
     if (!d && id !== "screens") return void this.load(id);
-    const host: Host = { moved: () => this.moved, changed: () => this.changed(), mayLeave: () => this.mayLeave(), show: (y, h) => this.show(y, h) };
+    const host: Host = { moved: () => this.moved, changed: () => this.changed(), mayLeave: () => this.mayLeave(), reload: () => void this.load(this.at), show: (y, h) => this.show(y, h) };
     const build: Record<TabId, () => Tab> = {
       wheel: () => buildWheel(d!.editor.pool, this.cw, host),
       room: () => buildRoom(d!.room, this.cw, host),
       newbies: () => buildNewbies(d!.editor.scenarios, this.cw, host),
-      settings: () => buildSettings(d!.editor, this.cw, host),
+      settings: () => buildSettings(d!.editor, d!.set, this.cw, host),
       money: () => buildMoney(this.cw, host),
       screens: () => buildScreens(this.cw, host),
     };
@@ -217,6 +218,8 @@ class Editor implements Scene {
   private mayLeave = async (): Promise<boolean> => !this.guarded || this.ask();
   /** takes the tabs apart, with what was not saved in them */
   private drop(): void {
+    if (this.guarded) popOverlay(GUARD);
+    this.guarded = false;
     this.made = {};
     this.data = null;
     clear(this.body);
@@ -247,11 +250,11 @@ class Editor implements Scene {
     this.drop();
     this.at = at;
     this.say(tk("net.loading"));
-    // both answers are asked for at once; the owner who is not the owner gets the card
+    // the answers are asked for at once; the owner who is not the owner gets the card
     const data = await untilUp(async (): Promise<Data | "lock"> => {
       try {
-        const [room, editor] = await Promise.all([admin<RoomState>("GET", ROOM_PATH), admin<EditorState>("GET", EDITOR_PATH)]);
-        return { room, editor };
+        const [room, editor, set] = await Promise.all([admin<RoomState>("GET", ROOM_PATH), admin<EditorState>("GET", EDITOR_PATH), admin<SetAnswer>("GET", SET_PATH)]);
+        return { room, editor, set };
       } catch (e) {
         if (notOwner(e)) return "lock";
         throw e;
@@ -351,8 +354,6 @@ class Editor implements Scene {
 
   leave(): void {
     this.visit++;
-    if (this.guarded) popOverlay(GUARD);
-    this.guarded = false;
     if (this.at === "screens") this.listAt = this.scroll;
     this.drop();
     // keep what build() subscribed (layout); drop the per-visit stops

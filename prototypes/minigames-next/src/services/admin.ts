@@ -15,6 +15,7 @@ export const SETTINGS_PATH = "/api/admin/settings";
 export const SCENARIOS_PATH = "/api/admin/scenarios";
 export const SAMPLES_PATH = "/api/admin/samples";
 export const ECONOMY_PATH = "/api/admin/economy";
+export const SET_PATH = "/api/admin/set";
 
 let transport: Transport | null = null;
 /** Demo only: answers instead of the server. */
@@ -119,7 +120,7 @@ export interface Settings {
 export const CAP_MAX = 10_000;
 export const CENTS_MAX = 10_000_000;
 export const HOUR_MAX = 23;
-/** Whether this admin is the main one. The others are shown the prices and cannot change them (the server's services/main_only.py);
+/** Whether this admin is the main one. The others are shown the prices, the gifts and the withdrawal's terms and cannot change them (the server's services/main_only.py);
  *  a server that does not say (an old one, during a deploy) counts as «yes»: it refuses by itself. */
 interface Asker {
   main_admin?: boolean;
@@ -182,9 +183,13 @@ export interface EconomyReport {
   sale: { given: number; sold: number; videos: number; stars: number };
 }
 
-export const kindOf = (p: Prize): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? (p.coupon ? "coupon" : "discount") : "empty");
+/** what a prize gives, without its weights */
+type Gives = Pick<Prize, "videos" | "tries" | "discount"> & { coupon?: boolean };
+export const kindOf = (p: Gives): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? (p.coupon ? "coupon" : "discount") : "empty");
 /** what a prize of `kind` gives: its videos, tries or percent */
-export const amountOf = (p: Prize, kind: PrizeKind): number => (kind === "videos" ? p.videos : kind === "tries" ? p.tries : kind === "empty" ? 0 : p.discount);
+export const amountOf = (p: Gives, kind: PrizeKind): number => (kind === "videos" ? p.videos : kind === "tries" ? p.tries : kind === "empty" ? 0 : p.discount);
+/** what a prize gives, as its line says it: «1 видео», «3 попытки», «Скидка 20 %», «Пусто» */
+export const GIVES: Record<PrizeKind, string> = { videos: "editor.amtVideos", tries: "editor.amtTries", discount: "editor.amtDiscount", coupon: "editor.amtCoupon", empty: "editor.kindEmpty" };
 export const patchFor = (kind: PrizeKind, n: number): { videos: number; tries: number; discount: number; coupon: boolean } => ({
   videos: kind === "videos" ? n : 0,
   tries: kind === "tries" ? n : 0,
