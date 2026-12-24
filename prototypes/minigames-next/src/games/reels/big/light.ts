@@ -5,7 +5,7 @@ import { Container, Sprite, Texture } from "pixi.js";
 import { settings } from "../../../core/quality";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { clamp01, lerp, mixTint, outBack, outCubic } from "../../../fx/curves";
+import { clamp01, lerp, mixTint, outCubic } from "../../../fx/curves";
 import { beam, type Cut, disc } from "../cut";
 import { bake, middle, part, spr, whiteLight } from "../parts";
 import { Fan } from "./fan";
@@ -61,7 +61,7 @@ export class Light {
   /** how many turning lights this phone draws */
   private many: number = L.rays.length;
   private tier = 0;
-  /** s since the ground of this show opened, since the last blow, since it went white (how white) */
+  /** s since the ground of this show came, since the last blow, since it went white (how white) */
   private opened = Infinity;
   private blow = Infinity;
   private white = Infinity;
@@ -97,7 +97,7 @@ export class Light {
     this.rims[1].setSize(L.rim.w, L.rim.desk);
     this.rims[0].y = -half + L.rim.archY;
     this.rims[1].y = half + L.rim.deskY;
-    this.sheet.setSize(2 * wide, 2 * half);
+    this.sheet.setSize(2 * wide, 2 * (half + V.over));
     this.veil.setSize(2 * wide, 4 * half); // not-look: over the arch and the console too
   }
   private wide = W / 2;
@@ -122,10 +122,10 @@ export class Light {
   heart(tier: number): number {
     return L.y[tier] * this.stretch * this.fit;
   }
-  /** the light of the show `tier` takes the ground: it opens out of its heart, or stands there at once */
-  begin(tier: number, at: boolean): void {
+  /** the light of the show `tier` takes the ground, at once: a white frame or the curtain hides how it comes */
+  begin(tier: number): void {
     this.tier = tier;
-    this.opened = at ? F.open : 0;
+    this.opened = 0;
     this.ground.visible = this.rays.visible = true;
     this.fans.forEach((f, i) => (f.visible = i === tier));
     for (const s of [this.glow, ...this.turning]) s.visible = true;
@@ -191,14 +191,14 @@ export class Light {
   private shine(dt: number, gone: number, mouth: number, beat: number): void {
     const { tier, clock, left, kick } = this, fan = this.fans[tier], look = fan.look, y = this.heart(tier), G = L.glow, swell = 1 + L.kick * kick, stay = left * Math.max(0, 1 - 2 * gone);
     // it covers the farthest corner of the screen from its heart
-    const reach = (Math.hypot(this.wide, this.half * 1.12 + Math.abs(y)) * F.reach) / F.r, open = outBack(clamp01(this.opened / F.open), 1); // not-look: the console's edge is lower than the field
+    const reach = (Math.hypot(this.wide, this.half * 1.12 + Math.abs(y)) * F.reach) / F.r; // not-look: the console's edge is lower than the field
     fan.position.set(0, lerp(y, mouth, Math.min(1, gone * 1.2))); // not-look: it is at the hat a little before it is gone
     fan.rotation += dt * look.turn * (1 + F.kick * kick) + dt * gone * 9; // not-look: it whirls as it goes
-    fan.scale.set(reach * open * (1 + F.swell * kick + F.pulse * beat) * (1 - gone));
+    fan.scale.set(reach * (1 + F.swell * kick + F.pulse * beat) * (1 - gone));
     fan.tint = mixTint(F.dark, 0xffffff, left); // not-look: no tint
     this.edge.visible = gone < 1;
     this.edge.tint = bigLook.edge.tint[tier];
-    this.edge.alpha = bigLook.edge.a[tier] * clamp01(this.opened / F.open) * (1 - gone);
+    this.edge.alpha = bigLook.edge.a[tier] * (1 - gone);
     this.glow.position.set(0, y);
     this.glow.tint = G.tint[tier];
     this.glow.alpha = Math.min(1, G.a[tier] * swell * (1 + G.breath * Math.sin(clock * G.hz)) * stay);
@@ -209,7 +209,7 @@ export class Light {
       s.position.set(0, y);
       s.tint = L.rayTint[tier];
       s.rotation += dt * r.turn * (1 + F.kick * kick);
-      s.scale.set(r.k * open * lerp(1, swell, 0.5)); // not-look: half of the swell
+      s.scale.set(r.k * lerp(1, swell, 0.5)); // not-look: half of the swell
       s.alpha = Math.min(1, r.a[tier] * swell * stay);
     }
     const on = tier === 1 ? clamp01(this.opened / S.inS) * stay : 0;

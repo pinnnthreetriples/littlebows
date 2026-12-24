@@ -273,7 +273,7 @@ export class Word {
     if (t < hit) return lerp(from, 1, Math.pow(clamp01(t / hit), T.pow));
     const u = t - hit;
     // one that was thrown is pressed by the blow, one that has grown goes past its size
-    return 1 + (from < 1 ? 1 : -1) * T.ring * this.look.k * Math.sin(u * T.ringHz) * Math.exp(-u * T.ringDamp);
+    return 1 + (from < 1 ? T.over : -T.ring) * this.look.k * Math.sin(u * T.ringHz) * Math.exp(-u * T.ringDamp);
   }
   /** the lamps are out: it stands there as a shadow */
   dark(tint: number, left = 1): void {

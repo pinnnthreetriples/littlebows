@@ -43,6 +43,8 @@ export class Sum {
   unit = 100;
   /** how far each show is drawn out in its field */
   readonly stretch: number[] = P.y.map(() => 1);
+  /** how much higher the plate of each show stands in a low field, the show's units */
+  readonly up: number[] = P.y.map(() => 0);
   /** which show it stands in; where the plate is, how big */
   private tier = 0;
   private y = 0;
@@ -128,7 +130,7 @@ export class Sum {
   move(tier: number, at: boolean): void {
     this.tier = tier;
     if (!at) return;
-    this.y = P.y[tier] * this.stretch[tier];
+    this.y = P.y[tier] * this.stretch[tier] - this.up[tier];
     this.k = P.step[tier];
     this.dy = D.dy[tier];
   }
@@ -229,7 +231,7 @@ export class Sum {
     if (this.flip >= 0) this.flip += dt;
     if (this.turned >= 0) this.turned += dt;
     const come = outBack(this.t / P.s, P.over), dip = this.hit < 0 ? 0 : P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp);
-    this.y = lerp(this.y, P.y[tier] * this.stretch[tier], soft);
+    this.y = lerp(this.y, P.y[tier] * this.stretch[tier] - this.up[tier], soft);
     this.k = lerp(this.k, P.step[tier], soft);
     const punch = this.hundred < 0 ? 0 : clamp01(1 - this.hundred / D.punchS), land = this.stands < 0 ? 0 : clamp01(1 - this.stands / D.lastS);
     const { body, shine } = this, k = P.k * this.k * lerp(P.from, 1, come) * (1 + P.thump * thump + P.slam * land * land), y = this.y + dip + P.rise * (1 - outCubic(this.t / P.s));

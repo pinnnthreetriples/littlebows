@@ -103,6 +103,7 @@ export class Big extends Container {
   private ky = 1;
   private half = 1;
   private readonly fits: number[] = B.tiers.map(() => 1);
+  private readonly ups: number[] = B.tiers.map(() => 0);
   private k = 1;
   private spat = false;
   private done: (() => void) | null = null;
@@ -172,10 +173,13 @@ export class Big extends Container {
     const ky = (this.ky = Math.min(B.fit.most, tall / B.fit.tall));
     B.tiers.forEach((_, i) => {
       const k = (this.fits[i] = lerp(1, Math.min(1, ky), B.fit.small[i]));
+      // in a low field the first show moves up and the hat stands lower behind the console: the coins are seen between them
+      const up = (this.ups[i] = Math.max(0, 1 - ky) * B.fit.up[i]);
       this.sum.stretch[i] = ky / k;
-      for (const w of this.titles[i]) w.lift = w.look.y * (ky / k - 1);
+      this.sum.up[i] = up / k;
+      for (const w of this.titles[i]) w.lift = w.look.y * (ky / k - 1) - up / k;
     });
-    this.hat.place(this.half + B.coins.floor.y - B.hat.over);
+    this.hat.place(this.half + B.coins.floor.y - B.hat.over + Math.max(0, 1 - ky) * B.hat.sink);
     this.curtain.place(tall + 2 * B.curtain.over, side);
     this.light.place(this.half, side);
     this.drapes.place(this.half, side);
@@ -190,7 +194,7 @@ export class Big extends Container {
   }
   /** the middle of the plate in the show `i`, from the field's middle */
   private plateY(i: number): number {
-    return B.plate.y[i] * this.ky;
+    return B.plate.y[i] * this.ky - this.ups[i];
   }
   /** which show it is: its light, its plate */
   private get level(): number {
@@ -275,7 +279,7 @@ export class Big extends Container {
     while (this.struck < words.length && this.thrown >= words[this.struck].look.at / this.brisk + words[this.struck].look.hit) this.strike(words[this.struck]);
   }
   private strike(word: Word): void {
-    const { tier, sum, light, coins, air, k: size } = this, { x, y, k } = word.look, words = this.titles[tier], whole = ++this.struck === words.length, at = y * this.ky, side = Math.sign(x);
+    const { tier, sum, light, coins, air, k: size } = this, { x, y, k } = word.look, words = this.titles[tier], whole = ++this.struck === words.length, at = y * this.ky - this.ups[tier], side = Math.sign(x);
     light.bang(x * size, at, k);
     word.wave(k);
     // each blow throws the words that stand already
@@ -351,7 +355,7 @@ export class Big extends Container {
       return;
     }
     this.go("one", 0);
-    this.light.begin(0, false);
+    this.light.begin(0);
     this.light.bang(0, hat.mouth, 1);
     this.light.blind(B.white.burst);
     this.guard(0);
@@ -417,7 +421,7 @@ export class Big extends Container {
       hat.hide();
       coins.back.visible = false;
       coins.mouth = Infinity;
-      light.begin(1, true);
+      light.begin(1);
       this.shock(1 / 2); // not-look: half of a blow
       this.h.quake(SHAKE.win / 2); // not-look: as above
       haptic("land");
@@ -487,7 +491,7 @@ export class Big extends Container {
       this.cards.clear();
       coins.hush(0, false);
       coins.hue = B.coins.back.tints[TOP];
-      light.begin(TOP, true);
+      light.begin(TOP);
       this.drapes.open();
       coins.mouth = Infinity;
       light.blind(1); // not-look: whole
@@ -671,8 +675,8 @@ export class Big extends Container {
   private guard(i: number): void {
     let top = 0;
     for (const { look } of this.titles[i]) top = Math.min(top, look.y - B.fit.word); // frame-ok: once a show
-    this.coins.keep(top * this.ky, this.plateY(i) + B.twinkle.plateH * this.k, this.k);
-    this.coins.dusk = this.titles[i][0].look.y * this.ky;
+    this.coins.keep(top * this.ky - this.ups[i], this.plateY(i) + B.twinkle.plateH * this.k, this.k);
+    this.coins.dusk = this.titles[i][0].look.y * this.ky - this.ups[i];
     this.coins.deep = i ? 0 : B.fit.dusk * this.k;
   }
   /** the pulse (of the fountain: `gushing`): a beat throws the light out, the title with it, and coins jump up */
@@ -773,7 +777,7 @@ export class Big extends Container {
     air.k = this.k;
     if (bright && (act !== "two" || this.t > K.two.tear)) coins.rain(dt, B.coins.rain.rate[i] * (landed ? 1 + this.gush : 1));
     if (shown && i) close.rain(dt, B.close.every[i], half, true);
-    air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky, this.plateY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? B.fire.climb : 0);
+    air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky - this.ups[i], this.plateY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? B.fire.climb : 0);
     // a rocket has burst: what is left of the torn curtain flaps, the room lights up
     if (air.opened !== this.heard) {
       this.heard = air.opened;
@@ -801,7 +805,7 @@ export class Big extends Container {
     this.round(dt, bulbs);
     h.room(mixTint(WHITE, B.fan.dark, inCubic(gloom) * K.three.left));
     // the reels rest while nothing of them is seen
-    h.field.visible = act === "in" || act === "out" || (act === "one" && this.t < B.fan.open * 2); // not-look: well after the fan has opened
+    h.field.visible = act === "in" || act === "out";
   }
   /** the light runs round the whole theatre: along the arch from its left end, back along the console; the stones of the frame go with it */
   private round(dt: number, bulbs: readonly Sprite[]): void {

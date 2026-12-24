@@ -40,7 +40,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   tiers: [0, 500, 1000],
   titles,
   /** The field it was laid out for: in a lower one everything stands nearer to its middle, and is smaller by this share of that, a number a show; a taller one pushes it apart, but not farther than `most`. */
-  fit: { tall: 1773, small: [0.6, 0.72, 0.94], most: 1.1, /** how high a word is over its middle */ word: 180, /** the coins behind the first title are darker so far over and under its middle */ dusk: 260 },
+  fit: { tall: 1773, small: [0.8, 0.72, 0.94], /** how much higher a show stands then: so much of this as the field lacks of its height */ up: [330, 0, 0], most: 1.1, /** how high a word is over its middle */ word: 180, /** the coins behind the first title are darker so far over and under its middle */ dusk: 260 },
 
   /** The course of it. The way in: the hat falls and lands, the reels are drawn into it, it gulps, it bursts. A show: how long the count climbs in it before the next begins. How long the whole sum
    *  stands in the second and in the third one; the way out: the hat comes, the scene goes into it, it gulps, the number flies, the hat goes. After a tap everything goes `brisk` times quicker. */
@@ -65,7 +65,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     { art: "rl_bw_f1", y: -150, n: 30, vary: 0.55, turn: -0.16 },
     { art: "rl_bw_f2", y: -40, n: 24, vary: 0, turn: 0.2 },
   ],
-  fan: { blades: 2, r: 1000, /** where its rings lie: closer to the heart they are denser */ rings: [0, 0.09, 0.22, 0.45, 1], reach: 1.12, open: 0.24, /** a blow makes it swell, and turns it on */ swell: 0.06, kick: 3.2, dark: 0x120a30, pulse: 0.012 },
+  fan: { blades: 2, r: 1000, /** where its rings lie: closer to the heart they are denser */ rings: [0, 0.09, 0.22, 0.45, 1], reach: 1.12, /** a blow makes it swell, and turns it on */ swell: 0.06, kick: 3.2, dark: 0x120a30, pulse: 0.012 },
   /** the night at the screen's edges, and how it lies in each show */
   edge: { a: [0.6, 0.62, 0.7], tint: [0x12083e, 0x3a0438, 0x2a0420], stops: [[0, "rgba(255,255,255,0)"], [0.45, "rgba(255,255,255,.06)"], [0.75, "rgba(255,255,255,.5)"], [1, "rgba(255,255,255,.95)"]] as Stops },
   shade: { stops: [[0, "rgba(38,16,3,0)"], [0.35, "rgba(38,16,3,.1)"], [0.7, "rgba(28,11,2,.6)"], [1, "rgba(16,6,1,.94)"]] as Stops, size: 128, wide: 1.25, tall: 1.2, /** past the phone's width it melts into the hall: what is taken off it, from side to side */ melt: [[0, "rgba(0,0,0,1)"], [0.1, "rgba(0,0,0,0)"], [0.9, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,1)"]] as Stops },
@@ -82,20 +82,20 @@ export const bigLook = /* @__PURE__ */ skinned({
   },
   /** a blow: its flash, burst and hoops, a number a show */
   blow: {
-    flash: { a: [0.5, 0.55, 0.6], s: 0.34, k: [20, 22, 28] }, burst: { from: 2.2, to: [6, 7, 9.5], s: 0.6, turn: 0.5, a: 0.75 }, tint: [0xffdc90, 0xffa0d0, 0xffe0c0],
+    flash: { a: [0.36, 0.5, 0.6], s: 0.34, k: [20, 22, 28] }, burst: { from: 2.2, to: [6, 7, 9.5], s: 0.6, turn: 0.5, a: 0.75 }, tint: [0xffdc90, 0xffa0d0, 0xffe0c0],
     hoop: { n: 2, from: 0.8, to: [6.5, 7.5, 9.5], s: 0.6, lag: 0.09, a: 0.85 }, streaks: [26, 30, 44], coins: [18, 16, 34], zoom: { k: [0.05, 0.06, 0.09], damp: 6 },
     /** where its lights start: on this ring round the word */ rim: { x: 430, y: 130, flat: 0.62, down: 0.2 },
     /** the sum stands: how much of a title's blow that is */ land: 0.8,
   },
   /** The frame before the last title is white (`burst`: so much of it as the hat bursts): `hold` s, then the show's own colour goes out in `s`; how bright the two are. It lies behind the title and the hat;
    *  on them, the arch and the console falls `veil` of it. */
-  white: { hold: 0.024, s: 0.2, a: [0.85, 0.62], burst: 0.9, veil: 0.25, tint: [0xffc24a, 0xff4fb0, 0xff3b4e] },
+  white: { hold: 0.024, s: 0.2, a: [0.85, 0.55], burst: 0.9, veil: 0.25, /** down behind the console's low sides */ over: 150, tint: [0xffc24a, 0xff4fb0, 0xff3b4e] },
   /** four lights of the hall that sweep over the blast: where they stand, how far to the side they swing */
   beams: { at: [[-430, 960, 0.12], [430, 960, -0.12], [-170, 990, -0.2], [170, 990, 0.2]], k: [1.9, 2.1], swing: 0.55, hz: 1.5, a: 0.4, tints: [0xffe0a0, 0xffa0d8], inS: 0.3 },
 
   /** the hat: how big, where it stands (its middle over the console's crest), its mouth (from its middle), the line of its lip: what comes out of it is behind it; how it falls, is pressed, gulps, bursts */
   hat: {
-    k: 1, over: 272, mouth: -188, from: -1500, turn: -0.5, squash: 0.3, w: 19, damp: 7.5, gulp: 0.2, burst: 0.34, tremble: 0.012, hz: 47, thump: 0.02, /** it gathers itself and throws a handful of coins: [s, how much higher it is] */ pump: [[0, 0], [0.06, -0.08], [0.14, 0.07], [0.32, 0]] as Spots,
+    k: 1, over: 272, /** in a low field it stands lower behind the console: so much of this as the field lacks of its height */ sink: 420, mouth: -188, from: -1500, turn: -0.5, squash: 0.3, w: 19, damp: 7.5, gulp: 0.2, burst: 0.34, tremble: 0.012, hz: 47, thump: 0.02, /** it gathers itself and throws a handful of coins: [s, how much higher it is] */ pump: [[0, 0], [0.06, -0.08], [0.14, 0.07], [0.32, 0]] as Spots,
     /** the lip's points on the picture, shares: under them the hat hides what comes out */
     lip: [[0.03, 0.2], [0.15, 0.212], [0.2, 0.245], [0.27, 0.276], [0.38, 0.302], [0.5, 0.311], [0.62, 0.302], [0.73, 0.276], [0.8, 0.245], [0.85, 0.212], [0.97, 0.2]] as Spots,
     /** the light in its mouth, the column of light over it */
@@ -108,7 +108,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   dust: { rate: [22, 30, 40], size: 26, sizeMax: 84, v: 60, up: 160, life: 1.7, fade: 1.4, a: 0.8, tints: [0xffc25a, 0xffe2a0, 0xfff4dc], soft: 0.3 },
   /** a word: thrown in from the player's side; it rings after the blow; how it floats; the light that runs over it; the light in its own shape behind it */
   title: {
-    k: 1, /** its colour when the lamps are out */ night: 0x2a1c58, /** it comes out of the light, not in one frame */ inS: 0.05, pow: 2.4, ring: 0.13, ringHz: 23, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.018, breathHz: 3.6,
+    k: 1, /** its colour when the lamps are out */ night: 0x2a1c58, /** it comes out of the light, not in one frame */ inS: 0.05, pow: 2.4, ring: 0.13, /** (one that rises goes so far past its size: it is nearly as wide as the screen) */ over: 0.06, ringHz: 23, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.018, breathHz: 3.6,
     hot: 0.5, hotS: 0.18, hotTint: 0xffe2a8, ghosts: { n: 2, lag: 0.022, a: 0.18, tint: 0xff7a3a },
     /** a whole hundred throws it out: how much, [s, how far] */ pop: { k: 0.09, at: [[0, 0], [0.06, 1], [0.21, 0]] as Spots },
     /** the halo: a blow makes it bigger and brighter (at rest a night in the word's own shape, so that its gold rim stands clear of the rays) */
@@ -141,7 +141,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** the crown: how far over the first word's middle it stands; how long it sinks to `hover` over its place, hangs there, falls */
   crown: { up: 262, from: -640, sink: 0.34, hang: 0.14, hover: 170, drawn: 26, s: 0.12, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 0.98, power: 0.8, near: 1.5, /** how far it presses the letters down; its light in the room */ press: 2.6, flood: 0.55 },
   /** the glove in its light: where it stands, how it comes, how it draws back and strikes */
-  glove: { x: 0, y: -196, k: 1, from: 640, inS: 0.24, over: 1.9, back: -0.14, backS: 0.16, hit: 0.12, hitS: 0.07, down: 46, /** where its fingers meet, from its middle; the star that flies out of them */ snap: [80, -227], star: 430, starS: 0.36, spot: { k: 4.6, tall: 1.05, a: 0.46, tint: 0xd8ccff, pool: 7.5, poolA: 0.12, /** the lamp it comes from, at the arch's edge */ lamp: 2.6, lampA: 0.9, /** behind the arch's edge: its hard upper end is not seen */ drop: -110 }, streaks: 14 },
+  glove: { x: 0, y: -196, k: 1, from: 640, inS: 0.24, over: 1.9, back: -0.14, backS: 0.16, hit: 0.12, hitS: 0.07, down: 46, /** where its fingers meet, from its middle; the star that flies out of them */ snap: [80, -227], star: 430, starS: 0.36, spot: { k: 4.6, tall: 1.05, a: 0.8, tint: 0xd8ccff, pool: 7.5, poolA: 0.12, /** the lamp it comes from, at the arch's edge */ lamp: 2.6, lampA: 0.9, /** behind the arch's edge: its hard upper end is not seen */ drop: -80 }, streaks: 14 },
   /** the tent's curtain in both upper corners: how far over the field's edge it hangs, how it sways */
   drape: { k: 1, up: 40, side: 24, sway: 0.018, hz: 1.7, from: 1.5, inS: 0.4 },
   /** the horses of the carousel: the ring they go round on, how big the near and the far ones are, how they leap */
@@ -159,7 +159,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** at a whole hundred, or thousand of a sum over `big`: sparks from the plate's edge */
   hundred: { streaks: 6, big: 3000 },
   /** a rocket: it rises with a tail and opens */
-  fire: { /** on their way at once, at most */ most: 8, every: [0, 0.34, 0.4], /** while the number climbs to «ДА!» and on; what of its light the room takes */ climb: 0.28, swell: 0.45, n: 26, x: [150, 480], y: [-820, -260], near: [[300, 520], [-860, -640]], up: { s: 0.34, from: 900, size: 260 }, tints: [0xffd97a, 0xff6ab8, 0x8fdcff, 0xffa04a, 0xc89aff], v: 2350, vMin: 950, size: 190, sizeMax: 400, life: 0.95, fade: 2.2, g: 620, drag: 2.3, flash: 1050, flashA: 0.7, glints: 9, glint: 96, /** those that go up at once after a blow, `lag` apart */ salvo: [0, 6, 8], lag: 0.11 },
+  fire: { /** on their way at once, at most */ most: 8, every: [0, 0.34, 0.4], /** while the number climbs to «ДА!» and on; what of its light the room takes */ climb: 0.28, swell: 0.45, n: 26, x: [150, 480], y: [-820, -260], /** one of so many before the words */ front: 3, near: [[340, 540], [-900, -760]], up: { s: 0.34, from: 900, size: 260 }, tints: [0xffd97a, 0xff6ab8, 0x8fdcff, 0xffa04a, 0xc89aff], v: 2350, vMin: 950, size: 190, sizeMax: 400, life: 0.95, fade: 2.2, g: 620, drag: 2.3, flash: 1050, flashA: 0.7, glints: 9, glint: 96, /** those that go up at once after a blow, `lag` apart */ salvo: [0, 6, 8], lag: 0.11 },
   twinkle: { every: 0.11, size: 44, sizeMax: 110, grow: 0.7, life: 0.5, fade: 4, turn: 2.6, w: 480, h: 130, plateW: 520, plateH: 230 },
   /** paper in the air: out of both lower corners */
   paper: { n: [0, 46, 60], arts: ["c0", "c2", "c3", "c5", "c0", "c2"] as const satisfies readonly ArtName[], v: 2300, vMin: 1100, lean: 0.34, spread: 0.34, /** of every five two fly before the words, straight up at the sides: so far aside */ front: 5, side: 0.09, g: 1050, drag: 1.1, size: 54, sizeMax: 100, life: 2.8, fade: 2, flip: 9, sway: 130 },

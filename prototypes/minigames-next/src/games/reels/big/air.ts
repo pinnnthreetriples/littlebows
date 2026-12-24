@@ -19,7 +19,7 @@ export class Air {
   private readonly up = Array.from({ length: F.most }, () => ({ x: 0, y: 0, t: 0, tint: 0, near: false }));
   private readonly owed = { dust: 0, glint: 0, fire: 0, draught: 0 };
   private salvo = 0;
-  /** every second one opens before the words, but high at a side */
+  /** one of so many opens before the words, but high at a side */
   private next = 0;
   /** how many have opened */
   opened = 0;
@@ -65,7 +65,7 @@ export class Air {
     this.owed.fire = F.lag;
   }
   private launch(): void {
-    const r = this.up.find((o) => o.t <= 0), U = F.up, near = this.next++ % 2 > 0, [x, y] = near ? F.near : [F.x, F.y];
+    const r = this.up.find((o) => o.t <= 0), U = F.up, near = this.next++ % F.front === 1, [x, y] = near ? F.near : [F.x, F.y];
     if (!r) return;
     r.near = near;
     r.x = rnd(x[0], x[1]) * (Math.random() < 0.5 ? -1 : 1);
