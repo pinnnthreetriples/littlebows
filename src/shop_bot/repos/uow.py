@@ -28,6 +28,7 @@ from shop_bot.repos.orders import OrderRepo
 from shop_bot.repos.payout_lists import PayoutListRepo
 from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
+from shop_bot.repos.reels_all import Reels
 from shop_bot.repos.repeat import RepeatRepo
 from shop_bot.repos.sale import SaleRepo
 from shop_bot.repos.samples import SampleRepo
@@ -52,11 +53,12 @@ from shop_bot.repos.web_chat import WebChatRepo
 
 
 class Uow:
+    # The admin whose press this is (services/admin_journal.watch); None: a player or the job.
+    actor: int | None = None
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.screens = ScreenRepo(session)
-        # The admin whose press this is (services/admin_journal.watch); None: a player or the job.
-        self.actor: int | None = None
         self.admin_actions = AdminActionRepo(session)
         self.admin_alerts = AdminAlertRepo(session)
         self.admins = AdminRepo(session)
@@ -80,6 +82,7 @@ class Uow:
         self.repeat = RepeatRepo(session)
         self.one_off = OneOffRepo(session)
         self.games = GameRepo(session)
+        self.reels = Reels(session)
         self.game_limits = GameLimitsRepo(session)
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)
@@ -108,8 +111,9 @@ class Uow:
         self._after_commit.append(action)
 
     def _star_moved(self, move: StarMove) -> None:
-        """Every change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
-        committed: what the economy really gives and takes, to compare with its model."""
+        """A change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
+        committed (every one but the spins of «Барабаны»): what the economy really gives and takes,
+        to compare with its model."""
         props = {"kind": move.kind, "amount": move.amount}
         analytics.on_commit(self, move.user_id, "stars_move", props)
 

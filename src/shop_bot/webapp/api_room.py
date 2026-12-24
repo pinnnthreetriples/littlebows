@@ -36,16 +36,18 @@ def _report(task: asyncio.Task[None]) -> None:
 
 
 async def post_choose(request: web.Request) -> web.Response:
-    """The player's choice for a deck: the cards to sell (the rest are kept)."""
+    """The player's choice for a deck: the cards to sell and, in «Барабаны», those that
+    `burn`ed with no choice (the rest are kept)."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, sell = _int(body.get("play_id")), body.get("sell")
-    if play_id is None or not isinstance(sell, list):
+    burn = body.get("burn", [])
+    if play_id is None or not isinstance(sell, list) or not isinstance(burn, list):
         raise Notice(t(BAD_REQUEST))
-    cards = [_int(card) for card in sell]
-    answer, fresh = await choose(
-        uow, user_id, play_id, [c for c in cards if c is not None], utc_now()
+    sold, burned = (
+        [c for card in cards if (c := _int(card)) is not None] for cards in (sell, burn)
     )
+    answer, fresh = await choose(uow, user_id, play_id, sold, utc_now(), burned)
     if fresh:  # the kept videos go to the chat, away from the answer
         app = request.app
         task = asyncio.create_task(deliver(app[BOT], app[MAKER], app[CONFIG].tz, user_id, play_id))
@@ -89,17 +91,20 @@ async def _rest(request: web.Request, play_id: int, action: str) -> web.Response
 
 
 async def post_sale(request: web.Request) -> web.Response:
-    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «all», then
-    «rest» after «one», or «skip» (the player closed them). Too few stars: error "no_stars", the
-    page offers to top up and asks again."""
+    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «some» (with
+    `chests`: one to three of them), «all», then «rest» after either of the first two, or «skip»
+    (the player closed them). Too few stars: error "no_stars", the page offers to top up and asks
+    again."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
     chest = _int(body.get("chest"), nullable=True)
-    if play_id is None or action not in sale.ACTIONS:
+    picked = body.get("chests") if action == sale.SOME else [] if chest is None else [chest]
+    if play_id is None or action not in sale.ACTIONS or not isinstance(picked, list):
         raise Notice(t(BAD_REQUEST))
+    picked = [n for one in picked if (n := _int(one)) is not None]
     try:
-        answer, sent = await sale.choose(uow, user_id, play_id, action, chest, utc_now())
+        answer, sent = await sale.choose(uow, user_id, play_id, action, picked, utc_now())
     except sale.NoStars as notice:
         return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
     if sent is not None:  # the bought videos go to the chat
