@@ -26,7 +26,12 @@ export const home = {
     console: {
       flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0xb4aed0,
     },
+    /** The chest is the main screen's own (tools/make-chest.py): one pixel of its picture is 1.574 units, so it is as wide as the honey one and stands half as high again */
+    size: { rl_sc_box: [661, 183], rl_sc_heap: [535, 236], rl_sc_front: [661, 315], rl_sc_lid: [661, 296], rl_sc_open: [611, 408] },
     sale: {
+      chest: { mid: 0.745, side: 0.56, midY: 28, sideY: 6, hit: [-340, -600, 680, 610], fore: { in: 20, y: 24 }, footTint: 0x2a1c60 },
+      parts: { box: -267, heap: -233, lid: -296, lidK: 1, lining: -420, lock: -227, lockK: 0.44, glowY: -400, glow: 6 },
+      look: { k: 2.1, y: -884, glow: 0.5 }, take: { rest: -480, glow: 0.4 },
       beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },
       bought: { tint: 0x7c62ff, halo: { tint: 0x6a58ff }, flash: { tint: 0xd8ccff } },
     },
@@ -76,7 +81,12 @@ export const home = {
     stage: {
       dust: { tint: 0xb4b2ec, a: 0.4 }, light: { tint: 0x524af0 }, rays: { tint: 0x8a84ff, a: 0.22 }, pool: { tint: 0x5668ff }, mist: { tint: 0x9ab0ff }, embers: { tint: 0xffc862 },
     },
-    hall: { fan: { dusk: 0x8278c4 }, dusk: 0xa49ae0 },
+    hall: { fan: { tints: { 0: 0x5c54ac }, dusk: 0x8278c4 }, dusk: 0xa49ae0 },
+    chest: {
+      leak: { y: -306, ky: 0.9, a: 0.75 }, peep: { y: -520 },
+      /** now and then one glint on the smooth gold and its stones */
+      twinkle: { every: 1.2, at: [[-214, -427], [213, -427], [-2, -420], [-150, -575], [150, -575], [-300, -300], [300, -300], [-285, -60], [285, -60], [0, -227]] },
+    },
     price: { dull: 0xaaa2da }, lack: { goal: { dull: 0x5c549c } }, film: 0xffffff,
     joy: { column: { tint: 0xbcb2ff }, rays: { tint: 0x9288ff } },
   },

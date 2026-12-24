@@ -1,6 +1,6 @@
 // A chest of the discount's stage: it breathes, and now and then what is in it knocks on the lid (light leaks out under it), or throws it back: a clapper leaps up, looks about and is shut in again. A tap throws its lid back and the video's blurred pieces leap out in a gold frame and hover over it; it
 // stays open. A purchase turns the lock, the video grows, flies up and meets the others (bought.ts). The lid is two pictures of one thing: its front till it
-// stands on edge, then its velvet lining. Its units are the pixels of the drawing (design/parts/reels.ts `sale.chest`).
+// stands on edge, then its velvet lining. What is in it (its light, its stars, the clapper) lies between the back of the box and its front wall. Its units are the pixels of the drawing (design/parts/reels.ts `sale.chest`).
 import { Container, Rectangle, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
@@ -24,6 +24,8 @@ export class Chest extends Container {
   private readonly body = new Container();
   private readonly leak: Sprite;
   private readonly glow: Sprite;
+  /** the stars it is full of */
+  private readonly heap: Sprite;
   private readonly lid: Sprite;
   private readonly lining: Sprite;
   /** the clapper of what is in it: the one a purchase turns into (bought.ts), small */
@@ -62,10 +64,19 @@ export class Chest extends Container {
       s.y = y;
       return s;
     };
-    const shade = spr("rl_shade", 0, C.chest.shade[2]);
+    const under = new Container(), shade = spr("rl_shade", 0, C.chest.shade[2]), [fx, fw, fh, fy, fa] = C.chest.foot;
     shade.scale.set(C.chest.shade[0], C.chest.shade[1]);
+    under.addChild(shade);
+    for (const side of [-1, 1]) {
+      const s = spr("rl_shade", side * fx, fy);
+      s.scale.set(fw, fh);
+      s.alpha = fa;
+      under.addChild(s);
+    }
+    for (const s of under.children) s.tint = C.chest.footTint;
     this.lining = foot(spr("rl_sc_open"), P.lining);
     this.glow = spr("rl_glow", 0, P.glowY, P.glow);
+    this.heap = foot(spr("rl_sc_heap"), P.heap);
     const clap = new Container();
     this.arm = spr("rl_sc_varm", J.x, J.y);
     this.arm.anchor.set(J.ax, J.ay);
@@ -78,7 +89,7 @@ export class Chest extends Container {
     this.leak.scale.set(Q.leak.kx, Q.leak.ky);
     this.peek.tint = prizeLook.film;
     this.card.addChild(this.peek, this.frame);
-    this.body.addChild(this.lining, this.glow, this.film, foot(spr("rl_sc_box"), 0), this.leak, this.lid, this.lock);
+    this.body.addChild(this.lining, foot(spr("rl_sc_box"), P.box), this.glow, this.heap, this.film, foot(spr("rl_sc_front"), 0), this.leak, this.lid, this.lock);
     if (front) {
       const [w, h, at, a] = C.chest.cast, cast = spr("rl_shade", 0, at);
       cast.scale.set(w, h);
@@ -86,7 +97,7 @@ export class Chest extends Container {
       this.cast = cast;
       this.addChild(cast);
     }
-    this.addChild(shade, this.body, this.card);
+    this.addChild(under, this.body, this.card);
     const [x, y, w, h] = C.chest.hit;
     this.hitArea = new Rectangle(x, y, w, h);
     this.eventMode = "static";
@@ -100,6 +111,7 @@ export class Chest extends Container {
   set lift(v: number) {
     this.turned = v;
     const a = v * P.swing, front = Math.cos(a), inside = -front;
+    this.heap.visible = v > 0;
     this.lid.visible = front > 0;
     this.lining.visible = !this.lid.visible;
     this.lid.scale.y = P.lidK * Math.max(P.edge, front);

@@ -127,7 +127,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** the discount burns: embers fly up from the words of the sign and from the price */
   scorch: { /** what was written goes brown as it burns, then it is gone: s from the first spark, how long */ char: 0xa8622e, goneAt: 0.2, goneS: 0.26, n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xffb878, sway: 26 },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.04, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.04, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.5, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
     digits: { most: 5, between: 27, star: 1.5, /** as big as that is on the screen when it strikes, px */ starPx: 56, gap: 22 }, dull: 0xd8c4a4,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
@@ -141,9 +141,8 @@ export const prizeLook = /* @__PURE__ */ skinned({
   },
   /** «Закрыть?»: all but the question and its buttons goes so much darker */
   asks: { dark: 0.5, s: 0.22 },
-  /** the button and the plate breathe, a light runs over them */
-  button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, /** a soft light under the glass: how far it stays off the ends, how narrow, how high, how it leans */ sheen: { every: 2.4, s: 0.8, a: 0.85, in: 150, kx: 1.15, ky: 1.62, lean: 0.32, tint: 0xd8ffe0 } },
-  plate: { line: { k: 1, /** a short line is written large, a long one as large as this room lets it */ room: 800, word: 0.85, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.5, in: 130, kx: 0.8, ky: 1.05, lean: 0.32, tint: 0xffd0c8 }, twinkle: { every: 0.5, x: 432, y: 30 } },
+  /** the payment takes longer: the button goes dim, s after the tap */
+  button: { wait: 0.25 },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
   /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
