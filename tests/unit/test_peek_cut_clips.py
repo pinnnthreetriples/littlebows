@@ -92,6 +92,9 @@ def test_check_clips_and_blur_validation() -> None:
     for bad in (
         [],
         [{"start": 1, "end": 1.1}],
+        [{"start": 1.0050001, "end": 1.205}],
+        [{"start": float("nan"), "end": 5.0}],
+        [{"start": 0, "end": float("inf")}],
         [{"start": 0, "end": 13}],
         ["bad"],
         [{"start": True, "end": 2}],
@@ -99,7 +102,7 @@ def test_check_clips_and_blur_validation() -> None:
     ):
         with pytest.raises(Notice):
             peek_studio.check_clips(bad, 10.0)
-    for bad_blur in (True, "3", -1, 9.0):
+    for bad_blur in (True, "3", -1, 9.0, float("nan"), float("inf")):
         with pytest.raises(Notice):
             peek_studio.check_blur(bad_blur)
 
@@ -114,10 +117,18 @@ def test_prune_cache_evicts_expired_and_lru(tmp_path: Path) -> None:
         p.write_bytes(b"0" * 100)
         os.utime(p, (now - age, now - age))
         (root / f"{lid}.strip.jpg").write_bytes(b"s")
+    with peek_cache.pin(3):
+        peek_cache.prune_cache(tmp_path, keep=2, now=now)
+        # 1 expired; 2 (keep) + 3 (pin) + newest 5 kept -> 4 evicted
+        assert not (root / "1.mp4").exists() and not (root / "1.strip.jpg").exists()
+        assert (root / "2.mp4").exists() and (root / "3.mp4").exists() and (root / "5.mp4").exists()
+        assert not (root / "4.mp4").exists()
+    p6 = root / "6.mp4"
+    p6.write_bytes(b"0" * 100)
+    os.utime(p6, (now - 5, now - 5))
     peek_cache.prune_cache(tmp_path, keep=2, now=now)
-    # 1 expired; keep=2 pins 2; max files=3 keeps newest 5, 4 and pinned 2 -> 3 evicted
-    assert not (root / "1.mp4").exists() and not (root / "1.strip.jpg").exists()
-    assert (root / "2.mp4").exists() and (root / "5.mp4").exists() and (root / "4.mp4").exists()
+    # pin released: 2 (keep) + newest 6, 5 kept -> 3 evicted
+    assert (root / "2.mp4").exists() and (root / "5.mp4").exists() and (root / "6.mp4").exists()
     assert not (root / "3.mp4").exists()
     peek_cache.clear_cache(tmp_path)
     assert not root.exists()
@@ -163,10 +174,10 @@ async def test_peek_cache_download_strip_and_fallback_branches(
     vpath.write_bytes(b"mp4")
     peek_cache._meta_file(tmp_path, 7).write_text("bad-json", encoding="utf-8")
     monkeypatch.setattr(peek_cut, "length", AsyncMock(return_value=12.0))
-    got = await peek_cache._from_cache(tmp_path, 7, vpath, spath)
+    got = await peek_cache._from_cache(tmp_path, 7, vpath, spath, None)
     assert got.duration == 12.0 and got.video_path == vpath
 
     peek_cache._meta_file(tmp_path, 7).unlink()
     monkeypatch.setattr(peek_cut, "length", AsyncMock(side_effect=peek_cut.CutError("bad")))
-    bad = await peek_cache._from_cache(tmp_path, 7, vpath, spath)
+    bad = await peek_cache._from_cache(tmp_path, 7, vpath, spath, None)
     assert bad.video_path is None and not vpath.exists()

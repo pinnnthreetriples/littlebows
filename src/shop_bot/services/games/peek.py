@@ -62,12 +62,13 @@ def file_of(peeks_dir: Path, token: str) -> Path:
 
 
 async def take_away(uow: Uow, link_id: int, peeks_dir: Path) -> None:
-    """The video gets no piece: the made one is deleted, and the queue never makes it again."""
+    """The video gets no piece: the made one is deleted on commit, and the queue skips it."""
     row = await uow.peeks.keep(link_id)
-    if row.token:
-        file_of(peeks_dir, row.token).unlink(missing_ok=True)
+    old = row.token
     row.state, row.token, row.error = "off", None, ""
     row.manual, row.clips, row.blur, row.frames = False, None, None, None
+    if old:
+        uow.after_commit(lambda: file_of(peeks_dir, old).unlink(missing_ok=True))
 
 
 async def give_back(uow: Uow, link_id: int) -> None:

@@ -1,6 +1,7 @@
 // Full-screen DOM video preview studio for the owner: browse archive videos with left/right arrows,
 // scrub a visual filmstrip timeline, select/split/splice 1..6 moments (up to 12 s total), preview
 // the spliced loop with live blur, and save a custom WebP sprite sheet for the chests & cards.
+import { setRenderPaused } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { editorLook } from "../../design/parts/editor";
@@ -15,7 +16,6 @@ import { installEditorStyles } from "../../ui/dom/editorStyles";
 import { el, errBox, tk } from "../../ui/dom/parts";
 import { button, ui } from "../../ui/dom/sheet";
 import { installDomStyles } from "../../ui/dom/styles";
-import { notice } from "../../ui/notice";
 import { one } from "./fmt";
 import { createTimeline } from "./peekTimeline";
 
@@ -28,10 +28,26 @@ const FILTERS: { id: PeekFilter; text: string }[] = [
   { id: "off", text: "editor.pkFilterOff" },
 ];
 const OVERLAY_ID = "peek-studio";
+let activeClose: (() => void) | null = null;
+
+/** Closes an open video preview studio (called on Editor.leave() or before re-opening). */
+export function closePeekStudio(): void {
+  activeClose?.();
+}
+
+function matchesFilter(it: PeekItem, f: PeekFilter): boolean {
+  if (f === "all") return true;
+  if (f === "manual") return it.state === "ready" && it.manual;
+  if (f === "auto") return it.state === "ready" && !it.manual;
+  if (f === "off") return it.state === "off";
+  return it.state !== "ready" && it.state !== "off";
+}
 
 export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCounts) => void): void {
+  activeClose?.();
   installDomStyles();
   installEditorStyles();
+  setRenderPaused(true);
 
   let filter: PeekFilter = initialFilter;
   let ids: number[] = [];
@@ -42,25 +58,35 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   let active = 0;
   let blur = DEFAULT_LIMITS.blur_default;
   let splicing = false;
+  let wantSplice = false;
   let spliceIdx = 0;
+  let spliceRaf = 0;
+  let seekRaf = 0;
+  let pendingSeek: number | null = null;
+  let stageW: number = P.stageMax;
+  let busy = false;
   let reqSeq = 0;
   let closed = false;
+  let toastTimer = 0;
 
   const root = el("section", "pk-root");
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   const wrap = el("div", "pk-wrap");
 
-  // Top bar
+  // Top bar (fixed 3-column grid so title stays centered whether thumb is shown or hidden)
   const top = el("div", "pk-top");
   const backBtn = el("button", "dm-icon", "←");
   backBtn.type = "button";
   backBtn.setAttribute("aria-label", tk("page.back"));
   const titleEl = el("div", "pk-title", tk("editor.pkStudioTitle"));
-  const savedThumb = el("img", "pk-saved-thumb");
-  savedThumb.alt = "";
+  const thumbSlot = el("div", "pk-slot");
+  const savedThumb = el("canvas", "pk-saved-thumb");
+  savedThumb.width = P.thumbSize;
+  savedThumb.height = P.thumbSize;
   savedThumb.hidden = true;
-  top.append(backBtn, titleEl, savedThumb);
+  thumbSlot.append(savedThumb);
+  top.append(backBtn, titleEl, thumbSlot);
 
   // Filter chips
   const filterBar = el("div", "pk-filters");
@@ -69,7 +95,7 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     b.type = "button";
     b.dataset.id = f.id;
     b.addEventListener("click", () => {
-      if (filter === f.id) return;
+      if (busy || filter === f.id) return;
       haptic("press");
       filter = f.id;
       void loadList();
@@ -107,19 +133,69 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   timeRow.append(timeLabel, spliceBtn);
   stageRow.append(stage, timeRow);
 
+  // Toast pill inside .pk-root so feedback is always visible over the opaque studio
+  const toastEl = el("div", "pk-toast");
+  toastEl.hidden = true;
+  const showToast = (text: string): void => {
+    clearTimeout(toastTimer);
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    toastTimer = window.setTimeout(() => void (toastEl.hidden = true), P.toastMs);
+  };
+
+  // Renders only cell (0, 0) of the WebP sprite sheet into the 44x44 canvas thumbnail
+  let thumbUrl = "";
+  const paintThumb = (url: string | null): void => {
+    if (!url) {
+      thumbUrl = "";
+      savedThumb.hidden = true;
+      return;
+    }
+    if (url === thumbUrl) return;
+    thumbUrl = url;
+    const img = new Image();
+    img.onload = () => {
+      if (closed || thumbUrl !== url) return;
+      const ctx = savedThumb.getContext("2d");
+      if (!ctx) return;
+      const cell = Math.min(P.thumbCell, img.naturalWidth, img.naturalHeight);
+      ctx.clearRect(0, 0, savedThumb.width, savedThumb.height);
+      ctx.drawImage(img, 0, 0, cell, cell, 0, 0, savedThumb.width, savedThumb.height);
+      savedThumb.hidden = false;
+    };
+    img.onerror = () => void (savedThumb.hidden = true);
+    img.src = url;
+  };
+
+  const scheduleSeek = (t: number): void => {
+    pendingSeek = t;
+    updateTime(t);
+    if (seekRaf) return;
+    seekRaf = requestAnimationFrame(() => {
+      seekRaf = 0;
+      if (pendingSeek !== null && video.readyState >= 1) video.currentTime = pendingSeek;
+      pendingSeek = null;
+    });
+  };
+
   // Timeline & editing controls
   const panel = el("div", "pk-panel");
   const timeline = createTimeline({
-    onClips(next, nextActive) {
+    onSelect(next, nextActive) {
       clips = next;
       active = nextActive;
       stopSplice();
       syncControls();
     },
+    onDrag(next, nextActive) {
+      clips = next;
+      active = nextActive;
+      stopSplice();
+      syncMetaOnly();
+    },
     onSeek(t) {
       stopSplice();
-      if (video.readyState >= 1) video.currentTime = t;
-      updateTime(t);
+      scheduleSeek(t);
     },
   });
   const clipMeta = el("div", "pk-clip-meta");
@@ -155,27 +231,57 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
 
   panel.append(timeline.el, clipMeta, tools, sliderRow, err.root, actions);
   wrap.append(top, filterBar, nav, stageRow, panel);
-  root.append(wrap);
+  root.append(wrap, toastEl);
   ui().append(root);
 
+  const measureStage = (): void => {
+    const w = stage.clientWidth;
+    if (w > 0) stageW = w;
+  };
   const applyBlurPreview = (): void => {
-    const px = blur > 0 ? (blur * Math.max(P.blurRef, stage.clientWidth || P.stageMax)) / P.blurRef : 0;
+    const px = blur > 0 ? (blur * Math.max(P.blurRef, stageW)) / P.blurRef : 0;
     video.style.filter = px > 0 ? `blur(${px.toFixed(1)}px)` : "none";
   };
 
   const stopSplice = (): void => {
+    wantSplice = false;
+    if (spliceRaf) cancelAnimationFrame(spliceRaf);
+    spliceRaf = 0;
     if (!splicing) return;
     splicing = false;
     spliceBtn.textContent = tk("editor.pkSplice");
   };
 
+  const tickSplice = (): void => {
+    if (!splicing || closed || !clips.length) return;
+    const jump = spliceNext(clips, spliceIdx, video.currentTime);
+    if (jump) {
+      spliceIdx = jump.index;
+      if (active !== spliceIdx) {
+        active = spliceIdx;
+        timeline.update(item?.duration ?? 0, clips, active, limits);
+        syncMetaOnly();
+      }
+      if (video.readyState >= 1) video.currentTime = jump.seek;
+    }
+    updateTime(video.currentTime);
+    spliceRaf = requestAnimationFrame(tickSplice);
+  };
+
   const startSplice = (): void => {
     if (!clips.length || !video.src) return;
+    if (video.readyState < 1) {
+      wantSplice = true;
+      return;
+    }
+    wantSplice = false;
     splicing = true;
     spliceIdx = 0;
+    active = 0;
     spliceBtn.textContent = tk("editor.pkSpliceStop");
     video.currentTime = clips[0].start;
     void video.play().catch(() => undefined);
+    spliceRaf = requestAnimationFrame(tickSplice);
   };
 
   const updateTime = (t: number): void => {
@@ -186,15 +292,20 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
 
   const dropVideo = (): void => {
     stopSplice();
+    if (seekRaf) cancelAnimationFrame(seekRaf);
+    seekRaf = 0;
+    pendingSeek = null;
     video.pause();
     video.removeAttribute("src");
     video.load();
   };
 
   const setBusy = (on: boolean): void => {
+    busy = on;
     panel.classList.toggle("pk-busy", on);
-    prevBtn.disabled = on || index <= 0;
-    nextBtn.disabled = on || index >= ids.length - 1;
+    chipBtns.forEach((b) => void (b.disabled = on));
+    prevBtn.disabled = on || index <= 0 || !ids.length;
+    nextBtn.disabled = on || index >= ids.length - 1 || !ids.length;
   };
 
   const badgeText = (it: PeekItem): string => {
@@ -207,27 +318,7 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     return tk("editor.pkBadgeNone");
   };
 
-  const syncControls = (): void => {
-    chipBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === filter)));
-    prevBtn.disabled = index <= 0 || !ids.length;
-    nextBtn.disabled = index >= ids.length - 1 || !ids.length;
-    if (!ids.length) {
-      idLabel.textContent = "—";
-      badgeLabel.textContent = tk("editor.pkEmpty");
-      savedThumb.hidden = true;
-    } else if (item) {
-      idLabel.textContent = tk("editor.pkVideoNum", { id: item.id, at: index + 1, n: ids.length });
-      badgeLabel.textContent = badgeText(item);
-      if (item.peek_url) {
-        savedThumb.src = item.peek_url;
-        savedThumb.hidden = false;
-      } else {
-        savedThumb.hidden = true;
-      }
-    }
-    const dur = item?.duration ?? 0;
-    const playable = !!item?.video_url && dur > 0;
-    timeline.update(dur, clips, active, limits);
+  const syncMetaOnly = (): void => {
     const cur = clips[active];
     clipRange.textContent = cur
       ? tk("editor.pkClipRange", { i: active + 1, a: formatSec(cur.start), b: formatSec(cur.end), d: one(cur.end - cur.start) })
@@ -236,11 +327,32 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     const prob = clipProblem(clips, limits);
     sumLabel.textContent = tk("editor.pkSum", { cur: one(sum), max: limits.max_total, n: clips.length });
     sumLabel.className = prob ? "bad" : "";
+    const playable = !!item?.video_url && (item.duration ?? 0) > 0;
+    saveBtn.disabled = !playable || !!prob;
+  };
+
+  const syncControls = (): void => {
+    chipBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === filter)));
+    prevBtn.disabled = busy || index <= 0 || !ids.length;
+    nextBtn.disabled = busy || index >= ids.length - 1 || !ids.length;
+    if (!ids.length) {
+      idLabel.textContent = "—";
+      badgeLabel.textContent = tk("editor.pkEmpty");
+      paintThumb(null);
+    } else if (item) {
+      idLabel.textContent = tk("editor.pkVideoNum", { id: item.id, at: index + 1, n: ids.length });
+      badgeLabel.textContent = badgeText(item);
+      paintThumb(item.peek_url);
+    }
+    const dur = item?.duration ?? 0;
+    const playable = !!item?.video_url && dur > 0;
+    timeline.update(dur, clips, active, limits);
+    syncMetaOnly();
+    const cur = clips[active];
     addBtn.disabled = !playable || clips.length >= limits.max_clips;
     splitBtn.disabled = !playable || !cur || clips.length >= limits.max_clips;
     delBtn.disabled = !playable || clips.length <= 1;
     spliceBtn.disabled = !playable || !clips.length;
-    saveBtn.disabled = !playable || !!prob;
     autoBtn.disabled = !item;
     hideBtn.disabled = !item || item.state === "off";
     blurVal.textContent = one(blur);
@@ -257,6 +369,7 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     err.show(null);
     dropVideo();
     timeline.setStrip(null);
+    paintThumb(null);
     if (!ids.length) {
       stageMsg.textContent = tk("editor.pkEmpty");
       stageMsg.hidden = false;
@@ -320,7 +433,7 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
 
   // Video events
   stage.addEventListener("click", () => {
-    if (!video.src) return;
+    if (!video.src || !stageMsg.hidden) return;
     if (video.paused) void video.play().catch(() => undefined);
     else {
       stopSplice();
@@ -328,26 +441,32 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     }
   });
   video.addEventListener("loadedmetadata", () => {
-    if (clips[0]) video.currentTime = clips[0].start;
+    measureStage();
     applyBlurPreview();
+    if (wantSplice) return startSplice();
+    if (clips[0]) video.currentTime = clips[0].start;
     updateTime(video.currentTime);
   });
   video.addEventListener("timeupdate", () => {
-    if (splicing && clips.length) {
-      const jump = spliceNext(clips, spliceIdx, video.currentTime);
-      if (jump) {
-        spliceIdx = jump.index;
-        active = spliceIdx;
-        video.currentTime = jump.seek;
-        timeline.update(item?.duration ?? 0, clips, active, limits);
-      }
-    }
-    updateTime(video.currentTime);
+    if (!splicing) updateTime(video.currentTime);
+  });
+  video.addEventListener("ended", () => {
+    if (!splicing || !clips.length) return;
+    spliceIdx = 0;
+    active = 0;
+    video.currentTime = clips[0].start;
+    void video.play().catch(() => undefined);
+  });
+  video.addEventListener("error", () => {
+    if (!video.getAttribute("src")) return;
+    stopSplice();
+    stageMsg.textContent = tk("net.error");
+    stageMsg.hidden = false;
   });
 
   // Buttons
-  prevBtn.addEventListener("click", () => index > 0 && (haptic("press"), void loadVideo(index - 1)));
-  nextBtn.addEventListener("click", () => index < ids.length - 1 && (haptic("press"), void loadVideo(index + 1)));
+  prevBtn.addEventListener("click", () => !busy && index > 0 && (haptic("press"), void loadVideo(index - 1)));
+  nextBtn.addEventListener("click", () => !busy && index < ids.length - 1 && (haptic("press"), void loadVideo(index + 1)));
   spliceBtn.addEventListener("click", () => (haptic("press"), splicing ? (stopSplice(), video.pause()) : startSplice()));
 
   addBtn.addEventListener("click", () => {
@@ -391,13 +510,23 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     applyBlurPreview();
   });
 
+  const afterMutate = (updated: PeekItem): void => {
+    if (filter !== "all" && !matchesFilter(updated, filter)) {
+      ids = ids.filter((x) => x !== updated.id);
+      void loadVideo(Math.min(index, Math.max(0, ids.length - 1)));
+    } else {
+      syncControls();
+    }
+  };
+
   saveBtn.addEventListener("click", async () => {
-    if (!item) return;
+    if (!item || busy) return;
     const prob = clipProblem(clips, limits);
     if (prob) {
       err.show(prob === "short" ? tk("editor.pkTooShort", { min: limits.min_total }) : tk("editor.pkTooLong", { max: limits.max_total }));
       return;
     }
+    const seq = reqSeq;
     err.show(null);
     stopSplice();
     video.pause();
@@ -408,49 +537,66 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
         clips: clips.map((c) => ({ start: c.start, end: c.end })),
         blur,
       });
-      if (closed) return;
+      if (closed || seq !== reqSeq) return;
       item = updated;
       if (updated.counts) onCounts?.(updated.counts);
-      notice("done", tk("editor.pkSaved"));
+      showToast(tk("editor.pkSaved"));
+      afterMutate(updated);
     } catch (e) {
-      if (!closed) err.show(wording(e));
+      if (!closed && seq === reqSeq) err.show(wording(e));
     } finally {
       saveBtn.textContent = tk("editor.pkSave");
       setBusy(false);
-      if (!closed) syncControls();
+      if (!closed && seq === reqSeq) syncControls();
     }
   });
 
   const runAction = async (action: "auto" | "off", doneKey: string): Promise<void> => {
-    if (!item) return;
+    if (!item || busy) return;
+    const seq = reqSeq;
     err.show(null);
     stopSplice();
     setBusy(true);
     try {
       const updated = await admin<PeekItem>("POST", `${PEEKS_PATH}/${item.id}/action`, { action });
-      if (closed) return;
+      if (closed || seq !== reqSeq) return;
       item = { ...item, state: updated.state, manual: updated.manual, peek_url: updated.peek_url, clips: updated.clips, blur: updated.blur, frames: updated.frames };
+      blur = updated.blur;
+      if (action === "auto" && item.duration && item.duration > 0) {
+        clips = defaultClips(item.duration, limits);
+        active = 0;
+      }
       if (updated.counts) onCounts?.(updated.counts);
-      notice("done", tk(doneKey));
+      showToast(tk(doneKey));
+      afterMutate(item);
     } catch (e) {
-      if (!closed) err.show(wording(e));
+      if (!closed && seq === reqSeq) err.show(wording(e));
     } finally {
       setBusy(false);
-      if (!closed) syncControls();
+      if (!closed && seq === reqSeq) syncControls();
     }
   };
   autoBtn.addEventListener("click", () => void runAction("auto", "editor.pkResetDone"));
   hideBtn.addEventListener("click", () => void runAction("off", "editor.pkHiddenDone"));
 
+  const onResize = (): void => {
+    measureStage();
+    applyBlurPreview();
+  };
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === "Escape") {
       e.stopPropagation();
       close();
-    } else if (e.key === "ArrowLeft" && index > 0) {
+      return;
+    }
+    if (busy) return;
+    const t = e.target;
+    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
+    if (e.key === "ArrowLeft" && index > 0) {
       void loadVideo(index - 1);
     } else if (e.key === "ArrowRight" && index < ids.length - 1) {
       void loadVideo(index + 1);
-    } else if (e.key === " " && video.src) {
+    } else if (e.key === " " && !(t instanceof HTMLButtonElement) && video.src) {
       e.preventDefault();
       if (video.paused) void video.play().catch(() => undefined);
       else (stopSplice(), video.pause());
@@ -460,15 +606,22 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   function close(): void {
     if (closed) return;
     closed = true;
+    if (activeClose === close) activeClose = null;
     reqSeq++;
+    clearTimeout(toastTimer);
     popOverlay(OVERLAY_ID);
     document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("resize", onResize);
     dropVideo();
     root.remove();
+    setRenderPaused(false);
   }
 
+  activeClose = close;
   backBtn.addEventListener("click", close);
   document.addEventListener("keydown", onKey, true);
+  window.addEventListener("resize", onResize);
   pushOverlay("modal", OVERLAY_ID, close);
+  measureStage();
   void loadList();
 }

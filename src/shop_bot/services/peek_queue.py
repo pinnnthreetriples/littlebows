@@ -26,7 +26,7 @@ from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services import bot_api
 from shop_bot.services.channel_posts import parse_post
-from shop_bot.services.games.peek import file_of, take_away
+from shop_bot.services.games.peek import file_of
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.peek_cut import CutError, cut
 
@@ -69,9 +69,9 @@ async def _forwarded(bot: Bot, owner: int, url: str) -> Source | None:
 
 
 async def resolve_source(
-    bot: Bot, config: Settings, link: VideoLink, row: VideoPeek
+    bot: Bot, config: Settings, link: VideoLink, row: VideoPeek | None
 ) -> Source | None:
-    if row.file_id:
+    if row is not None and row.file_id:
         return Source(row.file_id, row.size or 0)
     if link.file_id:
         return Source(link.file_id, (await bot.get_file(link.file_id)).file_size or 0)
@@ -99,27 +99,26 @@ async def _piece(bot: Bot, config: Settings, source: Source) -> str:
     return token
 
 
-async def _make(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> None:
-    row.error = ""  # an error is written only when this fails
-    source = await _source(bot, config, link, row)
+async def _make(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> str | None:
+    row.error = ""
+    source = await resolve_source(bot, config, link, row)
     if source is None:
         row.state = "none"
-        return
+        return None
     row.file_id, row.size = source.file_id, source.size
     if source.size > limit(bot):
         row.state = "big"
-        return
-    old = row.token  # a piece cut again: the old picture goes once the new one is there
+        return None
+    old = row.token
     try:
         row.token = await _piece(bot, config, source)
     except TelegramBadRequest as error:
         if "too big" not in str(error):
             raise
-        row.state = "big"  # Telegram did not say the size, and it is over the limit
-        return
-    if old:
-        file_of(config.peeks_dir, old).unlink(missing_ok=True)
+        row.state = "big"
+        return None
     row.state = "ready"
+    return old
 
 
 async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:
@@ -130,23 +129,35 @@ async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:
         if link is None:
             return False
         row = await uow.peeks.keep(link.id)
-        # Counted as a failure until it is done: a restart in the middle tries it again later.
         row.state, row.error = "failed", "not finished"
         row.attempts += 1
         row.next_at = utc_now() + RETRY
         await uow.commit()  # no write lock is held while Telegram and ffmpeg work
+        old_token: str | None = None
+        draft = VideoPeek(
+            link_id=link.id, state="failed", token=row.token, file_id=row.file_id, size=row.size
+        )
         try:
-            await _make(bot, config, link, row)
+            old_token = await _make(bot, config, link, draft)
         except (TelegramAPIError, CutError, OSError, TimeoutError) as error:
             logger.warning("Peek of video %s failed: %s", link.id, error)
-            row.state, row.error = "failed", str(error)[:256]
-        if await uow.peeks.state_now(link.id) == "off":  # taken away by the owner meanwhile
-            await take_away(uow, link.id, config.peeks_dir)
-        elif await uow.peeks.is_manual_now(link.id):  # owner saved a manual cut meanwhile
-            if row.token:
-                file_of(config.peeks_dir, row.token).unlink(missing_ok=True)
+            draft.state, draft.error = "failed", str(error)[:256]
+        new_token = draft.token if draft.token != row.token else None
+        updated = await uow.peeks.commit_auto(
+            link.id,
+            state=draft.state,
+            token=draft.token,
+            file_id=draft.file_id,
+            size=draft.size,
+            error=draft.error,
+        )
+        if not updated:
+            if new_token:
+                file_of(config.peeks_dir, new_token).unlink(missing_ok=True)
             await uow.rollback()
             return True
+        if old_token and old_token != draft.token:
+            uow.after_commit(lambda: file_of(config.peeks_dir, old_token).unlink(missing_ok=True))
         await uow.commit()
     return True
 

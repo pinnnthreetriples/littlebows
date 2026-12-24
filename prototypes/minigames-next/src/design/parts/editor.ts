@@ -133,7 +133,12 @@ export const editorLook = {
     headW: 3,
     headHalf: 1.5,
     thumbSize: 44,
+    thumbCell: 160,
     zStudio: 60,
     blurStep: 0.5,
+    toastMs: 2200,
+    toastBottom: 20,
+    toastPadY: 10,
+    toastPadX: 16,
   },
 } as const;

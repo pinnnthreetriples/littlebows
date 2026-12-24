@@ -215,7 +215,7 @@ export class Deck {
     const c = this.cards[this.order[0]];
     if (!c) return;
     this.turning?.progress(1).kill();
-    this.turning = c.turnOver(peekLook.card.show, peekLook.card.delay);
+    this.turning = c.turnOver(undefined, peekLook.card.delay);
   }
 
   /** the two choice buttons: ПРОДАТЬ (violet, a key) and ОСТАВИТЬ (blue, the video goes to the chat) */

@@ -68,10 +68,12 @@ async def test_player_cannot_access_peek_editor_or_source_media(
     ids = await _seed_videos(sessionmaker, peeks_dir)
     assert (await web.get("/api/admin/peeks", headers=auth(PLAYER))).status == 403
     assert (await web.get(f"/api/admin/peeks/{ids[0]}", headers=auth(PLAYER))).status == 403
-    bad_sig = signed.sign(admin_peeks.PURPOSE, TEST_TOKEN, PLAYER, 600)
+    bad_sig = signed.sign(admin_peeks._purpose(ids[0]), TEST_TOKEN, PLAYER, 600)
     assert (await web.get(f"/media/peek-src/{bad_sig}/{ids[0]}/video.mp4")).status == 404
     assert (await web.get(f"/media/peek-src/forged/{ids[0]}/video.mp4")).status == 404
-    adm_sig = signed.sign(admin_peeks.PURPOSE, TEST_TOKEN, ADMIN, 600)
+    adm_sig = signed.sign(admin_peeks._purpose(ids[0]), TEST_TOKEN, ADMIN, 600)
+    # Signature bound to ids[0] must not work for ids[1]
+    assert (await web.get(f"/media/peek-src/{adm_sig}/{ids[1]}/peek.webp")).status == 404
     assert (await web.get(f"/media/peek-src/{adm_sig}/{ids[0]}/other.bin")).status == 404
     assert (await web.get(f"/media/peek-src/{adm_sig}/{ids[0]}/video.mp4")).status == 404
 
@@ -153,11 +155,20 @@ async def test_prepare_cut_media_and_actions_end_to_end(
     )
     cut = await cut_resp.json()
     assert cut_resp.status == 200 and cut["manual"] is True and cut["blur"] == 1.5
-    assert cut["frames"] == 30 and "?f=30&m=0,15" in cut["peek_url"]
+    assert cut["frames"] == 30 and "/media/peek-src/" in cut["peek_url"]
     assert not old_file.exists()
-    # Served via /next/peek/{token}.webp?f=...
+    # Editor peek_url serves custom WebP even when video_peek_enabled is OFF
+    async with sessionmaker() as session:
+        await Uow(session).settings.set(SWITCH, "0")
+        await session.commit()
     served = await web.get(cut["peek_url"])
     assert served.status == 200 and served.headers["Content-Type"] == "image/webp"
+    # Opening a pending video does NOT create a VideoPeek row (stays eligible for peek_queue)
+    monkeypatch.setattr(peek_queue, "resolve_source", AsyncMock(return_value=None))
+    pend = await web.get(f"/api/admin/peeks/{ids[3]}", headers=auth(ADMIN))
+    assert pend.status == 200 and (await pend.json())["state"] == "pending"
+    async with sessionmaker() as session:
+        assert await Uow(session).peeks.get(ids[3]) is None
 
     # 4. Actions: off and auto
     off_r = await web.post(

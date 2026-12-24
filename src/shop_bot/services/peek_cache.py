@@ -3,7 +3,8 @@
 Videos live in Telegram channels (never stored permanently on disk). When the owner opens a video
 in the preview editor, this module temporarily downloads it into `peeks_dir/_cache` (at most
 CACHE_MAX_FILES files / CACHE_MAX_BYTES total, CACHE_TTL seconds lifetime), probes its duration,
-and builds a compact horizontal JPEG filmstrip for timeline scrubbing. Originals are never altered.
+and builds a compact horizontal JPEG filmstrip for timeline scrubbing. Originals are never altered,
+and preparing a video never creates a `VideoPeek` row so pending videos stay in `peek_queue`.
 """
 
 import asyncio
@@ -11,6 +12,9 @@ import json
 import logging
 import shutil
 import time
+import weakref
+from collections.abc import Generator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,7 +24,6 @@ from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from shop_bot.config import Settings
 from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
-from shop_bot.repos.uow import Uow
 from shop_bot.services import bot_api, peek_cut, peek_queue
 
 logger = logging.getLogger(__name__)
@@ -28,7 +31,9 @@ CACHE_DIR = "_cache"
 CACHE_MAX_FILES = 3
 CACHE_MAX_BYTES = 250 * 1024 * 1024
 CACHE_TTL = 1800
-_LOCKS: dict[int, asyncio.Lock] = {}
+_LOCKS: weakref.WeakValueDictionary[int, asyncio.Lock] = weakref.WeakValueDictionary()
+_PINS: dict[int, int] = {}
+_WORK_SEM: asyncio.Semaphore | None = None
 
 
 @dataclass(frozen=True)
@@ -37,6 +42,15 @@ class Prepared:
     video_path: Path | None
     strip_path: Path | None
     error: str
+    file_id: str | None = None
+    size: int | None = None
+
+
+def _work_sem() -> asyncio.Semaphore:
+    global _WORK_SEM
+    if _WORK_SEM is None:
+        _WORK_SEM = asyncio.Semaphore(2)
+    return _WORK_SEM
 
 
 def cache_root(peeks_dir: Path) -> Path:
@@ -58,12 +72,34 @@ def _meta_file(peeks_dir: Path, link_id: int) -> Path:
 def _lock(link_id: int) -> asyncio.Lock:
     lock = _LOCKS.get(link_id)
     if lock is None:
-        lock = _LOCKS[link_id] = asyncio.Lock()
+        lock = asyncio.Lock()
+        _LOCKS[link_id] = lock
     return lock
 
 
+@contextmanager
+def pin(link_id: int) -> Generator[None]:
+    """Prevents `prune_cache` from evicting `link_id` while it is being cut or read."""
+    _PINS[link_id] = _PINS.get(link_id, 0) + 1
+    try:
+        yield
+    finally:
+        left = _PINS.get(link_id, 1) - 1
+        if left <= 0:
+            _PINS.pop(link_id, None)
+        else:
+            _PINS[link_id] = left
+
+
+def _is_active(link_id: int, keep: int | None) -> bool:
+    if link_id == keep or _PINS.get(link_id, 0) > 0:
+        return True
+    lock = _LOCKS.get(link_id)
+    return lock is not None and lock.locked()
+
+
 def _drop_entry(root: Path, link_id: int) -> None:
-    for suffix in (".mp4", ".strip.jpg", ".json", ".mp4.part"):
+    for suffix in (".mp4", ".strip.jpg", ".strip.part", ".json", ".mp4.part"):
         (root / f"{link_id}{suffix}").unlink(missing_ok=True)
 
 
@@ -82,15 +118,15 @@ def prune_cache(peeks_dir: Path, keep: int | None = None, now: float | None = No
             st = path.stat()
         except OSError:
             continue
-        if lid != keep and ts - st.st_mtime > CACHE_TTL:
+        if not _is_active(lid, keep) and ts - st.st_mtime > CACHE_TTL:
             _drop_entry(root, lid)
             continue
         entries.append((st.st_mtime, lid, st.st_size))
-    entries.sort(key=lambda item: (item[1] == keep, item[0]), reverse=True)
+    entries.sort(key=lambda item: (_is_active(item[1], keep), item[0]), reverse=True)
     total_bytes, kept = 0, 0
     for _, lid, size in entries:
         over = kept >= CACHE_MAX_FILES or (total_bytes + size > CACHE_MAX_BYTES and kept > 0)
-        if lid != keep and over:
+        if not _is_active(lid, keep) and over:
             _drop_entry(root, lid)
         else:
             kept += 1
@@ -100,6 +136,13 @@ def prune_cache(peeks_dir: Path, keep: int | None = None, now: float | None = No
 def clear_cache(peeks_dir: Path) -> None:
     """Removes the entire temporary source cache (called on server shutdown)."""
     shutil.rmtree(cache_root(peeks_dir), ignore_errors=True)
+
+
+def touch_if_old(path: Path, threshold: float = 60.0) -> None:
+    """Refreshes mtime during long streaming sessions without hammering disk on every Range read."""
+    with suppress(OSError):
+        if time.time() - path.stat().st_mtime >= threshold:
+            path.touch(exist_ok=True)
 
 
 def _read_duration(peeks_dir: Path, link_id: int) -> float | None:
@@ -147,65 +190,70 @@ async def _ensure_strip(src: Path, strip_dst: Path, duration: float) -> Path | N
         return None
 
 
-async def _from_cache(peeks_dir: Path, link_id: int, vpath: Path, spath: Path) -> Prepared:
+async def _from_cache(
+    peeks_dir: Path, link_id: int, vpath: Path, spath: Path, row: VideoPeek | None
+) -> Prepared:
     vpath.touch(exist_ok=True)
     dur = _read_duration(peeks_dir, link_id)
     if dur is None:
         try:
-            dur = await peek_cut.length(vpath)
+            async with _work_sem():
+                dur = await peek_cut.length(vpath)
             _write_duration(peeks_dir, link_id, dur)
         except peek_cut.CutError as err:
             vpath.unlink(missing_ok=True)
             return Prepared(None, None, None, f"Не удалось прочитать видео: {err}")
-    strip = await _ensure_strip(vpath, spath, dur)
+    async with _work_sem():
+        strip = await _ensure_strip(vpath, spath, dur)
     prune_cache(peeks_dir, keep=link_id)
-    return Prepared(dur, vpath, strip, "")
+    return Prepared(dur, vpath, strip, "", row.file_id if row else None, row.size if row else None)
 
 
 async def _fetch_and_prepare(
     bot: Bot,
     config: Settings,
-    uow: Uow,
     link: VideoLink,
     row: VideoPeek | None,
     vpath: Path,
     spath: Path,
 ) -> Prepared:
-    record = row or await uow.peeks.keep(link.id)
     try:
-        source = await peek_queue.resolve_source(bot, config, link, record)
+        source = await peek_queue.resolve_source(bot, config, link, row)
     except TelegramAPIError as err:
         return Prepared(None, None, None, f"Telegram не отдал видео: {err}")
     if source is None:
         return Prepared(
             None, None, None, "В этом посте нет видео для нарезки (или внешняя ссылка)."
         )
-    record.file_id, record.size = source.file_id, source.size
+    if row is not None:
+        row.file_id, row.size = source.file_id, source.size
     if source.size > peek_queue.limit(bot):
         mb = peek_queue.limit(bot) // (1024 * 1024)
         return Prepared(None, None, None, f"Видео больше лимита загрузки ({mb} МБ).")
     try:
-        await _download_to(bot, source.file_id, vpath)
-        dur = await peek_cut.length(vpath)
+        async with _work_sem():
+            await _download_to(bot, source.file_id, vpath)
+            dur = await peek_cut.length(vpath)
+            _write_duration(config.peeks_dir, link.id, dur)
+            strip = await _ensure_strip(vpath, spath, dur)
     except TelegramBadRequest as err:
         msg = "Видео слишком большое для Bot API." if "too big" in str(err) else str(err)
         return Prepared(None, None, None, msg)
     except (TelegramAPIError, peek_cut.CutError, OSError, TimeoutError) as err:
         vpath.unlink(missing_ok=True)
         return Prepared(None, None, None, f"Не удалось загрузить видео: {err}")
-    _write_duration(config.peeks_dir, link.id, dur)
-    strip = await _ensure_strip(vpath, spath, dur)
     prune_cache(config.peeks_dir, keep=link.id)
-    return Prepared(dur, vpath, strip, "")
+    return Prepared(dur, vpath, strip, "", source.file_id, source.size)
 
 
 async def prepare_video(
-    bot: Bot, config: Settings, uow: Uow, link: VideoLink, row: VideoPeek | None
+    bot: Bot, config: Settings, link: VideoLink, row: VideoPeek | None
 ) -> Prepared:
     """Ensures `link` is cached locally, returning its duration, cached video and strip paths."""
-    async with _lock(link.id):
+    lock = _lock(link.id)
+    async with lock:
         vpath = video_file(config.peeks_dir, link.id)
         spath = strip_file(config.peeks_dir, link.id)
         if vpath.is_file():
-            return await _from_cache(config.peeks_dir, link.id, vpath, spath)
-        return await _fetch_and_prepare(bot, config, uow, link, row, vpath, spath)
+            return await _from_cache(config.peeks_dir, link.id, vpath, spath, row)
+        return await _fetch_and_prepare(bot, config, link, row, vpath, spath)

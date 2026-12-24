@@ -108,6 +108,29 @@ class VideoPeekRepo:
             stmt = select(VideoPeek.manual).where(VideoPeek.link_id == link_id)
             return bool(await self.session.scalar(stmt))
 
+    async def commit_auto(
+        self,
+        link_id: int,
+        *,
+        state: str,
+        token: str | None,
+        file_id: str | None,
+        size: int | None,
+        error: str,
+    ) -> bool:
+        """Atomically writes a background cut only if not disabled or manually edited meanwhile."""
+        stmt = (
+            update(VideoPeek)
+            .where(
+                VideoPeek.link_id == link_id,
+                VideoPeek.state != "off",
+                VideoPeek.manual.is_(False),
+            )
+            .values(state=state, token=token, file_id=file_id, size=size, error=error)
+        )
+        result = await self.session.execute(stmt)
+        return (getattr(result, "rowcount", 0) or 0) > 0
+
     async def drop(self, row: VideoPeek) -> None:
         await self.session.delete(row)
         await self.session.flush()  # a `get` after it finds no row

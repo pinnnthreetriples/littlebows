@@ -31,6 +31,7 @@ import { buildMoney } from "./editor/money";
 import { buildNewbies } from "./editor/newbies";
 import type { Host, Tab } from "./editor/page";
 import { buildPeeks } from "./editor/peeks";
+import { closePeekStudio } from "./editor/peekStudio";
 import { buildRoom } from "./editor/room";
 import { buildScreens } from "./editor/screens";
 import { buildSettings } from "./editor/settings";
@@ -355,6 +356,7 @@ class Editor implements Scene {
   }
 
   leave(): void {
+    closePeekStudio();
     this.visit++;
     if (this.at === "screens") this.listAt = this.scroll;
     this.drop();
