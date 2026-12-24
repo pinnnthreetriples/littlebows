@@ -11,9 +11,10 @@ import sys
 
 import numpy as np
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 from scipy import ndimage as nd
 
-from relief import BRASS, GOLD, on, ramp, smooth
+from relief import GOLD, on, ramp, smooth
 
 HERE = pathlib.Path(__file__).resolve().parent
 ART = HERE.parent / "art"
@@ -26,15 +27,24 @@ blur = nd.gaussian_filter
 HOT = np.array([255, 253, 230.0])
 
 
+marks = {}
+
+
 def was(name):
     raw = subprocess.run(["git", "show", f"{WAS}:./{name}.png"], cwd=ART, check=True, capture_output=True).stdout
-    return np.asarray(Image.open(io.BytesIO(raw)).convert("RGBA")).astype(float)
+    im = Image.open(io.BytesIO(raw))
+    # what says that home_theatre.py and make-crisp.py have been over it: they do it once
+    marks[name] = {k: v for k, v in im.info.items() if isinstance(v, str)}
+    return np.asarray(im.convert("RGBA")).astype(float)
 
 
 def put(a, name):
     b = np.uint8(np.clip(a, 0, 255) + 0.5)
     b[b[..., 3] < 1] = 0
-    Image.fromarray(b).save(ART / f"{name}.png", optimize=True)
+    info = PngInfo()
+    for k, v in marks.get(name.replace("rl_sc_arch", "rl_top"), {}).items():
+        info.add_text(k, v)
+    Image.fromarray(b).save(ART / f"{name}.png", optimize=True, pnginfo=info)
     print(name, b.shape[1::-1], (ART / f"{name}.png").stat().st_size // 1024, "KiB")
 
 
@@ -80,10 +90,11 @@ def lacquer(a, k, wide=1.6, step=0.13, lift=0.86, near=7.0, shine=0.34, stops=GO
 
 # ---- the arch ----
 CUP, GLASS = 24.0, 18.6  # units: a glass of 12.4 px on a screen 390 wide
-WORD = (404, 88, 764, 206)  # where the letters and their red glass lie
+WORD = (404, 88, 764, 206)  # where the letters and their red glass lie (reels.ts `arch.sign`: its middle)
 
 
 def regions(a):
+    """the word with its red glass, the silk of the drapes, the three rubies"""
     h, w = a.shape[:2]
     y, x = np.mgrid[0:h, 0:w].astype(float)
     word = smooth(x, 418, 432) * smooth(752 - x, 0, 14) * smooth(y, 94, 102) * smooth(199 - y, 0, 8)
@@ -174,8 +185,7 @@ def sign(b, word):
     red = on((a[..., 0] - 1.9 * a[..., 1]) / 40) * k * (1 - letters)
     l = light(a)
     v = calm(l, letters, 1.3, 0.16)
-    y = np.linspace(0, 1, a.shape[0])[:, None]
-    low, hot = a.copy(), a.copy()
+    low = a.copy()
     # at rest: gold in the evening light, a cool sheen over its upper edge
     c = ramp(on(v * 1.02 - 0.03), GOLD)
     low[..., :3] = low[..., :3] * (1 - letters[..., None]) + c * np.array([0.98, 0.94, 0.98]) * letters[..., None]
@@ -195,7 +205,6 @@ def sign(b, word):
     out = seen + 0.66 * halo * (1 - seen)
     rgb = np.where(out[..., None] > 1e-3, (rgb * seen[..., None] + glow * (0.66 * halo * (1 - seen))[..., None]) / np.maximum(out, 1e-3)[..., None], 0)
     e = np.minimum(np.minimum(np.arange(x1 - x0)[None, :], (x1 - x0 - 1 - np.arange(x1 - x0))[None, :]), np.minimum(np.arange(y1 - y0), y1 - y0 - 1 - np.arange(y1 - y0))[:, None])
-    del y
     put(b, "home/rl_top")
     put(np.dstack([rgb, on(out * smooth(e, 0, 12)) * (b[box][..., 3] / 255) * 255]), "rl_win")
 

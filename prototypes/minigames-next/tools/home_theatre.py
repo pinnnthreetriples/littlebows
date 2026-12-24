@@ -137,7 +137,7 @@ CELL_W, CELL_H = 292, 400
 
 def cloth():
     """A cell of the drum: velvet between navy and violet, a pool of light in its middle where a symbol stands; the medallion is a cushion in a satin cord, round it small
-    lozenges with gears, stars and the diamonds of the cards embroidered tone on tone; gold are only the heads of the pins and the hoops. The corners stay dark"""
+    lozenges with gears, stars and the diamonds of the cards embroidered tone on tone; there is no gold on it. The corners stay dark"""
     S = 4
     W, H = CELL_W * S, CELL_H * S
     rng = np.random.default_rng(23)
@@ -206,20 +206,17 @@ def cloth():
     put(c, 0.12 * np.exp(-(((edge + 7.0) / 0.8) ** 2)), ramp(np.full_like(X, 0.86), SATIN))
     put(c, 0.24 * np.exp(-(((edge + 5.4) / 0.9) ** 2)), SHADE)
 
-    # at its sides the drum's brass hoop a plain wire
+    # at its sides it goes round into the dark beside the columns: no wire of its own there, their rails are lines enough
     side = CELL_W / 2 - np.abs(X)
-    hoop = dome(side - 22.6, 1.5)
     fall = np.where(side < 19, 1, smooth(40 - side, 0, 21)) * 0.6
-    put(c, on(fall) * (hoop <= 0), SHADE)
-    hs = hoop * S
-    put(c, on((1.5 - np.abs(side - 22.6)) * 1.6), ramp(on(lit(hs, 0.9, 0.5, 14) * 0.66 - 0.02), BRASS))
+    put(c, on(fall), SHADE)
     put(c, on((20.0 - side) * 1.0), SHADE)
     # the bar over it throws its shade on it; at its foot the edge catches the light
     put(c, 0.72 * on(1 - y / 46) ** 1.8, SHADE)
     s = CELL_H - y
     put(c, 0.5 * on(1 - s / 22) ** 2, SHADE)
     save(c, "rl_dr_i", (584, 800))
-    # run together, for a drum at speed: the thread and the hoops draw lines
+    # run together, for a drum at speed: the thread draws lines
     run = c.mean(0, keepdims=True)
     run = run + 0.35 * (np.percentile(c, 90, 0, keepdims=True) - run)
     save(np.repeat(run * 1.12, 32 * S, 0), "rl_paper_i", (292, 32))
@@ -423,9 +420,7 @@ def light():
     turn = 1 - 0.55 * (np.abs(x) / 146) ** 2
     band = np.exp(-(((w - 0.44) / 0.17) ** 2)) * turn
     crown = np.exp(-(((w - 0.395) / 0.045) ** 2)) * turn
-    hoop = np.exp(-(((np.abs(x) - 123.4) / 2.6) ** 2))
-    glow = [(0.26 * pool, (112, 80, 255)), (0.19 * pool * np.exp(-w / 0.06), (255, 176, 96)), (0.13 * band, (116, 92, 255)), (0.11 * crown, (190, 176, 255)),
-            (0.42 * hoop * np.exp(-(((w - 0.41) / 0.13) ** 2)), (255, 214, 130)), (0.26 * hoop * np.exp(-(((w - 0.07) / 0.04) ** 2)), (255, 214, 130))]
+    glow = [(0.26 * pool, (112, 80, 255)), (0.19 * pool * np.exp(-w / 0.06), (255, 176, 96)), (0.13 * band, (116, 92, 255)), (0.11 * crown, (190, 176, 255))]
     a = np.zeros((H, W, 4))
     lay(a, on(dark), np.array([7, 7, 40.0]))
     for k, c in glow:
