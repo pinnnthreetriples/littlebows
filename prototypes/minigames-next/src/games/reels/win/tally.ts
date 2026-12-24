@@ -19,7 +19,8 @@ const NEVER = Infinity;
 const blow = (t: number): number => (t < 0 ? 0 : (1 - clamp01((t - R.blow.hold) / R.blow.out)) ** 2);
 
 export class Tally {
-  /** the numbers and what lies behind them; the light over them */
+  /** what the numbers stand in the light of: behind the console, whose gold stays clear; the numbers; the light over them */
+  readonly back = new Container({ label: "tallyBack" });
   readonly body = new Container({ label: "tally" });
   readonly shine = new Container({ label: "tallyShine" });
   private readonly dark = middle(light("warm"));
@@ -70,9 +71,10 @@ export class Tally {
     this.tail.rotation = -Math.PI / 2;
     this.row.addChildAt(this.plus, 0);
     this.hoop.blendMode = this.tail.blendMode = this.hotWord.blendMode = "add";
-    this.body.addChild(this.dark, this.rays, this.glow, this.row, this.word);
+    this.back.addChild(this.dark, this.rays, this.glow);
+    this.body.addChild(this.row, this.word);
     this.shine.addChild(this.tail, this.hoop, this.hotRow, this.hotWord);
-    this.body.eventMode = this.shine.eventMode = "none";
+    this.back.eventMode = this.body.eventMode = this.shine.eventMode = "none";
     this.hide();
   }
   /** how far from its middle its two ends are now */
@@ -158,8 +160,8 @@ export class Tally {
     this.numbers.dress("d", D.body[+(sum >= X.from)]);
     this.numbers.lead = this.small ? M.plus : 0;
     this.hangs = this.falls = this.punch = this.knock = this.stands = this.flight = this.left = NEVER;
-    this.body.alpha = this.shine.alpha = 1;
-    this.body.visible = this.shine.visible = true;
+    this.back.alpha = this.body.alpha = this.shine.alpha = 1;
+    this.back.visible = this.body.visible = this.shine.visible = true;
     this.hoop.tint = ring;
     this.glow.tint = mixTint(T.glow.tint, deep(hue), this.gilt ? 0 : T.glow.hue);
     this.rays.tint = mixTint(winLook.colors.white, hue, T.rays.tint);
@@ -199,7 +201,7 @@ export class Tally {
     this.finish();
   }
   private hide(): void {
-    this.body.visible = this.shine.visible = false;
+    this.back.visible = this.body.visible = this.shine.visible = false;
     this.flight = NEVER;
     this.finish();
   }
@@ -228,7 +230,7 @@ export class Tally {
     this.flight += dt;
     this.left += dt;
     this.crowned += dt;
-    if (this.left < NEVER) this.body.alpha = this.shine.alpha = Math.max(0, 1 - this.left / T.offS);
+    if (this.left < NEVER) this.back.alpha = this.body.alpha = this.shine.alpha = Math.max(0, 1 - this.left / T.offS);
     if (this.roll.moving) {
       this.roll.step(dt);
       this.write(Math.floor(this.roll.v));

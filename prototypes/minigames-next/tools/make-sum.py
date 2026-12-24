@@ -126,6 +126,9 @@ for i in range(10):
 runs = nd.gaussian_filter(runs, (26 * S, 1.5 * S, 0))
 runs[..., :3] /= np.maximum(runs[..., 3:4], 1) / 255
 runs[..., 3] = np.clip(runs[..., 3] * 1.7, 0, 255)
+# it melts away at its top and its foot: a hard edge there is seen as a plate behind the number
+ease = np.clip(np.minimum(np.arange(runs.shape[0]) + 0.5, runs.shape[0] - np.arange(runs.shape[0]) - 0.5) / (runs.shape[0] * 0.24), 0, 1)
+runs[..., 3] *= (ease * ease * (3 - 2 * ease))[:, None]
 save(Image.fromarray(np.uint8(np.clip(runs, 0, 255))), "rl_bw_sm", 40)
 for name, (ch, w, h, size, up, css) in SIGNS.items():
     m, _ = glyph(ch, w, h, up, size)
