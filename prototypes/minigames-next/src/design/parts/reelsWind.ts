@@ -1,6 +1,5 @@
-// The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windRush.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
-// takes it further apart and winds it (its parts: reelsWorks.ts), fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
-// reels in a storm. Units of the stage 1170 wide, times in s, turns in rad. When things happen and how fast the reels run: `wind` in reels.ts.
+// The look of «Тапай, заводи» as a whole (games/reels/windFx.ts): the dusk over the running reels and the dark pool under the watch, the eye, the light that flies from a finger to the numeral it lights,
+// the blow of a tap, the words. The watch itself: reelsWatch.ts, the run of the background: reelsRush.ts, the climax: reelsFinale.ts. Units of the stage 1170 wide, times in s.
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
 type Pair = readonly [number, number];

@@ -1,12 +1,12 @@
 // The antique pocket watch of «Тапай, заводи»: it comes up out of the console's stone, the chain comes down to it out of the arch, and it stands in the middle of the running reels. A tap never moves
-// it aside: it is pressed straight in, its crown is pushed and clicks round, one more numeral burns and its hands (windHands.ts) run faster, the movement with them. Wound to the top its hands meet at
+// it aside: it is pressed straight in, its crown is pushed, one more numeral burns and its hands (windHands.ts) run faster, the movement with them. Wound to the top its hands meet at
 // the twelve and it holds its breath; the rest is the finale's (windFinale.ts).
-import { Container, type Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { watchLook as L } from "../../design/parts/reelsWatch";
 import { approach, clamp01, inCubic, lerp, outBack, smooth, TAU } from "../../fx/curves";
 import { type Emitter, scaled } from "../../fx/particles";
-import { part, spr } from "./parts";
+import { spr } from "./parts";
 import { Hands } from "./windHands";
 
 export type Mood = "wind" | "breath" | "storm";
@@ -27,8 +27,7 @@ export class Watch {
   private readonly gears = [spr("rl_wa_gear0"), spr("rl_wa_gear1"), spr("rl_wa_gear2")] as const;
   private readonly spring = spr("rl_wa_spring", T.at[0][0], T.at[0][1]);
   private readonly balance = spr("rl_wa_balance", T.balance.x, T.balance.y);
-  private readonly crown = spr("rl_wa_crown0", 0, C.y);
-  private readonly turns: readonly Texture[];
+  private readonly crown = spr("rl_wa_crown", C.x, C.y);
   /** the numerals that burn; since when (under 0: dark); how bright; the flash one is thrown out of the enamel with; the fire of the last ones */
   private readonly lit: Sprite[] = [];
   private readonly litT = new Float32Array(ALL).fill(OFF);
@@ -52,10 +51,8 @@ export class Watch {
   private wide = 0;
   private struck = false;
   private early = 0;
-  /** how far it is wound, as its spring shows it; how far the crown has clicked round and is to; the glass lights up under a tap; the wheel's swing */
+  /** how far it is wound, as its spring shows it; the glass lights up under a tap; the wheel's swing */
   private wind = 0;
-  private click = 0;
-  private clicks = 0;
   private tapT = OFF;
   private tapA = 0;
   private swing = 0;
@@ -64,14 +61,12 @@ export class Watch {
 
   /** `dust`: where the gold off its hands flies */
   constructor(private readonly dust: Emitter) {
-    this.turns = Array.from({ length: C.frames }, (_, i) => part(`rl_wa_crown${i}` as ArtName));
     const shell = spr("rl_wa_case");
     shell.anchor.y = L.parts.case;
     this.chain.anchor.y = L.parts.chain;
     this.gears.forEach((g, i) => g.position.set(T.at[i][0], T.at[i][1]));
     for (let i = 0; i < ALL; i++) {
       const at = this.numeral(i), s = spr(NUMERALS[i], at.x, at.y), f = spr(NUMERALS[i], at.x, at.y);
-      s.rotation = f.rotation = ((i + 1) / ALL) * TAU;
       s.visible = false;
       this.lit.push(s);
       this.flashes.push(f);
@@ -150,7 +145,6 @@ export class Watch {
     this.k = Math.min(this.k, -lerp(L.press[0], L.press[1], h));
     this.kv = 0;
     this.hands.hit();
-    this.clicks += C.clicks;
     this.tapT = 0;
     this.tapA = lerp(L.tap.a[0], L.tap.a[1], h);
     for (let i = 0, n = scaled(lerp(D.tap[0], D.tap[1], h)); i < n; i++) this.shed(h, true);
@@ -208,9 +202,6 @@ export class Watch {
     this.spring.scale.set(lerp(S.k[0], S.k[1], this.wind));
     this.swing += TAU * lerp(B.hz[0], B.hz[1], this.pace) * dt * (hands.v > 0 ? 1 : 0);
     this.balance.rotation = lerp(B.swing[0], B.swing[1], this.pace) * Math.sin(this.swing);
-    this.click = approach(this.click, this.clicks, C.rate, dt);
-    const turn = this.turns[Math.round(this.click) % C.frames];
-    if (this.crown.texture !== turn) this.crown.texture = turn;
     this.crown.y = C.y + C.push * clamp01(-this.k / L.press[1]);
   }
   /** the numeral `i` flashes */
@@ -234,9 +225,9 @@ export class Watch {
       if (!s.visible) continue;
       // it is thrown out of the enamel and answers the hand that passes it
       s.alpha = k;
-      s.scale.set((u < 1 ? lerp(N.from, 1, clamp01(u * (2 - u))) : 1) + N.pass * Math.pow(Math.max(0, Math.cos(hands.angle - s.rotation)), 12)); // not-look: only as it is over it
+      s.scale.set((u < 1 ? lerp(N.from, 1, clamp01(u * (2 - u))) : 1) + N.pass * Math.pow(Math.max(0, Math.cos(hands.angle - ((i + 1) / ALL) * TAU)), 12)); // not-look: only as it is over it
       if (!f.visible) continue;
-      f.alpha = (1 - u) * (1 - u);
+      f.alpha = N.bright * (1 - u) * (1 - u);
       f.scale.set(lerp(1, N.flash, u));
     }
   }

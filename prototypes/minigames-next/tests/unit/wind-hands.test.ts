@@ -14,7 +14,7 @@ describe("the watch that is wound", () => {
     expect((kick / damp) * (1 - Math.exp(-damp * 0.1))).toBeGreaterThan(0.25);
   });
   it("its gears stand as far apart as their teeth ask for", () => {
-    const { at, teeth } = watchLook.train, module = 6;
+    const { at, teeth, module } = watchLook.train;
     for (let i = 1; i < at.length; i++) expect(Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1])).toBeCloseTo((module * (teeth[i] + teeth[i - 1])) / 2, -1);
   });
 });

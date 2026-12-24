@@ -287,13 +287,13 @@ export class Finale {
     this.fell = false;
     this.wide = k;
     for (let i = 0; i < this.all.length; i++) {
-      const o = this.all[i], numeral = i < TWELVE, at = h.watch.numeral(i % TWELVE), wild = (Math.random() - 0.5) * 2 * F.wild;
-      const a = numeral ? Math.atan2(at.y, at.x) + wild : i * 2.4 + wild, v = lerp(F.v[0], F.v[1], o.w) * (0.85 + 0.3 * Math.random()), from = numeral ? 1 : 0; // not-look: the golden angle: to all sides; not one like another
-      o.x = x + (from ? at.x * k : Math.cos(a) * F.core * k);
-      o.y = y + (from ? at.y * k : Math.sin(a) * F.core * k);
+      const o = this.all[i], numeral = i < TWELVE, at = numeral ? h.watch.numeral(i) : P.things[i - TWELVE].at, wild = (Math.random() - 0.5) * 2 * F.wild;
+      const a = (at ? Math.atan2(at.y, at.x) : i * 2.4) + wild, v = lerp(F.v[0], F.v[1], o.w) * (0.85 + 0.3 * Math.random()); // not-look: the golden angle: to all sides; not one like another
+      o.x = x + (at ? at.x * k : Math.cos(a) * F.core * k);
+      o.y = y + (at ? at.y * k : Math.sin(a) * F.core * k);
       o.vx = Math.cos(a) * v;
       o.vy = Math.sin(a) * v - F.lift;
-      o.rot = numeral ? 0 : a;
+      o.rot = at ? 0 : a;
       o.spin = (i % 2 ? 1 : -1) * lerp(F.spin[0], F.spin[1], o.w) * (0.5 + Math.random() / 2); // not-look: the same
       o.hit = 1;
       o.s.visible = o.trail.visible = true;
