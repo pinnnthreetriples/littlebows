@@ -33,10 +33,10 @@ export function askPlay(game: number, tier: number): Promise<{ play: Play | null
     const mode = nextSpin();
     if (inPractice()) return practicePlay(mode);
     if (DEMO) return demoPlay(mode);
-    const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
+    const again = playLost(game), res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
     setLast(res);
     madeUnseen(res);
-    took(res, game === wheelGame());
+    took(res, game === wheelGame(), !again && mode === "try");
     // the try is spent now; won tries arrive with the win window (applyWin)
     playedTries(res.tries, res.play_id, res.won_tries);
     emit();
@@ -55,11 +55,12 @@ export async function alone<T>(ask: () => Promise<T>): Promise<T> {
   }
 }
 /** The answer of a play is in the numbers, but its tries: the caller counts them, each game shows what is won in its own time.
- *  `hideGift`: the window of its daily gift opens right after it (streak.ts). */
-export function took(res: Play, hideGift: boolean): void {
+ *  `hideGift`: the window of its daily gift opens right after it (streak.ts). `byTicket`:
+ *  a try paid for it: the free one goes first, so it is gone, by this play or by one on another device. */
+export function took(res: Play, hideGift: boolean, byTicket: boolean): void {
   wrote();
   keepStreak(res, hideGift);
-  if (res.free) setCounts({ free: false });
+  if (res.free || byTicket) setCounts({ free: false });
   setTotal(res.stars_balance, "out");
   if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
   // a bought try counts too, by what its pack cost: only the server knows

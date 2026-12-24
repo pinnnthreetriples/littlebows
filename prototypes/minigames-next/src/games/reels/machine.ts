@@ -17,7 +17,7 @@ import type { Fate } from "./film";
 import type { Cell } from "./reel";
 import { Stage } from "./stage";
 import type { Face } from "./states/board";
-import { words } from "../../i18n/reels/ru";
+import { chestsLine, words } from "../../i18n/reels/ru";
 import { theme } from "./theme";
 import { Visit } from "./visit";
 import { onward } from "./wish";
@@ -552,6 +552,7 @@ export class Machine {
   /** The words with a number in them are made while the reels still run, not in the frame their board opens. */
   private ahead(show: ReelsPlay): void {
     const { board } = this.stage, { many, window } = words.boards;
+    if (show.sale) board.write("sale", "line", chestsLine(R.sale.n - this.h.sale(show.sale).taken.length));
     if (show.videos) board.write("many", "title", many.title.replace("5", String(show.videos)));
     if (show.opened) board.write("window", "line", window.line.replace("{n}", this.h.days()));
   }

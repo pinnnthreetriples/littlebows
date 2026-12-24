@@ -14,7 +14,7 @@ export const words = {
   sale: "СКИДКА",
   only: "ТОЛЬКО СЕЙЧАС",
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
-  coupon: "СКИДКА НА СЛЕДУЮЩЕЕ ВИДЕО",
+  coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",
   // the main screen's own words for the same (sale.hint, sale.ask)
   hint: "Нажми на сундук — посмотри видео",
@@ -61,6 +61,7 @@ export const words = {
   /** short messages over the reels and over the home */
   notes: {
     saleOver: "Скидка закончилась",
+    saleChanged: "Часть сундуков уже куплена, выбери из оставшихся",
     soldElsewhere: "Видео уже отдано за ключ",
     burnedElsewhere: "Время вышло, видео сгорело",
     slow: "Связь слабая, попытка не пропадёт",
@@ -76,6 +77,8 @@ const form = (n: number): 0 | 1 | 2 => { // not-look: the rule of the last two d
   const one = n % 10, teen = n % 100 > 10 && n % 100 < 20; // not-look: as above
   return teen || !one || one > 4 ? 2 : one === 1 ? 0 : 1; // not-look: as above
 };
+/** the board of a discount that waits: so many of its chests are still shut */
+export const chestsLine = (left: number): string => words.boards.sale.line.replace("Три сундука", ["Один сундук", "Два сундука", "Три сундука"][left - 1] ?? "Три сундука");
 /** «21 день», «3 попытки» */
 export const daysWord = (n: number): string => `${n} ${["день", "дня", "дней"][form(n)]}`;
 export const triesWord = (n: number): string => `${n} ${["попытка", "попытки", "попыток"][form(n)]}`;

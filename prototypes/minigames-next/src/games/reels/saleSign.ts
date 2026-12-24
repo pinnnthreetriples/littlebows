@@ -9,7 +9,7 @@ import { marqueeLook as M } from "../../design/parts/reelsMarquee";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { mixTint } from "../../fx/curves";
+import { mixTint, springStep } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
@@ -17,7 +17,7 @@ import { Bulbs } from "./bulbs";
 import { Lettering } from "./lettering";
 import { part, spr } from "./parts";
 
-const C = M.cap, H = M.hang, MID = reelsLook.stage.w / 2, DIGITS = 2, SOFT = 1 / 40; // not-look: the longest step of a spring, s
+const C = M.cap, H = M.hang, MID = reelsLook.stage.w / 2, DIGITS = 2;
 /** what the capsule says */
 export type Said = "only" | "bought" | "all";
 interface Weight { readonly w: number; readonly damp: number; readonly swing: number; readonly fall: number; readonly most: number; readonly idle: number; readonly hz: number }
@@ -287,7 +287,7 @@ export class SaleSign {
 
   // ---- every frame ----
   step(real: number): void {
-    const { bob, turn, late, body, k } = this, dt = Math.min(real, SOFT), t = (this.t += real);
+    const { bob, turn, late, body, k } = this, dt = springStep(real), t = (this.t += real);
     bob.v += (-bob.y * H.hz * H.hz - bob.v * H.damp) * dt;
     bob.y = Math.max(-H.most, Math.min(H.most, bob.y + bob.v * dt));
     turn.v += (-turn.a * H.w * H.w - turn.v * H.slow) * dt;

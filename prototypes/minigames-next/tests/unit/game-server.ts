@@ -24,7 +24,7 @@ const sector = (index: number, prize: Body): Body => ({ index, prize_ids: [index
 export const WITHDRAW = { state: "none", left: 0, days: 21, min: 50, available: 0, ask: false, need_deposit: false, wager_left: 0 };
 export const GIFTS = { spent: 975, items: [{ kind: "super", goal: 1000, count: 50, state: "save", url: null }, { kind: "full", goal: 3000, count: 0, state: "save", url: null }] };
 /** a player with 30 stars topped up and 70 won, one key and no try */
-const stateBody = (): Body => ({
+export const stateBody = (): Body => ({
   games: [{ id: 1, kind: "wheel", free_available: false, tiers: [{ id: 1, prizes: [], sectors: [
     sector(0, { tries: 1 }), sector(1, { videos: 2 }), sector(2, { videos: 1 }), sector(3, { discount: 20 }),
   ] }] }],

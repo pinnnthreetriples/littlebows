@@ -23,7 +23,7 @@ export function askReels(gears: { round: number; caught: number } | null, fits: 
   return alone(async () => {
     const res = await paid<Play>(SPIN, () => ({ request_id: requestId(), pay: null, price: null, ...gears }), SPIN, sameAgain);
     fits(res);
-    took(res, false);
+    took(res, false, true);
     setTries(res.tries);
     if (res.withdraw) setWithdraw(wdOf(res.withdraw));
     offer = offerOf(res.offer) ?? offer;

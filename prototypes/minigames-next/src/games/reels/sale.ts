@@ -13,7 +13,7 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease, legible } from "../../design/tokens";
 import { typeSet } from "../../design/type-set";
-import { lerp, mixTint } from "../../fx/curves";
+import { lerp, mixTint, springStep } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import { t } from "../../services/i18n";
@@ -723,6 +723,7 @@ export class Sale {
     if (this.root.destroyed) return;
     if (paid === "short") return void this.short(price);
     if (paid === "gone") return this.expired();
+    if (paid === "changed") return this.changed();
     this.sold = true;
     haptic("win");
     // the button strikes too
@@ -790,13 +791,20 @@ export class Sale {
   private off(on: boolean): void {
     for (const n of BTNS) if (this.btns[n].visible) this.faces[n].setOff(on);
   }
+  /** Another device has bought some of these: nothing was bought here, he chooses among the others. */
+  private changed(): void {
+    notice("alert", words.notes.saleChanged);
+    this.rechoose();
+  }
   /** The payment did not go through: it is said, nothing is bought, the button is back. */
   private refused(e: unknown): void {
     noticeError(e);
-    if (this.root.destroyed) return;
+    if (!this.root.destroyed) this.rechoose();
+  }
+  private rechoose(): void {
     haptic("error");
     this.busy = false;
-    // the answer to an earlier purchase was lost, and it had been made: its chests are his
+    // bought before, on another device or by a purchase whose answer was lost: these chests are his
     const his = this.h.taken().filter((i) => !this.got[i]);
     for (const i of his) {
       this.got[i] = true;
@@ -1059,8 +1067,8 @@ export class Sale {
     this.h.sparks.add({ art: "rl_glow", x: a * STAGE, y: this.low, vx: (b - 0.5) * E.v, vy: -E.up * (0.5 + b), g: 0, size: E.size + E.more * a * b, life: E.life * (0.6 + 0.4 * b), fade: E.fade, sway: E.sway, tint: E.tint }); // not-look: they differ
   }
   /** the podium and all on it give under a blow and swing back */
-  private give(dt: number): void {
-    const { dip } = this, D = G.dip;
+  private give(real: number): void {
+    const { dip } = this, D = G.dip, dt = springStep(real);
     dip.v += (-dip.y * D.hz * D.hz - dip.v * D.damp) * dt;
     dip.y = Math.max(-D.most, Math.min(D.most, dip.y + dip.v * dt));
     dip.w += (-dip.a * D.hz * D.hz - dip.w * D.damp) * dt;

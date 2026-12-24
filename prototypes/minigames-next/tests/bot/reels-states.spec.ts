@@ -277,3 +277,31 @@ test("closed to him: nothing of the reels is fetched at the start; opened while 
     return (await texts(page)).some((t) => t.text === "БАРАБАНЫ");
   }, { timeout: 60_000, intervals: [3500], message: "the card has come" }).toBe(true);
 });
+
+// CI's pages draw 10 frames a second (PW_FPS), as a slow phone in a heavy show: springs that moved by the whole frame threw the digits off the screen
+test("the won sum stays on the screen on a slow phone too", async ({ page }) => {
+  await server(page, player());
+  await page.route("**/api/reels/spin", (r) => json(r, reelsStars(250)));
+  await enter(page);
+  await settle(page);
+  await page.evaluate(() => {
+    interface N { label: string; visible: boolean; parent?: N; children: N[]; getGlobalPosition(): { x: number } }
+    const w = window as unknown as { __probe: { stage(): N }; __sum: { all: number; off: number } }, rows: N[] = [];
+    const find = (o: N): void => (o.label === "numerals" ? void rows.push(o) : o.children.forEach(find)), seen = (o: N): boolean => o.visible && (!o.parent || seen(o.parent));
+    find(w.__probe.stage());
+    w.__sum = { all: 0, off: 0 };
+    const look = (): void => {
+      for (const row of rows.filter(seen)) {
+        w.__sum.all++;
+        if (row.children.some((c) => c.visible && Math.abs(c.getGlobalPosition().x - innerWidth / 2) > innerWidth)) w.__sum.off++;
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy && r.wallet === 350, "it is paid");
+  const sum = await page.evaluate(() => (window as unknown as { __sum: { all: number; off: number } }).__sum);
+  expect(sum.all, "the sum was shown").toBeGreaterThan(5);
+  expect(sum.off, "frames with a part of it a screen away").toBe(0);
+});

@@ -4,7 +4,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { digitsLook } from "../../design/parts/reelsDigits";
-import { bell, clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../fx/curves";
+import { bell, clamp01, lerp, mixTint, outBack, outCubic, springStep, TAU } from "../../fx/curves";
 import { Sheen } from "./big/title";
 import { middle, part, spr } from "./parts";
 
@@ -216,6 +216,7 @@ export class Numerals {
     this.clock += dt;
     this.swept += dt;
     this.spun += dt;
+    const h = springStep(dt);
     let all = 0;
     for (let i = 0; i < n; i++) {
       const p = places[i];
@@ -252,8 +253,8 @@ export class Numerals {
       }
       if (p.age <= dt || !p.w) p.x = seat;
       else {
-        p.v += ((seat - p.x) * D.spring.k - p.v * D.spring.c) * dt;
-        p.x += p.v * dt;
+        p.v += ((seat - p.x) * D.spring.k - p.v * D.spring.c) * h;
+        p.x += p.v * h;
       }
       this.stand(p, tall, i, fly, tx, ty);
     }

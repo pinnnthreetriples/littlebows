@@ -2,7 +2,7 @@
 // once it is seen, what waits for the player comes to him once, and in the practice nothing is asked at all.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reelsClosed, reelsGears, reelsList, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, REFUSED, refusal, saleBody } from "../bot/reels";
-import { bodies, changing, server } from "./game-server";
+import { bodies, changing, server, stateBody } from "./game-server";
 import { asked, CHOOSE, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, SPIN, start, take } from "./reels-game";
 
 setUp();
@@ -19,6 +19,15 @@ describe("a spin", () => {
     reels.reelsPaid(50);
     expect(numbers()).toEqual({ tries: 4, stars: 150, play: 30, out: 120, keys: 1 });
     expect(game.getWithdraw().state).toBe("run");
+  });
+  it("the day's free try was spent on another device: a spin that was not free says that it is gone", async () => {
+    player({ games: (stateBody().games as object[]).map((g) => ({ ...g, free_available: true })) });
+    await game.refresh();
+    const had = game.getWallet().tries;
+    server.answers[SPIN] = [{ body: reelsSpin({}, { free: false, tries: 4 }) }];
+    await reels.reelsPlay();
+    expect(game.getWallet()).toMatchObject({ free: false, tries: 4 });
+    expect(had).toBe(6);
   });
   it("a reading of the state while the reels run does not tell what is coming", async () => {
     server.answers[SPIN] = [{ body: reelsStars(50) }];
@@ -519,7 +528,7 @@ describe("a won discount", () => {
     expect(game.unsettled()).toBe(true);
     server.usual[LIST] = reelsList({ waits: [reelsSale({ state: "rest", bought: 1, taken: [1] })] });
     // other chests than those: they are not bought in their place
-    await expect(reels.reelsBuyChests([0, 2], 4)).rejects.toMatchObject({ code: "network" });
+    expect(await reels.reelsBuyChests([0, 2], 4)).toBe("changed");
     expect(reels.reelsSale(25).taken).toEqual([1]);
     expect(asked(SALE)).toBe(1);
     server.answers[SALE] = [bought([0, 1, 2], 0)];
