@@ -823,14 +823,17 @@ FAN_ENAMEL = {
     "moon": ([(0, "#12033a"), (0.3, "#340e86"), (0.6, "#5c22bc"), (0.82, "#7c44e4"), (1, "#dcc4ff")], 0.95),
     "back": ([(0, "#030a3a"), (0.3, "#08247c"), (0.6, "#1248b8"), (0.82, "#2f70ea"), (1, "#c6e0ff")], 0.95),
 }
+# the moon's card in the magenta it has in the symbol: the small fan is the same pack, turned over
+FAN_ENAMEL["rose"] = ([(0, "#2c0428"), (0.3, "#7a0e5e"), (0.6, "#c21e8e"), (0.82, "#ec4cb4"), (1, "#ffc8ec")], 0.95)
 FAN_FACE = {"star": (1060, (530, 730), 440, 1.0), "back": (1060, (530, 718), 440 * 930 / 880, 880 / 930), "moon": (1254, (627, 608), 399, 880 / 798)}
 fan_faces = {}
 
 
-def fan_face(name):
-    """a painted card with its ground in enamel; once made it is kept"""
-    if name in fan_faces:
-        return fan_faces[name]
+def fan_face(name, enamel=None):
+    """a painted card with its ground in enamel (its own, or another one); once made it is kept"""
+    key = (name, enamel or name)
+    if key in fan_faces:
+        return fan_faces[key]
     wide, (mx, my), half, _ = FAN_FACE[name]
     a, k = original(f"p_card_{name}", wide)
     y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]] / k
@@ -852,7 +855,7 @@ def fan_face(name):
         keep = blur(wider((blur(ruby, 2) > 0.45) & (np.hypot(x, y) < 335), round(21 * k)).astype(float), 2)
     else:
         keep = 1 - smooth(np.hypot(x, y + 4), half * 0.56, half * 0.6)
-    stops, much = FAN_ENAMEL[name]
+    stops, much = FAN_ENAMEL[key[1]]
     ground = violet_ if name == "back" else ivory
     # the scrolls: the same relief, its light and its dark in the enamel's own colours, a breath of the gold left
     relief = ramp(on(v * 0.98 + 0.02), stops)
@@ -863,14 +866,14 @@ def fan_face(name):
     mix(a, blur(ground, 0.7) * within * (1 - keep), flat)
     if name == "moon":
         mix(a, blur(violet_ * stone, 0.8), ramp(on(v * 1.5), [(0, "#6c4a86"), (0.2, "#b99ac4"), (0.42, "#f0dcc6"), (0.7, "#fff6e4"), (1, "#ffffff")]))
-    fan_faces[name] = (a, k)
-    return fan_faces[name]
+    fan_faces[key] = (a, k)
+    return fan_faces[key]
 
 
-def card(name, scale, at=(0, 0), turn=0.0):
+def card(name, scale, at=(0, 0), turn=0.0, enamel=None):
     """one of the three cards, its middle at `at`"""
     _, mid, _, k = FAN_FACE[name]
-    return lay(fan_face(name), scale * k, mid, at, turn)
+    return lay(fan_face(name, enamel), scale * k, mid, at, turn)
 
 
 def fan():
@@ -889,7 +892,7 @@ def fan():
         size[f"rl_cf_{name}"] = [w, h]
     out = None
     for name, turn in (("back", -0.95), ("back", 0.95), ("moon", -0.48), ("moon", 0.48), ("star", 0.0)):
-        a = card(name, 0.113, (np.sin(turn) * 96, 62 - np.cos(turn) * 96), turn)
+        a = card(name, 0.113, (np.sin(turn) * 96, 62 - np.cos(turn) * 96), turn, "rose" if name == "moon" else None)
         curve(a, 0.05)
         a = lined(lit(a, rim=0.6, bounce=0.35, soft=2), 3.2)
         out = a if out is None else over(shaded(out, a, 0, 2, 4, 0.5), a)
