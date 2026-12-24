@@ -3,7 +3,7 @@
 // in stars, the profile (name, history of the wheel's wins, what «выиграно» counts), the top counters, the «СКОРО»
 // tiles and their short toast, the ticker's soft ends. NEWBIE_SHOTS=<folder> also saves the screens for the report.
 import { test, expect, type Page } from "@playwright/test";
-import { go, home, homeAtRest, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
+import { allFrames, go, home, homeAtRest, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
 import type { TextReport } from "../e2e/helpers";
 
 const SHOTS = process.env.NEWBIE_SHOTS;
@@ -264,6 +264,7 @@ test("top counters: the stars tell of the withdrawal, the tickets buy tries", as
 });
 
 test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and keeps off the tile", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);

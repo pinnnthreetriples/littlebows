@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
-import { BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { allFrames, BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 type Probe = { hook(n: string): unknown; back(): void; depth(): number };
 type Spot = { x: number; y: number };
@@ -229,6 +229,7 @@ test("the shop closed over the home before its invoice came: no invoice opens", 
 });
 
 test("the shop, paid, falls in full light, not greyed out", async ({ page }) => {
+  allFrames(page.context());
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));

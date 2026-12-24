@@ -1,7 +1,7 @@
 // The deck's choice refused by the server (contract C6, row "Deck commit refused with a status (e.g. 409 TOO_LATE)"):
 // the server's message is shown with the exit buttons, the state is read again, no endless retry.
 import { test, expect, type Page } from "@playwright/test";
-import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch } from "./tg";
+import { allFrames, backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch } from "./tg";
 
 /** the facing card of the deck on a 390×844 screen (as tests/e2e/deck.spec.ts) */
 const CARD = { x: 195, y: 425 };
@@ -52,6 +52,7 @@ test("409 TOO_LATE on the deck's choice: the server's message is shown, state re
 });
 
 test("a card let go and swiped at once keeps its choice's tag: the way back does not wipe it", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page);
   await mockServer(page);
   await page.route("**/api/plays/last", (r) => json(r, playBody()));
@@ -62,14 +63,19 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   // the «sold» tag of every card, its lowest since the choice was made
   await page.evaluate(() => {
     type Card = { tags?: { s: { alpha: number } }; body?: unknown; children?: Card[] };
-    const w = window as unknown as { __probe: { stage(): Card; hook(n: string): { sold: number } | undefined }; __tag: number[] };
+    const w = window as unknown as { __probe: { stage(): Card; hook(n: string): { sold: number } | undefined }; __tag: number[]; __seen: boolean };
     const cards: Card[] = [];
     const walk = (c: Card): void => (c.tags && c.body && cards.push(c), (c.children ?? []).forEach(walk));
     walk(w.__probe.stage());
     w.__tag = [];
+    let since = 0;
     const look = (): void => {
-      if (w.__probe.hook("deck")?.sold) w.__tag.push(Math.max(...cards.map((c) => c.tags!.s.alpha)));
-      if (w.__tag.length < 12) requestAnimationFrame(look);
+      if (w.__probe.hook("deck")?.sold) {
+        since ||= performance.now();
+        w.__tag.push(Math.max(...cards.map((c) => c.tags!.s.alpha)));
+      }
+      w.__seen = since > 0 && performance.now() - since > 2000;
+      if (!w.__seen) requestAnimationFrame(look);
     };
     look();
   });
@@ -78,13 +84,24 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(CARD.x + 7 * i, CARD.y);
   await page.waitForTimeout(200);
-  await page.mouse.up();
-  await page.mouse.move(CARD.x, CARD.y);
-  await page.mouse.down();
-  for (let i = 1; i <= 4; i++) await page.mouse.move(CARD.x - 32 * i, CARD.y);
-  await page.mouse.up();
+  // the second gesture is made in the page: sent from here one by one, on a busy machine the card was back (0.5 s) before it was flicked
+  await page.evaluate(async ({ x, y }) => {
+    const cv = document.querySelector("canvas")!, wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+    const send = (type: string, at: number, buttons: number): void =>
+      void cv.dispatchEvent(new PointerEvent(type, { clientX: at, clientY: y, buttons, button: type === "pointermove" ? -1 : 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+    send("pointerup", x + 56, 0);
+    await wait(30);
+    send("pointermove", x, 0);
+    send("pointerdown", x, 1);
+    for (let i = 1; i <= 4; i++) {
+      await wait(10);
+      send("pointermove", x - 32 * i, 1);
+    }
+    send("pointerup", x - 128, 0);
+  }, CARD);
+  await page.mouse.up(); // the browser's own button, down since the first drag
   const tag = () => page.evaluate(() => (window as unknown as { __tag: number[] }).__tag);
-  await expect.poll(async () => (await tag()).length, { timeout: 10_000 }).toBe(12);
+  await page.waitForFunction(() => (window as unknown as { __seen: boolean }).__seen, null, { timeout: 15_000 });
   expect(Math.min(...(await tag())), "the sold card's tag stays lit").toBe(1);
 });
 
