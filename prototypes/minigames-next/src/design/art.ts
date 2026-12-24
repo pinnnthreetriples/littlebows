@@ -376,7 +376,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),
   rl_cd_star: a("rl_cd_star.png", "reels", 96, DRUMS), rl_cd_back: a("rl_cd_back.png", "reels", 96, DRUMS), // the cards that fly in the magic of the launch (tools/make-cards.py)
-  rl_gv_a: a("rl_gv_a.png", "reels", 76, DRUMS), rl_gv_b: a("rl_gv_b.png", "reels", 76, DRUMS), // the glove before and after it snaps its fingers (tools/make-glove.py)
+  rl_gv_a: a("rl_gv_a.png", "reels", 160, DRUMS), rl_gv_b: a("rl_gv_b.png", "reels", 160, DRUMS), // the glove before and after it snaps its fingers (tools/make-glove.py, make-crisp.py)
   rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, DRUMS),
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   // a win on the lines: the frame of a winning place, a small heart, a bit of paper

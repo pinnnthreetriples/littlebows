@@ -16,6 +16,8 @@ interface P {
   tint: number; align: boolean;
   /** how opaque it is at most; how much it has grown by its end (smoke: shares of its size) */
   alpha: number; grow: number;
+  /** it goes out as it slows down, all of it at so many units a second (0: it does not) */
+  least: number;
 }
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -45,7 +47,7 @@ export class Emitter extends Container {
     this.live.push({
       s, x: o.x, y: o.y, vx: o.vx ?? 0, vy: o.vy ?? 0, g: o.g ?? F.base.g, drag: o.drag ?? 0, rot: o.rot ?? Math.random() * F.base.turn, vr: o.vr ?? rnd(F.base.spinMin, F.base.spinMax),
       flip: o.flip ?? 0, vf: o.vf ?? 0, flipY: o.flipY ?? false, life: o.life ?? 1, max: o.life ?? 1, delay: o.delay ?? 0, sway: o.sway ?? 0,
-      phase: o.phase ?? Math.random() * F.base.turn, fade: o.fade ?? F.base.fade, size: o.size, tint: o.tint ?? palette.white, align: o.align ?? false, alpha: o.alpha ?? 1, grow: o.grow ?? 0,
+      phase: o.phase ?? Math.random() * F.base.turn, fade: o.fade ?? F.base.fade, size: o.size, tint: o.tint ?? palette.white, align: o.align ?? false, alpha: o.alpha ?? 1, grow: o.grow ?? 0, least: o.least ?? 0,
     });
     s.tint = o.tint ?? palette.white;
     s.visible = false;
@@ -85,6 +87,7 @@ export class Emitter extends Container {
       const f = p.vf ? Math.cos(p.flip) : 1;
       s.scale.set(p.flipY ? k : k * f, p.flipY ? k * f : k);
       s.alpha = Math.min(1, p.life * p.fade) * p.alpha;
+      if (p.least) s.alpha *= Math.min(1, Math.max(0, Math.hypot(p.vx, p.vy) / p.least - 1));
     }
   }
   clear(): void {
@@ -107,12 +110,12 @@ export const scaled = many;
  *  without `aMin`, `aMax`). `exact`: this many whatever the quality level (a trail of four must not become one). */
 export interface Flight {
   readonly arts: readonly ArtName[]; readonly vMin: number; readonly vMax: number; readonly sizeMin: number; readonly sizeMax: number; readonly lifeMin: number; readonly lifeMax: number;
-  readonly fade: number; readonly g: number; readonly drag: number; readonly aMin?: number; readonly aMax?: number; readonly align?: boolean;
+  readonly fade: number; readonly g: number; readonly drag: number; readonly aMin?: number; readonly aMax?: number; readonly align?: boolean; readonly least?: number;
 }
 export function fly(e: Emitter, C: Flight, x: number, y: number, n: number, o: { exact?: boolean; delay?: number } = {}): void {
   for (let i = 0, m = o.exact ? n : many(n); i < m; i++) {
     const a = rnd(C.aMin ?? 0, C.aMax ?? Math.PI * 2), v = rnd(C.vMin, C.vMax);
-    e.add({ art: C.arts[i % C.arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: rnd(C.sizeMin, C.sizeMax), life: rnd(C.lifeMin, C.lifeMax), fade: C.fade, delay: o.delay ?? 0, align: C.align });
+    e.add({ art: C.arts[i % C.arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: rnd(C.sizeMin, C.sizeMax), life: rnd(C.lifeMin, C.lifeMax), fade: C.fade, delay: o.delay ?? 0, align: C.align, least: C.least });
   }
 }
 /** Sparks from a point: glints and stars thrown in all directions. */

@@ -44,6 +44,8 @@ export class Dial {
   /** the stone's own light while its parts are out */
   private glow = 0;
   private clock = 0;
+  /** its size as it is drawn */
+  private wide = 0;
   private struck = false;
   /** it draws breath: since when, how big it was then */
   private breathT = -1;
@@ -77,6 +79,10 @@ export class Dial {
   }
   get size(): number {
     return this.fit;
+  }
+  /** where its lower edge is now */
+  get foot(): number {
+    return this.body.position.y + (D.ring / 2) * this.wide;
   }
   open(): void {
     if (this.on && this.out < 0) return;
@@ -173,6 +179,7 @@ export class Dial {
   private draw(dt: number, heat: number): void {
     const u = clamp01(this.t / D.inS), low = 1 - Math.pow(u, D.rise), q = clamp01((this.out - D.liftS) / (D.outS - D.liftS)), go = inCubic(q), up = D.lift * bell(this.out / (2 * D.liftS)), { body, lights, fire } = this;
     const k = this.fit * lerp(1, D.from, low) * (this.mood + this.k) * lerp(1, D.away, go) * (1 + up);
+    this.wide = k;
     // it crouches back and up a little before it dives
     const down = low + (1 - low) * go, x = lerp(this.x, this.toX, down) + this.leanX * D.lean * D.ring, y = lerp(this.y, this.toY, down) - L.dive.bow * outCubic(this.out / D.liftS) * (1 - go) + this.leanY * D.lean * D.ring + this.strain * Math.sin(this.clock * D.trembleHz);
     body.position.set(x, y);
