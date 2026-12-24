@@ -234,7 +234,8 @@ const SECTORS = WEIGHTS.map((w, i) => sector(i, i + 1, Math.floor(i / 2), w / 95
 const TIER = { id: 1, level: 1, title: "Обычный", prizes: SECTORS.map(({ index, prize_ids: _ids, ...p }) => ({ id: index + 1, ...p })), sectors: SECTORS };
 /** what the hats of «Сапёр» can show: 3 videos, 2 tries, 20 %, the bomb's «Пусто» */
 const HATS = [{ ...sector(0, 3, 1, 0.3) }, { ...sector(1, 0, 0, 0.3), tries: 2 }, { ...sector(2, 0, 1, 0.2), discount: 20 }, sector(3, 0, 0, 0.2)];
-const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [TIER] });
+// a copy for every state: a test puts prizes of its own into it, and the next test of the same worker used to get them
+const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [structuredClone(TIER)] });
 
 /** The packs of tries as the server counts them (services/games/tries.py PACKS): `was_stars` is what as many single ones cost. */
 const pack = (count: number, stars: number) => ({ count, cents: stars * 2, stars, was_stars: count * 25, wallet_stars: stars });
@@ -252,7 +253,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
-  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
+  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [structuredClone({ ...TIER, id: 3, sectors: HATS })] }] : [])];
   games[0].free_available = over.free ?? true;
   // «Кости»: its free try today (the default), used up, or turned off by the owner (not in the list)
   if (over.sideGames === "spent") games.slice(1).forEach((g) => (g.free_available = false));
