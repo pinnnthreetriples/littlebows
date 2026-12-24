@@ -12,7 +12,8 @@ import type { Scene, Show } from "../core/nav";
 import { activeScene, back, navBusy, popOverlay, pushOverlay } from "../core/nav";
 import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
-import type { Layout } from "../core/layout";
+import { stageIn, type Layout } from "../core/layout";
+import { gameBar, type GameBar } from "./gameBar";
 import { haptic } from "../core/telegram";
 import { acquire, isLoaded, release, tex, warm } from "../core/assets";
 import { clamp01 } from "../fx/curves";
@@ -47,7 +48,6 @@ import { TurboFx, wireTurbo } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
 import { HELP, helpButton } from "../ui/pixi/help";
-import { uiLook } from "../design/parts/ui";
 import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { dropRoomRules, openRoomRules, roomRulesAhead } from "../screens/sheets/roomRules";
@@ -106,8 +106,7 @@ class Room implements Scene {
   /** the spins the server was asked for (the checks) */
   private asked = 0;
   /** the wallet's and the arrow's places (the camera's lunge moves them away from these) */
-  private hudAt = { x: 0, y: 0 };
-  private backAt = { x: 0, y: 0 };
+  private bar!: GameBar;
   private spread = 0;
   private lunging = false;
   private skyK = 1;
@@ -222,10 +221,7 @@ class Room implements Scene {
 
   private place(l: Layout): void {
     this.L = l;
-    const W = l.width, H = l.height;
-    const availH = H - l.safe.top - l.safe.bottom;
-    const s = Math.min(W / R.stage.w, availH / R.stage.h);
-    this.st = { x: (W - R.stage.w * s) / 2, y: l.safe.top + (availH - R.stage.h * s) / 2, s };
+    const W = l.width, H = l.height, { s } = (this.st = stageIn(l.zone, R.stage.w, R.stage.h));
     const cover = Math.max(W / this.sky.texture.width, H / this.sky.texture.height) * R.sky.cover;
     this.skyK = cover;
     this.sky.scale.set(cover * (1 + R.sky.zoom * clamp01(this.wheel?.S.z ?? 0)));
@@ -235,15 +231,12 @@ class Room implements Scene {
     this.vig.position.set(W / 2, H * HL.comp.vigY);
     this.vig.width = W * HL.comp.vigW;
     this.vig.height = H * HL.comp.vigH;
-    const cy = H - l.safe.bottom;
+    const cy = l.zone.y + l.zone.h;
     this.clouds.forEach((c, i) => {
       const [fx, up] = R.clouds.at[i];
       c.position.set(W * fx, cy - up * s);
       c.scale.set((R.clouds.widths[i] / c.texture.width) * s);
     });
-    // right-to-left: the arrow on the right, pointing right; the wallet on the left
-    const top = l.safe.top + HL.comp.topInset, BK = playLook.back;
-    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + HL.starsChip.h / 2 };
     this.placeWallet();
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
@@ -253,20 +246,14 @@ class Room implements Scene {
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
-    (this.opening ?? this.openReady)?.place(W, H);
+    (this.opening ?? this.openReady)?.place(l);
   }
 
-  /** «?» at the margin across from the arrow, the wallet beside it, as in «Сапёр» (scenes/sapper.ts placeWallet): on a screen too
-   *  narrow for the three, the wallet ends at the margin and «?» stands under its end */
   private placeWallet(): void {
-    const l = this.L, wl = this.wallet, gap = HL.walletRow.gap, left = wl.start, right = HL.starsChip.w, mid = HL.starsChip.h / 2;
-    const arrowEnd = l.margin + playLook.back.edge + uiLook.back.size / 2;
-    const fits = l.width - arrowEnd - gap / 2 - l.margin - HELP - gap >= right - left, room = fits ? HELP + gap : 0;
-    wl.fromStart = l.rtl;
-    wl.room = l.width - arrowEnd - gap / 2 - l.margin - room;
-    this.hudAt = { x: l.rtl ? l.margin + room - left : l.width - l.margin - room - right, y: l.safe.top + HL.comp.topInset };
-    const end = room - HELP / 2;
-    this.help.position.set(l.rtl ? left - end : right + end, fits ? mid : mid + HL.starsChip.h / 2 + gap + HELP / 2);
+    const { rtl } = this.L, { wallet, help } = (this.bar = gameBar(this.L, this.wallet.start, HELP));
+    this.wallet.fromStart = rtl;
+    this.wallet.room = wallet.room;
+    this.help.position.set(help.x - wallet.x, help.y - wallet.y);
     this.placeSpread();
   }
 
@@ -281,8 +268,8 @@ class Room implements Scene {
   /** the wallet and the arrow step away from the centre with the camera's lunge */
   private placeSpread(): void {
     const CL = HL.camera.lunge, sp = this.spread, rtl = this.L.rtl ? -1 : 1;
-    this.backBtn.position.set(this.backAt.x + CL.spread.back[0] * sp * rtl, this.backAt.y + CL.spread.back[1] * sp);
-    this.hud.position.set(this.hudAt.x + CL.spread.hud[0] * sp * rtl, this.hudAt.y + CL.spread.hud[1] * sp);
+    this.backBtn.position.set(this.bar.back.x + CL.spread.back[0] * sp * rtl, this.bar.back.y + CL.spread.back[1] * sp);
+    this.hud.position.set(this.bar.wallet.x + CL.spread.hud[0] * sp * rtl, this.bar.wallet.y + CL.spread.hud[1] * sp);
   }
 
   private sync(): void {
@@ -359,21 +346,20 @@ class Room implements Scene {
 
   private frame = (dt: number, now: number): void => {
     const t = now / 1000;
-    const W = this.L.width;
-    const s = this.st.s;
+    const W = this.L.width, s = this.st.s, mid = this.st.x + (R.stage.w / 2) * s;
     const S = this.wheel.S;
     const z = Math.max(0, S.z);
     // the wheel: idle in the middle, comes closer while spinning (the game's camera)
     const C = R.camera;
     // idle, the whole rim stays `edge` px inside the screen's sides (the night rim is wide); the camera comes in from there
-    const out = Math.min(K0 * s * C.k, (W - 2 * C.edge) / (2 * this.wheel.ro)), inK = s * C.k;
+    const out = Math.min(K0 * s * C.k, (this.L.zone.w - 2 * C.edge) / (2 * this.wheel.ro)), inK = s * C.k;
     // the main wheel's shake and punch
     const SH = HL.shake;
     const shX = S.shake * SH.ampX * Math.sin(SH.freqX * t) * s, shY = S.shake * SH.ampY * Math.sin(SH.freqY * t + SH.phaseY) * s;
-    this.wheel.root.position.set(W / 2 + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
+    this.wheel.root.position.set(mid + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
     this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense + S.punch) * this.arrive.k);
     // the light behind the wheel turns as the main wheel's; the shade grows with the tension
-    this.burst.position.set(W / 2, this.wheel.root.y);
+    this.burst.position.set(mid, this.wheel.root.y);
     this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = HL.life.ray2Phase - (t / HL.life2.rays2S) * Math.PI * 2;
     // under an open win window the dark cover hides it anyway: switched off, as at home
@@ -433,7 +419,7 @@ class Room implements Scene {
   private makeWindow(): void {
     const chip = this.wallet.second, at = () => chip.toGlobal({ x: chip.w / 2, y: HL.starsChip.h / 2 });
     this.openReady = new WindowOpened({ days: getWithdraw().days, target: at, flash: () => this.flashStars(at()), fx: this.front });
-    this.openReady.place(this.L.width, this.L.height);
+    this.openReady.place(this.L);
     this.openSteps = this.openReady.steps();
   }
 

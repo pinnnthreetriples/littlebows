@@ -66,8 +66,8 @@ export const introLook = {
   /** the welcome: its composition at scale 1 and the window it is laid in */
   welcome: {
     w: 340, panelW: 316,
-    /** side by side (two columns) when the window is this much wider than tall */
-    wide: 1.15, colW: 330, colGap: 20,
+    /** the two columns of a split screen */
+    colW: 330, colGap: 20,
     padX: 22, padTop: 20, padB: 18,
     stars: { h: 92, overlap: 20 },
     ribbon: { k: 1, panelDrop: 70, below: 8 },

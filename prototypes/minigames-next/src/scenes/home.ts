@@ -11,6 +11,7 @@ import { onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
+import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { fetchAhead, preload } from "../core/assets";
@@ -138,16 +139,20 @@ class Home implements Scene {
   private bdCam = -1;
   private bdScroll = -1;
   /** the wallet's and the arrow's places in the layout (the camera's lunge moves them away from these) */
-  private hudAt = { x: 0, y: 0 };
-  private backAt = { x: 0, y: 0 };
+  private bar!: GameBar;
   private lunging = false;
   private spread = 0;
+  private placeWallet(): void {
+    this.bar = gameBar(this.L, this.gameWallet.start);
+    this.gameWallet.room = this.bar.wallet.room;
+    this.placeSpread();
+  }
   private placeSpread(): void {
     const CL = H.camera.lunge, sp = this.spread;
     // Arabic: the arrow is on the right, the wallet on the left, its row growing away from there
-    const side = this.L.rtl ? -1 : 1;
-    this.hud.position.set((this.L.rtl ? this.L.margin - this.gameWallet.start : this.hudAt.x) + CL.spread.hud[0] * sp * side, this.hudAt.y + CL.spread.hud[1] * sp);
-    this.gameBack.position.set(this.backAt.x + CL.spread.back[0] * sp * side, this.backAt.y + CL.spread.back[1] * sp);
+    const side = this.L.rtl ? -1 : 1, { back, wallet } = this.bar;
+    this.hud.position.set(wallet.x + CL.spread.hud[0] * sp * side, wallet.y + CL.spread.hud[1] * sp);
+    this.gameBack.position.set(back.x + CL.spread.back[0] * sp * side, back.y + CL.spread.back[1] * sp);
   }
   private stageFit = { x: 0, y: 0, s: 1 };
   private lastSec = 0;
@@ -371,7 +376,7 @@ class Home implements Scene {
     const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     const words = this.badge.ticketWords();
     const fit = homeFit(l, { ticker: this.tick.tickOn || practice, plate: this.offer.has }, words);
-    const { W, Hh, land, colW, x0, sideW, sideX, top, avS, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, wc, hc, bp } = fit, s = fit.stageFit.s;
+    const { W, Hh, split, colW, x0, sideW, sideX, top, avS, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, moreX, wc, hc, bp } = fit, s = fit.stageFit.s;
     // top bar
     const [av, wallet] = this.top.children as Container[];
     this.top.position.set(Math.round(x0), Math.round(top));
@@ -387,7 +392,7 @@ class Home implements Scene {
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
     this.offer.layout(sideW);
-    this.more.position.set((W - moreW) / 2, appBottom);
+    this.more.position.set(moreX, appBottom);
     const sectionH = this.more.layout(moreW);
     this.scroll.max = Math.max(0, appBottom + sectionH + l.safe.bottom - Hh);
     this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
@@ -398,9 +403,9 @@ class Home implements Scene {
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * k;
     this.badge.position.set(bp.x, bp.y);
     this.badge.scale.set(badgeK(k, words));
-    this.room.layout({ W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, land, rtl: l.rtl, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } });
+    this.room.layout({ W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, split, rtl: l.rtl, edge: l.rtl ? l.zone.x : l.zone.x + l.zone.w, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } });
     this.badge.badgeTag.scale.set(tagK(k, words));
-    this.badge.keepTag(W);
+    this.badge.keepTag(l.zone.x + l.zone.w);
     this.badge.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
@@ -415,17 +420,14 @@ class Home implements Scene {
     this.vig.position.set(W / 2, Hh * H.comp.vigY);
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
-    this.hudAt = fit.hudAt;
     this.pad.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
-    this.backAt = fit.backAt;
     this.gameWallet.fromStart = l.rtl;
-    this.gameWallet.room = W - 2 * l.margin - playLook.back.edge - uiLook.back.size / 2 - H.walletRow.gap;
-    this.placeSpread();
+    this.placeWallet();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.late.placeTapHint();
     this.late.placeTurbo();
     this.priceTag.position.set(this.stageFit.x + playLook.price.x * s, this.stageFit.y + playLook.price.y * s);
-    this.priceTag.scale.set(s);
+    this.priceTag.fit(s);
     this.play.winLayer.position.set(this.stageFit.x, this.stageFit.y);
     this.play.winLayer.scale.set(s);
   }
@@ -443,7 +445,7 @@ class Home implements Scene {
       setN(row.stars.chip, num(w.stars));
       setN(row.tries.chip, num(w.tries));
     }
-    if (this.L?.rtl) this.placeSpread();
+    if (this.L) this.placeWallet();
     this.priceTag.text = num(w.price);
     const nx = nextSpin();
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken) and sells, the tag says why

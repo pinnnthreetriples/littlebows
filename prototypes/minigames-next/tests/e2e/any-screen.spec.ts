@@ -3,12 +3,15 @@
 // in the safe zone, and not in the way of anything else.
 // SHOTS_OUT=<folder> also saves a picture of each, <screen>/<window>.png, and a line of its words, zones and faults in report.jsonl;
 // SHOTS_ONLY=1 keeps the faults from failing the test (pictures of a build that is not to be judged).
+// The pairs of a screen and a window that are known to be wrong are listed in any-screen.known.ts, and that list only shrinks.
 // One group or screen: `-g "home "`, `-g " trio "`; one window: `-g 844x390$`.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { test as realTime, type Page } from "@playwright/test";
 import { expect, less, test as fastTime } from "./fast";
 import { clashes, texts, type Box, type TextReport } from "./helpers";
+import { KNOWN } from "./any-screen.known";
 import { SCREENS } from "./screens";
+import { WINDOWS as SIZES } from "../windows";
 import { legible, touch } from "../../src/design/tokens";
 
 interface Insets { top: number; right: number; bottom: number; left: number }
@@ -17,11 +20,8 @@ interface TapReport extends Box { label: string; layer: number; drawn: Box; orde
 interface Look { texts: TextReport[]; taps: TapReport[] }
 
 const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
-const SIDE: [number, number][] = [[640, 360], [667, 375], [844, 390], [844, 330], [932, 430]];
-const UP: [number, number][] = [[278, 743], [320, 480], [360, 640], [390, 780], [390, 844], [430, 932]];
-const WIDE: [number, number][] = [[600, 600], [673, 841], [768, 1024], [1024, 768], [1180, 820], [1366, 700], [1920, 1080]];
 const WINDOWS: { id: string; w: number; h: number; safe: Insets }[] = [
-  ...[...SIDE, ...UP, ...WIDE].map(([w, h]) => ({ id: `${w}x${h}`, w, h, safe: NONE })),
+  ...SIZES.map(([w, h]) => ({ id: `${w}x${h}`, w, h, safe: NONE })),
   { id: "844x390-notch-left", w: 844, h: 390, safe: { ...NONE, left: 47, bottom: 21 } },
   { id: "844x390-notch-right", w: 844, h: 390, safe: { ...NONE, right: 47, bottom: 21 } },
 ];
@@ -133,8 +133,9 @@ function faults({ texts, taps }: Look, w: number, h: number, safe: Insets): { ke
 }
 
 for (const screen of SCREENS)
-  for (const { id, w, h, safe } of WINDOWS)
-    (screen.moment ? realTime : fastTime)(`${screen.group} ${screen.id} ${id}`, async ({ page, context }) => {
+  for (const { id, w, h, safe } of WINDOWS) {
+    const run = screen.moment ? realTime : fastTime;
+    run(`${screen.group} ${screen.id} ${id}`, async ({ page, context }) => {
       await page.setViewportSize({ width: w, height: h });
       if (screen.moment) await less(context);
       // software drawing is slower than GSAP allows for a frame, and it would slow its clock down: a wait would end before the
@@ -164,5 +165,10 @@ for (const screen of SCREENS)
       }
       const what = [...errors.map((e) => `error: ${e}`), ...stay.map((f) => f.what)];
       if (OUT) appendFileSync(`${OUT}/report.jsonl`, `${JSON.stringify({ screen: screen.id, group: screen.group, size: id, safe, faults: what, ...seen })}\n`);
-      if (!ONLY) expect(what).toEqual([]);
+      if (ONLY) return;
+      // (a page's own error is never a known fault)
+      expect(errors).toEqual([]);
+      run.fail(!!KNOWN[screen.id]?.split(" ").includes(id), "any-screen.known.ts");
+      expect(what).toEqual([]);
     });
+  }

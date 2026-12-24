@@ -4,6 +4,7 @@
 // scale (so its letters stay readable). With no room at all it stands over the screen's dimmed part or the lit window's edge,
 // never over the boxes it is told to keep clear (`over`).
 import { Container, Graphics } from "pixi.js";
+import type { Rect } from "../../core/layout";
 import { introLook } from "../../design/parts/intro";
 import { palette } from "../../design/tokens";
 import { panel, type Frame } from "../pixi/frames";
@@ -16,7 +17,6 @@ const C = introLook.card;
 const overlap = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 type Side = "below" | "above" | "right" | "left";
-type Rect = { x: number; y: number; w: number; h: number };
 
 export class Card extends Container {
   /** everything of the card (the entrance moves this, while the card itself is placed and scaled) */
@@ -89,11 +89,11 @@ export class Card extends Container {
   }
 
   /** the slim panel stands at the side of the window that has more room, its tail at the window's middle */
-  private placeSlim(spot: Rect, W: number, top: number, bottom: number, m: number): void {
-    const S = C.slim, left = spot.x - m, right = W - m - spot.x - spot.w, side: Side = left > right ? "left" : "right";
+  private placeSlim(spot: Rect, room: Rect): void {
+    const S = C.slim, left = spot.x - room.x, right = room.x + room.w - spot.x - spot.w, side: Side = left > right ? "left" : "right";
     this.build(Math.min(S.maxW, Math.max(left, right) - S.away));
     const x = side === "left" ? spot.x - S.away - this.cw : spot.x + spot.w + S.away, cy = spot.y + spot.h / 2;
-    const y = Math.max(top, Math.min(bottom - this.ch, cy - this.ch / 2));
+    const y = Math.max(room.y, Math.min(room.y + room.h - this.ch, cy - this.ch / 2));
     this.scale.set(1); // not-look: its own size, never shrunk
     this.position.set(Math.round(x), Math.round(y));
     this.drawTail(side, 0, cy - y);
@@ -105,41 +105,42 @@ export class Card extends Container {
     return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
   }
 
-  /** Puts the card beside `spot` (the box around the lit `shapes`) on a screen `W` wide between `top` and `bottom`, with `m` of
-   *  margin at the sides. With no room beside the spot it goes over the screen where it covers the lit shapes least, and not
+  /** Puts the card beside `spot` (the box around the lit `shapes`) inside `free` (the safe zone less
+   *  the margins). With no room beside the spot it goes over the screen where it covers the lit shapes least, and not
    *  at all the boxes among them (the ticket, the night's peek). */
-  place(spot: Rect, shapes: Spot, W: number, top: number, bottom: number, m: number): void {
-    if (this.slim) return this.placeSlim(spot, W, top, bottom, m);
+  place(spot: Rect, shapes: Spot, free: Rect): void {
+    if (this.slim) return this.placeSlim(spot, free);
+    const top = free.y, bottom = free.y + free.h, end = free.x + free.w;
     // a card shrunk under its size above or below the window grows as wide as the screen lets it, so its words take fewer lines
     let side: Side = "below", s = 1;
     for (const tight of [false, true]) {
       this.tight = tight;
       let fits = 0;
-      for (let bw = Math.min(C.maxW, W - m * 2), pass = 0; pass < 2; pass++) {
+      for (let bw = Math.min(C.maxW, free.w), pass = 0; pass < 2; pass++) {
         this.build(bw);
         const { cw, ch } = this;
         const room: Record<Side, number> = {
           below: (bottom - (spot.y + spot.h) - C.away) / ch,
           above: (spot.y - C.away - top) / ch,
-          right: Math.min((W - m - (spot.x + spot.w) - C.away) / cw, (bottom - top) / ch),
-          left: Math.min((spot.x - C.away - m) / cw, (bottom - top) / ch),
+          right: Math.min((end - (spot.x + spot.w) - C.away) / cw, free.h / ch),
+          left: Math.min((spot.x - C.away - free.x) / cw, free.h / ch),
         };
         side = "below";
         for (const k of ["above", "right", "left"] as const) if (room[k] > room[side]) side = k;
         fits = room[side];
-        s = Math.max(C.minScale, Math.min(1, room[side], (W - m * 2) / cw));
+        s = Math.max(C.minScale, Math.min(1, room[side], free.w / cw));
         if (s >= 1 || side === "left" || side === "right") break;
-        bw = Math.max(bw, (W - m * 2) / s);
+        bw = Math.max(bw, free.w / s);
       }
       if (fits >= C.minScale) break;
     }
-    const roomless = this.tight && s <= C.minScale && !this.fits(spot, W, top, bottom, m);
-    if (roomless) return this.placeOver(spot, shapes, W, top, bottom, m);
+    const roomless = this.tight && s <= C.minScale && !this.fits(spot, free);
+    if (roomless) return this.placeOver(spot, shapes, free);
     const { cw, ch } = this;
     const w = cw * s, h = ch * s;
     const cx = spot.x + spot.w / 2, cy = spot.y + spot.h / 2;
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(Math.max(lo, hi), v));
-    const x = side === "right" ? spot.x + spot.w + C.away : side === "left" ? spot.x - C.away - w : clamp(cx - w / 2, m, W - m - w);
+    const x = side === "right" ? spot.x + spot.w + C.away : side === "left" ? spot.x - C.away - w : clamp(cx - w / 2, free.x, end - w);
     const y = side === "below" ? spot.y + spot.h + C.away : side === "above" ? spot.y - C.away - h : clamp(cy - h / 2, top, bottom - h);
     this.scale.set(s);
     this.position.set(Math.round(x), Math.round(y));
@@ -147,22 +148,22 @@ export class Card extends Container {
   }
 
   /** the card at its current layout and the smallest scale has a free side of the spot */
-  private fits(spot: Rect, W: number, top: number, bottom: number, m: number): boolean {
+  private fits(spot: Rect, free: Rect): boolean {
     const { cw, ch } = this, w = cw * C.minScale, h = ch * C.minScale;
     return (
-      bottom - (spot.y + spot.h) - C.away >= h || spot.y - C.away - top >= h ||
-      (bottom - top >= h && (W - m - (spot.x + spot.w) - C.away >= w || spot.x - C.away - m >= w))
+      free.y + free.h - (spot.y + spot.h) - C.away >= h || spot.y - C.away - free.y >= h ||
+      (free.h >= h && (free.x + free.w - (spot.x + spot.w) - C.away >= w || spot.x - C.away - free.x >= w))
     );
   }
 
   /** no free side: the widest tight card over the screen, at the height where it covers the lit shapes least (top first) */
-  private placeOver(spot: Rect, shapes: Spot, W: number, top: number, bottom: number, m: number): void {
+  private placeOver(spot: Rect, shapes: Spot, free: Rect): void {
     this.tight = true;
-    this.build(Math.min(C.maxW, W - m * 2));
+    this.build(Math.min(C.maxW, free.w));
     const { cw, ch } = this;
-    const s = Math.max(C.minScale, Math.min(1, (W - m * 2) / cw, (bottom - top) / ch));
+    const s = Math.max(C.minScale, Math.min(1, free.w / cw, free.h / ch));
     const w = cw * s, h = ch * s;
-    const x = Math.max(m, Math.min(W - m - w, spot.x + spot.w / 2 - w / 2));
+    const x = Math.max(free.x, Math.min(free.x + free.w - w, spot.x + spot.w / 2 - w / 2));
     const cover = (y: number): number => {
       const r = { x, y, w, h };
       let c = 0;
@@ -172,8 +173,8 @@ export class Card extends Container {
       }
       return c;
     };
-    let y = top, best = Infinity;
-    for (let v = top; v <= Math.max(top, bottom - h); v += C.over.step) {
+    let y = free.y, best = Infinity;
+    for (let v = free.y; v <= Math.max(free.y, free.y + free.h - h); v += C.over.step) {
       const c = cover(v);
       if (c < best) (best = c), (y = v);
     }

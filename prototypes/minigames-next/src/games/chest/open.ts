@@ -4,7 +4,7 @@ import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { acquire, release } from "../../core/assets";
-import type { Layout } from "../../core/layout";
+import { stageIn, type Layout } from "../../core/layout";
 import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
 import { setScene as setTeleScene } from "../../core/telemetry";
 import { onLayout } from "../../core/viewport";
@@ -20,7 +20,7 @@ import { chestAhead, openChest, type ChestEnd } from "./scene";
 import { openSale } from "./sale";
 import { openTrio } from "./trio";
 
-const stageOf = (L: Layout): { w: number; h: number } => ({ w: L.width, h: L.height - L.safe.top - L.safe.bottom });
+const stageOf = ({ zone }: Layout): { w: number; h: number } => ({ w: zone.w, h: zone.h });
 
 /** each waiting window holds the chest's pictures under a name of its own (the next window may come before the last is gone) */
 let waits = 0;
@@ -35,7 +35,7 @@ export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; f
   return { steps: chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h), free: () => release("chest", owner, true) };
 }
 
-/** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
+/** The chest and its deck on the screen itself (not the 390 stage), inside the safe zone; a night
  * shade fills the strips outside that band. Resolves when it is over: true when the player went on into the room.
  * `covered`: called once the shade covers the screen (the win window under it is taken down then, never before);
  * `from`: the game it was won in, named by its way-out button. */
@@ -51,7 +51,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   shade.width = L.width;
   shade.height = L.height;
   const host = new Container({ label: "chestHost" });
-  host.y = L.safe.top;
+  host.position.set(L.zone.x, L.zone.y);
   root.addChild(shade, host);
   // Once the shade covers the screen, what lies under it is not drawn (nobody sees it); it is drawn again before the
   // shade goes, or the way into the room begins. `uncovered`: a shade whose tween ends after that hides nothing.
@@ -93,9 +93,9 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     stopFit = onLayout((l) => {
       shade.width = l.width;
       shade.height = l.height;
-      const h = l.height - l.safe.top - l.safe.bottom, k = Math.min(l.width / size.w, h / size.h);
-      host.scale.set(k);
-      host.position.set((l.width - size.w * k) / 2, l.safe.top + (h - size.h * k) / 2);
+      const { x, y, s } = stageIn(l.zone, size.w, size.h);
+      host.scale.set(s);
+      host.position.set(x, y);
     });
     end = sale
       ? { result: await openSale(host, sale, size, left), dispose: () => undefined }

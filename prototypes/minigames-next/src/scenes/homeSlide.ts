@@ -38,7 +38,9 @@ export interface SlideFrame {
   cx: number; wy: number; s: number; hw: number; top: number; bot: number;
   /** the hero box's top and scale (the home's own composition) */
   compTop: number; k: number;
-  land: boolean; rtl: boolean;
+  split: boolean; rtl: boolean;
+  /** the side of the safe zone the tab to the door sticks out of */
+  edge: number;
   /** where the ticket stands (the plaque takes its place), and its scale */
   cta: { x: number; y: number; s: number };
 }
@@ -150,13 +152,13 @@ export class NightSlide {
     this.sN = (f.s * RO) / (wheelLook.night.rim.outer * wheelLook.night.unit);
     const sr = S.turn.rest;
     // from the middle to where the neighbour waits, out of the screen (in a wide window: just out of the hero)
-    this.D = (f.land ? f.hw / 2 : Math.max(f.hw / 2, f.W - f.cx)) + this.rim * sr;
+    this.D = (f.split ? f.hw / 2 : Math.max(f.hw / 2, f.W - f.cx)) + this.rim * sr;
     this.sky.layout({ W: f.W, H: f.H, wy: f.wy, wheelK: this.sN, rtl: f.rtl });
     // the light behind the door
     this.halo.width = this.halo.height = S.light.halo * f.hw;
     for (const r of this.rays) r.width = r.height = S.light.rays * f.hw;
     this.tab.side = f.rtl ? -1 : 1;
-    this.tab.edge = f.rtl ? 0 : f.W;
+    this.tab.edge = f.edge;
     this.tab.y = f.wy;
     // a tap anywhere on the door
     const B = this.doorBox(f), L = portalLook.door.frame, w = Math.max(touch.min, (B.tall * L.w) / L.h);
@@ -495,12 +497,7 @@ export class NightSlide {
 
   /** the way to the night (the edge tab) on the screen: the tutorial's third step lights it */
   spots(): { x: number; y: number; w: number; h: number }[] {
-    const t = this.tab, f = this.f;
-    if (!f) return [];
-    const b = t.body(), edge = t.edge;
-    // only the part of the capsule in sight
-    const x = Math.max(0, Math.min(b.x, edge)), r = Math.min(f.W, Math.max(b.right, edge));
-    return [{ x, y: b.y, w: Math.max(0, r - x), h: b.height }];
+    return this.f ? [this.tab.inSight()] : [];
   }
 
   /** the door on the screen, where it stands on its slide: the tutorial's last step lights it */

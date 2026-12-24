@@ -1,8 +1,8 @@
 name: Game at night
 
-# The game's own page tests (prototypes/minigames-next/tests/e2e, about 690: every window size in every language, the memory after
-# 50 trips and 20 spins, the lesson, «Сапёр») every night, and by hand: Actions → Game at night → Run workflow. CI runs only
-# tests/bot on a pull request; these take four hours of machine time. What is left out, and why: playwright.night.config.ts.
+# The game's own page tests (prototypes/minigames-next/tests/e2e, about 2070: every screen in every window, the home in every
+# language, the memory after 50 trips and 20 spins, the lesson, «Сапёр») every night, and by hand: Actions → Game at night → Run workflow. CI runs only
+# tests/bot on a pull request; these take about ten hours of machine time. What is left out, and why: playwright.night.config.ts.
 # Not a check of other pull requests: one runs it only when it changes this run or the tests themselves.
 # A red night sends one Telegram message (scripts/alert.sh); the failed tests' traces are in the run's artifacts.
 on:
@@ -31,7 +31,7 @@ jobs:
       # half of the machines the account may have at once: the pull requests' CI keeps the other half
       max-parallel: 10
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]
     defaults:
       run:
         working-directory: prototypes/minigames-next
@@ -52,7 +52,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
       - run: npx playwright install chromium
-      # Dealt out like cards, every 21st test to a machine: `--shard` cuts the list into runs of neighbours, and one machine
+      # Dealt out like cards, every 42nd test to a machine: `--shard` cuts the list into runs of neighbours, and one machine
       # would get all the withdrawal's sizes (two minutes each), another only the home's (8 seconds each).
       - name: This machine's tests
         env:
