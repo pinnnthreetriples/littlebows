@@ -1,6 +1,6 @@
 // «ДНИ ПОДРЯД»: the bonus for days in a row (server: services/games/streak.py). One picture: the
 // gift, its name in big letters, the strip of seven days (streakWeek.ts), one line under it, one button. It opens by itself after the day's
-// first free play (scenes/home.ts `showGift`), made ahead while the wheel turns (`streakAhead`). The coupon has its clock under it: it burns
+// first free play (scenes/homeGifts.ts `showGift`), made ahead while the wheel turns (`streakAhead`). The coupon has its clock under it: it burns
 // in a day. The states without a gift are only in the demo so far (`?streak=4:play`, `lost`, `start`).
 // «ЗАБРАТЬ» drops the window and its gift flies on (streakFlight.ts).
 import { Container, Point, Sprite } from "pixi.js";
