@@ -317,8 +317,8 @@ export class Actor {
     const n = blows(this.id, life);
     if (n === this.beats) return;
     this.beats = n;
-    // nothing flies off one that is in the dark, or on its way out of it
-    if (this.seen < 1) return;
+    // nothing flies off one that is in the dark, or on its way out of it, or turns back
+    if (this.seen < 1 || this.back > -Infinity) return;
     this.rang = 0;
     this.h.beat(this);
   }
