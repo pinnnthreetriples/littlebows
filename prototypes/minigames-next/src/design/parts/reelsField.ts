@@ -69,9 +69,12 @@ export const fieldLook = {
    *  `dusk`: how they go into the shade on their way down, `w` wide; the light that runs down them: s from one to the farthest, from top to foot, over a piece */
   column: {
     cap: [18, 38, 38, 38, 18], foot: [128, 108, 22, 108, 128], joints: 3, most: 160, inset: 0.009,
-    dusk: { h: 256, w: 36, tint: 0xa594a8, stops: [[0, "rgba(6,3,30,.1)"], [0.05, "rgba(6,3,30,0)"], [0.3, "rgba(6,3,30,.07)"], [0.42, "rgba(6,3,30,.02)"], [0.62, "rgba(6,3,30,.15)"], [1, "rgba(6,3,30,.46)"]] as Stops },
+    dusk: { h: 256, w: 36, tint: 0xc4a492, stops: [[0, "rgba(6,3,30,.1)"], [0.05, "rgba(6,3,30,0)"], [0.3, "rgba(6,3,30,.07)"], [0.42, "rgba(6,3,30,.02)"], [0.62, "rgba(6,3,30,.15)"], [1, "rgba(6,3,30,.46)"]] as Stops },
     sweep: { lag: 0.24, fall: 0.9, s: 0.5, a: 0.8 },
   },
+  /** The two great columns at the sides of a screen wider than the theatre by `from` units: how much larger than the columns of the drums, their capital and base; the arch springs from
+   *  their capitals, so far over its foot, an ornament stands on each; their rubies, units under the arch's foot (0) or the console's upper edge (1) */
+  posts: { from: 24, k: 1.8, cap: 1.5, top: 124, crown: 0.8, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { hat: [282, 0.74], seven: [272, 0.76], cards: [290, 0.74], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [288, 0.78], jester: [282, 0.93] },

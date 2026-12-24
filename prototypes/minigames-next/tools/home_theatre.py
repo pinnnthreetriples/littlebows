@@ -17,7 +17,7 @@ TAU = 2 * np.pi
 
 # ---- the materials, from their dark to their light ----
 OLD = [(0, "#1a0905"), (0.16, "#4a240c"), (0.36, "#8a4f16"), (0.56, "#c8862a"), (0.74, "#ecb84e"), (0.88, "#ffe39a"), (1, "#fffbe6")]  # aged gold
-BRASS = [(0, "#1c0b06"), (0.13, "#4e2a0e"), (0.3, "#96601e"), (0.47, "#d0963a"), (0.64, "#eec268"), (0.82, "#ffe4a4"), (1, "#fffaea")]  # the columns: one family with the arch and the console
+BRASS = [(0, "#1c0b04"), (0.13, "#52290a"), (0.3, "#9c5c12"), (0.47, "#d88e22"), (0.64, "#f6b846"), (0.82, "#ffdc86"), (1, "#fff8de")]  # the columns: one family with the arch and the console
 ARCHED = [(0, "#170906"), (0.14, "#46220c"), (0.32, "#8c5418"), (0.5, "#c88a2a"), (0.68, "#e8b448"), (0.84, "#ffdc88"), (1, "#fff8e0")]  # the arch's scrolls, out of their honey
 SILK = [(0, "#1a0905"), (0.22, "#5e2a0a"), (0.46, "#b46e1a"), (0.68, "#e8a834"), (0.86, "#ffd878"), (1, "#fff2c4")]  # the arch's fringe
 THREAD = [(0, "#1b1030"), (0.25, "#54303a"), (0.5, "#a4702c"), (0.75, "#dcaa50"), (1, "#ffe6a4")]  # gold thread in the cloth
@@ -608,8 +608,10 @@ def chased():
     a = metal(np.asarray(i, float))
     done = PngInfo()
     done.add_text("metal", "1")
-    Image.fromarray(np.uint8(a + 0.5)).save(p, optimize=True, pnginfo=done)
-    Image.fromarray(np.uint8(np.clip(bare(a), 0, 255) + 0.5)).save(HOME / "rl_sc_arch.png", optimize=True)
+    for n, b in ((p, a), (HOME / "rl_sc_arch.png", bare(a))):
+        b = np.uint8(np.clip(b, 0, 255) + 0.5)
+        b[b[..., 3] < 1] = 0
+        Image.fromarray(b).save(n, optimize=True, pnginfo=done)
 
 
 def bare(a):
@@ -665,7 +667,7 @@ def nought():
     deep = blur(3.4 * smooth(d, -0.6, 3.4) * S, 0.5 * S)
     gy, gx = np.gradient(deep)
     side = (gx * 0.6 + gy * 0.8) / 1.3  # over 0: the wall under the lamp, in the shade; under 0: the one that looks at it
-    lay(a, inside * 0.5, np.array([22, 12, 92.0]))
+    lay(a, inside * 0.72, np.array([20, 11, 84.0]))
     lay(a, inside * 0.3 * on((y + 40) / 80), np.array([120, 98, 240.0]))
     lay(a, on(side * 1.5) * on(d + 1.4) * 0.85, np.array([10, 4, 50.0]))
     lay(a, on(-side * 1.5) * on(d + 1.4) * 0.9, np.array([176, 160, 255.0]))

@@ -25,6 +25,7 @@ import { Marquee } from "./marquee";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
 import { bake, down, middle, spr } from "./parts";
+import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
@@ -113,6 +114,8 @@ export class Stage {
   private readonly sky: Sky;
   private readonly foot = plain(R.stage.footColor);
   private readonly low = new Container({ label: "low" });
+  /** a wide screen's own columns, before the ends of the arch and of the console */
+  private readonly posts = new Posts();
   private readonly word = new Container({ label: "archWord" });
   private readonly bare = spr("rl_sc_arch");
   /** the console stands (0) or has sunk under the screen (1); how far that is */
@@ -170,7 +173,7 @@ export class Stage {
     this.flock = new Flock(this.sparks);
     this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({
-      sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v) => this.counter.follow(v), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = tint),
+      sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v) => this.counter.follow(v), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = tint),
       field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
     });
     this.gears = new Catch({
@@ -190,7 +193,7 @@ export class Stage {
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.wind.words, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
   }
   /** What it still needs, a small piece a step. */
@@ -214,6 +217,7 @@ export class Stage {
     this.shaft.y = top - R.paper.above;
     this.shaft.setSize(R.stage.w, low + R.entry.desk - this.shaft.y);
     this.sky.place(over, wide);
+    this.posts.place(h + foot, top, this.deskY, wide);
     this.depth = h + foot - this.deskY + R.sink.more;
     this.sunk = this.down;
     this.foot.y = C.h * C.k - 1;
