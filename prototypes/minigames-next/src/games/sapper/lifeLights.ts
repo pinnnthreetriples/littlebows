@@ -264,6 +264,8 @@ export class LightsLife extends Life {
     this.veil.tint = palette[L.veil.color];
     this.veil.position.set(STAGE.w / 2, STAGE.h / 2);
     this.veil.setSize(STAGE.w * L.veil.size, STAGE.h * L.veil.size);
+    // the life may wait long for its first frame (under «КАК ИГРАТЬ»): until the room goes dark there is no veil
+    this.veil.visible = false;
     this.back.addChildAt(this.veil, 0);
     for (const s of this.spots) this.back.addChild(s.halo, s.pool);
     for (let i = 0, n = Math.max(4, scaled(M.n)); i < n; i++) {
