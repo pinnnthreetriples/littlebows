@@ -206,3 +206,14 @@ async def test_a_chunked_batch_is_read_whole(web: TestClient, analytics_events: 
     assert len(analytics_events.events) == 20
     big = b'{"events": [], "pad": "' + b"x" * events.MAX_BYTES + b'"}'
     assert (await web.post(events.PATH, data=pieces(big), headers=auth())).status == 413
+
+
+async def test_a_visit_of_the_reels_is_one_event_and_a_spin_none(
+    web: TestClient, analytics_events: Recorder
+) -> None:
+    props = dict.fromkeys(events.SCHEMA["reels_visit"], 3)
+    visit = {"name": "reels_visit", "props": props | {"spins": "50", "player": 7}}
+    assert await post(web, batch(visit, {"name": "reels_round", "props": {"taps": 4}})) == 204
+    [event] = analytics_events.events
+    del props["spins"]  # not a number
+    assert event["properties"] == props | {"source": "game", "lang": "ru"}
