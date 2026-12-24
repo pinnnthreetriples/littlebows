@@ -5,6 +5,7 @@
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 import type { TextReport } from "../e2e/helpers";
 import type { ServerGifts } from "../../src/services/api";
+import { reelsClosed, reelsList, reelsSpin, refusal } from "./reels";
 
 export type InvoiceOutcome = "paid" | "pending" | "failed" | "cancelled";
 export interface TgOptions {
@@ -169,7 +170,7 @@ const game = (id: number, kind: string, title: string) => ({ id, kind, title, fr
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number } } = {}) {
+export function stateBody(over: { /** «Барабаны» are open to the player, a prize of theirs waits; not given: the server says nothing of them */ reels?: boolean; reelsWaits?: boolean; tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number } } = {}) {
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
@@ -201,6 +202,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     events: over.events ?? false,
     gifts: over.gifts ?? { spent: 0, items: [] },
     settled: [] as number[],
+    ...(over.reels === undefined && over.reelsWaits === undefined ? {} : { reels: !!over.reels, reels_waits: !!over.reelsWaits }),
   };
 }
 
@@ -241,6 +243,8 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/photo", (r) => r.fulfill({ status: 204 }));
   await page.route("**/api/play", (r) => json(r, playBody({ keys: state.keys, gifts_spent: state.gifts.spent })));
   await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
+  await page.route("**/api/reels", (r) => json(r, state.reels ? reelsList() : reelsClosed()));
+  await page.route("**/api/reels/spin", (r) => (state.reels ? json(r, reelsSpin({}, { keys: state.keys, stars_balance: state.stars, gifts_spent: state.gifts.spent })) : json(r, refusal("reels_off"), 409)));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
   await page.route("**/api/room/enter", (r) => json(r, { withdraw: state.withdraw, opened_now: false }));
   await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администраторам." }, 403));

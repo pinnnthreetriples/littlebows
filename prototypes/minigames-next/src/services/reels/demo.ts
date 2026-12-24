@@ -1,0 +1,83 @@
+// «Барабаны» with no server: the demo's written results, one after another. In the owner's practice they are shown too, so nothing real is
+// spent or won there (services/game/practice.ts); a made-up player pays and wins with his made-up numbers.
+import { ApiError, dev } from "../api";
+import { getWallet, reelsHere, spinsForNothing } from "../game";
+import { chanceOf } from "./gears";
+import { drawable, type ReelsLine, type ReelsPlay } from "./map";
+
+const rows = (...r: string[]): ReelsPlay["grid"] => drawable(r.map((x) => x.split(" ")));
+const line = (path: string, n: number): ReelsLine => ({ path: [...path].map(Number), n });
+const NONE = { stars: 0, video: false, sale: 0 };
+/** what stands on the reels before the first spin */
+export const REELS_START = rows("heart cards hat watch", "seven hat orb jester", "horse watch heart hat", "cards jester seven orb");
+const SHOWS: readonly ReelsPlay[] = [
+  { ...NONE, grid: rows("cards hat hat seven", "hat watch heart hat", "horse jester orb watch", "heart seven cards jester"), stars: 250, lines: [line("1001", 4)] },
+  { ...NONE, grid: rows("orb hat watch heart", "seven orb horse cards", "cards heart orb hat", "watch horse seven jester"), video: true, lines: [line("0123", 3)] },
+  { ...NONE, grid: rows("watch hat heart horse", "jester heart seven orb", "cards horse watch hat", "orb cards cards seven"), sale: 25, lines: [line("2332", 3)] },
+  { ...NONE, grid: rows("watch hat cards heart", "jester horse watch horse", "horse orb horse jester", "hat heart seven watch"), stars: 50, lines: [line("2121", 4)] },
+  { ...NONE, grid: rows("watch hat cards horse", "jester heart seven orb", "hat cards watch heart", "orb horse jester seven"), lines: [] },
+  { ...NONE, grid: rows("hat heart watch cards", "seven seven seven seven", "seven seven seven seven", "jester orb horse hat"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
+  { ...NONE, grid: rows("orb seven horse heart", "cards watch jester hat", "heart orb cards seven", "hat horse watch jester"), lines: [] },
+];
+/** what the caught gears bring: only a small prize is added */
+const BONUS: ReelsPlay = { ...NONE, grid: rows("watch hat cards heart", "horse horse horse orb", "jester orb watch hat", "hat heart seven cards"), stars: 5, lines: [line("1111", 3)] };
+/** the demo's rules of the gears: the first time at once, then after every fourth plain spin; `base`: how often a spin wins without them */
+const CATCH = { first: 1, every: 4, base: 0.59, notAfter: 500 };
+let got = 0, wait = CATCH.first;
+/** The gears caught: they are for the next spin alone. */
+export const caught = (n: number): void => void (got = n);
+export const chance = (): number => chanceOf(got);
+function boosted(): ReelsPlay {
+  const p = CATCH.base + chance() / 100;
+  got = 0;
+  return Math.random() < p ? BONUS : SHOWS[4];
+}
+/** `?reels=5` in the demo: the first spin shows the sixth result */
+let turn = Number(dev("reels")) || 0;
+
+/** the owner himself needs no ticket in his practice */
+const tickets = (): boolean => spinsForNothing() || getWallet().tries > 0;
+/** do the gears come after this spin? `?catch`: after every plain one. Never without a ticket for the spin they are for */
+function gears(show: ReelsPlay): boolean {
+  if (show.video || show.sale || show.stars >= CATCH.notAfter || !tickets()) return false;
+  if (dev("catch") === null && --wait > 0) return false;
+  wait = CATCH.every;
+  return true;
+}
+
+/** The demo's button asks for a won video: the next spin brings it, for no ticket. */
+let wanted = false;
+export const want = (): void => void (wanted = true);
+
+/** One spin: a try is spent. Throws ApiError no_tries. */
+export async function spin(): Promise<ReelsPlay> {
+  sale = null;
+  if (wanted) {
+    wanted = false;
+    return SHOWS.find((s) => s.video) ?? SHOWS[0];
+  }
+  if (!tickets()) throw new ApiError("no tries", "no_tries", 400);
+  reelsHere({ tries: -1 });
+  const more = got > 0, show = more ? boosted() : SHOWS[turn++ % SHOWS.length];
+  // `?stars=700`: a win of stars in the demo is of so many
+  const asked = Number(dev("stars"));
+  // `drawable`: the server's grid goes through it too
+  return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: !more && gears(show) };
+}
+export const paid = (stars: number): void => reelsHere({ stars });
+/** What the player left before he saw it: the page keeps it while it is open. */
+let waits: ReelsPlay | null = null;
+export const waiting = (): ReelsPlay | null => waits;
+export const keep = (show: ReelsPlay | null): void => void (waits = show);
+export const sold = (): void => reelsHere({ keys: 1 });
+
+/** the chests bought of the discount on the screen */
+let sale: number[] | null = null;
+export const taken = (): readonly number[] => (sale ??= []);
+/** Not enough stars: false. */
+export function buy(chests: readonly number[], price: number): boolean {
+  if (!spinsForNothing() && getWallet().stars < price) return false;
+  reelsHere({ stars: -price });
+  sale = [...taken(), ...chests];
+  return true;
+}

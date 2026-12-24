@@ -51,6 +51,7 @@ const ROWS = {
   topup: { title: "hist.topup", unit: "rb_star" },
   spin: { title: "hist.spin", unit: "rb_star" },
   win: { title: "hist.win", unit: "rb_star" },
+  reelwin: { title: "hist.reelwin", unit: "rb_star" },
   chests: { title: "hist.chests", unit: "rb_star" },
   streak: { title: "hist.streak", unit: "rb_star" },
   won_video: { title: "hist.wonVideo", unit: "ic_video" },

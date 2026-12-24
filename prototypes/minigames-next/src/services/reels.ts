@@ -1,97 +1,86 @@
-// «Барабаны» and the server: whether the reels are open to this player, and one spin of them. The server decides what comes; its part is
-// not here yet, so the reels are open in the demo alone and the written results come one after another.
-import { SYMBOLS, type Sym } from "../design/parts/reels";
-import { ApiError, DEMO, dev } from "./api";
-import { demoKeys, demoPay, demoTry, getWallet, moveOut, videoUnit } from "./game";
+// «Барабаны» and the server: the scene takes everything it asks or tells from here. The server decides what a spin brings and what comes of an
+// answer (services/reels/server.ts, answers.ts); in the demo and in the owner's practice the page makes it up (demo.ts).
+//   reels/map: what the server says and what the reels show of it; reels/queue: what waits for the player; reels/gears: the caught gears.
+import { ApiError, DEMO } from "./api";
+import { getWallet, inPractice, reelsTold, spinsForNothing, videoUnit, type Wallet } from "./game";
+import { t } from "./i18n";
+import * as answers from "./reels/answers";
+import * as demo from "./reels/demo";
+import { caughtNow, chanceOf } from "./reels/gears";
+import type { ReelsPlay } from "./reels/map";
+import * as server from "./reels/server";
 
-/** `path`: the line's row (from the top) on each reel; `n`: how many of its symbols from the left are alike */
-export interface ReelsLine { path: readonly number[]; n: number }
-/** What one spin shows: four rows of four, its lines, and what it gave (stars, else a video, else a discount in percent). */
-export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly ReelsLine[]; stars: number; video: boolean; sale: number;
-  /** the gears jump out after it («Лови шестерёнки») */
-  catch?: boolean;
-  /** which ticket paid for it and what it cost, stars (for the owner's numbers) */
-  ticket?: "free" | "bonus" | "bought"; cost?: number }
+export { REELS_START } from "./reels/demo";
+export { drawable, type ReelsLine, type ReelsPlay } from "./reels/map";
+export type { Bought, Fate, Fated } from "./reels/answers";
 
-export const reelsOpen = (): boolean => DEMO;
+/** nothing goes to the server */
+const here = (): boolean => DEMO || inPractice();
+/** the usual price of a video, stars, when nothing says it */
+const VIDEO = 80;
 
-/** The grid as it can be drawn. A symbol this script does not know (a newer server) would throw in every frame of its reel: it stands as one that is
- *  nowhere else on the grid, the same for the same name, so a line stays a line and no other appears. */
-export function drawable(grid: readonly (readonly string[])[]): Sym[][] {
-  const known = (id: string): id is Sym => (SYMBOLS as readonly string[]).includes(id), all = grid.flat(), odd = [...new Set(all.filter((id) => !known(id)))];
-  if (odd.length) console.error(`reels: unknown symbols ${odd.join(", ")}`);
-  const free = [...SYMBOLS.filter((s) => !all.includes(s)), ...SYMBOLS];
-  return grid.map((r) => r.map((id) => (known(id) ? id : free[odd.indexOf(id)])));
+// ---- the way in ----
+/** Before the reels are shown: what waits for the player is asked for. «off»: they are closed to him and nothing waits. Never throws. */
+export const reelsEnter = async (): Promise<"in" | "off"> => (here() ? "in" : server.enter());
+/** The app is in front of the player again. `busy`: a spin is asked or a win is shown, nothing is read then. Never throws. */
+export const reelsReturn = async (busy: () => boolean): Promise<"in" | "off"> => (here() ? "in" : server.back(busy));
+/** The wallet as the reels show it: the owner himself spins for nothing in his practice, so he never runs out of tickets. */
+export function reelsWallet(): Wallet {
+  const w = getWallet();
+  return spinsForNothing() && w.tries < 1 ? { ...w, tries: 1 } : w;
 }
-const rows = (...r: string[]): Sym[][] => drawable(r.map((x) => x.split(" ")));
-const line = (path: string, n: number): ReelsLine => ({ path: [...path].map(Number), n });
-const NONE = { stars: 0, video: false, sale: 0 };
-/** what stands on the reels before the first spin */
-export const REELS_START = rows("heart cards hat watch", "seven hat orb jester", "horse watch heart hat", "cards jester seven orb");
-const SHOWS: readonly ReelsPlay[] = [
-  { ...NONE, grid: rows("cards hat hat seven", "hat watch heart hat", "horse jester orb watch", "heart seven cards jester"), stars: 250, lines: [line("1001", 4)] },
-  { ...NONE, grid: rows("orb hat watch heart", "seven orb horse cards", "cards heart orb hat", "watch horse seven jester"), video: true, lines: [line("0123", 3)] },
-  { ...NONE, grid: rows("watch hat heart horse", "jester heart seven orb", "cards horse watch hat", "orb cards cards seven"), sale: 25, lines: [line("2332", 3)] },
-  { ...NONE, grid: rows("watch hat cards heart", "jester horse watch horse", "horse orb horse jester", "hat heart seven watch"), stars: 50, lines: [line("2121", 4)] },
-  { ...NONE, grid: rows("watch hat cards horse", "jester heart seven orb", "hat cards watch heart", "orb horse jester seven"), lines: [] },
-  { ...NONE, grid: rows("hat heart watch cards", "seven seven seven seven", "seven seven seven seven", "jester orb horse hat"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
-  { ...NONE, grid: rows("orb seven horse heart", "cards watch jester hat", "heart orb cards seven", "hat horse watch jester"), lines: [] },
-];
-/** what the caught gears bring: only a small prize is added */
-const BONUS: ReelsPlay = { ...NONE, grid: rows("watch hat cards heart", "horse horse horse orb", "jester orb watch hat", "hat heart seven cards"), stars: 5, lines: [line("1111", 3)] };
-/** the demo's rules of the gears: the first time at once, then after every fourth plain spin; `base`: how often a spin wins without them */
-const CATCH = { all: 8, percent: 5, first: 1, every: 4, base: 0.59, notAfter: 500 };
-let caught = 0, wait = CATCH.first;
-/** The gears caught: they are for the next spin alone. The demo only shows it; in the game the server will count them. */
-export const reelsCaught = (n: number): void => void (caught = n);
-function boosted(): ReelsPlay {
-  const p = caught >= CATCH.all ? 1 : CATCH.base + (caught * CATCH.percent) / 100;
-  caught = 0;
-  return Math.random() < p ? BONUS : SHOWS[4];
-}
-const DEMO_VIDEO = 80;
-/** `?reels=5` in the demo: the first spin shows the sixth result */
-let turn = Number(dev("reels")) || 0;
 
-/** do the gears come after this spin? `?catch`: after every plain one. Never without a ticket for the spin they are for */
-function gears(show: ReelsPlay): boolean {
-  if (show.video || show.sale || show.stars >= CATCH.notAfter || !getWallet().tries) return false;
-  if (dev("catch") === null && --wait > 0) return false;
-  wait = CATCH.every;
-  return true;
+// ---- a spin ----
+/** One spin: a try is spent. A spin whose answer was lost is asked again as it was. Throws ApiError (ReelsRefusal). */
+export const reelsPlay = (): Promise<ReelsPlay> => (here() ? demo.spin() : server.spin());
+/** The reels stand on what came, or the player has gone from them: the numbers may say it all but the stars (`reelsPaid`). */
+export const reelsSeen = (): void => void (here() || reelsTold(0, true));
+/** The won stars are the player's: they show in his wallet from now on. */
+export const reelsPaid = (stars: number): void => (here() ? demo.paid(stars) : reelsTold(stars, false));
+/** A video, a discount or the gears that the player left before he saw them, and a spin whose answer had been lost: what comes first of them
+ *  (null: nothing). Asked every frame while the reels rest. */
+export const reelsWaits = (): ReelsPlay | null => (here() ? demo.waiting() : server.waiting());
+/** null: the reels take what waits; else he has gone before he saw `show`. */
+export const reelsKeep = (show: ReelsPlay | null): void => (here() ? demo.keep(show) : server.keep(show));
+
+// ---- the gears ----
+export const reelsCaught = (n: number): void => (here() ? demo.caught(n) : server.caught(n));
+/** The chance that the caught gears add to the next spin, per cent (0: none wait for it). */
+export const reelsChance = (): number => (here() ? demo.chance() : chanceOf(caughtNow()?.caught ?? 0));
+
+// ---- a won video ----
+/** The film is over. Never throws; the server's word is what counts, and it may be another than the player's. */
+export async function reelsFate(f: answers.Fate): Promise<answers.Fated> {
+  if (!here()) return answers.fate(f);
+  if (f === "sell") demo.sold();
+  return f === "sell" ? "sold" : f === "keep" ? "kept" : "burned";
+}
+/** The won video was sold for a key. */
+export const reelsSold = (): void => void reelsFate("sell");
+
+// ---- a won discount ----
+/** what a video costs without a discount, stars */
+export const reelsVideo = (): number => (here() ? videoUnit() : answers.terms().full) || VIDEO;
+/** The prices of the discount on the screen, stars, by the server's own count (`percent` is for the made-up ones), and the chests bought before. */
+export function reelsSale(percent: number): { full: number; unit: number; taken: readonly number[] } {
+  const full = reelsVideo();
+  return here() ? { full, unit: full - Math.floor((full * percent) / 100), taken: demo.taken() } : { ...answers.terms(), full };
+}
+/** Buys these chests (0..2), all or none; `price`: what they cost together on the screen. Throws ApiError when it is not known what came of it. */
+export async function reelsBuyChests(chests: readonly number[], price: number): Promise<answers.Bought> {
+  if (!here()) return answers.buy(chests, price);
+  return demo.buy(chests, price) ? "bought" : "short";
+}
+/** The discount is closed: the chests that are left go back. */
+export const reelsSaleClosed = (): void => void (here() || answers.closed());
+/** Videos bought at the won price; false: not enough stars. The scene does not say which chests: only all that are left can be bought so. */
+export async function reelsBuy(price: number): Promise<boolean> {
+  if (here()) return demo.buy([], price);
+  const { unit, taken } = answers.terms(), left = [0, 1, 2].filter((i) => !taken.includes(i)); // the three chests
+  const came = price === unit * left.length ? await answers.buy(left, price) : "gone";
+  if (came === "gone") throw new ApiError(t("trio.restGone"), "gone", 400);
+  return came === "bought";
 }
 
 /** The demo's button asks for a won video: the next spin brings it, for no ticket. */
-let wanted = false;
-export const reelsWant = (): void => void (wanted = true);
-
-/** One spin: a try is spent. Throws ApiError no_tries. */
-export async function reelsPlay(): Promise<ReelsPlay> {
-  if (wanted) {
-    wanted = false;
-    return SHOWS.find((s) => s.video) ?? SHOWS[0];
-  }
-  if (!demoTry()) throw new ApiError("no tries", "no_tries", 400);
-  const more = caught > 0, show = more ? boosted() : SHOWS[turn++ % SHOWS.length];
-  // `?stars=700`: a win of stars in the demo is of so many
-  const asked = Number(dev("stars"));
-  // `drawable`: the server's grid goes through it too
-  return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: !more && gears(show) };
-}
-/** The won stars are the player's. */
-export const reelsPaid = (stars: number): void => moveOut(stars);
-/** A video, a discount or the gears that a spin brought and the player left before he saw them: they wait for his next visit. The demo keeps
- *  them while its page is open; in the game it is the server that knows what waits. */
-let waits: ReelsPlay | null = null;
-export const reelsWaits = (): ReelsPlay | null => waits;
-export const reelsKeep = (show: ReelsPlay | null): void => void (waits = show);
-/** The won video was sold for a key. */
-export const reelsSold = (): void => demoKeys(getWallet().keys + 1);
-/** what a video costs without a discount, stars */
-export const reelsVideo = (): number => videoUnit() || DEMO_VIDEO;
-/** Videos bought at the won price; false: not enough stars. */
-export async function reelsBuy(price: number): Promise<boolean> {
-  if (getWallet().stars < price) return false;
-  demoPay(price);
-  return true;
-}
+export const reelsWant = demo.want;

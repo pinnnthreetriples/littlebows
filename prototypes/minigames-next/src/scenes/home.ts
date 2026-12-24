@@ -64,7 +64,7 @@ import { PageScroll } from "./homeScroll";
 import { HomeTurbo } from "./homeTurbo";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
-import { noticeError } from "../ui/notice";
+import { notice, noticeError } from "../ui/notice";
 import { skipWhenClear } from "../ui/pixi/clear";
 import { stage, type Staged } from "./stage";
 
@@ -341,7 +341,12 @@ class Home implements Scene {
   }
   private openReels(): Promise<void> {
     return this.openGame(async () => {
-      if (REELS) await (await import("./reels")).goReels();
+      if (!REELS) return;
+      // a visitor of the site plays in Telegram: he is told so before the game is fetched
+      if (telegramOnly()) return void openTelegramOnly("spin");
+      const [scene, { reelsEnter }] = await Promise.all([import("./reels"), import("../services/reels")]);
+      if ((await reelsEnter()) === "off") notice("alert", tr("reels.closed"));
+      else await scene.goReels();
     });
   }
   private async openGame(into: () => Promise<void>): Promise<void> {

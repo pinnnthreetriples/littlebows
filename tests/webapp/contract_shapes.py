@@ -181,6 +181,8 @@ ALWAYS = frozenset(
 SOMETIMES = frozenset(
     {
         "ServerState.telegram_only",  # only in a browser on the site (webapp/site_gate.py)
+        "ServerState.reels",  # «Барабаны»: only a server that has them (api.py)
+        "ServerState.reels_waits",  # the same
         "ServerOffer.options",  # only a discount won in a game (game_discount_offer.py)
         "ServerOffer.pack",  # only the newbie's discount (newbie_offer.py)
         "Play.sale",  # only a discount's chests while they are offered (sale.py)
@@ -190,6 +192,9 @@ SOMETIMES = frozenset(
         "Play.params.segment",  # only the wheel (roll.py)
         "Play.params.reveal",  # only «Сапёр» (sapper.py)
         "Play.params.bomb",  # the same
+        "Play.reels",  # only a spin of «Барабаны» (reels/view.py)
+        "Play.withdraw",  # only such a spin that won stars (api_reels.py)
+        "Play.opened_now",  # the same
         "Chests.peeks",  # only while the owner's «Предпоказ видео» is on (peek.py)
         "ChestAnswer.offer",  # not after «rest» and «skip» (api_room.py)
         "Sale.count",  # only with the play, not in the answers to the player's choice (sale.py)

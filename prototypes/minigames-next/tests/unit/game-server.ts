@@ -11,6 +11,8 @@ export const server = {
   answers: {} as Record<string, Answer[]>,
   /** what `/api/state` says over the usual body */
   state: {} as Body,
+  /** the usual answers of the paths a test needs besides the state and the history */
+  usual: {} as Record<string, unknown>,
 };
 export const store = new Map<string, string>();
 /** the requests that ask the server to change something */
@@ -38,7 +40,7 @@ export const playBody = (over: Body = {}): Body => ({
 async function fakeFetch(url: string, init?: { method?: string; body?: string }): Promise<unknown> {
   const path = url.replace(/\?.*$/, "");
   server.sent.push({ method: init?.method ?? "GET", path, body: init?.body ? (JSON.parse(init.body) as Body) : null });
-  const usual = path === "/api/state" ? stateBody() : path === "/api/wallet/history" ? { items: [], next: null } : null;
+  const usual = path === "/api/state" ? stateBody() : path === "/api/wallet/history" ? { items: [], next: null } : (server.usual[path] ?? null);
   const a: Answer = server.answers[path]?.shift() ?? { body: usual };
   if (a.wait) await a.wait;
   const status = a.status ?? 200;
@@ -65,5 +67,6 @@ export function fresh(): void {
   server.sent.length = 0;
   server.answers = {};
   server.state = {};
+  server.usual = {};
   store.clear();
 }
