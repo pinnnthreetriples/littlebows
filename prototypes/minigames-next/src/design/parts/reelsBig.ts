@@ -83,7 +83,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   },
   /** a blow: its flash, burst and hoops, a number a show */
   blow: {
-    flash: { a: [0.36, 0.5, 0.4], s: 0.34, k: [20, 22, 28] }, burst: { from: 2.2, to: [6, 7, 9.5], s: 0.6, turn: 0.5, a: [0.75, 0.75, 0.55] }, tint: [0xffdc90, 0xffa0d0, 0xffe0c0],
+    flash: { a: [0.36, 0.5, 0.6], s: 0.34, k: [20, 22, 28] }, burst: { from: 2.2, to: [6, 7, 9.5], s: 0.6, turn: 0.5, a: 0.75 }, /** the words of a show stand in its heart: so much of all this for theirs, a number a show; in the last one it would be a white hole */ words: [1, 1, 0.3], tint: [0xffdc90, 0xffa0d0, 0xffe0c0],
     hoop: { n: 2, from: 0.8, to: [6.5, 7.5, 9.5], s: 0.6, lag: 0.09, a: 0.85 }, streaks: [26, 30, 44], coins: [18, 16, 34], zoom: { /** (the last title is nearly as wide as the screen: more would cut it) */ k: [0.05, 0.06, 0.055], damp: 6 },
     /** where its lights start: on this ring round the word */ rim: { x: 430, y: 130, flat: 0.62, down: 0.2 },
     /** the sum stands: how much of a title's blow that is */ land: 0.8,

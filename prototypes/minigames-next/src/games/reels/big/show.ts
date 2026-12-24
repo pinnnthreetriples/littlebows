@@ -294,7 +294,7 @@ export class Big extends Container {
   }
   private strike(word: Word): void {
     const { tier, sum, light, coins, air, k: size } = this, { x, y, k } = word.look, words = this.titles[tier], whole = ++this.struck === words.length, at = y * this.ky - this.ups[tier], side = Math.sign(x);
-    light.bang(x * size, at, k);
+    light.bang(x * size, at, k, B.blow.words[tier]);
     word.wave(k);
     // each blow throws the words that stand already
     for (let i = 0; i < this.struck - 1; i++) words[i].nudge(1);

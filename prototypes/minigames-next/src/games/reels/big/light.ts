@@ -73,6 +73,8 @@ export class Light {
   private hold: number = V.hold;
   private fade: number = V.s;
   private power = 1;
+  /** how much of its flash and of the heart's swell a blow has: a word's own has less */
+  private soft = 1;
   /** what a blow has added; what is left of the lights when the lamps go out */
   private kick = 0;
   private left = 1;
@@ -146,10 +148,11 @@ export class Light {
     this.fans.forEach((f, i) => (f.visible = i === tier));
     for (const s of [this.glow, ...this.turning]) s.visible = true;
   }
-  /** the light bursts out at `x`, `y`; `k`: how hard */
-  bang(x: number, y: number, k: number): void {
+  /** the light bursts out at `x`, `y`; `k`: how hard; `soft`: how much of it is light, the rest is only its hoops and the room's */
+  bang(x: number, y: number, k: number, soft = 1): void {
     this.blow = 0;
     this.power = k;
+    this.soft = soft;
     this.kick = Math.max(this.kick, k);
     const tint = B.tint[this.tier];
     for (const s of [this.burst, this.flash, ...this.hoops]) {
@@ -211,7 +214,7 @@ export class Light {
     }
   }
   private shine(dt: number, gone: number, mouth: number, beat: number): void {
-    const { tier, clock, left, kick } = this, fan = this.fans[tier], look = fan.look, y = this.heart(tier), G = L.glow, swell = 1 + L.kick * kick + L.climb.a * this.warm, spin = 1 + F.kick * kick + L.climb.turn * this.warm, stay = left * Math.max(0, 1 - 2 * gone);
+    const { tier, clock, left, kick } = this, fan = this.fans[tier], look = fan.look, y = this.heart(tier), G = L.glow, swell = 1 + L.kick * kick * this.soft + L.climb.a * this.warm, spin = 1 + F.kick * kick + L.climb.turn * this.warm, stay = left * Math.max(0, 1 - 2 * gone);
     // it covers the farthest corner of the screen from its heart
     const reach = (Math.hypot(this.wide, this.half * 1.12 + Math.abs(y)) * F.reach) / F.r; // not-look: the console's edge is lower than the field
     fan.position.set(0, lerp(y, mouth, Math.min(1, gone * 1.2))); // not-look: it is at the hat a little before it is gone
@@ -259,10 +262,10 @@ export class Light {
   private bow(dt: number): void {
     const { tier, flash, burst, power } = this, G = B.flash, H = B.hoop, t = this.blow += dt, f = clamp01(t / G.s), b = clamp01(t / B.burst.s);
     flash.visible = f < 1;
-    flash.alpha = Math.min(1, G.a[tier] * power) * (1 - f) * (1 - f);
+    flash.alpha = Math.min(1, G.a[tier] * power) * this.soft * (1 - f) * (1 - f);
     flash.scale.set(G.k[tier]);
     burst.visible = b < 1;
-    burst.alpha = B.burst.a[tier] * Math.min(1, power) * (1 - b) * (1 - b);
+    burst.alpha = B.burst.a * this.soft * Math.min(1, power) * (1 - b) * (1 - b);
     burst.scale.set(lerp(B.burst.from, B.burst.to[tier], outCubic(b)) * lerp(0.6, 1, Math.min(1, power))); // not-look: a weak one is not much smaller
     burst.rotation = b * B.burst.turn;
     for (let i = 0; i < this.hoops.length; i++) {
