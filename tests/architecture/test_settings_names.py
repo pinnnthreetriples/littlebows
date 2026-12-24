@@ -17,13 +17,17 @@ from typing import Any
 import pytest
 
 from shop_bot.handlers.admin import games, stats_picture, video_counts, video_prices
+from shop_bot.handlers.admin import reels as reels_panel
 from shop_bot.handlers.admin import settings as settings_panel
 from shop_bot.repos import video_channel_sources
 from shop_bot.repos.settings_list import ID_FOLLOWS, KNOWN, SECRETS, known
 from shop_bot.services import backup, checkout, looks, main_only, newbie_pings, sample_intake
 from shop_bot.services import seed_data as seeds
 from shop_bot.services.admin_journal_words import HIDDEN, SETTINGS, SILENT
-from shop_bot.services.games import gifts, limits
+from shop_bot.services.games import gifts, limits, new_game
+from shop_bot.services.games.reels import editor as reels
+from shop_bot.services.games.reels import limits as reel_limits
+from shop_bot.services.games.reels import terms
 from shop_bot.services.i18n import edit_lang_key
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "shop_bot"
@@ -46,6 +50,8 @@ RUNTIME: dict[tuple[str, str], Iterable[str]] = {
     ("handlers.admin.looks", "text_key(key)"): TEXTS,
     ("handlers.admin.notice_pings", "switch_key(kind)"): PINGS,
     ("handlers.admin.notice_pings", "switch_key(kind.key)"): PINGS,
+    ("handlers.admin.reels", "key"): reels_panel.SETTINGS,
+    ("handlers.admin.reels_edit", "data.value"): reels_panel.SETTINGS,
     ("handlers.admin.screens", "key"): [EDIT_MODE],
     ("handlers.admin.screens", "edit_lang_key(ctx.user_id)"): [EDIT_LANG],
     ("handlers.admin.settings", "option.key"): OPTIONS,
@@ -62,6 +68,10 @@ RUNTIME: dict[tuple[str, str], Iterable[str]] = {
     ("services.checkout", "METHODS[method][0]"): [key for key, _ in checkout.METHODS.values()],
     ("services.games.limits", "key"): limits.KEYS.values(),
     ("services.games.limits", "KEYS[field]"): limits.KEYS.values(),
+    ("services.games.reels.editor", "key"): reels.SETTINGS,
+    ("services.games.reels.limits", "key"): reel_limits.KEYS.values(),
+    ("services.games.reels.terms", "key"): terms.CHECKED,
+    ("services.games.reels.spin", "switches"): [new_game.SWITCH, terms.SWITCH],
     ("services.games.room_editor", "key"): gifts.SETTINGS,
     ("services.looks", "key_of(look)"): [*STYLES, *ICONS],
     ("services.looks", "key_of(FALLBACK[look])"): [*STYLES, *ICONS],

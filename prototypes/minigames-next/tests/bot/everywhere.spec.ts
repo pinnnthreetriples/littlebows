@@ -60,7 +60,7 @@ test("«deactivated» with no «activated» after it: the first touch brings the
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  // all that the home makes by itself is made: a new animation wakes GSAP's clock, and the picture moved on (CI 2026-12-24)
+  // at rest: a movement that begins later wakes GSAP's clock, also one of what the home still makes (CI 2026-12-24)
   await homeAtRest(page);
   await lightsMove(page);
   await page.evaluate(() => {

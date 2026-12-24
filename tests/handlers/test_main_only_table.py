@@ -5,7 +5,14 @@ listed too."""
 
 import pytest
 
-from shop_bot.handlers.admin import game_chests, game_limits, games, premium_offers, tariffs
+from shop_bot.handlers.admin import (
+    game_chests,
+    game_limits,
+    games,
+    premium_offers,
+    reels_edit,
+    tariffs,
+)
 from shop_bot.handlers.admin.common import INPUTS, SECTIONS
 from shop_bot.handlers.admin.settings import OPTIONS
 from shop_bot.services import main_only
@@ -42,6 +49,7 @@ ACTIONS_FOR_ALL = {
         *("toggle", "title", "padd", "remind", "remind_hour", "streak", "new_game", "peek"),
         *("cap_videos", "cap_tries", "cap_budget"),
     },
+    "reels": {"list", "item", "stats"},
 }
 QUESTIONS = {"price_stars", "price_usd", "remind_hour"}  # games._questions
 ACTIONS = {
@@ -54,6 +62,7 @@ ACTIONS = {
         *game_limits.CAPS,
         *QUESTIONS,
     },
+    "reels": {"list", *reels_edit.PRIZE_ACTIONS, *reels_edit.GAME_ACTIONS},
 }
 
 

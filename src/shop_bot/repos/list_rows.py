@@ -49,6 +49,7 @@ class PlayRow:
     tries: int
     prize: str | None
     discount: int = 0
+    stars: int = 0  # game stars won: only «Барабаны» give them
 
 
 @dataclass(frozen=True)
@@ -136,3 +137,23 @@ class OrderCard:
     pay: PayInfo | None
     play: PlayInfo | None
     items: tuple[VideoItem, ...]
+
+
+@dataclass(frozen=True)
+class GameStats:
+    """Plays of a game and the videos they gave, by the try spent (GamePlay.source)."""
+
+    free_plays: int = 0
+    bonus_plays: int = 0  # with a won or gifted try
+    bought_plays: int = 0
+    free_videos: int = 0
+    bonus_videos: int = 0
+    bought_videos: int = 0
+
+    @property
+    def plays(self) -> int:
+        return self.free_plays + self.bonus_plays + self.bought_plays
+
+    @property
+    def videos(self) -> int:
+        return self.free_videos + self.bonus_videos + self.bought_videos

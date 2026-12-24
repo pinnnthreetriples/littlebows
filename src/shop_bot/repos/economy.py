@@ -13,6 +13,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.payout import PayoutCorrection
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
 from shop_bot.db.models.shop import PromoCode, User
+from shop_bot.repos.reels import pool_plays
 from shop_bot.repos.span import Span, others
 from shop_bot.services.games.policy import BOUGHT
 
@@ -54,13 +55,33 @@ class EconomyRepo:
         )
         return {str(kind): int(total) for kind, total in (await self.session.execute(stmt)).all()}
 
+    async def pool_spent(self, span: Span) -> int:
+        """The stars the pool games' plays cost: the «spin» moves but those of «Барабаны»'s
+        plays (a move that names no play counts)."""
+        reels = select(GamePlay.id).where(~pool_plays())
+        stmt = select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
+            StarMove.kind == "spin",
+            or_(StarMove.ref.is_(None), StarMove.ref.not_in(reels)),
+            *span.bounds(StarMove.created_at, StarMove.user_id),
+        )
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def keys_sold(self, span: Span) -> tuple[int, int]:
+        """The keys got for videos sold from the plays of the span: (pool games', all)."""
+        pool = case((pool_plays(), GamePlay.deck_sold), else_=0)
+        stmt = select(
+            func.coalesce(func.sum(pool), 0), func.coalesce(func.sum(GamePlay.deck_sold), 0)
+        ).where(GamePlay.deck_sold > 0, *span.bounds(GamePlay.created_at, GamePlay.user_id))
+        found, every = (await self.session.execute(stmt)).one()
+        return int(found), int(every or 0)
+
     async def corrections(self, limit: int) -> list[PayoutCorrection]:
         """The last recounts of the weekly correction, newest first."""
         stmt = select(PayoutCorrection).order_by(PayoutCorrection.id.desc()).limit(limit)
         return list(await self.session.scalars(stmt))
 
     async def plays(self, span: Span, paid: bool) -> Plays:
-        """The plays on bought tries (`paid`) or on free and won ones."""
+        """The pool games' plays on bought tries (`paid`) or on free and won ones."""
         kind = case(
             (GamePlay.videos_count > 0, "video"),
             (GamePlay.tries_count > 0, "tries"),
@@ -68,7 +89,7 @@ class EconomyRepo:
             else_="empty",
         )
         mine = (GamePlay.source == BOUGHT) if paid else (GamePlay.source != BOUGHT)
-        where = (mine, *span.bounds(GamePlay.created_at, GamePlay.user_id))
+        where = (mine, pool_plays(), *span.bounds(GamePlay.created_at, GamePlay.user_id))
         rows = (
             await self.session.execute(select(kind, func.count()).where(*where).group_by(kind))
         ).all()

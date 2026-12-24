@@ -26,6 +26,7 @@ NOT_MOVED = {
     "game_gifts.order_id": _NOT_A_PERSON,
     "game_plays.prize_id": _NOT_A_PERSON,
     "promo_codes.per_user": _NOT_A_PERSON,  # a limit
+    "reel_spins.prize_id": _NOT_A_PERSON,
     "room_spins.prize_id": _NOT_A_PERSON,
     "video_peeks.size": _NOT_A_PERSON,
 }

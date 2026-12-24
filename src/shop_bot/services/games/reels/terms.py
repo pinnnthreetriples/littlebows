@@ -1,0 +1,105 @@
+"""The terms «Барабаны» take from the rest of the games, and how much their tries may give by them.
+
+A try is worth the stars it wins and the keys its videos are sold for, so the price of a try and
+the wheel of the secret room move it as much as the reels' own prizes do. A bought try may give
+back MAX_RTP of its price at most, a free or won one MAX_FREE of it: a guard against a slip of the
+hand. Both are counted with every gear always caught, while the gears are on, and without the
+limits and the fund, which only lower them.
+
+Every editor that moves any of it (reels/editor.py, games/editor.py, room_editor.py) first calls
+`hold`: two edits at once, each fine by itself, would else pass together. Apart from the reels'
+editor, which imports the spin and with it the other two."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from shop_bot.db.models.reels import ReelPrize
+from shop_bot.repos.settings import DEFAULTS
+from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
+from shop_bot.services.games.economics import MAX_RTP, room_average
+from shop_bot.services.games.policy import BOUGHT
+from shop_bot.services.games.reels import fund, gears
+from shop_bot.services.games.reels.economics import FREE, average, returned
+
+SWITCH = "reels_enabled"
+PRICE = "game_try_price_stars"
+MAX_FREE = 0.25
+LIMITS = {BOUGHT: MAX_RTP, FREE: MAX_FREE}
+# What a star is taken to be worth, in cents, where a dollar price is told beside the stars': by the
+# two prices a try starts with, 50 cents or 25 stars.
+STAR_CENTS = int(DEFAULTS["game_try_price_cents"]) / int(DEFAULTS[PRICE])
+CHECKED = (PRICE, SWITCH, gears.SWITCH, fund.BIG_STARS)  # what the editors' checks read
+GENEROUS = {
+    BOUGHT: "Нельзя: в «Барабанах» купленный билет стал бы возвращать {share:.1f}% своей цены{gears}, "
+    "а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
+    FREE: "Нельзя: в «Барабанах» бесплатный билет стал бы приносить {share:.1f}% цены билета{gears}, "
+    "а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
+}
+ALL_CAUGHT = " (если всегда ловить все шестерёнки)"
+
+
+@dataclass(frozen=True)
+class Terms:
+    key_stars: float  # the average stars of a key of the secret room
+    price: int  # of a try, in stars
+    gears: bool  # they are on
+
+    def share(self, prizes: Sequence[ReelPrize], source: str) -> float | None:
+        """What a try of this `source` gives at most, of the price; None: won tries never end."""
+        spin = average(prizes, source, gears=self.gears)
+        return returned(spin, self.key_stars, self.price)
+
+
+def dollar_share(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:
+    """What a try bought for `cents` gives back at most, of that price, by STAR_CENTS; None: won
+    tries never end. Only to warn: the limits go by the price in stars."""
+    share = terms.share(prizes, BOUGHT)
+    return None if share is None else share * terms.price * STAR_CENTS / max(cents, 1)
+
+
+async def terms_now(uow: Uow) -> Terms:
+    sectors = [(s.stars, s.weight) for s in await uow.wallet.sectors()]
+    price, on = await uow.settings.get_int(PRICE), await uow.settings.get_bool(gears.SWITCH)
+    return Terms(room_average(sectors), price, on)
+
+
+async def hold(uow: Uow) -> None:
+    """From here on this is the only writer of the database, and what the checks read is what is
+    there now, though the session may have read it before. Before the first read of an edit."""
+    await uow.flush()
+    await uow.video_starter.lock(0)
+    for key in CHECKED:
+        await uow.settings.get(key, fresh=True)
+
+
+def check_shares(
+    was: tuple[Terms, Sequence[ReelPrize]],
+    now: tuple[Terms, Sequence[ReelPrize]],
+    refusals: Mapping[str, str] = GENEROUS,
+) -> None:
+    """Refuses a change that takes a try over its limit; one that brings it down passes, though it
+    may still be over. Tries that never end are not judged here (reels/editor.py)."""
+    for source, limit in LIMITS.items():
+        before, after = (terms.share(prizes, source) for terms, prizes in (was, now))
+        if before is None or after is None:
+            continue
+        if after > limit + 1e-9 and after > before + 1e-9:
+            told = ALL_CAUGHT if now[0].gears else ""
+            raise Notice(refusals[source].format(share=after * 100, limit=limit * 100, gears=told))
+
+
+async def check_terms(
+    uow: Uow, *, sectors: list[tuple[int, int]] | None = None, price: int | None = None
+) -> None:
+    """Refuses a new room wheel or price of a try that makes a try of the working game worth too
+    much. Called by the editors of those two before they write, after `hold`."""
+    if not await uow.settings.get_bool(SWITCH):
+        return
+    prizes, was = await uow.reels.prizes.all(), await terms_now(uow)
+    now = Terms(
+        was.key_stars if sectors is None else room_average(sectors),
+        was.price if price is None else price,
+        was.gears,
+    )
+    check_shares((was, prizes), (now, prizes))
