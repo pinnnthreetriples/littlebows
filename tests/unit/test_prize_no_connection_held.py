@@ -14,7 +14,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.game_discount_offer import send_discount
 from shop_bot.services.games.award import SOURCE
 from shop_bot.services.games.deliver import send_prize
-from shop_bot.services.games.pay_out import notify_refunded
+from shop_bot.services.games.pay_out import notify_handled
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import send_offer
 from shop_bot.services.personal_discount import SCENARIO, grant
@@ -119,7 +119,7 @@ async def test_a_refused_withdrawal(
         await session.commit()
     bot = Bot(TEST_TOKEN, session=telegram)
     async with sessionmaker() as session:
-        await telegram.none_held(notify_refunded(Uow(session), bot, payout.id), "SendMessage")
+        await telegram.none_held(notify_handled(Uow(session), bot, payout.id), "SendMessage")
     async with sessionmaker() as session:
         saved = await session.get(Payout, payout.id)
         assert saved is not None and (saved.notified_at is None) == bool(telegram.down)

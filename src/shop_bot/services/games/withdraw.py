@@ -10,7 +10,9 @@ one starts at the next entry with a key. The stars are then sent by `pay_out` (p
 
 The body `withdraw`: state, left (seconds until «ready», 0 unless «run»), days, min, available (the
 stars to take out when «ready» and at least min, else 0), ask (ready, and the window of the last day was not
-shown in the game yet). A refusal is a Notice: NotReady («not_ready») or BelowMin («below_min»)."""
+shown in the game yet), need_deposit and wager_left (what else is asked of the player, told from the window's
+first day: antifraud.py), pending (the stars asked for and not sent yet). A refusal is a Notice: NotReady
+(«not_ready») or BelowMin («below_min»)."""
 
 from datetime import datetime, timedelta
 from typing import Any
@@ -68,7 +70,7 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str,
     stars = user.game_stars_out if user else 0
     need_deposit, wager_left = (
         await eligibility(uow, user.id, max(stars, least))
-        if user is not None and state == "ready"
+        if user is not None and state != "none"
         else (False, 0)
     )
     can_take = state == "ready" and stars >= least and not need_deposit and wager_left == 0
@@ -81,6 +83,7 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str,
         "ask": state == "ready" and user is not None and not user.withdraw_seen,
         "need_deposit": need_deposit,
         "wager_left": wager_left,
+        "pending": 0 if user is None else await uow.payout_lists.pending(user.id),
     }
 
 
@@ -93,13 +96,20 @@ async def _locked(uow: Uow, user_id: int) -> User | None:
     return user
 
 
+def begin(user: User, now: datetime) -> bool:
+    """A window starts for a player who has none; False while one goes on. The caller commits."""
+    if user.withdraw_started_at is not None:
+        return False
+    user.withdraw_started_at, user.withdraw_seen, user.withdraw_notified = now, False, False
+    return True
+
+
 async def enter(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
     """The player opened the secret room: with a key and no window, a window starts now.
     Commits; `opened_now` is true only then."""
     user = await _locked(uow, user_id)
-    opened = user is not None and user.withdraw_started_at is None and user.game_keys >= 1
-    if opened and user is not None:
-        user.withdraw_started_at, user.withdraw_seen, user.withdraw_notified = now, False, False
+    opened = user is not None and user.game_keys >= 1 and begin(user, now)
+    if opened:
         await uow.commit()
     return {"withdraw": await withdraw_json(uow, user, now), "opened_now": opened}
 

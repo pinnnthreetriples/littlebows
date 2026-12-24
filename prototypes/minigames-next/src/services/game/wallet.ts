@@ -61,8 +61,12 @@ export function moveOut(delta: number): void {
 }
 /** a gift try is on its way to the counter: the next spin will be free */
 export const tryComing = (): boolean => hidden.tries > 0;
+/** how many states were read: a win's numbers are in those read after its play (play.ts `applyWin`) */
+let reads = 0;
+export const walletReads = (): number => reads;
 /** The wallet as the server's state says it. */
 export function walletFrom(s: ServerState, free: boolean): void {
+  reads++;
   wallet.free = !!free;
   wallet.tries = s.tries.balance - hidden.tries + (wallet.free ? 1 : 0);
   accountsOf(s);

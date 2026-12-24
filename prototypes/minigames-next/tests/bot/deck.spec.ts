@@ -88,6 +88,25 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   expect(Math.min(...(await tag())), "the sold card's tag stays lit").toBe(1);
 });
 
+// Chests left undecided open by themselves a moment after the start. A tap on the wheel in that moment paid for a spin whose prize was
+// never shown: the old chests opened over it, and their choice went to the server for the new play.
+test("a tap on the wheel right after the start does not spin over the chests that are about to open", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ tries: 3 }));
+  await page.route("**/api/plays/last", (r) => json(r, playBody()));
+  await page.route("**/api/play", (r) => json(r, playBody({ play_id: 99 })));
+  await openGame(page);
+  await page.waitForFunction(() => "__probe" in window);
+  const opened = async () => (await texts(page)).some((t) => t.text === "ПРОДАТЬ");
+  for (let i = 0; i < 60 && !(await opened()); i++) {
+    await page.mouse.click(195, 376);
+    await page.waitForTimeout(150);
+  }
+  await expect.poll(opened, { timeout: 40_000, message: "the chests" }).toBe(true);
+  expect(w.count("/api/play"), "no play while they are on their way").toBe(0);
+});
+
 // The deck's «В КОМНАТУ» ends the play in the room: the gift of the day opened there, over the room, and flew to a counter of the home.
 test("the gift of the day waits while the deck leads on into the room, and opens on the home", async ({ page }) => {
   test.slow(); // a spin, its deck, the way into the room and back

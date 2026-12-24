@@ -67,9 +67,8 @@ async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     need_deposit = require_deposit and act.deposited_stars <= 0
     wager_left = 0
     if wager_x > 0 and amount > 0:
-        spin_price = await uow.settings.get_int("game_try_price_stars")
         required = (act.withdrawn_stars + amount) * wager_x
-        wager_left = max(required - act.wagered_stars(spin_price), 0)
+        wager_left = max(required - act.wagered_stars, 0)
     return need_deposit, wager_left
 
 
@@ -85,8 +84,6 @@ async def check_eligible(uow: Uow, user_id: int, amount: int) -> None:
 async def build_dossier(uow: Uow, user_id: int, amount: int) -> Dossier:
     """Builds the risk summary shown to admins on a new payout notification."""
     act = await uow.antifraud.activity(user_id)
-    spin_price = await uow.settings.get_int("game_try_price_stars")
-    wagered = act.wagered_stars(spin_price)
     linked = await uow.antifraud.linked_signals(user_id)
     reasons: list[str] = []
     if act.deposited_stars <= 0:
@@ -101,7 +98,7 @@ async def build_dossier(uow: Uow, user_id: int, amount: int) -> Dossier:
         reasons.append(f"связанные уже выводили ({linked.linked_payout_users} акк.)")
     return Dossier(
         deposited_stars=act.deposited_stars,
-        wagered_stars=wagered,
+        wagered_stars=act.wagered_stars,
         paid_spins=act.paid_spins,
         free_spins=act.free_spins,
         same_pair_users=linked.same_pair_users,

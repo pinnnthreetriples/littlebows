@@ -16,8 +16,8 @@ export const sheetsLateLook = {
       /** tickets in the stack: for up to `one` tries 1, up to `few` 3, else 5 */
       tickets: { one: 1, few: 5, counts: [1, 3, 5] },
       stack: { w: 56, spread: 6, rise: 1.2, turn: 9, bob: 3, bobTurn: 4, bobPeriod: time.loop5 },
-      /** the dark plate under the price (uiLook.tag) */
-      pillAlpha: 0.8,
+      /** the dark plate under the price (uiLook.tag); on a narrow card its sides come in to `pillPad` */
+      pillAlpha: 0.8, pillPad: 6,
       /** the chosen one: lift, the green jelly inset, the glow behind; the glass opens from `from` of its size in `inT`
        *  and the card it left clears in `outT`; the hop and the settling take `duration` */
       on: { lift: 5, jelly: 7, border: 24, glowAlpha: 0.85, glowK: 1.5, from: 0.86, inT: time.short3, outT: time.short3, duration: time.medium3 },
@@ -70,7 +70,7 @@ export const sheetsLateLook = {
     },
     /** the old sheet's own demo prices of one try and the pack of five (funnel/sheets.js DEMO; signed in, both are the
      *  server's: the try price and the 5-pack, as in old) */
-    demoTry1: 20, demoTry5: 90,
+    demoTry1: 25, demoTry5: 100,
   },
 
   // ---- the secret room, for one with no key yet (owner 2026-12-14: lure them in, not just «need a key») ----

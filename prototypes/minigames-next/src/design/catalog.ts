@@ -55,6 +55,8 @@ export function prizeOf(p: { videos?: number; tries?: number; discount?: number;
   if (p.stars) return { kind: "stars", n: p.stars, rarity: p.stars >= 100 ? 3 : p.stars >= 50 ? 2 : p.stars >= 10 ? 1 : 0 };
   return { kind: "empty", n: 0, rarity: 0 };
 }
+/** the least win of stars called a jackpot (owner 2026-12-24: 500 and 750) */
+export const JACKPOT = 500;
 export function rigOf(p: Prize): Rig {
   switch (p.kind) {
     case "video": return p.n >= 10 ? "chest" : p.n >= 5 ? "stack" : "clapper";

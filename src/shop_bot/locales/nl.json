@@ -255,6 +255,8 @@
     "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Je hebt minstens één opwaardering of aankoop van pogingen nodig om op te nemen.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Speel nog voor {need} ⭐ om te kunnen opnemen.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Je opnameverzoek van {amount} ⭐ is afgewezen — de sterren zijn teruggestort op je saldo.",
+    "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Opname van {amount} ⭐ goedgekeurd — de sterren zijn verstuurd.",
+    "⭐ Платёж на {amount} ⭐ дошёл, но этот счёт уже оплачен или закрыт. Администратор уже знает и разберётся.": "⭐ Je betaling van {amount} ⭐ is binnen, maar deze factuur is al betaald of gesloten. De beheerder weet ervan en lost het op.",
     "До подарка осталось потратить звёзд: {count}.": "Nog uit te geven sterren tot het cadeau: {count}.",
     "Этот подарок сейчас недоступен.": "Dit cadeau is nu niet beschikbaar.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Het cadeau wordt nog samengesteld. Het gaat niet verloren, kom later terug.",

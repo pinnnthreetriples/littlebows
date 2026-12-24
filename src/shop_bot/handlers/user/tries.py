@@ -2,7 +2,7 @@
 (handlers/user/pay.py); and the switch of the «🍀 Бесплатная попытка снова доступна» reminder."""
 
 from shop_bot.handlers.context import Ctx, view
-from shop_bot.handlers.user.games import soon_screen
+from shop_bot.handlers.user.closed import closed_screen
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
@@ -20,12 +20,10 @@ BUY = "tries_buy"
 
 @view("tries")
 async def tries_view(ctx: Ctx) -> Rendered:
-    """The packs, each a button with its price; the screen's own text says how tries work. None
-    are sold while the game they are spent in is closed."""
+    """The packs, each a button with its price; the screen's own text says how tries work."""
     await ctx.state.set_state(None)
-    url = ctx.config.webapp_url
-    if url and not await new_game.games_url(ctx.uow, url, ctx.is_admin):
-        return await soon_screen(ctx)
+    if closed := await closed_screen(ctx, KEY):
+        return closed
     current = await terms(ctx.uow)
     rows: Rows = [
         [

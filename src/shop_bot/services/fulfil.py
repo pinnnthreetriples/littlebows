@@ -23,6 +23,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.invoices import PAYABLE
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_alerts
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, using
 from shop_bot.services.lifetime import utc_now
@@ -258,6 +259,14 @@ async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> st
     if status == "paid":
         # The invoice is priced in USD, so the provider only marks it paid for the full amount.
         claimed = await mark_paid(uow, invoice_id)
+        buyer = await uow.users.get(invoice.user_id) if claimed else None
+        # Stars are refused before they are taken, crypto cannot be
+        if buyer is not None and buyer.banned:
+            await admin_alerts.keep(
+                uow,
+                f"⚠️ Забаненный покупатель {await who(uow, invoice.user_id)} оплатил криптой счёт "
+                f"№{invoice_id} ({invoice.kind}, {invoice.item}), выставленный до бана. Товар бот выдаст.",
+            )
         await uow.commit()
         if claimed:
             analytics.invoice_event("invoice_paid", invoice)

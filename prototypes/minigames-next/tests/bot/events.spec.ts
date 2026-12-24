@@ -89,6 +89,7 @@ test("not enough stars for a spin: the sheet's opening is counted with what is m
   const { sent, w } = await open(page, true);
   // the server says the stars ran out (the wallet the page had was older)
   await page.route("**/api/play", (r) => json(r, { error: "no_stars", message: "Не хватает звёзд" }, 400));
+  await page.route("**/api/state", (r) => json(r, stateBody({ tries: 0, stars: 5, free: false, events: true })));
   await spinOnce(page, () => w.count("/api/play") > 0);
   await expect.poll(async () => {
     await hide(page);

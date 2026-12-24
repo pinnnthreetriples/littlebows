@@ -36,7 +36,7 @@ async function everything(): Promise<void> {
   await refused(game.withdraw());
   game.withdrawSeen();
   await game.takeGift("super");
-  await game.buyTries(5, "stars");
+  await game.buyTries(5, "stars", 125);
   await game.topup(100, "stars");
   game.streakLanded();
   await game.checkHeld();
@@ -81,7 +81,7 @@ describe("the demo", () => {
     expect(await game.chooseSale("one", 1)).toMatchObject({ state: "rest", taken: [1], bought: 1, stars_balance: 521 });
     expect(await game.chooseSale("rest", null)).toMatchObject({ state: "done", taken: [0, 1, 2], stars_balance: 393 });
     await game.topup(100, "stars");
-    await game.buyTries(5, "stars");
+    await game.buyTries(5, "stars", 125);
     expect(numbers()).toMatchObject({ tries: 8, play: 100, out: 393 });
     expect(await refused(game.withdraw())).toBe("below_min");
     game.moveOut(107);
@@ -101,7 +101,7 @@ describe("the demo", () => {
     expect(await refused(game.chooseChests("all", null))).toBe("no_stars");
     game.saleOf(null, SALE);
     expect(await refused(game.chooseSale("one", 0))).toBe("no_stars");
-    for (const p of [game.topup(5, "stars"), game.buyTries(1, "stars"), game.withdraw()]) await expect(p).rejects.toMatchObject({ code: "refused", message: "Нет" });
+    for (const p of [game.topup(5, "stars"), game.buyTries(1, "stars", 25), game.withdraw()]) await expect(p).rejects.toMatchObject({ code: "refused", message: "Нет" });
     expect(await refused(game.takeGift("super"))).toBe("net");
     expect(numbers()).toMatchObject({ tries: 0, play: 10, out: 0 });
   });

@@ -169,7 +169,8 @@ for (const q of ["ultra", "high", "low", "lite"])
   test(`memory ${q}: within the level's budget, and given back`, async ({ page }) => {
     test.setTimeout(360_000);
     await page.setViewportSize({ width: 390, height: 844 });
-    const errors = await open(page, `q=${q}&keys=2&sapper=win&tr=99`);
+    // (a discount is won: a won video opens its chest whatever closes the window, chest-memory.spec.ts measures it)
+    const errors = await open(page, `q=${q}&keys=2&sapper=2.0.2.1.2&tr=99`);
     await page.waitForTimeout(3500);
     // the resting home makes its windows ahead: they are not the game's
     await rested(page);

@@ -118,7 +118,7 @@ async def test_the_stars_are_to_play_with_only_and_come_once(uow: Uow) -> None:
 
 async def test_the_gift_is_in_the_history(uow: Uow) -> None:
     await _gift_on(uow, 7)
-    page = await history_json(uow, USER, (None, None))
+    page = await history_json(uow, USER, (None, None, None))
     assert [(i["kind"], i["amount"]) for i in page["items"]] == [("won_key", 1)]
 
 

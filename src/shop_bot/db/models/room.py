@@ -61,8 +61,8 @@ class Payout(Base):
     """Stars a player withdrew (services/games/withdraw.py), to be sent to them by hand until the
     sending is automatic (services/games/pay_out.py). `status`: «new» (waits for the owner), «sent»,
     «rejected» (`sent_at` is then the time of it). `request_id` makes a retried request return the
-    same payout. `notified_at`: when the player was told that the stars of a rejected one are back;
-    a rejected one with nothing to tell (no stars returned) has it from the start."""
+    same payout. `notified_at`: when the player was told that the stars were sent, or that those of
+    a rejected one are back; one with nothing to tell (no stars returned) has it from the start."""
 
     __tablename__ = "payouts"
     __table_args__ = (Index("ix_payouts_status_id", "status", "id"),)

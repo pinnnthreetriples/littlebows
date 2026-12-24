@@ -23,7 +23,7 @@ async function brokenPiece(page: Page, pattern: string): Promise<number> {
   await expect(downShown(page)).toContainText(/#(gl|pics|home) \w+/);
   const firstLoad = asked.length;
   // the gold button reloads the game the way the bot opens it: /next/ + the same query and hash
-  const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: 10_000 });
+  const reload = page.waitForRequest((r) => r.isNavigationRequest() && isEntry(r.url()), { timeout: 10_000 });
   await downShown(page).locator("button").first().click();
   const req = await reload;
   expect(new URL(req.url()).search).toBe(QUERY);
@@ -79,7 +79,7 @@ test("WebGL context lost and never restored: the page reloads via /next/ after t
   // machine (CI, software GL) that timer and the navigation itself run late, so the budget is the game's 3 s plus a wide
   // margin for a slow machine, not a tight ~5 s that only a quiet one meets.
   const GAME_WAIT_MS = 3_000;
-  const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: GAME_WAIT_MS + 25_000 });
+  const reload = page.waitForRequest((r) => r.isNavigationRequest() && isEntry(r.url()), { timeout: GAME_WAIT_MS + 25_000 });
   // the real signal: the page itself saw the context go (the event), so the game's timer is surely running
   const lost = await page.evaluate(async () => {
     const c = document.querySelector("#app canvas") as HTMLCanvasElement | null;

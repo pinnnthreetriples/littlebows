@@ -110,7 +110,7 @@ test("screens: a player who alters the server's answer into an owner's gets a pa
   await page.reload();
   await home(page);
   // waited for: the home's parts come in one after another (CI 2026-12-23: one look right after `home` found no tag)
-  await sees(page, /^0 ПОПЫТОК$/, "the account is as it was");
+  await sees(page, /^НЕТ ПОПЫТОК$/, "the account is as it was");
 });
 
 interface Show { asked: boolean; wheel: { x: number; y: number }; pickAt: { x: number; y: number }; pick: number; under: number }
@@ -178,7 +178,7 @@ test("screens: what is not saved in the editor is asked about before a state ope
   await settle(page);
   await open(page, /^Ничего нет$/);
   await tapText(page, /^ВЫЙТИ$/);
-  await sees(page, /^0 ПОПЫТОК$/, "the state itself");
+  await sees(page, /^НЕТ ПОПЫТОК$/, "the state itself");
 });
 
 test("screens: a window whose code comes late never lands on the list", async ({ page }) => {
@@ -232,13 +232,13 @@ test("screens: a real game still unanswered is waited for: its answer does not c
   expect(answered, "the server has not answered yet").toBe(false);
   await open(page, /^Ничего нет$/);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), { ...LONG, message: "the wait is said" }).toContain("Жду ответа сервера, это до полминуты…");
-  expect(await shows(page, /^0 ПОПЫТОК$/), "the made-up player waits for the answer").toBe(false);
+  expect(await shows(page, /^НЕТ ПОПЫТОК$/), "the made-up player waits for the answer").toBe(false);
   answer();
-  await sees(page, /^0 ПОПЫТОК$/, "the made-up player");
+  await sees(page, /^НЕТ ПОПЫТОК$/, "the made-up player");
   expect(answered, "the answer came before him").toBe(true);
   const before = w.api.filter((h) => h.method !== "GET").length;
   await page.waitForTimeout(3000);
-  expect(await shows(page, /^0 ПОПЫТОК$/), "he keeps his numbers").toBe(true);
+  expect(await shows(page, /^НЕТ ПОПЫТОК$/), "he keeps his numbers").toBe(true);
   expect(w.api.filter((h) => h.method !== "GET").length, "nothing goes to the server while he is on the screen").toBe(before);
 });
 

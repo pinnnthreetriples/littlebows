@@ -9,7 +9,7 @@ import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { ease, palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
-import { buyTries, getWallet, methods, packs } from "../../services/game";
+import { methods, onWallet, packs, refresh } from "../../services/game";
 import { num } from "../../services/i18n";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { uiLook } from "../../design/parts/ui";
@@ -19,8 +19,8 @@ import { Price } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
-import { paid, pay, payCrypto, refuse, tk } from "./flows";
-import { payTap } from "./payChoice";
+import { runTries, tk } from "./flows";
+import { payTap, type PayMethod } from "./payChoice";
 import { check, note } from "./parts";
 
 const K = sheetsLook, SH = sheetsLateLook.shop, P = SH.pack, B = K.layout.border;
@@ -35,7 +35,8 @@ class PackCard extends Container {
   private stackIn = new Container();
   private ok: Sprite;
   private picked = false;
-  constructor(readonly pack: Pack, readonly w: number) {
+  private tag = new Container({ label: "pricePill" });
+  constructor(private pack: Pack, readonly w: number) {
     super({ label: "pack" });
     const h = P.h;
     this.hitArea = new Rectangle(0, 0, w, h);
@@ -66,16 +67,30 @@ class PackCard extends Container {
     this.stack.position.set(w / 2, P.stackY);
     const n = new Sticker({ text: tk("home.triesBadge", { n: num(pack.count) }), role: "num" });
     n.position.set(w / 2, P.countY);
-    const pill = this.pill();
-    pill.position.set(w / 2, P.priceY);
+    this.tag.position.set(w / 2, P.priceY);
+    this.tag.addChild(this.pill());
     this.ok = check(P.ok.size);
     this.ok.position.set(w - P.ok.right, P.ok.top);
     this.ok.scale.set(0);
-    this.lift.addChild(this.halo, frame, this.jel, this.stack, n, pill, this.ok);
+    this.lift.addChild(this.halo, frame, this.jel, this.stack, n, this.tag, this.ok);
     this.addChild(this.lift);
   }
+  /** the price the card says now */
+  get price(): number {
+    return this.pack.stars;
+  }
+  /** another price came while the sheet is open (a discount began or ended) */
+  reprice(pack: Pack): void {
+    if (pack.stars === this.pack.stars) return;
+    this.pack = pack;
+    for (const old of this.tag.removeChildren()) old.destroy({ children: true });
+    this.tag.addChild(this.pill());
+  }
+  /** no wider than the card's inside: on a 320 px phone a pill of three digits covered its gold frame */
   private pill(): Container {
-    const { h, pad } = uiLook.tag, c = new Container(), price = new Price(num(this.pack.stars)), pw = pad * 2 + price.textWidth;
+    const { h } = uiLook.tag, c = new Container(), price = new Price(num(this.pack.stars)), room = this.w - P.border;
+    price.scale.set(Math.min(1, (room - P.pillPad * 2) / price.textWidth));
+    const tw = price.textWidth * price.scale.x, pw = Math.min(room, tw + uiLook.tag.pad * 2);
     const bg = plate(pw, h, { fill: "ink5", alpha: P.pillAlpha });
     bg.position.set(-pw / 2, -h / 2);
     c.addChild(bg, price);
@@ -129,7 +144,7 @@ class PackCard extends Container {
 
 /** `ways`: the owner's list of screens opens it on the choice of how to pay. */
 export async function openShop(ways = false): Promise<void> {
-  const list: Pack[] = packs();
+  let list: Pack[] = packs();
   const ms = methods();
   const s = await Sheet.open({ title: tk("shop.title"), tone: "legend", home: true });
   const cx = s.bw / 2, cw = s.inner;
@@ -158,31 +173,11 @@ export async function openShop(ways = false): Promise<void> {
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   let cta: LampButton | null = null;
   let running = false;
-  const run = async (method: "stars" | "cryptobot"): Promise<void> => {
+  const run = async (method: PayMethod): Promise<void> => {
     if (running) return;
     running = true;
-    s.busy(true);
-    const p = list[pick];
-    const was = getWallet().tries;
-    try {
-      const r = await buyTries(p.count, method);
-      if (r.url && s.isClosed) return; // closed before the answer: no invoice comes over another screen
-      if (!r.url) {
-        paid("tries"); // demo: the wallet already changed
-        s.close();
-      } else if (method === "stars") {
-        // no number on the plate: the server may not have counted the payment yet
-        if (await pay(r.url, () => getWallet().tries > was, "tries")) s.close();
-      } else {
-        payCrypto(r.url, "tries");
-        s.close();
-      }
-    } catch (e) {
-      refuse(e, s);
-    } finally {
-      running = false;
-      s.busy(false);
-    }
+    await runTries(list[pick].count, s, method, cards[pick].price);
+    running = false;
   };
 
   const slot = y, tap = payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void run(m));
@@ -214,6 +209,13 @@ export async function openShop(ways = false): Promise<void> {
     cta?.update(t);
   });
   s.present(y + B);
+  // the prices of now: the ones on the page are of its last look at the server
+  const stop = onWallet(() => {
+    list = list.map((p) => packs().find((n) => n.count === p.count) ?? p);
+    if (!s.isClosed) cards.forEach((c, j) => c.reprice(list[j]));
+  });
+  void s.done.then(stop);
+  void refresh().catch(() => undefined);
   if (ways) tap();
   return s.done;
 }

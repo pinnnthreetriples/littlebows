@@ -4,7 +4,7 @@
 import gsap from "gsap";
 import { Container, Graphics, Sprite, Texture, type TextureSource } from "pixi.js";
 import type { ArtName } from "../../design/art";
-import { grade, raysArt, rigOf, rigScale, toneOf, type Prize, type Rig } from "../../design/catalog";
+import { grade, JACKPOT, raysArt, rigOf, rigScale, toneOf, type Prize, type Rig } from "../../design/catalog";
 import { grid, palette, rgba } from "../../design/tokens";
 import { homeLook } from "../../design/parts/home";
 import { haptic } from "../../core/telegram";
@@ -19,10 +19,10 @@ import { plate } from "../../ui/pixi/frames";
 import { runAhead, type Step } from "../../core/ahead";
 import { onFrame } from "../../core/loop";
 import { layout } from "../../core/viewport";
-import { LampButton } from "../../ui/pixi/lampButton";
+import { priceLamp, type LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
 import { slam, stamp } from "../../ui/pixi/letters";
-import { getOffer, getWallet } from "../../services/game";
+import { getOffer, getWallet, onWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig, fineStep, fineSteps } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
@@ -263,6 +263,11 @@ export class WinWindow {
         left.position.set(CX, Math.max(M.leftY, M.lineY + (ln.height + left.height) / 2 + M.gap));
         this.body.addChild(left);
         lines.push(left);
+        // tries bought before the spin may come while the window stands
+        this.stops.push(onWallet((w) => {
+          const says = tr("win.triesLeft", { n: num(w.tries) });
+          if (left.text !== says) left.text = says;
+        }));
       }
     }
     lines.forEach((l) => (l.alpha = 0));
@@ -680,12 +685,12 @@ const heroFine = (p: Prize, stage: number): number => fineStep(rigScale[rigOf(p)
 /** a discount that comes as the sale's three chests (no coupon) */
 const isSale = (p: Prize): boolean => p.kind === "discount" && !p.coupon;
 /** the ribbon's word */
-const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
+const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.n >= JACKPOT ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
 /** the lit button under the prize; on a small window it grows with its word (one share of the word to the glass at every size) */
 function mainButton(info: WinInfo, stage: number, onTap: () => void): LampButton {
   const p = info.prize, BT = W.layout.button, bk = letterSize("btn", stage) / letterSize("btn");
   const word = p.kind === "video" ? tr("win.open") : isSale(p) ? tr("win.saleOpen") : p.kind === "discount" ? tr("win.buy") : info.againPrice ? tr("win.againFor", { price: num(info.againPrice) }) : info.words?.again ?? tr("win.again");
-  return new LampButton(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : isSale(p) ? tr("win.saleOpen.short") : undefined, shown: stage });
+  return priceLamp(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : isSale(p) ? tr("win.saleOpen.short") : undefined, shown: stage });
 }
 /** how the prize's value is drawn */
 const VALUE = { role: "win", fit: W.layout.valueFit, letters: true } as const;

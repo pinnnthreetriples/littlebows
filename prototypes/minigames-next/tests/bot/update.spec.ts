@@ -3,7 +3,7 @@
 // build here, so every page that started over is an old one still: the cache on the way that must not make a loop.
 // Time is the browser's fake clock: the home's look at the server (every 45 s) comes in a jump of it.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, INVOICE_URL, QUERY, backHome, entries, go, home, installTelegram, json, mockServer, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { HASH, BILL, INVOICE_URL, QUERY, backHome, entries, go, home, installTelegram, json, mockServer, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 const NEXT = "main-NEXT.js";
 /** past the page's first minute */
@@ -164,7 +164,7 @@ test("a play the server has not answered: the page waits until the player has it
 test("a payment made in the chat: the page waits until its tries have come", async ({ page }) => {
   const state = stateBody(), g = await open(page, state);
   await installTelegram(page, { invoice: "failed" }); // the client would not open the invoice here: its link opens in the chat
-  await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, method: "stars" }));
+  await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
   await g.start();
   g.deploy();
   await page.mouse.click(367, 37);
@@ -179,6 +179,7 @@ test("a payment made in the chat: the page waits until its tries have come", asy
   await g.stays("the player pays", MINUTE);
   await g.stays("the player still pays");
   state.tries.balance += 5;
+  state.settled = [BILL];
   await seen(page, true); // back in the game: the wallet is read again
   await expect.poll(async () => (await toasts(page)).join(), { timeout: 20_000 }).toMatch(/Попытки/i);
   await g.startsOver("the payment has come");

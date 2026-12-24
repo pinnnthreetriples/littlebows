@@ -48,6 +48,9 @@ export const bootLook = {
   bulb: { w: 0.105, groups: 3, twinkle: 0.62, twinkleS: 2.6, popS: 0.3, popFrom: 0.4, everyMs: 60, halo: 1.35, haloS: 0.6 },
   /** the lost connection (the «no connection» screen over the loading scene): the light goes out under this veil (alpha, s) */
   lost: { veil: 0.82, fadeS: 0.6, z: 10 },
+  /** nothing of the game came for `afterS` seconds: the same dark scene with «Игра не загрузилась» and «ПОВТОРИТЬ» (the look of the «no
+   *  connection» screen, which comes with the script; sizes in px) */
+  stuck: { afterS: 15, againMs: 5000, title: 26, text: 16, btn: { size: 18, h: 52, padX: 28 }, gap: 16, pad: 24, textW: 300, textAlpha: 0.85, faces: "Unbounded,system-ui,sans-serif" },
   /** the end: at least this long between the last signal and the fade (the light reaches its full, ms), how long the last of the
    *  light takes at most (ms; owner 2026-12-23: as smooth as before, but sooner), the fade of the screen (s), the slide to the home's place (s) */
   /*  (the fade is a blink: the screen is the home's own backdrop by then, and the home's parts come in after it has gone.
