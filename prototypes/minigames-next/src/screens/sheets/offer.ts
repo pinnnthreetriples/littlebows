@@ -115,8 +115,14 @@ export async function openOffer(): Promise<void> {
     cta.tag.tick(t);
   });
 
-  // the countdown runs while the sheet is open, to the discount's end
-  ticks.push(() => (clock.text = time(offerLeft(o))));
+  // the countdown runs while the sheet is open, to the discount's end: then there is nothing to sell with it
+  ticks.push(() => {
+    const left = offerLeft(o);
+    clock.text = time(left);
+    if (left > 0 || s.isClosed) return;
+    s.close();
+    notice("alert", tk("offer.over"));
+  });
   s.tick((t) => ticks.forEach((f) => f(t)));
   s.present(y + B);
   return s.done;

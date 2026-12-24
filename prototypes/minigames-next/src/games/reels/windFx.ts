@@ -502,7 +502,9 @@ export class WindFx {
   /** the glove pokes at the gear: it is thrown as it will be under the player's finger */
   private point(dt: number): void {
     const G = L.glove, x = this.x + G.x * this.dial.size, y = this.y + G.y * this.dial.size;
-    if (this.hand.step(dt, x, y) && this.dial.stands) this.tap(x, y, true, this.pokes++);
+    if (!this.hand.step(dt, x, y) || !this.dial.stands) return;
+    this.tap(x, y, true, this.pokes++);
+    this.blows.hit(this.x, this.y, 0, G.hoop, T.quick, T.soft);
   }
   private fly(dt: number): void {
     for (let i = 0; i < this.flyers.length; i++) {

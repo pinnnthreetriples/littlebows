@@ -1,13 +1,16 @@
 import pytest
 from aiogram import Bot
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import reminder
+from shop_bot.services.games import reminder, tries, wallet
 from shop_bot.services.games.reminder import send_reminders
+from shop_bot.services.payables import pay_arg
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
@@ -93,8 +96,16 @@ async def test_closed_a_player_reads_that_the_game_opens_soon(
     await client.tap("🍀 Зона удачи")
     assert client.text() == "🛠 Идут технические работы\n\nСкоро вернёмся. Твои попытки сохранятся."
     assert client.buttons() == ["Назад"] and _web_apps(client) == []
-    await client.press_data("s:tries:0")  # a button of an older message
-    assert client.text().startswith("🛠 Идут технические работы")
+    # buttons of older messages: the packs, one of them, «🎟 5 попыток» of the newbie's offer, a pack of stars,
+    # and the payment screens of both, with their ways to pay
+    screens = ("tries:0", "tries_buy:5", "offer_tries:0", "stars_topup:0", "stars_pack:100")
+    goods = (pay_arg(tries.KIND, 5), pay_arg(wallet.KIND, 100))
+    ways = ("pay_methods", "pay_stars", "pay_crypto", "pay_free")
+    for old in (*screens, *(f"{way}:{arg}" for way in ways for arg in goods)):
+        await client.press_data(f"s:{old}")
+        assert client.text().startswith("🛠 Идут технические работы"), old
+    async with sessionmaker() as session:
+        assert await session.scalar(select(func.count(Invoice.id))) == 0
     await client.press("Назад")
     assert client.text().startswith("Выбери раздел")
 

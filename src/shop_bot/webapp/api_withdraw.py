@@ -33,7 +33,7 @@ async def post_withdraw(request: web.Request) -> web.Response:
         raise Notice(t(BAD_REQUEST))
     known = await uow.wallet.payout_by_request(request_id)
     if known is None or known.user_id != user_id:  # a replay is answered, never throttled
-        cooldown("web_room", user_id)
+        cooldown("web_withdraw", user_id)
     app = request.app
     try:
         answer = await withdraw.withdraw(uow, app[BOT], app[CONFIG], user_id, request_id, utc_now())

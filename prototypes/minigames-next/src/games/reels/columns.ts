@@ -1,4 +1,4 @@
-// The five columns the drums turn behind (the outer two only half on a phone): a shaft of links as long as the rows ask for, a ruby in its setting
+// The five columns the drums turn behind (the outer two only half on a phone): a shaft of links as long as the rows ask for, an amethyst in its setting
 // at every joint of the rows, a capital under the arch, a base on the console. They stand while the drums go round. All the links are one mesh, drawn
 // in one batch with the pictures round it; its corners are written once a layout.
 import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
@@ -134,8 +134,8 @@ export class Columns {
     for (const c of this.joints) for (const s of c) g.add(joint, s.x, s.y, 1, 1, late(s.x, s.y), S.s, S.a);
     for (const s of this.caps) g.add(cap, s.x, s.y, 1, 1, late(s.x, s.y), S.s, S.a);
   }
-  /** a ruby at a joint, any of them */
-  ruby(out: { x: number; y: number }): void {
+  /** a stone at a joint, any of them */
+  stone(out: { x: number; y: number }): void {
     const c = this.joints[1 + Math.floor(Math.random() * (X.length - 2))], s = c[Math.floor(Math.random() * c.length)]; // not-look: one of the inner ones
     out.x = s.x;
     out.y = s.y;

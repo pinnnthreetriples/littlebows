@@ -1,4 +1,4 @@
-// A title of a big win: painted words, each thrown in from the player's side. A word strikes, rings, floats before a light of its own shape
+// A title of a big win: painted words, each rushes in from an edge of the screen. A word strikes, rings, floats before a light of its own shape
 // with a gleam running over its letters, swells and trembles as the next step comes near, and breaks into pieces under it. After the blow a wave runs
 // through its letters and its ornaments open. The word, its light and its pieces are meshes of the same picture: no mask, nothing made in a frame.
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
@@ -6,7 +6,7 @@ import { type BigWord, bigLook } from "../../../design/parts/reelsBig";
 import { bell, clamp01, keyed, lerp, mod, outBack, smooth, TAU } from "../../../fx/curves";
 import { part, spr } from "../parts";
 
-const T = bigLook.title, S = T.sheen, X = T.shards, H = T.veil, Z = T.blaze, N = T.nudge, V = T.wave, SWALLOW = bigLook.swallow;
+const T = bigLook.title, S = T.sheen, X = T.shards, H = T.veil, Z = T.blaze, N = T.nudge, V = T.wave, R = T.rush, SWALLOW = bigLook.swallow;
 
 /** A slanted window through which a brighter copy of the picture is seen. Its edges are soft: it is a few windows one in another, each a little narrower and a share of the light. */
 export class Sheen extends Mesh<MeshGeometry> {
@@ -199,11 +199,17 @@ export class Word {
   private high = 1;
   private nudged = -1;
   private aside = 1;
+  private shove = 0;
+  private readonly comes: readonly [number, number];
+  /** it runs along: how far aside, how it is drawn out */
+  private aslide = 0;
+  private drag = 0;
   /** s since a whole hundred threw it out; when the light last began to run over it */
   private popped = -1;
   private shone = 0;
   constructor(readonly look: BigWord) {
     const name = look.art, t = part(name);
+    this.comes = look.rush ?? [0, 0];
     this.word = new Bend(t);
     this.halo = spr(look.halo);
     this.halo.tint = look.veil ?? H.tint;
@@ -232,6 +238,7 @@ export class Word {
   throwIn(wait: number): void {
     this.t = -wait;
     this.waved = this.nudged = this.popped = -1;
+    this.slide(0, 0);
     this.shone = 0;
     this.word.wave(-1, 0, 0);
     for (const s of this.trims) s.visible = false;
@@ -254,10 +261,11 @@ export class Word {
   pop(): void {
     this.popped = 0;
   }
-  /** another blow throws it aside: `d` 1 up, -1 down, more: farther; it leans away from the middle */
-  nudge(d: number): void {
+  /** another blow throws it aside: `d` 1 up, -1 down, more: farther; it leans away from the middle; `by`: the word that has rushed in, it is rammed the way that one came */
+  nudge(d: number, by?: Word): void {
     this.nudged = 0;
     this.aside = d;
+    this.shove = by ? -Math.sign(by.comes[0]) * R.shove : 0;
   }
   break(): void {
     if (!this.on || this.broken >= 0) return;
@@ -285,6 +293,21 @@ export class Word {
     // one that was thrown is pressed by the blow, one that has grown goes past its size
     return 1 + (from < 1 ? T.over : -T.ring) * this.look.k * Math.sin(u * T.ringHz) * Math.exp(-u * T.ringDamp);
   }
+  /** how much of its way in from the edge is left `t` s after it was thrown: it is quickest as it strikes */
+  private left(t: number): number {
+    return t < this.look.hit ? 1 - clamp01(t / this.look.hit) ** R.pow : 0;
+  }
+  /** how it is drawn out on its way in, pressed as it strikes: along the way */
+  private drawn(t: number): number {
+    const u = t - this.look.hit;
+    if (!this.look.rush) return 0;
+    return u < 0 ? R.long * clamp01(t / this.look.hit) : -R.press * Math.exp(-u * R.damp) * Math.cos(u * R.w);
+  }
+  /** it runs aside by `x` units, drawn out along its way by `long` (under 0: it crouches) */
+  slide(x: number, long: number): void {
+    this.aslide = x;
+    this.drag = long;
+  }
   /** the lamps are out: it stands there as a shadow */
   dark(tint: number, left = 1): void {
     this.body.tint = tint;
@@ -307,11 +330,12 @@ export class Word {
     const since = Math.max(0, t - look.hit), still = smooth(0, 1, since), way = clamp01(t / look.hit), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
     const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * swell * (1 + T.pop.k * keyed(T.pop.at, this.popped));
     if (this.popped >= 0) this.popped += dt;
-    let hop = 0, tilt = 0;
+    let hop = 0, tilt = 0, push = 0;
     if (this.nudged >= 0) {
       this.nudged += dt;
       const swing = Math.sin(this.nudged * N.hz) * Math.exp(-this.nudged * N.damp);
       hop = -this.aside * N.y * swing;
+      push = this.shove * swing;
       tilt = Math.sign(look.x) * N.turn * swing;
     }
     if (this.waved >= 0) this.waved += dt;
@@ -319,18 +343,20 @@ export class Word {
     // one that rises shoots up and slows down under its place
     const rise = (look.rise ?? 0) * (1 - way) * (1 - way);
     // the words of one title move apart as they swell: the space between them stays
-    word.position.set(lerp(look.x * swell, 0, Math.max(0, out)), lerp(look.y + this.lift + hop + rise + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
+    const [rx, ry] = this.comes, left = this.left(t), past = look.rush && since > 0 ? R.past * Math.sin(since * R.w) * Math.exp(-since * R.damp) : 0, pull = this.drawn(t) + this.drag, flat = ry ? -pull / 2 : pull, high = ry ? pull : -pull / 2; // not-look: what it gains one way it loses half of the other
+    const goX = rx * left - Math.sign(rx) * past, goY = ry * left - Math.sign(ry) * past;
+    word.position.set(lerp(look.x * swell + push + goX + this.aslide, 0, Math.max(0, out)), lerp(look.y + this.lift + hop + rise + goY + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
     word.rotation = look.lean * (1 - way) + tilt + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * SWALLOW.turn;
     const { grow } = look, big = k * this.size(t);
-    word.scale.set(big * grow[0] * Math.pow(1 - out, thin), big * grow[1] * Math.pow(1 - out, tall));
+    word.scale.set(big * grow[0] * (1 + flat) * Math.pow(1 - out, thin), big * grow[1] * (1 + high) * Math.pow(1 - out, tall));
     for (let i = 0; i < this.ghosts.length; i++) {
       const g = this.ghosts[i], late = t - (i + 1) * T.ghosts.lag;
       g.visible = late > 0 && t < look.hit;
       if (!g.visible) continue;
-      g.position.copyFrom(word.position);
+      const near = k * this.size(late), behind = this.left(late) - left;
+      g.position.set(word.x + rx * behind, word.y + ry * behind);
       g.rotation = word.rotation;
-      const near = k * this.size(late);
-      g.scale.set(near * grow[0], near * grow[1]);
+      g.scale.set(near * grow[0] * (1 + flat), near * grow[1] * (1 + high));
       g.alpha = T.ghosts.a / (i + 1);
     }
     this.dress(t, thump, 0);

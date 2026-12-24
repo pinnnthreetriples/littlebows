@@ -32,6 +32,8 @@ export interface TgOptions {
 export const QUERY = "?tgWebAppStartParam=bottest";
 export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
+/** the number of that invoice: the state's `settled` has it once it is paid and given */
+export const BILL = 77;
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
 function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean; platform: string; fullscreen: { safe: number; content: number } | null; playersClock: boolean }): void {
@@ -198,6 +200,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     reports: over.reports ?? false,
     events: over.events ?? false,
     gifts: over.gifts ?? { spent: 0, items: [] },
+    settled: [] as number[],
   };
 }
 
@@ -214,11 +217,11 @@ export function playBody(over: Record<string, unknown> = {}) {
 
 /** The withdrawal of stars in /api/state and the answers of /api/room/enter, /api/withdraw: no window by default. */
 export function withdrawBody(over: Record<string, unknown> = {}) {
-  return { state: "none", left: 0, days: 21, min: 100, available: 0, ask: false, need_deposit: false, wager_left: 0, ...over };
+  return { state: "none", left: 0, days: 21, min: 100, available: 0, ask: false, need_deposit: false, wager_left: 0, pending: 0, ...over };
 }
 
 /** POST /api/room/spin: the key paid sector 6 (10 stars). */
-export const roomSpinBody = { spin_id: 1, prize_id: 7, index: 6, stars: 10, keys: 0, stars_balance: 40 };
+export const roomSpinBody = { spin_id: 1, prize_id: 7, index: 6, stars: 10, keys: 0, stars_balance: 40, withdraw: withdrawBody(), opened_now: false };
 /** What middleware.api_guard answers to a bad or missing initData. */
 export const UNAUTHORIZED = { error: "unauthorized", message: "Откройте игры из бота." };
 /** The cooldown of services/throttle.py (a Notice: HTTP 400, error "notice"). */
@@ -282,7 +285,7 @@ export const downShown = (page: Page) => page.locator(".dm-down").first();
 /** Every request to /next/ from now on (the page reloading itself the way the bot opens it). */
 export function entries(page: Page): string[] {
   const out: string[] = [];
-  page.on("request", (r) => new URL(r.url()).pathname === "/next/" && out.push(r.url()));
+  page.on("request", (r) => r.isNavigationRequest() && new URL(r.url()).pathname === "/next/" && out.push(r.url()));
   return out;
 }
 export const go = (page: Page, id: string) => page.evaluate((id) => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go(id), id);

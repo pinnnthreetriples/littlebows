@@ -31,7 +31,7 @@ const stateBody = (): Body => ({
 });
 /** the answer of a play for stars that won nothing; `over`: what is different */
 export const playBody = (over: Body = {}): Body => ({
-  play_id: 7, prize_id: 1, order_id: null, videos: 0, won_tries: 0, discount: 0, product_name: "", price_cents: 0, free: false, tries: 0, rarity: 0,
+  play_id: 7, prize_id: 1, game_id: 1, order_id: null, videos: 0, won_tries: 0, discount: 0, product_name: "", price_cents: 0, free: false, tries: 0, rarity: 0,
   sector: 0, stars_balance: 75, offer: null, ...over,
 });
 

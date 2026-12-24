@@ -82,6 +82,8 @@ export class Numerals {
   private spun = NEVER;
   /** the light on all of them, 0..1 */
   heat = 0;
+  /** where its first place comes from: over it, or under it */
+  drop: number = N.drop;
   /** how much room is kept on its left (a plus) */
   lead = 0;
   /** `metals`: which pictures it may take, all of them on the graphics card with it */
@@ -155,13 +157,13 @@ export class Numerals {
       p.falls = true;
     }
   }
-  /** The whole sum: its places turn over for the last time, from the last to the first; a new one comes after them all. How many s till the last of them has locked. */
+  /** The whole sum: its places turn over for the last time, from the last to the first; a new one rams them as the last of them comes round. How many s till the last of them has locked. */
   land(v: number): number {
     const had = this.n;
     this.write(v);
     for (let i = 0; i < this.n; i++) {
       const p = this.places[i];
-      if (i >= had) p.age = -((had - 1) * L.lag + (i - had) * N.s + L.s / 2); // not-look: the last turn is half over
+      if (i >= had) p.age = -Math.max(0, (had - 1) * L.lag + (i - had) * N.s - L.ram);
       else {
         p.last = true;
         p.runs = false;
@@ -309,7 +311,7 @@ export class Numerals {
     const q = p.blow < G.s ? p.hard * Math.exp(-p.blow * G.damp) * Math.cos(p.blow * G.w) : 0, u = p.hop < 0 ? 0 : bell(p.hop / D.hop.s), near = lerp(N.from, 1, fresh);
     const kx = D.narrow * near * (1 + q * G.wide), ky = tall * near * (1 - q), foot = (D.box[1] / 3) * ky * q; // not-look: it is pressed onto its foot
     // the first of them falls, a later one comes from the left
-    const y = (p.falls ? N.drop : N.y) * (1 - fresh) - D.hop.y * u + foot, x = p.x + (p.falls ? 0 : N.x * (1 - fresh)), a = p.s > 0 && p.t < p.s ? (p.runs ? clamp01(p.t / p.s) : outBack(p.t / p.s, R.over)) : 1, w = p.t < 0 ? 0 : a;
+    const y = (p.falls ? this.drop : N.y) * (1 - fresh) - D.hop.y * u + foot, x = p.x + (p.falls ? 0 : N.x * (1 - fresh)), a = p.s > 0 && p.t < p.s ? (p.runs ? clamp01(p.t / p.s) : outBack(p.t / p.s, R.over)) : 1, w = p.t < 0 ? 0 : a;
     const come = (1 - w) * QUARTER, go = Math.min(1, w) * QUARTER, long = 1 + R.tall * p.blur, solid = lerp(1, R.left, p.blur), turn = N.turn * (1 - fresh);
     const cy = Math.cos(come), gy = Math.cos(go), going = w < 1 && p.was >= 0;
     face.position.set(x, y + H * Math.sin(come));

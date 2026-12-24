@@ -1,6 +1,6 @@
 # The console of the reels: python3 tools/make-desk.py [part ...]   (numpy, Pillow; the shapes and the light: relief.py, the stone: make-ruby.py)
-# Violet enamel in engraved rails of aged gold, night-blue wells with a deep shade under their upper edge, a brass foot, a jewelled bezel, a clockwork ring, buttons cut like
-# stones, bevelled digits. It writes art/home/. The leaves and scrolls are the painted ones of the first console (RED): what is gold in the home's console says where they are.
+# Calm violet enamel in rails of the app's gold, seats for the plates, a brass foot, a jewelled bezel, a clockwork ring. What is pressed and what is read is the main app's own:
+# its capsule (button2) cut to the plates, its round buttons (cx_base, rd_green), its cross, bolt, star and ticket, its digits. It writes art/home/. The leaves and scrolls are the painted ones of the first console (RED): what is gold in the home's console says where they are.
 import io
 import pathlib
 import subprocess
@@ -17,15 +17,20 @@ RED, FIRST = "512d6ae33", "9ee5c7db"  # the console painted in gold; the home's 
 W, H, S = 2000, 797, 2  # the console, units; px a unit
 CX, CY = 1000, 414  # the middle of the stone
 STONE, BEZEL, ROOT, TEETH = 230, (226, 266), 281, 307
-# aged gold, warm in its lights (relief.py's own is a shade greyer)
-GOLD = [(0, "#1c0810"), (0.14, "#43200c"), (0.3, "#80460e"), (0.46, "#b57118"), (0.6, "#dc9c2c"), (0.74, "#f4bf4c"), (0.88, "#ffe098"), (1, "#fff8de")]
+# the ground: calm, deep at its foot
+GROUND = [(0, "#0b0430"), (0.22, "#170b50"), (0.42, "#201268"), (0.62, "#3a2296"), (0.8, "#5838c4"), (0.92, "#9a84f8"), (1, "#e6dfff")]
+# the plates, units: the stars' and the tickets' (from the left), the row of spins, «fast» and «auto»; how high each row is, its middle
+PLATE, ROW, KEY = (40, 664), (40, 730), ((1270, 1605), (1625, 1960))
+HIGH_T, HIGH_B, MID_T, MID_B = 220, 210, 380, 638
+DEEP, RAIL = 33, 61  # the middle of the lamps' channel under the console's edge, its lower rail
 ENAMEL = [(0, "#070322"), (0.18, "#160852"), (0.4, "#2f168e"), (0.6, "#4a28bd"), (0.78, "#7350e6"), (0.92, "#ab97ff"), (1, "#e9e3ff")]
-NIGHT = [(0, "#01020f"), (0.3, "#060a30"), (0.6, "#0f1a5c"), (0.85, "#2a3fa0"), (1, "#6d86ea")]
-SAPPHIRE = [(0, "#010a30"), (0.2, "#052a86"), (0.42, "#0b55d0"), (0.62, "#1e86f6"), (0.8, "#6cbcff"), (0.93, "#c8eaff"), (1, "#ffffff")]
-EMERALD = [(0, "#001b0c"), (0.2, "#00542a"), (0.42, "#0a8e45"), (0.62, "#25c364"), (0.8, "#7eeea0"), (0.93, "#d6ffe0"), (1, "#ffffff")]
 AMETHYST = [(0, "#0a0328"), (0.2, "#260d72"), (0.42, "#4a22b4"), (0.62, "#6f42e0"), (0.8, "#a585ff"), (0.93, "#dccfff"), (1, "#ffffff")]
-INK = (8, 3, 30)
-LAMPS = [(260, 216), (344, 210), (435, 199), (527, 180), (612, 152), (694, 108), (780, 68), (876, 47)]
+INK, UMBER = (8, 3, 30), (52, 10, 4)
+# the signs on the ruby in the gold of the app's letters
+SIDE = [(0, "#4a1600"), (0.3, "#8c3c00"), (0.6, "#cc7000"), (0.85, "#fbb21a"), (1, "#ffe98c")]
+FACE = [(0, "#fffdf0"), (0.16, "#fff4b4"), (0.42, "#ffe04d"), (0.5, "#ffd033"), (0.54, "#f7980e"), (0.7, "#ffb81c"), (0.9, "#ffdc56"), (1, "#fff2ae")]
+CUT = [(0, "#7a2c00"), (0.2, "#b05400"), (0.42, "#ee9608"), (0.6, "#ffcf3a"), (0.8, "#fff0a0"), (1, "#ffffff")]
+LAMPS = [(278, 226), (362, 218), (447, 206), (532, 189), (613, 160), (692, 117), (776, 76), (872, 54)]
 
 
 def keep(im, name):
@@ -33,7 +38,7 @@ def keep(im, name):
     im.save((HOME if (ART / f"{name}.png").exists() and name not in NEW else ART) / f"{name}.png", optimize=True)
 
 
-NEW = ("rl_rim_round", "rl_rim_fast", "rl_rim_auto", "rl_bezel", "rl_stop", "rl_stop_in", "rl_pip", "rl_lamp_off", "rl_wd_dim", "rl_i_play", "rl_i_spin")  # they have no twin
+NEW = ("rl_bezel", "rl_stop", "rl_stop_in", "rl_pip", "rl_lamp_off", "rl_wd_dim", "rl_i_play", "rl_cap_l", "rl_cap_b", "rl_cap_s", "rl_cap_on")  # they have no twin
 
 
 def was(name, at):
@@ -80,7 +85,10 @@ def bead(sheet, x, y, cx, cy, r, s=S, stops=GOLD, shade=0.8):
     sheet.lay(ramp(on(mirror(h)), stops), on((r - q) * s + 0.5))
 
 
-def lamp(sheet, x, y, cx, cy, lit, s=S, cup=16.5, glass=12.6):
+CUP, GLASS = 25.5, 20.5
+
+
+def lamp(sheet, x, y, cx, cy, lit, s=S, cup=CUP, glass=GLASS):
     """a lamp in its gold cup"""
     q = np.hypot(x - cx, y - cy)
     ring = (cup + glass) / 2
@@ -88,11 +96,11 @@ def lamp(sheet, x, y, cx, cy, lit, s=S, cup=16.5, glass=12.6):
     sheet.lay(ramp(on(mirror(dome((cup - glass) / 2 - np.abs(q - ring), (cup - glass) / 2) * s)), GOLD), on((cup - q) * s + 0.5))
     u = np.clip(q / glass, 0, 1)
     if lit:
-        c = ramp(1 - u, [(0, "#d9640c"), (0.12, "#ff9d22"), (0.34, "#ffd25c"), (0.6, "#fff0b8"), (0.8, "#ffffff"), (1, "#ffffff")])
+        c = ramp(1 - u, [(0, "#d85c04"), (0.1, "#ff9414"), (0.27, "#ffbe36"), (0.5, "#ffe27c"), (0.72, "#fff6d0"), (0.9, "#ffffff"), (1, "#ffffff")])
     else:
         z = np.sqrt(np.clip(1 - u * u, 0, 1))
         c = ramp(on(0.12 + 0.2 * (1 - z) + 0.34 * smooth((y - cy) / glass, 0.1, 1) * u), AMETHYST)
-        c = c + (np.exp(-(((x - cx + 4) / 3.6) ** 2 + ((y - cy + 5.4) / 2.4) ** 2)) * 210)[..., None] * np.array([0.92, 0.86, 1.0], np.float32)
+        c = c + (np.exp(-(((x - cx + glass * 0.32) / (glass * 0.29)) ** 2 + ((y - cy + glass * 0.43) / (glass * 0.19)) ** 2)) * 210)[..., None] * np.array([0.92, 0.86, 1.0], np.float32)
     sheet.lay(c, on((glass - q) * s + 0.5))
     # the glass lies deep in its cup
     sheet.shade(on(1 - np.abs(q - glass) / 1.6) * 0.75, (30, 8, 10))
@@ -107,7 +115,7 @@ def seated():
     for x, y in LAMPS:
         for _ in range(12):
             i, j = int(round(y)), int(round(x))
-            e = 21.5 - d[i, j]
+            e = DEEP - d[i, j]
             n = np.hypot(gx[i, j], gy[i, j])
             x, y = x + e * gx[i, j] / n * 0.6, y + e * gy[i, j] / n * 0.6
         out.append((round(float(x), 1), round(float(y), 1)))
@@ -118,10 +126,6 @@ def seated():
 LEAVES = [
     [(4, 196), (40, 178), (66, 150), (146, 150), (172, 166), (200, 176), (236, 196), (236, 236), (200, 243), (120, 246), (56, 240), (4, 240)],
     [(462, 233), (512, 214), (560, 196), (596, 184), (640, 148), (722, 126), (744, 128), (792, 146), (796, 166), (762, 182), (752, 246), (722, 300), (700, 318), (664, 302), (674, 262), (640, 262), (616, 250), (560, 250), (510, 254), (466, 258)],
-    [(34, 256), (143, 256), (143, 283), (112, 290), (84, 296), (68, 306), (64, 328), (60, 346), (60, 366), (34, 366)],
-    [(34, 394), (56, 394), (62, 430), (72, 458), (84, 464), (112, 476), (143, 480), (143, 504), (34, 504)],
-    [(34, 507), (143, 507), (143, 534), (112, 542), (84, 548), (62, 560), (60, 600), (58, 618), (34, 618)],
-    [(34, 648), (52, 648), (60, 690), (70, 716), (100, 722), (143, 736), (143, 758), (34, 758)],
     [(764, 96), (800, 92), (852, 74), (900, 60), (964, 60), (1001, 80), (1001, 140), (764, 160)],
 ]
 # half a wheel here, a corner of a plate there: what looks out between the leaves and is no leaf
@@ -135,8 +139,8 @@ CROWN = [(1000, 23), (981, 44), (963, 49), (963.5, 57), (973, 62), (976.5, 76), 
 
 def tendril():
     """The scroll between the lower well and the great ring: dots (x, y, r) of a round thread of gold. It grows out of three beads, runs along the ring, thicker and thicker, and curls in to its eye"""
-    r, a0, a1, q0 = 336, 21, 57, 24
-    out = [(CX - r * np.cos(np.radians(a)), CY + r * np.sin(np.radians(a)), k) for a, k in ((18.4, 3.6), (16.2, 2.8), (14.4, 2.1))]
+    r, a0, a1, q0 = 336, 46, 57, 24
+    out = [(CX - r * np.cos(np.radians(a)), CY + r * np.sin(np.radians(a)), k) for a, k in ((44.2, 3.0), (42.6, 2.2))]
     for u in np.linspace(0, 1, 420):
         a = np.radians(a0 + (a1 - a0) * u)
         out.append((CX - r * np.cos(a), CY + r * np.sin(a), 1.2 + 5.2 * u**1.3))
@@ -152,7 +156,7 @@ def tendril():
 def scrolls(sh, x, y):
     """the thread of `tendril`, its shade first"""
     ink, h = np.full(x.shape, -99.0, np.float32), np.zeros(x.shape, np.float32)
-    here = (x > 660) & (x < 850) & (y > 480) & (y < 750)
+    here = (x > 700) & (x < 850) & (y > 600) & (y < 750)
     u, v = x[here], y[here]
     d, top = np.full(u.shape, -99.0, np.float32), np.zeros(u.shape, np.float32)
     for cx, cy, r in tendril():
@@ -222,18 +226,18 @@ def leaves(x, y):
     return a[..., :3], a[..., 3] / 255
 
 
-WELL_T = [(56, 272), (640, 272), (690, 378), (640, 484), (56, 484)]
-WELL_B = [(56, 532), (642, 532), (752, 700), (736, 736), (56, 736)]
-
-
-def wells(x, y):
-    """how far inside the upper and the lower well: the upper one ends along the great ring"""
-    top = np.maximum(box(x, y, 52, 270, 760, 486, 16), 356 - np.hypot(x - CX, y - CY - 0))
-    low = round_poly(x, y, [(52, 530), (650, 530), (757, 704), (736, 740), (52, 740)], 12)
-    return top, low
+def plates(right):
+    """the plates of a half: x0, y0, x1, y1; those of the right one as in a mirror"""
+    return [(a, MID_T - HIGH_T / 2, b, MID_T + HIGH_T / 2) for a, b in (PLATE,)] + [(a, MID_B - HIGH_B / 2, b, MID_B + HIGH_B / 2) for a, b in ([(W - q, W - p) for p, q in KEY] if right else (ROW,))]
 
 
 def base():
+    a = np.concatenate([half_base(False), half_base(True)[:, ::-1]], 1)
+    im = Image.fromarray(np.uint8(np.clip(a, 0, 255)))
+    keep(shrunk(im, W, H), "rl_base")
+
+
+def half_base(right):
     half = W // 2
     x, y = grid(H, half)
     sh = Sheet(H * S, half * S)
@@ -242,30 +246,28 @@ def base():
     colour, k = leaves(x, y)
     # its outline without the steps of the old cutting
     line = blur(np.pad(alpha, ((40, 0), (0, 0))), 3 * S)
-    d = np.minimum(blur(edt(line > 0.5, 128), 1.2 * S)[40:] / S, 60)
+    d = np.minimum(blur(edt(line > 0.5, 160), 1.2 * S)[40:] / S, 78)
     alpha = on((line[40:] - 0.5) * 14 + 0.5)
-    # --- the body: violet enamel over an engraved sunburst round the stone
+    # --- the body: a calm violet enamel, light round the stone, deep in the corners and at the foot
     q, turn = np.hypot(x - CX, y - CY), np.arctan2(y - CY, x - CX)
-    ray = np.cos(turn * 180) * smooth(q, 300, 420)
-    v = 0.4 - 0.1 * smooth(y, 300, 760) + 0.02 * ray + 0.05 * np.exp(-(((x - 8) / 9) ** 2)) - 0.12 * np.exp(-((q - 330) / 60) ** 2)
-    sh.lay(ramp(v, ENAMEL), alpha)
-    # --- the channel of the lamps along its upper edge
+    v = 0.62 - 0.23 * smooth(y, 240, 740) + 0.1 * np.exp(-(((q - 330) / 150) ** 2)) * smooth(y, 760, 420) - 0.12 * smooth(q, 620, 1040)
+    # broad rays go out from the stone, hardly seen: an engraved ground under the glaze
+    v = v + 0.022 * np.cos(turn * 72) * smooth(q, 330, 470) * smooth(q, 1000, 620)
+    sh.lay(ramp(v, GROUND), alpha)
+    # --- the channel of the lamps along its upper edge: a hollow, dark under its upper rail
     channel = (x > 200) | (y < 180)
-    c = on((40 - d) * S) * channel
-    sh.lay(ramp(0.3 + 0.16 * smooth(d, 34, 10) - 0.18 * np.exp(-(((d - 10) / 4) ** 2)), ENAMEL), c * (alpha > 0.5))
-    rail(sh, np.where(channel, d - 5.2, 99), 9.0, shade=0)
-    rail(sh, np.where(channel, d - 38, 99), 8.0)
+    low = 36 + (RAIL - 36) * smooth(x, 204, 300)  # it comes out from under the corner's leaves
+    c = on((low - d) * S) * channel
+    sh.lay(ramp(0.36 + 0.26 * smooth(d, 14, low - 6) - 0.16 * np.exp(-(((d - 10) / 5) ** 2)), GROUND), c * (alpha > 0.5))
+    rail(sh, np.where(channel, d - 6.6, 99), 11.0, shade=0)
+    rail(sh, np.where(channel, (d - low) * np.minimum(1, 0.7 + smooth(x, 204, 320)), 99), 9.0)
     # --- the frame round it all, its foot of brushed brass
     frame = box(x, y, 17, 214, W - 17, 752, 34)
-    rail(sh, np.where(y > 226, frame, 99), 8.0)
+    rail(sh, np.where(y > 226, frame, 99), 9.0)
     foot(sh, x, y)
-    # --- the wells
-    top, low = wells(x, y)
-    for d1, y0, y1 in ((top, 270, 486), (low, 530, 740)):
-        well(sh, d1, x, y, y0, y1)
-    # rivets on the strip between the two and beside the leaves
-    for bx, by, r in ((410, 250, 6.5), (438, 249, 6.5), (170, 508, 5), (330, 508, 5), (490, 508, 5), (626, 508, 6.5), (170, 250, 5)):
-        bead(sh, x, y, bx, by, r)
+    # --- the seats of the plates: each stands in a hollow of its own shape, a lip of light under it
+    for x0, y0, x1, y1 in plates(right):
+        seat(sh, box(x, y, x0, y0, x1, y1, (y1 - y0) / 2), box(x, y, x0, y0 + 9, x1, y1 + 9, (y1 - y0) / 2))
     # --- the leaves, their shade first
     sh.shade(blur(np.roll(k, 5 * S, 0), 4 * S) * 0.8 * (sh.a > 0.5), INK)
     sh.shade(blur(k, 1.2 * S) * 0.9 * (sh.a > 0.5), (16, 5, 26))
@@ -273,33 +275,21 @@ def base():
     # --- the bed of the great ring: a dark well, a gold lip round it
     bed(sh, x, y)
     scrolls(sh, x, y)
+    # the lower rail of the channel ends in a ball under the corner's leaves
+    bead(sh, x, y, 208, 231, 9.5)
     for lx, ly in seated():
+        # its light on the enamel and the rails round it
+        r = np.hypot(x - lx, y - ly)
+        sh.light((150, 74, 14), np.exp(-(((r - CUP) / 10) ** 2)) * (r > CUP - 2) * (d < RAIL + 6) * 0.5 * sh.a)
         lamp(sh, x, y, lx, ly, True)
-        # its light on the enamel round it
-        g = np.exp(-(((np.hypot(x - lx, y - ly) - 14) / 11) ** 2)) * (np.hypot(x - lx, y - ly) > 14) * (d < 33) * (d > 10)
-        sh.light((120, 62, 20), g * 0.75)
-    a = np.dstack([sh.rgb, sh.a[..., None] * 255])
-    a = np.concatenate([a, a[:, ::-1]], 1)
-    im = Image.fromarray(np.uint8(np.clip(a, 0, 255)))
-    keep(shrunk(im, W, H), "rl_base")
+    return np.dstack([sh.rgb, sh.a[..., None] * 255])
 
 
-def well(sh, d, x, y, y0, y1):
-    """`d`: under 0 inside. Night-blue enamel, deep under the upper edge, a soft gleam along the drum's middle; an engraved frame: a broad moulding, a dark groove, a thin line"""
-    m = on(-d * S + 0.5)
-    u = (y - y0) / (y1 - y0)
-    v = 0.44 - 0.3 * np.abs(2 * u - 1.04) ** 2.4 + 0.1 * np.exp(-(((u - 0.36) / 0.16) ** 2))
-    # rings of an engine turned over it, hardly seen
-    v = v + 0.012 * np.cos(np.hypot(x - 270, (y - (y0 + y1) / 2) * 1.6) * 1.1)
-    sh.lay(ramp(v, NIGHT), m)
-    # The upper and the lower edge throw their shade on the drum along the whole well, as far as the thin gold line; the lower edge throws a little light back
-    far = np.maximum(0, y - y0 - 18), np.maximum(0, y1 - 18 - y)
-    for q, a, wide in ((far[0], 0.72, 46), (far[1], 0.6, 38)):
-        sh.shade(on(1 - q / wide) ** 1.5 * a * m, (1, 1, 14))
-    sh.shade(on(blur(1 - m, 5 * S) * 1.6) * m * 0.7, (1, 1, 12))
-    sh.light((70, 84, 220), np.exp(-(((d + 15) / 3.2) ** 2)) * smooth(u, 0.6, 0.95) * 0.3 * m)
-    rail(sh, d - 1.5, 11.0, drop=4)
-    rail(sh, d + 10.5, 3.0, shade=0.5, drop=2, dim=0.86)
+def seat(sh, d, low):
+    """the hollow a plate stands in. `d`: under 0 inside, `low`: the same a little lower: its shade falls there"""
+    sh.shade(on(1 - np.maximum(0, low) / 26) ** 2 * 0.62 * (sh.a > 0.5), INK)
+    sh.light((96, 70, 220), np.exp(-(((d - 7.5) / 1.6) ** 2)) * on(np.gradient(d, axis=0) * S * 1.2) * 0.8)
+    sh.lay((9, 3, 34), on((5 - d) * S + 0.5))
 
 
 def foot(sh, x, y):
@@ -309,7 +299,7 @@ def foot(sh, x, y):
     t = np.clip((y - 763) / 34, 0, 1)
     v = np.interp(t, [0, 0.08, 0.2, 0.34, 0.5, 0.72, 0.9, 1], [0.3, 0.52, 0.8, 0.7, 0.5, 0.34, 0.24, 0.16]) + n
     v = v + 0.07 * np.exp(-(((x - 300) / 130) ** 2)) - 0.07 * np.exp(-(((x - 60) / 90) ** 2)) + 0.06 * np.exp(-(((x - 790) / 110) ** 2))
-    sh.lay(ramp(on(v), [(0, "#1a0a14"), (0.2, "#472408"), (0.42, "#8c5a14"), (0.6, "#c08a2c"), (0.78, "#ecc468"), (0.92, "#fff0bc"), (1, "#ffffff")]), m)
+    sh.lay(ramp(on(v), [(0, "#3a1200"), (0.2, "#7a3400"), (0.42, "#c46a00"), (0.6, "#f3990a"), (0.78, "#fcca22"), (0.92, "#fdf08e"), (1, "#ffffff")]), m)
     sh.shade(on((764.5 - y) * S) * m, (22, 7, 20))
     # the milled edge: a string of beads
     b = (np.floor(x / 9.4) + 0.5) * 9.4
@@ -373,7 +363,7 @@ def ring():
     sh = Sheet(RING * s, RING * s)
     m = on(blur(gear * 1.0, 0.7) * 1.5 - 0.25)
     sh.lay(INK, on(cast(m, s, 0, 2.4, 1.5)))
-    sh.lay(ramp(on(v), GOLD) * np.array([1.0, 0.95, 0.88], np.float32), m)
+    sh.lay(ramp(on(v * 0.94 + 0.06), GOLD), m)
     # a dot under every tooth
     a = (np.round(t - 0.5) + 0.5) * 2 * np.pi / 30
     dot = np.hypot(x - 288 * np.cos(a), y - 288 * np.sin(a))
@@ -397,25 +387,26 @@ def bezel():
     up_left = -(0.35 * x + y) / np.maximum(q, 1)
     # the room's light on the turning ring: bright over it, dark under it
     gear = on((TEETH + 1 - q) * s) * on((q - hi) * s)
-    sh.lay(INK, gear * smooth(-up_left, 0.0, 1.0) * 0.5)
-    sh.lay((255, 226, 160), gear * smooth(up_left, 0.55, 1.05) * 0.2 * (1 - sh.a))
-    sh.lay(INK, on((hi + 24 - q) * s) * on((q - hi) * s) * np.exp(-np.maximum(0, q - hi) / 7) * (0.62 - 0.2 * up_left))
+    # (a warm shade: a blue one turns gold to olive)
+    sh.lay(UMBER, gear * smooth(-up_left, 0.1, 1.0) * 0.4)
+    sh.lay((255, 206, 60), gear * smooth(up_left, 0.5, 1.05) * 0.16 * (1 - sh.a))
+    sh.lay(UMBER, on((hi + 24 - q) * s) * on((q - hi) * s) * np.exp(-np.maximum(0, q - hi) / 7) * (0.7 - 0.2 * up_left))
     # its shade on the stone, deeper under the upper edge
     sh.lay((20, 0, 12), on((lo - q) * s + 0.5) * np.exp(-np.maximum(0, lo - q) / np.where(up_left > 0, 6 + 9 * up_left, 6)) * 0.85)
     band = on((hi - q) * s + 0.5) * on((q - lo) * s + 0.5)
-    # the band: an inner lip that falls to the stone, a hollow, a broad round, the milled edge
-    h = np.interp(q, [lo, lo + 3, lo + 7, lo + 10, lo + 13, 247, hi - 12, hi - 10, hi - 9, hi], [-6, 3, 6, 5, 6.5, 9, 6.5, 3, 2, 0]).astype(np.float32)
-    # engraved: a wave of small strokes on both sides of the stones
-    cut = np.cos(t * 160 + np.sign(q - 247) * 1.2 + (q - 247) * 0.42)
-    h = h + 0.55 * cut * smooth(np.abs(q - 247), 1, 5) * on((q - lo - 12) / 2) * on((hi - 13 - q) / 2)
+    # the band: an inner lip that falls to the stone, a broad smooth round in the app's lacquer, the milled edge
+    h = np.interp(q, [lo, lo + 3, lo + 6, lo + 7.5], [-6, 2, 4, 0]).astype(np.float32) + dome(np.minimum(q - lo - 7.5, hi - 10 - q), 11.2) * 1.05
+    h = np.maximum(h, np.where(q > hi - 11, 1.5, -9))
     n = 176
     b = np.floor(t * n / (2 * np.pi)) + 0.5
     e = np.hypot(x - (hi - 5) * np.cos(b * 2 * np.pi / n), y - (hi - 5) * np.sin(b * 2 * np.pi / n))
     h = np.maximum(h, 1.5 + np.sqrt(np.clip(4.7**2 - e * e, 0, None)) * 1.3 * (q > hi - 11))
     v = mirror(blur(h, 0.5 * s) * s * 0.75)
-    sh.lay(ramp(on(v * 0.98 + 0.02), GOLD), band)
-    for at in (lo + 11.5, hi - 11.5):
-        sh.shade(np.exp(-(((q - at) / 1.2) ** 2)) * band * 0.75, (30, 9, 18))
+    # broad lights of the room on the lacquer, as on the rims of the plates
+    room = sum(np.exp(-((np.angle(np.exp(1j * (t - a))) / w) ** 2)) for a, w in ((-2.25, 0.2), (-0.85, 0.16), (0.7, 0.2), (2.5, 0.16), (-1.57, 0.1)))
+    sh.lay(ramp(on(v * 0.94 + 0.05 + 0.2 * room - 0.05), GOLD), band)
+    for at in (lo + 7.5, hi - 10.5):
+        sh.shade(np.exp(-(((q - at) / 1.2) ** 2)) * band * 0.75, (52, 12, 6))
     for i in range(STONES):
         a = i * 2 * np.pi / STONES - np.pi / 2
         small(sh, x, y, SET * np.cos(a), SET * np.sin(a), 10.2, AMETHYST, s, 0.2)
@@ -427,7 +418,7 @@ def bezel():
 def small(sh, x, y, cx, cy, r, stops, s, v0):
     """a small round stone in a collar"""
     q = np.hypot(x - cx, y - cy)
-    sh.shade(on((r + 3.4 - q) * s) * 0.8, (26, 8, 18))
+    sh.shade(on((r + 5.2 - q) * s) * 0.88, (44, 8, 8))
     sh.lay(ramp(on(mirror(dome(1.9 - np.abs(q - r - 0.6), 1.9) * s)), GOLD), on((r + 2.5 - q) * s + 0.5))
     u = np.clip(q / r, 0, 1)
     turn = np.arctan2(y - cy, x - cx)
@@ -487,10 +478,10 @@ def spin_arrow(x, y, r, half, head):
     return m
 
 
-def even(m, s, most, soft=1.2):
+def even(m, s, most, soft=1.2, out=24):
     """a true distance inside a shape put together of several, its corners a little round"""
     k = blur((m > 0) * 1.0, soft * s) > 0.5
-    return blur(edt(k, int(most * s) + 2) - blur(edt(~k, 24), 0), 0.5) / s
+    return blur(edt(k, int(most * s) + 2) - blur(edt(~k, out), 0), 0.5) / s
 
 
 def arrow():
@@ -500,16 +491,6 @@ def arrow():
     sh = Sheet(w * s, w * s)
     polished(sh, d, s, edge=7.5, deep=7, down=9, soft=6)
     save(sh, "rl_arrow", w, w)
-    # the same small, before the number of spins a press starts
-    w = 92
-    x, y = grid(w, w, 8)
-    d = even(spin_arrow(x - w / 2, y - w / 2, 26, 7.2, 18.5), 8, 9, 0.6)
-    sh = Sheet(w * 8, w * 8)
-    polished(sh, d, 8, stops=GOLD_LIT, edge=3.4, ink=INK, rim=2.6, shade=INK, down=2.4, soft=2)
-    save(sh, "rl_i_spin", w, w)
-
-
-GOLD_LIT = [(0, "#4a200c"), (0.2, "#9a5a14"), (0.42, "#e0a02e"), (0.62, "#ffd566"), (0.82, "#fff0b8"), (1, "#ffffff")]
 
 
 def stop():
@@ -533,23 +514,24 @@ def stop():
 
 def pip():
     """a small stone of the bezel that burns; a lamp of the console that is out"""
-    s, w = 8, 40
+    s, w = 8, 56
     x, y = grid(w, w, s)
     sh = Sheet(w * s, w * s)
     q = np.hypot(x - w / 2, y - w / 2)
-    sh.lay((255, 150, 40), np.exp(-((q / 13) ** 2)) * 0.8)
-    r = 10.2
-    sh.lay(ramp(on(mirror(dome(1.9 - np.abs(q - r - 0.6), 1.9) * s) + 0.15), GOLD), on((r + 2.5 - q) * s + 0.5))
-    sh.lay(ramp(1 - np.clip(q / r, 0, 1), [(0, "#ff7a1c"), (0.25, "#ffb63a"), (0.5, "#ffe48c"), (0.75, "#ffffff"), (1, "#ffffff")]), on((r - 0.6 - q) * s + 0.5))
+    # a red heat round it: the bezel is gold itself
+    sh.lay((255, 60, 16), np.exp(-((q / 17) ** 2)) * 0.95)
+    r = 11.6
+    sh.lay((96, 8, 4), on((r + 2.4 - q) * s + 0.5) * 0.9)
+    sh.lay(ramp(1 - np.clip(q / r, 0, 1), [(0, "#ff5a10"), (0.2, "#ffa024"), (0.42, "#ffe07a"), (0.62, "#ffffff"), (1, "#ffffff")]), on((r - 0.6 - q) * s + 0.5))
     save(sh, "rl_pip", w, w)
-    w = 40
-    sh = Sheet(w * s, w * s)
-    lamp(sh, x, y, w / 2, w / 2, False, s)
-    # only the lamp itself: its cup is the console's
-    sh.a = sh.a * on((17.4 - q) * s)
-    save(sh, "rl_lamp_off", w, w)
-    # the same on the dial of the winding, in the sheet of its works
-    save(sh, "rl_wd_dim", w, w)
+    # the small one is the winding's, on its dial, in the sheet of its works
+    for name, w, cup, glass in (("rl_lamp_off", 60, CUP, GLASS), ("rl_wd_dim", 40, 16.5, 12.6)):
+        x, y = grid(w, w, s)
+        sh = Sheet(w * s, w * s)
+        lamp(sh, x, y, w / 2, w / 2, False, s, cup, glass)
+        # only the lamp itself: its cup is the console's
+        sh.a = sh.a * on((cup + 0.9 - np.hypot(x - w / 2, y - w / 2)) * s)
+        save(sh, name, w, w)
 
 
 def plate():
@@ -591,156 +573,170 @@ def plate():
     save(sh, "rl_plate", w, h)
 
 
-# ---- the buttons ----
-def socket(sh, d, s, rim):
-    """the rim of a key and the dark well in it. `d`: units inside"""
-    sh.lay(INK, cast(on((d + 2) * s), s, 4.5, 4, 0.9))
-    sh.lay((20, 6, 24), on((d + 2.2) * s + 0.5))
-    hole = on((d - rim + 1) * s + 0.5)
-    sh.lay((7, 3, 30), hole)
-    # the light catches the well's lower wall
-    gy, _ = np.gradient(blur(d, 1.2))
-    sh.light((70, 60, 190), hole * np.exp(-np.maximum(0, d - rim) / 3) * np.clip(-gy * s, 0, 1) * 0.6)
-    h = np.where(d < rim / 2, dome(d, rim / 2), dome(rim - d, rim / 2)) * s
-    sh.lay(ramp(on(mirror(h)), GOLD), on(d * s + 0.5) * (1 - hole))
-    sh.shade(on(1 - np.abs(d - rim) * 1.1) * 0.75, (24, 8, 18))
+# ---- what is the main app's own ----
+def app(name):
+    """a picture of the main app, its old violet moved to the brand as the build does it (src/design/brand.ts)"""
+    a = np.asarray(Image.open(ART / f"{name}.png").convert("RGBA")).astype(np.float32)
+    r, g, b = (a[..., i] / 255 for i in range(3))
+    mx, mn = np.maximum(np.maximum(r, g), b), np.minimum(np.minimum(r, g), b)
+    d = mx - mn
+    dd = np.maximum(d, 1e-6)
+    h = np.where(mx == r, (g - b) / dd, np.where(mx == g, 2 + (b - r) / dd, 4 + (r - g) / dd)) / 6 % 1
+    s = d / np.maximum(mx, 1e-6)
+    k = np.minimum(on((h - 0.64) / 0.04), 1 - on((h - 0.85) / 0.04)) * on((s - 0.15) / 0.1) * (d > 0)
+    # from #8600e8 to #4f2bc4
+    h, s, v = (h + (0.7059 - 0.7629) * k) % 1, np.minimum(1, s * (1 + (0.7806 - 1) * k)), np.minimum(1, mx * (1 + (196 / 232 - 1) * k))
+    out = [v - v * s * np.maximum(0, np.minimum(np.minimum((n + h * 6) % 6, 4 - (n + h * 6) % 6), 1)) for n in (5, 3, 1)]
+    return np.dstack([*(np.clip(c * 255, 0, 255) for c in out), a[..., 3]]), k
 
 
-def cut_stone(sh, d, nx, ny, s, stops, x, y, tall, step=15.0, bevel=3.0):
-    """a key cut out of a stone: one broad facet all round, a clean table with a pool of light in it. `d`: units inside, `nx`, `ny`: which way its nearest side looks"""
+def picture(a):
+    return Image.fromarray(np.uint8(np.clip(a, 0, 255)))
+
+
+def capsule(a, w, h, cut=204):
+    """the app's capsule (button2) as wide and high as asked, px: its round ends keep their shape, only its middle is stretched"""
+    im = picture(a).convert("RGBa")
+    k = h / im.height
+    im = im.resize((round(im.width * k), h), Image.LANCZOS)
+    c = round(cut * k)
+    out = Image.new("RGBa", (w, h))
+    out.paste(im.crop((0, 0, c, h)), (0, 0))
+    out.paste(im.crop((c, 0, im.width - c, h)).resize((w - 2 * c, h), Image.LANCZOS), (c, 0))
+    out.paste(im.crop((im.width - c, 0, im.width, h)), (w - c, 0))
+    return out.convert("RGBA")
+
+
+LIT = [(0, "#a83a00"), (0.16, "#e06c00"), (0.34, "#ff9c0c"), (0.55, "#ffc832"), (0.75, "#ffe978"), (0.9, "#fffbd0"), (1, "#ffffff")]
+
+
+def caps():
+    s = 2
+    a, k = app("button2")
+    for name, w, h in (("rl_cap_l", PLATE[1] - PLATE[0], HIGH_T), ("rl_cap_b", ROW[1] - ROW[0], HIGH_B), ("rl_cap_s", KEY[0][1] - KEY[0][0], HIGH_B)):
+        keep(shrunk(capsule(a, w * s, h * s), w, h), name)
+    # The same key burning: its glass is a lamp, white in its middle, amber at its rim; the gold round it is lighter
+    w, h = KEY[0][1] - KEY[0][0], HIGH_B
+    b = np.asarray(capsule(a, w * s, h * s)).astype(np.float32)
+    glass = np.asarray(capsule(np.dstack([np.repeat((k > 0.5)[..., None] * 255.0, 3, 2), a[..., 3]]), w * s, h * s)).astype(np.float32)[..., 0] / 255
+    x, y = grid(h, w, s)
+    # how deep in the glass
+    e = np.maximum(0, -box(x, y, 0, 0, w, h, h / 2) - h * 0.13)
+    l = b[..., :3] @ np.array([0.35, 0.45, 0.2], np.float32) / 255
+    v = 0.2 + 0.62 * smooth(e, 0, h * 0.36) + 0.1 * np.exp(-(((x - w / 2) / (w * 0.3)) ** 2 + ((y - h * 0.56) / (h * 0.24)) ** 2)) + 0.55 * on(l - 0.42)
+    lit = ramp(on(v), LIT)
+    gold = np.clip(b[..., :3] * 1.06 + 10, 0, 255)
+    keep(shrunk(picture(np.dstack([gold * (1 - glass[..., None]) + lit * glass[..., None], b[..., 3]])), w, h), "rl_cap_on")
+
+
+ROUND = 156
+
+
+def rounds():
+    """the round buttons with their gold rims, and the app's cross on them turned to a plus; the minus is the cross's one bar"""
+    for name, of in (("rl_btn_minus", "cx_base"), ("rl_btn_plus", "rd_green")):
+        im = picture(app(of)[0])
+        im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox())
+        keep(shrunk(im, ROUND * 2, ROUND * 2), name)
+    s, w = 8, 92
+    im = Image.open(ART / "tk_cross.png").convert("RGBa").rotate(45, Image.BICUBIC, expand=True)
+    im = im.crop(im.convert("RGBA").getchannel("A").point(lambda v: 255 * (v > 90)).getbbox()).resize((round(80 * s), round(80 * s)), Image.LANCZOS)
+    n, m = im.width, (w * s - im.width) // 2
+    # one bar: its two ends, its middle drawn between them
+    end = round(n * 0.3)
+    bar = Image.new("RGBa", (n, n))
+    column = Image.new("RGBa", (2, n))
+    column.paste(im.crop((end - 1, 0, end, n)), (0, 0))
+    column.paste(im.crop((n - end, 0, n - end + 1, n)), (1, 0))
+    column = column.resize((n - 2 * end, n), Image.BILINEAR, (0.5, 0, 1.5, n))
+    for part, at in ((im.crop((0, 0, end, n)), 0), (column, end), (im.crop((n - end, 0, n, n)), n - end)):
+        bar.paste(part, (at, 0))
+    for name, pic in (("rl_i_plus", im), ("rl_i_minus", bar)):
+        a = np.zeros((w * s, w * s, 4), np.float32)
+        a[m:m + n, m:m + n] = np.asarray(pic.convert("RGBA")).astype(np.float32)
+        sh = Sheet(w * s, w * s)
+        k = a[..., 3] / 255
+        sh.lay(INK, cast(k, s, 3.5, 2.5, 0.75))
+        sh.lay((36, 14, 92), on(blur(k, 1.4 * s) * 4 - 0.4) * 0.8)
+        sh.lay(a[..., :3], k)
+        save(sh, name, w, w)
+
+
+# the app's letters: their face, the amber line round it, its side
+APP_FACE = [(0, "#fffbe0"), (0.34, "#ffe04d"), (0.68, "#ffb81c"), (1, "#ff8b13")]
+APP_EDGE, APP_SIDE = (160, 77, 0), (36, 36, 116)
+
+
+def lettered(sh, d, s, y, edge=6.0, side=8.0, bevel=3.2):
+    """a sign or a digit as the app's letters are: its face over an amber line, a deep blue side under both, its shade. `d`: units inside, `y`: 0 at its head, 1 at its foot"""
     m = on(d * s + 0.5)
-    u, w = y / tall + 0.5, x / tall
-    side = -(0.35 * nx + 0.94 * ny)  # 1: it looks up into the light
-    up_, down = np.maximum(0, side), np.maximum(0, -side)
-    # the table: deep at its top, lit from below as a stone is, the light gathers in its middle
-    table = 0.3 + 0.24 * smooth(u, 0.16, 0.98) + 0.13 * np.exp(-((w / 0.62) ** 2 + ((u - 0.66) / 0.34) ** 2))
-    facet = 0.4 + 0.42 * up_ - 0.22 * down + 0.08 * np.abs(nx) * (nx < 0)
-    v = facet + (table - facet) * on((d - step) * s + 0.5)
-    # its outer edge turns away
-    v = v - 0.3 * np.exp(-np.maximum(0, d) / 1.7)
-    c = ramp(on(v), stops)
-    glass = np.array([215, 228, 255], np.float32)
-    # one hard bevel where the facet meets the table: a line of light over it, a dark one under it
-    c = c + (np.exp(-(((d - step) / (bevel * 0.42)) ** 2)) * (0.16 + 0.5 * up_ + 0.3 * down))[..., None] * glass
-    c = c * (1 - np.exp(-(((d - step - bevel) / (bevel * 0.7)) ** 2)) * (0.1 + 0.3 * up_))[..., None]
-    # the room lies on its upper half: a soft light with a round lower edge
-    sky = smooth(d, step + bevel, step + bevel + 5) * on((0.47 + 0.1 * w * w * (tall < 150) - u) * tall * 0.35 + 0.5) * smooth(u, 0.62, 0.06)
-    c = c + (sky * 0.3)[..., None] * glass
+    fat = on((d + edge) * s + 0.5)
+    block = np.maximum.reduce([np.roll(fat, i, 0) for i in range(0, round(side * s) + 1, 2)])
+    sh.lay(INK, cast(np.roll(fat, round(side * s), 0), s, 2, 3, 0.6))
+    sh.lay(APP_SIDE, block)
+    # the line: lighter where it looks up
+    nx, ny, _ = normals(blur(np.clip(d + edge, 0, edge), 0.6 * s) * s)
+    up_ = -(0.3 * nx + 0.95 * ny)
+    sh.lay(np.clip(np.asarray(APP_EDGE, np.float32) + (up_ * 0.5)[..., None] * np.array([120, 84, 20], np.float32), 0, 255), fat)
+    # the face, a thin bevel round it
+    nx, ny, _ = normals(blur(np.clip(d, 0, bevel), 0.5 * s) * s)
+    up_ = -(0.35 * nx + 0.94 * ny)
+    c = ramp(np.broadcast_to(np.clip(y, 0, 1), d.shape), APP_FACE)
+    c = c + (np.maximum(0, up_) * 0.75)[..., None] * (255 - c) - (np.maximum(0, -up_) * 0.42)[..., None] * c * np.array([0.25, 0.55, 0.9], np.float32)
     sh.lay(np.clip(c, 0, 255), m)
 
 
-def sides(d):
-    gy, gx = np.gradient(blur(d, 1.5))
-    n = np.maximum(np.hypot(gx, gy), 1e-4)
-    return -gx / n, -gy / n
-
-
-# a button: its corners round its middle, as it stands in its well
-FAST = [(-86, -80), (179, -80), (179, 80), (-184, 80)]
-AUTO = [(-135, -80), (135, -80), (135, 80), (-135, 80)]
-
-
-def round_rim(r=69.0, pad=9):
-    s, w = 5, round(2 * (r + pad))
-    x, y = grid(w, w, s)
-    sh = Sheet(w * s, w * s)
-    socket(sh, r - np.hypot(x - w / 2, y - w / 2 + 1), s, 11)
-    save(sh, "rl_rim_round", w, w)
-
-
-def side_rim(name, points, w, h):
-    s = 4
-    x, y = grid(h, w, s)
-    sh = Sheet(h * s, w * s)
-    socket(sh, -round_poly(x - w / 2, y - h / 2 + 2, points, 15), s, 12)
-    save(sh, name, w, h)
-
-
-def round_button(name, stops, r=56.0, pad=6):
-    s, w = 5, round(2 * (r + pad))
-    x, y = grid(w, w, s)
-    x, y = x - w / 2, y - w / 2
-    q, t = np.hypot(x, y), np.arctan2(y, x)
-    sh = Sheet(w * s, w * s)
-    # sixteen facets round the table
-    n = 16
-    a = (np.floor(t * n / (2 * np.pi)) + 0.5) * 2 * np.pi / n
-    cut_stone(sh, r - q, np.cos(a), np.sin(a), s, stops, x, y, 2 * r, step=13, bevel=2.4)
-    edge = np.abs(t * n / (2 * np.pi) - np.round(t * n / (2 * np.pi))) * 2 * np.pi / n * q
-    sh.light((190, 200, 220), np.exp(-((edge / 0.8) ** 2)) * on((r - q - 1) * 2) * on((13 - r + q) * 2) * 0.3)
-    save(sh, name, w, w)
-
-
-def side_button(name, points, w, h):
-    s = 4
-    x, y = grid(h, w, s)
-    x, y = x - w / 2, y - h / 2
-    d = -round_poly(x, y, points, 15) - 13
-    nx, ny = sides(d)
-    sh = Sheet(h * s, w * s)
-    cut_stone(sh, d, nx, ny, s, SAPPHIRE, x, y, 134, step=13)
-    save(sh, name, w, h)
-
-
-def pill_shape(x, y, x0, y0, x1, y1, r):
-    return -box(x, y, x0, y0, x1, y1, r)
-
-
 def signs():
-    s, w = 8, 84
-    x, y = grid(w, w, s)
-    c = w / 2
-    for name, m in (("rl_i_plus", np.maximum(pill_shape(x, y, c - 31, c - 10, c + 31, c + 10, 5), pill_shape(x, y, c - 10, c - 31, c + 10, c + 31, 5))), ("rl_i_minus", pill_shape(x, y, c - 31, c - 10, c + 31, c + 10, 5))):
-        sh = Sheet(w * s, w * s)
-        polished(sh, even(m, s, 11, 0.8), s, edge=5, ink=INK, rim=3, shade=INK, down=3.5, soft=2.5)
-        save(sh, name, w, w)
-    s, w, h = 6, 104, 136
-    x, y = grid(h, w, s)
-    x, y = x - w / 2, y - h / 2
-    bolt = -round_poly(x, y, [(13, -56), (-37, 9), (-8, 9), (-18, 56), (37, -13), (6, -13), (22, -56)], 0.5)
-    sh = Sheet(h * s, w * s)
-    polished(sh, even(bolt, s, 16, 1.4), s, stops=GOLD_LIT, edge=8, ink=INK, rim=3.4, shade=INK, down=4, soft=3)
+    # the wheel's own bolt of «Турбо»
+    s, w, h = 6, 124, 164
+    t = Image.open(ART / "tb_bolt.png").convert("RGBA")
+    t = t.crop(t.getchannel("A").point(lambda v: 255 * (v > 90)).getbbox())
+    k = min((w - 18) / t.width, (h - 20) / t.height) * s
+    t = t.convert("RGBa").resize((round(t.width * k), round(t.height * k)), Image.LANCZOS).convert("RGBA")
+    a = np.zeros((h * s, w * s, 4), np.float32)
+    x0, y0 = (w * s - t.width) // 2, (h * s - t.height) // 2 - 2 * s
+    a[y0:y0 + t.height, x0:x0 + t.width] = np.asarray(t).astype(np.float32)
+    sh, k = Sheet(h * s, w * s), a[..., 3] / 255
+    sh.lay(INK, cast(k, s, 6, 3.5, 0.8))
+    sh.lay((52, 10, 60), on(blur(k, 1.6 * s) * 4 - 0.4) * 0.85)
+    sh.lay(a[..., :3], k)
     save(sh, "rl_i_fast", w, h)
-    w = 132
+    w = 176
     x, y = grid(w, w, s)
-    x, y = (x - w / 2) / 0.88, (y - w / 2) / 0.88  # clear of the rim and of the lamp in it
+    x, y = (x - w / 2) / 1.18, (y - w / 2) / 1.18
     q, t = np.hypot(x, y), np.degrees(np.arctan2(y, x))
     m = np.full(x.shape, -99.0, np.float32)
     for k in (0, 180):
         a = (t - k + 720) % 360  # clockwise from 188 to 312, a head at its end
-        m = np.maximum(m, np.where((a > 186) & (a < 316), 7.5 - np.abs(q - 45), -99))
-        u, v = np.radians(k + 306), np.radians(k + 350)
-        m = np.maximum(m, -poly(x, y, [(63 * np.cos(u), 63 * np.sin(u)), (46 * np.cos(v), 46 * np.sin(v)), (27 * np.cos(u), 27 * np.sin(u))]))
+        m = np.maximum(m, np.where((a > 189) & (a < 316), 9.5 - np.abs(q - 45), -99))
+        u, v = np.radians(k + 304), np.radians(k + 352)
+        m = np.maximum(m, -poly(x, y, [(67 * np.cos(u), 67 * np.sin(u)), (46 * np.cos(v), 46 * np.sin(v)), (23 * np.cos(u), 23 * np.sin(u))]))
     sh = Sheet(w * s, w * s)
-    polished(sh, even(m, s, 12, 1.0), s, stops=GOLD_LIT, edge=5, ink=INK, rim=3.2, shade=INK, down=3.5, soft=2.5)
+    # it turns: its light is the same from every side
+    lettered(sh, even(m, s, 14, 1.2, 60), s, 0.02 + 0.8 * np.abs(q - 45) / 18, edge=4.5, side=0, bevel=4.5)
     save(sh, "rl_i_auto", w, w)
-    w = 60
+    w = 72
     x, y = grid(w, w, s)
     sh = Sheet(w * s, w * s)
-    polished(sh, even(-poly(x, y, [(19, 13), (47, 30), (19, 47)]), s, 12, 2), s, stops=GOLD_LIT, edge=5, ink=INK, rim=3.2, shade=INK, down=3, soft=2.5)
+    lettered(sh, even(-poly(x, y, [(21, 13), (56, 35), (21, 57)]), s, 14, 2, 60), s, (y - 13) / 44, edge=4, side=3)
     save(sh, "rl_i_play", w, w)
 
 
 def buttons():
-    round_rim()
-    side_rim("rl_rim_fast", FAST, 382, 188)
-    side_rim("rl_rim_auto", AUTO, 294, 188)
-    round_button("rl_btn_plus", EMERALD)
-    round_button("rl_btn_minus", AMETHYST)
-    side_button("rl_btn_fast", FAST, 382, 160)
-    side_button("rl_btn_auto", AUTO, 294, 160)
+    caps()
+    rounds()
     signs()
 
 
 # ---- the numbers ----
-CELL, TALL, CAP, NARROW = 84, 130, 86, 0.72
+CELL, TALL, CAP, NARROW = 112, 130, 86, 0.86
 
 
 def digits():
-    """the console's digits and «×»: the game's own face, drawn narrower, cut like the edge of a coin: a dark line, a gold side, a light face"""
+    """the console's digits and «×»: the app's own numbers, a little narrower"""
     s = 5
     font = ImageFont.truetype(str(FONTS / "unbounded-latin-wght-normal.woff2"), 400)
-    font.set_variation_by_axes([780])
+    font.set_variation_by_axes([900])
     top = font.getbbox("H")
     k = CAP * s / (top[3] - top[1])
     text, wide = "0123456789×", []
@@ -760,41 +756,37 @@ def digits():
         y = round(TALL * s / 2 - CAP * s / 2 - (100 + top[1]) * k)
         a, b = max(0, y), min(TALL * s, y + g.shape[0])
         m[a:b, at:at + g.shape[1]] = np.maximum(m[a:b, at:at + g.shape[1]], g[a - y:b - y])
-    d = even(m - 0.5, s, 14, 0.35)
+    # how far from its line on both sides
+    d = blur(edt(m > 0.5, 16 * s) - edt(m <= 0.5, 16 * s), 0.35 * s) / s
     yy = (np.arange(TALL * s, dtype=np.float32)[:, None] / s - (TALL - CAP) / 2) / CAP
-    sh.lay(INK, cast(on((d + 3.4) * s), s, 4, 3, 0.85))
-    sh.lay((10, 3, 32), on((d + 3.6) * s + 0.5))
-    # its side: deep gold, lit on its upper left
-    h = np.clip(d + 1.0, 0, 5.2) / 5.2
-    nx, ny, _ = normals(blur(h * 5 * s, 0.5 * s))
-    v = 0.4 - 0.62 * ny - 0.26 * nx
-    sh.lay(ramp(on(v), [(0, "#5a2408"), (0.25, "#9c5210"), (0.45, "#d8901e"), (0.65, "#ffc94e"), (0.85, "#fff0b4"), (1, "#ffffff")]), on((d + 1.0) * s + 0.5))
-    # its face: light above, a clean dark step in its middle, warm below
-    c = ramp(np.broadcast_to(yy, d.shape), [(0, "#fffbe0"), (0.2, "#ffeeb0"), (0.47, "#ffd766"), (0.53, "#f2ae2c"), (0.75, "#ffc23e"), (1, "#ffe48a")])
-    sh.lay(c, on((d - 4.0) * s + 0.5))
-    save(sh, "rl_dl", CELL * len(text), TALL)
+    lettered(sh, d, s, yy, edge=6, side=8)
+    keep(sh.image(CELL * len(text), TALL), "rl_dl")
     print("digits' widths:", wide)
 
 
-def ticket():
-    """the ticket of the main screen, clear all round"""
-    a = Image.open(ART / "ic_ticket.png").convert("RGBA")
+def app_icon(name, of, w, h):
+    """the app's own picture in its box, a soft shade under it"""
+    s = 4
+    a = Image.open(ART / f"{of}.png").convert("RGBA")
     a = a.crop(a.getchannel("A").point(lambda v: 255 * (v > 60)).getbbox())
-    w, h = 132, 116
-    k = min((w - 12) / a.width, (h - 12) / a.height)
-    t = a.convert("RGBa").resize((round(a.width * k * 4), round(a.height * k * 4)), Image.LANCZOS).convert("RGBA")
-    x, y = (w * 4 - t.width) // 2, (h * 4 - t.height) // 2 - 6
-    m = np.zeros((h * 4, w * 4), np.float32)
+    k = min((w - 8) / a.width, (h - 10) / a.height)
+    t = a.convert("RGBa").resize((round(a.width * k * s), round(a.height * k * s)), Image.LANCZOS).convert("RGBA")
+    x, y = (w * s - t.width) // 2, (h * s - t.height) // 2 - s
+    m = np.zeros((h * s, w * s), np.float32)
     m[y:y + t.height, x:x + t.width] = np.asarray(t)[..., 3] / 255
-    sh = Sheet(h * 4, w * 4)
-    sh.lay(INK, cast(on(blur(m, 5) * 4), 4, 2.5, 2.5, 0.8))
-    sh.lay((10, 3, 32), on(blur(m, 5) * 5 - 0.6))
+    sh = Sheet(h * s, w * s)
+    sh.lay(INK, cast(m, s, 3, 2.5, 0.7))
     im = sh.image()
     im.alpha_composite(t, (x, y))
-    keep(shrunk(im, w, h), "rl_ticket")
+    keep(shrunk(im, w * 2, h * 2), name)
 
 
-PARTS = {"base": base, "ring": ring, "bezel": bezel, "arrow": arrow, "stop": stop, "pip": pip, "plate": plate, "buttons": buttons, "digits": digits, "ticket": ticket}
+def icons():
+    app_icon("rl_ticket", "ic_ticket", 172, 150)
+    app_icon("rl_star", "sk_star", 116, 116)
+
+
+PARTS = {"base": base, "ring": ring, "bezel": bezel, "arrow": arrow, "stop": stop, "pip": pip, "plate": plate, "buttons": buttons, "digits": digits, "icons": icons}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:

@@ -1,11 +1,11 @@
 // The gold lettering of «Барабаны» (art/rl_abc.png, games/reels/lettering.ts): where each letter stands in its picture, how wide its box is and how
-// wide the letter itself; units of the stage. The letters are the display face of the game (Unbounded) in their own width, gilded in dark enamel, as the numbers are
-// (rl_bw_d*, rl_tag_d*, rl_dw, rl_dl). Written with the picture: a new letter comes into both. Russian only, as i18n/reels.
+// wide the letter itself; units of the stage. The letters are the ones of the whole app (Unbounded 900, lemon to orange, an amber edge, a navy side), cut and polished
+// (tools/make-words.py rl_abc). Written with the picture: a new letter comes into both. Russian only, as i18n/reels.
 export const abcLook = {
   /** the box's height, where the capitals' middle is under its top; between two letters; the space between words */
   h: 158, mid: 81, gap: 16, space: 40, /** the star after a sum; how many digits a sum may have */ star: { k: 0.9, gap: 34, digits: 6 },
-  /** a line on a light ground: the same letters under it, pushed so far aside and down, widen the dark edge */
-  edge: [[-6, -4], [6, -4], [-7, 5], [7, 5], [0, 9]] as readonly (readonly [number, number])[],
+  /** a line on a light ground: the same letters under it, pushed so far aside and down, widen the dark edge (no farther than its navy line is wide: else the amber one would look out) */
+  edge: [[-4, -3], [4, -3], [-4.5, 3.5], [4.5, 3.5], [0, 6]] as readonly (readonly [number, number])[],
   glyphs: {
   "А": [0, 0, 141, 114.8],
   "Б": [141, 0, 118, 91.8],

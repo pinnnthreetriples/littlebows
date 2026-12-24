@@ -69,6 +69,46 @@
   var grown = new ResizeObserver(lay);
   grown.observe(root);
 
+  // Nothing of the game comes (its script is blocked or lost on the way: the light stood still for good, with no word of it): after
+  // D.stuckS seconds without a sign of it the screen says so and offers to start over; if it comes after all, the words go. Counted in
+  // ticks, not by the clock: a phone busy with the script has none
+  var ticks = 0, words = root.querySelector(".stuck");
+  function stopped(on) {
+    root.classList.toggle("stopped", on);
+    root.classList.toggle("lost", on);
+  }
+  function stuck() {
+    var c = q.get("lang") || "";
+    try { c = c || JSON.parse(new URLSearchParams(hash.get("tgWebAppData")).get("user")).language_code; } catch (e) { /* not in Telegram */ }
+    c = (c || navigator.language || "ru").toLowerCase().slice(0, 2);
+    var say = D.say[c] || D.say[c === "be" || c === "kk" ? "ru" : "en"];
+    [].forEach.call(words.children, function (el, i) { el.textContent = say[i]; });
+    if (c === "ar") words.dir = "rtl";
+    stopped(true);
+  }
+  // Without a connection a reload leaves the player with the browser's error page: it waits for the page's address to answer
+  var again = 0, up = false; // up: the game came after all
+  function over() {
+    clearTimeout(again);
+    if (up) return;
+    fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then(function (r) {
+      if (r.status >= 500) throw r; // not-look: the server is not up yet
+      if (!up) location.reload();
+    }).catch(function () {
+      clearTimeout(again);
+      again = setTimeout(over, D.againMs);
+    });
+  }
+  addEventListener("online", function () { if (again) over(); });
+  words.querySelector("button").onclick = over;
+  var guard = setInterval(function () { if (++ticks === D.stuckS) stuck(); }, D.tickMs);
+  function alive() { if (ticks >= D.stuckS) stopped(false); ticks = 0; }
+  function calm() { up = true; clearTimeout(again); clearInterval(guard); alive(); }
+  addEventListener("error", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "SCRIPT" && t.type === "module" && ticks < D.stuckS) { ticks = D.stuckS; stuck(); }
+  }, true);
+
   // the light: p of its way, never back (--d on the screen = 1 - p, what the tests and a look in the browser read)
   var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
   // The bulbs and the room's light run on the browser's own clock (Web Animations of opacity and transform: the compositor keeps
@@ -171,6 +211,7 @@
     step: function (name, part) {
       var i = order.indexOf(name);
       if (i < 0 || ended) return;
+      alive();
       if (part !== undefined) { share = Math.max(share, part); return creep(); }
       from = D.steps[name]; to = D.steps[order[i + 1]] || 1; since = Date.now(); share = 0;
       light(from);
@@ -179,6 +220,7 @@
     // `gone` is called once the screen is off the page (the home's parts come in then, on a stage that is seen)
     done: function (at, gone) {
       clearInterval(timer);
+      calm();
       if (!root.parentNode) return gone && gone();
       leaving = true;
       // the game is ready under it: taps go through to the home while the screen fades
@@ -204,6 +246,7 @@
     // it, so then the screen stands on its own
     lost: function () {
       if (leaving || !root.parentNode) return null;
+      calm(); // the game's own screen says what is wrong from here on
       root.classList.add("lost");
       return root;
     },

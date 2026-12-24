@@ -182,6 +182,8 @@ export interface ServerState {
   withdraw?: ServerWithdraw;
   /** the gifts for the stars spent (older servers leave them out: the home shows no such cards) */
   gifts?: ServerGifts;
+  /** the player's last invoices that are paid and given, newest first (services/games/view.py) */
+  settled?: number[];
   /** the server takes the game's error reports (SENTRY_GAME_DSN set; services/errors.ts) */
   reports?: boolean;
   /** the server takes the game's analytics events (POSTHOG_KEY set; services/events.ts) */
@@ -196,7 +198,7 @@ export interface ServerGifts { spent: number; items: ServerGift[] }
 export type WithdrawState = "none" | "run" | "ready";
 /** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be
  *  taken out now (`available`, the whole balance when ready), `ask`: the last day's window is still to be shown. */
-export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean; need_deposit?: boolean; wager_left?: number }
+export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean; need_deposit?: boolean; wager_left?: number; pending?: number }
 /** One line of the winners feed: `who` is masked by the server ("А***", or empty), `n` is the amount of `kind`. */
 export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" | "stars" | "keys"; n: number }
 /** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's
@@ -214,7 +216,7 @@ export interface ServerOffer {
   videos_url?: string;
 }
 export interface Play {
-  play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
+  play_id: number; prize_id: number; game_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   /** the discount came as the 24-hour coupon (the sector's own kind, or the chests could not be offered) */
   coupon?: boolean;
   /** the chests of a «Скидка» sector while they are offered (services/games/sale.py) */
@@ -252,7 +254,11 @@ export interface Sale {
   taken?: number[]; count?: number; peeks?: string[]; stars_balance?: number;
 }
 export type SaleAction = "one" | "all" | "rest" | "skip";
-export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
+/** `withdraw`, `opened_now`: as /api/room/enter answers them (the spin starts the window when the entry's own request was lost) */
+export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number; withdraw?: ServerWithdraw; opened_now?: boolean }
 /** `amount`: tries, stars, keys or percent; `left`: the seconds a coupon has */
+/** The link of an invoice and its number. No `url`: what was bought is here (the demo; a promo code that takes the whole price off). */
+export interface Bill { url?: string; id?: number }
 export interface ServerStreakGift { kind: "try" | "key" | "coupon" | "stars"; amount: number; left?: number }
-export interface HistoryItem { id: string | number; kind: string; amount: number; at: string }
+/** `gift`: not won, a gift of the days in a row (older servers leave it out) */
+export interface HistoryItem { id: string | number; kind: string; amount: number; at: string; gift?: boolean }

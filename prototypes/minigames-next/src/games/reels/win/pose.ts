@@ -10,7 +10,7 @@ const A = actLook;
 /** a piece beside the main one: how far it is moved, turned, drawn out about its own point, how much of it is seen */
 export interface Bit { x: number; y: number; turn: number; kx: number; ky: number; a: number }
 /** the places of the pieces: under the main one, over it */
-export const LOW = 4, TOP = 3;
+export const LOW = 4, TOP = 6; // not-look: how many sprites a rig has
 const end = (k: Track): number => k[k.length - 1][1];
 /** how the last pose of a thing goes over into the first one of its next act */
 const AGAIN = 0.14; // not-look: s, too short to be seen as a move
@@ -40,6 +40,7 @@ export class Pose {
   private b = 0;
   private c = 0;
   private d = 0;
+  private e = 0;
   /** how much of its last pose is still in it as it begins once more */
   private late = 0;
   /** it has done its act before: the hat stands on its crown already */
@@ -50,7 +51,7 @@ export class Pose {
     this.id = id;
     this.live = live;
     this.moved = live > 0;
-    this.mx = this.my = this.turn = this.a = this.b = this.c = this.d = this.glow = this.late = 0;
+    this.mx = this.my = this.turn = this.a = this.b = this.c = this.d = this.e = this.glow = this.late = 0;
     this.kx = this.ky = this.wide = this.cast = 1;
     this.upside = false;
     for (let i = 0; i < this.bits.length; i++) {
@@ -103,7 +104,7 @@ export class Pose {
       case "horse": return this.gallop(w, soft);
       case "watch": return this.tick(t, w, soft);
       case "heart": return this.throb(q, t);
-      case "jester": return this.bob(w, soft);
+      case "jester": return this.bob(q, t, w, soft);
     }
   }
   /** a point of the main piece (units from the middle of the symbol) as the act bends it: into `x`, `y` */
@@ -115,11 +116,7 @@ export class Pose {
       case "seven":
         this.x += this.a * (A.seven.foot - y);
         return;
-      case "cards":
-        this.y += this.a;
-        const over = A.cards.mid[0] + (A.cards.mid[1] - y) * A.cards.lean; // not-look: its own axis at this height
-        this.x = over + (x - over) * (1 - this.d) + this.b * Math.sin((y - this.c) / A.cards.foot) * clamp01((A.cards.foot - y) / A.cards.foot);
-        return;
+      case "cards": return this.card(x, y);
       case "orb": {
         const [mx, my] = A.orb.mid;
         this.x = mx + (x - mx) * (1 + this.a);
@@ -135,7 +132,7 @@ export class Pose {
         return;
       }
       case "heart": return this.beat(x, y);
-      case "jester": return this.cap(x, y);
+      case "jester": return this.mask(x, y);
       default:
     }
   }
@@ -215,35 +212,54 @@ export class Pose {
     this.lean();
   }
 
-  // ---- the cards: shut, then open one after another; won, they turn over in a wave and the middle one jumps ----
+  // ---- the cards: a hand snaps them shut and lets them go; won, they are thrown open like a conjurer's fan, the front one leaps, turns over and flashes its star ----
   private cards(t: number, won: boolean): void {
     const C = A.cards, L = won ? C.win : this.bold ? C.more : C.rest;
-    this.spread(this.of(L.open, t), this.of(L.open, Math.max(0, t - C.lag)));
-    this.a = C.hop * track(L.hop, t) * this.live;
-    this.turn = -C.tilt * track(L.open, t) * this.live;
-    this.b = C.ripple * swing(t - L.hit, TAU * 3, 4) * this.live; // not-look: as a card shivers
-    this.over(track(L.flip, t), track(L.flip, t - C.wave), track(L.flip, t - 2 * C.wave));
-    this.cast = (clamp01(1 - track(L.open, t)) * (Math.abs(this.bits[0].kx) + Math.abs(1 - this.d) + Math.abs(this.bits[1].kx))) / 3; // not-look: three cards
+    this.press(track(L.press, t), C.press, C.wide);
+    this.grip(this.of(L.grip, t), this.of(L.open, t), this.of(L.open, Math.max(0, t - C.lag)), this.of(L.open, Math.max(0, t - 2 * C.lag)));
+    this.b = C.ripple * swing(t - L.hit, TAU * 3, 5) * this.live; // not-look: as a card shivers
+    this.front(track(L.hop, t), track(L.flip, t), track(L.star, t));
   }
-  /** how far the left and the right card are shut (1) or thrown open (below 0) */
-  private spread(l: number, r: number): void {
-    const { shut, wide } = A.cards;
-    this.bits[0].turn = (l > 0 ? shut[0] : wide[0]) * l * this.live;
-    this.bits[1].turn = (r > 0 ? shut[1] * r : -wide[1] * r) * this.live;
+  /** `held`: how much the hand holds them; how far the fan is open at the front one, at the two beside it, at the last two: two of the four behind come out from behind the front one */
+  private grip(held: number, open: number, next: number, last: number): void {
+    const C = A.cards, { bits, live } = this;
+    for (let i = 0; i < LOW; i++) {
+      // from the back: the last on the right, on the left, the ones beside the front one
+      const side = i % 2 ? -1 : 1, out = i < 2 ? 2 * last : next, was = i % 2 ? C.behind[i >> 1] : 0;
+      bits[i].turn = (side * out * C.step - C.painted - was) * held * live;
+    }
+    this.e = -C.painted * held * live;
+    this.turn = C.tilt * (open - 1) * held * live;
+    this.cast = 1 - 0.55 * clamp01(open * held) * live; // not-look: spread out they are thinner
   }
-  /** how far each has turned over, 1: round */
-  private over(l: number, mid: number, r: number): void {
-    this.bits[0].kx = Math.cos(TAU * l * this.live);
-    this.d = 1 - Math.cos(TAU * mid * this.live);
-    this.bits[1].kx = Math.cos(TAU * r * this.live);
+  /** the front one: how high it is, how far it has turned over, how its star flashes */
+  private front(hop: number, flip: number, star: number): void {
+    const C = A.cards, c = Math.cos(TAU * flip * this.live), glint = this.bits[LOW];
+    this.a = C.hop * hop * this.live;
+    this.upside = c < 0;
+    this.d = 1 - (c < 0 ? -1 : 1) * Math.max(C.thin, Math.abs(c));
+    this.glow = star * this.live;
+    this.put(C.mid[0], C.mid[1]);
+    glint.a = this.upside ? 0 : Math.min(1, 2 * star) * this.live; // not-look: it is there at once
+    glint.x = this.x - C.mid[0];
+    glint.y = this.y - C.mid[1];
+    glint.kx = glint.ky = C.star.k * star;
+    glint.turn = C.star.turn * star;
+  }
+  /** it is painted leaning: it turns over about its own long axis, then about the hand, and goes up along itself */
+  private card(x: number, y: number): void {
+    const C = A.cards, [mx, my] = C.mid, [hx, hy] = C.held, c = Math.cos(C.painted), s = Math.sin(C.painted), dx = x - mx, dy = y - my;
+    const down = dy * c - dx * s, across = (dx * c + dy * s) * (1 - this.d) + this.b * Math.sin(down / C.foot) * clamp01((C.foot - down) / C.foot);
+    const px = mx + across * c - down * s + this.a * s - hx, py = my + across * s + down * c - this.a * c - hy, p = Math.cos(this.e), q = Math.sin(this.e);
+    this.x = hx + px * p - py * q;
+    this.y = hy + px * q + py * p;
   }
   private wave(q: number, soft: number): void {
-    const C = A.cards, L = C.loop, w = q * TAU, open = end(C.win.open), k = L.wave * soft;
-    this.spread(open + k * Math.sin(w), open - k * Math.sin(w));
-    this.over(0, track(L.flip, q), 0);
-    this.a = C.hop * track(L.hop, q) * this.live;
+    const C = A.cards, L = C.loop, w = q * TAU, k = L.wave * soft;
+    this.grip(1, 1 + k * Math.sin(w), 1 + k * Math.sin(w - 0.5), 1 + k * Math.sin(w - 1)); // not-look: a part of the turn later each
     this.turn = C.tilt * Math.sin(w - 1) * soft * this.live;
     this.b = C.ripple * 0.5 * Math.sin(w - 2) * soft * this.live;
+    this.front(track(L.hop, q), track(L.flip, q), track(L.star, q));
   }
 
   // ---- the ball: its mist turns and glows, it leaves its claws ----
@@ -311,6 +327,14 @@ export class Pose {
     const gone = this.bold && !won ? track(W.more.gone, t) * TAU : 0;
     this.hands(gone + race * (W.stop.short + W.turns[1] * TAU) + back * W.stop.short, 3 * gone + long + race * (W.stop.long + W.turns[0] * TAU) + back * W.stop.long); // not-look: whole turns, so that both end where they stood
     this.glow = this.of(L.glow, t);
+    this.opens(track(L.lid, t), track(L.shine, t));
+  }
+  /** the lid of light over its dial: how far it has swung open on its hinge, how bright it is */
+  private opens(open: number, shine: number): void {
+    const lid = this.bits[LOW + 2]; // not-look: its place
+    lid.a = shine * this.live;
+    lid.kx = Math.cos(A.watch.lid * open);
+    lid.ky = 1 + 0.12 * Math.sin(A.watch.lid * open); // not-look: it comes nearer as it swings
   }
   /** a hand goes on at once, a little past its place, and trembles there */
   private jump(t: number): number {
@@ -334,6 +358,7 @@ export class Pose {
     this.hang(L.swing * Math.sin(w) * soft * this.live, L.swing * Math.sin(w - (W.chain.lag / L.s) * TAU) * soft * this.live);
     this.hands(W.stop.short, W.stop.long + (TAU / 12) * (n + this.jump(t - n * one))); // not-look: a minute's hand from hour to hour
     this.glow = end(W.win.glow);
+    this.opens(0, 0);
   }
 
   // ---- the heart: lub-dub; its gear and its key turn; won, it hops with its beats and leaps with its clap ----
@@ -344,18 +369,21 @@ export class Pose {
       this.my -= H.hop * track(H.win.up, t) * this.live;
       this.turn = track(H.win.turn, t) * this.live;
     }
-    this.pulse(track(L.beat, t), track(L.gear, t), track(L.key, t), this.of(L.glow, t));
+    this.pulse(track(L.beat, t), track(L.gear, t), track(L.key, t), this.of(L.glow, t), track(L.flash, t));
   }
-  private pulse(k: number, gear: number, key: number, glow: number): void {
-    const H = A.heart, wheel = this.bits[LOW], b = this.bits[0];
+  /** `flash`: the light out of its keyhole */
+  private pulse(k: number, gear: number, key: number, glow: number, flash: number): void {
+    const H = A.heart, wheel = this.bits[LOW], plate = this.bits[LOW + 1], light = this.bits[LOW + 2], b = this.bits[0]; // not-look: their places
     this.a = k * this.live;
     this.glow = glow * this.live;
     wheel.turn = gear * this.live;
-    wheel.kx = wheel.ky = 1 + this.a * 1.3; // not-look: what is in the middle comes nearest
+    wheel.kx = wheel.ky = plate.kx = plate.ky = 1 + this.a * 1.3; // not-look: what is in the middle comes nearest
+    light.a = Math.min(1, 1.6 * flash) * this.live; // not-look: the keyhole is white before the rays are long
+    light.kx = light.ky = wheel.kx * lerp(H.ray[0], H.ray[1], flash);
     b.kx = Math.cos(key * H.key * this.live);
     // it is pushed out along itself
-    b.x = this.a * H.r * H.push[0];
-    b.y = this.a * H.r * H.push[1];
+    b.x = this.a * H.r * H.along[0];
+    b.y = this.a * H.r * H.along[1];
   }
   private beat(x: number, y: number): void {
     const [mx, my] = A.heart.mid, dx = x - mx, dy = y - my, r = Math.hypot(dx, dy) / A.heart.r, k = 1 + this.a * (1.3 - 0.45 * r); // not-look: it swells from the middle
@@ -366,54 +394,85 @@ export class Pose {
     const L = A.heart.loop, W = A.heart.win, b = track(L.beat, q * L.s);
     this.my -= A.heart.hop * track(L.up, q * L.s) * this.live;
     this.turn = L.rock * Math.sin(((t / L.s) % 2) * Math.PI) * this.live; // not-look: this way in one loop, that way in the next
-    this.pulse(b, end(W.gear) + (L.gear * t) / L.s, end(W.key) + smooth(0, 1, (t / L.s) % 1) + Math.floor(t / L.s), 0.3 + 4 * Math.max(0, b)); // not-look: its light beats with it
+    this.pulse(b, end(W.gear) + (L.gear * t) / L.s, end(W.key) + smooth(0, 1, (t / L.s) % 1) + Math.floor(t / L.s), 0.3 + 4 * Math.max(0, b), track(L.flash, q * L.s)); // not-look: its light beats with it
   }
 
-  // ---- the jester: its head nods in the collar, its horns come after; or it sinks, holds its breath and flies out on a spring; it winks ----
+  // ---- the jester: the mask nods in its ruff, its horns come after, its bells ring one after another, it winks; won, it ducks, trembles and leaps up out of the ruff ----
   private jester(t: number, won: boolean): void {
-    const J = A.jester, L = won ? J.win : this.bold ? J.more : J.rest, shake = track(L.shake, t), was = Math.max(0, t - 0.07); // not-look: the horns come so much later
-    this.spring(this.of(L.spring, t), track(L.lean, t), track(L.lean, was), this.of(L.spring, was));
+    const J = A.jester, H = J.horns, B = J.bell, L = won ? J.win : this.bold ? J.more : J.rest, was = Math.max(0, t - H.lag), shake = track(L.shake, t);
+    this.press(track(L.press, t), J.foot, J.wide);
+    this.my -= J.hop * track(L.up, t) * this.live;
     this.mx = J.tremble.a * shake * Math.sin(t * J.tremble.hz) * this.live;
-    this.wink(track(L.wink, t) > 0.5); // not-look: shut or not
+    const up = track(L.up, t), nod = this.of(L.nod, t);
+    this.nods(track(L.lean, t), track(L.lean, was), nod, J.hop * (up - track(L.up, was)) + J.nod * (nod - this.of(L.nod, was)));
+    for (let i = 0; i < L.ring.length; i++) this.bell(i, B.a * swing(t - L.ring[i], B.hz, B.damp));
+    this.winks(track(L.left, t), track(L.right, t), track(L.glint, t));
   }
-  /** `k`: how long the spring is now; `lean`: how far it leans; how both were a moment ago */
-  private spring(k: number, lean: number, wasLean: number, was: number): void {
-    const J = A.jester, coil = this.bits[1], on = this.live;
-    this.a = lerp(1, k, on);
-    this.cast = clamp01(this.a);
-    this.b = lean * on;
-    this.c = wasLean * on;
-    this.d = (k - was) * on;
-    coil.ky = Math.max(0.05, this.a); // not-look: a spring pressed flat
-    coil.turn = this.b;
-    // its collar feels it
-    this.press(1 - 0.05 * (this.a - 1), J.box, 1); // not-look: a little
+  /** `lean`: how far the mask is tilted, and was a moment ago; `nod`: how far it is up out of the ruff; `flown`: how far up it has flown in that moment, units */
+  private nods(lean: number, was: number, nod: number, flown: number): void {
+    const J = A.jester, H = J.horns, on = this.live, behind = (was - lean) * H.lean, drop = Math.max(-H.most, Math.min(H.most, -flown * H.fly)), ruff = this.bits[0];
+    this.a = lean * on;
+    this.e = J.nod * nod * on;
+    // it flies up: the horns hang down; it falls: they stand out
+    this.b = (behind + drop) * on;
+    this.c = (behind - drop) * on;
+    this.d = (behind * 1.2 + drop / 2) * on; // not-look: the long one is the softest
+    ruff.turn = lean * J.ruff.lean * on;
+    ruff.kx = 1 - J.ruff.k * nod * 0.6 * on; // not-look: pressed down it goes wide
+    ruff.ky = 1 + J.ruff.k * nod * on;
   }
-  /** the eyelid lies on the bent face */
-  private wink(shut: boolean): void {
-    const [x, y] = A.jester.wink, lid = this.bits[LOW];
-    lid.a = shut ? 1 : 0;
-    if (!shut) return;
-    this.cap(x, y);
-    lid.x = this.x - x;
-    lid.y = this.y - y;
-    lid.turn = this.b;
-    lid.kx = lid.ky = lerp(A.jester.least, 1, clamp01(this.a / 0.7)); // not-look: as the cap
+  /** a bell hangs on the end of its horn, `turn`: as it rings */
+  private bell(i: number, turn: number): void {
+    const [x, y] = A.jester.bells[i], b = this.bits[LOW + i], side = i === 0 ? this.b : i === 1 ? this.c : this.d;
+    this.put(x, y);
+    b.x = this.x - x;
+    b.y = this.y - y;
+    b.turn = this.a + side * 0.7 + turn * this.live; // not-look: its weight holds it back
   }
-  private cap(x: number, y: number): void {
-    const J = A.jester, H = J.horns, [cx, cy] = J.coil, small = lerp(J.least, 1, clamp01(this.a / 0.7)); // not-look: from here on it fits
-    const hx = x - H.at[0], hy = y - H.at[1], far = clamp01((Math.hypot(hx, hy) - H.from) / H.reach), side = Math.max(-1, Math.min(1, hx / H.reach));
-    // the horns hang back: they turn after the hoop, and are left behind as it flies up
-    const turn = lerp(this.b, this.c, far) + (this.c - this.b) * far * H.k, px = H.at[0] + hx * small, py = H.at[1] + hy * small + this.d * H.k * J.long * far * (0.5 + 0.5 * Math.abs(side));
-    const up = J.long * (this.a - 1), dx = px - cx, dy = py - cy - up, c = Math.cos(turn), s = Math.sin(turn);
-    this.x = cx + dx * c - dy * s;
-    this.y = cy + dx * s + dy * c;
+  /** how far its two lids are shut, the glint on its tear */
+  private winks(left: number, right: number, glint: number): void {
+    const J = A.jester, tear = this.bits[LOW + 5]; // not-look: its place
+    for (let i = 0; i < J.lids.length; i++) {
+      const [x, y] = J.lids[i], lid = this.bits[LOW + 3 + i], shut = (i ? right : left) * this.live; // not-look: after the three bells
+      this.put(x, y);
+      lid.x = this.x - x;
+      lid.y = this.y - y;
+      lid.turn = this.a;
+      lid.ky = shut;
+      lid.a = shut > 0.02 ? 1 : 0; // not-look: a hair of it is nothing
+    }
+    this.put(J.tear[0], J.tear[1]);
+    tear.x = this.x - J.tear[0];
+    tear.y = this.y - J.tear[1];
+    tear.a = Math.min(1, 2 * glint) * this.live; // not-look: it is there at once
+    tear.kx = tear.ky = J.glint.k * glint;
+    tear.turn = J.glint.turn * glint;
   }
-  private bob(w: number, soft: number): void {
-    const J = A.jester, L = J.loop, was = w - 0.7, stay = end(J.win.spring); // not-look: the horns come so much later
-    this.spring(stay + L.spring * Math.sin(2 * w) * soft, L.lean * Math.sin(w) * soft, L.lean * Math.sin(was) * soft, stay + L.spring * Math.sin(2 * was) * soft);
-    const q = w / TAU;
-    this.wink(q > L.wink[0] && q < L.wink[1]);
+  /** the mask is stiff, its horns are loose: the two at the sides swing about their roots by `b` and `c`, the long one by `d` */
+  private mask(x: number, y: number): void {
+    const J = A.jester, H = J.horns, far = Math.abs(x), [sx, sy] = H.side, [tx, ty] = H.top, [nx, ny] = J.neck;
+    let px = x, py = y;
+    if (far > H.from) {
+      const k = smooth(H.from, H.to, far) * (x < 0 ? this.b : this.c), c = Math.cos(k), s = Math.sin(k), dx = px - (x < 0 ? -sx : sx), dy = py - sy;
+      px += dx * (c - 1) - dy * s;
+      py += dx * s + dy * (c - 1);
+    }
+    if (y < H.low) {
+      const k = smooth(-H.low, -H.high, -y) * (1 - smooth(H.aside[0], H.aside[1], far)) * this.d, c = Math.cos(k), s = Math.sin(k), dx = px - tx, dy = py - ty;
+      px += dx * (c - 1) - dy * s;
+      py += dx * s + dy * (c - 1);
+    }
+    const c = Math.cos(this.a), s = Math.sin(this.a), dx = px - nx, dy = py - ny;
+    this.x = nx + dx * c - dy * s;
+    this.y = ny + dx * s + dy * c - this.e;
+  }
+  private bob(q: number, t: number, w: number, soft: number): void {
+    const J = A.jester, L = J.loop, B = J.bell, late = (J.horns.lag / L.s) * TAU, stay = end(J.win.nod), odd = Math.floor(t / L.s) % 2 ? 0 : 1; // not-look: every other time
+    const nod = stay + L.nod * Math.abs(Math.sin(w)) * soft, was = stay + L.nod * Math.abs(Math.sin(w - late)) * soft;
+    this.my -= J.hop * L.hop * Math.abs(Math.sin(w)) * soft * this.live;
+    this.nods(L.lean * Math.sin(w) * soft, L.lean * Math.sin(w - late) * soft, nod, J.nod * (nod - was));
+    for (let i = 0; i < L.ring.length; i++) this.bell(i, B.a * swing(((q - L.ring[i] + 1) % 1) * L.s, B.hz, B.damp) * soft);
+    this.winks(0, track(L.wink, q) * odd, track(L.glint, q) * odd);
   }
 }
 /** what it does at rest, its small move or its trick */

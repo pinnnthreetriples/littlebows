@@ -25,13 +25,20 @@ from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_alerts
 from shop_bot.services.fulfil import complete
+from shop_bot.services.i18n import BASE, mark, t, using
+from shop_bot.services.messenger import SendFailed, Unreachable, send_screen
 from shop_bot.services.notify import to_admins
+from shop_bot.services.render import Rendered
 from shop_bot.services.stars_settle import Settled, keep_manual_alert, settle, settleable
 
 logger = logging.getLogger(__name__)
 PAID_REPLY = "paid"
 SOON_REPLY = "saved, settles within a minute"
 MANUAL_REPLY = "saved, needs the admins"
+UNMATCHED = mark(
+    "⭐ Платёж на {amount} ⭐ дошёл, но этот счёт уже оплачен или закрыт. "
+    "Администратор уже знает и разберётся."
+)
 RETRY_DELAYS = (0.0, 0.3, 1.0, 2.0)  # seconds before each inline attempt
 JOB_DELAYS = (0.0,)  # the job tries once per tick
 STUCK_AFTER = timedelta(minutes=10)
@@ -66,7 +73,7 @@ async def _rollback(uow: Uow) -> None:
         await uow.rollback()
 
 
-async def _retrying[T](
+async def retrying[T](
     uow: Uow, step: Callable[[], Awaitable[T]], delays: tuple[float, ...]
 ) -> tuple[bool, T | None]:
     """(True, result) of the first attempt that did not hit a database error."""
@@ -113,7 +120,7 @@ async def stars_paid(
 ) -> str:
     """Saves and credits the payment; notifies through the shop bot. Returns the outcome."""
     received = Received.of(payment, payer_id)
-    ok, saved = await _retrying(uow, partial(save, uow, received), RETRY_DELAYS)
+    ok, saved = await retrying(uow, partial(save, uow, received), RETRY_DELAYS)
     if not ok or saved is None:
         _unsaved[received.charge_id] = received
         logger.error("Stars payment not saved yet, the job keeps trying: %s", received)
@@ -136,7 +143,7 @@ async def credit_saved(
     """True once the payment has paid its invoice (or was refused for good), by this call or an
     earlier one; the goods are given and the buyer told right here."""
     try:
-        ok, settled = await _retrying(uow, partial(settle, uow, payment_id), delays)
+        ok, settled = await retrying(uow, partial(settle, uow, payment_id), delays)
     except Exception:  # a bug must neither lose the reply nor block the other payments
         logger.exception("Stars payment #%s failed to settle", payment_id)
         await _rollback(uow)
@@ -150,6 +157,7 @@ async def _after(uow: Uow, bot: Bot, config: Settings, settled: Settled) -> None
     if settled.alert is not None:
         await admin_alerts.send(uow, bot, config, settled.alert)
     if settled.invoice is None:
+        await _tell_payer(uow, bot, settled.payment)
         return
     invoice_id = settled.invoice.id
     try:
@@ -157,6 +165,22 @@ async def _after(uow: Uow, bot: Bot, config: Settings, settled: Settled) -> None
     except SQLAlchemyError as error:  # paid and saved: the job gives the goods on its next tick
         logger.error("Invoice %s paid, not delivered yet: %s", invoice_id, error, exc_info=True)
         await _rollback(uow)
+
+
+async def _tell_payer(uow: Uow, bot: Bot, payment: StarsPayment) -> None:
+    """The money left the payer, and no goods come for it (a second payment of one invoice): he hears that it
+    is seen. Said once, by the call that settled it; the admins have their own message."""
+    payer_id, amount = payment.payer_id, payment.total_amount
+    if payer_id is None:
+        return
+    user = await uow.users.get(payer_id)
+    lang = user.lang if user is not None and user.lang else BASE
+    await uow.commit()  # no connection is held while Telegram answers
+    try:
+        with using(lang):
+            await send_screen(bot, payer_id, Rendered(text=t(UNMATCHED, amount=amount)))
+    except (Unreachable, SendFailed, OSError) as error:
+        logger.warning("Payer %s was not told of an unmatched payment: %s", payer_id, error)
 
 
 async def _unsaved_alert(uow: Uow, bot: Bot, config: Settings, received: Received) -> None:
@@ -197,7 +221,7 @@ async def settle_stars(uow: Uow, bot: Bot, config: Settings) -> None:
 
 
 async def _save_again(uow: Uow, bot: Bot, config: Settings, received: Received) -> None:
-    ok, saved = await _retrying(uow, partial(save, uow, received), JOB_DELAYS)
+    ok, saved = await retrying(uow, partial(save, uow, received), JOB_DELAYS)
     if ok and saved is not None:
         _unsaved.pop(received.charge_id, None)
         _untold.discard(received.charge_id)

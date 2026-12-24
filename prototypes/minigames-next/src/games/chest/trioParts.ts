@@ -87,11 +87,12 @@ export function pocketRoom(box: Box, lineW: number): number {
   return box.w - 2 * F.glassX * F.h * box.h - (lineW + 2 * uiLook.tag.pad) - PK.end - PK.gap - PK.start;
 }
 
-/** a lamp button with what it costs or gives in a pocket at the end of its glass, the word in the middle of what is left */
-export function pocketButton(text: string, box: Box, violet: boolean, line: Line, fn: () => void): LampButton {
+/** a lamp button with what it costs or gives in a pocket at the end of its glass, the word in the middle of what is left (`short`: its
+ *  shorter wording, for a button too narrow for both) */
+export function pocketButton(text: string, box: Box, violet: boolean, line: Line, fn: () => void, short?: string): LampButton {
   const F = uiLook.lampButton.frame;
   const gw = box.w - 2 * F.glassX * F.h * box.h, pw = line.w + 2 * uiLook.tag.pad;
-  const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: pocketRoom(box, line.w) });
+  const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: pocketRoom(box, line.w), short });
   b.position.set(box.x, box.y);
   const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.end - pw / 2, pocket = new Container({ label: "pocket" });
   // the rim lies on the box's edge, half of it outside: the plate is that much bigger
@@ -108,14 +109,14 @@ export function pocketButton(text: string, box: Box, violet: boolean, line: Line
 /** the green main button and the violet other one (lamp buttons): what each costs or gives stands in a pocket at the end of its
  *  glass, the word in the middle of what is left */
 function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => void): LampButton[] {
-  return [pocketButton(tk("trio.sell"), lay.sell, true, keyLine(), onSell), pocketButton(tk("trio.all"), lay.all, false, priceLine(cost), onAll)];
+  return [pocketButton(tk("trio.sell"), lay.sell, true, keyLine(), onSell), pocketButton(tk("trio.all"), lay.all, false, priceLine(cost), onAll, tk("trio.all.short"))];
 }
 
 /** the blurred preview's offer after one chest (variant «щёлка», games/chest/peek.ts): «ЗАБРАТЬ ВСЕ» for the price of
  *  «ОТКРЫТЬ ВСЕ» (the three for the same stars as now: the free one is in it) above, «К КОЛЕСУ» below */
 export function offer(lay: TrioLayout, cost: number, onTake: () => void, onWheel: () => void): Buttons {
   const bar = new Container({ label: "trioOffer" });
-  const take = pocketButton(tk("trio.takeBoth"), lay.all, false, priceLine(cost), onTake);
+  const take = pocketButton(tk("trio.takeBoth"), lay.all, false, priceLine(cost), onTake, tk("trio.all.short"));
   const wheel = new LampButton(tk(backWords().full), lay.exits.lower.w, { violet: true, onTap: onWheel, h: lay.exits.lower.h });
   wheel.position.set(lay.exits.lower.x, lay.exits.lower.y);
   bar.addChild(wheel, take);

@@ -14,20 +14,20 @@ export interface BigTrim { art: ArtName; flip: 1 | -1; ax: number; ay: number; x
 /** a word of a title: its picture, the light in its shape, where it stands, how many s after the first one it strikes and how hard, how long it flies and how big it sets off (under 1: it grows
  *  out of the point of light, or rises from `rise` units under its place), how it leans as it comes, how many pieces it breaks into; `grow`: how much bigger than its drawing it stands, across and
  *  up; `high`: how far over its middle it all reaches; `wave`: from where a wave runs through its letters after the blow (-1 its left end, 0 its middle, 1 its right end) */
-export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; rise?: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; /** the light in its shape behind it at the blow, added to what is there; the night behind it at rest: of the hue of the rays round it, or its edge is mud */ hot?: number; veil?: number; /** how much of that night there is, where it is not `title.veil.a` */ night?: number; trims: readonly BigTrim[]; /** how much sooner its pieces are gone as it breaks */ haste?: number }
+export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; rise?: number; /** it rushes in from an edge of the screen: from so far aside and over its place, units */ rush?: readonly [number, number]; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; /** the light in its shape behind it at the blow, added to what is there; the night behind it at rest: of the hue of the rays round it, or its edge is mud */ hot?: number; veil?: number; /** how much of that night there is, where it is not `title.veil.a` */ night?: number; trims: readonly BigTrim[]; /** how much sooner its pieces are gone as it breaks */ haste?: number }
 const word = { lean: 0, cut: [5, 2], high: 0, wave: 0, trims: [], hit: 0.13 } as const;
 const titles: readonly (readonly BigWord[])[] = [
   [{ ...word, art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -505, at: 0.07, k: 0.9, hit: 0.3, from: 0.45, rise: 880, hot: 0xff8a2a, grow: [0.97, 0.97] }],
-  // three blows, each throws those before it
+  // three blows, each throws those before it: out of the left edge, out of the right one, down from the arch
   [
-    { ...word, art: "rl_bw_t1a", halo: "rl_bw_h1a", hot: 0xff4aa0, x: -284, y: -594, at: 0, k: 0.5, from: 3, lean: 0.3, grow: [0.91, 0.91], wave: 1, veil: 0x5c0670 },
-    { ...word, art: "rl_bw_t1b", halo: "rl_bw_h1b", hot: 0xff4aa0, x: 284, y: -594, at: 0.24, k: 0.62, from: 3, lean: -0.3, grow: [0.91, 0.91], wave: -1, veil: 0x5c0670 },
-    { ...word, art: "rl_bw_t1c", halo: "rl_bw_h1c", hot: 0xff4aa0, x: 0, y: -240, at: 0.6, k: 1, hit: 0.12, from: 3.4, lean: 0.1, grow: [1.04, 1.04], veil: 0x5c0670 },
+    { ...word, art: "rl_bw_t1a", halo: "rl_bw_h1a", hot: 0xff4aa0, x: -284, y: -594, at: 0, k: 0.5, hit: 0.15, from: 1.06, rush: [-900, 0], lean: 0.12, grow: [0.91, 0.91], wave: 1, veil: 0x5c0670 },
+    { ...word, art: "rl_bw_t1b", halo: "rl_bw_h1b", hot: 0xff4aa0, x: 284, y: -594, at: 0.24, k: 0.62, hit: 0.15, from: 1.06, rush: [900, 0], lean: -0.12, grow: [0.91, 0.91], wave: -1, veil: 0x5c0670 },
+    { ...word, art: "rl_bw_t1c", halo: "rl_bw_h1c", hot: 0xff4aa0, x: 0, y: -240, at: 0.58, k: 1, hit: 0.16, from: 1.12, rush: [0, -900], lean: 0.05, grow: [1.04, 1.04], veil: 0x5c0670 },
   ],
-  // two blows: the largest letters of the game
+  // two blows from both sides: the largest letters of the game
   [
-    { ...word, art: "rl_bw_t2a", halo: "rl_bw_h2a", hot: 0xff2a5a, x: 0, y: -520, at: 0, k: 0.8, from: 4, lean: -0.06, grow: [0.9, 0.9], veil: 0x2e0a5a, night: 0.84 },
-    { ...word, art: "rl_bw_t2b", halo: "rl_bw_h2b", hot: 0xff2a5a, x: 0, y: -232, at: 0.24, k: 1.1, from: 4, lean: 0.06, grow: [0.9, 0.9], veil: 0x2e0a5a, night: 0.84 },
+    { ...word, art: "rl_bw_t2a", halo: "rl_bw_h2a", hot: 0xff2a5a, x: 0, y: -520, at: 0, k: 0.8, hit: 0.16, from: 1.06, rush: [-1250, 0], lean: 0.08, grow: [0.9, 0.9], veil: 0x2e0a5a, night: 0.84 },
+    { ...word, art: "rl_bw_t2b", halo: "rl_bw_h2b", hot: 0xff2a5a, x: 0, y: -232, at: 0.24, k: 1.1, hit: 0.16, from: 1.06, rush: [1250, 0], lean: -0.08, grow: [0.9, 0.9], veil: 0x2e0a5a, night: 0.84 },
   ],
 ];
 
@@ -43,7 +43,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   course: {
     in: { fall: 0.1, land: 0.34, suck: [0.42, 0.84], gulp: 0.86, burst: 0.98, /** how the places wait for each other: the farther, the later */ late: 0.35, whirl: 1.5, pow: 1.7, /** the eye goes with them */ camera: 0.05 },
     /** each leg of the count is quicker towards its end */ pow: 1.45,
-    one: { count: [0.24, 2.1], sum: 0.14, /** the first part of the way for a sum that ends in the second show */ share: 0.8, /** how hot the hat's mouth stays */ burn: 0.55 },
+    one: { count: [0.24, 2.1], /** the number falls in once the title has struck, on its way already: no «0» is ever read, nothing crosses the title */ sum: 0.44, /** the first part of the way for a sum that ends in the second show */ share: 0.8, /** how hot the hat's mouth stays */ burn: 0.55 },
     /** the curtain shuts, holds, is torn; the first word is thrown */
     two: { shut: 0.15, tear: 0.42, torn: 0.2, words: 0.5, /** how much of what is left is climbed while the words come */ share: 0.2, onward: [0.8, 1.7], more: 0.5, /** a whole hundred: how hard it jolts the theatre; how much of the light goes as it holds its breath */ quake: 8, dim: 0.55, breath: 0.3, /** so near the sum it holds its breath */ held: 0.97, stand: 2.1 },
     /** the lamps die one after another, with the last of them (`dark`: from, to) the room, all at once; the light falls on the glove, it gives the sign, white, the words. Then a new blow every
@@ -103,10 +103,12 @@ export const bigLook = /* @__PURE__ */ skinned({
 
   /** bits of gold in the air */
   dust: { rate: [22, 30, 40], size: 26, sizeMax: 84, v: 60, up: 160, life: 1.7, fade: 1.4, a: 0.8, tints: [0xffc25a, 0xffe2a0, 0xfff4dc], soft: 0.3 },
-  /** a word: thrown in from the player's side; it rings after the blow; how it floats; the light that runs over it; the light in its own shape behind it */
+  /** a word: it rushes in from an edge (`rush`); it rings after the blow; how it floats; the light that runs over it; the light in its own shape behind it */
   title: {
     k: 1, /** its colour when the lamps are out */ night: 0x2a1c58, /** its ornaments come so quickly (the word itself is solid from its first frame: half clear and so big it is a ghost over those that stand) */ inS: 0.05, /** in a hurry it sets off so long after the last one has struck: that blow holds the picture still */ apart: 0.03, pow: 2.4, ring: 0.13, /** (one that rises goes so far past its size: it is nearly as wide as the screen) */ over: 0.06, ringHz: 23, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.018, breathHz: 3.6,
-    hot: 0.5, hotS: 0.18, hotTint: 0xffe2a8, /** the trail of its flight: gone as it strikes */ ghosts: { n: 2, lag: 0.022, a: 0.15, tint: 0xff7a3a },
+    hot: 0.5, hotS: 0.18, hotTint: 0xffe2a8, /** the trail of its flight: gone as it strikes */ ghosts: { n: 2, lag: 0.017, a: 0.3, tint: 0xff7a3a },
+    /** a word that rushes in from an edge: quicker and quicker (`pow`), drawn out along its way by `long`; it strikes its place: pressed along its way by `press`, thrown past it by `past` units, swings back; it throws those that stand already `shove` units before it */
+    rush: { pow: 2, long: 0.34, press: 0.24, past: 46, w: 30, damp: 9, shove: 52 },
     /** a whole hundred throws it out: how much, [s, how far] */ pop: { k: 0.09, at: [[0, 0], [0.06, 1], [0.21, 0]] as Spots },
     /** the halo of the words of «Лови шестерёнки» (gears/letters.ts): a blow makes it bigger and brighter, the gold of the blow goes out, then the night comes: how long each */
     halo: { tint: 0x421802, hot: 0xffc466, a: 0.86, swell: 0.16, hotS: 0.26, nightS: 0.3 },
@@ -120,7 +122,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** a neighbour's blow, the crown: it is thrown aside and swings back; a trim is gone so soon after its word has broken */
     nudge: { y: 34, turn: 0.045, hz: 15, damp: 6.5 }, fold: 0.12, trimThump: 0.05,
     /** it breaks: pieces across and down, how they fly */
-    shards: { s: 0.5, v: 1700, up: 420, g: 2600, turn: 6, near: 0.9, jitter: 0.3 },
+    shards: { s: 0.5, v: 1900, up: 420, g: 2600, turn: 7, near: 0.12, jitter: 0.3 },
   },
   /** The number (games/reels/big/sum.ts, its digits: reelsDigits.ts), on no plate, before the whole scene; a number a show: where its middle is, how big it is, no wider than `room` with its star; a long one is drawn up by `tall` at most.
    *  What it is made of in each show, the colour of its body; the night that keeps it clear of the rays, the light round it. */

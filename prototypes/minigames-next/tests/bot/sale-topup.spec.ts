@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
-import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, watch, type InvoiceOutcome } from "./tg";
+import { BILL, INVOICE_URL, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, watch, type InvoiceOutcome } from "./tg";
 
 const NO_STARS = { error: "no_stars", message: "Не хватает звёзд. Пополните счёт." };
 const SALE = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
@@ -24,7 +24,7 @@ async function server(page: Page, invoice: InvoiceOutcome, method: "stars" | "cr
   await installTelegram(page, { invoice });
   await mockServer(page, state(30));
   await page.route("**/api/state", (r) => json(r, state(at.paid && !at.hold && ++at.looks > 1 ? at.had + 250 : at.had)));
-  await page.route("**/api/wallet/topup", (r) => ((at.paid = invoice !== "cancelled"), json(r, { url: INVOICE_URL })));
+  await page.route("**/api/wallet/topup", (r) => ((at.paid = invoice !== "cancelled"), json(r, { url: INVOICE_URL, id: BILL })));
   return { w, at };
 }
 
@@ -302,7 +302,7 @@ async function toAll(page: Page, stateStatus: number) {
     await new Promise((done) => setTimeout(done, 300));
     return json(r, { outcome: "all", chest: null, keys: 0, stars_balance: 180, rest: null });
   });
-  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL }));
+  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL, id: BILL }));
   await openGame(page);
   await home(page);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "ОТКРЫТЬ ВСЕ"), { timeout: 40_000 }).toBe(true);

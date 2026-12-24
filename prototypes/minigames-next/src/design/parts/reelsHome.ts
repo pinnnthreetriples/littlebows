@@ -10,7 +10,7 @@ export const home = {
   /** the drums (reelsField.ts) */
   theme: {
     /** one cloth, in play and at rest: the rays are only in the winning places */ play: undefined, light: "rl_dr_light",
-    dusk: 0x545290, dim: 0x74709e, grand: { dusk: 0x44447e, dim: 0x666294 }, bar: 0xf0e4ea, crest: 0xfff0e4,
+    dusk: 0x545290, dim: 0x74709e, grand: { dusk: 0x44447e, dim: 0x666294 }, bar: 0xffffff,
     run: [[0, shade(0.8)], [0.2, shade(0.5)], [0.5, shade(0.2)], [0.8, shade(0.5)], [1, shade(0.8)]],
     round: [[0, shade(0.9)], [0.09, shade(0.6)], [0.18, shade(0.26)], [0.3, shade(0.04)], [0.37, light(0.04)], [0.46, light(0.1)], [0.55, light(0.04)], [0.64, shade(0.04)], [0.8, shade(0.24)], [0.92, shade(0.56)], [1, shade(0.88)]],
     shade: [[0, shade(0.72)], [0.03, shade(0.34)], [0.08, shade(0.08)], [0.2, shade(0)], [0.84, shade(0)], [0.92, shade(0.22)], [1, shade(0.7)]],
@@ -24,7 +24,7 @@ export const home = {
     stage: { back: 0x02061a, footColor: 0x1a0c14 },
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { /** the arch's lamps are painted out there */ archR: 0, color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
     console: {
-      flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0xb4aed0,
+      flash: { tint: 0x96220f }, asleep: 0xb4aed0,
     },
     /** The chest is the main screen's own (tools/make-chest.py): one pixel of its picture is 1.574 units, so it is as wide as the honey one and stands half as high again */
     size: { rl_sc_box: [661, 183], rl_sc_heap: [535, 236], rl_sc_front: [661, 315], rl_sc_lid: [661, 296], rl_sc_open: [611, 408] },

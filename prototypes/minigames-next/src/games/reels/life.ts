@@ -331,7 +331,7 @@ export class Life {
     if (this.star > T.every) {
       this.star = 0;
       const w = Math.random();
-      if (w < T.crest) this.crest();
+      if (w < T.crest) this.gold();
       else if (w < T.crest + T.arch) this.fixed();
       else {
         const i = Math.floor(Math.random() * PLACES);
@@ -369,13 +369,13 @@ export class Life {
     const at = L.star.on[c.id], p = at[hit ? 0 : Math.floor(Math.random() * at.length)], t = c.pic.texture, k = c.pic.scale.x;
     this.flash(c.x + p[0] * t.width * k * c.curve.x, c.y + p[1] * t.height * k * c.curve.y, hit);
   }
-  private crest(): void {
+  private gold(): void {
     const i = Math.floor(Math.random() * ROWS);
     if (Math.random() < L.star.joint) {
-      this.host.columns.ruby(this.spot);
+      this.host.columns.stone(this.spot);
       return this.flash(this.spot.x, this.spot.y);
     }
-    this.flash(R.cols[i], this.host.drums[i].ruby(1 + Math.floor(Math.random() * (ROWS - 1))));
+    this.flash(R.cols[i], this.host.drums[i].stud(1 + Math.floor(Math.random() * (ROWS - 1))));
   }
   private fixed(): void {
     const T = L.star, onDesk = Math.random() < T.deskShare, from = onDesk ? T.deskAt : T.archAt, p = from[Math.floor(Math.random() * from.length)];

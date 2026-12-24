@@ -43,9 +43,14 @@ export async function openTopup(need = 0, typing = false): Promise<"stars" | "cr
   // ways on (the bot's methods) it opens the pay window (payChoice.ts), with one it goes to it
   const ms = methods();
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
-  const cta = wantStars || wantCrypto
-    ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m).then((ok) => ok && (went = m))) })
-    : null;
+  const buy = payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m).then((ok) => ok && (went = m)));
+  const onBuy = (): void => {
+    if (!field.corrected()) return buy();
+    // this very tap changed the amount: it is shown, the next tap pays it
+    haptic("error");
+    gsap.fromTo(cells[pick].node.scale, { x: U.on.pop, y: U.on.pop }, { ...K.rest, duration: U.on.duration, ease: ease.pop, overwrite: true });
+  };
+  const cta = wantStars || wantCrypto ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: onBuy }) : null;
   // over the amounts: the note and the honest line (bought stars are to play with, what is won can be taken out)
   const nt = note(tk("topup.note"), cw), fair = note(tk("topup.play"), cw);
   // the whole sheet's height; on a screen lower than that the first note goes and the lines stand closer

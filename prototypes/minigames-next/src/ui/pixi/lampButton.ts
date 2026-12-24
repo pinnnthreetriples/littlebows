@@ -8,9 +8,9 @@ import gsap from "gsap";
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
-import { Sticker, type StickerOpts } from "./sticker";
+import { isRtlText, Sticker, type StickerOpts } from "./sticker";
 import { screenHit } from "./hit";
-import { keepSharp, pic, pressable } from "./kit";
+import { keepSharp, pic, pressable, sharpPic } from "./kit";
 import { smooth } from "./smooth";
 import { ease, palette } from "../../design/tokens";
 import { brandInto } from "../../design/brand";
@@ -27,10 +27,10 @@ const CH = L.choice;
 export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; short?: string }
 
 /** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something,
- *  else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
+ *  else the glass gives it, less `spare`; `h`: a longer button of this height; `short`, `shown`: the word's shorter
  *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts); `at`: the second of the clock its
  *  light runs at (one light that goes on from a button to the next one), else each has its own */
-export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; at?: number }
+export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; spare?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; at?: number }
 
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
@@ -151,7 +151,7 @@ export class LampButton extends Container {
     fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
     this.under.boundsArea = new Rectangle(0, 0, 0, 0);
     this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
-    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, shown: opts.shown } as const;
+    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word - (opts.spare ?? 0)), letters: true, shown: opts.shown } as const;
     this.word = new Sticker({ text, ...this.wordOpts, short: opts.short });
     this.word.y = this.glass.y - 1;
     this.art.addChild(this.glass, fr);
@@ -276,4 +276,17 @@ export class LampButton extends Container {
       g.rotation = (G.turn * q) / G.span;
     });
   }
+}
+
+/** A button whose words may end with a price («ВЫВЕСТИ 600 ★»): the star is the drawn one, the two together in the glass's middle. */
+export function priceLamp(text: string, w: number, opts: LampOpts = {}): LampButton {
+  if (!text.endsWith("★")) return new LampButton(text, w, opts);
+  const words = text.slice(0, -1).trim(), P = L.price, tail = P.gap + P.star, dir = isRtlText(words) ? -1 : 1;
+  const b = new LampButton(words, w, { ...opts, spare: tail });
+  if (opts.short && b.word.text !== words) return b; // the shorter wording names no price
+  const star = sharpPic("rb_star", P.star);
+  b.word.x = (-dir * tail) / 2;
+  star.position.set(b.word.x + dir * (b.word.textWidth / 2 + P.gap + P.star / 2), b.word.y);
+  b.addChild(star);
+  return b;
 }

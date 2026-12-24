@@ -12,7 +12,7 @@ import type { Prize } from "../../design/catalog";
 import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
 import { enterBlue } from "../../fx/portal";
-import { chestsOf, last, saleOf } from "../../services/game";
+import { chestsOf, last, leaveDeck, saleOf } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
@@ -101,6 +101,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       ? { result: await openSale(host, sale, size, left), dispose: () => undefined }
       : trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
     const r = end.result;
+    if (!r && !sale) leaveDeck(); // left undecided (a discount's chests go when they are left)
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
     // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
     // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.

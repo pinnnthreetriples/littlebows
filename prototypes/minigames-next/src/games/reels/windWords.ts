@@ -90,7 +90,7 @@ export class WindWords {
         box.visible = false;
         continue;
       }
-      const hit = o.t < inS ? 0 : ring(o.t - inS, 26, 9), beat = (peak ? P.beat : W.breath) * Math.sin(this.clock * W.hz * TAU); // not-look: how the glass rings
+      const hit = o.t < inS ? 0 : ring(o.t - inS, 26, 9), beat = (peak ? P.beat : k === "hint" ? W.beg : W.breath) * Math.sin(this.clock * W.hz * TAU); // not-look: how the glass rings
       // solid from its first frame to its last: it comes and goes by its size, straight, always under the clockwork
       const s = this.fit * lerp(peak ? P.from : W.from, 1, outBack(u, W.over)) * (1 + beat + (peak ? 0 : this.high) * bell(this.hopT)) * lerp(1, W.small, inCubic(q));
       box.visible = true;

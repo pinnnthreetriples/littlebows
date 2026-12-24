@@ -100,7 +100,7 @@ export class Part {
       at[R] = lerp(from[R], goal[R], 1 - (1 - u) ** W.turn);
     } else if (m.over) {
       // it slides over its bed and hangs there for a blink, nearer; then straight down
-      const w = clamp01(u / m.over.at), out = (1 - w) ** 3;
+      const w = clamp01(u / m.over.at), out = (1 - w) ** 1.6; // not-look: it brakes a little
       at[X] = from[X] * out + goal[X] * (1 - out);
       at[R] = lerp(goal[R], from[R], out);
       at[K] = w < 1 ? lerp(m.over.k, from[K], out) : lerp(m.over.k, goal[K], inCubic((u - m.over.at) / (1 - m.over.at)));
