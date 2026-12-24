@@ -154,7 +154,7 @@ export class WinShow {
       this.owners[order] = owns.get(cell)!;
       x += mid / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], size: prize === "stars" ? 1 : V.prize.k[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -312,7 +312,8 @@ export class WinShow {
     this.touring = -1;
     for (const l of this.lines) l.fade(slow ? Q.lineS : 0);
     let n = 0;
-    for (const a of this.actors) if (a.on) a.leave(slow ? Q.wait + Q.lag * n++ : -1);
+    const quick = !this.again && (this.kept?.[4] ?? false);
+    for (const a of this.actors) if (a.on) a.leave(slow ? Q.wait + (quick ? 0 : Q.lag * n++) : -1, quick ? Q.quick : Q.s);
     if (was || !slow) this.room.sink(slow ? V.room.sinkS : V.room.outS);
     this.calm();
   }

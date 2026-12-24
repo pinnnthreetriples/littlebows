@@ -19,7 +19,7 @@ const V = winLook, J = V.jump, H = V.halo, G = V.gleam, P = V.prize, N = V.color
 /** the whole picture of a symbol */
 const FACES = Object.fromEntries(SYMBOLS.map((s) => [s, `rl_s_${s}`])) as Record<Sym, ArtName>;
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests, and the middle of its place there: its reel may still swing, or stand nearer to the player */ rest: number; mid: number; w: number; h: number; /** so much of its frame is not there at its foot */ cut: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; /** how big that stands */ size: number; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests, and the middle of its place there: its reel may still swing, or stand nearer to the player */ rest: number; mid: number; w: number; h: number; /** so much of its frame is not there at its foot, at its head */ cut: number; cap: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void; /** the trick: it has vanished */ gone: (a: Actor) => void }
 
 export class Actor {
@@ -52,6 +52,8 @@ export class Actor {
   private all = 0;
   private at = Infinity;
   private few = false;
+  /** how big its prize stands */
+  private gift = 1;
   private up = false;
   /** the beam has struck it; it vanishes before the blow of all, and has */
   private hit = false;
@@ -87,6 +89,8 @@ export class Actor {
   private dy = 0;
   /** s since it began to turn back (below 0: it waits for that) */
   private back = -Infinity;
+  /** how long that takes it */
+  private restS: number = V.rest.s;
   /** its line is shown alone; how near it has come for that, 0..1 */
   private alone = false;
   private nigh = 0;
@@ -144,9 +148,10 @@ export class Actor {
     this.lamp.tint = this.echo.tint = rigs[id].light;
     this.prize.visible = false;
     if (o.prize) this.prize.texture = part(o.prize);
+    this.gift = o.size;
     this.hoop.tint = V.hues[id].ring;
     this.burst.tint = mixTint(N.white, o.hue, H.burst.tint);
-    this.ring.place(o.mid, o.rest - o.cut / 2, o.w, o.h - o.cut, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order, V.gilt.of.includes(id));
+    this.ring.place(o.mid, o.rest + (o.cap - o.cut) / 2, o.w, o.h - o.cap - o.cut, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order, V.gilt.of.includes(id));
   }
   private hide(): void {
     this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = false;
@@ -160,7 +165,8 @@ export class Actor {
     this.hide();
   }
   /** goes back into its place, which is itself again; `wait`: nobody is in a hurry: so many s from now it turns over and is as it was */
-  leave(wait = -1): void {
+  leave(wait = -1, s: number = V.rest.s): void {
+    this.restS = s;
     if (!this.up || (wait < 0 && this.homing)) this.stop();
     else if (wait >= 0) {
       if (this.off < 0 && this.back === -Infinity) this.back = -wait;
@@ -247,8 +253,8 @@ export class Actor {
     if (t >= 0 && !this.hit) this.strike();
     if (this.off >= 0) this.off += dt / V.beat.offS;
     if (this.back > -Infinity) this.back += dt;
-    if (this.off >= 1 || this.back >= V.rest.s) return this.stop();
-    if (this.back >= V.rest.s / 2) return this.home(cell);
+    if (this.off >= 1 || this.back >= this.restS) return this.stop();
+    if (this.back >= this.restS / 2) return this.home(cell);
     if (this.seen !== +this.shown) {
       this.seen = clamp01(this.seen + (this.shown ? dt : -dt) / V.tour.s);
       if (this.seen === 1) this.fresh = false;
@@ -273,12 +279,12 @@ export class Actor {
       this.hide();
       cell.seen();
     }
-    cell.scale.set(outBack((2 * this.back) / V.rest.s - 1), 1);
+    cell.scale.set(Math.max(F.edge, outBack((2 * this.back) / this.restS - 1)), 1);
   }
-  /** how wide the turning card is seen: 1 its face, 0 edge on */
+  /** how wide the turning card is seen: 1 its face; never quite edge on: that would be a strip of noise */
   private turning(t: number): number {
-    const back = 1 - clamp01((2 * this.back) / V.rest.s) ** 2;
-    return t < 0 ? 1 - clamp01(1 + t / this.lead) ** 2 : outBack(t / F.openS, F.over) * back;
+    const back = 1 - clamp01((2 * this.back) / this.restS) ** 2;
+    return Math.max(F.edge, t < 0 ? 1 - clamp01(1 + t / this.lead) ** 2 : outBack(t / F.openS, F.over) * back);
   }
   /** How big the whole card stands: 1, but in the trick, where it shrinks to nothing, is not there for a breath, and falls back from over the player's head. */
   private stands(t: number): number {
@@ -355,7 +361,7 @@ export class Actor {
       wide = Math.max(P.edge, Math.abs(c));
       this.rig.visible = c > 0;
       this.prize.visible = c <= 0;
-      this.prize.scale.set(ONE.x / fit);
+      this.prize.scale.set((ONE.x * this.gift) / fit);
       if (c <= 0 && !this.turned) {
         this.turned = true;
         this.gleam.texture = this.prize.texture;

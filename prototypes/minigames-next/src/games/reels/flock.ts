@@ -10,7 +10,9 @@ import { smooth as small } from "../../ui/pixi/smooth";
 import { burst, middle, spr } from "./parts";
 import { light } from "./win/lights";
 
-const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter;
+const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter, D = reelsLook.console;
+/** the middle of the wallet's window */
+const WELL = ((D.drums.stars.left + D.drums.stars.right) / 2) * D.k; // not-look: halfway
 interface Point { readonly x: number; readonly y: number }
 type Kind = "none" | "pour" | "home";
 /** the first of its volley strikes the wallet for all of it, the last volley's one hardest */
@@ -188,7 +190,7 @@ export class Flock extends Container {
     burst(this.sparks, o.x1, o.y1, last ? H.last : H.sparks);
     if (last) {
       this.rang = 0;
-      this.ring.position.set(o.x1, o.y1);
+      this.ring.position.set(WELL, o.y1);
     }
     this.landed?.(last);
   }

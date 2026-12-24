@@ -68,15 +68,15 @@ class Rays extends Mesh<MeshGeometry> {
     super({ geometry, texture: light("ray"), label: "winRays" });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
   }
-  /** `t`: s; `open`: how far they have come out, 0..1; `thin`: how much of their width they have; `x`: where on the field they start: they end at its sides */
-  turn(t: number, open: number, thin: number, x: number): void {
+  /** `t`: s; `open`: how far they have come out, 0..1; `thin`: how much of their width they have; `x`: where on the field they start: they end at its sides; `from`: how far from there */
+  turn(t: number, open: number, thin: number, x: number, from: number = Y.from): void {
     const { pos } = this, weak = settings().rays < Y.full;
     let k = 0;
     for (let i = 0; i < Y.n; i++) {
       const beat = 0.5 + 0.5 * Math.sin(t * Y.hz * (0.7 + own(i, 1)) + TAU * own(i, 2)), a = (TAU * (i + own(i, 3) * 0.7)) / Y.n + t * Y.turn + Y.sway * Math.sin(t * own(i, 4) + i); // not-look: no two alike
       const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * (weak && i % 2 ? 0 : thin) * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
       for (let j = 0; j <= Y.steps; j++) {
-        const v = j / Y.steps, d = Math.min(Y.from + len * v, (c > 0 ? W - x : x) / Math.max(Math.abs(c), 1e-3)), half = w * (0.12 + v); // not-look: narrow at the heart
+        const v = j / Y.steps, d = Math.min(from + len * v, (c > 0 ? W - x : x) / Math.max(Math.abs(c), 1e-3)), half = w * (0.12 + v); // not-look: narrow at the heart
         for (let e = -1; e <= 1; e++) {
           pos[k++] = c * d - s * half * e;
           pos[k++] = s * d + c * half * e;
@@ -212,10 +212,10 @@ export class Room {
   }
   /** The fire of a gold win: a thinner gold would be a grey rose on the violet, so a smaller win, its breath and its end are less of it, never paler. */
   private blaze(t: number, open: number, flash: number, beat: number, after: number): void {
-    const G = winLook.gilt, k = open * lerp(G.least, 1, lerp(this.k, 1, this.hot) * this.part) * (1 + Q.throw * this.hot) * lerp(1, G.aside, this.low) * lerp(G.least, 1, this.left), a = flash * smooth(0, G.fade, this.left);
+    const G = winLook.gilt, k = open * lerp(G.least, 1, lerp(this.k, 1, this.hot) * this.part) * (1 + Q.throw * this.hot) * lerp(1, G.aside, this.low) * lerp(G.point, 1, this.left ** 2), a = flash * smooth(0, G.fade, this.left);
     this.lay(this.heart, Q.heart, G.size * k * lerp(beat, 1 + Q.breath, after), a);
     this.rays.alpha = a * G.rays;
-    this.rays.turn(t, k, G.thin * k, this.x);
+    this.rays.turn(t, k, G.thin * k, this.x, G.from * k);
   }
   private lay(s: Pane, L: { readonly w: number; readonly h: number }, open: number, a: number): void {
     s.lay(L.w * open, L.h * open, this.x);

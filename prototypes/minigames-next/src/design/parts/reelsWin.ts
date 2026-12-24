@@ -16,7 +16,7 @@ export const winLook = /* @__PURE__ */ skinned({
     jester: { light: 0x1fd67c, velvet: 0x6a48e0, heart: 0x0a8a4c, far: 0x1a4c90, shine: 0x50e090, gold: 0xf0d8c0, ring: 0x1fd67c }, heart: { light: 0xff4a9c, velvet: 0x5a48d8, heart: 0xc01468, far: 0x6a1a9c, shine: 0xff60a8, gold: 0xf0d0c4, ring: 0xff4a9c },
   },
   /** Gold light laid over violet is a grey rose. So these wins are lit by a fire that is gold only in its heart and ruby at its edge, near the winners alone: how much of the light's size, how much of it the drums take, how thin its rays are */
-  gilt: { of: ["horse", "cards"] as readonly Sym[], size: 0.9, dusk: 0.03, thin: 1.35, /** how bright a ray of it is: gold only inside */ ray: 1.15, rays: 0.8, /** how small the fire of the smallest win is; when the stars fly; from what is left of it on it goes out */ least: 0.5, aside: 0.72, fade: 0.5 },
+  gilt: { of: ["horse", "cards"] as readonly Sym[], size: 0.9, dusk: 0.03, thin: 1.35, /** how bright a ray of it is: gold only inside */ ray: 1.15, rays: 0.8, /** how small the fire of the smallest win is; when the stars fly; from what is left of it on it goes out */ least: 0.5, aside: 0.72, /** it draws in to so little as it ends */ point: 0.1, fade: 0.25, /** its rays begin where it is red already: on its gold their dark edge would be drawn as with a pen */ from: 260 },
   /** the losers and the drums while the win stands: dimmed, but still jewels; how much of the winner's light the drums take; what is `dark` in a line shown alone; how far apart (a share of the change) the cells
    *  near the winners and the far ones go dark and light up again */
   dusk: { dim: 0x6e60a0, ground: 0x7470b4, hue: 0.16, dark: 0x6e60a0, spread: 0.7, /** they step back at once, s */ s: 0.16, /** the blow of the sum lights them all for a moment; the far ones less, so much a unit of the way */ blow: 0xe4dcff, far: 0.0004 },
@@ -56,7 +56,7 @@ export const winLook = /* @__PURE__ */ skinned({
    *  win's own show, a quick mode: so much of the time); when the count begins, s after that blow; how soon the light of a win goes out when a spin takes it away */
   beat: { hits: [0.07, 0.15, 0.23, 0.3], next: 0.1, all: 0.12, count: 0.06, big: 0.3, quick: 0.55, offS: 0.16, /** a tap while the beam runs: all are struck now, their blow comes so soon after */ rush: 0.06 },
   /** a struck symbol turns over like a card: it is edge on after `s`, comes back in its frame in `openS`, too wide at first (`over`); how much it leans as it turns; the white edge of light it has then */
-  flip: { s: 0.075, openS: 0.21, over: 3, skew: 0.2, blade: { w: 56, h: 600, s: 0.14, a: 1 } },
+  flip: { s: 0.075, /** no narrower than this */ edge: 0.14, openS: 0.21, over: 3, skew: 0.2, blade: { w: 56, h: 600, s: 0.14, a: 1 } },
   /** Before a big win's show the line has its moment: one after another from the left (`lag`) the winners rise and hang over the player, the light holds its breath (`hush` s), and all of them slam at once, `slam` s after their first blow; it is seen `after`
    *  s before the lights go out. The first blow, the slam: units of the quake */
   grand: { lag: 0.05, slam: 0.58, fall: 0.11, hush: 0.14, /** hanging they come nearer still and tremble: units, rad a s */ nigh: 0.09, shake: 4, hz: 92, after: 0.2, quake: [15, 27], sparks: 10, lamps: 1 },
@@ -66,13 +66,13 @@ export const winLook = /* @__PURE__ */ skinned({
   leap: { up: 64, /** so much of it in the top row, under the arch */ low: 0.2, s: 0.36, top: 0.56, k: 0.13, squash: 0.13, damp: 11, hz: 30, /** they set off so long after the word has struck; the word's own blow, then theirs, its echo */ lag: 0.04, word: 18, quake: 11, sparks: 5 },
   fountain: { n: 20, x: 30, under: 70, lag: 0.011, vx: 90, vxMax: 760, v: 1650, vMax: 2700, size: 52, sizeMax: 104, life: 1.7 },
   /** nobody spins on: the light runs out along the line, the cards turn back one after another, the room sinks */
-  rest: { lineS: 0.42, wait: 0.02, lag: 0.075, s: 0.26, dawn: 0.8 },
+  rest: { lineS: 0.34, wait: 0.02, lag: 0.045, s: 0.2, /** in the quick mode all at once, so soon */ quick: 0.14, dawn: 0.8 },
   /** how long the sum still runs up after a tap, s (its own time: reelsTally.ts) */
   count: { rush: 0.1 },
   /** the eye comes a little nearer at the blow of all */
   camera: { k: 0.018, s: 0.6 },
   /** the way of a symbol out to the player: thrown out by the strike, how near it stays; the hop of all of them; the shadow it leaves */
-  jump: { /** the ones at the field's edges step in, those under the arch step down; the console hides so much of the last row: their frames are so much shorter */ in: { x: 6, y: 24, cut: 42, /** where a wide screen's columns stand before the field: the outer frames leave them so much */ post: 24 }, upS: 0.07, top: 1.42, near: 1.06, /** no wider than this, units: its frame stays whole; of so many winners that they stand side by side each leaps so much less */ room: 272, crowd: 0.4, hz: 15, damp: 7.5, hop: 30, all: 0.16, allS: 0.42, give: 0.07, giveS: 0.16,
+  jump: { /** the ones at the field's edges step in, those under the arch step down; the console hides so much of the last row: their frames are so much shorter */ in: { x: 6, y: 24, cut: 42, /** and the counter so much of the first one: their frames begin here, units of the stage */ cap: 342, /** where a wide screen's columns stand before the field: the outer frames leave them so much */ post: 24 }, upS: 0.07, top: 1.42, near: 1.06, /** no wider than this, units: its frame stays whole; of so many winners that they stand side by side each leaps so much less */ room: 272, crowd: 0.4, hz: 15, damp: 7.5, hop: 30, all: 0.16, allS: 0.42, give: 0.07, giveS: 0.16,
     shadow: { k: 2.3, flat: 0.52, y: 0.4, a: 0.75, tint: 0x0c0220, up: 24 } },
   /** the light round a winner's card, at the strike and then; the turning burst behind it */
   halo: { glow: { w: 1.72, h: 1.5, a: 0.55, /** many winners stand side by side: their lights run together: so much of each */ crowd: 0.5, /** round a gold win it is red-orange, close and thin: amber on violet is a grey brown */ gilt: { tint: 0xff5a14, w: 1.4, h: 1.28, a: 0.6 }, hit: 1, hitS: 0.4, breath: 0.16, hz: 5.2 }, burst: { from: 0.35, k: 0.7, over: 0.5, a: 0.72, inS: 0.16, turn: 0.55, breath: 0.06, hz: 6.6, /** how much of its colour is the symbol's light, how much white */ tint: 0.45 } },
@@ -94,7 +94,7 @@ export const winLook = /* @__PURE__ */ skinned({
     /** the velvet in it: white here, each win dyes it; its edge stays navy */
     panel: { w: 292, h: 443, r: 40, a: 0.98, stops: [[0, "rgba(176,156,232,1)"], [0.3, "rgba(122,96,198,1)"], [0.62, "rgba(58,38,134,1)"], [0.86, "rgba(24,14,72,1)"], [1, "rgba(12,6,46,1)"]] as readonly (readonly [number, string])[] } },
   /** it turns over into what was won: when after the blow of all, the next one's lag */
-  prize: { at: 0.1, lag: 0.07, s: 0.42, turns: 3, grow: 0.3, edge: 0.04, beat: 0.035, sway: 0.075, hz: 5.2, liveS: 0.6, streaks: 7, art: { video: "rl_video", sale: "rl_tag" } },
+  prize: { at: 0.1, lag: 0.07, s: 0.42, turns: 3, grow: 0.3, edge: 0.04, beat: 0.035, sway: 0.075, hz: 5.2, liveS: 0.6, streaks: 7, art: { video: "rl_video", sale: "rl_tag" }, /** how big it stands: a fan is wider than its frame */ k: { video: 1, sale: 0.86 } },
   /** what a symbol that has become a prize leaves in its place: its shape in star dust, `hold` (a share of `s`) whole, then it rises apart; under it a faint light of its picture */
   trace: { s: 1.05, inS: 0.07, hold: 0.45, lag: 0.05, ghost: { tint: 0x9d7dff, a: 0.95, grow: 1.05, off: 0.72 },
     dust: { art: "rl_glow", star: "fx_glint", /** every so many a small star, not a grain */ starEvery: 5, tints: [0xffffff, 0xcdb8ff, 0xffe2a0, 0xb79aff], size: 14, sizeMax: 36, starSize: 26, starMax: 52, vary: 0.618, late: 0.72, out: 0.1, up: 90, sway: 14, turn: 1.6, flash: 0.8, flashS: 0.24, twinkle: 0.45, hz: 2.6 } },
@@ -114,7 +114,7 @@ export const winLook = /* @__PURE__ */ skinned({
   },
   bit: { wide: 40, v: 520, up: 980, g: 1250, drag: 1.3, size: 24, sizeMax: 40, life: 1.5, fade: 2.4, sway: 90, flip: 3, flipMax: 9 },
   /** heavier than paper: cards, gears, stars, stones: how far to the sides, how high */
-  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 52, sizeMax: 92, flip: 0, flipMax: 0 }, stars: { v: 620, up: 1000, size: 40, sizeMax: 72, flip: 3, flipMax: 8 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 460, up: 1080, size: 32, sizeMax: 58, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
+  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 52, sizeMax: 92, flip: 0, flipMax: 0 }, /** edge on a star is a black dash: they only spin */ stars: { v: 620, up: 1000, size: 40, sizeMax: 72, flip: 0, flipMax: 0 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 460, up: 1080, size: 32, sizeMax: 58, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
   /** the link of a line's winners: one ribbon of light through the middles of their cells, gently bent: a wide glow in their colour, a bright heart, two thin threads wound about it; waves of light run along it */
   line: {
     points: 120, past: 30, /** how far the bend reaches from cell to cell, a share of the way */ bend: 0.5, runOff: 0.1,
@@ -135,7 +135,7 @@ export const winLook = /* @__PURE__ */ skinned({
     by: [[0, 2, 4, 0.9, 0, 0.105], [21, 3, 5, 0.95, 0, 0.105], [100, 5, 7, 1, 4, 0.115], [500, 7, 8, 1.04, 3, 0.128], [1000, 8, 9, 1.1, 3, 0.138]], hold: 0.055, lag: 0.011, s: 0.44, quick: [0.27, 0.5],
     /** where they start, from the counter's middle, how much wider than on the way; how far from the middle of the way they lie, how they are strewn there, how big they are; the two bends of the way: where (the way cuts them, so they lie on both sides of the gap), how far under the counter and over the wallet */
     /** as they leave the winners' lines are only so bright, how soon (a s) */ dim: { a: 0.4, rate: 14 }, aside: -250, low: 100, spread: 1, wide: 30, scatter: 0.618, /** a comet: its last one, its head, the one behind that a share of the head */ sizes: [0.5, 1.2], next: 0.8, bend: [225, 440], under: 400, over: 520, k: 0.8,
-    /** the light behind each */ tail: 1.7, tailH: 2, tailA: 0.95, /** the console's numbers stay clear: past this share of the way it goes out, there it is out, so much narrower */ tailOut: [0.62, 0.9], tailThin: 0.35, /** only the first of a volley draws all of it: more of them on one another are a white bar */ tailRest: 0.3, /** small as it falls into the wallet */ end: 0.35, born: 0.1, thin: 5, rush: 1.7, coin: 78, sparks: { n: 6, size: 0.26, v: 900 }, /** the last one */ last: { n: 16, size: 0.3, v: 1500 }, ring: { from: 0.6, to: 3.4, s: 0.28, a: 1, tint: 0xffcf70 },
+    /** the light behind each */ tail: 1.7, tailH: 2, tailA: 0.95, /** the console's numbers stay clear: past this share of the way it goes out, there it is out, so much narrower */ tailOut: [0.62, 0.9], tailThin: 0.35, /** only the first of a volley draws all of it: more of them on one another are a white bar */ tailRest: 0.3, /** small as it falls into the wallet */ end: 0.35, born: 0.1, thin: 5, rush: 1.7, coin: 78, sparks: { n: 6, size: 0.26, v: 900 }, /** the last one */ last: { n: 16, size: 0.3, v: 1500 }, /** out of its whole window, not across its number */ ring: { from: 3.2, to: 6, s: 0.28, a: 0.8, tint: 0xffcf70 },
   },
   flock: { pool: 72 },
   /** The gold of the feast in the air goes before the payout, of the same gold, comes: so many s it still has as the sum sets off for the counter, as the first stars leave it, and what jumps out of the counter then */
