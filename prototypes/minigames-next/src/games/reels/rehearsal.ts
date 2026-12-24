@@ -7,9 +7,15 @@ import type { Step } from "../../core/ahead";
 import { silently } from "../../core/telegram";
 import { reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
+import { ease } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
+import { Acts } from "./acts";
+import { Eye } from "./eye";
 import { Field } from "./field";
 import { Flock } from "./flock";
+import { Lamps } from "./lamps";
+import { Magic } from "./magic";
+import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
@@ -18,7 +24,7 @@ import { Tally } from "./win/tally";
 
 const R = reelsLook, COLS = R.cols.length, LAST = COLS - 1, MID = R.stage.w / 2;
 /** what is played, s and units: no eye sees it, it only has to pass through every moment of the real one */
-const P = { dt: [0.05, 0.1], cell: 150, spin: { v: 24, brake: 0.7, creep: 0.6, s: 2.6 }, win: { s: 3.2, sumAt: 0.6, sum: 250, sumS: 0.7, homeAt: 2 }, last: 0.6 }; // not-look: a rehearsal is not seen
+const P = { dt: [0.05, 0.1], cell: 150, press: { k: 0.8, s: 0.1 }, spin: { v: 24, brake: 0.7, creep: 0.6, s: 2.6 }, win: { s: 3.2, sumAt: 0.6, sum: 250, sumS: 0.7, homeAt: 2 }, last: 0.6 }; // not-look: a rehearsal is not seen
 const nothing = (): void => undefined;
 
 class Hall {
@@ -31,6 +37,12 @@ class Hall {
   private readonly spin: SpinFx;
   private readonly tally = new Tally(nothing);
   private readonly flock = new Flock(this.sparks);
+  private readonly gem = new Container();
+  private readonly quake = new Quake(this.cells, MID, nothing);
+  private readonly eye = new Eye(this.quake);
+  private readonly acts = new Acts();
+  private magic!: Magic;
+  private lamps!: Lamps;
   private tense!: TenseFx;
   private win!: WinShow;
   /** the arch's lamps, on which the light of a wait runs */
@@ -41,6 +53,7 @@ class Hall {
     this.field = new Field(this.ground, new Container(), new Container());
     this.reels = R.cols.map((x, i) => new Reel(x, SYMBOLS.slice(0, COLS), this.cells, this.field.drums[i], { hit: () => {
       this.spin.blow(i);
+      this.eye.blow(i, 1);
       for (let c = 0; c < i; c++) this.reels[c].hop((i - c) * spinLook.reel.hop.lag, spinLook.reel.hop.up);
       this.hits++;
     }, stand: nothing }));
@@ -48,6 +61,8 @@ class Hall {
   }
   more(): void {
     const { sparks, coins, reels } = this;
+    this.magic = new Magic(this.bulbs);
+    this.lamps = new Lamps(this.bulbs);
     this.tense = new TenseFx({ reel: reels[LAST], sparks, jolt: nothing, snapped: nothing, beat: nothing });
     this.win = new WinShow({ sparks, coins, reels, field: this.cells, camera: nothing, lamps: nothing, quake: nothing, leap: nothing, glare: nothing, pass: (c) => this.spin.pass(c), ticket: nothing, throws: nothing }, this.tally);
   }
@@ -59,6 +74,19 @@ class Hall {
     this.tense.place(top, foot, foot, false);
     this.win.place(P.cell, false);
     this.tally.place(top, P.cell);
+    this.magic.place(top, foot, MID, foot);
+  }
+  /** what a press starts: the ruby is squeezed and bursts, its magic flies, the lamps chase, the eye comes nearer */
+  private press(): void {
+    const { scale } = this.gem, S = P.press;
+    this.acts.line({ overwrite: true }).to(scale, { x: S.k, y: S.k, duration: S.s, ease: ease.out, overwrite: true }).to(scale, { x: 1, y: 1, duration: S.s, ease: ease.popStrong }).to(scale, { x: 1, y: 1, duration: S.s, ease: ease.pop });
+    this.acts.fromTo(this.gem, { alpha: 1 }, { alpha: 0, duration: S.s, overwrite: true });
+    this.acts.fromTo(this.gem, { rotation: 1 }, { rotation: 0, duration: S.s, ease: ease.inOut, overwrite: "auto" });
+    this.spin.launch(false, 0);
+    this.magic.start(false);
+    this.eye.launch(false);
+    this.quake.hit(1);
+    this.lamps.chasing = true;
   }
   /** what every frame of the real one does */
   private frame(): void {
@@ -69,6 +97,10 @@ class Hall {
     this.spin.step(dt, this.tense.beat, this.tense.on);
     this.flock.step(dt);
     this.tally.step(dt);
+    this.magic.step(dt);
+    this.lamps.step(dt);
+    this.quake.step(dt);
+    this.eye.step(dt, this.reels[LAST].speed, 0, this.win.glory, this.win.share, false);
     this.sparks.step(dt * 1000);
     this.coins.step(dt * 1000);
   }
@@ -76,7 +108,7 @@ class Hall {
   private spins(ids: readonly Sym[]): Step[] {
     const S = P.spin, { reels, spin, tense, dt } = this, q: Step[] = [() => {
       this.hits = 0;
-      spin.launch(false, 0);
+      this.press();
       reels.forEach((r) => r.start(0));
       reels.forEach((r) => r.aim(ids));
     }];
@@ -88,6 +120,7 @@ class Hall {
       const was = this.hits;
       reels.forEach((r, i) => r.step(dt, t, S.v, S.brake + 2 * i * dt, i === LAST ? S.creep : 0));
       if (was < COLS && this.hits === COLS) {
+        this.lamps.chasing = false;
         spin.release();
         tense.finish(true, reels[LAST].rest(0));
       }
@@ -125,7 +158,8 @@ class Hall {
   /** it is taken down, a piece a step */
   gone(): Step[] {
     const { win, spin, tense, tally, flock, field } = this;
-    return [win.ground, win.dark, win.under, win.mid, win.over, spin.behind, spin.over, spin.glare, spin.air, tense.veil, tense.frame, tense.glare, tally.back, tally.body, tally.shine, flock, flock.tails, field.shade, this.ground, this.cells, this.sparks, this.coins].map((c) => () => void (c.destroyed || c.destroy({ children: true })));
+    this.acts.kill();
+    return [this.magic.body, this.gem, win.ground, win.dark, win.under, win.mid, win.over, spin.behind, spin.over, spin.glare, spin.air, tense.veil, tense.frame, tense.glare, tally.back, tally.body, tally.shine, flock, flock.tails, field.shade, this.ground, this.cells, this.sparks, this.coins].map((c) => () => void (c.destroyed || c.destroy({ children: true })));
   }
 }
 
