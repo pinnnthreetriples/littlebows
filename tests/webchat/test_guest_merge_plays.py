@@ -120,9 +120,9 @@ async def test_the_sale_chests_can_be_bought(migrated: async_sessionmaker, game:
         play_id = await _won(uow, game, DISCOUNT)
         assert (await _page(uow, play_id))["sale"]["state"] == "held"
 
-        _, sent = await sale.choose(uow, TG, play_id, "one", 1, NOW)
+        _, sent = await sale.choose(uow, TG, play_id, "one", [1], NOW)
         assert sent is not None
-        await sale.choose(uow, TG, play_id, "skip", None, NOW)
+        await sale.choose(uow, TG, play_id, "skip", [], NOW)
 
         stars = STARS + GIFT - UNIT
         assert await _has(uow) == (stars, 0, ["cancelled", "delivered"], 1)

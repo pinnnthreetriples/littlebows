@@ -19,10 +19,12 @@ from shop_bot.services.games import new_game
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import NoStars, NoTries, PlayResult, play
+from shop_bot.services.games.reels.spin import playable
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.spend import PriceChanged
 from shop_bot.services.games.streak import coupon_of
-from shop_bot.services.games.view import last_play_json, play_json, state, unseen_play_json
+from shop_bot.services.games.unseen import unseen_play_json
+from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import made_by, send_offer
@@ -40,6 +42,7 @@ from shop_bot.webapp.keys import (
     UOW,
     USER_ID,
 )
+from shop_bot.webapp.refusals import refusal
 from shop_bot.webapp.site_gate import telegram_only
 
 logger = logging.getLogger(__name__)
@@ -110,12 +113,12 @@ async def _offer(
 
 async def get_last_play(request: web.Request) -> web.Response:
     now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
-    new = await new_game.is_open(request[UOW], request[IS_ADMIN])
-    asked, body = request.query.get("play"), None
+    uow, admin = request[UOW], request[IS_ADMIN]
+    new, asked, body = await new_game.is_open(uow, admin), request.query.get("play"), None
     if asked is None:
-        body = await last_play_json(request[UOW], request[USER_ID], now, new)
+        body = await last_play_json(uow, request[USER_ID], now, new, await playable(uow, admin))
     elif new and PLAY_ID.fullmatch(asked):
-        body = await unseen_play_json(request[UOW], request[USER_ID], int(asked), now)
+        body = await unseen_play_json(uow, request[USER_ID], int(asked), now)
     if body is not None:
         gift = body.get("streak_gift") or {}  # the daily streak's may be a coupon too
         coupon = body["discount"] if body["coupon"] else gift.get("left", 0)
@@ -240,12 +243,8 @@ async def post_play(request: web.Request) -> web.Response:
             admin=request[IS_ADMIN],
             price=price,
         )
-    except PriceChanged as notice:  # the page reads the price again
-        return web.json_response({"error": "price_changed", "message": str(notice)}, status=409)
-    except NoTries as notice:  # the page offers to buy tries
-        return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
-    except NoStars as notice:  # the page offers to top up the stars
-        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+    except (PriceChanged, NoTries, NoStars) as notice:
+        return refusal(notice)
     if not result.replayed:
         await _after_play(request, game_id, result)
     body = await play_json(uow, result, new_game=new)
