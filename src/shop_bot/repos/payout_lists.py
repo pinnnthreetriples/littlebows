@@ -46,6 +46,24 @@ class PayoutListRepo:
         )
         return int(await self.session.scalar(stmt) or 0)
 
+    async def hold(self, user_id: int, now: datetime) -> int:
+        """Stops the player's payouts that wait: `WalletRepo.claim_payout` no longer takes them. Returns how
+        many it stopped; one stopped before keeps its time."""
+        result = await self.session.execute(
+            update(Payout)
+            .where(Payout.user_id == user_id, Payout.status == "new", Payout.held_at.is_(None))
+            .values(held_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return int(getattr(result, "rowcount", 0))
+
+    async def sent_total(self, user_id: int) -> int:
+        """The stars sent to this player in all."""
+        stmt = select(func.coalesce(func.sum(Payout.amount), 0)).where(
+            Payout.status == "sent", Payout.user_id == user_id
+        )
+        return int(await self.session.scalar(stmt) or 0)
+
     async def waiting(self) -> int:
         return await self.count("new")
 
