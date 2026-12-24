@@ -1,0 +1,119 @@
+{
+ "note": "Pixels of each file. Scales are against wd4_case.png at its own size; put the centre or the pivot of each part on wd4_case.dial_center. Hands, cap, gears, spring and chain are the files of art/ with the pivots of art/pivots.json.",
+ "wd4_case": {
+  "size": [
+   1625,
+   2136
+  ],
+  "dial_center": [
+   812.3,
+   1320.1
+  ],
+  "hole_radius": 579.3,
+  "rope_radius": 787.5,
+  "crown": {
+   "top_y": 130,
+   "x": [
+    603,
+    1021
+   ],
+   "free_of_the_bow_down_to_y": 429,
+   "gap_above": 30,
+   "gap_at_the_balls": [
+    62,
+    63
+   ],
+   "seam_crown_collar_y": 372,
+   "seam_collar_neck_y": 447
+  }
+ },
+ "wd4_dial_open": {
+  "size": [
+   1640,
+   1640
+  ],
+  "center": [
+   820.0,
+   820.0
+  ],
+  "radius": 800.0,
+  "window_radius": 416.0,
+  "window_ring_radius": [
+   416.0,
+   461.6
+  ],
+  "minute_track_radius": [
+   732,
+   789
+  ],
+  "white_ring_radius": [
+   717.5,
+   800.0
+  ],
+  "numeral_radius": 594.0,
+  "numeral_height": 137
+ },
+ "assembly": {
+  "wd4_dial_open": 0.7291,
+  "wd2_hour": 0.2484,
+  "wd2_minute": 0.3403,
+  "wd2_second": 0.4218,
+  "wd2_cap": 0.31,
+  "gears": {
+   "wd2_gear_a": 0.3398,
+   "wd2_gear_b": 0.2215,
+   "wd2_gear_c": 0.1514
+  },
+  "gears_note": "one tooth pitch for all three, so any two mesh at the distance of their pitch radii",
+  "gear_pitch_radius": {
+   "wd2_gear_a": 243.6,
+   "wd2_gear_b": 156.6,
+   "wd2_gear_c": 104.4
+  },
+  "gears_as_in_check4": [
+   {
+    "part": "wd2_gear_a",
+    "offset_from_dial_center": [
+     -128.0,
+     -78.0
+    ],
+    "rotation_clockwise_deg": 0.0
+   },
+   {
+    "part": "wd2_gear_b",
+    "offset_from_dial_center": [
+     197.0,
+     158.1
+    ],
+    "rotation_clockwise_deg": 12.3
+   },
+   {
+    "part": "wd2_gear_c",
+    "offset_from_dial_center": [
+     224.4,
+     -102.9
+    ],
+    "rotation_clockwise_deg": 11.89
+   },
+   {
+    "part": "wd2_gear_b",
+    "offset_from_dial_center": [
+     -170.0,
+     321.5
+    ],
+    "rotation_clockwise_deg": 5.63
+   }
+  ],
+  "window_radius_on_case": 303.3,
+  "order": [
+   "wd2_chain",
+   "gears",
+   "wd4_dial_open",
+   "wd4_case",
+   "wd2_hour",
+   "wd2_minute",
+   "wd2_second",
+   "wd2_cap"
+  ]
+ }
+}
