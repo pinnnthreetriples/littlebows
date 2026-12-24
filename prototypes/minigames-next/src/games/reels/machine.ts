@@ -840,9 +840,9 @@ export class Machine {
 
   /** nothing has come: the lamps breathe out, the emerald answers; nobody waits for it */
   private breath(): void {
-    this.sigh = 0;
+    this.sigh = -spinLook.reel.shrug.at;
     this.stage.shrug();
-    this.stage.desk.breathe(2 * spinLook.sigh.way); // not-look: down the arch, along the console
+    this.stage.desk.breathe(spinLook.reel.shrug.at + 2 * spinLook.sigh.way); // not-look: down the arch, along the console
   }
 
   /** s what this spin gives has been waited for */
@@ -878,7 +878,8 @@ export class Machine {
     s.sparks.step(ms);
     s.coins.step(ms);
     if (!this.busy && !this.left && this.h.waits() && this.h.free()) this.owes(); // frame-ok: once, when he is back
-    const calm = this.quiet && this.dark === 0;
+    // the theatre's own acts throw sparks: they do not end the rest
+    const calm = (this.quiet || (s.life.revue.on && !this.busy && !this.left)) && this.dark === 0;
     s.drums.rest(dt, calm);
     s.life.step(dt, calm);
     // after the emerald's call: an arrow on its way home is not pulled upright by it
@@ -905,6 +906,6 @@ export class Machine {
   }
   /** nothing decisive moves (the pace may fall to 30 frames a second) */
   get quiet(): boolean {
-    return !this.busy && !this.left && !this.stage.sparks.count && !this.stage.coins.count;
+    return !this.busy && !this.left && !this.stage.sparks.count && !this.stage.coins.count && !this.stage.life.revue.on;
   }
 }

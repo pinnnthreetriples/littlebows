@@ -4,6 +4,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { fieldLook, lifeLook } from "../../design/parts/reelsField";
+import { revueLook } from "../../design/parts/reelsRevue";
 import { actLook } from "../../design/parts/reelsRigs";
 import { bell, clamp01, lerp, outCubic, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
@@ -15,6 +16,10 @@ import { Glint } from "./glint";
 import type { Marquee } from "./marquee";
 import { middle, part, spr } from "./parts";
 import type { Cell, Reel } from "./reel";
+import type { Counter } from "./counter";
+import type { Lamps } from "./lamps";
+import type { Emitter } from "../../fx/particles";
+import { Revue } from "./revue";
 import { Rig } from "./rig";
 import { theme } from "./theme";
 import { Pose } from "./win/pose";
@@ -28,13 +33,15 @@ interface Mote { s: Sprite; /** a small star, not dust */ spark: boolean; size: 
 /** one that stirs: what stands in for its picture, its cell, s since it began */
 interface Stirring { rig: Rig; pose: Pose; cell: Cell | null; t: number }
 
-interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
+interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; counter: Counter; lamps: Lamps; sparks: Emitter; quake: (units: number) => void; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
 
 export class Life {
   /** the stage's light and its dust, under the arch; the light on the symbols and the stars, over everything */
   readonly air = new Container({ label: "air" });
   readonly shine = new Container({ label: "lifeShine" });
   readonly glint = new Glint(PLACES + 2 + fieldLook.column.most);
+  /** the theatre's own acts */
+  readonly revue: Revue;
   private readonly stars: Star[];
   /** the symbols that stir now, two at the most; when the next one will, s of rest; where the last ones were and what */
   private readonly stirring: Stirring[] = Array.from({ length: L.act.most }, () => ({ rig: new Rig(), pose: new Pose(), cell: null, t: 0 }));
@@ -90,7 +97,8 @@ export class Life {
       s.visible = false;
       return { s, t: 0, size: 1, turn: 0 };
     });
-    this.shine.addChild(...this.stars.map((s) => s.s), this.glint);
+    this.revue = new Revue({ reels: host.reels, counter: host.counter, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, star: (x, y) => this.flash(x, y) });
+    this.shine.addChild(...this.stars.map((s) => s.s), this.glint, this.revue.star);
     for (const s of [...this.air.children, ...this.shine.children]) s.blendMode = "add";
     this.shine.eventMode = this.air.eventMode = "none";
     this.breath = spr("rl_glow", D.gem.x, D.gem.y, L.gem.k);
@@ -107,6 +115,7 @@ export class Life {
     this.top = top;
     this.tall = low - top;
     this.deskY = deskY;
+    this.revue.place(top);
     for (let i = 0; i < this.beams.length; i++) this.beams[i].scale.set(L.haze.k[i], ((low - L.haze.y) * L.haze.tall) / this.beams[i].texture.height);
   }
   /** a spin starts, or a win is shown: the symbols stand as they stood, at once */
@@ -115,6 +124,7 @@ export class Life {
     this.ran = this.swept = this.rest = this.star = this.runs = 0;
     this.next = L.act.first;
     this.glint.stop();
+    this.revue.stop();
     this.home();
     for (const s of this.stars) s.s.visible = false;
   }
@@ -142,6 +152,7 @@ export class Life {
     }
     this.still = true;
     this.rest += dt;
+    this.revue.step(dt);
     this.glint.step(dt);
     if (this.glint.visible) this.swept = this.rest;
     this.play(dt);
@@ -153,7 +164,8 @@ export class Life {
       this.ran = this.rest;
       this.run();
     }
-    if (this.rest > this.next && this.stir()) this.next = this.rest + lerp(L.act.gapMin, L.act.gapMax, Math.random());
+    // while the theatre acts the symbols watch
+    if (this.rest > this.next && !this.revue.on && this.stir()) this.next = this.rest + lerp(L.act.gapMin, L.act.gapMax, Math.random());
   }
   private play(dt: number): void {
     for (let i = 0; i < this.stirring.length; i++) {
@@ -185,8 +197,8 @@ export class Life {
     this.eager = clamp01(this.eager + (calm ? dt : -dt * 4)); // not-look: a spin starts, it is calm at once
     // a new heart begins with the rest
     this.pulse = calm ? this.pulse + dt : 0;
-    const u = (this.pulse / G.s) % 1, one = Math.exp(-(((u - G.beat[0]) / G.soft) ** 2) * 4), two = G.second * Math.exp(-(((u - G.beat[1]) / G.soft) ** 2) * 4), k = Math.max(one, two) * this.eager;
-    this.breath.alpha = calls ? lerp(G.low, G.high, k) : 0;
+    const u = (this.pulse / G.s) % 1, one = Math.exp(-(((u - G.beat[0]) / G.soft) ** 2) * 4), two = G.second * Math.exp(-(((u - G.beat[1]) / G.soft) ** 2) * 4), k = Math.max(Math.max(one, two) * this.eager, this.revue.thump * revueLook.heart.k);
+    this.breath.alpha = calls ? lerp(G.low, G.high, Math.min(1, k)) : 0;
     this.stone.scale.set(ONE.x + G.swell * k);
     // the fire in its heart beats with it
     this.host.desk.ruby.beat = calls ? k : 0;

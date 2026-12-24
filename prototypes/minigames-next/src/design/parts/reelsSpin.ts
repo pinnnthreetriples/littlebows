@@ -26,7 +26,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
     /** nothing has come: every symbol sinks and spreads a little and comes back, row after row, reel after reel */
-    shrug: { s: 0.24, lag: 0.03, reel: 0.03, y: 20, x: 0.055 },
+    shrug: { /** so long after the last blow: its ring is over */ at: 0.17, s: 0.3, lag: 0.035, reel: 0.035, y: 40, x: 0.05 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
     dent: { x: 0.065, y: 0.12, foot: 0.36, w: 32, damp: 12, /** as deep as this at so many cells a s, at most `most` times it */ at: 12, most: 1.25 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
@@ -85,7 +85,7 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** nothing has come: a breath of the lamps runs down from the arch's crown round to the emerald, which answers. How long it is on its way down one of the
    *  two, how long a lamp glows, the emerald's light */
-  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34 },
+  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34, /** the ruby's one beat after it: when, how far it swells, up, back */ again: { at: 0.5, k: 1.1, s: 0.08, backS: 0.4 } },
 
   /** three alike stand and the last reel still runs */
   tense: {
@@ -102,7 +102,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     fire: { pad: 150, inner: 130, reach: 30, low: 0.3, more: 1.5, near: 0.6, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 0.9, flareS: 0.3, tick: 0.3, tickS: 0.22, winS: 0.32, winK: 0.6, missS: 0.22, pulse: 0.0052, run: 9, bolt: 7 },
     /** The last reel steps out to the player: at once `k` nearer as the frame slams on (s, how it swings), then `more` till the end, faster and faster, a hair more as it hangs; the
      *  frame is so much wider and only a little taller; the shadow it throws on its neighbour. It ends with a blow (`hit` nearer, back in s) or drops back (`miss`). */
-    step: { k: 0.065, s: 0.24, w: 24, damp: 9, more: 0.05, hang: 0.012, tall: 0.1, /** its symbols keep to the middle of the frame */ dx: -5, /** it shivers in it: so far at the end, as it hangs, rad a s */ shiver: 4, edge: 3, hz: 190, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
+    step: { k: 0.065, s: 0.24, w: 24, damp: 9, more: 0.05, hang: 0.012, tall: 0.1, /** its symbols keep to the middle of the frame */ dx: -13, /** it shivers in it: so far at the end, as it hangs, rad a s */ shiver: 4, edge: 3, hz: 190, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
     /** What stands on the line steps back from the frame as it grows: each reel so far (units), so much smaller */
     push: { x: [0, 16, 46, 0], k: [0.01, 0.045, 0.09, 0] },
     /** the theatre round it goes dark: at once `at` of it, the rest till the end */ room: { tint: 0x5c5896, at: 0.35, inS: 0.3, outS: 0.3 },
@@ -114,7 +114,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     bed: { stops: [[0, "#05062a"], [0.2, "#150f58"], [0.42, "#3b23b4"], [0.5, "#4a2ed0"], [0.6, "#3820a8"], [0.82, "#140e54"], [1, "#05062a"]] as Stops, inS: 0.14, outS: 0.24 },
     /** the glove that snaps its fingers over it: how long before the reel is let go it comes and it snaps; where its fingers are (x; units from the arch's foot down, or from the console up
      *  when the winner beside it stands high); how big, how it leans in, how far it draws back; the star of the snap */
-    glove: { inAt: 0.62, inS: 0.3, snap: 0.17, x: 776, y: 400, low: 345, k: 1.22, /** in its picture: the wrist it turns about, where its fingers meet */ wrist: [0.6, 0.84], grip: [0.73, 0.17], from: [-150, -520], lean: 0.1, turn: -0.3, back: 0.22, /** it trembles as it is drawn back */ shiver: 0.018, kick: 0.3, kickS: 0.16, outS: 0.2, wait: 0.06, star: { k: 2.4, s: 0.24, ring: 1.5, ringS: 0.26 }, /** the frame's lamps flare as it snaps, so much, for so long */ lit: 2.4, litS: 0.05,
+    glove: { inAt: 0.62, inS: 0.3, snap: 0.17, x: 776, y: 400, low: 345, k: 1.22, /** in its picture: the wrist it turns about, where its fingers meet */ wrist: [0.6, 0.84], grip: [0.73, 0.17], from: [-150, -520], lean: 0.1, turn: -0.3, back: 0.22, /** it trembles as it is drawn back */ shiver: 0.018, kick: 0.3, kickS: 0.16, outS: 0.2, wait: 0.06, star: { k: 2.6, s: 0.26, ring: 1.7, ringS: 0.28, /** the hot heart of it */ core: 3.4, coreS: 0.13 }, /** the frame's lamps flare as it snaps, so much, for so long */ lit: 2.4, litS: 0.05,
       spits: 12, spit: { arts: ["rl_twinkle", "rl_glow"], vMin: 380, vMax: 1100, sizeMin: 40, sizeMax: 110, lifeMin: 0.2, lifeMax: 0.42, fade: 4, g: 700, drag: 2.4 } },
     sparks: { every: 0.06, more: 2.4, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.55, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13 }, /** the heart of the wait: how much it swells, s from beat to beat at first and at last, s up, s down; how much of its swell it has at first */ pulse: 0.12, beat: { from: 0.52, to: 0.24, up: 0.085, down: 0.17, low: 0.62, /** how hard the theatre thumps with it at first and at last */ quake: [1.6, 5] }, tail: 1.6,
@@ -127,5 +127,5 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** What the lamps play (games/reels/lamps.ts), the garland from the arch's crown down to the ruby. The chase: lamps a s, so many lit of so many, how dark the others are, how soon it comes
    *  and goes; the wait: how dark between two beats, how soon light comes back; a blaze: how soon it is out; the run of light as the theatre has closed: lamps a s, its tail */
-  lamps: { chase: { v: 18, lit: 3, of: 8, soft: 1, base: 0.3, rate: 14, off: 7 }, wait: { low: 0.35, back: 16 }, flare: { s: 0.2 }, run: { v: 34, tail: 2.2 } },
+  lamps: { chase: { v: 18, lit: 3, of: 8, soft: 1, base: 0.3, rate: 14, off: 7 }, wait: { low: 0.35, back: 16 }, flare: { s: 0.2 }, run: { v: 34, tail: 2.2, /** the same way back, up to the crown, in so long */ riseS: 0.5 } },
 } as const, home.spin);

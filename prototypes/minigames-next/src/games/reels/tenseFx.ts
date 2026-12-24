@@ -56,6 +56,7 @@ export class TenseFx {
   private readonly reach = [(V.grip[0] - V.wrist[0]) * this.held.width * V.k, (V.grip[1] - V.wrist[1]) * this.held.height * V.k] as const;
   private readonly star = spr("rl_vd_burst");
   private readonly clap = middle(hoop());
+  private readonly core = middle(whiteLight());
   readonly glare = new Container({ label: "tenseGlare" });
   private readonly sides: Sprite[] = [];
   private readonly up = spr("rl_tn_top");
@@ -124,9 +125,10 @@ export class TenseFx {
     this.seats = new Float32Array(2 * this.bits.length);
     this.flies = new Float32Array(3 * this.bits.length); // not-look: x, y, turn
     this.glove.anchor.set(V.wrist[0], V.wrist[1]);
-    this.glove.visible = this.star.visible = this.clap.visible = false;
+    this.glove.visible = this.star.visible = this.clap.visible = this.core.visible = false;
+    this.core.tint = N.white;
     this.frame.addChild(this.box, this.glove);
-    this.glare.addChild(this.fire, this.flash, ...this.rings, this.clap, this.star);
+    this.glare.addChild(this.fire, this.flash, ...this.rings, this.clap, this.core, this.star);
     for (const s of this.glare.children) s.blendMode = "add";
     this.flash.tint = N.white;
     for (const c of [this.veil, this.frame, this.glare]) {
@@ -274,7 +276,7 @@ export class TenseFx {
     if (e !== OFF) this.blow(e);
     if (e < T.tail) return;
     this.t = OFF;
-    this.veil.visible = this.frame.visible = this.glare.visible = this.glove.visible = this.star.visible = this.clap.visible = false;
+    this.veil.visible = this.frame.visible = this.glare.visible = this.glove.visible = this.star.visible = this.clap.visible = this.core.visible = false;
   }
   /** the last reel comes out to the player on a spring, nearer and nearer; a blow throws it at him, a miss lets it sink back */
   private nearer(u: number, e: number): void {
@@ -408,7 +410,7 @@ export class TenseFx {
     else if (lets <= V.snap || e !== OFF) {
       this.snapT = 0;
       g.texture = this.open;
-      this.star.visible = this.clap.visible = true;
+      this.star.visible = this.clap.visible = this.core.visible = true;
       fly(this.h.sparks, V.spit, V.x, this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y, V.spits);
       this.h.snapped();
     }
@@ -428,7 +430,11 @@ export class TenseFx {
     this.star.rotation = q;
     this.star.alpha = (1 - q) ** 1.5; // not-look: quick at first
     this.star.visible = q < 1;
-    const o = clamp01(this.snapT / S.ringS);
+    const o = clamp01(this.snapT / S.ringS), h = clamp01(this.snapT / S.coreS);
+    this.core.position.copyFrom(this.star.position);
+    this.core.scale.set(S.core * (0.6 + 0.4 * outCubic(h))); // not-look: it is there at once
+    this.core.alpha = (1 - h) ** 2;
+    this.core.visible = h < 1;
     this.clap.position.copyFrom(this.star.position);
     this.clap.scale.set(S.ring * outCubic(o));
     this.clap.alpha = (1 - o) ** 2;

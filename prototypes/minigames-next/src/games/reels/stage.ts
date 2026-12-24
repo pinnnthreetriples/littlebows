@@ -8,6 +8,7 @@ import { Lamps } from "./lamps";
 import { Magic } from "./magic";
 import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
+import { fieldLook } from "../../design/parts/reelsField";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, clamp01, lerp, mixTint, outBack } from "../../fx/curves";
@@ -109,6 +110,8 @@ export class Stage {
     c.fillStyle = down(c, 0, 256, R.entry.shaft); // not-look: all of it
     c.fillRect(0, 0, 8, 256); // not-look: as above
   }, 1)); // not-look: a unit left off the picture's clear edge
+  /** the way in: the dark under the drums' feet until the console stands before it */
+  private readonly pit = plain(R.entry.pit);
   /** the theatre's dark top behind the arch, up to the screen's edge */
   private readonly sky: Sky;
   private readonly foot = plain(R.stage.footColor);
@@ -169,8 +172,8 @@ export class Stage {
     this.magic = new Magic(this.bulbs);
     this.lamps = new Lamps(this.bulbs);
     this.shaft.anchor.set(0);
-    this.shaft.visible = false;
-    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
+    this.shaft.visible = this.pit.visible = false;
+    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({
@@ -190,7 +193,8 @@ export class Stage {
     });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.life = new Life({ reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
+    this.life = new Life({ reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
+    this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
@@ -217,6 +221,8 @@ export class Stage {
     // down to the console's edge where it hangs before it claps shut
     this.shaft.y = top - R.paper.above;
     this.shaft.setSize(R.stage.w, low + R.entry.desk - this.shaft.y);
+    this.pit.y = this.deskY + fieldLook.shadeDown - 1; // not-look: no crack
+    this.pit.setSize(R.stage.w, R.entry.desk + F.down);
     this.sky.place(over, wide);
     this.depth = h + foot - this.deskY + R.sink.more;
     this.sunk = this.down;
@@ -257,9 +263,13 @@ export class Stage {
       .to(o.scale, { x: k * P.burst.k, y: k * P.burst.k, duration: P.burst.s, ease: ease.popStrong })
       .to(o.scale, { x: k, y: k, duration: P.rest.s, ease: ease.pop });
   }
-  /** nothing has come: the symbols shrug their shoulders, one after another along the diagonal */
+  /** nothing has come: once the last blow has rung out the symbols shrug their shoulders, one after another along the diagonal, down to the ruby, which beats once: «again?» */
   shrug(): void {
-    this.reels.forEach((r, i) => r.shrug(i * spinLook.reel.shrug.reel));
+    const S = spinLook.reel.shrug, A = spinLook.sigh.again, { gem, arrow } = this.desk, k = R.console.arrow.k;
+    this.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
+    for (const [o, one] of [[gem, 1], [arrow, k]] as const) this.acts.line({ delay: A.at })
+      .to(o.scale, { x: one * A.k, y: one * A.k, duration: A.s, ease: ease.out, overwrite: true })
+      .to(o.scale, { x: one, y: one, duration: A.backS, ease: ease.pop });
   }
   /** s since the console gave under a press, or under what clapped on it */
   private given = Infinity;
@@ -275,7 +285,7 @@ export class Stage {
   /** The scene comes in, `wait` s from now: the drums fall from behind the arch, each with a blow, the arch and the console clap shut round them, a run of light goes down the lamps. */
   arrive(wait: number): void {
     this.landing = -wait;
-    this.shaft.visible = true;
+    this.shaft.visible = this.pit.visible = true;
     this.fallen = 0;
     this.hang();
     this.close();
@@ -295,7 +305,12 @@ export class Stage {
   }
   /** The drums over their places, each on its way into its own. Only their place moves: a spin may start meanwhile. */
   private hang(): void {
-    const D = R.entry.drums;
+    const D = R.entry.drums, C = R.entry.columns, { columns } = this.drums;
+    // the columns drive in between the drums, the outer ones last, and stand as the console claps on their feet
+    for (let i = 0; i <= ROWS; i++) {
+      const t = this.landing - C.at - C.lag * Math.abs(i - ROWS / 2), u = t / C.fallS, r = t - C.fallS;
+      columns.lift(i, u < 1 ? C.up * (Math.max(0, u) ** C.pow - 1) : C.back * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s));
+    }
     for (let i = 0; i < ROWS; i++) {
       const t = this.landing - D.at - i * D.lag, u = t / D.fallS, r = t - D.fallS;
       this.reels[i].place(R.top + (u < 1 ? D.up * (Math.max(0, u) ** D.pow - 1) : D.back * (1 + i * D.more) * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s)), this.cell);
@@ -329,7 +344,7 @@ export class Stage {
     this.close();
     if (this.landing >= Math.max(D.at + (ROWS - 1) * D.lag + D.fallS + D.s, E.clap.at + E.clap.s)) {
       this.landing = Infinity;
-      this.shaft.visible = false;
+      this.shaft.visible = this.pit.visible = false;
     }
   }
   /** what comes is not known for long: the arch says so */

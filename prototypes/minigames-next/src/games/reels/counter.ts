@@ -5,6 +5,7 @@ import { Container, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
+import { revueLook } from "../../design/parts/reelsRevue";
 import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, TAU } from "../../fx/curves";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, spr } from "./parts";
@@ -197,6 +198,7 @@ export class Counter extends Container {
     this.hush();
   }
   private hush(): void {
+    this.whirls = false;
     this.said = this.mute = this.echo = false;
     this.icon = null;
     this.icons.video.visible = this.icons.key.visible = false;
@@ -291,6 +293,21 @@ export class Counter extends Container {
     runner.scale.set(E.tail[0] * (turn ? E.bend : 1), E.tail[1]);
     runner.alpha = Math.min(1, 4 * (1 - u)); // not-look: it goes out in the last quarter
   }
+  /** Nobody plays: its drums go round once, one after another, `t` s since the first set off (`revueLook.drums`); it says whether they do: not while it shows a sum or says a word */
+  whirl(t: number, dt: number): boolean {
+    const W = revueLook.drums;
+    if (this.said || this.roll.moving || this.roll.goal || this.burns) return false;
+    this.whirls = t < W.s + C.least * W.lag;
+    this.turn += this.whirls ? dt * C.spin * W.gear * bell(t / (W.s + C.least * W.lag)) : 0;
+    for (let i = 0; i < C.least; i++) {
+      const s = this.slots[i], u = clamp01((t - (C.least - 1 - i) * W.lag) / W.s), was = s.rot;
+      s.rot = this.whirls && u < 1 ? SIGN0 * u * u * (3 - 2 * u) : 0; // not-look: a whole turn, softly
+      s.v = dt > 0 && this.whirls ? Math.max(0, s.rot - was) / dt : 0;
+      if (was > 0 && !s.rot) s.swing = 0;
+    }
+    return (this.dirty = true);
+  }
+  private whirls = false;
   step(dt: number): void {
     this.stake(dt);
     if (this.hit < C.punch.s || this.knock < K.knock.s) {
@@ -310,7 +327,7 @@ export class Counter extends Container {
       this.fit(places(this.roll.v));
       this.dirty = true;
     }
-    if (!this.said) this.chase(dt);
+    if (!this.said && !this.whirls) this.chase(dt);
     for (const s of this.slots) {
       if (s.open !== s.goal) {
         s.t += dt;

@@ -175,6 +175,9 @@ export class Reel {
   /** s since a neighbour struck, since it has begun to shrug: what stands on it moves a little and comes back; how high the hop is */
   private hopT = Infinity;
   private hopK = 0;
+  /** one row later than the one over it by so much; how long a hop is */
+  private hopLag = 0;
+  private hopS: number = M.hop.s;
   private shrugT = Infinity;
   /** the quick mode: it is let go sooner */
   brisk = false;
@@ -258,11 +261,13 @@ export class Reel {
     this.nearY = y;
     this.draw();
   }
-  /** a neighbour has struck, `wait` s ago or yet to be felt: what stands here hops, `k` how high */
-  hop(wait: number, k: number): void {
+  /** a neighbour has struck, `wait` s ago or yet to be felt: what stands here hops, `k` how high; `lag`: a wave, one row after another */
+  hop(wait: number, k: number, lag = 0, s: number = M.hop.s): void {
     if (this.phase !== "still") return;
     this.hopT = -wait;
     this.hopK = k;
+    this.hopLag = lag;
+    this.hopS = s;
   }
   /** nothing has come: what stands here shrugs its shoulders, one row after another, `wait` s from now */
   shrug(wait: number): void {
@@ -271,13 +276,12 @@ export class Reel {
   /** Every frame, whether it turns or not: the hop and the shrug of what stands. Nobody's place is lost: a spin that starts takes them off. */
   stir(dt: number): void {
     const H = M.hop, S = M.shrug;
-    if (this.hopT >= H.s && this.shrugT >= S.s + ROWS * S.lag) return;
+    if (this.hopT >= this.hopS + ROWS * this.hopLag && this.shrugT >= S.s + ROWS * S.lag) return;
     this.hopT += dt;
     this.shrugT += dt;
     if (this.phase !== "still") return void (this.hopT = this.shrugT = Infinity);
-    const u = clamp01(this.hopT / H.s), up = this.hopK * bell(u), press = u > H.down ? bell((u - H.down) / (1 - H.down)) : 0;
     for (let r = 0; r < ROWS; r++) {
-      const c = this.row(r), q = hump((this.shrugT - r * S.lag) / S.s);
+      const c = this.row(r), q = hump((this.shrugT - r * S.lag) / S.s), u = clamp01((this.hopT - r * this.hopLag) / this.hopS), up = this.hopK * bell(u), press = u > H.down ? bell((u - H.down) / (1 - H.down)) : 0;
       if (c.away) continue;
       c.y = this.rest(r) - up + S.y * q;
       c.scale.set(ONE.x + S.x * q + H.squash * press, ONE.y - S.x * q - H.squash * press);

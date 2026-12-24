@@ -21,6 +21,7 @@ export class Lamps {
   beat = 0;
   private dark = 0;
   private runT = Infinity;
+  private riseT = Infinity;
   private flareT = Infinity;
   private flareK = 0;
   private clock = 0;
@@ -32,6 +33,14 @@ export class Lamps {
   /** one run of light from the crown to the ruby, `wait` s from now */
   run(wait: number): void {
     this.runT = -wait;
+  }
+  /** one run of light the other way, from the ruby up both sides to the crown, `wait` s from now */
+  rise(wait: number): void {
+    this.riseT = -wait;
+  }
+  /** s of that way */
+  get climb(): number {
+    return L.run.riseS;
   }
   /** all of them at once, `k` how bright; they go out one after another */
   flare(k: number): void {
@@ -45,6 +54,7 @@ export class Lamps {
     this.clock += dt;
     this.runT += dt;
     this.flareT += dt;
+    this.riseT += dt;
     this.chase = approach(this.chase, this.chasing ? 1 : 0, this.chasing ? C.rate : C.off, dt);
     this.dark = this.wait < 0 ? approach(this.dark, 0, W.back, dt) : 1;
     const flare = this.flareK * Math.exp(-this.flareT / L.flare.s), left = (1 - this.wait) * (LAST + 1), at = this.runT * R.v;
@@ -60,6 +70,10 @@ export class Lamps {
         // the last alive are the ones beside the crown: the dark climbs from the ruby up
         a = lerp(a, this.wait < 0 ? a : clamp01(left - n) * lerp(W.low, 1, this.beat), this.dark);
       if (this.runT > 0 && at < LAST + R.tail * 4) a = Math.max(a, n > at ? Math.max(0, 1 - (n - at)) : Math.exp(-(at - n) / R.tail));
+      if (this.riseT > 0 && this.riseT < R.riseS * 2) { // not-look: its tail is out
+        const d = (this.riseT / R.riseS) * LAST - (LAST - n);
+        a = Math.max(a, d < 0 ? Math.max(0, 1 + d) : Math.exp(-d / R.tail));
+      }
       b[i].alpha = Math.min(1, Math.max(a, flare));
     }
   }
