@@ -16,5 +16,6 @@ test("a tab whose answer comes before its first frame is seen all the same", asy
   await hold(1500);
   await tapText(page, /^ПРЕВЬЮ$/);
   await answered;
+  expect(await hold.on(), "the answer came before the first frame").toBe(true);
   await expect.poll(() => shows(page, /^ОТКРЫТЬ ВИДЕОРЕДАКТОР$/), { timeout: 15_000, message: "the tab is seen" }).toBe(true);
 });

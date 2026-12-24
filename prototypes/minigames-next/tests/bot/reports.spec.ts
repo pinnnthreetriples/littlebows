@@ -31,11 +31,13 @@ async function open(page: Page, reports: boolean | undefined): Promise<{ sent: S
   return { sent, chunk: () => chunkAt };
 }
 
-/** ms from the home being ready (the mark "lb-ready") to the start of Sentry's piece, by the page's own clock */
+/** ms from the home being ready to the start of Sentry's piece, by the page's own clock. Ready is the mark "lb-ready", or the moment
+ *  the page asked for the tests' own probe: a player's page has no probe and sets the mark right there (main.ts), and on a busy
+ *  machine that piece came later than the home's first rest. */
 const afterReady = (page: Page) => page.evaluate(() => {
-  const piece = performance.getEntriesByType("resource").find((e) => /\/assets\/sentry-[\w-]+\.js$/.test(e.name));
-  const ready = performance.getEntriesByName("lb-ready")[0];
-  return piece && ready ? piece.startTime - ready.startTime : null;
+  const asked = (name: RegExp) => performance.getEntriesByType("resource").find((e) => name.test(e.name))?.startTime;
+  const piece = asked(/\/assets\/sentry-[\w-]+\.js$/), probe = asked(/\/assets\/probePage-[\w-]+\.js$/), ready = performance.getEntriesByName("lb-ready")[0];
+  return piece !== undefined && probe !== undefined && ready ? piece - Math.min(ready.startTime, probe) : null;
 });
 
 test("reports taken: Sentry comes after the home, sends the early error and a later one, with the sign-in", async ({ page }) => {
