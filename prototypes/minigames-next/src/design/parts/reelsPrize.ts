@@ -135,7 +135,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  said over it as it sets off. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
    *  the tube, a s); the star at its head, the dull one that waits at the end; when a top-up has come: the wait for the sheet to go, the run, the stand */
   lack: {
-    line: { y: -40, k: 0.86, room: 780, from: 1.6, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
+    line: { y: -40, k: 0.86, room: 740, /** it stays off the podium's stones */ from: 1.2, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
     knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.56, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.5, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
