@@ -1,5 +1,6 @@
 """The money of the games is the main admin's (services/main_only.py): the message about a
-withdrawal has its buttons only for them, and the Mini App's editor takes a price from them only."""
+withdrawal has its buttons only for them, and the Mini App's editor takes a price, a discount over
+50%, the gifts and the withdrawal's terms from them only."""
 
 from typing import Any
 
@@ -23,6 +24,8 @@ HELPER, ADDED = 9002, 9003  # an admin from .env who is not the first one; one a
 GROUP = -100500
 LINE = "Звёзды отправляет главный админ."
 PRICES = "Цены меняет только главный админ."
+DISCOUNT = "Скидку больше 50% даёт только главный админ."
+TERMS = "Подарки и условия вывода меняет только главный админ."
 ROOM, SETTINGS = "/api/admin/room", "/api/admin/settings"
 # Every change of the editor: a new one is in neither set until somebody decides whose it is.
 WITH_PRICES = {("PATCH", SETTINGS), ("PUT", ROOM)}
@@ -154,6 +157,65 @@ async def test_a_save_without_prices_keeps_the_ones_changed_meanwhile(
     for change in ({"spin_price": 24}, {"packs": [1, 2]}):
         refused = await web.put(ROOM, json={**wheel, **change}, headers=auth(HELPER))
         assert refused.status == 400 and (await refused.json())["message"] == PRICES
+
+
+async def _discounts(web: TestClient) -> dict[int, tuple[int, int]]:
+    pool = (await (await web.get("/api/admin/editor", headers=auth(ADMIN))).json())["pool"]
+    return {p["id"]: (p["discount"], p["weight"]) for p in pool["prizes"]}
+
+
+@pytest.mark.parametrize("coupon", [False, True])
+@pytest.mark.parametrize("user_id", [HELPER, ADDED])
+async def test_another_admin_puts_no_discount_over_50_on_the_wheel(
+    web: TestClient, user_id: int, coupon: bool
+) -> None:
+    prizes, before = "/api/admin/prizes", await _discounts(web)
+    big = {"videos": 0, "weight": 1, "discount": 51, "coupon": coupon}
+    refused = await web.post(prizes, json=big, headers=auth(user_id))
+    assert refused.status == 400 and (await refused.json())["message"] == DISCOUNT
+    assert await _discounts(web) == before
+    allowed = await web.post(prizes, json={**big, "discount": 50}, headers=auth(user_id))
+    assert allowed.status == 200, await allowed.text()
+    [new] = set(await _discounts(web)) - set(before)
+    raised = await web.patch(f"{prizes}/{new}", json={"discount": 90}, headers=auth(user_id))
+    assert raised.status == 400 and (await raised.json())["message"] == DISCOUNT
+    main = await web.patch(f"{prizes}/{new}", json={"discount": 90}, headers=auth(ADMIN))
+    assert main.status == 200, await main.text()
+    # a big one the main admin gave stays as it is, and its other numbers are everybody's
+    for body in ({"weight": 2}, {"discount": 90, "weight": 3}):
+        kept = await web.patch(f"{prizes}/{new}", json=body, headers=auth(user_id))
+        assert kept.status == 200, await kept.text()
+    assert (await _discounts(web))[new] == (90, 3)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"withdraw_days": 1},
+        {"withdraw_min": 1},
+        {"gift_super_stars": 1},
+        {"gift_super_videos": 500},
+        {"gift_full_stars": 1},
+        {"gift_full_tariff": 7},
+    ],
+)
+async def test_another_admin_saves_the_room_but_not_its_gifts_and_withdrawal(
+    web: TestClient, sessionmaker: async_sessionmaker, change: dict[str, int]
+) -> None:
+    now = await (await web.get(ROOM, headers=auth(ADMIN))).json()
+    terms = {key: now[key] for key in now if key.startswith(("withdraw_", "gift_"))}
+    del terms["gift_tariffs"]
+    body, before = await _room(web) | terms, await _saved(sessionmaker)
+    refused = await web.put(ROOM, json=body | change, headers=auth(HELPER))
+    assert refused.status == 400 and (await refused.json())["message"] == TERMS
+    assert await _saved(sessionmaker) == before
+    body["sectors"][1]["weight"] += 1  # a page that sends them back as they are saves its sectors
+    same = await web.put(ROOM, json=body, headers=auth(HELPER))
+    assert same.status == 200, await same.text()
+    main = await web.put(ROOM, json=body | change, headers=auth(ADMIN))
+    saved = await main.json()
+    assert main.status == 200, saved
+    assert {key: saved[key] for key in change} == change
 
 
 @pytest.mark.parametrize(("user_id", "main"), [(ADMIN, True), (HELPER, False), (ADDED, False)])

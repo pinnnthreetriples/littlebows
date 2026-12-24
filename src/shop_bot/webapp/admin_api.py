@@ -21,6 +21,7 @@ from shop_bot.services.games.admin_view import (
     pool_json,
     settings_json,
 )
+from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.limits import set_cap
 from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import CONFIG, MAKER, UOW, USER_ID
@@ -121,13 +122,15 @@ async def add_prize(request: web.Request) -> web.Response:
     if not {"videos", "weight"} <= set(body):
         raise Notice(BAD)
     title = _title(body.get("title"))
+    discount = _int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else 0
+    main_only.require_discount(request.app[CONFIG], request[USER_ID], discount)
     prize = await editor.add_prize(
         uow,
         _int(body, "videos", VIDEOS, "Видео"),
         _int(body, "weight", WEIGHT, "Вес"),
         tries=_int(body, "tries", TRIES, "Попытка") if "tries" in body else 0,
         paid_weight=_paid_weight(body),
-        discount=_int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else 0,
+        discount=discount,
         coupon=bool(_coupon(body)),
     )
     if title:
@@ -154,6 +157,8 @@ async def patch_prize(request: web.Request) -> web.Response:
     weight = _int(body, "weight", WEIGHT, "Вес") if "weight" in body else None
     tries = _int(body, "tries", TRIES, "Попытка") if "tries" in body else None
     discount = _int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else None
+    if discount != prize.discount_pct:  # a big one from the main admin may stay
+        main_only.require_discount(request.app[CONFIG], request[USER_ID], discount)
     title = _title(body["title"]) if "title" in body else prize.title
     paid = _paid_weight(body)
     await editor.edit_prize(uow, prize, videos, weight, tries, paid, discount, _coupon(body))
@@ -172,6 +177,7 @@ async def put_payout(request: web.Request) -> web.Response:
             raise Notice(BAD)
         plays = _int(body, "first_plays", (0, first_paid.PLAYS_MAX), "Первых купленных")
         boost = _int(body, "first_boost", first_paid.BOOST_RANGE, "Насколько чаще")
+        await check_live_rtp(uow, first=(plays, boost), only_when_open=True)
         await uow.settings.set(first_paid.PLAYS, str(plays))
         await uow.settings.set(first_paid.BOOST, str(boost))
         return await _pool_answer(uow)

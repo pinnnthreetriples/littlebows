@@ -121,7 +121,7 @@ export interface Settings {
 export const CAP_MAX = 10_000;
 export const CENTS_MAX = 10_000_000;
 export const HOUR_MAX = 23;
-/** Whether this admin is the main one. The others are shown the prices and cannot change them (the server's services/main_only.py);
+/** Whether this admin is the main one. The others are shown the prices, the gifts and the withdrawal's terms and cannot change them (the server's services/main_only.py);
  *  a server that does not say (an old one, during a deploy) counts as «yes»: it refuses by itself. */
 interface Asker {
   main_admin?: boolean;

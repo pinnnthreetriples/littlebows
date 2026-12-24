@@ -1,5 +1,6 @@
 """A promo code with a discount over 50% is the main admin's (services/main_only.py), also when an
-automatic notification gives it. Another admin gives up to 50% and may switch a big one off."""
+automatic notification or a prize of the games gives it. Another admin gives up to 50% and may
+switch a big one off."""
 
 import pytest
 from aiogram import Bot
@@ -178,3 +179,31 @@ async def test_the_main_admin_gives_any_discount(
     await main.press_data(_wizard("set", BIG, "uses=1"))
     big, off, small, _ = await _state(sessionmaker)
     assert (big[2], off[4], small[0]) == (1, True, 100)
+
+
+async def _prize(chatter: Chatter, *said: str) -> None:
+    """«➕ Приз» of the wheel, answered with these messages."""
+    await chatter.press_data(adm("menu"))
+    for button in ("🍀 Зона удачи", "✅ Колесо удачи", "➕ Приз"):
+        await chatter.press(button)
+    for text in said:
+        await chatter.say(text)
+
+
+@pytest.mark.parametrize("big", ["скидка 51", "купон 90"])
+async def test_another_admin_puts_no_big_discount_on_the_wheel(
+    helper: Chatter, main: Chatter, big: str
+) -> None:
+    await _prize(helper, big)
+    assert REFUSAL in helper.text()
+    await helper.say("скидка 50")
+    await helper.say("8")
+    await helper.press(next(b for b in helper.buttons() if b.startswith("Скидка 50% · вес 8")))
+    await helper.press("✏️ Приз")
+    assert REFUSAL in helper.text()  # told before the answer
+    await helper.say(big)
+    assert REFUSAL in helper.text()
+    await _prize(main)
+    assert REFUSAL not in main.text()
+    await main.say(big)
+    assert "Какой у него вес?" in main.text()
