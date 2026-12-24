@@ -17,7 +17,8 @@ class SaleChest(Base):
     «rest» (some bought one by one, `chest` the last; the others still offered), «done» (the offer
     is over: bought, refused, closed or timed out). `bought` videos were bought for `paid_tries`
     tries in all, `paid_bought` of them bought ones. `price`, `unit` and `paid` are the same in game
-    stars, for the offers before the prices in tries; 0 since."""
+    stars, for the offers before the prices in tries; since then `paid` is 0 and the two prices are
+    read by nothing (games/video_price.py `in_stars`)."""
 
     __tablename__ = "sale_chests"
 

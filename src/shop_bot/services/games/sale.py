@@ -64,13 +64,16 @@ async def start(uow: Uow, user: User, play: GamePlay, now: datetime) -> bool:
     if order is None:
         return False
     order.status = "pending"  # not the player's until bought: no history counts it
+    unit = video_price.less(price, play.discount_pct)
     await uow.sale.add(
         SaleChest(
             play_id=play.id,
             user_id=user.id,
             percent=play.discount_pct,
+            price=await video_price.in_stars(uow, price),
+            unit=await video_price.in_stars(uow, unit),
             price_tries=price,
-            unit_tries=video_price.less(price, play.discount_pct),
+            unit_tries=unit,
             order_id=order.id,
             state=HELD,
             created_at=now,

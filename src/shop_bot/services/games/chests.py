@@ -67,11 +67,13 @@ async def pick(
 
 async def hold(uow: Uow, play: GamePlay) -> None:
     """The chests of the play just made (its order holds the three videos)."""
+    tries = await price(uow)
     await uow.chests.add(
         NewbieChest(
             play_id=play.id,
             user_id=play.user_id,
-            price_tries=await price(uow),
+            price=await video_price.in_stars(uow, tries),
+            price_tries=tries,
             created_at=play.created_at,
         )
     )
@@ -137,7 +139,7 @@ async def _settle(
     sold = KEYS_FOR_SELL if outcome == SELL else 0
     play.deck_sold, play.deck_kept = sold, len(kept)
     chest.outcome, chest.chest, chest.settled_at = outcome, opened, now
-    props = {"outcome": outcome, "kept": len(kept), "sold": sold}
+    props = {"outcome": outcome, "kept": len(kept), "sold": sold, "paid_tries": chest.paid_tries}
     analytics.on_commit(uow, play.user_id, "chests_choice", props)  # sent once the caller commits
 
 

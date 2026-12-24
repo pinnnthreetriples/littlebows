@@ -30,7 +30,8 @@ def _opens(rows: Rows, button: str, url: str) -> Rows:
 
 async def profile(ctx: Ctx, game: str) -> Rendered:
     """The player's profile (services/games/profile.py) as a rich message: «Вывести» and
-    «Играть» open the game; «Пополнить» picks a pack of stars here in the bot while they are sold."""
+    «Играть» open the game; «Купить попытки» sells the packs here in the bot, and so does «Пополнить»
+    with the stars while they are sold."""
     found = await withdrawal(ctx.uow, ctx.user_id)
     hidden = {WITHDRAW_BUTTON} if not found else set()
     if not await wallet.sold(ctx.uow):

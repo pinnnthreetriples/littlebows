@@ -111,7 +111,7 @@ KNOWN = (
     # the game stars a player can buy (games/wallet.py)
     Known("game_star_packs", NUMBERS, "50,100,250,500", 1, 10_000),
     Known("video_peek_enabled", SWITCH),  # services/games/peek.py
-    Known("video_price_tries", NUMBER, "3", 1, 10),  # a video of the chests (games/video_price.py)
+    Known("video_price_tries", NUMBER, "3", 2, 10),  # a video of the chests (games/video_price.py)
     # the game stars are sold (games/wallet.py); no screen writes it
     Known("game_topup_enabled", SWITCH, "0"),
     # the weekly correction of the paid wheel (games/stoploss.py): off until the owner turns it on

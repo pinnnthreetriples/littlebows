@@ -2,8 +2,9 @@
 
 One price for every game, in Stars and in dollars, set in the settings
 (`game_try_price_stars`, `game_try_price_cents`); a pack costs count × price less its own percent, the
-more tries the bigger. `was_stars` of a pack is what as many single tries cost: the price the page
-strikes out, never a made-up one. The tries are a
+more tries the bigger. The percent does not add up with the player's code or discount: the bigger
+one is taken (payables.py), and a 100% code gives FREE_MOST tries at most. `was_stars` of a pack is
+what as many single tries cost: the price the page strikes out, never a made-up one. The tries are a
 counter on the user (`users.game_tries`) that any game spends after the day's free try and the
 won tries (`users.bonus_tries`); the player sees both as one balance. The
 invoice's delivery (`deliver`) adds them exactly once, like any payable (services/payables.py)."""
@@ -16,7 +17,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.payables import Kind, Payable, discount_for, take_off
+from shop_bot.services.payables import Kind, Payable, discount_for, price_with, take_off
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -26,6 +27,7 @@ KEY = "game_tries"  # the promo scope too (services/promo.py SCOPES)
 # percent makes every star paid return more: economics.py checks the return at the cheapest try.
 PACKS = {1: 0, 5: 8, 10: 12, 25: 16, 50: 20, 100: 28}
 BEST_OFF = max(PACKS.values())
+FREE_MOST = 10  # the biggest pack there was when the 100% codes for the tries were made
 BAD_PACK = mark("Выбери пакет попыток из списка.")
 # A pack's button; every pack but the single try ends in 0 or 5, so Russian needs only these two forms.
 PACK_ONE = mark("{count} попытка — {stars} ⭐ ({price})")
@@ -40,10 +42,11 @@ async def price(uow: Uow) -> tuple[int, int]:
     )
 
 
-def cheapest(stars: float) -> float:
+def cheapest(stars: float, most: int | None = None) -> float:
     """What a try costs in the pack with the biggest discount, for a single one at `stars`: every
-    check of the return counts from it."""
-    return stars * (100 - BEST_OFF) / 100
+    check of the return counts from it. `most`: among the packs of up to so many tries."""
+    off = max((off for n, off in PACKS.items() if most is None or n <= most), default=0)
+    return stars * (100 - off) / 100
 
 
 async def cheapest_stars(uow: Uow) -> float:
@@ -75,14 +78,13 @@ def terms_of(cents: int, stars: int) -> dict[str, Any]:
 
 async def terms_for(uow: Uow, user_id: int, cents: int, stars: int) -> dict[str, Any]:
     """`terms_of` with the packs at what this player is asked for them: his promo code or his own
-    discount is off (payables.py), as in the invoice."""
+    discount, when it is bigger than the pack's (payables.py), as in the invoice."""
     terms = terms_of(cents, stars)
-    percent = (await discount_for(uow, user_id, _payable(1, cents, stars, 0))).percent
+    # one read for all the packs: a payable nothing is off yet, which any code fits
+    discount = await discount_for(uow, user_id, _payable(1, cents, stars, 0))
     for pack in terms["packs"]:
-        pack["cents"], pack["stars"] = (
-            take_off(pack["cents"], percent),
-            take_off(pack["stars"], percent),
-        )
+        asked = price_with(_payable(pack["count"], cents, stars, PACKS[pack["count"]]), discount)
+        pack["cents"], pack["stars"] = asked.cents, asked.stars
     return terms
 
 
@@ -106,8 +108,10 @@ def _payable(count: int, cents: int, stars: int, off: int) -> Payable:
         item=count,
         title=t("Попытки в играх: {count}", count=count),
         description=t("Попыток в любой игре зоны удачи: {count}", count=count),
-        cents=take_off(count * cents, off),
-        stars=take_off(count * stars, off),
+        cents=count * cents,
+        stars=count * stars,
+        own_off=off,
+        may_be_free=count <= FREE_MOST,
     )
 
 

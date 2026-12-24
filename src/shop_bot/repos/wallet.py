@@ -15,10 +15,9 @@ OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
 # Spent from the stars to play with alone (owner 2026-12-24: the won ones are only to be taken out).
 PLAY_KINDS = frozenset({"spin", "tries"})
 
-# The plays the rows «spin» and «tries» of the wallet's ledger paid for: one, or so many tries.
-PAID_WITH_STARS = func.coalesce(
-    func.sum(case((StarMove.kind == "tries", StarMove.ref), else_=1)), 0
-)
+# The plays paid from the wallet at once: a row «spin» each. The tries of a row «tries» are not among
+# them: they are played later, and which of the bought tries a play spent is not kept.
+PAID_WITH_STARS = func.coalesce(func.sum(case((StarMove.kind == "spin", 1), else_=0)), 0)
 
 
 class WalletRepo:
@@ -37,7 +36,12 @@ class WalletRepo:
             await self.session.refresh(user)  # the row changed behind the loaded object's back
 
     async def change(
-        self, user_id: int, amount: int, kind: str, ref: int | None = None
+        self,
+        user_id: int,
+        amount: int,
+        kind: str,
+        ref: int | None = None,
+        request_id: str | None = None,
     ) -> StarMove | None:
         """Adds `amount` stars (negative: takes them) and writes the ledger row, which is
         returned. A conditional statement, so parallel spends never go below zero: None, and
@@ -66,13 +70,16 @@ class WalletRepo:
         )
         if getattr(result, "rowcount", 0) != 1:
             return None
-        move = StarMove(user_id=user_id, amount=amount, kind=kind, ref=ref)
+        move = StarMove(user_id=user_id, amount=amount, kind=kind, ref=ref, request_id=request_id)
         self.session.add(move)
         await self.session.flush()
         await self._reload(user_id)
         if self.on_move is not None:
             self.on_move(move)
         return move
+
+    async def move_by_request(self, request_id: str) -> StarMove | None:
+        return await self.session.scalar(select(StarMove).where(StarMove.request_id == request_id))
 
     async def clawback(self, user_id: int, amount: int, ref: int) -> tuple[int, int]:
         """Takes back up to `amount` game stars on a refund: (taken, shortfall).

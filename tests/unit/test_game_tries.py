@@ -10,8 +10,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import open_free
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import deliver
-from shop_bot.services.games.tries import KEY, PACKS, quote, terms
-from shop_bot.services.payables import price_of
+from shop_bot.services.games.tries import KEY, PACKS, quote, terms, terms_for
+from shop_bot.services.payables import own_price, price_of
 from shop_bot.services.purchases import KINDS
 from tests.unit.promo_fakes import add_user, make_code
 
@@ -57,10 +57,11 @@ async def test_a_pack_costs_the_try_price_times_the_count_less_its_percent(uow: 
     for count in PACKS:
         payable = await quote(uow, count)
         assert (payable.kind, payable.item) == ("game_tries", count)
-        assert (payable.cents, payable.stars) == (stars[count] * 2, stars[count])
+        price = own_price(payable)
+        assert (price.cents, price.stars) == (stars[count] * 2, stars[count])
     await uow.settings.set("game_try_price_cents", "30")
     await uow.settings.set("game_try_price_stars", "12")
-    again = await quote(uow, 5)
+    again = own_price(await quote(uow, 5))
     assert (again.cents, again.stars) == (138, 56)
     listed = await terms(uow)
     ten = {"count": 10, "cents": 264, "stars": 106, "was_stars": 120, "wallet_stars": 106}
@@ -95,15 +96,42 @@ async def test_an_unpaid_invoice_adds_nothing(uow: Uow) -> None:
     assert await _tries(uow) == 0
 
 
-async def test_a_promo_code_takes_its_percent_off_the_pack(uow: Uow) -> None:
+async def _with_code(uow: Uow, percent: int) -> str:
     await add_user(uow, USER)
-    uow.add(make_code(code="TRY50", percent=50, scopes=["game_tries"]))
+    code = f"TRY{percent}"
+    uow.add(make_code(code=code, percent=percent, scopes=["game_tries"]))
     user = await uow.users.get(USER)
     assert user is not None
-    user.promo_code = "TRY50"
+    user.promo_code = code
     await uow.commit()
-    price = await price_of(uow, USER, await quote(uow, 5))
-    assert (price.cents, price.stars, price.discount.code) == (115, 58, "TRY50")
+    return code
+
+
+@pytest.mark.parametrize(
+    ("percent", "count", "stars", "used"),
+    [
+        (50, 5, 63, True),  # of the full 125, not of the pack's 115
+        (50, 100, 1250, True),
+        (
+            25,
+            100,
+            1800,
+            False,
+        ),  # the pack's own 28 % is better: the code stays for another purchase
+        (28, 100, 1800, False),
+        (100, 10, 0, True),
+        (100, 25, 525, False),  # a code for a small gift gives no chest of tries
+    ],
+)
+async def test_a_code_and_the_packs_own_percent_do_not_add_up(
+    uow: Uow, percent: int, count: int, stars: int, used: bool
+) -> None:
+    code = await _with_code(uow, percent)
+    payable = await quote(uow, count)
+    price = await price_of(uow, USER, payable)
+    assert (price.stars, price.discount.code) == (stars, code if used else None)
+    pack = next(p for p in (await terms_for(uow, USER, 50, 25))["packs"] if p["count"] == count)
+    assert pack["stars"] == price.stars and pack["wallet_stars"] == own_price(payable).stars
 
 
 async def test_a_code_for_videos_only_does_not_touch_tries(uow: Uow) -> None:

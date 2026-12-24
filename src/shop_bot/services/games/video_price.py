@@ -14,7 +14,7 @@ from shop_bot.services.games.spend import NoTries
 from shop_bot.services.i18n import mark, t
 
 KEY = "video_price_tries"
-PRICES = (1, 2, 3, 4, 5, 6, 8, 10)  # what the owner picks from
+PRICES = (2, 3, 4, 5, 6, 8, 10)  # what the owner picks from; of 1 a discount takes nothing
 TOO_FEW = mark("Не хватает попыток. Купи ещё, и видео твоё.")
 CHANGED = mark("Цена видео изменилась. Закрой игру и открой её снова.")
 
@@ -26,6 +26,12 @@ class PriceMoved(Notice):
 async def price(uow: Uow) -> int:
     """The tries one video costs."""
     return int_of(KEY, await uow.settings.get(KEY))
+
+
+async def in_stars(uow: Uow, tries: int) -> int:
+    """`tries` at the price of a single one: kept with an offer for the code before the prices in tries,
+    which charges stars, should it run again."""
+    return tries * await uow.settings.get_int("game_try_price_stars")
 
 
 def less(tries: int, percent: int) -> int:

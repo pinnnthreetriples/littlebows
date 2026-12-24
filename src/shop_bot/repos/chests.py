@@ -1,18 +1,20 @@
 """The newbie's three chests (db/models/scenarios.py `NewbieChest`). Times are naive UTC."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.repos.span import Span
 
 
 @dataclass(frozen=True)
 class ChestTotals:
-    """The chests given in a span: how each ended (None: still waiting) the stars «open all»
+    """The chests given in a span: how each ended (None: still waiting), the stars «open all»
     took before the prices in tries, and the tries since."""
 
     outcomes: dict[str | None, int]
@@ -38,6 +40,17 @@ class ChestRepo:
             NewbieChest.rest == "held", NewbieChest.settled_at < before
         )
         return list(await self.session.scalars(stmt))
+
+    async def paid_tries(self, plays: Collection[int]) -> dict[int, int]:
+        """The tries paid for the videos of these plays' chests, a win's or a «Скидка» sector's;
+        a play whose chests sold nothing is not there."""
+        found: dict[int, int] = {}
+        for table in (NewbieChest, SaleChest):
+            stmt = select(table.play_id, table.paid_tries).where(
+                table.play_id.in_(plays), table.paid_tries > 0
+            )
+            found |= {play: tries for play, tries in (await self.session.execute(stmt)).all()}
+        return found
 
     async def add(self, chest: NewbieChest) -> None:
         self.session.add(chest)

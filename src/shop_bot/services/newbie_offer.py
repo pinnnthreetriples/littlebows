@@ -23,6 +23,7 @@ from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, send_screen
+from shop_bot.services.payables import own_price
 from shop_bot.services.personal_discount import active
 from shop_bot.services.promo import localize
 from shop_bot.services.render import Rendered
@@ -79,7 +80,7 @@ async def offer_json(uow: Uow, user_id: int, now: datetime, bot_name: str) -> di
     mine = await active(uow, user_id, now)
     if mine is None:
         return None
-    pack = await quote(uow, PACK)
+    pack = own_price(await quote(uow, PACK))
     return {
         "percent": mine.percent,
         "left": max(0, int((mine.ends_at - now).total_seconds())),

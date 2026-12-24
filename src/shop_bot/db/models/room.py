@@ -58,13 +58,18 @@ class StarMove(Base):
     spend takes those first (repos/wallet.py)."""
 
     __tablename__ = "star_moves"
-    __table_args__ = (Index("ix_star_moves_user_id_id", "user_id", "id"),)
+    __table_args__ = (
+        Index("ix_star_moves_user_id_id", "user_id", "id"),
+        Index("uq_star_moves_request_id", "request_id", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     amount: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(8))
     ref: Mapped[int | None] = mapped_column(Integer)
+    # The page's request the move answers («tries»): the same one again takes nothing more.
+    request_id: Mapped[str | None] = mapped_column(String(64), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

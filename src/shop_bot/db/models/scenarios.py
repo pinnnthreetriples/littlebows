@@ -60,7 +60,8 @@ class NewbieChest(Base):
     With the video preview on, «one» keeps the two other videos in an order of their own,
     `rest_order_id`, for «Забрать оба» (services/games/chest_rest.py): `rest` «held» while offered,
     «taken» (bought for `price_tries`) or «gone» (back to the archive). `price` and
-    `paid` are game stars, for the chests before the prices in tries; 0 since."""
+    `paid` are game stars, for the chests before the prices in tries; since then `paid` is 0 and
+    `price` is read by nothing (games/video_price.py `in_stars`)."""
 
     __tablename__ = "newbie_chests"
 

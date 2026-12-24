@@ -7,11 +7,13 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.repos.uow import Uow
+from shop_bot.services.lifetime import utc_now
 from tests.webapp.chest_helpers import TWO, chest_row, owned, pick, to_the_video
-from tests.webapp.conftest import auth
+from tests.webapp.conftest import PLAYER, auth
 from tests.webapp.deck_helpers import give, moves, sent, user_row
 from tests.webapp.test_sale_chests import FULL, UNIT, _act, _won
 
@@ -92,3 +94,68 @@ async def test_an_offer_from_before_the_prices_in_tries_takes_todays_price(
     await give(sessionmaker, tries=(0, 6))
     assert (await _act(web, body["play_id"], "all")).status == 200
     assert (await user_row(sessionmaker)).game_tries == 0
+
+
+async def _bought(maker: async_sessionmaker) -> None:
+    """The player's pack of five tries, paid with money."""
+    async with maker() as session:
+        pack = {"kind": "game_tries", "item": 5, "stars": 115, "cents": 230, "discount_pct": 8}
+        session.add(
+            Invoice(
+                user_id=PLAYER, method="stars", status="delivered", expires_at=utc_now(), **pack
+            )
+        )
+        await session.commit()
+
+
+async def _wagered(maker: async_sessionmaker) -> int:
+    async with maker() as session:
+        return (await Uow(session).antifraud.activity(PLAYER)).wagered_stars
+
+
+async def _paid_items(web: TestClient) -> list[int]:
+    page = await (await web.get("/api/wallet/history", headers=auth())).json()
+    return [item["amount"] for item in page["items"] if item["kind"] == "chest_tries"]
+
+
+async def test_the_tries_of_a_wins_chests_are_in_the_wager_and_the_history(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """Only the bought ones count for the wager: two of the six were won."""
+    body = await to_the_video(web, sessionmaker)
+    await _bought(sessionmaker)
+    before = await _wagered(sessionmaker)
+    await give(sessionmaker, tries=(2, 5))
+    assert (await pick(web, body["play_id"], "all")).status == 200
+    assert await _wagered(sessionmaker) - before == 4 * 25
+    assert await _paid_items(web) == [-TWO]
+
+
+async def test_the_tries_of_a_sales_chests_are_in_the_wager_and_the_history(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    await _bought(sessionmaker)
+    before = await _wagered(sessionmaker)
+    assert await _paid_items(web) == []
+    await give(sessionmaker, tries=(0, 5))
+    assert (await _act(web, body["play_id"], "one", 1)).status == 200
+    assert await _wagered(sessionmaker) - before == UNIT * 25
+    assert await _paid_items(web) == [-UNIT]
+
+
+async def test_an_offer_keeps_a_price_in_stars_for_the_code_before(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """That code charges it, should it run again: at 0 it gave the videos of open offers away."""
+    body = await _won(web, sessionmaker)
+    async with sessionmaker() as session:
+        sale = await session.get(SaleChest, body["play_id"])
+        assert sale is not None and (sale.price, sale.unit) == (FULL * 25, UNIT * 25)
+
+
+async def test_a_wins_chests_keep_a_price_in_stars_too(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await to_the_video(web, sessionmaker)
+    assert (await chest_row(sessionmaker, body["play_id"])).price == TWO * 25

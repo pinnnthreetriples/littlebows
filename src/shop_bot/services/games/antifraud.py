@@ -18,12 +18,15 @@ WAGER_KEY = "withdraw_wager_x"
 WAGER_MAX = 20
 HIGH_RATIO = 5  # flag a player whose payouts in all are over 5x their lifetime deposits
 BIG_TOPUP = 1000  # stars paid within HOLD in all: Telegram may still take them back, better to wait
-DEPOSIT_REQUIRED = mark("Для вывода нужно хотя бы раз купить попытки.")
+DEPOSIT_REQUIRED = mark(
+    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту."
+)
 WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
 
 
 class DepositRequired(Notice):
-    """Player has never topped up stars or bought tries (error "deposit_required")."""
+    """Player has never bought tries (or, before, stars) with money: tries bought with the stars of the
+    daily streak are no payment (error "deposit_required")."""
 
 
 class WagerRequired(Notice):

@@ -238,14 +238,14 @@ async def _tries(web: TestClient) -> dict:
 async def test_the_packs_show_the_price_the_invoice_asks(
     paying: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    """A promo code for tries: the page names the discounted price, and the invoice is for it."""
+    """The page names the price less a code, or the pack's own percent when bigger: never both off."""
     await open_game(sessionmaker)
     await _tries(paying)  # the player exists
     await _code(sessionmaker, 50)
     tries = await _tries(paying)
     shown = {pack["count"]: pack["stars"] for pack in tries["packs"]}
     assert (
-        shown == {1: 13, 5: 58, 10: 110, 25: 263, 50: 500, 100: 900} and tries["price_stars"] == 25
+        shown == {1: 13, 5: 63, 10: 125, 25: 313, 50: 625, 100: 1250} and tries["price_stars"] == 25
     )
     await paying.post("/api/tries/buy", headers=auth(), json={"count": 5, "method": "stars"})
     (invoice,) = await _invoices(sessionmaker)

@@ -8,15 +8,17 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
 from shop_bot.db.models.sale import SaleChest
-from shop_bot.db.models.shop import PromoCode, User
+from shop_bot.db.models.scenarios import NewbieChest
+from shop_bot.db.models.shop import PromoCode, StarsPayment, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import ADMIN, PLAYER, auth
 from tests.webapp.test_admin import _error, _send
 
-OTHER = 7002
+OTHER, THIRD = 7002, 7003
 PATH = "/api/admin/economy"
 
 
@@ -27,16 +29,52 @@ def _play(game_id: int, n: int, at: datetime, user: int = PLAYER, **what: object
     )
 
 
+def _pack(
+    user: int,
+    at: datetime,
+    stars: int,
+    tries: int,
+    status: str = "delivered",
+    charge: str | None = None,
+) -> Invoice:
+    paid = {"cents": stars, "stars": stars, "created_at": at, "paid_at": at, "expires_at": at}
+    return Invoice(
+        user_id=user,
+        kind="game_tries",
+        item=tries,
+        method="stars",
+        status=status,
+        stars_charge_id=charge,
+        **paid,
+    )
+
+
 async def _seed(maker: async_sessionmaker) -> None:
-    """Two players. This week: 300 stars bought in two top-ups (one player's first, the other's
-    third), 100 spent on five plays, 150 won with one key, 500 taken out.
-    Ten days ago: one more top-up, one more play."""
+    """Three players. This week: 300 stars bought in two top-ups (one player's first, the other's
+    third) and a pack of a hundred tries for 1800 (the third's first payment, before it a refunded
+    one), five plays on bought tries, two chests that sold videos for 6 and 4 tries, 150 stars won
+    with one key, 500 taken out. Ten days ago: one more top-up, one more play."""
     now = utc_now()
     week, old = now - timedelta(days=2), now - timedelta(days=10)
     async with maker() as session:
         uow = Uow(session)
         uow.add(User(id=PLAYER, first_name="Анна", game_stars=260, game_stars_out=150))
         uow.add(User(id=OTHER, first_name="Борис", game_stars=40))
+        uow.add(User(id=THIRD, first_name="Вера"))
+        uow.add(_pack(THIRD, week, 1800, 100))
+        uow.add(_pack(THIRD, week, 115, 5, charge="back"))
+        uow.add(_pack(THIRD, week, 25, 1, status="pending"))
+        uow.add(
+            StarsPayment(
+                charge_id="back",
+                payer_id=THIRD,
+                total_amount=115,
+                currency="XTR",
+                payload="x",
+                status="refunded",
+                received_at=week,
+            )
+        )
         game = await uow.games.game_by_kind("wheel")
         assert game is not None
         moves = [
@@ -44,8 +82,7 @@ async def _seed(maker: async_sessionmaker) -> None:
             (OTHER, 100, "topup", week),
             (OTHER, 50, "topup", old),
             (OTHER, 50, "topup", old),
-            (PLAYER, -100, "spin", week),
-            (OTHER, -20, "spin", old),
+            (PLAYER, -100, "tries", week),
             (PLAYER, 150, "win", week),
             (PLAYER, -500, "withdraw", week),
         ]
@@ -63,6 +100,10 @@ async def _seed(maker: async_sessionmaker) -> None:
         ]
         for row in plays:
             uow.add(row)
+        await uow.flush()
+        uow.add(NewbieChest(play_id=plays[0].id, user_id=PLAYER, paid_tries=6, created_at=week))
+        sold = {"percent": 25, "state": "done", "bought": 2, "paid_tries": 4}
+        uow.add(SaleChest(play_id=plays[2].id, user_id=PLAYER, created_at=week, **sold))
         uow.add(RoomSpin(user_id=PLAYER, request_id="s1", prize_id=1, stars=150, created_at=week))
         uow.add(Payout(user_id=PLAYER, amount=500, request_id="p1", status="sent", sent_at=week))
         uow.add(Payout(user_id=OTHER, amount=700, request_id="p2", status="new"))
@@ -87,16 +128,16 @@ async def test_the_week_is_counted_from_what_happened(
     body = await _send(web, "GET", PATH)
     assert body["days"] == 7
     assert body["money"] == {
-        "bought": 300,
-        "payers": 2,
-        "new_payers": 1,
+        "bought": 2100,
+        "payers": 3,
+        "new_payers": 2,
         "repeat_payers": 1,
-        "spent": 100,
-        "chest_tries": 0,
+        "spent": 125,
+        "chest_tries": 6,
         "won": 150,
-        "return": 1.5,
+        "return": 1.2,
         "taken": 500,
-        "cash_out": 500 / 300,
+        "cash_out": 500 / 2100,
         "waiting": 700,
         "held": 300,
         "held_out": 150,
@@ -121,6 +162,7 @@ async def test_the_week_is_counted_from_what_happened(
     }
     assert body["room"] == {"spins": 1, "stars": 150, "average": 150.0}
     assert body["discounts"] == {"won": 2, "used": 1}
+    assert body["sale"] == {"given": 1, "sold": 1, "videos": 2, "tries": 4}
 
 
 async def test_the_gifts_for_days_in_a_row_are_counted_apart(
@@ -151,7 +193,7 @@ async def test_a_longer_period_takes_the_older_moves_in(
 ) -> None:
     await _seed(sessionmaker)
     month = (await _send(web, "GET", f"{PATH}?days=30"))["money"]
-    assert (month["bought"], month["spent"], month["new_payers"]) == (400, 120, 2)
+    assert (month["bought"], month["spent"], month["new_payers"]) == (2200, 150, 3)
     day = await _send(web, "GET", f"{PATH}?days=1")
     assert day["money"]["bought"] == 0
     assert day["money"]["return"] is None  # nothing was spent: nothing to divide by
@@ -176,6 +218,7 @@ async def test_the_admins_are_in_none_of_the_numbers(
         assert game is not None
         for amount, kind in ((500, "topup"), (-60, "spin"), (-40, "chests"), (350, "win")):
             uow.add(StarMove(user_id=ADMIN, amount=amount, kind=kind, created_at=week))
+        uow.add(_pack(ADMIN, week, 1800, 100))
         gift = {"streak_gift": "stars", "streak_amount": 10}
         uow.add(_play(game.id, 50, week, user=ADMIN, videos_count=2))
         uow.add(_play(game.id, 51, week, user=ADMIN, source="free", **gift))

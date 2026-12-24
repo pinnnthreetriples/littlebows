@@ -113,12 +113,13 @@ async def test_the_first_plays_keep_within_the_return_limit(web: TestClient) -> 
 async def test_the_wheel_and_the_room_are_judged_with_the_first_plays(
     web: TestClient, method: str, path: str, body: dict
 ) -> None:
-    """Each of these changes is within the limit for the other plays, not for the first ones."""
+    """Each of these changes is within the limit for the other plays, not for the first ones, which
+    are judged at the price of a try in the pack of five they can make up whole."""
     prizes = (await _send(web, "GET", "/api/admin/editor"))["pool"]["prizes"]
     path = path.format(video=next(p["id"] for p in prizes if p["videos"] == 1))
-    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 233})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 190})
     assert "Щедрые первые купленные попытки" in await _error(web, method, path, body)
-    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 233})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 190})
     await _send(web, method, path, body)
 
 

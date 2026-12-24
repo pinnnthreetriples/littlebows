@@ -198,8 +198,11 @@ async def save_room_wheel(
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
     ones come), the price when it is given and changed and, when they are given, the packs, the
     withdrawal's (days, min), the big sectors' gate (check_gate) and the gifts (check_gifts)."""
-    await check_live_rtp(uow, sectors=sectors, spin_price=price)
-    before = _sectors_text([(stars, weight) for _, stars, weight in await wheel(uow)])
+    now = [(stars, weight) for _, stars, weight in await wheel(uow)]
+    if sectors != now or price not in (None, await uow.settings.get_int(PRICE_KEY)):
+        # a save of the other values is not refused for a return it does not change
+        await check_live_rtp(uow, sectors=sectors, spin_price=price)
+    before = _sectors_text(now)
     target, after = "колесо секретной комнаты, звёзды (вес)", _sectors_text(sectors)
     admin_journal.changed(uow, uow.actor, "wheel", target, before, after)
     await uow.wallet.set_sectors(sectors)

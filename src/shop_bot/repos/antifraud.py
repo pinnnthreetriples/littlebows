@@ -22,9 +22,10 @@ class PlayerActivity:
     """Financial and gameplay summary for withdrawal eligibility and admin risk dossiers."""
 
     topup_stars: int
-    packs: tuple[tuple[int, int], ...]  # the packs of tries paid for: (stars, tries), oldest first
+    # The packs of tries paid for, oldest first: (stars, tries, the percent that was off).
+    packs: tuple[tuple[int, int, int], ...]
     star_spend_stars: int
-    star_spin_count: int  # the plays and the tries paid with those stars
+    star_spin_count: int  # the plays paid with those stars at once
     paid_spins: int
     free_spins: int
     withdrawn_stars: int = 0
@@ -32,17 +33,18 @@ class PlayerActivity:
 
     @property
     def deposited_stars(self) -> int:
-        return self.topup_stars + sum(stars for stars, _tries in self.packs)
+        return self.topup_stars + sum(stars for stars, *_ in self.packs)
 
     @property
     def wagered_stars(self) -> int:
-        """The stars played or paid for videos: a bought try counts as what was paid for it (not as
-        today's price, which the owner may change), pack after pack, so that a later cheaper pack
+        """The stars played or paid for videos. A bought try counts as its price without the discount
+        (owner 2026-12-24: the cheaper tries of a big pack never closed the wager of an average win),
+        the one it was bought at: the owner may change today's. Pack after pack, so that a later one
         takes nothing from what is played already; and never more tries than were bought."""
         played, tries = max(self.paid_spins + self.chest_tries - self.star_spin_count, 0), 0
-        for stars, count in self.packs:
+        for stars, count, off in self.packs:
             used = min(played, count)
-            tries += stars * used // count
+            tries += stars * 100 * used // (count * (100 - off))
             played -= used
         return self.star_spend_stars + tries
 
@@ -108,18 +110,20 @@ class AntifraudRepo:
     async def _scalar_int(self, stmt) -> int:
         return int(await self.session.scalar(stmt) or 0)
 
-    async def _packs(self, user_id: int) -> tuple[tuple[int, int], ...]:
-        """(stars, tries) of every pack of tries paid for, oldest first, without the refunded ones."""
-        stmt = select(Invoice.stars, Invoice.item).where(
+    async def _packs(self, user_id: int) -> tuple[tuple[int, int, int], ...]:
+        """(stars, tries, percent off) of every pack of tries paid for, oldest first, without the
+        refunded ones."""
+        stmt = select(Invoice.stars, Invoice.item, Invoice.discount_pct).where(
             Invoice.user_id == user_id,
             Invoice.kind == "game_tries",
             Invoice.status == "delivered",
             Invoice.stars > 0,
             Invoice.item > 0,
+            Invoice.discount_pct < 100,
             ~refunded(),
         )
         packs = (await self.session.execute(stmt.order_by(Invoice.id))).all()
-        return tuple((stars, tries) for stars, tries in packs)
+        return tuple((stars, tries, off) for stars, tries, off in packs)
 
     async def topups_since(
         self, user_ids: Collection[int], since: datetime
@@ -154,9 +158,7 @@ class AntifraudRepo:
             )
         )
         star_spins = await self._scalar_int(
-            select(PAID_WITH_STARS).where(
-                StarMove.user_id == user_id, StarMove.kind.in_(("spin", "tries"))
-            )
+            select(PAID_WITH_STARS).where(StarMove.user_id == user_id)
         )
         paid_spins = await self._scalar_int(
             select(func.count(GamePlay.id)).where(
