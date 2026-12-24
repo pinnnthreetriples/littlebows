@@ -41,6 +41,11 @@ export const gameOf = (kind: string): ServerState["games"][number] | null => sta
 /** «Сапёр» is open to this player: a game the owner closed is not in the state. Demo: with ?sapper. */
 export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!gameOf("mines")?.tiers.length);
 
+/** «Барабаны» are open to this player, or a prize he won there waits for his answer. */
+export const reelsOpen = (): boolean => DEMO || !!(state?.reels || state?.reels_waits);
+/** … to this admin alone: the players do not see them yet. */
+export const reelsPreview = (): boolean => state?.reels_preview === true;
+
 /** Never played: no spin, no key, no stars won, an empty wallet history (so no paid spin or top-up either). The demo has
  * no past: it stands in for a newcomer only when asked (`&intro=auto`). */
 export function isNewcomer(demoAsNew = false): boolean {

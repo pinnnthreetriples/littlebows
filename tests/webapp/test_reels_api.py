@@ -9,12 +9,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services import throttle
+from shop_bot.services import game_discount, throttle
 from shop_bot.services.games import streak
-from shop_bot.services.games.hold import BURN_AFTER
+from shop_bot.services.games.hold import BURN_AFTER, HOLD_TIMEOUT
 from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.services.games.reels.grid import SYMBOLS
+from shop_bot.services.games.sale import SALE_TIMEOUT
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.webapp import api_reels
 from tests.analytics_capture import Recorder
@@ -68,6 +69,11 @@ def test_the_page_has_the_same_symbols_time_and_gears() -> None:
     assert kept == {
         "symbols": list(SYMBOLS),
         "choice_seconds": BURN_AFTER.total_seconds(),
+        "wait_minutes": {
+            "videos": HOLD_TIMEOUT.total_seconds() / 60,
+            "discount": SALE_TIMEOUT.total_seconds() / 60,
+        },
+        "coupon_hours": game_discount.HOURS,
         "gears": {"all": gears.ALL, "step": gears.STEP},
     }
 

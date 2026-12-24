@@ -1,0 +1,279 @@
+// «Барабаны»: what the machine says for itself (games/reels/states/board.ts, the notes of i18n/reels): nothing with a clock starts before the player is
+// there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
+import { expect, type Page, test } from "@playwright/test";
+import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
+import { demo } from "./demo";
+import { answerCall, enter, enterAgain, reels, server, tapBoard, until } from "./reelsPage";
+import { backHome, downShown, errors, HASH, home, json, settle, stateBody, tapLabel, tapText, texts, toasts, watch } from "./tg";
+
+test.beforeEach(() => test.setTimeout(300_000));
+const player = () => ({ tries: 6, stars: 100, keys: 1 });
+const says = (page: Page, text: string) => expect.poll(async () => (await texts(page)).some((t) => t.text === text), { timeout: 30_000, message: `«${text}» is on the screen` }).toBe(true);
+const told = (page: Page, text: string, timeout = 60_000) => expect.poll(() => toasts(page), { timeout, message: `he is told: ${text}` }).toContain(text);
+const gone = (page: Page) => expect.poll(async () => (await reels(page)) === undefined, { timeout: 60_000, message: "the reels are gone" }).toBe(true);
+
+test("the prizes are over: the emerald sleeps, nothing more is asked, and the way home is offered; it wakes when he is back", async ({ page }) => {
+  const w = watch(page), wrong = errors(page);
+  await server(page, player());
+  await page.route("**/api/reels/spin", (r) => json(r, refusal("nothing_to_win"), 409));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.board === "over", "the board says so");
+  for (let i = 0; i < 3; i++) await tapLabel(page, "gem");
+  await page.waitForTimeout(1500);
+  expect(w.count("/api/reels/spin"), "one spin was asked").toBe(1);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await until(page, (r) => r.board === null, "it wakes with the app");
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.board === "over", "they are still over");
+  await tapBoard(page);
+  await gone(page);
+  await home(page);
+  expect(await toasts(page), "no plate beside the board").toEqual([]);
+  expect(wrong).toEqual([]);
+});
+
+test("the pictures of the prize do not come: it waits and says so, nothing is chosen; then it calls", async ({ page }) => {
+  const w = watch(page);
+  let blocked = true;
+  await server(page, player(), [reelsVideos(1, { play_id: 490 })]);
+  await page.route(/assets\/reels\/show-[^/]*\.webp$/, (r) => (blocked ? r.abort() : r.continue()));
+  await enter(page);
+  await until(page, (r) => r.board === "coming", "the prize waits for its pictures");
+  await page.waitForTimeout(4000);
+  expect(await reels(page), "no clock runs").toMatchObject({ board: "coming", film: false });
+  expect(w.count("/api/play/choose")).toBe(0);
+  blocked = false;
+  await answerCall(page, "video");
+  await until(page, (r) => r.film, "the video opens");
+});
+
+test("the pictures are gone for good: the page starts over once, and the prize still waits", async ({ page }) => {
+  await server(page, player(), [reelsVideos(1, { play_id: 490 })]);
+  await page.route(/assets\/reels\/show-[^/]*\.webp$/, (r) => r.abort());
+  await enter(page);
+  await until(page, (r) => r.board === "coming", "the prize waits for its pictures");
+  await page.evaluate(() => ((window as unknown as { __old: boolean }).__old = true));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __old?: boolean }).__old).catch(() => true), { timeout: 60_000, message: "the page starts over" }).toBeUndefined();
+  await home(page);
+  await enterAgain(page);
+  await until(page, (r) => r.board === "coming", "the prize is still his");
+  await page.evaluate(() => ((window as unknown as { __old: boolean }).__old = true));
+  await page.waitForTimeout(20_000);
+  expect(await page.evaluate(() => (window as unknown as { __old?: boolean }).__old), "not again and again").toBe(true);
+  await expect(downShown(page), "the game goes on without them").toBeHidden();
+});
+
+test("five videos at once: one choice for all of them, without a clock; the keys when the server says so", async ({ page }) => {
+  const has = player(), waits: Record<string, unknown>[] = [], w = watch(page), wrong = errors(page);
+  await server(page, has, waits);
+  await page.route("**/api/reels/spin", (r) => json(r, reelsVideos(5, { play_id: 492, tries: 5 })));
+  await page.route("**/api/play/choose", (r) => {
+    has.keys = 6;
+    return json(r, { keys: 6, sold: 5, kept: 0 });
+  });
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.board === "many", "the board asks");
+  await says(page, "5 ВИДЕО СРАЗУ!");
+  await page.waitForTimeout(8000);
+  expect((await reels(page))!.board, "it does not run out").toBe("many");
+  expect(w.count("/api/play/choose")).toBe(0);
+  await tapBoard(page, "boardOther");
+  await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 30_000 }).toEqual([{ play_id: 492, sell: [1, 2, 3, 4, 5], burn: [] }]);
+  await until(page, (r) => !r.busy, "the reels rest");
+  expect(wrong).toEqual([]);
+});
+
+test("his stars open the withdrawal: when they can be taken out, once, and the window that tells of it", async ({ page }) => {
+  const has = player();
+  await server(page, has);
+  let n = 0;
+  await page.route("**/api/reels/spin", (r) => {
+    n++;
+    has.tries--;
+    has.stars += 50;
+    return json(r, reelsStars(50, { play_id: 500 + n, tries: has.tries, stars_balance: has.stars, opened_now: n === 1 }));
+  });
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.board === "window", "it is said");
+  await says(page, "Вывод звёзд через 21 день, условия внутри");
+  await tapBoard(page);
+  await says(page, "ВЫВОД ЗВЁЗД");
+  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy && r.wallet === 200, "the next win");
+  await page.waitForTimeout(3000);
+  expect((await reels(page))!.board, "never again").toBeNull();
+});
+
+test("the first entry: how it is played, then the prize that waits; never by itself again", async ({ page }) => {
+  await server(page, player(), [reelsVideos(1, { play_id: 490 })], true);
+  await enter(page);
+  await says(page, "КАК ИГРАТЬ");
+  await page.waitForTimeout(3000);
+  expect((await reels(page))!.board, "the prize waits under it").toBeNull();
+  await tapText(page, /^ДАЛЬШЕ$/);
+  await says(page, "ПРИЗЫ");
+  await tapText(page, /^ИГРАТЬ$/);
+  await until(page, (r) => r.board === "video", "then the prize calls");
+  await backHome(page);
+  await enterAgain(page);
+  await until(page, (r) => r.board === "video", "the prize calls again");
+  expect((await texts(page)).some((t) => t.text === "КАК ИГРАТЬ")).toBe(false);
+});
+
+test("too late: a video and a discount whose time is over are told of, each in its words", async ({ page }) => {
+  await server(page, player());
+  let n = 0;
+  await page.route("**/api/reels/spin", (r) => json(r, n++ ? reelsSale({ state: "done" }, { play_id: 502 }) : reelsVideos(1, { play_id: 501, held: false, cards: undefined })));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await told(page, "Время вышло: видео уже в\u00A0чате");
+  await until(page, (r) => !r.busy, "the reels rest");
+  await tapLabel(page, "gem");
+  await told(page, "Скидка закончилась");
+  expect(await reels(page)).toMatchObject({ film: false, sale: false });
+});
+
+test("kept here, sold on another device: he is told what came of it", async ({ page }) => {
+  await server(page, player(), [reelsVideos(1, { play_id: 490 })]);
+  await page.route("**/api/play/choose", (r) => json(r, { keys: 2, sold: 1, kept: 0 }));
+  await enter(page);
+  await answerCall(page, "video");
+  await until(page, (r) => r.film, "the video opens");
+  await tapLabel(page, "keep", 60_000);
+  await told(page, "Видео уже отдано за ключ");
+});
+
+test("a slow answer: after ten seconds he is told that nothing is lost, once", async ({ page }) => {
+  await server(page, player());
+  let answer = (): void => undefined;
+  const slow = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/reels/spin", async (r) => {
+    await slow;
+    return json(r, reelsSpin({}, { tries: 5 })).catch(() => undefined);
+  });
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await told(page, "Связь слабая, попытка не пропадёт");
+  // said again and again it would never go
+  await expect(page.locator("#ui > [role=status]")).toBeEmpty({ timeout: 20_000 });
+  answer();
+  await until(page, (r) => !r.busy, "it comes");
+  expect((await toasts(page)).filter((t) => t.startsWith("Связь слабая"))).toHaveLength(1);
+});
+
+test("a prize of a newer server: the reels stand, he is told where it is, no error", async ({ page }) => {
+  const wrong = errors(page);
+  await server(page, player());
+  await page.route("**/api/reels/spin", (r) => json(r, reelsSpin({ kind: "gold", amount: 5 }, { tries: 5 })));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await told(page, "Приз уже в твоих числах");
+  await until(page, (r) => !r.busy, "the reels rest");
+  expect(wrong).toEqual([]);
+});
+
+test("he has gone before the reels stood: the home tells what they brought", async ({ page }) => {
+  await server(page, player());
+  let answer = (): void => undefined;
+  const slow = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/reels/spin", async (r) => {
+    await slow;
+    return json(r, reelsStars(50, { tries: 5 })).catch(() => undefined);
+  });
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await backHome(page);
+  answer();
+  await told(page, "«Барабаны»: +50 ★");
+});
+
+test("he leaves while the reels still run: the home tells what they bring, and the days of the withdrawal wait for his next visit", async ({ page }) => {
+  const has = player();
+  await server(page, has);
+  await page.route("**/api/reels/spin", (r) => json(r, reelsStars(50, { tries: 5, stars_balance: (has.stars = 150) })));
+  await enter(page);
+  await settle(page);
+  const came = page.waitForResponse("**/api/reels/spin");
+  await tapLabel(page, "gem");
+  await came;
+  await backHome(page);
+  await told(page, "«Барабаны»: +50 ★");
+  await enterAgain(page);
+  await until(page, (r) => r.board === "window", "the days are told now");
+});
+
+test("won tickets are shown and counted into the console, a won coupon flies to the way back", async ({ page }) => {
+  const wrong = errors(page);
+  await server(page, player());
+  let n = 0;
+  await page.route("**/api/reels/spin", (r) =>
+    json(r, n++
+      ? reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { play_id: 502, discount: 20, coupon: true, tries: 7, offer: { percent: 20, left: 86_400, scope: "video" } })
+      : reelsTries(3, { play_id: 501, tries: 8 })));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy, "the tickets are his");
+  expect((await reels(page))!.tickets, "the console counts them").toBe(8);
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.coupon, "the coupon is shown");
+  await until(page, (r) => !r.busy && !r.coupon, "and has gone to the way back");
+  expect(wrong).toEqual([]);
+  await backHome(page);
+  expect(await toasts(page), "he has seen both: the home says nothing").toEqual([]);
+});
+
+test("blocked: the game ends in the server's words", async ({ page }) => {
+  await server(page, player());
+  await page.route("**/api/reels/spin", (r) => json(r, { error: "blocked", message: "Вы заблокированы." }, 403));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await expect(downShown(page)).toContainText("Вы заблокированы.", { timeout: 30_000 });
+});
+
+test("the picture of the reels' card does not come: the game starts without it, no page starts over, «КОСТИ» stands", async ({ page }) => {
+  await server(page, player());
+  let asked = 0;
+  await page.route(/assets\/reelsTile\//, (r) => (asked++, r.abort()));
+  await page.goto(`${await demo()}${HASH}`);
+  await home(page);
+  await expect.poll(() => asked, { timeout: 30_000, message: "the picture was asked for" }).toBeGreaterThan(0);
+  await page.evaluate(() => ((window as unknown as { __old: boolean }).__old = true));
+  await page.waitForTimeout(5000);
+  expect(await page.evaluate(() => (window as unknown as { __old?: boolean }).__old), "the same page").toBe(true);
+  await says(page, "КОСТИ");
+  expect((await texts(page)).map((t) => t.text)).not.toContain("БАРАБАНЫ");
+  await expect(downShown(page)).toBeHidden();
+});
+
+test("closed to him: nothing of the reels is fetched at the start; opened while he is there, their card comes", async ({ page }) => {
+  await server(page, player());
+  let open = false, asked = 0;
+  await page.route("**/api/state", (r) => json(r, stateBody({ reels: open, tries: 6 })));
+  await page.route(/assets\/reelsTile\//, (r) => (asked++, r.continue()));
+  await page.goto(`${await demo()}${HASH}`);
+  await home(page);
+  await says(page, "КОСТИ");
+  await page.waitForTimeout(4000);
+  expect(asked, "the picture of a closed game").toBe(0);
+  open = true;
+  // a return is let go by while the page is busy: he comes back until it is heard
+  await expect.poll(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    return (await texts(page)).some((t) => t.text === "БАРАБАНЫ");
+  }, { timeout: 60_000, intervals: [3500], message: "the card has come" }).toBe(true);
+});

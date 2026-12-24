@@ -198,6 +198,7 @@ const HISTORY = [
   { id: "t1", kind: "won_tries", amount: 3, at: "2026-12-15T09:59:00Z" },
   { id: "k1", kind: "won_key", amount: 1, at: "2026-12-15T09:58:00Z" },
   { id: "d1", kind: "won_discount", amount: 20, at: "2026-12-15T09:57:00Z" },
+  { id: 4, kind: "reelwin", amount: 50, at: "2026-12-15T09:56:30Z" },
   { id: 5, kind: "spin", amount: -25, at: "2026-12-15T09:56:00Z" },
   { id: 6, kind: "topup", amount: 100, at: "2026-12-15T09:55:00Z" },
 ];
@@ -230,7 +231,7 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   // the history starts by the screen's lower edge (the stars' card is tall), and a row far under it is not drawn: up to it
   await seen(page, /^Выигрыш: видео$/);
   await page.mouse.wheel(0, 300);
-  for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^ВЫИГРАНО$/]) await seen(page, re);
+  for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^Выигрыш в\sбарабанах$/, /^\+50$/, /^ВЫИГРАНО$/]) await seen(page, re);
   await settle(page);
   await shot(page, "profile");
   expect((await words(page)).some((t) => /Пока пусто/.test(t)), "not «empty» with rows").toBe(false);

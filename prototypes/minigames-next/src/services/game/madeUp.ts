@@ -23,6 +23,16 @@ export function demoGift(kind: string, n: number): void {
   emit();
 }
 
+/** «Барабаны» in the demo and in the practice (services/reels/demo.ts): the made-up player's numbers change by so many. The owner's own never do. */
+export function reelsHere(by: { tries?: number; stars?: number; keys?: number }): void {
+  if (spinsForNothing() || (!DEMO && !pretending())) return;
+  const { tries = 0, stars = 0, keys = 0 } = by;
+  setCounts({ tries: wallet.tries + tries, keys: wallet.keys + keys });
+  if (stars < 0) spend(-stars);
+  else gain(stars, "out");
+  emit();
+}
+
 /** what the play costs (play.ts `nextSpin`) */
 type Mode = "try" | "stars" | "none";
 

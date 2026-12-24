@@ -5,11 +5,31 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper" | "shop";
+export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper" | "shop" | "reels" | "reelsTile";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
+/** the drums of the reels, and the lights and numbers any spin may need: a sheet of their own */
+const DRUMS = { sheet: "drums" };
+/** the parts of the symbols that move by themselves, their smeared pictures: not beside the symbols, which stay on one page with the arch */
+const ACTS = { sheet: "acts" };
+/** the console, a page of its own: with the symbols beside it the two would not fit one */
+const DESK = { sheet: "desk" };
+/** the discount's stage: a sheet of its own, so that the reels stay on one page */
+const STAGED = { sheet: "sale" };
+/** its velvet, as big as the stage: alone, or it takes a second page as big as the whole of the discount */
+const CLOTH = { sheet: "cloth" };
+/** the rare video of «Барабаны»: its film, window, clapper and key on a sheet of their own */
+const FILMED = { sheet: "film" };
+/** «Лови шестерёнки» and «Завод»: the jewelled gears, the clock's ring, the signs, the glove */
+const GEARS = { sheet: "gears" };
+/** the big win of «Барабаны»: its titles, numbers, plate, coin and light on a sheet of their own */
+const GRAND = { sheet: "grand" };
+/** the three shows of a big win: the hat, the curtain, the light they stand in, the cards, the horses, the largest letters */
+const SHOW = { sheet: "show" };
+/** the sheets of «Барабаны» that no first spin waits for: they come when the reels already stand (core/later.ts) */
+export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, FILMED.sheet, GRAND.sheet, SHOW.sheet] as const;
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -290,6 +310,138 @@ export const art = {
   sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
 } satisfies Record<string, ArtDef>;
 
+/** The pictures of «Барабаны». Apart from `art`, which is in the start's script: only the asset build reads this list. */
+export const reelsArt = /* @__PURE__ */ (() => ({
+  // ---- «Барабаны» (scenes/reels.ts): the arch with the counter, the console, the eight symbols (`_b`: smeared, for the reels at speed), the velvet and the pieces of a preview. How big each stands on the 1170-wide stage: design/parts/reels.ts `size`.
+  // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
+  // the theatre's dark top behind the arch, its left half, and the same cloth under the arch's lamps (games/reels/sky.ts)
+  rl_sky: a("rl_sky.png", "reels", 221, DRUMS), rl_sky_lit: a("rl_sky_lit.png", "reels", 195, DRUMS),
+  rl_cell: a("rl_cell.png", "reels", 40), rl_cell_glass: a("rl_cell_glass.png", "reels", 40), rl_nought: a("rl_nought.png", "reels", 34), rl_axle: a("rl_axle.png", "reels", 44),
+  // the parts of the arch with «WIN» (tools/make-arch.py; games/reels/archRig.ts); the capsules under the clockwork's words, a bulb that is out
+  rl_ar_band: a("rl_ar_band.png", "reels", 585), rl_ar_shade: a("rl_ar_shade.png", "reels", 146), rl_ar_cloth: a("rl_ar_cloth.png", "reels", 217), rl_ar_plate: a("rl_ar_plate.png", "reels", 379.5), rl_ar_board: a("rl_ar_board.png", "reels", 193), rl_ar_swag: a("rl_ar_swag.png", "reels", 150.5), rl_ar_wing: a("rl_ar_wing.png", "reels", 149), rl_ar_palm: a("rl_ar_palm.png", "reels", 47), rl_ar_side: a("rl_ar_side.png", "reels", 83.5), rl_ar_crown: a("rl_ar_crown.png", "reels", 56.5), rl_ar_crest: a("rl_ar_crest.png", "reels", 71.5), rl_ar_ruby: a("rl_ar_ruby.png", "reels", 43.5), rl_ar_shade_front: a("rl_ar_shade_front.png", "reels", 33), rl_ar_win: a("rl_ar_win.png", "reels", 150.5), rl_ar_lit: a("rl_ar_lit.png", "reels", 187.5),
+  rl_cp_one: a("rl_cp_one.png", "reels", 233, DESK), rl_cp_two: a("rl_cp_two.png", "reels", 267, DESK), rl_dk_dark: a("rl_dk_dark.png", "reels", 30, DESK),
+  // the columns between the drums (tools/home_theatre.py): a link of the shaft, the stone at a row's joint, the capital, the base
+  rl_col: a("rl_col.png", "reels", 42), rl_col_joint: a("rl_col_joint.png", "reels", 23), rl_col_cap: a("rl_col_cap.png", "reels", 29), rl_col_base: a("rl_col_base.png", "reels", 26),
+  rl_dw: a("rl_dw.png", "reels", 518),
+  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 300, DESK),
+  // the parts of the console that move (tools/make-console.py; games/reels/deskRig.ts)
+  rl_dk_arch: a("rl_dk_arch.png", "reels", 585, DESK), rl_dk_foot: a("rl_dk_foot.png", "reels", 585, DESK), rl_dk_ring: a("rl_dk_ring.png", "reels", 170, DESK), rl_dk_num: a("rl_dk_num.png", "reels", 190, DESK), rl_dk_drape: a("rl_dk_drape.png", "reels", 165, DESK),
+  rl_dk_shade: a("rl_dk_shade.png", "reels", 125, DESK), rl_dk_shade2: a("rl_dk_shade2.png", "reels", 80, DESK), rl_dk_gear_a: a("rl_dk_gear_a.png", "reels", 86, DESK), rl_dk_gear_b: a("rl_dk_gear_b.png", "reels", 44, DESK), rl_dk_gear_c: a("rl_dk_gear_c.png", "reels", 27, DESK),
+  rl_dk_seat_top: a("rl_dk_seat_top.png", "reels", 172, DESK), rl_dk_seat_bet: a("rl_dk_seat_bet.png", "reels", 189, DESK), rl_dk_seat_key: a("rl_dk_seat_key.png", "reels", 93, DESK), rl_dk_scallop: a("rl_dk_scallop.png", "reels", 30, DESK), rl_dk_tassel: a("rl_dk_tassel.png", "reels", 19, DESK),
+  rl_dk_orn: a("rl_dk_orn.png", "reels", 20, DESK), rl_dk_rosette: a("rl_dk_rosette.png", "reels", 20, DESK), rl_dk_star: a("rl_dk_star.png", "reels", 20, DESK), rl_dk_star_back: a("rl_dk_star_back.png", "reels", 8, DESK), rl_dk_scroll: a("rl_dk_scroll.png", "reels", 72, DESK),
+  rl_dk_loz: a("rl_dk_loz.png", "reels", 41, DESK), rl_dk_stone: a("rl_dk_stone.png", "reels", 17, DESK), rl_dk_bulb: a("rl_dk_bulb.png", "reels", 30, DESK), rl_dk_ruby: a("rl_dk_ruby.png", "reels", 13, DESK), rl_dk_rope: a("rl_dk_rope.png", "reels", 14, DESK),
+  rl_dk_bead: a("rl_dk_bead.png", "reels", 8, DESK), rl_dk_petal: a("rl_dk_petal.png", "reels", 34, DESK), rl_dk_leaf: a("rl_dk_leaf.png", "reels", 24, DESK),
+  // the console (tools/make-desk.py, make-ruby.py): the ruby, its fire, what flashes on it as the light goes round; the signs in the stone
+  rl_gem: a("rl_gem.png", "reels", 135, DESK), rl_gem_hot: a("rl_gem_hot.png", "reels", 70, DESK), rl_gem_a: a("rl_gem_a.png", "reels", 100, DESK), rl_gem_b: a("rl_gem_b.png", "reels", 100, DESK), rl_gem_c: a("rl_gem_c.png", "reels", 100, DESK),
+  rl_arrow: a("rl_arrow.png", "reels", 90, DESK), rl_stop: a("rl_stop.png", "reels", 74, DESK), rl_stop_in: a("rl_stop_in.png", "reels", 38, DESK),
+  rl_star: a("rl_star.png", "reels", 72), rl_ticket: a("rl_ticket.png", "reels", 50, DESK), rl_btn_minus: a("rl_btn_minus.png", "reels", 36, DESK), rl_btn_plus: a("rl_btn_plus.png", "reels", 36, DESK), rl_cap_l: a("rl_cap_l.png", "reels", 135, DESK), rl_cap_b: a("rl_cap_b.png", "reels", 150, DESK), rl_cap_s: a("rl_cap_s.png", "reels", 73, DESK),
+  rl_cap_on: a("rl_cap_on.png", "reels", 73, DESK), rl_i_minus: a("rl_i_minus.png", "reels", 22, DESK), rl_i_plus: a("rl_i_plus.png", "reels", 22, DESK), rl_i_play: a("rl_i_play.png", "reels", 17, DESK),
+  rl_i_fast: a("rl_i_fast.png", "reels", 29, DESK), rl_i_auto: a("rl_i_auto.png", "reels", 39, DESK), rl_dl: a("rl_dl.png", "reels", 320, DESK),
+  // the words of «Завод» (tools/make-words.py): shown for a moment and on the move, so a little under their full sharpness
+  rl_ww_hint: a("rl_ww_hint.png", "reels", 394, DESK), rl_ww_more: a("rl_ww_more.png", "reels", 275, DESK), rl_ww_go: a("rl_ww_go.png", "reels", 381, DESK), rl_fw_w0: a("rl_fw_w0.png", "reels", 368, DESK), rl_fw_h0: a("rl_fw_h0.png", "reels", 45, DESK), rl_fw_w1: a("rl_fw_w1.png", "reels", 334, DESK), rl_fw_h1: a("rl_fw_h1.png", "reels", 43, DESK), rl_ww_lasts: a("rl_ww_lasts.png", "reels", 418, DESK),
+  rl_s_hat: a("rl_s_hat.png", "reels", 151), rl_s_hat_b: a("rl_s_hat_b.png", "reels", 113, ACTS),
+  rl_s_seven: a("rl_s_seven.png", "reels", 166), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 114, ACTS),
+  rl_s_cards: a("rl_s_cards.png", "reels", 181), rl_s_cards_b: a("rl_s_cards_b.png", "reels", 120, ACTS),
+  rl_s_orb: a("rl_s_orb.png", "reels", 172), rl_s_orb_b: a("rl_s_orb_b.png", "reels", 116, ACTS),
+  rl_s_horse: a("rl_s_horse.png", "reels", 155), rl_s_horse_b: a("rl_s_horse_b.png", "reels", 116, ACTS),
+  rl_s_watch: a("rl_s_watch.png", "reels", 198), rl_s_watch_b: a("rl_s_watch_b.png", "reels", 120, ACTS),
+  rl_s_heart: a("rl_s_heart.png", "reels", 197), rl_s_heart_b: a("rl_s_heart_b.png", "reels", 120, ACTS),
+  rl_s_jester: a("rl_s_jester.png", "reels", 196), rl_s_jester_b: a("rl_s_jester_b.png", "reels", 120, ACTS),
+  // the parts of them that move (games/reels/rig.ts), in a sheet of their own; all of these: tools/make-symbols.py
+  rl_p_hat_mouth: a("rl_p_hat_mouth.png", "reels", 154, ACTS), rl_p_hat_front: a("rl_p_hat_front.png", "reels", 154, ACTS),
+  rl_p_seven_gear: a("rl_p_seven_gear.png", "reels", 29, ACTS),
+  rl_p_cards_back: a("rl_p_cards_back.png", "reels", 150, ACTS), rl_p_cards_star: a("rl_p_cards_star.png", "reels", 167, ACTS),
+  rl_p_orb_ball: a("rl_p_orb_ball.png", "reels", 119, ACTS), rl_p_orb_whirl: a("rl_p_orb_whirl.png", "reels", 82, ACTS), rl_p_orb_gloss: a("rl_p_orb_gloss.png", "reels", 65, ACTS), rl_p_orb_stand: a("rl_p_orb_stand.png", "reels", 149, ACTS),
+  rl_p_horse_pole: a("rl_p_horse_pole.png", "reels", 155, ACTS), rl_p_horse_body: a("rl_p_horse_body.png", "reels", 151, ACTS),
+  rl_p_watch_case: a("rl_p_watch_case.png", "reels", 197, ACTS), rl_p_watch_short: a("rl_p_watch_short.png", "reels", 39, ACTS), rl_p_watch_long: a("rl_p_watch_long.png", "reels", 60, ACTS), rl_p_watch_lid: a("rl_p_watch_lid.png", "reels", 60, ACTS),
+  rl_p_heart_key: a("rl_p_heart_key.png", "reels", 69, ACTS), rl_p_heart_body: a("rl_p_heart_body.png", "reels", 159, ACTS), rl_p_heart_gear: a("rl_p_heart_gear.png", "reels", 63, ACTS), rl_p_heart_plate: a("rl_p_heart_plate.png", "reels", 41, ACTS), rl_p_heart_flash: a("rl_p_heart_flash.png", "reels", 48, ACTS),
+  rl_p_jester_head: a("rl_p_jester_head.png", "reels", 168, ACTS), rl_p_jester_ruff: a("rl_p_jester_ruff.png", "reels", 150, ACTS), rl_p_jester_lid_left: a("rl_p_jester_lid_left.png", "reels", 34, ACTS), rl_p_jester_lid_right: a("rl_p_jester_lid_right.png", "reels", 33, ACTS),
+  rl_p_jester_bell_left: a("rl_p_jester_bell_left.png", "reels", 33, ACTS), rl_p_jester_bell_right: a("rl_p_jester_bell_right.png", "reels", 33, ACTS), rl_p_jester_bell_top: a("rl_p_jester_bell_top.png", "reels", 31, ACTS),
+  rl_gear_g: a("rl_gear_g.png", "reels", 44), rl_gear_c: a("rl_gear_c.png", "reels", 19),
+  rl_velvet: a("rl_velvet.png", "reels", 600, CLOTH), rl_smoke: a("rl_smoke.png", "reels", 110),
+  rl_frag0: a("rl_frag0.png", "reels", 148, FILMED), rl_frag1: a("rl_frag1.png", "reels", 148, FILMED), rl_frag2: a("rl_frag2.png", "reels", 148, FILMED),
+  rl_frag3: a("rl_frag3.png", "reels", 148, FILMED), rl_frag4: a("rl_frag4.png", "reels", 148, FILMED),
+  // the chest of a discount, layer by layer (tools/make-chest.py)
+  rl_sc_box: a("rl_sc_box.png", "reels", 210, STAGED), rl_sc_heap: a("rl_sc_heap.png", "reels", 170, STAGED), rl_sc_front: a("rl_sc_front.png", "reels", 210, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 210, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 194, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 58, STAGED),
+  // the discount's stage: the sign with its crest and capsule, the podium, the curtains, swags and tie-backs (tools/make-marquee.py)
+  rl_sc_sign: a("rl_sc_sign.png", "reels", 360, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_cap: a("rl_sc_cap.png", "reels", 310, STAGED), rl_sc_crest: a("rl_sc_crest.png", "reels", 72, STAGED), rl_sc_gem: a("rl_sc_gem.png", "reels", 35, STAGED),
+  rl_sc_tassel: a("rl_sc_tassel.png", "reels", 76, STAGED), rl_sc_star: a("rl_sc_star.png", "reels", 28, STAGED), rl_sc_swag: a("rl_sc_swag.png", "reels", 188, STAGED), rl_sc_tie: a("rl_sc_tie.png", "reels", 48, STAGED), rl_sc_rope: a("rl_sc_rope.png", "reels", 300, STAGED),
+  rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS),
+  rl_wa_rings: big("rl_wa_rings.png", "reels", 1024), // the rings of the clockwork behind the watch, unrolled (tools/make-works.py)
+  rl_sc_back: big("rl_sc_back.png", "reels", 714), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
+  rl_sc_vbody: a("rl_sc_vbody.png", "reels", 200, STAGED), rl_sc_varm: a("rl_sc_varm.png", "reels", 200, STAGED), // the big clapper of the bought videos and its arm (tools/make-discount.py)
+  // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold; the cut through the old price
+  rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 126, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED), rl_sc_card: a("rl_sc_card.png", "reels", 130, STAGED),
+  // the cards of the great fan of a discount (tools/make-symbols.py), the board of the price
+  rl_cf_star: a("rl_cf_star.png", "reels", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 242, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 378, STAGED), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "reels", 420, STAGED),
+  rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
+  rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
+  // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own
+  rl_dr_v: a("rl_dr_v.png", "reels", 180, DRUMS), rl_dr_i: a("rl_dr_i.png", "reels", 180, DRUMS), rl_dr_r: a("rl_dr_r.png", "reels", 180, DRUMS), rl_paper_v: a("rl_paper_v.png", "reels", 60, DRUMS), rl_paper_i: a("rl_paper_i.png", "reels", 60, DRUMS),
+  rl_row_v: a("rl_row_v.png", "reels", 130, DRUMS), rl_row_i: a("rl_row_i.png", "reels", 130, DRUMS), rl_crest: a("rl_crest.png", "reels", 84, DRUMS),
+  rl_dr_light: a("rl_dr_light.png", "reels", 192, DRUMS), rl_top_sh: a("rl_top_sh.png", "reels", 146, DRUMS), // the light on a drum, what the arch throws under itself
+  rl_twinkle: a("rl_twinkle.png", "reels", 60, DRUMS), rl_haze: a("rl_haze.png", "reels", 110, DRUMS),
+  rl_sh_hat: a("rl_sh_hat.png", "reels", 50, DRUMS), rl_lit_hat: a("rl_lit_hat.png", "reels", 93, DRUMS),
+  rl_sh_seven: a("rl_sh_seven.png", "reels", 50, DRUMS), rl_lit_seven: a("rl_lit_seven.png", "reels", 100, DRUMS),
+  rl_sh_cards: a("rl_sh_cards.png", "reels", 50, DRUMS), rl_lit_cards: a("rl_lit_cards.png", "reels", 98, DRUMS),
+  rl_sh_orb: a("rl_sh_orb.png", "reels", 50, DRUMS), rl_lit_orb: a("rl_lit_orb.png", "reels", 104, DRUMS),
+  rl_sh_horse: a("rl_sh_horse.png", "reels", 50, DRUMS), rl_lit_horse: a("rl_lit_horse.png", "reels", 95, DRUMS),
+  rl_sh_watch: a("rl_sh_watch.png", "reels", 50, DRUMS), rl_lit_watch: a("rl_lit_watch.png", "reels", 106, DRUMS),
+  rl_sh_heart: a("rl_sh_heart.png", "reels", 50, DRUMS), rl_lit_heart: a("rl_lit_heart.png", "reels", 106, DRUMS),
+  rl_sh_jester: a("rl_sh_jester.png", "reels", 50, DRUMS), rl_lit_jester: a("rl_lit_jester.png", "reels", 105, DRUMS),
+  rl_fm_frame: a("rl_fm_frame.png", "reels", 290, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
+  // «ВИДЕО!», «ТВОЁ ВИДЕО!», «ТВОЙ КЛЮЧ!», «НЕ УСПЕЛ!» (tools/make-words.py)
+  rl_vw_0: a("rl_vw_0.png", "reels", 362, FILMED), rl_vw_1: a("rl_vw_1.png", "reels", 353, FILMED), rl_vw_2: a("rl_vw_2.png", "reels", 342, FILMED), rl_vw_3: a("rl_vw_3.png", "reels", 284, FILMED),
+  rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
+  rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
+  rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),
+  rl_cd_star: a("rl_cd_star.png", "reels", 96, DRUMS), rl_cd_back: a("rl_cd_back.png", "reels", 96, DRUMS), // the cards that fly in the magic of the launch (tools/make-symbols.py)
+  rl_gv_a: a("rl_gv_a.png", "reels", 160, DRUMS), rl_gv_b: a("rl_gv_b.png", "reels", 160, DRUMS), // the glove before and after it snaps its fingers (tools/make-glove.py, make-crisp.py)
+  rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, DRUMS),
+  rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
+  // a win on the lines: the frame of a winning place, a small heart, a bit of paper
+  // «ПОПЫТКА», «ПОПЫТКИ», «ПОПЫТОК» (tools/make-words.py)
+  rl_w_try0: a("rl_w_try0.png", "reels", 300, DRUMS), rl_w_try1: a("rl_w_try1.png", "reels", 297, DRUMS), rl_w_try2: a("rl_w_try2.png", "reels", 299, DRUMS),
+  rl_w_cool: a("rl_w_cool.png", "reels", 307, DRUMS), rl_w_frame: a("rl_w_frame.png", "reels", 150), rl_w_love: a("rl_w_love.png", "reels", 31), rl_w_bit: a("rl_w_bit.png", "reels", 24),
+  rl_tn_top: a("rl_tn_top.png", "reels", 118), rl_tn_low: a("rl_tn_low.png", "reels", 118), rl_tn_side: a("rl_tn_side.png", "reels", 122), // the frame of a wait: its top, its foot, a piece of its sides
+  // the big win (games/reels/big/): the titles and the night in their shape (tools/make-show.py), ten numbers (tools/make-sum.py), the crown, the velvet and the scroll (tools/make-big.py); a coin turned in eight steps from its face to its edge; rays, a shock
+  rl_bw_t0: a("rl_bw_t0.png", "reels", 350, SHOW), rl_bw_t1a: a("rl_bw_t1a.png", "reels", 180, GRAND), rl_bw_t1b: a("rl_bw_t1b.png", "reels", 179, GRAND), rl_bw_t1c: a("rl_bw_t1c.png", "reels", 270, GRAND), rl_bw_crown: a("rl_bw_crown.png", "reels", 122, GRAND),
+  rl_bw_h0: a("rl_bw_h0.png", "reels", 50, GRAND), rl_bw_h1a: a("rl_bw_h1a.png", "reels", 40, GRAND), rl_bw_h1b: a("rl_bw_h1b.png", "reels", 40, GRAND), rl_bw_h1c: a("rl_bw_h1c.png", "reels", 48, GRAND),
+  // its three shows: «СУПЕР» «ПРИЗ!», the light each stands in (blades of a fan), half of the curtain, the hat, three cards, a horse of the carousel, a coin and a card out of focus
+  rl_bw_t2a: a("rl_bw_t2a.png", "reels", 369, SHOW), rl_bw_t2b: a("rl_bw_t2b.png", "reels", 331, SHOW), rl_bw_h2a: a("rl_bw_h2a.png", "reels", 49, SHOW), rl_bw_h2b: a("rl_bw_h2b.png", "reels", 46, SHOW),
+  rl_bw_f0: a("rl_bw_f0.png", "reels", 128, SHOW), rl_bw_f1: a("rl_bw_f1.png", "reels", 128, SHOW), rl_bw_f2: a("rl_bw_f2.png", "reels", 128, SHOW), rl_bw_hat: a("rl_bw_hat.png", "reels", 213, SHOW),
+  rl_bw_k0: a("rl_bw_k0.png", "reels", 90, SHOW), rl_bw_k1: a("rl_bw_k1.png", "reels", 90, SHOW), rl_bw_k2: a("rl_bw_k2.png", "reels", 90, SHOW), rl_bw_horse: a("rl_bw_horse.png", "reels", 140, SHOW),
+  // the magician's hand before the snap and after it; the tent's curtain in its corners
+  rl_bw_g0: a("rl_bw_g0.png", "reels", 210, SHOW), rl_bw_g1: a("rl_bw_g1.png", "reels", 210, SHOW), rl_bw_drape: a("rl_bw_drape.png", "reels", 195, SHOW),
+  rl_bw_n0: a("rl_bw_n0.png", "reels", 42, SHOW), rl_bw_n1: a("rl_bw_n1.png", "reels", 48, SHOW),
+  rl_bw_d0: a("rl_bw_d0.png", "reels", 92, DRUMS), rl_bw_d1: a("rl_bw_d1.png", "reels", 92, DRUMS), rl_bw_d2: a("rl_bw_d2.png", "reels", 92, DRUMS), rl_bw_d3: a("rl_bw_d3.png", "reels", 92, DRUMS), rl_bw_d4: a("rl_bw_d4.png", "reels", 92, DRUMS),
+  rl_bw_d5: a("rl_bw_d5.png", "reels", 92, DRUMS), rl_bw_d6: a("rl_bw_d6.png", "reels", 92, DRUMS), rl_bw_d7: a("rl_bw_d7.png", "reels", 92, DRUMS), rl_bw_d8: a("rl_bw_d8.png", "reels", 92, DRUMS), rl_bw_d9: a("rl_bw_d9.png", "reels", 92, DRUMS),
+  // behind them their soft shadow, white (it takes its colour in the game); one that runs too fast to be read (tools/make-sum.py)
+  rl_bw_b0: a("rl_bw_b0.png", "reels", 64, DRUMS), rl_bw_b1: a("rl_bw_b1.png", "reels", 64, DRUMS), rl_bw_b2: a("rl_bw_b2.png", "reels", 64, DRUMS), rl_bw_b3: a("rl_bw_b3.png", "reels", 64, DRUMS), rl_bw_b4: a("rl_bw_b4.png", "reels", 64, DRUMS), rl_bw_b5: a("rl_bw_b5.png", "reels", 64, DRUMS), rl_bw_b6: a("rl_bw_b6.png", "reels", 64, DRUMS), rl_bw_b7: a("rl_bw_b7.png", "reels", 64, DRUMS), rl_bw_b8: a("rl_bw_b8.png", "reels", 64, DRUMS), rl_bw_b9: a("rl_bw_b9.png", "reels", 64, DRUMS), rl_bw_sm: a("rl_bw_sm.png", "reels", 40, DRUMS),
+
+  rl_bw_c0: a("rl_bw_c0.png", "reels", 60, GRAND), rl_bw_c1: a("rl_bw_c1.png", "reels", 60, GRAND), rl_bw_c2: a("rl_bw_c2.png", "reels", 60, GRAND), rl_bw_c3: a("rl_bw_c3.png", "reels", 60, GRAND), rl_bw_c4: a("rl_bw_c4.png", "reels", 60, GRAND), rl_bw_c5: a("rl_bw_c5.png", "reels", 60, GRAND), rl_bw_c6: a("rl_bw_c6.png", "reels", 60, GRAND), rl_bw_c7: a("rl_bw_c7.png", "reels", 60, GRAND),
+  rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, DRUMS), rl_bw_star: a("rl_bw_star.png", "reels", 59, DRUMS), rl_bw_ticket: a("rl_bw_ticket.png", "reels", 118, DRUMS),
+  // a won coupon (tools/make-coupon.py; games/reels/coupon.ts): the voucher, the three pieces of it, its upper half from behind, its seal
+  rl_cu_body: a("rl_cu_body.png", "reels", 360, GRAND), rl_cu_a: a("rl_cu_a.png", "reels", 120, GRAND), rl_cu_b: a("rl_cu_b.png", "reels", 120, GRAND), rl_cu_c: a("rl_cu_c.png", "reels", 120, GRAND), rl_cu_back: a("rl_cu_back.png", "reels", 240, GRAND), rl_cu_seal: a("rl_cu_seal.png", "reels", 118, GRAND),
+  // «Лови шестерёнки» (games/reels/gears/): the crowned gear, the gears' gold side, the glove, the signs beside the big win's numbers
+  rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS),
+  rl_ct_plus: a("rl_ct_plus.png", "reels", 76, DRUMS), rl_ct_pct: a("rl_ct_pct.png", "reels", 92, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),
+  rl_ct_w0: a("rl_ct_w0.png", "reels", 266, GEARS), rl_ct_h0: a("rl_ct_h0.png", "reels", 45, GEARS), rl_ct_w1: a("rl_ct_w1.png", "reels", 374, GEARS), rl_ct_h1: a("rl_ct_h1.png", "reels", 46, GEARS), rl_ct_w2: a("rl_ct_w2.png", "reels", 364, GEARS), rl_ct_h2: a("rl_ct_h2.png", "reels", 45, GEARS), rl_ct_w3: a("rl_ct_w3.png", "reels", 334, GEARS), rl_ct_h3: a("rl_ct_h3.png", "reels", 46, GEARS), rl_ct_w4: a("rl_ct_w4.png", "reels", 362, GEARS), rl_ct_h4: a("rl_ct_h4.png", "reels", 45, GEARS), rl_ct_w5: a("rl_ct_w5.png", "reels", 371, GEARS), rl_ct_h5: a("rl_ct_h5.png", "reels", 46, GEARS), // its words on the stage, the light in their shape (tools/make-words.py)
+  // the clockwork in pieces (tools/make-parts.py): quarters of the toothed rim, of its side and of the dial, the enamel, the stone, the crown, a screw, a leaf of the shutter
+  rl_pt_rim: a("rl_pt_rim.png", "reels", 80, GEARS), rl_pt_side: a("rl_pt_side.png", "reels", 60, GEARS), rl_pt_band: a("rl_pt_band.png", "reels", 75, GEARS), rl_pt_ring1: a("rl_pt_ring1.png", "reels", 75, GEARS), rl_pt_hub: a("rl_pt_hub.png", "reels", 64, GEARS),
+  rl_pt_crown: a("rl_pt_crown.png", "reels", 36, GEARS), rl_pt_screw: a("rl_pt_screw.png", "reels", 22, GEARS), rl_pt_dial: a("rl_pt_dial.png", "reels", 170, GEARS), rl_pt_blade: a("rl_pt_blade.png", "reels", 90, GEARS),
+  rl_wd_gear: a("rl_wd_gear.png", "reels", 160, GEARS), // of «Лови шестерёнки»: white enamel, honey stones
+  // the antique watch of «Тапай, заводи» in its parts (tools/cut-watch.py; its case in three by tools/make-rim.py: a quarter of the rim unrolled, neck, bow): crown, dial and its burning numerals, movement, hands, chain; the light of its speed
+  rl_wa_rope: a("rl_wa_rope.png", "reels", 560, GEARS), rl_wa_neck: a("rl_wa_neck.png", "reels", 270, GEARS), rl_wa_bow: a("rl_wa_bow.png", "reels", 310, GEARS), rl_wa_dial: a("rl_wa_dial.png", "reels", 250, GEARS), rl_wa_plate: a("rl_wa_plate.png", "reels", 126, GEARS), rl_wa_gear0: a("rl_wa_gear0.png", "reels", 80, GEARS), rl_wa_gear1: a("rl_wa_gear1.png", "reels", 52, GEARS), rl_wa_gear2: a("rl_wa_gear2.png", "reels", 36, GEARS), rl_wa_balance: a("rl_wa_balance.png", "reels", 44, GEARS), rl_wa_spring: a("rl_wa_spring.png", "reels", 48, GEARS),
+  rl_wa_star: a("rl_wa_star.png", "reels", 75, GEARS), rl_wa_moon: a("rl_wa_moon.png", "reels", 75, GEARS), rl_wa_cog: a("rl_wa_cog.png", "reels", 75, GEARS), rl_wa_ruby: a("rl_wa_ruby.png", "reels", 75, GEARS),
+  rl_wa_loz: a("rl_wa_loz.png", "reels", 75, GEARS), rl_wa_shard: a("rl_wa_shard.png", "reels", 90, GEARS), rl_wa_half: a("rl_wa_half.png", "reels", 90, GEARS), rl_wa_screw: a("rl_wa_screw.png", "reels", 75, GEARS), rl_wa_coil: a("rl_wa_coil.png", "reels", 80, GEARS),
+  rl_wa_minute: a("rl_wa_minute.png", "reels", 128, GEARS), rl_wa_hour: a("rl_wa_hour.png", "reels", 92, GEARS), rl_wa_hub: a("rl_wa_hub.png", "reels", 21, GEARS), rl_wa_chain: a("rl_wa_chain.png", "reels", 240, GEARS), rl_wa_crown: a("rl_wa_crown.png", "reels", 78, GEARS),
+  rl_wa_n1: a("rl_wa_n1.png", "reels", 58, GEARS), rl_wa_n2: a("rl_wa_n2.png", "reels", 58, GEARS), rl_wa_n3: a("rl_wa_n3.png", "reels", 58, GEARS), rl_wa_n4: a("rl_wa_n4.png", "reels", 58, GEARS), rl_wa_n5: a("rl_wa_n5.png", "reels", 58, GEARS), rl_wa_n6: a("rl_wa_n6.png", "reels", 58, GEARS), rl_wa_n7: a("rl_wa_n7.png", "reels", 58, GEARS), rl_wa_n8: a("rl_wa_n8.png", "reels", 58, GEARS), rl_wa_n9: a("rl_wa_n9.png", "reels", 58, GEARS), rl_wa_n10: a("rl_wa_n10.png", "reels", 58, GEARS), rl_wa_n11: a("rl_wa_n11.png", "reels", 58, GEARS), rl_wa_n12: a("rl_wa_n12.png", "reels", 58, GEARS),
+  rl_wa_fan1: a("rl_wa_fan1.png", "reels", 84, GEARS), rl_wa_sweep: a("rl_wa_sweep.png", "reels", 110, GEARS), rl_wa_disc: a("rl_wa_disc.png", "reels", 110, GEARS), rl_wa_rim: a("rl_wa_rim.png", "reels", 140, GEARS),
+  rl_wd_dim: a("rl_wd_dim.png", "reels", 13, GEARS), // a lamp of the gears' gauge
+  reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
+}) satisfies Record<string, ArtDef>)();
+
 /** The layers of the wheel's star prizes of 30+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
  *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Apart from `art`, which is in the
  *  start's script: only the asset build reads this list. */
@@ -303,6 +455,8 @@ export const starArt = /* @__PURE__ */ starSheet({
 });
 export type StarArtName = keyof typeof starArt;
 
-export type ArtName = keyof typeof art;
+export type ArtName = keyof typeof art | keyof typeof reelsArt;
+/** a picture's entry in the start's list; none for «Барабаны», whose pictures have no 9-slice */
+export const artDef = (name: ArtName): ArtDef | undefined => (art as Partial<Record<ArtName, ArtDef>>)[name];
 /** the source pictures (the game's own copy: the PNG master where one exists, else the WebP/JPG) */
 export const SOURCE_DIR = "art";
