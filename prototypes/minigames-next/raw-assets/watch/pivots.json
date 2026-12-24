@@ -1,0 +1,169 @@
+{
+ "note": "pivot in pixels of each file; dial_len: hand length from the pivot to the tip as a share of the dial radius",
+ "wd2_hour": {
+  "size": [
+   538,
+   1601
+  ],
+  "pivot": [
+   269.0,
+   1419.2
+  ],
+  "tip_y": 20,
+  "eye_radius": 75.3,
+  "dial_len": 0.6
+ },
+ "wd2_minute": {
+  "size": [
+   390,
+   1662
+  ],
+  "pivot": [
+   195.0,
+   1526.6
+  ],
+  "tip_y": 20,
+  "eye_radius": 53.4,
+  "dial_len": 0.885
+ },
+ "wd2_second": {
+  "size": [
+   180,
+   1656
+  ],
+  "pivot": [
+   90.0,
+   1256.2
+  ],
+  "tip_y": 20,
+  "eye_radius": 32.1,
+  "dial_len": 0.9
+ },
+ "wd2_case": {
+  "size": [
+   1594,
+   2129
+  ],
+  "dial_center": [
+   797,
+   1316.4
+  ],
+  "hole_radius": 603.5
+ },
+ "wd2_dial": {
+  "size": [
+   1640,
+   1640
+  ],
+  "center": [
+   820.0,
+   820.0
+  ],
+  "radius": 800.0,
+  "window_radius": 394.6,
+  "minute_track_radius": [
+   738,
+   776
+  ]
+ },
+ "wd2_dial_open": {
+  "size": [
+   1640,
+   1640
+  ],
+  "center": [
+   820.0,
+   820.0
+  ],
+  "radius": 800.0,
+  "window_radius": 394.6,
+  "minute_track_radius": [
+   738,
+   776
+  ]
+ },
+ "wd2_chain": {
+  "size": [
+   242,
+   1676
+  ],
+  "period": 277
+ },
+ "wd2_gear_a": {
+  "size": [
+   1560,
+   1560
+  ],
+  "center": [
+   780.0,
+   780.0
+  ],
+  "teeth": 28,
+  "outer_radius": 760,
+  "gap_radius": 673.7
+ },
+ "wd2_gear_b": {
+  "size": [
+   1560,
+   1560
+  ],
+  "center": [
+   780.0,
+   780.0
+  ],
+  "teeth": 18,
+  "outer_radius": 760,
+  "gap_radius": 653.8
+ },
+ "wd2_gear_c": {
+  "size": [
+   1560,
+   1560
+  ],
+  "center": [
+   780.0,
+   780.0
+  ],
+  "teeth": 12,
+  "outer_radius": 760,
+  "gap_radius": 619.0
+ },
+ "wd2_spring": {
+  "size": [
+   1662,
+   1502
+  ],
+  "center": [
+   831.0,
+   751.0
+  ]
+ },
+ "assembly": {
+  "wd2_cap": 0.2222,
+  "note": "scale of each part against wd2_case; put its pivot/center on wd2_case.dial_center",
+  "wd2_dial": 0.7634,
+  "wd2_hour": 0.2588,
+  "wd2_minute": 0.3545,
+  "wd2_second": 0.4394,
+  "order": [
+   "wd2_chain",
+   "wd2_dial",
+   "wd2_case",
+   "wd2_hour",
+   "wd2_minute",
+   "wd2_second",
+   "wd2_cap"
+  ]
+ },
+ "wd2_cap": {
+  "size": [
+   360,
+   360
+  ],
+  "center": [
+   180.0,
+   180.0
+  ],
+  "radius": 167
+ }
+}
