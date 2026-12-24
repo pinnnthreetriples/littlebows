@@ -74,10 +74,10 @@ export class Flock extends Container {
     this.first = first;
     let row: (typeof H.by)[number] = H.by[0];
     for (const b of H.by) if (stars >= b[0]) row = b;
-    const [, volleys, each, size, coins] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1;
+    const [, volleys, each, size, coins, gap] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1;
     this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
-      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * H.gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && i % coins === coins - 1);
+      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && i % coins === coins - 1);
       if (!o) break;
       // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle
       const side = m ? (((m * H.scatter) % 1) * 2 - 1) * H.wide : 0; // not-look: to both sides
