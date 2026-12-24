@@ -1,14 +1,15 @@
 // Turbo's pictures: the tap meter, tap rings, hot streaks, speed lines, the burst and the word (design system;
 // every value of its look lives here).
 import { ease, time } from "../tokens";
+import { homeLook } from "./home";
 import { spinLook } from "./spin";
 
 export const turboLook = {
   /** the resting scale of the bar */
   rest: { x: 1, y: 1 },
   meter: {
-    /** the bar's width (px) */
-    w: 346,
+    /** the bar's width (px): the panel at the wheel's side keeps its place */
+    w: homeLook.panel.meter.w,
     /** it comes up from this far below (px), once the camera has come in (owner 2026-12-15) */
     riseFrom: 150,
     in: { duration: time.long3, ease: ease.pop },

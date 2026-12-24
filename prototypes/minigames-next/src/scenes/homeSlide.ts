@@ -21,7 +21,6 @@ import { sparks, type Emitter } from "../fx/particles";
 import { haloNight, rays as raysTex, ring as ringTex } from "../fx/textures";
 import type { DoorSpot } from "../fx/portal";
 import type { WheelView } from "../games/wheel/view";
-import type { Rect } from "../core/layout";
 import type { HomeFit } from "./homeFit";
 import { RO } from "../games/wheel/geometry";
 import { pressable } from "../ui/pixi/kit";
@@ -36,8 +35,6 @@ const S = slideLook;
 /** What the home tells the slide about its hero (page coordinates; the sky and the sweep are on the screen). */
 export interface SlideFrame extends Night {
   W: number; H: number;
-  /** the hero's part of the window: a swipe starts in it */
-  hero: Rect;
   /** the hero's middle, its wheel's scale */
   cx: number; s: number;
   rtl: boolean;
@@ -80,7 +77,7 @@ export class NightSlide {
   dayShare = 1;
   /** whether the day backdrop is still seen (the sweep has not covered it) */
   dayBackdrop = true;
-  /** a swipe started on the hero and is horizontal: the page's scroll leaves the touch alone */
+  /** a touch has turned out to be a swipe: the page's scroll leaves the touch alone */
   claimed = false;
 
   private back = new Container({ label: "nightLight" });
@@ -102,7 +99,7 @@ export class NightSlide {
   private lockAt = { x: 0, y: 0 };
   /** the day wheel's last roll (the rim turns by the change) */
   private rollD = 0;
-  /** the touch on the hero, before it is told horizontal or vertical */
+  /** the touch that may become a swipe, before it is told horizontal or vertical */
   private down: { id: number; x: number; y: number; p0: number; samples: { x: number; t: number }[]; decided: boolean } | null = null;
   private warming = false;
   private warmCall: gsap.core.Tween | null = null;
@@ -263,10 +260,10 @@ export class NightSlide {
   }
 
   // ---------------------------------------------------------------- gestures and the snap
-  /** a place in the hero (page coordinates) */
-  private inHero(x: number, y: number): boolean {
-    const f = this.f;
-    return !!f && x >= f.hero.x && x <= f.hero.x + f.hero.w && y >= f.hero.y && y <= f.hero.y + f.hero.h;
+  /** a place where a swipe may start (page coordinates) */
+  private inReach(x: number, y: number): boolean {
+    const r = this.f?.swipe;
+    return !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   }
 
   private can(): boolean {
@@ -279,7 +276,7 @@ export class NightSlide {
     const onDown = (e: PointerEvent) => {
       if (!this.can()) return;
       const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top - this.host.pageY();
-      if (!this.inHero(x, y)) return;
+      if (!this.inReach(x, y)) return;
       this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, p0: this.p, samples: [{ x: e.clientX, t: performance.now() }], decided: false };
       this.warm();
     };

@@ -67,6 +67,19 @@ const SCENES: Scene[] = [
     end: square,
   },
   {
+    // the end of the page stays its end, however far that is in the window
+    id: "the home scrolled down", parts: [...PARTS, "superPrize"],
+    reach: async (page) => {
+      const errors = await open(page, `${HOME}&gift=640`);
+      const { width, height } = page.viewportSize()!, from = (await marks(page, ["wheel"])).wheel!.y;
+      await page.mouse.move(width / 3, height / 2);
+      await page.mouse.wheel(0, 9000);
+      await expect.poll(async () => from - (await marks(page, ["wheel"])).wheel!.y, { message: "the page went down" }).toBeGreaterThan(40);
+      return errors;
+    },
+    state: (page) => depth(page),
+  },
+  {
     id: "the night slide", parts: ["starsChip", "dice_sq", "mines_sq", "body", "door", "keyTag"],
     reach: async (page) => { const errors = await open(page, "q=low&lang=ru&keys=1&secret"); await nightSpot(page); return errors; },
     state: (page) => probe(page, "hook", "homeSlide"),
@@ -208,6 +221,34 @@ for (const scene of SCENES)
       });
   });
 
+// The home's parts have only begun to leave for the game: they have left at once, none of them flies on by the old window's places; the
+// ticket is in the panel or nowhere.
+for (const [first, then] of [[UP, ON_SIDE], [ON_SIDE, UP]] as const)
+  test(`turned at the first step into the game, ${first.w}x${first.h} to ${then.w}x${then.h}: nothing of the home is left`, async ({ page }) => {
+    const LEAVE = ["top", "offer", "dice_sq", "mines_sq", "more"];
+    await turnTo(page, first);
+    const errors = await open(page, `${HOME}&gift=640`);
+    await slow(page, 0.02);
+    await press(page);
+    await expect.poll(async () => (await marks(page, ["top"])).top!.a, { intervals: [20], message: "they begin to leave" }).toBeLessThan(1);
+    expect((await marks(page, ["offer"])).offer!.a, "and are still there").toBeGreaterThan(0.3);
+    await turnTo(page, then);
+    for (let i = 0; i < 4; i++) {
+      await page.waitForTimeout(300);
+      const now = await marks(page, [...LEAVE, "ticketBadge"]);
+      expect(LEAVE.filter((l) => now[l]!.a > 0.01), `look ${i}`).toEqual([]);
+      expect(now.ticketBadge!.a, `the ticket, look ${i}`).toBe(then === ON_SIDE ? 1 : 0);
+    }
+    expect((await show(page)).busy, "still on the way").toBe(true);
+    await slow(page, 1);
+    await camera(page, 1);
+    // back on the home all of it is there again
+    await probe(page, "back");
+    await camera(page, 0);
+    expect(Object.entries(await marks(page, [...LEAVE, "ticketBadge"])).filter(([, m]) => m?.a !== 1)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
 test("a window dragged through many sizes leaves no pictures behind", async ({ page }) => {
   await turnTo(page, { w: 700, h: 700 });
   const errors = await open(page, "q=low&lang=ru&bal=15&disc=50");
@@ -227,6 +268,8 @@ test("a window dragged through many sizes leaves no pictures behind", async ({ p
   await drag(355);
   const after = await kept();
   expect(after.pages, JSON.stringify({ before, after })).toBeLessThanOrEqual(before.pages);
+  // (the ticker's soft ends are a mask: Pixi draws it on a picture of its own pool, one for each power of two its width comes to, 256 and
+  // 512 px here. Whether a slow machine has drawn the few narrow windows on one way or on the next is chance)
   expect(after.textures, JSON.stringify({ before, after })).toBeLessThanOrEqual(before.textures + 2);
   expect(errors).toEqual([]);
 });

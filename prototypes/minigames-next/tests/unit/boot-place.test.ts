@@ -24,7 +24,7 @@ function home(w: number, h: number, plate: boolean, top = 0, bottom = 0, rtl = f
   const l = computeLayout({ width: w, height: h, safe: { top, right: 0, bottom, left: 0 }, rtl }), wheel = homeFit(l, { ticker: true, plate, gifts: 2 }, WORDS).hero.wheel;
   const S = backdropLook.stage, { w: pw, h: ph } = bootLook.pic, s = Math.max(w / pw, h / ph) * S.overscan;
   const x = Math.min(0, Math.max(w - pw * s, wheel.x - (pw * s) / 2));
-  const y = Math.max(h - ph * s * S.below, Math.min(ph * s * S.anchorY, wheel.y - homeLook.comp.bdLift));
+  const y = Math.max(h - ph * s * S.below, Math.min(ph * s * (S.anchorY - (l.arrange === "split" ? S.arch : 0)), wheel.y - homeLook.comp.bdLift));
   return { x, y: y - ph * s * S.anchorY, w: pw * s };
 }
 
@@ -39,6 +39,10 @@ describe("the loading screen's scene", () => {
         expect(Math.abs(a.y - b.y), `${a.y} and ${b.y}`).toBeLessThanOrEqual(2);
       }
     });
+
+  it("tells the smallest windows, where a panel has no room beside the game, as the home does", () => {
+    for (const [w, h] of [[400, 340], [480, 320], [500, 430], [563, 300], [564, 300], [568, 320]]) expect(standsSplit(D, w, h), `${w}x${h}`).toBe(arrangeOf(w, h) === "split");
+  });
 
   it("slides only a little on a phone whose whole screen Telegram gives to the game", () => {
     for (const [w, h] of [[360, 640], [360, 800], [375, 667], [390, 780], [390, 844], [402, 874], [412, 915], [430, 932]])

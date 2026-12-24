@@ -5,7 +5,6 @@ import { areas, computeLayout, type Insets, type Layout, type Rect } from "../..
 import { homeLook as H } from "../../src/design/parts/home";
 import { pedestalLook } from "../../src/design/parts/pedestal";
 import { slideLook } from "../../src/design/parts/slide";
-import { turboLook } from "../../src/design/parts/turbo";
 import { uiLook } from "../../src/design/parts/ui";
 import { legible, touch } from "../../src/design/tokens";
 import { RO } from "../../src/games/wheel/geometry";
@@ -73,8 +72,12 @@ describe("the home beside its panel", () => {
       expect(wheel(f.wheel.idle).y, name).toBeCloseTo(game.y, 5);
       const foot = f.wheel.idle.y + (RO + pedestalLook.layout.footBelowRim) * f.wheel.idle.k;
       if (l.heightClass === "regular") expect(foot, name).toBeLessThanOrEqual(l.zone.y + l.zone.h + E);
+      // what lies at the foot goes with it
+      expect(f.wheel.cut, name).toBe(foot > l.height);
     }
   });
+
+  it("there are windows of both kinds: the stand whole, its foot under the edge", () => expect(new Set(CASES.map((c) => c.f.wheel.cut)).size).toBe(2));
 
   it("the home's wheel, which has no stand, hangs with its crown in the middle of its height", () => {
     for (const { name, f } of CASES) {
@@ -170,8 +173,6 @@ describe("the home beside its panel", () => {
 
   it("«ЖМИ!» stands in the ticket's place with the hint over it, clear of the wheel come near", () => {
     const M = H.panel.meter;
-    // the bar's size as it is drawn (turboPiece.ts)
-    expect(M.w).toBe(turboLook.meter.w);
     for (const c of CASES) {
       const { f, name, panel, l } = c, bar: Rect = { x: f.meter.x - (M.w * f.meter.k) / 2, y: f.meter.y - (M.h * f.meter.k) / 2, w: M.w * f.meter.k, h: M.h * f.meter.k };
       inside(bar, panel, `${name}: the bar`);

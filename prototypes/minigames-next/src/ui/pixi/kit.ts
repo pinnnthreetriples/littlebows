@@ -11,7 +11,7 @@ import { pixiFamilies } from "../../design/fonts";
 import { currentLang } from "../../services/i18n";
 import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
-import { onCancel } from "../../core/pointer";
+import { onCancel, onDrag } from "../../core/pointer";
 import { uiLook } from "../../design/parts/ui";
 import { measureOnlyUsedPairs, type LetterPage } from "./letterPairs";
 import { smooth } from "./smooth";
@@ -283,7 +283,7 @@ export function label(text: string, role: PlainRole, opts: LabelOpts = {}): Labe
   return new Label(text, role, opts);
 }
 
-/** Makes a container a button: hit area at least 48×48, press scale and haptic, tap → fn. */
+/** Makes a container a button: hit area at least 48×48, press scale and haptic, tap → fn. A finger that drags over it does not tap it. */
 export function pressable(c: Container, fn: () => void, { scale = touch.pressScale, hit }: { scale?: number; hit?: { x: number; y: number; w: number; h: number } } = {}): void {
   c.eventMode = "static";
   c.cursor = "pointer";
@@ -292,10 +292,15 @@ export function pressable(c: Container, fn: () => void, { scale = touch.pressSca
     c.hitArea = { contains: (x: number, y: number) => x >= hit.x - (w - hit.w) / 2 && x <= hit.x + hit.w + (w - hit.w) / 2 && y >= hit.y - (h - hit.h) / 2 && y <= hit.y + hit.h + (h - hit.h) / 2 };
   }
   const base = { x: c.scale.x, y: c.scale.y };
-  let down = false;
+  let down = false, dragged = false;
   c.on("pointerdown", (e) => {
     down = true;
+    dragged = false;
     onCancel(e.pointerId, up);
+    onDrag(e, touch.slop, () => {
+      dragged = true;
+      up();
+    });
     haptic("press");
     gsap.to(c.scale, { x: base.x * scale, y: base.y * scale, duration: time.pressDown, ease: ease.out, overwrite: true });
   });
@@ -306,7 +311,9 @@ export function pressable(c: Container, fn: () => void, { scale = touch.pressSca
   };
   c.on("pointerup", up);
   c.on("pointerupoutside", up);
-  c.on("pointertap", fn);
+  c.on("pointertap", () => {
+    if (!dragged) fn();
+  });
 }
 
 /** Adds children and returns the parent (for terse building). */

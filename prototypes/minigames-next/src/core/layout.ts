@@ -29,7 +29,9 @@ export interface Layout {
   column: Rect;
 }
 
-export const arrangeOf = (w: number, h: number): Arrange => (w > h * L.splitFrom ? "split" : "stack");
+/** Beside a panel in a wide window, unless the narrowest panel leaves the game less than it needs there: a window that small is `stack`.
+ *  (Counted without the notch, as the loading screen has to: src/boot/place.js.) */
+export const arrangeOf = (w: number, h: number): Arrange => (w > h * L.splitFrom && w - 2 * grid.margin - grid.gutter - L.panel.min >= L.gameMin ? "split" : "stack");
 
 export function computeLayout(v: ViewportInput): Layout {
   const width = Math.max(1, v.width), height = Math.max(1, v.height), safe = v.safe;

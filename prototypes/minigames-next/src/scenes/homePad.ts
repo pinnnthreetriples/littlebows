@@ -10,7 +10,7 @@ import { RO } from "../games/wheel/geometry";
 import { Grab, type SwipeHint } from "../games/wheel/play";
 import type { WheelView } from "../games/wheel/view";
 import { inertWhen } from "../services/events";
-import { inPractice, pickSector } from "../services/game";
+import { inPractice, nextSpin, pickSector } from "../services/game";
 import type { HomeNow } from "./homeNow";
 import type { HomePlay } from "./homePlay";
 
@@ -26,7 +26,7 @@ export class HomePad {
   grabPad = new Container({ label: "grabPad" });
 
   /** `size`: the size of what goes with the wheel in the window now (games/wheel/fit.ts `u`) */
-  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private camera: { size(): number }) {
+  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private size: () => number) {
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
@@ -34,7 +34,7 @@ export class HomePad {
     inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.now.mode === "game" && !this.now.busy && !this.now.resuming && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.camera.size() }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.size() }),
       onThrow: (v) => void this.play.spin(v),
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
@@ -68,7 +68,7 @@ export class HomePad {
 
   /** (x, y) of the screen is on the ruby in the hub of the game's wheel (at least a `hub.tapMin` px target) */
   private onHub(x: number, y: number): boolean {
-    const r = Math.max(H.hub.tapMin, H.hub.tap * this.camera.size());
+    const r = Math.max(H.hub.tapMin, H.hub.tap * this.size());
     return this.now.mode === "game" && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax
       && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y - this.page.y) <= r;
   }
@@ -82,9 +82,15 @@ export class HomePad {
     haptic("tick");
   }
 
-  /** a tap on the ruby, or on the ticket in the panel, spins; while the camera is still coming in it waits for it */
-  press(): void {
+  /** a tap on the ruby spins; while the camera is still coming in it waits for it */
+  private press(): void {
     if (this.now.entering) this.spinQueued = true;
     else void this.play.spin();
+  }
+
+  /** A tap on the ticket in the panel. It stands in one place on the home and in the game, so the second tap of a double one finds it while
+   *  the camera comes in: that one is kept for a try, never for stars. */
+  pressTicket(): void {
+    if (!this.now.entering || nextSpin() === "try") this.press();
   }
 }

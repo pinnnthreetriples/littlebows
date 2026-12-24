@@ -1,7 +1,8 @@
 // The home screen: top bar chips, ticker, hero ticket badge, offer bar, game cards, the wheel's hub button and the
 // transitions between home, the game and the win (design system; every value of its look lives here).
 
-import { time } from "../tokens";
+import { time, touch } from "../tokens";
+import { shellLook } from "./shell";
 
 export const homeLook = {
   top: {
@@ -158,7 +159,7 @@ export const homeLook = {
    *  fold to the gifts. `gap`: between the parts, `tight`: in a window too low for that; a window higher than its parts need shares the rest
    *  between the gaps */
   panel: {
-    gap: 12, tight: 8,
+    gap: shellLook.layout.gap, tight: 8,
     /** a card is at most this many of its widths tall */
     cardTall: 1.12,
     /** the ticket's share of the height it divides with the cards, its largest size (1: 158 px wide), the room between it and the tab; in
@@ -166,7 +167,7 @@ export const homeLook = {
     ticket: { share: 0.47, max: 1.9, tab: 8, gone: 0.35 },
     /** where what the panel has no room for waits below the fold: this much of its frame shows over the window's bottom edge, `over` px under the ticket */
     peek: 16, over: 6,
-    /** «ЖМИ!» in the ticket's place: its largest size (1: 346 px wide) and the gap to the hint's plate over it; the hand presses on the
+    /** «ЖМИ!» in the ticket's place: its largest size (1: `w` px wide) and the gap to the hint's plate over it; the hand presses on the
      *  wheel come near, `x` of its radius from the middle, `h` px over the window's bottom at the lowest */
     meter: { w: 346, h: 114, max: 1.2, hint: 8 }, finger: { x: 0.42, h: 110 },
   },
@@ -261,7 +262,7 @@ export const homeLook = {
   /** below the fold (old shell/scales.js, home/scales.css): the two scale cards, the page's scroll */
   more: {
     /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
-    scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
+    scroll: { slop: touch.slop, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
     /** the section: gap above the first card, between cards, below the last, the card's height and frame */
     layout: { top: 12, gap: 12, bottom: 26, cardH: 108, border: 16 },
     rest: { x: 1, y: 1 },

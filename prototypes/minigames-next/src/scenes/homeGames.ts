@@ -1,5 +1,5 @@
 // THE TWO GAME CARDS of the home, «Кости» and «Сапёр»: their pictures, the dimmed look of a game still to come, their places.
-import { Container, Graphics, type RenderLayer, Sprite } from "pixi.js";
+import { Container, type RenderLayer, Sprite } from "pixi.js";
 import { tex } from "../core/assets";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
@@ -35,7 +35,7 @@ const cardArt = (art: "dice_sq" | "mines_sq") => new SizedPic((c, w, h) => {
   c.fillStyle = g;
   c.fillRect(0, h - H.card.bandH, w, H.card.bandH);
 });
-interface Card { fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; shade: Graphics; nm: Sticker; soon: Container }
+interface Card { fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; nm: Sticker; soon: Container }
 
 /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
  *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. */
@@ -48,7 +48,6 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     const pic0 = new Sprite();
     pic0.label = art;
     if (!open) pic0.tint = palette[SN.tint];
-    const shade = new Graphics();
     const nm = new Sticker({ text: name, role: "head", letters: true, hot: true, layer: glow });
     if (!open) nm.alpha = SN.nameAlpha;
     const soon = new Container({ label: "soon" });
@@ -57,8 +56,8 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     st.position.set(sw / 2, uiLook.tag.h / 2);
     soon.addChild(capsule(sw, uiLook.tag.h), st);
     soon.visible = !open;
-    c.addChild(fr, pic0, shade, nm, soon);
-    (c as Container & { p?: Card }).p = { fr, pic0, art: cardArt(art), shade, nm, soon };
+    c.addChild(fr, pic0, nm, soon);
+    (c as Container & { p?: Card }).p = { fr, pic0, art: cardArt(art), nm, soon };
     pressable(c, open ?? (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
     anims.push({ el: c, fn: (t) => {
       c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
@@ -77,7 +76,6 @@ export function layoutGames(games: Container, { x, y, w: gw, h: gh, mirror }: Ho
     p.fr.resize(gw, gh);
     p.pic0.texture = p.art.at(gw - H.card.inset * 2, gh - H.card.inset * 2, ATLAS_RES);
     p.pic0.position.set(H.card.inset, H.card.inset);
-    p.shade.clear();
     p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
     const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
     p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));

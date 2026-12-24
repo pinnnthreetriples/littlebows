@@ -2,8 +2,9 @@
 // (everything of the game stands as after a page not scrolled), a tap on the ticket while the camera still comes in is kept for the spin,
 // and the home's parts, on their way out, take none.
 import { test as base, type Page } from "@playwright/test";
+import { arrangeOf } from "../../src/core/layout";
 import { expect, fast } from "./fast";
-import { camera, gsapClock, marks, moved, onTheWay, open, probe, settle, show, slow } from "./helpers";
+import { camera, cardUp, gsapClock, marks, moved, onTheWay, open, probe, settle, show, slow, texts } from "./helpers";
 import { MESSAGES } from "./langs";
 
 const HOME = "q=low&lang=ru&bal=15&disc=50&gift=640", PARTS = ["wheel", "ticketBadge", "starsChip", "triesChip"];
@@ -28,7 +29,7 @@ async function down(page: Page): Promise<number> {
   return from - (await mark(page, "wheel")).y;
 }
 const WAYS: [string, (page: Page) => Promise<void>][] = [
-  ["a tap on the main button", async (page) => tap(page, page.viewportSize()!.width > page.viewportSize()!.height ? "ticketBadge" : "wheel")],
+  ["a tap on the main button", async (page) => tap(page, (({ width, height }) => arrangeOf(width, height))(page.viewportSize()!) === "split" ? "ticketBadge" : "wheel")],
   ["«СУПЕР-ПРИЗ»", async (page) => {
     await tap(page, "superPrize", 60, 60);
     await expect.poll(() => depth(page), { timeout: 20_000, message: "the gift's window" }).toBe(2);
@@ -64,23 +65,91 @@ for (const [w, h] of [[390, 844], [844, 390], [640, 360]] as const)
     });
 
 /** the camera half way into the game: nothing moves on till `slow(page, 1)` */
-async function halfWay(page: Page): Promise<string[]> {
+async function halfWay(page: Page, query = HOME): Promise<string[]> {
   await page.setViewportSize({ width: 844, height: 390 });
-  const errors = await open(page, HOME);
+  const errors = await open(page, query);
   await slow(page, 0.03);
   await tap(page, "ticketBadge");
   await onTheWay(page, "into the game");
   return errors;
 }
 
-test("a tap on the ticket while the camera comes in spins the wheel once it is there", async ({ page }) => {
-  const errors = await halfWay(page);
+// the ticket stands in one place on the home and in the game: the second tap of a double one finds it on the way
+for (const [how, query, asked] of [["a spin for stars is not bought", "tr=0&free=0&bal=60", 0], ["a try is spun", "tr=1&free=0&bal=60", 1], ["the free spin is spun", "tr=1&bal=60", 1]] as const)
+  test(`a double tap on the ticket: ${how}`, async ({ page }) => {
+    const errors = await halfWay(page, `q=low&lang=ru&${query}`);
+    await tap(page, "ticketBadge");
+    await page.waitForTimeout(500);
+    await onTheWay(page, "the second tap came on the way");
+    expect((await show(page)).asked, "not yet").toBe(0);
+    await slow(page, 1);
+    if (asked) await expect.poll(async () => (await show(page)).asked, { timeout: 20_000 }).toBe(1);
+    else {
+      await camera(page, 1);
+      expect((await show(page)).asked, "nothing was asked for").toBe(0);
+      // in the open game one tap spins, for stars too
+      await tap(page, "ticketBadge");
+      await expect.poll(async () => (await show(page)).asked, { timeout: 20_000 }).toBe(1);
+    }
+    expect(errors).toEqual([]);
+  });
+
+test("the ticket in the panel hops in the game as on the home", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const errors = await open(page, HOME);
   await tap(page, "ticketBadge");
-  await page.waitForTimeout(500);
-  await onTheWay(page, "the tap came on the way");
-  expect((await show(page)).asked, "not yet").toBe(0);
+  await camera(page, 1);
+  const top = async () => (await probe<{ ticket: { y: number } }>(page, "hook", "homeRects")).ticket.y, seen: number[] = [];
+  await expect.poll(async () => {
+    seen.push(await top());
+    return Math.max(...seen) - Math.min(...seen);
+  }, { timeout: 10_000, intervals: [50], message: "it jumps" }).toBeGreaterThan(4);
+  expect(errors).toEqual([]);
+});
+
+test("an unfinished chest comes back over the game: the ticket in the panel goes out and lights up with the wheel", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  // it comes by itself right after the start: slow from the start on, and what every frame shows of the ticket is written down
+  await page.addInitScript(() => {
+    interface Node { label?: string; alpha: number; children: Node[] }
+    const w = window as unknown as { __gsapHook(g: unknown): void; __slow(k: number): void; __probe?: { stage(): Node }; __seen: number[] }, hook = w.__gsapHook;
+    w.__gsapHook = (g) => (hook(g), w.__slow(0.1));
+    w.__seen = [];
+    const find = (n: Node): Node | undefined => (n.label === "ticketBadge" ? n : n.children.map(find).find(Boolean));
+    let ticket: Node | undefined;
+    const look = () => {
+      ticket ??= w.__probe && find(w.__probe.stage());
+      if (ticket) w.__seen.push(ticket.alpha);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const errors = await open(page, "q=low&lang=ru&bal=15&held=2");
+  /** it has gone to `to`, and was half seen on the way */
+  const fades = async (to: 0 | 1) => {
+    const seen = () => page.evaluate(() => (window as unknown as { __seen: number[] }).__seen);
+    await expect.poll(async () => (await seen()).at(-1), { timeout: 60_000 }).toBe(to);
+    const half = (await seen()).filter((a) => a > 0.05 && a < 0.95);
+    expect(half.length, `half seen on its way to ${to}`).toBeGreaterThan(1);
+    await page.evaluate(() => void ((window as unknown as { __seen: number[] }).__seen.length = 0));
+  };
+  await fades(0);
   await slow(page, 1);
-  await expect.poll(async () => (await show(page)).asked, { timeout: 20_000 }).toBe(1);
+  const word = async (re: RegExp) => (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
+  const press = async (re: RegExp) => {
+    await expect.poll(async () => !!(await word(re)), { timeout: 60_000, message: String(re) }).toBe(true);
+    await settle(page);
+    await ((t) => page.mouse.click(t.x + t.w / 2, t.y + t.h / 2))((await word(re))!);
+  };
+  for (const n of [1, 2]) {
+    await expect.poll(async () => !!(await word(new RegExp(`^${n} / 2$`))), { timeout: 60_000, message: `card ${n}` }).toBe(true);
+    await cardUp(page);
+    await press(/^ОСТАВИТЬ$/);
+  }
+  await expect.poll(async () => !!(await word(/^К КОЛЕСУ$/)), { timeout: 60_000 }).toBe(true);
+  await slow(page, 0.1);
+  await press(/^К КОЛЕСУ$/);
+  await fades(1);
   expect(errors).toEqual([]);
 });
 

@@ -32,6 +32,7 @@ describe("the home on an upright phone", () => {
     it(`${w}x${h}${top ? `, ${top} px of it covered` : ""}${plate ? ", a discount" : ""}`, () => {
       const f = homeFit(computeLayout({ width: w, height: h, safe: insets({ top, bottom: top ? 34 : 0 }) }), { ticker: true, plate, gifts: 2 }, WORDS), s = f.stage;
       const got = [f.hero.k, f.hero.wheel.x, f.hero.wheel.y, f.ticket.x, f.ticket.y, f.plate.y, f.cards.y, f.cards.h, f.gifts.y, s.x, s.y, s.s];
+      expect(f.wheel.cut, "the stand's coins are there").toBe(false);
       got.forEach((v, i) => expect(Math.abs(v - want[i]), `number ${i}: ${v}, was ${want[i]}`).toBeLessThan(i === 0 || i === 11 ? 0.001 : 0.1));
     });
 });

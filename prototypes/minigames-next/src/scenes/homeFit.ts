@@ -26,7 +26,7 @@ export interface HomeFit {
   top: { x: number; y: number; w: number; av: number; mirror: boolean };
   /** the ticker's top (null: no ticker) */
   ticker: number | null;
-  /** the day wheel, the light behind it, and the part of the window the hero has: a tap in it enters the game, a swipe goes to the night.
+  /** the day wheel, the light behind it, and the part of the window the hero has: a tap in it enters the game.
    *  `k`: the hero's scale (1: the rim 386 px wide) */
   hero: Rect & { k: number; wheel: Stand; halo: At };
   /** the ticket's middle and size and the x its tag ends before. `stays`: it stands in the panel, a button of its own there, and waits
@@ -35,12 +35,13 @@ export interface HomeFit {
   plate: At & { w: number };
   /** each card is `w` × `h` */
   cards: Rect & { mirror: boolean };
-  /** the gifts' section, one card under another or side by side; `fold`: it starts under the first screen, the page scrolls to it */
-  gifts: At & { w: number; cols: 1 | 2; fold: boolean };
-  /** the way to the door: the tab at the edge `x`, with `past` px of the screen after it; the night's turntable: how far the wheel leaves
+  /** the gifts' section, one card under another or side by side; `fold`: it starts under the first screen, the page scrolls to it;
+   *  `alike`: the words of both are one size (on an upright phone each has its own, the look the owner has accepted) */
+  gifts: At & { w: number; cols: 1 | 2; fold: boolean; alike: boolean };
+  /** the way to the door: the tab at the edge `x`, with `past` px of the screen after it; the part of the page a swipe starts in; the night's turntable: how far the wheel leaves
    *  (`travel`) and how far the door waits (`wait`), between which shares of the way the door comes in, the height its heart stands at (`wy`:
    *  the wheel's, whose size it has), the lowest its foot may stand, the width its light is counted from, the size of the key tag on it */
-  night: { tab: At & { past: number }; travel: number; wait: number; fade: readonly [number, number]; wy: number; foot: number; light: number; tagK: number };
+  night: { tab: At & { past: number }; swipe: Rect; travel: number; wait: number; fade: readonly [number, number]; wy: number; foot: number; light: number; tagK: number };
   /** the wheel's game: the wheel itself, where a finger takes it, where the turbo's salute shows */
   wheel: WheelFit;
   pad: Rect;
@@ -94,8 +95,8 @@ function column(l: Layout, { bar }: Areas, has: HomeHas, words: TicketWords): Pl
     plate: { x, y: oy, w },
     cards: { x, y: gy, w: (w - C.cardGap) / 2, h: gh, mirror: false },
     // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window less 34 px)
-    gifts: { x, y: gy + gh, w, cols: 1, fold: true },
-    night: { tab: tabAt(l, at.y), wy: at.y, foot, light: w, tagK: badgeK(k, words), fade: slideLook.turn.fade, travel, wait: travel },
+    gifts: { x, y: gy + gh, w, cols: 1, fold: true, alike: false },
+    night: { tab: tabAt(l, at.y), swipe: { x, y: top, w, h: foot - top }, wy: at.y, foot, light: w, tagK: badgeK(k, words), fade: slideLook.turn.fade, travel, wait: travel },
     pad: { x: 0, y: 0, w: W, h: Hh },
     meter: on({ x: C.stageMidX, y: C.meterY }),
     hint: on(playLook.tap),
@@ -124,8 +125,9 @@ function beside(l: Layout, a: Areas, has: HomeHas, ever: TicketWords, { idle, ne
     plate: { x: room.x, y: p.plate, w: room.w },
     // under the fold everything stands side by side over the whole safe width: the cards the panel has no room for, then the gifts
     cards: p.cardH ? { x: room.x, y: p.cards, w: p.cardW, h: p.cardH, mirror: l.rtl } : { x: bar.x, y: p.fold, w: (bar.w - C.cardGap) / 2, h: C.cardMax, mirror: l.rtl },
-    gifts: p.inside ? { x: room.x, y: p.gifts - G.top, w: room.w, cols: 1, fold: false } : { x: bar.x, y: p.fold + (p.cardH ? 0 : C.cardMax + C.cardGap) - G.top, w: bar.w, cols: 2, fold: true },
-    night: { tab: tabAt(l, p.ticket.y), wy: idle.y, foot, light: C.refW * k, tagK: badgeK(k, ever), fade: D.fade, travel, wait: travel * D.near },
+    gifts: { alike: true, ...(p.inside ? { x: room.x, y: p.gifts - G.top, w: room.w, cols: 1, fold: false } : { x: bar.x, y: p.fold + (p.cardH ? 0 : C.cardMax + C.cardGap) - G.top, w: bar.w, cols: 2, fold: true }) },
+    // (the hero and the panel have the whole window, and so has a swipe, wherever the page is scrolled to)
+    night: { tab: tabAt(l, p.ticket.y), swipe: { x: 0, y: 0, w: l.width, h: Infinity }, wy: idle.y, foot, light: C.refW * k, tagK: badgeK(k, ever), fade: D.fade, travel, wait: travel * D.near },
     pad: { x: show.x, y: 0, w: show.w, h: l.height },
     meter: { x: mx, y: my, k: mk },
     hint: { ...tip, k: 1, word: { x: mx - tip.x, y: my - (M.h * mk) / 2 - M.hint - uiLook.hint.h / 2 - tip.y } },

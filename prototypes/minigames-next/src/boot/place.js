@@ -4,7 +4,7 @@
 // which moves the wheel by a few pixels. tests/unit/boot-place.test.ts holds this against the game's own sums in every window.
 // Plain old JavaScript, as loader.js, into which it is written.
 function standsSplit(D, w, h) {
-  return w > h * D.splitFrom;
+  return w > h * D.splitFrom && w - 2 * D.margin - D.gutter - D.panel.min >= D.gameMin;
 }
 // `rtl`: a language written from the right, its panel stands on the left
 function scenePlace(D, w, h, top, rtl) {
@@ -26,7 +26,7 @@ function scenePlace(D, w, h, top, rtl) {
     cy = y + H.wheelY * Math.max(H.floorK * k, Math.min(k, room / H.refH));
   }
   cy -= H.bdLift;
-  // the picture covers the window, its opening on the wheel as far as it reaches
+  // the picture covers the window, its opening on the wheel as far as it reaches; beside a panel its arch stays over the window's top
   var s = Math.max(w / D.w, h / D.h) * D.overscan, pw = D.w * s, ph = D.h * s;
-  return { x: Math.min(0, Math.max(w - pw, cx - pw / 2)), y: Math.max(h - ph * D.below, Math.min(ph * D.anchorY, cy)) - ph * D.anchorY, w: pw, h: ph };
+  return { x: Math.min(0, Math.max(w - pw, cx - pw / 2)), y: Math.max(h - ph * D.below, Math.min(ph * (D.anchorY - (split ? D.arch : 0)), cy)) - ph * D.anchorY, w: pw, h: ph };
 }

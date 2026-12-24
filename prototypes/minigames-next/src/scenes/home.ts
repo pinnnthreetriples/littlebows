@@ -84,7 +84,7 @@ class Home implements Scene {
   private more!: MoreCards;
   /** the page's scroll: where, how fast it glides (px/s), how far it can go */
   private scroll = new PageScroll(this.page, {
-    can: () => this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible,
+    can: () => this.free(),
     claimed: () => !!this.room.night?.claimed,
   });
   // game background (burst behind the wheel)
@@ -173,6 +173,11 @@ class Home implements Scene {
   private play!: HomePlay;
   private pad!: HomePad;
 
+  /** nothing stands over the home, a window neither, and nothing goes on in it */
+  private free(): boolean {
+    return !this.now.taken() && !navBusy();
+  }
+
   async prepare(): Promise<void> {
     if (!this.built) this.build();
   }
@@ -218,7 +223,7 @@ class Home implements Scene {
         fx: this.fx,
         pageY: () => this.page.y,
         scrolled: () => this.scroll.dragging,
-        can: () => this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible && !this.now.win && !this.now.chestOpen && !this.now.resuming && !navBusy(),
+        can: () => this.free(),
         lit: () => !!this.now.intro,
         hold: (on) => (this.page.interactiveChildren = !on),
       },
@@ -253,7 +258,7 @@ class Home implements Scene {
     this.late.turboTop.eventMode = "none";
     // light and particles only: never hit-tested
     for (const c of [this.burst, this.vig, this.fx, this.front]) c.eventMode = "none";
-    this.pad = new HomePad(this.now, this.wheel, this.page, this.play, this.swipeHint, { size: () => this.fit.wheel.u });
+    this.pad = new HomePad(this.now, this.wheel, this.page, this.play, this.swipeHint, () => this.fit.wheel.u);
     this.gameUI.addChildAt(this.pad.grabPad, 0);
     this.backLayer.addChild(this.gameBack);
     this.stopPractice = onPractice(() => {
@@ -290,13 +295,13 @@ class Home implements Scene {
     else gsap.delayedCall(H.timing.nightAfter, () => void this.late.turboCame.then(() => this.room.dueNight()));
     this.syncNumbers(false);
     stage.home = {
-      free: () => !this.now.taken() && !navBusy(),
+      free: () => this.free(),
       win: (p) => this.play.stagedWin(p),
       deck: (p) => this.play.resumeDeck(p),
       play: () => this.enterGame(),
       lesson: () => ((this.lesson.introTried = false), this.lesson.maybeIntro()),
       door: async () => void (await this.room.maybeNight(true))?.goTo(1),
-      gifts: () => void (this.scroll.y = this.scroll.max),
+      gifts: () => this.scroll.toEnd(),
       land: this.days.gifts,
     };
   }
@@ -323,11 +328,10 @@ class Home implements Scene {
     skipWhenClear(this.heroHalo);
     this.hero.addChild(this.heroHalo);
     this.badge = new Ticket(this.badgeTagBg);
-    this.homeAnims.push({ el: this.badge, fn: (t) => this.badge.anim(t) });
     pressable(this.heroTap, () => void this.play.toWheel());
     this.heroTap.on("pointerdown", () => this.wheel.press());
     // in the panel the ticket is a button of its own: into the game, and there the next spin
-    this.badge.button(() => (this.now.mode === "home" ? void this.play.toWheel() : this.pad.press()));
+    this.badge.button(() => (this.now.mode === "home" ? void this.play.toWheel() : this.pad.pressTicket()));
     this.badge.face.on("pointerdown", () => this.wheel.press());
   }
   private heroK = 1;
@@ -382,6 +386,8 @@ class Home implements Scene {
     // a new window size while the home still comes in (Telegram's sheet opening): the entrance ends at once, else its
     // tweens would bring the plate and the cards back to the old window's places, over the wheel (owner 2026-12-18)
     this.enterTl?.progress(1);
+    // turned on the way into the game: the home's parts have left at once, they would fly by the old window's places
+    this.leaving?.progress(1);
     this.L = l;
     const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     const words = this.badge.ticketWords(), W = l.width, Hh = l.height;
@@ -402,23 +408,23 @@ class Home implements Scene {
     this.offer.position.set(Math.round(f.plate.x), Math.round(f.plate.y));
     this.offer.layout(f.plate.w, f.ticket.stays);
     this.more.position.set(gifts.x, gifts.y);
-    const sectionH = this.more.layout(gifts.w, gifts.cols, l.rtl);
-    this.scroll.max = gifts.fold ? Math.max(0, gifts.y + sectionH + l.safe.bottom - Hh) : 0;
-    this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
+    const sectionH = this.more.layout(gifts.w, gifts.cols, l.rtl, gifts.alike);
+    this.scroll.reach(gifts.fold ? Math.max(0, gifts.y + sectionH + l.safe.bottom - Hh) : 0);
     // the hero
     this.heroK = hero.k;
     this.heroHalo.position.set(hero.halo.x, hero.halo.y);
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * hero.k;
     this.badge.position.set(ticket.x, ticket.y);
     this.badge.scale.set(ticket.s);
-    this.room.layout({ W, H: Hh, hero, cx: hero.wheel.x, s: hero.wheel.k, rtl: l.rtl, ...f.night });
+    this.room.layout({ W, H: Hh, cx: hero.wheel.x, s: hero.wheel.k, rtl: l.rtl, ...f.night });
     this.badge.badgeTag.scale.set(tagK(ticket.s, words));
     this.badge.keepTag(ticket.end);
     this.badge.shapeTicket();
     this.heroTap.hitArea = new Rectangle(hero.x, hero.y, hero.w, hero.h);
     // backdrop focused on the wheel
-    this.bd.resize(W, Hh, hero.wheel.x, hero.wheel.y - H.comp.bdLift, hero.k);
+    this.bd.resize(W, Hh, hero.wheel.x, hero.wheel.y - H.comp.bdLift, hero.k, l.arrange === "stack");
     // the wheel's game
+    if (this.wheel.stand) this.wheel.stand.cut = wheel.cut;
     this.burstGlow.width = this.burstGlow.height = H.layout.burstSize * wheel.u;
     this.burstRays.forEach((r) => (r.width = r.height = H.layout.burstSize * wheel.u));
     this.vig.position.set(f.show.mid, Hh * H.comp.vigY);
@@ -489,8 +495,7 @@ class Home implements Scene {
       this.room.edgeLayer.alpha = ui;
       this.room.edgeLayer.visible = ui > slideLook.snap.eps;
       this.room.edgeTab.live(this.room.tabEnter.k * ui, t, !!this.now.intro);
-      const can = this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible && !this.now.win && !this.now.chestOpen && !this.now.resuming && !navBusy();
-      this.room.edgeTab.eventMode = can && qm <= 0 && this.room.tabEnter.k >= 1 ? "static" : "none";
+      this.room.edgeTab.eventMode = this.free() && qm <= 0 && this.room.tabEnter.k >= 1 ? "static" : "none";
     }
     // the wheel lives in the scrolling page: home place in the page's own space, game place on the screen
     this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY);
@@ -564,7 +569,7 @@ class Home implements Scene {
     }
     this.swipeHint.update(t, waiting);
     this.priceTag.show(!!this.fit.price && waiting && spinForStars() && !playLost());
-    this.ticketFrame(z, waiting);
+    this.ticketFrame(t, z, waiting);
     // the ruby, the spin button, swells softly while the wheel waits for the player
     this.wheel.hubPulse = waiting ? H.hub.pulse * (0.5 - 0.5 * Math.cos((t / H.hub.period) * Math.PI * 2)) : 0;
     if (!covered) this.late.tapMade?.update(t, S.z);
@@ -583,14 +588,16 @@ class Home implements Scene {
     }
   };
 
-  /** The ticket of the panel waits for the next spin in the game too, and leaves it as the camera comes in; under the wheel it has gone with
-   *  the home. Asked every frame, so a turned phone has it as it is there. */
-  private ticketFrame(z: number, waiting: boolean): void {
-    const T = this.badge, now = this.now, home = now.mode === "home";
+  /** The ticket of the panel waits for the next spin in the game too, and lives there as on the home; it leaves as the camera comes in, and
+   *  goes out and lights up with the wheel, which is dimmed under a win and a chest. Under the wheel it has gone with the home. Asked every
+   *  frame, so a turned phone has it as it is there. */
+  private ticketFrame(t: number, z: number, waiting: boolean): void {
+    const T = this.badge, now = this.now, home = now.mode === "home", dim = H.timing.dimAlpha;
     if (this.fit.ticket.stays) {
-      T.alpha = now.win || now.chestOpen ? 0 : 1 - smooth(0, H.panel.ticket.gone, z);
+      T.alpha = clamp01((this.wheel.root.alpha - dim) / (1 - dim)) * (1 - smooth(0, H.panel.ticket.gone, z));
       T.rotation = 0;
-    } else if (!home && this.q.k >= 1) T.alpha = 0;
+    } else if (!home && !this.leaving) T.alpha = 0;
+    if (T.alpha > 0) T.anim(t);
     const live = this.fit.ticket.stays && (home ? this.heroTapOn && !now.busy : waiting || now.entering);
     T.face.eventMode = live ? "static" : "none";
   }
@@ -747,11 +754,11 @@ class Home implements Scene {
   }
 
   /** The checks (tests/e2e/spin-show.spec.ts, turn.spec.ts): the camera of the spin, the turbo's bar, the hints, the
-   *  spins asked of the server, the wheel's centre; how far the game's camera has come in, how far the wheel is turned past a sector's middle. */
+   *  spins asked of the server, whether the way in or out, a spin or a window still goes on, the wheel's centre; how far the game's camera has come in, how far the wheel is turned past a sector's middle. */
   private spinShow(): Record<string, unknown> {
     const st = this.late.turboMade?.state, sh = this.swipeHint, th = this.late.tapMade;
     return {
-      camSettled: camera.settled, z: this.wheel.S.z, q: this.q.k, askew: Math.abs(Math.sin((this.wheel.S.theta / this.wheel.g.step) * Math.PI)), meterVisible: !!st?.visible, meterAlive: !st?.spent, asked: this.play.asked,
+      camSettled: camera.settled, z: this.wheel.S.z, q: this.q.k, askew: Math.abs(Math.sin((this.wheel.S.theta / this.wheel.g.step) * Math.PI)), meterVisible: !!st?.visible, meterAlive: !st?.spent, asked: this.play.asked, busy: this.now.busy,
       hands: [sh, th].some((h) => !!h?.visible && h.alpha > playLook.swipe.shown),
       wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
       // the owner's practice: a point on the sector under the pointer, the picked sector, the one under the pointer
@@ -816,6 +823,8 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ home → game → home
+  /** the home's parts on their way out into the game, while they are */
+  private leaving: gsap.core.Timeline | null = null;
   async enterGame(): Promise<void> {
     if (this.now.mode === "game" || this.now.busy) return;
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
@@ -849,15 +858,16 @@ class Home implements Scene {
     tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, peak);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
     if (this.wheel.stand) tl.to(this.wheel.stand.ped, { v: 1, ...P_ST.rise }, P_ST.riseAt);
-    if (!this.fit.ticket.stays) tl.to(this.badge, { alpha: 0, rotation: G.badgeTurn, duration: time.long1, ease: ease.windup }, 0);
+    const out = (this.leaving = gsap.timeline({ onComplete: () => (this.leaving = null) }));
+    if (!this.fit.ticket.stays) out.to(this.badge, { alpha: 0, rotation: G.badgeTurn, duration: time.long1, ease: ease.windup }, 0);
     tl.to(this.heroHalo, { alpha: 0, duration: time.long1 }, 0);
-    tl.to(this.top, { y: this.top.y - G.topLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.topAt);
-    tl.to(this.tick, { y: this.tick.y - G.tickLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.tickAt);
-    tl.to(this.offer, { y: this.offer.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
+    out.to(this.top, { y: this.top.y - G.topLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.topAt);
+    out.to(this.tick, { y: this.tick.y - G.tickLift, alpha: 0, duration: time.medium3, ease: ease.in }, G.tickAt);
+    out.to(this.offer, { y: this.offer.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
     // the section under the fold leaves with the offer: a tall screen shows its top edge under the wheel (owner 2026-12-16)
-    tl.to(this.more, { y: this.more.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
+    out.to(this.more, { y: this.more.y + G.offerDrop, alpha: 0, duration: time.long1, ease: ease.windup }, G.offerAt);
     this.games.children.forEach((c, i) => {
-      tl.to(c, { y: c.y + G.cards.drop, rotation: i ? G.cards.turn : -G.cards.turn, alpha: 0, duration: time.long1, ease: ease.windup }, G.cards.at + i * G.cards.step);
+      out.to(c, { y: c.y + G.cards.drop, rotation: i ? G.cards.turn : -G.cards.turn, alpha: 0, duration: time.long1, ease: ease.windup }, G.cards.at + i * G.cards.step);
     });
     tl.call(() => {
       const p = { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y };
@@ -905,11 +915,7 @@ class Home implements Scene {
     tl.to(this.badge, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.badgeAt);
     tl.to(this.heroHalo, { alpha: 1, duration: time.long2 }, B.haloAt);
     tl.call(() => this.layoutAll(this.L), [], 0);
-    for (const c of [this.top, this.tick, this.offer, this.more, ...this.games.children] as Container[]) {
-      const y = c.y;
-      c.y = y;
-      tl.to(c, { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.backAt);
-    }
+    tl.to([this.top, this.tick, this.offer, this.more, ...this.games.children], { alpha: 1, rotation: 0, duration: time.long2, ease: ease.pop }, B.backAt);
     await tl;
     this.gameUI.visible = false;
     this.ui.interactiveChildren = true;

@@ -18,6 +18,8 @@ export interface WheelFit {
   /** waiting (z = 0), and with the camera in (z = 1) */
   idle: Stand;
   near: Stand;
+  /** the stand's foot, and what lies at it, is under the window's edge */
+  cut: boolean;
   /** the size of what goes with the wheel (its light, the shake, the room round it a finger may miss by): 1 on a 390 px wide phone */
   u: number;
 }
@@ -27,7 +29,7 @@ export function wheelFit(l: Layout, game: Rect, W: WheelShape, S: WheelStage): W
   if (l.arrange === "stack") {
     const { x, y, s } = stageIn(l.zone, S.w, S.h);
     const at = (py: number, k: number): Stand => ({ x: x + S.x * s, y: y + py * s, k: k * s });
-    return { idle: at(S.y0, S.k0), near: at(S.y1, S.k1), u: s };
+    return { idle: at(S.y0, S.k0), near: at(S.y1, S.k1), cut: false, u: s };
   }
   // on one axis, waiting and near. Even as large as it grows before it stops the rim never comes to the panel (`gutter` away from the game's
   // part) nor to the safe zone's side (`margin` away)
@@ -39,7 +41,8 @@ export function wheelFit(l: Layout, game: Rect, W: WheelShape, S: WheelStage): W
   // the camera comes in under the same top line, as near as the window's sides let it: the wheel's lower part goes under the window's edge
   // as on a phone
   const near = Math.max(k, Math.min(B.nearTall * l.zone.h, widest) / W.rim), at = (size: number): Stand => ({ x, y: game.y + up * size, k: size });
-  return { idle: at(k), near: at(near), u: k / S.k0 };
+  const idle = at(k);
+  return { idle, near: at(near), cut: idle.y + (W.rim + W.foot) * k > l.height, u: k / S.k0 };
 }
 
 /** The part of the window the turbo's salute has (px of the screen): the cannons stand in its bottom corners, the plaque hangs over the

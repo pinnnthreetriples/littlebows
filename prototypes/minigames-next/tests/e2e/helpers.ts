@@ -62,11 +62,11 @@ export const texts = (page: Page) => page.evaluate(() => (window as unknown as {
 export const probe = <T>(page: Page, fn: string, ...args: unknown[]) =>
   page.evaluate(([f, a]) => (window as unknown as { __probe: Record<string, (...x: unknown[]) => unknown> }).__probe[f as string](...(a as unknown[])), [fn, args] as const) as Promise<T>;
 
-/** a part's place on the screen and its scale there */
-export interface Mark { x: number; y: number; k: number }
+/** a part's place on the screen, its scale and how much of it shows there (0: nothing) */
+export interface Mark { x: number; y: number; k: number; a: number }
 /** where the parts with these labels stand (the first one of each that shows) */
 export const marks = (page: Page, labels: string[]) => page.evaluate((labels) => {
-  interface Node { label?: string; visible: boolean; alpha: number; children: Node[]; toGlobal(p: { x: number; y: number }): { x: number; y: number } }
+  interface Node { label?: string; visible: boolean; alpha: number; parent: Node | null; children: Node[]; toGlobal(p: { x: number; y: number }): { x: number; y: number } }
   const find = (n: Node, label: string): Node | null => {
     if (!n.visible) return null;
     if (n.label === label) return n;
@@ -78,7 +78,9 @@ export const marks = (page: Page, labels: string[]) => page.evaluate((labels) =>
     const n = find(stage, l);
     if (!n) return [l, null];
     const o = n.toGlobal({ x: 0, y: 0 }), e = n.toGlobal({ x: 100, y: 0 });
-    return [l, { x: o.x, y: o.y, k: Math.hypot(e.x - o.x, e.y - o.y) / 100 }];
+    let a = 1;
+    for (let p: Node | null = n; p; p = p.parent) a *= p.alpha;
+    return [l, { x: o.x, y: o.y, k: Math.hypot(e.x - o.x, e.y - o.y) / 100, a }];
   }));
 }, labels) as Promise<Record<string, Mark | null>>;
 /** the parts bob, the wheel breathes with its spin: so many px and so much of the size */
@@ -104,17 +106,16 @@ export const gsapClock = (context: BrowserContext) => context.addInitScript(() =
 /** the animations run at `k` of their speed from now on (1: as always) */
 export const slow = (page: Page, k: number) => page.evaluate((k) => (window as unknown as { __slow(k: number): void }).__slow(k), k);
 
-/** what the wheel's scene tells of itself: the spin's camera, the game's (`q`: 0 home … 1 game), the angle past a sector's middle */
-export interface Show { camSettled: boolean; z: number; q: number; askew: number; meterVisible: boolean; asked: number; under: number }
+/** what the wheel's scene tells of itself: the spin's camera, the game's (`q`: 0 home … 1 game), whether something of its own still goes on
+ *  (`busy`), the angle past a sector's middle */
+export interface Show { camSettled: boolean; z: number; q: number; busy: boolean; askew: number; meterVisible: boolean; asked: number; under: number }
 export const show = (page: Page) => probe<Show>(page, "hook", "spinShow");
 /** the game's camera is on its way: neither at the home nor in the game */
 export const onTheWay = async (page: Page, message: string): Promise<void> =>
   void (await expect.poll(async () => ((q) => q > 0.05 && q < 0.95)((await show(page)).q), { timeout: 20_000, intervals: [30], message }).toBe(true));
-/** the game's camera has come all the way: 0 to the home, 1 into the game, and what comes after it too */
-export async function camera(page: Page, to: 0 | 1): Promise<void> {
-  await expect.poll(async () => (await show(page)).q, { timeout: 30_000, message: to ? "in the game" : "back on the home" }).toBe(to);
-  await page.waitForTimeout(1500);
-}
+/** the game's camera has come all the way: 0 to the home, 1 into the game, and what comes after it (the game's wallet, the home's parts) too */
+export const camera = async (page: Page, to: 0 | 1): Promise<void> =>
+  void (await expect.poll(async () => ((s) => [s.q, s.busy])(await show(page)), { timeout: 30_000, message: to ? "in the game" : "back on the home" }).toEqual([to, false]));
 
 /** pairs of texts whose letters lie on each other (not a clock's digits: they stand shoulder to shoulder in their cells) */
 export function clashes(t: TextReport[]): string[] {

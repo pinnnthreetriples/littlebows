@@ -53,6 +53,8 @@ export class Backdrop extends Container {
   private cy = BD.size.h * BD.focusY;
   /** the home's scale (the wheel's rim is BD.shadow.rimAt1 × k) */
   private k = 1;
+  /** whether the portal's arch may come into the window */
+  private arch = true;
   private cam = 0;
   private scroll = 0;
   private now = 0;
@@ -103,13 +105,15 @@ export class Backdrop extends Container {
     return this.asleep;
   }
 
-  /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches; k = the home's scale. */
-  resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY, k = 1): void {
+  /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches; k = the home's scale; `arch`: false
+   *  keeps the portal's arch over the window's top. */
+  resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY, k = 1, arch = true): void {
     this.w = w;
     this.h = h;
     this.cx = cx;
     this.cy = cy;
     this.k = k;
+    this.arch = arch;
     this.place();
   }
 
@@ -163,7 +167,7 @@ export class Backdrop extends Container {
     // the foyer: the curtain and the portal, one picture size, the opening's middle on the wheel; the curtain parts with the camera
     const St = BD.stage, ct = this.portal.texture;
     const ss = Math.max(w / ct.width, h / ct.height) * St.overscan;
-    const sTop = ct.height * ss * St.anchorY, sBot = ct.height * ss * St.below;
+    const sTop = ct.height * ss * (St.anchorY - (this.arch ? 0 : St.arch)), sBot = ct.height * ss * St.below;
     const sy = Math.max(h - sBot, Math.min(sTop, Math.max(h - sBot, cy)) - scroll * St.scrollK);
     // a wide window hangs the wheel off the middle: the picture stays over the whole screen all the same
     const shw = (ct.width * ss) / 2, sx = Math.min(shw, Math.max(w - shw, cx));

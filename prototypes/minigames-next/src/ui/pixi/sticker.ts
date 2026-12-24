@@ -55,6 +55,8 @@ export interface StickerOpts {
   /** a shorter wording of the same text (its `*.short` key): drawn when the full one would break the game's rule for
    *  letters in `fit` (design/tokens.ts `legible`: under 12 px on the screen, or squeezed too hard) */
   short?: string;
+  /** the letters of the full wording may shrink to this share of their size before the short one comes (`legible.squeeze`) */
+  least?: number;
   /** the scale its part is drawn at on the screen (under 1 on a small window): for that rule, and the letters grow back
    *  to it when their role's own size would show smaller. The letters are drawn at the size they have there (as a label's,
    *  ui/pixi/kit.ts): drawn for a 390 px stage and stretched to a bigger window, they were soft (owner 2026-12-22) */
@@ -134,10 +136,10 @@ function fitSize(text: string, size: number, L: TextLook, fit: number): number {
 /** the size a role's letters get in `fit` */
 export const sizeIn = (text: string, role: TextRole, fit: number): number => fitSize(inCase(text, typeSet[role].caps), typeSet[role].size, typeSet[role], fit);
 
-/** does the whole text stand in `fit` by the game's rule for letters (design/tokens.ts `legible`)? */
-function fits(text: string, full: number, L: TextLook, fit: number, shown: number): boolean {
+/** does the whole text stand in `fit` by the game's rule for letters (design/tokens.ts `legible`), no smaller than `least` of their size? */
+function fits(text: string, full: number, L: TextLook, fit: number, shown: number, least: number): boolean {
   const size = fitSize(text, full, L, fit);
-  return size * shown >= legible.px && size >= full * legible.squeeze && width(text, size, L.track, L) <= fit;
+  return size * shown >= legible.px && size >= full * least && width(text, size, L.track, L) <= fit;
 }
 
 /** fills or strokes the line word by word at the wider word gap */
@@ -247,9 +249,9 @@ export class Sticker extends Container {
     this.changes++;
     this.build();
   }
-  setFit(fit: number): void {
-    if (fit === this.opts.fit) return;
-    this.opts = { ...this.opts, fit };
+  setFit(fit: number, least = this.opts.least): void {
+    if (fit === this.opts.fit && least === this.opts.least) return;
+    this.opts = { ...this.opts, fit, least };
     this.build();
   }
 
@@ -275,10 +277,10 @@ export class Sticker extends Container {
   private build(): void {
     this.clear();
     const look: TextLook = typeSet[this.opts.role];
-    const { fit, shown = 1, zoom = 1 } = this.opts;
+    const { fit, shown = 1, zoom = 1, least = legible.squeeze } = this.opts;
     const full = letterSize(this.opts.role, shown) * zoom, max = Math.min(full, this.cap ?? full);
     const long = inCase(this.opts.text, look.caps), short = this.opts.short && inCase(this.opts.short, look.caps);
-    const text = (this.drawn = short && fit && !fits(long, full, look, fit, shown) ? short : long);
+    const text = (this.drawn = short && fit && !fits(long, full, look, fit, shown, least) ? short : long);
     const s = (this.style = dress(look, fit ? fitSize(text, max, look, fit) : max, this.opts.ink));
     this.squeeze = s.size / full;
     const anchor = this.opts.anchor ?? 0.5;

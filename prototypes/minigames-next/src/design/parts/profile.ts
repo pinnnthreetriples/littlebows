@@ -1,6 +1,6 @@
 // The profile screen (old shell/profile.html + wallet.css + history.css): layout of every part in the 390-wide design
 // grid, ambient loops and the entrance. Every value of its look lives here.
-import { space, time } from "../tokens";
+import { space, time, touch } from "../tokens";
 
 export const profileLook = {
   layout: {
@@ -110,6 +110,6 @@ export const profileLook = {
     lidDrift: { period: time.loop6, dy: 3 },
     /** scrolling: wheel follow rate, inertia decay, ignore a drag shorter than this (px) */
     /** the ribbon at 1.4 beats of the star delay: the third tile's star is offset by a quarter of the beat */
-    scroll: { follow: 14, decay: 3.2, minVel: 12, unit: { px: 1, line: 48 }, slop: 8, velSmooth: 0.5 },
+    scroll: { follow: 14, decay: 3.2, minVel: 12, unit: { px: 1, line: 48 }, slop: touch.slop, velSmooth: 0.5 },
   },
 } as const;
