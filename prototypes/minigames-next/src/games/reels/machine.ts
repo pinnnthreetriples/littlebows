@@ -760,6 +760,7 @@ export class Machine {
       stage.lamps.run(T.crown.strike + T.crown.lamps);
     }
     await this.hold((crowned ? T.crown.stand : lerp(T.stand[0], T.stand[1], k)) * row);
+    await this.worded();
     await this.bank(stars, T.hold * row);
   }
   /** Attempts are won: each watch throws its ticket, they clap together into the ones that are his, their sum is struck in beside them with its word, and one after another they strike the console. */
@@ -784,17 +785,28 @@ export class Machine {
     win.coins(MID, y, C.gears[i], 0);
     this.blaze = Math.max(this.blaze, C.lamps);
     await this.acts.wait(G.ram.after[i] / pace);
-    await tally.tries(n, at, G.sum.share[i], win.hue, win.ring, G.ram.room[i]);
+    const strikes = tally.tries(n, at, G.sum.share[i], win.hue, win.ring, G.ram.room[i]), word = at - tallyLook.crown.y;
+    // the quick mode has time for one blow: the word strikes with the number
+    if (this.quick) tally.crown(word, G.ram.s);
+    await strikes;
     tickets.ram();
     haptic("big");
     win.lights(MID, y, lerp(tallyLook.last.streaks[0], tallyLook.last.streaks[1], G.sum.share[i]), tally.half);
     quake.hit(tallyLook.crown.first);
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
-    tally.crown(at - tallyLook.crown.y);
-    win.crown(stage.deskY, tallyLook.crown.strike, !i || this.quick);
+    if (!this.quick) tally.crown(word);
+    win.crown(stage.deskY, this.quick ? 0 : tallyLook.crown.strike, !i || this.quick);
     if (i) lamps.run(tallyLook.crown.strike + tallyLook.crown.lamps);
     await this.hold(brief ? F.glance : G.sum.stand[i] * row);
+    await this.worded();
     await this.home(n);
+  }
+  /** A finger was quicker than the word over the sum: it strikes at once and is seen, a blow never comes of nothing. */
+  private async worded(): Promise<void> {
+    const s = this.stage.win.hasten(tallyLook.crown.hasty);
+    if (!s) return;
+    this.stage.tally.hasten();
+    await this.acts.wait(s + F.glance);
   }
   /** The tickets go home: the sum goes up into the counter, they fall into the console one after another, and its number goes on by each. The next spin waits for the last of them: a press only hurries them. */
   private async home(n: number): Promise<void> {
@@ -840,7 +852,7 @@ export class Machine {
       low = Math.max(low, l.path[c]);
     }
     const over = high >= last - low, mid = over ? (reel.rest(0) + reel.rest(Math.max(0, high - 1))) / 2 : (reel.rest(low + 1) + reel.rest(last)) / 2; // not-look: halfway
-    return Math.min(stage.deskY - S.down * k, Math.max(reel.rest(0) - stage.cell / 2 + S.up * k, mid + S.low * k));
+    return Math.min(stage.deskY - S.down * k, Math.max(reel.rest(0) - stage.cell / 2 + S.up * k, stage.tally.asks(winLook.jump.in.cap + S.clear * k), mid + S.low * k));
   }
   /** Where the word of a good win stands: over the sum where that is free, else in a free row of its own over the winners, else over their feet. */
   private wordAt(show: ReelsPlay, y: number): number {
@@ -855,7 +867,10 @@ export class Machine {
   private async pop(show: ReelsPlay, free: number): Promise<void> {
     const { stage } = this, { stars } = show, { tally, win, counter } = stage, P = tallyLook.small, small = stars < tallyLook.from, row = this.quick ? P.quick[small ? 0 : 1] : this.rowGoes() ? tallyLook.row : 1, x = free && !small ? MID : win.middle.x, y = free || win.middle.y + P.dy;
     counter.say([]);
-    tally.pop(stars, x, y, win.hue, win.ring);
+    // its blow comes with its last place, not before it is there
+    const late = tally.pop(stars, x, y, win.hue, win.ring);
+    this.skip = () => void (this.again = true);
+    await this.acts.wait(late);
     haptic("land");
     win.lights(x, y, P.streaks, tally.half);
     // a sum that found no free row is no small one: it strikes as hard as when it has run up
@@ -863,7 +878,7 @@ export class Machine {
     if (!small) win.coins(x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
     stage.quake.hit((small ? P.quake : lerp(L.quake[0], L.quake[1], k)) * (this.quick ? quakeLook.quick : 1));
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
-    await this.hold(P.stand[small ? 0 : 1] * row);
+    await this.hold(Math.max(P.least, P.stand[small ? 0 : 1] * row - late));
     await this.bank(stars, P.hold * row);
   }
   /** the sum that stands on the field goes up into the counter and is his; the counter has it for `rest` s */
