@@ -199,7 +199,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     name: over.name ?? "",
     reports: over.reports ?? false,
     events: over.events ?? false,
-    reels: false, // «Барабаны» are closed to the players (webapp/api_reels.py)
+    reels: false, reels_waits: false, // «Барабаны» are closed to the players (webapp/api_reels.py)
     gifts: over.gifts ?? { spent: 0, items: [] },
     settled: [] as number[],
   };
