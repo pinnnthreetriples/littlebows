@@ -6,12 +6,13 @@ import { landOn } from "../retry";
 import { demoPlay, practicePlay, roomForNothing, roomHere, spinHere, winHere } from "./madeUp";
 import { deckLeft, dropOwed } from "./deck";
 import { countSpent, giftsSpent, setWithdraw, wdOf } from "./numbers";
-import { offerOf, setOffer } from "./offer";
-import { isAsking, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./plays";
+import { better, getOffer, offerOf, setOffer } from "./offer";
+import { isAsking, last, ofSapper, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./plays";
 import { inPractice, spinsForNothing } from "./practice";
 import { isLost, paid, playKey, wrote } from "./requests";
+import { refresh } from "./state";
 import { keepStreak } from "./streak";
-import { madeUnseen, seenPlay } from "./unseen";
+import { awaitChests, letGo, madeUnseen, seenPlay } from "./unseen";
 import { emit, hidden, openPocket, playedTries, setCounts, setTotal, tryComing, wallet } from "./wallet";
 import { getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./wheel";
 
@@ -80,14 +81,32 @@ export async function spin(): Promise<SpinResult> {
 export function applyWin(r: SpinResult): void {
   if (!r.play) return winHere(r);
   // the chests, the sale and the stored choices answer for the last play: the wheel may have been played since a paused round
+  const latest = last()?.play_id === r.play.play_id;
   setLast(r.play);
-  seenPlay(r.play);
+  // a discount's chests can be lost with the page before they stand: told until then
+  if (r.play.sale && r.play.sale.state !== "done") awaitChests(r.play.play_id);
+  else seenPlay(r.play);
   dropOwed(r.play.play_id);
   openPocket(r.play.play_id);
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
-  if (r.play.offer) setOffer(offerOf(r.play.offer));
+  if (r.play.offer) {
+    const offer = offerOf(r.play.offer);
+    // a round that waited: a bigger one may have been won meanwhile
+    if (latest) setOffer(offer);
+    else if (offer) setOffer(better(getOffer(), offer));
+    // and its clock has run since the play: the server says what is left
+    if (ofSapper(r.play)) void refresh().catch(() => undefined);
+  }
   emit();
   if (!r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
+}
+
+/** A play the server took whose window never came: this page plays it no more (the next look finds it owed and shows
+ *  it), and the tries it won are no longer kept back. */
+export function breakOff(playId: number): void {
+  letGo(playId);
+  openPocket(playId);
+  emit();
 }
 
 const ROOM_SPIN = "/api/room/spin";

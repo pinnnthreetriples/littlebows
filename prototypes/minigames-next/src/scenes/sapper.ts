@@ -169,6 +169,7 @@ class Sapper implements Scene {
         if (this.free()) void this.finish(this.due, false);
         return;
       }
+      if (this.showOwed()) return;
       if (deckLeft() && this.free() && !this.turns.play && !roundComing()) return void this.openLeft(h);
       this.coach?.picked();
       void this.turns.tap(h);
@@ -440,7 +441,17 @@ class Sapper implements Scene {
   }
   private async returned(): Promise<void> {
     if (document.hidden) return;
-    if (await onReturn(() => this.turns.busy || !!this.turns.play || !!this.win || this.deck || this.ending || roundComing())) await this.resume();
+    const waits = await onReturn(() => this.turns.busy || !!this.turns.play || !!this.win || this.deck || this.ending || roundComing());
+    if (!this.left && !this.showOwed() && waits) await this.resume();
+  }
+  /** How a round of a page that is gone ended may be learnt only while he stands here (no answer at the start): it is
+   *  shown before a new game is paid. */
+  private showOwed(): boolean {
+    if (this.due || this.turns.play || roundComing() || !this.free()) return false;
+    const owed = sapperWaits();
+    if (!owed) return false;
+    void this.finish(owed.play, false);
+    return true;
   }
   /** a deck left undecided (never before the next hat of a round) */
   private async resume(): Promise<void> {
@@ -451,8 +462,10 @@ class Sapper implements Scene {
 
   /** Chests left undecided come before a new game: they are won already, and their time runs. */
   private async openLeft(h: Hat): Promise<void> {
+    const turns = this.turns;
     if (await deckWaits()) return this.resume();
-    if (this.left || !this.free()) return;
+    // (gone and back meanwhile: the hat tapped is not on this field)
+    if (this.left || this.turns !== turns || this.showOwed() || !this.free()) return;
     this.coach?.picked();
     void this.turns.tap(h);
   }
@@ -478,6 +491,8 @@ class Sapper implements Scene {
       if (gone()) return;
       await acquire("win", ID, undefined, true);
       if (gone()) return;
+      // on his way out (`leave` comes only when the change ends) or under a sheet: the round waits for a quiet frame
+      if (navBusy() || top()?.id !== ID) return void (this.toOpen = true);
       const { act, drop, count } = await this.showWin(p, at);
       if (gone()) return;
       // won videos and a discount: their chests open whatever closed the window (as on the wheel)

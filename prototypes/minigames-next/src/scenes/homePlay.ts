@@ -21,7 +21,7 @@ import type { WinInfo } from "../games/wheel/win";
 import { giftAhead, openAlmost, openTelegramOnly } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { applyWin, deckLeft, deckWaits, getOffer, getSectors, getWallet, heldGame, leaveDeck, letGo, nextSpin, owedOfSapper, owedWheel, playLost, prizeOfPlay, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, takeOwed, telegramOnly, type SpinResult } from "../services/game";
+import { applyWin, breakOff, deckLeft, deckWaits, getOffer, getSectors, getWallet, heldGame, leaveDeck, nextSpin, owedOfSapper, owedWheel, playLost, prizeOfPlay, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, takeOwed, telegramOnly, type SpinResult } from "../services/game";
 import { markIntroDone } from "../services/intro";
 import { toChat } from "../services/session";
 import { noticeError } from "../ui/notice";
@@ -110,7 +110,7 @@ export class HomePlay {
       return;
     }
     this.now.busy = true;
-    let failed = false, made: number | undefined;
+    let failed = false, made: number | undefined, missed: Promise<unknown> | undefined;
     try {
       await this.host.late.turboReady();
       // the result first (server or demo); nothing moves before it is decided
@@ -148,7 +148,7 @@ export class HomePlay {
     } catch (e) {
       failed = true;
       gameLeft("wheel"); // a play the server took that did not reach its prize
-      if (made !== undefined) letGo(made); // its window never came: the next look finds it owed and shows it
+      if (made !== undefined) breakOff(made); // its window never came
       if (this.host.grab().release()) this.host.grab().settle();
       this.host.late.turboMade?.show(false);
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
@@ -164,15 +164,21 @@ export class HomePlay {
         if (!(e instanceof ApiError)) console.error(e);
         noticeError(e);
       }
-      // the server may have spun and only the answer was lost: the numbers are read again, and a deck it holds opens
-      if (e instanceof ApiError && e.code !== "busy" && e.code !== "no_tries" && e.code !== "no_stars") void this.afterFail();
+      // the server may have spun and only the answer was lost, or the window never came: the numbers are read again, and what
+      // waits opens
+      if (!(e instanceof ApiError && (e.code === "busy" || e.code === "no_tries" || e.code === "no_stars"))) {
+        const look = this.afterFail();
+        if (made !== undefined) missed = look;
+      }
     } finally {
       gsap.to([this.host.hud, this.host.gameBack], { alpha: 1, ...playLook.hud });
       this.host.gameBack.eventMode = "static";
-      this.now.busy = false;
       this.spinCtl = null;
       this.host.root.eventMode = "passive";
       this.host.root.hitArea = null;
+      // a next spin would write its mark over the one of the play not shown: it waits until that one is asked for
+      if (missed) await missed;
+      this.now.busy = false;
     }
     await this.after(failed);
   }
@@ -223,9 +229,11 @@ export class HomePlay {
     };
     gsap.delayedCall(H.timing.resumeDelay, look);
   }
+  /** It is not told again by itself; its chests are looked for, so that a new spin is not paid over them. */
   private windowFailed(e: unknown): void {
     console.error(e);
     noticeError(e);
+    void this.afterFail();
   }
   /** A spin of a page that is gone (closed in the middle of it): its window on the wheel, then what follows a spin. */
   private async showOwed(): Promise<void> {
@@ -283,7 +291,7 @@ export class HomePlay {
   private async afterFail(): Promise<boolean> {
     const deck = await resync();
     if (streakGift()) this.host.days.askGift();
-    if (deck) this.bringDeck();
+    if (deck || owedWheel()) this.bringDeck();
     return deck;
   }
   /** The chest could not open (its pictures, the deck): the deck still waits on the server and comes back once by

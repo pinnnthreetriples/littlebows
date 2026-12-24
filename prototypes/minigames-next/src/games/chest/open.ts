@@ -13,7 +13,7 @@ import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
-import { chestsOf, last, leaveDeck, saleOf } from "../../services/game";
+import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
@@ -113,6 +113,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       host.position.set((l.width - size.w * k) / 2, l.safe.top + (h - size.h * k) / 2);
     });
     made = true;
+    if (sale) saleSeen();
     end = sale
       ? { result: await openSale(host, sale, size, left), dispose: () => undefined }
       : trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);

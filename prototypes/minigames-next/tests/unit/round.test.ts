@@ -166,6 +166,19 @@ describe("the tries won", () => {
 });
 
 describe("a play not seen", () => {
+  it("broken off before its window shows the tries it won and is owed at the next look", async () => {
+    answer(hats({ game_id: 1, won_tries: 2, tries: 3, sector: 0, params: undefined }));
+    await game.spin();
+    expect(game.getWallet().tries).toBe(1);
+    let told = 0;
+    game.onWallet((w) => (told = w.tries));
+    game.breakOff(20);
+    expect([game.getWallet().tries, told, unseen()]).toEqual([3, 3, { 1: 20 }]);
+    byId(20, hats({ game_id: 1, won_tries: 2, tries: 3, params: undefined }));
+    await game.checkHeld();
+    expect(game.owedPlay()?.play_id).toBe(20);
+  });
+
   it("is stored until its window, and holds the page for half an hour", async () => {
     vi.useFakeTimers();
     answer(hats());
@@ -281,6 +294,19 @@ describe("an outcome owed after a reload", () => {
     expect([game.deckLeft(), game.owedPlay()?.play_id]).toEqual([false, 20]);
   });
 
+  it("given to be shown is not told again by itself on this page, and stays stored for the next start", async () => {
+    const won = playBody({ play_id: 20, won_tries: 1, tries: 1 });
+    await left(won, { 1: 20 });
+    expect(game.takeOwed()?.play.play_id).toBe(20);
+    // its window never came: neither question brings it back
+    lastSays(won);
+    await game.checkHeld();
+    expect([game.owedPlay(), game.deckLeft(), unseen()]).toEqual([null, false, { 1: 20 }]);
+    byId(20, won);
+    await reload();
+    expect(game.owedPlay()?.play_id).toBe(20);
+  });
+
   it("without an answer is asked again at the next look, and only until then", async () => {
     store.set("lbUnseen", JSON.stringify({ 2: 20 }));
     byId(20, null, 503);
@@ -361,5 +387,105 @@ describe("the chests that wait", () => {
     server.state.games = [wheel];
     await reload();
     expect(game.heldGame()).toBe("mines");
+  });
+});
+
+describe("a discount whose chests have not stood", () => {
+  const sale = { percent: 20, state: "held" };
+  const won = playBody({ play_id: 20, discount: 20, sale });
+  const hatsWon = hats({ won_tries: 0, discount: 20, sale });
+
+  it.each(["the wheel", "«Сапёр»"])("of %s: its window keeps it stored and under way, so a page gone here tells it again", async (of) => {
+    const mines2 = of === "«Сапёр»", play = mines2 ? hatsWon : won, stored = { [mines2 ? 2 : 1]: 20 };
+    answer(play);
+    if (mines2) {
+      const round = await sapper.askRound();
+      game.applyWin(round.result);
+      sapper.sapperSeen();
+    } else game.applyWin(await game.spin());
+    lastSays(play);
+    byId(20, play);
+    await game.checkHeld();
+    expect([unseen(), game.owedPlay(), game.deckLeft(), game.unsettled()], "not owed on this page").toEqual([stored, null, false, true]);
+    // left before the chests came (a slow network): they wait here, and only here
+    game.leaveDeck();
+    lastSays(play);
+    byId(20, play);
+    expect([await game.checkHeld(), game.owedPlay()]).toEqual([true, null]);
+    byId(20, play);
+    await reload();
+    expect(game.owedPlay()?.play_id).toBe(20);
+  });
+
+  it.each([
+    ["they stand", () => Promise.resolve(game.saleSeen())],
+    ["its choice is answered", () => {
+      server.answers["/api/play/sale"] = [{ body: { ...sale, state: "done" } }];
+      return game.chooseSale("skip", null);
+    }],
+  ] as const)("is told no more once %s", async (_, stand) => {
+    answer(won);
+    game.applyWin(await game.spin());
+    await stand();
+    expect([unseen(), game.unsettled()]).toEqual([{}, false]);
+  });
+});
+
+describe("an owed win whose window never came", () => {
+  it.each([
+    ["videos", { videos: 2, held: true, sector: 1, cards: [{ id: 1, name: "a" }] }],
+    ["an open discount", { discount: 20, sale: { percent: 20, state: "held" } }],
+  ])("of %s waits as chests left behind, before a new spin", async (_, over) => {
+    const won = playBody({ play_id: 20, ...over });
+    store.set("lbUnseen", JSON.stringify({ 1: 20 }));
+    byId(20, won);
+    await reload();
+    expect(game.takeOwed()?.play.play_id).toBe(20);
+    lastSays(won);
+    expect([await game.checkHeld(), game.owedPlay()]).toEqual([true, null]);
+    expect(game.takeHeld()?.play.play_id).toBe(20);
+  });
+
+  it("of a discount whose chests stood since does not come back", async () => {
+    const won = playBody({ play_id: 20, discount: 20, sale: { percent: 20, state: "held" } });
+    store.set("lbUnseen", JSON.stringify({ 1: 20 }));
+    byId(20, won);
+    await reload();
+    game.applyWin({ ...game.takeOwed()!, index: 0, paid: false, wallet: game.getWallet() });
+    game.saleSeen();
+    lastSays({ ...won, sale: { percent: 20, state: "rest" } });
+    expect(await game.checkHeld()).toBe(false);
+  });
+});
+
+describe("the home's discount", () => {
+  const off = (percent: number, left: number) => ({ percent, left, scope: "video" });
+  const coupon = (percent: number) => hats({ won_tries: 0, discount: percent, coupon: true, offer: off(percent, 86_400) });
+  const stateSays = (percent: number, left: number) => void (server.state.offer = off(percent, left));
+  const pct = () => game.getOffer()?.pct;
+
+  it("does not tell the coupon of the round on the table before its window", async () => {
+    stateSays(10, 600);
+    await game.refresh();
+    answer(coupon(20));
+    const round = await sapper.askRound();
+    stateSays(20, 86_300);
+    await game.refresh();
+    expect(pct()).toBe(10);
+    game.applyWin(round.result);
+    sapper.sapperSeen();
+    expect(pct()).toBe(20);
+  });
+
+  it("is not made smaller by a round that waited, and its clock is the server's", async () => {
+    answer(coupon(20));
+    const round = await sapper.askRound();
+    answer(playBody({ play_id: 21, discount: 30, coupon: true, offer: off(30, 86_400) }));
+    game.applyWin(await game.spin());
+    stateSays(30, 500);
+    game.applyWin(round.result);
+    sapper.sapperSeen();
+    expect(pct()).toBe(30);
+    await vi.waitFor(() => expect(game.offerLeft(game.getOffer()!)).toBeLessThanOrEqual(500));
   });
 });

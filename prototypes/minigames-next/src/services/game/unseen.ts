@@ -7,6 +7,8 @@ const KEY = "lbUnseen";
 const HOLD_MS = 30 * 60_000;
 /** the plays this page is still playing, by when they were made */
 const mine = new Map<number, number>();
+/** «Скидка» plays whose window is up but whose chests have not stood yet: the end of a round does not let them go */
+const unstood = new Set<number>();
 
 /** [game, play] as stored; nothing when the storage is off or holds something else */
 function stored(): [number, number][] {
@@ -32,8 +34,14 @@ export function madeUnseen(p: Play): void {
 /** Nothing is left to tell of it. */
 export const forgetUnseen = (playId: number): void => store(stored().filter(([, play]) => play !== playId));
 /** This page plays it no more, and it was not shown: the next look finds it owed. */
-export const letGo = (playId: number): void => void mine.delete(playId);
+export const letGo = (playId: number): void => void (unstood.has(playId) || mine.delete(playId));
+/** Its chests are still to stand: this page keeps playing it, and a page after it is told. */
+export function awaitChests(playId: number): void {
+  unstood.add(playId);
+  if (!mine.has(playId)) mine.set(playId, Date.now());
+}
 export function seenPlay(p: Play): void {
+  unstood.delete(p.play_id);
   letGo(p.play_id);
   forgetUnseen(p.play_id);
 }

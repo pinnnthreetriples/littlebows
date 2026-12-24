@@ -8,7 +8,7 @@ import { inPractice } from "./practice";
 import { forget, playKey, wrote } from "./requests";
 import { gameOf, refresh, serverState } from "./state";
 import { unseenStreak } from "./streak";
-import { forgetUnseen, leftUnseen, underWay } from "./unseen";
+import { forgetUnseen, leftUnseen, seenPlay, underWay } from "./unseen";
 import { emit, hidden, setCounts, wallet } from "./wallet";
 
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
@@ -24,6 +24,8 @@ const openable = (p: Play): boolean => !!(p.held && (p.cards?.length || p.chests
 
 // ---- outcomes owed: a play of a page that is gone, whose end the player has not seen ----
 const owed: Play[] = [];
+/** given to be shown on this page: one whose window could not come is not told again by itself (its stored mark stays) */
+const taken = new Set<number>();
 /** the one to show first: a win of «Сапёр», then any other; its bomb waits for him */
 const rank = (p: Play): number => (!ofSapper(p) ? 1 : prizeOfPlay(p).kind === "empty" ? 2 : 0);
 /** Is there still something to tell: videos sent to the chat, a sale over and the wheel's miss are not. */
@@ -34,7 +36,7 @@ function stillOwed(p: Play): boolean {
   return kind !== "empty" || ofSapper(p);
 }
 function owe(playId: number, p: Play | null): void {
-  if (!leftUnseen().includes(playId)) return; // seen meanwhile
+  if (taken.has(playId) || !leftUnseen().includes(playId)) return; // told or seen meanwhile
   dropOwed(playId);
   if (p?.play_id !== playId || !stillOwed(p)) return forgetUnseen(playId);
   owed.push(p);
@@ -53,12 +55,13 @@ export function takeOwed(): { play: Play; prize: Prize } | null {
   const p = owedWheel();
   if (!p) return null;
   dropOwed(p.play_id);
+  taken.add(p.play_id);
   setLast(p);
   return { play: p, prize: prizeOfPlay(p) };
 }
 /** Asks for the stored plays not answered yet, those of «Сапёр» first. Never throws. */
 export const askOwed = (): Promise<[number, Play | null | undefined][]> =>
-  Promise.all(leftUnseen(gameOf("mines")?.id).filter((id) => !owed.some((p) => p.play_id === id)).map(async (id): Promise<[number, Play | null | undefined]> => [id, await askLast(id)]));
+  Promise.all(leftUnseen(gameOf("mines")?.id).filter((id) => !taken.has(id) && !owed.some((p) => p.play_id === id)).map(async (id): Promise<[number, Play | null | undefined]> => [id, await askLast(id)]));
 
 /** Asks the server whether the last play still waits for the deck's choice, and how the plays left unseen ended. Never throws.
  * `asked`, `askedOwed`: the questions already on their way (load). */
@@ -75,6 +78,7 @@ export async function checkHeld(asked?: ReturnType<typeof askLast>, askedOwed?: 
       held = saleNow ?? sale;
       return true;
     }
+    seenPlay(sale);
     held = null;
     emit();
   }
@@ -83,10 +87,12 @@ export async function checkHeld(asked?: ReturnType<typeof askLast>, askedOwed?: 
   if (p) setPast({ played: true });
   unseenStreak(p);
   const had = !!held;
-  const left = !!p && leftUnseen().includes(p.play_id);
+  // one given to be shown is not owed again: if its window never came, what it won waits as a deck left behind
+  const unseen = !!p && leftUnseen().includes(p.play_id);
+  const shown = unseen && taken.has(p!.play_id), left = unseen && !shown;
   if (p && left) owe(p.play_id, p);
   // a play still under way on this page is not a deck left behind
-  held = p && !left && openable(p) && !underWay(p.play_id) ? p : null;
+  held = p && !left && (openable(p) || (shown && saleLeft(p))) && !underWay(p.play_id) ? p : null;
   // the deck of a play whose answer was lost opens from here: its request is over (sent again after the deck is decided,
   // it would bring the finished play back as a new one)
   if (held) forget(playKey(held.game_id));

@@ -7,6 +7,7 @@ import { offerOf, setOffer } from "./offer";
 import { last } from "./plays";
 import { inPractice } from "./practice";
 import { wrote } from "./requests";
+import { seenPlay } from "./unseen";
 import { emit, hidden, setCounts, setTotal, wallet } from "./wallet";
 
 // ---- the newbie's three chests (server: services/games/chests.py) ----
@@ -44,6 +45,12 @@ export function saleOf(play: Play | null, prize: Prize): Sale | null {
   return play.sale && play.sale.state !== "done" ? play.sale : null;
 }
 
+/** The chests of the last play's discount stand on the screen: it is seen now, not at its window. */
+export function saleSeen(): void {
+  const lastPlay = last();
+  if (lastPlay && !saleIsHere()) seenPlay(lastPlay);
+}
+
 /** The player's choice of the sale's chests: «one» buys `chest`, «all» the three, «rest» the other two after «one», «skip»
  * gives them up (the page closes them). Throws ApiError no_stars when it costs more than the balance (the page offers a
  * top-up and asks again); a repeat is answered with the state as it is. The practice pays nothing. */
@@ -52,6 +59,7 @@ export async function chooseSale(action: SaleAction, chest: number | null): Prom
   if (saleIsHere() || !lastPlay) return fakeChoice(action, chest);
   const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest });
   wrote();
+  seenPlay(lastPlay);
   if (r.stars_balance !== undefined) setTotal(r.stars_balance, "out");
   emit();
   return r;
