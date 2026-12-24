@@ -29,6 +29,8 @@ export class Pose {
   upside = false;
   /** how wide its main piece is seen beside the rest of it: it turns round something */
   wide = 1;
+  /** how much of the shadow it has at rest it still throws: its pieces are gathered, or up in the air */
+  cast = 1;
   /** it acts: what is not seen of it at rest may be seen */
   moved = false;
   readonly bits: Bit[] = Array.from({ length: LOW + TOP }, () => ({ x: 0, y: 0, turn: 0, kx: 1, ky: 1, a: 1 }));
@@ -49,7 +51,7 @@ export class Pose {
     this.live = live;
     this.moved = live > 0;
     this.mx = this.my = this.turn = this.a = this.b = this.c = this.d = this.glow = this.late = 0;
-    this.kx = this.ky = this.wide = 1;
+    this.kx = this.ky = this.wide = this.cast = 1;
     this.upside = false;
     for (let i = 0; i < this.bits.length; i++) {
       const b = this.bits[i];
@@ -220,7 +222,7 @@ export class Pose {
     this.turn = -C.tilt * track(L.open, t) * this.live;
     this.b = C.ripple * swing(t - L.hit, TAU * 3, 4) * this.live; // not-look: as a card shivers
     this.over(track(L.flip, t), track(L.flip, t - C.wave), track(L.flip, t - 2 * C.wave));
-    this.wide = Math.abs(1 - this.d);
+    this.cast = (clamp01(1 - track(L.open, t)) * (Math.abs(this.bits[0].kx) + Math.abs(1 - this.d) + Math.abs(this.bits[1].kx))) / 3; // not-look: three cards
   }
   /** how far the left and the right card are shut (1) or thrown open (below 0) */
   private spread(l: number, r: number): void {
@@ -268,6 +270,7 @@ export class Pose {
     this.b = track(L.rock, t) * this.live;
     this.c = track(L.rock, Math.max(0, t - 0.08)) * (1 / 0.11) * this.live; // not-look: the legs and the tail come after; a rock of the loop is one stride
     this.whirl(track(L.whirl, t) * TAU);
+    this.cast = clamp01(1 - track(L.up, t));
   }
   private whirl(w: number): void {
     // edge on it is not a thread of torn pixels
@@ -366,6 +369,7 @@ export class Pose {
   private spring(k: number, lean: number, wasLean: number, was: number): void {
     const J = A.jester, coil = this.bits[LOW], on = this.live;
     this.a = lerp(1, k, on);
+    this.cast = clamp01(this.a);
     this.b = lean * on;
     this.c = wasLean * on;
     this.d = (k - was) * on;

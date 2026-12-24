@@ -168,7 +168,7 @@ export class Life {
       s.pose.stir(s.cell.id, s.t, s.bold);
       s.rig.stand(s.pose, s.cell.pic.scale.x);
       const p = s.pose, wide = p.wide * Math.abs(p.kx);
-      s.cell.throws(clamp01(1 + Math.min(0, p.my) / L.act.lift) * clamp01(wide), wide, Math.abs(p.ky), p.my);
+      s.cell.throws(clamp01(1 + Math.min(0, p.my) / L.act.lift) * p.cast * clamp01(wide), wide, Math.abs(p.ky), p.my);
     }
   }
   private light(): void {
