@@ -140,6 +140,8 @@ export class Sale {
   /** the first of the row: its light is the row's */
   private great: BtnName = "all";
   private t = 0;
+  /** s that have really gone by, however he hurries */
+  private t0 = 0;
   private swung = 0;
   private top = 0;
   /** the screen's foot */
@@ -193,6 +195,7 @@ export class Sale {
       this.lines[key] = c;
     };
     return [
+      () => this.reveal.make(),
       () => this.scenery(),
       ...[0, 2, 1].map((i) => () => {
         const c = new Chest(this.h.acts, i === 1);
@@ -424,7 +427,7 @@ export class Sale {
   }
   /** Opens at `percent` off `full` stars a video. Resolves with how many were bought once the curtain has gone. */
   async open(percent: number, full: number): Promise<number> {
-    const { acts } = this.h, V = C.curtain;
+    const { acts } = this.h, V = C.curtain, began = this.t0;
     this.full = full;
     this.unit = Math.round(full * (1 - percent / 100));
     this.busy = this.on = true;
@@ -463,17 +466,24 @@ export class Sale {
     // the word gives way just before the sum strikes in beside it
     this.go(acts.line()).to(this.title, { x: this.titleX, duration: Z.rise.room, ease: ease.inOut, overwrite: true }, this.reveal.flight - Z.rise.room - Z.rise.before);
     await this.reveal.fly(...this.inSign);
+    this.strikes();
+    // who hurries is quicker than the console, which goes down at its own pace: the velvet hides it till then
+    const left = V.sunkS - (this.t0 - began);
+    if (left > 0) await acts.wait(left);
     // the stage is there only when the velvet begins to open, as the sum strikes the sign: it waits for the sum itself, not for a clock
     // (on a slow machine the sum came later than its clock, and both were drawn at once: nine draw calls)
     this.root.visible = true;
     this.hall.start();
     void this.draw(0, V.openS, ease.inOut);
-    this.percent.alpha = 1;
-    this.swung = 0;
-    acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     const result = new Promise<number>((done) => (this.done = done));
     this.enter(C.curtain.openS * E.wait);
     return result;
+  }
+  /** the sum has struck the sign and stands in it */
+  private strikes(): void {
+    this.percent.alpha = 1;
+    this.swung = 0;
+    this.h.acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
   }
   /** the sign falls over the arch's word, which is gone when it strikes */
   private drop(): void {
@@ -744,7 +754,7 @@ export class Sale {
     this.chests[last].dive(to, meet - Chest.dives);
     ALL.forEach((i) => {
       this.hall.heated(i, 0);
-      if (!want.includes(i)) this.chests[i].hop(i - 1 || (want[0] ? 1 : -1), (i * X.lag) / 2); // not-look: one just after another
+      if (!want.includes(i)) this.chests[i].hop(i - 1 || (want.includes(2) ? -1 : 1), (i * X.lag) / 2); // not-look: away from the bought one, one just after another
     });
   }
   /** the videos have met: the theatre jumps, the fan fires, paper and cards fly up from behind the clapper, the lamps run round */
@@ -971,6 +981,7 @@ export class Sale {
     return this.root.visible;
   }
   step(real: number): void {
+    this.t0 += real;
     this.run += (this.pace - this.run) * Math.min(1, real * Z.hurry.ease);
     const dt = real * this.run;
     this.reveal.step(dt);

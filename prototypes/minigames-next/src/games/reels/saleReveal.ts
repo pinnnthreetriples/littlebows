@@ -29,7 +29,7 @@ export class Reveal {
   readonly body = new Container({ label: "reveal" });
   readonly lights = new Container({ label: "revealLights" });
   private readonly tags: Tag[] = Array.from({ length: TAGS }, () => ({ s: spr("rl_tag"), x: 0, y: 0, k: 1, turn: 0, lx: 0, ly: 0, way: 0 }));
-  private readonly fan = new Fan(prizeLook.born.fan, (i) => this.click(i));
+  private fan!: Fan;
   /** the dark that the reels go down in; the soft dark between the fan and the sum */
   private readonly dusk = spr("rl_glow");
   private readonly shade = spr("rl_glow");
@@ -84,7 +84,7 @@ export class Reveal {
     this.dusk.tint = B.dusk.tint;
     this.back.addChild(this.dusk, this.glow, this.rays, this.burst, this.tail);
     this.shade.tint = F.shade.tint;
-    this.body.addChild(...this.tags.map((q) => q.s), this.fan.body, this.shade, this.row);
+    this.body.addChild(...this.tags.map((q) => q.s), this.shade, this.row);
     this.lights.addChild(this.core, this.spark, ...this.hoops, this.flash);
     for (let i = 0; i < MOST; i++) {
       const s = spr("rl_tag_minus"), g = spr("rl_tag_minus");
@@ -99,6 +99,11 @@ export class Reveal {
     this.body.interactiveChildren = false;
     this.body.hitArea = this.area;
     this.show(false);
+  }
+  /** its great fan: the cards come with the pictures of the stage */
+  make(): void {
+    this.fan = new Fan(prizeLook.born.fan, (i) => this.click(i));
+    this.body.addChildAt(this.fan.body, TAGS);
   }
   place(top: number, bottom: number): void {
     this.y = lerp(top, bottom, U.y);
