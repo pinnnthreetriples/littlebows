@@ -78,6 +78,8 @@ export class WinShow {
   /** struck without a blow round itself: a tap was in a hurry, or it is only shown once more */
   private hasty = false;
   private again = false;
+  /** the won stars are on their way */
+  private spent = false;
   /** what the last win was made of */
   private kept: Parameters<WinShow["begin"]> | null = null;
   private going = false;
@@ -151,7 +153,7 @@ export class WinShow {
     for (const c of this.cells) if (!hits.has(c)) this.free.push(c);
     this.t = 0;
     this.on = this.going = true;
-    this.struckAll = this.hasty = this.again = false;
+    this.struckAll = this.hasty = this.again = this.spent = false;
     this.kept = [lines, stars, prize, size, quick];
     this.over.alpha = 1;
     this.ground.visible = this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
@@ -192,6 +194,7 @@ export class WinShow {
   }
   /** the won stars fly to the wallet: the room steps back */
   aside(): void {
+    this.spent = true;
     this.room.aside();
   }
   /** how much of the room's light there is, 0..1; how low the lamps are in the breath of the trick, 0..1 */
@@ -314,6 +317,7 @@ export class WinShow {
     this.calm();
   }
   private calm(): void {
+    this.held = false;
     for (const w of this.waves) w.t = Infinity;
     this.sway();
     if (this.near) this.h.camera(0, 0, 0);
@@ -415,8 +419,8 @@ export class WinShow {
   }
   /** the blow of a symbol's own act: what it is known for flies out of it */
   private beat(a: Actor): void {
-    // shown once more it only lives: the stars on their way to the wallet are the news
-    if (this.again) return;
+    // shown once more, or paid, it only lives: the stars on their way to the wallet are the news, and nothing hangs in the air as the next scene comes
+    if (this.again || this.spent) return;
     const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === 1 ? 0 : 1, share = this.live > V.frame.few ? V.jump.crowd : lerp(V.jump.crowd, 1, this.power); // not-look: the place of the act's own blow in each list
     const many = (of: readonly [number, number]): number => Math.max(1, Math.round(of[first] * share)), px = (p: readonly [number, number]): number => a.x + p[0] * k, py = (p: readonly [number, number]): number => a.y + p[1] * k; // frame-ok: once a beat
     const shine = (of: readonly (readonly [number, number])[], n: number): void => { // frame-ok: as above

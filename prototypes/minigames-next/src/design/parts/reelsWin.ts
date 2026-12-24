@@ -12,7 +12,7 @@ export const winLook = /* @__PURE__ */ skinned({
   hues: {
     seven: { light: 0xfa1a2e, velvet: 0x5c2468, heart: 0xb80a26, far: 0x4a0e52, shine: 0xff2038, gold: 0xdcb092, ring: 0xff6418 }, horse: { light: 0xffb43c, velvet: 0x7a5cff, heart: 0xc86808, far: 0x6a1c98, shine: 0xffb450, gold: 0xe2c0a4, ring: 0xffb43c },
     hat: { light: 0xa64cff, velvet: 0x5a78e0, heart: 0x7a1ee0, far: 0x3a1ab0, shine: 0xb070ff, gold: 0xf4dcd0, ring: 0xa64cff }, orb: { light: 0x1fd2ff, velvet: 0x5a50d8, heart: 0x0784b8, far: 0x1c3cb0, shine: 0x40c8ff, gold: 0xf0d8c8, ring: 0x1fd2ff },
-    cards: { light: 0xffdca0, velvet: 0x8a2cc8, heart: 0x98305c, far: 0x4a1a98, shine: 0xb07840, gold: 0xe4c4b0, ring: 0xffdca0 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff, gold: 0xf0d8c8, ring: 0x3f8cff },
+    cards: { light: 0xffcc80, velvet: 0x8a2cc8, heart: 0x8c1846, far: 0x54148c, shine: 0xb07840, gold: 0xe4c4b0, ring: 0xffa850 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff, gold: 0xf0d8c8, ring: 0x3f8cff },
     jester: { light: 0x1fd67c, velvet: 0x6a48e0, heart: 0x0a8a4c, far: 0x1a4c90, shine: 0x50e090, gold: 0xf0d8c0, ring: 0x1fd67c }, heart: { light: 0xff4a9c, velvet: 0x5a48d8, heart: 0xc01468, far: 0x6a1a9c, shine: 0xff60a8, gold: 0xf0d0c4, ring: 0xff4a9c },
   },
   /** the losers and the drums while the win stands: dimmed, but still jewels; how much of the winner's light the drums take; what is `dark` in a line shown alone; how far apart (a share of the change) the cells
