@@ -11,5 +11,5 @@ export const quakeLook = {
   /** how strong each blow is: the four reels, the last one after the wait, all the winners at once, the titles of the three big wins, the crown, the sum in the counter */
   /** the quick mode, a spin of a row: so much of it */
   quick: 0.6,
-  at: { launch: 9, clap: 15, reels: [10, 13, 18, 30], /** those a tap has thrown down strike as one; wound to the top: so much harder */ slam: 28, wound: 1.5, tense: 26, win: 18, titles: [28, 36, 48], crown: 30, sum: 14, /** the winding: a tap (unwound, wound), a stage, it bursts, its key falls in, it dives into the ruby (`weak`: not wound to the top) */ wind: { tap: [7, 14], stage: 17, burst: 20, key: 25, dive: 27, weak: 12 } },
+  at: { launch: 9, clap: 15, reels: [10, 13, 18, 30], /** those a tap has thrown down strike as one; wound to the top: so much harder */ slam: 28, wound: 1.5, tense: 26, win: 18, titles: [28, 36, 48], crown: 30, sum: 14, /** the winding: a tap (unwound, wound), a stage, it bursts, its key falls in, it dives into the ruby (`weak`: not wound to the top) */ wind: { tap: [7, 14], stage: 17, burst: 20, key: 25, dive: 14, weak: 12 } },
 } as const;

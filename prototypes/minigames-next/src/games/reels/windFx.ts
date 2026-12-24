@@ -102,7 +102,7 @@ export class WindFx {
 
   constructor(private readonly h: FxHost, texts: Container) {
     this.words = new WindWords(texts);
-    this.finale = new Finale({ watch: this.watch, words: this.words, blows: this.blows, sparks: h.sparks, coins: h.coins, shake: h.shake, quake: h.quake, flash: () => void (this.flashT = 0), race: (k) => this.race(k) });
+    this.finale = new Finale({ watch: this.watch, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, burst: () => this.broke() });
     this.veil.tint = L.veil.color;
     this.pool.tint = L.pool.color;
     this.flash.tint = L.colors.warm;
@@ -139,10 +139,13 @@ export class WindFx {
       s.visible = false;
     }
     this.flash.blendMode = "add";
+    under.addChild(this.finale.trails);
     // whatever is light and is not the clockwork's own lies behind it: its parts are to be seen as they fly
     h.over.addChild(this.veil, this.pool, this.flash, under, this.rush, this.watch.body, this.finale.body);
     h.lights.addChild(glows, this.watch.lights, this.finale.lights, this.blows);
     texts.addChild(this.hand);
+    // no violet in the light of the old clock
+    for (const b of this.blows.children) (b.children[1] as Sprite).tint = L.colors.warm;
   }
   place(top: number, tall: number): void {
     const S = L.seat, fit = clamp01(Math.max(S.least, tall / S.tall)), desk = top + tall - DESK.over;
@@ -312,18 +315,27 @@ export class WindFx {
     this.words.hush();
     this.hand.hide();
     this.watch.open();
+    this.finale.strike();
   }
-  /** and bursts: the storm begins */
+  /** time is let go: the watch swells, the storm begins */
   strike(): void {
-    const { x, y, h } = this;
     this.mood = "storm";
     this.stormT = 0;
     this.full = true;
     this.finale.start();
     this.rush.turn();
+  }
+  /** and breaks open */
+  private broke(): void {
+    this.flashT = 0;
+    this.race(1);
     this.eyeV += C.blow;
-    fly(h.sparks, L.streak, x, y, B.streaks);
-    this.blows.hit(x, y, B.burst, B.hoop, B.quick, B.soft);
+    fly(this.h.sparks, L.streak, this.x, this.y, B.streaks);
+    haptic("big");
+  }
+  /** the reel `i` strikes in `s` s: its share of what flies falls in by then */
+  due(i: number, s: number): void {
+    this.finale.due(i, s);
   }
   /** the reels are to brake: the night goes, the clockwork dives into the stone */
   close(): void {
@@ -332,6 +344,7 @@ export class WindFx {
     this.words.leave();
     this.hand.hide();
     this.watch.close();
+    this.finale.fall();
   }
 
   // ---- every frame ----
@@ -352,7 +365,7 @@ export class WindFx {
     this.stormT += dt;
     this.rush.step(dt, this.leaving || !this.windy || this.mood === "breath" ? 0 : this.heat, storm);
     this.lift = Math.max(0, this.lift - dt * this.lifts);
-    const Q = L.calm, back = this.watch.on && (stands || this.leaving) ? (storm ? Q.storm : 1) : 0;
+    const Q = L.calm, back = storm ? Q.storm : this.watch.on && (stands || this.leaving) ? 1 : 0;
     this.calm = back >= this.calm ? Math.min(back, this.calm + dt / Q.inS) : Math.max(back, this.calm - dt / Q.outS);
     if (stands && !this.leaving) this.embers(dt);
     this.night(dt);
@@ -374,13 +387,14 @@ export class WindFx {
     this.shed();
     this.h.shake(W.tap.y[0], W.tap.s);
   }
-  /** it is in the stone: the light runs up the reels; one that was not wound to the top goes in with a small splash */
+  /** it is in the stone, with a small splash; wound to the top: what flew falls into the reels, the light runs up them */
   private home(): void {
-    const S = this.full ? L.dive : L.dive.weak;
+    const S = L.dive.weak;
+    haptic(this.full ? "big" : "tapHard");
+    // the climax goes into the reels, not into the stone
+    if (this.full) return this.race(2);
     this.blows.hit(this.gemX, this.gemY, S.burst, S.hoop, S.quick, S.soft);
     fly(this.h.sparks, L.streak, this.gemX, this.gemY, S.streaks);
-    if (this.full) this.race(2);
-    haptic(this.full ? "big" : "tapHard");
     this.punch = OFF;
     this.dent = 0;
   }
@@ -395,7 +409,7 @@ export class WindFx {
   /** how dark it is behind the clockwork */
   private gloom = 0;
   private night(dt: number): void {
-    const V = L.veil, O = L.pool, { veil, pool, flash } = this, on = this.watch.on && !this.leaving, to = !on ? 0 : this.mood === "breath" ? V.breath : this.mood === "storm" ? V.storm : lerp(V.a[0], V.a[1], Math.min(1, this.heat));
+    const V = L.veil, O = L.pool, { veil, pool, flash } = this, on = (this.watch.on || this.finale.on) && !this.leaving, to = !on ? 0 : this.mood === "breath" ? V.breath : this.mood === "storm" ? V.storm : lerp(V.a[0], V.a[1], Math.min(1, this.heat));
     if (on || this.gloom > 0) {
       this.gloom = on ? approach(this.gloom, to, V.rate, dt) : Math.max(0, this.gloom - dt / V.outS);
       pool.visible = this.gloom > 0;
@@ -426,7 +440,7 @@ export class WindFx {
   }
   /** the eye on its spring; at home it is let go, so that what comes after may lead it */
   private look(dt: number, storm: boolean): void {
-    const on = this.watch.on && !this.leaving;
+    const on = (this.watch.on || this.finale.on) && !this.leaving;
     if (!on && !this.away) return;
     this.away = true;
     if (on) {

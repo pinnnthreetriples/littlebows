@@ -14,7 +14,7 @@ export const windLook = /* @__PURE__ */ skinned({
 
   /** The running reels step back behind the clockwork (their dye: `smear.calm` in reelsSpin.ts): s until they have, how far in the storm; a tap and a stage bring back so much of their light for so
    *  long; as it dives into the stone all of it comes back at once: the blow that lets them go */
-  calm: { inS: 0.16, storm: 0.12, tap: [0.42, 0.13] as Pair, stage: [0.4, 0.15] as Pair, outS: 0.09 },
+  calm: { inS: 0.16, storm: 0.72, tap: [0.42, 0.13] as Pair, stage: [0.4, 0.15] as Pair, outS: 0.09 },
   dial: {
     /** the dial, across */
     ring: 700,
@@ -29,7 +29,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the fire round the dial (its shader: below): where it stands, how far its shape goes, how far it reaches; a tap and a stage throw more on it; out of `show` parts of its power it is seen whole */
   fire: { r: 344, inner: 0.78, outer: 700, sides: 28, reach: 92, power: [0.34, 0.86] as Pair, tap: [0.2, 0.4] as Pair, stage: 0.6, storm: 1.2, /** the climax: what it throws on; while the parts are out it burns round the plate */ fuel: 0.95, flung: 0.72, core: 318, breath: 0.1, damp: 6, show: 5, climb: [1.8, 4] as Pair, swirl: [0.16, 0.5] as Pair, stormK: 1.5, rate: 12 },
   /** the thin dusk over the reels: before a tap (only the pool below, not yet the reels), wound, while it draws breath, in the storm; under `few` it is not drawn */
-  veil: { few: 0.01, color: 0x3c1c06, a: [0.08, 0.14] as Pair, breath: 0.5, storm: 0.06, rate: 16, outS: 0.22 },
+  veil: { few: 0.01, color: 0x3c1c06, a: [0.08, 0.14] as Pair, breath: 0.5, storm: 0.2, rate: 16, outS: 0.22 },
   /** the soft dark behind the clockwork: how dark for the dusk, how wide, and how much wider when it stands apart; a little lower, as a shadow */
   pool: { color: 0x3a1a05, a: 9, k: 9.5, open: 0.016, y: 20 },
 
@@ -55,15 +55,15 @@ export const windLook = /* @__PURE__ */ skinned({
   camera: { k: 0.028, stage: 0.3, blow: 1.1, breath: 0.06, storm: 0.02, tremble: 0, hz: 47, stiff: 300, damp: 15, outS: 0.2 },
 
   /** it bursts: the flash over the field, one hoop, what flies; `lock`: the key falls in (the sparks) and is turned to its end (the hoop) */
-  blast: { flash: 0.8, flashS: 0.12, flashK: 24, burst: 0.9, hoop: 6.5, quick: 5, soft: 0.2, streaks: 30, jolt: 9, lock: { burst: 0, hoop: 5.4, streaks: 14, quick: 3, soft: 0 } },
+  blast: { flash: 0.8, flashS: 0.12, flashK: 24, streaks: 30, jolt: 9, lock: { burst: 0, hoop: 5.4, streaks: 14, quick: 3, soft: 0 } },
   rays: { k: 3, a: 0.12, /** the climax */ peak: 0.3, turn: 0.5, inS: 0.16, tint: 0xffb040, back: 0xffdc9c },
   /** the stone as it is thrown out of it */ rise: { burst: 0.7, quick: 3, soft: 0.5 },
-  /** the stone it dives into: pressed in, thrown out, at rest (s); `weak`: not wound to the top */ dive: { press: { down: 0.8, up: 1.2, inS: 0.06, outS: 0.08, backS: 0.13 }, burst: 1.7, hoop: 4.2, streaks: 26, quick: 2.4, soft: 0.6, bow: 75, turn: Math.PI * 2 / 3, weak: { burst: 1, hoop: 2.2, streaks: 14, quick: 2.4, soft: 0.5 } },
+  /** the stone it dives into: pressed in, thrown out, at rest (s); `weak`: not wound to the top */ dive: { press: { down: 0.8, up: 1.2, inS: 0.06, outS: 0.08, backS: 0.13 }, turn: Math.PI * 2 / 3, weak: { burst: 1, hoop: 2.2, streaks: 14, quick: 2.4, soft: 0.5 } },
 
   /** the words, always under the clockwork (from its middle, in its own units): how they are popped */
   words: { y: 640, from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: 0.07, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, /** what calls for the first tap beats like a heart */ beg: 0.035, outS: 0.07, small: 0.15, ring: 0.05,
-    /** the climax: it slams in from the glass */
-    peak: { y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, at: 1.42 },
+    /** the climax: it springs out of the watch that has broken open, over its place */
+    peak: { y: 30, from: 0.35, inS: 0.13, beat: 0.018 }, lasts: { y: 372, at: 0.62 },
     /** both stand till the dial, on its way into the stone, runs into them: when its lower edge is so near their middle; they are pressed flat and thrown down before it */ struck: { near: 70, outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.26, 0.4, 0.56] as readonly number[], /** a ring runs out of the clockwork from under its poke */ hoop: 3.2 },
 } as const, home.wind);
