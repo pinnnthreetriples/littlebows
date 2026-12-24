@@ -24,7 +24,7 @@ from shop_bot.repos.settings_list import ID_FOLLOWS, KNOWN, SECRETS, known
 from shop_bot.services import backup, checkout, looks, main_only, newbie_pings, sample_intake
 from shop_bot.services import seed_data as seeds
 from shop_bot.services.admin_journal_words import HIDDEN, SETTINGS, SILENT
-from shop_bot.services.games import gifts, limits, new_game
+from shop_bot.services.games import gifts, limits
 from shop_bot.services.games.reels import editor as reels
 from shop_bot.services.games.reels import limits as reel_limits
 from shop_bot.services.games.reels import table as reels_table
@@ -74,7 +74,6 @@ RUNTIME: dict[tuple[str, str], Iterable[str]] = {
     ("services.games.reels.table", "key"): reels_table.KEYS,
     ("services.games.reels.limits", "key"): reel_limits.KEYS.values(),
     ("services.games.reels.terms", "key"): terms.CHECKED,
-    ("services.games.reels.spin", "switches"): [new_game.SWITCH, terms.SWITCH],
     ("services.games.room_editor", "key"): gifts.SETTINGS,
     ("services.looks", "key_of(look)"): [*STYLES, *ICONS],
     ("services.looks", "key_of(FALLBACK[look])"): [*STYLES, *ICONS],
