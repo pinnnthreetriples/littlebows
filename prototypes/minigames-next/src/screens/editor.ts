@@ -85,6 +85,8 @@ class Editor implements Scene {
   private target: number | null = null;
   private vel = 0;
   private dragging = false;
+  /** what waits for the finger to be lifted */
+  private waiting = new Set<() => void>();
   private moved = false;
   private dragY = 0;
   private dragScroll = 0;
@@ -175,7 +177,7 @@ class Editor implements Scene {
     const d = this.data;
     // the list of screens needs nothing of the server: what the others show is asked for with the first of them
     if (!d && id !== "screens") return void this.load(id);
-    const host: Host = { moved: () => this.moved, changed: () => this.changed(), mayLeave: () => this.mayLeave(), reload: () => void this.load(this.at), show: (y, h) => this.show(y, h) };
+    const host: Host = { moved: () => this.moved, held: (fn) => this.dragging && !!this.waiting.add(fn), changed: () => this.changed(), mayLeave: () => this.mayLeave(), reload: () => void this.load(this.at), show: (y, h) => this.show(y, h) };
     const build: Record<TabId, () => Tab> = {
       wheel: () => buildWheel(d!.editor.pool, this.cw, host),
       reels: () => buildReels(this.cw, host),
@@ -310,6 +312,9 @@ class Editor implements Scene {
   };
   private up = (): void => {
     this.dragging = false;
+    const now = [...this.waiting];
+    this.waiting.clear();
+    for (const fn of now) queueMicrotask(fn); // after the tap this lift may be
   };
   private wheel = (e: WheelEvent): void => {
     // nothing is open over the screen (the guard of unsaved changes is not a window)

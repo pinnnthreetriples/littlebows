@@ -125,6 +125,23 @@ test("a limit changed elsewhere while «было → станет» stands open 
   expect(reels.settings).toMatchObject({ reels_enabled: true, reels_week_stars_cap: 150 });
 });
 
+test("a line is pressed as the answer about the last change comes: its keys still open", async ({ page }) => {
+  await adminServer(page);
+  await openReels(page);
+  await tapText(page, /^ЛИМИТЫ$/);
+  const slow = await held(page, `${PATH}/check`, "POST"), right = page.viewportSize()!.width;
+  await page.mouse.click(right - 90, (await bring(page, /^Барабаны для игроков$/)).y);
+  await expect.poll(slow.came).toBe(true);
+  await page.mouse.move(right - 64, (await bring(page, /^Звёзд игроку за 7 дней$/)).y);
+  await page.mouse.down();
+  const answer = page.waitForResponse(`**${PATH}/check`);
+  slow.go();
+  await answer;
+  await settle(page);
+  await page.mouse.up();
+  await sees(page, /^ГОТОВО$/, "the keys");
+});
+
 test("a chance typed while a slow save runs is kept", async ({ page }) => {
   const { reels } = await adminServer(page);
   await openReels(page);
