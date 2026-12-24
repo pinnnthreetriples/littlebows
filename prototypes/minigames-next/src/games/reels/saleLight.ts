@@ -46,7 +46,7 @@ export class SaleLight {
   private readonly ramp: Sprite[] = [];
   private readonly slit = spr("rl_glow");
   private readonly rings: { s: Sprite; t: number; k: number }[] = [];
-  private readonly columns: { s: Sprite; t: number; k: number }[] = [];
+  private readonly columns: { s: Sprite; t: number; k: number; a: number; s1: number; x: number }[] = [];
   private t = 0;
   private lit = 0;
   constructor() {
@@ -67,7 +67,7 @@ export class SaleLight {
       c.anchor.set(0.5, 0);
       c.rotation = Math.PI;
       this.rings.push({ s: r, t: OFF, k: 1 });
-      this.columns.push({ s: c, t: OFF, k: 1 });
+      this.columns.push({ s: c, t: OFF, k: 1, a: COL.a, s1: COL.s, x: 0 });
       this.under.addChild(c, r);
     }
     for (const c of [this.under, this.over]) {
@@ -89,12 +89,19 @@ export class SaleLight {
     q.k = k;
     q.s.position.set(x, y + RING.y * k);
   }
-  /** light stands up out of the chest `i`, `wait` s from now */
-  column(i: number, x: number, y: number, k: number, wait: number): void {
+  /** light stands up out of the chest `i`, `wait` s from now: so bright, so long */
+  column(i: number, x: number, y: number, k: number, wait: number, a: number = COL.a, s: number = COL.s): void {
     const q = this.columns[i];
     q.t = -wait;
+    q.a = a;
+    q.s1 = s;
+    q.x = x;
     q.k = k;
     q.s.position.set(x, y);
+  }
+  /** its chest slides to `x`: the light goes with it */
+  lead(i: number, x: number): void {
+    this.columns[i].x = x;
   }
   still(): void {
     for (const q of this.rings) q.s.visible = false;
@@ -121,12 +128,13 @@ export class SaleLight {
         q.s.scale.set(k, k * RING.flat);
         q.s.alpha = RING.a * (1 - v) ** 2;
       }
-      const c = this.columns[i], w = (c.t += dt) / COL.s;
+      const c = this.columns[i], w = (c.t += dt) / c.s1;
       c.s.visible = c.t >= 0 && w < 1;
       if (!c.s.visible) continue;
       const on = smooth(0, COL.inS, c.t);
       c.s.scale.set(COL.kx * c.k * lerp(0.4, 1, on) * (1 - w / 3), COL.ky * c.k * lerp(0.3, 1, outCubic(on))); // not-look: thin at first
-      c.s.alpha = COL.a * on * (1 - smooth(0.45, 1, w)); // not-look: it stands for half of its time
+      c.s.x += (c.x - c.s.x) * Math.min(1, dt * COL.follow);
+      c.s.alpha = c.a * on * (1 - smooth(0.45, 1, w)); // not-look: it stands for half of its time
     }
   }
 }

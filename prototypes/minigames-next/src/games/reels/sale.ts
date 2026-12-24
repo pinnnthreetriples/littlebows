@@ -17,7 +17,7 @@ import { words } from "../../i18n/reels/ru";
 import { noticeError } from "../../ui/notice";
 import type { Acts } from "./acts";
 import { Bought } from "./bought";
-import { Chest, KNOCK, OPENED, SLAM } from "./chest";
+import { Chest, KNOCK, OPENED, type Place, SLAM } from "./chest";
 import { Curtain } from "./curtain";
 import { beam, type Cut } from "./cut";
 import { Lack } from "./lack";
@@ -133,6 +133,8 @@ export class Sale {
   private rise = 0;
   /** the plate's own size; how dark it is round a question, 0..1 */
   private plateK = 1;
+  /** the floor the chests stand on */
+  private base = 0;
   private darkness = 0;
   private barY = 0;
   private barK = 1;
@@ -368,25 +370,44 @@ export class Sale {
       s.scale.set(G.beams.w, (base - top + C.beam.up) / reelsLook.size.rl_haze![1]);
     }
     const H = C.chest, D = C.podium;
+    this.base = base;
+    this.plateK = k;
     for (const p of [this.podium, this.podiumLamps]) {
       p.position.set(MID, base - D.surface * D.k * k);
       p.scale.set(D.k * k);
     }
-    this.chests.forEach((c, i) => {
-      const mid = i === 1;
-      c.home = { x: MID + (i - 1) * H.dx * k, y: base + (mid ? H.midY : H.sideY) * k, k: (mid ? H.mid : H.side) * k };
-      c.position.set(c.home.x, c.home.y);
-      c.scale.set(c.home.k);
-    });
+    this.seats(0);
     this.bought.place(MID, base - C.bought.y * k, k);
     const mid = this.chests[1].home, card = part("rl_sc_card").height * C.look.k * mid.k, plate = top + (C.now.y + (part("rl_sc_btn2").height * PL.line.k) / 2) * k;
     this.rise = Math.max(0, Math.min(H.up * k, mid.y + C.look.y * mid.k - card / 2 - plate - H.free));
     this.now.position.set(MID, top + C.now.y * k);
-    this.now.scale.set((this.plateK = k));
+    this.now.scale.set(k);
     this.cross.position.copyFrom(this.corner);
     this.barY = bottom - C.bar.y * k;
     this.barK = k;
     this.bar.position.set(MID, this.barY);
+  }
+
+  /** where the chest `i` stands; `fore`: so many at the sides have stepped forward, this one too */
+  private spot(i: number, fore = 0): Place {
+    const H = C.chest, F = H.fore, k = this.plateK, mid = i === 1, much = fore > 1 ? F.two : F;
+    return { x: MID + (i - 1) * (H.dx - (fore ? much.in : 0)) * k, y: this.base + (mid ? H.midY : fore ? F.y : H.sideY) * k, k: (mid ? H.mid : H.side) * (fore ? much.k : 1) * k };
+  }
+  /** one at the side steps forward before the shut middle one when its video is out, so that its frame is seen whole; and before the empty middle one when it may still be bought */
+  private leads(i: number): boolean {
+    const { chests, got } = this;
+    return i !== 1 && !chests[1].looks && (chests[i].looks || (got[1] && !got[i]));
+  }
+  /** each chest goes to its place in `s` (0: it is there at once) */
+  private seats(s: number): void {
+    const { show, chests } = this, n = (this.leads(0) ? 1 : 0) + (this.leads(2) ? 1 : 0); // not-look: how many step forward
+    let at = show.getChildIndex(this.podium) + 1; // not-look: they lie over it
+    for (const fore of [false, true]) for (const i of [0, 2, 1]) {
+      const c = chests[i];
+      if (this.leads(i) !== fore) continue;
+      show.setChildIndex(c, at++);
+      c.move(this.spot(i, fore ? n : 0), s);
+    }
   }
 
   // ---- the show ----
@@ -456,6 +477,7 @@ export class Sale {
     this.say();
     this.total();
     for (const c of this.chests) c.shut();
+    this.seats(0);
     this.arrange([]);
     for (const c of this.chests) c.alpha = 0;
     acts.fromTo(this.only.scale, { ...ONE }, { x: C.now.beat, y: C.now.beat, duration: C.now.beatS, yoyo: true, repeat: -1, ease: ease.wave, overwrite: true });
@@ -679,6 +701,7 @@ export class Sale {
     const c = this.chests[i], before = this.lacks ? 0 : this.wanted.length;
     if (this.lacks) this.rest();
     c.look(!c.looks, i - 1);
+    this.seats(C.chest.upS);
     if (c.looks) burst(this.h.sparks, c.x, c.y - C.bangY * c.home.k, C.bangs);
     this.room();
     this.offer();
@@ -720,23 +743,25 @@ export class Sale {
     burst(this.h.sparks, MID, this.barY, C.bangs, C.sign.thudW);
     this.press(G.dip.mid);
     this.h.lamps(1);
-    const { acts } = this.h, T = C.take, L = C.bought, chests = want.map((i) => this.chests[i]);
+    const { acts } = this.h, T = C.take, L = C.bought, chests = want.map((i) => this.chests[i]), alone = want.length === 1 ? L.one : null, quick = alone && chests[0].looks ? alone : null;
     acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.counting?.kill();
     acts.to(this.sum, { alpha: 0, duration: C.bar.outS, overwrite: "auto" });
-    this.bought.pay(had, price);
+    this.bought.pay(had, price, want.length);
     // the fan comes to its full colours
     acts.to(this.hall, { glad: 1, duration: Z.hall.gladS }); // not-look: all of its light
+    if (alone) acts.to(this.hall, { dusk: 0, duration: alone.dawnS, overwrite: "auto" });
     acts.to(this.mirror, { alpha: 0, duration: Z.hall.duskS, overwrite: true });
-    this.payStars(chests);
+    this.payStars(chests, quick?.stars);
     want.forEach((i, n) => {
       const c = this.chests[i], at = n * T.lagS;
       this.got[i] = true;
       c.take(i - 1, at);
-      this.air.column(i, c.home.x, c.home.y - C.bangY * c.home.k * 0.8, c.home.k, at + T.lockS); // not-look: out of its mouth
+      this.air.column(i, c.home.x, c.home.y - C.bangY * c.home.k * 0.8, c.home.k, at + T.lockS, alone?.column.a, alone?.column.s); // not-look: out of its mouth
       acts.call(at + T.lockS, () => this.opened(c));
     });
-    await acts.wait(T.wait);
+    // its video is out already: nothing to wait for
+    await acts.wait(quick ? quick.wait : T.wait);
     this.clearOff(want);
     this.flip();
     await this.bought.join(chests);
@@ -750,6 +775,10 @@ export class Sale {
   private clearOff(want: readonly number[]): void {
     const X = C.gone, meet = Bought.meets(want.length), to = this.bought.at, last = want.includes(1) ? 1 : want[want.length - 1];
     let n = want.length;
+    if (n === 1) {
+      this.chests[last].move(this.spot(1), C.bought.one.slideS);
+      this.air.lead(last, MID);
+    }
     for (const i of want) if (i !== last) this.chests[i].dive(to, meet - --n * X.lag - Chest.dives);
     this.chests[last].dive(to, meet - Chest.dives);
     ALL.forEach((i) => {
@@ -830,11 +859,11 @@ export class Sale {
     this.offer();
   }
   /** the price goes as stars: each leaps up out of its board in an arc and falls into a chest */
-  private payStars(into: readonly Chest[]): void {
+  private payStars(into: readonly Chest[], { every, s }: { every: number; s: number } = Z.joy.paid): void {
     const P = Z.joy.paid, y0 = this.podium.y + (C.podium.window - P.lift) * this.podium.scale.y;
     for (let i = 0, n = scaled(P.n); i < n; i++) {
       const { home } = into[i % into.length], a = Math.random(), x = MID + (a - 0.5) * P.wide, y = home.y - C.bangY * home.k;
-      this.h.coins.add({ art: "rl_star", x, y: y0, vx: (home.x - x) / P.s, vy: (y - y0) / P.s - (P.g * P.s) / 2, g: P.g, vr: P.flip * (a - 0.5), size: P.size + P.more * Math.random(), life: P.s, fade: 1 / (P.s * 0.2), delay: i * P.every }); // not-look: it goes out in the last fifth of its way
+      this.h.coins.add({ art: "rl_star", x, y: y0, vx: (home.x - x) / s, vy: (y - y0) / s - (P.g * s) / 2, g: P.g, vr: P.flip * (a - 0.5), size: P.size + P.more * Math.random(), life: s, fade: 1 / (s * 0.2), delay: i * every }); // not-look: it goes out in the last fifth of its way
     }
   }
   /** a lid has flown open: lights are thrown up out of the chest */
@@ -890,6 +919,7 @@ export class Sale {
     this.say();
     this.total();
     this.chests.forEach((c, i) => (this.got[i] ? c.spent() : c.shut()));
+    this.seats(0);
     this.arrange([]);
     this.depart();
     this.enter(0);
