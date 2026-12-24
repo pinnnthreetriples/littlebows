@@ -3,7 +3,7 @@
 // how it ends. Turned from upright to its side and back, and on its side from one end to the other (the size stays, the notch goes over).
 import { test as base, type Page } from "@playwright/test";
 import { expect, fast, less } from "./fast";
-import { camera, gsapClock, marks, moved, nightSpot, onTheWay, open, probe, rested, settle, show, slow, texts, type Mark } from "./helpers";
+import { camera, gsapClock, marks, moved, nightSpot, onTheWay, open, probe, rested, settle, show, slow, texts, ticketIn, type Mark } from "./helpers";
 
 interface Size { w: number; h: number; left?: number; right?: number }
 interface Scene {
@@ -93,6 +93,7 @@ const SCENES: Scene[] = [
     goal: async (page) => { await open(page, HOME); await press(page); await camera(page, 1); },
     reach: async (page) => {
       const errors = await open(page, HOME);
+      await ticketIn(page);
       await slow(page, CREEP);
       await press(page);
       await onTheWay(page, "into the game");
@@ -228,6 +229,7 @@ for (const [first, then] of [[UP, ON_SIDE], [ON_SIDE, UP]] as const)
     const LEAVE = ["top", "offer", "dice_sq", "mines_sq", "more"];
     await turnTo(page, first);
     const errors = await open(page, `${HOME}&gift=640`);
+    await ticketIn(page);
     await slow(page, 0.02);
     await press(page);
     await expect.poll(async () => (await marks(page, ["top"])).top!.a, { intervals: [20], message: "they begin to leave" }).toBeLessThan(1);

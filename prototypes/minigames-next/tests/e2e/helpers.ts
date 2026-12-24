@@ -83,6 +83,16 @@ export const marks = (page: Page, labels: string[]) => page.evaluate((labels) =>
     return [l, { x: o.x, y: o.y, k: Math.hypot(e.x - o.x, e.y - o.y) / 100, a }];
   }));
 }, labels) as Promise<Record<string, Mark | null>>;
+/** The home's main button has come in and stands at its full size. The parts come in one after another, and between two of them the texts
+ *  stand still: `settle` takes that for the end. A page slowed there keeps the button unseen, and a tap on it is lost. */
+export async function ticketIn(page: Page): Promise<void> {
+  let last = 0;
+  await expect.poll(async () => {
+    const k = (await marks(page, ["ticketBadge"])).ticketBadge?.k ?? 0, stands = k > 0 && k === last;
+    last = k;
+    return stands;
+  }, { timeout: 20_000, intervals: [100], message: "the home's ticket has come in" }).toBe(true);
+}
 /** the parts bob, the wheel breathes with its spin: so many px and so much of the size */
 const PX = 2 * homeLook.games.bob + 2, K = 0.02;
 /** what stands otherwise than on another page (one opened in the window as it is now) */

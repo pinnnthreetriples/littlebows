@@ -4,7 +4,7 @@
 import { test as base, type Page } from "@playwright/test";
 import { arrangeOf } from "../../src/core/layout";
 import { expect, fast } from "./fast";
-import { camera, cardUp, gsapClock, marks, moved, onTheWay, open, probe, settle, show, slow, texts } from "./helpers";
+import { camera, cardUp, gsapClock, marks, moved, onTheWay, open, probe, settle, show, slow, texts, ticketIn } from "./helpers";
 import { MESSAGES } from "./langs";
 
 const HOME = "q=low&lang=ru&bal=15&disc=50&gift=640", PARTS = ["wheel", "ticketBadge", "starsChip", "triesChip"];
@@ -68,6 +68,7 @@ for (const [w, h] of [[390, 844], [844, 390], [640, 360]] as const)
 async function halfWay(page: Page, query = HOME): Promise<string[]> {
   await page.setViewportSize({ width: 844, height: 390 });
   const errors = await open(page, query);
+  await ticketIn(page);
   await slow(page, 0.03);
   await tap(page, "ticketBadge");
   await onTheWay(page, "into the game");
@@ -156,6 +157,7 @@ test("an unfinished chest comes back over the game: the ticket in the panel goes
 test("the home's parts take no tap on their way out, and take them again once it is back", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   const errors = await open(page, HOME);
+  await ticketIn(page);
   await slow(page, 0.005);
   await tap(page, "ticketBadge");
   await expect.poll(() => depth(page), { message: "on the way into the game" }).toBe(2);
