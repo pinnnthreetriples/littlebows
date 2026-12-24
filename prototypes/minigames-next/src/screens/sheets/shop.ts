@@ -100,7 +100,7 @@ export async function openShop(o: ShopOpts = {}): Promise<PayMethod | null> {
     running = false;
   };
   const cards = at.spots.map((a) => {
-    const ask = (): Ask => ({ stars: card.price, cents: card.cents, own: !o.money && getWallet().play >= card.own ? card.own : null });
+    const ask = (): Ask => ({ stars: card.price, own: !o.money && getWallet().play >= card.own ? card.own : null });
     const tap = payTap(s, pay, (m, price) => void buy(a.pack.count, m, price), ask);
     const card: PackCard = cardAt(a, tap);
     s.content.addChild(card);

@@ -53,7 +53,7 @@ test("«МОИ ЗВЁЗДЫ» buys the pack at once: the pack's own price is sen
   expect(await invoices(page)).toEqual([]);
 });
 
-test("the pay window says what each way takes: the game's stars, Telegram's stars, dollars", async ({ page }) => {
+test("the pay window says how many stars each way takes, and crypto names no sum", async ({ page }) => {
   await shop(page, { play: 230, out: 0 }, ["stars", "cryptobot"]);
   await tapText(page, TEN);
   await comes(page, MINE);
@@ -65,7 +65,7 @@ test("the pay window says what each way takes: the game's stars, Telegram's star
   };
   expect(beside(MINE)).toEqual(["220"]);
   expect(beside(STARS)).toEqual(["220"]);
-  expect(beside(/^КРИПТО$/)).toEqual(["4,40 $"]);
+  expect(beside(/^КРИПТО$/)).toEqual([]);
 });
 
 /** the answers one asking waits for */

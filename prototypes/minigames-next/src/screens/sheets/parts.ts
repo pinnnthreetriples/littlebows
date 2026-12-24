@@ -14,6 +14,7 @@ import { sheenLook } from "../../design/parts/sheen";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
+import { num } from "../../services/i18n";
 import { smooth } from "../../ui/pixi/smooth";
 import { Price } from "../../ui/pixi/starLine";
 import { uiLook } from "../../design/parts/ui";
@@ -335,14 +336,12 @@ export function heroLight(): TextureSource[] {
 /** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the two rows read as a
  * column). Origin: its centre. */
 export interface PayRow extends Container { word: Sticker }
-/** What the row's way takes, at its end: dollars as they are read, or a number with the star. */
-export interface RowSum { text: string; star?: boolean }
-/** `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size); `tight`: the
+/** `sum`: the stars this way takes, at the row's end. `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size); `tight`: the
  *  narrow row */
-export interface RowOpts { sum?: RowSum; size?: number; tight?: boolean }
+export interface RowOpts { sum?: number | null; size?: number; tight?: boolean }
 export function payRow(art: ArtName, word: string, w: number, onTap: () => void, { sum, size, tight }: RowOpts = {}): PayRow {
   const R = tight ? { ...K.payChoice.row, ...K.payChoice.tight } : K.payChoice.row, row = new Container({ label: "payRow" }) as PayRow;
-  const price = !sum ? null : sum.star ? new Price(sum.text, R.sum) : new Sticker({ text: sum.text, role: R.sum });
+  const price = sum == null ? null : new Price(num(sum), R.sum);
   const room = w - 2 * R.pad - R.icon - R.wordGap - R.slack - (price ? price.textWidth + R.sumGap : 0);
   const label = new Sticker({ text: word, role: "btn", fit: size ? Math.min(room, measure(word, "btn", size) + R.eps) : room, anchor: 0 });
   row.word = label;

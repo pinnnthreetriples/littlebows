@@ -54,10 +54,6 @@ export class PackCard extends Container {
   get price(): number {
     return this.pack.stars;
   }
-  /** the same in cents, for the dollars of CryptoBot */
-  get cents(): number {
-    return this.pack.cents;
-  }
   /** its price in the game's own stars: no discount of the player's is off it */
   get own(): number {
     return this.pack.wallet_stars ?? this.pack.stars;
