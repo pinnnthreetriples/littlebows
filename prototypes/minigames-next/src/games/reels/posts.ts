@@ -13,12 +13,12 @@ export class Posts extends Container {
   private readonly caps: Sprite[] = SIDES.map((x) => spr("rl_col_cap", x, 0, P.cap));
   private readonly feet: Sprite[] = SIDES.map((x) => spr("rl_col_base", x, 0, P.cap));
   private readonly crowns: Sprite[] = SIDES.map((x) => spr("rl_crest", x, 0, P.crown));
-  /** a ruby on each where the console begins and where its rows part */
+  /** a stone on each where the console begins and where its rows part */
   private readonly joints: Sprite[][] = P.joints.map(() => SIDES.map((x) => spr("rl_col_joint", x, 0, P.k)));
   constructor() {
     super({ label: "posts" });
     this.addChild(this.links, ...this.joints.flat(), ...this.crowns, ...this.caps, ...this.feet);
-    for (const s of this.crowns) s.anchor.set(0.5, fieldLook.crest.foot);
+    for (const s of this.crowns) s.anchor.set(0.5, P.foot);
     this.eventMode = "none";
     this.visible = false;
   }

@@ -1,6 +1,6 @@
 // The field of «Барабаны»: the drums the symbols stand on, in two finished themes, and how everything on them lives at rest
 // (games/reels/field.ts, theme.ts, life.ts). Sizes are units of the stage 1170 wide, times seconds, turns radians.
-// The pictures are painted by tools/make-drums.py (cloth, damask, embroidery, hoops; the crest is off the discount's chest); the
+// The pictures are painted by tools/make-drums.py (cloth, damask, embroidery, hoops), the ones in use by tools/home_theatre.py; the
 // light cloths and the champagne stones by tools/make-champagne.py.
 import type { ArtName } from "../art";
 import { skinned } from "../reelsSkin";
@@ -22,8 +22,8 @@ export interface FieldTheme {
   readonly cloth: ArtName; /** the cloth while the reels turn and until they have stood a while; without it the first one stays */ readonly play?: ArtName; readonly paper: ArtName; readonly row: ArtName;
   /** round a win: the drums' colour, a symbol's that has not won */
   readonly dusk: number; readonly dim: number; /** the same round a big win: its show is honey, and so is the night before and after it */ readonly grand?: { readonly dusk: number; readonly dim: number };
-  /** the bars and the crests stand back a little, so that the symbols are the brightest things on the field */
-  readonly bar: number; readonly crest: number;
+  /** the bars stand back a little, so that the symbols are the brightest things on the field */
+  readonly bar: number;
   /** the shadow a drum at speed runs in, from side to side */
   readonly run: Stops;
   /** the light on the round of the drums (over the cloth, under the symbols), from the arch down: a painting of it, or only this fall; the shadow of the console over everything */
@@ -36,7 +36,7 @@ export interface FieldTheme {
 
 /** The new drums: dark violet velvet. */
 const velvet: FieldTheme = {
-  cloth: "rl_dr_v", paper: "rl_paper_v", row: "rl_row_v", dusk: 0x6f5aa0, dim: 0x5d4a86, bar: 0xae98b2, crest: 0xa88ca4,
+  cloth: "rl_dr_v", paper: "rl_paper_v", row: "rl_row_v", dusk: 0x6f5aa0, dim: 0x5d4a86, bar: 0xae98b2,
   run: [[0, "rgba(24,4,48,.96)"], [0.2, "rgba(50,12,92,.9)"], [0.5, "rgba(84,28,140,.8)"], [0.8, "rgba(50,12,92,.9)"], [1, "rgba(24,4,48,.96)"]],
   round: [[0, "rgba(7,0,20,.95)"], [0.09, "rgba(9,1,26,.72)"], [0.18, "rgba(14,2,38,.34)"], [0.3, "rgba(20,4,50,.05)"], [0.37, "rgba(214,96,255,.08)"], [0.46, "rgba(226,120,255,.17)"], [0.55, "rgba(214,96,255,.08)"], [0.64, "rgba(20,4,50,.05)"], [0.8, "rgba(14,2,38,.32)"], [0.92, "rgba(9,1,26,.7)"], [1, "rgba(7,0,20,.94)"]],
   shade: [[0, "rgba(8,0,18,.8)"], [0.03, "rgba(10,0,24,.42)"], [0.08, "rgba(14,2,32,.12)"], [0.2, "rgba(14,2,32,0)"], [0.84, "rgba(14,2,32,0)"], [0.92, "rgba(12,1,26,.26)"], [1, "rgba(8,0,16,.8)"]],
@@ -45,7 +45,7 @@ const velvet: FieldTheme = {
 };
 /** The light drums, white and gold (owner 2026-12-23): at rest the chased cloth, in play the one with rays. */
 const ivory: FieldTheme = /* @__PURE__ */ skinned<FieldTheme>({
-  cloth: "rl_dr_i", play: "rl_dr_r", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, grand: { dusk: 0x5a3614, dim: 0x84603a }, bar: 0xffffff, crest: 0xffffff,
+  cloth: "rl_dr_i", play: "rl_dr_r", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, grand: { dusk: 0x5a3614, dim: 0x84603a }, bar: 0xffffff,
   run: [[0, "rgba(150,112,60,0.42)"], [0.2, "rgba(150,112,60,0.192)"], [0.5, "rgba(150,112,60,0.024)"], [0.8, "rgba(150,112,60,0.192)"], [1, "rgba(150,112,60,0.42)"]],
   round: [[0, "rgba(150,112,60,0.469)"], [0.09, "rgba(150,112,60,0.228)"], [0.18, "rgba(150,112,60,0.08)"], [0.3, "rgba(150,112,60,0.027)"], [0.37, "rgba(255,240,200,.05)"], [0.46, "rgba(255,244,210,.16)"], [0.55, "rgba(255,240,200,.05)"], [0.64, "rgba(150,112,60,0.027)"], [0.8, "rgba(150,112,60,0.067)"], [0.92, "rgba(150,112,60,0.214)"], [1, "rgba(150,112,60,0.576)"]],
   shade: [[0, "rgba(150,112,60,0.496)"], [0.03, "rgba(150,112,60,0.214)"], [0.08, "rgba(150,112,60,0.054)"], [0.2, "rgba(150,112,60,0)"], [0.84, "rgba(150,112,60,0)"], [0.92, "rgba(150,112,60,0.134)"], [1, "rgba(150,112,60,0.482)"]],
@@ -60,22 +60,22 @@ export const fieldLook = {
   theme: "ivory" as ThemeName,
   /** the cloths change places: hidden in the run, from this much smear; back when the reels have stood `wait` s, a drum `lag` s after the one before, in `s` */
   change: { at: 0.6, wait: 1, lag: 0.16, s: 0.8 },
-  /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
-  row: { mid: 0.37, down: 0, /** within so many cells of the arch it is not seen, behind the console it is */ in: 0.3 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.66, cell: 443, least: 0.54, /** how strong it is at rest; within so many cells of the window's edge it is not seen */ a: 0.94, in: 0.3 },
-  /** the drum at speed: how much of the cloth, the bars and the crests is still made out (nothing: the lines between the cells made mud of the colours), how far the bars and the crests are drawn out; from `gone` on they are not drawn */
-  /** a drum that falls into its place on the way in ends with its last bar and crest: the shadow under them */ end: { h: 96, stops: [[0, "rgba(3,3,28,.78)"], [0.4, "rgba(3,3,28,.36)"], [1, "rgba(3,3,28,0)"]] as readonly (readonly [number, string])[] },
-  smear: { cloth: 0, row: 0, crest: 0, k: 2.6, gone: 0.99 },
+  /** the bar's middle in its picture, under the cell's edge */
+  row: { mid: 0.37, down: 0, /** within so many cells of the arch it is not seen, behind the console it is */ in: 0.3 },
+  /** the drum at speed: how much of the cloth and the bars is still made out (nothing: the lines between the cells made mud of the colours), how far the bars are drawn out; from `gone` on they are not drawn */
+  /** a drum that falls into its place on the way in ends with its last bar: the shadow under it */ end: { h: 96, stops: [[0, "rgba(3,3,28,.78)"], [0.4, "rgba(3,3,28,.36)"], [1, "rgba(3,3,28,0)"]] as readonly (readonly [number, string])[] },
+  smear: { cloth: 0, row: 0, k: 2.6, gone: 0.99 },
   /** The columns between the drums. Where the middle of each capital is, units under the arch's foot (the plate of the counter hangs lower than its sides), and of each
    *  base, units under the console's upper edge; the joints of the rows on each; the most links there may be (a phone as tall as they come).
    *  `dusk`: how they go into the shade on their way down, `w` wide; the light that runs down them: s from one to the farthest, from top to foot, over a piece */
   column: {
     cap: [18, 38, 38, 38, 18], foot: [128, 108, 22, 108, 128], joints: 3, most: 160, inset: 0.009,
-    dusk: { h: 256, w: 36, tint: 0xc4a492, stops: [[0, "rgba(6,3,30,.1)"], [0.05, "rgba(6,3,30,0)"], [0.3, "rgba(6,3,30,.07)"], [0.42, "rgba(6,3,30,.02)"], [0.62, "rgba(6,3,30,.15)"], [1, "rgba(6,3,30,.46)"]] as Stops },
+    dusk: { h: 256, w: 36, tint: 0xe2cfc6, stops: [[0, "rgba(6,3,30,.1)"], [0.05, "rgba(6,3,30,0)"], [0.62, "rgba(6,3,30,.05)"], [1, "rgba(6,3,30,.3)"]] as Stops },
     sweep: { lag: 0.24, fall: 0.9, s: 0.5, a: 0.8 },
   },
   /** The two great columns at the sides of a screen wider than the theatre by `from` units: how much larger than the columns of the drums, their capital and base; the arch springs from
-   *  their capitals, so far over its foot, an ornament stands on each; their rubies, units under the arch's foot (0) or the console's upper edge (1) */
-  posts: { from: 24, k: 1.8, cap: 1.5, top: 124, crown: 0.8, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
+   *  their capitals, so far over its foot, an ornament stands on each (`foot`: where it stands on its picture); their stones, units under the arch's foot (0) or the console's upper edge (1) */
+  posts: { from: 24, k: 1.8, cap: 1.5, top: 124, crown: 0.8, foot: 0.86, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [300, 0.78], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [296, 0.82], jester: [250, 0.93] },
@@ -96,7 +96,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
   act: { most: 3, first: 0.6, /** after a spin that brought nothing one takes it lightly so soon */ solo: 0.16, /** the reels are back after a prize's own scene: so soon one of them is alive */ back: 0.35, gapMin: 0.45, gapMax: 0.8, lift: 90 },
   /** small stars of light on the gems: how often, how long, how big; on the arch and the console (units of the stage; of the console's drawing) */
   star: {
-    n: 7, every: 0.3, s: 0.85, sizeMin: 0.7, sizeMax: 1.35, turn: 0.7, a: 0.95, crest: 0.22, /** of those on the columns' rubies and not on the crests */ joint: 0.5, arch: 0.22, tint: 0xfff0c8,
+    n: 7, every: 0.3, s: 0.85, sizeMin: 0.7, sizeMax: 1.35, turn: 0.7, a: 0.95, crest: 0.22, /** of those on the columns' stones and not on the bars */ joint: 0.5, arch: 0.22, tint: 0xfff0c8,
     on: {
       hat: [[-0.24, 0.02], [0.36, -0.36], [-0.4, 0.34]], seven: [[0.4, -0.42], [-0.38, -0.3], [-0.02, 0.42], [0.1, 0]], cards: [[0, -0.1], [-0.4, -0.3], [0.02, 0.32], [0.38, -0.3]],
       orb: [[-0.2, -0.36], [0.3, 0.02], [0, 0.28], [-0.42, -0.14]], horse: [[-0.03, -0.44], [0.24, 0.02], [-0.2, 0.08]], watch: [[0, -0.4], [-0.02, 0.05], [-0.34, -0.14], [0.3, -0.14]],

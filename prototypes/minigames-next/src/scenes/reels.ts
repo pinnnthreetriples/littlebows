@@ -15,12 +15,13 @@ import { ease, time } from "../design/tokens";
 import { reelsLook } from "../design/parts/reels";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
+import { uiLook } from "../design/parts/ui";
 import { demoPeek, dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
 import { lightAhead } from "../games/reels/win/lights";
 import { Machine } from "../games/reels/machine";
-import { dropParts, spr } from "../games/reels/parts";
+import { dropParts } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
@@ -53,7 +54,6 @@ class Reels implements Scene {
   private arrow!: ReturnType<typeof backArrow>;
   private arrowX = 0;
   private arrowY = 0;
-  private face!: Sprite;
   private built = false;
   /** the home under the game has given the GPU back */
   private alone = false;
@@ -145,8 +145,7 @@ class Reels implements Scene {
         this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
       },
     });
-    this.face = spr("rl_back");
-    this.arrow = backArrow(() => back(), this.face);
+    this.arrow = backArrow(() => back());
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
     this.machine.stage.root.addChild(this.arrow);
     this.root.addChild(this.machine.stage.root);
@@ -261,8 +260,7 @@ class Reels implements Scene {
         g.setSize(x > 0 ? BLEED - left : 0, to - from);
       }
     });
-    this.face.setSize(Math.min(BK.most, Math.max(BK.least, BK.size * one)));
-    const side = Math.max(BK.x * one, this.face.width / 2 + BK.air);
+    const side = Math.max(BK.x * one, uiLook.back.size / 2 + BK.air);
     this.arrowX = l.rtl ? l.width - side : side;
     this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
     this.still();

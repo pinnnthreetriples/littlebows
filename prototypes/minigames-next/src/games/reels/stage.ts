@@ -127,6 +127,8 @@ export class Stage {
   /** outside of them it is dark: the light of a win stays between them */
   private readonly aside = [plain(R.stage.back), plain(R.stage.back)] as const;
   private readonly word = new Container({ label: "archWord" });
+  /** the arch's word as it burns: it lies over the calm one that is painted there */
+  private readonly sign = spr("rl_win", R.arch.sign.x, R.arch.sign.y);
   private readonly archBody = new Container({ label: "arch" });
   private readonly bare = spr("rl_sc_arch");
   /** the console stands (0) or has sunk under the screen (1); how far that is */
@@ -141,7 +143,7 @@ export class Stage {
   constructor(private readonly acts: Acts, start: readonly (readonly Sym[])[], on: StageHost) {
     const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
     const arch = this.archBody, covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
-    this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
+    this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }));
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
       // the quick mode's last blow stands for all four
@@ -159,9 +161,11 @@ export class Stage {
 
     const top = spr("rl_top");
     top.anchor.set(0);
+    this.sign.alpha = 0;
+    this.sign.visible = false;
     this.bare.anchor.set(0);
     this.bare.visible = false;
-    this.word.addChild(top, this.counter, covers);
+    this.word.addChild(top, this.sign, this.counter, covers);
     for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_lamp", x, y, R.arch.bulb));
     this.sky = new Sky(this.archLights.children as Sprite[]);
     this.field.addChildAt(this.sky.wings, 0);
@@ -272,6 +276,16 @@ export class Stage {
     if (!bare) this.sink(false);
     this.archLights.children.forEach((l, i) => (l.visible = !bare || (R.sale.sign.arch as readonly number[]).includes(i)));
   }
+  /** The arch's word burns as much as there is a win, 0..1: it flares up at once, trembles like a flame, and goes out slowly. */
+  burn(dt: number, to: number): void {
+    const S = R.arch.sign, { sign } = this;
+    this.burnT += dt;
+    this.burnt = approach(this.burnt, to, to > this.burnt ? S.up : S.down, dt);
+    sign.visible = this.burnt > 0.004; // not-look: nobody sees less
+    sign.alpha = this.burnt * (1 - S.waver * (0.5 + 0.5 * Math.sin(this.burnT * S.w))); // not-look: from nothing to all of it
+  }
+  private burnt = 0;
+  private burnT = 0;
   /** the console goes down out of sight, or comes back */
   sink(on: boolean): void {
     this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
