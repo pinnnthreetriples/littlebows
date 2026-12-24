@@ -1,14 +1,18 @@
 // Full-screen DOM video preview studio for the owner: browse archive videos with left/right arrows,
 // scrub a visual filmstrip timeline, select/split/splice 1..6 moments (up to 12 s total), preview
 // the spliced loop with live blur, and save a custom WebP sprite sheet for the chests & cards.
+// The server answers at once and works on (services/peek_jobs.py): the studio asks for the video again while it is `preparing`
+// or its piece is `cutting`.
 import { setRenderPaused } from "../../core/loop";
-import { popOverlay, pushOverlay } from "../../core/nav";
+import { popOverlay, pushOverlay, top as topmost } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { editorLook } from "../../design/parts/editor";
+import { peekLook } from "../../design/parts/peek";
 import {
   admin, PEEKS_PATH, wording,
   type PeekClip, type PeekCounts, type PeekFilter, type PeekItem, type PeekLimits, type PeeksList,
 } from "../../services/admin";
+import { isRetryable } from "../../services/api";
 import {
   addClip, clipProblem, DEFAULT_LIMITS, defaultClips, formatSec, removeClip, sanitizeClips, spliceNext, splitClip, totalDuration,
 } from "../../services/peekClips";
@@ -16,6 +20,7 @@ import { installEditorStyles } from "../../ui/dom/editorStyles";
 import { el, errBox, tk } from "../../ui/dom/parts";
 import { button, ui } from "../../ui/dom/sheet";
 import { installDomStyles } from "../../ui/dom/styles";
+import { ask } from "./confirm";
 import { one } from "./fmt";
 import { createTimeline } from "./peekTimeline";
 
@@ -68,6 +73,10 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   let reqSeq = 0;
   let closed = false;
   let toastTimer = 0;
+  /** the newest totals: the tab under the studio is drawn anew once it shows again */
+  let counts: PeekCounts | undefined;
+  /** the clips and the blur as they were loaded or saved */
+  let kept = "";
 
   const root = el("section", "pk-root");
   root.setAttribute("role", "dialog");
@@ -81,9 +90,7 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   backBtn.setAttribute("aria-label", tk("page.back"));
   const titleEl = el("div", "pk-title", tk("editor.pkStudioTitle"));
   const thumbSlot = el("div", "pk-slot");
-  const savedThumb = el("canvas", "pk-saved-thumb");
-  savedThumb.width = P.thumbSize;
-  savedThumb.height = P.thumbSize;
+  const savedThumb = el("div", "pk-saved-thumb");
   savedThumb.hidden = true;
   thumbSlot.append(savedThumb);
   top.append(backBtn, titleEl, thumbSlot);
@@ -97,8 +104,10 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     b.addEventListener("click", () => {
       if (busy || filter === f.id) return;
       haptic("press");
-      filter = f.id;
-      void loadList();
+      leave(() => {
+        filter = f.id;
+        void loadList();
+      });
     });
     filterBar.append(b);
     return b;
@@ -143,28 +152,23 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     toastTimer = window.setTimeout(() => void (toastEl.hidden = true), P.toastMs);
   };
 
-  // Renders only cell (0, 0) of the WebP sprite sheet into the 44x44 canvas thumbnail
+  // The first cell of the piece's sheet: the sheet is drawn so big that one cell fills the window
   let thumbUrl = "";
-  const paintThumb = (url: string | null): void => {
-    if (!url) {
-      thumbUrl = "";
-      savedThumb.hidden = true;
-      return;
-    }
+  const paintThumb = (url: string | null, cell = 1): void => {
     if (url === thumbUrl) return;
-    thumbUrl = url;
-    const img = new Image();
+    thumbUrl = url ?? "";
+    savedThumb.hidden = true;
+    savedThumb.replaceChildren();
+    if (!url) return;
+    const img = el("img");
+    img.alt = "";
     img.onload = () => {
-      if (closed || thumbUrl !== url) return;
-      const ctx = savedThumb.getContext("2d");
-      if (!ctx) return;
-      const cell = Math.min(P.thumbCell, img.naturalWidth, img.naturalHeight);
-      ctx.clearRect(0, 0, savedThumb.width, savedThumb.height);
-      ctx.drawImage(img, 0, 0, cell, cell, 0, 0, savedThumb.width, savedThumb.height);
+      if (thumbUrl !== url) return;
+      img.style.inlineSize = `${(img.naturalWidth / cell) * P.thumbSize}px`;
       savedThumb.hidden = false;
     };
-    img.onerror = () => void (savedThumb.hidden = true);
     img.src = url;
+    savedThumb.append(img);
   };
 
   const scheduleSeek = (t: number): void => {
@@ -342,7 +346,7 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     } else if (item) {
       idLabel.textContent = tk("editor.pkVideoNum", { id: item.id, at: index + 1, n: ids.length });
       badgeLabel.textContent = badgeText(item);
-      paintThumb(item.peek_url);
+      paintThumb(item.peek_url, item.manual ? peekLook.ownSheet.cell : peekLook.sheet.cell);
     }
     const dur = item?.duration ?? 0;
     const playable = !!item?.video_url && dur > 0;
@@ -359,6 +363,33 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     blurInput.value = String(blur);
     applyBlurPreview();
   };
+
+  const clipsOf = (it: PeekItem, dur: number): PeekClip[] => (it.clips.length ? sanitizeClips(it.clips, dur, limits) : defaultClips(dur, limits));
+  const looks = (): string => JSON.stringify([clips.map((c) => [c.start, c.end]), blur]);
+  const dirty = (): boolean => !busy && !!item?.video_url && looks() !== kept;
+  /** goes on with `then`, after a question when the moments on the timeline are not saved */
+  const leave = (then: () => void): void => {
+    if (!dirty()) return then();
+    ask({ title: tk("editor.pkLoseTitle"), no: tk("editor.stay"), yes: tk("editor.pkLoseYes") }).show(tk("editor.pkLoseText"), then);
+  };
+
+  /** Asks for the video until it is `ready`; null: the studio has gone on to something else. A lost answer is asked for again. */
+  async function follow(id: number, seq: number, ready: (got: PeekItem) => boolean): Promise<PeekItem | null> {
+    for (let missed = 0; ; ) {
+      try {
+        const got = await admin<PeekItem>("GET", `${PEEKS_PATH}/${id}`);
+        if (closed || seq !== reqSeq) return null;
+        counts = got.counts;
+        if (ready(got)) return got;
+        missed = 0;
+      } catch (e) {
+        if (closed || seq !== reqSeq) return null;
+        if (!isRetryable(e) || ++missed >= P.askTries) throw e;
+      }
+      await new Promise((go) => setTimeout(go, P.askMs));
+      if (closed || seq !== reqSeq) return null;
+    }
+  }
 
   async function loadVideo(at: number): Promise<void> {
     const seq = ++reqSeq;
@@ -383,12 +414,12 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     stageMsg.hidden = false;
     syncControls();
     try {
-      const got = await admin<PeekItem>("GET", `${PEEKS_PATH}/${lid}`);
-      if (closed || seq !== reqSeq) return;
+      const got = await follow(lid, seq, (x) => !x.preparing);
+      if (!got) return;
       item = got;
       blur = got.blur;
       if (got.video_url && got.duration && got.duration > 0) {
-        clips = got.clips.length ? sanitizeClips(got.clips, got.duration, limits) : defaultClips(got.duration, limits);
+        clips = clipsOf(got, got.duration);
         active = 0;
         stageMsg.hidden = true;
         timeline.setStrip(got.strip_url);
@@ -399,7 +430,10 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
         stageMsg.textContent = got.error || tk("editor.pkBadgeNone");
         stageMsg.hidden = false;
       }
+      kept = looks();
       syncControls();
+      // the studio was closed while this piece was cut: it waits for it now
+      if (got.cutting) void change(async () => undefined, "editor.pkSaved");
     } catch (e) {
       if (closed || seq !== reqSeq) return;
       stageMsg.textContent = wording(e);
@@ -420,7 +454,7 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
       limits = data.limits;
       blurInput.min = String(limits.blur_min);
       blurInput.max = String(limits.blur_max);
-      onCounts?.(data.counts);
+      counts = data.counts;
       const found = keepId !== undefined ? ids.indexOf(keepId) : -1;
       await loadVideo(found >= 0 ? found : 0);
     } catch (e) {
@@ -465,8 +499,11 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   });
 
   // Buttons
-  prevBtn.addEventListener("click", () => !busy && index > 0 && (haptic("press"), void loadVideo(index - 1)));
-  nextBtn.addEventListener("click", () => !busy && index < ids.length - 1 && (haptic("press"), void loadVideo(index + 1)));
+  const step = (by: 1 | -1): void => {
+    if (!busy && ids[index + by] !== undefined) leave(() => void loadVideo(index + by));
+  };
+  prevBtn.addEventListener("click", () => (haptic("press"), step(-1)));
+  nextBtn.addEventListener("click", () => (haptic("press"), step(1)));
   spliceBtn.addEventListener("click", () => (haptic("press"), splicing ? (stopSplice(), video.pause()) : startSplice()));
 
   addBtn.addEventListener("click", () => {
@@ -519,13 +556,10 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     }
   };
 
-  saveBtn.addEventListener("click", async () => {
+  /** `start` asks the server for a change of this video's piece; the studio waits for it and shows what came of it. The piece that
+   *  was there stays until the new one is cut. */
+  const change = async (start: (id: number) => Promise<unknown>, done: string): Promise<void> => {
     if (!item || busy) return;
-    const prob = clipProblem(clips, limits);
-    if (prob) {
-      err.show(prob === "short" ? tk("editor.pkTooShort", { min: limits.min_total }) : tk("editor.pkTooLong", { max: limits.max_total }));
-      return;
-    }
     const seq = reqSeq;
     err.show(null);
     stopSplice();
@@ -533,15 +567,17 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     setBusy(true);
     saveBtn.textContent = tk("editor.pkSaving");
     try {
-      const updated = await admin<PeekItem>("POST", `${PEEKS_PATH}/${item.id}/cut`, {
-        clips: clips.map((c) => ({ start: c.start, end: c.end })),
-        blur,
-      });
-      if (closed || seq !== reqSeq) return;
-      item = updated;
-      if (updated.counts) onCounts?.(updated.counts);
-      showToast(tk("editor.pkSaved"));
-      afterMutate(updated);
+      await start(item.id);
+      const got = await follow(item.id, seq, (x) => !x.cutting);
+      if (!got) return;
+      if (got.cut_error) return err.show(got.cut_error);
+      item = { ...item, state: got.state, manual: got.manual, peek_url: got.peek_url, clips: got.clips, blur: got.blur, frames: got.frames };
+      blur = got.blur;
+      if (item.duration) clips = clipsOf(item, item.duration);
+      active = Math.min(active, Math.max(0, clips.length - 1));
+      kept = looks();
+      showToast(tk(done));
+      afterMutate(item);
     } catch (e) {
       if (!closed && seq === reqSeq) err.show(wording(e));
     } finally {
@@ -549,54 +585,40 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
       setBusy(false);
       if (!closed && seq === reqSeq) syncControls();
     }
+  };
+
+  saveBtn.addEventListener("click", () => {
+    const prob = clipProblem(clips, limits);
+    if (prob) return err.show(prob === "short" ? tk("editor.pkTooShort", { min: limits.min_total }) : tk("editor.pkTooLong", { max: limits.max_total }));
+    void change((id) => admin("POST", `${PEEKS_PATH}/${id}/cut`, { clips: clips.map((c) => ({ start: c.start, end: c.end })), blur }), "editor.pkSaved");
   });
 
-  const runAction = async (action: "auto" | "off", doneKey: string): Promise<void> => {
-    if (!item || busy) return;
-    const seq = reqSeq;
-    err.show(null);
-    stopSplice();
-    setBusy(true);
-    try {
-      const updated = await admin<PeekItem>("POST", `${PEEKS_PATH}/${item.id}/action`, { action });
-      if (closed || seq !== reqSeq) return;
-      item = { ...item, state: updated.state, manual: updated.manual, peek_url: updated.peek_url, clips: updated.clips, blur: updated.blur, frames: updated.frames };
-      blur = updated.blur;
-      if (action === "auto" && item.duration && item.duration > 0) {
-        clips = defaultClips(item.duration, limits);
-        active = 0;
-      }
-      if (updated.counts) onCounts?.(updated.counts);
-      showToast(tk(doneKey));
-      afterMutate(item);
-    } catch (e) {
-      if (!closed && seq === reqSeq) err.show(wording(e));
-    } finally {
-      setBusy(false);
-      if (!closed && seq === reqSeq) syncControls();
-    }
+  /** the owner's own cut is gone after these two: they ask first */
+  const act = (action: "auto" | "off", done: string): void => {
+    const go = (): void => void change((id) => admin("POST", `${PEEKS_PATH}/${id}/action`, { action }), done);
+    if (!item?.manual && !dirty()) return go();
+    ask({ title: tk("editor.pkDropTitle"), no: tk("editor.cancel"), yes: tk("editor.pkDropYes") }).show(tk("editor.pkDropText"), go);
   };
-  autoBtn.addEventListener("click", () => void runAction("auto", "editor.pkResetDone"));
-  hideBtn.addEventListener("click", () => void runAction("off", "editor.pkHiddenDone"));
+  autoBtn.addEventListener("click", () => act("auto", "editor.pkResetDone"));
+  hideBtn.addEventListener("click", () => act("off", "editor.pkHiddenDone"));
 
   const onResize = (): void => {
     measureStage();
     applyBlurPreview();
   };
   const onKey = (e: KeyboardEvent): void => {
+    if (topmost()?.id !== OVERLAY_ID) return; // a question stands over the studio: the keys are its own
     if (e.key === "Escape") {
       e.stopPropagation();
-      close();
+      leave(close);
       return;
     }
     if (busy) return;
     const t = e.target;
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
-    if (e.key === "ArrowLeft" && index > 0) {
-      void loadVideo(index - 1);
-    } else if (e.key === "ArrowRight" && index < ids.length - 1) {
-      void loadVideo(index + 1);
-    } else if (e.key === " " && !(t instanceof HTMLButtonElement) && video.src) {
+    if (e.key === "ArrowLeft") step(-1);
+    else if (e.key === "ArrowRight") step(1);
+    else if (e.key === " " && !(t instanceof HTMLButtonElement) && video.src) {
       e.preventDefault();
       if (video.paused) void video.play().catch(() => undefined);
       else (stopSplice(), video.pause());
@@ -615,13 +637,19 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     dropVideo();
     root.remove();
     setRenderPaused(false);
+    if (counts) onCounts?.(counts);
   }
+  /** Telegram's Back has taken the studio off the history: it is put back while it asks */
+  const back = (): void => {
+    if (dirty()) pushOverlay("modal", OVERLAY_ID, back);
+    leave(close);
+  };
 
   activeClose = close;
-  backBtn.addEventListener("click", close);
+  backBtn.addEventListener("click", () => leave(close));
   document.addEventListener("keydown", onKey, true);
   window.addEventListener("resize", onResize);
-  pushOverlay("modal", OVERLAY_ID, close);
+  pushOverlay("modal", OVERLAY_ID, back);
   measureStage();
   void loadList();
 }

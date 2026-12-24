@@ -90,7 +90,7 @@ function wholeSet(method: Method, next: EconomySet): SetAnswer {
 }
 
 const DEMO_PEEKS: PeekItem[] = JSON.parse(
-  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":2,"frames":30,"error":"В демо-режиме видео с сервера недоступно."}]',
+  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":4,"frames":30,"error":"В демо-режиме видео с сервера недоступно."}]',
 ) as PeekItem[];
 
 function demoPeeks(method: Method, path: string, b: Record<string, unknown>): unknown {
@@ -106,19 +106,15 @@ function demoPeeks(method: Method, path: string, b: Record<string, unknown>): un
   }
   const id = Number(path.split("/")[4]);
   const found = DEMO_PEEKS.find((x) => x.id === id) ?? DEMO_PEEKS[0];
-  if (method === "POST" && path.endsWith("/action")) {
-    found.state = b.action === "off" ? "off" : "pending";
-    found.manual = false;
-    return { ...copy(found), counts };
-  }
-  if (method === "POST" && path.endsWith("/cut")) {
-    found.state = "ready";
-    found.manual = true;
-    found.blur = Number(b.blur ?? 3);
+  if (method === "POST") {
+    const cut = path.endsWith("/cut");
+    found.manual = cut;
+    found.state = b.action === "off" ? "off" : "ready";
+    found.blur = Number(b.blur ?? DEFAULT_LIMITS.blur_default);
     found.clips = (b.clips as PeekItem["clips"]) ?? [];
-    return { ...copy(found), counts };
+    return { cutting: false };
   }
-  return copy(found);
+  return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts };
 }
 
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {

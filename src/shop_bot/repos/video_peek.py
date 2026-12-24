@@ -39,15 +39,6 @@ class VideoPeekRepo:
         )
         return await self.session.scalar(stmt)
 
-    async def tokens(self, link_ids: list[int]) -> dict[int, str]:
-        """The names of the made pieces of these videos, by video."""
-        stmt = select(VideoPeek.link_id, VideoPeek.token).where(
-            VideoPeek.link_id.in_(link_ids), VideoPeek.state == "ready"
-        )
-        return {
-            link_id: token for link_id, token in (await self.session.execute(stmt)).all() if token
-        }
-
     async def pieces(self, link_ids: list[int]) -> dict[int, PieceRow]:
         """The made pieces' (token, frames, clips) by video id."""
         stmt = select(VideoPeek.link_id, VideoPeek.token, VideoPeek.frames, VideoPeek.clips).where(
@@ -58,16 +49,6 @@ class VideoPeekRepo:
             for link_id, token, frames, clips in (await self.session.execute(stmt)).all()
             if token
         }
-
-    async def some_ready(self, limit: int) -> list[str]:
-        """Up to `limit` made pieces' tokens in a random order (the owner's practice)."""
-        stmt = (
-            select(VideoPeek.token)
-            .where(VideoPeek.state == "ready", VideoPeek.token.is_not(None))
-            .order_by(func.random())
-            .limit(limit)
-        )
-        return [t for t in (await self.session.scalars(stmt)).all() if t]
 
     async def some_ready_pieces(self, limit: int) -> list[PieceRow]:
         """Up to `limit` made pieces' (token, frames, clips) in a random order."""
@@ -96,18 +77,6 @@ class VideoPeekRepo:
             self.session.add(row)
         return row
 
-    async def state_now(self, link_id: int) -> str | None:
-        """The video's state as the database holds it, not this session's unsaved change."""
-        with self.session.no_autoflush:
-            stmt = select(VideoPeek.state).where(VideoPeek.link_id == link_id)
-            return await self.session.scalar(stmt)
-
-    async def is_manual_now(self, link_id: int) -> bool:
-        """Whether the owner saved a manual cut meanwhile (outside this session's state)."""
-        with self.session.no_autoflush:
-            stmt = select(VideoPeek.manual).where(VideoPeek.link_id == link_id)
-            return bool(await self.session.scalar(stmt))
-
     async def commit_auto(
         self,
         link_id: int,
@@ -118,18 +87,29 @@ class VideoPeekRepo:
         size: int | None,
         error: str,
     ) -> bool:
-        """Atomically writes a background cut only if not disabled or manually edited meanwhile."""
+        """Atomically writes a background cut, only if the owner has not made, asked for or taken away
+        a piece meanwhile: the queue leaves its row «failed» while it works."""
         stmt = (
             update(VideoPeek)
             .where(
                 VideoPeek.link_id == link_id,
-                VideoPeek.state != "off",
+                VideoPeek.state == "failed",
                 VideoPeek.manual.is_(False),
             )
             .values(state=state, token=token, file_id=file_id, size=size, error=error)
         )
         result = await self.session.execute(stmt)
         return (getattr(result, "rowcount", 0) or 0) > 0
+
+    async def remember_file(self, link_id: int, file_id: str, size: int | None) -> None:
+        """The bot's own copy of the video, for a row that has none: the next cut needs no forward.
+        A video without a row gets none (it would leave the queue)."""
+        stmt = (
+            update(VideoPeek)
+            .where(VideoPeek.link_id == link_id, VideoPeek.file_id.is_(None))
+            .values(file_id=file_id, size=size)
+        )
+        await self.session.execute(stmt)
 
     async def drop(self, row: VideoPeek) -> None:
         await self.session.delete(row)

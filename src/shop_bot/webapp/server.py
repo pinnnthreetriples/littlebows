@@ -9,7 +9,6 @@ from aiohttp import web
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.services import peek_studio
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp import (
     admin_api,
@@ -54,7 +53,6 @@ async def _finish_deliveries(app: web.Application) -> None:
     for shown in app[REVEALS].values():  # stopping: the waiting prizes go out now
         shown.set()
     await asyncio.gather(*app[TASKS], return_exceptions=True)
-    peek_studio.clear_cache(app[CONFIG].peeks_dir)
 
 
 def build_app(

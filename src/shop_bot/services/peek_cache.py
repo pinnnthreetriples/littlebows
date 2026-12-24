@@ -2,9 +2,10 @@
 
 Videos live in Telegram channels (never stored permanently on disk). When the owner opens a video
 in the preview editor, this module temporarily downloads it into `peeks_dir/_cache` (at most
-CACHE_MAX_FILES files / CACHE_MAX_BYTES total, CACHE_TTL seconds lifetime), probes its duration,
-and builds a compact horizontal JPEG filmstrip for timeline scrubbing. Originals are never altered,
-and preparing a video never creates a `VideoPeek` row so pending videos stay in `peek_queue`.
+CACHE_MAX_FILES files / CACHE_MAX_BYTES total, dropped CACHE_TTL seconds after the last look:
+`PeekJobs.sweep`), probes its duration, and builds a compact horizontal JPEG filmstrip for timeline
+scrubbing. Originals are never altered, and preparing a video never creates a `VideoPeek` row so
+pending videos stay in `peek_queue`.
 """
 
 import asyncio
@@ -46,7 +47,12 @@ class Prepared:
     size: int | None = None
 
 
-def _work_sem() -> asyncio.Semaphore:
+def failed(error: str) -> Prepared:
+    return Prepared(None, None, None, error)
+
+
+def work_sem() -> asyncio.Semaphore:
+    """Two at a time: the server has one processor."""
     global _WORK_SEM
     if _WORK_SEM is None:
         _WORK_SEM = asyncio.Semaphore(2)
@@ -134,7 +140,7 @@ def prune_cache(peeks_dir: Path, keep: int | None = None, now: float | None = No
 
 
 def clear_cache(peeks_dir: Path) -> None:
-    """Removes the entire temporary source cache (called on server shutdown)."""
+    """Removes the entire temporary source cache (when the server starts and when it stops)."""
     shutil.rmtree(cache_root(peeks_dir), ignore_errors=True)
 
 
@@ -190,6 +196,16 @@ async def _ensure_strip(src: Path, strip_dst: Path, duration: float) -> Path | N
         return None
 
 
+def cached(peeks_dir: Path, link_id: int) -> Prepared | None:
+    """The video if it lies on the disk whole: nothing is fetched or measured for this answer."""
+    video, strip = video_file(peeks_dir, link_id), strip_file(peeks_dir, link_id)
+    duration = _read_duration(peeks_dir, link_id) if video.is_file() else None
+    if duration is None:
+        return None
+    video.touch(exist_ok=True)
+    return Prepared(duration, video, strip if strip.is_file() else None, "")
+
+
 async def _from_cache(
     peeks_dir: Path, link_id: int, vpath: Path, spath: Path, row: VideoPeek | None
 ) -> Prepared:
@@ -197,13 +213,13 @@ async def _from_cache(
     dur = _read_duration(peeks_dir, link_id)
     if dur is None:
         try:
-            async with _work_sem():
+            async with work_sem():
                 dur = await peek_cut.length(vpath)
             _write_duration(peeks_dir, link_id, dur)
         except peek_cut.CutError as err:
-            vpath.unlink(missing_ok=True)
-            return Prepared(None, None, None, f"Не удалось прочитать видео: {err}")
-    async with _work_sem():
+            _drop_entry(cache_root(peeks_dir), link_id)
+            return failed(f"Не удалось прочитать видео: {err}")
+    async with work_sem():
         strip = await _ensure_strip(vpath, spath, dur)
     prune_cache(peeks_dir, keep=link_id)
     return Prepared(dur, vpath, strip, "", row.file_id if row else None, row.size if row else None)
@@ -220,28 +236,24 @@ async def _fetch_and_prepare(
     try:
         source = await peek_queue.resolve_source(bot, config, link, row)
     except TelegramAPIError as err:
-        return Prepared(None, None, None, f"Telegram не отдал видео: {err}")
+        return failed(f"Telegram не отдал видео: {err}")
     if source is None:
-        return Prepared(
-            None, None, None, "В этом посте нет видео для нарезки (или внешняя ссылка)."
-        )
-    if row is not None:
-        row.file_id, row.size = source.file_id, source.size
+        return failed("В этом посте нет видео для нарезки (или внешняя ссылка).")
     if source.size > peek_queue.limit(bot):
         mb = peek_queue.limit(bot) // (1024 * 1024)
-        return Prepared(None, None, None, f"Видео больше лимита загрузки ({mb} МБ).")
+        return failed(f"Видео больше лимита загрузки ({mb} МБ).")
     try:
-        async with _work_sem():
+        async with work_sem():
             await _download_to(bot, source.file_id, vpath)
             dur = await peek_cut.length(vpath)
             _write_duration(config.peeks_dir, link.id, dur)
             strip = await _ensure_strip(vpath, spath, dur)
     except TelegramBadRequest as err:
         msg = "Видео слишком большое для Bot API." if "too big" in str(err) else str(err)
-        return Prepared(None, None, None, msg)
+        return failed(msg)
     except (TelegramAPIError, peek_cut.CutError, OSError, TimeoutError) as err:
-        vpath.unlink(missing_ok=True)
-        return Prepared(None, None, None, f"Не удалось загрузить видео: {err}")
+        _drop_entry(cache_root(config.peeks_dir), link.id)
+        return failed(f"Не удалось загрузить видео: {err}")
     prune_cache(config.peeks_dir, keep=link.id)
     return Prepared(dur, vpath, strip, "", source.file_id, source.size)
 

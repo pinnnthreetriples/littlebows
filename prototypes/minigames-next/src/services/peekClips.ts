@@ -7,7 +7,7 @@ export const DEFAULT_LIMITS: PeekLimits = {
   min_clip: 0.2,
   min_total: 0.5,
   max_total: 12.0,
-  blur_min: 0.0,
+  blur_min: 3.0,
   blur_max: 8.0,
   blur_default: 3.0,
   fps: 10,

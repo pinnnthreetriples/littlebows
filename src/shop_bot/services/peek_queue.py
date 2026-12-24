@@ -79,9 +79,6 @@ async def resolve_source(
     return await _forwarded(bot, owner, link.url) if owner else None
 
 
-_source = resolve_source
-
-
 async def _piece(bot: Bot, config: Settings, source: Source) -> str:
     """Cuts the piece, keeps it under a new random name and returns the name."""
     with tempfile.TemporaryDirectory() as tmp:  # the video is deleted with the folder

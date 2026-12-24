@@ -197,7 +197,9 @@ export interface PeekItem {
   duration: number | null; size: number | null;
   video_url: string | null; strip_url: string | null; peek_url: string | null;
   clips: PeekClip[]; blur: number; frames: number; error: string;
-  counts?: PeekCounts;
+  /** the server still fetches the video, still cuts its piece; why the last cut failed ("": it did not) */
+  preparing: boolean; cutting: boolean; cut_error: string;
+  counts: PeekCounts;
 }
 
 /** what a prize gives, without its weights */

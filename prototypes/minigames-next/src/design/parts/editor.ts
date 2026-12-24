@@ -133,9 +133,12 @@ export const editorLook = {
     headW: 3,
     headHalf: 1.5,
     thumbSize: 44,
-    thumbCell: 160,
-    zStudio: 60,
+    /** over the canvas and its counters, under the sheets that ask (design/tokens.ts `z`) */
+    zStudio: 25,
     blurStep: 0.5,
+    /** the server is asked again so often while it prepares or cuts, and so many lost answers in a row are the end */
+    askMs: 1200,
+    askTries: 5,
     toastMs: 2200,
     toastBottom: 20,
     toastPadY: 10,

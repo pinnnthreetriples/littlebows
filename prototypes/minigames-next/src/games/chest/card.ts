@@ -108,12 +108,12 @@ export class VideoCard extends Container {
     this.body.addChildAt(f, this.body.getChildIndex(this.face) + 1);
   }
 
-  /** the clapper turns over, its back plays the piece `show` s, then it turns back; null: no piece */
-  turnOver(show?: number, delay = 0): gsap.core.Timeline | null {
+  /** the clapper turns over, its back plays the whole piece, then it turns back; null: no piece */
+  turnOver(delay = 0): gsap.core.Timeline | null {
     const f = this.film;
     if (!f) return null;
     const P = peekLook.card, T = P.turn;
-    const dur = show ?? Math.min(P.showMax, Math.max(P.show, f.duration));
+    const dur = Math.max(P.show, f.duration);
     gsap.killTweensOf([this.face.scale, f.scale]);
     const tl = gsap.timeline({ delay });
     this.backOut(tl, 0);

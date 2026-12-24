@@ -16,20 +16,20 @@ def _img(color: tuple[int, int, int] = (80, 120, 200)) -> Image.Image:
     return Image.new("RGB", (peek_cut.CELL, peek_cut.CELL), color)
 
 
-def test_blurred_zero_returns_original_and_positive_blurs() -> None:
-    src = _img((10, 20, 30))
-    assert peek_cut.blurred(src, 0.0) is src
-    out = peek_cut.blurred(src, 4.0)
-    assert out is not src and out.size == src.size
+def test_a_frame_of_the_owners_piece_is_blurred_into_a_smaller_cell() -> None:
+    cell = peek_cut.CUSTOM_CELL
+    assert peek_cut.blurred(_img(), 4.0).size == (peek_cut.CELL, peek_cut.CELL)
+    assert peek_cut.blurred(_img(), 4.0, cell).size == (cell, cell)
 
 
-@pytest.mark.parametrize(("count", "max_side"), [(1, 160), (24, 960), (60, 1280), (120, 1760)])
-def test_custom_sheet_packs_within_2048_texture(count: int, max_side: int) -> None:
+@pytest.mark.parametrize(("count", "max_side"), [(1, 96), (24, 480), (60, 768), (120, 1056)])
+def test_custom_sheet_stays_small_in_the_phones_memory(count: int, max_side: int) -> None:
     data = peek_cut.custom_sheet([_img() for _ in range(count)], blur=2.0)
     im = Image.open(io.BytesIO(data))
     assert im.format == "WEBP"
-    assert max(im.size) <= max_side <= 2048
-    assert (im.width // peek_cut.CELL) * (im.height // peek_cut.CELL) >= count
+    assert max(im.size) == max_side
+    cell = peek_cut.CUSTOM_CELL
+    assert (im.width // cell) * (im.height // cell) >= count
 
 
 async def test_cut_clips_splices_segments_and_handles_empty(
@@ -88,7 +88,7 @@ def test_address_keeps_legacy_and_encodes_custom_frames_and_cuts() -> None:
 
 def test_check_clips_and_blur_validation() -> None:
     assert peek_studio.check_clips([{"start": 1, "end": 3.5}], 10.0) == [(1.0, 3.5)]
-    assert peek_studio.check_blur(0) == 0.0 and peek_studio.check_blur(3.26) == 3.3
+    assert peek_studio.check_blur(3) == 3.0 and peek_studio.check_blur(3.26) == 3.3
     for bad in (
         [],
         [{"start": 1, "end": 1.1}],
@@ -102,7 +102,8 @@ def test_check_clips_and_blur_validation() -> None:
     ):
         with pytest.raises(Notice):
             peek_studio.check_clips(bad, 10.0)
-    for bad_blur in (True, "3", -1, 9.0, float("nan"), float("inf")):
+    # weaker than the automatic blur: the piece would show the video
+    for bad_blur in (True, "3", 0, 2.9, 9.0, float("nan"), float("inf")):
         with pytest.raises(Notice):
             peek_studio.check_blur(bad_blur)
 

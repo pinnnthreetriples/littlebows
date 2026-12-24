@@ -3,10 +3,11 @@
 import { Color, Container, Rectangle } from "pixi.js";
 import { tex } from "../../core/assets";
 import { glow, ring, sheen } from "../../fx/textures";
-import { lerp, TAU } from "../../fx/curves";
+import { clamp01, D2R, grey, lerp, TAU } from "../../fx/curves";
 import { ease, palette } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
+import { sapperLife } from "../../design/parts/sapperLife";
 import { dust, stars, type Field } from "./field";
 import { Body, light, move, Part, play, Rig } from "./parts";
 import type { Opened } from "./opened";
@@ -55,9 +56,12 @@ export class Hat extends Container {
   /** squash and jumps, from the hat's foot; inside it the turn round the hat's middle */
   readonly body = new Body();
   readonly turn = new Body();
+  /** under all of that the field's own life (life.ts `carry`): the hat over its podium, its shadow on it */
+  readonly ride = new Container({ label: "ride" });
+  private floor = new Container({ label: "floor" });
   private up = new Rig(A.up.layers, A.k, A.up.mid[0] * A.up.size[0], A.up.mid[1] * A.up.size[1]);
-  private podium: Part;
-  private ringS = light(ring(), G.ring.w, G.ring.h);
+  readonly podium: Part;
+  readonly ringS = light(ring(), G.ring.w, G.ring.h);
   private shadow = new Part(glow(), 0, 0, G.shadow.w, G.shadow.h);
   private beam = new Part(sheen(), 0, G.beam.y - G.stand, G.beam.w, G.beam.h);
   private smear = light(sheen(), F.smear.w, F.smear.h, palette[F.smear.color]);
@@ -84,10 +88,26 @@ export class Hat extends Container {
     this.up.stand(UP.x, UP.y);
     this.turn.addChild(this.smear, this.up);
     this.body.addChild(this.turn);
-    this.addChild(this.beam, this.podium, this.ringS, this.shadow, this.body, this.front);
+    this.ride.addChild(this.body);
+    this.floor.addChild(this.shadow);
+    this.addChild(this.beam, this.podium, this.ringS, this.floor, this.ride, this.front);
     this.hitArea = new Rectangle(-G.w / 2, -G.stand, G.w, G.h);
     this.eventMode = "static";
     this.cursor = "pointer";
+  }
+  /** The life's motion of the hat: its height over the podium, its lean, how flat it is pressed, how lit. All of it at 0, lit 1: it stands as
+   *  the game has it. */
+  carry(up: number, deg: number, flat: number, lit: number): void {
+    const r = this.ride, S = sapperLife.shadow, h = clamp01(up / S.high), wide = 1 + flat * sapperLife.body.wide, tall = 1 - flat, near = 1 - S.k * h;
+    r.position.y = -up;
+    r.rotation = deg * D2R;
+    r.scale.set(wide, tall);
+    r.tint = this.podium.tint = grey(lit);
+    this.floor.scale.set(near);
+    this.floor.alpha = 1 - S.alpha * h;
+  }
+  get flags(): readonly Part[] {
+    return this.up.all("flag");
   }
   /** how lit the cell is: 1 as drawn, less: darker (a tint, so the layers of the hat do not show through each other) */
   private lit = 1;
@@ -230,15 +250,6 @@ export class Hat extends Container {
     this.up.visible = true;
     this.turn.rest();
     this.smear.alpha = 0;
-  }
-  /** One flag after another flutters (a closed hat at rest); `dir`: from which side. */
-  flutter(tl: gsap.core.Timeline, dir: 1 | -1): void {
-    const I = L.idle.flags, flags = [...this.up.all("flag")];
-    if (dir < 0) flags.reverse();
-    flags.forEach((f, i) => {
-      move(tl, f, i * I.step, I.out, { deg: (i % 2 ? 1 : -1) * (I.deg + Math.random() * I.more) }, ease.out);
-      move(tl, f, i * I.step + I.out, I.back, { deg: 0 }, I.ease);
-    });
   }
   /** its light from above: wider while the pair waits for its third */
   get lamp(): Part {

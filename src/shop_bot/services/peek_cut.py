@@ -3,8 +3,8 @@
 and the grain added over it make the piece hint at the video, never show it.
 
 Custom cuts from the Mini App preview editor (`cut_clips`) splice 1..6 owner-selected segments
-(up to 12 s total, 120 frames at 10 fps) into a dynamic grid fitting a single 2048 px WebGL texture,
-with an owner-selected blur radius. `filmstrip` builds a compact horizontal JPEG strip for the
+(up to 12 s total, 120 frames at 10 fps) into a dynamic grid of smaller cells (CUSTOM_CELL), with an
+owner-selected blur radius, never weaker than the automatic one. `filmstrip` builds a compact horizontal JPEG strip for the
 timeline scrubber.
 
 ffmpeg comes with the Python package imageio-ffmpeg (a static build in the wheel), so the server
@@ -24,14 +24,17 @@ from PIL import Image, ImageChops, ImageFilter
 
 CELL = 160
 COLS, ROWS = 6, 4
-MAX_COLS = 12  # 12 × 160 = 1920 <= 2048 px texture limit
+# The cells of the owner's own piece: up to 120 of them lie in a phone's graphics memory, 12 MB at
+# 160 px and 4.5 MB at 96. After a blur of BLUR or more the smaller cell looks the same (54 dB).
+CUSTOM_CELL = 96
+MAX_COLS = 12
 PER = 8  # frames of one moment
 FPS = 10
 AT = (0.25, 0.5, 0.75)  # where the three moments start, as parts of the video's length
 # The «medium» blur of the mockup of 17.12: the owner chose the strong one (6) then and asked for less
 # on 19.12. The pieces cut before were cut again (alembic z8peekrecut).
 BLUR = 3.0
-BLUR_MIN, BLUR_MAX = 0.0, 8.0
+BLUR_MIN, BLUR_MAX = BLUR, 8.0  # a piece hints at the video, never shows it
 GRAIN = 4.5
 QUALITY = 72
 SECONDS = 120  # one ffmpeg run may take this long
@@ -100,19 +103,20 @@ async def moment(src: Path, start: float) -> list[Image.Image]:
     return await segment(src, start, PER)
 
 
-def blurred(frame: Image.Image, blur: float = BLUR) -> Image.Image:
-    if blur <= 0:
-        return frame
+def blurred(frame: Image.Image, blur: float = BLUR, cell: int = CELL) -> Image.Image:
     soft = frame.filter(ImageFilter.GaussianBlur(blur))
-    grain_level = GRAIN * min(1.0, blur / BLUR)
-    grain = Image.effect_noise((CELL, CELL), grain_level).convert("RGB")
+    if cell != CELL:
+        soft = soft.resize((cell, cell), Image.Resampling.LANCZOS)
+    grain = Image.effect_noise((cell, cell), GRAIN).convert("RGB")
     return ImageChops.add(soft, grain, scale=1.0, offset=-128)
 
 
-def _pack(frames: Sequence[Image.Image], cols: int, rows: int, blur: float) -> bytes:
-    picture = Image.new("RGB", (CELL * cols, CELL * rows))
+def _pack(
+    frames: Sequence[Image.Image], cols: int, rows: int, blur: float, cell: int = CELL
+) -> bytes:
+    picture = Image.new("RGB", (cell * cols, cell * rows))
     for n, frame in enumerate(frames):
-        picture.paste(blurred(frame, blur), ((n % cols) * CELL, (n // cols) * CELL))
+        picture.paste(blurred(frame, blur, cell), ((n % cols) * cell, (n // cols) * cell))
     out = io.BytesIO()
     picture.save(out, "WEBP", quality=QUALITY)
     return out.getvalue()
@@ -125,11 +129,11 @@ def sheet(moments: list[list[Image.Image]], blur: float = BLUR) -> bytes:
 
 
 def custom_sheet(frames: Sequence[Image.Image], blur: float = BLUR) -> bytes:
-    """Packs 1..MAX_FRAMES frames into a compact square-ish WebP grid (<= 2048 px per side)."""
+    """Packs 1..MAX_FRAMES frames into a compact square-ish WebP grid of CUSTOM_CELL cells."""
     total = len(frames)
     cols = min(MAX_COLS, max(1, math.ceil(math.sqrt(total))))
     rows = max(1, math.ceil(total / cols))
-    return _pack(frames, cols, rows, blur)
+    return _pack(frames, cols, rows, blur, CUSTOM_CELL)
 
 
 async def cut(src: Path) -> bytes:
