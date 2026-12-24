@@ -136,24 +136,31 @@ export async function askNumber(o: { title: string; value: number; min: number; 
   return out;
 }
 
-/** The place of what is told while the value is typed: a line, and under it a word of up to a few lines, `keys.liveH` in all (`low`: in the
- *  smallest letters there are). */
+/** The place of what is told while the value is typed: a line, and under it a word of up to a few lines, `keys.liveH` in all. A word that
+ *  would run out of it, and every word of a `low` sheet, is in the smallest letters there are. */
 function liveLines(cx: number, w: number, top: number, low: boolean): { root: Container; say(line: string, word: string, warn: boolean): void } {
-  const P = E.keys, root = new Container({ label: "live" }), k = low ? legible.px / typeSet.hot.size : 1;
-  const word = (role: "text" | "hot"): Label => label("", role, { align: "center", wrap: w / k, shown: k });
-  const line = label("", "row", { align: "center" }), calm = word("text"), warned = word("hot");
-  calm.scale.set(k);
-  warned.scale.set(k);
+  const P = E.keys, root = new Container({ label: "live" }), small = legible.px / typeSet.hot.size;
+  const word = (role: "text" | "hot", k: number): Label => {
+    const l = label("", role, { align: "center", wrap: w / k, shown: k });
+    l.scale.set(k);
+    return l;
+  };
+  const sizes = (low ? [small] : [1, small]).map((k) => ({ calm: word("text", k), warned: word("hot", k) }));
+  const line = label("", "row", { align: "center" });
   line.position.set(cx, top + P.liveLineY);
-  root.addChild(line, calm, warned);
+  root.addChild(line, ...sizes.flatMap((s) => [s.calm, s.warned]));
   return {
     root,
     say(text, word, warn) {
       line.text = text;
-      const on = warn ? warned : calm;
-      (warn ? calm : warned).text = "";
-      on.text = word;
-      on.position.set(cx, top + P.liveWordY + on.height / 2);
+      for (const { calm, warned } of sizes) calm.text = warned.text = "";
+      for (const s of sizes) {
+        const on = warn ? s.warned : s.calm;
+        on.text = word;
+        on.position.set(cx, top + P.liveWordY + on.height / 2);
+        if (s === sizes[sizes.length - 1] || P.liveWordY + on.height <= P.liveH) return;
+        on.text = "";
+      }
     },
   };
 }

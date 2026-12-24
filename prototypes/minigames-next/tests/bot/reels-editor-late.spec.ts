@@ -3,8 +3,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { adminServer } from "./owner";
 import { sees, shows } from "./ownerList";
-import { bring, chance, openReels, sent, take } from "./reelsTabPage";
-import { GONE, MOVED } from "./reelsServer";
+import { bring, chance, limit, openReels, sent, take } from "./reelsTabPage";
+import { GONE, LIMITED, MOVED } from "./reelsServer";
 import { errors, json, settle, tapText, texts, toasts, watch } from "./tg";
 
 const PATH = "/api/admin/reels";
@@ -58,18 +58,56 @@ test("chances changed elsewhere while «было → станет» stands open 
   expect(errs.filter((e) => !e.includes("409"))).toEqual([]);
 });
 
-test("a prize removed in the bot under the open sheet: it closes and the page says what became of the changes", async ({ page }) => {
+const OTHER = /^Призы тем временем изменили в боте\. Твои изменения остались, кроме шансов у призов, которые изменили или убрали\.$/;
+test("a prize removed in the bot under the open sheet: the changes of the others stay", async ({ page }) => {
+  const { reels } = await adminServer(page);
+  await openReels(page);
+  await chance(page, /^100 звёзд$/, "bought", "6");
+  await take(page);
+  const { sheet, rows, yes } = await openSheet(page);
+  reels.prizes.splice(3, 1);
+  await yes.click();
+  await expect(sheet.getByText(GONE)).toBeVisible();
+  await expect(rows, "«Пусто» has what the removed one had").toHaveText(["100 звёзд5 → 6", "Пусто79 → 78"]);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await bring(page, OTHER);
+  expect(await words(page)).not.toContain("Купон 20 %");
+});
+
+test("the changed prize became another in the bot under the open sheet: the chance is not given to it, the sheet closes", async ({ page }) => {
   const { reels } = await adminServer(page);
   await openReels(page);
   await chance(page, /^100 звёзд$/, "bought", "6");
   await take(page);
   const { sheet, yes } = await openSheet(page);
-  reels.prizes.splice(3, 1);
+  Object.assign(reels.prizes[2], { kind: "videos", amount: 1 });
   await yes.click();
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => toasts(page)).toContain(GONE);
-  await sees(page, /^Призы тем временем изменили в боте\. Здесь уже новые, твои изменения сброшены\.$/);
-  expect(await words(page)).not.toContain("Купон 20 %");
+  await bring(page, OTHER);
+  await bring(page, /^1 видео$/);
+  expect(reels.prizes[2].bought).toBe(5_000);
+});
+
+test("a limit changed elsewhere while «было → станет» stands open is not written over without a word", async ({ page }) => {
+  const { reels } = await adminServer(page);
+  await openReels(page);
+  await tapText(page, /^ЛИМИТЫ$/);
+  const { y } = await bring(page, /^Барабаны для игроков$/);
+  await page.mouse.click(page.viewportSize()!.width - 90, y);
+  await limit(page, /^Звёзд игроку за 7 дней$/, "150");
+  await take(page);
+  const { sheet, rows, yes } = await openSheet(page);
+  await expect(rows).toHaveText(["Барабаны для игроковВЫКЛ → ВКЛ", "Звёзд игроку за 7 дней100 → 150"]);
+  reels.settings.reels_week_stars_cap = 50; // in the bot
+  await yes.click();
+  await expect(sheet.getByText(LIMITED)).toBeVisible();
+  await expect(rows, "from what is there now").toHaveText(["Барабаны для игроковВЫКЛ → ВКЛ", "Звёзд игроку за 7 дней50 → 150"]);
+  expect(reels.settings).toMatchObject({ reels_enabled: false, reels_week_stars_cap: 50 });
+  await yes.click();
+  await expect(sheet).toHaveCount(0);
+  expect(reels.settings).toMatchObject({ reels_enabled: true, reels_week_stars_cap: 150 });
 });
 
 test("a chance typed while a slow save runs is kept", async ({ page }) => {
@@ -103,7 +141,7 @@ test("the keys of a prize that was removed in the bot meanwhile change nothing",
   slow.go();
   await expect.poll(() => words(page)).not.toContain("5 видео");
   await page.keyboard.type(",5");
-  await sees(page, /^Этот приз тем временем убрали в боте\.$/);
+  await sees(page, /^Этот приз тем временем изменили или убрали в боте\.$/);
   const asked = w.of(`${PATH}/check`).length;
   await take(page);
   expect(await words(page)).not.toMatch(/не число|Некорректный/);
@@ -141,8 +179,9 @@ test("ПРОКРУТЫ is read again each time it is shown, the old figures stay
   const slow = await held(page, `${PATH}/spins`, "GET"), report = await held(page, `${PATH}/report?*`, "GET");
   await tapText(page, /^БАРАБАНЫ$/);
   await expect.poll(() => slow.came() && report.came(), { message: "both are asked for" }).toBe(true);
-  expect(await players(), "what was here is still here").toBe(23);
-  expect(await words(page)).toContain("Из них купленных");
+  // nothing is answered yet; on a slow machine the tab is drawn some frames after it has asked
+  await expect.poll(players, { message: "what was here is still here" }).toBe(23);
+  await expect.poll(() => words(page)).toContain("Из них купленных");
   slow.go();
   report.go();
   await expect.poll(players, { message: "the new ones over the old ones, none twice" }).toBe(25);
@@ -173,7 +212,7 @@ test("the two strips of ПРОКРУТЫ are high enough for a finger", async ({
 
 // the longest refusal of the server's rules (services/games/reels/rules.py)
 const LONG = "Нельзя: пока включены шестерёнки, нужен купон с шансом больше 0 для билетов даром. Его не закрывают лимиты, и «поймал все — приз точно» остаётся правдой.";
-for (const [width, height] of [[320, 568], [360, 640], [390, 844]] as const) {
+for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]] as const) {
   test(`the keys of a chance on ${width}×${height}: the title, the longest refusal and every key have their places`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await adminServer(page);

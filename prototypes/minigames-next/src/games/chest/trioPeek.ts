@@ -7,7 +7,7 @@ import { peekLook } from "../../design/parts/peek";
 import { trioLook } from "../../design/parts/trio";
 import { ease, palette, time } from "../../design/tokens";
 import { beam } from "../../fx/textures";
-import { PeekFilm, piecesOf, popIn, type Piece } from "./peek";
+import { brief, PeekFilm, piecesOf, popIn, type Piece } from "./peek";
 import type { Chest } from "./trioParts";
 import type { TrioLayout } from "./trioLayout";
 
@@ -67,9 +67,9 @@ export class TrioPeek {
   }
 
   /** the player's own piece over the open chest i (`k`: the window's share of the row): it pops in at `at`, plays
-   *  `show` s and sinks into the chest (the video goes to the chat). Returns when it is gone (or `at` without a piece). */
+   *  (`show`…`showMax` s) and sinks into the chest (the video goes to the chat). Returns when it is gone (or `at` without a piece). */
   ownShow(tl: gsap.core.Timeline, i: number, at: number, k: number = P.own): number {
-    const p = this.pieces[i];
+    const whole = this.pieces[i], p = whole && brief(whole, P.showMax);
     if (!p) return at;
     const c = this.row[i], f = new PeekFilm(Math.min(P.ownMax, this.lay.rowW * k), p);
     f.alpha = 0;
@@ -80,7 +80,7 @@ export class TrioPeek {
       f.start();
     }, at);
     popIn(tl, f, at);
-    const end = at + P.show;
+    const end = at + Math.max(P.show, p.duration);
     tl.to(f, { y: `+=${c.size * P.ownLift}`, alpha: 0, duration: time.long1, ease: ease.in }, end);
     tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: time.long1, ease: ease.in }, end);
     return end + time.long1;

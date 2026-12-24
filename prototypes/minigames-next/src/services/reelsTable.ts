@@ -62,25 +62,33 @@ export const draftOf = (s: ReelsState): ReelsDraft => ({
 /** What is left for «Пусто»; below 0: the wins together are over 100 %. */
 export const emptyOf = (d: ReelsDraft, side: Side, units: number): number => Object.values(d.chances).reduce((a, c) => a - c[side], units);
 
+/** the table has this very prize: the bot may have removed it, or turned it into another under the same id */
+export const stands = (s: ReelsState, p: ReelRow): boolean => s.prizes.some((x) => x.id === p.id && x.kind === p.kind && x.amount === p.amount);
+/** the same prizes in both, whatever their chances */
+export const samePrizes = (a: ReelsState, b: ReelsState): boolean => a.prizes.length === b.prizes.length && a.prizes.every((p) => stands(b, p));
+
 /** The owner's changes put on what the server has now: what they did not touch is as it is there (someone may have changed it in the
- *  bot meanwhile). null: the prizes themselves are others. */
-export function rebase(d: ReelsDraft, was: ReelsDraft, now: ReelsState): ReelsDraft | null {
-  const next = draftOf(now), ids = Object.keys(next.chances);
-  if (ids.length !== Object.keys(d.chances).length || !ids.every((id) => id in d.chances)) return null;
-  for (const id of ids) for (const side of SIDES) if (d.chances[+id][side] !== was.chances[+id][side]) next.chances[+id][side] = d.chances[+id][side];
+ *  bot meanwhile). `old`: the table they were made in; a chance of a prize that is gone or is another by now is dropped. */
+export function rebase(d: ReelsDraft, was: ReelsDraft, old: ReelsState, now: ReelsState): ReelsDraft {
+  const next = draftOf(now);
+  for (const { id } of wins(old).filter((p) => stands(now, p)))
+    for (const side of SIDES) if (d.chances[id][side] !== was.chances[id][side]) next.chances[id][side] = d.chances[id][side];
   for (const key of [...NUMBERS, ...SWITCHES]) if (d.settings[key] !== was.settings[key]) Object.assign(next.settings, { [key]: d.settings[key] });
   return next;
 }
 const rowsOf = (d: ReelsDraft): object[] => Object.entries(d.chances).map(([id, c]) => ({ id: +id, ...c }));
 /** What is sent: every chance, and the settings that become others. */
-export const bodyOf = (d: ReelsDraft, now: ReelsState): object => ({
+export const bodyOf = (d: ReelsDraft, now: ReelsState): { prizes: object[]; settings: object } => ({
   prizes: rowsOf(d),
   settings: Object.fromEntries(Object.entries(d.settings).filter(([key, v]) => v !== now.settings[key as ReelNumber])),
 });
 
-/** What a save sends: the chances «было → станет» was drawn from too. The server refuses when the table has others by now: every chance is
- *  written, so the older ones would come back without a word. */
-export const saveOf = (d: ReelsDraft, now: ReelsState): object => ({ ...bodyOf(d, now), was: rowsOf(draftOf(now)) });
+/** What a save sends: what «было → станет» was drawn from too, the prizes with their chances and the old values of the settings it changes.
+ *  The server refuses when it has others by now: the older ones would come back without a word. */
+export function saveOf(d: ReelsDraft, now: ReelsState): object {
+  const body = bodyOf(d, now), old = Object.keys(body.settings).map((key) => [key, now.settings[key as ReelNumber]]);
+  return { ...body, was: { prizes: wins(now).map(({ id, kind, amount, free, bought }) => ({ id, kind, amount, free, bought })), settings: Object.fromEntries(old) } };
+}
 
 /** The newest spins put over those that are here (`had`: with the address of the page after them). When more than a page of them came
  *  meanwhile there is a gap between the two: the older ones go. */

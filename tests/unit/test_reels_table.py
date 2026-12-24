@@ -27,9 +27,16 @@ async def _wins(uow: Uow) -> Wins:
     return table.wins_of(await uow.reels.prizes.all())
 
 
+async def _seen(uow: Uow, settings: Mapping[str, int]) -> table.Seen:
+    """What a page is drawn from now, for a save that changes these settings."""
+    prizes, there = await uow.reels.prizes.all(), await uow.settings.many(table.KEYS)
+    old = {key: int(there.get(key, 0)) for key in settings}
+    return table.Seen(table.gifts_of(prizes), table.wins_of(prizes), old)
+
+
 async def _save(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> None:
     """The save of a page drawn a moment ago."""
-    await table.save_table(uow, wins, settings, await _wins(uow))
+    await table.save_table(uow, wins, settings, await _seen(uow, settings))
 
 
 async def _weights(uow: Uow) -> dict[int, tuple[int, int]]:
@@ -248,11 +255,11 @@ async def _page(maker: async_sessionmaker, kind: str, amount: int, free: int) ->
     """One owner's page: it read the table, then saves its change of it."""
     async with maker() as session:
         uow = Uow(session)
-        wins = await _wins(uow)
+        wins, seen = await _wins(uow), await _seen(uow, {})
         key = await _id(uow, kind, amount)
         await asyncio.sleep(0)
         try:
-            await table.save_table(uow, wins | {key: (free, wins[key][1])}, {}, wins)
+            await table.save_table(uow, wins | {key: (free, wins[key][1])}, {}, seen)
         except Notice as refused:
             return str(refused)
         await uow.commit()

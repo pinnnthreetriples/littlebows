@@ -20,14 +20,19 @@ const back = (p: ReelRow[]): number => 0.4 + p.find((x) => x.id === 3)!.bought /
 
 export const MOVED = "Шансы тем временем изменили в другом месте, ничего не записано. Проверьте, что получится, и сохраните ещё раз.";
 export const GONE = "Призы тем временем изменили в боте, ничего не записано.";
+export const LIMITED = "Лимиты тем временем изменили в другом месте, ничего не записано. Проверьте, что получится, и сохраните ещё раз.";
 interface Chance { id: number; free: number; bought: number }
-interface Body { prizes: Chance[]; settings: Partial<ReelsState["settings"]>; was?: Chance[] }
+type Settings = Partial<ReelsState["settings"]>;
+interface Body { prizes: Chance[]; settings: Settings; was?: { prizes: (Chance & Pick<ReelRow, "kind" | "amount">)[]; settings: Settings } }
 /** `spins`: how many were made so far */
 export interface ReelsMock { state: typeof REELS; spins: { made: number }; answer(r: Route, path: string, main: boolean): Promise<void> }
 export function reelsServer(): ReelsMock {
   const state = structuredClone(REELS), log = { made: 23 };
-  const there = (): Chance[] => state.prizes.filter((p) => p.kind !== "empty").map(({ id, free, bought }) => ({ id, free, bought }));
-  const same = (a: Chance[] | undefined, b: Chance[]): boolean => JSON.stringify(a) === JSON.stringify(b);
+  /** what of the prizes is others than it is here */
+  const others = (given: object[] | undefined, ...keys: (keyof ReelRow)[]): boolean => {
+    const of = (rows: object[]): string => JSON.stringify(rows.map((r) => keys.map((key) => (r as ReelRow)[key])));
+    return !given || of(given) !== of(state.prizes.filter((p) => p.kind !== "empty"));
+  };
   const apply = (b: Body): ReelRow[] => state.prizes.map((p) => {
     const rest = (side: Side): number => state.units - b.prizes.reduce((a, x) => a + x[side], 0);
     return p.kind === "empty" ? { ...p, free: rest("free"), bought: rest("bought") } : { ...p, ...b.prizes.find((x) => x.id === p.id) };
@@ -57,8 +62,13 @@ export function reelsServer(): ReelsMock {
       if (path === "reels/report") return json(r, report(Number(url.searchParams.get("days"))));
       if (!body) return json(r, now(main));
       const other = (message: string) => json(r, { error: "reels_changed", message }, 409);
-      if (!same(body.prizes.map((p) => ({ ...p, free: 0, bought: 0 })), there().map((p) => ({ ...p, free: 0, bought: 0 })))) return other(GONE);
-      if (path === "reels" && !same(body.was, there())) return other(MOVED);
+      if (others(body.prizes, "id")) return other(GONE);
+      if (path === "reels") {
+        const old = body.was?.settings, limits = Object.keys(body.settings) as (keyof Settings)[];
+        if (others(body.was?.prizes, "id", "kind", "amount")) return other(GONE);
+        if (others(body.was?.prizes, "id", "free", "bought")) return other(MOVED);
+        if (limits.some((key) => ![old?.[key], body.settings[key]].includes(state.settings[key]))) return other(LIMITED);
+      }
       const prizes = apply(body), settings = { ...state.settings, ...body.settings }, said = verdict(prizes, settings);
       if (path === "reels/check") return json(r, said);
       if (said.refusal) return json(r, { error: "notice", message: said.refusal }, 400);

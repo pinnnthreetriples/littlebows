@@ -136,6 +136,20 @@ function countFrames(): void {
 /** Frames drawn between two looks for them to count as «still» (one may be the frame already under way). */
 const FRAMES_APART = 2;
 
+/** The returned call stops the game's own frames for `ms`, as a slow machine does; its timers, the server's answers and `countFrames`
+ *  go on. Asked for before the page opens. A race that only a slow CI machine showed is caught by it at a chosen moment. */
+export async function holdable(page: Page): Promise<(ms: number) => Promise<void>> {
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window), w = window as unknown as { __until: number };
+    w.__until = 0;
+    window.requestAnimationFrame = (cb) => raf(function wait(t) {
+      if (cb.name !== "tick" && performance.now() < w.__until) raf(wait);
+      else cb(t);
+    });
+  });
+  return (ms) => page.evaluate((d) => void ((window as unknown as { __until: number }).__until = performance.now() + d), ms);
+}
+
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   await page.addInitScript(countFrames);

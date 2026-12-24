@@ -57,7 +57,9 @@ test("a chance is typed in percents: «Пусто» is what is left, the server 
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => toasts(page)).toContain("Сохранено");
   expect(puts()).toEqual([{ prizes: [{ id: 2, free: 20_000, bought: 15_000 }, { id: 3, free: 0, bought: 5_125 }, { id: 4, free: 19_000, bought: 29_000 }, { id: 5, free: 500, bought: 1_000 }], settings: { reels_enabled: true },
-    was: [{ id: 2, free: 20_000, bought: 15_000 }, { id: 3, free: 0, bought: 5_000 }, { id: 4, free: 19_000, bought: 29_000 }, { id: 5, free: 500, bought: 1_000 }] }]);
+    was: { settings: { reels_enabled: false }, prizes: [
+      { id: 2, kind: "stars", amount: 5, free: 20_000, bought: 15_000 }, { id: 3, kind: "stars", amount: 100, free: 0, bought: 5_000 },
+      { id: 4, kind: "coupon", amount: 20, free: 19_000, bought: 29_000 }, { id: 5, kind: "videos", amount: 5, free: 500, bought: 1_000 }] } }]);
   await settle(page);
   await tapText(page, /^СОХРАНИТЬ$/);
   await page.waitForTimeout(700);

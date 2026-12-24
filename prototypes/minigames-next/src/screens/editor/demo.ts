@@ -2,7 +2,8 @@
 // ?lock in the address makes it answer 403 (the «Только для владельца» plate); ?down makes the first answers fail (the retry screen).
 import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
-import type { EconomyReport, EditorState, Limit, Method, Pool, Prize, RoomState } from "../../services/admin";
+import type { EconomyReport, EditorState, Limit, Method, PeekItem, Pool, Prize, RoomState } from "../../services/admin";
+import { DEFAULT_LIMITS } from "../../services/peekClips";
 import type { EconomySet, SetAnswer } from "../../services/economySet";
 import { demoReels } from "./demoReels";
 import { REELS_PATH } from "../../services/reelsTable";
@@ -90,6 +91,34 @@ function wholeSet(method: Method, next: EconomySet): SetAnswer {
   return copy({ set: economySet(), before });
 }
 
+const DEMO_PEEKS: PeekItem[] = JSON.parse(
+  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":4,"frames":30,"error":"В демо-режиме видео с сервера недоступно."}]',
+) as PeekItem[];
+
+function demoPeeks(method: Method, path: string, b: Record<string, unknown>): unknown {
+  const counts = {
+    total: DEMO_PEEKS.length,
+    manual: DEMO_PEEKS.filter((x) => x.state === "ready" && x.manual).length,
+    auto: DEMO_PEEKS.filter((x) => x.state === "ready" && !x.manual).length,
+    missing: DEMO_PEEKS.filter((x) => x.state !== "ready" && x.state !== "off").length,
+    off: DEMO_PEEKS.filter((x) => x.state === "off").length,
+  };
+  if (method === "GET" && (path.endsWith("/peeks") || path.includes("/peeks?"))) {
+    return { filter: "all", ids: DEMO_PEEKS.map((x) => x.id), counts, limits: DEFAULT_LIMITS };
+  }
+  const id = Number(path.split("/")[4]);
+  const found = DEMO_PEEKS.find((x) => x.id === id) ?? DEMO_PEEKS[0];
+  if (method === "POST") {
+    const cut = path.endsWith("/cut");
+    found.manual = cut;
+    found.state = b.action === "off" ? "off" : "ready";
+    found.blur = Number(b.blur ?? DEFAULT_LIMITS.blur_default);
+    found.clips = (b.clips as PeekItem["clips"]) ?? [];
+    return { cutting: false };
+  }
+  return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts };
+}
+
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {
   await new Promise((go) => setTimeout(go, editorLook.demoMs));
   if (failures > 0 && method === "GET") {
@@ -105,6 +134,7 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (path.endsWith("/set")) return wholeSet(method, body as EconomySet) as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
   if (path.includes("/samples")) return samples(method, path, (body ?? {}) as Record<string, unknown>) as T;
+  if (path.includes("/peeks")) return demoPeeks(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.endsWith("/settings")) return settings(b) as T;
   if (path.includes("/games/")) return { game: copy(Object.assign(REST.games[0], b)) } as T;
   if (method === "PUT" && path.endsWith("/room")) {

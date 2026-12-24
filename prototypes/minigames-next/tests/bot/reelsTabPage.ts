@@ -29,13 +29,17 @@ export async function bring(page: Page, re: RegExp): Promise<{ x: number; y: num
   }, { timeout: 30_000, message: `the line ${re}` }).toBe(true);
   return at;
 }
-/** taps the chance of the prize whose first line is `prize` and types: the boxes stand at the end of its line, 80 px apart */
-export async function chance(page: Page, prize: RegExp, side: "free" | "bought", n: string): Promise<void> {
-  const { y } = await bring(page, prize);
-  await page.mouse.click(page.viewportSize()!.width - 64 - (side === "free" ? 80 : 0), y);
+/** taps the box at the end of the line, `left` px from the last one's middle, and types */
+async function type(page: Page, line: RegExp, left: number, n: string): Promise<void> {
+  const { y } = await bring(page, line);
+  await page.mouse.click(page.viewportSize()!.width - 64 - left, y);
   await sees(page, /^ГОТОВО$/, "the keys");
   await page.keyboard.type(n);
 }
+/** types the chance of the prize whose first line is `prize`: its two boxes stand 80 px apart */
+export const chance = (page: Page, prize: RegExp, side: "free" | "bought", n: string): Promise<void> => type(page, prize, side === "free" ? 80 : 0, n);
+/** types a number of «ЛИМИТЫ» */
+export const limit = (page: Page, name: RegExp, n: string): Promise<void> => type(page, name, 0, n);
 export const take = async (page: Page): Promise<void> => {
   await page.keyboard.press("Enter");
   await expect.poll(() => shows(page, /^ГОТОВО$/), { timeout: 15_000, message: "the keys are gone" }).toBe(false);

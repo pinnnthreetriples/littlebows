@@ -7,7 +7,8 @@ services/games/reels/table.py, the bodies page.py beside it.
     GET  /api/admin/reels         -> page.table_json and main_admin (this admin may change it)
     PUT  /api/admin/reels         {prizes: [{id, free, bought}] — every prize but «Пусто», its
                                   chances in units; settings: {key: value} — only the changed ones;
-                                  was: [{id, free, bought}] — the chances the page was drawn from}
+                                  was: {prizes: [{id, kind, amount, free, bought}], settings: the
+                                  old values of the same ones} — what the page was drawn from}
                                   -> the same as GET, as saved; a refusal is {"message"} with 400
                                      and writes nothing
     POST /api/admin/reels/check   {prizes, settings} -> page.verdict_json: what a save would give or
@@ -41,12 +42,13 @@ def _whole(value: object) -> int:
     return value
 
 
-def _wins(given: Any) -> dict[int, tuple[int, int]]:
+def _wins(given: Any, *more: str) -> dict[int, tuple[int, int]]:
+    """The chances of the prizes; `more`: what else each of them must have."""
     if not isinstance(given, list):
         raise Notice(t(BAD_REQUEST))
     wins: dict[int, tuple[int, int]] = {}
     for row in given:
-        if not isinstance(row, dict) or set(row) != {"id", "free", "bought"}:
+        if not isinstance(row, dict) or set(row) != {"id", "free", "bought", *more}:
             raise Notice(t(BAD_REQUEST))
         key, free, bought = (_whole(row[name]) for name in ("id", "free", "bought"))
         if key in wins:
@@ -61,6 +63,19 @@ def _settings(given: Any) -> dict[str, int]:
     if any(type(value) is not (bool if k in table.SWITCHES else int) for k, value in given.items()):
         raise Notice(t(BAD_REQUEST))
     return {key: int(value) for key, value in given.items()}
+
+
+def _seen(given: Any, changed: dict[str, int]) -> table.Seen:
+    """What the page was drawn from, with the old value of every setting it changes."""
+    if not isinstance(given, dict) or set(given) != {"prizes", "settings"}:
+        raise Notice(t(BAD_REQUEST))
+    wins, settings = _wins(given["prizes"], "kind", "amount"), _settings(given["settings"])
+    if set(settings) != set(changed):
+        raise Notice(t(BAD_REQUEST))
+    if any(type(row["kind"]) is not str for row in given["prizes"]):
+        raise Notice(t(BAD_REQUEST))
+    gifts = {row["id"]: (row["kind"], _whole(row["amount"])) for row in given["prizes"]}
+    return table.Seen(gifts, wins, settings)
 
 
 async def _body(request: web.Request, *keys: str) -> dict[str, Any]:
@@ -80,9 +95,10 @@ async def get_reels(request: web.Request) -> web.Response:
 
 async def put_reels(request: web.Request) -> web.Response:
     uow, body = request[UOW], await _body(request, "prizes", "settings", "was")
-    wins, seen = _wins(body["prizes"]), _wins(body["was"])
+    wins, settings = _wins(body["prizes"]), _settings(body["settings"])
+    seen = _seen(body["was"], settings)
     try:
-        await table.save_table(uow, wins, _settings(body["settings"]), seen)
+        await table.save_table(uow, wins, settings, seen)
     except table.TableChanged as changed:
         return refusal(changed, CHANGED)
     except Notice as refused:

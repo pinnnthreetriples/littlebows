@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ru as owner } from "../../src/i18n/owner/ru";
 import { addTexts, t, type Key } from "../../src/services/i18n";
-import { bodyOf, draftOf, emptyOf, givesOf, lineOf, newestOver, NUMBERS, oneIn, percentOf, rebase, reelChanges, saveOf, SETTING_NAMES, settingText, SWITCHES, type ReelRow, type ReelSpins, type ReelsState } from "../../src/services/reelsTable";
+import { bodyOf, draftOf, emptyOf, givesOf, lineOf, newestOver, NUMBERS, oneIn, percentOf, rebase, reelChanges, samePrizes, saveOf, SETTING_NAMES, settingText, SWITCHES, type ReelRow, type ReelSpins, type ReelsState } from "../../src/services/reelsTable";
 
 vi.hoisted(() => {
   const none = { getItem: () => null };
@@ -48,21 +48,32 @@ describe("the draft", () => {
     expect(bodyOf(d, NOW)).toEqual({ prizes: [{ id: 2, free: 20_000, bought: 25_000 }, { id: 3, free: 10, bought: 5_000 }, { id: 4, free: 1, bought: 10_000 }], settings: { reels_enabled: true, reels_fund_pct: 0 } });
     expect(bodyOf(draftOf(NOW), NOW)).toMatchObject({ settings: {} });
   });
-  it("is saved with the chances the list was made from, not with its own", () => {
-    const d = draft((x) => (x.chances[2].free = 1));
-    expect(saveOf(d, NOW)).toEqual({ ...bodyOf(d, NOW), was: [{ id: 2, free: 20_000, bought: 25_000 }, { id: 3, free: 10, bought: 5_000 }, { id: 4, free: 9_990, bought: 10_000 }] });
+  it("is saved with what the list was made from: the prizes, their chances and the old values of the settings it changes", () => {
+    const d = draft((x) => ((x.chances[2].free = 1), (x.settings.reels_fund_pct = 40), (x.settings.reels_enabled = true)));
+    expect(saveOf(d, NOW)).toEqual({ ...bodyOf(d, NOW), was: {
+      prizes: [{ id: 2, kind: "stars", amount: 5, free: 20_000, bought: 25_000 }, { id: 3, kind: "videos", amount: 2, free: 10, bought: 5_000 }, { id: 4, kind: "coupon", amount: 20, free: 9_990, bought: 10_000 }],
+      settings: { reels_fund_pct: 50, reels_enabled: false },
+    } });
   });
   it("is put on what is there now: what the owner did not touch stays as it was changed meanwhile", () => {
     const mine = draft((d) => ((d.chances[2].free = 21_000), (d.settings.reels_big_stars = 0)));
     const now = changed((s) => ((s.prizes[1].bought = 24_000), (s.prizes[2].free = 20), (s.settings.reels_week_stars_cap = 70), (s.settings.reels_big_stars = 900)));
-    const next = rebase(mine, draftOf(NOW), now)!;
+    const next = rebase(mine, draftOf(NOW), NOW, now);
     expect(next.chances).toEqual({ 2: { free: 21_000, bought: 24_000 }, 3: { free: 20, bought: 5_000 }, 4: { free: 9_990, bought: 10_000 } });
     expect([next.settings.reels_week_stars_cap, next.settings.reels_big_stars]).toEqual([70, 0]);
   });
-  it("is dropped when the prizes are others", () => {
-    expect(rebase(draftOf(NOW), draftOf(NOW), changed((s) => s.prizes.pop()))).toBeNull();
-    expect(rebase(draftOf(NOW), draftOf(NOW), changed((s) => (s.prizes[1].id = 9)))).toBeNull();
-    expect(rebase(draftOf(NOW), draftOf(NOW), NOW)).toEqual(draftOf(NOW));
+  it("loses only the chances of the prizes that are gone or are others by now", () => {
+    const mine = draft((d) => ((d.chances[2].free = 21_000), (d.chances[3].free = 30), (d.chances[4].bought = 9_000), (d.settings.reels_big_stars = 0)));
+    const now = changed((s) => ((s.prizes[2].kind = "stars"), s.prizes.splice(3, 1, row(5, "tries", 1, 7, 8))));
+    const next = rebase(mine, draftOf(NOW), NOW, now);
+    expect(next.chances).toEqual({ 2: { free: 21_000, bought: 25_000 }, 3: { free: 10, bought: 5_000 }, 5: { free: 7, bought: 8 } });
+    expect(next.settings.reels_big_stars).toBe(0);
+    expect(rebase(draftOf(NOW), draftOf(NOW), NOW, NOW)).toEqual(draftOf(NOW));
+  });
+  it("knows when the prizes are others: one more, one less, another under the same id; the chances do not matter", () => {
+    const others = [(s: ReelsState) => void s.prizes.pop(), (s: ReelsState) => void s.prizes.push(row(5, "tries", 1, 0, 0)), (s: ReelsState) => void (s.prizes[1].amount = 6), (s: ReelsState) => void (s.prizes[1].kind = "tries"), (s: ReelsState) => void (s.prizes[1].id = 9)];
+    expect(others.map((change) => samePrizes(NOW, changed(change)))).toEqual(others.map(() => false));
+    expect(samePrizes(NOW, changed((s) => (s.prizes[1].free = 1)))).toBe(true);
   });
 });
 

@@ -45,6 +45,8 @@ FOR_ALL = {
     ("PATCH", "/api/admin/samples/{sample_id}"),
     ("POST", "/api/admin/samples/{sample_id}/move"),
     ("DELETE", "/api/admin/samples/{sample_id}"),
+    ("POST", "/api/admin/peeks/{link_id}/cut"),
+    ("POST", "/api/admin/peeks/{link_id}/action"),
     ("POST", "/api/admin/scenarios"),
     ("PATCH", "/api/admin/scenarios/{scenario_id}"),
     ("POST", "/api/admin/scenarios/{scenario_id}/copy"),

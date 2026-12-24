@@ -10,8 +10,8 @@ those that do not add up to UNITS; a changed one is written whole, as units.
 is worked out by the very code that saves.
 
 A page sends every chance, so one drawn from an older table would put the older chances back without
-a word. It therefore sends those it was drawn from too: `save_table` refuses (TableChanged) when the
-table has others by now."""
+a word. It therefore sends what it was drawn from too (Seen): `save_table` refuses (TableChanged)
+when the prizes, their chances or the settings it changes are others by now."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -52,15 +52,30 @@ OTHER_CHANCES = (
     "Шансы тем временем изменили в другом месте, ничего не записано. Проверьте, что получится, и "
     "сохраните ещё раз."
 )
+OTHER_SETTINGS = (
+    "Лимиты тем временем изменили в другом месте, ничего не записано. Проверьте, что получится, и "
+    "сохраните ещё раз."
+)
 BAD_CHANCE = "Нельзя: шанс — от 0 до 100%."
 TOO_MUCH = "Нельзя: шансы призов вместе — {sum}%, а можно не больше 100% ({whose})."
 
 type Wins = Mapping[int, tuple[int, int]]  # a prize's id -> its chances (free, bought), in units
+type Gifts = Mapping[int, tuple[str, int]]  # a prize's id -> what it gives (kind, amount)
 
 
 class TableChanged(Notice):
     """The page was drawn from another table: it reads GET /api/admin/reels again (it gets error
     "reels_changed")."""
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What the page was drawn from: every prize but «Пусто» and the old values of the settings the
+    save changes, a switch as 0 or 1."""
+
+    gifts: Gifts
+    wins: Wins
+    settings: Mapping[str, int]
 
 
 @dataclass(frozen=True)
@@ -88,6 +103,11 @@ def wins_of(prizes: Sequence[ReelPrize]) -> dict[int, tuple[int, int]]:
     """The chances of every prize but «Пусто», as the page sends them."""
     free, bought = (chances(prizes, source) for source in SIDES)
     return {p.id: (free[p.id], bought[p.id]) for p in prizes if p.kind != EMPTY}
+
+
+def gifts_of(prizes: Sequence[ReelPrize]) -> dict[int, tuple[str, int]]:
+    """What every prize but «Пусто» gives: the bot may turn one into another under the same id."""
+    return {prize.id: (prize.kind, prize.amount) for prize in prizes if prize.kind != EMPTY}
 
 
 def _side(prizes: Sequence[ReelPrize], source: str, wins: Mapping[int, int]) -> dict[int, int]:
@@ -145,21 +165,38 @@ async def _plan(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> tuple[Setu
     return was, now
 
 
-async def save_table(uow: Uow, wins: Wins, settings: Mapping[str, int], seen: Wins) -> None:
+async def _setting(uow: Uow, key: str) -> int:
+    if key in SWITCHES:
+        return int(await uow.settings.get_bool(key, fresh=True))
+    return await uow.settings.get_int(key, fresh=True)
+
+
+async def _check_seen(
+    uow: Uow, prizes: Sequence[ReelPrize], wins: Wins, settings: Mapping[str, int], seen: Seen
+) -> None:
+    """Refuses a save of a page that was drawn from something else than what is there now. What has
+    the new value already is no refusal: the same save comes again when its answer was lost."""
+    if gifts_of(prizes) != seen.gifts:
+        raise TableChanged(OTHER_PRIZES)
+    if wins_of(prizes) not in (seen.wins, wins):
+        raise TableChanged(OTHER_CHANCES)
+    for key, value in settings.items():
+        if await _setting(uow, key) not in (seen.settings[key], value):
+            raise TableChanged(OTHER_SETTINGS)
+
+
+async def save_table(uow: Uow, wins: Wins, settings: Mapping[str, int], seen: Seen) -> None:
     """Writes the chances of every win and those of the settings (KEYS) that are given, a switch as
-    0 or 1: all of it or, refused, nothing. `seen`: the chances the page was drawn from. A table that
-    has the new ones already is no refusal: the same save comes again when its answer was lost."""
+    0 or 1: all of it or, refused, nothing. `seen` has the old value of each of these settings."""
     await hold(uow)
     was, now = await _plan(uow, wins, settings)
-    if wins_of(was.prizes) not in (seen, wins):
-        raise TableChanged(OTHER_CHANCES)
+    await _check_seen(uow, was.prizes, wins, settings, seen)
     check_change(was, now)
     for before, after in zip(was.prizes, now.prizes, strict=True):
         new = {"weight": after.weight, "paid_weight": after.paid_weight}
         if any(getattr(before, field) != value for field, value in new.items()):
             await write_prize(uow, before, **new)
-    for key, value in settings.items():
-        await uow.settings.get(key, fresh=True)  # the journal tells the change from what is there
+    for key, value in settings.items():  # read afresh above: the journal tells the change from that
         await uow.settings.set(key, str(int(value)))
 
 

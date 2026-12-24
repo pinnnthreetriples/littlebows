@@ -2,11 +2,12 @@
 // strip; the first two share one draft and one «СОХРАНИТЬ», which writes everything at once (PUT /api/admin/reels) after the sheet
 // «было → станет». The numbers of the first part come from the server for every draft, before a save (POST …/check: the same code
 // that saves). Only the main admin changes anything here: the others read. Prizes and pictures are added in the bot.
+import { nextFrame } from "../../core/loop";
 import { editorLook } from "../../design/parts/editor";
 import { admin, setsPrices, wording } from "../../services/admin";
 import { ApiError } from "../../services/api";
 import {
-  bodyOf, draftOf, rebase, reelChanges, REELS_CHECK, REELS_PATH, saveOf, SETTING_NAMES, settingText, SWITCHES,
+  bodyOf, draftOf, rebase, reelChanges, REELS_CHECK, REELS_PATH, samePrizes, saveOf, SETTING_NAMES, settingText, SWITCHES,
   type ReelNumber, type ReelsDraft, type ReelsState, type ReelSwitch, type Verdict,
 } from "../../services/reelsTable";
 import { num } from "../../services/i18n";
@@ -49,11 +50,11 @@ export function buildReels(width: number, host: Host): Tab {
 
   /** The server's answer is what is there now; what the owner has changed since `base` is put on top of it and judged anew. */
   async function take(answer: ReelsState, base: ReelsDraft): Promise<void> {
-    const next = d && !same(d, base) ? rebase(d, base, answer) : draftOf(answer);
-    if (!next) told = tk("editor.reelsOther");
+    const mine = now && d && !same(d, base) ? rebase(d, base, now, answer) : null;
+    if (mine && !samePrizes(now!, answer)) told = tk("editor.reelsOther");
     now = answer;
     saved = draftOf(answer);
-    d = next ?? draftOf(answer);
+    d = mine ?? draftOf(answer);
     asked++;
     reading++;
     verdict = answer.verdict;
@@ -102,6 +103,7 @@ export function buildReels(width: number, host: Host): Tab {
   async function save(): Promise<void> {
     page.busy(true);
     await load();
+    await nextFrame(); // the page has just been drawn anew: the sheet does not open in the same frame
     page.busy(false);
     if (dirty() && verdict && !verdict.refusal && !err) confirm();
   }

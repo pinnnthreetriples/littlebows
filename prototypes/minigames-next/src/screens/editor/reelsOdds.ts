@@ -5,7 +5,7 @@ import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { sheetsLook } from "../../design/parts/sheets";
 import { wording } from "../../services/admin";
-import { emptyOf, givesOf, lineOf, oneIn, percentOf, SIDES, type ReelRow, type ReelsDraft, type ReelsState, type Side, type SideFigures, type Verdict } from "../../services/reelsTable";
+import { emptyOf, givesOf, lineOf, oneIn, percentOf, SIDES, stands, type ReelRow, type ReelsDraft, type ReelsState, type Side, type SideFigures, type Verdict } from "../../services/reelsTable";
 import { plate } from "../../ui/pixi/frames";
 import { label } from "../../ui/pixi/kit";
 import { askNumber, type Live } from "./ask";
@@ -85,16 +85,15 @@ export function oddsPart(page: Page, o: OddsHost): (col: Column) => void {
     if (v?.dollars && !over("bought")) c.put(noteBlock(rw, tk("editor.reelsDollars", { usd: dollars(s.terms.cents), p: pct(v.dollars) }), true));
   }
 
-  /** the table still has the prize: it is read again under the open keys, and the prize may have been removed in the bot */
-  const has = (id: number): boolean => id in o.draft().chances;
   /** what the keys' sheet tells while a chance is typed: the answer about an earlier value is dropped */
-  function live(id: number, side: Side): Live {
+  function live(p: ReelRow, side: Side): Live {
     let n = 0;
     return {
       ask(value, say) {
-        const mine = ++n, s = o.state();
+        const mine = ++n, s = o.state(), id = p.id;
         if (value === null) return say("", "");
-        if (!has(id)) return say("", tk("editor.reelsGone"), true);
+        // the table is read again under the open keys, and the bot may have changed the prize
+        if (!stands(s, p)) return say("", tk("editor.reelsGone"), true);
         const d = withChance(o.draft(), id, side, Math.round((value * s.units) / 100)), left = emptyOf(d, side, s.units);
         const line = tk(left < 0 ? "editor.reelsLiveOver" : "editor.reelsLive", { odds: oneIn(d.chances[id][side], s.units), left: percentOf(Math.abs(left), s.units) });
         say(line, tk("editor.reelsCounting"));
@@ -110,9 +109,9 @@ export function oddsPart(page: Page, o: OddsHost): (col: Column) => void {
   }
   async function ask(p: ReelRow, side: Side): Promise<void> {
     const s = o.state(), was = o.draft().chances[p.id][side];
-    const n = await askNumber({ title: tk(SHEETS[side]), value: (was * 100) / s.units, min: 0, max: 100, digits: DIGITS, live: live(p.id, side) });
+    const n = await askNumber({ title: tk(SHEETS[side]), value: (was * 100) / s.units, min: 0, max: 100, digits: DIGITS, live: live(p, side) });
     const units = n === null ? was : Math.round((n * s.units) / 100);
-    if (units !== was && has(p.id)) o.change(withChance(o.draft(), p.id, side, units));
+    if (units !== was && stands(o.state(), p)) o.change(withChance(o.draft(), p.id, side, units));
   }
 
   /** a prize: what it gives over its row of pictures, then its two chances */
