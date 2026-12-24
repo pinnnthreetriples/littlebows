@@ -8,7 +8,10 @@ import sys
 import numpy as np
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
+from scipy.ndimage import distance_transform_edt as edt
 from scipy.ndimage import gaussian_filter as blur
+
+import lettering as L
 
 ART = pathlib.Path(__file__).resolve().parent.parent / "art"
 HOME = ART / "home"
@@ -649,8 +652,10 @@ def nought():
     S = 8
     a, x, y = canvas(100, 130, S)
     y = y + 3.5
-    oval = lambda rx, ry: (1 - ((np.abs(x) / rx) ** 2.3 + (np.abs(y) / ry) ** 2.3) ** (1 / 2.3)) * np.minimum(rx, ry)
-    d = np.minimum(oval(39.0, 40.0), -oval(21.5, 25.5))
+    size = 100
+    left, right = L.ink("0", size)
+    m = L.bare([("0", 50 - (left + right) / 2)], size, (100, 130), 65 - 3.5 + L.CAP * size / 2, S)
+    d = (edt(m > 0.5) - edt(m <= 0.5)) / S
     inside = on(d * S * 0.6)
     deep = blur(3.4 * smooth(d, -0.6, 3.4) * S, 0.5 * S)
     gy, gx = np.gradient(deep)

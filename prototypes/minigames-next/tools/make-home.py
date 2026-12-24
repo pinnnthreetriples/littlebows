@@ -4,10 +4,9 @@
 # same in both looks. Sizes and anchors are those of the honey ones.
 # It reads the pictures as they were with the ruby and the emerald (RED) or with the honey (BASE), and paints through the honey's own scripts (as they were at
 # BASE) with other ramps, so it can be run again, whole or by part, whatever happens to art/ and to those scripts later. The parts, in their order: PARTS below.
-# The words that are pictures are not painted here (tools/make-words.py), nor the console, its buttons, digits and ruby: tools/make-desk.py and tools/make-ruby.py (run them first: some parts take the stone from there).
+# No word and no number is painted here (tools/lettering.py says who letters what), nor the console, its buttons and ruby: tools/make-desk.py and tools/make-ruby.py (run them first: some parts take the stone from there).
 import io
 import pathlib
-import re
 import subprocess
 import sys
 import types
@@ -246,15 +245,8 @@ def inked(name, ink=INK, dark=0.34):
     save(a, name)
 
 
-def lettering():
-    for name in ("rl_dw", "rl_star"):
-        inked(name)
-    # the tops of the thin digits: warm, where they went grey
-    a = np.asarray(Image.open(HOME / "rl_dw.png")).astype(float)
-    r, g, b = rgb(a)
-    put(a, smooth(lum(a), 0.76, 0.9) * on((r - b * 1.02) / 40) * 0.85, np.array([255, 229, 138.0]))
-    save(a, "rl_dw")
-    alphabet()
+def star():
+    inked("rl_star")
 
 
 # ---- «Тапай, заводи» and «Лови шестерёнки» ----
@@ -522,16 +514,9 @@ def glass(m):
     save(a, "rl_fm_video")
 
 
-def fan():
-    """the numbers of the discount's sum (its cards: make-symbols.py)"""
-    numbers()
-
-
-def numbers():
-    for i in range(10):
-        inked(f"rl_tag_d{i}")
-    for name in ("rl_tag_minus", "rl_tag_pct", "rl_sl_x", "rl_sl_tube"):
-        inked(name)
+def tube():
+    """the glass the discount's time runs in"""
+    inked("rl_sl_tube")
 
 
 def cooled(*names):
@@ -553,43 +538,6 @@ def big():
     m.SILK = CLARET
     m.crown()
     cooled("rl_bw_scroll", "rl_bw_crown")
-
-
-FINER = 4  # the letters are gilded so many times bigger, then brought down: no steps along a slanting edge
-
-
-def gilder():
-    """make-letters.py `FINER` times as fine, in indigo enamel; its gold is warm to its top, where it went grey"""
-    return script("make-letters.py", [
-        ("        1.3,\n    )", f"        1.3 * {FINER},\n    )"), ("nd.gaussian_filter(d, 1)", f"nd.gaussian_filter(d, {FINER})"), ("nd.gaussian_filter(hollow, 1)", f"nd.gaussian_filter(hollow, {FINER})"),
-        ("np.array([26, 8, 2])", "np.array([14, 5, 44])"), ("np.array([120, 60, 20])", "np.array([66, 44, 130])"), ("np.array([120, 80, 40])", "np.array([70, 56, 130])"),
-        ('(0, "#fff6b0"),\n    (0.10, "#ffea70")', '(0, "#ffe58a"),\n    (0.10, "#ffe06a")'),
-    ], CHOCOLATE=[(0, "#382290"), (0.4, "#1c1060"), (1, "#0e0638")], SIDE=[(0, "#4a30b0"), (0.25, "#26166e"), (1, "#0d0534")])
-
-
-def shrunk(im, w, h):
-    return np.asarray(im.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")).astype(float)
-
-
-def alphabet():
-    """rl_abc: each letter and digit in the box it has in design/parts/reelsAbc.ts; what has no letter there stays"""
-    m, sheet = gilder(), was("rl_abc")
-    at = re.findall(r'"(.)": \[(\d+), (\d+), (\d+), ([\d.]+)\]', (HERE.parent / "src/design/parts/reelsAbc.ts").read_text())
-    assert len(at) == 46, len(at)
-    inked("rl_abc")
-    out = np.asarray(Image.open(HOME / "rl_abc.png")).astype(float)
-    big = 180 * FINER
-    k = big / 330
-    for ch, gx, gy, box_w, _ in at:
-        x, y, w = int(gx) * 2, int(gy) * 2, int(box_w) * 2
-        g = m.letter(ch, big)
-        pad = int(9 * k + 20 * k + 24)  # as gild adds round it
-        im = m.gild(g, 9 * k, 20 * k, 10 * k, 0)
-        cell = Image.new("RGBA", (w * FINER, 316 * FINER))
-        # the capitals' top stands 72 px under the box's; in `g` it is .3 of the height down
-        cell.paste(im, (round((w * FINER - g.shape[1]) / 2) - pad, round(72 * FINER - 0.3 * big) - pad))
-        out[y:y + 316, x:x + w] = shrunk(cell, w, 316)
-    save(out, "rl_abc")
 
 
 # ---- the frames of a win and of the fourth reel, the video ----
@@ -737,7 +685,7 @@ def tile():
     page.convert("RGB").resize((size, size), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=88)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "lettering": lettering, "gears": gears, "sale": sale, "fan": fan, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
+PARTS = {"field": field, "arch": arch, "sky": sky, "star": star, "gears": gears, "sale": sale, "tube": tube, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

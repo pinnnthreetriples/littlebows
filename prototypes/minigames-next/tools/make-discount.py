@@ -3,7 +3,6 @@
 #   hall: rl_sc_back, rl_sc_floor, rl_sl_drape: cobalt goes over to the violet navy of the velvet, gold and rubies stay
 #   ribbon: rl_sc_btn2: the band of the line of words, ruby satin like the chests; rl_sc_btns: the small bright button, green as the great one; rl_sc_box: the chest's lining
 #   clapper: rl_sc_vbody, rl_sc_varm: the clapper of a purchase in two pieces, its arm turns on the upper rivet
-#   colon: «:» in the gold letters (rl_abc), out of the point of «!»
 # The cards of its fan are painted by tools/make-symbols.py fan.
 import io
 import pathlib
@@ -99,18 +98,7 @@ def clapper():
     save(arm[:275], "rl_sc_varm")
 
 
-def colon():
-    """its box is as wide as that of «!» and stands after «Ё» (design/parts/reelsAbc.ts); px, two to a unit"""
-    a = was("rl_abc")
-    x0, x1, to, top, y0, y1 = 304, 412, 844, 1580, 1781, 1870
-    a[top:, to : to + x1 - x0] = 0
-    dot = a[y0:y1, x0:x1].copy()
-    for up in (98, 0):
-        a[y0 - up : y1 - up, to : to + x1 - x0] = dot
-    save(a, "rl_abc")
-
-
-PARTS = {"hall": hall, "ribbon": ribbon, "clapper": clapper, "colon": colon}
+PARTS = {"hall": hall, "ribbon": ribbon, "clapper": clapper}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

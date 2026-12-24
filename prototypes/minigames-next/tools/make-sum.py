@@ -8,7 +8,6 @@ import pathlib
 import sys
 
 import numpy as np
-from PIL import Image
 
 import lettering as L
 

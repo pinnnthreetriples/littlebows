@@ -1029,7 +1029,7 @@ def fan():
     for name, turn in (("moon", -0.92), ("gear", 0.92), ("back", -0.47), ("back", 0.47), ("star", 0.0)):
         a = dealt(name, 160, (np.sin(turn) * 96, 62 - np.cos(turn) * 96), turn, 3.2)
         out = a if out is None else over(shaded(out, a, 0, 2, 4, 0.5), a)
-    pct = Image.open(ART / "rl_tag_pct.png").convert("RGBA")
+    pct = Image.open(ART.parent / "rl_tag_pct.png").convert("RGBA")
     w = 136 * FINE
     pct = pct.resize((w, round(pct.height * w / pct.width)), Image.LANCZOS)
     top = Image.new("RGBA", (N, N))

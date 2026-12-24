@@ -1,16 +1,15 @@
 # What is pressed and what is read on the console of the reels: python3 tools/make-desk.py [part ...]   (numpy, Pillow; the shapes and the light: relief.py, the stone: make-ruby.py)
-# All of it is the main app's own: its capsule (button2) cut to the plates, its round buttons (cx_base, rd_green), its cross, bolt, star and ticket, its digits; the signs in the stone
-# in the gold of its letters. It writes art/home/. The console they stand on is painted and cut by make-console.py.
+# All of it is the main app's own: its capsule (button2) cut to the plates, its round buttons (cx_base, rd_green), its cross, bolt, star and ticket; the signs in the stone
+# in the gold of its letters. The console's digits: make-sum.py `strips`. It writes art/home/. The console they stand on is painted and cut by make-console.py.
 import pathlib
 import sys
 
 import numpy as np
-from PIL import ImageDraw, ImageFont
 
 from relief import *
 
 HERE = pathlib.Path(__file__).resolve().parent
-ART, HOME, FONTS = HERE.parent / "art", HERE.parent / "art" / "home", HERE.parent / "src" / "assets" / "fonts"
+ART, HOME = HERE.parent / "art", HERE.parent / "art" / "home"
 W, H, S = 2000, 797, 2  # the console, units; px a unit
 # the plates, units: the stars' and the tickets' (from the left), the row of spins, «fast» and «auto»; how high each row is, its middle
 PLATE, ROW, KEY = (44, 606), (44, 665), ((1334, 1624), (1666, 1956))
@@ -213,7 +212,7 @@ APP_EDGE, APP_SIDE = (160, 77, 0), (36, 36, 116)
 
 
 def lettered(sh, d, s, y, edge=6.0, side=8.0, bevel=3.2):
-    """a sign or a digit as the app's letters are: its face over an amber line, a deep blue side under both, its shade. `d`: units inside, `y`: 0 at its head, 1 at its foot"""
+    """a sign as the app's letters are: its face over an amber line, a deep blue side under both, its shade. `d`: units inside, `y`: 0 at its head, 1 at its foot"""
     m = on(d * s + 0.5)
     fat = on((d + edge) * s + 0.5)
     block = np.maximum.reduce([np.roll(fat, i, 0) for i in range(0, round(side * s) + 1, 2)])
@@ -273,42 +272,6 @@ def buttons():
     signs()
 
 
-# ---- the numbers ----
-CELL, TALL, CAP, NARROW = 112, 130, 86, 0.86
-
-
-def digits():
-    """the console's digits and «×»: the app's own numbers, a little narrower"""
-    s = 5
-    font = ImageFont.truetype(str(FONTS / "unbounded-latin-wght-normal.woff2"), 400)
-    font.set_variation_by_axes([900])
-    top = font.getbbox("H")
-    k = CAP * s / (top[3] - top[1])
-    text, wide = "0123456789×", []
-    sh = Sheet(TALL * s, CELL * len(text) * s)
-    m = np.zeros((TALL * s, CELL * len(text) * s), np.float32)
-    for i, ch in enumerate(text):
-        x0, y0, x1, y1 = font.getbbox(ch)
-        g = Image.new("L", (x1 - x0 + 20, 700), 0)
-        ImageDraw.Draw(g).text((10 - x0, 100), ch, font=font, fill=255)
-        w = round(g.width * k * NARROW)
-        g = np.asarray(g.resize((w, round(700 * k)), Image.LANCZOS)).astype(np.float32) / 255
-        ink = np.flatnonzero(g.max(0) > 0.5)
-        g = g[:, ink[0]:ink[-1] + 1]
-        wide.append(round(g.shape[1] / s))
-        at = i * CELL * s + (CELL * s - g.shape[1]) // 2
-        # the capitals' middle in the middle of the box
-        y = round(TALL * s / 2 - CAP * s / 2 - (100 + top[1]) * k)
-        a, b = max(0, y), min(TALL * s, y + g.shape[0])
-        m[a:b, at:at + g.shape[1]] = np.maximum(m[a:b, at:at + g.shape[1]], g[a - y:b - y])
-    # how far from its line on both sides
-    d = blur(edt(m > 0.5, 16 * s) - edt(m <= 0.5, 16 * s), 0.35 * s) / s
-    yy = (np.arange(TALL * s, dtype=np.float32)[:, None] / s - (TALL - CAP) / 2) / CAP
-    lettered(sh, d, s, yy, edge=6, side=8)
-    keep(sh.image(CELL * len(text), TALL), "rl_dl")
-    print("digits' widths:", wide)
-
-
 def app_icon(name, of, w, h):
     """the app's own picture in its box, a soft shade under it"""
     s = 4
@@ -331,7 +294,7 @@ def icons():
     app_icon("rl_star", "sk_star", 116, 116)
 
 
-PARTS = {"arrow": arrow, "stop": stop, "buttons": buttons, "digits": digits, "icons": icons}
+PARTS = {"arrow": arrow, "stop": stop, "buttons": buttons, "icons": icons}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or PARTS:

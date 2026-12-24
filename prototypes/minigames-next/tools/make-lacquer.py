@@ -2,7 +2,7 @@
 # These pictures have no painter of their own from the first line on (they were cut, carved and regraded over many rounds), so each is taken as it was in the commit WAS and
 # only its metal is laid anew: the small scratches of the chasing are drawn together, the round of every scroll is read out of its light and shone upon, amber in its hollows instead
 # of brown. The rubies, the enamel and the silk stay. `arch` also puts the lamps in bigger cups (reels.ts `arch.bulbs`: their middles), draws what their light adds (rl_lamp) and
-# takes the word off its light: calm in rl_top, burning in rl_win, which lies over it when something is won. It writes art/home/rl_top, rl_sc_arch, rl_w_frame, rl_tn_*, rl_crest, art/rl_lamp, rl_win, rl_gear_*.
+# letters the word anew, as the app letters its own: calm in rl_top, burning in rl_win, which lies over it when something is won. It writes art/home/rl_top, rl_sc_arch, rl_w_frame, rl_tn_*, rl_crest, art/rl_lamp, rl_win, rl_gear_*.
 import importlib.util
 import io
 import pathlib
@@ -14,6 +14,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 from scipy import ndimage as nd
 
+import lettering as L
 from relief import GOLD, on, ramp, smooth
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -171,42 +172,82 @@ def arch():
         b[box[0], box[1]] = q
     b[al < 1 / 255] = 0
     b = np.clip(b, 0, 255)
-    sign(b, word)
+    sign(b)
     put(T.bare(b), "home/rl_sc_arch")
     lit_lamp()
 
 
-def sign(b, word):
-    """the word: calm in the arch (its light is low, the red glass behind it deep), and a picture of the same place as it burns: hot letters, live ruby, a halo that spills over its frame"""
+def pane(a):
+    """where the ruby glass of the sign is, 0..1 (all that is inside its frame: the letters it was carved with are no gold of the frame), and the frame's own gold over it"""
+    x0, y0, x1, y1 = WORD
+    g = metal(a)
+    piece, _ = nd.label(g > 0.45)
+    y, x = np.mgrid[y0:y1, x0:x1].astype(float)
+    # the old letters: the three great pieces of gold that touch no edge of the glass; their chips and hard lines lie in its upper part
+    kept = np.zeros(g.shape, bool)
+    for n in range(1, piece.max() + 1):
+        at = piece == n
+        yy, xx = np.nonzero(at)
+        edge = xx.min() == 0 or yy.min() == 0 or xx.max() == g.shape[1] - 1 or yy.max() >= g.shape[0] - 8
+        if len(yy) > 100 and (edge or xx.max() + x0 < 460 or xx.min() + x0 > 718):
+            kept |= at
+    gold = on(blur(nd.binary_dilation(kept).astype(float), 0.6) * 1.35)
+    # the rail over the glass: level in the middle, it goes down a little to the scrolls at the sides
+    rail = 100.5 + 7.5 * np.clip(np.abs(x - 584) / 172, 0, 1) ** 2.4
+    glass = smooth(y - rail, -3, -2) * smooth(199.5 - y, 0, 1.5) * smooth(np.minimum(x - x0, x1 - 1 - x), 0, 17)
+    return glass * (1 - gold), gold, y - rail
+
+
+def sign(b):
+    """The word, in the app's own letters (lettering.py): calm in the arch, the ruby glass behind it deep; and a picture of the same place as it burns: the letters' lit twin, live ruby, a glow that spills over the frame"""
     x0, y0, x1, y1 = WORD
     box = (slice(y0, y1), slice(x0, x1))
-    a, k = b[box].copy(), word[box]
-    letters = metal(a) * k
-    red = on((a[..., 0] - 1.9 * a[..., 1]) / 40) * k * (1 - letters)
-    l = light(a)
-    v = calm(l, letters, 1.3, 0.16)
-    low = a.copy()
-    # at rest: gold in the evening light, a cool sheen over its upper edge
-    c = ramp(on(v * 1.02 - 0.03), GOLD)
-    low[..., :3] = low[..., :3] * (1 - letters[..., None]) + c * np.array([0.98, 0.94, 0.98]) * letters[..., None]
-    low[..., :3] *= (1 - 0.3 * red)[..., None]
-    b[box] = low
-    # with a win: white-hot in the middle of every stroke
-    core = blur(letters, 2.2) ** 2
-    c = ramp(on(0.2 + 0.8 * v + 0.06 * core), GOLD)
-    c = c + (np.array([255, 253, 222]) - c) * (0.72 * smooth(core, 0.62, 1.0) * smooth(v, 0.3, 0.8))[..., None]
-    halo = on(1.25 * blur(letters, 5) + 0.9 * blur(letters, 13))
-    under = a[..., :3] * (1 + 0.8 * red[..., None]) + np.array([190, 46, 10]) * (halo * red)[..., None]
-    under = under + (np.array([255, 140, 30]) - under) * (0.55 * on(blur(letters, 2.6) * 1.2) * k)[..., None]
-    rgb = under * (1 - letters[..., None]) + c * letters[..., None]
-    # round the red glass only the glow is left: over the scrolls and the crown's foot
-    glow = np.array([255, 158, 44.0])
-    seen = np.maximum(k, 0)
-    out = seen + 0.66 * halo * (1 - seen)
-    rgb = np.where(out[..., None] > 1e-3, (rgb * seen[..., None] + glow * (0.66 * halo * (1 - seen))[..., None]) / np.maximum(out, 1e-3)[..., None], 0)
-    e = np.minimum(np.minimum(np.arange(x1 - x0)[None, :], (x1 - x0 - 1 - np.arange(x1 - x0))[None, :]), np.minimum(np.arange(y1 - y0), y1 - y0 - 1 - np.arange(y1 - y0))[:, None])
+    a = b[box].copy()
+    glass, gold, down = pane(a)
+    h, w = glass.shape
+    y, x = np.mgrid[y0:y1, x0:x1].astype(float)
+    # the glass: the shade of its frame round its edge, a wide soft light in its middle
+    deep = np.minimum(blur(glass, 3.0) * 1.9 - 0.9, 1)
+    light_in = np.exp(-(((x - 584) / 150) ** 2 + ((y - 158) / 40) ** 2))
+    v = on(0.1 + 0.62 * light_in * on(deep) + 0.12 * on(deep))
+    ruby = ramp(v, [(0, "#1c0003"), (0.25, "#480006"), (0.55, "#860a10"), (0.8, "#b01418"), (1, "#d82a24")])
+    lit = ramp(on(v * 1.1 + 0.1), [(0, "#5a0004"), (0.25, "#a80a08"), (0.55, "#e02410"), (0.8, "#ff5a1c"), (1, "#ff9a3c")])
+    # its upper edge: one bead of the frame's gold on a dark line
+    r = 3.4
+    q = np.abs(down + 0.6)
+    bead = smooth(r - q, 0, 1) * (1 - gold * smooth(np.abs(x - 584), 120, 136))
+    seam = smooth(r + 2.4 - np.abs(down - 1.0), 0, 2.4) * (1 - bead)
+    bead_c = ramp(on(0.2 + 0.78 * T.lit(T.dome(q, r) * 1.2, 1.0, 0.6, 16)), GOLD)
+    span = smooth(x, 424, 440) * smooth(744 - x, 0, 16)
+    bead, seam = bead * span, seam * span
+    size = 88
+    row = [(c, at + (w - L.wide("WIN", size)) / 2) for c, at in L.places("WIN", size)[0]]
+    base = 151 - y0 + L.CAP * size / 2 - 1.5
+    calm_w, hot_w = (np.asarray(L.shrunk(L.image(f(row, size, (w, h), base, 6)), w, h)).astype(float) for f in (L.paint, L.hot))
+    # it burns for seconds: so far lit that their gold is still seen
+    hot_w[..., 3] *= 0.86
+
+    def lay(c, tone, words):
+        out = c * (1 - glass[..., None]) + tone * glass[..., None]
+        out = out * (1 - 0.8 * seam[..., None] * (1 - gold[..., None]))
+        out = out * (1 - bead[..., None]) + bead_c * bead[..., None]
+        for t in words:
+            m = t[..., 3:] / 255
+            out = out * (1 - m) + t[..., :3] * m
+        return out
+
+    b[box] = np.dstack([lay(a[..., :3], ruby, [calm_w]), a[..., 3]])
+    # with a win: over the frame only the glow is left
+    letters = L.paint(row, size, (w, h), base, 1)[..., 3] / 255
+    seen = np.maximum(glass * (1 - bead), smooth(letters, 0.3, 0.9))
+    glow = on(1.2 * blur(letters, 6) + 0.8 * blur(letters, 14)) * 0.62
+    out = seen + glow * (1 - seen)
+    rgb = lay(a[..., :3], lit, [calm_w, hot_w])
+    rgb = (rgb * seen[..., None] + np.array([255, 158, 44.0]) * (glow * (1 - seen))[..., None]) / np.maximum(out, 1e-3)[..., None]
+    rgb[out < 1e-3] = 0
+    e = np.minimum(np.minimum(x - x0, x1 - 1 - x), np.minimum(y - y0, y1 - 1 - y))
     put(b, "home/rl_top")
-    put(np.dstack([rgb, on(out * smooth(e, 0, 12)) * (b[box][..., 3] / 255) * 255]), "rl_win")
+    put(np.dstack([rgb, on(out * smooth(e, 0, 12)) * (a[..., 3] / 255) * 255]), "rl_win")
 
 
 def frames():

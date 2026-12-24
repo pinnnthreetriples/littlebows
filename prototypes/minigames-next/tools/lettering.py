@@ -1,5 +1,5 @@
 # The lettering of the whole app, painted by the app's own rule: what src/ui/pixi/sticker.ts draws on a canvas, for the words and numbers of the reels that are pictures
-# (make-words.py, make-show.py, make-sum.py, make-desk.py). numpy and Pillow only. Not one look value is written here: the face, its weight, the colours, how wide the outline, how deep the
+# (make-words.py, make-show.py, make-sum.py, make-lacquer.py, home_theatre.py). numpy and Pillow only. Not one look value is written here: the face, its weight, the colours, how wide the outline, how deep the
 # side, how soft the shadow, how far apart two words are read out of src/design (type-set.ts, parts/ui.ts, tokens.ts), so a change of the app's letters is a change of these too: run the tools again.
 #   A word of the size `size` is: the outline (half of `sw` is seen) and the letters in `under`, `depth` deep, on a tight shadow; the outline in `stroke`; the letters in their gradient.
 import functools
@@ -102,6 +102,11 @@ def _stroked(row, size, box, base, s, edge):
     return m
 
 
+def bare(row, size, box, base, s=4):
+    """how much of each px the letters alone cover, 0..1: what is stamped or carved in their shape"""
+    return _stroked(row, size, box, base, s, 0)
+
+
 def _shadow(line, deep, s, c):
     # (a canvas blurs by a gaussian of half the number it is told)
     return blur(_down(line, round((deep + c["dy"] * UNIT) * s)), c["blur"] * UNIT * s / 2) * c["alpha"]
@@ -131,6 +136,19 @@ def paint(row, size, box, base, s=4, soft=False):
     y = ((np.arange(len(fill)) + 0.5) / s - base) / size
     v = np.clip((y + RULE["fillTop"]) / (RULE["fillTop"] + RULE["fillBottom"]), 0, 1)
     _over(out, ramp(v, stops)[:, None], fill)
+    out[..., 3] *= 255
+    return out
+
+
+def hot(row, size, box, base, s=4):
+    """The same letters as the app lights them up (a sticker's `hot` twin, it lies over the calm ones): white, a thin gold line, a gold glow round them"""
+    H = RULE["hot"]
+    fill = _stroked(row, size, box, base, s, 0)
+    line = np.maximum(_stroked(row, size, box, base, s, outline(size)[0] * H["stroke"]), fill)
+    out = np.zeros((*fill.shape, 4), np.float32)
+    _over(out, rgb("gold3"), blur(line, H["blur"] * UNIT * s / 2) * H["glowAlpha"])
+    _over(out, rgb("gold3"), line)
+    _over(out, rgb("white"), fill)
     out[..., 3] *= 255
     return out
 
