@@ -2,7 +2,7 @@
 // reel flashes, a bar of light runs up it, gold up the paper, sparks and dust to the sides, light up the hoops, the field gives), the symbols that may make a line. Every piece
 // is made once and stands in one of three layers, so that a blow costs no draw call more: `behind` and `over` are drawn with the symbols, `glare`
 // (added to the picture) lies over them inside the field, `air` with the lamps. What happens only writes how old a piece is; `step` moves it.
-import { Container, type Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
@@ -54,8 +54,8 @@ const duskTex = (): Texture => bake("rl:spinDusk", 128, 384, (c) => { // not-loo
 }, 1); // not-look: a unit left off the picture's clear edge
 
 /** the dark box a hopeful symbol shines in: near black inside, a double gold edge, a leaf with a ruby on each corner */
-const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
-  const { w, h, r, pad, line, fill, edge, rim, seat, thread, groove, inner, leaf } = H.box;
+const boxTex = (h: number): Texture => bake(`rl:spinBox:${h}`, H.box.w, h, (c) => {
+  const { w, r, pad, line, fill, edge, rim, seat, thread, groove, inner, leaf } = H.box;
   const lined = (inset: number, width: number, style: string | CanvasGradient): void => {
     c.beginPath();
     c.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, Math.max(1, r + pad - inset));
@@ -178,7 +178,7 @@ export class SpinFx {
       s.anchor.set(0, 1);
       return { box: [s], t: OFF, k: 1 };
     });
-    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), flush: gold(spr("rl_glow"), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
+    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(middle(Texture.EMPTY), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), flush: gold(spr("rl_glow"), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
     this.sheets = reelsLook.cols.map((x) => ({ box: [gold(light("sheet", x), B.sheet.tint)], t: OFF, k: 1 }));
     this.bars = reelsLook.cols.map((x) => ({ box: [gold(light("bar", x), B.bar.tint)], t: OFF, k: 1 }));
@@ -209,6 +209,8 @@ export class SpinFx {
     this.top = top;
     this.foot = foot;
     this.cell = (foot + G.over - top) / REELS;
+    const box = boxTex(Math.max(1, Math.round(this.cell / H.box.step)) * H.box.step);
+    for (const o of this.hopes) o.dark.texture = box;
     this.gemX = G.gem.x * G.k;
     this.gemY = foot + G.gem.y * G.k;
     this.washes.forEach((w, i) => {
