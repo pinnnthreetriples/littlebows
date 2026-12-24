@@ -237,6 +237,9 @@ export const turboLook = {
       /** over the wheel's crown, this share of the screen's height down: never on the prize under the pointer (owner
        *  2026-12-15) (a scene that does not place the salute: its own spot) */
       y: 0.075,
+      /** but always whole under the safe top (Telegram's «Назад» and menu in full screen): from the plaque's middle up to
+       *  the tips of its wings at the top of the bounce and of their flap (px at its own size) */
+      up: 52,
       /** the plaque with both wings always fits the screen with `margin` at each side (owner 2026-12-15: the wings
        *  were cut by the screen's edges); the back arrow is hidden while it is up */
       margin: 16,

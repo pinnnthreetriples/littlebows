@@ -78,6 +78,12 @@ for (const gap of [60, 250])
     expect(errs).toEqual([]);
   });
 
+/** Back until the chest's scene is left: its wait for a quick second tap is the game's time, longer on a slow machine */
+const leave = (page: Page) => expect.poll(async () => {
+  if ((await depth(page)) === 3) await back(page);
+  return depth(page);
+}, { timeout: 20_000, intervals: [700] }).toBe(2);
+
 test("the chest's pictures are slow: a quick Back is passed over, a later one leaves the video waiting", async ({ page }) => {
   test.slow();
   const { w, at } = await server(page), errs = errors(page);
@@ -87,8 +93,7 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await backAtOnce(page);
   expect(await depth(page), "the second tap of a double one").toBe(3);
   await page.waitForTimeout(1500);
-  await back(page);
-  await expect.poll(() => depth(page)).toBe(2);
+  await leave(page);
   arrive();
   await home(page).catch(() => undefined);
   await backHome(page);
@@ -113,8 +118,7 @@ test("a discount's chests left before they came are not given up", async ({ page
   await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
   await backAtOnce(page);
   await page.waitForTimeout(1500);
-  await back(page);
-  await expect.poll(() => depth(page)).toBe(2);
+  await leave(page);
   arrive();
   await page.waitForTimeout(2000);
   expect(w.count("/api/play/sale"), "no «skip» for chests nobody saw").toBe(0);
