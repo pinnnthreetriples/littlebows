@@ -21,7 +21,7 @@ import { Light } from "./light";
 import { Sum } from "./sum";
 import { Word } from "./title";
 
-const B = bigLook, K = B.course, H = B.blow, Q = B.pulse, J = B.coins.jet, S = B.swallow, Y = B.fly, T2 = K.two, SHAKE = quakeLook.at, TOP = B.tiers.length - 1, W = reelsLook.stage.w, WHITE = 0xffffff; // not-look: no tint
+const B = bigLook, K = B.course, H = B.blow, Q = B.pulse, J = B.coins.jet, S = B.swallow, Y = B.fly, T2 = K.two, L3 = B.light.magic, SHAKE = quakeLook.at, TOP = B.tiers.length - 1, W = reelsLook.stage.w, WHITE = 0xffffff; // not-look: no tint
 type Act = "none" | "in" | "one" | "two" | "three" | "out";
 export interface BigHost {
   sparks: Emitter; /** paper: it lies under the lights */ flakes: Emitter; tap: () => void;
@@ -580,7 +580,7 @@ export class Big extends Container {
     if (this.cue(T.cannon)) {
       sum.shiver = 0;
       sum.lap();
-      light.blind(1, TOP, B.white.summit[0], B.white.summit[1]); // not-look: whole
+      light.blind(B.white.whole, TOP, B.white.summit[0], B.white.summit[1]);
       light.ring(this.plateY(TOP), 1);
       light.bang(0, light.heart(TOP), 1);
       for (const w of this.titles[TOP]) { // frame-ok: once, at the last blow
@@ -800,6 +800,7 @@ export class Big extends Container {
     else if (hat.body.visible) hat.step(dt, 1, 1, 0, K.one.burn, 0);
     if (act === "two") this.curtain.step(dt, t, K.two.shut, K.two.tear, K.two.torn, 0);
     else if (this.curtain.body.visible) this.curtain.step(dt, K.two.tear + K.two.torn + t, K.two.shut, K.two.tear, K.two.torn, act === "three" ? 0 : words);
+    light.magic = act === "three" && this.t < K.three.cannon ? smooth(K.three.ribbon, K.three.ribbon + L3.s, this.t) : 0;
     light.step(dt, act === "two" && !this.landed && sum.shiver > 0 ? T2.dim : Math.max(gloom, this.held * K.three.held.dim), this.gone(S.lag[1]), hat.mouth, felt);
     const night = mixTint(WHITE, B.title.night, Math.max(gloom, this.held * K.three.held.night));
     for (let a = 0; a < titles.length; a++) for (let b = 0; b < titles[a].length; b++) {

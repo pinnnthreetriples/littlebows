@@ -77,13 +77,14 @@ export class Light {
   private kick = 0;
   private left = 1;
   private clock = 0;
+  /** how much of the light is the ribbon's, 0..1 */
+  magic = 0;
   private half = 1;
   /** how the show's heights stand in this field, how big it is */
   private stretch = 1;
   private fit = 1;
   constructor() {
     this.veil.anchor.set(0.5);
-    this.floor.tint = L.floor.tint;
     for (const b of this.sweep) b.scale.set(S.k[0], S.k[1]);
     this.sweep.forEach((b, i) => {
       b.tint = S.tints[i % S.tints.length];
@@ -120,6 +121,7 @@ export class Light {
     this.opened = this.blow = this.white = Infinity;
     this.kick = 0;
     this.left = 1;
+    this.magic = 0;
     for (let i = 0; i < N.n; i++) this.ages[i] = N.s;
     for (const s of [...this.fans, ...this.rays.children, ...this.over.children]) s.visible = false;
     this.ground.visible = this.rays.visible = this.over.visible = false;
@@ -188,13 +190,14 @@ export class Light {
     if (this.ground.visible) this.shine(dt, gone, mouth, beat);
     this.widen(dt, 1 - gone);
     this.bow(dt);
-    const { sheet, veil, rims } = this, first = this.white < this.hold, a = Math.min(1, this.whites * (first ? V.a[0] : V.a[1] * (1 - clamp01((this.white - this.hold) / this.fade)) ** 2)); // not-look: quick at first
+    const { sheet, veil, rims } = this, first = this.white < this.hold, plain = first && this.hold === V.hold, a = Math.min(1, this.whites * (first ? V.a[0] : V.a[1] * (1 - clamp01((this.white - this.hold) / this.fade)) ** 2)); // not-look: quick at first
     this.white += dt;
     sheet.visible = veil.visible = a > bigLook.few;
     sheet.alpha = a;
     sheet.y = this.heart(this.tier);
     veil.alpha = a * V.veil;
-    sheet.tint = veil.tint = first ? 0xffffff : this.hue; // not-look: no tint
+    sheet.tint = first ? 0xffffff : this.hue; // not-look: no tint
+    veil.tint = plain ? 0xffffff : first ? V.warm : this.hue; // not-look: as above
     const D = L.rim, lit = this.ground.visible ? (L.rim.a + L.rim.kick * this.kick) * this.left * (1 - gone) : 0;
     for (let i = 0; i < rims.length; i++) {
       rims[i].visible = lit > bigLook.few;
@@ -210,21 +213,22 @@ export class Light {
     fan.position.set(0, lerp(y, mouth, Math.min(1, gone * 1.2))); // not-look: it is at the hat a little before it is gone
     fan.rotation += dt * look.turn * (1 + F.kick * kick) + dt * gone * 9; // not-look: it whirls as it goes
     fan.scale.set(reach * (1 + F.swell * kick + F.pulse * beat) * (1 - gone));
-    fan.tint = mixTint(F.dark, 0xffffff, left); // not-look: no tint
+    fan.tint = mixTint(F.dark, mixTint(0xffffff, L.magic.silk, this.magic), left); // not-look: no tint
     this.edge.visible = gone < 1;
     this.edge.tint = bigLook.edge.tint[tier];
     this.edge.alpha = bigLook.edge.a[tier] * (1 - gone);
     this.glow.position.set(0, y);
-    this.glow.tint = G.tint[tier];
+    this.glow.tint = mixTint(G.tint[tier], L.magic.glow, this.magic);
     this.glow.alpha = Math.min(1, G.a[tier] * swell * (1 + G.breath * Math.sin(clock * G.hz)) * stay);
     this.glow.scale.set(G.k * (1 + G.breath * kick));
     this.floor.alpha = Math.min(1, L.floor.a[tier] * (1 + L.floor.kick * kick) * stay);
+    this.floor.tint = mixTint(L.floor.tint, L.magic.floor, this.magic);
     this.floor.visible = this.floor.alpha > bigLook.few;
     for (let i = 0; i < this.turning.length; i++) {
       const r = L.rays[i], s = this.turning[i];
       s.visible = i < this.many && stay > bigLook.few;
       s.position.set(0, y);
-      s.tint = L.rayTint[tier];
+      s.tint = mixTint(L.rayTint[tier], L.magic.rays, this.magic);
       s.rotation += dt * r.turn * (1 + F.kick * kick);
       s.scale.set(r.k * lerp(1, swell, 0.5)); // not-look: half of the swell
       s.alpha = Math.min(1, r.a[tier] * swell * stay);
