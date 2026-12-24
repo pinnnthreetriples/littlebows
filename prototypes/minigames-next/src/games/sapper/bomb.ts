@@ -69,7 +69,7 @@ export class Bomb {
   /** Before the somersault: the hat shakes harder and harder, smoke and heat come from under it. */
   simmer(tl: gsap.core.Timeline, at: number, hat: Hat): void {
     const S = B.shake, M = B.smoke;
-    hat.addChildAt(this.heat, hat.getChildIndex(hat.body));
+    hat.addChildAt(this.heat, hat.getChildIndex(hat.ride));
     move(tl, this.heat, at, B.heat.in, { alpha: B.heat.alpha }, ease.out);
     for (let i = 0; i < S.n; i++) move(tl, hat.turn, at + S.at + i * S.step, S.step, { deg: (i % 2 ? 1 : -1) * (S.deg + i * S.more), dx: (i % 2 ? 1 : -1) * S.dx }, ease.wave);
     move(tl, hat.turn, at + S.at + S.n * S.step, S.step, { deg: 0, dx: 0 }, ease.out);

@@ -25,8 +25,8 @@ export class HomePad {
   grab: Grab;
   grabPad = new Container({ label: "grabPad" });
 
-  /** `size`: the size of what goes with the wheel in the window now (games/wheel/fit.ts `u`); `coming`: the camera is on its way in */
-  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private camera: { size(): number; coming(): boolean }) {
+  /** `size`: the size of what goes with the wheel in the window now (games/wheel/fit.ts `u`) */
+  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private camera: { size(): number }) {
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
@@ -84,7 +84,7 @@ export class HomePad {
 
   /** a tap on the ruby, or on the ticket in the panel, spins; while the camera is still coming in it waits for it */
   press(): void {
-    if (this.camera.coming()) this.spinQueued = true;
+    if (this.now.entering) this.spinQueued = true;
     else void this.play.spin();
   }
 }

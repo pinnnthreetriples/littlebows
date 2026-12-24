@@ -7,6 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { adminServer, openEditor, shows } from "./owner";
+import { openStudio, peekServer } from "./peekServer";
 import { backHome, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
@@ -14,7 +15,7 @@ const CPU = Number(process.env.OPEN_CPU) || 0;
 const SPAN = 1500;
 /** and at least this many frames drawn in it, however slow the runner */
 const FRAMES = 6;
-interface Probe { depth(): number; busy(): boolean; textures(): { label: string }[]; hook(n: string): { hats: { x: number; y: number }[]; made: boolean } | undefined; stage(): Node }
+interface Probe { depth(): number; busy(): boolean; textures(): { label: string }[]; hook(n: string): { hats: { x: number; y: number }[]; made: boolean; living: boolean } | undefined; pace(): { fps: number }; stage(): Node }
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 type Cost = { open: Opening; over: number };
 /** After the way in the window is watched on, past every pause a scene waits for before it lets its picture stand (0.8 s of «Сапёр»,
@@ -291,6 +292,21 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
+  "peek-studio": async (page) => {
+    await install(page);
+    await adminServer(page);
+    await peekServer(page);
+    await openGame(page);
+    await home(page);
+    await openStudio(page, async () => {
+      if (CPU) await slowCpu(page, CPU);
+      await markAtOpening(page);
+    });
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    await mark(page);
+    return { open, over: (await take(page, 350)).drawsMax };
+  },
 };
 
 // The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a
@@ -307,8 +323,11 @@ test("«КАК ИГРАТЬ» is drawn all the time it is on the screen", async 
   expect(stands.frames, "the loop ticked").toBeGreaterThan(10);
   expect.soft(stands.stoodMs, "ms the picture stood while the window rises and stands").toBeLessThanOrEqual(STOOD_MS);
   expect.soft(falls.stoodMs, "ms the picture stood while the window falls").toBeLessThanOrEqual(STOOD_MS);
-  // and with the window gone the still scene rests again (the phone's heat)
-  await expect.poll(async () => (await mark(page), (await take(page, 700)).stoodMs), { timeout: 20_000, message: "the scene rests after the window" }).toBeGreaterThan(STOOD_MS);
+  // and with the window gone the field lives by itself (owner 2026-12-24), drawn 30 times a second between its jumps (the phone's heat)
+  await expect.poll(() => page.evaluate(() => {
+    const p = (window as unknown as { __probe: Probe }).__probe;
+    return p.hook("sapper")?.living ? p.pace().fps : 0;
+  }), { timeout: 20_000, intervals: [30], message: "the field lives after the window, at the idle pace between its jumps" }).toBe(30);
 });
 
 // The race of 2026-12-22: a player quick to enter on a slow net. The win pictures came while the scene did, and the window sent them to the
@@ -379,7 +398,8 @@ for (const o of OPENINGS) {
     const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, the picture stood ${open.stoodMs} ms`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
     expect(open.frames, "frames were drawn while it opened").toBeGreaterThanOrEqual(FRAMES);
-    expect.soft(open.stoodMs, `${line}\nms the picture stood while it opens: the scene under it rests (core/loop.ts keepDrawn)`).toBeLessThanOrEqual(STOOD_MS);
+    if ("covers" in o) expect.soft(open.stoodMs, `${line}\nms the picture under it rested: it is drawn on though nobody sees it`).toBeGreaterThan(STOOD_MS);
+    else expect.soft(open.stoodMs, `${line}\nms the picture stood while it opens: the scene under it rests (core/loop.ts keepDrawn)`).toBeLessThanOrEqual(STOOD_MS);
     expect.soft(open.canvases, `${line}\ncanvases made while it opens: a picture baked or a text drawn at the tap. Make it ahead (src/core/ahead.ts)`).toBeLessThanOrEqual(o.budget.canvases);
     expect.soft(open.uploadPx, `${line}\npixels sent to the graphics card while it opens: send them ahead (warm) and keep them through park`).toBeLessThanOrEqual(Math.round(o.budget.uploadMp * 1e6));
     if (!o.budget.uploadMp) expect.soft(open.uploads, `${line}\npictures sent to the graphics card while it opens`).toBe(0);

@@ -143,8 +143,6 @@ class Home implements Scene {
   /** the wallet's and the arrow's places in the layout (the camera's lunge moves them away from these) */
   private bar!: GameBar;
   private lunging = false;
-  /** the camera is on its way into the game: a tap on the ruby or on the ticket waits for it (homePad.ts) */
-  private coming = false;
   private spread = 0;
   private placeWallet(): void {
     this.bar = gameBar(this.L, this.gameWallet.start);
@@ -255,7 +253,7 @@ class Home implements Scene {
     this.late.turboTop.eventMode = "none";
     // light and particles only: never hit-tested
     for (const c of [this.burst, this.vig, this.fx, this.front]) c.eventMode = "none";
-    this.pad = new HomePad(this.now, this.wheel, this.page, this.play, this.swipeHint, { size: () => this.fit.wheel.u, coming: () => this.coming });
+    this.pad = new HomePad(this.now, this.wheel, this.page, this.play, this.swipeHint, { size: () => this.fit.wheel.u });
     this.gameUI.addChildAt(this.pad.grabPad, 0);
     this.backLayer.addChild(this.gameBack);
     this.stopPractice = onPractice(() => {
@@ -593,7 +591,7 @@ class Home implements Scene {
       T.alpha = now.win || now.chestOpen ? 0 : 1 - smooth(0, H.panel.ticket.gone, z);
       T.rotation = 0;
     } else if (!home && this.q.k >= 1) T.alpha = 0;
-    const live = this.fit.ticket.stays && (home ? this.heroTapOn && !now.busy : waiting || this.coming);
+    const live = this.fit.ticket.stays && (home ? this.heroTapOn && !now.busy : waiting || now.entering);
     T.face.eventMode = live ? "static" : "none";
   }
 
@@ -825,7 +823,7 @@ class Home implements Scene {
     if ((this.now.mode as Mode) === "game" || this.now.busy) return;
     // the camera never waits for the turbo: while it is not in, the first press makes it (`turboReady`)
     if (turboPiece()) this.late.readyGame();
-    this.now.busy = this.coming = true;
+    this.now.busy = this.now.entering = true;
     this.now.mode = "game";
     // the home's parts are on their way out: none of them takes a tap till it is back
     this.ui.interactiveChildren = false;
@@ -873,7 +871,7 @@ class Home implements Scene {
     tl.to(arrow, { k: 1, ...G.hudIn, onUpdate: () => void this.gameBack.scale.set(arrow.k) }, peak + G.uiLag);
     await tl;
     this.ui.visible = false;
-    this.now.busy = this.coming = false;
+    this.now.busy = this.now.entering = false;
     // a tap on the ruby or the ticket while the camera came in
     if (this.pad.spinQueued) {
       this.pad.spinQueued = false;

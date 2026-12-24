@@ -8,6 +8,7 @@ from shop_bot.handlers.admin.common import AdminInput, adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.repos.uow import Uow
+from shop_bot.services import main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.editor import (
     CAP_MAX,
@@ -104,6 +105,12 @@ PRIZE_HOW = (
     f"{DISCOUNT_MAX}) прямо в игре, только пока они открыты, или «купон 25» — скидка на одну "
     "покупку обычных видео, действует 24 часа."
 )
+
+
+def prize_how(ctx: Ctx) -> str:
+    """PRIZE_HOW, and for an admin who is not the main one the discounts he may not give."""
+    small = main_only.top_discount(ctx.config, ctx.user_id) < DISCOUNT_MAX
+    return f"{PRIZE_HOW} {main_only.DISCOUNT}" if small else PRIZE_HOW
 
 
 def parse_prize(raw: str) -> tuple[int, int, int]:

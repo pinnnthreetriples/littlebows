@@ -61,15 +61,17 @@ export class Rules {
     return !!this.cta;
   }
 
-  /** Lays the lines out in the sheet `s` with the pictures and the room between the lines at `k` of their size; returns the panel's
-   *  height. */
-  private place(s: Sheet, k: number): number {
+  /** Lays the lines out in the sheet `s` with the pictures (or without them) and the room between the lines at `k` of their size;
+   *  returns the panel's height. */
+  private place(s: Sheet, k: number, pictures: boolean): number {
     const left = sheetsLook.layout.border, cw = s.inner, cx = s.bw / 2, rtl = layout().rtl, dir = rtl ? -1 : 1;
-    const icon = R.icon * k, gap = R.gap * k, textW = cw - icon - gap, cost = this.cost, cta = this.cta!;
-    let y = s.top;
+    const pk = pictures ? k : 0, icon = R.icon * pk, gap = R.gap * pk, textW = cw - icon - gap, cost = this.cost, cta = this.cta!;
+    // without the pictures the words begin at the panel's side, where the ribbon's tail hangs: under it, however low the screen
+    let y = pictures ? s.top : Math.max(s.top, left + sheetsLook.layout.padTop);
     for (const { row, icon: ic, words } of this.made) {
-      const size = words.layout(textW), h = Math.max(R.iconH * k, size.h);
+      const size = words.layout(textW), h = Math.max(R.iconH * pk, size.h);
       // the picture on the reading side, the words after it, both on the row's middle
+      ic.node.visible = pictures;
       ic.node.scale.set(k);
       ic.node.position.set(rtl ? left + cw - icon / 2 : left + icon / 2, h / 2);
       const textStart = rtl ? left + cw - icon - gap : left + icon + gap;
@@ -86,8 +88,16 @@ export class Rules {
     cta.position.set(cx, ctop + cta.h / 2);
     return ctop + cta.h + R.cta.bottom + sheetsLook.layout.border;
   }
+  /** The largest pictures and gaps the window fits the screen with, else the smallest; returns the panel's height. */
+  private shrink(s: Sheet, pictures: boolean): number {
+    let k = 1, h = this.place(s, k, pictures);
+    while (h > s.maxH && k > R.shrink.min) h = this.place(s, (k = Math.max(R.shrink.min, k - R.shrink.step)), pictures);
+    return h;
+  }
   /** The lines in their places for the sheet `s` (the screen as it is now); returns the panel's height. A low screen (a phone on its
-   *  side): the pictures and the gaps shrink until the window fits. */
+   *  side): the pictures and the gaps shrink until the window fits. Where the smallest are not enough (the words take a line more than
+   *  the window has: a narrow phone, a longer language) the pictures go, if in their room too the words are few enough lines: the cross
+   *  and the title stay on the screen. */
   lay(s: Sheet): number {
     // the screen changed since the button was made (a phone turned): another one at the new width
     if (this.cta && this.cta.w !== ctaW()) {
@@ -96,8 +106,8 @@ export class Rules {
       this.cta = null;
       this.button();
     }
-    let k = 1, h = this.place(s, k);
-    while (h > s.maxH && k > R.shrink.min) h = this.place(s, (k = Math.max(R.shrink.min, k - R.shrink.step)));
+    let h = this.shrink(s, true);
+    if (h > s.maxH && (h = this.shrink(s, false)) > s.maxH) h = this.shrink(s, true);
     // a sheet that closed while a line was still rising, or while the button was held, left them so
     for (const r of this.rows) r.alpha = 1;
     this.cta!.scale.set(1); // not-look: its own size, as it was made

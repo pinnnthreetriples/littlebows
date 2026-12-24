@@ -14,6 +14,7 @@ export const GAMES_PATH = "/api/admin/games";
 export const SETTINGS_PATH = "/api/admin/settings";
 export const SCENARIOS_PATH = "/api/admin/scenarios";
 export const SAMPLES_PATH = "/api/admin/samples";
+export const PEEKS_PATH = "/api/admin/peeks";
 export const ECONOMY_PATH = "/api/admin/economy";
 export const SET_PATH = "/api/admin/set";
 
@@ -120,7 +121,7 @@ export interface Settings {
 export const CAP_MAX = 10_000;
 export const CENTS_MAX = 10_000_000;
 export const HOUR_MAX = 23;
-/** Whether this admin is the main one. The others are shown the prices and cannot change them (the server's services/main_only.py);
+/** Whether this admin is the main one. The others are shown the prices, the gifts and the withdrawal's terms and cannot change them (the server's services/main_only.py);
  *  a server that does not say (an old one, during a deploy) counts as «yes»: it refuses by itself. */
 interface Asker {
   main_admin?: boolean;
@@ -181,6 +182,24 @@ export interface EconomyReport {
   gifts: { stars: number; tries: number; keys: number; coupons: number; used: number };
   /** the chests of a «Скидка» sector: offered, sold anything, videos and stars they sold */
   sale: { given: number; sold: number; videos: number; stars: number };
+}
+
+export type PeekFilter = "all" | "auto" | "manual" | "missing" | "off";
+export interface PeekClip { start: number; end: number; frames?: number }
+export interface PeekCounts { total: number; manual: number; auto: number; missing: number; off: number }
+export interface PeekLimits {
+  max_clips: number; min_clip: number; min_total: number; max_total: number;
+  blur_min: number; blur_max: number; blur_default: number; fps: number;
+}
+export interface PeeksList { filter: PeekFilter; ids: number[]; counts: PeekCounts; limits: PeekLimits }
+export interface PeekItem {
+  id: number; role: string; state: string; manual: boolean;
+  duration: number | null; size: number | null;
+  video_url: string | null; strip_url: string | null; peek_url: string | null;
+  clips: PeekClip[]; blur: number; frames: number; error: string;
+  /** the server still fetches the video, still cuts its piece; why the last cut failed ("": it did not) */
+  preparing: boolean; cutting: boolean; cut_error: string;
+  counts: PeekCounts;
 }
 
 /** what a prize gives, without its weights */

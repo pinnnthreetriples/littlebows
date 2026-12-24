@@ -28,12 +28,18 @@ def weights(prizes: Sequence[GamePrize], drawn: Sequence[int], pct: int) -> tupl
     )
 
 
+async def now(uow: Uow) -> tuple[int, int]:
+    """How many first plays (0: off) and the boost in percents."""
+    return await uow.settings.get_int(PLAYS), await uow.settings.get_int(BOOST)
+
+
 async def state(uow: Uow) -> dict[str, int | list[int]]:
     """For the editor: how many first plays (0: off) and how much more often, in percents, with
     the ranges the owner may set them in."""
+    plays, boost = await now(uow)
     return {
-        "plays": await uow.settings.get_int(PLAYS),
-        "boost": await uow.settings.get_int(BOOST),
+        "plays": plays,
+        "boost": boost,
         "plays_max": PLAYS_MAX,
         "boost_range": list(BOOST_RANGE),
     }
@@ -43,7 +49,7 @@ async def bought_weights(
     uow: Uow, user_id: int, prizes: Sequence[GamePrize], drawn: Sequence[int]
 ) -> tuple[int, ...]:
     """The weights of a bought play's draw for this player."""
-    plays = await uow.settings.get_int(PLAYS)
+    plays, boost = await now(uow)
     if plays <= 0 or await uow.games.bought_count(user_id) >= plays:
         return tuple(drawn)
-    return weights(prizes, drawn, await uow.settings.get_int(BOOST))
+    return weights(prizes, drawn, boost)
