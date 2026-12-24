@@ -16,6 +16,8 @@ import type { Cell, Reel } from "./reel";
 
 const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, REELS = reelsLook.cols.length;
 const EDGES = reelsLook.edges, SIDES = [-1, 1] as const;
+/** no box of the wait begins higher than here: the counter's lower edge */
+const LID = reelsLook.arch.counter.y + H.box.lid;
 /** a piece that is not on: its age */
 const OFF = -1;
 
@@ -516,8 +518,10 @@ export class SpinFx {
       const back = o.held && o.col < REELS - 1 ? outQuad(Math.min(1, this.push)) : 0, less = 1 - L.tense.push.k * back;
       if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back;
       const wide = EDGES[1] * H.box.k * less, tall = this.cell * H.box.k * less, open = lerp(H.box.from, 1, grow);
-      o.dark.setSize(wide * open, tall * open);
-      o.dark.position.set(c.x, o.y);
+      // in the first row it begins under the counter: its two upper leaves are seen whole
+      const cap = Math.max(0, LID - (o.y - (tall * open) / 2));
+      o.dark.setSize(wide * open, tall * open - cap);
+      o.dark.position.set(c.x, o.y + cap / 2);
       o.dark.alpha = on * H.box.a;
       o.halo.position.set(c.x, o.y);
       o.rays.position.set(c.x, o.y);

@@ -660,7 +660,7 @@ export class Big extends Container {
       this.coins.lure = Infinity;
       hat.press(B.hat.gulp);
       // the counter is empty when the number comes: its drums run back to nought
-      this.h.follow(0);
+      this.h.follow(0, true);
       for (const words of this.titles) for (const w of words) w.hide(); // frame-ok: once, when all is in
       this.crown.body.visible = false;
       this.horses.hide();

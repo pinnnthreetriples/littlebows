@@ -823,7 +823,7 @@ FAN_ENAMEL = {
     "moon": ([(0, "#12033a"), (0.3, "#340e86"), (0.6, "#5c22bc"), (0.82, "#7c44e4"), (1, "#dcc4ff")], 0.95),
     "back": ([(0, "#030a3a"), (0.3, "#08247c"), (0.6, "#1248b8"), (0.82, "#2f70ea"), (1, "#c6e0ff")], 0.95),
 }
-# the moon's card in the magenta it has in the symbol: the small fan is the same pack, turned over
+# the moon's card in the magenta it has in the symbol: the small fan and the great one are the same pack, turned over
 FAN_ENAMEL["rose"] = ([(0, "#2c0428"), (0.3, "#7a0e5e"), (0.6, "#c21e8e"), (0.82, "#ec4cb4"), (1, "#ffc8ec")], 0.95)
 FAN_FACE = {"star": (1060, (530, 730), 440, 1.0), "back": (1060, (530, 718), 440 * 930 / 880, 880 / 930), "moon": (1254, (627, 608), 399, 880 / 798)}
 fan_faces = {}
@@ -880,7 +880,7 @@ def fan():
     """the cards of the great fan, and the small fan with «%» that the winners of a discount turn into"""
     size = {}
     for name in ("star", "back", "moon"):
-        a = card(name, 0.258)
+        a = card(name, 0.258, enamel="rose" if name == "moon" else None)
         curve(a, 0.05)
         a = lined(lit(a, rim=0.6, bounce=0.35, soft=2), 4)
         # it lies on the one under it: a soft dark edge

@@ -48,7 +48,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
       rim: 98, side: 87, band: 40.5, rimFar: 190, bandFar: 120, tumble: 1, bandLate: 0.2,
       /** no two quarters go alike: how fast, how far off their own way, how they turn, how much sooner each is home */
       laws: [{ v: 0.85, off: 0.22, turn: 1.1, soon: 0 }, { v: 1.12, off: -0.28, turn: -1.7, soon: 0.14 }, { v: 0.95, off: 0.16, turn: 1.5, soon: 0.06 }, { v: 1.25, off: -0.2, turn: -2.1, soon: 0.22 }],
-      screw: { r: 98, k: 0.62, far: 250, early: 2.4, turn: 9 }, hub: { k: 0.84, turn: 1.6 }, crown: { r: 156, far: 120 },
+      screw: { r: 98, k: 0.62, far: 250, early: 2.4, turn: 9, /** from here on they grow smaller, to nothing */ gone: 0.45 }, hub: { k: 0.84, turn: 1.6 }, crown: { r: 156, far: 120 },
       /** the flash as the joints close: how bright, how near closed it begins */ lock: { a: 0.75, from: 0.2 },
     },
     /** the crowned ones: how the crown rocks and leans the way they fly */
@@ -75,7 +75,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** the dial they come out of, its fuse; the numbers in it */
   ring: {
     /** in the game it stands behind everything: how big, how much of it is seen, more in the last second, its lights; how soon it goes back, comes forward again */
-    behind: { k: 1.9, a: 0.36, /** its gold is duller then: the gears are read before it */ tint: 0xccbb9c, lights: 0.5, wait: 0.12, backS: 0.34, foreS: 0.13 },
+    behind: { k: 1.9, a: 0.55, /** its gold is duller then: the gears are read before it */ tint: 0xe8d0a0, lights: 0.7, wait: 0.12, backS: 0.34, foreS: 0.13 },
     d: 470, y: 0.5, inS: 0.23, tint: 0xf0dcb8, bright: 0xffffff, /** the enamel and its gold in the last second */ ember: 0xd08a78,
     /** that second's fire in the enamel: a ring of light, `k` of the dial; at first, at the end, with a beat; how soon it is there, a s */
     fire: { d: 300, k: 1.04, tint: 0xff3e6c, stops: [[0, "rgba(255,255,255,0)"], [0.6, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.8, "rgba(255,255,255,1)"], [0.9, "rgba(255,255,255,.7)"], [1, "rgba(255,255,255,0)"]] as Stops, a: 0.4, hot: 0.62, beat: 0.3, rate: 9, few: 0.02 },

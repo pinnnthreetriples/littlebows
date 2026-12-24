@@ -4,7 +4,7 @@
 // The glow and the tail lie under all the gears, the gleam and the ring that says «tap me» over them. A frame only turns what is made.
 import { Container, type Sprite } from "pixi.js";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { bell, clamp01, lerp, mixTint, outCubic, outQuad, TAU } from "../../../fx/curves";
+import { bell, clamp01, lerp, mixTint, outCubic, outQuad, smooth, TAU } from "../../../fx/curves";
 import { spr } from "../parts";
 
 const G = gearsLook.gear, H = G.halo, T = G.tail, C = G.call, L = G.light, R = G.rim, Q = G.royal, P = G.parts, B = gearsLook.take.apart, FOUR = 4;
@@ -160,7 +160,8 @@ export class Cog {
     for (let q = 0; q < FOUR; q++) {
       const o = screws[q];
       this.set(o, turn, out, P.screw.far, P.screw.turn);
-      o.s.scale.set(P.screw.k * (1 + out));
+      // the farther the smaller at last: half clear before the dial's number it would be dirt on it
+      o.s.scale.set(P.screw.k * (1 + out) * (1 - smooth(P.screw.gone, 1, open)));
     }
   }
   /** Caught, `t` s ago: it stands pressed for two frames, its joints blaze, the screws shoot out, then the quarters, the enamel and the crown; the stone has gone to the dial. `awayX`, `awayY`: the way from the dial. False: nothing of it is left. */
@@ -189,7 +190,7 @@ export class Cog {
     for (let q = 0; q < FOUR; q++) {
       const o = this.screws[q];
       this.set(o, turn, far, B.screw, P.screw.turn);
-      o.s.scale.set(P.screw.k * lerp(1, 2, far));
+      o.s.scale.set(P.screw.k * lerp(1, 2, far) * (1 - smooth(P.screw.gone, 1 - B.fade, u)));
     }
     if (crown) this.wear(crown, -box.rotation + u * B.turn, far * B.crown);
     return true;

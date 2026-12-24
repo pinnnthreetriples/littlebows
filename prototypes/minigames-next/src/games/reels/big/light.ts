@@ -262,7 +262,7 @@ export class Light {
     flash.alpha = Math.min(1, G.a[tier] * power) * (1 - f) * (1 - f);
     flash.scale.set(G.k[tier]);
     burst.visible = b < 1;
-    burst.alpha = B.burst.a * Math.min(1, power) * (1 - b) * (1 - b);
+    burst.alpha = B.burst.a[tier] * Math.min(1, power) * (1 - b) * (1 - b);
     burst.scale.set(lerp(B.burst.from, B.burst.to[tier], outCubic(b)) * lerp(0.6, 1, Math.min(1, power))); // not-look: a weak one is not much smaller
     burst.rotation = b * B.burst.turn;
     for (let i = 0; i < this.hoops.length; i++) {
