@@ -118,7 +118,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   chest: {
     breath: 0.011, breathHz: 2.1, first: 0.9, every: 1.15, thumps: [[0, 0.75], [0.17, 0.55], [0.34, 1.1]] as P2, thumpS: 0.15, lid: 74, tilt: 0.055, hop: 20, squash: 0.045, lock: 0.3, lockHz: 34,
     /** Every third time something else happens: the lid flies back, the clapper that is in it leaps up, looks about and is shut in again. s up, how long it is out, s down; where it stands, from where; how it leans; the light round it; the wait after it */
-    peep: { every: 3, inS: 0.3, stay: 0.62, outS: 0.16, y: -520, from: -330, k: 1.55, small: 0.7, lean: 0.09, hz: 13, damp: 4, glow: 0.3, over: 2, wait: 2.1, press: 14 },
+    peep: { every: 3, inS: 0.3, stay: 0.62, outS: 0.18, /** it is in the chest so much sooner than the lid shuts */ dive: 2.2, y: -520, from: -330, k: 1.55, small: 0.7, lean: 0.09, hz: 13, damp: 4, glow: 0.3, over: 2, /** its arm: how far up, when it snaps, s */ open: -0.5, snapAt: 0.46, /** the big clapper's picture as big as a sign */ clap: 0.5, wait: 2.1, press: 14 },
     leak: { y: -292, kx: 5, ky: 1.25, a: 1, out: 0.3 }, sparks: { n: 3, size: 0.75, v: 420 }, sparkY: -300, sparkW: 420,
     poofY: 120, /** one that has given its video stands back in the shade */ spent: 0x7a72a8,
     twinkle: { every: 0.24, at: [[-250, -400], [248, -400], [0, -440], [-180, -250], [190, -250], [0, -150], [-270, -90], [270, -90], [-300, -300], [300, -300]] as P2 },
@@ -141,8 +141,8 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** «Закрыть?»: all but the question and its buttons goes so much darker */
   asks: { dark: 0.5, s: 0.22 },
   /** the button and the plate breathe, a light runs over them */
-  button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, /** a soft light under the glass: how far it stays off the ends, how narrow, how high, how it leans */ sheen: { every: 2.4, s: 0.8, a: 0.62, in: 150, kx: 0.95, ky: 1.62, lean: 0.32, tint: 0xd8ffe0 } },
-  plate: { line: { k: 1, /** a short line is written large, a long one as large as this room lets it */ room: 800, word: 0.85, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.5, in: 130, kx: 0.8, ky: 1.05, lean: 0.32, tint: 0xffd0c8 }, twinkle: { every: 0.5, x: 372, y: 30 } },
+  button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, /** a soft light under the glass: how far it stays off the ends, how narrow, how high, how it leans */ sheen: { every: 2.4, s: 0.8, a: 0.85, in: 150, kx: 1.15, ky: 1.62, lean: 0.32, tint: 0xd8ffe0 } },
+  plate: { line: { k: 1, /** a short line is written large, a long one as large as this room lets it */ room: 800, word: 0.85, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.5, in: 130, kx: 0.8, ky: 1.05, lean: 0.32, tint: 0xffd0c8 }, twinkle: { every: 0.5, x: 432, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
   /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
