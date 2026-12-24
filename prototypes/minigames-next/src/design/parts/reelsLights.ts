@@ -54,7 +54,7 @@ export const lights = {
   /** the snap of the glove's fingers, seen from behind the hand: a white heart, a lilac halo, rays of unequal length */
   snap: { w: 120, h: 120, paint: (x, y, out) => {
     const v = 2 * y - 1, r = Math.hypot(x, v), turn = (Math.atan2(v, x) / (2 * Math.PI) + 1) * 13, n = Math.floor(turn), own = (n * 0.618) % 1, off = Math.abs(turn - n - 0.5) * r;
-    const core = Math.exp(-((r / 0.13) ** 2)), halo = 0.34 * Math.exp(-((r / 0.46) ** 2)), ray = 0.8 * Math.exp(-((off / 0.035) ** 2)) * (1 - up(0.3 + 0.3 * own, 0.6 + 0.4 * own, r)) * up(0, 0.12, r), edge = 1 - up(0.86, 1, r);
+    const core = Math.exp(-((r / 0.13) ** 2)), halo = 0.34 * Math.exp(-((r / 0.46) ** 2)), ray = 0.8 * Math.exp(-((off / 0.035) ** 2)) * (1 - up(0.3 + 0.3 * own, 0.6 + 0.4 * own, r)) * up(0.06, 0.32, r), edge = 1 - up(0.86, 1, r);
     out[0] = Math.min(1, core + 0.74 * halo + 0.9 * ray) * edge;
     out[1] = Math.min(1, core + 0.6 * halo + 0.82 * ray) * edge;
     out[2] = Math.min(1, core + halo + ray) * edge;
