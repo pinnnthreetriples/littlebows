@@ -87,11 +87,11 @@ export const prizeLook = /* @__PURE__ */ skinned({
     fall: { from: 1150, s: 0.34, gap: 0.09, stretch: 0.16, wide: 1.2, flat: 0.72, settleS: 0.75, tilt: 0.05 },
     /** what a landing throws up: dust to both sides, sparks along the foot, a ring of light on the podium, the lamps */
     dust: { n: 9, v: 420, up: 90, size: 170, sizeMax: 330, grow: 1.2, life: 0.95, fade: 1.7, drag: 2.6, a: 0.55, tint: 0xffe6bc, wide: 150 },
-    streaks: 14, ring: { from: 0.6, to: 3.6, flat: 0.24, s: 0.6, a: 1, y: -16 }, lamps: 0.35, /** the lamps of the sign and the podium burn at so much */ bulbs: 0.6,
+    streaks: 14, ring: { from: 0.6, to: 3.6, flat: 0.18, s: 0.6, a: 1, y: -16 }, lamps: 0.35, /** the lamps of the sign and the podium burn at so much */ bulbs: 0.6,
     /** what shines behind the chests */
     light: { a: 0.18, tint: 0xffdcae, k: 11, ky: 7, y: 330 }, rays: { k: 2.6, y: 340, a: 0.12, turn: 0.07, tint: 0xffe8c8 },
     /** the light that lies on the floor before the podium; the mist that creeps over it; embers that rise from it */
-    pool: { kx: 9, ky: 2, y: 470, a: 0.18, tint: 0xffdcb0 },
+    pool: { kx: 9, ky: 2, y: 350, a: 0.18, tint: 0xffdcb0 },
     mist: { n: 5, size: 5.2, more: 2.4, y: 250, high: 260, v: 34, a: 0.06, tint: 0xfff0dc, breath: 0.5 },
     embers: { every: 0.32, size: 26, more: 34, v: 210, up: 420, life: 2.6, fade: 1.5, sway: 40, tint: 0xffd49a }, beams: { a: 0.16, w: 5.2 },
   },
@@ -100,7 +100,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  a blow, their own breath */
   hall: {
     fan: {
-      n: 11, pivot: 1.5, y: 40, k: 1.43, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
+      n: 11, pivot: 1.5, y: 40, k: 1.5, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
       tints: [0x8f86c8, 0xf4f0ff], calm: { at: 0.3, s: 0.5 }, dusk: 0xaca191, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
       turn: [190, 6.5, 420], long: [320, 10, 300], most: 0.12, click: 0.7,
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.6, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
@@ -127,7 +127,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** the discount burns: embers fly up from the words of the sign and from the price */
   scorch: { /** what was written goes brown as it burns, then it is gone: s from the first spark, how long */ char: 0xa8622e, goneAt: 0.2, goneS: 0.26, n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xffb878, sway: 26 },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.04, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.5, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.04, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 690, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.5, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
     digits: { most: 5, between: 14, star: 1.5, /** as big as that is on the screen when it strikes, px */ starPx: 56, gap: 22 }, dull: 0xd8c4a4,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
@@ -135,7 +135,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  said over it as it sets off. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
    *  the tube, a s); the star at its head, the dull one that waits at the end; when a top-up has come: the wait for the sheet to go, the run, the stand */
   lack: {
-    line: { y: -40, k: 0.86, room: 740, /** it stays off the podium's stones */ from: 1.2, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
+    line: { y: -31, k: 0.7, room: 580, /** it stays off the podium's stones */ from: 1.2, s: 0.3 }, tube: { y: 41, k: 0.76, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
     knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.56, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.5, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
@@ -150,7 +150,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** the light the videos fly into */
     core: { from: 2, k: 9, streaks: 12 },
     /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
-    paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
+    paid: { lift: 106, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
     column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, /** it goes with its chest, a s */ follow: 16, tint: 0xffe6c6 }, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
     rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 3.3, /** the warm ones within */ k2: 2.3, a: 0.46, /** after the blow: so bright, till then, gone back in so many s */ hot: 0.78, hotTill: 0.9, hotOut: 0.6, a2: 0.3, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1, warm: 0xffa63a }, meet: { streaks: 30 },

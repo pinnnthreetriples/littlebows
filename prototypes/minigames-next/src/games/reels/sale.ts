@@ -2,7 +2,7 @@
 // great fan of cards opens in the light, three chests on one round podium with the sum in its window, and one button. A tapped chest opens, its
 // video leaps out and stays; the button takes the opened ones, or all of them while none is open, and the sum is counted anew each time. The offer lives only while the stage is open, and closing it
 // untouched asks once. Built once, ahead, in steps. Every picture is drawn for it; its numbers are on the digit drums.
-import { Container, type FederatedPointerEvent, Rectangle, RenderLayer, type Sprite } from "pixi.js";
+import { Container, type FederatedPointerEvent, NineSliceSprite, Rectangle, RenderLayer, type Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
 import { layout } from "../../core/viewport";
@@ -85,7 +85,7 @@ export class Sale {
   private readonly podium = new Container({ label: "podium" });
   private readonly podiumLamps = new Container();
   /** the podium in the floor: it goes where a line of words comes */
-  private readonly mirror = spr("rl_sc_podium");
+  private readonly mirror = spr(C.podium.art);
   /** what the button takes costs so much */
   private readonly sum = new Price();
   /** what the stage turns into after a purchase */
@@ -220,9 +220,9 @@ export class Sale {
       () => this.board(),
       text("hint", words.hint), text("sure", words.sure), text("wait", words.wait), text("bought", words.bought), text("all", words.boughtAll),
       () => {
-        const r = (this.ribbon = new Ribbon(words.only, "legend", N.ribbon, this.onScreen));
+        const r = (this.ribbon = new Ribbon(words.only, N.ribbon.tone, N.ribbon.k, this.onScreen));
         r.pivot.copyFrom(Ribbon.mid);
-        r.scale.set(N.ribbon * C.px);
+        r.scale.set(N.ribbon.k * C.px);
         // (its stars' light is the last of it: one batch with the stage's)
         this.now.addChild(this.plate, r);
         this.show.addChild(this.bought, this.now);
@@ -256,16 +256,18 @@ export class Sale {
     }
   }
   private scenery(): void {
-    const D = C.podium, [w, h] = reelsLook.size.rl_sc_podium, mirror = this.mirror;
+    const D = C.podium, { w, h } = D, [pw, ph] = reelsLook.size[D.art], mirror = this.mirror, body = spr(D.art, 0, h / 2);
+    body.setSize(w, h);
+    mirror.setSize(w, h * D.mirror);
+    mirror.scale.y *= -1; // not-look: upside down
     mirror.y = h + (h * D.mirror) / 2;
-    mirror.scale.y = -D.mirror;
     mirror.alpha = D.mirrorA;
-    this.podium.addChild(mirror, spr("rl_sc_podium", 0, h / 2), spr("rl_sl_plaque", 0, D.window, D.plaque), this.sum, this.lack, this.bought.purse);
+    this.podium.addChild(mirror, body, this.plaque(), this.sum, this.lack, this.bought.purse);
     this.bought.purse.position.set(C.bought.purse.x, D.window);
     this.sum.position.set(0, D.window);
     this.lack.position.set(0, D.window);
     this.show.addChild(this.podium);
-    this.lamps(D.lamps.map(([x, y]) => [x - w / 2, y] as const), D.lampK, this.podiumLamps);
+    this.lamps(D.lamps.map(([x, y]) => [(x / pw - 0.5) * w, (y / ph) * h] as const), D.lampK, this.podiumLamps);
     for (const d of [-1, 1]) {
       const s = beam();
       s.alpha = G.beams.a;
@@ -290,14 +292,22 @@ export class Sale {
     }
     this.glows.addChild(this.podiumLamps, this.air.under, this.bought.flash, this.bought.hoop);
   }
+  /** the plate of the podium's window: as wide as the look says, its ends as they are drawn */
+  private plaque(): NineSliceSprite {
+    const { art, w, h, cap } = C.podium.plaque, tall = reelsLook.size[art][1], k = h / tall;
+    const s = new NineSliceSprite({ texture: part(art), leftWidth: cap, rightWidth: cap, topHeight: tall / 2, bottomHeight: tall / 2, width: w / k, height: tall, anchor: 0.5 });
+    s.scale.set(k);
+    s.y = C.podium.window;
+    return s;
+  }
   private board(): void {
-    const S = C.sign, [w, h] = reelsLook.size.rl_sc_sign;
+    const S = C.sign, [w, h] = reelsLook.size[S.art];
     this.title.text(words.sale);
     this.soldWord.text(words.boughtSign);
     this.title.y = this.percent.y = this.soldWord.y = S.glassY - h / 2;
     this.soldK = Math.min(S.titleK, S.glass / this.soldWord.wide);
     this.soldWord.scale.set(this.soldK);
-    this.sign.addChild(spr("rl_sc_sign"), this.title, this.percent, this.soldWord);
+    this.sign.addChild(spr(S.art), this.title, this.percent, this.soldWord);
     this.lamps(S.lamps.map(([x, y]) => [x - w / 2, y - h / 2] as const), S.lampK, this.crownLights);
     this.sign.scale.set(S.k);
     this.crownLights.scale.set(S.k);
@@ -360,7 +370,7 @@ export class Sale {
     this.air.place(top, low, bottom + foot);
     this.area.height = STAGE + low;
     // under Telegram's own bar there is room over the arch: the sign waits higher, out of sight
-    this.lifted = Math.max(C.sign.from, C.sign.y + over + reelsLook.size.rl_sc_sign[1] * C.sign.k);
+    this.lifted = Math.max(C.sign.from, C.sign.y + over + reelsLook.size[C.sign.art][1] * C.sign.k);
     if (!this.cross) return;
     const base = top + C.base * f;
     this.top = top;
@@ -376,8 +386,8 @@ export class Sale {
     this.base = base;
     this.plateK = k;
     for (const p of [this.podium, this.podiumLamps]) {
-      p.position.set(MID, base - D.surface * D.k * k);
-      p.scale.set(D.k * k);
+      p.position.set(MID, base - D.surface * k);
+      p.scale.set(k);
     }
     this.seats(0);
     this.bought.place(MID, base - C.bought.y * k, k);
@@ -714,8 +724,7 @@ export class Sale {
   /** Air for the videos that are out: the middle one hangs over the frames of its neighbours, the fan behind them goes darker. */
   private room(): void {
     const [a, mid, b] = this.chests, H = C.chest, any = a.looks || mid.looks || b.looks;
-    const high = mid.looks && (a.looks || b.looks);
-    const all = a.looks && mid.looks && b.looks, less = all ? H.less : 1; // not-look: as laid out
+    const high = mid.looks && (a.looks || b.looks), less = high ? H.less : 1; // not-look: as laid out
     mid.raise(high ? this.rise : 0, 0, less);
     // on a short phone it cannot hang high enough: the ones at the sides give way downwards
     for (const c of [a, b]) c.raise(high && c.looks ? (this.rise - H.up * this.plateK) * H.give : 0, high ? H.out * (c === a ? -1 : 1) : 0, less);
