@@ -138,7 +138,7 @@ export const winLook = /* @__PURE__ */ skinned({
     last: { /** units of the quake */ quake: 7, /** the ring runs out only of a win as strong as this: it says how big the prize is */ ring: 1, punch: 1.16, /** its coins jump out of the plate's two ends */ side: 270, burst: { a: 0.3, k: 1.9, s: 0.62, turn: 0.5 }, hoop: { /** round the digits, not across them */ from: 1.25, to: 3, s: 0.55 }, streaks: 12, coins: 8, power: 0.62 },
   },
   /** the arch's lamps blaze at the blows and go out softly */
-  lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9, /** the second beat after a great win's last star, s */ again: 0.24 },
+  lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9, /** after a great win's last star they go out and blaze so many times: how long each takes, how dark they are */ wink: { n: 2, s: 0.22, dark: 0.92 } },
   coin: { /** they jump out from round a symbol, not all out of its middle */ ring: 120, /** a blow throws them up to here at most: the counter's digits stay clear */ ceil: 400, /** out of a number's ends they go almost straight up: clear of the back arrow */ fan: 0.3, spread: 1.35, v: 620, vMax: 1450, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 46, sizeMax: 92, life: 1.4, fade: 4 },
   /** the wallet as they strike it: a shiver of its number, two strengths in turn, a light; the last one is a blow: how far its number leaps, the light, units of the quake */
   wallet: { glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 }, leap: 0.3, leapS: 0.26, hits: [0.36, 0.08], last: { leap: 1.15, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9 }, /** the hand feels every which of them */ felt: 3 },

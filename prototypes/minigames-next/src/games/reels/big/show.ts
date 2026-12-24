@@ -272,7 +272,12 @@ export class Big extends Container {
   private raise(i: number): void {
     this.tier = i;
     this.thrown = this.struck = 0;
-    for (const w of this.titles[i]) w.throwIn(w.look.at / this.brisk);
+    for (let n = 0; n < this.titles[i].length; n++) this.titles[i][n].throwIn(this.sets(i, n)); // frame-ok: once a show
+  }
+  /** s after the first one that the word `n` of the show `i` sets off: in a hurry sooner, but not before the last one has struck (its blow holds the picture: a word half in sight would hang there) */
+  private sets(i: number, n: number): number {
+    const words = this.titles[i], at = words[n].look.at / this.brisk;
+    return n ? Math.max(at, this.sets(i, n - 1) + words[n - 1].look.hit) : at;
   }
   /** they strike one after another */
   private fall(dt: number): void {
@@ -280,7 +285,7 @@ export class Big extends Container {
     const words = this.titles[this.tier];
     if (this.struck >= words.length) return;
     this.thrown += dt;
-    while (this.struck < words.length && this.thrown >= words[this.struck].look.at / this.brisk + words[this.struck].look.hit) this.strike(words[this.struck]);
+    while (this.struck < words.length && this.thrown >= this.sets(this.tier, this.struck) + words[this.struck].look.hit) this.strike(words[this.struck]);
   }
   private strike(word: Word): void {
     const { tier, sum, light, coins, air, k: size } = this, { x, y, k } = word.look, words = this.titles[tier], whole = ++this.struck === words.length, at = y * this.ky - this.ups[tier], side = Math.sign(x);

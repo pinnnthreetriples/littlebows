@@ -98,7 +98,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** the lip's points on the picture, shares: under them the hat hides what comes out */
     lip: [[0.03, 0.2], [0.15, 0.212], [0.2, 0.245], [0.27, 0.276], [0.38, 0.302], [0.5, 0.311], [0.62, 0.302], [0.73, 0.276], [0.8, 0.245], [0.85, 0.212], [0.97, 0.2]] as Spots,
     /** the light in its mouth, the column of light over it */
-    glow: { w: 620, h: 300, a: 0.9, tint: 0xffb648 }, column: { w: 470, h: 1900, a: 0.62, tint: 0xff8a1c },
+    glow: { w: 620, h: 300, a: 0.9, tint: 0xffb648 }, column: { w: 470, h: 1900, a: 0.62, /** while it draws the scene in: magic; while it throws the coins: gold */ tints: [0xa02cff, 0xff8a1c] },
   },
   /** the curtain: half of it, in so many pieces across and down; how far a torn half goes, how narrow its folds are pressed, how much later its foot is; what is left of it at the screen's edge sways */
   curtain: { nx: 10, ny: 8, w: 760, /** the braid on its edge: a share of the picture; how wide it stays when the cloth is pressed */ braid: 0.115, braidW: 58, /** its foot goes down behind the console's low sides */ over: 140, away: 1, left: 172, narrow: 0.72, /** so far its torn edge leans in towards the plate, at so much of its height */ lean: 34, leanAt: 0.66, /** the light of the blast on the cloth beside its edge */ lit: { w: 190, x: 70, a: 0.5, tint: 0xff6ac0 }, late: 0.3, pull: 0.35, bulge: 70, waveY: 5, wave: 16, hz: 7, damp: 2.2, /** a rocket's blast throws its torn halves out: how far, how quickly they swing back */ flap: { y: 70, s: 0.9, w: 13, damp: 5 }, tint: 0xffffff, shut: 0xb8a4e8, slit: { w: 260, a: 0.95, tint: 0xff7ab0 } },
@@ -190,7 +190,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** cards thrown about: a card turns over in the air, its back is violet */
   cards: { /** a short word's throw them from so far to its side */ from: 220, faces: ["rl_bw_k0", "rl_bw_k1"] as const satisfies readonly ArtName[], back: "rl_bw_k2" as ArtName, most: 18, blow: [0, 9, 8], v: 1300, vMax: 2500, up: 700, g: 1500, drag: 1.2, size: 0.5, sizeMax: 0.86, flip: 5, flipMax: 11, turn: 3, sway: 90, swayHz: 4, dark: 0x8a6ab8 },
   /** what flies by right before the eye, out of focus: a coin, a card */
-  close: { most: 8, coin: [0.9, 1.5], card: [0.9, 1.35], blow: [2, 4, 5], v: 1500, vMax: 2700, grow: 1.7, life: 0.46, fade: 7, /** it goes out so far over the console's edge */ clear: 170, x: 400, y: 160, g: 2100, /** they fly up and aside, not down over the number */ lean: [-1, 0.1], turn: 4, a: 0.95, every: [0.75, 0.6, 0.62], fall: { x: [610, 700], vy: 1500, vyMax: 2300 } },
+  close: { most: 8, coin: [0.9, 1.5], card: [0.9, 1.35], blow: [2, 4, 5], v: 1500, vMax: 2700, grow: 1.7, life: 0.46, fade: 7, /** it goes out so far over the console's edge */ clear: 170, /** from beside the title, not over it */ x: 500, y: 160, g: 2100, /** they fly up and aside, not down over the number */ lean: [-1, 0.1], turn: 4, a: 0.95, every: [0.75, 0.6, 0.62], fall: { x: [610, 700], vy: 1500, vyMax: 2300 } },
   /** it goes into the hat: how the parts wait for one another, how they are drawn out and turned */
   swallow: { lag: [0, 0.18, 0.3], /** the hat's lip comes before the number only when it has gone so far in */ sinks: 0.4, thin: 1.6, tall: 0.75, turn: 0.7 },
   /** the number flies up out of the hat into the counter: how big it is as it leaves, on its way, there; the light under it; how hard it strikes there, a number a show (units of the quake) */
