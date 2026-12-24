@@ -22,11 +22,13 @@ export const videoLook = /* @__PURE__ */ skinned({
   velvet: { tint: 0xb4a8f0, inS: 0.27, /** its hem has come to rest: nothing is seen under it */ sealS: 1.1, outS: 0.42, quake: 10, lamps: 0.6, rows: 7, dust: { n: 3, size: 0.6, v: 420, r: 30 } },
   /** The rays from the arch's crown. In the dark one for each clapper: where they come from (over the field's top), so wide at the end, so far past what they find; how bright; how quickly each strikes.
    *  Before the velvet two from the corners cross on the window: they sway, in the last seconds they beat, over the prize they are brighter and swing out */
-  spots: { n: 4, up: 70, wide: 300, past: 1.25, a: 0.95, inS: 0.05, outS: 0.16, color: 0xe8dcff, stage: { x: 470, wide: 620, past: 1.5, a: 0.2, prize: 0.36, inS: 0.35, sway: 0.05, hz: 1.1, swing: 0.16 },
+  spots: { n: 4, up: 70, wide: 300, past: 1.25, a: 0.95, inS: 0.05, outS: 0.16, color: 0xe8dcff, stage: { x: 470, wide: 620, past: 1.5, a: 0.3, prize: 0.42, inS: 0.35, sway: 0.05, hz: 1.1, swing: 0.16 },
     /** its picture: soft at its sides (`soft` layers), bright at its source */ art: { w: 96, h: 192, top: 0.16, soft: 9, stops: [[0, "rgba(255,255,255,.9)"], [0.5, "rgba(255,255,255,.62)"], [0.8, "rgba(255,255,255,.42)"], [1, "rgba(255,255,255,0)"]] as Stops } },
   /** its words: «ВИДЕО!» over the window, what it has become under it. From how big they fall, how long, how they are pressed and ring, how they breathe, how they go */
   words: { y: -520, k: 1.02, from: 1.7, s: 0.13, pow: 3, press: 0.09, hz: 34, damp: 9, breath: 0.012, breathHz: 3.4, outS: 0.14, out: 0.7, power: 0.35, quake: 18, /** under the clapper, under the key: when after the blow it strikes */ yours: { y: 400, k: 1, /** wide as it is, it falls from nearer */ from: 1.16, at: 0.12, quake: 16, power: 0.3 },
-    /** «НЕ УСПЕЛ!» in the smoke: when after the puff, how long it stands, how the smoke takes it: s, how far up, how much bigger, how far its letters are turned */ lost: { y: -10, k: 1.12, from: 1.4, at: 0.12, quake: 14, stayS: 0.78, outS: 0.3, up: 190, grow: 0.3, dust: 16 } },
+    /** «НЕ УСПЕЛ!» in the smoke: when after the puff, how long it stands; then it breaks between its letters, in `outS`: where each piece ends (a share of the word), which way it flies, how far it turns; how they fall */
+    lost: { y: -10, k: 1.12, from: 1.4, at: 0.12, quake: 14, stayS: 0.78, outS: 0.42, grow: 0.12, fall: 260, dust: 16,
+      bits: [[0.151, -190, -210, -0.7], [0.278, -130, 60, 0.5], [0.438, -110, -260, -0.35], [0.562, -30, 110, 0.6], [0.684, 40, -300, 0.4], [0.793, 90, 70, -0.5], [0.931, 150, -230, 0.6], [1, 230, -60, 1.1]] as readonly (readonly [number, number, number, number])[] } },
   edge: { from: 0.78, to: 1.36, stops: [[0, "rgba(255,120,20,0)"], [0.45, "rgba(255,120,20,.07)"], [1, "rgba(255,120,20,.42)"]] as Stops },
   back: { a: 0.75, k: 18, /** the prize: how much wider and brighter it is */ prize: { k: 1.35, a: 0.72 }, /** the wheel of light behind the prize: two of them turn against each other, rad a s */ wheel: { k: [2.7, 2.1], a: 0.6, turn: [0.55, -0.8], from: 0.3, s: 0.34, over: 1.4, color: 0xa86cff, heart: 0xffb04a }, rays: { r: 640, a: 0.26, turn: 0.35 }, beams: { k: 3.1, a: 0.85, turn: 0.22, breath: 0.07, hz: 5 } },
   /** a blow: the round light out of its point, the flare, the rings, how the reels jump */
@@ -90,7 +92,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** while the choice stands. It grows warm from `warmAt` of the time; it trembles from `shiverAt`, from nothing to `shiver` units at the very end */
   hold: {
     follow: 1.05, shiver: 9, shiverAt: 0.35, shiverPow: 2, hz: 27, upright: 0.7, shiverTurn: 0.0011, breath: 7, breathHz: 2.1, lift: 18, near: 0.1, pulse: 0.022, yaw: 0.0016, lean: 0.0007,
-    warmAt: 0.3, beatS: 0.7, dial: 0.06, redLow: 0.45, bright: 1.5, fan: 0.8, most: 260, fullS: 0.3,
+    warmAt: 0.3, beatS: 0.7, /** in the last second the heart knocks once more, `again` of it later: how much harder, the blow, the lamps */ last: { again: 0.46, s: 0.42, k: 1.5, quake: 4, lamps: 0.8 }, dial: 0.06, redLow: 0.45, bright: 1.5, fan: 0.8, most: 260, fullS: 0.3,
   },
   /** chosen: it turns like a coin, quicker and quicker, and on its edge it is the clapper or the key; that hangs in the light and flies to the counter,
    *  where it goes out from `outAt` of the way */

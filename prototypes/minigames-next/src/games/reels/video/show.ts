@@ -16,6 +16,7 @@ import type { Cell } from "../reel";
 import { Clock } from "./clock";
 import { Frames } from "./frames";
 import type { Fate, Kit } from "./kit";
+import { Lost } from "./lost";
 import { Pose } from "./pose";
 import { Strip } from "./strip";
 import { Window } from "./window";
@@ -63,7 +64,7 @@ export class Show extends Container {
   private readonly counts = [spr("rl_bw_d1"), spr("rl_bw_d2"), spr("rl_bw_d3")] as const;
   /** «ВИДЕО!» over the window; «НЕ УСПЕЛ!»; what it has become: «ТВОЁ ВИДЕО!», «ТВОЙ КЛЮЧ!» */
   private readonly title = spr("rl_vw_0");
-  private readonly lost = spr("rl_vw_3");
+  private readonly lost = new Lost();
   private readonly yours: Record<-1 | 1, Sprite> = { [-1]: spr("rl_vw_1"), 1: spr("rl_vw_2") };
   private frames = new Frames(null);
   private from: readonly Cell[] = [];
@@ -105,7 +106,7 @@ export class Show extends Container {
     this.t = this.was = this.clock = this.moment = this.counted = 0;
     this.pace = 1;
     this.passed = -1;
-    this.hurried = this.wished = false;
+    this.hurried = this.wished = this.knocked = false;
     this.gloom = 0;
     this.act = "show";
     this.strip.alpha = 1;
@@ -130,7 +131,7 @@ export class Show extends Container {
     }
   }
   /** Painted words: they fall at the player's side of the stage, `t` s since they were let go, strike in `L.s`, are pressed and ring; `out`: how far they have gone. True in the frame they strike. */
-  private say(s: Sprite, t: number, y: number, k: number, out: number, from: number = L.from): void {
+  private say(s: Container, t: number, y: number, k: number, out: number, from: number = L.from): void {
     const { kit } = this, u = clamp01(t / L.s), q = t - L.s;
     s.visible = t > 0 && out < 1;
     if (!s.visible) return;
@@ -340,7 +341,7 @@ export class Show extends Container {
     return amp * (at ? Math.cos(a * 1.37) * H.upright : Math.sin(a) * 0.7 + Math.sin(a * 1.73) * 0.3); // not-look: the sways' ratios
   }
   hold(c: Choice): void {
-    const { kit, pose, letAt } = this, gone = 1 - c.left / V.think, heat = smooth(H.warmAt, 1, gone), beat = hump(c.u / H.beatS) * heat;
+    const { kit, pose, letAt } = this, gone = 1 - c.left / V.think, heat = smooth(H.warmAt, 1, gone), end = c.left < 1 ? hump((c.u - H.last.again) / H.last.s) * H.last.k : 0, beat = Math.max(hump(c.u / H.beatS), end) * heat;
     this.play();
     this.say(this.title, V.think - c.left + R.end - R.s + L.s, L.y, L.k, 0);
     // it trembles from nothing, more and more till the very end
@@ -374,6 +375,12 @@ export class Show extends Container {
   /** The last seconds: each is struck over the window in a great number, the whole theatre feels it. */
   private count(c: Choice): void {
     const { kit } = this, n = Math.max(1, Math.ceil(c.left)), t = n - c.left;
+    if (n === 1 && !this.knocked && t > H.last.again) {
+      this.knocked = true;
+      kit.h.quake(H.last.quake);
+      kit.h.lamps(H.last.lamps);
+      haptic("press");
+    }
     for (let i = 0; i < this.counts.length; i++) {
       const s = this.counts[i], on = n === i + 1 && c.left > 0, u = clamp01(t / E.s), out = clamp01((t - E.s - E.stay) / E.outS);
       s.visible = on && out < 1;
@@ -391,6 +398,7 @@ export class Show extends Container {
   }
   /** the last second that has struck */
   private counted = 0;
+  private knocked = false;
 
   // ---- the ways out ----
   /** what every way out has: the medals go, the red goes, the choice comes up whole on the window where the finger left it half way */
@@ -497,8 +505,8 @@ export class Show extends Container {
     this.smoke(p);
     // the word strikes in the smoke, the smoke takes it, the velvet opens
     const W = L.lost, stood = p - W.at, away = clamp01((stood - W.stayS) / W.outS);
-    this.say(this.lost, stood + L.s, W.y, W.k * (1 + W.grow * away), away * away, W.from);
-    this.lost.y -= W.up * away * away * kit.fit;
+    this.say(this.lost, stood + L.s, W.y, W.k * (1 + W.grow * away), Math.pow(away, 3), W.from);
+    this.lost.blow(away);
     if (this.at(X.at + W.at)) {
       kit.h.quake(W.quake);
       haptic("error");
