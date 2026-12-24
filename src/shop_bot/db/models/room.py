@@ -64,7 +64,7 @@ class Payout(Base):
     same payout. `notified_at`: when the player was told that the stars were sent, or that those of
     a rejected one are back; one with nothing to tell (no stars returned) has it from the start.
     `held_at`: when a refund of the player's payment stopped a «new» one (services/stars_refund.py):
-    it is never «sent», only rejected."""
+    it is rejected, or «sent» when its stars had left before the refund came."""
 
     __tablename__ = "payouts"
     __table_args__ = (Index("ix_payouts_status_id", "status", "id"),)

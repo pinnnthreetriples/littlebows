@@ -64,7 +64,7 @@ async def test_a_refund_stops_the_withdrawal_that_waits(
     await admin.press_data(sent_button(payout_id))
     assert await _status(sessionmaker, payout_id) == "new"
     assert STOPPED in admin.alerts()[-1] and STOPPED in admin.text()
-    assert admin.buttons()[:2] == ["↩️ Вернуть ⭐", "⛔ Отклонить и бан"]
+    assert admin.buttons()[:3] == ["↩️ Вернуть ⭐", "⛔ Отклонить и бан", "✅ Уже отправил"]
 
 
 @pytest.mark.parametrize("kind", ["game_tries", "video"])
@@ -109,6 +109,36 @@ async def test_a_stopped_withdrawal_can_be_returned_or_rejected_with_a_ban(
         user = await session.get(User, OWNER)
     assert user is not None and user.game_stars_out == 600 and user.banned
     assert [await _status(sessionmaker, n) for n in (back, ban)] == ["rejected", "rejected"]
+
+
+async def test_stars_sent_by_hand_before_the_refund_can_be_marked(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """The owner had sent the stars, and the refund came before he pressed «Отправил»."""
+    invoice_id = await _paid(sessionmaker)
+    payout_id = await _payout(sessionmaker, "held-1")
+    await _refund(sessionmaker, invoice_id, "ch-1", 500)
+    await admin.say("/admin")
+    await admin.press_data(sent_button(payout_id))
+    already = admin.callback_for("✅ Уже отправил")
+    await admin.press("✅ Уже отправил")
+    assert admin.alerts()[-1] == "Отмечено: отправлено"
+    async with sessionmaker() as session:
+        payout, user = await session.get(Payout, payout_id), await session.get(User, OWNER)
+    assert payout is not None and payout.status == "sent" and payout.sent_at is not None
+    assert user is not None and user.game_stars_out == 0
+    await admin.press_data(already)  # pressed again: nothing changes
+    assert admin.alerts()[-1] == HANDLED
+
+
+async def test_only_a_stopped_withdrawal_has_that_button(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    payout_id = await _payout(sessionmaker, "free-1")
+    await admin.say("/admin")
+    await admin.press_data(ban_button(payout_id))
+    await admin.press("Нет")
+    assert "✅ Отправил" in admin.buttons() and "✅ Уже отправил" not in admin.buttons()
 
 
 async def test_the_list_shows_what_is_stopped_and_opens_it(

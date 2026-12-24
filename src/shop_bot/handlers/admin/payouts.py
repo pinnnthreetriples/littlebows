@@ -2,7 +2,8 @@
 for them to be sent, who got them, and which were rejected. Only the main admin gets here
 (services/main_only.py). The owner's message about a withdrawal
 offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban, after a
-second question). One stopped by a refund of the player's payment has only the last two."""
+second question). One stopped by a refund of the player's payment has «Уже отправил» instead of the
+first: for stars that had left before the refund came."""
 
 from datetime import UTC
 
@@ -117,8 +118,9 @@ async def _request(ctx: Ctx, payout_id: int, *, ban: bool) -> Rendered:
 
 @section(SECTION)
 async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action == "sent":
-        done = await ctx.uow.wallet.claim_payout(data.item_id, utc_now())
+    if data.action in ("sent", "already"):
+        held = data.action == "already"
+        done = await ctx.uow.wallet.claim_payout(data.item_id, utc_now(), held=held)
         payout = await ctx.uow.wallet.payout(data.item_id)
         if done and payout is not None:
             await _note(ctx, "payout_sent", payout)

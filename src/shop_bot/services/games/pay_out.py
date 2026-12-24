@@ -4,8 +4,9 @@
 sends the request with an antifraud dossier (best-effort, so a dossier failure never blocks the
 withdrawal; a request nobody got is sent by the job: services/admin_alerts.py). The main admin can mark
 it «sent», reject & refund back to `game_stars_out`, or reject & ban once asked again. One stopped by
-a refund of the player's payment (services/stars_refund.py) can only be rejected; a large top-up that
-Telegram may still take back is told with the day to wait for (`warnings`).
+a refund of the player's payment (services/stars_refund.py) can only be rejected, or marked as sent
+before the refund came («Уже отправил»); a large top-up that Telegram may still take back is told with
+the day to wait for (`warnings`).
 
 The player hears once, after its commit, that the stars were sent or returned (`notified_at`); a message
 Telegram did not take is sent again by the job (`tell_payouts`), as the goods' one is (services/fulfil.py)."""
@@ -43,6 +44,11 @@ _telling: set[int] = set()  # payouts whose player is being told right now
 
 def sent_button(payout_id: int) -> str:
     return AdmCb(section=SECTION, action="sent", item_id=payout_id).pack()
+
+
+def already_button(payout_id: int) -> str:
+    """Of a stopped withdrawal: its stars had been sent by hand before the refund came."""
+    return AdmCb(section=SECTION, action="already", item_id=payout_id).pack()
 
 
 def reject_button(payout_id: int) -> str:
@@ -110,7 +116,9 @@ def _request_buttons(payout: Payout) -> Rows:
         cb("↩️ Вернуть ⭐", reject_button(payout.id)),
         cb("⛔ Отклонить и бан", ban_button(payout.id), "danger"),
     ]
-    return [rejected] if payout.held_at is not None else [sent, rejected]
+    if payout.held_at is not None:
+        return [rejected, [cb("✅ Уже отправил", already_button(payout.id))]]
+    return [sent, rejected]
 
 
 async def warnings(uow: Uow, payouts: Sequence[Payout], tz: ZoneInfo) -> dict[int, str]:

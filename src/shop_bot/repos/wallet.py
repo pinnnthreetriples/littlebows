@@ -195,12 +195,13 @@ class WalletRepo:
     async def payout(self, payout_id: int) -> Payout | None:
         return await self.session.get(Payout, payout_id)
 
-    async def claim_payout(self, payout_id: int, sent_at: datetime) -> bool:
+    async def claim_payout(self, payout_id: int, sent_at: datetime, *, held: bool = False) -> bool:
         """Atomically marks a 'new' payout as 'sent'; False if already sent, missing, or stopped by a refund
-        (`PayoutListRepo.hold`)."""
+        (`PayoutListRepo.hold`). `held`: only a stopped one, whose stars had left before the refund came."""
+        stopped = Payout.held_at.is_not(None) if held else Payout.held_at.is_(None)
         result = await self.session.execute(
             update(Payout)
-            .where(Payout.id == payout_id, Payout.status == "new", Payout.held_at.is_(None))
+            .where(Payout.id == payout_id, Payout.status == "new", stopped)
             .values(status="sent", sent_at=sent_at)
             .execution_options(synchronize_session=False)
         )
