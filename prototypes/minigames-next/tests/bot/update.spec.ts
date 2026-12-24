@@ -26,7 +26,7 @@ async function clock(page: Page): Promise<void> {
 }
 
 async function open(page: Page, state = stateBody(), query = QUERY) {
-  let build = "", answer: Promise<void> = Promise.resolve();
+  let build = "", held: Promise<void> | undefined;
   await clock(page);
   const w = watch(page), opened = entries(page);
   // what the page that is coming up waits for
@@ -38,7 +38,7 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
   await installTelegram(page);
   await mockServer(page, state);
   await page.route("**/api/state", async (r) => {
-    await answer;
+    await held;
     await r.fulfill({ status: 200, contentType: "application/json", headers: build ? { "X-Game-Build": build } : {}, body: JSON.stringify(state) });
   });
   return {
@@ -49,10 +49,10 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
     },
     own: () => page.evaluate(() => document.querySelector<HTMLScriptElement>("script[type=module][src]")!.src.split("/").pop()!),
     deploy: (name = NEXT) => void (build = name),
-    /** the server keeps its answers until the returned call */
+    /** The server keeps its answers from now on; the returned function lets them go. */
     hold: () => {
-      let go = (): void => undefined;
-      answer = new Promise((done) => (go = done));
+      let go!: () => void;
+      held = new Promise((done) => (go = done));
       return go;
     },
     /** `ms` go by; measures that the page stays: a fixed wait on purpose */
@@ -226,12 +226,15 @@ test("back from the background and touched: the page waits until the player is s
   await seen(page, false);
   g.deploy();
   await g.stays("hidden", MINUTE);
-  // the look of the page that is back starts it over as soon as the server has answered: on a slow machine that came before the touch
-  const answer = g.hold();
+  // the touch comes while the answer that names the new build is still on its way: answered at once, a slow machine started the page
+  // over before the click got there (CI 2026-12-24)
+  const answer = g.hold(), asked = g.w.count("/api/state");
   await seen(page, true);
+  await expect.poll(() => g.w.count("/api/state"), { timeout: 10_000, message: "the page that is back asks the server" }).toBeGreaterThan(asked);
   await page.mouse.click(195, 780);
   answer();
   await g.stays("the player is here", 1000);
+  expect(g.opened.length, "the touched page is the one that was opened").toBe(1);
   await g.startsOver("half a minute without a touch");
 });
 

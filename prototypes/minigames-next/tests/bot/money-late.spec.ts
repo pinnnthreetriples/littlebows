@@ -15,6 +15,25 @@ const PAY = /^ОПЛАТИТЬ$/;
 /** the page is back from the background: it reads the state again */
 const wake = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
 
+/** The home's look at the server every 45 s (scenes/home.ts `idle`) never comes: it opens chests left undecided by itself, as it should,
+ *  and on a slow machine it did so in the middle of a test about the player's own taps (CI 2026-12-24). The returned check says that the
+ *  look was really found and held: with another period this would hold nothing, without a word. */
+async function withoutLooks(page: Page): Promise<() => Promise<void>> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __looksHeld: number }, every = window.setInterval.bind(window) as (...a: unknown[]) => number;
+    w.__looksHeld = 0;
+    window.setInterval = ((...a: unknown[]) => (a[1] === 45_000 ? (w.__looksHeld++, 0) : every(...a))) as typeof window.setInterval;
+  });
+  return async () => expect(await page.evaluate(() => (window as unknown as { __looksHeld: number }).__looksHeld), "the home's look every 45 s is held").toBeGreaterThan(0);
+}
+
+/** The wheel is back in its place in the game and takes a tap: after a prize it moves there for a moment with nothing written on the
+ *  screen, so `settle` alone let the test tap where the wheel only passed by. Its wallet (`stars`) comes once it stands. */
+async function wheelWaits(page: Page, stars: RegExp): Promise<void> {
+  await expect.poll(async () => (await hook<{ z: number }>(page, "spinShow"))?.z === 0 && (await shows(page, stars)), { ...LONG, message: "the wheel stands and waits for a tap" }).toBe(true);
+  await settle(page);
+}
+
 /** «ПОПОЛНИТЬ» of the profile, paid; the server has not heard of it yet */
 async function topUp(page: Page) {
   const w = watch(page), state = stateBody({ stars: 30 });
@@ -227,8 +246,10 @@ test("chests left with Back: the next tap on the wheel opens them again and pays
   await mockServer(page, state);
   const won = playBody({ videos: 1, product_name: "1 видео", cards: undefined, tries: 0, free: false, stars_balance: 50, chests: { count: 3, price: 120, left: 840 } });
   await page.route("**/api/play", (r) => ((state.tries.balance = 0), json(r, won)));
+  const held = await withoutLooks(page);
   await openGame(page);
   await home(page);
+  await held();
   await spinOnce(page, () => w.count("/api/play") > 0);
   await page.route("**/api/plays/last", (r) => json(r, won));
   await tapText(page, /^ОТКРЫТЬ СУНДУК/, 60_000);
@@ -236,7 +257,7 @@ test("chests left with Back: the next tap on the wheel opens them again and pays
   await settle(page);
   await back(page);
   await expect.poll(() => shows(page, /^ОТКРЫТЬ ВСЕ$/), LONG).toBe(false);
-  await settle(page);
+  await wheelWaits(page, /^50$/);
   expect(await shows(page, /^25$/), "the next tap costs nothing").toBe(false);
   const hub = (await hook<{ wheel: { x: number; y: number } }>(page, "spinShow"))!.wheel;
   await page.mouse.click(hub.x, hub.y);
@@ -244,11 +265,9 @@ test("chests left with Back: the next tap on the wheel opens them again and pays
   expect(w.count("/api/play"), "no new spin").toBe(1);
   expect(await shows(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/), "nothing is sold over them").toBe(false);
   await settle(page);
-  // the look every 45 s opens the chests by itself once the server has said they wait: on a slow machine that came before the button was read
-  await page.route("**/api/plays/last", () => undefined);
   await back(page);
   await expect.poll(() => shows(page, /^ОТКРЫТЬ ВСЕ$/), LONG).toBe(false);
-  await settle(page);
+  await wheelWaits(page, /^50$/);
   await back(page);
   await home(page);
   await sees(page, /^ПРИЗ ЖДЁТ$/, "the home's button says it too");
