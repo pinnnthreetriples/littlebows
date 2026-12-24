@@ -297,7 +297,7 @@ def ruby(x, y, r, facets=8):
     v = v * (1 - table) + table * (0.34 + 0.34 * on(0.5 + (x + y) / r * 0.9))  # the light goes through and gathers low on the right
     edge = np.exp(-(((np.abs(t - mid) - per / 2) * q * r / 0.35) ** 2)) * (1 - table) + 0.8 * np.exp(-(((d - 0.54) * r / 0.35) ** 2))
     v = v + 0.2 * edge
-    c = ramp(on(v * 1.3 + 0.05), RUBY)
+    c = ramp(on(v * 1.12 + 0.02), RUBY)
     glint = np.exp(-(((x + 0.3 * r) / (0.16 * r)) ** 2 + ((y + 0.34 * r) / (0.11 * r)) ** 2))
     c = c + (255 - c) * on(glint * 1.3)[..., None]
     low = np.exp(-(((x - 0.32 * r) / (0.3 * r)) ** 2 + ((y - 0.42 * r) / (0.18 * r)) ** 2))
@@ -337,7 +337,7 @@ def column():
     h = dome(y, 9) * on(collar * 2)
     lay(a, on(collar * S * 0.7), ramp(on(lit(blur(h * S, S * 0.3), 0.7, 0.4, 12) * (0.4 + 0.6 * round_light(x, 17.5))), BRASS))
     form = 4.2 * smooth(petals, 0, 6) + 1.2 * np.cos(4 * t) * smooth(q, 13, 22) - 1.4 * np.exp(-(((q - 15.4) / 0.8) ** 2))
-    lay(a, on(petals * S * 0.6), ramp(on(lit(blur(form * S, S * 0.35), 0.9, 0.55, 12) * 0.86 - 0.02), BRASS))
+    lay(a, on(petals * S * 0.6), ramp(on(lit(blur(form * S, S * 0.35), 0.9, 0.55, 12) * 1.04), BRASS))
     ring(a, x, y, 13.2, 2.4, S, 0.92)
     lay(a, on((11.4 - q) * S * 0.7), np.array([26, 0, 10.0]))
     lay(a, on((10.6 - q) * S * 0.6), ruby(x, y, 10.6))
