@@ -31,7 +31,12 @@ export const slideLook = {
   },
   /** the wheel and the door on the turntable: at rest the neighbour is `rest` of its size and as bright as `dim`; the wheel
    *  rolls as it moves (its rim turns by the way it has travelled over the rim's radius) */
-  turn: { rest: 0.9, dim: 0.78, dimEase: [0, 1], fade: 0.06 },
+  turn: {
+    rest: 0.9, dim: 0.78, dimEase: [0, 1],
+    /** the door comes in between these shares of the way; with a panel at its side it waits nearer (`near` of the way), and comes in
+     *  between the wheel that has left and the cards */
+    fade: [0, 0.06], beside: { near: 0.5, fade: [0.4, 0.7] },
+  },
   /** the night's sky (the room's own picture, nb_bg), laid as the room lays it: `row` is the share of the picture's height
    *  that stands at the wheel's heart, `perWheel` its scale for the wheel's (measured on the room), `cover` the overscan.
    *  It comes in with depth, not with a wipe: it dissolves in over `fade` of p while it drifts `shift` of the screen's

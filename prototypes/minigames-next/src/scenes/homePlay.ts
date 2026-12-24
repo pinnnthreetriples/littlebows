@@ -2,7 +2,7 @@
 // a sale's chests), the gift of the day, and what the player chose: the shop, the next spin. Broken off in the middle, the deck waits on
 // the server and comes back by itself.
 import gsap from "gsap";
-import { Container, Rectangle } from "pixi.js";
+import { Container, type Rectangle } from "pixi.js";
 import { acquire } from "../core/assets";
 import type { Layout } from "../core/layout";
 import { navBusy, popOverlay, pushOverlay } from "../core/nav";
@@ -25,6 +25,7 @@ import { applyWin, chooseSale, deckLeft, deckWaits, getOffer, getSectors, getWal
 import { markIntroDone } from "../services/intro";
 import { toChat } from "../services/session";
 import { noticeError } from "../ui/notice";
+import type { HomeFit } from "./homeFit";
 import type { HomeGifts } from "./homeGifts";
 import type { HomeNow } from "./homeNow";
 import type { HomeTurbo } from "./homeTurbo";
@@ -44,8 +45,9 @@ export interface PlayHost {
   hud: Container;
   gameBack: Container;
   layout(): Layout;
-  /** where the game's stage stands in the window now */
-  fit(): { x: number; y: number; s: number };
+  /** the whole window, and where the game's parts stand in it now */
+  window: Rectangle;
+  fit(): HomeFit;
   enterGame(): Promise<void>;
   openShop(): void;
   /** the finger on the wheel: a spin takes the speed of its throw */
@@ -111,7 +113,7 @@ export class HomePlay {
       this.asked++;
       const r = await askSpin();
       if (r.play) gameStarted("wheel", r.paid);
-      void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.host.fit().s, "wheelGame")).catch(() => undefined);
+      void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.host.fit().stage.s, "wheelGame")).catch(() => undefined);
       const gift = streakGift();
       if (gift) void giftAhead(gift);
       // whoever has spun does not need the tutorial
@@ -123,12 +125,11 @@ export class HomePlay {
       // идёт прокрутка»); the window has its own cross, and Telegram's Back still closes it
       gsap.to([this.host.hud, this.host.gameBack], { alpha: 0, ...playLook.hud });
       this.host.gameBack.eventMode = "none";
-      const gs = this.host.fit().s;
       this.host.root.eventMode = "static";
-      this.host.root.hitArea = new Rectangle(0, 0, this.host.layout().width, this.host.layout().height);
+      this.host.root.hitArea = this.host.window;
       const sp = startSpin(this.wheel, this.host.late.turbo, this.host.late.tapHint, this.host.fx, this.host.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.host.page.y }),
-        burst: () => ({ x: this.host.fit().x + H.comp.stageMidX * gs, y: this.host.fit().y + H.comp.turboBurstY * gs }),
+        burst: () => this.host.fit().wheel.near,
         width: () => this.host.layout().width,
         ui: this.host.gameUI,
       }, r.index, flick);
@@ -274,7 +275,7 @@ export class HomePlay {
   async showWin(index: number, r?: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
     const p = r?.prize ?? getSectors()[index].prize;
     // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
-    const s = this.host.fit(), at = this.wheel.prizeAt(index), wr = this.wheel.root;
+    const s = this.host.fit().stage, at = this.wheel.prizeAt(index), wr = this.wheel.root;
     const from = { x: (wr.x + at.x * wr.scale.x - s.x) / s.s, y: (wr.y + this.host.page.y + at.y * wr.scale.y - s.y) / s.s, s: (at.k * wr.scale.x) / s.s, rot: at.rot, rig: true };
     // the window's code (a piece of its own, fetched once the home is up) and its pictures, together
     const [{ WinWindow }] = await Promise.all([import("../games/wheel/win"), acquire("win", "wheelGame")]);

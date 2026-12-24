@@ -2,13 +2,12 @@
 import { Container } from "pixi.js";
 import { runAhead, type Step } from "../core/ahead";
 import { acquire } from "../core/assets";
-import { homeLook as H } from "../design/parts/home";
-import { playLook } from "../design/parts/play";
 import { TapHint } from "../games/wheel/play";
 import type { TurboFx } from "../games/wheel/turbo";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import type { WheelView } from "../games/wheel/view";
 import { ApiError } from "../services/api";
+import type { HomeFit } from "./homeFit";
 
 const TURBO_WAIT_MS = 10_000; // not-look: as long as a request to the server may take (services/api.ts)
 
@@ -31,8 +30,8 @@ export class HomeTurbo {
   /** the turbo button over all of the turbo's light and particles: its word reads in every frame (owner 2026-12-15) */
   turboTop = new Container({ label: "turboTop" });
 
-  /** `fit`: where the game's stage stands in the window now */
-  constructor(private wheel: WheelView, private root: Container, private burst: Container, private gameUI: Container, private fit: () => { x: number; y: number; s: number }) {}
+  /** `fit`: where «ЖМИ!» and its hint stand in the window now */
+  constructor(private wheel: WheelView, private root: Container, private burst: Container, private gameUI: Container, private fit: () => Pick<HomeFit, "meter" | "hint">) {}
 
   private makeTurbo(): TurboFx {
     const { TurboFx, wireTurbo } = turboPiece()!;
@@ -55,15 +54,12 @@ export class HomeTurbo {
     return h;
   }
   placeTapHint(): void {
-    const f = this.fit();
-    this.tapMade?.position.set(f.x + playLook.tap.x * f.s, f.y + playLook.tap.y * f.s);
-    this.tapMade?.scale.set(f.s);
+    this.tapMade?.place(this.fit().hint);
   }
-  /** the turbo meter: where the old #spin bar stood (stage 195, 620) */
   placeTurbo(): void {
-    const f = this.fit(), m = this.turboMade?.meter;
-    m?.position.set(f.x + H.comp.stageMidX * f.s, f.y + H.comp.meterY * f.s);
-    m?.scale.set(f.s);
+    const { x, y, k } = this.fit().meter, m = this.turboMade?.meter;
+    m?.position.set(x, y);
+    m?.scale.set(k);
   }
   /** what the first spin shows, made now if it is not yet (the turbo is in: `turboPiece`); `ahead`: a piece a step */
   readyGame(ahead?: Step[]): void {

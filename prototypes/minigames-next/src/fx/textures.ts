@@ -15,6 +15,11 @@ type Fade = readonly (readonly [number, number])[];
 /** Empty texels kept round a trimmed picture: bilinear sampling at the trim's edge reads only empty texels, as before. */
 const TRIM_PAD = 2; // not-look: texels of the sampler's reach (bilinear, no mipmaps), doubled
 
+/** Low/Lite draw soft light at fewer pixels with the same size on screen (it loses nothing). */
+export function softRes(): number {
+  const q = current();
+  return q === "lite" ? T.quality.lite : q === "low" ? T.quality.low : 1;
+}
 /** `reach`: the share of the half-size, from the middle, outside which the picture is empty (a round glow that fades out
  *  before its edge). The texture is then trimmed to the box round that circle: a sprite still has the full size (its
  *  `orig`: width, height, anchor and bounds as before) but the GPU fills only the trimmed quad — the same pixels, without
@@ -22,8 +27,7 @@ const TRIM_PAD = 2; // not-look: texels of the sampler's reach (bilinear, no mip
 function make(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, reach = 1): Texture {
   let t = cache.get(key);
   if (t) return t;
-  // Low/Lite draw them at fewer pixels with the same size on screen (soft light loses nothing)
-  const q = current(), k = q === "lite" ? T.quality.lite : q === "low" ? T.quality.low : 1;
+  const k = softRes();
   const cv = document.createElement("canvas");
   cv.width = Math.max(1, Math.round(w * k));
   cv.height = Math.max(1, Math.round(h * k));
@@ -111,8 +115,8 @@ export function rays(key: string, color: ColorName, alpha: number, on: number = 
 }
 
 /** A band `w` wide that fades in from both ends (alpha 0 for `inset`, then up to 1 over `len`): the ticker's soft edges,
- *  as a mask read by its alpha. One per width. */
-export const edgeFade = (w: number, h: number, inset: number, len: number) => make(`edgeFade:${w}:${h}`, w, h, (c) => {
+ *  as a mask read by its alpha. */
+export function edgeFade(c: CanvasRenderingContext2D, w: number, h: number, inset: number, len: number): void {
   const g = c.createLinearGradient(0, 0, w, 0);
   const a = Math.min(0.5, inset / w), b = Math.min(0.5, (inset + len) / w);
   g.addColorStop(0, rgba("white", 0));
@@ -123,7 +127,7 @@ export const edgeFade = (w: number, h: number, inset: number, len: number) => ma
   g.addColorStop(1, rgba("white", 0));
   c.fillStyle = g;
   c.fillRect(0, 0, w, h);
-});
+}
 
 /** The rotating light beams of the idle wheel: a thin wedge, bright in the middle, faded at the hub and the rim. */
 export const beam = () => make("beam", T.beam.w, T.beam.h, (c) => {

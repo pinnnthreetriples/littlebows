@@ -21,6 +21,8 @@ import { sparks, type Emitter } from "../fx/particles";
 import { haloNight, rays as raysTex, ring as ringTex } from "../fx/textures";
 import type { DoorSpot } from "../fx/portal";
 import type { WheelView } from "../games/wheel/view";
+import type { Rect } from "../core/layout";
+import type { HomeFit } from "./homeFit";
 import { RO } from "../games/wheel/geometry";
 import { pressable } from "../ui/pixi/kit";
 import { HomeDoor } from "./homeDoor";
@@ -32,18 +34,17 @@ import { skipWhenClear } from "../ui/pixi/clear";
 const S = slideLook;
 
 /** What the home tells the slide about its hero (page coordinates; the sky and the sweep are on the screen). */
-export interface SlideFrame {
+export interface SlideFrame extends Night {
   W: number; H: number;
-  /** the hero's middle, the day wheel's heart, its scale, the hero's width and its top / foot */
-  cx: number; wy: number; s: number; hw: number; top: number; bot: number;
-  /** the hero box's top and scale (the home's own composition) */
-  compTop: number; k: number;
-  split: boolean; rtl: boolean;
-  /** the side of the safe zone the tab to the door sticks out of */
-  edge: number;
-  /** where the ticket stands (the plaque takes its place), and its scale */
-  cta: { x: number; y: number; s: number };
+  /** the hero's part of the window: a swipe starts in it */
+  hero: Rect;
+  /** the hero's middle, the day wheel's heart, its scale */
+  cx: number; wy: number; s: number;
+  rtl: boolean;
+  /** the scale of the key tag on the door (the ticket's) */
+  tagK: number;
 }
+type Night = HomeFit["night"];
 
 /** What the slide uses of the home. */
 export interface SlideHost {
@@ -141,6 +142,9 @@ export class NightSlide {
     // the tap zone (page coordinates; its area is the door's, set by the layout)
     pressable(this.zone, () => this.tapDoor(), { scale: 1 });
     this.zone.eventMode = "none";
+    // in the ticket's place the tag answers as the ticket did
+    pressable(this.tag, () => this.tapDoor(), { scale: 1 });
+    this.tag.eventMode = "none";
     this.above.addChild(this.zone, this.tag, this.tab);
     this.syncKeys();
   }
@@ -150,27 +154,26 @@ export class NightSlide {
     this.f = f;
     this.rim = RO * f.s;
     this.sN = (f.s * RO) / (wheelLook.night.rim.outer * wheelLook.night.unit);
-    const sr = S.turn.rest;
-    // from the middle to where the neighbour waits, out of the screen (in a wide window: just out of the hero)
-    this.D = (f.split ? f.hw / 2 : Math.max(f.hw / 2, f.W - f.cx)) + this.rim * sr;
+    this.D = f.travel;
     this.sky.layout({ W: f.W, H: f.H, wy: f.wy, wheelK: this.sN, rtl: f.rtl });
     // the light behind the door
-    this.halo.width = this.halo.height = S.light.halo * f.hw;
-    for (const r of this.rays) r.width = r.height = S.light.rays * f.hw;
+    this.halo.width = this.halo.height = S.light.halo * f.light;
+    for (const r of this.rays) r.width = r.height = S.light.rays * f.light;
     this.tab.side = f.rtl ? -1 : 1;
-    this.tab.edge = f.edge;
-    this.tab.y = f.wy;
+    this.tab.edge = f.tab.x;
+    this.tab.past = f.tab.past;
+    this.tab.y = f.tab.y;
     // a tap anywhere on the door
     const B = this.doorBox(f), L = portalLook.door.frame, w = Math.max(touch.min, (B.tall * L.w) / L.h);
     this.zone.hitArea = new Rectangle(f.cx - w / 2, f.wy - B.up, w, B.tall);
     this.update(0, this.t, this.q);
   }
 
-  /** The door stands from over the wheel's rim down to where the room's wheel's stand would end (the hero's foot at most):
+  /** The door stands from over the wheel's rim down to where the room's wheel's stand would end (`foot` at most):
    *  as tall as the day wheel with its crown and stand. `up` and `down` from the wheel's heart, px. */
   private doorBox(f: SlideFrame): { up: number; down: number; tall: number } {
     const foot = pedestalLook.layout.night.foot * wheelLook.night.unit * this.sN;
-    const up = S.door.top * this.rim, down = Math.min(f.wy + foot, f.bot) - f.wy;
+    const up = S.door.top * this.rim, down = Math.min(f.wy + foot, f.foot) - f.wy;
     return { up, down, tall: up + down };
   }
 
@@ -186,7 +189,7 @@ export class NightSlide {
     const ui = 1 - smooth(0, S.game.fade, q);
     // ---- the turntable: the wheel's and the door's places, sizes, brightness, and the roll of the wheel's rim
     const dayK = lerp(1, S.turn.rest, p), nightK = lerp(S.turn.rest, 1, p);
-    const dayX = f.cx - dir * p * this.D, nightX = f.cx + dir * (1 - p) * this.D;
+    const dayX = f.cx - dir * p * this.D, nightX = f.cx + dir * (1 - p) * f.wait;
     const e = smooth(S.turn.dimEase[0], S.turn.dimEase[1], pc);
     // the rim rolls by the way travelled over its radius; the roll is 0 where the wheel rests (p = 0), so it lands as it stood
     const dayRoll = (dayX - f.cx) / (this.rim * dayK);
@@ -220,17 +223,18 @@ export class NightSlide {
     if (!this.entering) {
       door.visible = nightOn;
       // warmed (its pictures go to the GPU) at a whisper, then in over the first of the move
-      door.alpha = pc > eps ? Math.max(S.swipe.warm, smooth(0, S.turn.fade, pc)) : S.swipe.warm;
+      door.alpha = pc > eps ? Math.max(S.swipe.warm, smooth(f.fade[0], f.fade[1], pc)) : S.swipe.warm;
       door.setLocked(!this.awake);
       door.position.set(nightX, doorY);
       door.baseY = doorY;
       door.scale.set((B.tall / (R.frame.h * R.restScale)) * nightK);
     }
     if (door.visible) door.update(t);
-    // ---- the key tag under the lock: it pops in where the ticket hopped out
+    // ---- the key tag, under the lock or in the ticket's place: it pops in where the ticket hopped out
     this.tag.visible = into > eps && ui > eps;
-    this.tag.position.set(nightX, this.lockAt.y + (L.lock.ring / 2) * px + S.keyTag.under * f.cta.s);
-    this.tag.scale.set(f.cta.s * outBack(into));
+    if (f.key) this.tag.position.set(f.key.x, f.key.y);
+    else this.tag.position.set(nightX, this.lockAt.y + (L.lock.ring / 2) * px + S.keyTag.under * f.tagK);
+    this.tag.scale.set((f.key?.s ?? f.tagK) * outBack(into));
     this.tag.rotation = (1 - into) * -S.swap.spin * D2R * dir;
     this.tag.alpha = clamp01(into * 2);
     this.tag.live(t);
@@ -241,6 +245,7 @@ export class NightSlide {
     this.above.visible = ui > eps;
     const still = !this.moving && !this.entering && q <= 0 && this.host.can();
     this.zone.eventMode = still && this.rest === 1 ? "static" : "none";
+    this.tag.eventMode = still && this.rest === 1 && f.key ? "static" : "none";
     this.tab.eventMode = still && this.rest === 0 ? "static" : "none";
   }
 
@@ -261,7 +266,7 @@ export class NightSlide {
   /** a place in the hero (page coordinates) */
   private inHero(x: number, y: number): boolean {
     const f = this.f;
-    return !!f && x >= f.cx - f.hw / 2 && x <= f.cx + f.hw / 2 && y >= f.top && y <= f.bot;
+    return !!f && x >= f.hero.x && x <= f.hero.x + f.hero.w && y >= f.hero.y && y <= f.hero.y + f.hero.h;
   }
 
   private can(): boolean {

@@ -40,6 +40,7 @@ import { plugStars } from "../games/wheel/rigs";
 import { starRigs } from "../games/wheel/starRigs";
 import { K0 } from "../games/wheel/geometry";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
+import { wholeShow, type Show as ShowBox } from "../games/wheel/fit";
 import { land, startSpin, giveBack, take, tickFast } from "../games/wheel/round";
 import { wheelLook } from "../design/parts/wheel";
 import type { Prize } from "../design/catalog";
@@ -219,6 +220,8 @@ class Room implements Scene {
     stage.room = { free: () => !this.busy && !this.win && !navBusy(), win: (i) => this.stagedWin(i) };
   }
 
+  /** the part of the window the turbo's salute has */
+  private show!: ShowBox;
   private place(l: Layout): void {
     this.L = l;
     const W = l.width, H = l.height, { s } = (this.st = stageIn(l.zone, R.stage.w, R.stage.h));
@@ -241,11 +244,11 @@ class Room implements Scene {
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
-    this.tapHint.position.set(this.st.x + playLook.tap.x * s, this.st.y + playLook.tap.y * s);
-    this.tapHint.scale.set(s);
+    this.tapHint.place({ x: this.st.x + playLook.tap.x * s, y: this.st.y + playLook.tap.y * s, k: s });
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
+    this.show = wholeShow(l);
     (this.opening ?? this.openReady)?.place(l);
   }
 
@@ -384,7 +387,7 @@ class Room implements Scene {
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
     this.turboTop.visible = this.ui.visible;
     this.turboTop.alpha = this.ui.alpha;
-    this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, W, this.L.height);
+    this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, this.show);
     this.turbo.update(S, t, dt, W, this.L.height);
     this.backBtn.renderable = !this.turbo.plaqueUp;
     // «ОКНО ОТКРЫТО» once the room is shown (the portal's light gone, the UI in) and nothing covers it

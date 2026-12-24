@@ -2,13 +2,6 @@
 // The list only shrinks. A pair on it is expected to fail: once its screen is put right the test turns red until the pair is struck
 // out here, and a fault in any other pair is red at once. Nothing is ever added to make a new fault pass: the screen is fixed.
 export const KNOWN: Record<string, string> = {
-  home: "640x360 667x375 844x390 844x330 932x430 278x743 1024x768 1180x820 1366x700 844x390-notch-left 844x390-notch-right",
-  "home-discount": "640x360 667x375 844x390 844x330 932x430 278x743 1024x768 1180x820 1366x700 844x390-notch-left 844x390-notch-right",
-  "home-lower": "640x360 667x375 844x390 844x330 932x430 1024x768 1180x820 1366x700 844x390-notch-left 844x390-notch-right",
-  "home-night": "640x360 667x375 844x390 844x330 932x430 278x743 844x390-notch-left 844x390-notch-right",
-  wheel: "278x743",
-  "wheel-stars": "278x743",
-  "wheel-turbo": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 844x390-notch-left 844x390-notch-right",
   "win-tries": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 600x600 844x390-notch-left 844x390-notch-right",
   "win-miss": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 600x600 844x390-notch-left 844x390-notch-right",
   "win-coupon": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 390x780 390x844 430x932 600x600 673x841 768x1024 1024x768 1180x820 1366x700 1920x1080 844x390-notch-left 844x390-notch-right",
@@ -21,11 +14,11 @@ export const KNOWN: Record<string, string> = {
   "trio-sold": "640x360 667x375 844x390 844x330 844x390-notch-left 844x390-notch-right",
   sale: "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 390x780 390x844 430x932 600x600 673x841 768x1024 1024x768 1180x820 1366x700 1920x1080 844x390-notch-left 844x390-notch-right",
   "sale-ask": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 390x780 390x844 430x932 600x600 673x841 768x1024 1024x768 1180x820 1366x700 1920x1080 844x390-notch-left 844x390-notch-right",
-  sapper: "640x360 667x375 844x330 278x743 844x390-notch-left 844x390-notch-right",
-  "sapper-mid": "640x360 667x375 844x330 278x743 844x390-notch-left 844x390-notch-right",
+  sapper: "640x360 667x375 844x330 844x390-notch-left 844x390-notch-right",
+  "sapper-mid": "640x360 667x375 844x330 844x390-notch-left 844x390-notch-right",
   "sapper-bomb": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 600x600 844x390-notch-left 844x390-notch-right",
   "sapper-rules": "640x360 667x375 844x390 844x330 844x390-notch-left 844x390-notch-right",
-  "sapper-coach-1": "640x360 667x375 844x330 278x743 844x390-notch-left 844x390-notch-right",
+  "sapper-coach-1": "640x360 667x375 844x330 844x390-notch-left 844x390-notch-right",
   "sapper-almost": "640x360 667x375 844x390 844x330 932x430 320x480 844x390-notch-left 844x390-notch-right",
   "room-rules": "640x360 667x375 844x330 278x743 844x390-notch-left 844x390-notch-right",
   "room-rules-2": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 844x390-notch-left 844x390-notch-right",

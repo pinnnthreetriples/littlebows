@@ -15,6 +15,7 @@ const pt: Messages = {
   "feed.stars": "+{n}\u00A0★ na sala secreta",
   "feed.keys": "{n, plural, one {#\u00A0chave} other {#\u00A0chaves}}",
   "home.offerTitle": "{pct}% OFF",
+  "home.offerTitle.short": "−{pct}%",
   "home.dice": "DADOS",
   "home.mines": "MINAS",
   "home.soon": "Este jogo abre em breve",

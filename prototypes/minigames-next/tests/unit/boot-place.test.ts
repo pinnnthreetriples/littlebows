@@ -15,16 +15,16 @@ type Place = { x: number; y: number; w: number };
 const src = readFileSync(new URL("../../src/boot/place.js", import.meta.url), "utf8");
 const { standsSplit, scenePlace } = new Function(`${src}; return { standsSplit, scenePlace };`)() as {
   standsSplit(d: object, w: number, h: number): boolean;
-  scenePlace(d: object, w: number, h: number, top: number): Place;
+  scenePlace(d: object, w: number, h: number, top: number, rtl?: boolean): Place;
 };
 const D = placeData(), WORDS = { word: 20, tagWord: 14, tagW: 138 };
 
 /** where the home hangs it: `Backdrop.place` with the wheel's middle of homeFit */
-function home(w: number, h: number, plate: boolean, top = 0, bottom = 0): Place {
-  const l = computeLayout({ width: w, height: h, safe: { top, right: 0, bottom, left: 0 } }), f = homeFit(l, { ticker: true, plate }, WORDS);
+function home(w: number, h: number, plate: boolean, top = 0, bottom = 0, rtl = false): Place {
+  const l = computeLayout({ width: w, height: h, safe: { top, right: 0, bottom, left: 0 }, rtl }), wheel = homeFit(l, { ticker: true, plate, gifts: 2 }, WORDS).hero.wheel;
   const S = backdropLook.stage, { w: pw, h: ph } = bootLook.pic, s = Math.max(w / pw, h / ph) * S.overscan;
-  const x = Math.min(0, Math.max(w - pw * s, f.cx - (pw * s) / 2));
-  const y = Math.max(h - ph * s * S.below, Math.min(ph * s * S.anchorY, f.wc.y - homeLook.comp.bdLift));
+  const x = Math.min(0, Math.max(w - pw * s, wheel.x - (pw * s) / 2));
+  const y = Math.max(h - ph * s * S.below, Math.min(ph * s * S.anchorY, wheel.y - homeLook.comp.bdLift));
   return { x, y: y - ph * s * S.anchorY, w: pw * s };
 }
 
@@ -32,8 +32,8 @@ describe("the loading screen's scene", () => {
   for (const [w, h] of WINDOWS)
     it(`stands where the home's will ${w}x${h}`, () => {
       expect(standsSplit(D, w, h)).toBe(arrangeOf(w, h) === "split");
-      for (const plate of [false, true]) {
-        const a = scenePlace(D, w, h, 0), b = home(w, h, plate);
+      for (const [plate, rtl] of [[false, false], [true, false], [true, true]]) {
+        const a = scenePlace(D, w, h, 0, rtl), b = home(w, h, plate, 0, 0, rtl);
         expect(a.w).toBeCloseTo(b.w, 6);
         expect(a.x).toBeCloseTo(b.x, 6);
         expect(Math.abs(a.y - b.y), `${a.y} and ${b.y}`).toBeLessThanOrEqual(2);

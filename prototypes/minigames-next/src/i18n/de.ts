@@ -15,6 +15,7 @@ const de: Messages = {
   "feed.stars": "+{n}\u00A0★ im Geheimraum",
   "feed.keys": "{n, plural, one {#\u00A0Schlüssel} other {#\u00A0Schlüssel}}",
   "home.offerTitle": "RABATT −{pct}%",
+  "home.offerTitle.short": "−{pct}%",
   "home.dice": "WÜRFEL",
   "home.mines": "MINEN",
   "home.soon": "Dieses Spiel öffnet bald",

@@ -335,16 +335,21 @@ export class MoreCards extends Container {
     }
     return changed;
   }
-  /** places the cards in a column `w` wide; the height of the whole section (top gap to bottom padding) */
-  layout(w: number): number {
-    let y: number = M.layout.top;
-    for (const c of this.cards) {
-      if (!c.there) continue;
-      c.fit(w);
-      c.y = y;
-      y += M.layout.cardH + M.layout.gap;
-    }
-    return y === M.layout.top ? M.layout.bottom : y - M.layout.gap + M.layout.bottom;
+  /** how many of them are there */
+  get count(): number {
+    return this.cards.filter((c) => c.there).length;
+  }
+  /** Places the cards in `w`, one under another or `cols` side by side (`mirror`: the first one on the right); the height of the whole
+   *  section (top gap to bottom padding). */
+  layout(w: number, cols: 1 | 2 = 1, mirror = false): number {
+    const { top, gap, cardH, bottom } = M.layout, there = this.cards.filter((c) => c.there);
+    if (!there.length) return bottom;
+    const n = Math.min(cols, there.length), cw = (w - (n - 1) * gap) / n;
+    there.forEach((c, i) => {
+      c.fit(cw);
+      c.position.set((mirror ? n - 1 - (i % n) : i % n) * (cw + gap), top + Math.floor(i / n) * (cardH + gap));
+    });
+    return top + Math.ceil(there.length / n) * (cardH + gap) - gap + bottom;
   }
   update(t: number, top: number, bottom: number): void {
     for (const c of this.cards) {

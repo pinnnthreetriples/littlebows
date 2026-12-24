@@ -12,7 +12,7 @@ import { Container, Sprite, type TextureSource } from "pixi.js";
 import { ring as ringTex } from "../../fx/textures";
 import { navBusy, top } from "../../core/nav";
 import { onFrame } from "../../core/loop";
-import { palette } from "../../design/tokens";
+import { legibleScale, palette } from "../../design/tokens";
 import { playLook } from "../../design/parts/play";
 import { t as tr } from "../../services/i18n";
 import { haptic } from "../../core/telegram";
@@ -20,6 +20,7 @@ import { Sheen } from "../../ui/pixi/sheen";
 import { sheenLook } from "../../design/parts/sheen";
 import { hintPlate } from "../../ui/pixi/hintPlate";
 import { pic } from "../../ui/pixi/kit";
+import type { Sticker } from "../../ui/pixi/sticker";
 import { K0, RS } from "./geometry";
 import { TrailLine } from "./trailLine";
 import type { WheelState } from "./view";
@@ -278,11 +279,12 @@ function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[],
   });
 }
 
-/** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */
+/** The tap hint: the hand at its origin, the plate over it (`place`). */
 export class TapHint extends Container {
   private light = new Sheen();
   /** the plate with the word: it beats with each poke of the hand */
   private plate = new Container({ label: "tapWord" });
+  private word: Sticker;
   private hand = handParts(P.tap.hand);
   private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
   private shownNow = false;
@@ -292,19 +294,24 @@ export class TapHint extends Container {
   private turbo = false;
   constructor() {
     super({ label: "tapHint" });
-    const T = P.tap, Wd = T.word;
     this.eventMode = "none";
     this.visible = false;
     this.alpha = 0;
     const w = this.plate;
-    hintPlate(w, tr("wheel.tapHint"), this.light);
-    w.y = Wd.y;
+    this.word = hintPlate(w, tr("wheel.tapHint"), this.light);
     for (const r of this.rings) {
       r.anchor.set(0.5);
       r.blendMode = "add";
       r.tint = palette.gold2;
     }
     this.addChild(w, ...this.rings, this.hand.c);
+  }
+  /** where the finger presses, how big it all is (its words legible in the smallest window), and the plate's place from the finger, in its
+   *  own units */
+  place({ x, y, k, word = P.tap.word }: { x: number; y: number; k: number; word?: { x: number; y: number } }): void {
+    this.position.set(x, y);
+    this.scale.set(legibleScale(k, this.word.style.size));
+    this.plate.position.set(word.x, word.y);
   }
   /** the spin's start: the quiet time counts from the press (old spin.js) */
   start(t: number): void {

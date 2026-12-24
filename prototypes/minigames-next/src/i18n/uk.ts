@@ -15,6 +15,7 @@ const uk: Messages = {
   "feed.stars": "+{n}\u00A0★ у\u00A0таємній кімнаті",
   "feed.keys": "{n, plural, one {#\u00A0ключ} few {#\u00A0ключі} many {#\u00A0ключів} other {#\u00A0ключа}}",
   "home.offerTitle": "ЗНИЖКА −{pct}%",
+  "home.offerTitle.short": "−{pct}%",
   "home.dice": "КІСТКИ",
   "home.mines": "САПЕР",
   "home.soon": "Ця гра скоро відкриється",

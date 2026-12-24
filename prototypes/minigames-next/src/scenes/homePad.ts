@@ -25,16 +25,16 @@ export class HomePad {
   grab: Grab;
   grabPad = new Container({ label: "grabPad" });
 
-  /** `fit`: where the game's stage stands in the window now */
-  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private fit: () => { x: number; y: number; s: number }) {
+  /** `size`: the size of what goes with the wheel in the window now (games/wheel/fit.ts `u`) */
+  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private size: () => number) {
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
-    // the pad covers the screen; a tap off the wheel and its hub does nothing (the analytics' dead_tap)
+    // the pad covers the game's part of the screen; a tap off the wheel and its hub does nothing (the analytics' dead_tap)
     inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.now.mode === "game" && !this.now.busy && !this.now.resuming && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.fit().s }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.size() }),
       onThrow: (v) => void this.play.spin(v),
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
@@ -68,7 +68,7 @@ export class HomePad {
 
   /** (x, y) of the screen is on the ruby in the hub of the game's wheel (at least a `hub.tapMin` px target) */
   private onHub(x: number, y: number): boolean {
-    const r = Math.max(H.hub.tapMin, H.hub.tap * this.fit().s);
+    const r = Math.max(H.hub.tapMin, H.hub.tap * this.size());
     return this.now.mode === "game" && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax
       && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y - this.page.y) <= r;
   }

@@ -7,40 +7,35 @@ import { palette, rgba } from "../design/tokens";
 import { sapperOpen } from "../services/game";
 import { t as tr } from "../services/i18n";
 import { notice } from "../ui/notice";
-import { atlasPiece } from "../ui/pixi/atlas";
+import { ATLAS_RES } from "../ui/pixi/atlas";
 import { capsule, panel } from "../ui/pixi/frames";
 import { pressable } from "../ui/pixi/kit";
 import { blit } from "../ui/pixi/painter";
+import { SizedPic } from "../ui/pixi/sizedPic";
 import { Sticker } from "../ui/pixi/sticker";
+import type { HomeFit } from "./homeFit";
 
 /** what moves a part of the home by the clock while the home is on the screen */
 export interface HomeAnim { el: Container; fn: (t: number) => void }
 
-// A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
+// A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked for the card's size
 // (instead of a mask and a translucent band on top every frame).
-const cardCache = new Map<string, ReturnType<typeof atlasPiece>>();
-function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<typeof atlasPiece> {
-  const key = `${art}:${Math.round(w)}x${Math.round(h)}`;
-  let t = cardCache.get(key);
-  if (t) return t;
-  t = atlasPiece(w, h, (c) => {
-    c.beginPath();
-    c.roundRect(0, 0, w, h, H.card.radius);
-    c.clip();
-    const src = tex(art);
-    const s = Math.max((w + H.card.bleed) / src.width, (h + H.card.bleed) / src.height);
-    const pw = src.width * s, phh = src.height * s;
-    blit(c, art, w / 2 - pw / 2, (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY, pw, phh);
-    const g = c.createLinearGradient(0, h - H.card.bandH, 0, h);
-    g.addColorStop(0, rgba("ink5", 0));
-    g.addColorStop(H.card.bandMidAt, rgba("ink5", H.card.bandMidAlpha));
-    g.addColorStop(1, rgba("ink5", H.card.bandEndAlpha));
-    c.fillStyle = g;
-    c.fillRect(0, h - H.card.bandH, w, H.card.bandH);
-  });
-  cardCache.set(key, t);
-  return t;
-}
+const cardArt = (art: "dice_sq" | "mines_sq") => new SizedPic((c, w, h) => {
+  c.beginPath();
+  c.roundRect(0, 0, w, h, H.card.radius);
+  c.clip();
+  const src = tex(art);
+  const s = Math.max((w + H.card.bleed) / src.width, (h + H.card.bleed) / src.height);
+  const pw = src.width * s, phh = src.height * s;
+  blit(c, art, w / 2 - pw / 2, (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY, pw, phh);
+  const g = c.createLinearGradient(0, h - H.card.bandH, 0, h);
+  g.addColorStop(0, rgba("ink5", 0));
+  g.addColorStop(H.card.bandMidAt, rgba("ink5", H.card.bandMidAlpha));
+  g.addColorStop(1, rgba("ink5", H.card.bandEndAlpha));
+  c.fillStyle = g;
+  c.fillRect(0, h - H.card.bandH, w, H.card.bandH);
+});
+interface Card { fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; shade: Graphics; nm: Sticker; soon: Container }
 
 /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
  *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. */
@@ -63,7 +58,7 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     soon.addChild(capsule(sw, uiLook.tag.h), st);
     soon.visible = !open;
     c.addChild(fr, pic0, shade, nm, soon);
-    (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon };
+    (c as Container & { p?: Card }).p = { fr, pic0, art: cardArt(art), shade, nm, soon };
     pressable(c, open ?? (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
     anims.push({ el: c, fn: (t) => {
       c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
@@ -73,14 +68,14 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
   games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? openSapper : undefined));
 }
 
-/** The cards side by side from (`x`, `y`) of the page, each `gw` × `gh`. */
-export function layoutGames(games: Container, x: number, y: number, gw: number, gh: number): void {
+/** The cards side by side from (`x`, `y`) of the page, each `w` × `h`; `mirror`: the first one on the right. */
+export function layoutGames(games: Container, { x, y, w: gw, h: gh, mirror }: HomeFit["cards"]): void {
   games.children.forEach((c, i) => {
-    const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; soon: Container } };
-    card.position.set(x + i * (gw + H.comp.gap), y);
+    const card = c as Container & { p: Card };
+    card.position.set(x + (mirror ? 1 - i : i) * (gw + H.comp.cardGap), y);
     const p = card.p;
     p.fr.resize(gw, gh);
-    p.pic0.texture = cardArt(p.pic0.label as "dice_sq" | "mines_sq", gw - H.card.inset * 2, gh - H.card.inset * 2);
+    p.pic0.texture = p.art.at(gw - H.card.inset * 2, gh - H.card.inset * 2, ATLAS_RES);
     p.pic0.position.set(H.card.inset, H.card.inset);
     p.shade.clear();
     p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);

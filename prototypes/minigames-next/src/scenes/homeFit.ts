@@ -1,65 +1,181 @@
 // The home's numbers: where every part of it stands in a window and how big it is, counted from the window's layout alone. Nothing here
-// knows the stage: scenes/home.ts (`layoutAll`) puts the parts by these numbers.
-import { areas, stageIn, type Layout } from "../core/layout";
+// knows the stage: scenes/home.ts (`layoutAll`) puts the parts by these numbers. On an upright phone the hero, the discount and the cards
+// share one column (`stack`); in a window wider than tall the wheel has the game's part of it and the rest its panel (`beside`).
+import { areas, stageIn, type Areas, type Layout, type Rect } from "../core/layout";
 import { homeLook as H } from "../design/parts/home";
+import { pedestalLook } from "../design/parts/pedestal";
+import { playLook } from "../design/parts/play";
+import { slideLook } from "../design/parts/slide";
 import { uiLook } from "../design/parts/ui";
-import { grid, legibleScale } from "../design/tokens";
+import { grid, legible, legibleScale } from "../design/tokens";
 import { D2R, lerp } from "../fx/curves";
-import { RO } from "../games/wheel/geometry";
+import { showFit, wheelFit, type Show, type Stand, type WheelFit } from "../games/wheel/fit";
+import { K0, RO } from "../games/wheel/geometry";
 import { hopAt } from "./homeHop";
 
 export const HOME_K = H.comp.homeK;
 
 /** The ticket as its words make it: the letters' size of «КРУТИТЬ» and of the tag, and the tag's width. */
 export interface TicketWords { word: number; tagWord: number; tagW: number }
+/** What the home has to show now: lines for the ticker, a discount, how many gifts to save for. */
+export interface HomeHas { ticker: boolean; plate: boolean; gifts: number }
 
-/** The numbers of a window `l`. `ticker`: there is what to show in it; `plate`: the player has a discount. */
-export function homeFit(l: Layout, has: { ticker: boolean; plate: boolean }, words: TicketWords) {
-  const W = l.width, Hh = l.height, { zone } = l, { bar } = areas(l, { head: H.starsChip.h }), mid = zone.x + zone.w / 2;
-  // split: the wheel on the left, the discount and the game cards in a column on the right
-  const split = l.arrange === "split";
-  const colW = Math.min(bar.w, split ? H.comp.colMaxSplit : H.comp.colMax);
-  const x0 = mid - colW / 2;
-  const sideW = split ? Math.min(H.comp.sideMax, colW * H.comp.sideShare) : colW;
-  const sideX = split ? x0 + colW - sideW : x0;
-  const top = bar.y;
-  const bottom = Hh - l.safe.bottom - H.comp.bottomInset - H.comp.bottomExtra;
-  const avS = zone.w < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1;
-  // ticker
-  const tickY = top + H.starsChip.h + H.comp.gap;
-  const ticker = has.ticker && l.heightClass === "regular" && !split;
-  const y = ticker ? tickY + H.tickerBar.h + H.comp.gap : tickY;
-  // bottom: games and offer (split: the right column, offer on top, cards filling the rest); no discount, no plate:
-  // the cards take its place
-  const plate = has.plate;
-  const plateRoom = plate ? H.offerBar.h + H.comp.gap : 0;
-  const gw = (sideW - H.comp.cardGap) / 2;
-  const gh = split ? Math.max(H.comp.splitCardMin, Math.min(H.comp.splitCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
-  const heroTop = y;
-  const hw = split ? colW - sideW - H.comp.splitGap : colW;
-  const cx = split ? x0 + hw / 2 : mid;
-  let k: number, compTop: number, oy: number, gy: number;
-  if (split) {
-    gy = Math.min(bottom - gh, y + plateRoom);
-    oy = gy - H.comp.cardGap - H.offerBar.h;
-    const hh = Math.max(H.comp.heroMinSplit, bottom + H.comp.bottomExtra - heroTop);
-    k = Math.min(hw / H.comp.refW, hh / H.comp.refH);
-    compTop = heroTop + (hh - H.comp.refH * k) * H.comp.topShare;
-  } else ({ k, compTop, oy, gy } = stack(heroTop, bottom, gh, hw / H.comp.refW, plate, words));
-  const heroBot = split ? bottom + H.comp.bottomExtra : (plate ? oy : gy) - H.comp.gap;
-  // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
-  // less 34 px)
-  const appBottom = split ? bottom + H.comp.bottomInset : gy + gh;
-  const moreW = Math.min(bar.w, H.more.layout.maxW);
-  const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
-  const wc = comp(H.comp.wheelX, H.comp.wheelY);
+type At = { x: number; y: number };
+export interface HomeFit {
+  /** the top row: its corner and width, the avatar's size; `mirror`: right-to-left with the panel on the left, the wallet over it */
+  top: { x: number; y: number; w: number; av: number; mirror: boolean };
+  /** the ticker's top (null: no ticker) */
+  ticker: number | null;
+  /** the day wheel, the light behind it, and the part of the window the hero has: a tap in it enters the game, a swipe goes to the night.
+   *  `k`: the hero's scale (1: the rim 386 px wide) */
+  hero: Rect & { k: number; wheel: Stand; halo: At };
+  /** the ticket's middle and size and the x its tag ends before. `stays`: it stands in the panel, a button of its own there, and waits
+   *  in the game for the next spin; else it leaves with the home */
+  ticket: At & { s: number; end: number; stays: boolean };
+  plate: At & { w: number };
+  /** each card is `w` × `h` */
+  cards: Rect & { mirror: boolean };
+  /** the gifts' section, one card under another or side by side; `fold`: it starts under the first screen, the page scrolls to it */
+  gifts: At & { w: number; cols: 1 | 2; fold: boolean };
+  /** the way to the door: the tab at the edge `x`, with `past` px of the screen after it; the night's turntable: how far the wheel leaves (`travel`) and how far the door waits
+   *  (`wait`), between which shares of the way the door comes in, the lowest its foot may stand, the width its light is counted from; `key`: where the key tag stands (null: on
+   *  the door, under its lock) */
+  night: { tab: At & { past: number }; travel: number; wait: number; fade: readonly [number, number]; foot: number; light: number; key: (At & { s: number }) | null };
+  /** the wheel's game: the wheel itself, where a finger takes it, where the turbo's salute shows */
+  wheel: WheelFit;
+  pad: Rect;
+  show: Show;
+  /** «ЖМИ!», the hint over it (`word`: its plate's place from the finger, else as drawn), the next play's price under the wheel (null: the ticket says it) */
+  meter: Stand;
+  hint: Stand & { word?: At };
+  price: Stand | null;
+  /** the 390 × 700 stage of the win window */
+  stage: { x: number; y: number; s: number };
+}
+
+/** the wheel on its stand, and the stage of its game on an upright phone (its camera's two places: `homeLook.camera`) */
+const SHAPE = { rim: RO, crown: H.comp.pointerUp / HOME_K, foot: pedestalLook.layout.footBelowRim };
+const STAGE = { w: H.comp.stageW, h: H.comp.stageH, x: H.comp.stageMidX, y0: H.camera.y0, y1: H.camera.y1, k0: K0, k1: 1 };
+
+/** The numbers of a window `l`. */
+export function homeFit(l: Layout, has: HomeHas, words: TicketWords): HomeFit {
+  const a = areas(l, { head: H.starsChip.h }), wheel = wheelFit(l, a.game, SHAPE, STAGE);
+  return {
+    ...(l.arrange === "split" ? beside(l, a, has, words, wheel) : column(l, a, has, words)),
+    wheel, show: showFit(l, a.game, wheel), stage: stageIn(l.zone, H.comp.stageW, H.comp.stageH),
+  };
+}
+type Placed = Omit<HomeFit, "wheel" | "show" | "stage">;
+
+/** The hero as drawn for a 386 × 496 box: the light behind the wheel at `k`, from the wheel's middle. */
+const HALO = { x: H.comp.haloX - H.comp.wheelX, y: H.comp.refH * H.comp.haloY - H.comp.wheelY };
+const avatarK = (l: Layout): number => (l.zone.w < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1);
+const tabAt = (l: Layout, y: number) => (l.rtl ? { x: l.zone.x, y, past: l.zone.x } : { x: l.zone.x + l.zone.w, y, past: l.width - l.zone.x - l.zone.w });
+
+/** One column in the middle of the window: the ticker, the hero with the ticket on its rim, the plate, the cards, the gifts under the fold. */
+function column(l: Layout, { bar }: Areas, has: HomeHas, words: TicketWords): Placed {
+  const C = H.comp, W = l.width, Hh = l.height, cx = l.zone.x + l.zone.w / 2;
+  const w = Math.min(bar.w, C.colMax), x = cx - w / 2, bottom = Hh - l.safe.bottom - C.bottomInset - C.bottomExtra;
+  const tickY = bar.y + H.starsChip.h + C.gap, ticker = has.ticker && l.heightClass === "regular";
+  const top = ticker ? tickY + H.tickerBar.h + C.gap : tickY;
+  const gh = Math.max(Hh < C.shortH ? C.cardMinShort : C.cardMin, Math.min(C.cardMax, Hh * C.cardShare));
+  const { k, compTop, oy, gy } = stack(top, bottom, gh, w / C.refW, has.plate, words);
+  // out of the screen
+  const travel = Math.max(w / 2, W - cx) + RO * HOME_K * k * slideLook.turn.rest;
+  const comp = (px: number, py: number): At => ({ x: cx + (px - C.refMidX) * k, y: compTop + py * k });
   // the rim spans the hero box's whole width (386 px at k = 1: 0.4327 of the wheel units)
-  const homePlace = { x: wc.x, y: wc.y, s: HOME_K * k };
-  const hc = comp(H.comp.haloX, H.comp.refH * H.comp.haloY);
-  const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
-  // game stage 390 × 700 fitted in the safe area
-  const stageFit = stageIn(zone, H.comp.stageW, H.comp.stageH);
-  return { W, Hh, split, colW, x0, sideW, sideX, top, avS, ticker, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, moreX: mid - moreW / 2, wc, hc, bp, homePlace, stageFit };
+  const at = comp(C.wheelX, C.wheelY), foot = (has.plate ? oy : gy) - C.gap;
+  const s = stageIn(l.zone, C.stageW, C.stageH), on = (p: At): Stand => ({ x: s.x + p.x * s.s, y: s.y + p.y * s.s, k: s.s });
+  return {
+    top: { x, y: bar.y, w, av: avatarK(l), mirror: false },
+    ticker: ticker ? tickY : null,
+    hero: { x, y: top, w, h: foot - top, k, wheel: { ...at, k: HOME_K * k }, halo: { x: at.x + HALO.x * k, y: at.y + HALO.y * k } },
+    ticket: { ...comp(C.badgeX + C.badgeDx, C.badgeY + C.badgeDy), s: badgeK(k, words), end: l.zone.x + l.zone.w, stays: false },
+    plate: { x, y: oy, w },
+    cards: { x, y: gy, w: (w - C.cardGap) / 2, h: gh, mirror: false },
+    // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window less 34 px)
+    gifts: { x, y: gy + gh, w, cols: 1, fold: true },
+    night: { tab: tabAt(l, at.y), foot, light: w, key: null, fade: slideLook.turn.fade, travel, wait: travel },
+    pad: { x: 0, y: 0, w: W, h: Hh },
+    meter: on({ x: C.stageMidX, y: C.meterY }),
+    hint: on(playLook.tap),
+    price: on(playLook.price),
+  };
+}
+
+/** The wheel in the game's part of the window, where it stays in its game, and the panel: the wallet, the plate, the cards, the gifts
+ *  where they fit, the ticket at the bottom. */
+function beside(l: Layout, a: Areas, has: HomeHas, words: TicketWords, { idle, near }: WheelFit): Placed {
+  const P = H.panel, G = H.more.layout, { bar, game, actions: room } = a, k = idle.k / HOME_K, side = l.rtl ? -1 : 1;
+  const p = panelFit(l, room, has, words), show = showFit(l, game, { idle, near: idle, u: 1 });
+  // what waits under the fold starts under the hero
+  const foot = Math.min(game.y + game.h, p.gifts === null ? p.fold : Infinity);
+  const travel = game.w / 2 + idle.k * RO * slideLook.turn.rest, D = slideLook.turn.beside;
+  // the bar and its hint in the panel's middle, at the bottom: the ticket's place
+  const M = P.meter, mk = Math.min(M.max, room.w / M.w), mx = room.x + room.w / 2, my = p.bottom - (M.h * mk) / 2;
+  const tip = { x: near.x + side * P.finger.x * near.k * RO, y: Math.min(near.y, l.zone.y + l.zone.h - P.finger.h) };
+  return {
+    top: { x: bar.x, y: bar.y, w: bar.w, av: avatarK(l), mirror: l.rtl },
+    ticker: null,
+    hero: { ...game, h: foot - game.y, k, wheel: idle, halo: { x: idle.x + HALO.x * k, y: idle.y + HALO.y * k } },
+    ticket: { ...p.ticket, end: room.x + room.w, stays: true },
+    plate: { x: room.x, y: p.plate, w: room.w },
+    cards: { x: room.x, y: p.cards, w: p.cardW, h: p.cardH, mirror: l.rtl },
+    // under the fold side by side over the whole safe width
+    gifts: p.gifts === null ? { x: bar.x, y: p.fold - G.top, w: bar.w, cols: 2, fold: true } : { x: room.x, y: p.gifts - G.top, w: room.w, cols: 1, fold: false },
+    night: {
+      tab: tabAt(l, p.ticket.y), foot, light: H.comp.refW * k, fade: D.fade, travel, wait: travel * D.near,
+      key: { x: p.ticket.x, y: p.ticket.y, s: p.ticket.s * P.key },
+    },
+    pad: { x: show.x, y: 0, w: show.w, h: l.height },
+    meter: { x: mx, y: my, k: mk },
+    hint: { ...tip, k: 1, word: { x: mx - tip.x, y: my - (M.h * mk) / 2 - M.hint - uiLook.hint.h / 2 - tip.y } },
+    price: null,
+  };
+}
+
+/** the ticket's size and its tag's follow from each other: so many turns bring them together */
+const SETTLE = 6; // not-look: a count of steps
+/** The panel's parts from the wallet down in its rectangle `r`: tops, the cards' size, the ticket's middle. The ticket and the cards divide
+ *  the height the rest leaves; what none of them can use goes evenly into the gaps. In a window too low the gaps give way first, then the
+ *  ticket, down to letters just legible. */
+function panelFit(l: Layout, r: Rect, has: HomeHas, words: TicketWords) {
+  const P = H.panel, C = H.comp, G = H.more.layout, T = P.ticket;
+  const cardW = (r.w - C.cardGap) / 2, cardMax = cardW * P.cardTall, cardMin = l.height < C.shortH ? C.cardMinShort : C.cardMin;
+  const giftsH = has.gifts * G.cardH + Math.max(0, has.gifts - 1) * G.gap;
+  // the ticket over its whole hop at size `s` (its tag is larger to it the smaller it is)
+  const letters = words.word * H.hop.stX, least = legible.px / letters, usual = H.badge.wordMin / letters;
+  const reachAt = (s: number) => ticketReach(tagK(s, words), words.tagW);
+  // the tab stands past the ticket at the panel's outer side
+  const tab = slideLook.tab.visible - l.margin + T.tab, { l: left, r: right } = reachAt(least), most = Math.min(T.max, (r.w - tab) / (right - left));
+  const fold = l.height - Math.max(P.peek, l.safe.bottom);
+  const place = (gap: number, inside: boolean) => {
+    const y0 = r.y + (gap - P.gap), y1 = inside ? r.y + r.h : Math.min(r.y + r.h, fold - P.over);
+    const gaps = [has.plate, inside && giftsH > 0, true].filter(Boolean).length;
+    const free = y1 - y0 - (has.plate ? H.offerBar.h : 0) - (inside ? giftsH : 0) - gaps * gap;
+    let s: number = usual, cardH = 0, reach = reachAt(s);
+    // (its size and its tag's settle on each other)
+    for (let i = 0; i < SETTLE; i++) {
+      const tall = reach.b - reach.t;
+      s = Math.min(most, Math.max(usual, (free * T.share) / tall));
+      cardH = free - s * tall;
+      if (cardH > cardMax) s = Math.min(most, (free - cardMax) / tall);
+      else if (cardH < cardMin) s = Math.min(most, Math.max(least, (free - cardMin) / tall));
+      cardH = Math.min(cardMax, free - s * tall);
+      reach = reachAt(s);
+    }
+    const step = gap + Math.max(0, free - cardH - s * (reach.b - reach.t)) / (gaps + 1);
+    return { y0: y0 + step - gap, y1, step, s, cardH, reach, roomy: cardH >= cardMin && s >= usual };
+  };
+  const own = place(P.gap, giftsH > 0), inside = giftsH > 0 && own.roomy && own.cardH >= C.cardMin;
+  const usualGaps = inside ? own : place(P.gap, false), f = usualGaps.roomy ? usualGaps : place(P.tight, false);
+  const plate = f.y0, cards = plate + (has.plate ? H.offerBar.h + f.step : 0), gifts = cards + f.cardH + f.step;
+  // in the panel's middle, unless its size takes it to the tab (its star sticks out on the left)
+  const half = l.rtl ? H.badge.starSize / 2 - H.hero.badgeStar.x : f.reach.r, off = Math.min(r.w / 2, r.w - tab - half * f.s);
+  return {
+    plate, cards, cardW, cardH: f.cardH, gifts: inside ? gifts : null, fold, bottom: f.y1,
+    ticket: { x: l.rtl ? r.x + r.w - off : r.x + off, y: f.y1 - f.reach.b * f.s, s: f.s },
+  };
 }
 
 /** The edge between lo and hi where `ok` changes, by halving: the least value that is ok (`least`; ok at hi), else the
@@ -79,11 +195,8 @@ export function badgeK(k: number, t: TicketWords): number {
   return Math.max(k * H.badge.k, H.badge.wordMin / (t.word * H.hop.stX));
 }
 
-/** The tag's own scale on the ticket (1 or more): its words stay legible at their narrowest in the hop. */
-export function tagK(k: number, t: TicketWords): number {
-  const s = badgeK(k, t);
-  return legibleScale(s, t.tagWord * H.hop.stX) / s;
-}
+/** The tag's own scale on a ticket of size `s` (1 or more): its words stay legible at their narrowest in the hop. */
+export const tagK = (s: number, t: TicketWords): number => legibleScale(s, t.tagWord * H.hop.stX) / s;
 
 /** The first screen under the ticker (portrait): the hero (wheel, the ticket at its foot), the
  * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least `comp.gap` under the hero's foot
@@ -142,7 +255,7 @@ function stack(top: number, bottom: number, gh: number, kw: number, plate: boole
  * the hop's most tilted rest), the wheel's rim. */
 function heroFoot(k: number, t: TicketWords): number {
   const C = H.comp;
-  const ticket = (C.badgeY + C.badgeDy) * k + badgeK(k, t) * badgeLow(tagK(k, t), t.tagW);
+  const s = badgeK(k, t), ticket = (C.badgeY + C.badgeDy) * k + s * ticketReach(tagK(s, t), t.tagW).b;
   const rim = C.wheelY * k + RO * HOME_K * k;
   return Math.max(ticket, rim);
 }
@@ -156,21 +269,28 @@ export function bodyOutline(): { x: number; y: number }[] {
   return [[l + cx, t], [r - cx, t], [r, t + cy], [r, b - cy], [r - cx, b], [l + cx, b], [l, b - cy], [l, t + cy]].map(([x, y]) => ({ x, y }));
 }
 
-/** The ticket's lowest point in the badge's units over its whole hop (the hop turns, squashes and lifts it about its
+/** How far the ticket reaches from its place, in the badge's units, over its whole hop (the hop turns, squashes and lifts it about its
  * pivot; the tag's capsule ends are half circles). */
-function badgeLow(tk: number, tagW: number): number {
-  const B = H.badge;
+export function ticketReach(tk: number, tagW: number): { l: number; t: number; r: number; b: number } {
+  const B = H.badge, body = bodyOutline();
   const { ends, r } = tagEnds(tk, tagW);
   const px = B.bodyW * (B.pivotX - 0.5), py = B.bodyH * (B.pivotY - 0.5);
-  let low = -Infinity;
+  const out = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
   for (let i = 0; i < 60; i++) {
     const h = hopAt(i / 60), sn = Math.sin(h.rot * D2R), cs = Math.cos(h.rot * D2R);
     // as the hop sets it: the inner turned and squashed about the pivot, standing at x = px and y = its jump; a round
-    // end becomes an ellipse as tall as r·|(sx·sin, sy·cos)|
-    const y = (p: { x: number; y: number }) => h.ty + (p.x - px) * h.sx * sn + (p.y - py) * h.sy * cs;
-    low = Math.max(low, ...bodyOutline().map(y), ...ends.map((p) => y(p) + r * Math.hypot(h.sx * sn, h.sy * cs)));
+    // end becomes an ellipse with the half sizes r·|(sx·cos, sy·sin)| and r·|(sx·sin, sy·cos)|
+    const add = (p: At, rx: number, ry: number) => {
+      const x = px + (p.x - px) * h.sx * cs - (p.y - py) * h.sy * sn, y = h.ty + (p.x - px) * h.sx * sn + (p.y - py) * h.sy * cs;
+      out.l = Math.min(out.l, x - rx);
+      out.r = Math.max(out.r, x + rx);
+      out.t = Math.min(out.t, y - ry);
+      out.b = Math.max(out.b, y + ry);
+    };
+    for (const p of body) add(p, 0, 0);
+    for (const p of ends) add(p, r * Math.hypot(h.sx * cs, h.sy * sn), r * Math.hypot(h.sx * sn, h.sy * cs));
   }
-  return low;
+  return out;
 }
 
 /** The tag's capsule in the ticket's units: the middles of its round ends and their radius (drawn `inset` inside its

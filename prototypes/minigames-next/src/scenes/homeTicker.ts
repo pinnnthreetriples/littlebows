@@ -6,13 +6,14 @@ import { iconOf, prizeOf } from "../design/catalog";
 import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { smooth } from "../fx/curves";
-import { edgeFade } from "../fx/textures";
+import { edgeFade, softRes } from "../fx/textures";
 import type { ServerWin } from "../services/api";
 import { winsFeed } from "../services/game";
 import { t as tr } from "../services/i18n";
 import { capsule } from "../ui/pixi/frames";
 import { label, pic } from "../ui/pixi/kit";
 import { Sheen } from "../ui/pixi/sheen";
+import { SizedPic } from "../ui/pixi/sizedPic";
 import { isRtlText } from "../ui/pixi/sticker";
 
 const T = H.tickerBar;
@@ -29,6 +30,7 @@ export class Ticker extends Container {
   private tickRun = new Container({ label: "tickRun" });
   /** the names fade softly into the band's ends (owner 2026-12-15: they were cut off there) */
   private tickMask = new Sprite();
+  private edges = new SizedPic((c, w, h) => edgeFade(c, w, h, T.fade.inset, T.fade.len));
   private tickW = 0;
   /** the ticker's lines (every copy of the feed's cycle) and their widths */
   private tickItems: { e: Container; w: number }[] = [];
@@ -144,8 +146,7 @@ export class Ticker extends Container {
     this.tickBand = colW;
     this.tickX = Math.round(x0);
     this.tickRun.y = H.layout.ticker.midY;
-    const F = H.tickerBar.fade;
-    this.tickMask.texture = edgeFade(Math.max(1, Math.round(colW)), H.tickerBar.h, F.inset, F.len);
+    this.tickMask.texture = this.edges.at(Math.max(1, Math.round(colW)), H.tickerBar.h, softRes());
     this.tickMask.position.set(0, 0);
     const [, , lo, lon, ro, ron] = this.children as Sprite[];
     lo.position.set(H.layout.ticker.lampX, H.layout.ticker.midY);

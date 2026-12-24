@@ -7,6 +7,7 @@ import { Container, Rectangle, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { homeLook } from "../../design/parts/home";
 import { sheenLook } from "../../design/parts/sheen";
+import { touch } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { chipIcon, rowRight, ValueChip } from "./chip";
 import { Sheen } from "./sheen";
@@ -21,16 +22,22 @@ abstract class WalletChip extends Container {
   readonly sheen: Sheen;
   /** called when the chip's width changes (the row places its chips again) */
   onResize: (() => void) | null = null;
+  private zone: Rectangle;
+  /** its row is drawn at `k`: the zone stays as high as a finger needs */
+  set shownAt(k: number) {
+    this.zone.height = Math.max(S.h, touch.min / k);
+    this.zone.y = (S.h - this.zone.height) / 2;
+  }
   protected constructor(label: string, readonly chip: ValueChip, tap?: () => void) {
     super({ label });
     this.sheen = new Sheen().box(0, 0, chip.w, S.h);
     this.addChild(chip, this.sheen);
     chip.onResize = () => {
-      this.hitArea = new Rectangle(0, 0, chip.w, S.h);
+      this.zone.width = chip.w;
       this.sheen.box(0, 0, chip.w, S.h);
       this.onResize?.();
     };
-    this.hitArea = new Rectangle(0, 0, chip.w, S.h);
+    this.hitArea = this.zone = new Rectangle(0, 0, chip.w, S.h);
     if (tap) pressable(this, tap);
   }
   get w(): number {
@@ -138,6 +145,7 @@ export class ChipRow<A extends WalletChip, B extends WalletChip> extends Contain
   private squeeze(): void {
     const k = Math.min(1, this.free / (S.w - this.start));
     this.scale.set(k);
+    this.first.shownAt = this.second.shownAt = k;
     this.pivot.set((this.atStart ? this.start : S.w) * (1 - 1 / k), (S.h / 2) * (1 - 1 / k));
   }
   /** the icons' life and the sheens (`t`: seconds) */

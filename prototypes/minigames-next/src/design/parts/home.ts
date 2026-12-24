@@ -23,7 +23,8 @@ export const homeLook = {
    *  title on the left axis `textX` and the plate's middle, the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
    *  pill's left end, the title ending `textGap` before the stopwatch. */
   offerPlate: {
-    textX: 57, textGap: 3,
+    /** where the title starts (`textBare`: on a plate without the stopwatch, nearer to the tag: the words keep their size) */
+    textX: 57, textBare: 53, textGap: 3,
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
     pill: { h: 24, gap: 2, padL: 20, padR: 6, padBare: 5, edge: 10 },
@@ -126,19 +127,18 @@ export const homeLook = {
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 496 hero box (no title ribbon over the wheel: the pointer's top, `pointerUp` over the rim's top, is the box's top; the rim is the box's whole width), the 390 x 700 game stage */
   comp: {
-    homeK: 0.4327, /** split: both columns together at most */ colMaxSplit: 860, colMax: 398, sideMax: 380, sideShare: 0.46,
-    bottomInset: 14, /** split: the gap between the wheel's zone and the right column */ splitGap: 16, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
-    lampOut: 6, lampHalf: 9, cardGap: 12, splitCardMin: 84, splitCardMax: 150, shortH: 600, cardMinShort: 76,
+    homeK: 0.4327, colMax: 398, bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
+    lampOut: 6, lampHalf: 9, cardGap: 12, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
     /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it
      *  covered the dots of «Ё») */
     lowH: 90, soonLow: 1, nameLow: 3,
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
      *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
-    chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinSplit: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
-    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, badgeX: 244, badgeDx: 68, badgeY: 409,
-    badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
-    meterY: 620, burstDrop: 52, turboBurstY: 588,
+    chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
+    refMidX: 195, wheelX: 195, wheelY: 243, heroGap: 0, haloX: 195, haloY: 0.377, badgeX: 244, badgeDx: 68, badgeY: 409,
+    badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, vigY: 0.4, vigW: 1.6, vigH: 1.4,
+    meterY: 620, /** with the camera in the light behind the wheel stands this much over the wheel's middle (stage px at its scale) */ lightUp: 318,
     /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
      *  the wheel): the gaps give way first — the room over the wheel, the gap between the plate and the cards down to
      *  `tight.cardGap`, the peek of the section below the cards — then the wheel gets smaller, first to `minK` of the size
@@ -147,6 +147,24 @@ export const homeLook = {
      *  and the game cards go under the fold (the page scrolls) instead. The plate (the cards, with no plate) stands `gap`
      *  under the hero's foot at every step */
     tight: { cardGap: 8 }, minK: 0.93, floorK: 0.69,
+  },
+  /** THE PANEL beside the wheel (a phone on its side, a tablet, a computer; scenes/homeFit.ts `panelFit`): from the wallet down the
+   *  discount plate, the two game cards, the two gift cards where they fit, and at the bottom, under the thumb, the ticket. `gap`: between
+   *  the parts, `tight`: in a window too low for that; a window higher than its parts need shares the rest between the gaps */
+  panel: {
+    gap: 12, tight: 8,
+    /** a card is at most this many of its widths tall */
+    cardTall: 1.12,
+    /** the ticket's share of the height it divides with the cards, its largest size (1: 158 px wide), the room between it and the tab; in
+     *  the game it is gone by this much of the camera's way in */
+    ticket: { share: 0.47, max: 1.9, tab: 8, gone: 0.35 },
+    /** where the gifts wait below the fold: this much of their frame shows over the window's bottom edge, `over` px under the ticket */
+    peek: 16, over: 6,
+    /** «ЖМИ!» in the ticket's place: its largest size (1: 346 px wide) and the gap to the hint's plate over it; the hand presses on the
+     *  wheel come near, `x` of its radius from the middle, `h` px over the window's bottom at the lowest */
+    meter: { w: 346, h: 114, max: 1.2, hint: 8 }, finger: { x: 0.42, h: 110 },
+    /** the door's key in the ticket's place: the tag's size to the ticket's */
+    key: 1.5,
   },
   /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
    *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */

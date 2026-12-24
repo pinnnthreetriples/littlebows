@@ -42,7 +42,7 @@ export class OfferPlate extends Container {
     this.pct = pic("pt_pct", OB.pctSize);
     this.pct.position.set(0, OB.pctY);
     this.tag.addChild(tagBody, ring, this.pct);
-    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), role: "head", anchor: 0, letters: true });
+    this.title = new Sticker({ text: tr("home.offerTitle", { pct: 0 }), short: tr("home.offerTitle.short", { pct: 0 }), role: "head", anchor: 0, letters: true });
     this.chev.addChild(sharpPic("bt_next", OP.chev.size));
     this.addChild(this.cap, this.tag, this.title, this.pill, this.clock, this.watch, this.chev, this.sheen);
     pressable(this, () => void openOffer(), { scale: OB.pressScale });
@@ -63,7 +63,7 @@ export class OfferPlate extends Container {
     this.visible = !!o;
     if (o) {
       this.clock.text = clock;
-      if (o.pct !== was?.pct) this.title.text = tr("home.offerTitle", { pct: o.pct });
+      if (o.pct !== was?.pct) this.title.say(tr("home.offerTitle", { pct: o.pct }), tr("home.offerTitle.short", { pct: o.pct }));
     }
     return !!o !== !!was || o?.pct !== was?.pct;
   }
@@ -97,9 +97,9 @@ export class OfferPlate extends Container {
     this.watch.position.set(pr - pw + OP.watch.over, mid);
     this.pill.resize(pw, P.h);
     this.pill.position.set(pr - pw, mid - P.h / 2);
-    const room = (this.watch.visible ? this.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - OP.textX;
+    const x = this.watch.visible ? OP.textX : OP.textBare, room = (this.watch.visible ? this.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - x;
     this.title.setFit(room);
-    this.title.position.set(OP.textX, mid);
+    this.title.position.set(x, mid);
   }
 
   /** the checks (home's `homeRects`): where the parts are on the screen (null: not shown), and where the title's origin is

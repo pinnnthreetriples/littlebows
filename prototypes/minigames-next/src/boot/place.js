@@ -1,27 +1,30 @@
-// Where the home hangs its scene in a window `w` × `h`: the sums of scenes/homeFit.ts and of `Backdrop.place` (ui/pixi/backdrop.ts) once
-// more, because the loading screen is drawn before the game's script has come. The numbers are the game's own (tools/boot-page.ts puts
+// Where the home hangs its scene in a window `w` × `h`: the sums of scenes/homeFit.ts (beside a panel: games/wheel/fit.ts) and of
+// `Backdrop.place` (ui/pixi/backdrop.ts) once more, because the loading screen is drawn before the game's script has come. The numbers are the game's own (tools/boot-page.ts puts
 // them into D). `top`: how far Telegram's buttons push the home down. Left out: how the home's lowest windows give up their last gaps,
 // which moves the wheel by a few pixels. tests/unit/boot-place.test.ts holds this against the game's own sums in every window.
 // Plain old JavaScript, as loader.js, into which it is written.
 function standsSplit(D, w, h) {
   return w > h * D.splitFrom;
 }
-function scenePlace(D, w, h, top) {
-  var H = D.home, split = standsSplit(D, w, h), m = w < D.narrowBelow ? D.marginNarrow : D.margin, colW = Math.min(w - 2 * m, split ? H.colMaxSplit : H.colMax);
-  // the wheel's box, `hw` × `hh` from `y` down, its middle at `cx`
-  var y = top + D.inset + H.barH + H.gap + (split || h < D.lowBelow ? 0 : H.tickerH + H.gap), hw = colW, hh, k, box;
+// `rtl`: a language written from the right, its panel stands on the left
+function scenePlace(D, w, h, top, rtl) {
+  var H = D.home, P = D.panel, split = standsSplit(D, w, h), m = w < D.narrowBelow ? D.marginNarrow : D.margin, low = h < D.lowBelow;
+  // the wheel's middle
+  var cx = w / 2, cy;
   if (split) {
-    hw = colW - Math.min(H.sideMax, colW * H.sideShare) - H.splitGap;
-    hh = Math.max(H.heroMinSplit, h - H.bottomInset - y);
-    k = Math.min(hw / H.refW, hh / H.refH);
-    box = y + (hh - H.refH * k) * H.topShare;
+    // the game's part of the window beside the panel: the wheel with its pointer and (in a low window a part of) its stand is whole in it
+    var W = D.wheel, gw = w - 2 * m - D.gutter - Math.min(P.max, Math.max(P.min, w * P.share)), up = W.rim + W.crown;
+    var u = Math.min(gw / 2 / W.rim, (h - top - 2 * D.air) / (up + W.rim + W.foot * (low ? W.footLow : 1)));
+    cx = rtl ? w - m - gw / 2 : m + gw / 2;
+    cy = top + D.air + up * u;
   } else {
+    // the wheel's box from `y` down
+    var y = top + D.inset + H.barH + H.gap + (low ? 0 : H.tickerH + H.gap), k = Math.min(w - 2 * m, H.colMax) / H.refW;
     var card = Math.max(h < H.shortH ? H.cardMinShort : H.cardMin, Math.min(H.cardMax, h * H.cardShare));
-    hh = Math.max(H.heroMin, h - H.bottomInset - H.bottomExtra - card - H.cardGap - H.plateH - H.gap - y);
-    k = Math.max((H.floorK * hw) / H.refW, Math.min(hw / H.refW, hh / H.refH));
-    box = y;
+    var room = Math.max(H.heroMin, h - H.bottomInset - H.bottomExtra - card - H.cardGap - H.plateH - H.gap - y);
+    cy = y + H.wheelY * Math.max(H.floorK * k, Math.min(k, room / H.refH));
   }
-  var cx = split ? (w - colW + hw) / 2 : w / 2, cy = box + H.wheelY * k - H.bdLift;
+  cy -= H.bdLift;
   // the picture covers the window, its opening on the wheel as far as it reaches
   var s = Math.max(w / D.w, h / D.h) * D.overscan, pw = D.w * s, ph = D.h * s;
   return { x: Math.min(0, Math.max(w - pw, cx - pw / 2)), y: Math.max(h - ph * D.below, Math.min(ph * D.anchorY, cy)) - ph * D.anchorY, w: pw, h: ph };

@@ -1,13 +1,13 @@
-// THE TICKET on the wheel's rim: the home's main button. «КРУТИТЬ» big on it, what a spin costs on the small tag at its corner; once in
+// THE TICKET, the home's main button: on the wheel's rim, or in the panel beside it. «КРУТИТЬ» big on it, what a spin costs on the small tag at its corner; once in
 // a while it hops (scenes/homeHop.ts).
-import { Container, type Sprite } from "pixi.js";
+import { Container, Rectangle, type Sprite } from "pixi.js";
 import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
 import { D2R, lerp } from "../fx/curves";
 import { t as tr } from "../services/i18n";
 import type { jelly } from "../ui/pixi/frames";
-import { pic } from "../ui/pixi/kit";
+import { pic, pressable } from "../ui/pixi/kit";
 import { Sheen } from "../ui/pixi/sheen";
 import { Sticker } from "../ui/pixi/sticker";
 import type { TicketWords } from "./homeFit";
@@ -20,6 +20,8 @@ export class Ticket extends Container {
   readonly badgeInner = new Container();
   /** the ticket as the second slide's swap moves it (the hop turns `badgeInner` inside it; the badge's own tweens are the game's) */
   readonly badgeBox = new Container({ label: "ticketBox" });
+  /** what a finger presses when the ticket is a button of its own (`button`) */
+  readonly face = new Container({ label: "ticket" });
   /** the ticket's picture (the tutorial lights it) */
   badgeBody!: Sprite;
   readonly badgeTag = new Container({ label: "badgeTag" });
@@ -50,7 +52,15 @@ export class Ticket extends Container {
     inner.position.copyFrom(inner.pivot);
     this.badgeInner = inner;
     this.badgeBox.addChild(inner);
-    this.addChild(this.badgeBox);
+    this.face.addChild(this.badgeBox);
+    this.addChild(this.face);
+  }
+
+  /** a tap on the ticket (while the home lets it take one: `face.eventMode`) */
+  button(go: () => void): void {
+    pressable(this.face, go);
+    this.face.hitArea = new Rectangle(-H.badge.bodyW / 2, -H.badge.bodyH / 2, H.badge.bodyW, H.badge.bodyH);
+    this.face.eventMode = "none";
   }
 
   anim(t: number): void {
@@ -80,7 +90,7 @@ export class Ticket extends Container {
     this.shapeTicket();
     return grew;
   }
-  /** the safe zone's right edge, once the home is laid out */
+  /** the right edge of the ticket's part of the window, once the home is laid out */
   private end = 0;
   /** a long tag («НЕТ ПОПЫТОК») on a narrow screen steps left of the ticket's middle, so that it ends before the edge `end` */
   keepTag(end: number): void {
