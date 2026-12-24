@@ -112,6 +112,11 @@ export class Room {
   /** the won stars fly: it steps back; how far it has */
   private apart = false;
   private low = 0;
+  /** the sum that runs has so much of it; how bright that one's blow is */
+  private part = 1;
+  private hot = 0;
+  /** s since the last ring ran out of it */
+  private ran = Infinity;
   /** gold light: it is a fire of its own colours, nearer to the winners (`winLook.gilt`) */
   private gilt = false;
   constructor() {
@@ -132,6 +137,15 @@ export class Room {
   aside(on: boolean): void {
     this.apart = on;
   }
+  /** the sum on the field has `part` of it; `hot`: how bright its blow is now, 0..1 */
+  with(part: number, hot: number, dt: number): void {
+    this.part = hot > 0 ? 1 : approach(this.part, part, 1 / Q.goS, dt);
+    this.hot = hot;
+  }
+  /** a ring runs out of it once more */
+  ring(): void {
+    if (this.t !== Infinity) this.ran = 0;
+  }
   /** out of (x, y), in the light of the winners; `k`: how much of it; `soft`: without a blow */
   open(x: number, y: number, id: Sym, k: number, soft = false): void {
     // the blow may hold the picture still: it is held in the light
@@ -143,9 +157,11 @@ export class Room {
     this.y = this.toY = y;
     this.apart = false;
     this.low = 0;
+    this.part = 1;
+    this.hot = 0;
+    this.ran = soft ? Infinity : this.t;
     this.dye(id);
     this.back.visible = true;
-    this.wave.visible = !soft;
     this.step(0);
   }
   private dye(id: Sym): void {
@@ -171,22 +187,23 @@ export class Room {
   step(dt: number): void {
     if (this.t === Infinity) return;
     this.t += dt;
+    this.ran += dt;
     this.left = clamp01(this.left - dt * this.going);
     if (this.left <= 0 && this.going > 0) return this.still();
-    const { t, back, wide, heart, rays, wave } = this, H = Q.wave, on = this.left * this.left * (3 - 2 * this.left) * this.k * lerp(1, Q.aside, this.low); // not-look: smoothstep
+    const { t, back, wide, heart, rays, wave } = this, H = Q.wave, on = this.left * this.left * (3 - 2 * this.left) * lerp(this.k, 1, this.hot) * this.part * lerp(1, Q.aside, this.low); // not-look: smoothstep
     this.low = approach(this.low, this.apart ? 1 : 0, 1 / Q.asideS, dt);
     this.x = approach(this.x, this.toX, 1 / Q.moveS, dt);
     this.y = approach(this.y, this.toY, 1 / Q.moveS, dt);
     back.position.set(this.x, this.y);
-    const open = lerp(Q.from, 1, outCubic(t / Q.openS)), flash = clamp01(t / Q.inS), after = 1 - outCubic((t - Q.inS) / Q.s), beat = 1 + Q.breath * Math.sin(t * Q.hz) * smooth(0, 1, t);
+    const open = lerp(Q.from, 1, outCubic(t / Q.openS)), flash = clamp01(t / Q.inS), after = Math.max(1 - outCubic((t - Q.inS) / Q.s), this.hot), beat = 1 + Q.breath * Math.sin(t * Q.hz) * smooth(0, 1, t);
     this.lay(wide, Q.wide, open, lerp(Q.wide.a[1] * beat, Q.wide.a[0], after) * flash * on);
     if (this.gilt) this.blaze(t, open, flash, beat, after);
     else {
       this.lay(heart, Q.heart, open, lerp(Q.heart.a[1] * beat, Q.heart.a[0], after) * flash * on);
       rays.alpha = lerp(Y.a[1], Y.a[0], after) * flash * on;
-      rays.turn(t, open, 1, this.x);
+      rays.turn(t, open * (1 + Q.throw * this.hot), 1, this.x);
     }
-    const u = t / H.s;
+    const u = this.ran / H.s;
     wave.visible = u < 1;
     if (!wave.visible) return;
     wave.position.copyFrom(back.position);
@@ -195,7 +212,7 @@ export class Room {
   }
   /** The fire of a gold win: a thinner gold would be a grey rose on the violet, so a smaller win, its breath and its end are less of it, never paler. */
   private blaze(t: number, open: number, flash: number, beat: number, after: number): void {
-    const G = winLook.gilt, k = open * lerp(G.least, 1, this.k) * lerp(1, G.aside, this.low) * lerp(G.least, 1, this.left), a = flash * smooth(0, G.fade, this.left);
+    const G = winLook.gilt, k = open * lerp(G.least, 1, lerp(this.k, 1, this.hot) * this.part) * (1 + Q.throw * this.hot) * lerp(1, G.aside, this.low) * lerp(G.least, 1, this.left), a = flash * smooth(0, G.fade, this.left);
     this.lay(this.heart, Q.heart, G.size * k * lerp(beat, 1 + Q.breath, after), a);
     this.rays.alpha = a * G.rays;
     this.rays.turn(t, k, G.thin * k, this.x);

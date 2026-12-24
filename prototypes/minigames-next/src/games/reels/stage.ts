@@ -79,7 +79,7 @@ export class Stage {
   readonly gears: Catch;
   readonly flock: Flock;
   /** the sum of a good win as it grows on the field */
-  readonly tally: Tally;
+  readonly tally = new Tally(() => haptic("tick"));
   /** the light and the weight of a spin; the wait for the fourth reel */
   readonly spin: SpinFx;
   readonly tense: TenseFx;
@@ -145,7 +145,7 @@ export class Stage {
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), pass: (cell) => this.spin.pass(cell) });
+    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), pass: (cell) => this.spin.pass(cell), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
 
     const top = spr("rl_top");
     top.anchor.set(0);
@@ -180,7 +180,6 @@ export class Stage {
     this.shaft.visible = this.pit.visible = false;
     this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, ...this.aside, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
-    this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({
       sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = tint),
       field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
@@ -246,6 +245,8 @@ export class Stage {
     this.gears.place(top, this.deskY, h);
     this.spin.place(top, this.deskY);
     this.tense.place(top, this.deskY, low);
+    this.win.place(this.cell, this.posts.visible);
+    this.tally.place(top, this.cell);
     this.magic.place(top, this.deskY, C.gem.x * C.k, this.deskY + C.gem.y * C.k);
   }
   /** the arch without its word and counter: the discount's sign stands over it; with them the console comes back */

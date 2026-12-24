@@ -106,6 +106,8 @@ export class Ring {
   private by = 1;
   private hx = 1;
   private hy = 1;
+  /** how much of its light it has */
+  private dim = 1;
   /** where the comets are, a share of the way round */
   private head = 0;
   constructor() {
@@ -126,8 +128,9 @@ export class Ring {
   hide(): void {
     this.face.visible = this.back.visible = this.lights.visible = this.halo.visible = false;
   }
-  /** round a place `w` × `h`; `hue`: the light of what stands in it, `velvet`: the colour of its ground, `gold`: the tone of its frame; `order`: no two run alike */
-  place(x: number, y: number, w: number, h: number, hue: number, velvet: number, gold: number, order: number): void {
+  /** round a place `w` × `h`; `hue`: the light of what stands in it, `velvet`: the colour of its ground, `gold`: the tone of its frame; `order`: no two run alike; `gilt`: it is lit by gold */
+  place(x: number, y: number, w: number, h: number, hue: number, velvet: number, gold: number, order: number, gilt: boolean): void {
+    const B = gilt ? L.gilt : L;
     for (const c of [this.face, this.back, this.lights, this.halo]) c.position.set(x, y);
     this.w = w * F.w;
     this.h = h * F.h;
@@ -138,8 +141,9 @@ export class Ring {
     this.face.tint = gold;
     this.bx = this.back.scale.x;
     this.by = this.back.scale.y;
-    this.halo.setSize(w * L.w, h * L.h);
-    this.halo.tint = hue;
+    this.halo.setSize(w * B.w, h * B.h);
+    this.halo.tint = gilt ? L.gilt.tint : hue;
+    this.dim = gilt ? L.gilt.a : 1;
     this.hx = this.halo.scale.x;
     this.hy = this.halo.scale.y;
     this.head = order / 8; // not-look: an eighth of the way apart
@@ -159,7 +163,7 @@ export class Ring {
     this.back.alpha = a * F.panel.a;
     const hit = Math.max(1 - clamp01(t / L.hitS), all);
     this.halo.scale.set(this.hx * big * lerp(1, turn, 0.5), this.hy * big); // not-look: the light stays while the card turns, and goes out as it turns back
-    this.halo.alpha = a * (few ? L.crowd : 1) * lerp(L.a * Math.min(1, turn) * (1 + L.breath * Math.sin(t * L.hz)), L.hit, hit * hit);
+    this.halo.alpha = a * this.dim * (few ? L.crowd : 1) * lerp(L.a * Math.min(1, turn) * (1 + L.breath * Math.sin(t * L.hz)), L.hit, hit * hit);
     this.run(t, a, few, hit);
   }
   /** the comets on their way: quicker and wider for a moment after a blow */
