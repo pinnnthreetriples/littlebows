@@ -73,7 +73,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** the lights on it, a number a show: the glow at its heart, rays that turn against each other, the light it throws on the arch and on the console */
   light: {
     y: [330, -150, -210], glow: { tint: [0xffa030, 0xff5a9a, 0xffd890], k: 13, a: [0.4, 0.42, 0.52], breath: 0.1, hz: 3.4 },
-    rays: [{ k: 4, turn: 0.17, a: [0.3, 0.3, 0.3] }, { k: 3.3, turn: -0.26, a: [0.18, 0.24, 0.22] }], rayTint: [0xffc86a, 0xffc6a0, 0xffd0b0],
+    rays: [{ k: 4, turn: 0.17, a: [0.3, 0.3, 0.4] }, { k: 3.3, turn: -0.26, a: [0.18, 0.24, 0.28] }], rayTint: [0xffc86a, 0xffc6a0, 0xffd0b0],
     rim: { w: 1500, desk: 300, deskY: 70, a: 0.4, kick: 0.5, /** on the arch it lies on its two shoulders: the counter between them has a light of its own */ arch: { w: 660, h: 330, x: 520, y: -90 } },
     /** the light the last show stands on, behind its horses */ floor: { a: [0, 0, 0.62], w: 1500, h: 760, y: -60, tint: 0xffa040, kick: 0.6 },
     kick: 0.5, damp: 4.2,
@@ -88,7 +88,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   },
   /** The frame before the last title is white: `hold` s, then the show's own colour goes out in `s`; how bright the two are. As the hat bursts there is only the colour, so much of it (`burst`). A round light, so
    *  many times as wide and as high as the screen: it has no edge. It lies behind the title and the hat; on them, the arch and the console falls `veil` of it. `blow`: at a great blow of the last show. */
-  white: { hold: 0.024, s: 0.14, a: [0.9, 0.62], burst: 0.4, blow: 0.6, veil: 0.25, size: [2.6, 1.5], tint: [0xffc24a, 0xff4fb0, 0xff3b4e] },
+  white: { hold: 0.024, s: 0.14, a: [0.9, 0.62], burst: 0.4, blow: 0.8, veil: 0.17, size: [2.6, 1.5], tint: [0xffc24a, 0xff4fb0, 0xff8a3c] },
   /** four lights of the hall that sweep over the blast: where they stand, how far to the side they swing */
   beams: { at: [[-430, 960, 0.12], [430, 960, -0.12], [-170, 990, -0.2], [170, 990, 0.2]], k: [1.9, 2.1], swing: 0.55, hz: 1.5, a: 0.4, tints: [0xffe0a0, 0xffa0d8], inS: 0.3 },
 
@@ -140,7 +140,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** it holds its breath: how it trembles, units, rad a s */ shiver: 3.5, shiverHz: 95, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 },
     /** the whole sum strikes: its digits are so much higher at the blow and spring back one after another */ flip: { s: 0.24, lag: 0.03, from: 1.1 }, /** they turn over, one after another from the left, the number springs out by `pop` */ turn: { s: 0.34, lag: 0.07, pop: 0.16, popS: 0.4 }, /** a number that is narrow for its plate is drawn so much higher at most; how high it may stand in each show */ tall: 1.3, high: [272, 272, 372], dark: 0x9a86d8 },
   /** the crown: how far over the first word's middle it stands; how long it sinks to `hover` over its place, hangs there, falls */
-  crown: { up: 262, from: -640, sink: 0.34, hang: 0.14, hover: 170, drawn: 26, s: 0.12, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 0.98, power: 0.8, near: 1.5, /** how far it presses the letters down; its light in the room */ press: 2.6, flood: 0.55 },
+  crown: { up: 262, from: -640, sink: 0.34, hang: 0.14, hover: 170, drawn: 26, s: 0.12, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 0.98, power: 0.8, near: 1.5, /** how far it presses the letters down */ press: 2.6 },
   /** the glove in its light: where it stands, how it comes, how it draws back and strikes */
   glove: { x: 0, y: -196, k: 1, from: 640, inS: 0.24, over: 1.9, back: -0.14, backS: 0.16, hit: 0.12, hitS: 0.07, down: 46, /** where its fingers meet, from its middle; the star that flies out of them */ snap: [80, -227], star: 430, starS: 0.36, spot: { k: 4.6, tall: 1.05, a: 0.8, tint: 0xd8ccff, pool: 7.5, poolA: 0.12, /** the lamp it comes from, at the arch's edge */ lamp: 2.6, lampA: 0.9, /** behind the arch's edge: its hard upper end is not seen */ drop: -80 }, streaks: 14 },
   /** the tent's curtain in both upper corners: how far over the field's edge it hangs, how it sways */
@@ -181,7 +181,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     floor: { y: -20, side: 118, pow: 1.6, up: 0.4, vx: [160, 420], n: 1, spin: 1.5 },
     /** The fountain out of the hat: a blast, then handfuls, `n` in `gush` s, `lag` after the hat has gathered itself: when each comes, how hard the first and the last are; a thin stream between them (`rate`, so
      *  high: `low`). A handful heats its mouth, throws the title up, lights the room and jolts it. A coin is small as it leaves the mouth (`young`) and whole `grown` units over it; how it leans, rad. */
-    jet: { burst: 60, /** the blast throws them higher and wider, and they are on their way already, up to so many s */ high: 1.25, apart: 1, ahead: 0.13, n: 34, gush: 0.09, lag: 0.06, pulses: [0.42, 0.84, 1.24, 1.54, 1.78, 1.96], hard: [0.86, 1.14], low: 0.7, hot: 1, toss: 1, swell: 0.5, quake: 7, young: 0.55, grown: 200, rate: 12, wide: 190, size: 96, sizeMax: 165, /** three streams, so that it opens like a flower round the plate and the title and few fly behind either: how many of them, how they lean to either side, rad, how fast */ ways: [{ n: 0.5, lean: [0.5, 1.05], v: [1050, 1750] }, { n: 0.32, lean: [0.2, 0.4], v: [2050, 2750] }, { n: 0.18, lean: [0, 0.16], v: [1300, 2000] }] },
+    jet: { burst: 60, /** the blast throws them higher, and they are on their way already, up to so many s */ high: 1.25, ahead: 0.13, n: 34, gush: 0.09, lag: 0.06, pulses: [0.42, 0.84, 1.24, 1.54, 1.78, 1.96], hard: [0.86, 1.14], low: 0.7, hot: 1, toss: 1, swell: 0.5, quake: 7, young: 0.55, grown: 200, rate: 12, wide: 190, size: 96, sizeMax: 165, /** three streams, so that it opens like a flower round the plate and the title and few fly behind either: how many of them, how they lean to either side, rad, how fast */ ways: [{ n: 0.5, lean: [0.5, 1.05], v: [1050, 1750] }, { n: 0.32, lean: [0.2, 0.4], v: [2050, 2750] }, { n: 0.18, lean: [0, 0.16], v: [1300, 2000] }] },
     rain: { rate: [2, 12, 18], vy: 420, vyMax: 950, vx: 60, size: 62, sizeMax: 150 },
     burst: { r: 160, v: 900, vMax: 2500, spread: 1.5, size: 80, sizeMax: 170 },
     /** a beat's handful out of both lower corners; a cannon's at the end of the count */

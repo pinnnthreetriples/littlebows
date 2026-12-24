@@ -369,7 +369,7 @@ export class Big extends Container {
     this.light.flood(B.white.burst);
     this.guard(0);
     this.coins.mouth = hat.mouth;
-    this.coins.jet(hat.mouth, J.burst, J.high, J.apart, J.ahead);
+    this.coins.jet(hat.mouth, J.burst, J.high, J.ahead);
     this.coins.hue = B.coins.back.tints[0];
     this.shock(1);
     this.h.lamps(1);
