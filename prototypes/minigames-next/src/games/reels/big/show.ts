@@ -59,7 +59,9 @@ export class Big extends Container {
   private readonly shine = new Container({ label: "bigShine" });
   /** the light that falls on the glove: from behind the arch, over all that is on the field */
   private readonly spot = new Container({ label: "bigSpots" });
-  private readonly hearts = [this.far, this.first, this.heart, this.shine, this.spot] as const;
+  /** the lights of the words' blows, among the lights behind everything */
+  private readonly blaze = new Container({ label: "bigBlaze" });
+  private readonly hearts = [this.far, this.first, this.heart, this.shine, this.spot, this.blaze] as const;
   private readonly bits = [new Container({ label: "bigBits" }), new Container({ label: "bigBits" })] as const;
   /** what the number leaves behind it on its way up into the counter */
   private readonly tail = spr("rl_fm_streak");
@@ -145,19 +147,20 @@ export class Big extends Container {
   }
   /** from the back to the front */
   private build(): void {
-    const { light, hat, curtain, glove, horses, drapes, crown, ribbon, cards, close, sum, coins, titles, far, first, heart, shine, bits } = this;
+    const { light, hat, curtain, glove, horses, drapes, crown, ribbon, cards, close, sum, coins, titles, far, first, heart, shine, bits, blaze } = this;
     titles.forEach((words, i) => {
       for (const w of words) {
         bits[i ? 1 : 0].addChild(w.under);
         shine.addChild(w.shine);
+        blaze.addChild(w.blaze);
       }
     });
     far.addChild(horses.far);
     first.addChild(bits[0], ...titles[0].map((w) => w.body));
     heart.addChild(bits[1], ...titles[1].map((w) => w.body), glove.body, sum.body, ribbon.body, ...titles[TOP].map((w) => w.body), sum.seat, crown.body, horses.near);
-    light.rays.addChild(hat.column);
+    light.rays.addChild(hat.column, blaze);
     this.spot.addChild(glove.shine);
-    this.addChild(light.ground, light.rays, this.air.fires, drapes.body, far, hat.body, coins.back, hat.lips[0], first, curtain.body, this.air.papers, cards.body, heart, hat.lips[1], coins.front, this.spot);
+    this.addChild(light.ground, light.rays, this.air.fires, drapes.body, hat.body, coins.back, hat.lips[0], far, first, curtain.body, this.air.papers, cards.body, heart, hat.lips[1], coins.front, this.spot);
     this.near.addChild(close.body);
     shine.addChild(sum.shine, sum.glow);
     this.over.addChild(curtain.slit, hat.shine, shine, light.over, this.tail);
@@ -227,6 +230,7 @@ export class Big extends Container {
     for (const words of this.titles) for (const w of words) w.hide();
     for (const p of [this.sum, this.hat, this.curtain, this.glove, this.horses, this.ribbon, this.light]) p.hide();
     for (const p of [this.coins, this.cards, this.close, this.air]) p.clear();
+    this.setChildIndex(this.coins.front, this.getChildIndex(this.heart) + 2); // not-look: over the hat's near lip
     this.crown.body.visible = this.drapes.body.visible = this.tail.visible = false;
   }
   /** A tap: the last title at once, the sum with it; when the whole sum stands already, on. Says whether it stood. */
@@ -290,7 +294,7 @@ export class Big extends Container {
     this.h.quake(SHAKE.titles[tier] * Math.min(1, k));
     this.h.lamps(k);
     this.thump = 0;
-    air.spray(x * size, at, H.streaks[tier] * k, words.length > 1 && !whole ? 1 / 2 : 1); // not-look: a short word is half as wide
+    air.spray(x * size, at, H.streaks[tier] * k, words.length > 1 && !whole ? 1 / 2 : 1, tier > 0); // not-look: a short word is half as wide
     this.close.blow(at, whole ? B.close.blow[tier] : 1, tier > 0);
     haptic(whole ? "big" : "land");
     if (!tier) return;
@@ -316,7 +320,7 @@ export class Big extends Container {
     coins.jump(B.coins.cannon[i]);
     if (!alone) return;
     light.bang(0, this.plateY(i), H.land);
-    air.spray(0, this.plateY(i), H.streaks[i], 1); // not-look: as wide as a title
+    air.spray(0, this.plateY(i), H.streaks[i], 1, true); // not-look: as wide as a title
     air.fire(B.fire.salvo[i]);
     this.shock(H.land);
     this.h.quake(SHAKE.win);
@@ -357,10 +361,10 @@ export class Big extends Container {
     this.go("one", 0);
     this.light.begin(0);
     this.light.bang(0, hat.mouth, 1);
-    this.light.blind(B.white.burst);
+    this.light.flood(B.white.burst);
     this.guard(0);
     this.coins.mouth = hat.mouth;
-    this.coins.jet(hat.mouth, J.burst, 1, J.apart);
+    this.coins.jet(hat.mouth, J.burst, 1, J.apart, J.ahead);
     this.coins.hue = B.coins.back.tints[0];
     this.shock(1);
     this.h.lamps(1);
@@ -430,7 +434,7 @@ export class Big extends Container {
       coins.back.visible = true;
       coins.hue = B.coins.back.tints[1];
       light.bang(0, mid, 1);
-      air.spray(0, mid, H.streaks[1], 1); // not-look: as wide as a title
+      air.spray(0, mid, H.streaks[1], 1, true); // not-look: as wide as a title
       coins.burst(0, mid, H.coins[1], true);
       this.close.blow(mid, B.close.blow[1], true);
       this.shock(1);
@@ -494,6 +498,8 @@ export class Big extends Container {
       light.begin(TOP);
       this.drapes.open();
       coins.mouth = Infinity;
+      // the horses run before all the gold
+      this.setChildIndex(coins.front, this.getChildIndex(coins.back)); // frame-ok: once, under the white
       light.blind(1); // not-look: whole
       if (!sum.on) sum.open(TOP);
       sum.move(TOP, true);
@@ -512,15 +518,17 @@ export class Big extends Container {
     this.wave(1, T.wave + T.waveLag);
     if (this.cue(T.laps)) {
       this.laps = 0;
+      sum.beat();
       haptic("tick");
     }
     if (this.cue(T.crown + Crown.whole)) {
       light.bang(0, title - B.crown.up * this.k, B.crown.power);
-      air.spray(0, title - B.crown.up * this.k, H.streaks[1], B.crown.power / 2); // not-look: it is half as wide as a title
-      light.flood(B.crown.flood);
+      air.spray(0, title - B.crown.up * this.k, H.streaks[1], B.crown.power / 2, true); // not-look: it is half as wide as a title
+      light.flood(B.white.blow);
       for (const w of this.titles[TOP]) w.nudge(-B.crown.press); // frame-ok: once, as the crown lands
       this.titles[TOP][0].wave(B.crown.power);
       sum.crowned();
+      sum.beat();
       this.shock(B.crown.power);
       this.h.quake(SHAKE.crown);
       this.h.lamps(1);
@@ -531,11 +539,13 @@ export class Big extends Container {
     }
     if (this.cue(T.ribbon)) {
       light.swell(1);
+      sum.beat();
       this.h.quake(SHAKE.sum);
       haptic("land");
     }
     if (this.cue(T.rear)) {
       this.reared = 0;
+      sum.beat();
       this.h.quake(SHAKE.win);
       light.swell(1);
       light.ring(B.horses.y * ky, 1);
@@ -544,6 +554,7 @@ export class Big extends Container {
     }
     if (this.cue(T.turn)) {
       sum.turn();
+      light.flood(B.white.blow);
       light.bang(0, this.plateY(TOP), H.land);
       air.edge(this.plateY(TOP), H.streaks[0]);
       this.shock(H.land);
@@ -560,7 +571,7 @@ export class Big extends Container {
         w.nudge(B.crown.press);
         w.wave(1);
       }
-      air.spray(0, title, H.streaks[TOP], 1); // not-look: as wide as a title
+      air.spray(0, title, H.streaks[TOP], 1, true); // not-look: as wide as a title
       air.paper(B.paper.n[TOP]);
       air.fire(B.fire.salvo[TOP]);
       this.close.blow(title, B.close.blow[TOP], true);
@@ -571,6 +582,17 @@ export class Big extends Container {
       this.h.lamps(1);
       haptic("big");
     }
+    if (this.cue(T.bow)) {
+      this.reared = 0;
+      sum.beat();
+      for (const w of this.titles[TOP]) w.wave(T.hop); // frame-ok: once
+      light.flood(B.white.blow);
+      light.ring(B.horses.y * ky, 1);
+      coins.jump(B.coins.cannon[TOP] / 2); // not-look: half of a cannon
+      this.h.quake(SHAKE.win);
+      this.h.lamps(1);
+      haptic("land");
+    }
     if (t > T.end) this.leave();
   }
   /** a wave of light runs through the letters of the word `i` of the last title */
@@ -579,6 +601,7 @@ export class Big extends Container {
     if (!word || !this.cue(at)) return;
     word.wave(T.hop, true);
     this.light.swell(1);
+    this.sum.beat();
     this.h.quake(SHAKE.sum * (i ? 1 : 1 / 2)); // not-look: the second one is harder
     haptic("tick");
   }
@@ -610,6 +633,8 @@ export class Big extends Container {
     }
     if (this.cue(O.gulp)) {
       hat.press(B.hat.gulp);
+      // the counter is empty when the number comes: its drums run back to nought
+      this.h.follow(0);
       for (const words of this.titles) for (const w of words) w.hide(); // frame-ok: once, when all is in
       this.crown.body.visible = false;
       this.horses.hide();
@@ -636,7 +661,7 @@ export class Big extends Container {
         this.spat = true;
         tail.visible = false;
         sum.hide();
-        this.h.quake(SHAKE.sum);
+        this.h.quake(Y.quake[this.last]);
         this.h.value(this.total);
         this.finish();
       }
@@ -692,7 +717,7 @@ export class Big extends Container {
     const hot = this.landed ? Q.after[i] : heat;
     this.light.swell(lerp(Q.light[0], Q.light[1], hot));
     this.light.ring(this.plateY(i), hot);
-    this.coins.jump(lerp(Q.coins[0], Q.coins[1], hot));
+    this.coins.jump(lerp(Q.coins[i][0], Q.coins[i][1], hot));
   }
 
   // ---- every frame ----
@@ -764,7 +789,7 @@ export class Big extends Container {
     horses.step(dt, on - T.horses, this.reared, (B.horses.y * ky) / k);
     crown.step(on - T.crown, word.x, word.y, word.rotation, word.scale.x);
     const flies = ribbon.step(on - T.ribbon);
-    if (flies && Math.random() < B.ribbon.often) this.h.sparks.add({ art: "fx_glint", x: this.x + ribbon.at.x * k + rnd(-1, 1) * B.ribbon.dust, y: this.y + ribbon.at.y * k + rnd(-1, 1) * B.ribbon.dust, vx: rnd(-1, 1) * B.dust.up, vy: 0, g: B.dust.up, size: B.twinkle.sizeMax, life: B.twinkle.life, fade: B.twinkle.fade, vr: B.twinkle.turn }); // frame-ok: a glint is born
+    if (flies && Math.random() < B.ribbon.often) this.air.fires.add({ art: "fx_glint", x: ribbon.at.x * k + rnd(-1, 1) * B.ribbon.dust, y: ribbon.at.y * k + rnd(-1, 1) * B.ribbon.dust, vx: rnd(-1, 1) * B.dust.up, vy: 0, g: B.dust.up, size: B.twinkle.sizeMax, life: B.twinkle.life, fade: B.twinkle.fade, vr: B.twinkle.turn }); // frame-ok: a glint is born
     // (every frame: the next great win finds them whole again)
     horses.near.y = horses.far.y = ribbon.body.y = mouth * out;
     horses.near.scale.set(left);

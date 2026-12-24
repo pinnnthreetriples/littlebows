@@ -274,7 +274,7 @@ export class Counter extends Container {
     if (hotter === this.dyed) return;
     this.dyed = hotter;
     this.digits.tint = hotter < 0 ? K.echo : mixTint(winLook.colors.white, H.tint, hotter);
-    const tile = hotter < 0 ? winLook.colors.white : mixTint(winLook.colors.white, H.tile, hotter);
+    const tile = hotter < 0 ? K.echoTile : mixTint(winLook.colors.white, H.tile, hotter);
     for (const s of this.slots) s.bg.tint = tile;
   }
   /** a sum that has landed: its digits hop one after another, each in a flash, the gears are thrown round and light runs once round the plate */

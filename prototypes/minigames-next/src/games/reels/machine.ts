@@ -741,7 +741,13 @@ export class Machine {
     this.flying = true;
     this.owed = 0;
     this.h.paid(stars);
-    flock.landed = (n, last) => this.arrive(n, last);
+    flock.landed = (n, last) => {
+      this.arrive(n, last);
+      // a great win ends as it began: all the lamps answer the last star, twice
+      if (!last || stars < F.big) return;
+      this.blaze = winLook.lamps.last;
+      this.acts.call(winLook.lamps.again, () => void (this.blaze = winLook.lamps.last));
+    };
     // the eye follows them
     this.stage.win.aside();
     flock.fly(from.x, from.y, wallet.x, wallet.y, () => {

@@ -86,9 +86,9 @@ function band(n: number): MeshGeometry {
 
 export class Ribbon extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
-  /** `n`: how many places along it */
-  constructor(private readonly n: number) {
-    super({ geometry: band(n), texture: lightTex("ribbon"), label: "ribbon" });
+  /** `n`: how many places along it; `texture`: another picture than the light's */
+  constructor(private readonly n: number, texture = lightTex("ribbon")) {
+    super({ geometry: band(n), texture, label: "ribbon" });
     this.pos = this.geometry.getBuffer("aPosition").data as Float32Array;
     this.eventMode = "none";
     this.visible = false;

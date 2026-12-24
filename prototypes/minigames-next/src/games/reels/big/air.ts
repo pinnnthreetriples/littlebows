@@ -34,11 +34,12 @@ export class Air {
     this.fires.clear();
     this.papers.clear();
   }
-  /** lights that fly from a blow's rim, up and to the sides: they cover neither its letters nor the sum under it; `k`: how wide the rim is */
-  spray(x: number, y: number, n: number, k: number): void {
+  /** lights that fly from a blow's rim, up and to the sides: they cover neither its letters nor the sum under it; `k`: how wide the rim is; `behind`: other words stand over it, they fly behind them */
+  spray(x: number, y: number, n: number, k: number, behind = false): void {
+    const to = behind ? this.fires : this.sparks, ox = behind ? 0 : this.x, oy = behind ? 0 : this.y;
     for (let i = 0, m = scaled(n); i < m; i++) {
       const a = ((i + Math.random()) / m) * TAU, c = Math.cos(a), s = Math.sin(a), q = s > R.down ? -s : s, v = rnd(L.vMin, L.vMax);
-      this.sparks.add({ art: "rl_fm_streak", x: this.x + x + c * R.x * k * this.k, y: this.y + y + q * R.y * this.k, vx: c * v, vy: q * v * lerp(R.flat, 1, Math.abs(q)), g: L.g, drag: L.drag, size: rnd(L.sizeMin, L.sizeMax), life: rnd(L.lifeMin, L.lifeMax), fade: L.fade, align: true });
+      to.add({ art: "rl_fm_streak", x: ox + x + c * R.x * k * this.k, y: oy + y + q * R.y * this.k, vx: c * v, vy: q * v * lerp(R.flat, 1, Math.abs(q)), g: L.g, drag: L.drag, size: rnd(L.sizeMin, L.sizeMax), life: rnd(L.lifeMin, L.lifeMax), fade: L.fade, align: true });
     }
   }
   /** a few lights that jump off the plate's two ends */
@@ -80,7 +81,8 @@ export class Air {
   }
   private open(px: number, py: number, tint: number, near: boolean): void {
     this.opened++;
-    const fires = near ? this.sparks : this.fires, turn = Math.random(), x = px + (near ? this.x : 0), y = py + (near ? this.y : 0);
+    // its lines never lie over the letters: of one that is near only the glints fly before them
+    const { fires } = this, front = near ? this.sparks : fires, turn = Math.random(), x = px, y = py, ox = near ? this.x : 0, oy = near ? this.y : 0;
     fires.add({ art: "rl_vd_burst", tint, alpha: F.flashA, x, y, g: 0, vr: 0, size: F.flash, grow: 0.5, life: 0.4, fade: 3 }); // not-look: a short flash
     for (let i = 0, n = scaled(F.n); i < n; i++) {
       const a = (i / n) * TAU + turn, v = F.v * (i % 2 ? 1 : 0.6) * rnd(0.92, 1.05); // not-look: two rings, not quite even
@@ -88,7 +90,7 @@ export class Air {
     }
     for (let i = 0, n = scaled(F.glints); i < n; i++) {
       const a = Math.random() * TAU, v = rnd(0, F.vMin);
-      fires.add({ art: "fx_glint", tint, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: F.g / 2, drag: F.drag / 2, size: F.glint * rnd(0.5, 1), life: F.life * 1.4, fade: F.fade, vr: 3 }); // not-look: a glint outlives the streaks
+      front.add({ art: "fx_glint", tint, x: ox + x, y: oy + y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: F.g / 2, drag: F.drag / 2, size: F.glint * rnd(0.5, 1), life: F.life * 1.4, fade: F.fade, vr: 3 }); // not-look: a glint outlives the streaks
     }
   }
   /** paper out of both lower corners */

@@ -387,7 +387,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_bw_h0: a("rl_bw_h0.png", "reels", 50, GRAND), rl_bw_h1a: a("rl_bw_h1a.png", "reels", 40, GRAND), rl_bw_h1b: a("rl_bw_h1b.png", "reels", 40, GRAND), rl_bw_h1c: a("rl_bw_h1c.png", "reels", 50, GRAND),
   // its three shows: «СУПЕР» «ПРИЗ!», the light each stands in (blades of a fan), half of the curtain, the hat, three cards, a horse of the carousel, a coin and a card out of focus
   rl_bw_t2a: a("rl_bw_t2a.png", "reels", 385, SHOW), rl_bw_t2b: a("rl_bw_t2b.png", "reels", 365, SHOW), rl_bw_h2a: a("rl_bw_h2a.png", "reels", 50, SHOW), rl_bw_h2b: a("rl_bw_h2b.png", "reels", 50, SHOW),
-  rl_bw_f0: a("rl_bw_f0.png", "reels", 128, SHOW), rl_bw_f1: a("rl_bw_f1.png", "reels", 128, SHOW), rl_bw_f2: a("rl_bw_f2.png", "reels", 128, SHOW), rl_bw_velvet: a("rl_bw_velvet.png", "reels", 213, SHOW), rl_bw_hat: a("rl_bw_hat.png", "reels", 213, SHOW),
+  rl_bw_f0: a("rl_bw_f0.png", "reels", 128, SHOW), rl_bw_f1: a("rl_bw_f1.png", "reels", 128, SHOW), rl_bw_f2: a("rl_bw_f2.png", "reels", 128, SHOW), rl_bw_hat: a("rl_bw_hat.png", "reels", 213, SHOW),
   rl_bw_k0: a("rl_bw_k0.png", "reels", 90, SHOW), rl_bw_k1: a("rl_bw_k1.png", "reels", 90, SHOW), rl_bw_k2: a("rl_bw_k2.png", "reels", 90, SHOW), rl_bw_horse: a("rl_bw_horse.png", "reels", 140, SHOW),
   // the magician's hand before the snap and after it; the tent's curtain in its corners
   rl_bw_g0: a("rl_bw_g0.png", "reels", 210, SHOW), rl_bw_g1: a("rl_bw_g1.png", "reels", 210, SHOW), rl_bw_drape: a("rl_bw_drape.png", "reels", 195, SHOW),
