@@ -185,7 +185,7 @@ export class Stage {
       },
     });
     for (const l of this.archLights.children) l.blendMode = "add";
-    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
+    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y) });
     this.life = new Life({ reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);

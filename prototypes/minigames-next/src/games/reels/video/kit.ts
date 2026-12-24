@@ -1,23 +1,25 @@
 // What stands round the window: the dark over the reels, the light behind it, a blow (a flash, a flare, two rings, the reels give a little),
-// gold dust, the red at the edges in the last seconds, the two medals of the choice. The dark, the light and the red are only told where to
+// gold dust, the red at the edges in the last seconds, the two medals of the choice; and the symbols, which leave the stage to it and come back row by row. The dark, the light and the red are only told where to
 // go: they come to it softly by themselves, so nothing jumps where one part of the show gives way to the next.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { bell, clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
+import { bell, clamp01, inQuad, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
 import { rays } from "../../../fx/textures";
+import { words } from "../../../i18n/reels/ru";
+import { Lettering } from "../lettering";
 import { bake, burst, middle, part, spr, tapRing, whiteLight } from "../parts";
 import type { Cell } from "../reel";
 
-const V = videoLook, W = reelsLook.stage.w, B = V.blow, N = V.colors, S = V.sign, E = V.edge, LIT = V.back, A = V.wave, M = V.camera;
+const V = videoLook, W = reelsLook.stage.w, B = V.blow, N = V.colors, S = V.sign, E = V.edge, LIT = V.back, A = V.wave, M = V.camera, P = V.place, Y = V.stage;
 export type Fate = "keep" | "sell" | "gone";
 export type Side = -1 | 1;
 const SIDES = [-1, 1] as const;
 
-export interface KitHost { sparks: Emitter; flakes: Emitter; shake: (y: number, s: number) => void; landed: (f: "keep" | "sell") => void; /** the video is smoke */ gone: () => void; choose: (f: Fate) => void; camera: (k: number, x: number, y: number) => void }
+export interface KitHost { sparks: Emitter; flakes: Emitter; shake: (y: number, s: number) => void; /** a blow the whole theatre feels, units */ quake: (a: number) => void; landed: (f: "keep" | "sell") => void; /** the video is smoke */ gone: () => void; choose: (f: Fate) => void; camera: (k: number, x: number, y: number) => void }
 
 /** a red light that comes in from the edges */
 const redEdge = (): Texture => bake("rl:fmEdge", 160, 160, (c) => { // not-look: a small picture to be stretched
@@ -48,9 +50,17 @@ export class Kit {
   readonly halos: Record<Side, Sprite>;
   top = 0;
   floor = 0;
-  /** the window's middle; how much of its drawn size it has */
+  /** the window's middle; how much of its drawn size it has; how big all of it stands on this field */
   readonly mid = { x: W / 2, y: 0 };
-  readonly k = V.place.k;
+  k: number = P.from;
+  fit = 1;
+  /** where the clappers meet, where the window is to stand */
+  private readonly from = { x: 0, y: 0 };
+  private readonly goal = { x: W / 2, y: 0 };
+  /** s since the symbols began to leave, from where; since they began to come back */
+  private leaves = -1;
+  private readonly out = { x: 0, y: 0 };
+  private comes = -1;
   private clock = 0;
   private blow = -1;
   /** what the dark, the red, the light and its rays go to */
@@ -88,7 +98,11 @@ export class Kit {
     this.halos[side].tint = N.gold;
     this.halos[side].blendMode = "add";
     this.halos[side].visible = false;
-    c.addChild(spr(side < 0 ? "rl_fm_keep" : "rl_fm_sell"));
+    const say = side < 0 ? words.keep : words.sell, label = new Lettering(say.length, true);
+    label.text(say);
+    label.position.set(0, S.label.y);
+    label.scale.set(S.label.k);
+    c.addChild(spr(side < 0 ? "rl_fm_keep" : "rl_fm_sell"), label);
     c.eventMode = "static";
     c.cursor = "pointer";
     c.hitArea = new Rectangle(-S.hit, -S.hit, 2 * S.hit, 2 * S.hit);
@@ -108,17 +122,21 @@ export class Kit {
     this.around = [];
     this.h.camera(0, 0, 0);
   }
-  /** `x`, `y`: the place on the reels where it all goes on */
+  /** `x`, `y`: the place on the reels where the clappers meet */
   begin(top: number, floor: number, x: number, y: number, around: readonly Cell[]): void {
-    const P = V.place, h = floor - top;
+    const { mid, from, goal } = this, h = floor - top;
     this.hide();
     this.around = around;
     this.hit.t = -1;
     this.cam = this.lens = this.lens2 = this.starT = 0;
     this.top = top;
     this.floor = floor;
-    this.mid.x = x;
-    this.mid.y = Math.max(top + P.over, Math.min(floor - P.under, y));
+    this.fit = Math.max(P.least, Math.min(1, h / P.tall));
+    mid.x = from.x = x;
+    mid.y = from.y = Math.max(top + P.edge, Math.min(floor - P.edge, y));
+    goal.y = (top + floor + (P.up - P.down) * this.fit) / 2;
+    this.k = P.from;
+    this.leaves = this.comes = -1;
     this.back.visible = this.front.visible = this.over.visible = this.veil.visible = true;
     for (const s of [this.veil, this.edge]) {
       s.position.set(W / 2, (top + floor) / 2);
@@ -128,6 +146,53 @@ export class Kit {
     for (const all of [this.to, this.half]) all.dark = all.red = all.light = all.fan = 0;
     this.color = this.to.color = N.gold;
     this.blow = -1;
+  }
+
+  /** the window's place in the middle of the reels: its words stand round it */
+  get goalX(): number {
+    return this.goal.x;
+  }
+  get goalY(): number {
+    return this.goal.y;
+  }
+  /** the window goes from where the clappers met to the middle of the reels and grows, `t` s after it has set off */
+  carry(t: number): void {
+    const { mid, from, goal } = this, u = outBack(clamp01(t / P.s), P.over);
+    mid.x = lerp(from.x, goal.x, u);
+    mid.y = lerp(from.y, goal.y, u);
+    this.k = lerp(P.from, P.k * this.fit, u);
+  }
+  // ---- the symbols ----
+  /** they leave the stage: a wave from here takes them */
+  sweep(x: number, y: number): void {
+    this.out.x = x;
+    this.out.y = y;
+    this.leaves = 0;
+  }
+  /** they come back, the upper row first */
+  recall(): void {
+    if (this.comes >= 0) return;
+    this.comes = 0;
+    this.leaves = -1;
+    for (const c of this.around) c.seen();
+  }
+  private crowd(dt: number): void {
+    const { out, top } = this;
+    if (this.leaves >= 0) {
+      this.leaves += dt;
+      for (const c of this.around) {
+        const u = inQuad((this.leaves - Math.hypot(c.x - out.x, c.y - out.y) / Y.speed) / Y.s);
+        c.alpha = 1 - u;
+        c.scale.set(lerp(1, Y.small, u));
+      }
+    }
+    if (this.comes < 0) return;
+    this.comes += dt;
+    for (const c of this.around) {
+      const u = clamp01((this.comes - ((Math.max(0, c.y - top) / (this.floor - top)) * 4 * Y.row + (c.x / W) * 4 * Y.col)) / Y.backS); // not-look: four rows, four reels
+      c.alpha = clamp01(u * 3); // not-look: it is whole in a third of its way
+      c.scale.set(lerp(Y.from, 1, outBack(u, Y.over)));
+    }
   }
 
   // ---- light ----
@@ -242,6 +307,7 @@ export class Kit {
     this.ease(dt);
     this.eye(dt);
     this.swing(dt);
+    this.crowd(dt);
     this.fan.rotation = this.clock * LIT.rays.turn;
     this.beams.rotation = -this.clock * LIT.beams.turn;
     if (this.blow < 0) return;
@@ -266,9 +332,9 @@ export class Kit {
   dust(x: number, y: number, n: number, fast = 1): void {
     const M = V.dust, e = this.h.flakes;
     for (let i = 0, all = scaled(n); i < all; i++) {
-      const a = Math.random() * TAU, v = M.v * fast * (0.3 + Math.random()), j = i % M.arts.length; // not-look: a share of the look's speed
+      const a = Math.random() * TAU, v = M.v * fast * (0.3 + Math.random()), j = i % M.arts.length, r = M.from * this.k; // not-look: a share of the look's speed
       e.add({
-        art: M.arts[j] as ArtName, tint: M.tints[j], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vf: lerp(M.flip, M.flipMax, Math.random()), sway: M.sway * Math.random(),
+        art: M.arts[j] as ArtName, tint: M.tints[j], x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vf: lerp(M.flip, M.flipMax, Math.random()), sway: M.sway * Math.random(),
         size: lerp(M.size, M.sizeMax, Math.random()), life: M.life * (0.5 + Math.random() / 2), fade: M.fade,
       });
     }
@@ -283,9 +349,10 @@ export class Kit {
       const halo = this.halos[d];
       c.visible = halo.visible = come > 0;
       if (!c.visible) continue;
-      // out from behind the window to the place beside it
-      c.position.set(mid.x + d * (S.x * lerp(S.from, 1, outBack(come, S.over)) + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y);
-      c.scale.set(S.k * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
+      // out from behind the window to the place under it
+      const go = lerp(S.from, 1, outBack(come, S.over));
+      c.position.set(mid.x + d * (S.x * this.fit * go + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y + S.y * this.fit * go);
+      c.scale.set(S.k * this.fit * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
       c.alpha = 1 - S.away * off;
       halo.position.copyFrom(c.position);
       halo.scale.set(S.glow * c.scale.x);
@@ -301,7 +368,8 @@ export class Kit {
     sparks.add({ art: "rl_glow", x: L.x, y: L.y, g: 0, vr: 0, size: L.glow.size, grow: L.glow.grow, life: L.glow.life, fade: L.glow.fade, alpha: L.glow.a, tint: N.gold });
     sparks.add({ art: "rl_vd_burst", x: L.x, y: L.y, g: 0, vr: L.star.turn, size: L.star.size, grow: L.star.grow, life: L.star.life, fade: L.star.fade, alpha: L.star.a });
     this.wave(L.x, L.y, L.wave);
-    this.h.shake(L.shake.y, L.shake.s);
+    this.h.quake(L.quake);
+    this.recall();
     haptic("win");
     this.h.landed(f);
   }

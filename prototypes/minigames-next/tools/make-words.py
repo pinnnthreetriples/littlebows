@@ -26,6 +26,7 @@ WORDS = {
     # the video is won; it is the player's own
     "rl_vw_0": (("ВИДЕО!",), 700, 138, VIOLET),
     "rl_vw_1": (("ТВОЁ ВИДЕО!",), 940, 116, VIOLET),
+    "rl_vw_2": (("ТВОЙ КЛЮЧ!",), 860, 116, VIOLET),
 }
 LIFT = 0.055  # the dots of Ё and the bow of Й stand so much clearer of their letter, a share of the capitals' height
 
