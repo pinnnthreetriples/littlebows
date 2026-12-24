@@ -3,7 +3,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { deskLook } from "../../design/parts/reelsDesk";
-import { approach, clamp01, mixTint, TAU } from "../../fx/curves";
+import { approach, clamp01, lerp, mixTint, outBack, TAU } from "../../fx/curves";
 import { Digits, long } from "./digits";
 import { spr } from "./parts";
 
@@ -96,6 +96,8 @@ export class Ruby {
     this.see(this.count, M.count ? 1 : 0, near);
     this.see(this.frame, M.frame, near);
     this.see(this.full, M.full, near);
+    this.set(this.frame);
+    this.set(this.full);
     // the ticket comes once the arrow has gone: two signs are never half seen together
     this.see(this.want, M.want && arrow.alpha < D.want.after ? 1 : 0, near);
     if (M.turn) this.turned = (this.turned + D.arrow.rate * M.quick * dt) % TAU;
@@ -135,6 +137,11 @@ export class Ruby {
   }
   private toward(v: number, to: number, near: number): number {
     return Math.abs(to - v) < NEAR ? to : v + (to - v) * near;
+  }
+  /** the square of «stop» is no picture that fades in: it is screwed into the stone, a little past its place and back, and out of it again */
+  private set(o: Sprite): void {
+    const a = o.alpha, T = L.stop;
+    if (o.visible && (a < 1 || o.rotation)) (o.rotation = T.turn * (1 - a) ** 2), o.scale.set(lerp(T.from, 1, outBack(a, T.over)));
   }
   private see(o: Container, to: number, near: number): void {
     if (o.alpha !== to) o.alpha = this.toward(o.alpha, to, near);

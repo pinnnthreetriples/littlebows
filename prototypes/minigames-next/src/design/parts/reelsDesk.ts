@@ -26,6 +26,8 @@ export const deskLook = {
     /** a press lights it: how much more heat, flashes and pace, how soon that is over (a s) */ press: { heat: 0.9, glint: 0.7, pace: 26, rate: 2.6 },
     /** the heart beats with the ring that calls: so much more heat */ beat: 0.55, /** under a win that stands over the reels */ dusk: 0.8,
   },
+  /** the square of «stop» is screwed into the stone: from how small, how far round, how far past its size on the way */
+  stop: { from: 0.3, turn: -1.3, over: 3 },
   /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges: only while it turns (a s) */
   drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 38, w: 160, end: 28, color: "50,28,128", from: 0, on: 22, off: 9 } },
   /** each digit's width in its box, then «×»; how big «×» is beside the number */
