@@ -26,7 +26,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
     /** nothing has come: every symbol sinks and spreads a little and comes back, row after row, reel after reel */
-    shrug: { /** so long after the last reel has come to rest */ at: 0.03, s: 0.3, lag: 0.035, reel: 0.035, y: 40, x: 0.05 },
+    shrug: { /** so long after the last blow: the last reel has come to rest as its turn comes */ at: 0.17, s: 0.32, lag: 0.04, reel: 0.05, y: 44, x: 0.05, /** its light sinks with it */ dim: 0.36 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
     dent: { x: 0.065, y: 0.12, foot: 0.36, w: 32, damp: 12, /** as deep as this at so many cells a s, at most `most` times it */ at: 12, most: 1.25 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
@@ -85,7 +85,7 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** nothing has come: a breath of the lamps runs down from the arch's crown round to the emerald, which answers. How long it is on its way down one of the
    *  two, how long a lamp glows, the emerald's light */
-  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34, /** the ruby's one beat after it: when, how far it swells, up, back */ again: { at: 0.34, k: 1.1, s: 0.08, backS: 0.4 } },
+  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34, /** the ruby's one beat after it: when, how far it swells, up, back */ again: { at: 0.6, k: 1.1, s: 0.08, backS: 0.4 } },
 
   /** three alike stand and the last reel still runs */
   tense: {

@@ -20,6 +20,8 @@ export interface TenseHost {
   jolt: (y: number) => void;
   /** the glove has snapped its fingers */
   snapped: () => void;
+  /** a beat of the heart: it is felt in the hand */
+  beat: () => void;
 }
 
 /** a soft ring of light: nothing in its middle, white-hot on its line, gold round it */
@@ -329,6 +331,7 @@ export class TenseFx {
         // the theatre's heart: every beat is felt, and sends the light on its way
         this.runT = this.ran = 0;
         this.h.jolt(lerp(Q.quake[0], Q.quake[1], eager));
+        this.h.beat();
       }
     }
     const at = this.phase, k = at < Q.up ? outQuad(at / Q.up) : 1 - smooth(0, Q.down, at - Q.up);

@@ -423,7 +423,6 @@ export class Machine {
       await this.savour();
       await this.gears();
     }
-    else if (!show.lines.length && !this.stage.wind.brisk) this.breath();
     this.busy = this.stands = false;
     this.next();
   }
@@ -448,6 +447,7 @@ export class Machine {
       this.relax();
       // the beam does not wait for the reel to come to rest: it sets off with its blow, as soon as its cells stand where they belong
       this.sets = !!show?.lines.length && this.h.free();
+      if (show && !show.lines.length && !show.catch && !this.stage.wind.brisk) this.breath();
       return;
     }
     if (!show || !i || this.stage.wind.brisk) return;
