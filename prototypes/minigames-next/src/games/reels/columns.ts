@@ -100,6 +100,10 @@ export class Columns {
     });
     links.end();
   }
+  /** the outer two have a capital and a base only where they are the last thing before the screen's edge */
+  set ends(on: boolean) {
+    for (const s of [this.caps[0], this.caps[X.length - 1], this.feet[0], this.feet[X.length - 1]]) s.visible = on;
+  }
   /** how far each is over its place now */
   private readonly up = new Float32Array(X.length);
   /** the way in: the column `i` so far from its place (units down) */

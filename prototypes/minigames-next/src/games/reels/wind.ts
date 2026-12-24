@@ -164,6 +164,11 @@ export class Wind {
     return this.fx.heat;
   }
 
+  /** how far the running reels step back behind the clockwork, 0..1 */
+  get dim(): number {
+    return this.fx.dim;
+  }
+
   // ---- fingers that still drum ----
   /** any touch of the page (drumming.ts) */
   touch(): void {

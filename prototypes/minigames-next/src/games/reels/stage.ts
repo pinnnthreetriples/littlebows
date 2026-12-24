@@ -119,6 +119,8 @@ export class Stage {
   private readonly low = new Container({ label: "low" });
   /** a wide screen's own columns, before the ends of the arch and of the console */
   private readonly posts = new Posts();
+  /** outside of them it is dark: the light of a win stays between them */
+  private readonly aside = [plain(R.stage.back), plain(R.stage.back)] as const;
   private readonly word = new Container({ label: "archWord" });
   private readonly archBody = new Container({ label: "arch" });
   private readonly bare = spr("rl_sc_arch");
@@ -176,7 +178,7 @@ export class Stage {
     this.lamps = new Lamps(this.bulbs);
     this.shaft.anchor.set(0);
     this.shaft.visible = this.pit.visible = false;
-    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
+    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, ...this.aside, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({
@@ -228,6 +230,12 @@ export class Stage {
     this.pit.setSize(R.stage.w, R.entry.desk + F.down);
     this.sky.place(over, wide);
     this.posts.place(h + foot, top, this.deskY, wide);
+    this.drums.columns.ends = !this.posts.visible;
+    this.aside.forEach((s, i) => {
+      s.visible = this.posts.visible;
+      s.position.set(i ? W : -wide, 0);
+      s.setSize(wide, h + foot);
+    });
     this.depth = h + foot - this.deskY + R.sink.more;
     this.sunk = this.down;
     this.foot.y = C.h * C.k - 1;
@@ -296,11 +304,11 @@ export class Stage {
   }
 
   // ---- the way in ----
-  /** The scene comes in, `wait` s from now: the drums fall from behind the arch, each with a blow, the arch and the console clap shut round them, a run of light goes down the lamps. */
+  /** The scene comes in, `wait` s from now: the arch and the console clap shut, the drums fall between them from behind the arch, each strikes the console, a run of light goes down the lamps, the house bows. */
   arrive(wait: number): void {
     this.landing = -wait;
     this.shaft.visible = this.pit.visible = true;
-    this.fallen = 0;
+    this.fallen = this.bowed = 0;
     this.hang();
     this.close();
   }
@@ -319,15 +327,16 @@ export class Stage {
   }
   /** The drums over their places, each on its way into its own. Only their place moves: a spin may start meanwhile. */
   private hang(): void {
-    const D = R.entry.drums, C = R.entry.columns, { columns } = this.drums;
+    // over the arch, however tall the reels are: nothing of them hangs under it until they fall
+    const D = R.entry.drums, C = R.entry.columns, { columns } = this.drums, up = Math.max(D.up, (ROWS + 0.5) * this.cell);
     // the columns drive in between the drums, the outer ones last, and stand as the console claps on their feet
     for (let i = 0; i <= ROWS; i++) {
       const t = this.landing - C.at - C.lag * Math.abs(i - ROWS / 2), u = t / C.fallS, r = t - C.fallS;
-      columns.lift(i, u < 1 ? C.up * (Math.max(0, u) ** C.pow - 1) : C.back * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s));
+      columns.lift(i, u < 1 ? up * (Math.max(0, u) ** C.pow - 1) : C.back * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s));
     }
     for (let i = 0; i < ROWS; i++) {
       const t = this.landing - D.at - i * D.lag, u = t / D.fallS, r = t - D.fallS;
-      this.reels[i].place(R.top + (u < 1 ? D.up * (Math.max(0, u) ** D.pow - 1) : D.back * (1 + i * D.more) * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s)), this.cell);
+      this.reels[i].place(R.top + (u < 1 ? up * (Math.max(0, u) ** D.pow - 1) : D.back * (1 + i * D.more) * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s)), this.cell);
     }
   }
   /** the arch over its place and the console under it: they draw apart a little, and clap shut */
@@ -344,6 +353,8 @@ export class Stage {
       // a spin that has begun meanwhile strikes with its own blows
       if (!this.wind.on) this.spin.blow(this.fallen, E.power);
       this.quake.hit(Q.at.reels[this.fallen] * E.power);
+      this.given = 0;
+      this.giveK = D.give[this.fallen];
       this.fallen++;
     }
     if (!this.clapped && this.landing >= E.clap.at + E.clap.s * E.clap.hit) {
@@ -359,7 +370,34 @@ export class Stage {
     if (this.landing >= Math.max(D.at + (ROWS - 1) * D.lag + D.fallS + D.s, E.clap.at + E.clap.s)) {
       this.landing = Infinity;
       this.shaft.visible = this.pit.visible = false;
+      this.bowing = 0;
     }
+  }
+  /** s since all of it has come to stand; how much of the bow has been made */
+  private bowing = Infinity;
+  private bowed = 0;
+  /** the house bows: a wave goes through the symbols, the ruby beats twice; who spins at once has seen enough */
+  private bow(dt: number): void {
+    const B = R.entry.bow;
+    if (this.bowing === Infinity) return;
+    this.bowing += dt;
+    if (this.wind.on) return void (this.bowing = Infinity);
+    if (!this.bowed && this.bowing >= B.at) {
+      this.bowed = 1;
+      for (let i = 0; i < ROWS; i++) this.reels[i].hop(i * B.lag, B.up, B.lag, B.s, B.big);
+    }
+    if (this.bowing < B.gem) return;
+    this.bowing = Infinity;
+    const { gem, arrow } = this.desk;
+    for (const [o, one] of [[gem, 1], [arrow, R.console.arrow.k]] as const) {
+      const line = this.acts.line({ overwrite: true });
+      for (const k of B.k) line.to(o.scale, { x: one * k, y: one * k, duration: B.upS, ease: ease.out }).to(o.scale, { x: one, y: one, duration: B.backS, ease: ease.inOut });
+    }
+  }
+  /** the light on the running reels: they step back behind the clockwork, the one that is waited for burns */
+  private silk(): void {
+    const S = spinLook.reel.smear, dye = mixTint(S.tint, S.calm, this.wind.dim);
+    for (let i = 0; i < ROWS; i++) this.reels[i].dye = i < ROWS - 1 ? dye : mixTint(dye, S.lit, this.tense.lone);
   }
   /** what comes is not known for long: the arch says so */
   late = false;
@@ -420,6 +458,7 @@ export class Stage {
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
     this.land(dt);
+    this.bow(dt);
     this.give(dt);
     for (let i = 0; i < ROWS; i++) this.reels[i].stir(dt);
     this.tense.step(dt);
@@ -427,6 +466,7 @@ export class Stage {
     this.spin.lone = this.tense.lone;
     this.spin.push = this.tense.push;
     this.darken(this.tense.room);
+    this.silk();
     this.spin.step(dt, this.tense.beat, this.tense.on);
     this.magic.step(dt);
     this.seek(dt);

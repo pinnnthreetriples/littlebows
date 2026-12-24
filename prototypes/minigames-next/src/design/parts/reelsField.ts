@@ -110,7 +110,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
   mote: {
     n: 34, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.18, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03,
     /** one of `each` is no dust but a small cold star of the magic in the air: it flares and is gone (`sharp`: how short), turning */
-    spark: { each: 2, sizeMin: 0.8, sizeMax: 1.5, tint: 0xd8ccff, a: 1, sharp: 2.4, turn: 0.5 },
+    spark: { each: 2, sizeMin: 0.8, sizeMax: 1.5, tint: 0xd8ccff, a: 1, sharp: 2.4, turn: 0.5, /** gone over a reel smeared so much */ blur: 0.3 },
   },
   /** The emerald calls: it beats like a heart, two beats and a rest; the light round it, the stone itself swells (units of the console's drawing);
    *  now and then a ring of light runs out of it over the gold */

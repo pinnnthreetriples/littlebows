@@ -20,18 +20,18 @@ export interface RigLook {
 }
 
 /** the places the pieces turn about */
-const foot: Spot = [0, 128], hub: Spot = [-3.5, 15.3], ball: Spot = [0, -49.6], cog: Spot = [2.4, 12.1], coil: Spot = [-13.6, 60];
+const foot: Spot = [0, 122], hub: Spot = [-3.5, 15.3], ball: Spot = [0, -49.6], cog: Spot = [2.4, 12.1], coil: Spot = [-13.6, 60];
 /** At most four pieces under the main one and three over it (games/reels/rig.ts LOW, TOP); pose.ts names them by their places here. */
 export const rigs: Readonly<Record<Sym, RigLook>> = {
   hat: {
     main: "rl_s_hat", turned: "rl_p_hat_front", light: 0xb45cff, top: [],
     low: [
-      { art: "rl_p_hat_mouth", pivot: [0, -60], off: true }, { art: "rl_p_cards_moon", pivot: [-66, -2], at: [-18, 6], k: 0.56, off: true },
-      { art: "rl_p_cards_back", pivot: [66, -2], at: [18, 6], k: 0.56, off: true }, { art: "rl_p_cards_star", pivot: [0, -46], at: [0, 8], k: 0.52, off: true },
+      { art: "rl_p_hat_mouth", pivot: [0, -60], off: true }, { art: "rl_p_cards_moon", pivot: [-68, 15], at: [-18, 6], k: 0.58, off: true },
+      { art: "rl_p_cards_back", pivot: [68, 14], at: [18, 6], k: 0.58, off: true }, { art: "rl_p_cards_star", pivot: [0, -54], at: [0, 8], k: 0.57, off: true },
     ],
   },
   seven: { main: "rl_s_seven", light: 0xff2e4d, low: [], top: [{ art: "rl_p_seven_gear", pivot: [26, -34] }] },
-  cards: { main: "rl_p_cards_star", light: 0xffe2b0, low: [{ art: "rl_p_cards_moon", pivot: foot }, { art: "rl_p_cards_back", pivot: foot }], top: [{ art: "rl_p_cards_clasp", pivot: [0, 92] }] },
+  cards: { main: "rl_p_cards_star", light: 0xffe2b0, low: [{ art: "rl_p_cards_moon", pivot: foot }, { art: "rl_p_cards_back", pivot: foot }], top: [{ art: "rl_p_cards_clasp", pivot: [0, 90] }] },
   orb: { main: "rl_p_orb_ball", light: 0x35e0ff, low: [], top: [{ art: "rl_p_orb_whirl", pivot: ball }, { art: "rl_p_orb_gloss", pivot: ball }, { art: "rl_p_orb_stand", pivot: [0, 150] }] },
   horse: { main: "rl_p_horse_body", light: 0xffc04a, low: [{ art: "rl_p_horse_pole", pivot: [6, 0] }], top: [{ art: "rl_p_horse_pole", pivot: [6, 0], off: true }] },
   watch: { main: "rl_p_watch_case", light: 0x4f9cff, low: [], top: [{ art: "rl_p_watch_short", pivot: hub }, { art: "rl_p_watch_long", pivot: hub }] },
