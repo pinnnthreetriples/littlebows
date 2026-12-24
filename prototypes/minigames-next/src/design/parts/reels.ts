@@ -50,7 +50,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_wa_chain: [67, 554], rl_wa_crown: [201, 151], rl_wa_n1: [128, 96], rl_wa_n2: [128, 96], rl_wa_n3: [128, 96], rl_wa_n4: [128, 96], rl_wa_n5: [128, 96], rl_wa_n6: [128, 96], rl_wa_n7: [128, 96], rl_wa_n8: [128, 96], rl_wa_n9: [128, 96], rl_wa_n10: [128, 96], rl_wa_n11: [128, 96], rl_wa_n12: [128, 96],
   rl_wa_fan1: [500, 500], rl_wa_sweep: [500, 500], rl_wa_disc: [500, 500], rl_wa_rim: [732, 732],
   rl_ct_w0: [798, 215], rl_ct_h0: [1038, 456], rl_ct_w1: [1066, 152], rl_ct_h1: [1306, 395], rl_ct_w2: [1057, 160], rl_ct_h2: [1300, 402], rl_ct_w3: [986, 153], rl_ct_h3: [1226, 395], rl_ct_w4: [1066, 119], rl_ct_h4: [1306, 362], rl_ct_w5: [1070, 127], rl_ct_h5: [1313, 368],
-  ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
+  ic_video: [260, 255], ic_ticket: [240, 240], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
 /** a run of colours: [offset, colour] from the top down */
@@ -62,9 +62,9 @@ export interface Burst { readonly n: number; readonly size: number; readonly v: 
 /** a thing at its own size: where every pop, press and leap ends */
 export const ONE = { x: 1, y: 1 } as const;
 
-/** the discount's buttons, px of the main screen: one alone, one of two side by side (its word is small, as the main screen has it), the second of them; `at`: s,
+/** the discount's buttons, px of the main screen: one alone, as wide as the main screen's great ones, its word a third bigger; one of two side by side, the two and the gap (`bar.gap`) as wide as that; the second of them; `at`: s,
  *  the running light goes over the first and then over the second */
-const GREAT = { w: 350, h: 76, violet: false, small: false, at: 0 }, HALF = { ...GREAT, w: 172, small: true }, NEXT = { ...HALF, violet: true, at: 0.9 };
+const GREAT = { w: 350, h: 90, zoom: 1.33, violet: false, small: false, tall: false, at: 0, /** its word stays so far off the ends' stars and scrolls, px */ spare: 0 }, HALF = { ...GREAT, w: 169, h: 76, tall: true, zoom: 1.15, small: true, spare: 11 }, NEXT = { ...HALF, violet: true, at: 0.9 };
 
 export const reelsLook = /* @__PURE__ */ skinned({
   size,
@@ -271,8 +271,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
     base: 735, more: 0.3, horizon: 130, dim: 0.35, dimS: 0.4,
     light: { breath: 0.25, w0: 1.6 },
     beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.45, sway: 26, tint: 0xffecc8 },
-    /** The round podium (its lamps: reelsMarquee.ts `drum`): from its top, where the chests stand on it, the middle of the price; that has units of its own size, `room` wide at most */
-    podium: { art: "rl_sc_podium", surface: 64, window: 334, priceK: 0.78, room: 620 },
+    /** The round podium (its lamps: reelsMarquee.ts `drum`); from its top: where the chests stand on it */
+    podium: { art: "rl_sc_podium", surface: 64 },
     /** the middle of the price's capsule, units of the podium: from its middle, from its top */
     priceAt: { x: 0, y: 334 },
     /** a chest, in the pixels of its drawing, its foot at 0 */
@@ -288,11 +288,11 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
       y: 480, tint: 0xffdcae, signS: 0.16, sayS: 0.3, ready: 0.75,
-      pay: { at: 0.3, s: 0.85, inAt: 0.12, inS: 0.16, pop: 1.14, popS: 0.4 },
-      purse: { x: 0, k: 0.88, room: 580 },
+      pay: { foldS: 0.06, inS: 0.2, wide: 0.9, /** how the number leaps, how its ticket does: with each step, with the last one */ tick: [1.03, 1.4], tickS: 0.14, pop: [1.07, 1.6], popS: 0.4 },
+      purse: { k: 0.62, room: 640 },
       up: { s: 0.44, lag: 0.07, dx: 356, dy: -270, k: 1.02, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
-      /** One alone: it is quicker, its chest slides to the middle as the others hop off, the light out of it stands till the blow. `wait`: s from the tap to that; its video rises, falls into the light (which comes at that share of its rise); the balance runs down; the paid stars: one after another, in the air; the column: how bright, how long */
-      one: { wait: 0.42, up: 0.3, merge: 0.24, core: 0.1, pay: 0.55, slideS: 0.24, /** the fan behind it comes out of its dusk at once */ dawnS: 0.3, stars: { every: 0.008, s: 0.34 }, column: { a: 1, s: 1.8 } },
+      /** One alone: it is quicker, its chest slides to the middle as the others hop off, the light out of it stands till the blow. `wait`: s from the tap to that; its video rises, falls into the light (which comes at that share of its rise); the column: how bright, how long */
+      one: { wait: 0.42, up: 0.3, merge: 0.24, core: 0.1, slideS: 0.24, /** the fan behind it comes out of its dusk at once */ dawnS: 0.3, column: { a: 1, s: 1.8 } },
       prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 276, y: 238, k: 0.96, step: 158, shade: 4.4, /** (after the clapper's snap) */ at: 0.08, inS: 0.11, from: 1.45, squash: 0.86, restS: 0.6 },
       rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.3, tint: 0xffe2c0 },
       flash: { from: 8, k: 19, s: 0.6, tint: 0xb8a88e }, bangs: { n: 16, size: 0.8, v: 1500, r: 160 },
@@ -303,12 +303,10 @@ export const reelsLook = /* @__PURE__ */ skinned({
     now: { y: 54, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
     /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as its «ЗАБРАТЬ ВСЕ 3» (games/chest/saleParts.ts) */
     btns: {
-      all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, w: 280, violet: true },
+      all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, violet: true },
       more: HALF, last: HALF, stay: HALF, back: NEXT, closeSale: NEXT,
     },
     bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15 },
-    /** the sum of the opened chests, the full one struck out */
-    price: { turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
     enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks */ hook: 0.34, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },

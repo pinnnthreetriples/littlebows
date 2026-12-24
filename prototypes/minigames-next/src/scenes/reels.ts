@@ -24,8 +24,8 @@ import { Machine } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
-import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuy, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSold, reelsVideo, reelsWaits, reelsWant } from "../services/reels";
+import { demoTry, getWallet, onWallet } from "../services/game";
+import { REELS_START, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSold, reelsWaits, reelsWant } from "../services/reels";
 import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
@@ -42,6 +42,15 @@ const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
 const BLEED = 90; // not-look: more than the strongest blow moves it
 /** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
 const DEAF = 600; // not-look: longer than the pause that opens it
+
+/** What a video of the discount costs without it, in attempts (the owner's price; the server will say its own), and the demo's purchase: they are taken out of its
+ *  wallet; false: there are too few. */
+const VIDEO = 3;
+async function inTries(price: number): Promise<boolean> {
+  if (getWallet().tries < price) return false;
+  for (let i = 0; i < price; i++) demoTry();
+  return true;
+}
 
 class Reels implements Scene {
   id = ID;
@@ -127,7 +136,7 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: reelsVideo, buy: reelsBuy,
+      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: () => VIDEO, buy: inTries,
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {
