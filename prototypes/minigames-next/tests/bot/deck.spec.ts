@@ -84,11 +84,22 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(CARD.x + 7 * i, CARD.y);
   await page.waitForTimeout(200);
-  await page.mouse.up();
-  await page.mouse.move(CARD.x, CARD.y);
-  await page.mouse.down();
-  for (let i = 1; i <= 4; i++) await page.mouse.move(CARD.x - 32 * i, CARD.y);
-  await page.mouse.up();
+  // the second gesture is made in the page: sent from here one by one, on a busy machine the card was back (0.5 s) before it was flicked
+  await page.evaluate(async ({ x, y }) => {
+    const cv = document.querySelector("canvas")!, wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+    const send = (type: string, at: number, buttons: number): void =>
+      void cv.dispatchEvent(new PointerEvent(type, { clientX: at, clientY: y, buttons, button: type === "pointermove" ? -1 : 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+    send("pointerup", x + 56, 0);
+    await wait(30);
+    send("pointermove", x, 0);
+    send("pointerdown", x, 1);
+    for (let i = 1; i <= 4; i++) {
+      await wait(10);
+      send("pointermove", x - 32 * i, 1);
+    }
+    send("pointerup", x - 128, 0);
+  }, CARD);
+  await page.mouse.up(); // the browser's own button, down since the first drag
   const tag = () => page.evaluate(() => (window as unknown as { __tag: number[] }).__tag);
   await page.waitForFunction(() => (window as unknown as { __seen: boolean }).__seen, null, { timeout: 15_000 });
   expect(Math.min(...(await tag())), "the sold card's tag stays lit").toBe(1);

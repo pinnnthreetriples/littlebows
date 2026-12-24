@@ -166,7 +166,6 @@ for (const [why, o] of [["a computer", { platform: "tdesktop" }], ["a client old
   });
 
 test("over the whole screen the home's texts stay below the phone's bar and Telegram's buttons", async ({ page }) => {
-  allFrames(page.context());
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 59, content: 46 } });
   await mockServer(page);
   await openGame(page);
@@ -221,6 +220,7 @@ const opening = async (page: Page): Promise<Place[]> => {
 const spread = (p: Place[], k: keyof Place) => Math.max(...p.map((o) => o[k])) - Math.min(...p.map((o) => o[k]));
 
 test("a phone's window grows to the whole screen under the loading screen: its scene covers it all the time and does not grow", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 47, content: 46 } });
   await mockServer(page);
   await phoneThatGrows(page);
