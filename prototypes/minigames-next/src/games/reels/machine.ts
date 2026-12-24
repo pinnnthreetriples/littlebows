@@ -614,7 +614,7 @@ export class Machine {
     cells.forEach((c, i) => (far[i] = Math.hypot(c.x - at.x, c.y - at.y) / most));
   }
   private async celebrate(show: ReelsPlay): Promise<void> {
-    const { acts, stage } = this, { counter, win } = stage, free = this.room(show), big = show.stars >= F.big, K = winLook.count, going = this.laid > 0;
+    const { acts, stage } = this, { counter, win } = stage, whole = this.quick || show.stars < tallyLook.from, free = whole ? 0 : this.room(show), big = show.stars >= F.big, K = winLook.count, going = this.laid > 0;
     if (!going) this.lay(show);
     // the beam may be on its way already: the count begins that much sooner
     const ready = Math.max(0, this.laid - win.since), said = big ? ready + win.finale : show.stars ? ready : Math.max(0, F.say - win.since);
@@ -660,7 +660,8 @@ export class Machine {
       win.recall();
       this.pay(show.stars, R.arch.counter);
       if (!this.again) await this.hold(F.bigHold);
-    } else if (free > 0) await this.grow(show.stars, free, hasty);
+    } else if (whole) await this.strike(show);
+    else if (free > 0) await this.grow(show.stars, free, hasty);
     else {
       const quick = this.quick ? K.quick : 1, s = hasty ? K.rush : win.counts * quick, P = winLook.pour, lead = P.s * lerp(P.lead[0], P.lead[1], win.share) * quick;
       let rushed = hasty;
@@ -690,12 +691,24 @@ export class Machine {
   }
   /** Where the great sum of a good win may stand: the middle of the rows under the winners, or over them, that are free; 0 if none is. */
   private room(show: ReelsPlay): number {
-    if (this.quick || show.stars < tallyLook.from || show.stars >= F.big) return 0;
+    if (show.stars < tallyLook.from || show.stars >= F.big) return 0;
     let high: number = R.cols.length, low = -1;
     for (const l of show.lines) for (let c = 0; c < l.n; c++) (high = Math.min(high, l.path[c])), (low = Math.max(low, l.path[c]));
     const reel = this.stage.reels[0], last = R.cols.length - 1, under = low < last;
     if (!under && high === 0) return 0;
     return lerp(reel.rest(under ? low + 1 : high - 1), reel.rest(under ? last : 0), tallyLook.far);
+  }
+  /** a win too small to be counted, or one of the quick mode: the eye is on the winners, so the whole sum is struck there at once, and goes up into the counter */
+  private async strike(show: ReelsPlay): Promise<void> {
+    const { tally, win, counter, quake } = this.stage, { stars } = show, S = tallyLook.stamp[stars < tallyLook.from ? "small" : "quick"], { x, y } = win.middle, last = this.stage.reels[0].rest(R.cols.length - 1), free = this.room(show), brief = this.quick ? tallyLook.row : 1;
+    this.skip = () => void (this.again = true);
+    counter.say([]);
+    await tally.stamp(stars, free ? MID : x, free || y + S.down * this.stage.cell * (y + this.stage.cell / 2 > last ? -1 : 1), S, win.share, win.hue, win.ring);
+    haptic("land");
+    quake.hit(S.quake * (this.quick ? quakeLook.quick : 1));
+    this.blaze = Math.max(this.blaze, winLook.lamps.all);
+    if (!this.again) await this.hold(S.stand * brief);
+    await this.bank(stars, S.hold * brief);
   }
   /** a good win: the sum grows on the field, what the winners give falls into it, its last number falls, and it goes up into the counter */
   private async grow(stars: number, y: number, hasty: boolean): Promise<void> {
@@ -715,6 +728,11 @@ export class Machine {
     stage.quake.hit(lerp(L.quake[0], L.quake[1], k));
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
     await this.hold(lerp(T.stand[0], T.stand[1], k) * row);
+    await this.bank(stars, T.hold * row);
+  }
+  /** the sum that stands on the field goes up into the counter and is his; the counter has it for `s` s */
+  private async bank(stars: number, s: number): Promise<void> {
+    const { tally, win, counter, quake } = this.stage;
     // the next spin is asked for, or it is on the way up: nobody waits for it
     if (!this.again || this.tries < 1) {
       this.skip = () => {
@@ -728,8 +746,8 @@ export class Machine {
     haptic("land");
     this.pay(stars, R.arch.counter);
     this.cheer(win.strength);
-    stage.quake.hit(winLook.counter.last.quake);
-    if (!this.again) await this.hold(T.hold * row);
+    quake.hit(winLook.counter.last.quake);
+    if (!this.again) await this.hold(s);
   }
   /** the sum, or the prize, stands in the counter: its last blow, coins, all the lamps */
   private cheer(k: number): void {

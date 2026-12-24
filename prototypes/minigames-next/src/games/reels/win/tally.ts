@@ -14,6 +14,8 @@ import { deep } from "./room";
 const T = tallyLook, D = T.digit, L = T.last, H = T.hang, Q = T.fall, F = T.fly, C = reelsLook.arch.counter, MID = reelsLook.stage.w / 2, TEN = 10;
 /** what has not happened */
 const NEVER = Infinity;
+/** a sum that is struck on the field whole (`tallyLook.stamp`) */
+type Stamp = (typeof T.stamp)["small" | "quick"];
 
 export class Tally {
   /** the numbers and what lies behind them; the light over them */
@@ -34,7 +36,10 @@ export class Tally {
   private readonly shown: number[] = [];
   private readonly since: number[] = [];
   private readonly roll = new Roll();
+  private x: number = MID;
   private y = 0;
+  /** it is struck whole, it does not run up */
+  private struck: Stamp | null = null;
   private sum = 1;
   private wide = 0;
   private value = -1;
@@ -83,10 +88,34 @@ export class Tally {
   }
   /** where the stars fall into it */
   get at(): { x: number; y: number } {
-    return { x: MID, y: this.y };
+    return { x: this.x, y: this.y };
   }
   /** Springs up at the height `y` in the light `hue` (`ring`: of its blow) and runs up to `sum` in `s` s, then holds its breath and its last number falls; resolves as that strikes. `share`: how big a win it is, 0..1. */
   count(sum: number, y: number, s: number, share: number, hue: number, ring: number): Promise<void> {
+    this.begin(sum, MID, y, null, share, hue, ring);
+    const first = Math.min(sum - 1, Math.ceil(sum * T.open.first));
+    this.roll.set(first);
+    this.lay(first);
+    void this.roll.go(Math.min(sum - 1, Math.floor(sum * H.at)), s, inQuad).then(() => this.hangs === NEVER && (this.hangs = 0));
+    this.step(0);
+    return new Promise((done) => (this.whole = done));
+  }
+  /** The whole sum at once at (x, y): thrown there, it strikes and stands; resolves as it does. */
+  stamp(sum: number, x: number, y: number, how: Stamp, share: number, hue: number, ring: number): Promise<void> {
+    this.begin(sum, x, y, how, share, hue, ring);
+    this.roll.set(sum);
+    this.lay(sum);
+    this.step(0);
+    return new Promise((done) => (this.whole = done));
+  }
+  private lay(first: number): void {
+    this.write(first);
+    this.places.clear();
+    this.wide = this.places.step(this.shown, 1) + D.starW;
+  }
+  private begin(sum: number, x: number, y: number, how: Stamp | null, share: number, hue: number, ring: number): void {
+    this.struck = how;
+    this.x = x;
     this.y = y;
     this.sum = sum;
     this.share = share;
@@ -99,14 +128,6 @@ export class Tally {
     this.hoop.tint = ring;
     this.glow.tint = mixTint(T.glow.tint, deep(hue), T.glow.hue);
     this.rays.tint = mixTint(winLook.colors.white, hue, T.rays.tint);
-    const first = Math.min(sum - 1, Math.ceil(sum * T.open.first));
-    this.roll.set(first);
-    this.write(first);
-    this.places.clear();
-    this.wide = this.places.step(this.shown, 1) + D.starW;
-    void this.roll.go(Math.min(sum - 1, Math.floor(sum * H.at)), s, inQuad).then(() => this.hangs === NEVER && (this.hangs = 0));
-    this.step(0);
-    return new Promise((done) => (this.whole = done));
   }
   /** the whole of it at once: only its last number still falls */
   hurry(): void {
@@ -184,24 +205,29 @@ export class Tally {
         this.write(this.sum);
       }
     } else if (this.falls < NEVER && (this.falls += dt) >= Q.s) this.land();
-    const share = clamp01(this.value / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / F.s) : 0, hang = this.hangs < NEVER ? clamp01(this.hangs / H.s) : 0;
+    const { struck } = this;
+    if (struck && this.stands === NEVER && this.t >= struck.s) this.land();
+    const share = clamp01(this.value / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / (struck ? struck.flyS : F.s)) : 0, hang = this.hangs < NEVER ? clamp01(this.hangs / H.s) : 0;
     this.wide = lerp(this.wide, this.places.step(this.shown, fit) + D.starW, fit);
     const still = this.stands < NEVER;
     const hit = clamp01(1 - this.stands / L.s), punch = clamp01(1 - this.punch / T.punch.s), full = lerp(D.grow[1], D.grow[2], this.share), whole = lerp(full * D.grow[0], full, share);
     const ring = still ? L.k * Math.exp(-this.stands * L.damp) * Math.cos(this.stands * L.w) : 0;
-    const size = Math.min(D.inner / this.wide, Math.min(whole, D.room / this.wide) * lerp(T.open.from, 1, outBack(this.t / T.open.s, T.open.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER ? lerp(Math.min(Q.from, Q.most / (this.wide * Math.min(whole, D.room / this.wide))), 1, clamp01(this.falls / Q.s) ** Q.pow) : 1);
+    const size = struck ? Math.min(struck.k, D.room / this.wide) * lerp(struck.from, 1, outBack(this.t / struck.s, struck.over)) * (1 + (still ? L.breath * Math.sin(this.stands * L.hz) : 0)) : Math.min(D.inner / this.wide, Math.min(whole, D.room / this.wide) * lerp(T.open.from, 1, outBack(this.t / T.open.s, T.open.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER ? lerp(Math.min(Q.from, Q.most / (this.wide * Math.min(whole, D.room / this.wide))), 1, clamp01(this.falls / Q.s) ** Q.pow) : 1);
     // it crouches, then goes
     const down = clamp01(go / F.crouch), up = Math.pow(clamp01((go - F.crouch) / (1 - F.crouch)), F.pow), k = size * lerp(1 + F.swell * bell(down / 2), F.end, up), y = lerp(this.y + F.dip * bell(down / 2), C.y, up);
+    this.at0 = lerp(this.x, C.x, up);
     this.place(k, y, ring, hang);
     this.numbers(dt, punch, hit);
     this.behind(k, y, share * lerp(1, H.low, hang), hit, 1 - smooth(0, F.crouch * 2, go));
     this.trail(y, k, up);
     if (go >= 1 || this.body.alpha <= 0) this.hide();
   }
+  /** where it is on its way across */
+  private at0: number = MID;
   /** `ring`: how it gives under its own blow; `hang`: how far it is into its breath: it trembles */
   private place(k: number, y: number, ring: number, hang: number): void {
     const { row, hotRow } = this, a = H.shake * hang;
-    row.position.set(MID + a * Math.sin(this.t * H.hz[0]), y + a * Math.sin(this.t * H.hz[1]));
+    row.position.set(this.at0 + a * Math.sin(this.t * H.hz[0]), y + a * Math.sin(this.t * H.hz[1]));
     row.scale.set(k * (1 + ring * 0.6), k * (1 - ring)); // not-look: it widens less than it flattens
     row.alpha = clamp01((this.t - T.open.wait) / T.open.inS);
     hotRow.position.copyFrom(row.position);
@@ -230,11 +256,11 @@ export class Tally {
   /** what it stands in the light of; `a`: how much of it is left as it leaves */
   private behind(k: number, y: number, share: number, hit: number, a: number): void {
     const { dark, glow, rays } = this, on = a * clamp01(this.t / T.open.s), soon = a * clamp01(this.t / T.open.inS), w = this.wide * k, h = this.pics[0].height * k, G = T.glow, beat = 1 + G.pulse * (share * Math.sin(this.t * G.hz) + hit);
-    dark.position.set(MID, y);
-    glow.position.set(MID, y);
-    rays.position.set(MID, y);
+    dark.position.set(this.at0, y);
+    glow.position.set(this.at0, y);
+    rays.position.set(this.at0, y);
     dark.setSize(w * T.dark.w, h * T.dark.h);
-    dark.alpha = T.dark.a * soon;
+    dark.alpha = (this.struck?.dark ?? T.dark.a) * soon;
     glow.setSize(w * G.w * beat, h * G.h * beat);
     glow.alpha = on * Math.min(1, lerp(G.a[0], G.a[1], share) + G.hit * hit);
     rays.scale.set(T.rays.k * k * beat * (ONE.x + hit / 2));
@@ -246,13 +272,13 @@ export class Tally {
     const { hoop, tail } = this, H = T.hoop, u = this.stands / H.s;
     hoop.visible = u < 1;
     if (hoop.visible) {
-      hoop.position.set(MID, y);
-      hoop.scale.set(lerp(H.from, H.to, outCubic(u)));
+      hoop.position.set(this.at0, y);
+      hoop.scale.set((this.struck?.k ?? 1) * lerp(H.from, H.to, outCubic(u)));
       hoop.alpha = H.a * (1 - u) ** 2;
     }
     tail.visible = up > 0;
     if (!tail.visible) return;
-    tail.position.set(MID, y + F.under * k);
+    tail.position.set(this.at0, y + F.under * k);
     tail.scale.set(F.tail[0] * bell(up * 0.75), F.tail[1] * k); // not-look: it is longest near the end of the way
     tail.alpha = F.tailA * inCubic(2 * up);
   }
