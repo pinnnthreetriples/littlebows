@@ -7,6 +7,7 @@ import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook, type Sym } from "../../../design/parts/reels";
 import { actLook } from "../../../design/parts/reelsRigs";
+import { ticketsLook } from "../../../design/parts/reelsTickets";
 import { winLook } from "../../../design/parts/reelsWin";
 import { approach, clamp01, hump, lerp, mixTint, smooth, TAU } from "../../../fx/curves";
 import { type Emitter, scaled } from "../../../fx/particles";
@@ -22,7 +23,8 @@ import type { Tally } from "./tally";
 import { Trace } from "./trace";
 
 const V = winLook, R = reelsLook, B = V.beat, A = V.wave, S = V.streaks, J = V.jump, X = V.trick, G = V.grand, F = V.flies, W = R.stage.w;
-export type Prize = "stars" | "video" | "sale";
+/** `tries`: won attempts: a win like one of stars (`stars` says how big), but it is lit by its watches' own blue, throws gears in place of coins, and each watch throws a ticket */
+export type Prize = "stars" | "video" | "sale" | "tries" | "coupon";
 const WHITE: readonly number[] = [V.colors.white];
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -39,6 +41,10 @@ export interface WinHost {
   glare: (tint: number, k: number) => void;
   /** the beam has struck this one: what lit it before goes out */
   pass: (cell: Cell) => void;
+  /** a watch has rung: its ticket leaps out of its dial */
+  ticket: (x: number, y: number) => void;
+  /** a coupon: the winner `i` has done its act and throws a piece of it out of itself */
+  throws: (i: number, x: number, y: number) => void;
 }
 
 export class WinShow {
@@ -119,11 +125,13 @@ export class WinShow {
   }
   /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
   begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number, quick = false): number {
-    const P = V.power, some = lines.slice(0, R.win.lines), small = prize === "stars" ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) ** P.bend : P.prize;
+    const P = V.power, some = lines.slice(0, R.win.lines), turns = prize === "video" || prize === "sale" ? prize : null, paid = !turns && prize !== "coupon", small = paid ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) ** P.bend : P.prize;
     this.rest();
     this.power = lerp(P.least, 1, small);
     this.share = small;
-    const paid = prize === "stars", brisk = quick && paid, pace = brisk ? B.quick : 1;
+    this.treat = prize === "tries" ? "rl_gear_g" : "fx_coin";
+    this.gives = prize === "tries" ? (1 << (some.length * R.cols.length)) - 1 : 0; // not-look: a bit a winner
+    const brisk = quick && !turns, pace = brisk ? B.quick : 1;
     this.tier = V.tiers[0];
     for (const o of V.tiers) if (!paid || stars >= o.from) this.tier = o;
     this.tricky = this.tier.trick && paid && !quick && stars < R.flow.big;
@@ -147,7 +155,7 @@ export class WinShow {
       last = Math.max(last, at + beats[l.n - 1]);
     });
     // a sum worth it is lit by gold whatever has won it: the light says how much, not what
-    this.rich = paid && stars >= V.gilt.sum[0] ? lerp(V.gilt.more[0], V.gilt.more[1], clamp01(Math.log(stars / V.gilt.sum[0]) / Math.log(V.gilt.sum[1] / V.gilt.sum[0]))) : 0;
+    this.rich = prize === "stars" && stars >= V.gilt.sum[0] ? lerp(V.gilt.more[0], V.gilt.more[1], clamp01(Math.log(stars / V.gilt.sum[0]) / Math.log(V.gilt.sum[1] / V.gilt.sum[0]))) : 0;
     this.sum.gilt = this.gilt;
     this.all = last + B.all * pace + (this.tricky ? X.outS + X.gapS + X.inS : 0);
     this.slam = Math.max(G.slam, actLook[this.ids[0]].win.hit + (R.cols.length - 1) * G.lag);
@@ -158,7 +166,7 @@ export class WinShow {
       this.owners[order] = owns.get(cell)!;
       x += mid / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], size: prize === "stars" ? 1 : V.prize.k[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, gilt: this.rich > 0 || V.gilt.of.includes(cell.id), w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: turns && V.prize.art[turns], size: turns ? V.prize.k[turns] : 1, at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : prize === "tries" ? ticketsLook.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, gilt: this.rich > 0 || V.gilt.of.includes(cell.id), w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -202,7 +210,7 @@ export class WinShow {
     if (!kept || kept[3] === size) return;
     kept[3] = size;
     // what turns into a prize is in the hands of that prize's own show
-    if (!this.going || kept[2] !== "stars") return;
+    if (!this.going || kept[2] === "video" || kept[2] === "sale") return;
     this.recall();
     if (spent) this.aside();
   }
@@ -310,6 +318,20 @@ export class WinShow {
     return P;
   }
   private readonly given = { x: 0, y: 0 };
+  /** the winners that have a ticket yet, a bit each; what flies where coins do */
+  private gives = 0;
+  private treat: ArtName = "fx_coin";
+  /** the finger, or the quick mode, is in a hurry: every watch throws its ticket now, before it has rung */
+  spill(): void {
+    for (let i = 0; i < this.live; i++) this.ticket(this.actors[i]);
+  }
+  private ticket(a: Actor): void {
+    const [x, y] = actLook.watch.hub, k = a.body.scale.x, mine = 1 << a.order;
+    if (!(this.gives & mine)) return;
+    this.gives &= ~mine;
+    a.give();
+    this.h.ticket(a.x + x * k, a.y + y * k);
+  }
   get strength(): number {
     return this.power;
   }
@@ -384,8 +406,8 @@ export class WinShow {
       const a = this.actors[i];
       if (!a.cell) continue;
       this.shoot(a.x, a.y, tier.sparks);
-      // a big win keeps its gold for its show
-      if (!grand) this.coins(a.x, a.y, tier.coins);
+      // a big win keeps its gold for its show; a coupon is paper, not money
+      if (!grand && this.kept?.[2] !== "coupon") this.coins(a.x, a.y, tier.coins);
     }
     for (let i = 0; i < this.many; i++) {
       this.lines[i].dim(false);
@@ -418,9 +440,10 @@ export class WinShow {
     this.h.lamps(G.lamps);
     this.h.quake(G.quake[1]);
   }
-  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge */
-  crown(y: number, s: number): void {
+  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge; `plain`: the word strikes alone, no fountain, and nobody leaps */
+  crown(y: number, s: number, plain = false): void {
     this.word = s;
+    this.plain = plain;
     this.desk = y;
   }
   /** the word has struck, and that is the blow of the win: the coins shoot up, then all of them leap together, and slam */
@@ -428,15 +451,17 @@ export class WinShow {
     const Q = V.leap;
     this.word = Infinity;
     haptic("big");
-    this.fountain(this.desk);
+    if (!this.plain) this.fountain(this.desk);
     this.room.ring();
     this.ripple(this.heart.x, this.heart.y, A.all);
     this.h.lamps(V.lamps.last);
-    this.h.quake(Q.word);
+    this.h.quake(this.plain ? Q.quake : Q.word);
+    if (this.plain) return;
     this.leapt = -Q.lag;
     for (let i = 0; i < this.live; i++) this.actors[i].leap(Q.lag);
   }
   private word = Infinity;
+  private plain = false;
   private desk = 0;
   private leapt = Infinity;
   private slams(dt: number): void {
@@ -457,7 +482,7 @@ export class WinShow {
     const C = V.coin, Q = V.fountain;
     for (let i = 0, m = scaled(2 * Q.n); i < m; i++) { // not-look: both corners
       const d = i % 2 ? 1 : -1;
-      this.h.coins.add({ art: "fx_coin", x: W / 2 - d * (W / 2 - Q.x), y: y + Q.under, vx: d * between(Q.vx, Q.vxMax), vy: -between(Q.v, Q.vMax), g: C.g, drag: C.drag, size: between(Q.size, Q.sizeMax), life: Q.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0, delay: i * Q.lag });
+      this.h.coins.add({ art: this.treat, x: W / 2 - d * (W / 2 - Q.x), y: y + Q.under, vx: d * between(Q.vx, Q.vxMax), vy: -between(Q.v, Q.vMax), g: C.g, drag: C.drag, size: between(Q.size, Q.sizeMax), life: Q.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0, delay: i * Q.lag });
     }
   }
   /** the trick: it is not there any more */
@@ -471,7 +496,7 @@ export class WinShow {
     const C = V.coin;
     for (let i = 0, m = scaled(n); i < m; i++) {
       const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? d * between(0, C.fan) : between(-C.spread, C.spread)), v = side ? between(C.v, C.vMax) : Math.min(between(C.v, C.vMax), Math.sqrt(2 * C.g * Math.max(C.sizeMax, y - C.ceil)));
-      this.h.coins.add({ art: "fx_coin", x: x + (side ? d * side : C.ring * Math.cos(a)), y: y + (side ? 0 : C.ring * Math.sin(a)), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
+      this.h.coins.add({ art: this.treat, x: x + (side ? d * side : C.ring * Math.cos(a)), y: y + (side ? 0 : C.ring * Math.sin(a)), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
     }
   }
   /** lights that fly away to both sides of a number `side` wide each way: it stays readable */
@@ -502,8 +527,10 @@ export class WinShow {
   }
   /** the blow of a symbol's own act: what it is known for flies out of it */
   private beat(a: Actor): void {
+    if (this.kept?.[2] === "coupon" && a.beats === main(a.id)) this.h.throws(a.order, a.x, a.y);
     // shown once more, or paid, it only lives: the stars on their way to the wallet are the news, and nothing hangs in the air as the next scene comes
     if (this.again || (this.spent && a.beats !== main(a.id))) return;
+    if (a.beats === main(a.id)) this.ticket(a);
     const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === main(a.id) ? 0 : 1, share = this.live > V.frame.few ? V.jump.crowd : lerp(V.jump.crowd, 1, this.power); // not-look: the place of the act's own blow in each list
     const many = (of: readonly [number, number]): number => Math.max(1, Math.round(of[first] * share)), px = (p: readonly [number, number]): number => a.x + p[0] * k, py = (p: readonly [number, number]): number => a.y + p[1] * k; // frame-ok: once a beat
     const shine = (of: readonly (readonly [number, number])[], n: number): void => { // frame-ok: as above

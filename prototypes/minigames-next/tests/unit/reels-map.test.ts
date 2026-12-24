@@ -37,9 +37,10 @@ describe("a spin on the reels", () => {
   it("nothing, and the gears after it", () => {
     expect(show(reelsSpin({ gears: reelsGears({ offered: true }) }))).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, catch: true, kind: "empty" });
   });
-  it("a prize the reels cannot say yet comes without its lines, and is named for the owner's numbers", () => {
-    for (const [b, kind, amount] of [[reelsTries(3), "tries", 3], [reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { discount: 20, coupon: true }), "coupon", 20]] as const)
-      expect(show(b)).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, kind, amount, late: false });
+  it("won tries and a coupon come with their lines, and are named for the owner's numbers", () => {
+    const coupon = reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { discount: 20, coupon: true });
+    expect(show(reelsTries(3))).toMatchObject({ lines: [{ n: expect.any(Number) }], tries: 3, stars: 0, video: false, sale: 0, kind: "tries", amount: 3, late: false });
+    expect(show(coupon)).toMatchObject({ lines: [{ n: 3 }], coupon: 20, stars: 0, video: false, sale: 0, kind: "coupon", amount: 20, late: false });
   });
   it("several videos at once: their lines, one choice for all of them", () => {
     const s = show(reelsVideos(5));
@@ -64,8 +65,8 @@ describe("a spin on the reels", () => {
     expect(show(reelsSale({ state: "done" }))).toMatchObject({ lines: [], sale: 0, late: true });
     expect(show(reelsSale({}, { sale: undefined }))).toMatchObject({ lines: [], sale: 0, late: true });
   });
-  it("a discount that came as the coupon has no chests and is not late", () => {
-    expect(show(reelsSale({}, { sale: undefined, coupon: true }))).toMatchObject({ lines: [], sale: 0, late: false, kind: "discount" });
+  it("a discount that came as the coupon has no chests: it is shown as the coupon it is", () => {
+    expect(show(reelsSale({}, { sale: undefined, coupon: true }))).toMatchObject({ lines: [{ n: 3 }], coupon: 25, sale: 0, late: false, kind: "discount" });
   });
   it("an answer of another shape is refused whole", () => {
     const say = vi.spyOn(console, "error").mockImplementation(() => undefined);

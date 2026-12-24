@@ -1,7 +1,7 @@
 // «Барабаны»: what the machine says for itself (games/reels/states/board.ts, the notes of i18n/reels): nothing with a clock starts before the player is
 // there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
 import { expect, type Page, test } from "@playwright/test";
-import { reelsSale, reelsSpin, reelsStars, reelsVideos, refusal } from "./reels";
+import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
 import { answerCall, enter, enterAgain, reels, server, until } from "./reelsPage";
 import { backHome, downShown, errors, home, json, settle, tapLabel, tapText, texts, toasts, watch } from "./tg";
 
@@ -212,6 +212,27 @@ test("he leaves while the reels still run: the home tells what they bring, and t
   await told(page, "«Барабаны»: +50 ★");
   await enterAgain(page);
   await until(page, (r) => r.board === "window", "the days are told now");
+});
+
+test("won tickets are shown and counted into the console, a won coupon flies to the way back", async ({ page }) => {
+  const wrong = errors(page);
+  await server(page, player());
+  let n = 0;
+  await page.route("**/api/reels/spin", (r) =>
+    json(r, n++
+      ? reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { play_id: 502, discount: 20, coupon: true, tries: 7, offer: { percent: 20, left: 86_400, scope: "video" } })
+      : reelsTries(3, { play_id: 501, tries: 8 })));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy, "the tickets are his");
+  expect((await reels(page))!.tickets, "the console counts them").toBe(8);
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.coupon, "the coupon is shown");
+  await until(page, (r) => !r.busy && !r.coupon, "and has gone to the way back");
+  expect(wrong).toEqual([]);
+  await backHome(page);
+  expect(await toasts(page), "he has seen both: the home says nothing").toEqual([]);
 });
 
 test("blocked: the game ends in the server's words", async ({ page }) => {

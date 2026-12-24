@@ -183,6 +183,9 @@ export class Desk extends Container {
   get stars(): number {
     return this.rolls.stars.goal;
   }
+  get tickets(): number {
+    return this.rolls.tickets.goal;
+  }
   /** what the theatre does now; `pace`: how fast the reels run, 0..1, `hits`: how many of them stand, `gone`: how much of the wait for the last one is over */
   feel(now: Moment, pace: number, hits: number, gone: number): void {
     this.moves.now = now;
@@ -317,6 +320,11 @@ export class Desk extends Container {
   hopIcon(name: keyof typeof D.icons | "bet"): void {
     if (name === "bet") this.hop(this.digits.bet);
     else this.hop(this.icons[name], D.icons[name].k);
+  }
+  /** a won attempt has struck its capsule: the ticket hops, the plate gives, the plus flashes */
+  take(): void {
+    this.hopIcon("ticket");
+    this.knobs.call("plusT");
   }
   /** «look here»: the button hops and its light fades */
   call(name: ButtonName): void {

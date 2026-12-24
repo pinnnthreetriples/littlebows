@@ -8,6 +8,7 @@ import { marqueeSize } from "./reelsMarquee";
 import { fieldSize } from "./reelsField";
 import { symbolSize } from "./reelsParts";
 import { archSize } from "./reelsArch";
+import { couponSize } from "./reelsCoupon";
 import { topSize } from "./reelsTop";
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
@@ -20,11 +21,11 @@ export type Sym = (typeof SYMBOLS)[number];
 /** of the pieces whose size the scene counts with */
 const counted = { ...marqueeSize, rl_sc_btn2: [1064, 196] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
-  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize, ...archSize,
+  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize, ...archSize, ...couponSize,
   rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
-  rl_w_cool: [835, 188], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
+  rl_w_cool: [835, 188], rl_w_try0: [926, 152], rl_w_try1: [915, 152], rl_w_try2: [921, 152], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_wa_rings: [2048, 1024],
@@ -35,7 +36,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [136, 214], rl_cd_back: [136, 214], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   rl_bw_t0: [1102, 174], rl_bw_t1a: [572, 218], rl_bw_t1b: [578, 218], rl_bw_t1c: [808, 324], rl_bw_t2a: [1138, 265], rl_bw_t2b: [1023, 265], rl_bw_h0: [1351, 427], rl_bw_h1a: [826, 469], rl_bw_h1b: [833, 469], rl_bw_h1c: [1057, 574], rl_bw_h2a: [1393, 518], rl_bw_h2b: [1274, 518],
-  rl_bw_crown: [355, 218], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360], rl_bw_star: [176, 167],
+  rl_bw_crown: [355, 218], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360], rl_bw_star: [176, 167], rl_bw_ticket: [280, 241],
   rl_bw_f0: [260, 384], rl_bw_f1: [260, 384], rl_bw_f2: [260, 384], rl_bw_hat: [640, 627], rl_bw_g0: [300, 652], rl_bw_g1: [300, 652], rl_bw_drape: [440, 614], rl_bw_k0: [186, 292], rl_bw_k1: [186, 292], rl_bw_k2: [186, 292], rl_bw_horse: [400, 449], rl_bw_n0: [312, 312], rl_bw_n1: [258, 364],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_b0: [251, 318], rl_bw_b1: [251, 318], rl_bw_b2: [251, 318], rl_bw_b3: [251, 318], rl_bw_b4: [251, 318], rl_bw_b5: [251, 318], rl_bw_b6: [251, 318], rl_bw_b7: [251, 318], rl_bw_b8: [251, 318], rl_bw_b9: [251, 318], rl_bw_sm: [207, 260],
@@ -300,7 +301,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the sign (reelsMarquee.ts): it falls, s from the start, in so many s, and flies off; what its fall throws up */
     sign: { at: 0.6, inS: 0.36, upS: 0.36, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, /** the arch goes out under the velvet, s */ archS: 0.6 },
     /** What is said under the sign: a violet plate with a line of plain words, so far under the capsule, units (under the tassels). `room`: the widest it may be, px of the main screen */
-    now: { y: 54, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
+    now: { y: 54, room: 370, /** the open middle chest reaches so high over its feet, units: where that is on the plate, only the ones at the sides look out */ under: 760, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
     /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as its «ЗАБРАТЬ ВСЕ 3» (games/chest/saleParts.ts) */
     btns: {
       all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, violet: true },

@@ -29,7 +29,7 @@ export function first(): Wait | null {
   return waits[0];
 }
 /** Its time is over: the reels only say so. */
-const lapsed = (w: Wait): Wait => ({ ...w, until: Infinity, show: { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, late: true, lapsed: true } });
+const lapsed = (w: Wait): Wait => ({ ...w, until: Infinity, show: { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, tries: 0, coupon: 0, late: true, lapsed: true } });
 export function drop(id: number): void {
   const at = waits.findIndex((x) => x.id === id);
   if (at >= 0) waits.splice(at, 1);

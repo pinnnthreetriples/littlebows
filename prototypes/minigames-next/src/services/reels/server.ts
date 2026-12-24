@@ -85,7 +85,7 @@ export async function spin(): Promise<ReelsPlay> {
     }
     // he has left and is back: the reels before him take it when they rest, and those he left have nothing to pay and nothing to put away
     found(w);
-    return { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, catch: false, kind: "empty", amount: 0, late: false, opened: false };
+    return { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, tries: 0, coupon: 0, catch: false, kind: "empty", amount: 0, late: false, opened: false };
   } catch (e) {
     if (reelsLost()) void find();
     else await refused(codeOf(e));

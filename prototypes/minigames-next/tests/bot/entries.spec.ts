@@ -1,7 +1,7 @@
 // Every way into the Mini App: the old address, the previews («Пробники») and their owner's tools, the web version's session, the
 // editor (its file comes by a signed address). The game's own start is in start.spec.ts.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, homeAtRest, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
 import { adminServer, openEditor, openSamples, shows } from "./owner";
 import { open as scrollAndTap } from "./ownerList";
 
@@ -124,7 +124,7 @@ test("the editor: its file comes by the signed address; a scenario and a setting
   const w = watch(page);
   const asked = await adminServer(page);
   await openGame(page);
-  await home(page);
+  await homeAtRest(page);
   expect(asked.files, "nobody asks for the owner's file before the gear").toEqual([]);
   await openEditor(page);
   for (const re of [/^КОЛЕСО$/, /^КОМНАТА$/, /^НОВИЧКИ$/, /^0,40$/, /^за попытку$/, /^Не выпадает: мало видео$/]) await expect.poll(() => shows(page, re), { timeout: 15_000, message: String(re) }).toBe(true);

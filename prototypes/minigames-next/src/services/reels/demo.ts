@@ -1,7 +1,7 @@
 // «Барабаны» with no server: the demo's written results, one after another. In the owner's practice they are shown too, so nothing real is
 // spent or won there (services/game/practice.ts); a made-up player pays and wins with his made-up numbers.
 import { ApiError, dev } from "../api";
-import { getWallet, reelsHere, spinsForNothing } from "../game";
+import { demoGift, getWallet, reelsHere, spinsForNothing } from "../game";
 import { chanceOf } from "./gears";
 import { asks, drawable, type ReelsLine, type ReelsPlay, type ReelsPrize } from "./map";
 
@@ -18,6 +18,9 @@ const SHOWS: readonly ReelsPlay[] = [
   { ...NONE, grid: rows("watch hat cards horse", "jester heart seven orb", "hat cards watch heart", "orb horse jester seven"), lines: [] },
   { ...NONE, grid: rows("hat heart watch cards", "seven seven seven seven", "seven seven seven seven", "jester orb horse hat"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
   { ...NONE, grid: rows("orb seven horse heart", "cards watch jester hat", "heart orb cards seven", "hat horse watch jester"), lines: [] },
+  { ...NONE, grid: rows("heart watch cards seven", "watch orb watch jester", "hat seven horse watch", "horse cards heart orb"), tries: 3, lines: [line("1012", 4)] },
+  { ...NONE, grid: rows("seven orb heart watch", "jester cards jester hat", "horse jester seven cards", "heart watch hat orb"), coupon: 20, lines: [line("1212", 3)] },
+  { ...NONE, grid: rows("cards heart orb hat", "horse seven hat heart", "watch watch watch jester", "orb hat cards seven"), tries: 1, lines: [line("2222", 3)] },
 ];
 /** several videos at once: `?reels=` with the number after the last one of `SHOWS` (5) and the next (10) */
 const MANY: readonly ReelsPlay[] = [
@@ -85,10 +88,19 @@ export async function spin(): Promise<ReelsPlay> {
   const more = got > 0, show = more ? boosted() : many ?? SHOWS[turn++ % SHOWS.length];
   many = null;
   won = show.videos ?? 1;
+  unseen = show;
   // `?stars=700`: a win of stars in the demo is of so many
   const asked = Number(dev("stars"));
   // `drawable`: the server's grid goes through it too
   return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: gears(show, more) };
+}
+/** What the last spin gave besides stars and videos, until the reels stand on it. */
+let unseen: ReelsPlay | null = null;
+export function seen(): void {
+  const show = unseen;
+  unseen = null;
+  if (show?.tries) demoGift("try", show.tries);
+  if (show?.coupon) demoGift("coupon", show.coupon);
 }
 export const paid = (stars: number): void => reelsHere({ stars });
 /** What the player left before he saw it: the page keeps it while it is open. */

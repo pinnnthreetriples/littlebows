@@ -22,4 +22,9 @@ describe("a press before the win is shown", () => {
     expect(onward(shown(1000), false)).toBe(false);
     expect(onward(shown(0), true)).toBe(false);
   });
+  it("hurries won attempts, and goes past them in the quick mode alone, but not over the gears", () => {
+    expect(onward({ ...shown(0), tries: 3 }, false)).toBe(false);
+    expect(onward({ ...shown(0), tries: 3 }, true)).toBe(true);
+    expect(onward({ ...shown(0, true, true), tries: 1 }, true)).toBe(false);
+  });
 });

@@ -35,7 +35,7 @@ describe("a spin", () => {
   it("won tries are counted when the reels stand", async () => {
     server.answers[SPIN] = [{ body: reelsTries(3) }];
     const show = await reels.reelsPlay();
-    expect(show).toMatchObject({ lines: [], kind: "tries", amount: 3 });
+    expect(show).toMatchObject({ lines: [{}], kind: "tries", tries: 3, amount: 3 });
     expect(game.getWallet().tries).toBe(4);
     player({}, 7);
     await game.refresh();

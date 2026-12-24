@@ -74,8 +74,8 @@ export const windLook = /* @__PURE__ */ skinned({
      *  strikes throws out of its place, all of them as they slam, one that is in the stone; the last one of those has the blow of `dive.weak` */
     peak: {
       y: 14, lines: [
-        { art: "rl_fw_w0", halo: "rl_fw_h0", y: -112, at: 0, k: 1, grow: [1, 1], cuts: [0.1537, 0.3201, 0.4919, 0.6462, 0.8376] },
-        { art: "rl_fw_w1", halo: "rl_fw_h1", y: 116, at: 0.1, k: 1, grow: [1, 1], cuts: [0.1675, 0.3673, 0.5382, 0.7218, 0.9302] },
+        { art: "rl_fw_w0", halo: "rl_fw_h0", y: -106, at: 0, k: 0.94, grow: [1, 1], cuts: [0.1537, 0.3201, 0.4919, 0.6462, 0.8376] },
+        { art: "rl_fw_w1", halo: "rl_fw_h1", y: 109, at: 0.1, k: 0.94, grow: [1, 1], cuts: [0.1675, 0.3673, 0.5382, 0.7218, 0.9302] },
       ] as readonly LetterWord[],
       letter: { streaks: 4 }, slam: { burst: 1.5, hoop: 5, streaks: 16, quick: 3, soft: 0.6, quake: 14, y: 10, s: 0.2 }, stone: { streaks: 3 },
     },
@@ -93,7 +93,7 @@ export const windLook = /* @__PURE__ */ skinned({
     fall: { y: -190, k: 0.55, s: 0.13, long: 0.24, thin: 0.12 }, flip: { s: 0.15, over: 2.2, y: 26, /** so thick is its edge, a share of its height */ edge: 0.1 },
     /** it strikes its place: how fast it is pressed flat, sinks (units a s) and rocks (rad a s); the springs that bring it back; how much of that a turned one has */
     land: { flat: 5.6, down: 520, rock: 0.9, soft: 0.45, streaks: 8, y: 7, s: 0.1 }, flat: { stiff: 900, damp: 17 }, sway: { stiff: 620, damp: 13 }, tilt: { stiff: 480, damp: 9 }, most: { flat: 0.2, y: 46, tilt: 0.09 },
-    /** the word is thrown on it so long after it stands */ word: { late: 0.05, turned: -0.05 },
+    /** the word grows on it as it comes, and leaps as it strikes: it starts so long after that */ word: { late: -0.13, turned: -0.13 },
     /** the bulbs light up one after another round it, each with a flare that is gone at `cool` a s; then a light runs round it: how low it is between, how many of them, rounds a s, how sharp */
     lamps: { every: 0.032, rate: 34, cool: 5, run: { low: 0.22, n: 2, hz: 0.62, sharp: 1.6 }, flare: 1 },
     /** a tap knocks it (at first, wound to the top): flat, down, and over to the side of the finger, `reach` units out all of it */

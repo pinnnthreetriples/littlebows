@@ -396,6 +396,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, DRUMS),
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   // a win on the lines: the frame of a winning place, a small heart, a bit of paper
+  // «ПОПЫТКА», «ПОПЫТКИ», «ПОПЫТОК» (tools/make-words.py)
+  rl_w_try0: a("rl_w_try0.png", "reels", 300, DRUMS), rl_w_try1: a("rl_w_try1.png", "reels", 297, DRUMS), rl_w_try2: a("rl_w_try2.png", "reels", 299, DRUMS),
   rl_w_cool: a("rl_w_cool.png", "reels", 307, DRUMS), rl_w_frame: a("rl_w_frame.png", "reels", 150), rl_w_love: a("rl_w_love.png", "reels", 31), rl_w_bit: a("rl_w_bit.png", "reels", 24),
   rl_tn_top: a("rl_tn_top.png", "reels", 118), rl_tn_low: a("rl_tn_low.png", "reels", 118), rl_tn_side: a("rl_tn_side.png", "reels", 122), // the frame of a wait: its top, its foot, a piece of its sides
   // the big win (games/reels/big/): the titles and the night in their shape (tools/make-show.py), ten numbers (tools/make-sum.py), the crown, the velvet and the scroll (tools/make-big.py); a coin turned in eight steps from its face to its edge; rays, a shock
@@ -414,7 +416,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_bw_b0: a("rl_bw_b0.png", "reels", 64, DRUMS), rl_bw_b1: a("rl_bw_b1.png", "reels", 64, DRUMS), rl_bw_b2: a("rl_bw_b2.png", "reels", 64, DRUMS), rl_bw_b3: a("rl_bw_b3.png", "reels", 64, DRUMS), rl_bw_b4: a("rl_bw_b4.png", "reels", 64, DRUMS), rl_bw_b5: a("rl_bw_b5.png", "reels", 64, DRUMS), rl_bw_b6: a("rl_bw_b6.png", "reels", 64, DRUMS), rl_bw_b7: a("rl_bw_b7.png", "reels", 64, DRUMS), rl_bw_b8: a("rl_bw_b8.png", "reels", 64, DRUMS), rl_bw_b9: a("rl_bw_b9.png", "reels", 64, DRUMS), rl_bw_sm: a("rl_bw_sm.png", "reels", 40, DRUMS),
 
   rl_bw_c0: a("rl_bw_c0.png", "reels", 60, GRAND), rl_bw_c1: a("rl_bw_c1.png", "reels", 60, GRAND), rl_bw_c2: a("rl_bw_c2.png", "reels", 60, GRAND), rl_bw_c3: a("rl_bw_c3.png", "reels", 60, GRAND), rl_bw_c4: a("rl_bw_c4.png", "reels", 60, GRAND), rl_bw_c5: a("rl_bw_c5.png", "reels", 60, GRAND), rl_bw_c6: a("rl_bw_c6.png", "reels", 60, GRAND), rl_bw_c7: a("rl_bw_c7.png", "reels", 60, GRAND),
-  rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, DRUMS), rl_bw_star: a("rl_bw_star.png", "reels", 59, DRUMS),
+  rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, DRUMS), rl_bw_star: a("rl_bw_star.png", "reels", 59, DRUMS), rl_bw_ticket: a("rl_bw_ticket.png", "reels", 118, DRUMS),
+  // a won coupon (tools/make-coupon.py; games/reels/coupon.ts): the voucher, the three pieces of it, its upper half from behind, its seal
+  rl_cu_body: a("rl_cu_body.png", "reels", 360, GRAND), rl_cu_a: a("rl_cu_a.png", "reels", 120, GRAND), rl_cu_b: a("rl_cu_b.png", "reels", 120, GRAND), rl_cu_c: a("rl_cu_c.png", "reels", 120, GRAND), rl_cu_back: a("rl_cu_back.png", "reels", 240, GRAND), rl_cu_seal: a("rl_cu_seal.png", "reels", 118, GRAND),
   // «Лови шестерёнки» (games/reels/gears/): the crowned gear, the gears' gold side, the glove, the signs beside the big win's numbers
   rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS),
   rl_ct_plus: a("rl_ct_plus.png", "reels", 76, DRUMS), rl_ct_pct: a("rl_ct_pct.png", "reels", 92, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),

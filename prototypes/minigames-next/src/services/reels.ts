@@ -39,7 +39,7 @@ export const reelsPrizes = (): readonly ReelsPrize[] => (DEMO ? demo.PRIZES : se
 /** One spin: a try is spent. A spin whose answer was lost is asked again as it was. Throws ApiError (ReelsRefusal). */
 export const reelsPlay = (): Promise<ReelsPlay> => (here() ? demo.spin() : server.spin());
 /** The reels stand on what came, or the player has gone from them: the numbers may say it all but the stars (`reelsPaid`). */
-export const reelsSeen = (): void => void (here() || reelsTold(0, true));
+export const reelsSeen = (): void => (here() ? demo.seen() : reelsTold(0, true));
 /** The won stars are the player's: they show in his wallet from now on. */
 export const reelsPaid = (stars: number): void => (here() ? demo.paid(stars) : reelsTold(stars, false));
 /** A video, a discount or the gears that the player left before he saw them, and a spin whose answer had been lost: what comes first of them

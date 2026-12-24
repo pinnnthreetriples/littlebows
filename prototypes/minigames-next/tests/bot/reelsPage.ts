@@ -5,7 +5,7 @@ import { demo } from "./demo";
 import { reelsList } from "./reels";
 import { HASH, home, installTelegram, json, mockServer, stateBody, tapLabel } from "./tg";
 
-export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; film: boolean; sale: boolean; answers: boolean; stars: number; wallet: number }
+export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; film: boolean; sale: boolean; answers: boolean; stars: number; tickets: number; wallet: number }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
 /** what the scene says of itself; undefined: it is not there */
 export const reels = (page: Page): Promise<Report | undefined> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("reels"));
