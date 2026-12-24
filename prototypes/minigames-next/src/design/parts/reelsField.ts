@@ -74,7 +74,7 @@ export const fieldLook = {
   },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
-  fit: { hat: [282, 0.74], seven: [272, 0.76], cards: [290, 0.74], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [288, 0.78], jester: [282, 0.93] },
+  fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [300, 0.76], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [296, 0.82], jester: [250, 0.93] },
   /** in a cell this low, units, it takes so much more of its height, and no more than `most` of it: on a short phone the air goes first */
   tight: { from: 420, to: 340, k: 1.11, most: 0.94 },
 } as const;
@@ -88,8 +88,8 @@ export const lifeLook = /* @__PURE__ */ skinned({
   sweep: { /** a loss is quiet: the word over it does not shine at once */ first: 3.7, /** the first one of a visit */ enter: 0.45, every: 4.6, /** over the symbols only every so many runs; the others are the theatre's own */ symbols: 2, columns: 0.3, archS: 1.2, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, /** the pale stone takes less of it, or its facets burn out */ gemA: 0.34, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.75, glint: 0.9, color: [1, 0.9, 0.66], low: 0.34, high: 0.86,
     /** how bright a colour is to the eye; the glow round the band's sharp heart */
     eye: [0.42, 0.42, 0.16], soft: 0.35 },
-  /** the symbols stir (each its own way: reelsRigs.ts): the first so soon, then one after another, two at the most at once; one that leaps so high throws no shadow */
-  act: { most: 2, first: 0.7, gapMin: 0.9, gapMax: 1.4, lift: 90 },
+  /** the symbols stir (each its own way: reelsRigs.ts): the first so soon, then one after another, three at the most at once; one that leaps so high throws no shadow */
+  act: { most: 3, first: 0.6, gapMin: 0.45, gapMax: 0.8, lift: 90 },
   /** small stars of light on the gems: how often, how long, how big; on the arch and the console (units of the stage; of the console's drawing) */
   star: {
     n: 7, every: 0.3, s: 0.85, sizeMin: 0.7, sizeMax: 1.35, turn: 0.7, a: 0.95, crest: 0.22, /** of those on the columns' rubies and not on the crests */ joint: 0.5, arch: 0.22, tint: 0xfff0c8,

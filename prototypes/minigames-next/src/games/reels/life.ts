@@ -4,7 +4,6 @@
 import { Container, type Sprite } from "pixi.js";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { fieldLook, lifeLook } from "../../design/parts/reelsField";
-import { actLook } from "../../design/parts/reelsRigs";
 import { bell, clamp01, lerp, outCubic, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
 import type { Columns } from "./columns";
@@ -17,7 +16,7 @@ import { middle, part, spr } from "./parts";
 import type { Cell, Reel } from "./reel";
 import { Rig } from "./rig";
 import { theme } from "./theme";
-import { Pose } from "./win/pose";
+import { Pose, restOf } from "./win/pose";
 import { shock } from "./win/ring";
 import type { Wind } from "./wind";
 
@@ -26,7 +25,7 @@ interface Star { s: Sprite; t: number; size: number; turn: number }
 interface Mote { s: Sprite; /** a small star, not dust */ spark: boolean; size: number; x: number; at: number; fall: number; phase: number }
 
 /** one that stirs: what stands in for its picture, its cell, s since it began */
-interface Stirring { rig: Rig; pose: Pose; cell: Cell | null; t: number }
+interface Stirring { rig: Rig; pose: Pose; cell: Cell | null; t: number; /** it does its trick */ bold: boolean }
 
 interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
 
@@ -36,8 +35,8 @@ export class Life {
   readonly shine = new Container({ label: "lifeShine" });
   readonly glint = new Glint(PLACES + 2 + fieldLook.column.most);
   private readonly stars: Star[];
-  /** the symbols that stir now, two at the most; when the next one will, s of rest; where the last ones were and what */
-  private readonly stirring: Stirring[] = Array.from({ length: L.act.most }, () => ({ rig: new Rig(), pose: new Pose(), cell: null, t: 0 }));
+  /** the symbols that stir now, three at the most; when the next one will, s of rest; where the last ones were and what */
+  private readonly stirring: Stirring[] = Array.from({ length: L.act.most }, () => ({ rig: new Rig(), pose: new Pose(), cell: null, t: 0, bold: false }));
   private next: number = L.act.first;
   private readonly beams: Cut[];
   private readonly motes: Mote[];
@@ -69,6 +68,8 @@ export class Life {
   private last = -1;
   private kind = "";
   private kind2 = "";
+  /** a small move and a trick take turns */
+  private trick = false;
   private still = false;
   constructor(private readonly host: LifeHost) {
     const H = L.haze, M = L.mote, T = L.star;
@@ -160,11 +161,11 @@ export class Life {
       const s = this.stirring[i];
       if (!s.cell) continue;
       s.t += dt;
-      if (s.t >= actLook[s.cell.id].rest.s) {
+      if (s.t >= restOf(s.cell.id, s.bold).s) {
         this.sit(s);
         continue;
       }
-      s.pose.stir(s.cell.id, s.t);
+      s.pose.stir(s.cell.id, s.t, s.bold);
       s.rig.stand(s.pose, s.cell.pic.scale.x);
       s.cell.throws(clamp01(1 + Math.min(0, s.pose.my) / L.act.lift));
     }
@@ -255,17 +256,18 @@ export class Life {
     const from = Math.floor(Math.random() * PLACES);
     for (let n = 0; n < PLACES; n++) {
       const i = (from + n) % PLACES, c = this.at(i);
-      if (c.id === this.kind || c.id === this.kind2 || !c.pic.visible || this.beside(i, this.last) || !this.dark(i, actLook[c.id].rest.s)) continue;
+      if (c.id === this.kind || c.id === this.kind2 || !c.pic.visible || this.beside(i, this.last) || !this.dark(i, restOf(c.id, !this.trick).s)) continue;
       free.cell = c;
       free.t = 0;
+      free.bold = this.trick = !this.trick;
       free.rig.dress(c.id);
-      free.pose.stir(c.id, 0);
+      free.pose.stir(c.id, 0, free.bold);
       free.rig.stand(free.pose, c.pic.scale.x);
       c.stir(free.rig);
       this.last = i;
       this.kind2 = this.kind;
       this.kind = c.id;
-      this.sparkle(c, actLook[c.id].rest.hit);
+      this.sparkle(c, restOf(c.id, free.bold).hit);
       return true;
     }
     return false;

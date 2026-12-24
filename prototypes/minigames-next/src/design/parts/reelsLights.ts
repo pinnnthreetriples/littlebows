@@ -1,4 +1,4 @@
-// How the soft lights of a spin fall off («Барабаны», games/reels/lights.ts): the comet a symbol is at speed, the flash of a whole reel, the bar that runs up it,
+// How the soft lights of a spin fall off («Барабаны», games/reels/lights.ts): the sheen on a symbol at speed, the flash of a whole reel, the bar that runs up it,
 // the ribbon of magic. Each is painted once, light by light, on one small page of its own. A fall is all look, so it lives here (as the
 // shader of the fire does). `x`: -1..1 across, `y`: 0..1 down (of the ribbon: from its tail to its head); `out`: red, green, blue (0..1) and how much the light hides.
 type Out = Float32Array;
@@ -13,20 +13,19 @@ const grey = (out: Out, v: number, hide = 0): void => {
   out[0] = out[1] = out[2] = Math.min(1, v);
   out[3] = Math.min(1, v) * hide;
 };
-/** the threads of light in a comet: where, how thin, how bright, where each begins and ends */
+/** the threads of light in the sheen: where, how thin, how bright, where each begins and ends */
 const threads = [[-0.62, 0.05, 0.5, 0.2, 0.9], [-0.36, 0.035, 0.8, 0.05, 0.97], [-0.12, 0.07, 1, 0, 1], [0.1, 0.03, 0.7, 0.12, 0.98], [0.3, 0.05, 0.9, 0.02, 0.94], [0.58, 0.04, 0.55, 0.26, 0.9]] as const;
 
 /** the threads of gold in the ribbon: where, how thin, how bright */
 const hairs = [[-0.72, 0.045, 0.9], [-0.28, 0.03, 0.5], [0.46, 0.035, 0.7], [0.74, 0.045, 1]] as const;
 
-const HEAD = 0.8;
 export const lights = {
-  /** it falls: a round bright head low, a long tail over it, threads of light in it */
+  /** a drum at speed under the lamps: threads of light all along it on a soft even shine, no head and no tail (a round end made a falling lantern of every symbol) */
   comet: { w: 64, h: 256, paint: (x, y, out) => {
-    const tail = y < HEAD ? (y / HEAD) ** 1.9 : 1 - up(HEAD, 1, y), side = 1 - up(0.55, 1, Math.abs(x));
-    let v = bump(x, 0, 0.6) * tail;
-    for (const [at, wide, a, from, to] of threads) v += 0.34 * a * bump(x, at, wide) * up(from, from + 0.5, y) * (1 - up(to - 0.16, to, y));
-    grey(out, v * side + 0.25 * bump(x, 0, 0.26) * bump(y, HEAD, 0.11), 0.6);
+    const side = 1 - up(0.6, 1, Math.abs(x));
+    let v = 0.42 * bump(x, 0, 0.75) * up(0, 0.2, y) * (1 - up(0.8, 1, y));
+    for (const [at, wide, a, from, to] of threads) v += 0.7 * a * bump(x, at, wide) * up(from, from + 0.2, y) * (1 - up(to - 0.2, to, y));
+    grey(out, v * side, 0.25);
   } },
   /** The ribbon of magic: a soft band of light, violet at its sides, rose where it faces the eye, a white-hot thread along it, threads of gold in it; its tail comes apart into wisps. */
   ribbon: { w: 96, h: 256, paint: (x, y, out) => {

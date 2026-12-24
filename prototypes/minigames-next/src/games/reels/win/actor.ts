@@ -384,6 +384,8 @@ export class Actor {
     gleam.rotation = body.rotation + (this.turned ? prize.rotation : 0);
     gleam.skew.y = body.skew.y;
     gleam.alpha = (white ? G.flash * hot : G.a) * stay;
+    // its own jewel lights up, its gold is not bleached
+    gleam.tint = this.turned ? N.white : mixTint(N.white, rigs[this.id].light, G.own);
     if (!this.turned) {
       // till its act begins all of it flashes, then its main piece, bent as that is
       const whole = t < this.all, { net } = rig;

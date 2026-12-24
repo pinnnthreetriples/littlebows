@@ -1,5 +1,5 @@
 // One reel: a drum with a strip of symbols on six pooled cells, the cloth between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
-// up that throws it past its speed, an even run on smeared pictures with the light of each symbol behind it, a brake, a blow and the spring it hangs on): a
+// up that throws it past its speed, an even run on smeared pictures with a sheen of each symbol's light on them, a brake, a blow and the spring it hangs on): a
 // slow frame lands further along the same way, never late, and the speed never jumps but at the blow. The last reel of a wait creeps to its place instead
 // (`creep`) and steps out to the player meanwhile (`near`). What stands still gives a hop at a neighbour's blow, a shrug when nothing has come (`hop`, `shrug`).
 import { Container, type Sprite, type Texture } from "pixi.js";
@@ -24,13 +24,15 @@ export class Cell extends Container {
   readonly pic: Sprite = spr("rl_s_hat");
   /** the smeared picture: the sharp one gives way to it as the reel gathers speed */
   private readonly smear: Sprite = spr("rl_s_hat_b");
-  /** the light of the symbol as it rushes by: a comet of its own colour over the smear, one runs into the next */
+  /** the light on the smear as it rushes by: a sheen of threads in the symbol's own colour, one runs into the next */
   private readonly comet: Sprite = light("comet");
   /** carries the drum's curve; the cell's own scale is for its leaps */
   private readonly round = new Container();
   id: Sym = "hat";
   private k = 1;
   private smearK = 1;
+  /** how long the smear is before it is drawn out, a share of its picture */
+  private smearL = 1;
   private size = 0;
   constructor() {
     super({ label: "cell" });
@@ -49,6 +51,8 @@ export class Cell extends Container {
     this.pic.scale.set(this.k);
     this.smear.texture = b;
     this.smearK = (this.k * t.width) / b.width;
+    // in a low cell it is shorter: the next one runs into it, not over it
+    this.smearL = Math.min(this.smearK, (M.smear.most * size) / b.height);
     this.comet.tint = spinLook.jewel[id];
     this.cast();
   }
@@ -70,7 +74,7 @@ export class Cell extends Container {
     this.shade.alpha = theme.cast.a * (1 - m);
     if (m <= 0) return;
     this.smear.alpha = Math.min(1, 2 * m) * (1 - M.smear.thin * m);
-    this.smear.scale.set(this.smearK, this.smearK * long);
+    this.smear.scale.set(this.smearK, this.smearL * long);
     const C = M.comet, t = this.comet.texture;
     this.comet.y = C.down * this.size;
     this.comet.alpha = C.a * m;

@@ -72,7 +72,7 @@ export const winLook = /* @__PURE__ */ skinned({
   /** a blow runs through the neighbours: each is thrown away from it and swings back */
   wave: { push: 46, all: 60, turn: 0.0026, speed: 2600, reach: 900, hz: 16, damp: 6.2, most: 6 },
   /** light that runs over a symbol's own picture: strips one in another, the way across; the flash of a strike */
-  gleam: { strips: 6, rows: 9, half: 46, lean: 0.42, a: 0.3, s: 0.62, every: 1.55, flash: 0.13, flashS: 0.26 },
+  gleam: { strips: 6, rows: 9, half: 46, lean: 0.42, a: 0.3, s: 0.62, every: 1.55, flash: 0.13, flashS: 0.26, /** how much of its colour is the symbol's own light: white bleached the gold and left the ruby dull */ own: 0.85 },
   /** the painted frame of a winning place; the lights that run round it, each a comet with a tail, and the rubies that flash as one goes by */
   frame: { w: 0.99, h: 0.985, /** over so many winners each has one comet only */ few: 6, from: 1.22, s: 0.26, over: 2.4, inset: 13, /** in px of its drawing: a ruby with its bar, a crest with its bars */ corner: [128, 170],
     comet: { n: 2, points: 26, tail: 0.3, turns: 0.42, w: 44, a: 1, tint: 0xffe6b0, hit: 1.6 }, ruby: { size: 118, a: 0.85, tint: 0xff4a62, far: 90, star: 1.05, inset: 27 },

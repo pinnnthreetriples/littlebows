@@ -20,9 +20,9 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
     brakeS: 0.17, /** each reel harder than the one before */ strike: [0.3, 0.33, 0.37, 0.44], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, stretch: 0.78, reach: 40, thin: 0.55, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
-    /** the light of its colour over the smear: how wide (units), narrower at first (`from`), how long (cells) and how far down its head is, where that is in its picture, how strong */
-    comet: { w: 285, from: 0.5, long: 1.4, /** of what the smear is drawn out it takes so much: longer ones run into one another and go grey */ stretch: 0.3, down: 0.16, head: 0.8, a: 1 },
+    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, thin: 0.06, /** its picture is so long at most, cells: it runs into its neighbours and leaves no dark between them */ most: 1.34, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    /** the sheen of its colour on the smear: how wide (units), narrower at first (`from`), how long (cells) and how far down its middle is, where that is in its picture, how strong */
+    comet: { w: 285, from: 0.8, long: 1.1, /** of what the smear is drawn out it takes so much */ stretch: 1, down: 0, head: 0.5, a: 0.34 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
     /** nothing has come: every symbol sinks and spreads a little and comes back, row after row, reel after reel */
@@ -50,7 +50,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
   rush: { n: 6, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.26, gold: 0.4, from: 13, to: 26, edge: 30, up: 220 },
   /** The round of a running drum: dark at its top and its foot and a little at its sides (from the arch down: [place, how dark]; `side`) */
-  dusk: { a: 1, color: "3,4,30", stops: [[0, 0.86], [0.12, 0.62], [0.3, 0.14], [0.46, 0], [0.62, 0.1], [0.84, 0.6], [1, 0.9]] as readonly (readonly [number, number])[], side: 0.42 },
+  dusk: { a: 0.8, color: "3,4,30", stops: [[0, 0.86], [0.12, 0.62], [0.3, 0.14], [0.46, 0], [0.62, 0.1], [0.84, 0.6], [1, 0.9]] as readonly (readonly [number, number])[], side: 0.42 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
   charged: { heat: 0.5, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
     /** the counter's gold edge: its middle, its size, its line from the soft to the sharp ([width, light]), room round it; light runs once round it as the reels are

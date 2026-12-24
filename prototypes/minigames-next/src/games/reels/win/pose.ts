@@ -40,6 +40,8 @@ export class Pose {
   private late = 0;
   /** it has done its act before: the hat stands on its crown already */
   private risen = false;
+  /** at rest: its trick, not its small move */
+  private bold = false;
   private begin(id: Sym, live: number): void {
     this.id = id;
     this.live = live;
@@ -56,15 +58,18 @@ export class Pose {
   /** `t`: s since it began to live; `live`: how much of its act there is, 0..1; `again`: it has done its act before */
   set(id: Sym, t: number, live: number, again = false): void {
     this.begin(id, live);
+    this.bold = false;
     this.risen = again;
     if (again) this.late = 1 - smooth(0, AGAIN, t);
     const s = A[id].win.s;
     if (t < s) this.act(Math.max(0, t), true);
     else this.loop(t - s);
   }
-  /** at rest: `t` s since it began to stir */
-  stir(id: Sym, t: number): void {
+  /** at rest: `t` s since it began to stir; `bold`: it does its trick */
+  stir(id: Sym, t: number, bold = false): void {
     this.begin(id, 1);
+    this.bold = bold;
+    this.risen = false;
     this.act(t, false);
   }
   /** a value of the act */
@@ -139,11 +144,11 @@ export class Pose {
 
   // ---- the hat: tips itself; or turns over in the air, slams down on its crown, and the cards shoot out of it ----
   private hat(t: number, won: boolean): void {
-    const H = A.hat, L = won ? H.win : H.rest;
+    const H = A.hat, L = won ? H.win : this.bold ? H.more : H.rest;
     this.press(track(L.press, t), H.foot, H.wide);
     this.my -= H.hop * track(L.up, t) * this.live;
     this.turn = track(L.turn, t) * this.live;
-    if (!won) return this.deal(0, 0, 0);
+    if (!won && !this.bold) return this.deal(0, 0, 0);
     // done before, it stands on its crown already: a whole turn more
     const over = track(L.flip, t), c = Math.cos((this.risen ? 1 + 2 * over : over) * Math.PI);
     this.upside = c < 0;
@@ -178,12 +183,14 @@ export class Pose {
 
   // ---- the seven: draws itself up; or leaps and slams, and the blow runs up it like a jelly ----
   private seven(t: number, won: boolean): void {
-    const S = A.seven, L = won ? S.win : S.rest;
+    const S = A.seven, L = won ? S.win : this.bold ? S.more : S.rest;
     this.press(track(L.press, t), S.foot, S.wide);
     this.my -= S.hop * track(L.up, t) * this.live;
     this.turn = track(L.turn, t) * this.live;
     this.a = S.jelly * swing(t - L.hit, S.hz, S.damp) * this.live * (won ? 1 : 0.4); // not-look: at rest it only trembles
     this.bits[LOW].turn = track(L.spin, t) * this.live;
+    // its trick: it turns round like a coin, and is a seven from both sides
+    if (this.bold && !won) this.kx *= Math.max(S.thin, Math.abs(Math.cos(track(S.more.whirl, t) * TAU)));
     this.lean();
   }
   /** its gear stays on it as it bends */
@@ -205,7 +212,7 @@ export class Pose {
 
   // ---- the cards: shut, then open one after another; won, they turn over in a wave and the middle one jumps ----
   private cards(t: number, won: boolean): void {
-    const C = A.cards, L = won ? C.win : C.rest;
+    const C = A.cards, L = won ? C.win : this.bold ? C.more : C.rest;
     this.spread(this.of(L.open, t), this.of(L.open, Math.max(0, t - C.lag)));
     this.a = C.hop * track(L.hop, t) * this.live;
     this.turn = -C.tilt * track(L.open, t) * this.live;
@@ -234,7 +241,7 @@ export class Pose {
 
   // ---- the ball: its mist turns and glows, it leaves its claws ----
   private orb(t: number, won: boolean): void {
-    const L = won ? A.orb.win : A.orb.rest;
+    const L = won ? A.orb.win : this.bold ? A.orb.more : A.orb.rest;
     this.fog(track(L.spin, t), this.of(L.swell, t), this.of(L.up, t), this.of(L.glow, t));
   }
   private fog(spin: number, swell: number, up: number, glow: number): void {
@@ -253,7 +260,7 @@ export class Pose {
 
   // ---- the horse: gallops up and down its pole; or rears, leaps and whirls round it ----
   private horse(t: number, won: boolean): void {
-    const H = A.horse, L = won ? H.win : H.rest;
+    const H = A.horse, L = won ? H.win : this.bold ? H.more : H.rest;
     this.a = -H.rise * track(L.up, t) * this.live;
     this.b = track(L.rock, t) * this.live;
     this.c = track(L.rock, Math.max(0, t - 0.08)) * (1 / 0.11) * this.live; // not-look: the legs and the tail come after; a rock of the loop is one stride
@@ -281,13 +288,15 @@ export class Pose {
 
   // ---- the watch: its hands jump and it swings on its bow; or the hands race to twelve and it rings ----
   private watch(t: number, won: boolean): void {
-    const W = A.watch, L = won ? W.win : W.rest, p = track(L.press, t), race = track(L.race, t), back = this.late * end(L.race), jumps = L.jumps.length;
+    const W = A.watch, L = won ? W.win : this.bold ? W.more : W.rest, p = track(L.press, t), race = track(L.race, t), back = this.late * end(L.race), jumps = L.jumps.length;
     this.hang(track(L.swing, t) * this.live, track(L.swing, Math.max(0, t - W.chain.lag)) * this.live);
     this.kx = this.ky = lerp(1, p, this.live);
     let long = 0;
     for (let i = 0; i < jumps; i++) long += (TAU / jumps) * this.jump(t - L.jumps[i]);
     // begun once more they go back from twelve the short way
-    this.hands(race * (W.stop.short + W.turns[1] * TAU) + back * W.stop.short, long + race * (W.stop.long + W.turns[0] * TAU) + back * W.stop.long);
+    // its trick: time runs away with it, and comes back
+    const gone = this.bold && !won ? track(W.more.gone, t) * TAU : 0;
+    this.hands(gone + race * (W.stop.short + W.turns[1] * TAU) + back * W.stop.short, 3 * gone + long + race * (W.stop.long + W.turns[0] * TAU) + back * W.stop.long); // not-look: whole turns, so that both end where they stood
     this.glow = this.of(L.glow, t);
   }
   /** a hand goes on at once, a little past its place, and trembles there */
@@ -316,7 +325,7 @@ export class Pose {
 
   // ---- the heart: lub-dub; its gear and its key turn ----
   private heart(t: number, won: boolean): void {
-    const L = won ? A.heart.win : A.heart.rest;
+    const L = won ? A.heart.win : this.bold ? A.heart.more : A.heart.rest;
     this.pulse(track(L.beat, t), track(L.gear, t), track(L.key, t), this.of(L.glow, t));
   }
   private pulse(k: number, gear: number, key: number, glow: number): void {
@@ -342,7 +351,7 @@ export class Pose {
 
   // ---- the jester: the cap bobs on its spring, its horns come after; or it is wound up, held, and flies out ----
   private jester(t: number, won: boolean): void {
-    const J = A.jester, L = won ? J.win : J.rest, shake = track(L.shake, t), was = Math.max(0, t - 0.07); // not-look: the horns come so much later
+    const J = A.jester, L = won ? J.win : this.bold ? J.more : J.rest, shake = track(L.shake, t), was = Math.max(0, t - 0.07); // not-look: the horns come so much later
     this.spring(this.of(L.spring, t), track(L.lean, t), track(L.lean, was), this.of(L.spring, was));
     this.mx = J.tremble.a * shake * Math.sin(t * J.tremble.hz) * this.live;
     this.bits[LOW + 2].ky = Math.cos(J.crank[won ? 1 : 0] * clamp01(t / (won ? L.hit : L.s)) * this.live);
@@ -373,6 +382,8 @@ export class Pose {
     this.spring(stay + L.spring * Math.sin(2 * w) * soft, L.lean * Math.sin(w) * soft, L.lean * Math.sin(was) * soft, stay + L.spring * Math.sin(2 * was) * soft);
   }
 }
+/** what it does at rest, its small move or its trick */
+export const restOf = (id: Sym, bold: boolean): { readonly s: number; readonly hit: number } => (bold ? A[id].more : A[id].rest);
 /** how many blows of its act there have been, `t` s after it began to live: the one of the act, then one a loop */
 export function blows(id: Sym, t: number): number {
   const { win, loop } = A[id];
