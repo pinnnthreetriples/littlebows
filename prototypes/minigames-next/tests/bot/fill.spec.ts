@@ -28,6 +28,8 @@ test("no pixel filled for nothing: home by day and by night, the wheel game, the
   await openGame(page);
   await home(page);
   await check(page, "home");
+  // the door is built about 1.6 s after the home stands (H.timing.nightAfter): asked for before that, the slide stays where it is
+  await expect.poll(async () => ((await hook(page, "homeSlide")) as { locked: boolean } | undefined)?.locked, { timeout: 20_000 }).toBe(false);
   await hook(page, "homeSlideTo", 1);
   await expect.poll(async () => ((await hook(page, "homeSlide")) as { slide: number; p: number } | undefined)?.p, { timeout: 20_000 }).toBe(1);
   await settle(page);

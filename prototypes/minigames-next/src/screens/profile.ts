@@ -1,6 +1,7 @@
 // THE PROFILE (old shell/profile.html): back, the «ПРОФИЛЬ» ribbon, the player card, the stars' card (the stars to play with
-// «ПОПОЛНИТЬ», the ways to the withdrawal and the staking), three tiles (попытки / ключи / выиграно) and the history panel whose rows load page by page at the end of the
-// scroll. One tall page that scrolls under a fixed backdrop (drag with inertia, wheel).
+// «ПОПОЛНИТЬ», the ways to the withdrawal and the staking), three tiles (попытки / ключи / выиграно), the sound's switches and the
+// history panel whose rows load page by page at the end of the scroll. One tall page that scrolls under a fixed backdrop (drag with
+// inertia, wheel).
 import gsap from "gsap";
 import { Container, Rectangle } from "pixi.js";
 import type { FederatedPointerEvent } from "pixi.js";
@@ -25,11 +26,12 @@ import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { type PlayerCard, gearButton, emptyState, historyRow, playerCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { starsBlock, type StarsBlock } from "./profile/stars";
+import { musicCredits, soundBlock, type SoundBlock } from "./profile/sound";
 import { openTelegramOnly, openTopup } from "./sheets";
 import { openWithdraw } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { screenHit } from "../ui/pixi/hit";
-import { pressable } from "../ui/pixi/kit";
+import { pressable, type Label } from "../ui/pixi/kit";
 import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { openEditor } from "../services/owner";
@@ -110,6 +112,11 @@ class Profile implements Scene {
   private tiles: Tile[] = [];
   private tileCards: Card[] = [];
   private cards: Card[] = [];
+  /** «Музыка» and «Звуки», and whose music it is at the page's end */
+  private sound!: SoundBlock;
+  private soundCard!: Card;
+  private by!: Card;
+  private credits: Label | null = null;
   private histCard!: Card;
   private stakeAt = 0;
   private histTitle!: Sticker;
@@ -163,7 +170,7 @@ class Profile implements Scene {
     this.bd = new Backdrop();
     this.bd.sleeping = true;
     // header
-    this.backBtn = backArrow(() => !this.moved && back());
+    this.backBtn = backArrow(() => !this.moved && back(false, true));
     this.ribbon = new Ribbon(tr("profile.title"), "legend", L.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
@@ -193,6 +200,10 @@ class Profile implements Scene {
       this.tileCards.push(c);
       this.cards.push(c);
     }
+    this.sound = soundBlock(() => !this.moved);
+    this.soundCard = card(0, L.sound.h, L.sound.border);
+    this.soundCard.inner.addChild(this.sound.root);
+    this.cards.push(this.soundCard);
     this.histCard = card(0, L.mini.h, L.hist.border);
     this.histTitle = new Sticker({ text: " ", role: "head" });
     this.histTitle.y = L.hist.title.y;
@@ -207,7 +218,8 @@ class Profile implements Scene {
     screenHit(this.retryBtn, { x: 0, y: 0, w: this.retryBtn.w, h: this.retryBtn.h }, { y: Mo.gap / 2 });
     this.retryBtn.visible = false;
     this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn, this.retryBtn);
-    this.cards.push(this.histCard);
+    this.by = card(0, L.sound.h, L.credits.border);
+    this.cards.push(this.histCard, this.by);
     this.col.addChild(this.head, ...this.cards.map((c) => c.wrap));
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page);
@@ -242,6 +254,14 @@ class Profile implements Scene {
       t.frame.resize(tw, L.mini.h);
       this.tiles[i].setW(tw);
     });
+    this.soundCard.frame.resize(cw, L.sound.h);
+    this.sound.setW(cw);
+    if (was !== cw) {
+      this.credits?.destroy({ children: true });
+      this.by.inner.addChild((this.credits = musicCredits(cw)));
+      this.credits.position.set(cw / 2, L.credits.pad + this.credits.height / 2);
+      this.by.frame.resize(cw, this.credits.height + 2 * L.credits.pad);
+    }
     this.placeCards();
     this.histTitle.setFit(cw);
     this.histTitle.x = cw / 2;
@@ -267,7 +287,8 @@ class Profile implements Scene {
     const sy = L.player.y + L.player.h + L.gap, my = sy + this.stars.h + L.gap;
     this.starsCard.wrap.y = sy;
     this.tileCards.forEach((t, i) => t.wrap.position.set(i * ((this.cw - 2 * this.L.gutter) / 3 + this.L.gutter), my));
-    this.histY = my + L.mini.h + L.gap;
+    this.soundCard.wrap.y = my + L.mini.h + L.gap;
+    this.histY = this.soundCard.wrap.y + L.sound.h + L.gap;
   }
 
   private layoutHistory(): void {
@@ -290,7 +311,8 @@ class Profile implements Scene {
     }
     this.histCard.frame.resize(this.cw, H.list.y + body + H.padB);
     if (this.emptyPart) this.emptyPart.root.x = 0;
-    this.contentH = this.histY + H.list.y + body + H.padB + L.bottomPad + (this.L?.safe.bottom ?? 0) + (this.L?.safe.top ?? 0);
+    this.by.wrap.y = this.histY + H.list.y + body + H.padB + L.gap;
+    this.contentH = this.by.wrap.y + (this.credits?.height ?? 0) + 2 * L.credits.pad + L.bottomPad + (this.L?.safe.bottom ?? 0) + (this.L?.safe.top ?? 0);
   }
 
   private get maxScroll(): number {
@@ -302,6 +324,7 @@ class Profile implements Scene {
     // Telegram's first name, else the bot's (the server's), else «Игрок»
     this.player.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
     this.stars.texts();
+    this.sound.texts();
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));
     this.histTitle.text = tr("profile.history");

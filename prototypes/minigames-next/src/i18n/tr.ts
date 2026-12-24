@@ -143,6 +143,8 @@ const tr: Messages = {
   "profile.history": "GEÇMİŞ",
   "profile.more": "DAHA FAZLA",
   "profile.historyEmpty": "Yüklemeler ve kazançlar burada görünür",
+  "profile.music": "Müzik",
+  "profile.sounds": "Sesler",
   "hist.topup": "Yükleme",
   "hist.spin": "Çark çevirme",
   "hist.win": "Odada kazanç",

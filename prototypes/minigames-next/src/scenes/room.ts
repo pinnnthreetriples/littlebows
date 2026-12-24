@@ -13,11 +13,13 @@ import { activeScene, back, navBusy, popOverlay, pushOverlay } from "../core/nav
 import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
+import { endShow, sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { acquire, isLoaded, release, tex, warm } from "../core/assets";
 import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
+import { soundLook } from "../design/parts/sound";
 import { haloNight, ring, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
 import { backHome, roomSide } from "../fx/portal";
@@ -64,6 +66,7 @@ const R = roomLook.scene;
 
 class Room implements Scene {
   id = "room";
+  softMusic = true;
   root = new Container({ label: "room" });
   private sky = new Sprite();
   private clouds: Sprite[] = [];
@@ -76,7 +79,7 @@ class Room implements Scene {
   /** how much of that light shows: none under the win window */
   private under = { v: 1 };
   private vig = new Sprite();
-  private backBtn = backArrow(() => back());
+  private backBtn = backArrow(() => back(false, true));
   private hud = new Container({ label: "hud" });
   private wallet!: ChipRow<IconChip, StarsChip>;
   /** «?»: how the room works and how the stars are taken out (screens/sheets/roomRules.ts) */
@@ -90,7 +93,7 @@ class Room implements Scene {
   private swipeHint!: SwipeHint;
   private tapHint = new TapHint();
   /** a finger that came down on the hub: where, to tell a tap from a drag */
-  private hubDown: { x: number; y: number } | null = null;
+  private hubDown: { x: number; y: number; heard: boolean } | null = null;
   /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
   private glassDown: { x: number; y: number } | null = null;
   private spinCtl: Spin | null = null;
@@ -170,7 +173,7 @@ class Room implements Scene {
       if (this.spinCtl?.tap()) this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
       else if (this.onHub(e.global.x, e.global.y)) {
         this.wheel.press();
-        this.hubDown = { x: e.global.x, y: e.global.y };
+        this.hubDown = { x: e.global.x, y: e.global.y, heard: this.press() };
       } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
         this.glassDown = { x: e.global.x, y: e.global.y };
@@ -181,7 +184,7 @@ class Room implements Scene {
     this.grabPad.on("pointerup", (e) => {
       const d = this.hubDown, g = this.glassDown;
       this.hubDown = this.glassDown = null;
-      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= R.hub.slop && this.onHub(e.global.x, e.global.y)) void this.spin();
+      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= R.hub.slop && this.onHub(e.global.x, e.global.y)) void this.spin(0, d.heard);
       else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
       this.grab.up();
     });
@@ -445,7 +448,7 @@ class Room implements Scene {
     void o.play().then(() => {
       if (this.opening !== o) return;
       this.opening = null;
-      if (this.spinAfter && !this.gone) void this.spin();
+      if (this.spinAfter && !this.gone) void this.spin(0, true);
       this.spinAfter = false;
     });
   }
@@ -481,21 +484,34 @@ class Room implements Scene {
     haptic("tick");
   }
 
-  /** a press on the button or a throw of the rim (`flick`: its speed) */
-  private async spin(flick = 0): Promise<void> {
+  /** The finger is on the sapphire: heard at once, if its lift is going to spin. */
+  private press(): boolean {
+    if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow || telegramOnly() || this.noKey()) return false;
+    sfx("press");
+    return true;
+  }
+  private noKey(): boolean {
+    return getWallet().keys <= 0 && !spinsForNothing() && !roomSpinLost();
+  }
+
+  /** a press on the button or a throw of the rim (`flick`: its speed; `pressed`: the press has been heard already) */
+  private async spin(flick = 0, pressed = false): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow) return;
     if (telegramOnly()) {
       if (this.grab.release()) this.grab.settle();
       void openTelegramOnly("room");
       return;
     }
-    if (getWallet().keys <= 0 && !spinsForNothing() && !roomSpinLost()) {
+    if (this.noKey()) {
       if (this.grab.release()) this.grab.settle();
       haptic("error");
+      sfx("deny");
       void openNoKey();
       return;
     }
     this.busy = true;
+    if (flick) sfx("swing", soundLook.wheel.thrown);
+    else if (!pressed) sfx("press");
     let again = false, lost = false;
     const s = this.st.s, Sp = R.spin;
     try {
@@ -529,9 +545,13 @@ class Room implements Scene {
       }
     } catch (e) {
       gameLeft("room"); // a spin the server took that did not reach its prize
+      endShow();
       if (this.grab.release()) this.grab.settle();
       this.turbo.show(false);
-      if (e instanceof ApiError && e.code === "no_keys") void openNoKey();
+      if (e instanceof ApiError && e.code === "no_keys") {
+        sfx("deny");
+        void openNoKey();
+      }
       else if (!(e instanceof ApiError && e.code === "busy")) {
         if (!(e instanceof ApiError)) console.error(e);
         noticeError(e);
@@ -547,7 +567,7 @@ class Room implements Scene {
     if (lost) void this.comeBack();
     // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended, and after the window of the withdrawal when it opens now
     if (again && this.openNow) this.spinAfter = true;
-    else if (again || dev("auto") === "room") void this.spin();
+    else if (again || dev("auto") === "room") void this.spin(0, again);
   }
 
   /** The answer of a spin was lost: the keys and stars are read again as soon as the server is back, and a spin it made is played as any
@@ -600,7 +620,7 @@ class Room implements Scene {
       this.backBtn.eventMode = this.help.eventMode = "static";
       this.busy = false;
     }
-    if (again) void this.spin();
+    if (again) void this.spin(0, true);
   }
 
   leave(): void {

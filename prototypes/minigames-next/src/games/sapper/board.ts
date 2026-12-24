@@ -3,6 +3,7 @@
 // to its prize in the nest (show.ts); `finish` the three of a kind; `fresh` sets the field for a new game.
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import { cue, hurryShow, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
 import { ease } from "../../design/tokens";
@@ -131,6 +132,7 @@ export class Board {
     const tl = this.timeline();
     h.press(tl);
     this.wand.touch(tl, 0, h);
+    cue(tl, "wand", L.wand.contact, L.sound.wand);
     await new Promise<void>((r) => void tl.call(() => {
       haptic("tap");
       r();
@@ -154,7 +156,10 @@ export class Board {
   /** a hat that cannot open now: the prize on the screen makes haste */
   nudge(h: Hat): void {
     this.hasty = true;
-    this.air?.timeScale(L.show.hurry);
+    if (this.air && this.air.timeScale() !== L.show.hurry) {
+      this.air.timeScale(L.show.hurry);
+      hurryShow(L.show.hurry);
+    }
     h.nudge(this.timeline(), 0);
   }
 
@@ -163,10 +168,18 @@ export class Board {
     this.settle(h);
     const tl = this.timeline(), F = L.flip, opened = this.spare.pop()!;
     if (o.bomb) return this.blow(tl, h, opened, o.nest);
-    if (hush) this.hush(tl, 0, h);
+    if (hush) {
+      musicUnder("bed");
+      this.hush(tl, 0, h);
+    }
     const land = h.flip(tl, F.after + (hush ? F.hold : 0), this.pose, opened);
+    if (hush) tl.call(() => musicUnder("still"), [], Math.max(0, land - L.sound.waited));
     this.jolt(tl, land, h, false);
-    tl.call(() => haptic("tap"), [], land);
+    cue(tl, "hat", land);
+    tl.call(() => {
+      haptic("tap");
+      if (hush) musicUnder("rest");
+    }, [], land);
     // the rest is put together as the hat lands, so the jump starts without a pause
     await new Promise<void>((r) => void tl.call(r, [], land));
     h.state = "open";
@@ -180,7 +193,7 @@ export class Board {
     // the ones of its kind come up to it out of their nests
     const mates = o.same.filter((i) => i !== o.nest).map((i) => ({ spot: this.nests.spot(i), leave: () => this.nests.lend(i), home: () => this.nests.back(i) }));
     const { leave, land: there } = this.ready().fly(up, opened.prize, {
-      from: { x: h.x + OVER.x, y: h.y + OVER.y }, to: this.nests.spot(o.nest), prize: o.prize, shown: this.host.shown(), mates, last: o.last, home: () => opened.take(),
+      from: { x: h.x + OVER.x, y: h.y + OVER.y }, to: this.nests.spot(o.nest), nth: o.nest, prize: o.prize, shown: this.host.shown(), mates, last: o.last, home: () => opened.take(),
     });
     this.host.shade(up, L.show.at, L.show.shade, L.show.shadeIn);
     // the last one stays in the middle, in the dark: the win begins there
@@ -216,8 +229,10 @@ export class Board {
   }
   private async blow(tl: gsap.core.Timeline, h: Hat, opened: Opened, nest: number): Promise<void> {
     this.bomb.simmer(tl, 0, h);
+    musicUnder("bed");
     const land = h.flip(tl, L.flip.after + L.bomb.wait, this.pose, opened, true);
     this.jolt(tl, land, h, true);
+    cue(tl, "hat", land, 1, L.sound.heavy);
     tl.call(() => {
       h.state = "open";
       haptic("land");
@@ -241,6 +256,7 @@ export class Board {
   async finish(): Promise<{ x: number; y: number }> {
     const Q = L.win, M = Q.meet, tl = this.timeline(), show = this.ready();
     haptic("win");
+    musicUnder("show");
     this.alive.hush();
     this.host.shade(tl, 0, L.room.shade.win, L.room.shadeIn);
     this.frame.wave(tl, 0);
@@ -252,6 +268,8 @@ export class Board {
       show.jump(tl, at, i);
     });
     const met = show.gather(tl);
+    const W = L.sound.whirl;
+    W.before.forEach((s, i) => cue(tl, "count", met - s, W.level, W.rate + i * W.higher));
     tl.call(() => {
       stars(this.f, M.x, M.y, Q.sparks, "big");
       confetti(this.paper, L.stage.w, L.stage.h / 2, Q.confetti);

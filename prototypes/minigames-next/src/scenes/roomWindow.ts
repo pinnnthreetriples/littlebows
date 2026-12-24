@@ -8,6 +8,7 @@
 import gsap from "gsap";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { drawAhead, type Step } from "../core/ahead";
+import { cue, musicUnder, sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { sheetsLook } from "../design/parts/sheets";
 import { lettersLook } from "../design/parts/letters";
@@ -244,6 +245,7 @@ export class WindowOpened extends Container {
   play(): Promise<void> {
     // it takes every tap, so nothing under it does
     this.eventMode = this.dim.eventMode = "static";
+    musicUnder("show");
     this.tl.play(0);
     return this.done;
   }
@@ -269,6 +271,7 @@ export class WindowOpened extends Container {
     this.wave.alpha = 0;
     T.fromTo(this.wave, { alpha: B.wave.alpha }, { alpha: 0, duration: B.wave.duration, ease: B.wave.ease, immediateRender: false }, B.at);
     T.fromTo(this.wave.scale, { x: w0, y: w0 }, { x: wk, y: wk, duration: B.wave.duration, ease: B.wave.ease, immediateRender: false }, B.at);
+    cue(T, "reveal", B.at, B.sound);
     T.call(() => {
       haptic("big");
       this.sparks(B.sparks, B.power, 1, 0);
@@ -300,6 +303,7 @@ export class WindowOpened extends Container {
         this.show(i + 1);
         this.lampGlow.position.copyFrom(lamp.position);
         if (i % L.tick === 0) haptic("tick");
+        if (i % L.sound.every === 0) sfx("count", 0, L.sound.level, 1 + (L.sound.higher * i) / n);
       }, undefined, at);
       T.to(this.lit[i], { v: 1, duration: L.duration }, at);
       T.fromTo(lamp.scale, { x: k * L.pop, y: k * L.pop }, { x: k, y: k, duration: L.duration, immediateRender: false }, at);
@@ -310,6 +314,7 @@ export class WindowOpened extends Container {
 
     // the last lamp: the number lands, everything flashes
     const W = O.whole, N = O.num, land = step(n - 1) + L.duration / 2;
+    cue(T, "win1", land);
     T.call(() => {
       for (const c of this.count) c.visible = false;
       this.num.alpha = 1;
@@ -317,6 +322,7 @@ export class WindowOpened extends Container {
       haptic("win");
       this.sparks(W.sparks, W.power, W.from, L.r);
       this.shineAgain();
+      musicUnder("rest", W.rises);
     }, undefined, land);
     T.fromTo(this.num.scale, { x: N.land, y: N.land }, { ...lettersLook.rest, duration: N.duration, ease: N.ease, immediateRender: false }, land);
     T.fromTo(this.coin.scale, { y: W.bump }, { y: 1, duration: N.duration, ease: N.ease, immediateRender: false }, land); // not-look: 1 is its own size

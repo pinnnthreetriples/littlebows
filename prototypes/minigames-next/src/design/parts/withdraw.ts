@@ -23,7 +23,7 @@ export const withdrawLook = {
     /** the falling star: from `from` over the medallion's middle, its tail of light over it */
     star: { size: 58, from: -430, duration: 0.5, turn: 220, ease: ease.in, tail: { w: 46, h: 260, tint: "gold5", alpha: 0.75 } },
     /** the flash it makes, the wave of light that runs from it, the sparks */
-    burst: { at: 0.48, glow: { size: 460, tint: "gold5", duration: time.xlong2 }, wave: { tint: "gold5", from: 90, to: 560, alpha: 0.8, duration: time.xlong2, ease: ease.outStrong }, sparks: 18, power: 1.25 },
+    burst: { at: 0.48, glow: { size: 460, tint: "gold5", duration: time.xlong2 }, wave: { tint: "gold5", from: 90, to: 560, alpha: 0.8, duration: time.xlong2, ease: ease.outStrong }, sparks: 18, power: 1.25, sound: 0.75 },
     /** the coin: it comes out `from` small and turns `turns` times round its upright axis */
     dial: { size: 262, at: 0.5, duration: 1.15, from: 0.25, turns: 2, ease: ease.outStrong, pop: ease.pop, edge: 0.04, shade: { size: 330, alpha: 0.75 } },
     /** the silver sun behind it opens from `from` of its size, then turns once in `period` s */
@@ -32,14 +32,14 @@ export const withdrawLook = {
     halo: { size: 520, at: 0.6, duration: time.xlong2, alpha: 0.95, lo: 0.92, hi: 1.05, period: time.loop7 },
     rays: { size: 640, alpha: 0.42, period: 30 },
     /** the rim's lamps, one a day: on a circle `r`; `size` at most, `share` of the room each has. They light over `span` s, the last
-     *  ones slower (`slow`); the lit one swells from `pop` with a flash `glow` big; a tap in the phone every `tick` lamps. Then a
-     *  light runs round them: each breathes down to `lo`, `waves` waves on the circle */
-    lamps: { r: 113.5, size: 25, share: 0.8, at: 1.3, span: 1.1, slow: 1.3, pop: 1.7, duration: time.medium3, tick: 3, glow: { size: 62, alpha: 0.9 }, lo: 0.3, waves: 3, period: 2.4 },
+     *  ones slower (`slow`); the lit one swells from `pop` with a flash `glow` big; a tap in the phone every `tick` lamps, a tick
+     *  of the sound every `sound.every`, by the last one `higher`. Then a light runs round them: each breathes down to `lo`, `waves` waves on the circle */
+    lamps: { r: 113.5, size: 25, share: 0.8, at: 1.3, span: 1.1, slow: 1.3, pop: 1.7, duration: time.medium3, tick: 3, glow: { size: 62, alpha: 0.9 }, sound: { every: 2, level: 1.6, higher: 0.5 }, lo: 0.3, waves: 3, period: 2.4 },
     /** the number (the display letters `zoom` times their size) and its word, on the dark glass (`fit`: its width there) */
     num: { y: -13, zoom: 2.15, fit: 158, in: 0.2, land: 1.32, duration: time.xlong2, ease: ease.spring },
     day: { y: 45, zoom: 1.12, fit: 140, duration: time.medium3 },
-    /** all of it is lit: every lamp and the glass flash once; the number shines again every `shine` s */
-    whole: { glow: { size: 380, tint: "gold5", alpha: 0.9 }, duration: time.xlong1, bump: 1.07, sparks: 3, from: 9, power: 0.9, shine: 3.2 },
+    /** all of it is lit: every lamp and the glass flash once; the number shines again every `shine` s; the music is back      *  `rises` s later */
+    whole: { glow: { size: 380, tint: "gold5", alpha: 0.9 }, duration: time.xlong1, bump: 1.07, sparks: 3, from: 9, power: 0.9, shine: 3.2, rises: 0.4 },
     /** glints on the gold and on the sun's rays */
     glints: [{ x: -92, y: -96, size: 44, lag: 0 }, { x: 128, y: 74, size: 36, lag: -1.3 }, { x: -146, y: 62, size: 30, lag: -2.1 }],
     ribbon: { y: -206, from: -560, at: 1.0, duration: time.xlong2, ease: ease.pop, turn: -7, scale: 0.94, sway: { deg: 1.2, period: time.loop10 } },

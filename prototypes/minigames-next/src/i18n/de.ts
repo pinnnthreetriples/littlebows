@@ -143,6 +143,8 @@ const de: Messages = {
   "profile.history": "VERLAUF",
   "profile.more": "MEHR ZEIGEN",
   "profile.historyEmpty": "Hier erscheinen Aufladungen und Gewinne",
+  "profile.music": "Musik",
+  "profile.sounds": "Töne",
   "hist.topup": "Aufladung",
   "hist.spin": "Raddrehung",
   "hist.win": "Gewinn im Raum",

@@ -3,10 +3,11 @@
 // first sheets' logic: POST /api/tries/buy, a Telegram invoice (stars), CryptoBot out of sight.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
+import { sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
-import { ease, palette } from "../../design/tokens";
+import { ease, palette, touch } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import { methods, onWallet, packs, refresh } from "../../services/game";
@@ -160,8 +161,9 @@ export async function openShop(ways = false): Promise<void> {
   const cards = list.map((p, i) => {
     const c = new PackCard(p, colW);
     c.position.set(B + (i % SH.cols) * (colW + SH.gap), y + Math.floor(i / SH.cols) * (P.h + SH.gap));
-    c.on("pointertap", () => {
+    c.on("pointerdown", () => {
       haptic("press");
+      sfx("tap", 0, 1, touch.tone.pick);
       choose(i);
     });
     s.content.addChild(c);

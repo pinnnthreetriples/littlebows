@@ -264,6 +264,16 @@ export const sapperLook = {
     heroK: 0.9,
   },
 
+  /** how high and loud the same sounds are at their moments: the bomb's hat lands lower, the fuse beats higher and higher, the music
+   *  steps back `hush` s before the hold (`waited` s before a waited third is seen), every next one of a kind is shown a little higher and louder, the three jump each higher;
+   *  `next`, `nest`: every prize found is higher than the one before; `whirl`: ticks so many seconds `before` the three are one; the hat
+   *  sneezes after the blast (a loss is a joke, not a fright: it is quieter than a win) */
+  sound: {
+    heavy: 0.8, wand: 0.7, fuse: { level: 3.2, rate: 0.7, higher: 0.09 }, hush: 0.5, waited: 0.8, blast: 0.75, sneeze: { level: 0.5, rate: 1.3 },
+    reveal: { level: [0.75, 0.88, 1], higher: 0.07, next: 0.04 }, nest: 0.06, jump: 0.12,
+    whirl: { before: [0.75, 0.5, 0.3, 0.15, 0.05], level: 2.5, rate: 1.1, higher: 0.1 },
+  },
+
   // ---- the bomb ----
   bomb: {
     /** the touched hat shakes harder and harder, its foot glows hot, smoke comes from under the brim; then the heavy somersault */

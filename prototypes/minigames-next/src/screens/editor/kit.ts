@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { Container, Sprite, type Texture } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { sheetsLook } from "../../design/parts/sheets";
+import { uiLook } from "../../design/parts/ui";
 import { ease, legible, rgba, time } from "../../design/tokens";
 import { t as tr, type Key } from "../../services/i18n";
 import { atlasPiece } from "../../ui/pixi/atlas";
@@ -11,6 +12,7 @@ import { plate } from "../../ui/pixi/frames";
 import { screenHit, type HitBox, type Side } from "../../ui/pixi/hit";
 import { label, pressable, type Label } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
+import { Toggle } from "../../ui/pixi/toggle";
 import { pill, smallButton } from "../sheets/parts";
 
 const E = editorLook.px;
@@ -164,12 +166,7 @@ export function valueBox(text: string, onTap: () => void, kind: "num" | "mid" | 
 
 /** A switch: green with the knob at the end when on. A tap turns it. Origin: its middle. */
 export function toggle(on: boolean, onTap: () => void, rowH?: number): Control {
-  const T = E.toggle, c = new Container({ label: "toggle" }) as Control;
-  const track = plate(T.w, T.h, on ? T.on : T.off), knob = plate(T.knob, T.knob, on ? T.knobOn : T.knobOff);
-  track.anchor.set(0.5);
-  knob.anchor.set(0.5);
-  knob.x = (on ? 1 : -1) * (T.w - T.h) / 2;
-  c.addChild(track, knob);
+  const T = uiLook.toggle, c = new Toggle(on) as Container as Control;
   c.w = T.w;
   zone(c, onTap, { x: -T.w / 2, y: -T.h / 2, w: T.w, h: T.h }, { rowH });
   return c;

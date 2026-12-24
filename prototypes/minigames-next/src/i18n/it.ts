@@ -143,6 +143,8 @@ const it: Messages = {
   "profile.history": "CRONOLOGIA",
   "profile.more": "MOSTRA ALTRO",
   "profile.historyEmpty": "Qui appariranno ricariche e vincite",
+  "profile.music": "Musica",
+  "profile.sounds": "Suoni",
   "hist.topup": "Ricarica",
   "hist.spin": "Giro della ruota",
   "hist.win": "Vincita nella stanza",

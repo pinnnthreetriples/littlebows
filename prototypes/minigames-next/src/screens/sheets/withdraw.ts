@@ -8,6 +8,7 @@
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { back, top } from "../../core/nav";
+import { sfx } from "../../core/sound";
 import { haptic, openStarsRules } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { withdrawLook } from "../../design/parts/withdraw";
@@ -286,6 +287,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
     if (s.isClosed) return; // closed before the answer: no lines to lay out
     doneAt = performance.now();
     haptic("win");
+    sfx("money");
     rebuild();
   };
   /** «ВЫВЕСТИ»: one request at a time; the result, or the server's refusal in the sheet. The answer lost: the server may have taken

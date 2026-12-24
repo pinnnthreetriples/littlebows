@@ -222,7 +222,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       if (together) row.forEach((c, i) => tl.to(c.slot, { x: cx + (lay.at[i].x - cx) * k, duration: time.medium3, ease: ease.out }, 0));
       (together ? [1, 0, 2] : fresh).forEach((i, n) => {
         const c = row[i], at = n * O.each, burst = at + O.tense + O.lock;
-        burstOpen(c, at, tl, together ? k : Math.min(O.grow, fitsOpen(c, c.slot.x, W)), fx, () => swayOf(sways, i)?.kill());
+        burstOpen(c, n, at, tl, together ? k : Math.min(O.grow, fitsOpen(c, c.slot.x, W)), fx, () => swayOf(sways, i)?.kill());
         tl.add(() => ungild(c), burst);
         tl.to(tags[i].node, { alpha: 0, duration: SM.tagOut, ease: ease.in, onComplete: () => void (tags[i].node.visible = false) }, at);
         peek?.ownShow(tl, i, burst + PK.ownAt, together ? PK.own / 2 : PK.own);

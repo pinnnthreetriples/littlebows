@@ -110,7 +110,7 @@ class Editor implements Scene {
   private build(): void {
     this.built = true;
     this.bd = new Backdrop();
-    this.backBtn = backArrow(() => !this.moved && this.exit());
+    this.backBtn = backArrow(() => !this.moved && this.exit(true));
     this.ribbon = new Ribbon(tk("editor.title"), "legend", L.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
@@ -129,8 +129,8 @@ class Editor implements Scene {
   }
 
   /** the way out: a step back in the history, or (opened over an empty game, with nothing under it) just the end */
-  private exit(): void {
-    if (depth() > 1) back();
+  private exit(pressed = false): void {
+    if (depth() > 1) back(false, pressed);
     else this.leave();
   }
 

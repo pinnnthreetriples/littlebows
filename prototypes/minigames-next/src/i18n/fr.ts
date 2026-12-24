@@ -143,6 +143,8 @@ const fr: Messages = {
   "profile.history": "HISTORIQUE",
   "profile.more": "VOIR PLUS",
   "profile.historyEmpty": "Les recharges et les gains apparaîtront ici",
+  "profile.music": "Musique",
+  "profile.sounds": "Sons",
   "hist.topup": "Recharge",
   "hist.spin": "Tour de roue",
   "hist.win": "Gain dans la salle",

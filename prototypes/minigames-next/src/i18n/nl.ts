@@ -143,6 +143,8 @@ const nl: Messages = {
   "profile.history": "GESCHIEDENIS",
   "profile.more": "MEER TONEN",
   "profile.historyEmpty": "Hier verschijnen opwaarderingen en winsten",
+  "profile.music": "Muziek",
+  "profile.sounds": "Geluid",
   "hist.topup": "Opwaardering",
   "hist.spin": "Radspin",
   "hist.win": "Winst in de kamer",

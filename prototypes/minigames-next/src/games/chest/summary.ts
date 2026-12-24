@@ -6,6 +6,7 @@
 // appears.
 import gsap from "gsap";
 import { Container, type Sprite } from "pixi.js";
+import { cue } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { ease, time } from "../../design/tokens";
 import { summaryLook } from "../../design/parts/summary";
@@ -67,6 +68,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       c.addChild(m, ic, n);
       if (flyer) ic.alpha = 0;
       tl.set(n, { alpha: 1 }, at);
+      cue(tl, "take", at);
       tl.add(() => env.run(() => {
         flyer?.destroy();
         ic.alpha = 1;

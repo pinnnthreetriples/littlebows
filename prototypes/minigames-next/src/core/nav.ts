@@ -2,10 +2,11 @@
 // container (and/or a DOM screen) with enter/leave; changing scenes is one shared transition, never a page load.
 import gsap from "gsap";
 import { Sprite, Texture, type Container } from "pixi.js";
-import { ease, palette, role, time } from "../design/tokens";
+import { ease, palette, role, time, touch } from "../design/tokens";
 import { shellLook } from "../design/parts/shell";
 import { layers } from "./app";
 import { setScene } from "./telemetry";
+import { endShow, musicAt, sfx } from "./sound";
 import { backButton, haptic } from "./telegram";
 import { nextFrame, setRenderPaused } from "./loop";
 import { upload } from "./assets";
@@ -17,6 +18,8 @@ export interface Scene {
   root: Container | null;
   /** a DOM screen that covers the whole canvas (the canvas then stops drawing) */
   dom?: HTMLElement | null;
+  /** the music is quieter here than on the home */
+  softMusic?: boolean;
   /** builds what it needs; may load bundles. Called before the transition starts. */
   prepare?(params?: unknown): Promise<void>;
   enter(params?: unknown): void;
@@ -63,6 +66,9 @@ export function lazy(id: string, load: () => Promise<Scene>): Scene & { fetch():
     },
     get dom() {
       return s?.dom ?? null;
+    },
+    get softMusic() {
+      return s?.softMusic;
     },
     fetch,
     async prepare(params) {
@@ -227,6 +233,7 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
     await nextFrame();
   }
   to.enter(params);
+  musicAt(to.softMusic ? "room" : "rest");
   active = to;
   setScene(to.id);
   shown?.(to.id);
@@ -255,6 +262,8 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   }
   if (from && from !== to) {
     from.leave();
+    // (left in the middle of a show, neither its silence nor its sounds still to come go along)
+    endShow();
     if (from.root) {
       from.root.visible = false;
       from.root.interactiveChildren = true;
@@ -344,14 +353,18 @@ async function backTo(id: string): Promise<void> {
 }
 
 /** Back: closes the topmost sheet/modal, else leaves the scene. The root scene ignores it. A Back while a scene is
- *  changing (Telegram's button, the arrow, a quick second tap) is not lost: it is taken as soon as the change is done. */
-export function back(fromBrowser = false): void {
+ *  changing (Telegram's button, the arrow, a quick second tap) is not lost: it is taken as soon as the change is done.
+ *  `pressed`: by the arrow, which has sounded under the finger already. */
+export function back(fromBrowser = false, pressed = false): void {
   if (stack.length <= 1) return;
   if (busy) return holdBack();
   if (top()!.kind === "scene" && active?.holdsBack?.()) return;
   const e = stack.pop()!;
   syncBack();
-  haptic("press");
+  if (!pressed) {
+    haptic("press");
+    sfx("tap", 0, 1, touch.tone.away);
+  }
   e.close();
   // the browser's Back already took its entry; a step back taken here takes it away when nothing is left open
   if (!fromBrowser) syncBrowser();

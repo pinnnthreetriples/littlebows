@@ -5,6 +5,7 @@ import { Container, Sprite, Texture } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { acquire, release } from "../../core/assets";
 import type { Layout } from "../../core/layout";
+import { endShow, musicUnder } from "../../core/sound";
 import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
 import { setScene as setTeleScene } from "../../core/telemetry";
 import { onLayout } from "../../core/viewport";
@@ -46,6 +47,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   let end: ChestEnd | null = null;
   let stopFit: (() => void) | null = null;
   setTeleScene("chest");
+  musicUnder("room");
   const shade = new Sprite(Texture.WHITE);
   shade.tint = palette.night5;
   shade.width = L.width;
@@ -129,5 +131,6 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     release("chest", "chest");
     release("win", "chest");
     setDeckFrom("wheel");
+    if (!entered) endShow();
   }
 }
