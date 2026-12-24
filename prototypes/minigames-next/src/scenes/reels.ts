@@ -9,6 +9,7 @@ import type { Layout } from "../core/layout";
 import { nextFrame, onFrame, quietFor, setIdle } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
 import { probeHook } from "../core/probe";
+import { on as tgOn } from "../core/telegram";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS } from "../design/art";
 import { ease, time } from "../design/tokens";
@@ -25,7 +26,7 @@ import { dropParts } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuyChests, reelsCaught, reelsChance, reelsFate, reelsKeep, reelsPaid, reelsPlay, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWant, type Fate } from "../services/reels";
+import { REELS_START, reelsBuyChests, reelsCaught, reelsChance, reelsFate, reelsKeep, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWant, type Fate } from "../services/reels";
 import { t } from "../services/i18n";
 import { notice, noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
@@ -192,6 +193,9 @@ class Reels implements Scene {
       addEventListener("lbVideo", want);
       this.stops.push(() => removeEventListener("lbVideo", want));
     }
+    const returned = (): void => void this.returned();
+    document.addEventListener("visibilitychange", returned);
+    this.stops.push(() => document.removeEventListener("visibilitychange", returned), tgOn("activated", returned));
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
@@ -289,8 +293,19 @@ class Reels implements Scene {
   }
   private failed(e: unknown): void {
     if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
+    if (e instanceof ApiError && e.code === "reels_off") return this.closed();
     console.error(e);
     noticeError(e);
+  }
+  /** The app is before the player again: the numbers and what waits for him are read, and whether the reels are still open to him. */
+  private async returned(): Promise<void> {
+    if (!document.hidden && (await reelsReturn(() => this.machine.busy)) === "off") this.closed();
+  }
+  /** The reels were closed meanwhile: he is told so, and stands on the home again. */
+  private closed(): void {
+    if (!this.built || top()?.id !== ID || navBusy()) return;
+    notice("alert", t("reels.closed"));
+    back();
   }
   /** Telegram's Back closes the discount's stage, or asks first: until it has gone it stays the thing Back speaks to */
   private staged(): void {
