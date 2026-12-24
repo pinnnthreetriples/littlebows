@@ -1,4 +1,4 @@
-// The star prizes of 100 and more: one rig for each amount step, each from its own pictures in layers (the sheet
+// The star prizes of 30 and more: one rig for each amount step, each from its own pictures in layers (the sheet
 // "stars8" of the "night" bundle). Which layer a rig draws, where and how it moves: design/parts/starRigs.ts.
 // Their parts are baked one by one, only when their rig is first drawn: the pictures come with the secret room's
 // bundle, so a wheel drawn before it has arrived takes the plain heap instead (rigs.ts). This file comes with the

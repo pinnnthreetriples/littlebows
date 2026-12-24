@@ -42,8 +42,15 @@ async function start(page: Page, state = stateBody({ tries: 0, stars: 0 })): Pro
 
 test("the window, the chest, the gift of the day, its try in the counter: one after another, and nothing spins by itself", async ({ page }) => {
   test.slow();
-  const w = await start(page), errs = errors(page);
-  await page.route("**/api/play", (r) => json(r, playBody({ ...VIDEO, ...GIFT, tries: 1, stars_balance: 0 })));
+  // the gift is two tries, so that its number is not taken for the day's free try: that one stands in the counter as «1» until the
+  // answer of the play is read, and on a slow machine `follow` is there before it
+  const state = stateBody({ tries: 0, stars: 0 }), w = await start(page, state), errs = errors(page);
+  await page.route("**/api/play", (r) => {
+    // the home asks for the state again every 45 s
+    state.tries.balance = 2;
+    state.games[0].free_available = false;
+    return json(r, playBody({ ...VIDEO, ...GIFT, streak_gift: { kind: "try", amount: 2 }, tries: 2, stars_balance: 0 }));
+  });
   await page.route("**/api/play/choose", (r) => json(r, { keys: 2 }));
   await openGame(page);
   await home(page);
@@ -54,9 +61,9 @@ test("the window, the chest, the gift of the day, its try in the counter: one af
   await tapText(page, /^К КОЛЕСУ$/, 40_000);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
   await tapText(page, /^ЗАБРАТЬ$/);
-  await expect.poll(async () => (await order(page)).at(-1), LONG).toBe("tries 1");
-  // the try of the gift is not in the counter before its window has given it (the old number flashes by between the windows)
-  expect((await order(page)).filter((x) => x !== "tries 0")).toEqual(["the window", "the chest", "the gift", "tries 1"]);
+  await expect.poll(async () => (await order(page)).at(-1), LONG).toBe("tries 2");
+  // the tries of the gift are not in the counter before its window has given them (the old numbers flash by between the windows)
+  expect((await order(page)).filter((x) => x !== "tries 0" && x !== "tries 1")).toEqual(["the window", "the chest", "the gift", "tries 2"]);
   // measures that nothing follows by itself: a fixed wait on purpose
   await page.waitForTimeout(2500);
   expect(w.count("/api/play"), "one press, one play").toBe(1);

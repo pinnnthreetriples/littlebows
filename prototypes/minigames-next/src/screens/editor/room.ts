@@ -9,7 +9,7 @@ import { notice } from "../../ui/notice";
 import { label } from "../../ui/pixi/kit";
 import { askNumber, askSure } from "./ask";
 import { one, pct } from "./fmt";
-import { errorBlock, infoRow, lines, noteBlock, roundButton, signButton, textButton, tk, valueBox, type Block } from "./kit";
+import { centred, errorBlock, infoRow, lines, noteBlock, roundButton, signButton, textButton, tk, valueBox } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
 
 const E = editorLook.px;
@@ -138,13 +138,6 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
   function packsRead(c: Column, rw: number): void {
     for (let i = 0; i < d.packs.length; i += PACKS_A_LINE) c.put(infoRow(rw, i ? "" : tk("editor.packsNow"), d.packs.slice(i, i + PACKS_A_LINE).join(" · ")));
     c.put(noteBlock(rw, tk("editor.pricesMain")));
-  }
-
-  function centred(w: number, b: Container & { w?: number }, h: number): Block {
-    const root = new Container({ label: "centred" });
-    b.position.set(w / 2, h / 2);
-    root.addChild(b);
-    return { root, h };
   }
 
   function draw(col: Column): void {

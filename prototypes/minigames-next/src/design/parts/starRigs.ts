@@ -1,6 +1,6 @@
-// The star prizes of 100 and more (games/wheel/starRigs.ts): the parts each is put together from, where every layer
+// The star prizes of 30 and more (games/wheel/starRigs.ts): the parts each is put together from, where every layer
 // stands at rest (rig units: the prize's box is about 160, its middle at 0,0) and how the layers move. The places
-// follow the owner's approved pictures (2026-12-22; 125 and 500 are put together from whole stars only); one picture per amount step, more stars the bigger the prize.
+// follow the owner's approved pictures (2026-12-22; `twins` and `fountain` are put together from whole stars only); one picture per amount step, more stars the bigger the prize.
 import type { StarArtName } from "../art";
 
 export type StarRig = "handful" | "twins" | "gift" | "coinStacks" | "pouch" | "sack" | "fountain" | "royal";
