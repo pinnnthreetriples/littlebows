@@ -113,6 +113,8 @@ for (const [name, stars, title, far] of [
     await page.mouse.click(195, 376);
     await seen(page, title);
     expect(w.count("/api/play"), "no play is asked").toBe(0);
+    // the last line of the far one: on a busy machine the lines over it stand still before it comes in
+    if (far) await seen(page, /^Бесплатная попытка через$/);
     await settle(page);
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
