@@ -47,6 +47,8 @@ export class Bought extends Container {
   private readonly body = new Container();
   private readonly shade: Sprite;
   private k = 1;
+  /** the middle of the row the videos stand in before they meet */
+  private row = 0;
   private t = 0;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void, private readonly wave: (k: number) => void, private readonly blast: () => void) {
     super({ label: "bought" });
@@ -73,9 +75,11 @@ export class Bought extends Container {
     this.addChild(this.prize);
     this.hide();
   }
-  /** where the videos meet, and how much smaller than laid out all of it is */
-  place(x: number, y: number, k: number): void {
+  /** where the videos meet, and how much smaller than laid out all of it is; `roof`: the sign's foot. On a short phone the row stands lower, or the sign would cover it */
+  place(x: number, y: number, k: number, roof: number): void {
+    const U = B.up;
     this.k = k;
+    this.row = Math.max(y + U.dy * k, roof + (part("rl_sc_card").height / 2) * U.k * k + U.air * k);
     for (const c of [this.rays, this.flash, this.hoop]) c.position.set(x, y);
     this.prize.position.set(x, y);
   }
@@ -123,7 +127,7 @@ export class Bought extends Container {
   /** The videos of these chests rise in a row, come together and are one; resolves when it stands. */
   async join(from: readonly Chest[]): Promise<void> {
     const { acts, sparks } = this.h, { x, y } = this.prize, U = B.up, M = B.merge, n = from.length, { up, merge } = pace(n);
-    from.forEach((c, i) => c.fly({ x: x + (i - (n - 1) / 2) * U.dx * this.k, y: y + U.dy * this.k }, { x, y }, this.k, i * U.lag, up, merge));
+    from.forEach((c, i) => c.fly({ x: x + (i - (n - 1) / 2) * U.dx * this.k, y: this.row }, { x, y }, this.k, i * U.lag, up, merge));
     // the light they fly into: it is there before the first comes, each that falls into it strikes sparks
     const C = Y.core, { flash } = this, last = merge + (n - 1) * U.lag, soon = n > 1 ? up : up * B.one.core;
     acts.fromTo(flash, { alpha: 0 }, { alpha: 1, duration: merge, delay: soon, ease: ease.out, overwrite: true });

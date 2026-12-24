@@ -354,7 +354,7 @@ export class Sale {
     for (const c of [this.show, this.glows]) c.pivot.set(MID, base);
     this.give(0);
     this.seats(0);
-    this.bought.place(MID, base - C.bought.y * k, k);
+    this.bought.place(MID, base - C.bought.y * k, k, sign.foot);
     this.now.position.set(MID, sign.foot + N.y * k);
     this.now.scale.set(k);
     this.tight = base - N.under * k < this.now.y + this.tips.hint.height * k;
@@ -642,6 +642,8 @@ export class Sale {
   }
   private arrange(names: BtnName[]): void {
     const wide = (n: BtnName): number => C.btns[n].w * C.px, gap = C.bar.gap, all = names.reduce((s, n) => s + wide(n) + gap, -gap);
+    // one as great stands there: it is struck in its place, only its words are others
+    const struck = names.length === 1 && this.bar.alpha === 1 && BTNS.some((n) => this.btns[n].visible && wide(n) === all);
     for (const b of Object.values(this.btns)) b.visible = false;
     let x = -all / 2;
     for (const n of names) {
@@ -653,6 +655,7 @@ export class Sale {
     }
     if (!names.length) return;
     this.bar.scale.set(Math.min(1, C.bar.most / all));
+    if (struck) return void this.h.acts.fromTo(this.bar.scale, C.bar.struck, { ...ONE, duration: C.bar.struckS, ease: ease.spring, overwrite: true });
     this.h.acts.fromTo(this.bar, { alpha: 0, y: this.barY + C.bar.from }, { alpha: 1, y: this.barY, duration: C.bar.inS, ease: ease.pop, overwrite: true });
   }
 
@@ -715,7 +718,7 @@ export class Sale {
     burst(this.h.sparks, MID, this.barY, C.bangs, C.sign.thudW);
     this.press(G.dip.mid);
     this.h.lamps(1);
-    const { acts } = this.h, T = C.take, L = C.bought, chests = want.map((i) => this.chests[i]), alone = want.length === 1 ? L.one : null, quick = alone && chests[0].looks ? alone : null;
+    const { acts } = this.h, T = C.take, L = C.bought, chests = want.map((i) => this.chests[i]), alone = want.length === 1 ? L.one : null, quick = chests.every((c) => c.looks);
     acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.counting?.kill();
     // it folds, and the attempts that are left leap out of the same place
@@ -723,7 +726,7 @@ export class Sale {
     // the fan comes to its full colours
     acts.to(this.hall, { glad: 1, duration: Z.hall.gladS }); // not-look: all of its light
     if (alone) acts.to(this.hall, { dusk: 0, duration: alone.dawnS, overwrite: "auto" });
-    this.payTickets(had, price, chests, !!quick);
+    this.payTickets(had, price, chests, quick);
     want.forEach((i, n) => {
       const c = this.chests[i], at = n * T.lagS;
       this.got[i] = true;
@@ -731,14 +734,15 @@ export class Sale {
       this.air.column(i, c.home.x, c.home.y - C.bangY * c.home.k * 0.8, c.home.k, at + T.lockS, alone?.column.a, alone?.column.s); // not-look: out of its mouth
       acts.call(at + T.lockS, () => this.opened(c));
     });
-    // its video is out already: nothing to wait for
-    await acts.wait(quick ? quick.wait : T.wait);
+    // their videos are out already: nothing to wait for
+    await acts.wait(quick ? (alone ?? T).ready : T.wait);
     this.clearOff(want);
     this.sign.flip(C.bought.signS);
     burst(this.h.sparks, ...this.sign.at(0, M.sold.y), C.bangs, C.sign.thudW);
+    // the blow of the videos that meet turns the sign's capsule over
+    acts.call(Bought.meets(want.length) + L.toldS, () => this.say(want.length === C.n ? "all" : "bought"));
     await this.bought.join(chests);
     this.page(true);
-    this.say(want.length === C.n ? "all" : "bought");
     acts.fromTo(this.now, { alpha: 0 }, { alpha: 1, duration: L.sayS, overwrite: true });
     this.arrange(this.left ? [this.left > 1 ? "more" : "last", "back"] : ["alone"]);
     this.busy = false;
@@ -1053,7 +1057,7 @@ export class Sale {
       next.who = (next.who + 1) % C.n;
       // (a lid that flies open beside a chosen chest would look chosen too)
       const out = !this.picked && next.peep++ % K.peep.every === 0;
-      if (out && next.who === 1 && this.tight && this.tips.hint.visible) next.who++;
+      if (out && next.who === 1 && this.tight && (this.tips.hint.visible || this.lacks)) next.who++;
       next.knock = out ? K.peep.wait : K.every;
       if (out) chests[next.who].peep();
       else chests[next.who].rattle();

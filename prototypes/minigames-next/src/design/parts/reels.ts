@@ -283,19 +283,19 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { /** the lower edge of the box's back and of the stars in it */ box: 0, heap: -170, lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, lag: 0.12, glow: 0.17, k: 1.75, screenW: 276, screenH: 180, y: -770, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, /** the lid falls shut */ shutS: 0.3, lag: 0.12, glow: 0.17, k: 1.75, screenW: 276, screenH: 180, y: -770, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
-    take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.15, lagS: 0.12, wait: 0.74 },
+    take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.15, lagS: 0.12, wait: 0.74, /** their videos were out before the tap */ ready: 0.5 },
     /** The empty chests go into the blow: the lid slams, then the chest flies to where the videos meet, the middle one last; so small there, how it turns. One that was not bought jumps off the stage to its side: how far, how high, s, how it turns */
     gone: { slamS: 0.07, s: 0.22, lag: 0.06, k: 0.15, turn: 0.5, up: 60, side: 1000, hop: 260, sideS: 0.34, sideTurn: 0.9 },
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
-      y: 480, tint: 0xffdcae, signS: 0.16, sayS: 0.3, ready: 0.75,
+      y: 480, tint: 0xffdcae, signS: 0.16, sayS: 0.3, ready: 0.75, /** s after the videos have met */ toldS: 0.05,
       pay: { foldS: 0.06, inS: 0.2, wide: 0.9, /** how the number leaps, how its ticket does: with each step, with the last one */ tick: [1.03, 1.4], tickS: 0.14, pop: [1.07, 1.6], popS: 0.4 },
       purse: { k: 0.62, room: 640 },
-      up: { s: 0.44, lag: 0.07, dx: 356, dy: -270, k: 1.02, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
-      /** One alone: it is quicker, its chest slides to the middle as the others hop off, the light out of it stands till the blow. `wait`: s from the tap to that; its video rises, falls into the light (which comes at that share of its rise); the column: how bright, how long */
-      one: { wait: 0.42, up: 0.3, merge: 0.24, core: 0.1, slideS: 0.24, /** the fan behind it comes out of its dusk at once */ dawnS: 0.3, column: { a: 1, s: 1.8 } },
+      up: { s: 0.36, lag: 0.09, dx: 356, dy: -270, /** between the sign and the row, at the least */ air: 24, k: 1.02, turn: 0.1 }, merge: { at: 0.02, s: 0.32, k: 0.4, turn: 1.6 },
+      /** One alone: it is quicker, its chest slides to the middle as the others hop off, the light out of it stands till the blow. `ready`: s from the tap to that; its video rises, falls into the light (which comes at that share of its rise); the column: how bright, how long */
+      one: { ready: 0.42, up: 0.3, merge: 0.24, core: 0.1, slideS: 0.24, /** the fan behind it comes out of its dusk at once */ dawnS: 0.3, column: { a: 1, s: 1.8 } },
       prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 276, y: 238, k: 0.96, step: 158, shade: 4.4, /** (after the clapper's snap) */ at: 0.08, inS: 0.11, from: 1.45, squash: 0.86, restS: 0.6 },
       rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.3, tint: 0xffe2c0 },
       flash: { from: 8, k: 19, s: 0.6, tint: 0xb8a88e }, bangs: { n: 16, size: 0.8, v: 1500, r: 160 },
@@ -309,7 +309,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
       all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, violet: true },
       more: HALF, last: HALF, stay: HALF, back: NEXT, closeSale: NEXT,
     },
-    bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15 },
+    bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15, /** another one in the same place: it is struck, s */ struck: { x: 1.05, y: 0.8 }, struckS: 0.5 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
     enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks */ hook: 0.34, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
