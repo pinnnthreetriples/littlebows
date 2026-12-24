@@ -80,6 +80,10 @@ export class Last {
   private y = 0;
   private sumY = 0;
   private lowY = 0;
+  /** the field from here to there; how much smaller all of it is in a short one */
+  private top = 0;
+  private low = 0;
+  private fit = 1;
   private gemX = 0;
   private gemY = 0;
   constructor(private readonly h: LastHost) {
@@ -127,11 +131,23 @@ export class Last {
     this.rays.visible = this.body.visible = this.shine.visible = false;
   }
   /** `y`: where the sum stands, `low`: where the words of a miss */
-  place(y: number, low: number, gemX: number, gemY: number): void {
+  place(y: number, low: number, gemX: number, gemY: number, from: number, to: number): void {
     this.sumY = y;
     this.lowY = low;
+    this.top = from;
+    this.low = to;
     this.gemX = gemX;
     this.gemY = gemY;
+  }
+  /** where the sum stands now */
+  get at(): number {
+    return this.y;
+  }
+  /** nothing of it is behind the arch or the console */
+  private settle(): void {
+    const { room: O } = L, up = -this.train.top + (this.all ? O.crown : O.gear), down = this.all ? B.line + O.line : B.y + O.words;
+    this.fit = Math.min(1, (this.low - this.top) / (up + down));
+    this.y = Math.max(this.top + up * this.fit, Math.min(this.low - down * this.fit, this.sumY));
   }
   /** `n` caught of `of`, each worth `percent` */
   open(n: number, of: number, percent: number): void {
@@ -149,7 +165,11 @@ export class Last {
     this.worth = percent;
     this.crown.visible = this.stand.visible = false;
     this.train.body.visible = this.train.shine.visible = this.group.visible = n > 0;
-    if (n) this.train.start(n);
+    this.fit = 1;
+    if (n) {
+      this.train.start(n);
+      this.settle();
+    }
     this.none.hide();
     for (const k of KINDS) this.says[k].hide();
     this.line.visible = false;
@@ -176,7 +196,7 @@ export class Last {
     if (!this.n) return this.sigh(dt);
     const t = this.t - this.full, out = clamp01((this.t - this.leave) / L.awayS), after = clamp01((out - V.gears) / (1 - V.gears));
     // each of them strikes the sum: `bite`
-    this.train.step(this.t - L.at, dt, A.counter - this.y, this.leapt ? 0 : this.strain, after, this.gemX - this.x, this.gemY - this.y);
+    this.train.step(this.t - L.at, dt, (A.counter - this.y) / this.fit, this.leapt ? 0 : this.strain, after, (this.gemX - this.x) / this.fit, (this.gemY - this.y) / this.fit);
     if (this.all && this.struck && !out) this.rise(t);
     this.landed += dt;
     this.light(t, dt, out);
@@ -189,14 +209,14 @@ export class Last {
   }
   /** the gear `i` has caught the others' teeth at x, y (from the middle of the sum): 5 % more; the last one is the blow */
   private bite(i: number, x: number, y: number): void {
-    const { h } = this, last = i === this.n - 1;
+    const { h, fit } = this, last = i === this.n - 1, at = this.x + x * fit, high = this.y + y * fit;
     this.sum.write((i + 1) * this.worth, true);
     this.beat = D.leap.s * this.n;
     this.stand.visible = true;
     this.landed = 0;
     this.power = last ? 1 : lerp(A.blow[0], A.blow[1], i / Math.max(1, this.n - 1));
-    h.blows.hit(this.x + x, this.y + y, A.flash * this.power, A.hoop);
-    throwLights(h.sparks, this.x + x, this.y + y, A.streaks);
+    h.blows.hit(at, high, A.flash * this.power, A.hoop);
+    throwLights(h.sparks, at, high, A.streaks);
     if (last) return this.strike();
     haptic("land");
     h.shake((gearsLook.start.shake / 3) * this.power, 0.2); // not-look: a lesser blow
@@ -319,12 +339,12 @@ export class Last {
   }
   /** a letter of the words has struck */
   private landing(x: number, y: number): void {
-    throwLights(this.h.sparks, this.x + x, this.y + B.y + y, 2); // not-look: a letter's own
+    throwLights(this.h.sparks, this.x + x * this.fit, this.y + (B.y + y) * this.fit, 2); // not-look: a letter's own
     haptic("tick");
   }
   /** all of them are in */
   private said(): void {
-    const { h, x } = this, y = this.y + B.y;
+    const { h, x } = this, y = this.y + B.y * this.fit;
     for (let side = -1; side < 2; side += 2) throwLights(h.sparks, x + side * L.blow.side, y, L.streaks / 4);
     h.shake(gearsLook.start.shake / 2, 0.25); // not-look: a lesser blow
     haptic("land");
@@ -333,10 +353,10 @@ export class Last {
   private tell(t: number, dt: number, out: number): void {
     const c = this.says[this.all ? "all" : "chance"], { line } = this, u = this.all ? (t - B.allLine) / B.s : 0, { crown } = this, away = clamp01(out / V.words), small = lerp(1, V.small, away);
     if (t >= (this.all ? B.allAt : B.at) && !c.on) c.say();
-    c.pose(this.x, this.y + B.y, small, 1 - away);
+    c.pose(this.x, this.y + B.y * this.fit, small * this.fit, 1 - away);
     c.step(dt);
     this.group.position.set(this.x, this.y);
-    this.group.scale.set(small);
+    this.group.scale.set(small * this.fit);
     this.group.alpha = 1 - away;
     line.visible = u > 0;
     line.y = B.line;
@@ -355,13 +375,14 @@ export class Last {
     throwFounts(this.h.coins, this.gemY - L.fount.up, true);
     this.train.dip();
     haptic("land");
-    this.h.blows.hit(this.x, this.y + this.train.top + X.y, 1, 2);
-    throwLights(this.h.sparks, this.x, this.y + this.train.top + X.y, L.streaks / 2);
+    const high = this.y + (this.train.top + X.y) * this.fit;
+    this.h.blows.hit(this.x, high, 1, 2);
+    throwLights(this.h.sparks, this.x, high, L.streaks / 2);
     this.h.shake(gearsLook.start.shake / 2, 0.3); // not-look: a lesser blow
   }
   /** the sum goes into the emerald: a breath out, then in and down */
   private dive(out: number): void {
-    const q = clamp01((out - V.from) / (V.to - V.from)), u = q * q * q, k = lerp(1 + V.back * bell(q * 2), V.end, u), { rays, stand, train, behind } = this, { hot } = this.sum;
+    const q = clamp01((out - V.from) / (V.to - V.from)), u = q * q * q, k = lerp(1 + V.back * bell(q * 2), V.end, u) * this.fit, { rays, stand, train, behind } = this, { hot } = this.sum;
     const x = lerp(this.x, this.gemX, u), y = lerp(this.y, this.gemY, u);
     stand.position.set(x, y);
     behind.position.set(x, y);
@@ -372,10 +393,12 @@ export class Last {
     stand.visible &&= q < 1;
     behind.visible = q < 1;
     rays.position.set(x, y + L.sky * k);
-    rays.scale.set(lerp(1, V.end, u));
+    rays.scale.set(lerp(1, V.end, u) * this.fit);
     // the gears go by themselves, one after another
     train.body.position.set(this.x, this.y);
     train.shine.position.set(this.x, this.y);
+    train.body.scale.set(this.fit);
+    train.shine.scale.set(this.fit);
     hot.position.set(x + this.sum.x * k, y);
     hot.rotation = stand.rotation;
     hot.scale.set(k * this.sum.scale.x, k * this.sum.scale.y);

@@ -162,6 +162,10 @@ export class ClockRing {
     this.lights.position.copyFrom(this.body.position);
     this.trails.position.copyFrom(this.body.position);
   }
+  /** the stones are to fly together there */
+  aim(to: number): void {
+    this.toY = to - this.y;
+  }
   open(): void {
     this.t = this.second = this.filled = this.back = 0;
     this.gone = this.freed = this.whole = -1;

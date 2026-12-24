@@ -195,7 +195,7 @@ export class Catch {
     this.sumY = top + tall * L.last.y;
     this.ring?.place(this.eyeY, this.sumY);
     this.hall?.place(this.roof, this.foot, this.eyeY);
-    this.last.place(top + tall * L.last.y, top + tall * L.sigh.y, GEM.x * DK, this.gemY);
+    this.last.place(top + tall * L.last.y, top + tall * L.sigh.y, GEM.x * DK, this.gemY, top, low - C.over);
   }
 
   // ---- the game ----
@@ -397,6 +397,8 @@ export class Catch {
     this.scores.hurry();
     this.h.lamps(n === C.n ? C.clockK : 0);
     this.last.open(n, C.n, C.percent);
+    // the stones fly together where it will stand
+    if (n) this.ring.aim((this.sumY = this.last.at));
   }
   /** the sum has gone into the emerald: it waits there for the next spin */
   private taken(): void {
