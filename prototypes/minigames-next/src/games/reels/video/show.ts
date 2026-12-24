@@ -488,7 +488,7 @@ export class Show extends Container {
     this.say(this.yours[side], strike + L.s, L.yours.y, L.yours.k, clamp01((b - Q.hold) / L.outS), L.yours.from);
     if (side < 0) this.tell(b - L.yours.at - L.chat.at, clamp01((b - Q.hold) / L.outS));
     if (this.at(Q.at + L.yours.at)) {
-      kit.bang(x0, kit.goalY + L.yours.y * kit.fit, L.yours.power, N.gold, DOWN);
+      kit.bang(x0, kit.goalY + L.yours.y * kit.fit, L.yours.power, N.gold, DOWN, V.clear.y);
       kit.h.quake(L.yours.quake);
       kit.h.lamps(F.lamps);
       kit.feast(true, x0, y0, many);

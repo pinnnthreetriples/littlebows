@@ -114,7 +114,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   },
   arch: {
     counter: {
-      x: 584.5, y: 269, most: 6, /** so many drums are always there */ least: 4, step: 103, digit: 1, roll: 116, dy: 1, h: 110, open: 0.42, shut: 0.22, spin: 110, openEase: ease.pop, /** a gift's picture, its longer side; the key leans, so that it fills its window */ icon: { video: 92, key: 122 }, keyTurn: -0.65, /** «%» is as wide as its window: a little smaller */ pct: 0.9, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.12, s: 0.55 },
+      x: 584.5, y: 269, most: 6, /** so many drums are always there */ least: 4, step: 103, digit: 1, roll: 116, dy: 1, h: 110, open: 0.42, shut: 0.22, spin: 110, openEase: ease.pop, /** a gift's picture, its longer side; the key leans, so that it fills its window */ icon: { video: 92, key: 116 }, keyTurn: -0.65, /** «%» is as wide as its window: a little smaller */ pct: 0.9, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.12, s: 0.55 },
       /** as a sum lands: how long the light is on it, how strong, on the plate's edge; how fast the gears are thrown; the light runs
        *  once round the plate; its digits hop one after another */
       land: { s: 0.62, a: 0.95, edge: 0.9, spin: 620, runS: 0.42, lag: 0.05, hop: { s: 0.2, k: 0.13, y: 7 } },

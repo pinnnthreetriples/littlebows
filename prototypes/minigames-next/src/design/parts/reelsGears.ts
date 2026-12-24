@@ -75,7 +75,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** the dial they come out of, its fuse; the numbers in it */
   ring: {
     /** in the game it stands behind everything: how big, how much of it is seen, more in the last second, its lights; how soon it goes back, comes forward again */
-    behind: { k: 1.9, a: 0.55, /** its gold is duller then: the gears are read before it */ tint: 0xe8d0a0, lights: 0.7, wait: 0.12, backS: 0.34, foreS: 0.13 },
+    behind: { k: 1.9, a: 0.36, /** its gold is duller then: the gears are read before it */ tint: 0xccbb9c, lights: 0.5, wait: 0.12, backS: 0.34, foreS: 0.13 },
     d: 470, y: 0.5, inS: 0.23, tint: 0xf0dcb8, bright: 0xffffff, /** the enamel and its gold in the last second */ ember: 0xd08a78,
     /** that second's fire in the enamel: a ring of light, `k` of the dial; at first, at the end, with a beat; how soon it is there, a s */
     fire: { d: 300, k: 1.04, tint: 0xff3e6c, stops: [[0, "rgba(255,255,255,0)"], [0.6, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.8, "rgba(255,255,255,1)"], [0.9, "rgba(255,255,255,.7)"], [1, "rgba(255,255,255,0)"]] as Stops, a: 0.4, hot: 0.62, beat: 0.3, rate: 9, few: 0.02 },

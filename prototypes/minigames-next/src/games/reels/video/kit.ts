@@ -399,10 +399,10 @@ export class Kit {
     this.starT = 0;
     this.h.sparks.add({ art: "fx_glint", x, y, g: 0, size: Z.size, grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn });
   }
-  bang(x: number, y: number, power: number, color: number, lights: Flight = V.streak): void {
+  bang(x: number, y: number, power: number, color: number, lights: Flight = V.streak, low = 0): void {
     this.blow = 0;
     this.wave(x, y, power);
-    fly(this.h.sparks, lights, x, y, Math.round(B.streaks * power));
+    fly(this.h.sparks, lights, x, y + low * this.fit, Math.round(B.streaks * power));
     this.power = power;
     this.flare.position.set(x, y);
     this.flash.tint = color;
