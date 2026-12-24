@@ -805,7 +805,7 @@ class Home implements Scene {
     if ((this.now.mode as Mode) === "game" || this.now.busy) return;
     // the camera never waits for the turbo: while it is not in, the first press makes it (`turboReady`)
     if (turboPiece()) this.late.readyGame();
-    this.now.busy = true;
+    this.now.busy = this.now.entering = true;
     this.now.mode = "game";
     this.scroll.v = 0;
     setTeleScene("wheel");
@@ -847,7 +847,7 @@ class Home implements Scene {
     tl.to(arrow, { k: 1, ...G.hudIn, onUpdate: () => void this.gameBack.scale.set(arrow.k) }, peak + G.uiLag);
     await tl;
     this.ui.visible = false;
-    this.now.busy = false;
+    this.now.busy = this.now.entering = false;
     // a tap on the ruby while the camera came in
     if (this.pad.spinQueued) {
       this.pad.spinQueued = false;
