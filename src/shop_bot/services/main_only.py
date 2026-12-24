@@ -1,6 +1,7 @@
 """What only the main admin does (owner, 2026-12-23): the payouts, the prices, the ways to pay, the
-copy of the database, a discount over 50%, and what was theirs before: the admins, the bots for stars, the cloud
-account, the premium offers. Since 2026-12-24 also the games' gifts and the withdrawal's terms.
+copy of the database, a discount over 50%, the odds of «Барабаны» and its switches, and what was
+theirs before: the admins, the bots for stars, the cloud account, the premium offers. Since
+2026-12-24 also the games' gifts and the withdrawal's terms.
 
 This table is the one place that decides. The dispatcher of the sections (handlers/admin/menu.py)
 and the one of the typed answers (handlers/admin/common.py) ask it before a handler runs, so an old
@@ -28,6 +29,7 @@ CLOUD = "Аккаунт Облака меняет только главный а
 PREMIUM = "Выпуски меняет только главный админ."
 PREMIUM_SALES = "Продажи премиума переключает только главный админ."
 REFUNDS = "Отмечать возвраты обработанными может только главный админ."
+REELS = "Барабаны меняет только главный админ."
 DISCOUNT = "Скидку больше 50% даёт только главный админ."
 DISCOUNT_FOR_ALL = 50  # the percent any admin may give with a promo code or a prize
 
@@ -48,6 +50,12 @@ SECTIONS: dict[str, str | dict[str, str]] = {
         **dict.fromkeys(("media", "mdrop", "mspoiler", "mabove"), PREMIUM),
         **dict.fromkeys(("publish_ask", "publish", "hide", "soldout", "restore"), PREMIUM),
         "handled": REFUNDS,
+    },
+    # everything of «Барабаны» but looking: «list», «item» and «stats»
+    "reels": {
+        **dict.fromkeys(("switch", "gears", "set", "add", "akind", "asymbol", "ashape"), REELS),
+        **dict.fromkeys(("amount", "kind", "kindto", "symbol", "symbolto"), REELS),
+        **dict.fromkeys(("shape", "shapeto", "weight", "paid", "del", "delok"), REELS),
     },
 }
 # The kind of a typed answer (`on_input`) -> its refusal.
@@ -70,6 +78,12 @@ INPUTS: dict[str, str] = {
     "premium_stock": PREMIUM,
     "premium_more": PREMIUM,
     "premium_media": PREMIUM,
+    "reel_amount": REELS,
+    "reel_weight": REELS,
+    "reel_setting": REELS,
+    "reel_new_amount": REELS,
+    "reel_new_weight": REELS,
+    "reel_new_paid": REELS,
 }
 # A setting changed in «⚙️ Настройки» (by a button or a typed answer) -> its refusal.
 SETTINGS: dict[str, str] = dict.fromkeys(

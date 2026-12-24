@@ -105,6 +105,16 @@ KNOWN = (
     # The games
     Known("new_games_enabled", SWITCH, "0"),  # the games Mini App for the players (new_game.py)
     Known("sapper_enabled", SWITCH, "0"),  # «Сапёр» for the players (games/sapper.py)
+    # «Барабаны» for the players (games/reels/terms.py) and its own limits (games/reels/limits.py),
+    # apart from the wheel's; 0 is no limit
+    Known("reels_enabled", SWITCH, "0"),
+    Known("reels_week_stars_cap", NUMBER, "100", 0, 100_000),  # free and won tries, in 7 days
+    Known("reels_week_video_cap", NUMBER, "3", 0, 10_000),  # the same
+    Known("reels_day_tries_cap", NUMBER, "3", 0, 10_000),  # in a shop day
+    # its big prizes (games/reels/fund.py): from this many stars a prize is big (0: none is) …
+    Known("reels_big_stars", NUMBER, "500", 0, 100_000),
+    Known("reels_fund_pct", NUMBER, "50", 0, 100),  # … and the share of the stars spent they get
+    Known("reels_gears_enabled", SWITCH, "1"),  # «Лови шестерёнки» (games/reels/gears.py)
     Known("game_try_price_cents", NUMBER, "50", 1, 10_000_000),
     # also what a play costs in game stars (the room's spin_price)
     Known("game_try_price_stars", NUMBER, "25", 1, 100_000),

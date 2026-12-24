@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import Game, GamePrize
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_journal, auto_translate
 from shop_bot.services.errors import Notice
@@ -27,6 +28,7 @@ from shop_bot.services.games import sapper
 from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.pool import sector_of
 from shop_bot.services.games.prize import videos_word
+from shop_bot.services.games.reels.terms import check_terms, hold
 
 MIN_SECTORS = {"wheel": 2}
 WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
@@ -76,7 +78,7 @@ async def min_sectors(uow: Uow) -> int:
 
 async def game_of(uow: Uow, game_id: int) -> Game:
     game = await uow.games.game(game_id)
-    if game is None:
+    if game is None or game.kind == REELS:  # not of the pool this editor edits
         raise Notice("Игра не найдена.")
     return game
 
@@ -230,7 +232,9 @@ async def sapper_on(uow: Uow) -> bool:
 
 async def set_try_price(uow: Uow, stars: int | None = None, cents: int | None = None) -> None:
     if stars is not None:
+        await hold(uow)
         await check_live_rtp(uow, spin_price=stars, only_when_open=True)
+        await check_terms(uow, price=stars)
         await uow.settings.set("game_try_price_stars", str(stars))
     if cents is not None:
         await uow.settings.set("game_try_price_cents", str(cents))

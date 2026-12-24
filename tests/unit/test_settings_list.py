@@ -15,6 +15,7 @@ from shop_bot.services import video_counts
 from shop_bot.services.games import antifraud, chests, editor, first_paid, room_editor, withdraw
 from shop_bot.services.games import limits as caps
 from shop_bot.services.games import stoploss as week
+from shop_bot.services.games.reels import editor as reels
 from shop_bot.webapp import admin_api
 
 LOGGED = settings.mistake  # what the bot runs with: the tests' own one raises
@@ -43,6 +44,7 @@ WRITERS: dict[str, tuple[int, int]] = {
     **dict.fromkeys(("gift_super_stars", "gift_full_stars", "gift_full_tariff"), STARS_OR_NONE),
     "gift_super_videos": (1, room_editor.GIFT_VIDEOS_MAX),
     **dict.fromkeys(caps.KEYS.values(), (0, editor.CAP_MAX)),
+    **reels.SETTINGS,
     "luck_reminder_hour": (min(editor.HOURS), max(editor.HOURS)),
 }
 # Numbers nothing in the bot writes: only their defaults, or a row put in by hand.
