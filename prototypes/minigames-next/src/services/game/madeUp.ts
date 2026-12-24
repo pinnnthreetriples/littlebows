@@ -128,7 +128,7 @@ export function saleHere(prize: Prize): Sale {
 }
 /** the server's rule (services/games/sale.py) for the demo and the practice: any chest still offered, in any order */
 export function fakeChoice(action: SaleAction, chest: number | null): Sale {
-  const s = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
+  const s: Omit<Sale, "taken"> & Partial<Pick<Sale, "taken">> = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
   const count = s.count ?? 3, taken = s.taken ?? [], open = s.state !== "done";
   const left = Array.from({ length: count }, (_, i) => i).filter((i) => !taken.includes(i));
   const one = action === "one" && open && chest !== null && left.includes(chest);

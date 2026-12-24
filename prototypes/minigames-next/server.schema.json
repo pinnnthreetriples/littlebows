@@ -1,0 +1,1472 @@
+{
+  "$defs": {
+    "Bill": {
+      "additionalProperties": false,
+      "description": "The invoice of POST /api/tries/buy and /api/wallet/topup (webapp/api_pay.py).",
+      "properties": {
+        "url": {
+          "description": "The link to pay. \"\": what was bought is here (a promo code took the whole price off).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Its number, which the state's `settled` tells once it is paid and given; none when a promo code\ntook the whole price off.",
+          "type": "integer"
+        },
+        "method": {
+          "description": "Only for tries: the way to pay asked for.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Bill",
+      "type": "object"
+    },
+    "ChestAnswer": {
+      "additionalProperties": false,
+      "description": "POST /api/play/chest: the player's choice of the three chests.",
+      "properties": {
+        "outcome": {
+          "description": "\"one\" (a chest for free), \"all\" (the three for stars), \"sell\" (a key), \"late\" (time ran out).",
+          "enum": [
+            "one",
+            "all",
+            "sell",
+            "late"
+          ],
+          "type": "string"
+        },
+        "chest": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "keys": {
+          "type": "integer"
+        },
+        "stars_balance": {
+          "type": "integer"
+        },
+        "rest": {
+          "anyOf": [
+            {
+              "enum": [
+                "held",
+                "taken",
+                "gone"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "«ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): \"held\" while offered, \"taken\" once\nbought, \"gone\" once declined or over; null: not offered."
+        },
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerOffer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Not after «rest» and «skip»."
+        }
+      },
+      "required": [
+        "outcome",
+        "chest",
+        "keys",
+        "stars_balance",
+        "rest"
+      ],
+      "title": "ChestAnswer",
+      "type": "object"
+    },
+    "Chests": {
+      "additionalProperties": false,
+      "description": "The three closed chests of one won video (services/games/chests.py): the server says nothing of\nwhat they hold.",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "price": {
+          "description": "Of all three, in stars.",
+          "type": "integer"
+        },
+        "left": {
+          "description": "The seconds to choose.",
+          "type": "integer"
+        },
+        "peeks": {
+          "description": "Only while the owner's switch «Предпоказ видео» is on (services/games/peek.py): the addresses of the\nblurred pieces of the videos the chests hold, in order, \"\" for a video without one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "count",
+        "price",
+        "left"
+      ],
+      "title": "Chests",
+      "type": "object"
+    },
+    "DeckAnswer": {
+      "additionalProperties": false,
+      "description": "POST /api/play/choose: the player's choice for a deck (services/games/deck.py).",
+      "properties": {
+        "keys": {
+          "description": "The balance now.",
+          "type": "integer"
+        },
+        "sold": {
+          "type": "integer"
+        },
+        "kept": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "keys",
+        "sold",
+        "kept"
+      ],
+      "title": "DeckAnswer",
+      "type": "object"
+    },
+    "GiftKind": {
+      "enum": [
+        "super",
+        "full"
+      ],
+      "type": "string"
+    },
+    "GiftState": {
+      "enum": [
+        "save",
+        "ready",
+        "taken"
+      ],
+      "type": "string"
+    },
+    "GiftTaken": {
+      "additionalProperties": false,
+      "description": "POST /api/gift: the gift is given once, a repeat answers the same.",
+      "properties": {
+        "gifts": {
+          "$ref": "#/$defs/ServerGifts"
+        }
+      },
+      "required": [
+        "gifts"
+      ],
+      "title": "GiftTaken",
+      "type": "object"
+    },
+    "HistoryItem": {
+      "additionalProperties": false,
+      "description": "A line of the player's history (services/games/history.py).",
+      "properties": {
+        "id": {
+          "description": "Unique in the history.",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "amount": {
+          "description": "Stars, videos, keys, tries or percent; negative when spent.",
+          "type": "integer"
+        },
+        "at": {
+          "description": "ISO, UTC, with \"Z\".",
+          "type": "string"
+        },
+        "gift": {
+          "description": "Only a gift of the days in a row: not won.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "amount",
+        "at"
+      ],
+      "title": "HistoryItem",
+      "type": "object"
+    },
+    "HistoryPage": {
+      "additionalProperties": false,
+      "description": "GET /api/wallet/history, newest first.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/HistoryItem"
+          },
+          "type": "array"
+        },
+        "next": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The cursor of the page after it, sent back as it came; null: there is no more."
+        }
+      },
+      "required": [
+        "items",
+        "next"
+      ],
+      "title": "HistoryPage",
+      "type": "object"
+    },
+    "Play": {
+      "additionalProperties": false,
+      "description": "POST /api/play, and GET /api/plays/last (null: there is none to show again).",
+      "properties": {
+        "play_id": {
+          "type": "integer"
+        },
+        "prize_id": {
+          "type": "integer"
+        },
+        "game_id": {
+          "type": "integer"
+        },
+        "tier_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "videos": {
+          "type": "integer"
+        },
+        "won_tries": {
+          "description": "The tries the prize added; `tries` is the balance now.",
+          "type": "integer"
+        },
+        "discount": {
+          "description": "The percent off regular videos the prize gave; 0: none.",
+          "type": "integer"
+        },
+        "coupon": {
+          "description": "The discount came as the 24-hour coupon (the sector's own kind, or the chests could not be offered).",
+          "type": "boolean"
+        },
+        "sale": {
+          "$ref": "#/$defs/Sale",
+          "description": "Only a «Скидка» sector's chests while they are offered (services/games/sale.py)."
+        },
+        "product_name": {
+          "type": "string"
+        },
+        "price_cents": {
+          "type": "integer"
+        },
+        "price_stars": {
+          "description": "The videos' shop price in stars (0: none, the dollars are shown).",
+          "type": "integer"
+        },
+        "free": {
+          "type": "boolean"
+        },
+        "tries": {
+          "type": "integer"
+        },
+        "rarity": {
+          "type": "integer"
+        },
+        "params": {
+          "$ref": "#/$defs/PlayParams"
+        },
+        "sector": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The place in the tier's `sectors` of what was won; null: the dice, or a prize edited away since."
+        },
+        "stars_balance": {
+          "type": "integer"
+        },
+        "keys": {
+          "description": "The keys the player has now, a gift's key too.",
+          "type": "integer"
+        },
+        "gifts_spent": {
+          "description": "The stars spent on plays in all, this one too (services/games/gifts.py).",
+          "type": "integer"
+        },
+        "held": {
+          "description": "Only while the videos wait for the player's choice (services/games/hold.py).",
+          "type": "boolean"
+        },
+        "cards": {
+          "description": "Only a held deck.",
+          "items": {
+            "$ref": "#/$defs/PlayCard"
+          },
+          "type": "array"
+        },
+        "chests": {
+          "$ref": "#/$defs/Chests",
+          "description": "Only one held video, given as three closed chests instead of the cards."
+        },
+        "streak_bonus": {
+          "description": "The bonus tries the days in a row gave with the play; 0: none.",
+          "type": "integer"
+        },
+        "streak_gift": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerStreakGift"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The gift of the daily streak that came with the play."
+        },
+        "streak_days": {
+          "description": "The days in a row the gift is for; 0: no gift.",
+          "type": "integer"
+        },
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerOffer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The player's discount after a play that won one (or ended the newbie's scenario); null after any\nother play."
+        }
+      },
+      "required": [
+        "play_id",
+        "prize_id",
+        "game_id",
+        "tier_id",
+        "order_id",
+        "videos",
+        "won_tries",
+        "discount",
+        "coupon",
+        "product_name",
+        "price_cents",
+        "price_stars",
+        "free",
+        "tries",
+        "rarity",
+        "params",
+        "sector",
+        "stars_balance",
+        "keys",
+        "gifts_spent",
+        "streak_bonus",
+        "streak_gift",
+        "streak_days",
+        "offer"
+      ],
+      "title": "Play",
+      "type": "object"
+    },
+    "PlayCard": {
+      "additionalProperties": false,
+      "description": "A card of a held deck: one video.",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "peek": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The address of the video's blurred piece (a frame sheet the bot cut from it; games/chest/peek.ts);\nnull: none."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "peek"
+      ],
+      "title": "PlayCard",
+      "type": "object"
+    },
+    "PlayParams": {
+      "additionalProperties": false,
+      "description": "How the game shows the prize drawn: each kind of game has its own.",
+      "properties": {
+        "segment": {
+          "description": "Only the wheel (services/games/roll.py): the prize's place in the tier's `prizes`.",
+          "type": "integer"
+        },
+        "dice": {
+          "description": "Only the dice (services/games/roll.py): the two of them.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "reveal": {
+          "description": "Only «Сапёр» (services/games/sapper.py): the sectors the hats show, in order (the last of a bomb\nis its «Пусто»).",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "bomb": {
+          "description": "Only «Сапёр»: nothing is won.",
+          "type": "boolean"
+        }
+      },
+      "title": "PlayParams",
+      "type": "object"
+    },
+    "PrizeLook": {
+      "additionalProperties": false,
+      "description": "What a prize and a sector of the wheel have in common.",
+      "properties": {
+        "videos": {
+          "type": "integer"
+        },
+        "tries": {
+          "description": "How many tries it adds (then `videos` is 0).",
+          "type": "integer"
+        },
+        "discount": {
+          "description": "The percent off regular videos it gives; 0: none.",
+          "type": "integer"
+        },
+        "coupon": {
+          "description": "The discount comes as the 24-hour coupon, not as the three chests of the sale\n(services/games/sale.py).",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The owner's own name in the player's language, else «Пусто», «N видео» and the like.",
+          "type": "string"
+        },
+        "price_cents": {
+          "description": "0 for tries.",
+          "type": "integer"
+        },
+        "chance": {
+          "description": "0..1.",
+          "type": "number"
+        },
+        "rarity": {
+          "description": "0..3.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "videos",
+        "tries",
+        "discount",
+        "coupon",
+        "name",
+        "price_cents",
+        "chance",
+        "rarity"
+      ],
+      "title": "PrizeLook",
+      "type": "object"
+    },
+    "RoomEntered": {
+      "additionalProperties": false,
+      "description": "POST /api/room/enter.",
+      "properties": {
+        "withdraw": {
+          "$ref": "#/$defs/ServerWithdraw"
+        },
+        "opened_now": {
+          "description": "This very entry started the window.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "withdraw",
+        "opened_now"
+      ],
+      "title": "RoomEntered",
+      "type": "object"
+    },
+    "RoomSpin": {
+      "additionalProperties": false,
+      "description": "POST /api/room/spin (services/games/room.py). `withdraw` and `opened_now` are as\n/api/room/enter answers them: the spin starts the window when the entry's own request was lost.",
+      "properties": {
+        "spin_id": {
+          "type": "integer"
+        },
+        "prize_id": {
+          "type": "integer"
+        },
+        "index": {
+          "description": "The sector's place on the wheel.",
+          "type": "integer"
+        },
+        "stars": {
+          "description": "What the spin paid when it was made.",
+          "type": "integer"
+        },
+        "keys": {
+          "type": "integer"
+        },
+        "stars_balance": {
+          "type": "integer"
+        },
+        "withdraw": {
+          "$ref": "#/$defs/ServerWithdraw"
+        },
+        "opened_now": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "spin_id",
+        "prize_id",
+        "index",
+        "stars",
+        "keys",
+        "stars_balance",
+        "withdraw",
+        "opened_now"
+      ],
+      "title": "RoomSpin",
+      "type": "object"
+    },
+    "Sale": {
+      "additionalProperties": false,
+      "description": "The three chests of a «Скидка» sector (services/games/sale.py): with the play, and as the answer\nof POST /api/play/sale.",
+      "properties": {
+        "percent": {
+          "description": "Off the shop's price.",
+          "type": "integer"
+        },
+        "price": {
+          "description": "The shop's price of a video in stars.",
+          "type": "integer"
+        },
+        "unit": {
+          "description": "What a video costs here: `price` with `percent` off.",
+          "type": "integer"
+        },
+        "state": {
+          "description": "\"held\" while all three are offered, \"rest\" after one was bought (the others are), \"done\" once over.",
+          "enum": [
+            "held",
+            "rest",
+            "done"
+          ],
+          "type": "string"
+        },
+        "chest": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The one bought last."
+        },
+        "bought": {
+          "description": "How many are bought.",
+          "type": "integer"
+        },
+        "taken": {
+          "description": "The chests bought so far (any one, in any order).",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "count": {
+          "description": "Only with the play.",
+          "type": "integer"
+        },
+        "peeks": {
+          "description": "Only with the play: the blurred pieces in the chests' order (\"\" once bought, or without one).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "stars_balance": {
+          "description": "Only in the answer to the player's choice.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "percent",
+        "price",
+        "unit",
+        "state",
+        "chest",
+        "bought",
+        "taken"
+      ],
+      "title": "Sale",
+      "type": "object"
+    },
+    "ServerGame": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "free_available": {
+          "description": "One free try a day for all the games.",
+          "type": "boolean"
+        },
+        "free_resets_in": {
+          "description": "Seconds to 00:00 shop time.",
+          "type": "integer"
+        },
+        "tiers": {
+          "items": {
+            "$ref": "#/$defs/ServerTier"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "free_available",
+        "free_resets_in",
+        "tiers"
+      ],
+      "title": "ServerGame",
+      "type": "object"
+    },
+    "ServerGift": {
+      "additionalProperties": false,
+      "description": "A gift for the stars spent in the games (services/games/gifts.py).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/GiftKind"
+        },
+        "goal": {
+          "description": "In stars.",
+          "type": "integer"
+        },
+        "count": {
+          "description": "The videos of \"super\", else 0.",
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/GiftState"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The archive's link once \"full\" is taken."
+        }
+      },
+      "required": [
+        "kind",
+        "goal",
+        "count",
+        "state",
+        "url"
+      ],
+      "title": "ServerGift",
+      "type": "object"
+    },
+    "ServerGifts": {
+      "additionalProperties": false,
+      "properties": {
+        "spent": {
+          "type": "integer"
+        },
+        "items": {
+          "description": "A gift the owner has not set up is not here.",
+          "items": {
+            "$ref": "#/$defs/ServerGift"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "spent",
+        "items"
+      ],
+      "title": "ServerGifts",
+      "type": "object"
+    },
+    "ServerOffer": {
+      "additionalProperties": false,
+      "description": "The player's own discount (services/game_discount_offer.py `offer_json`): the one the next\npurchase gets, the newbie's or one won in a game: the biggest, of equal ones the one that ends\nfirst.",
+      "properties": {
+        "percent": {
+          "type": "integer"
+        },
+        "left": {
+          "description": "Seconds from the answer.",
+          "type": "integer"
+        },
+        "scope": {
+          "description": "What it is for (\"video\": the regular videos).",
+          "type": "string"
+        },
+        "videos_url": {
+          "description": "Opens the bot on its videos (\"\": the bot's name was not known).",
+          "type": "string"
+        },
+        "won": {
+          "description": "Only a discount won in a game.",
+          "type": "boolean"
+        },
+        "options": {
+          "description": "Only a discount won in a game: its counts with their prices ([]: the bot's name was not known).",
+          "items": {
+            "$ref": "#/$defs/ServerOfferOption"
+          },
+          "type": "array"
+        },
+        "tip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerOfferTip"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only a discount won in a game; null: the pushed count cannot be bought."
+        },
+        "pack": {
+          "$ref": "#/$defs/ServerOfferPack",
+          "description": "Only the newbie's discount (services/newbie_offer.py `offer_json`), which has no `options`."
+        }
+      },
+      "required": [
+        "percent",
+        "left",
+        "scope",
+        "videos_url"
+      ],
+      "title": "ServerOffer",
+      "type": "object"
+    },
+    "ServerOfferOption": {
+      "additionalProperties": false,
+      "description": "A count of videos to buy with the won discount; the only place the server states a video's price\nin stars to the game.",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "price": {
+          "description": "The price with the discount: \"300⭐\", or \"$2.99\" where Stars do not pay.",
+          "type": "string"
+        },
+        "was": {
+          "description": "The price before the discount: \"400⭐\", or \"$3.99\" where Stars do not pay.",
+          "type": "string"
+        },
+        "hot": {
+          "description": "The count the offer pushes.",
+          "type": "boolean"
+        },
+        "url": {
+          "description": "Opens the bot on the payment screen of this count.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "price",
+        "was",
+        "hot",
+        "url"
+      ],
+      "title": "ServerOfferOption",
+      "type": "object"
+    },
+    "ServerOfferPack": {
+      "additionalProperties": false,
+      "description": "The newbie's pack of tries, at its usual price.",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "stars": {
+          "description": "0: Stars do not pay.",
+          "type": "integer"
+        },
+        "cents": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "stars",
+        "cents"
+      ],
+      "title": "ServerOfferPack",
+      "type": "object"
+    },
+    "ServerOfferTip": {
+      "additionalProperties": false,
+      "description": "What the discount saves, as the bot's own screen says it: on one video, on the pushed count of\nthem, and that count.",
+      "properties": {
+        "one": {
+          "type": "string"
+        },
+        "many": {
+          "type": "string"
+        },
+        "count": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "one",
+        "many",
+        "count"
+      ],
+      "title": "ServerOfferTip",
+      "type": "object"
+    },
+    "ServerPrize": {
+      "additionalProperties": false,
+      "description": "A prize that can be drawn; its other fields are described in PrizeLook.",
+      "properties": {
+        "videos": {
+          "type": "integer"
+        },
+        "tries": {
+          "type": "integer"
+        },
+        "discount": {
+          "type": "integer"
+        },
+        "coupon": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "price_cents": {
+          "type": "integer"
+        },
+        "chance": {
+          "type": "number"
+        },
+        "rarity": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "videos",
+        "tries",
+        "discount",
+        "coupon",
+        "name",
+        "price_cents",
+        "chance",
+        "rarity",
+        "id"
+      ],
+      "title": "ServerPrize",
+      "type": "object"
+    },
+    "ServerReminder": {
+      "additionalProperties": false,
+      "description": "The bot's message that the free try is back.",
+      "properties": {
+        "on": {
+          "description": "The player wants it.",
+          "type": "boolean"
+        },
+        "enabled": {
+          "description": "The owner has it on.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "on",
+        "enabled"
+      ],
+      "title": "ServerReminder",
+      "type": "object"
+    },
+    "ServerRoom": {
+      "additionalProperties": false,
+      "properties": {
+        "prizes": {
+          "description": "The star wheel's sectors in order; the owner edits them (services/games/room.py).",
+          "items": {
+            "$ref": "#/$defs/ServerRoomPrize"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "prizes"
+      ],
+      "title": "ServerRoom",
+      "type": "object"
+    },
+    "ServerRoomPrize": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "stars": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "stars"
+      ],
+      "title": "ServerRoomPrize",
+      "type": "object"
+    },
+    "ServerSector": {
+      "additionalProperties": false,
+      "description": "A sector of the wheel: the prizes that give the same. Its `chance` is their sum, its `name` and\n`rarity` the first one's; the fields are described in PrizeLook.",
+      "properties": {
+        "videos": {
+          "type": "integer"
+        },
+        "tries": {
+          "type": "integer"
+        },
+        "discount": {
+          "type": "integer"
+        },
+        "coupon": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "price_cents": {
+          "type": "integer"
+        },
+        "chance": {
+          "type": "number"
+        },
+        "rarity": {
+          "type": "integer"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "prize_ids": {
+          "description": "Every prize of the tier is in one of the sectors, an undrawable one with chance 0.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "videos",
+        "tries",
+        "discount",
+        "coupon",
+        "name",
+        "price_cents",
+        "chance",
+        "rarity",
+        "index",
+        "prize_ids"
+      ],
+      "title": "ServerSector",
+      "type": "object"
+    },
+    "ServerState": {
+      "additionalProperties": false,
+      "properties": {
+        "games": {
+          "items": {
+            "$ref": "#/$defs/ServerGame"
+          },
+          "type": "array"
+        },
+        "tries": {
+          "$ref": "#/$defs/ServerTries"
+        },
+        "reminder": {
+          "$ref": "#/$defs/ServerReminder"
+        },
+        "keys": {
+          "type": "integer"
+        },
+        "stars": {
+          "description": "The sum of the two accounts of `wallet`. An answer that tells `stars_balance` alone is split by the\nsame rule the server keeps (services/game/wallet.ts `setTotal`).",
+          "type": "integer"
+        },
+        "wallet": {
+          "$ref": "#/$defs/ServerWallet"
+        },
+        "won_total": {
+          "description": "The stars won in the room so far.",
+          "type": "integer"
+        },
+        "room": {
+          "$ref": "#/$defs/ServerRoom"
+        },
+        "spin_price": {
+          "description": "What a play costs in game stars.",
+          "type": "integer"
+        },
+        "topup": {
+          "$ref": "#/$defs/ServerTopup"
+        },
+        "withdraw": {
+          "$ref": "#/$defs/ServerWithdraw"
+        },
+        "gifts": {
+          "$ref": "#/$defs/ServerGifts",
+          "description": "The gifts for the stars spent."
+        },
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerOffer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The player's own discount while it lasts."
+        },
+        "wins_feed": {
+          "description": "The latest wins of other players, newest first (the home's ticker); [] when there are too few.",
+          "items": {
+            "$ref": "#/$defs/ServerWin"
+          },
+          "type": "array"
+        },
+        "settled": {
+          "description": "The player's last invoices that are paid and given, newest first (the page waits for its own).",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The player's first name in the bot (\"\": there is none).",
+          "type": "string"
+        },
+        "lang": {
+          "description": "The player's language in the bot.",
+          "type": "string"
+        },
+        "admin": {
+          "description": "The editor's switch: the player is the owner.",
+          "type": "boolean"
+        },
+        "reports": {
+          "description": "The server takes the game's error reports (SENTRY_GAME_DSN set; services/errors.ts).",
+          "type": "boolean"
+        },
+        "events": {
+          "description": "The server takes the game's analytics events (POSTHOG_KEY set; services/events.ts).",
+          "type": "boolean"
+        },
+        "telegram_only": {
+          "$ref": "#/$defs/TelegramOnly",
+          "description": "Only in a browser on the site."
+        }
+      },
+      "required": [
+        "games",
+        "tries",
+        "reminder",
+        "keys",
+        "stars",
+        "wallet",
+        "won_total",
+        "room",
+        "spin_price",
+        "topup",
+        "withdraw",
+        "gifts",
+        "offer",
+        "wins_feed",
+        "settled",
+        "name",
+        "lang",
+        "admin",
+        "reports",
+        "events"
+      ],
+      "title": "ServerState",
+      "type": "object"
+    },
+    "ServerStreakGift": {
+      "additionalProperties": false,
+      "description": "A gift of the days in a row (services/games/streak.py).",
+      "properties": {
+        "kind": {
+          "enum": [
+            "try",
+            "key",
+            "coupon",
+            "stars"
+          ],
+          "type": "string"
+        },
+        "amount": {
+          "description": "Tries, keys, percent or stars.",
+          "type": "integer"
+        },
+        "left": {
+          "description": "Only a coupon burns: the seconds it has.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "amount"
+      ],
+      "title": "ServerStreakGift",
+      "type": "object"
+    },
+    "ServerTier": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "prizes": {
+          "description": "Those that can be drawn; a play's `params.segment` is a place in this list.",
+          "items": {
+            "$ref": "#/$defs/ServerPrize"
+          },
+          "type": "array"
+        },
+        "sectors": {
+          "description": "A play's `sector` is a place in this list.",
+          "items": {
+            "$ref": "#/$defs/ServerSector"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "level",
+        "title",
+        "prizes",
+        "sectors"
+      ],
+      "title": "ServerTier",
+      "type": "object"
+    },
+    "ServerTopup": {
+      "additionalProperties": false,
+      "description": "The stars that can be bought (services/games/wallet.py).",
+      "properties": {
+        "packs": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "min": {
+          "description": "The bounds of one's own amount.",
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "packs",
+        "min",
+        "max"
+      ],
+      "title": "ServerTopup",
+      "type": "object"
+    },
+    "ServerTries": {
+      "additionalProperties": false,
+      "properties": {
+        "balance": {
+          "description": "Tries left: won and bought together.",
+          "type": "integer"
+        },
+        "price_cents": {
+          "type": "integer"
+        },
+        "price_stars": {
+          "type": "integer"
+        },
+        "packs": {
+          "items": {
+            "$ref": "#/$defs/ServerTriesPack"
+          },
+          "type": "array"
+        },
+        "methods": {
+          "description": "The ways to pay that are on, in the order the page offers them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "balance",
+        "price_cents",
+        "price_stars",
+        "packs",
+        "methods"
+      ],
+      "title": "ServerTries",
+      "type": "object"
+    },
+    "ServerTriesPack": {
+      "additionalProperties": false,
+      "description": "A pack of tries at what this player is asked for it.",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "cents": {
+          "type": "integer"
+        },
+        "stars": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "cents",
+        "stars"
+      ],
+      "title": "ServerTriesPack",
+      "type": "object"
+    },
+    "ServerWallet": {
+      "additionalProperties": false,
+      "description": "The two accounts of the player's stars (owner 2026-12-19).",
+      "properties": {
+        "play": {
+          "description": "Topped up and free stars: they play, never staked or taken out.",
+          "type": "integer"
+        },
+        "out": {
+          "description": "Won in the games, the staking's income and a stake come back: taken out by the withdrawal's window.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "play",
+        "out"
+      ],
+      "title": "ServerWallet",
+      "type": "object"
+    },
+    "ServerWin": {
+      "additionalProperties": false,
+      "description": "One line of the winners feed (services/games/wins_feed.py).",
+      "properties": {
+        "who": {
+          "description": "Masked by the server (\"А***\", or empty).",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "videos",
+            "tries",
+            "discount",
+            "stars",
+            "keys"
+          ],
+          "type": "string"
+        },
+        "n": {
+          "description": "The amount of `kind`.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "who",
+        "kind",
+        "n"
+      ],
+      "title": "ServerWin",
+      "type": "object"
+    },
+    "ServerWithdraw": {
+      "additionalProperties": false,
+      "description": "The window of the withdrawal (services/games/withdraw.py).",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/WithdrawState"
+        },
+        "left": {
+          "description": "Seconds until it opens; 0 unless \"run\".",
+          "type": "integer"
+        },
+        "days": {
+          "description": "The owner's setting.",
+          "type": "integer"
+        },
+        "min": {
+          "description": "The owner's setting: the fewest stars that are taken out.",
+          "type": "integer"
+        },
+        "available": {
+          "description": "The stars that can be taken out now: the whole balance when ready.",
+          "type": "integer"
+        },
+        "ask": {
+          "description": "The last day's window is still to be shown.",
+          "type": "boolean"
+        },
+        "need_deposit": {
+          "description": "A top-up is asked of the player first; told from the window's first day (antifraud.py).",
+          "type": "boolean"
+        },
+        "wager_left": {
+          "description": "The stars still to be played before; told from the window's first day (antifraud.py).",
+          "type": "integer"
+        },
+        "pending": {
+          "description": "The stars asked for and not sent yet.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "left",
+        "days",
+        "min",
+        "available",
+        "ask",
+        "need_deposit",
+        "wager_left",
+        "pending"
+      ],
+      "title": "ServerWithdraw",
+      "type": "object"
+    },
+    "TelegramOnly": {
+      "additionalProperties": false,
+      "description": "The game opened on the site only shows itself: it is played in Telegram (webapp/site_gate.py).",
+      "properties": {
+        "url": {
+          "description": "The bot's link (\"\": its name was not known).",
+          "type": "string"
+        },
+        "support_url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "support_url"
+      ],
+      "title": "TelegramOnly",
+      "type": "object"
+    },
+    "WithdrawState": {
+      "enum": [
+        "none",
+        "run",
+        "ready"
+      ],
+      "type": "string"
+    },
+    "Withdrawn": {
+      "additionalProperties": false,
+      "description": "POST /api/withdraw: the whole balance is taken out; a repeat answers the same.",
+      "properties": {
+        "amount": {
+          "type": "integer"
+        },
+        "stars_balance": {
+          "type": "integer"
+        },
+        "withdraw": {
+          "$ref": "#/$defs/ServerWithdraw"
+        }
+      },
+      "required": [
+        "amount",
+        "stars_balance",
+        "withdraw"
+      ],
+      "title": "Withdrawn",
+      "type": "object"
+    }
+  },
+  "title": "Server"
+}

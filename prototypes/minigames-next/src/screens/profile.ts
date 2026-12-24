@@ -146,8 +146,8 @@ class Profile implements Scene {
   private get hasMore(): boolean {
     return this.items.length > this.shownN || this.next != null;
   }
-  /** the server's cursor of the next page, sent back as it came (a string; a number from older servers) */
-  private next: string | number | null = null;
+  /** the server's cursor of the next page, sent back as it came */
+  private next: string | null = null;
   private loading = false;
   private stops: (() => void)[] = [];
   private tl: gsap.core.Timeline | null = null;

@@ -32,8 +32,8 @@ const paidBills: number[] = [];
 export const billPaid = (id: number | undefined): void => void (id !== undefined && paidBills.push(id));
 const seenPaid = (): { paid?: number[] } => (paidBills.length ? { paid: paidBills } : {});
 
-/** `price`: what the page shows for them. */
-export async function buyTries(count: number, method: string, price: number): Promise<Bill> {
+/** `price`: what the page shows for them. In the demo and the practice there is no link: what was bought is here. */
+export async function buyTries(count: number, method: string, price: number): Promise<Partial<Bill>> {
   if (DEMO || inPractice()) return triesHere(count);
   try {
     const r = await call<Bill>("/api/tries/buy", { count, method, price, ...seenPaid() });
@@ -45,7 +45,7 @@ export async function buyTries(count: number, method: string, price: number): Pr
     throw e;
   }
 }
-export async function topup(stars: number, method: string): Promise<Bill> {
+export async function topup(stars: number, method: string): Promise<Partial<Bill>> {
   if (DEMO || inPractice()) return topupHere(stars);
   return call<Bill>("/api/wallet/topup", { stars, method, ...seenPaid() });
 }

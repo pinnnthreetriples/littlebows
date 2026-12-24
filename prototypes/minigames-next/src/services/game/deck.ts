@@ -1,6 +1,6 @@
 // The deck of a won video: one left undecided waits here for the home, and the player's choice of its cards goes to the server.
 import type { Prize } from "../../design/catalog";
-import { call, DEMO, isUndecided, type Play } from "../api";
+import { call, DEMO, isUndecided, type DeckAnswer, type Play } from "../api";
 import { demoDeck, demoHeld } from "./demo";
 import { demoSell, practiceSell } from "./madeUp";
 import { dropDeck, last, prizeOfPlay, setLast, setPast, type SpinResult } from "./plays";
@@ -60,9 +60,9 @@ export async function choose(sell: number[]): Promise<number> {
   const lastPlay = last();
   if (DEMO || !lastPlay) return demoSell(sell.length);
   const playId = lastPlay.play_id;
-  let r: { keys: number };
+  let r: DeckAnswer;
   try {
-    r = await call<{ keys: number }>("/api/play/choose", { play_id: playId, sell });
+    r = await call<DeckAnswer>("/api/play/choose", { play_id: playId, sell });
   } catch (e) {
     // a refusal is final (the time to choose ran out, the deck went to the chat): the stored choices go, the numbers are
     // read again
