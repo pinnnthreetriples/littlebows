@@ -10,6 +10,7 @@ import { bell, clamp01, inCubic, inQuad, lerp, mixTint, outBack, smooth } from "
 import type { Emitter } from "../../../fx/particles";
 import { spr } from "../parts";
 import type { Cell } from "../reel";
+import { pillared } from "../wings";
 import { Air } from "./air";
 import { Crown, Drapes, Glove, Horses, Ribbon } from "./circus";
 import { Coins } from "./coins";
@@ -172,8 +173,9 @@ export class Big extends Container {
     this.over.addChild(curtain.slit, hat.shine, shine, light.over, this.tail);
   }
   /** `wide`: the screen's width */
+  /** from `top` to `bottom`; it fills the screen `wide`, between the pillars where there are any */
   place(top: number, bottom: number, wide: number = W): void {
-    const tall = bottom - top, side = Math.max(W, wide) / 2;
+    const tall = bottom - top, side = (pillared(wide) ? W : Math.max(W, wide)) / 2;
     this.half = tall / 2;
     this.position.set(W / 2, (top + bottom) / 2);
     this.over.position.copyFrom(this.position);
@@ -190,7 +192,7 @@ export class Big extends Container {
     });
     this.hat.place(this.half + B.coins.floor.y - B.hat.over + Math.max(0, 1 - ky) * B.hat.sink);
     this.curtain.place(tall + 2 * B.curtain.over, side);
-    this.light.place(this.half, side);
+    this.light.place(this.half, side, Math.max(W, wide) / 2);
     this.drapes.place(this.half, side);
     this.light.size(1, ky);
     this.coins.half = this.air.half = this.half;
