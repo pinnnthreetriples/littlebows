@@ -2,12 +2,14 @@
 // not here yet, so the reels are open in the demo alone and the written results come one after another.
 import { SYMBOLS, type Sym } from "../design/parts/reels";
 import { ApiError, DEMO, dev } from "./api";
-import { demoKeys, demoPay, demoTry, getWallet, moveOut, videoUnit } from "./game";
+import { demoGift, demoKeys, demoPay, demoTry, getWallet, moveOut, videoUnit } from "./game";
 
 /** `path`: the line's row (from the top) on each reel; `n`: how many of its symbols from the left are alike */
 export interface ReelsLine { path: readonly number[]; n: number }
 /** What one spin shows: four rows of four, its lines, and what it gave (stars, else a video, else a discount in percent). */
 export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly ReelsLine[]; stars: number; video: boolean; sale: number;
+  /** tickets won; the percent of a coupon for the next purchase of videos (it waits for him on the main screen for 24 hours, no chests) */
+  tries?: number; coupon?: number;
   /** the gears jump out after it («Лови шестерёнки») */
   catch?: boolean;
   /** which ticket paid for it and what it cost, stars (for the owner's numbers) */
@@ -36,6 +38,9 @@ const SHOWS: readonly ReelsPlay[] = [
   { ...NONE, grid: rows("watch hat cards horse", "jester heart seven orb", "hat cards watch heart", "orb horse jester seven"), lines: [] },
   { ...NONE, grid: rows("hat heart watch cards", "seven seven seven seven", "seven seven seven seven", "jester orb horse hat"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
   { ...NONE, grid: rows("orb seven horse heart", "cards watch jester hat", "heart orb cards seven", "hat horse watch jester"), lines: [] },
+  { ...NONE, grid: rows("heart watch cards seven", "watch orb watch jester", "hat seven horse watch", "horse cards heart orb"), tries: 3, lines: [line("1012", 4)] },
+  { ...NONE, grid: rows("seven orb heart watch", "jester cards jester hat", "horse jester seven cards", "heart watch hat orb"), coupon: 20, lines: [line("1212", 3)] },
+  { ...NONE, grid: rows("cards heart orb hat", "horse seven hat heart", "watch watch watch jester", "orb hat cards seven"), tries: 1, lines: [line("2222", 3)] },
 ];
 /** what the caught gears bring: only a small prize is added */
 const BONUS: ReelsPlay = { ...NONE, grid: rows("watch hat cards heart", "horse horse horse orb", "jester orb watch hat", "hat heart seven cards"), stars: 5, lines: [line("1111", 3)] };
@@ -77,8 +82,18 @@ export async function reelsPlay(): Promise<ReelsPlay> {
   const more = caught > 0, show = more ? boosted() : SHOWS[turn++ % SHOWS.length];
   // `?stars=700`: a win of stars in the demo is of so many
   const asked = Number(dev("stars"));
+  unseen = show;
   // `drawable`: the server's grid goes through it too
   return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: gears(show, more) };
+}
+/** What the last spin gave besides stars and videos, until the reels stand on it. */
+let unseen: ReelsPlay | null = null;
+/** The reels stand on what came, or he has gone from them: his tickets and his coupon may say the rest of it. */
+export function reelsSeen(): void {
+  const show = unseen;
+  unseen = null;
+  if (show?.tries) demoGift("try", show.tries);
+  if (show?.coupon) demoGift("coupon", show.coupon);
 }
 /** The won stars are the player's. */
 export const reelsPaid = (stars: number): void => moveOut(stars);
