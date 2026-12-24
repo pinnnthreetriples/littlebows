@@ -234,6 +234,10 @@ export abstract class Life {
   reset(): void {
     this.begun = false;
   }
+  /** a game that goes on: no opening over its open hats */
+  skip(): void {
+    this.begun = true;
+  }
 
   step(dt: number): void {
     if (dt <= 0 || !this.living) return;

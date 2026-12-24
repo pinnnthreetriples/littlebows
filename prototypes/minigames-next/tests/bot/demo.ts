@@ -1,51 +1,45 @@
 // The demo build on a port of its own, for the checks of a scene the bot's build has not got yet («Барабаны», tools/asset-list.ts LAZY):
-// built from this source (its pictures too, when they are not there) and served by Vite as `npm run preview` does.
-// The workers of a run share one build: the first of them that needs it makes it, the others wait. Each making its own, they packed the
-// pictures into one folder at once and broke each other's (CI 2026-12-25).
-import { execFile } from "node:child_process";
+// built from this source once a run (its pictures too, when they are not there), served by Vite as `npm run preview` does.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { preview } from "vite";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)), OUT = "dist-reels";
-/** the run's own mark (playwright.bot.config.ts): the workers of one run have the same, those that come after a failure too */
-const LOCK = join(ROOT, `${OUT}-run`, process.env.REELS_RUN ?? String(process.ppid)), DONE = join(LOCK, "done"), FAILED = join(LOCK, "failed");
 let up: Promise<string> | null = null;
 
-const run = (...args: string[]) => promisify(execFile)(process.execPath, args, { cwd: ROOT, maxBuffer: 1 << 26 });
-/** true for the one who has to build */
-function first(): boolean {
-  mkdirSync(join(ROOT, `${OUT}-run`), { recursive: true });
-  try {
-    mkdirSync(LOCK);
-    return true;
-  } catch {
-    return false;
-  }
+function build(): void {
+  const run = (...args: string[]): void => void execFileSync(process.execPath, args, { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  if (!existsSync(join(ROOT, "asset-list.json"))) run("tools/build-assets.mjs");
+  run("node_modules/vite/bin/vite.js", "build", "--outDir", OUT);
 }
-async function build(): Promise<void> {
-  if (process.env.REELS_BUILT) return;
-  if (!first()) {
-    while (!existsSync(DONE)) {
-      if (existsSync(FAILED)) throw new Error("the build of the reels has failed in another worker: its own test says why");
-      await new Promise((r) => setTimeout(r, 500));
+/** The workers of a run share the folders: the first to come builds, the others wait for it. Two builds at once took each other's
+ *  files away, and a build under a page being served took the page's (CI 2026-12-24, three workers). The mark of it lies in
+ *  Playwright's own folder, which every run begins with empty. */
+async function built(): Promise<void> {
+  const results = join(ROOT, "test-results"), lock = join(results, "reels-build"), done = join(lock, "done");
+  mkdirSync(results, { recursive: true });
+  while (!existsSync(done)) {
+    try {
+      mkdirSync(lock);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      await sleep(250);
+      continue;
     }
-    return;
-  }
-  try {
-    if (!existsSync(join(ROOT, "asset-list.json"))) await run("tools/build-assets.mjs");
-    rmSync(join(ROOT, OUT), { recursive: true, force: true });
-    await run("node_modules/vite/bin/vite.js", "build", "--outDir", OUT);
-    writeFileSync(DONE, "");
-  } catch (e) {
-    writeFileSync(FAILED, "");
-    throw e;
+    try {
+      build();
+      writeFileSync(done, "");
+    } catch (e) {
+      rmSync(lock, { recursive: true }); // the next to come tries again
+      throw e;
+    }
   }
 }
 async function serve(): Promise<string> {
-  await build();
+  if (!process.env.REELS_BUILT) await built();
   const server = await preview({ root: ROOT, configFile: false, base: "./", build: { outDir: OUT }, preview: { host: "127.0.0.1", port: 0 } });
   return server.resolvedUrls!.local[0];
 }

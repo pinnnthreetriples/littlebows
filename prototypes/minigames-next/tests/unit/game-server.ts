@@ -6,8 +6,9 @@ type Body = Record<string, unknown>;
 interface Answer { status?: number; body?: unknown; wait?: Promise<void> }
 
 export const server = {
-  sent: [] as { method: string; path: string; body: Body | null }[],
-  /** the next answers of a path, in turn; a path without one gets its usual answer */
+  sent: [] as { method: string; path: string; url: string; body: Body | null }[],
+  /** the next answers of a path, in turn; a path without one gets its usual answer. A play asked by its id (`?play=`) has
+   *  its own, under the whole address */
   answers: {} as Record<string, Answer[]>,
   /** what `/api/state` says over the usual body */
   state: {} as Body,
@@ -39,9 +40,9 @@ export const playBody = (over: Body = {}): Body => ({
 
 async function fakeFetch(url: string, init?: { method?: string; body?: string }): Promise<unknown> {
   const path = url.replace(/\?.*$/, "");
-  server.sent.push({ method: init?.method ?? "GET", path, body: init?.body ? (JSON.parse(init.body) as Body) : null });
+  server.sent.push({ method: init?.method ?? "GET", path, url, body: init?.body ? (JSON.parse(init.body) as Body) : null });
   const usual = path === "/api/state" ? stateBody() : path === "/api/wallet/history" ? { items: [], next: null } : (server.usual[path] ?? null);
-  const a: Answer = server.answers[path]?.shift() ?? { body: usual };
+  const a: Answer = server.answers[url.includes("?play=") ? url : path]?.shift() ?? { body: usual };
   if (a.wait) await a.wait;
   const status = a.status ?? 200;
   return { ok: status < 400, status, headers: new Headers(), json: async () => a.body ?? null };

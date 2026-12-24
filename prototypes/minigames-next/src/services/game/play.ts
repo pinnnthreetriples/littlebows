@@ -4,14 +4,16 @@ import { prizeOf, samePrize, type Prize } from "../../design/catalog";
 import { ApiError, call, DEMO, requestId, type Play, type RoomSpin } from "../api";
 import { landOn } from "../retry";
 import { demoPlay, practicePlay, roomForNothing, roomHere, spinHere, winHere } from "./madeUp";
-import { deckLeft } from "./deck";
+import { deckLeft, dropOwed } from "./deck";
 import { countSpent, giftsSpent, setWithdraw, wdOf } from "./numbers";
-import { offerOf, setOffer } from "./offer";
-import { isAsking, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./plays";
+import { better, getOffer, offerOf, setOffer } from "./offer";
+import { isAsking, last, ofSapper, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./plays";
 import { inPractice, spinsForNothing } from "./practice";
 import { isLost, paid, playKey, wrote } from "./requests";
+import { refresh } from "./state";
 import { keepStreak } from "./streak";
-import { emit, hidden, setCounts, setTotal, setTries, tryComing, wallet, walletReads } from "./wallet";
+import { awaitChests, letGo, madeUnseen, seenPlay } from "./unseen";
+import { emit, hidden, openPocket, playedTries, setCounts, setTotal, tryComing, wallet } from "./wallet";
 import { getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./wheel";
 
 /** What the next spin costs: a try, stars, or nothing possible. */
@@ -33,8 +35,10 @@ export function askPlay(game: number, tier: number): Promise<{ play: Play | null
     if (DEMO) return demoPlay(mode);
     const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
     setLast(res);
+    madeUnseen(res);
     took(res, game === wheelGame());
-    readsAtPlay = walletReads();
+    // the try is spent now; won tries arrive with the win window (applyWin)
+    playedTries(res.tries, res.play_id, res.won_tries);
     emit();
     return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
   });
@@ -50,13 +54,12 @@ export async function alone<T>(ask: () => Promise<T>): Promise<T> {
     setAsking(false);
   }
 }
-/** The answer of a play is in the numbers. `hideGift`: the window of its daily gift opens right after it (streak.ts). */
+/** The answer of a play is in the numbers, but its tries: the caller counts them, each game shows what is won in its own time.
+ *  `hideGift`: the window of its daily gift opens right after it (streak.ts). */
 export function took(res: Play, hideGift: boolean): void {
   wrote();
   keepStreak(res, hideGift);
   if (res.free) setCounts({ free: false });
-  // the try is spent now; won tries arrive with the win window (applyWin)
-  setTries(res.tries - res.won_tries);
   setTotal(res.stars_balance, "out");
   if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
   // a bought try counts too, by what its pack cost: only the server knows
@@ -84,17 +87,37 @@ export async function spin(): Promise<SpinResult> {
   return { index, prize, play: res, paid, wallet: { ...wallet } };
 }
 
-let readsAtPlay = 0;
 /** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the
  * prize was shown. */
 export function applyWin(r: SpinResult): void {
   if (!r.play) return winHere(r);
-  // a state read since the play has the won tries already, and those bought meanwhile too
-  if (walletReads() === readsAtPlay) setTries(r.play.tries);
+  // the chests, the sale and the stored choices answer for the last play: the wheel may have been played since a paused round
+  const latest = last()?.play_id === r.play.play_id;
+  setLast(r.play);
+  // a discount's chests can be lost with the page before they stand: told until then
+  if (r.play.sale && r.play.sale.state !== "done") awaitChests(r.play.play_id);
+  else seenPlay(r.play);
+  dropOwed(r.play.play_id);
+  openPocket(r.play.play_id);
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
-  if (r.play.offer) setOffer(offerOf(r.play.offer));
+  if (r.play.offer) {
+    const offer = offerOf(r.play.offer);
+    // a round that waited: a bigger one may have been won meanwhile
+    if (latest) setOffer(offer);
+    else if (offer) setOffer(better(getOffer(), offer));
+    // and its clock has run since the play: the server says what is left
+    if (ofSapper(r.play)) void refresh().catch(() => undefined);
+  }
   emit();
   if (!r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
+}
+
+/** A play the server took whose window never came: this page plays it no more (the next look finds it owed and shows
+ *  it), and the tries it won are no longer kept back. */
+export function breakOff(playId: number): void {
+  letGo(playId);
+  openPocket(playId);
+  emit();
 }
 
 const ROOM_SPIN = "/api/room/spin";

@@ -127,7 +127,9 @@ describe("what only this page knows of (a new build waits for it)", () => {
     answers["/api/play"] = [{ status: 500 }, { body: playOf(7, 75) }];
     await expect(game.askPlay(1, 1)).rejects.toMatchObject({ status: 500 });
     expect(game.unsettled(), "the next tap must send the same request").toBe(true);
-    await game.askPlay(1, 1);
+    const { play, prize } = await game.askPlay(1, 1);
+    expect(game.unsettled(), "nor before its window").toBe(true);
+    game.applyWin({ index: 0, prize: prize!, play, paid: true, wallet: game.getWallet() });
     expect(game.unsettled()).toBe(false);
   });
 

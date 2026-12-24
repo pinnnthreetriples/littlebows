@@ -8,9 +8,6 @@ import { GL_ARGS } from "./tools/gl.mjs";
 const GL: string[] = GL_ARGS;
 const PORT = Number(process.env.BOT_PORT) || 5185;
 
-// the mark of this run for its workers, who get it with the environment (tests/bot/demo.ts: one build for all of them)
-process.env.REELS_RUN ??= `${Date.now()}`;
-
 export default defineConfig({
   testDir: "tests/bot",
   timeout: 120_000,
@@ -18,7 +15,7 @@ export default defineConfig({
   // one test left alone in a file would leave out all the others, and the machines without it would be green with none
   forbidOnly: !!process.env.CI,
   workers: Number(process.env.PW_WORKERS) || 2,
-  reporter: [["list"]],
+  reporter: [["list"], ["./tests/bot/deal.ts"]],
   webServer: {
     command: "node tests/bot/serve.mjs",
     url: `http://127.0.0.1:${PORT}/`,
