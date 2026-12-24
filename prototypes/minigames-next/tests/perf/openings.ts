@@ -40,7 +40,7 @@ export const OPENINGS = [
   { id: "room-rules-page", what: "Секретная комната: «?», вторая страница — вывод звёзд", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "prize-super", what: "Дом: окно «СУПЕР-ПРИЗ»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "prize-full", what: "Дом: окно «ПОЛНЫЙ ДОСТУП»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
-  { id: "shop", what: "Дом: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "shop", what: "Дом: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts", "screens/sheets/spare.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "withdraw", what: "Дом: «ВЫВОД ЗВЁЗД» по звёздам", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "withdraw-later", what: "Дом: «ВЫВОД ЗВЁЗД», когда звёзды и окно изменились", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "sapper-shop", what: "«Сапёр»: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts", "scenes/sapper.ts"], budget: { ...ZERO, draws: 24 } },
