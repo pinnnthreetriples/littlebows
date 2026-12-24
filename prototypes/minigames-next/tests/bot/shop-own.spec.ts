@@ -12,7 +12,7 @@ type Wallet = { play: number; out: number };
 async function shop(page: Page, wallet: Wallet) {
   const w = watch(page);
   await installTelegram(page);
-  const state = stateBody({ tries: 2, wallet });
+  const state = stateBody({ tries: 2, free: false, wallet });
   await mockServer(page, state);
   await openGame(page);
   await home(page);

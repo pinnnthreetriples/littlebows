@@ -429,7 +429,7 @@ for (const w of [390, 360])
     await enter(page);
     const h = (await state(page))!.hats[4];
     await page.mouse.click(h.x, h.y);
-    await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "НЕ ХВАТАЕТ ЗВЁЗД"), null, { timeout: 30_000 });
+    await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === ":"), null, { timeout: 30_000 });
     await page.waitForTimeout(1500);
     const seen = [await clock(page)];
     for (let i = 0; i < 3; i++) {

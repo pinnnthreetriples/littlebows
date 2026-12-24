@@ -89,13 +89,13 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
     await shows(page, lang, "offer.title");
     await look("offer");
     await home(page);
-    await tapPart(page, "avatar");
-    await shows(page, lang, "profile.title");
-    await look("profile");
-    await home(page);
     await tapPart(page, "starsChip");
     await shows(page, lang, "wd.title");
     await look("withdraw");
+    await home(page);
+    await tapPart(page, "avatar");
+    await shows(page, lang, "profile.title");
+    await look("profile");
     // the owner has the top-up open
     await open(page, `${q}&bal=15&topup`);
     await tapPart(page, "avatar");

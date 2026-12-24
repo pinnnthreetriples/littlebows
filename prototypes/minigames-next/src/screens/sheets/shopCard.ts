@@ -1,6 +1,6 @@
 // A card of the shop of tries: the pack's picture, how many tries, the price of as many single ones struck out, the percent it
 // saves, and the green button with the price. The whole card is one button. The chest (the biggest pack) has a card of its
-// own across the sheet: light behind it, its name, «ВЫГОДНЕЕ ВСЕГО», the percent on a hanging tag.
+// own across the sheet: light behind it, its name, «ЛУЧШАЯ ЦЕНА», the percent on a hanging tag.
 import { Container } from "pixi.js";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { uiLook } from "../../design/parts/ui";
@@ -118,9 +118,11 @@ export class PackCard extends Container {
     }
     this.full = h >= H.full;
     if (this.full) {
-      const name = new Sticker({ text: tk("shop.chest"), role: "head", fit: w * H.name.w });
+      const name = new Sticker({ text: tk("shop.chest"), role: "head", fit: w * H.words.w });
       name.position.set(cx, h * H.name.y);
-      this.body.addChild(name);
+      // words too long for the column at the smallest letters are left out: the picture and the count say it
+      if (name.over) name.destroy();
+      else this.body.addChild(name);
     }
     this.count("big", cx, h * (this.full ? H.count : H.low.count));
     return { cx, was: h * (this.full ? H.was : H.low.was), btn: { y: h * (this.full ? H.btn.y : H.low.btn), w: ww, h: this.full ? H.btn.h : C.btn.h }, role: "num" };
@@ -144,7 +146,7 @@ export class PackCard extends Container {
     const tag = this.hero ? this.hanging(pctText(p)) : this.corner(pctText(p));
     this.sums.addChild(tag);
     this.sumsTick = (t) => tag.tick(t);
-    if (this.hero && this.full) this.sums.addChild(this.best(cx));
+    if (this.hero && this.full) this.best(cx);
   }
   private corner(text: string): Live {
     const T = SH.tag, tag = new PriceTag(text), k = this.w < this.h ? T.k : 1, box = new Container({ label: "off" }) as unknown as Live;
@@ -155,18 +157,22 @@ export class PackCard extends Container {
     return box;
   }
   private hanging(text: string): Live {
-    const T = H.tag, tag = new Container({ label: "off" }) as Live, body = pic("pt_tag", T.w, 0.5, T.pivotY), pct = new Sticker({ text, role: "num", fit: T.pct.fit });
+    const T = H.tag, tag = new Container({ label: "off" }) as Live, body = pic("pt_tag", T.w, 0.5, T.pivotY), pct = new Sticker({ text, role: "numS", fit: T.pct.fit });
     pct.y = T.pct.y;
     tag.addChild(body, pct);
     tag.position.set(T.x, T.y);
     tag.tick = (t) => (tag.rotation = T.deg * D2R * Math.sin((t / T.period) * Math.PI * 2));
     return tag;
   }
-  private best(cx: number): Container {
-    const c = new Container({ label: "best" }), word = new Sticker({ text: tk("shop.best"), role: "btnS", fit: this.w * H.words.w - 2 * H.best.pad }), w = word.textWidth + 2 * H.best.pad, bg = capsule(w, uiLook.tag.h);
+  /** «ЛУЧШАЯ ЦЕНА» on the card's top edge, where its words stand in the room up to the card's side */
+  private best(cx: number): void {
+    const fit = 2 * (this.w - cx - H.best.pad), word = new Sticker({ text: tk("shop.best"), role: "btnS", fit });
+    if (word.over) return void word.destroy();
+    const w = word.textWidth + 2 * H.best.pad, bg = capsule(w, uiLook.tag.h);
     bg.position.set(-w / 2, -uiLook.tag.h / 2);
+    const c = new Container({ label: "best" });
     c.addChild(bg, word);
     c.position.set(cx, H.best.y);
-    return c;
+    this.sums.addChild(c);
   }
 }

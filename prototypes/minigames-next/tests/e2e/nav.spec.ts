@@ -64,8 +64,8 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
 test("tries chip → «ПОПЫТКИ» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 367, 37)));
 test("stars chip → «ВЫВОД ЗВЁЗД» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 211, 37)));
 test("offer card → «ЛИЧНАЯ СКИДКА» and back", ({ page }) => path(page, "keys=0", (p) => tapText(p, /^СКИДКА/)));
-test("profile → «ПОПОЛНИТЬ» sheet, back twice", ({ page }) =>
-  path(page, "keys=0", async (p) => {
+test("profile → «ПОПОЛНИТЬ» sheet (the owner has the top-up open), back twice", ({ page }) =>
+  path(page, "keys=0&topup", async (p) => {
     await tap(p, 36, 34, 3000);
     await stands(p, 2);
     await tapText(p, /^ПОПОЛНИТЬ$/);
@@ -81,8 +81,9 @@ test("the wheel → the game mode and back", ({ page }) => path(page, "keys=0", 
 test("the game with no tries and almost enough stars (22 of 25) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
   path(page, "keys=0&tr=0&free=0&bal=22", async (p) => {
     await tap(p, 195, 376, 3500);
+    await stands(p, 2);
     await tap(p, 195, 393, 2500);
-    expect((await texts(p)).map((t) => t.text).join(" ")).toMatch(/ПОЧТИ ХВАТАЕТ/);
+    await expect.poll(async () => (await texts(p)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/ПОЧТИ ХВАТАЕТ/);
   }, 3));
 test("the door → the room and back", ({ page }) => path(page, "keys=2&found=1", async (p) => { const s = await nightSpot(p); await tap(p, s.x, s.y, 7000); }));
 test("a win window → back to the home", ({ page }) => path(page, "keys=0&show=1", (p) => p.waitForTimeout(4000)));

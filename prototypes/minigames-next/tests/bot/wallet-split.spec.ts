@@ -53,7 +53,7 @@ test("won stars buy no spin, however many: the window of tries comes and nothing
   const w = watch(page);
   await noTries(page, { play: 10, out: 600 });
   await page.mouse.click(195, 376);
-  await has(page, /^НЕТ ПОПЫТОК$/);
+  await has(page, /^ОПЛАТИТЬ$/); // the title is on the home's ticket too
   expect(w.count("/api/play")).toBe(0);
 });
 

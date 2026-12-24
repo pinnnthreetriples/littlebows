@@ -26,7 +26,7 @@ for (const [w, h] of SIZES) {
     for (const [name, word] of [["choose", ""], ["one", ""], ["sell", "ПРОДАТЬ"], ["all", "ОТКРЫТЬ ВСЕ"]] as const)
       test(`chests: ${name}`, async ({ page }) => {
         test.skip(!OUT);
-        await toTrio(page, "&keys=0&bal=500");
+        await toTrio(page, "&keys=0&tr=10");
         if (name === "choose") return snap(page, `trio-${w}x${h}-1-choose`);
         if (word) await tapWord(page, word);
         else {

@@ -261,7 +261,8 @@ test("the newbie's two other chests with too few tries: paid, they are bought wi
 /** The invoice opened in the chat was not paid while the page waited, its button was tapped again and that shop closed: the
  *  first payment, watched again since the player is back, comes now. */
 async function earlierPayment(page: Page, s: { w: ReturnType<typeof watch>; at: { paid: boolean; hold: boolean; looks: number } }, button: RegExp): Promise<void> {
-  await page.waitForTimeout(16_000);
+  // the page reads the wallet 8 times in 14.8 s and the answers' own time (services/game/sync.ts watchWallet); its button waits dim till then
+  await page.waitForTimeout(18_000);
   s.at.paid = false;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await tapText(page, button);

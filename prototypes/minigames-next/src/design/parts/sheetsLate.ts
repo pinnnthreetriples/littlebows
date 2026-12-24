@@ -14,7 +14,7 @@ export const sheetsLateLook = {
     /** a card's lines from its bottom: the green price button (height, its sides off the card), the struck price, the count; the
      *  picture has the rest under `top`, the count over its foot by `lap`; the struck price goes on a card lower than `was.from`. On one
      *  lower than `side.under` the count stands beside the picture's foot (both off the middle by a share of the width), the button is lower */
-    card: { btn: { h: 34, side: 9, bottom: 10, pad: 8 }, was: { h: 20, from: 136 }, count: 24, lap: 14, top: 10, side: { under: 104, art: 0.14, count: 0.2, btn: 30 }, press: 0.97 },
+    card: { btn: { h: 34, side: 6, bottom: 10, pad: 5 }, was: { h: 20, from: 136 }, count: 24, lap: 14, top: 10, side: { under: 104, art: 0.14, count: 0.2, btn: 30 }, press: 0.97 },
     /** the percent on a card's top right corner: over its edge by `up`, `right` off its side; `k`: its size on a small card */
     tag: { up: 2, right: 2, k: 0.8 },
     /** the struck price: how dim */
@@ -22,15 +22,15 @@ export const sheetsLateLook = {
     /** the chest's card: the picture's middle and the words' column as shares of the width; the lines as shares of the height */
     hero: {
       art: { x: 0.28, y: 0.56 }, words: { x: 0.73, w: 0.46 },
-      name: { y: 0.2, w: 0.42 }, count: 0.41, was: 0.59, btn: { y: 0.8, h: 40 },
-      /** lower than this, the name and «ВЫГОДНЕЕ ВСЕГО» go (the ribbon's tail is over it), and the lines take their room */
+      name: { y: 0.2 }, count: 0.41, was: 0.59, btn: { y: 0.8, h: 40 },
+      /** lower than this, the name and «ЛУЧШАЯ ЦЕНА» go (the ribbon's tail is over it), and the lines take their room */
       full: 132, low: { count: 0.27, was: 0.49, btn: 0.77 },
       rays: { size: 330, tint: "gold4", alpha: 0.5, spin: time.turn2, inset: 6 },
       glow: { w: 230, h: 190, tint: "gold5", alpha: 0.5 },
-      /** «ВЫГОДНЕЕ ВСЕГО» on the top edge of the card, over the words */
-      best: { y: 0, pad: 14 },
+      /** «ЛУЧШАЯ ЦЕНА» on the top edge of the card, over the words, as far as the card's side */
+      best: { y: 0, pad: 11 },
       /** the hanging tag with the percent: width, its place from the card's top left, its number, the swing */
-      tag: { w: 54, x: 30, y: -4, pct: { fit: 44, y: 45 }, deg: 5, period: time.loop9, pivotY: 0.12 },
+      tag: { w: 62, x: 31, y: -5, pct: { fit: 49, y: 51 }, deg: 5, period: time.loop9, pivotY: 0.12 },
       glints: [{ size: 26, x: 0.1, y: 0.68, lag: 0 }, { size: 22, x: 0.45, y: 0.3, lag: -1.1 }, { size: 18, x: 0.38, y: 0.86, lag: -1.9 }],
     },
     /** the pictures of the packs, drawn for `box` px of height and scaled to the room a card has. Tickets: x, y, width, turn (degrees);
