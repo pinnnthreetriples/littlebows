@@ -35,6 +35,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     super({
       geometry: new MeshGeometry({ positions: new Float32Array(CORNERS), uvs: new Float32Array(CORNERS.length), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) }), // not-look: two triangles
       shader: new Shader({ glProgram: program(), resources: { works, side, uRings: rings.source } }),
+      texture: rings, // its paint does not ask for it: who puts a scene's pictures on the graphics card and takes the others off (core/assets.ts) finds it by this
     });
     this.numbers = works;
     this.side = side;
