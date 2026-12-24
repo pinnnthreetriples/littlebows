@@ -125,9 +125,9 @@ export const bigLook = /* @__PURE__ */ skinned({
     shards: { s: 0.5, v: 1900, up: 420, g: 2600, turn: 7, near: 0.12, jitter: 0.3 },
   },
   /** The number (games/reels/big/sum.ts, its digits: reelsDigits.ts), on no plate, before the whole scene; a number a show: where its middle is, how big it is, no wider than `room` with its star; a long one is drawn up by `tall` at most.
-   *  What it is made of in each show, the colour of its body; the night that keeps it clear of the rays, the light round it. */
+   *  The night that keeps it clear of the rays, the light round it. */
   sum: {
-    y: [-52, 268, 244], size: [1.42, 1.5, 1.5], room: [990, 1030, 1050], tall: 1.16, /** how softly it goes to its new place and size */ rate: 14, metal: ["d", "d", "e"], body: [0x7a40ff, 0xff2fb8, 0xff2a4a], inS: 0.12,
+    y: [-52, 268, 244], size: [1.42, 1.5, 1.5], room: [990, 1030, 1050], tall: 1.16, /** how softly it goes to its new place and size */ rate: 14, inS: 0.12,
     night: { tint: 0x0c0226, w: 1.35, h: 1.5, a: [0.6, 0.6, 0.55] }, aura: { tint: [0xa050ff, 0xff46c8, 0xffa040], w: 1.5, h: 1.9, a: 0.14, kick: 0.5, s: 0.5, breath: 0.05, hz: 4, beat: 0.4 },
     /** before the next show it draws itself together (`k`), trembles and glows; `held`: so much of that as it only holds its breath */ charge: { k: 0.17, held: 0.45, shake: 9, hz: 97, hot: 0.6 },
     /** the show's blow: it springs out and swings back, its digits are pressed */ blow: { k: 0.36, damp: 7.5, w: 21, s: 0.8, give: 0.26 },

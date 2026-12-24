@@ -15,8 +15,8 @@ export const deskSize = {
   rl_cap_l: [562, 195], rl_cap_b: [621, 195], rl_cap_s: [290, 195], rl_cap_on: [290, 195], rl_btn_minus: [138, 138], rl_btn_plus: [138, 138],
   rl_i_minus: [83, 83], rl_i_plus: [83, 83], rl_i_fast: [118, 156], rl_i_auto: [167, 167], rl_i_play: [68, 68], rl_dl: [1232, 130],
   // the words of «Завод», units of the stage
-  rl_ww_hint: [883, 400], rl_ww_more: [621, 307], rl_ww_go: [863, 266], rl_fw_w0: [1060, 288], rl_fw_h0: [1301, 529], rl_fw_w1: [1019, 261], rl_fw_h1: [1260, 502], rl_ww_lasts: [790, 183],
-  rl_vw_0: [762, 221], rl_vw_1: [993, 210], rl_vw_2: [915, 188], rl_vw_3: [899, 181],
+  rl_ww_hint: [952, 353], rl_ww_more: [668, 248], rl_ww_go: [923, 222], rl_fw_w0: [1069, 229], rl_fw_h0: [1313, 469], rl_fw_w1: [969, 192], rl_fw_h1: [1213, 436], rl_ww_lasts: [905, 177],
+  rl_vw_0: [875, 184], rl_vw_1: [1065, 164], rl_vw_2: [1025, 163], rl_vw_3: [997, 159],
 } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 
 export const deskLook = {
@@ -29,7 +29,7 @@ export const deskLook = {
   /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges: only while it turns (a s) */
   drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 38, w: 160, end: 28, color: "50,28,128", from: 0, on: 22, off: 9 } },
   /** each digit's width in its box, then «×»; how big «×» is beside the number */
-  digit: { box: 112, wide: [86, 47, 78, 79, 83, 76, 79, 73, 83, 79, 51], times: 0.86, /** clear over it in its box */ head: 16 },
+  digit: { box: 112, wide: [96, 52, 87, 88, 92, 84, 88, 82, 93, 88, 58], times: 0.86, /** clear over it in its box */ head: 16 },
   /** a number that has grown swells, a light flashes behind it */
   punch: { k: 0.2, s: 0.32, glow: 0.5, wide: 3.4, high: 1.7, tint: 0xffc66a },
   /** the plus turns over once at a tap */

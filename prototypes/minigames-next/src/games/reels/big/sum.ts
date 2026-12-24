@@ -5,7 +5,7 @@ import { Container } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { digitsLook } from "../../../design/parts/reelsDigits";
 import { bell, clamp01, lerp, mixTint, outBack, outCubic } from "../../../fx/curves";
-import { type Metal, Numerals } from "../numerals";
+import { Numerals } from "../numerals";
 import { middle, whiteLight } from "../parts";
 
 const P = bigLook.sum, C = P.charge, B = P.blow, A = P.aura, WHITE = 0xffffff; // not-look: no tint
@@ -16,7 +16,7 @@ export class Sum {
   readonly shine = new Container({ label: "bigSumShine" });
   /** where the digits stand while the show lasts */
   readonly seat = new Container({ label: "bigRowSeat" });
-  readonly numbers = new Numerals(["d", "e"], "rl_bw_star");
+  readonly numbers = new Numerals("rl_bw_star");
   readonly row = this.numbers.row;
   readonly glow = this.numbers.glow;
   private readonly night = middle(whiteLight());
@@ -100,7 +100,6 @@ export class Sum {
   private become(tier: number): void {
     if (this.made === tier) return;
     this.made = tier;
-    this.numbers.dress(P.metal[tier] as Metal, P.body[tier]);
     this.aura.tint = A.tint[tier];
   }
   /** the next show is near: for `s` s it draws itself together, trembles and glows */

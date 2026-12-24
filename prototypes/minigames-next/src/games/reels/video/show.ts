@@ -99,7 +99,7 @@ export class Show extends Container {
     this.ghosts = Array.from({ length: C.most }, () => spr("rl_video"));
     // four pictures of smoke, each row of puffs begins with another one
     this.puffs = X.puffs.map((_, i) => spr(`rl_vd_smoke${(i + Math.floor(i / 4)) % 4}` as ArtName)); // not-look: as above
-    const said = new Lettering(words.toChat.length, true);
+    const said = new Lettering(words.toChat.length);
     said.text(words.toChat);
     said.y = L.chat.line;
     said.scale.set(Math.min(L.chat.word, L.chat.room / said.wide));

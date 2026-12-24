@@ -8,7 +8,7 @@ export const tallyLook = /* @__PURE__ */ skinned({
   /** where it stands in the free rows: how near to the winners (0: in the row beside them, 1: in the middle of what is free) */
   far: 0.36,
   /** the numbers (reelsDigits.ts): how big the row is as it starts and with the whole sum on it, a small win and the full one; the widest it may be */
-  digit: { /** the colour of their body: a win, a good win */ body: [0x7a40ff, 0xff2fb8], grow: [0.78, 1.34, 1.42], room: 1040, /** with a blow in it */ inner: 1120, fit: 13 },
+  digit: { grow: [0.78, 1.34, 1.42], room: 1040, /** with a blow in it */ inner: 1120, fit: 13 },
   /** on a short or a wide screen the reels' places are low: from so low on, units, it is smaller, `k` of itself where they are `to`, and stands so much higher, clear of the console's crest */
   snug: { from: 420, to: 265, k: 0.8, up: 28 },
   /** it springs up; a number that has changed hops, every eighth of the sum is a punch, a star that has come knocks */

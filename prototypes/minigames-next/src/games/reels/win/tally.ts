@@ -26,7 +26,7 @@ export class Tally {
   private readonly dark = middle(light("warm"));
   private readonly glow = middle(light("warm"));
   private readonly rays = spr("rl_vd_burst");
-  private readonly numbers = new Numerals(["d"], "rl_bw_star");
+  private readonly numbers = new Numerals("rl_bw_star");
   private readonly row = this.numbers.row;
   private readonly hotRow = this.numbers.glow;
   private readonly plus = spr("rl_ct_plus", 0, 0, M.plusK);
@@ -157,7 +157,6 @@ export class Tally {
     this.t = 0;
     this.value = -1;
     this.numbers.clear();
-    this.numbers.dress("d", D.body[+(sum >= X.from)]);
     this.numbers.lead = this.small ? M.plus : 0;
     this.hangs = this.falls = this.punch = this.knock = this.stands = this.flight = this.left = NEVER;
     this.back.alpha = this.body.alpha = this.shine.alpha = 1;

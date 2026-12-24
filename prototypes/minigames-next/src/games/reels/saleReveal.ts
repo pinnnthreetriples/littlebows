@@ -150,7 +150,9 @@ export class Reveal {
     return new Promise((done) => (this.waits = done));
   }
   private write(percent: number): void {
-    const W = S.w, digits = String(percent), all = W.minus + digits.length * W.digit + W.pct;
+    const W = S.w, digits = String(percent), WIDE = reelsLook.digit.wide;
+    let all = W.minus + W.pct;
+    for (const d of digits) all += WIDE[+d] + W.gap;
     let x = -all / 2;
     this.used = digits.length + 2;
     const put = (i: number, art: ArtName, wide: number): void => {
@@ -159,7 +161,7 @@ export class Reveal {
       x += wide;
     };
     put(0, "rl_tag_minus", W.minus);
-    for (let i = 0; i < digits.length; i++) put(i + 1, `rl_tag_d${digits[i]}` as ArtName, W.digit);
+    for (let i = 0; i < digits.length; i++) put(i + 1, `rl_tag_d${digits[i]}` as ArtName, WIDE[+digits[i]] + W.gap);
     put(this.used - 1, "rl_tag_pct", W.pct);
   }
   /** the velvet has struck behind it: it jumps */

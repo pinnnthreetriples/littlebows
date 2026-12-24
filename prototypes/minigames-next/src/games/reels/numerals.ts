@@ -11,7 +11,6 @@ import { middle, part, spr } from "./parts";
 const D = digitsLook, R = D.roll, N = D.born, G = D.give, Z = D.star, L = D.lock, Y = D.fly, TEN = 10, QUARTER = Math.PI / 2, WHITE = 0xffffff, FAINT = 0.01; // not-look: no tint; under this it is not seen
 /** what has not happened yet */
 const NEVER = Infinity;
-export type Metal = "d" | "e";
 
 /** one place of the number */
 class Place {
@@ -44,7 +43,10 @@ class Place {
   v = 0;
   w = 0;
   constructor() {
-    for (const b of this.bodies) b.anchor.set(D.body.ax, D.body.ay);
+    for (const b of this.bodies) {
+      b.anchor.set(D.body.ax, D.body.ay);
+      b.tint = D.body.tint;
+    }
     this.hot.blendMode = "add";
     this.hot.tint = D.hot.tint;
     this.clear();
@@ -66,12 +68,11 @@ export class Numerals {
   readonly row = new Container({ label: "numerals" });
   readonly glow = new Container({ label: "numeralsShine" });
   private readonly places: Place[] = Array.from({ length: D.most }, () => new Place());
-  private readonly metals: Record<Metal, Texture[]>;
+  private readonly digits = Array.from({ length: TEN }, (_, i) => part(`rl_bw_d${i}` as ArtName));
   private readonly backs = Array.from({ length: TEN }, (_, i) => part(`rl_bw_b${i}` as ArtName));
   private readonly star: Sprite;
   private readonly starBack: Sprite;
   private readonly starHot: Sprite;
-  private metal: Metal = "d";
   /** how many places it has; how wide it all is, with the star */
   private n = 0;
   wide = 0;
@@ -86,11 +87,7 @@ export class Numerals {
   drop: number = N.drop;
   /** how much room is kept on its left (a plus) */
   lead = 0;
-  /** `metals`: which pictures it may take, all of them on the graphics card with it */
-  constructor(metals: readonly Metal[], star: ArtName) {
-    const set = (m: Metal): Texture[] => Array.from({ length: TEN }, (_, i) => part(`rl_bw_${m}${i}` as ArtName));
-    const gold = set("d");
-    this.metals = { d: gold, e: metals.includes("e") ? set("e") : gold };
+  constructor(star: ArtName) {
     this.star = spr(star, 0, 0, Z.k);
     this.starBack = spr(star, 0, 0, Z.k);
     this.starHot = spr(star, 0, 0, Z.k);
@@ -102,7 +99,7 @@ export class Numerals {
     row.addChild(this.star);
     glow.addChild(...places.map((p) => p.hot), this.starHot, ...places.map((p) => p.sheen));
     row.eventMode = glow.eventMode = "none";
-    this.dress("d", WHITE);
+    this.starBack.tint = Z.side;
   }
   clear(): void {
     for (const p of this.places) p.clear();
@@ -113,19 +110,9 @@ export class Numerals {
     this.star.scale.set(Z.k);
     this.star.visible = this.starBack.visible = true;
   }
-  /** what it is made of from now on; `tint`: of its body */
-  dress(metal: Metal, tint: number): void {
-    this.metal = metal;
-    for (const p of this.places) {
-      for (const b of p.bodies) b.tint = tint;
-      this.put(p, 0, p.was);
-      this.put(p, 1, p.digit);
-    }
-    this.starBack.tint = tint;
-  }
   private put(p: Place, side: 0 | 1, digit: number): void {
     if (digit < 0) return;
-    p.faces[side].texture = this.metals[this.metal][digit];
+    p.faces[side].texture = this.digits[digit];
     p.bodies[side].texture = this.backs[digit];
     if (side) p.hot.texture = p.sheen.texture = p.faces[side].texture;
   }

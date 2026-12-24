@@ -108,9 +108,9 @@ export class Sale {
   readonly crownLights = new Container({ label: "crownLights" });
   private readonly sign = new Container({ label: "sign" });
   /** «СКИДКА», «25%», «КУПЛЕНО»: one lettering */
-  private readonly title = new Lettering(words.sale.length, true);
-  private readonly soldWord = new Lettering(words.boughtSign.length, true);
-  private readonly percent = new Lettering(3, true);
+  private readonly title = new Lettering(words.sale.length);
+  private readonly soldWord = new Lettering(words.boughtSign.length);
+  private readonly percent = new Lettering(3);
   private readonly now = new Container({ label: "now" });
   /** «ТОЛЬКО СЕЙЧАС»; under it the plate, a line of words in each */
   private ribbon!: Ribbon;

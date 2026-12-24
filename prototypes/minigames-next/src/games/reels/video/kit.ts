@@ -127,7 +127,7 @@ export class Kit {
     this.fan = middle(rays("reelsBlue", "cream1", 1));
     this.fan.setSize(LIT.rays.r * 2);
     this.halos = { [-1]: middle(whiteLight(), 0, 0, S.glow), 1: middle(whiteLight(), 0, 0, S.glow) } as Record<Side, Sprite>;
-    this.labels = { [-1]: new Lettering(words.keep.length, true), 1: new Lettering(words.sell.length, true) } as Record<Side, Lettering>;
+    this.labels = { [-1]: new Lettering(words.keep.length), 1: new Lettering(words.sell.length) } as Record<Side, Lettering>;
     this.signs = { [-1]: this.medal(-1), 1: this.medal(1) } as Record<Side, Container>;
     this.rays = Array.from({ length: Z.n }, () => {
       const s = middle(cone());

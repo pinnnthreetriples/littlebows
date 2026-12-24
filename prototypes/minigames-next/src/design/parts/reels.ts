@@ -22,7 +22,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_win: [360, 118], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
-  rl_w_cool: [761, 200], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
+  rl_w_cool: [835, 188], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_wa_rings: [2048, 1024],
@@ -32,23 +32,22 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [136, 214], rl_cd_back: [136, 214], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
-  rl_bw_t0: [1103, 356], rl_bw_t1a: [572, 248], rl_bw_t1b: [582, 248], rl_bw_t1c: [848, 403], rl_bw_t2a: [1186, 398], rl_bw_t2b: [1128, 347], rl_bw_h0: [1358, 609], rl_bw_h1a: [826, 497], rl_bw_h1b: [833, 497], rl_bw_h1c: [1099, 658], rl_bw_h2a: [1435, 651], rl_bw_h2b: [1379, 602],
+  rl_bw_t0: [1102, 174], rl_bw_t1a: [572, 218], rl_bw_t1b: [578, 218], rl_bw_t1c: [808, 324], rl_bw_t2a: [1138, 265], rl_bw_t2b: [1023, 265], rl_bw_h0: [1351, 427], rl_bw_h1a: [826, 469], rl_bw_h1b: [833, 469], rl_bw_h1c: [1057, 574], rl_bw_h2a: [1393, 518], rl_bw_h2b: [1274, 518],
   rl_bw_crown: [355, 218], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360], rl_bw_star: [176, 167],
   rl_bw_f0: [260, 384], rl_bw_f1: [260, 384], rl_bw_f2: [260, 384], rl_bw_hat: [640, 627], rl_bw_g0: [300, 652], rl_bw_g1: [300, 652], rl_bw_drape: [440, 614], rl_bw_k0: [186, 292], rl_bw_k1: [186, 292], rl_bw_k2: [186, 292], rl_bw_horse: [400, 449], rl_bw_n0: [312, 312], rl_bw_n1: [258, 364],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_b0: [251, 318], rl_bw_b1: [251, 318], rl_bw_b2: [251, 318], rl_bw_b3: [251, 318], rl_bw_b4: [251, 318], rl_bw_b5: [251, 318], rl_bw_b6: [251, 318], rl_bw_b7: [251, 318], rl_bw_b8: [251, 318], rl_bw_b9: [251, 318], rl_bw_sm: [207, 260],
-  rl_bw_e0: [207, 260], rl_bw_e1: [207, 260], rl_bw_e2: [207, 260], rl_bw_e3: [207, 260], rl_bw_e4: [207, 260], rl_bw_e5: [207, 260], rl_bw_e6: [207, 260], rl_bw_e7: [207, 260], rl_bw_e8: [207, 260], rl_bw_e9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
-  rl_video: [260, 255], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
+  rl_video: [260, 255], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [294, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855],
+  rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1340, 880], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
-  rl_ct_gear1: [283, 326], rl_wd_gear: [470, 470], rl_wd_dim: [40, 40], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
+  rl_ct_gear1: [283, 326], rl_wd_gear: [470, 470], rl_wd_dim: [40, 40], rl_ct_plus: [172, 260], rl_ct_pct: [322, 260], rl_ct_glove: [285, 300],
   rl_wa_rope: [583, 113], rl_wa_neck: [290, 95], rl_wa_bow: [340, 212], rl_wa_dial: [551, 551], rl_wa_plate: [298, 298], rl_wa_gear0: [179, 179], rl_wa_gear1: [117, 117], rl_wa_gear2: [80, 80], rl_wa_balance: [99, 99], rl_wa_spring: [105, 105], rl_wa_minute: [111, 287], rl_wa_hour: [80, 206], rl_wa_hub: [45, 45],
   rl_wa_star: [150, 150], rl_wa_moon: [150, 150], rl_wa_cog: [150, 150], rl_wa_ruby: [140, 140], rl_wa_loz: [150, 150], rl_wa_shard: [180, 180], rl_wa_half: [180, 180], rl_wa_screw: [150, 150], rl_wa_coil: [160, 160],
   rl_wa_chain: [67, 554], rl_wa_crown: [201, 151], rl_wa_n1: [128, 96], rl_wa_n2: [128, 96], rl_wa_n3: [128, 96], rl_wa_n4: [128, 96], rl_wa_n5: [128, 96], rl_wa_n6: [128, 96], rl_wa_n7: [128, 96], rl_wa_n8: [128, 96], rl_wa_n9: [128, 96], rl_wa_n10: [128, 96], rl_wa_n11: [128, 96], rl_wa_n12: [128, 96],
   rl_wa_fan1: [500, 500], rl_wa_sweep: [500, 500], rl_wa_disc: [500, 500], rl_wa_rim: [732, 732],
-  rl_ct_w0: [799, 245], rl_ct_h0: [1040, 486], rl_ct_w1: [1040, 197], rl_ct_h1: [1281, 438], rl_ct_w2: [1052, 198], rl_ct_h2: [1293, 439], rl_ct_w3: [959, 180], rl_ct_h3: [1200, 421], rl_ct_w4: [1053, 160], rl_ct_h4: [1294, 401], rl_ct_w5: [1053, 178], rl_ct_h5: [1294, 419],
+  rl_ct_w0: [798, 215], rl_ct_h0: [1038, 456], rl_ct_w1: [1066, 152], rl_ct_h1: [1306, 395], rl_ct_w2: [1057, 160], rl_ct_h2: [1300, 402], rl_ct_w3: [986, 153], rl_ct_h3: [1226, 395], rl_ct_w4: [1066, 119], rl_ct_h4: [1306, 362], rl_ct_w5: [1070, 127], rl_ct_h5: [1313, 368],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -138,7 +137,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     sign: { x: 584, y: 147, up: 16, down: 1.8, waver: 0.12, w: 9.4, /** how much of a small win's light is enough for all of it; so long it burns on once the sum stands in the counter, s */ glory: 1.7, gladS: 1.6 },
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
-  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
+  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [177, 95, 160, 162, 169, 155, 162, 150, 170, 162] },
   bulbs: {
     base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9, /** the arch's lamps are painted out: how bright each burns at the least, how much the figure adds */ arch: { base: 0.46, amp: 0.54 },
     /** what they play at rest: so many figures (games/reels/marquee.ts), s of its clock a figure, how long one melts into the next; rad a s, rad from the crown to the ends */
@@ -177,9 +176,9 @@ export const reelsLook = /* @__PURE__ */ skinned({
     plates: { stars: { art: "rl_cap_l", x: 325, y: 464 }, bet: { art: "rl_cap_b", x: 354.5, y: 701 }, tickets: { art: "rl_cap_l", x: 1675, y: 464 } },
     /** A number stands in the middle of what is free on its plate, `left` to `right`: its digits at their biggest, the window its drums turn in. `pad`: the least air at its sides */
     drums: {
-      stars: { left: 212, right: 570, y: 462, n: 7, digit: 0.9, from: 398, to: 528 },
+      stars: { left: 218, right: 570, y: 462, n: 7, digit: 0.85, from: 398, to: 528 },
       bet: { left: 217, right: 492, y: 699, n: 3, digit: 0.98, from: 638, to: 764 },
-      tickets: { left: 1567, right: 1779, y: 462, n: 4, digit: 0.9, from: 398, to: 528 },
+      tickets: { left: 1567, right: 1779, y: 462, n: 4, digit: 0.85, from: 398, to: 528 },
     },
     group: { pad: 6, /** the bet: from «×» to its digits; how much smaller two digits are */ times: { after: 10, two: 0.94 }, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 22, from: 4 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */

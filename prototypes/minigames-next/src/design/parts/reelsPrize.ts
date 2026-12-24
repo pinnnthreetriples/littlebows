@@ -66,7 +66,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
       shade: { kx: 9.4, ky: 3.5, a: 0.62, tint: 0x2a1203 },
     },
     /** «−25 %»: when after the blow the first one strikes, the next one's lag; the middles' advance; how it comes down; what the velvet does to it */
-    sum: { at: 0.5, lag: 0.1, s: 0.13, from: 1.75, inU: 0.2, side: 0.7, k: 1.2, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, w: { minus: 130, digit: 218, pct: 266 }, over: 0.16, overS: 0.3, damp: 6.5, hz: 13, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
+    sum: { at: 0.5, lag: 0.1, s: 0.13, from: 1.75, inU: 0.2, side: 0.7, k: 1.3, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, /** the minus and «%» with the air round them, between two digits */ w: { minus: 127, gap: 14, pct: 278 }, over: 0.16, overS: 0.3, damp: 6.5, hz: 13, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
     /** it stands so long before the velvet starts */
     hold: 0,
     twinkle: { every: 0.07, x: 430, y: 170 },
@@ -129,7 +129,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
   price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.04, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.5, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
-    digits: { most: 5, between: 27, star: 1.5, /** as big as that is on the screen when it strikes, px */ starPx: 56, gap: 22 }, dull: 0xd8c4a4,
+    digits: { most: 5, between: 14, star: 1.5, /** as big as that is on the screen when it strikes, px */ starPx: 56, gap: 22 }, dull: 0xd8c4a4,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
   /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go and stops short with a knock; what is missing is
    *  said over it as it sets off. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of

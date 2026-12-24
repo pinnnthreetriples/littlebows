@@ -74,8 +74,8 @@ export const windLook = /* @__PURE__ */ skinned({
      *  strikes throws out of its place, all of them as they slam, one that is in the stone; the last one of those has the blow of `dive.weak` */
     peak: {
       y: 14, lines: [
-        { art: "rl_fw_w0", halo: "rl_fw_h0", y: -126, at: 0, k: 1, grow: [1, 1], cuts: [0.1551, 0.3218, 0.4926, 0.648, 0.8371] },
-        { art: "rl_fw_w1", halo: "rl_fw_h1", y: 130, at: 0.1, k: 1, grow: [1, 1], cuts: [0.1674, 0.3633, 0.534, 0.7162, 0.9202] },
+        { art: "rl_fw_w0", halo: "rl_fw_h0", y: -126, at: 0, k: 1, grow: [1, 1], cuts: [0.1537, 0.3201, 0.4919, 0.6462, 0.8376] },
+        { art: "rl_fw_w1", halo: "rl_fw_h1", y: 130, at: 0.1, k: 1, grow: [1, 1], cuts: [0.1675, 0.3673, 0.5382, 0.7218, 0.9302] },
       ] as readonly LetterWord[],
       letter: { streaks: 4 }, slam: { burst: 1.5, hoop: 5, streaks: 16, quick: 3, soft: 0.6, quake: 14, y: 10, s: 0.2 }, stone: { streaks: 3 },
     },
