@@ -99,13 +99,13 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the painted frame round the reel: the middles of its sides, how far it stands from the arch and the console, how it slams on. In px of its drawing: from side to
      *  side, the bar; the middle of the top bar and of the foot's one, where the sides begin after them; a piece of a side, with how many leaves, how much two of them overlap */
     frame: {
-      x: [876, 1150], top: 56, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.045, wide: 433, /** its gold, px of the drawing: how thick a side is and a bar, how far its outer edge is from its middle */ gold: [55.5, 38], edge: [27.5, 17], up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
+      x: [876, 1150], top: 56, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.045, wide: 433, /** its gold, px of the drawing: how thick a side is and a bar, how far its outer edge is from its middle */ gold: [55.5, 38], edge: [27.5, 17], up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
     fire: { pad: 150, inner: 130, reach: 30, low: 0.3, more: 1.5, near: 0.6, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 0.9, flareS: 0.3, tick: 0.3, tickS: 0.22, winS: 0.32, winK: 0.6, missS: 0.22, pulse: 0.0052, run: 9, bolt: 7 },
     /** The last reel steps out to the player: at once `k` nearer as the frame slams on (s, how it swings), then `more` till the end, faster and faster, a hair more as it hangs; the
      *  frame is so much wider and only a little taller; the shadow it throws on its neighbour. It ends with a blow (`hit` nearer, back in s) or drops back (`miss`). */
-    step: { k: 0.065, s: 0.24, w: 24, damp: 9, more: 0.05, hang: 0.012, tall: 0.1, /** its symbols keep to the middle of the frame */ dx: -10, /** it shivers in it: so far at the end, as it hangs, rad a s */ shiver: 4, edge: 3, hz: 190, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
+    step: { k: 0.065, w: 24, damp: 9, more: 0.05, hang: 0.012, tall: 0.1, /** its symbols keep to the middle of the frame */ dx: -10, /** it shivers in it: so far at the end, as it hangs, rad a s */ shiver: 4, edge: 3, hz: 190, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
     /** What stands on the line steps back from the frame as it grows: each reel so far (units), all of them so much smaller: three boxes of one size, a hair of dark between them and before the frame */
     push: { x: [8, 31, 53, 0], k: 0.068 },
     /** the theatre round it goes dark: at once `at` of it, the rest till the end */ room: { tint: 0x5c5896, at: 0.35, inS: 0.3, outS: 0.3 },

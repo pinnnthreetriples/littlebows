@@ -6,7 +6,7 @@ import { home } from "./reelsHome";
 type Pair = readonly [number, number];
 
 export const windLook = /* @__PURE__ */ skinned({
-  colors: { gold: 0xffb43c, warm: 0xffe2a0, white: 0xffffff, ember: 0xff7a24, honey: 0xffb84a, cream: 0xfff3d2 },
+  colors: { gold: 0xffb43c, warm: 0xffe2a0, honey: 0xffb84a },
   /** where the clockwork stands: a share of the field's height; the field's height it was drawn for, how small it gets on a lower one */
   seat: { y: 0.42, tall: 1560, least: 0.62 },
   /** how lit the spin is before a tap, by the last one, in the storm, in a row that is wound already; how quickly it follows */

@@ -2,8 +2,8 @@
 // wide the letter itself; units of the stage. The letters are the display face of the game (Unbounded) in their own width, gilded in dark enamel, as the numbers are
 // (rl_bw_d*, rl_tag_d*, rl_dw, rl_dl). Written with the picture: a new letter comes into both. Russian only, as i18n/reels.
 export const abcLook = {
-  /** the box's height, the capitals' and where their middle is under the box's top; between two letters; the space between words */
-  h: 158, cap: 90, mid: 81, gap: 16, space: 40, /** the star after a sum; how many digits a sum may have */ star: { k: 0.9, gap: 34, digits: 6 },
+  /** the box's height, where the capitals' middle is under its top; between two letters; the space between words */
+  h: 158, mid: 81, gap: 16, space: 40, /** the star after a sum; how many digits a sum may have */ star: { k: 0.9, gap: 34, digits: 6 },
   /** a line on a light ground: the same letters under it, pushed so far aside and down, widen the dark edge */
   edge: [[-6, -4], [6, -4], [-7, 5], [7, 5], [0, 9]] as readonly (readonly [number, number])[],
   glyphs: {

@@ -45,12 +45,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
-/** a gold pill and its glass: [offset, colour] from the top down */
+/** a run of colours: [offset, colour] from the top down */
 type Stops = readonly (readonly [number, string])[];
-const tones = {
-  green: [[0, "#37e07a"], [0.5, "#0c9a47"], [1, "#046030"]], ruby: [[0, "#e0465c"], [0.5, "#a01230"], [1, "#5c081c"]], dark: [[0, "#3a1424"], [1, "#1c0712"]],
-} as const satisfies Record<string, Stops>;
-export type Tone = keyof typeof tones;
 
 /** a handful of small lights: `r` how far they start from the point */
 export interface Burst { readonly n: number; readonly size: number; readonly v: number; readonly r?: number }
@@ -106,7 +102,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     cover: { archR: 13, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
     emerald: { k: 5, tint: 0x9e6d2b }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
-    ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
+    ring: { r: 100, line: 12, pad: 8, color: "#ffe9a8" },
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
     tap: { y: 3, s: 0.1, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, /** a press throws the ring so many teeth on */ throws: 2, spring: { stiff: 520, damp: 17 },
     hit: { back: 5, backS: 0.34, /** the clockwork is in the stone: cells a second more, and when it was not wound to the top */ leap: 12, least: 7, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
@@ -114,7 +110,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   },
   arch: {
     counter: {
-      x: 584.5, y: 269, most: 6, /** so many drums are always there */ least: 4, step: 103, digit: 1, roll: 116, dy: 1, h: 110, open: 0.42, shut: 0.22, spin: 110, openEase: ease.pop, icon: 92, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.12, s: 0.55 },
+      x: 584.5, y: 269, most: 6, /** so many drums are always there */ least: 4, step: 103, digit: 1, roll: 116, dy: 1, h: 110, open: 0.42, shut: 0.22, spin: 110, icon: 92, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.12, s: 0.55 },
       /** as a sum lands: how long the light is on it, how strong, on the plate's edge; how fast the gears are thrown; the light runs
        *  once round the plate; its digits hop one after another */
       land: { s: 0.62, a: 0.95, edge: 0.9, spin: 620, runS: 0.42, lag: 0.05, hop: { s: 0.2, k: 0.13, y: 7 } },
@@ -128,7 +124,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     bulbs: [[48.5, 224.5], [125, 191], [208, 167], [295.5, 148], [868, 148.5], [956.5, 168], [1043.5, 191], [1120, 225]], bulb: 1,
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
-  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [95, 56, 87, 88, 91, 85, 88, 83, 92, 88], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
+  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
   bulbs: {
     base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9, /** the arch's lamps are painted out: how bright each burns at the least, how much the figure adds */ arch: { base: 0.46, amp: 0.54 },
     /** what they play at rest: so many figures (games/reels/marquee.ts), s of its clock a figure, how long one melts into the next; rad a s, rad from the crown to the ends */
@@ -178,7 +174,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     icons: { star: [440, 0.76], bet: [695, 1], ticket: [440, 1] },
     /** `fall`: how far the stone sinks into its bed for the whole of its size */
     gem: { x: 1000, y: 474, r: 300, hitY: 462, down: 0.9, downS: 0.05, upS: 0.34, /** how dark it is under the finger */ held: 0.3, /** the darkest it gets */ dull: 0x7f7aa2, fall: 90 },
-    arrow: { x: 1000, y: 474, k: 1.06, ax: 0.5, ay: 0.5, s: 0.8, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 3.4, home: 7, homeLeast: 0.4, /** its gold while a press does nothing new */ spent: 0xb0968a },
+    arrow: { x: 1000, y: 474, k: 1.06, s: 0.8, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 3.4, home: 7, homeLeast: 0.4, /** its gold while a press does nothing new */ spent: 0xb0968a },
     /** the bed of the stone: seen as it goes down */
     bed: { r: 236, rim: 0, color: "#0a0420", line: "#8a5a1c" },
     /** What a press does, seen on the ruby: it starts the reels; they run; a win stands; a row or the automatic ones run and a press ends them; what
@@ -234,21 +230,15 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** how long the reels run for the pictures of a rare show on a slow net, s */
     patience: 15 },
   win: {
-    lines: 3, dusk: 0x22093f, duskS: 0.3,
+    lines: 3, duskS: 0.3,
   },
   /** «Лови шестерёнки»: eight gears jump out of the machine, three seconds to tap them; each makes a prize of the next spin more likely (how it
    *  looks: design/parts/reelsGears.ts). `fly`: the counter, where a caught one goes */
   catch: { n: 8, percent: 5, ready: 1.62, time: 3, clockK: 12, over: 60, fly: { x: 585, y: 270 } },
   /** sparks: the glow thrown about (units a second) */
   spark: { art: "rl_glow", unit: 128, sizeMin: 0.6, sizeMax: 1.3, lifeMin: 0.4, lifeMax: 0.8, g: 160, lift: 0.6, fade: 3, drag: 1.6 },
-  tones,
-  /** a pill: shadow, gold rim, a dark groove, glass, a sheen on it */
-  pill: { pad: 12, shadowDy: 8, shadow: "rgba(18,4,8,.55)", gold: [[0, "#ffeb9a"], [0.3, "#f2b233"], [0.7, "#b86c12"], [1, "#f0b840"]] as Stops, rim: 6, groove: "#5e2c0a", glass: 11, sheenX: 26, sheenY: 17, sheenH: 0.26, sheen: "rgba(255,255,255,.2)" },
-  /** the won video plays in its own cell, a little nearer, for six seconds: led left it is taken, right it
-   *  is sold for a key; nobody chose, it vanishes like a conjurer's card */
+  /** the won video (its scene: reelsVideo.ts): the cuts it is shown in, the finger that leads it left (taken) or right (sold for a key), the hand that shows how */
   film: {
-    /** the gold of the little frame over a chest of the discount */
-    frame: { gold: [[0, "#fff0a8"], [0.25, "#f4b838"], [0.7, "#b5680f"], [1, "#f2bd48"]] as Stops },
     /** the pieces of the video, cut one after another: how long each is on, how much bigger than the screen it is and grows, how far it slides, the flash of a cut */
     cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
     /** the white light everything blue is tinted from (the reels' own glow is gold) */

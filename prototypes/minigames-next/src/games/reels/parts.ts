@@ -1,14 +1,12 @@
 // What «Барабаны» is put together from: its pictures as sprites that stand at their size in stage units, pieces drawn once by code into the
-// shared atlas (a pill, a frame, a medal), words, and the sparks. All of it lies on two or three pages, so the whole scene is a few draw calls.
-import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+// shared atlas (a strip, a ring, a soft light), and the sparks. All of it lies on two or three pages, so the whole scene is a few draw calls.
+import { Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
-import { reelsLook, type Burst, type Tone } from "../../design/parts/reels";
-import type { TextRole } from "../../design/type-set";
+import { reelsLook, type Burst } from "../../design/parts/reels";
 import type { Emitter } from "../../fx/particles";
 import { scaled } from "../../fx/particles";
 import { atlasPiece } from "../../ui/pixi/atlas";
-import { type RibbonInk, Sticker } from "../../ui/pixi/sticker";
 
 const R = reelsLook, BAKE = R.stage.bake;
 type Stops = readonly (readonly [number, string])[];
@@ -61,12 +59,6 @@ export function down(c: CanvasRenderingContext2D, y0: number, y1: number, stops:
   for (const [o, color] of stops) g.addColorStop(o, color);
   return g;
 }
-export function rounded(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient): void {
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.fillStyle = fill;
-  c.fill();
-}
 export function round(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string | CanvasGradient): void {
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
@@ -94,32 +86,6 @@ export function whiteLight(): Texture {
     for (const [o, color] of L.stops) g.addColorStop(o, color);
     round(c, r, r, r, g);
   });
-}
-
-/** A gold pill with coloured glass, its middle at the sprite's. */
-export function pill(w: number, h: number, tone: Tone): Sprite {
-  const P = R.pill, p = P.pad;
-  return middle(bake(`rl:pill:${w}:${h}:${tone}`, w + 2 * p, h + 2 * p, (c) => {
-    c.translate(p, p);
-    const layer = (inset: number, fill: string | CanvasGradient, dy = 0): void => rounded(c, inset, inset + dy, w - 2 * inset, h - 2 * inset, h / 2 - inset, fill);
-    layer(0, P.shadow, P.shadowDy);
-    layer(0, down(c, 0, h, P.gold));
-    layer(P.rim, P.groove);
-    layer(P.glass, down(c, P.glass, h - P.glass, R.tones[tone]));
-    rounded(c, P.sheenX, P.sheenY, w - 2 * P.sheenX, h * P.sheenH, (h * P.sheenH) / 2, P.sheen);
-  }));
-}
-
-/** how big a unit is on the screen (CSS px): the words are drawn for it */
-let unit = 1 / BAKE;
-export const setUnit = (u: number): void => void (unit = u);
-/** A word of the game's set of lettering on the stage of units; `fit`: units it must stand in; `grown`: how much bigger it will be shown. */
-export function word(text: string, role: TextRole, fit?: number, grown = 1, ink?: RibbonInk): Container & { label2: Sticker; wide: number } {
-  const label2 = new Sticker({ text, role, shown: BAKE * unit, ...(grown > 1 ? { bake: BAKE * unit * grown } : {}), ...(fit ? { fit: fit / BAKE } : {}), ...(ink ? { ink } : {}) });
-  const c = Object.assign(new Container({ label: "word" }), { label2, wide: label2.textWidth * BAKE });
-  label2.scale.set(BAKE);
-  c.addChild(label2);
-  return c;
 }
 
 const between = (a: number, b: number): number => a + Math.random() * (b - a);

@@ -20,7 +20,7 @@ import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
 import { lightAhead } from "../games/reels/win/lights";
 import { Machine } from "../games/reels/machine";
-import { dropParts, setUnit, spr } from "../games/reels/parts";
+import { dropParts, spr } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
@@ -243,7 +243,6 @@ class Reels implements Scene {
   private fit(l: Layout): { x: number; y: number; h: number } {
     const top = l.safe.top, foot = Math.max(0, l.safe.bottom - S.foot), h = l.height - top - foot;
     this.s = Math.min(l.width, h * S.ratio) / S.w;
-    setUnit(this.s);
     return { x: (l.width - S.w * this.s) / 2, y: top, h };
   }
   private place(l: Layout): void {

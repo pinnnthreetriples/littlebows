@@ -26,9 +26,6 @@ export const home = {
     console: {
       flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0xb4aed0,
     },
-    win: { dusk: 0x060a30 },
-    tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
-    pill: { shadow: "rgba(4,2,26,.55)", groove: "#1d0b5a" },
     sale: {
       beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },
       bought: { tint: 0x7c62ff, halo: { tint: 0x6a58ff }, flash: { tint: 0xd8ccff } },
