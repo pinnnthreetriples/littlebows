@@ -177,13 +177,16 @@ describe("the owner's practice", () => {
     expect(changing()).toEqual([]);
   });
 
-  it("its deck and its last play go with it", async () => {
+  it("a deck waiting and the last play go when it is switched off", async () => {
     await owner();
-    const won = { index: 0, prize: VIDEO, play: null, paid: false, wallet: game.getWallet() };
-    game.keepHeld(won);
+    await game.setPractice(false);
+    server.answers["/api/play"] = [{ body: playBody({ videos: 1, held: true, cards: [{ id: 1, name: "a" }] }) }];
+    await game.spin();
+    game.leaveDeck();
     expect(game.takeHeld()).toMatchObject({ prize: { n: 1 } });
     expect(game.last()).not.toBeNull();
-    game.keepHeld(won);
+    game.leaveDeck();
+    await game.setPractice(true);
     await game.setPractice(false);
     expect([game.last(), game.takeHeld()]).toEqual([null, null]);
   });
@@ -279,7 +282,8 @@ describe("a made-up player", () => {
     await owner();
     const held = playBody({ videos: 2, held: true, cards: [{ id: 1, name: "a" }], streak_days: 3, streak_gift: { kind: "stars", amount: 5 } });
     server.answers["/api/play"] = [{ body: held }];
-    game.keepHeld(await game.spin());
+    await game.spin();
+    game.leaveDeck();
     expect([game.streakGift()?.n, game.last()?.play_id]).toEqual([5, 7]);
     await game.setPretend({ play: 500 });
     expect([game.streakGift(), game.last(), game.takeHeld()]).toEqual([null, null, null]);
