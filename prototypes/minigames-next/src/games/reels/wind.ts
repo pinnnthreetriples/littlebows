@@ -74,6 +74,8 @@ export class Wind {
   private since: number = W.latest;
   /** when the last tap fell, by the clock of the page: the game's own stands while a blow holds the picture, and two thumbs may fall into one frame */
   private tapAt = -Infinity;
+  /** whose it was: another finger always counts, however soon */
+  private finger = -1;
   private seen = 0;
   /** a tap of the quick mode wants the reels to stop */
   private asked = false;
@@ -149,7 +151,7 @@ export class Wind {
       // the last reel only rings: what it stands on is hurried
       if (this.stops.all) h.hurry();
       const p = h.over.toLocal(e.global);
-      this.tap(p.x, p.y);
+      this.tap(p.x, p.y, e.pointerId);
     });
   }
   /** drawn once ahead: its shader is made then, not in the frame the clockwork comes */
@@ -275,16 +277,17 @@ export class Wind {
   set watched(on: boolean) {
     this.zone.eventMode = on ? "static" : "none";
   }
-  /** false: it was not felt as one */
-  tap(x: number, y: number): boolean {
+  /** `finger`: which one (the browser's number of it). False: it was not felt as a tap */
+  tap(x: number, y: number, finger = 0): boolean {
     const at = performance.now() / 1000;
     if (!this.on) return false;
     // one finger that bounced: it is seen, not counted
-    if (at - this.tapAt < W.minTap) {
+    if (at - this.tapAt < W.minTap && finger === this.finger) {
       this.fx.touch(x, y);
       return false;
     }
     this.tapAt = at;
+    this.finger = finger;
     // the harder in the hand the more it is wound; what makes a blow of its own (a stage, the last one) is felt as that
     const next = Math.floor(this.level + W.perLamp), winds = !this.quick && !this.locked && !this.wound && !this.full;
     if (!winds || !(W.stages as readonly number[]).includes(next)) haptic(!winds || next < HARD ? "tap" : next < TOP ? "tapHard" : "tapTop");
