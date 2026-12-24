@@ -101,7 +101,7 @@ export class Machine {
   private bright = false;
   /** when the counter may begin, s after the beam has set off; 0: it has not */
   private laid = 0;
-  /** it sets off in this frame */
+  /** it sets off in the next frame */
   private sets = false;
   private ground = 0;
   /** how far each cell is from the heart of the win, 0..1: the dark goes in to it from the edges, the light comes back out of it */
@@ -1126,13 +1126,18 @@ export class Machine {
 
   // ---- every frame ----
   step(ms: number): void {
-    const s = this.stage, dt = s.quake.step(Math.min(ms, 100) / 1000);
+    const s = this.stage;
+    // the beam sets off in the frame after the blow: the blow alone fills its own
+    if (this.sets && this.shown) {
+      this.lay(this.shown);
+      if (this.early) s.win.hurry();
+    }
+    const dt = s.quake.step(Math.min(ms, 100) / 1000);
     this.acts.hold(s.quake.holds);
     if (s.quake.holds) return;
     this.patience(dt);
     this.lamps(dt);
     s.wind.step(dt);
-    if (this.sets && this.shown) this.lay(this.shown);
     s.counter.step(dt);
     s.win.step(dt);
     s.step(dt);

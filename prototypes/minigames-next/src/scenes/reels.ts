@@ -2,7 +2,7 @@
 // with every window it can open, before the scene comes in, and is taken down with its pictures when the player goes. The theatre itself
 // is games/reels/stage.ts, how it is played games/reels/machine.ts, every number of the look design/parts/reels.ts.
 import { Container, Sprite, Texture } from "pixi.js";
-import { drawAhead, runAhead } from "../core/ahead";
+import { drawAhead, runAhead, type Step } from "../core/ahead";
 import { acquire, addLazyBundles, drop, park, warm } from "../core/assets";
 import { dropLater, fetchLater, putLater, sizeLater } from "../core/later";
 import type { Layout } from "../core/layout";
@@ -23,6 +23,7 @@ import { Film } from "../games/reels/film";
 import { lightAhead } from "../games/reels/win/lights";
 import { Machine } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
+import { rehearsal } from "../games/reels/rehearsal";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { demoTry, getWallet, onWallet } from "../services/game";
@@ -38,6 +39,8 @@ const PIECES = 3;
 const DULL = 1;
 /** what one frame of the making gives to it, ms: the home still moves under it */
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
+/** what a frame of the resting reels gives to the rehearsal, ms */
+const REHEARSE = 2; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
 const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
 /** the page's colour reaches so far over the screen's edge, units: it shakes with the theatre */
@@ -83,6 +86,8 @@ class Reels implements Scene {
   /** a prize waits for the finger: neither the arrow nor Telegram's Back leads away from it */
   private kept = false;
   private scenery: Promise<void> = Promise.resolve();
+  /** what is left of the rehearsal */
+  private played: Step[] = [];
 
   async prepare(): Promise<void> {
     await addLazyBundles();
@@ -95,7 +100,8 @@ class Reels implements Scene {
     const q = [...lightAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
-    const more = this.machine.stage.steps();
+    const { made, played } = rehearsal(), more = [...this.machine.stage.steps(), ...made];
+    this.played = played;
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
     const { wind, spin, tense, magic, win, tally, tickets, life, root } = this.machine.stage;
@@ -128,6 +134,11 @@ class Reels implements Scene {
     const { sale, film, big, gears, coupon } = machine.stage;
     await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], gone);
     if (!gone()) this.made = true;
+  }
+  /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts): a little in every frame, whatever he does meanwhile. */
+  private async rehearse(): Promise<void> {
+    const { machine, played } = this;
+    while (this.built && this.machine === machine && !runAhead(played, REHEARSE)) await nextFrame();
   }
   private build(): void {
     /** `?late=6` in the demo: every answer comes so many seconds later */
@@ -215,6 +226,7 @@ class Reels implements Scene {
     this.machine.sync();
     this.machine.stage.arrive(time.sceneOut);
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
+    void this.rehearse();
   }
   holdsBack(): boolean {
     return this.kept;
@@ -247,6 +259,7 @@ class Reels implements Scene {
   private tearDown(): void {
     if (!this.built) return;
     this.built = false;
+    this.played = [];
     popOverlay(STAGED);
     this.machine.quit();
     this.acts.kill();

@@ -1,0 +1,139 @@
+// The first win of a visit is the first time the code of a win runs: the browser reads and compiles every function of it then, and on a cheap phone the frame of the last blow took
+// 35–65 ms (at a processor 4 times slower, 24 Dec 2026), while the same win a spin later took 20. So all of it is played once ahead, in a theatre nobody sees, a small step a frame
+// while the reels stand: they run and strike, three alike wait for the fourth, the beam, the symbols' own acts, the sum, the stars on their way home. Nothing of it is drawn, heard
+// or felt, and the real theatre knows nothing of it.
+import { Container, Sprite } from "pixi.js";
+import type { Step } from "../../core/ahead";
+import { silently } from "../../core/telegram";
+import { reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
+import { spinLook } from "../../design/parts/reelsSpin";
+import { Emitter } from "../../fx/particles";
+import { Field } from "./field";
+import { Flock } from "./flock";
+import { Reel } from "./reel";
+import { SpinFx } from "./spinFx";
+import { TenseFx } from "./tenseFx";
+import { WinShow } from "./win/show";
+import { Tally } from "./win/tally";
+
+const R = reelsLook, COLS = R.cols.length, LAST = COLS - 1, MID = R.stage.w / 2;
+/** what is played, s and units: no eye sees it, it only has to pass through every moment of the real one */
+const P = { dt: [0.05, 0.1], cell: 150, spin: { v: 24, brake: 0.7, creep: 0.6, s: 2.6 }, win: { s: 3.2, sumAt: 0.6, sum: 250, sumS: 0.7, homeAt: 2 }, last: 0.6 }; // not-look: a rehearsal is not seen
+const nothing = (): void => undefined;
+
+class Hall {
+  private readonly sparks = new Emitter(true);
+  private readonly coins = new Emitter();
+  private readonly cells = new Container();
+  private readonly ground = new Container();
+  private readonly field: Field;
+  private readonly reels: Reel[];
+  private readonly spin: SpinFx;
+  private readonly tally = new Tally(nothing);
+  private readonly flock = new Flock(this.sparks);
+  private tense!: TenseFx;
+  private win!: WinShow;
+  /** the arch's lamps, on which the light of a wait runs */
+  private readonly bulbs = R.arch.bulbs.map(() => new Sprite());
+  private hits = 0;
+  private dt: number = P.dt[0];
+  constructor() {
+    this.field = new Field(this.ground, new Container(), new Container());
+    this.reels = R.cols.map((x, i) => new Reel(x, SYMBOLS.slice(0, COLS), this.cells, this.field.drums[i], { hit: () => {
+      this.spin.blow(i);
+      for (let c = 0; c < i; c++) this.reels[c].hop((i - c) * spinLook.reel.hop.lag, spinLook.reel.hop.up);
+      this.hits++;
+    }, stand: nothing }));
+    this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
+  }
+  more(): void {
+    const { sparks, coins, reels } = this;
+    this.tense = new TenseFx({ reel: reels[LAST], sparks, jolt: nothing, snapped: nothing, beat: nothing });
+    this.win = new WinShow({ sparks, coins, reels, field: this.cells, camera: nothing, lamps: nothing, quake: nothing, leap: nothing, glare: nothing, pass: (c) => this.spin.pass(c), ticket: nothing, throws: nothing }, this.tally);
+  }
+  place(): void {
+    const top = R.top, foot = top + COLS * P.cell;
+    this.field.place(top, foot, foot, P.cell);
+    for (const r of this.reels) r.place(top, P.cell);
+    this.spin.place(top, foot);
+    this.tense.place(top, foot, foot, false);
+    this.win.place(P.cell, false);
+    this.tally.place(top, P.cell);
+  }
+  /** what every frame of the real one does */
+  private frame(): void {
+    const { dt } = this;
+    for (const r of this.reels) r.stir(dt);
+    this.tense.step(dt);
+    this.win.step(dt);
+    this.spin.step(dt, this.tense.beat, this.tense.on);
+    this.flock.step(dt);
+    this.tally.step(dt);
+    this.sparks.step(dt * 1000);
+    this.coins.step(dt * 1000);
+  }
+  /** the reels run to `ids`, one of them a row, the last one is waited for */
+  private spins(ids: readonly Sym[]): Step[] {
+    const S = P.spin, { reels, spin, tense, dt } = this, q: Step[] = [() => {
+      this.hits = 0;
+      spin.launch(false, 0);
+      reels.forEach((r) => r.start(0));
+      reels.forEach((r) => r.aim(ids));
+    }];
+    for (let t = dt; t < S.s; t += dt) q.push(() => {
+      if (this.hits === LAST && !tense.on) {
+        for (let c = 0; c < LAST; c++) spin.hope(reels[c].row(0), reels[c].rest(0), 1, true);
+        tense.begin(S.creep, false, reels[LAST].rest(0), true, reels.map((r) => r.rest(0)), spinLook.jewel[ids[0]]);
+      }
+      const was = this.hits;
+      reels.forEach((r, i) => r.step(dt, t, S.v, S.brake + 2 * i * dt, i === LAST ? S.creep : 0));
+      if (was < COLS && this.hits === COLS) {
+        spin.release();
+        tense.finish(true, reels[LAST].rest(0));
+      }
+      this.frame();
+    });
+    return q;
+  }
+  /** lines of the first `n` rows win; the sum runs up and goes home */
+  private wins(n: number): Step[] {
+    const W = P.win, { win, reels, tally, flock, dt } = this, y = reels[0].rest(n), frames = Math.round(W.s / dt), when = (s: number): number => Math.round(s / dt);
+    const q: Step[] = [() => void win.begin(Array.from({ length: n }, (_, r) => ({ path: R.cols.map(() => r), n: COLS })), W.sum, "stars", P.cell)];
+    for (let i = 0; i < frames; i++) {
+      if (i === when(W.sumAt)) q.push(() => {
+        void tally.count(W.sum, y, W.sumS, win.share, win.hue, win.ring);
+        flock.pour(COLS, W.sumS, (k) => win.give(k, y), () => tally.tap(), tally.at);
+        win.lights(MID, y, 2, tally.half); // not-look: as above
+        win.coins(MID, y, 2, tally.half); // not-look: as above
+      });
+      if (i === when(W.homeAt)) q.push(() => {
+        void tally.fly();
+        flock.fly(MID, R.top, 0, y, nothing, W.sum);
+        win.aside();
+      });
+      q.push(() => this.frame());
+    }
+    q.push(() => win.leave());
+    for (let s = 0; s < P.last; s += dt) q.push(() => this.frame());
+    return q;
+  }
+  /** a spin to the symbols from the number `from` on, `n` rows of which win; `dt`: how finely it is played, s */
+  act(from: number, n: number, dt: number): Step[] {
+    this.dt = dt;
+    return [...this.spins([...SYMBOLS, ...SYMBOLS].slice(from, from + COLS)), ...this.wins(n)];
+  }
+  /** it is taken down, a piece a step */
+  gone(): Step[] {
+    const { win, spin, tense, tally, flock, field } = this;
+    return [win.ground, win.dark, win.under, win.mid, win.over, spin.behind, spin.over, spin.glare, spin.air, tense.veil, tense.frame, tense.glare, tally.back, tally.body, tally.shine, flock, flock.tails, field.shade, this.ground, this.cells, this.sparks, this.coins].map((c) => () => void (c.destroyed || c.destroy({ children: true })));
+  }
+}
+
+/** `made`: the steps that put it together, `played`: what is played in it, in the order in which it is wanted: the wait and a win on one line, then the acts of all the other symbols. */
+export function rehearsal(): { made: Step[]; played: Step[] } {
+  let hall!: Hall;
+  const played: Step[] = [], [fine, rough] = P.dt, many = R.win.lines;
+  const act = (from: number, n: number, dt: number): Step => () => void played.unshift(...hall.act(from, n, dt).map((s) => () => silently(s)));
+  played.push(act(0, 1, fine), act(1, many, rough), act(1 + many, many, rough), act(1 + 2 * many, 1, rough), () => void played.unshift(...hall.gone()));
+  return { made: [() => void (hall = new Hall()), () => hall.more(), () => hall.place()], played };
+}
