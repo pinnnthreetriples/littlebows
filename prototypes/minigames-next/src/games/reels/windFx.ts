@@ -112,7 +112,28 @@ export class WindFx {
   private fingerY = 0;
 
   constructor(private readonly h: FxHost, texts: Container) {
-    this.words = new WindWords(texts);
+    const Z = L.words.peak;
+    this.words = new WindWords(texts, {
+      letter: (x, y) => {
+        haptic("tick");
+        fly(h.sparks, L.streak, x, y, Z.letter.streaks);
+      },
+      slam: (x, y) => {
+        const S = Z.slam;
+        haptic("big");
+        this.blows.hit(x, y, S.burst, S.hoop, S.quick, S.soft);
+        fly(h.sparks, L.streak, x, y, S.streaks);
+        this.shine(L.calm.stage);
+        h.quake(S.quake);
+        h.shake(S.y, S.s);
+      },
+      stone: (last) => {
+        if (last) return this.splash();
+        haptic("tick");
+        this.punch = 0;
+        fly(h.sparks, L.streak, this.gemX, this.gemY, Z.stone.streaks);
+      },
+    });
     this.watch = new Watch(h.sparks);
     this.salvo = new Salvo(h.coins, h.sparks, this.watch);
     this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, glare: [this.under, this.rush, this.pool], burst: () => this.broke() });
@@ -237,7 +258,10 @@ export class WindFx {
     this.fingerY = y;
     const h = this.level;
     this.blows.hit(x, y, calm ? T.calm : lerp(T.burst[0], T.burst[1], h), calm ? T.calmHoop : lerp(T.hoop[0], T.hoop[1], h), T.quick, T.soft);
-    if (this.finale.on) return this.finale.tap(x, y);
+    if (this.finale.on) {
+      this.words.poke(x, y);
+      return this.finale.tap(x, y);
+    }
     if (!this.watch.stands) {
       if (!calm) this.watch.wait();
       return;
@@ -354,11 +378,21 @@ export class WindFx {
   due(i: number, s: number): void {
     this.finale.due(i, s);
   }
+  /** s from `sink` till the last letter of the climax is in the stone */
+  get sinks(): number {
+    return this.words.sinks;
+  }
+  /** the words of the climax have been read: they go into the stone, and that lets the reels go */
+  sink(): void {
+    this.words.sink(this.gemX, this.gemY);
+  }
   /** the reels are to brake: the night goes, the clockwork dives into the stone */
   close(): void {
     if (this.leaving) return;
     this.leaving = true;
-    this.words.leave();
+    // they are on their way already, but for a result that came late
+    if (this.full) this.sink();
+    else this.words.hush();
     this.hand.hide();
     this.watch.close();
     this.finale.fall();
@@ -377,7 +411,6 @@ export class WindFx {
     if (this.watch.step(dt, this.mood, Math.min(1, level))) this.struck();
     this.landed = dove && !this.watch.on && this.leaving;
     if (this.finale.step(dt, this.level, this.flow)) this.landed = true;
-    if (this.leaving) this.words.struck(this.watch.foot, !this.watch.on);
     if (this.landed) this.home();
     this.stormT += dt;
     this.run(dt, drive, storm);
@@ -416,10 +449,13 @@ export class WindFx {
   }
   /** it is in the stone, with a small splash; wound to the top: what flew falls into the reels, the light runs up them */
   private home(): void {
-    const S = L.dive.weak;
     haptic(this.full ? "big" : "tapHard");
-    // the climax goes into the reels, not into the stone
+    // what the climax has scattered goes into the reels, not into the stone
     if (this.full) return this.race(2);
+    this.splash();
+  }
+  private splash(): void {
+    const S = L.dive.weak;
     this.blows.hit(this.gemX, this.gemY, S.burst, S.hoop, S.quick, S.soft);
     fly(this.h.sparks, L.streak, this.gemX, this.gemY, S.streaks);
     this.punch = OFF;

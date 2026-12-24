@@ -31,7 +31,6 @@ WORDS = {
     "hint": (("ТАПАЙ,", "ЗАВОДИ!"), 830, 116, VIOLET),
     "more": (("ЕЩЁ!",), 560, 138, VIOLET),
     "go": (("ДАВАЙ!",), 800, 138, VIOLET),
-    "peak": (("ПОЛНЫЙ", "ЗАВОД!"), 960, 164, RUBY),
     "lasts": (("ЗАВОДА ХВАТИТ", "НА ВЕСЬ РЯД"), 760, 60, VIOLET),
     # the video is won; it is the player's own
     "rl_vw_0": (("ВИДЕО!",), 700, 138, VIOLET),
@@ -46,6 +45,8 @@ WORDS = {
 # the text, how wide it all is, how high its capitals are, units; the letters are drawn in till it fits. It prints where the lines are (`cuts` in reelsGears.ts)
 THROWN = {
     "rl_ct_w0": ("ЛОВИ", 800, 168), "rl_ct_w1": ("ШЕСТЕРЁНКИ!", 1040, 104), "rl_ct_w4": ("ШАНС НА ПРИЗ", 1050, 106), "rl_ct_w5": ("ВСЕ 8 ПОЙМАНЫ!", 1056, 96),
+    # the climax of «Тапай, заводи», in ruby (games/reels/windWords.ts; `cuts` in reelsWind.ts)
+    "rl_fw_w0": ("ПОЛНЫЙ", 1060, 158, RUBY), "rl_fw_w1": ("ЗАВОД!", 1020, 158, RUBY),
 }
 # nobody caught any: two words that strike whole
 WORDS |= {"rl_ct_w2": (("ШЕСТЕРЁНКИ",), 1000, 116, VIOLET), "rl_ct_w3": (("УБЕЖАЛИ",), 900, 128, VIOLET)}
@@ -143,7 +144,7 @@ def word(name):
 
 
 def thrown(name):
-    text, wide, cap = THROWN[name]
+    text, wide, cap, enamel = (*THROWN[name], VIOLET)[:4]
     k = cap / 116
     plate, lip = 5.4 * k, 3 * k
     # so much stands round a letter's ink, units
@@ -172,7 +173,7 @@ def thrown(name):
         pad = 40 * S
         sheet = np.pad(g, ((0, 0), (pad, pad)))
         share = np.broadcast_to(((np.arange(sheet.shape[0]) - up_) / c)[:, None], sheet.shape).astype(np.float32)
-        sh = paint(sheet, share, VIOLET, k, plate, lip)
+        sh = paint(sheet, share, enamel, k, plate, lip)
         cut, right = pad - round(side * S), pad + w + round(side * S)
         cells.append(np.dstack([sh.rgb, sh.a[..., None] * 255])[:, cut:right])
         if gap:

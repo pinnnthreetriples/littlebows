@@ -1,6 +1,7 @@
 // The look of «Тапай, заводи» as a whole (games/reels/windFx.ts): the dusk over the running reels and the dark pool under the watch, the eye, the light that flies from a finger to the numeral it lights,
 // the blow of a tap, the words. The watch itself: reelsWatch.ts, the run of the background: reelsRush.ts, the climax: reelsFinale.ts. Units of the stage 1170 wide, times in s.
 import { skinned } from "../reelsSkin";
+import type { LetterWord } from "./reelsGears";
 import { home } from "./reelsHome";
 type Pair = readonly [number, number];
 
@@ -69,8 +70,15 @@ export const windLook = /* @__PURE__ */ skinned({
 
   /** the words, always under the clockwork (from its middle, in its own units): how they are popped */
   words: { from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: [0.07, 0.15] as Pair, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, /** what calls for the first tap beats like a heart */ beg: 0.035, outS: 0.07, small: 0.15, ring: 0.05,
-    /** the climax: it springs out of the watch that has broken open, over its place */
-    peak: { y: 30, from: 0.35, inS: 0.13, beat: 0.035 }, lasts: { y: 372, at: 0.42 },
-    /** both stand till the dial, on its way into the stone, runs into them: when its lower edge is so near their middle; they are pressed flat and thrown down before it */ struck: { near: 70, outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
+    /** the climax: its letters are thrown in from the edges as the watch bursts (gears/letters.ts), stand till they have been read, and go into the stone one after another: that lets the reels go. What a letter that
+     *  strikes throws out of its place, all of them as they slam, one that is in the stone; the last one of those has the blow of `dive.weak` */
+    peak: {
+      y: 14, lines: [
+        { art: "rl_fw_w0", halo: "rl_fw_h0", y: -126, at: 0, k: 1, grow: [1, 1], cuts: [0.1551, 0.3218, 0.4926, 0.648, 0.8371] },
+        { art: "rl_fw_w1", halo: "rl_fw_h1", y: 130, at: 0.1, k: 1, grow: [1, 1], cuts: [0.1674, 0.3633, 0.534, 0.7162, 0.9202] },
+      ] as readonly LetterWord[],
+      letter: { streaks: 4 }, slam: { burst: 1.5, hoop: 5, streaks: 16, quick: 3, soft: 0.6, quake: 14, y: 10, s: 0.2 }, stone: { streaks: 3 },
+    },
+    /** the ribbon of a row stands under it, and is pressed flat and thrown down before the first letter on its way into the stone */ lasts: { y: 392, at: 0.6 }, struck: { outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.26, 0.4, 0.56] as readonly number[], /** a ring runs out of the clockwork from under its poke */ hoop: 3.2 },
 } as const, home.wind);

@@ -331,7 +331,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_cap_on: a("rl_cap_on.png", "reels", 73, DESK), rl_i_minus: a("rl_i_minus.png", "reels", 22, DESK), rl_i_plus: a("rl_i_plus.png", "reels", 22, DESK), rl_i_play: a("rl_i_play.png", "reels", 17, DESK),
   rl_i_fast: a("rl_i_fast.png", "reels", 29, DESK), rl_i_auto: a("rl_i_auto.png", "reels", 39, DESK), rl_dl: a("rl_dl.png", "reels", 320, DESK),
   // the words of «Завод» (tools/make-words.py): shown for a moment and on the move, so a little under their full sharpness
-  rl_ww_hint: a("rl_ww_hint.png", "reels", 365, DESK), rl_ww_more: a("rl_ww_more.png", "reels", 256, DESK), rl_ww_go: a("rl_ww_go.png", "reels", 356, DESK), rl_ww_peak: a("rl_ww_peak.png", "reels", 424, DESK), rl_ww_lasts: a("rl_ww_lasts.png", "reels", 365, DESK),
+  rl_ww_hint: a("rl_ww_hint.png", "reels", 365, DESK), rl_ww_more: a("rl_ww_more.png", "reels", 256, DESK), rl_ww_go: a("rl_ww_go.png", "reels", 356, DESK), rl_fw_w0: a("rl_fw_w0.png", "reels", 365, DESK), rl_fw_h0: a("rl_fw_h0.png", "reels", 45, DESK), rl_fw_w1: a("rl_fw_w1.png", "reels", 351, DESK), rl_fw_h1: a("rl_fw_h1.png", "reels", 45, DESK), rl_ww_lasts: a("rl_ww_lasts.png", "reels", 365, DESK),
   rl_s_hat: a("rl_s_hat.png", "reels", 151), rl_s_hat_b: a("rl_s_hat_b.png", "reels", 113, ACTS),
   rl_s_seven: a("rl_s_seven.png", "reels", 166), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 114, ACTS),
   rl_s_cards: a("rl_s_cards.png", "reels", 181), rl_s_cards_b: a("rl_s_cards_b.png", "reels", 120, ACTS),

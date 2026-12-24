@@ -131,6 +131,9 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** all are in: so long after the last one, how hard they leap, how bright the light behind them is then */ slam: { wait: 0.05, k: 5.5, light: 0.6 },
     /** the jump that runs through them: how long after the slam, how often, how much later the next one, how high, how much bigger, how bright (s after a blow) */ wave: { first: 0.12, every: 0.72, lag: 0.03, v: 620, k: 3.2, lit: 0.05 },
     /** they go: pressed together, then scattered over the stage and off its edges, whirling, never bigger */ blow: { press: 0.06, squeeze: 0.2, s: 0.34, lag: 0, wide: 420, x: 1500, y: 1450, k: 0.82, turn: 5, melt: 0.2 },
+    /** or they are drawn into a point (the climax of «Тапай, заводи», the point is the stone): all of them leap up and draw themselves together (s, how far, how much smaller), then the nearest first, each `lag` later, on a bow: faster and faster,
+     *  drawn out along its way, brighter and brighter, till it is so big; a finger throws those near it aside */
+    dive: { crouch: 0.13, up: 46, small: 0.1, s: 0.27, lag: 0.017, pow: 2.2, bow: 210, rise: 90, k: 0.16, long: 0.9, thin: 0.35, lit: 0.8 }, poke: { v: 900, push: 3, k: 2, far: 430 },
   },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {

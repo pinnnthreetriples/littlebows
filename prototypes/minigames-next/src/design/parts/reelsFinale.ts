@@ -42,7 +42,7 @@ export const finaleLook = {
     beams: { n: 20, rate: 2.6, from: 1250, to: 240, wind: 1.5, /** the last taps call them already: from which share of the winding, how bright */ early: [0.45, 1] as Pair, soft: 0.9, long: [0.4, 1.7] as Pair, wide: [1.8, 0.7] as Pair, a: 0.9, out: { from: 60, rate: 1.9, a: 0.8 } }, things: { at: 0.2, lag: 0.08, s: 0.62, from: 1150, wind: 4.4, k: [1.25, 0.1] as Pair, pow: 2 },
   },
   /** the theatre is slammed into its place and all that was wound bursts over it: the blow, its light, two rings one after another */
-  burst: { quake: 32, y: 20, s: 0.3, k: 2.3, heart: 6.5, lightS: 0.34, hoops: [{ at: 0, to: 7.2, s: 0.42, a: 1 }, { at: 0.07, to: 5.2, s: 0.5, a: 0.75 }] as const, sayAt: 0.2 },
+  burst: { quake: 32, y: 20, s: 0.3, k: 2.3, heart: 6.5, lightS: 0.34, hoops: [{ at: 0, to: 7.2, s: 0.42, a: 1 }, { at: 0.07, to: 5.2, s: 0.5, a: 0.75 }] as const, sayAt: 0.12 },
   /** and small change with them, over everything, soon gone: [how many] */
   chips: { n: 34, arts: ["rl_wa_loz", "rl_wa_gear2", "rl_wa_star", "rl_wa_screw", "rl_wa_moon", "rl_wa_gear1", "rl_wa_cog"] as readonly ArtName[], vMin: 900, vMax: 3600, sizeMin: 56, sizeMax: 130, lifeMin: 0.55, lifeMax: 1.05, fade: 6, g: 2600, drag: 1.1 },
   /** they fly: light ones and heavy ones, units a s; drawn down a little, held back by the air; how they turn; an edge gives them back so much; `r`: how thick they are, a share of their width */

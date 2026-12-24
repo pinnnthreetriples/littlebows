@@ -1,13 +1,13 @@
 // The great words of «Лови шестерёнки» letter by letter: each letter of the painted picture flies in from the screen's edges on a bow, strikes
 // its place and shakes its neighbours; as the last one is in, the whole word slams. While they stand a jump runs through them again and again. They go as
-// they came, scattered off the edges, or go out where they stand. The letters are pieces of the same picture: nothing is made in a frame.
+// they came, scattered off the edges, or are drawn into a point one after another («ПОЛНЫЙ ЗАВОД!» of windWords.ts goes into the stone). The letters are pieces of the same picture: nothing is made in a frame.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { gearsLook, type LetterWord } from "../../../design/parts/reelsGears";
-import { bell, clamp01, inQuad, lerp, smooth } from "../../../fx/curves";
+import { bell, clamp01, inQuad, lerp, outQuad, smooth } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
 
-const L = gearsLook.letters, H = bigLook.title.halo, HOT = bigLook.title.hotTint, HALF = 0.5;
+const L = gearsLook.letters, D = L.dive, H = bigLook.title.halo, HOT = bigLook.title.hotTint, HALF = 0.5;
 
 interface Letter {
   s: Sprite; hot: Sprite; /** its place from the middle of all the words */ x: number; y: number; k: number; tall: number;
@@ -15,6 +15,7 @@ interface Letter {
   /** what the blows have done to it: how high it is, how much bigger, how it leans, and how fast that goes */
   oy: number; vy: number; ok: number; vk: number; or: number; vr: number;
   /** s since it was struck */ lit: number;
+  /** how many go into the point before it */ nth: number;
 }
 
 /** the letters of a picture: they share its place in the memory */
@@ -40,10 +41,13 @@ export class Letters {
   private t = -1;
   private slammed = false;
   private waved = 0;
-  /** s since they were blown away */
+  /** s since they were blown away, or drawn into a point: where that is */
   private gone = -1;
-  /** `struck`: a letter is in its place there (from the middle of the words); `slam`: all of them */
-  constructor(private readonly words: readonly LetterWord[], private readonly struck: (x: number, y: number) => void, private readonly slam: () => void) {
+  private sinks = false;
+  private toX = 0;
+  private toY = 0;
+  /** `struck`: a letter is in its place there (from the middle of the words); `slam`: all of them; `home`: one is in the point it was drawn into, the last one */
+  constructor(private readonly words: readonly LetterWord[], private readonly struck: (x: number, y: number) => void, private readonly slam: () => void, private readonly home?: (last: boolean) => void) {
     for (const w of words) this.word(w);
     this.slamAt = Math.max(...this.all.map((o) => o.at)) + L.s + L.slam.wait;
     // the last ones come over the others
@@ -66,7 +70,7 @@ export class Letters {
       hot.tint = HOT;
       // from both ends to the middle, one from the left, one from the right
       const nth = 2 * far + (i < n / 2 ? 0 : 1);
-      this.all.push({ s, hot, x: ((ends[i] + ends[i + 1]) * HALF - HALF) * wide * w.k * w.grow[0], y: w.y, k: w.k, tall: w.grow[1] / w.grow[0], at: w.at + nth * L.lag, side: i < n / 2 ? -1 : 1, up: !w.low && nth % 4 < 2 ? -1 : 1, in: false, oy: 0, vy: 0, ok: 0, vk: 0, or: 0, vr: 0, lit: 1 }); // not-look: two from above, two from below
+      this.all.push({ s, hot, x: ((ends[i] + ends[i + 1]) * HALF - HALF) * wide * w.k * w.grow[0], y: w.y, k: w.k, tall: w.grow[1] / w.grow[0], at: w.at + nth * L.lag, side: i < n / 2 ? -1 : 1, up: !w.low && nth % 4 < 2 ? -1 : 1, in: false, oy: 0, vy: 0, ok: 0, vk: 0, or: 0, vr: 0, lit: 1, nth: 0 }); // not-look: two from above, two from below
     });
   }
   get on(): boolean {
@@ -74,6 +78,7 @@ export class Letters {
   }
   hide(): void {
     this.t = this.gone = -1;
+    this.sinks = false;
     for (const c of this.parts) c.visible = false;
   }
   say(): void {
@@ -91,9 +96,27 @@ export class Letters {
   wave(): void {
     if (this.slammed) this.waved = 0;
   }
+  /** a finger at (x, y) from their middle: those near it are thrown aside, and light up */
+  poke(x: number, y: number): void {
+    if (this.slammed && this.gone < 0) this.shove(x, y, L.poke.far, L.poke.v, L.poke.push, L.poke.k, null);
+  }
   /** they are blown apart */
   break(): void {
     if (this.on && this.gone < 0) this.gone = 0;
+  }
+  /** they are drawn into the point (x, y) from their middle, the nearest first */
+  dive(x: number, y: number): void {
+    if (!this.on || this.gone >= 0) return;
+    this.gone = 0;
+    this.sinks = true;
+    this.toX = x;
+    this.toY = y;
+    const far = (o: Letter): number => Math.hypot(o.x - x, o.y - y);
+    for (const o of this.all) o.nth = this.all.filter((p) => far(p) < far(o)).length;
+  }
+  /** s from then till the last of them is in it */
+  get dives(): number {
+    return D.crouch + D.s + D.lag * (this.all.length - 1);
   }
   pose(x: number, y: number, k = 1, a = 1): void {
     for (let i = 0; i < this.parts.length; i++) {
@@ -117,7 +140,7 @@ export class Letters {
     }
     if (this.waved > L.wave.every) this.waved = 0;
     this.night();
-    if (this.gone > L.blow.s + L.blow.lag * this.all.length) this.hide();
+    if (this.gone > (this.sinks ? this.dives : L.blow.s + L.blow.lag * this.all.length)) this.hide();
   }
   private kick(o: Letter, up: number, k: number, turn: number, lit: number): void {
     o.vy -= up;
@@ -135,13 +158,17 @@ export class Letters {
   private land(o: Letter): void {
     o.in = true;
     this.kick(o, 0, -L.hit.k, o.side * L.hit.turn, 0);
-    for (let i = 0; i < this.all.length; i++) {
-      const p = this.all[i], d = Math.hypot(p.x - o.x, p.y - o.y);
-      if (p === o || !p.in || d > L.hit.far) continue;
-      const near = 1 - d / L.hit.far;
-      this.kick(p, L.hit.v * near, 0, Math.sign(p.x - o.x) * L.hit.push * near, 1);
-    }
+    this.shove(o.x, o.y, L.hit.far, L.hit.v, L.hit.push, 0, o);
     this.struck(o.x, o.y);
+  }
+  /** those that stand near (x, y) are thrown up and aside */
+  private shove(x: number, y: number, far: number, v: number, push: number, k: number, but: Letter | null): void {
+    for (let i = 0; i < this.all.length; i++) {
+      const p = this.all[i], d = Math.hypot(p.x - x, p.y - y);
+      if (p === but || !p.in || d > far) continue;
+      const near = 1 - d / far;
+      this.kick(p, v * near, k * near, Math.sign(p.x - x) * push * near, k ? 1 - near : 1); // not-look: right under a finger it is as bright as after a blow
+    }
   }
   private move(o: Letter, dt: number): void {
     const { s, hot } = o, u = (this.t - o.at) / L.s;
@@ -160,8 +187,9 @@ export class Letters {
     s.rotation = o.or;
     s.scale.set(k, k * o.tall);
     s.alpha = 1;
-    if (this.gone >= 0) this.blown(o);
-    const a = L.hit.lit * Math.exp(-o.lit * L.hit.out);
+    let a = L.hit.lit * Math.exp(-o.lit * L.hit.out);
+    if (this.sinks) a = Math.max(a, this.drawn(o));
+    else if (this.gone >= 0) this.blown(o);
     hot.visible = a > gearsLook.few;
     if (!hot.visible) return;
     hot.tint = HOT;
@@ -197,17 +225,34 @@ export class Letters {
     s.scale.set(s.scale.x * lerp(1 - B.squeeze * press, B.k, far), s.scale.y * lerp(1 - B.squeeze * press, B.k, far));
     s.alpha = u >= 1 ? 0 : clamp01((1 - u) / B.melt);
   }
+  /** a leap up, then on a bow into the point, drawn out along its way; how bright it is */
+  private drawn(o: Letter): number {
+    const { s } = o, up = outQuad(clamp01(this.gone / D.crouch)), q = clamp01((this.gone - D.crouch - o.nth * D.lag) / D.s), u = q ** D.pow, v = 1 - u;
+    if (q >= 1) {
+      s.visible = false;
+      if (o.in) this.home?.(o.nth === this.all.length - 1);
+      o.in = false;
+      return 0;
+    }
+    const x0 = s.position.x * (1 - D.small * up), y0 = s.position.y * (1 - D.small * up) - D.up * up, x1 = x0 + o.side * D.bow, y1 = y0 - D.rise, { toX, toY } = this;
+    s.position.set(v * v * x0 + 2 * u * v * x1 + u * u * toX, v * v * y0 + 2 * u * v * y1 + u * u * toY);
+    const dx = v * (x1 - x0) + u * (toX - x1), dy = v * (y1 - y0) + u * (toY - y1), k = lerp(1 - D.small * up, D.k, u), along = Math.min(1, u * 4); // not-look: it has turned into its way in the first quarter of it
+    s.rotation += Math.atan2(-dx, Math.abs(dy)) * along;
+    s.scale.set(s.scale.x * k * (1 - D.thin * along), s.scale.y * k * (1 + D.long * along * v));
+    return D.lit * up * lerp(0.4, 1, u); // not-look: it is lit already as it leaps
+  }
   /** a night in the shape of the words behind them, so that they stand clear of the rays; gold as they slam */
   private night(): void {
     const since = this.t - this.slamAt, hot = since < 0 ? 0 : clamp01(1 - since / H.hotS);
     for (let i = 0; i < this.halos.length; i++) {
       const s = this.halos[i], o = this.words[i];
-      s.visible = since > 0 && this.gone < 0;
+      const left = this.sinks ? 1 - clamp01(this.gone / D.crouch) : this.gone < 0 ? 1 : 0;
+      s.visible = since > 0 && left > 0;
       if (!s.visible) continue;
       s.position.set(0, o.y);
       s.scale.set(o.k * o.grow[0] * (1 + H.swell * hot), o.k * o.grow[1] * (1 + H.swell * hot));
       s.tint = hot > 0 ? H.hot : H.tint;
-      s.alpha = hot > 0 ? hot * L.slam.light : smooth(0, H.nightS, since - H.hotS) * H.a;
+      s.alpha = left * (hot > 0 ? hot * L.slam.light : smooth(0, H.nightS, since - H.hotS) * H.a);
     }
   }
 }

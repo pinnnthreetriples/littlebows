@@ -429,6 +429,8 @@ export class Wind {
       this.brake = Math.min(this.brake, Math.max(this.t, W.quickLeast));
       this.stops.beat(W.quickSlam);
     }
+    // the words of the climax go into the stone first
+    if (this.full && this.aimed && !this.locked && this.t > this.brake - W.lockFull - this.fx.sinks) this.fx.sink();
     if (!this.locked && this.t > this.brake - (this.full ? W.lockFull : this.fx.holds ? W.lockAt : W.lockBare)) {
       this.locked = true;
       this.lit = Math.floor(this.level);

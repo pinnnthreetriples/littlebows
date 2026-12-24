@@ -205,7 +205,7 @@ export class Finale {
     const was = this.open, began = this.falls && !this.fell;
     this.fell = this.falls;
     this.open += dt;
-    if (was < L.burst.sayAt && this.open >= L.burst.sayAt && !this.falls) this.h.words.say("peak");
+    if (was < L.burst.sayAt && this.open >= L.burst.sayAt && !this.falls) this.h.words.peak();
     this.shock();
     this.dent(dt);
     if (!this.falls) this.flight(dt);
