@@ -372,7 +372,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 
-/** The layers of the wheel's star prizes of 100+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
+/** The layers of the wheel's star prizes of 30+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
  *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Apart from `art`, which is in the
  *  start's script: only the asset build reads this list. */
 const starSheet = <K extends string>(max: Record<K, number>): Record<K, ArtDef> =>

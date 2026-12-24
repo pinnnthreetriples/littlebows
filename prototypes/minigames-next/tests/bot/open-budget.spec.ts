@@ -7,6 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { demo } from "./demo";
+import { adminServer, openEditor, shows } from "./owner";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
@@ -360,6 +361,23 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "prize-super": (page) => prize(page, "superPrize"),
   "prize-full": (page) => prize(page, "fullAccess"),
   "streak-gift": streakGift,
+  "economy-set": async (page) => {
+    await install(page);
+    await adminServer(page);
+    await openGame(page);
+    await home(page);
+    await openEditor(page);
+    await tapText(page, /^НАСТРОЙКИ$/);
+    await expect.poll(() => shows(page, /^ВСТАВИТЬ НАБОР$/), { timeout: 15_000 }).toBe(true);
+    await settle(page);
+    if (CPU) await slowCpu(page, CPU);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapText(page, /^ВСТАВИТЬ НАБОР$/);
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    return { open, over: (await draws(page)) - alone };
+  },
 };
 
 // The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a

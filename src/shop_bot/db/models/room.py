@@ -62,7 +62,9 @@ class Payout(Base):
     sending is automatic (services/games/pay_out.py). `status`: «new» (waits for the owner), «sent»,
     «rejected» (`sent_at` is then the time of it). `request_id` makes a retried request return the
     same payout. `notified_at`: when the player was told that the stars were sent, or that those of
-    a rejected one are back; one with nothing to tell (no stars returned) has it from the start."""
+    a rejected one are back; one with nothing to tell (no stars returned) has it from the start.
+    `held_at`: when a refund of the player's payment stopped a «new» one (services/stars_refund.py):
+    it is rejected, or «sent» when its stars had left before the refund came."""
 
     __tablename__ = "payouts"
     __table_args__ = (Index("ix_payouts_status_id", "status", "id"),)
@@ -75,3 +77,4 @@ class Payout(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
     notified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    held_at: Mapped[datetime | None] = mapped_column(DateTime)
