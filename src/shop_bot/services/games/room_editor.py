@@ -176,6 +176,12 @@ async def new_prices(uow: Uow, price: int | None, pack_list: list[int] | None) -
     return price not in (None, now) or pack_list not in (None, await packs(uow))
 
 
+async def new_terms(uow: Uow, window: tuple[int, int] | None, gifts: list[int] | None) -> bool:
+    """Whether a save changes the withdrawal's terms or the gifts. None: not in the save."""
+    now = [await uow.settings.get_int(key) for key in GIFTS]
+    return window not in (None, await limits(uow)) or gifts not in (None, now)
+
+
 def _sectors_text(sectors: list[tuple[int, int]]) -> str:
     return ", ".join(f"{stars} ({weight})" for stars, weight in sectors)
 
