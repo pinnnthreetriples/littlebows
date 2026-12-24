@@ -176,6 +176,7 @@ ALWAYS = frozenset(
     Play.coupon Play.price_stars Play.params Play.gifts_spent Play.cards.peek
     Play.streak_gift Play.streak_days Play.keys
     ChestAnswer.rest Sale.taken Bill.url
+    ServerReels.gears_next ServerReels.last PlayReels.gears.next
     """.split()
 )
 SOMETIMES = frozenset(
