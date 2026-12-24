@@ -312,7 +312,10 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
   // the theatre's dark top behind the arch, its left half, and the same cloth under the arch's lamps (games/reels/sky.ts)
   rl_sky: a("rl_sky.png", "reels", 221, DRUMS), rl_sky_lit: a("rl_sky_lit.png", "reels", 195, DRUMS),
-  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_cell_glass: a("rl_cell_glass.png", "reels", 40), rl_nought: a("rl_nought.png", "reels", 34), rl_axle: a("rl_axle.png", "reels", 44), rl_lamp: a("rl_lamp.png", "reels", 48), rl_win: a("rl_win.png", "reels", 120),
+  rl_cell: a("rl_cell.png", "reels", 40), rl_cell_glass: a("rl_cell_glass.png", "reels", 40), rl_nought: a("rl_nought.png", "reels", 34), rl_axle: a("rl_axle.png", "reels", 44),
+  // the parts of the arch with «WIN» (tools/make-arch.py; games/reels/archRig.ts); the capsules under the clockwork's words, a bulb that is out
+  rl_ar_band: a("rl_ar_band.png", "reels", 585), rl_ar_shade: a("rl_ar_shade.png", "reels", 146), rl_ar_cloth: a("rl_ar_cloth.png", "reels", 217), rl_ar_plate: a("rl_ar_plate.png", "reels", 379.5), rl_ar_board: a("rl_ar_board.png", "reels", 193), rl_ar_swag: a("rl_ar_swag.png", "reels", 150.5), rl_ar_wing: a("rl_ar_wing.png", "reels", 149), rl_ar_palm: a("rl_ar_palm.png", "reels", 47), rl_ar_side: a("rl_ar_side.png", "reels", 83.5), rl_ar_crown: a("rl_ar_crown.png", "reels", 56.5), rl_ar_crest: a("rl_ar_crest.png", "reels", 71.5), rl_ar_ruby: a("rl_ar_ruby.png", "reels", 43.5), rl_ar_shade_front: a("rl_ar_shade_front.png", "reels", 33), rl_ar_win: a("rl_ar_win.png", "reels", 150.5), rl_ar_lit: a("rl_ar_lit.png", "reels", 187.5),
+  rl_cp_one: a("rl_cp_one.png", "reels", 233, DESK), rl_cp_two: a("rl_cp_two.png", "reels", 267, DESK), rl_dk_dark: a("rl_dk_dark.png", "reels", 30, DESK),
   // the columns between the drums (tools/home_theatre.py): a link of the shaft, the stone at a row's joint, the capital, the base
   rl_col: a("rl_col.png", "reels", 42), rl_col_joint: a("rl_col_joint.png", "reels", 23), rl_col_cap: a("rl_col_cap.png", "reels", 29), rl_col_base: a("rl_col_base.png", "reels", 26),
   rl_dw: a("rl_dw.png", "reels", 518),
@@ -321,8 +324,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_dk_arch: a("rl_dk_arch.png", "reels", 585, DESK), rl_dk_foot: a("rl_dk_foot.png", "reels", 585, DESK), rl_dk_ring: a("rl_dk_ring.png", "reels", 170, DESK), rl_dk_num: a("rl_dk_num.png", "reels", 190, DESK), rl_dk_drape: a("rl_dk_drape.png", "reels", 165, DESK),
   rl_dk_shade: a("rl_dk_shade.png", "reels", 125, DESK), rl_dk_shade2: a("rl_dk_shade2.png", "reels", 80, DESK), rl_dk_gear_a: a("rl_dk_gear_a.png", "reels", 86, DESK), rl_dk_gear_b: a("rl_dk_gear_b.png", "reels", 44, DESK), rl_dk_gear_c: a("rl_dk_gear_c.png", "reels", 27, DESK),
   rl_dk_seat_top: a("rl_dk_seat_top.png", "reels", 172, DESK), rl_dk_seat_bet: a("rl_dk_seat_bet.png", "reels", 189, DESK), rl_dk_seat_key: a("rl_dk_seat_key.png", "reels", 93, DESK), rl_dk_scallop: a("rl_dk_scallop.png", "reels", 30, DESK), rl_dk_tassel: a("rl_dk_tassel.png", "reels", 19, DESK),
-  rl_dk_orn: a("rl_dk_orn.png", "reels", 16, DESK), rl_dk_rosette: a("rl_dk_rosette.png", "reels", 11, DESK), rl_dk_star: a("rl_dk_star.png", "reels", 13, DESK), rl_dk_star_back: a("rl_dk_star_back.png", "reels", 8, DESK), rl_dk_scroll: a("rl_dk_scroll.png", "reels", 72, DESK),
-  rl_dk_loz: a("rl_dk_loz.png", "reels", 41, DESK), rl_dk_stone: a("rl_dk_stone.png", "reels", 17, DESK), rl_dk_bulb: a("rl_dk_bulb.png", "reels", 21, DESK), rl_dk_ruby: a("rl_dk_ruby.png", "reels", 13, DESK), rl_dk_rope: a("rl_dk_rope.png", "reels", 14, DESK),
+  rl_dk_orn: a("rl_dk_orn.png", "reels", 20, DESK), rl_dk_rosette: a("rl_dk_rosette.png", "reels", 20, DESK), rl_dk_star: a("rl_dk_star.png", "reels", 20, DESK), rl_dk_star_back: a("rl_dk_star_back.png", "reels", 8, DESK), rl_dk_scroll: a("rl_dk_scroll.png", "reels", 72, DESK),
+  rl_dk_loz: a("rl_dk_loz.png", "reels", 41, DESK), rl_dk_stone: a("rl_dk_stone.png", "reels", 17, DESK), rl_dk_bulb: a("rl_dk_bulb.png", "reels", 30, DESK), rl_dk_ruby: a("rl_dk_ruby.png", "reels", 13, DESK), rl_dk_rope: a("rl_dk_rope.png", "reels", 14, DESK),
   rl_dk_bead: a("rl_dk_bead.png", "reels", 8, DESK), rl_dk_petal: a("rl_dk_petal.png", "reels", 34, DESK), rl_dk_leaf: a("rl_dk_leaf.png", "reels", 24, DESK),
   // the console (tools/make-desk.py, make-ruby.py): the ruby, its fire, what flashes on it as the light goes round; the signs in the stone
   rl_gem: a("rl_gem.png", "reels", 135, DESK), rl_gem_hot: a("rl_gem_hot.png", "reels", 70, DESK), rl_gem_a: a("rl_gem_a.png", "reels", 100, DESK), rl_gem_b: a("rl_gem_b.png", "reels", 100, DESK), rl_gem_c: a("rl_gem_c.png", "reels", 100, DESK),
@@ -356,7 +359,6 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_frag3: a("rl_frag3.png", "reels", 148, FILMED), rl_frag4: a("rl_frag4.png", "reels", 148, FILMED),
   // the chest of a discount, layer by layer (tools/make-chest.py)
   rl_sc_box: a("rl_sc_box.png", "reels", 210, STAGED), rl_sc_heap: a("rl_sc_heap.png", "reels", 170, STAGED), rl_sc_front: a("rl_sc_front.png", "reels", 210, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 210, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 194, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 58, STAGED),
-  rl_sc_arch: a("rl_sc_arch.png", "reels", 390, STAGED),
   rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS),
   rl_wa_rings: big("rl_wa_rings.png", "reels", 1024), // the rings of the clockwork behind the watch, unrolled (tools/make-works.py)
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),

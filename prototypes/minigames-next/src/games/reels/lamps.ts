@@ -1,7 +1,6 @@
 // What the lamps of «Барабаны» play: the arch's eight and the console's sixteen are one garland that runs from the arch's crown down both its sides and on along the
-// console to the ruby. Calm at rest and round a win (machine.ts), lights that chase each other down it while the reels run, one lamp after another dying in the wait for
-// the last reel until all are out as it hangs, a blaze at a blow, one run of light as the theatre has closed. Everything is a function of time; a program goes over into the
-// next softly.
+// console to the ruby. Calm at rest and round a win (machine.ts), lights that chase each other down it while the reels run; in the wait for the last reel the console's die
+// one after another while the arch's, out at once, light one by one; a blaze at a blow, one run of light as the theatre has closed. Everything is a function of time; a program goes over into the next softly.
 import type { Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { rushLook } from "../../design/parts/reelsRush";
@@ -83,8 +82,8 @@ export class Lamps {
         big = rushLook.lamps.grow * this.drive * lit * this.chase;
       }
       if (this.dark > 0.01) // not-look: as above
-        // the last alive are the ones beside the crown: the dark climbs from the ruby up
-        a = lerp(a, this.wait < 0 ? a : clamp01(left - n) * lerp(W.low, 1, this.beat), this.dark);
+        // the console's go out from the ruby up; the arch's are out at once and light one by one from its left end: with the last one the reel falls
+        a = lerp(a, this.wait < 0 ? a : i < ARCH ? Math.max(W.out, clamp01(this.wait * W.fuse - i)) * lerp(W.glow, 1, this.beat) : clamp01(left - n) * lerp(W.low, 1, this.beat), this.dark);
       if (this.runT > 0 && at < LAST + R.tail * 4) a = Math.max(a, n > at ? Math.max(0, 1 - (n - at)) : Math.exp(-(at - n) / R.tail));
       if (climbs) {
         const d = (this.riseT / R.riseS) * LAST - (LAST - n), k = d < 0 ? Math.max(0, 1 + d) : Math.exp(-d / R.tail);

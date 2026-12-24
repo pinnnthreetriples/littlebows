@@ -7,6 +7,7 @@ import { fieldLook, lifeLook } from "../../design/parts/reelsField";
 import { revueLook } from "../../design/parts/reelsRevue";
 import { bell, clamp01, lerp, outCubic, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
+import { ArchRig } from "./archRig";
 import type { Columns } from "./columns";
 import { beam, type Cut } from "./cut";
 import type { Desk } from "./desk";
@@ -33,13 +34,13 @@ interface Mote { s: Sprite; /** a small star, not dust */ spark: boolean; size: 
 /** one that stirs: what stands in for its picture, its cell, s since it began */
 interface Stirring { rig: Rig; pose: Pose; cell: Cell | null; t: number; /** it does its trick */ bold: boolean }
 
-interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; counter: Counter; magic: Magic; lamps: Lamps; sparks: Emitter; quake: (units: number) => void; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
+interface LifeHost { arch: ArchRig; reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; counter: Counter; magic: Magic; lamps: Lamps; sparks: Emitter; quake: (units: number) => void; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
 
 export class Life {
   /** the stage's light and its dust, under the arch; the light on the symbols and the stars, over everything */
   readonly air = new Container({ label: "air" });
   readonly shine = new Container({ label: "lifeShine" });
-  readonly glint = new Glint(PLACES + 2 + fieldLook.column.most);
+  readonly glint = new Glint(PLACES + 1 + ArchRig.shines + fieldLook.column.most);
   /** the theatre's own acts */
   readonly revue: Revue;
   private readonly stars: Star[];
@@ -278,8 +279,7 @@ export class Life {
       const col = i % ROWS, row = Math.floor(i / ROWS), c = this.host.reels[col].row(row);
       if (c.pic.visible) g.add(c.pic.texture, c.x, this.top + (ROWS / 2 + seen(row + 0.5 - ROWS / 2)) * cell, c.curve.x * c.pic.scale.x, c.curve.y * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
     }
-    const arch = part("rl_top");
-    g.add(arch, arch.width / 2, arch.height / 2, ONE.x, ONE.y, 0, S.archS);
+    this.host.arch.sheen(g, S.archS);
     this.host.marquee.sweep();
     this.host.columns.sweep(g, S.columns);
     g.add(part("rl_gem"), D.gem.x * D.k, this.deskY + D.gem.y * D.k, D.k, D.k, S.gemAt, S.gemS, S.gemA);

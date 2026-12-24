@@ -93,8 +93,12 @@ export class Hanging {
 /** Where the parts stand, units of the console's drawing: what is near a reel that strikes answers it, a wave from the ruby comes to each in its own time. */
 export interface Places { /** the ruby's middle */ readonly x: number; /** of each reel */ readonly reels: readonly number[]; readonly petals: number; /** of each scroll */ readonly curls: readonly number[]; readonly tassels: readonly number[]; readonly scallops: readonly number[]; /** what flips like a coin */ readonly coins: readonly number[]; readonly gems: readonly number[]; /** round the ruby */ readonly lamps: number }
 
+/** what else of the theatre feels the same as the console: the arch (archMoves.ts) */
+export interface Feels { go(): void; struck(i: number, k: number): void; beat(): void; tap(u: number): void; win(share: number): void; lose(): void }
+
 export class DeskMoves {
   now: Moment = "rest";
+  mate: Feels | null = null;
   /** teeth each train has gone */
   readonly trains = new Springs(REELS, M.train.spring);
   /** how far each petal is open: below 0 it is shut, above it stands out (by turns one of the outer ring, one of the inner); how far the two rings have gone round */
@@ -164,6 +168,7 @@ export class DeskMoves {
   /** the reels start: the petals burst open one after another from the foot up, the scrolls let go, the tassels jump */
   go(): void {
     const { petals, curls } = this, n = petals.n;
+    this.mate?.go();
     this.held = false;
     this.lossT = Infinity;
     this.waves = 0;
@@ -175,6 +180,7 @@ export class DeskMoves {
   /** The reel `i` has struck: its train jams, the petals on its side, the scrolls, tassels and stones near it feel the blow; `k`: how hard. */
   struck(i: number, k = 1): void {
     const { trains, petals, curls, at } = this, x = at.reels[i], n = petals.n, a = Math.atan2(-1, (x - at.x) / M.swing.near);
+    this.mate?.struck(i, k);
     this.speed[i] = 0;
     // it stops on a whole tooth, a little farther than it can go
     trains.to[i] = Math.ceil(trains.x[i]);
@@ -194,6 +200,7 @@ export class DeskMoves {
   /** the heart beats while the last reel is waited for: a tooth of its train, the petals and the scrolls quiver, the stones flash */
   beat(): void {
     const { petals, curls } = this;
+    this.mate?.beat();
     this.trains.to[REELS - 1] += M.train.beat;
     for (let i = 0; i < petals.n; i++) petals.throw(i, i % 2 ? M.petals.beat : -M.petals.beat);
     for (let i = 0; i < curls.n; i++) curls.throw(i, M.curls.beat);
@@ -203,6 +210,7 @@ export class DeskMoves {
   /** a tap winds the watch: it is `u` wound, 0..1; everything is thrown on by it, the clockwork by whole teeth */
   tap(u: number): void {
     const { trains, petals, curls, tassels, valance } = this, n = petals.n;
+    this.mate?.tap(u);
     for (let i = 0; i < REELS; i++) trains.to[i] += Math.round(by(M.train.tap, u));
     for (let i = 0; i < n; i++) petals.throw(i, by(M.petals.tap, u), Math.min(i, n - i) * M.petals.lag);
     this.rope.to[0] += by(M.rope.tap, u);
@@ -219,6 +227,7 @@ export class DeskMoves {
   }
   /** a win, `share` of the greatest, 0..1: waves go out from the ruby */
   win(share: number): void {
+    this.mate?.win(share);
     this.lossT = Infinity;
     this.share = share;
     this.waves = 1 + Math.round(share * (M.wave.n - 1));
@@ -226,6 +235,7 @@ export class DeskMoves {
   }
   /** nothing has come: the console hangs its head */
   lose(): void {
+    this.mate?.lose();
     this.lossT = 0;
     for (let i = 0; i < REELS; i++) this.trains.to[i] += M.train.loss;
     this.rope.to[0] += M.rope.loss;

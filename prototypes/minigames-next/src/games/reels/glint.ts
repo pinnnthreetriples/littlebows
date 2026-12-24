@@ -66,7 +66,7 @@ export class Glint extends Mesh<Geometry, Shader> {
   private readonly light: Buffer;
   private readonly power: Buffer;
   private readonly time: { uTime: number };
-  private readonly page = part("rl_top").source;
+  private readonly page = part("rl_ar_band").source;
   private n = 0;
   private t = 0;
   private end = 0;
@@ -82,7 +82,7 @@ export class Glint extends Mesh<Geometry, Shader> {
     });
     super({
       geometry: new Geometry({ attributes: { aPosition: { buffer: pos, format: "float32x2" }, aUV: { buffer: uv, format: "float32x2" }, aLight: { buffer: light, format: "float32x4" }, aPower: { buffer: power, format: "float32" } }, indexBuffer: idx }),
-      shader: new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: "reelsGlint" }), resources: { uTexture: part("rl_top").source, group } }),
+      shader: new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: "reelsGlint" }), resources: { uTexture: part("rl_ar_band").source, group } }),
     });
     this.pos = pos;
     this.uv = uv;
@@ -99,14 +99,14 @@ export class Glint extends Mesh<Geometry, Shader> {
     this.n = 0;
     this.end = 0;
   }
-  /** a picture whose middle stands at x, y, this many times its size: the band comes to it `at` s from now and crosses it in `s`, this strong */
-  add(t: Texture, x: number, y: number, kx: number, ky: number, at: number, s: number, power = 1): void {
+  /** a picture whose middle stands at x, y, this many times its size, turned by `turn`: the band comes to it `at` s from now and crosses it in `s`, this strong */
+  add(t: Texture, x: number, y: number, kx: number, ky: number, at: number, s: number, power = 1, turn = 0): void {
     if (this.n >= this.most || t.source !== this.page) return;
-    const w = (t.width * kx) / 2, h = (t.height * ky) / 2, q = t.uvs, i = this.n * CORNERS;
-    this.corner(i, x - w, y - h, q.x0, q.y0, 0, 0, at, s);
-    this.corner(i + 1, x + w, y - h, q.x1, q.y1, 1, 0, at, s);
-    this.corner(i + 2, x + w, y + h, q.x2, q.y2, 1, 1, at, s);
-    this.corner(i + 3, x - w, y + h, q.x3, q.y3, 0, 1, at, s);
+    const w = (t.width * kx) / 2, h = (t.height * ky) / 2, q = t.uvs, i = this.n * CORNERS, c = Math.cos(turn), n = Math.sin(turn), ax = w * c, ay = w * n, bx = -h * n, by = h * c;
+    this.corner(i, x - ax - bx, y - ay - by, q.x0, q.y0, 0, 0, at, s);
+    this.corner(i + 1, x + ax - bx, y + ay - by, q.x1, q.y1, 1, 0, at, s);
+    this.corner(i + 2, x + ax + bx, y + ay + by, q.x2, q.y2, 1, 1, at, s);
+    this.corner(i + 3, x - ax + bx, y - ay + by, q.x3, q.y3, 0, 1, at, s);
     this.power.data.fill(power, i, i + CORNERS);
     this.end = Math.max(this.end, at + s);
     this.n++;

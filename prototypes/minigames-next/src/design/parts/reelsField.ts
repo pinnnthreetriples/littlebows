@@ -102,7 +102,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
       orb: [[-0.2, -0.36], [0.3, 0.02], [0, 0.28], [-0.42, -0.14]], horse: [[-0.03, -0.44], [0.24, 0.02], [-0.2, 0.08]], watch: [[0, -0.43], [-0.01, 0.07], [-0.38, 0.02], [0.24, 0.3]],
       heart: [[-0.22, -0.12], [0, 0.05], [0.24, -0.06], [0.42, -0.38]], jester: [[-0.37, 0.14], [0, -0.1], [0.37, 0.14], [0.17, -0.32], [0.16, 0.09]],
     } as Readonly<Record<Sym, readonly Spot[]>>,
-    archAt: [[582, 62], [235, 104], [931, 107], [452, 116], [716, 116], [585, 14]] as readonly Spot[], deskAt: [[103, 263], [1895, 263], [695, 307], [1306, 307], [880, 330], [1130, 610]] as readonly Spot[], deskShare: 0.3,
+    archAt: [[580, 50], [229, 100], [940, 100], [410, 66], [759, 66], [584, 12]] as readonly Spot[], deskAt: [[103, 263], [1895, 263], [695, 307], [1306, 307], [880, 330], [1130, 610]] as readonly Spot[], deskShare: 0.3,
   },
   /** the light of the arch's lamps in the air over each drum: where it hangs, how wide and how far down it goes (a share of the drum), how it swings and breathes; `lamps`: how much of it
    *  comes from the two lamps over it */

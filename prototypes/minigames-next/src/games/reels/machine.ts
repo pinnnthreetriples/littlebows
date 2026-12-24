@@ -1027,7 +1027,7 @@ export class Machine {
     }
     // the arch's word burns with a win alone; at rest and after a loss it is only gold
     this.glad = Math.max(0, this.glad - dt / R.arch.sign.gladS);
-    this.stage.burn(dt, this.stage.big.visible ? 1 : clamp01(Math.max(win.glory * R.arch.sign.glory, this.glad)) * low);
+    this.stage.arch.burn(dt, this.stage.big.visible ? 1 : clamp01(Math.max(win.glory * R.arch.sign.glory, this.glad)) * low);
     if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = prizeLook.stage.bulbs * Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
   }
   /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */

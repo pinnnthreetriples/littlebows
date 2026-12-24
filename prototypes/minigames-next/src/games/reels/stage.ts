@@ -4,6 +4,7 @@ import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { ease } from "../../design/tokens";
 import { haptic } from "../../core/telegram";
 import { reelsLook, type Sym } from "../../design/parts/reels";
+import { archLook } from "../../design/parts/reelsArch";
 import type { Moment } from "../../design/parts/reelsDeskMoves";
 import { Lamps } from "./lamps";
 import { Magic } from "./magic";
@@ -16,6 +17,7 @@ import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, clamp01, lerp, mixTint, outBack } from "../../fx/curves";
 import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
+import { ArchRig } from "./archRig";
 import { Big } from "./big/show";
 import { Catch } from "./catch";
 import { Counter } from "./counter";
@@ -28,7 +30,7 @@ import { Life } from "./life";
 import { Marquee } from "./marquee";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
-import { bake, down, middle, spr } from "./parts";
+import { bake, down, middle } from "./parts";
 import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
@@ -128,23 +130,21 @@ export class Stage {
   private readonly posts = new Posts();
   /** outside of them it is dark: the light of a win stays between them */
   private readonly aside = [plain(R.stage.back), plain(R.stage.back)] as const;
-  private readonly word = new Container({ label: "archWord" });
-  /** the arch's word as it burns: it lies over the calm one that is painted there */
-  private readonly sign = spr("rl_win", R.arch.sign.x, R.arch.sign.y);
   private readonly archBody = new Container({ label: "arch" });
-  private readonly bare = spr("rl_sc_arch");
+  /** the dark glasses over the arch's lamps (wind.ts) */
+  private readonly covers = new Container({ label: "archCovers" });
+  readonly arch = new ArchRig(this.counter, this.covers);
   /** the console stands (0) or has sunk under the screen (1); how far that is */
   private down = 0;
   private depth = 0;
   private hidden = false;
-  private readonly archLights = new Container({ label: "archLights" });
   cell = 1;
   /** where the console begins (its box) */
   deskY = 0;
 
   constructor(private readonly acts: Acts, start: readonly (readonly Sym[])[], on: StageHost) {
     const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
-    const arch = this.archBody, covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
+    const arch = this.archBody, lights = new Container({ label: "lights" });
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }));
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
@@ -161,27 +161,20 @@ export class Stage {
     }, stand: () => this.wind.stand() }));
     this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), leap: (k) => this.eyes.leap(k), pass: (cell) => this.spin.pass(cell), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
 
-    const top = spr("rl_top");
-    top.anchor.set(0);
-    this.sign.alpha = 0;
-    this.sign.visible = false;
-    this.bare.anchor.set(0);
-    this.bare.visible = false;
-    this.word.addChild(top, this.sign, this.counter, covers);
-    for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_lamp", x, y, R.arch.bulb));
-    this.sky = new Sky(this.archLights.children as Sprite[]);
+    this.sky = new Sky(this.arch.bulbs);
     this.field.addChildAt(this.sky.wings, 0);
-    arch.addChild(this.sky.body, this.word, this.bare);
+    arch.addChild(this.sky.body, this.arch.body);
     this.desk = new Desk(acts, on);
     this.foot.width = W;
     this.low.addChild(this.foot, this.desk);
-    this.bulbs = [...(this.archLights.children as Sprite[]), ...this.desk.bulbs];
+    this.desk.moves.mate = this.arch.moves;
+    this.bulbs = [...this.arch.bulbs, ...this.desk.bulbs];
     this.marquee = new Marquee(R.arch.bulbs.length, this.bulbs.length);
 
     lights.eventMode = "none";
-    lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
+    lights.addChild(this.arch.lights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
-      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights, quake: (a) => this.quake.hit(a),
+      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: this.covers, over, lights, quake: (a) => this.quake.hit(a),
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
@@ -217,15 +210,14 @@ export class Stage {
         desk.go();
       },
     });
-    for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.life = new Life({ reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
+    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
     lights.addChildAt(this.sale.runs, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.arch.lamps, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
   }
   /** What it still needs, a small piece a step. */
@@ -277,22 +269,10 @@ export class Stage {
   }
   /** the arch without its word and counter: the discount's sign stands over it; with them the console comes back */
   private strip(bare: boolean): void {
-    this.bare.visible = bare;
-    this.word.visible = !bare;
+    this.arch.strip(bare);
     this.sky.warm = bare ? 1 : 0;
     if (!bare) this.sink(false);
-    this.archLights.children.forEach((l, i) => (l.visible = !bare || (R.sale.sign.arch as readonly number[]).includes(i)));
   }
-  /** The arch's word burns as much as there is a win, 0..1: it flares up at once, trembles like a flame, and goes out slowly. */
-  burn(dt: number, to: number): void {
-    const S = R.arch.sign, { sign } = this;
-    this.burnT += dt;
-    this.burnt = approach(this.burnt, to, to > this.burnt ? S.up : S.down, dt);
-    sign.visible = this.burnt > 0.004; // not-look: nobody sees less
-    sign.alpha = this.burnt * (1 - S.waver * (0.5 + 0.5 * Math.sin(this.burnT * S.w))); // not-look: from nothing to all of it
-  }
-  private burnt = 0;
-  private burnT = 0;
   /** the console goes down out of sight, or comes back */
   sink(on: boolean): void {
     this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
@@ -348,12 +328,14 @@ export class Stage {
     this.landing = -wait;
     this.shaft.visible = this.pit.visible = true;
     this.fallen = 0;
+    this.arch.moves.fold(true);
     this.hang();
     this.close();
   }
   /** the scene goes: the arch and the console part again */
   depart(): void {
     const E = R.entry;
+    this.arch.moves.fold(false);
     this.acts.to(this, { raised: E.outArch, lowered: E.outDesk, duration: E.outS, ease: E.outEase, overwrite: "auto" });
   }
   /** s since the way in began; how many drums have fallen */
@@ -400,6 +382,7 @@ export class Stage {
     if (!this.clapped && this.landing >= E.clap.at + E.clap.s * E.clap.hit) {
       this.clapped = true;
       this.quake.hit(Q.at.clap);
+      this.arch.moves.clap();
       this.lamps.flare(E.clap.flare);
       this.lamps.run(E.clap.run);
       this.given = 0;
@@ -456,7 +439,7 @@ export class Stage {
   }
   set raised(v: number) {
     this.up = v;
-    this.word.y = this.archLights.y = -v * R.entry.arch;
+    this.arch.body.y = this.arch.lamps.y = this.arch.lights.y = -v * R.entry.arch;
   }
   get lowered(): number {
     return this.drop;
@@ -516,7 +499,9 @@ export class Stage {
     this.lamps.beat = this.tense.beat;
     this.lamps.gloom = this.film.gloom;
     this.lamps.step(dt);
-    this.desk.feel(this.moment, this.wind.pace, this.wind.stops.hits, this.tense.on ? this.tense.gone : 0);
+    const now = this.moment;
+    this.desk.feel(now, this.wind.pace, this.wind.stops.hits, this.tense.on ? this.tense.gone : 0);
+    this.arch.step(dt, now, this.wind.pace, this.wind.stops.hits, 1 - this.darkened * archLook.dusk);
     this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;

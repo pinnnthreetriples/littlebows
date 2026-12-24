@@ -6,6 +6,7 @@ import { ease } from "../tokens";
 import { deskSize } from "./reelsDesk";
 import { fieldSize } from "./reelsField";
 import { symbolSize } from "./reelsParts";
+import { archSize } from "./reelsArch";
 import { topSize } from "./reelsTop";
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
@@ -18,15 +19,15 @@ export type Sym = (typeof SYMBOLS)[number];
 /** of the pieces whose size the scene counts with */
 const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn2: [1064, 196], rl_sl_plaque: [1229, 342] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
-  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize,
-  rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_win: [360, 118], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
+  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize, ...archSize,
+  rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
   rl_w_cool: [835, 188], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_wa_rings: [2048, 1024],
-  rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_heap: [535, 236], rl_sc_front: [661, 266], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
+  rl_sc_box: [661, 369], rl_sc_heap: [535, 236], rl_sc_front: [661, 266], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_sc_vbody: [513, 450], rl_sc_varm: [513, 220],
   rl_fm_frame: [880, 960], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
@@ -131,10 +132,10 @@ export const reelsLook = /* @__PURE__ */ skinned({
       /** a drum comes after its number so quickly, `near`: it is there; at `blurAt` digits a s its digit is drawn out by `blur`; as it stops it swings `far` units, drum after drum */
       settle: { rate: 22, near: 0.012, /** never more digits behind it */ lead: 2, blurAt: 40, blur: 0.55, far: -24, w: 26, damp: 9, s: 0.5, lag: 0.045 },
     },
-    /** the middles of its lamps, as they are painted (tools/make-lacquer.py; a px of the picture is a unit, its middle half a unit in) */
-    bulbs: [[49, 225.5], [125.5, 191.5], [208.5, 167.5], [296, 149], [868.5, 149], [957, 169], [1044, 192], [1121, 225.5]], bulb: 1,
-    /** the word as it burns (rl_win): its middle; it burns only while there is a win: how soon it comes and goes, a s; how much it trembles, rad a s */
-    sign: { x: 584, y: 147, up: 16, down: 1.8, waver: 0.12, w: 9.4, /** how much of a small win's light is enough for all of it; so long it burns on once the sum stands in the counter, s */ glory: 1.7, gladS: 1.6 },
+    /** the middles of its lamps (tools/make-arch.py). Where everything else on it stands: reelsArch.ts */
+    bulbs: [[49, 225.5], [125.5, 191.5], [208.5, 167.5], [296, 149], [868.5, 149], [957, 169], [1044, 192], [1121, 225.5]],
+    /** the word as it burns (rl_ar_lit): it burns only while there is a win: how soon it comes and goes, a s; how much it trembles, rad a s */
+    sign: { up: 16, down: 1.8, waver: 0.12, w: 9.4, /** how much of a small win's light is enough for all of it; so long it burns on once the sum stands in the counter, s */ glory: 1.7, gladS: 1.6 },
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
   digit: { w: 100, h: 130, signs: "−%+×", /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [177, 95, 160, 162, 169, 155, 162, 150, 170, 162] },

@@ -603,8 +603,8 @@ def lights():
     save(a, "rl_vd_burst")
 
 
-def tile():
-    """the card on the home, reels_sq: the game as it opens, close by: the arch with its lamps, three sevens in their light on the violet cloth, the gold columns. The home shows the
+def tile(arch):
+    """`arch`: the whole of it (tools/make-arch.py, which lays this card). The card on the home, reels_sq: the game as it opens, close by: the arch with its lamps, three sevens in their light on the violet cloth, the gold columns. The home shows the
     middle of it, wide as it is and from about 100 to 500 of its 640, its name over the last third (scenes/homeGames.ts). It is laid of the game's pictures, so it comes last"""
     n, size = 2, 640  # drawn so many times bigger
     page = Image.new("RGBA", (size * n, size * n), (8, 5, 40, 255))
@@ -664,12 +664,9 @@ def tile():
         for i in (-0.5, 0.5):
             lay(joint, m, row + i * high, 40)
     # the arch without its counter, lit
-    top = np.asarray(picture("rl_top")).astype(float)
+    top = np.asarray(arch).astype(float)
     h, w = top.shape[:2]
-    ty, tx = np.mgrid[0:h, 0:w]
     lamps = [(49, 225.5), (125.5, 191.5), (208.5, 167.5), (296, 149), (868.5, 149), (957, 169), (1044, 192), (1121, 225.5)]  # reels.ts arch.bulbs
-    foot = np.interp(tx, [0, *(q[0] for q in lamps[:4]), 330, 840, *(q[0] for q in lamps[4:]), w], [292, *(q[1] + 35 for q in lamps[:4]), 187, 187, *(q[1] + 35 for q in lamps[4:]), 292])
-    top[..., 3] *= on((foot - ty) / 2)
     k, up = 690 / w, 86
     shade(0.8 * smooth(y, 250, 150))
     lay(Image.fromarray(np.uint8(np.clip(top, 0, 255))), 320, up + h * k / 2, 690, shadow=0.8)
@@ -685,7 +682,7 @@ def tile():
     page.convert("RGB").resize((size, size), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=88)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "star": star, "gears": gears, "sale": sale, "tube": tube, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
+PARTS = {"field": field, "arch": arch, "sky": sky, "star": star, "gears": gears, "sale": sale, "tube": tube, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()
