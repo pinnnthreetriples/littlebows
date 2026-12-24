@@ -370,9 +370,13 @@ export const noticeBox = (page: Page) =>
  *  slow machine only takes longer. */
 export async function backHome(page: Page, timeout = 30_000): Promise<void> {
   await expect.poll(() => page.evaluate(() => {
-    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void } }).__probe;
+    type Node = { label?: string; alpha: number; children: Node[] };
+    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void; stage(): Node } }).__probe;
     if (p.depth() > 1 && !p.busy()) p.back();
-    return p.depth() === 1 && !p.busy();
+    // out of the wheel's game the camera flies back with no change of scene: the home's tiles are out till it lands, and a look at
+    // the texts before it starts finds them all standing
+    const find = (n: Node): Node | undefined => (n.label === "dice_sq" ? n : n.children.map(find).find(Boolean));
+    return p.depth() === 1 && !p.busy() && (find(p.stage())?.alpha ?? 1) === 1;
   }), { timeout, intervals: [250], message: "back to the home, one back at a time" }).toBe(true);
 }
 
