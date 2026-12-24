@@ -203,6 +203,12 @@ export class WindFx {
     this.hand.hide();
     this.punch = 0;
   }
+  /** its words and its glove are gone in a moment; the clockwork stays */
+  quiet(): void {
+    this.asks = false;
+    this.words.hush();
+    this.hand.hide();
+  }
   /** a stage: a star flies to each of the two lamps it has lit */
   lamps(a: number, b: number): void {
     for (const lamp of [a, b]) this.launch(this.x, this.y, this.lampX[lamp], this.lampY[lamp]);

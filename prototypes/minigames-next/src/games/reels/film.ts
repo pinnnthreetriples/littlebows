@@ -32,6 +32,8 @@ export class Film extends Container {
   private held = false;
   /** the choice is open: the seconds run, the finger counts */
   private open = false;
+  /** a medal was pressed as soon as it stood, before the choice was open: it is carried out then */
+  private early: "keep" | "sell" | null = null;
   private from: { x: number; id: number } | null = null;
   private moved = 0;
   /** the side the finger has led it to far enough, s since then */
@@ -48,7 +50,14 @@ export class Film extends Container {
   private done: ((f: Fate) => void) | null = null;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; gone: () => void; shake: (y: number, s: number) => void; quake: (a: number) => void; camera: (k: number, x: number, y: number) => void }) {
     super({ label: "film" });
-    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, quake: h.quake, camera: h.camera, landed: h.landed, gone: h.gone, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
+    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, quake: h.quake, camera: h.camera, landed: h.landed, gone: h.gone, choose: (f) => {
+      if (Math.abs(this.moved) >= S.tap) return;
+      if (this.open) return this.choose(f);
+      // the show still ends: the medal stays pressed until it has
+      if (!this.visible || this.early || f === "gone" || !this.kit.stand) return;
+      this.early = f;
+      this.kit.sink(f === "keep" ? -1 : 1);
+    } });
     this.scene = new Show(this.kit);
     this.hand = spr("rl_ct_glove", 0, 0, F.hand.k);
     this.hand.rotation = F.hand.turn;
@@ -79,7 +88,7 @@ export class Film extends Container {
     c.left = V.think;
     c.dx = c.near = c.side = c.u = c.ding = this.moved = this.shift = this.caught = 0;
     this.held = this.open = false;
-    this.from = null;
+    this.from = this.early = null;
     this.shown = this.led = 0;
     this.hand.visible = false;
     this.visible = true;
@@ -91,6 +100,7 @@ export class Film extends Container {
   }
   private offer(): void {
     this.open = this.held = true;
+    if (this.early) return this.choose(this.early);
     this.teach();
   }
 

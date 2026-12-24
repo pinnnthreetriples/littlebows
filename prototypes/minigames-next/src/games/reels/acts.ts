@@ -6,22 +6,36 @@ const KEEP = 64; // not-look: how many tweens are kept before the finished ones 
 
 export class Acts {
   private live: gsap.core.Animation[] = [];
+  /** how many it still holds */
+  get size(): number {
+    return this.live.length;
+  }
+  /** the scene has gone: nothing is made any more, and what waits never goes on */
+  private dead = false;
+  /** a killed or overwritten one has no clock over it (`parent`) and never comes to its end */
+  private static runs(a: gsap.core.Animation): boolean {
+    return !!a.parent && a.totalProgress() < 1;
+  }
   private add<T extends gsap.core.Animation>(a: T): T {
-    if (this.live.length > KEEP) this.live = this.live.filter((x) => x.totalProgress() < 1);
+    if (this.live.length > KEEP) this.live = this.live.filter(Acts.runs);
     this.live.push(a);
     return a;
   }
+  /** what is asked for after the scene has gone: its targets are destroyed, nothing touches them */
+  private none(): gsap.core.Tween {
+    return gsap.delayedCall(1, () => undefined).kill(); // not-look: it is dead before it is born
+  }
   to(target: gsap.TweenTarget, vars: gsap.TweenVars): gsap.core.Tween {
-    return this.add(gsap.to(target, vars));
+    return this.dead ? this.none() : this.add(gsap.to(target, vars));
   }
   fromTo(target: gsap.TweenTarget, from: gsap.TweenVars, to: gsap.TweenVars): gsap.core.Tween {
-    return this.add(gsap.fromTo(target, from, to));
+    return this.dead ? this.none() : this.add(gsap.fromTo(target, from, to));
   }
   line(vars?: gsap.TimelineVars): gsap.core.Timeline {
-    return this.add(gsap.timeline(vars));
+    return this.dead ? gsap.timeline(vars).kill() : this.add(gsap.timeline(vars));
   }
   call(s: number, fn: () => void): gsap.core.Tween {
-    return this.add(gsap.delayedCall(s, fn));
+    return this.dead ? this.none() : this.add(gsap.delayedCall(s, fn));
   }
   /** Resolves after `s` seconds; never, if the scene was left before. */
   wait(s: number): Promise<void> {
@@ -35,14 +49,16 @@ export class Acts {
   hold(on: boolean): void {
     if (on === this.held) return;
     this.held = on;
-    if (on) this.stopped = this.live.filter((a) => !a.paused() && a.totalProgress() < 1);
-    for (const a of this.stopped) a.paused(on);
+    if (on) this.stopped = this.live.filter((a) => !a.paused() && Acts.runs(a));
+    // `paused` puts even a killed one back on its clock: what was killed meanwhile is left alone
+    for (const a of this.stopped) if (a.parent) a.paused(on);
     if (!on) this.stopped = [];
   }
   private held = false;
   private stopped: gsap.core.Animation[] = [];
   kill(): void {
+    this.dead = true;
     for (const a of this.live) a.kill();
-    this.live = [];
+    this.live = this.stopped = [];
   }
 }

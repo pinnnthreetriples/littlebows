@@ -4,6 +4,7 @@
 import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
 import type { Sym } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
+import { settings } from "../../../core/quality";
 import { approach, clamp01, lerp, mixTint, outCubic, smooth, TAU } from "../../../fx/curves";
 import { middle } from "../parts";
 import { light } from "./lights";
@@ -38,9 +39,14 @@ class Rays extends Mesh<MeshGeometry> {
   }
   /** `t`: s; `open`: how far they have come out, 0..1 */
   turn(t: number, open: number): void {
-    const { pos } = this;
+    const { pos } = this, few = settings().rays < Y.few;
     let k = 0;
     for (let i = 0; i < Y.n; i++) {
+      // a weak phone pays for every pixel of them: every other ray, the rest are folded away
+      if (few && i % 2) {
+        pos.fill(0, k, (k += (Y.steps + 1) * ACROSS * 2));
+        continue;
+      }
       const beat = 0.5 + 0.5 * Math.sin(t * Y.hz * (0.7 + own(i, 1)) + TAU * own(i, 2)), a = (TAU * (i + own(i, 3) * 0.7)) / Y.n + t * Y.turn + Y.sway * Math.sin(t * own(i, 4) + i); // not-look: no two alike
       const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
       for (let j = 0; j <= Y.steps; j++) {

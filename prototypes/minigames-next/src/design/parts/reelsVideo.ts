@@ -66,7 +66,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** the round on the crest of the frame: `y` over its middle; its light, the number */
   clock: { k: 0.92, y: 424, /** it goes in the moment of the choice, s */ outS: 0.18, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 1.5, strike: 1.25, dim: 0.35, strikeS: 0.3 },
   /** the medals under the window, what each does under it (capitals `cap` high) */
-  sign: { x: 292, y: 532, from: 0.3, over: 2, k: 0.98, label: { y: 170, k: 0.4 }, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.2, ding: 0.12, beat: 0.05, shrink: 0.25, away: 0.6, low: 0.35 },
+  sign: { x: 292, y: 532, from: 0.3, over: 2, k: 0.98, /** under the finger: so much smaller, so soon; seen for so long it can be pressed, though the choice is not open yet */ press: { k: 0.07, s: 0.06, seen: 0.2 }, label: { y: 170, k: 0.4 }, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.2, ding: 0.12, beat: 0.05, shrink: 0.25, away: 0.6, low: 0.35 },
 
   /** while the choice stands. It grows warm from `warmAt` of the time; it trembles from `shiverAt`, from nothing to `shiver` units at the very end */
   hold: {

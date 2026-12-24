@@ -43,7 +43,7 @@ export class Air {
   }
   /** a few lights that jump off the plate's two ends */
   edge(y: number, n: number): void {
-    for (let i = 0; i < n; i++) {
+    for (let i = 0, m = scaled(n); i < m; i++) {
       const d = i % 2 ? 1 : -1, v = rnd(L.vMin, L.vMax) / 2;
       this.sparks.add({ art: "rl_fm_streak", x: this.x + d * Z.plateW * this.k, y: this.y + y + rnd(-1, 1) * Z.plateH * this.k, vx: d * v, vy: rnd(-1, 1) * v, g: L.g, drag: L.drag, size: L.sizeMin, life: L.lifeMin, fade: L.fade, align: true }); // not-look: to either side
     }

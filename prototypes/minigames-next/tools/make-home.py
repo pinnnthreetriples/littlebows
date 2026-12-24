@@ -716,9 +716,6 @@ def lights():
     cool = np.array([224, 158, 116.0]) * (1 - v) + np.array([140, 118, 255.0]) * v
     a[..., :3] = cool * (1 - hot) + (np.array([255, 218, 146.0]) * (1 - v) + np.array([212, 202, 255.0]) * v) * hot
     save(a, "rl_vd_burst")
-    a = was("rl_sc_wheel")
-    a[..., :3] = ramp(on(lum(a) * 1.25), [(0, "#141030"), (0.5, "#8c88b8"), (1, "#ffffff")])
-    save(a, "rl_sc_wheel")
 
 
 def tile():

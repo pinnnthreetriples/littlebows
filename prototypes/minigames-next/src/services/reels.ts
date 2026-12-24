@@ -1,6 +1,6 @@
 // «Барабаны» and the server: whether the reels are open to this player, and one spin of them. The server decides what comes; its part is
 // not here yet, so the reels are open in the demo alone and the written results come one after another.
-import type { Sym } from "../design/parts/reels";
+import { SYMBOLS, type Sym } from "../design/parts/reels";
 import { ApiError, DEMO, dev } from "./api";
 import { demoKeys, demoPay, demoTry, getWallet, moveOut, videoUnit } from "./game";
 
@@ -15,7 +15,15 @@ export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly 
 
 export const reelsOpen = (): boolean => DEMO;
 
-const rows = (...r: string[]): Sym[][] => r.map((x) => x.split(" ") as Sym[]);
+/** The grid as it can be drawn. A symbol this script does not know (a newer server) would throw in every frame of its reel: it stands as one that is
+ *  nowhere else on the grid, the same for the same name, so a line stays a line and no other appears. */
+export function drawable(grid: readonly (readonly string[])[]): Sym[][] {
+  const known = (id: string): id is Sym => (SYMBOLS as readonly string[]).includes(id), all = grid.flat(), odd = [...new Set(all.filter((id) => !known(id)))];
+  if (odd.length) console.error(`reels: unknown symbols ${odd.join(", ")}`);
+  const free = [...SYMBOLS.filter((s) => !all.includes(s)), ...SYMBOLS];
+  return grid.map((r) => r.map((id) => (known(id) ? id : free[odd.indexOf(id)])));
+}
+const rows = (...r: string[]): Sym[][] => drawable(r.map((x) => x.split(" ")));
 const line = (path: string, n: number): ReelsLine => ({ path: [...path].map(Number), n });
 const NONE = { stars: 0, video: false, sale: 0 };
 /** what stands on the reels before the first spin */
@@ -67,7 +75,8 @@ export async function reelsPlay(): Promise<ReelsPlay> {
   const more = caught > 0, show = more ? boosted() : SHOWS[turn++ % SHOWS.length];
   // `?stars=700`: a win of stars in the demo is of so many
   const asked = Number(dev("stars"));
-  return { ...show, ...(asked && show.stars ? { stars: asked } : {}), catch: !more && gears(show) };
+  // `drawable`: the server's grid goes through it too
+  return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: !more && gears(show) };
 }
 /** The won stars are the player's. */
 export const reelsPaid = (stars: number): void => moveOut(stars);

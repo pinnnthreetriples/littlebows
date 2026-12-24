@@ -11,7 +11,7 @@ import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, spr } from "./parts";
 import { shock } from "./win/ring";
 
-const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10, QUIET = 3; // not-look: frames
+const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10, QUIET = 3, OFF = -Infinity; // not-look: frames; it is not
 /** the pictures among its glyphs (-1: nothing) */
 const PICS = { video: -2, key: -3 } as const;
 /** a sign or a digit of the word, or a picture in its cell */
@@ -167,6 +167,7 @@ export class Counter extends Container {
   /** the sum that runs on the field: it is repeated here in duller gold until `set` says that it has come; where it stands on its way it shines */
   follow(v: number): void {
     if (this.said) this.leave(v);
+    this.wipe = OFF;
     this.still = 0;
     this.roll.set(v);
     this.fit(places(v));
@@ -206,6 +207,7 @@ export class Counter extends Container {
     this.hush();
   }
   private hush(): void {
+    this.wipe = OFF;
     this.whirls = false;
     this.said = this.mute = this.echo = false;
     this.icon = null;
@@ -341,7 +343,28 @@ export class Counter extends Container {
     return (this.dirty = true);
   }
   private whirls = false;
+  /** s since the sum it shows began to go (under 0: until then it stands); it does not go: `OFF` */
+  private wipe = OFF;
+  /** The next spin takes the sum away: all of it is there in this very frame, however far it had run, stands `hold` s and is turned to the blank side all at once. It never runs down:
+   *  that would be read as money taken back. */
+  clear(hold: number): void {
+    if (this.said || !this.roll.goal) return this.set(0);
+    if (this.roll.v !== this.roll.goal) this.set(this.roll.goal);
+    this.wipe = -hold;
+    this.dirty = true;
+  }
+  /** how far the drum `i` is turned to its blank side, 0..1 */
+  private blank(i: number): number {
+    return this.wipe < 0 ? 0 : clamp01((this.wipe - i * C.wipe.lag) / C.wipe.s) ** 3; // not-look: quicker and quicker
+  }
+  private wiping(dt: number): void {
+    if (this.wipe === OFF) return;
+    this.wipe += dt;
+    if (this.wipe >= 0) this.dirty = true;
+    if (this.blank(this.count - 1) >= 1) this.set(0);
+  }
   step(dt: number): void {
+    this.wiping(dt);
     this.stake(dt);
     if (this.hit < C.punch.s || this.knock < K.knock.s) {
       this.hit += dt;
@@ -431,6 +454,12 @@ export class Counter extends Container {
       const whole = Math.floor(s.rot + S.near), f = Math.max(0, s.rot - whole), d = whole % SIGN0, fast = Math.min(1, Math.abs(s.v) / S.blurAt), q = s.swing - i * S.lag;
       // a cell that shuts takes its needless nought with it
       if (!s.goal && !whole && !f) continue;
+      const gone = this.blank(i) * C.roll;
+      if (gone && this.bright(i, whole)) {
+        this.put(true, d, s.x, C.dy + gone, k, C.digit);
+        this.put(false, 0, s.x, C.dy + gone - C.roll, k, C.digit);
+        continue;
+      }
       const swing = q > 0 && q < S.s ? S.far * Math.exp(-q * S.damp) * Math.sin(q * S.w) : 0, ky = C.digit * (1 + S.blur * fast), up = this.hop(i, places), big = 1 + L.hop.k * up, at = y + swing - L.hop.y * up, lit = this.bright(i, whole);
       this.put(lit, d, s.x, at - f * C.roll, k * big, ky * big);
       if (glows && lit) flare.put(d, s.x, at - f * C.roll, k * big, ky * big, -h, h);

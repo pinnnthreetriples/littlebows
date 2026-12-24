@@ -55,7 +55,7 @@ export const bigLook = /* @__PURE__ */ skinned({
      *  ribbon, the horses rear, the digits turn over, both cannons (`quake`: how hard these two jolt it all). It comes `grow` nearer from the ribbon to the cannons. */
     three: { die: 0.3, dark: [0.26, 0.38], hop: 1.7, wave: 2.15, waveLag: 0.12, laps: 2.68, round: { s: 0.55, n: 2, near: 0.2, low: 0.1 }, turn: 5.02, cannon: 5.62, quake: [28, 40], grow: 0.035, /** how many lamps go out together; how much of the light on the theatre goes */ at: 4, left: 0.8, /** the last stars before the sum: they click over one by one in the hush */ clicks: 9, spot: 0.52, snap: 1.12, white: 1.2, words: 1.21, frame: 1.62, horses: 1.95, crown: 2.62, ribbon: 3.82, rear: 4.42, end: 6.7 },
     out: { hat: 0, up: 0.22, suck: [0.22, 0.56], gulp: 0.56, spit: 0.68, fly: 0.26, drop: 0.78, dropS: 0.26, cells: 0.4, cellS: 0.24, cellLag: 0.026, end: 1.1 },
-    brisk: 2.4,
+    brisk: 2.4, /** the shows before the last one in the quick mode, from the second big win of a visit on */ swift: 1.67,
     /** a tap: how soon the number is there */ rush: 0.3,
   },
 

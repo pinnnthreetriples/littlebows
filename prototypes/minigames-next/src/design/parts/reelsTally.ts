@@ -22,6 +22,12 @@ export const tallyLook = /* @__PURE__ */ skinned({
   hoop: { /** it begins round the numbers, not across them */ from: 4.5, to: 11, s: 0.5, a: 1 },
   /** the flight: it crouches, then goes up quicker and quicker, smaller and smaller, light behind it; what is left of its size at the counter */
   fly: { s: 0.4, crouch: 0.24, dip: 40, swell: 0.08, end: 0.3, pow: 2.4, tail: [1.5, 5.5], tailA: 0.9, /** it begins under the numbers, not across them */ under: 190 },
+  /** The whole sum at once: a win under `from` on the middle of its line, any win of the quick mode where the field is free. `k`: how big (its numbers are 260 units high);
+   *  it is thrown there from `from` of it in `s` s, a little too far (`over`); how long it stands, flies up, stands in the counter; how dark it is behind it, how it jolts the theatre */
+  stamp: {
+    small: { k: 0.86, from: 0.4, s: 0.18, over: 2, stand: 0.36, flyS: 0.2, hold: 0.2, dark: 0.75, quake: 8, /** on the edge of the winners' cards, cells from their middle: they are seen over it */ down: 0.44 },
+    quick: { k: 1.16, from: 0.6, s: 0.12, over: 2, stand: 0.26, flyS: 0.12, hold: 0.1, dark: 1, quake: 10, down: 0 },
+  },
   /** the winners' stars fall in at its two ends, never over the numbers: how far from its middle, a share of its width; s between two of them; what each strikes out of it */
   pour: 430, every: 0.075,
 } as const, home.tally);

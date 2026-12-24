@@ -200,14 +200,15 @@ export class Big extends Container {
   private get level(): number {
     return this.act === "three" ? 2 : this.act === "two" ? 1 : this.act === "out" ? this.last : 0; // not-look: the numbers of the shows
   }
-  /** Counts to `sum`, show by show. Resolves when it has flown into the counter; then `away`. */
-  show(sum: number): Promise<void> {
+  /** Counts to `sum`, show by show; `swift`: he plays the quick mode and has seen it all, the way to the last show is shorter. Resolves when it has flown into the counter; then `away`. */
+  show(sum: number, swift = false): Promise<void> {
     this.total = sum;
     this.sum.unit = sum > B.hundred.big ? 1000 : 100; // not-look: whole hundreds or thousands
     this.last = 0;
     while (B.tiers[this.last + 1] <= sum) this.last++;
     this.cells = this.h.cells();
     this.clean();
+    if (swift) this.brisk = K.swift;
     this.light.open();
     this.k = this.fits[0];
     this.visible = this.over.visible = this.near.visible = true;
@@ -223,6 +224,8 @@ export class Big extends Container {
     this.jolt = this.spout = Infinity;
     this.brisk = 1;
     this.landed = this.hasty = this.spat = false;
+    // a tap may have cut the second show between its curtain and the tear that brings them back
+    this.coins.back.visible = true;
     this.count.set(0);
     for (const words of this.titles) for (const w of words) w.hide();
     for (const p of [this.sum, this.hat, this.curtain, this.glove, this.horses, this.ribbon, this.light]) p.hide();
@@ -455,6 +458,8 @@ export class Big extends Container {
   /** from the hush, or (after a tap) from the sign itself */
   private third(t: number): void {
     this.go("three", t - bigLook.few);
+    if (!this.hasty) this.brisk = 1;
+    this.coins.back.visible = true;
     if (t) this.gloom = this.outs = 1;
     this.count.go(this.total - 1, K.three.snap, 1 / K.pow);
     haptic("press");

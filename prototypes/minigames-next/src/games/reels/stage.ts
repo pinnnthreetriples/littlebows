@@ -137,7 +137,7 @@ export class Stage {
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
-      this.quake.hit(quakeLook.at.reels[i] * (this.wind.brisk ? quakeLook.quick : 1));
+      this.quake.hit(this.wind.blow(i));
       // what stands beside it hops, the nearest first
       for (let c = 0; c < i; c++) this.reels[c].hop((i - c) * spinLook.reel.hop.lag, spinLook.reel.hop.up);
       this.wind.struck();
@@ -164,7 +164,7 @@ export class Stage {
     lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights, quake: (a) => this.quake.hit(a),
-      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hurry: on.hurry,
+      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
@@ -267,13 +267,23 @@ export class Stage {
       .to(o.scale, { x: k * P.burst.k, y: k * P.burst.k, duration: P.burst.s, ease: ease.popStrong })
       .to(o.scale, { x: k, y: k, duration: P.rest.s, ease: ease.pop });
   }
-  /** nothing has come: once the last blow has rung out the symbols shrug their shoulders, one after another along the diagonal, down to the ruby, which beats once: «again?» */
-  shrug(): void {
-    const S = spinLook.reel.shrug, A = spinLook.sigh.again, { gem, arrow } = this.desk, k = R.console.arrow.k;
-    this.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
-    for (const [o, one] of [[gem, 1], [arrow, k]] as const) this.acts.line({ delay: A.at })
+  /** the ruby's one beat, `at` s from now */
+  private thump(at: number): void {
+    const A = spinLook.sigh.again, { gem, arrow } = this.desk, k = R.console.arrow.k;
+    for (const [o, one] of [[gem, 1], [arrow, k]] as const) this.acts.line({ delay: at })
       .to(o.scale, { x: one * A.k, y: one * A.k, duration: A.s, ease: ease.out, overwrite: true })
       .to(o.scale, { x: one, y: one, duration: A.backS, ease: ease.pop });
+  }
+  /** the ruby's heart beats once, `at` s from now: the last reel lets itself be waited for, or nothing has come */
+  pulse(at = 0): void {
+    this.thump(at);
+    this.desk.breathe(at);
+  }
+  /** nothing has come: once the last blow has rung out the symbols shrug their shoulders, one after another along the diagonal, down to the ruby, which beats once: «again?» */
+  shrug(): void {
+    const S = spinLook.reel.shrug;
+    this.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
+    this.thump(spinLook.sigh.again.at);
   }
   /** s since the console gave under a press, or under what clapped on it */
   private given = Infinity;

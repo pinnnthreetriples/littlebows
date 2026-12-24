@@ -11,11 +11,14 @@ import { approach } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
+import { Drumming } from "./drumming";
 import { bake, middle, round, spr } from "./parts";
 import type { Reel } from "./reel";
+import { Stops } from "./stops";
 import { WindFx } from "./windFx";
 
 const CREEP = spinLook.reel.creep, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w, BLOW = quakeLook.at.wind, LURE = W.lure;
+const ALL = reelsLook.cols.length;
 const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
 /** the two lamps of pair `n`: the console's from its stone to its ends, then the arch's from its ends to its stone */
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
@@ -39,8 +42,8 @@ export interface WindHost {
   camera: (k: number, x: number, y: number) => void;
   /** the emerald ends the row now (it does not wind) */
   rowGoes: () => boolean;
-  /** three alike stand on a line and the last reel still runs */
-  tense: () => void;
+  /** three alike stand on a line and the last reel still runs; a tap has cut its wait short */
+  tense: () => void; hastened: () => void;
   /** a tap on the reels while a win is shown on them */
   hurry: () => void;
 }
@@ -66,31 +69,34 @@ export class Wind {
   private base: number = W.base;
   private t = 0;
   private brake = 0;
-  private gap: number = W.gap;
   private since: number = W.latest;
   private seen = 0;
   /** a tap of the quick mode wants the reels to stop */
   private asked = false;
-  /** the result is known; how much longer the last reel runs; its own speed */
+  /** when each reel brakes; whose the touches are */
+  readonly stops = new Stops();
+  private readonly drum = new Drumming();
+  /** the result is known; the last reel's own speed */
   private aimed = false;
-  private tense = 0;
   private lastV = 0;
   private full = false;
   private back = false;
   private dimmed = false;
   private locked = false;
   private lit = 0;
-  /** the reels that have struck, those that stand */
-  private hits = 0;
+  /** the reels that stand */
   private stopped = 0;
   /** the player's taps on the turning reels in this spin */
   taps = 0;
   private untapped = 0;
   private fulls = 0;
   private hints = 0;
+  /** in this spin the clockwork comes by itself, if nobody taps; it has come */
+  private calls = false;
   private hinting = false;
   private told = false;
   private later = false;
+  /** the spins of this visit that were not of a row */
   private spins = 0;
   private beat = 0;
   /** where the gear is to turn to, the light's wave along the lamps (1 to 0) */
@@ -100,11 +106,6 @@ export class Wind {
   /** what is left of a flash of all the lamps, s */
   private flash = 0;
   private litT = 0;
-  private touched = -Infinity;
-  /** the last tap of a finger that winds and has not stopped yet; when the reels came to rest; the touch now on the page is one of those taps */
-  private drum = -Infinity;
-  private rested = -Infinity;
-  private slip = false;
   private clock = 0;
   private done: (() => void) | null = null;
   private readonly lamp = new Float32Array(W.full);
@@ -164,21 +165,25 @@ export class Wind {
   }
 
   // ---- fingers that still drum ----
-  /** Any touch of the page. Only taps that began on the turning reels and go on after them are drumming, and not for ever. */
+  /** any touch of the page (drumming.ts) */
   touch(): void {
-    const { clock } = this, G = W.guard;
-    this.slip = this.on || (clock - this.drum < G.again && clock - this.rested < G.over);
-    if (this.slip && !this.quick) this.drum = clock;
-    this.touched = clock;
+    this.drum.touch(this.clock, this.taps, this.on);
   }
   /** the finger went to a button on purpose */
   meant(): void {
-    this.slip = false;
-    this.drum = -Infinity;
+    this.drum.meant();
+  }
+  /** the touch now on the page is one of many that wound the reels */
+  get winding(): boolean {
+    return this.drum.on;
+  }
+  /** all the reels have struck, the last one still rings */
+  get struckAll(): boolean {
+    return this.on && this.stops.all;
   }
   /** this press belongs to the spin that has just run: it is no new ticket and hurries nothing */
   get drumming(): boolean {
-    return this.slip;
+    return this.drum.slip;
   }
   get slipped(): boolean {
     return this.on && (this.t < W.guard.start || this.since < W.guard.slip);
@@ -186,38 +191,61 @@ export class Wind {
   /** resolves once the finger rests: it must not open or choose anything by accident */
   async handsOff(): Promise<void> {
     const from = this.clock;
-    while (this.clock - this.touched < W.guard.hands && this.clock - from < W.guard.handsMost) await this.h.acts.wait(W.minTap);
+    while (this.clock - this.drum.touched < W.guard.hands && this.clock - from < W.guard.handsMost) await this.h.acts.wait(W.minTap);
   }
 
   // ---- a spin ----
   /** `next`: it is a later spin of a row */
   start(quick: boolean, next: boolean): Promise<void> {
-    this.later = next || (this.spins > 0 && this.h.rowGoes());
-    if (!this.later && !this.wound) this.level = this.seen = 0;
+    this.later = next || this.h.rowGoes();
+    if (!next && !this.wound) this.level = this.seen = 0;
     this.on = true;
     this.quick = quick;
     this.gauge = !quick;
-    this.t = this.boost = this.taps = this.beat = this.stopped = this.hits = 0;
+    this.t = this.boost = this.taps = this.beat = this.stopped = 0;
     this.since = W.latest;
-    this.full = this.locked = this.back = this.dimmed = this.asked = false;
+    this.full = this.locked = this.back = this.dimmed = this.asked = this.hinting = false;
     this.fx.fresh();
     // the press throws the clockwork on: it leaps two teeth and settles on its spring
     this.gear = this.h.desk.ring.rotation + TOOTH * W.throws;
-    this.spins++;
+    if (!this.later) this.spins++;
     if (this.wound && this.level < 1) this.unwind();
     const wound = this.wound;
     this.base = this.v = quick || wound ? W.wound : W.base;
-    this.gap = quick ? W.quickGap : wound ? W.woundGap : W.gap;
+    this.stops.start(quick ? W.quickGap : wound ? W.woundGap : W.gap, !quick && !wound);
     this.aimed = false;
-    this.tense = 0;
-    this.brake = quick ? W.quickFirst : wound ? W.woundFirst : this.later || this.untapped >= W.lazy ? W.plain : W.first;
+    // who has not answered it is not kept waiting for it again but twice; who knows it all needs no hint, only time for his first tap
+    const lone = !quick && !this.later, green = this.untapped < W.lazy;
+    this.calls = lone && this.fulls < 2 && this.hints < W.hintMost && (green || (W.hintAgain as readonly number[]).includes(this.spins));
+    this.brake = quick ? W.quickFirst : wound ? W.woundFirst : this.calls ? W.first : lone && green ? W.ready : W.plain;
     this.zone.eventMode = "static";
     return new Promise((done) => (this.done = done));
   }
   /** The result has come: the reels may brake. `tense`: how much longer the last one runs. */
   aim(tense: number): void {
     this.aimed = true;
-    this.tense = tense;
+    this.stops.wait(tense);
+  }
+  /** there is nothing to wind any more and he taps: the reels are to stop */
+  private slam(): void {
+    if (this.stops.slam(this.t)) this.hasten();
+  }
+  /** a wait that has begun is cut short */
+  private hasten(): void {
+    if (!this.stops.tense) return;
+    this.h.reels[ALL - 1].hurry(CREEP.quick);
+    this.h.hastened();
+  }
+  /** how hard the theatre jumps as the reel `i` strikes: wound to the top harder, thrown down by a tap with one blow for all */
+  blow(i: number): number {
+    const Q = quakeLook, a = Q.at.reels[i], one = this.stops.common(i);
+    if (this.quick) return a * Q.quick;
+    return one === null ? a * (this.full ? Q.at.wound : 1) : one ? Q.at.slam : 0;
+  }
+  /** the words that call for a tap go at once: a tap means something else now */
+  silence(): void {
+    this.calls = false;
+    this.fx.quiet();
   }
   /** The lamps as a clock of another game: so many pairs are alight; null gives them back. */
   clockwork(pairs: number | null): void {
@@ -231,7 +259,6 @@ export class Wind {
   /** the row is over or was ended */
   reset(): void {
     this.unwind();
-    this.spins = 0;
   }
   /** a win is shown on the reels: a tap on them hurries it */
   set watched(on: boolean) {
@@ -248,8 +275,10 @@ export class Wind {
       this.fx.open(false);
       this.fx.tap(x, y, this.full);
     }
+    if (this.locked && !this.quick && !this.drum.on) this.slam();
     if (this.quick || this.locked) return true;
     this.since = 0;
+    this.drum.wound(this.clock);
     this.taps++;
     this.hinting = false;
     this.h.shake(W.tap.y, W.tap.s);
@@ -292,8 +321,9 @@ export class Wind {
     const { acts, desk } = this.h, H = W.hit, row = this.h.rowGoes();
     this.full = this.back = this.dimmed = true;
     this.fulls++;
-    // the reels brake once the storm has blown itself out
-    this.brake = this.t + H.backS + W.storm;
+    // the reels brake once the storm has blown itself out, and strike one right after another: that is what it was wound for
+    this.brake = this.t + H.backS + (row && !this.told ? W.stormTold : W.storm);
+    this.stops.beat(W.fullGap);
     this.gear -= TOOTH * H.back;
     this.fx.breath();
     haptic("press");
@@ -352,11 +382,11 @@ export class Wind {
     if (this.since > W.fadeAfter && !this.locked) this.boost = Math.max(0, this.boost - W.fade * dt);
     const goal = this.back ? W.sink : this.full ? W.peak : this.base + this.boost;
     this.v += (goal - this.v) * Math.min(1, dt * (this.back ? W.sinkRate : W.follow));
-    if (!this.quick && !this.later && !this.taps && !this.locked && this.t > W.hintAt && this.fulls < 2 && this.hints < W.hintMost && this.brake > W.hintLeast) this.hintOn();
+    if (this.calls && !this.taps && !this.locked && this.t > W.hintAt) this.hintOn();
     if (!this.aimed) this.brake = Math.max(this.brake, this.t + W.grace);
     else if (this.asked) {
       this.brake = Math.min(this.brake, Math.max(this.t, W.quickLeast));
-      this.gap = W.quickSlam;
+      this.stops.beat(W.quickSlam);
     }
     if (!this.locked && this.t > this.brake - W.lockAt) {
       this.locked = true;
@@ -364,12 +394,12 @@ export class Wind {
       this.fx.close();
     }
     const reels = this.h.reels;
-    const last = reels.length - 1, held = this.tense > 0 && this.hits === last, creep = this.tense ? (this.quick ? CREEP.quick : CREEP.s) : 0;
+    const last = reels.length - 1, { stops } = this, held = stops.tense > 0 && stops.hits === last, creep = stops.tense ? (this.quick || stops.thrown ? CREEP.quick : CREEP.s) : 0;
     this.lastV = held ? approach(this.lastV, W.tense.v, W.tense.rate, dt) : this.v;
     let still = true;
     for (let i = 0; i < reels.length; i++) {
       const end = i === last;
-      reels[i].step(dt, this.t, end ? this.lastV : this.v, this.brake + i * this.gap + (end ? this.tense : 0), end ? creep : 0);
+      reels[i].step(dt, this.t, end ? this.lastV : this.v, stops.at(i, this.brake), end ? creep : 0);
       still &&= reels[i].still;
     }
     if (still) this.over();
@@ -416,7 +446,9 @@ export class Wind {
   }
   /** a reel has struck its place */
   struck(): void {
-    if (++this.hits === this.h.reels.length - 1 && this.tense) this.h.tense();
+    const { stops } = this;
+    if (stops.struck(this.t)) this.hasten();
+    if (stops.hits === ALL - 1 && stops.tense) this.h.tense();
   }
   /** a reel stands: it takes a quarter of the winding, a wound row only blinks; the same before a win and before nothing */
   stand(): void {
@@ -430,7 +462,7 @@ export class Wind {
   }
   private over(): void {
     this.on = this.watched = false;
-    this.rested = this.clock;
+    this.drum.rest(this.clock);
     if (!this.quick && !this.later) this.untapped = this.taps ? 0 : this.untapped + 1;
     if (!this.h.rowGoes()) this.reset();
     else if (this.wound && !this.quick) this.level = Math.max(0, Math.floor(this.level) - 1);
