@@ -592,13 +592,15 @@ export class Catch {
         if (o.where === "out" && o.run.r > best) [this.aim, best] = [o, o.run.r];
       }
       if (!this.aim) return;
-      hand.position.set(this.aim.run.x, this.aim.run.y);
       hand.turn(this.aim.run.x > W * H.turn, H.small);
+      hand.position.set(this.aim.run.x + Math.sign(hand.scale.x) * this.aim.run.r * H.rim, this.aim.run.y - this.aim.run.r * H.rim);
       hand.show();
     }
     const { aim } = this;
     if (!aim || !hand.visible && !hand.shown) return;
-    const k = 1 - Math.exp(-dt * H.follow), on = aim.where === "out", x = on ? lerp(hand.x, aim.run.x, k) : hand.x, y = on ? lerp(hand.y, aim.run.y, k) : hand.y;
+    // its finger lies on the rim on its own side: the gear stays in sight
+    const k = 1 - Math.exp(-dt * H.follow), on = aim.where === "out", r = aim.run.r * H.rim;
+    const x = on ? lerp(hand.x, aim.run.x + Math.sign(hand.scale.x) * r, k) : hand.x, y = on ? lerp(hand.y, aim.run.y - r, k) : hand.y;
     if (hand.step(dt, x, y)) throwLights(this.h.sparks, x, y, T.miss.streaks);
   }
   private close(dt: number): void {

@@ -6,7 +6,7 @@ import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { approach, bell, clamp01, inCubic, lerp, mixTint, outBack, outCubic, ring, smooth } from "../../../fx/curves";
+import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, ring, smooth } from "../../../fx/curves";
 import type { Emitter } from "../../../fx/particles";
 import { words } from "../../../i18n/reels/ru";
 import { Lettering } from "../lettering";
@@ -411,11 +411,11 @@ export class Last {
     haptic(i ? "error" : "land");
   }
   private sigh(dt: number): void {
-    const c = this.none, t = this.t - Y.at, out = clamp01((this.t - this.leave) / Y.outS), u = inCubic(out);
+    const c = this.none, t = this.t - Y.at, out = clamp01((this.t - this.leave) / Y.outS);
     if (t >= 0 && !c.on) c.say();
-    // they fall to pieces
-    if (out > 0) c.break();
-    c.pose(this.x, this.y + Y.drop * smooth(0, Y.stay, t) + Y.sink * u, lerp(1, Y.small, u), 1);
+    // and they run after it
+    c.flee(out);
+    c.pose(this.x, this.y + Y.drop * smooth(0, Y.stay, t), 1, 1);
     c.step(dt, 0, 0);
   }
 }
