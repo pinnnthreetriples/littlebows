@@ -300,7 +300,7 @@ test("«НАБОР ЦЕЛИКОМ»: a text is read, only what changes is listed
   expect(errs.filter((e) => !/400/.test(e))).toEqual([]);
 });
 
-const WHY = /^Цены меняет только главный админ\.$/;
+const WHY = /^Цены меняет только главный админ\.$/, WHY_TERMS = /^Подарки и условия вывода меняет только главный админ\.$/;
 for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (an old one)", {}]] as const) {
   test(`the editor, prices: the main admin changes them, the server ${server}`, async ({ page }) => {
     const w = watch(page);
@@ -336,7 +336,7 @@ for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (
   });
 }
 
-test("the editor, prices: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
+test("the editor, prices, gifts and withdrawal: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
   const errs = errors(page);
   const w = watch(page);
   const { room } = await adminServer(page, undefined, { main_admin: false });
@@ -360,6 +360,11 @@ test("the editor, prices: another admin sees them and why he cannot change them;
   await still(/^25$/);
   await still(/^50 · 100$/);
   expect((await texts(page)).filter((t) => WHY.test(t.text)), "why, under the price and under the packs").toHaveLength(2);
+  await still(/^21$/); // the days of the withdrawal
+  await still(/^1000$/); // the goal of «СУПЕР-ПРИЗ»
+  expect((await texts(page)).filter((t) => WHY_TERMS.test(t.text)), "why, under the withdrawal and under the gifts").toHaveLength(2);
+  await page.mouse.wheel(0, -4000);
+  await settle(page);
   await saveRoom(page);
   const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT").map((h) => h.body);
   expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
@@ -368,8 +373,8 @@ test("the editor, prices: another admin sees them and why he cannot change them;
   Object.assign(room, { spin_price: 33, packs: [60, 120] }); // the main admin changes them meanwhile
   await saveRoom(page);
   await expect.poll(() => puts().length).toBe(1);
-  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }], withdraw_days: 21, gift_super_stars: 1000 });
-  expect(Object.keys(puts()[0]!).filter((k) => k === "spin_price" || k === "packs"), "the prices are not his to send").toEqual([]);
+  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }] });
+  expect(Object.keys(puts()[0]!).filter((k) => /^(spin_price|packs|withdraw_|gift_)/.test(k)), "the prices, the gifts and the withdrawal are not his to send").toEqual([]);
   for (const now of [/^33$/, /^60 · 120$/]) await expect.poll(() => shows(page, now), { message: `the server's ${now} after the save` }).toBe(true);
   expect(w.of("/api/admin/settings"), "no price was sent").toHaveLength(0);
   expect(errs).toEqual([]);
