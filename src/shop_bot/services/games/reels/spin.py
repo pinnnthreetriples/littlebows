@@ -1,23 +1,22 @@
 """One spin of «Барабаны»: one try, one draw of its own prizes, one transaction.
 
 The tries, the star wallet, the decks, the chests and the `game_plays` journal are the ones every
-game shares, so a spin spends like a play (play.py): the free try of the day first (one for all
+game shares, so a spin spends like a play (spent.py): the free try of the day first (one for all
 the games), then a won one, then a bought one, or game stars; the same locks, the same refusals,
 the daily streak. The draw is its own: the prizes of `reel_prizes` (draw.py), with none of the
-common pool's hidden limits or newbies' scenarios. What gives the prize is givers.py.
+common pool's hidden limits or newbies' scenarios. A spin may use a round of gears the player
+caught, and may offer a new one (gears.py). What gives the prize is givers.py.
 
 A repeated `request_id` returns the spin it made, as it was drawn (`reel_spins`), and spends
-nothing."""
+nothing, also while the reels are closed: the answer may have been lost on the way."""
 
 import random
 import secrets
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, tzinfo
-from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay
-from shop_bot.db.models.reels import KIND, ReelPrize, ReelSpin
-from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.reels import EMPTY, KIND, ReelPrize, ReelSpin
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -25,14 +24,15 @@ from shop_bot.services.games import new_game
 from shop_bot.services.games.award import sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import waiting
-from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.reels.draw import EMPTY, drawable, pick
+from shop_bot.services.games.reels import gears
+from shop_bot.services.games.reels.draw import drawable, open_weights
+from shop_bot.services.games.reels.gears import Catch, Drawn
 from shop_bot.services.games.reels.givers import GIVERS, Win
 from shop_bot.services.games.reels.grid import grid
 from shop_bot.services.games.reels.shut import Shut, shut_now
 from shop_bot.services.games.reels.snapshot import config_of
+from shop_bot.services.games.reels.spent import Spent, choose, take
 from shop_bot.services.games.reels.terms import SWITCH
-from shop_bot.services.games.spend import NO_STARS, NO_TRIES, NoStars, NoTries, source_of
 from shop_bot.services.games.streak import columns, gift_for
 from shop_bot.services.games.streak import give as give_streak
 from shop_bot.services.i18n import t
@@ -51,9 +51,11 @@ class SpinResult:
     source: str
     streak: int  # bonus tries the daily streak gave with this spin
     held: bool  # the videos wait for the player's choice (deck.py)
-    replayed: bool = field(
+    # what only the answer that made the spin tells, and a repeat of it does not:
+    replayed: bool = field(default=False, compare=False)  # nothing new happened
+    opened_now: bool = field(
         default=False, compare=False
-    )  # the request had been spun already: nothing new happened
+    )  # its stars started the withdrawal window
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,7 @@ class _Request:
     pay: str | None
     price: int | None
     admin: bool
+    catch: Catch | None
 
     @property
     def utc(self) -> datetime:
@@ -72,24 +75,26 @@ class _Request:
 
 
 @dataclass(frozen=True)
-class _Spent:
-    """The try a spin takes: its source, the day for the day's free try, the stars it costs and,
-    once taken, their ledger row. `spent_before` is what the player had spent in the games before
-    a bought try was taken: what the spin really cost is what it adds to that."""
+class _Draw:
+    """What a spin will be recorded with: its prize, the prizes it could not draw and the
+    settings it was made by (ReelSpin's columns of the same names)."""
 
-    source: str
-    free_day: str | None
-    stars: int = 0
-    paid: StarMove | None = None
-    spent_before: int = 0
+    drawn: Drawn
+    shut: Shut
+    config_id: int
 
 
 class NothingToWin(Notice):
-    """No prize can be drawn now, or for a bought try only an empty one."""
+    """No prize can be drawn now, or for a bought try only an empty one, or the prize that all the
+    gears promise cannot be given."""
 
 
-def _unavailable() -> Notice:
-    return Notice(t("Игра сейчас недоступна."))
+class ReelsOff(Notice):
+    """«Барабаны» are closed to this player: nothing is spent (the page gets error "reels_off")."""
+
+
+def _unavailable() -> str:
+    return t("Игра сейчас недоступна.")
 
 
 async def playable(uow: Uow, is_admin: bool) -> bool:
@@ -112,11 +117,13 @@ async def spin(
     pay: str | None = None,
     price: int | None = None,
     admin: bool = False,
+    catch: Catch | None = None,
 ) -> SpinResult:
     """One spin at `now` (naive shop time in `tz`). `pay` "stars": with no try left it costs game
-    stars; `price`: what the page showed, a spin that costs more now is refused. The try is spent
-    and the prize given in one transaction; when anything fails neither happens."""
-    request = _Request(user_id, request_id, now, tz, pay, price, admin)
+    stars; `price`: what the page showed, a spin that costs more now is refused; `catch`: the round
+    of gears it uses. The try is spent and the prize given in one transaction; when anything fails
+    neither happens."""
+    request = _Request(user_id, request_id, now, tz, pay, price, admin, catch)
     try:
         await uow.video_starter.lock(user_id)
         async with buy_lock:
@@ -133,22 +140,25 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
     if known is not None:
         return await _replay(uow, known, request)
     game, user = await _open(uow, request)
+    await gears.check(uow, user.id, request.catch)
     prizes, gone = await _prizes(uow, user.id)
-    spent = await _source(uow, user, request)
+    spent = await choose(uow, user, day_of(request.now), request.pay, request.price)
     shut = await shut_now(uow, prizes, gone, user.id, spent.source, request.now, request.tz)
-    prize = pick(prizes, spent.source, rng, gone=gone, held=shut.held)
-    if prize is None:
-        raise NothingToWin(str(sold_out()))  # nothing is spent yet
-    terms = await _terms(uow, prizes, shut, spent.source)
-    spent = await _spend(uow, user, spent)
-    return await _settle(uow, user, game, prize, request, spent, terms, rng)
+    weights = open_weights(prizes, spent.source, gone=gone, held=shut.held)
+    caught = request.catch.count if request.catch else 0
+    drawn = gears.draw(prizes, weights, caught, rng) if weights else None
+    if drawn is None:
+        raise NothingToWin(str(sold_out()))  # nothing is spent yet, and the round stays
+    draw = _Draw(drawn, shut, await config_of(uow, prizes))
+    return await _settle(uow, user, game, request, await take(uow, user, spent), draw, rng)
 
 
 async def _replay(uow: Uow, play: GamePlay, request: _Request) -> SpinResult:
     """The spin the request made already; another user's, or another game's play, is refused."""
-    made = await uow.reels.spins.of_play(play.id)
-    if play.user_id != request.user_id or made is None:
-        raise _unavailable()
+    made, user = await uow.reels.spins.of_play(play.id), await uow.users.get(request.user_id)
+    if play.user_id != request.user_id or made is None or user is None:
+        raise Notice(_unavailable())
+    await uow.refresh(user)  # the answer has the balances as they are now
     return replace(_result(play, made, request.utc), replayed=True)
 
 
@@ -156,7 +166,7 @@ async def _open(uow: Uow, request: _Request) -> tuple[Game, User]:
     game = await uow.games.game_by_kind(KIND)
     user = await uow.users.get(request.user_id)
     if game is None or user is None or not await playable(uow, request.admin):
-        raise _unavailable()
+        raise ReelsOff(_unavailable())
     await uow.refresh(user)
     return game, user
 
@@ -166,43 +176,13 @@ async def _prizes(uow: Uow, user_id: int) -> tuple[list[ReelPrize], list[ReelPri
     them, nobody gives them)."""
     prizes = await uow.reels.prizes.all()
     if not prizes:
-        raise _unavailable()
+        raise ReelsOff(_unavailable())
     videos = {kind for kind, giver in GIVERS.items() if giver.videos}
     found = drawable(prizes, await capacity(uow, user_id), GIVERS.keys(), videos)
     return prizes, [prize for prize in prizes if prize not in found]
 
 
-async def _terms(uow: Uow, prizes: list[ReelPrize], shut: Shut, source: str) -> dict[str, Any]:
-    """What the spin was made by, for the statistics (ReelSpin's columns)."""
-    return {
-        "config_id": await config_of(uow, prizes),
-        "shut": shut.reasons(source),
-        "fund": shut.fund,
-    }
-
-
-async def _source(uow: Uow, user: User, request: _Request) -> _Spent:
-    """Which try the spin will take; refuses when there is none. Nothing is taken yet."""
-    day = day_of(request.now)
-    free = not await uow.games.has_free_play(user.id, day)
-    source, stars = await source_of(uow, user, free, request.pay, request.price)
-    before = await uow.gifts.spent(user.id) if source == BOUGHT else 0
-    return _Spent(source, day if free else None, stars, spent_before=before)
-
-
-async def _spend(uow: Uow, user: User, spent: _Spent) -> _Spent:
-    """Takes the try, or the stars it costs; the free try is taken by the play's `day`."""
-    if spent.stars:
-        paid = await uow.wallet.change(user.id, -spent.stars, "spin", told=False)
-        if paid is None:
-            raise NoStars(t(NO_STARS))
-        return replace(spent, paid=paid)
-    if spent.free_day is None and await uow.users.take_try(user.id, spent.source) != spent.source:
-        raise NoTries(t(NO_TRIES))
-    return spent
-
-
-async def _journal(uow: Uow, user: User, game: Game, request: _Request, spent: _Spent) -> GamePlay:
+async def _journal(uow: Uow, user: User, game: Game, request: _Request, spent: Spent) -> GamePlay:
     """The spin's row of `game_plays`; the giver fills in what was won."""
     # before the row is added: the streak counts the days that had a free play already
     gift = await gift_for(uow, user.id, spent.free_day) if spent.free_day else None
@@ -232,26 +212,28 @@ async def _settle(
     uow: Uow,
     user: User,
     game: Game,
-    prize: ReelPrize,
     request: _Request,
-    spent: _Spent,
-    terms: dict[str, Any],
+    spent: Spent,
+    draw: _Draw,
     rng: random.Random,
 ) -> SpinResult:
-    """Records the spin and gives its prize."""
+    """Records the spin, gives its prize and decides whether gears fly out after it."""
     row = await _journal(uow, user, game, request, spent)
+    prize, catch, windowless = draw.drawn.prize, request.catch, user.withdraw_started_at is None
     symbol = None if prize.kind == EMPTY else prize.symbol  # no line is ever shown for no win
-    # the play is flushed and its stars paid, so both are in the player's spending by now
-    cost = await uow.gifts.spent(user.id) - spent.spent_before if spent.source == BOUGHT else 0
     made = ReelSpin(
         play_id=row.id,
         user_id=user.id,
         prize_id=prize.id,
         kind=prize.kind,
         amount=prize.amount,
-        cost=cost,
+        cost=await spent.cost(uow, user.id),
         admin=request.admin,
-        **terms,
+        config_id=draw.config_id,
+        shut=draw.shut.reasons(spent.source),
+        round_of=catch.round if catch else None,
+        gears=catch.count if catch else 0,
+        added=draw.drawn.added,
         grid=grid(symbol, prize.length, prize.rows, rng),
         created_at=request.utc,
     )
@@ -259,8 +241,10 @@ async def _settle(
     await uow.flush()
     if prize.kind != EMPTY:
         await GIVERS[prize.kind].give(Win(uow, user, row, prize.amount, request.utc))
-        await uow.flush()
-    return _result(row, made, request.utc)
+    made.offers = await gears.offer(uow, user, made, draw.shut.rules, rng)
+    await uow.flush()
+    opened = windowless and user.withdraw_started_at is not None
+    return replace(_result(row, made, request.utc), opened_now=opened)
 
 
 def _result(play: GamePlay, made: ReelSpin, now: datetime) -> SpinResult:

@@ -1,6 +1,6 @@
-"""Which prize a spin of «Барабаны» draws. Pure: the prizes and the randomness are passed in."""
+"""With what weights a spin of «Барабаны» draws its prize (gears.py draws it). Pure: the prizes are
+passed in."""
 
-import random
 from collections.abc import Collection, Sequence
 
 from shop_bot.db.models.reels import EMPTY, ReelPrize
@@ -60,17 +60,16 @@ def _empty(prizes: Sequence[ReelPrize], weights: Sequence[int]) -> int | None:
     return next((i for i in empty if weights[i]), empty[0] if empty else None)
 
 
-def pick(
+def open_weights(
     prizes: Sequence[ReelPrize],
     source: str,
-    rng: random.Random,
     *,
     gone: Collection[ReelPrize] = (),
     held: Collection[ReelPrize] = (),
-) -> ReelPrize | None:
-    """One prize, with probability weight / sum of weights; the chance of a blocked one goes to
-    the empty prize (`without`). `gone`: what cannot be honoured at all (sold out, nobody gives
-    it). `held`: what this player may not get now (limits.py, fund.py).
+) -> list[int] | None:
+    """The weight each prize is drawn with; the chance of a blocked one goes to the empty prize
+    (`without`). `gone`: what cannot be honoured at all (sold out, nobody gives it). `held`: what
+    this player may not get now (limits.py, fund.py).
 
     None means the caller refuses the spin and nothing is spent. That is when no win is left
     that is not `gone`; when a bought try has every such win `held`, as a paid try is never
@@ -87,4 +86,4 @@ def pick(
         return None
     blocked = {i for i, prize in enumerate(prizes) if prize in gone or prize in held}
     drawn = without(weights, blocked, _empty(prizes, weights))
-    return rng.choices(prizes, drawn)[0] if any(drawn) else None
+    return drawn if any(drawn) else None

@@ -12,11 +12,11 @@ from collections.abc import Sequence
 
 from shop_bot.db.models.reels import ReelConfig, ReelPrize
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.reels import fund, limits
+from shop_bot.services.games.reels import fund, gears, limits
 from shop_bot.services.games.reels.terms import terms_now
 
 FIELDS = ("id", "kind", "amount", "symbol", "length", "rows", "weight", "paid_weight")
-SETTINGS = (*limits.KEYS.values(), fund.BIG_STARS, fund.FUND_PCT)
+SETTINGS = (*limits.KEYS.values(), fund.BIG_STARS, fund.FUND_PCT, gears.SWITCH)
 
 
 async def config_of(uow: Uow, prizes: Sequence[ReelPrize]) -> int:

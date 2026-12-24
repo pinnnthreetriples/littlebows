@@ -42,6 +42,25 @@ class ReelRepo:
         )
         return list(await self.session.scalars(stmt))
 
+    async def last_offer(self, user_id: int) -> int | None:
+        """The user's latest spin after which the gears were offered (services/games/reels/gears.py)."""
+        stmt = select(ReelSpin.play_id).where(
+            ReelSpin.user_id == user_id, ReelSpin.offers.is_(True)
+        )
+        return await self.session.scalar(stmt.order_by(ReelSpin.play_id.desc()).limit(1))
+
+    async def round_used(self, play_id: int) -> bool:
+        """A spin has used the round offered after the spin `play_id`."""
+        stmt = select(ReelSpin.play_id).where(ReelSpin.round_of == play_id)
+        return await self.session.scalar(stmt) is not None
+
+    async def plain_since(self, user_id: int, play_id: int) -> int:
+        """The user's spins after the spin `play_id` that used no round."""
+        stmt = select(func.count()).where(
+            ReelSpin.user_id == user_id, ReelSpin.play_id > play_id, ReelSpin.round_of.is_(None)
+        )
+        return int(await self.session.scalar(stmt) or 0)
+
     async def config(self, digest: str) -> ReelConfig | None:
         return await self.session.scalar(select(ReelConfig).where(ReelConfig.digest == digest))
 
@@ -67,12 +86,17 @@ class ReelRepo:
         )
         return [(str(n), int(s), int(i), at) for n, s, i, at in await self.session.execute(stmt)]
 
-    async def money(self) -> tuple[int, int]:
-        """(stars really paid for all the spins, stars all the spins won)."""
-        won = case((ReelSpin.kind == "stars", ReelSpin.amount), else_=0)
-        stmt = select(func.coalesce(func.sum(ReelSpin.cost), 0), func.coalesce(func.sum(won), 0))
-        paid, paid_out = (await self.session.execute(stmt)).one()
-        return int(paid), int(paid_out)
+    async def money(self, source: str) -> tuple[int, int]:
+        """(stars really paid for all the spins, stars won by the tries of this `source`). An
+        admin's spins are his checks of the game: they count in neither."""
+        players = ReelSpin.admin.is_(False)
+        paid = select(func.coalesce(func.sum(ReelSpin.cost), 0)).where(players)
+        won = (
+            select(func.coalesce(func.sum(ReelSpin.amount), 0))
+            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
+            .where(players, ReelSpin.kind == "stars", GamePlay.source == source)
+        )
+        return int(await self.session.scalar(paid) or 0), int(await self.session.scalar(won) or 0)
 
     async def won(
         self,

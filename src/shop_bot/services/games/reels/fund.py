@@ -1,9 +1,10 @@
-"""The fuse of the big star prizes of «Барабаны»: they are paid only out of what the game earned.
+"""The fuse of the big star prizes of «Барабаны»: they are paid only out of the stars spent there.
 
-The fund is `reels_fund_pct` percent of the stars really paid for all its spins (`ReelSpin.cost`),
-minus all the stars the game has won its players, big or not. A prize of stars of `reels_big_stars`
-or more is big: only a bought try can draw it, and only while the fund covers the whole of it, the
-spin's own cost not counted."""
+The fund is `reels_fund_pct` percent of the stars players paid for its spins (`ReelSpin.cost`, whatever
+those stars came from), minus the stars its bought tries won, big prizes or not. What free and won
+tries win is held by the caps (limits.py) and does not drain it: with many of them it would never fill.
+A prize of stars of `reels_big_stars` or more is big: only a bought try can draw it, and only while the
+fund covers the whole of it, the spin's own cost not counted. Admins' spins count in nothing."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.policy import BOUGHT
+from shop_bot.services.games.reels.draw import weight_of
 
 BIG_STARS, FUND_PCT = "reels_big_stars", "reels_fund_pct"
 
@@ -22,20 +24,33 @@ class BigPrizes:
     threshold: int  # stars from which a prize is big; 0: none is, the fuse is off
     fund: int  # stars there are for one, never below 0
 
+    def big(self, kind: str, amount: int) -> bool:
+        return kind == "stars" and 0 < self.threshold <= amount
+
     def payable(self, kind: str, amount: int, source: str) -> bool:
         """Whether a try of this `source` may draw a prize of `amount` of this `kind`."""
-        if kind != "stars" or self.threshold <= 0 or amount < self.threshold:
-            return True
-        return source == BOUGHT and amount <= self.fund
+        return not self.big(kind, amount) or (source == BOUGHT and amount <= self.fund)
+
+
+async def _threshold(uow: Uow) -> int:
+    return max(await uow.settings.get_int(BIG_STARS), 0)
 
 
 async def big_open(uow: Uow) -> BigPrizes:
-    """The fund and the threshold now. A spin reads them under its locks; anyone else (the page)
-    gets a figure that the next spin may change."""
-    threshold = max(await uow.settings.get_int(BIG_STARS), 0)
+    """The fund and the threshold now. A spin reads them under its locks; anyone else (the bot's
+    screen) gets a figure that the next spin may change."""
     pct = min(max(await uow.settings.get_int(FUND_PCT), 0), 100)
-    paid, paid_out = await uow.reels.spins.money()
-    return BigPrizes(threshold, max(paid * pct // 100 - paid_out, 0))
+    paid, paid_out = await uow.reels.spins.money(BOUGHT)
+    return BigPrizes(await _threshold(uow), max(paid * pct // 100 - paid_out, 0))
+
+
+async def big_for(uow: Uow, prizes: Sequence[ReelPrize], source: str) -> BigPrizes:
+    """The same for one try. The fund adds up every spin ever made, so it is read only when this try
+    has a chance of a big prize; otherwise it is 0 and decides nothing."""
+    dry = BigPrizes(await _threshold(uow), 0)
+    if source == BOUGHT and any(weight_of(p, BOUGHT) and dry.big(p.kind, p.amount) for p in prizes):
+        return await big_open(uow)
+    return dry
 
 
 def closed(big: BigPrizes, prizes: Sequence[ReelPrize], source: str = BOUGHT) -> list[ReelPrize]:

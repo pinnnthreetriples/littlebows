@@ -85,8 +85,11 @@ def upgrade() -> None:
         sa.Column("late", sa.Boolean(), server_default="0", nullable=False),
         sa.Column("config_id", sa.Integer(), nullable=True),
         sa.Column("shut", sa.JSON(), server_default="{}", nullable=False),
-        sa.Column("fund", sa.Integer(), server_default="0", nullable=False),
         sa.Column("admin", sa.Boolean(), server_default="0", nullable=False),
+        sa.Column("offers", sa.Boolean(), server_default="0", nullable=False),
+        sa.Column("round_of", sa.Integer(), nullable=True),
+        sa.Column("gears", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("added", sa.Boolean(), server_default="0", nullable=False),
         sa.Column("grid", sa.JSON(), nullable=False),
         sa.Column(
             "created_at", sa.DateTime(), server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=False
@@ -95,6 +98,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["play_id"], ["game_plays.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("play_id"),
+        sa.UniqueConstraint("round_of"),
     )
     op.create_index("ix_reel_spins_created", "reel_spins", ["created_at"])
     op.create_index("ix_reel_spins_user_id", "reel_spins", ["user_id"])

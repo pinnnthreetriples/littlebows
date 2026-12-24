@@ -13,12 +13,12 @@ from shop_bot.services.games.reels.draw import weight_of
 @dataclass(frozen=True)
 class Shut:
     """`archive`: the archive cannot pay the videos (or nobody gives the prize); `cap`: over a cap
-    of free and won tries; `big`: a big one the fund cannot pay. `fund`: its stars before the spin."""
+    of free and won tries; `big`: a big one the fund cannot pay. `rules`: which prizes are big."""
 
     archive: list[ReelPrize]
     cap: list[ReelPrize]
     big: list[ReelPrize]
-    fund: int
+    rules: fund.BigPrizes
 
     @property
     def held(self) -> list[ReelPrize]:
@@ -48,5 +48,5 @@ async def shut_now(
     """Read under the spin's locks, so two spins never both count on the same room. `gone`: the
     prizes the archive cannot pay (the caller knows them)."""
     capped = await limits.closed(uow, prizes, user_id, source, now, tz)
-    big = await fund.big_open(uow)
-    return Shut(gone, capped, fund.closed(big, prizes, source), big.fund)
+    big = await fund.big_for(uow, prizes, source)
+    return Shut(gone, capped, fund.closed(big, prizes, source), big)

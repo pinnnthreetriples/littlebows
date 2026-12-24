@@ -70,7 +70,6 @@ async def test_a_spin_writes_down_what_it_could_not_draw_and_why(uow: Uow) -> No
     await past(uow, "empty", cost=1000)
     free, bought = await _made(uow, "a"), await _made(uow, "b")
     assert free.shut == {str(big.id): "fund", str(videos.id): "archive", str(capped.id): "cap"}
-    assert free.fund == 500
     assert bought.shut == {str(big.id): "fund", str(videos.id): "archive", str(never.id): "fund"}
 
 

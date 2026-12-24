@@ -101,7 +101,13 @@ class ReelSpin(Base):
     )
     # The prizes this try had a chance of but could not draw: {prize id: why} (reels/shut.py).
     shut: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    fund: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # stars, before it
     admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # «Лови шестерёнки» (reels/gears.py). `offers`: a round was offered after this spin. `round_of`:
+    # the spin whose round this one used, each only once; `gears`: how many the player caught in it;
+    # `added`: they brought the prize.
+    offers: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    round_of: Mapped[int | None] = mapped_column(Integer, default=None, unique=True)
+    gears: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    added: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     grid: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
