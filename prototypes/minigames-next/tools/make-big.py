@@ -1,7 +1,7 @@
 # The ornaments of the big win of «Барабаны» in white enamel, honey and champagne stones: python3 tools/make-big.py   (numpy, Pillow, scipy, fontTools, brotli)
 # It reads the violet and ruby pictures as they were, from the commit WAS, so it can be run again. What it makes, all in art/:
 #   rl_bw_plate, rl_bw_case (the grand frame: silk drapes, no painted crown: the real one falls), rl_bw_crown: white and honey, the numbers' field dark;
-#   rl_bw_scroll: a leaf of gold (make-fan.py and make-show.py take pieces of it); rl_bw_cloth: the honey cloth of the clockwork's hall.
+#   rl_bw_scroll: a leaf of gold (make-fan.py and make-show.py take pieces of it).
 # The words, the light the shows stand in, the hat and the rest: tools/make-show.py.
 import io
 import pathlib
@@ -143,16 +143,5 @@ def scroll():
     save(a[36:412, 10:330], "rl_bw_scroll")
 
 
-def cloth():
-    """half as fine as the violet one it stands for: it lies in the dark behind the light"""
-    a = was("rl_velvet")
-    v = violet(a)
-    l = light(a)
-    put(a, v, ramp(np.clip(l * 1.75 + 0.03, 0, 1), CLOTH))
-    # past the phone's width it melts into the hall
-    a[..., 3] *= np.interp(np.arange(a.shape[1]), [528, 592], [1, 0])[None, :]
-    save(np.asarray(Image.fromarray(np.uint8(np.clip(a, 0, 255))).resize((300, 600), Image.LANCZOS)).astype(float), "rl_bw_cloth")
-
-
-for make in (plate, case, crown, scroll, cloth):
+for make in (plate, case, crown, scroll):
     make()

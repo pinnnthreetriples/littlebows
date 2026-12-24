@@ -55,7 +55,6 @@ export const home = {
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
-    /** (of the clockwork's hall) */ velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },
     /** `hot`: the light of its blow; it covers what is behind it, so it is the violet as it is seen on the navy at a third of its strength */
     title: { halo: { tint: 0x0c0644, hot: 0x33268c } },

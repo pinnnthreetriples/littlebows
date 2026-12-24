@@ -67,8 +67,6 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** the night at the screen's edges, and how it lies in each show */
   edge: { a: [0.6, 0.62, 0.7], tint: [0x4a1a02, 0x3a0438, 0x2a0420], stops: [[0, "rgba(255,255,255,0)"], [0.45, "rgba(255,255,255,.06)"], [0.75, "rgba(255,255,255,.5)"], [1, "rgba(255,255,255,.95)"]] as Stops },
   shade: { stops: [[0, "rgba(38,16,3,0)"], [0.35, "rgba(38,16,3,.1)"], [0.7, "rgba(28,11,2,.6)"], [1, "rgba(16,6,1,.94)"]] as Stops, size: 128, wide: 1.25, tall: 1.2, /** past the phone's width it melts into the hall: what is taken off it, from side to side */ melt: [[0, "rgba(0,0,0,1)"], [0.1, "rgba(0,0,0,0)"], [0.9, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,1)"]] as Stops },
-  /** the velvet of the clockwork's hall (gears/hall.ts) */
-  velvet: { lag: 0.34, inS: 0.26, outS: 0.3, tints: [0xc49a6c, 0xcea06c, 0xe0ac70], w: 760, x: -80, wide: 1250, side: -175, swell: 0.012, hz: 1.3, over: 90 },
 
   /** the lights on it, a number a show: the glow at its heart, rays that turn against each other, the light it throws on the arch and on the console */
   light: {
