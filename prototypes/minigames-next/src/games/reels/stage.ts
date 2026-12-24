@@ -4,6 +4,7 @@ import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { ease } from "../../design/tokens";
 import { haptic } from "../../core/telegram";
 import { reelsLook, type Sym } from "../../design/parts/reels";
+import type { Moment } from "../../design/parts/reelsDeskMoves";
 import { Lamps } from "./lamps";
 import { Magic } from "./magic";
 import { SpinFx } from "./spinFx";
@@ -185,7 +186,10 @@ export class Stage {
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
-    this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => haptic("press"), snapped: () => {
+    this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => {
+      haptic("press");
+      this.desk.moves.beat();
+    }, snapped: () => {
       haptic("press");
       this.lamps.flare(1);
     } });
@@ -512,6 +516,7 @@ export class Stage {
     this.lamps.beat = this.tense.beat;
     this.lamps.gloom = this.film.gloom;
     this.lamps.step(dt);
+    this.desk.feel(this.moment, this.wind.pace, this.wind.stops.hits, this.tense.on ? this.tense.gone : 0);
     this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;
@@ -523,6 +528,15 @@ export class Stage {
     if (!this.spot || this.tense.on) return;
     this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);
     this.lastPaper();
+  }
+  /** what goes on now, as the console's parts feel it */
+  private get moment(): Moment {
+    const { wind, desk } = this;
+    if (this.tense.on) return "wait";
+    if (wind.storms) return "storm";
+    if (wind.on && !wind.struckAll) return wind.winds ? "wind" : "run";
+    if (this.win.glory > 0 || this.big.visible) return "win";
+    return desk.moves.sad ? "loss" : desk.calls ? "rest" : "none";
   }
   /** the eye comes `k` nearer to a place on the reels: it stays where it is, the rest moves away from it */
   private nearer(k: number, x: number, y: number): void {

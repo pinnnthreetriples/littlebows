@@ -5,10 +5,11 @@ import { ease } from "../tokens";
 
 /** how big each picture of the console stands, units of its drawing */
 export const deskSize = {
-  rl_base: [2000, 797], rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462], rl_ring: [628, 628], rl_bezel: [628, 628],
+  rl_base: [2000, 837], rl_dk_arch: [2000, 837], rl_dk_petal: [70, 118], rl_dk_leaf: [58, 104], rl_dk_curl: [200, 190], rl_dk_tassel: [96, 210], rl_dk_rope: [130, 104], rl_dk_bead: [26, 22],
+   rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462], rl_ring: [628, 628], rl_bezel: [628, 628],
   rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_pip: [56, 56], rl_lamp_off: [60, 60], rl_plate: [356, 124], rl_ticket: [172, 150],
-  rl_cap_l: [624, 220], rl_cap_b: [690, 210], rl_cap_s: [335, 210], rl_cap_on: [335, 210], rl_btn_minus: [144, 144], rl_btn_plus: [144, 144],
-  rl_i_minus: [87, 87], rl_i_plus: [87, 87], rl_i_fast: [124, 164], rl_i_auto: [176, 176], rl_i_play: [72, 72], rl_dl: [1232, 130],
+  rl_cap_l: [562, 198], rl_cap_b: [621, 189], rl_cap_s: [302, 189], rl_cap_on: [302, 189], rl_btn_minus: [138, 138], rl_btn_plus: [138, 138],
+  rl_i_minus: [83, 83], rl_i_plus: [83, 83], rl_i_fast: [118, 156], rl_i_auto: [167, 167], rl_i_play: [68, 68], rl_dl: [1232, 130],
   // the words of «Завод», units of the stage
   rl_ww_hint: [883, 400], rl_ww_more: [621, 307], rl_ww_go: [863, 266], rl_ww_peak: [1023, 462], rl_ww_lasts: [790, 183],
   rl_vw_0: [762, 221], rl_vw_1: [993, 210], rl_vw_2: [915, 188], rl_vw_3: [899, 181],

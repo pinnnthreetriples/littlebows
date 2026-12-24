@@ -1,20 +1,22 @@
 // The console: the ruby that starts the reels (stone.ts), the clockwork ring that turns round it under its bezel, the three numbers on the drums of the app's own plates,
-// the buttons (knobs.ts), the lamps along its edge. Its lights (they are added to the picture) stand in a layer of their own, so the whole console is one draw call and they another.
+// the buttons (knobs.ts), the lamps along its edge, and all that moves round them with what the reels do: clockwork, petals, rope, tassels (deskRig.ts). Its lights (they are added to the picture) stand in a layer of their own, so the whole console is one draw call and they another.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { deskLook } from "../../design/parts/reelsDesk";
+import { type Moment, movesLook } from "../../design/parts/reelsDeskMoves";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { approach, bell, clamp01, mixTint, smooth as soft, TAU } from "../../fx/curves";
 import { smooth } from "../../ui/pixi/smooth";
 import type { Acts } from "./acts";
+import { DeskRig } from "./deskRig";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { type ButtonName, Knobs, pressing } from "./knobs";
 import { bake, middle, round, spr } from "./parts";
 import { type Mode, Ruby } from "./stone";
 
-const D = reelsLook.console, V = winLook.wallet, L = deskLook, NINE = 10, THREE = 3, STILL = 0.05, NEAR = 0.004, TIMES = 10; // not-look: ten digits; by thousands; a width that is as good as reached; a share that is; «×» stands after the 9
+const D = reelsLook.console, V = winLook.wallet, L = deskLook, M = movesLook, REELS = reelsLook.cols.length, NINE = 10, THREE = 3, STILL = 0.05, NEAR = 0.004, TIMES = 10; // not-look: ten digits; by thousands; a width that is as good as reached; a share that is; «×» stands after the 9
 export type { ButtonName };
 type NumName = keyof typeof D.drums;
 const NUMS = Object.keys(D.drums) as NumName[];
@@ -64,6 +66,9 @@ export class Desk extends Container {
   /** the shade over the edges of each drum while it turns */
   private readonly shades = { stars: this.lids("stars"), bet: this.lids("bet"), tickets: this.lids("tickets") } satisfies Record<NumName, Sprite[]>;
   readonly ruby = new Ruby();
+  private readonly rig = new DeskRig();
+  /** what all that moves on the console answers to */
+  readonly moves = this.rig.moves;
   readonly gem: Container = this.ruby.gem;
   readonly arrow: Sprite = this.ruby.arrow;
   readonly ring: Sprite;
@@ -76,7 +81,7 @@ export class Desk extends Container {
     this.scale.set(D.k);
     this.lights.scale.set(D.k);
     this.lights.eventMode = "none";
-    const base = spr("rl_base"), { ruby, plates } = this, { star: S, ticket: T } = D.icons;
+    const base = spr("rl_base"), { ruby, plates, rig } = this, { star: S, ticket: T } = D.icons;
     base.anchor.set(0);
     base.y = D.baseY;
     this.icons = { star: middle(star(), S.x, S.y, S.k), ticket: spr("rl_ticket", T.x, T.y, T.k) };
@@ -102,10 +107,10 @@ export class Desk extends Container {
       s.visible = false;
     }
     this.addChild(
-      base, middle(bed(D.bed.r, D.bed.rim, D.bed.line, D.bed.color), D.gem.x, D.gem.y), ...NUMS.map((k) => plates[k]),
+      base, rig.works, rig.arch, rig.crown, middle(bed(D.bed.r, D.bed.rim, D.bed.line, D.bed.color), D.gem.x, D.gem.y), ...NUMS.map((k) => plates[k]),
       ruby.gem, this.ring, spr("rl_bezel", D.gem.x, D.gem.y), ruby.pips, ruby.arrow, spr("rl_plate", D.plate.x, D.plate.y),
     );
-    this.lights.addChild(this.flash, ruby.fire, ...NUMS.map((k) => this.shines[k]), this.knobs.lights);
+    this.lights.addChild(this.flash, rig.lights, ruby.fire, ...NUMS.map((k) => this.shines[k]), this.knobs.lights);
     for (const side of [1, -1]) {
       const row = side > 0 ? D.bulbs : [...D.bulbs].reverse();
       for (const [x, y] of row) {
@@ -121,6 +126,7 @@ export class Desk extends Container {
     hit.hitArea = { contains: (x, y) => Math.hypot(x - D.gem.x, y - D.gem.hitY) < D.gem.r };
     pressing(hit, () => true, (down) => {
       ruby.held = down;
+      this.moves.press(down);
       const wound = down && on.touch();
       for (const [o, k] of [[this.gem, 1], [this.arrow, D.arrow.k]] as const) {
         const to = k * (down ? D.gem.down : 1);
@@ -166,6 +172,7 @@ export class Desk extends Container {
       this.wide[name].fill(0);
     } else if (r.goal !== v) {
       if (v > r.goal) this.grown[name] = 0;
+      if (name === "bet") this.moves.nudge(0, 1, Math.sign(v - r.goal) * M.train.button);
       void r.go(v, s, even);
     }
     this.dirty[name] = true;
@@ -177,7 +184,18 @@ export class Desk extends Container {
   get stars(): number {
     return this.rolls.stars.goal;
   }
+  /** what the theatre does now; `pace`: how fast the reels run, 0..1, `hits`: how many of them stand, `gone`: how much of the wait for the last one is over */
+  feel(now: Moment, pace: number, hits: number, gone: number): void {
+    this.moves.now = now;
+    this.pace = pace;
+    this.hits = hits;
+    this.gone = gone;
+  }
+  private pace = 0;
+  private hits = 0;
+  private gone = 0;
   step(dt: number): void {
+    this.rig.step(dt, this.pace, this.hits, this.gone, this.dim);
     for (const k of NUMS) {
       const r = this.rolls[k];
       if (r.moving) {
@@ -310,6 +328,7 @@ export class Desk extends Container {
     this.knobs.able(name, on);
   }
   toggle(name: "fast" | "auto", on: boolean): void {
+    this.moves.nudge(REELS - 2, REELS - 1, on ? M.train.button : -M.train.button);
     this.knobs.toggle(name, on);
   }
 
@@ -347,6 +366,7 @@ export class Desk extends Container {
   go(): void {
     const F = D.flash;
     this.ruby.go();
+    this.moves.go();
     this.acts.fromTo(this.flash, { alpha: F.press }, { alpha: 0, duration: F.pressS, overwrite: true });
     this.acts.fromTo(this, { whirl: -TAU }, { whirl: 0, duration: D.arrow.s, ease: ease.inOut, overwrite: "auto" });
   }

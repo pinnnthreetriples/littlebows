@@ -200,6 +200,13 @@ export class Wind {
   get struckAll(): boolean {
     return this.on && this.stops.all;
   }
+  /** the watch is being wound; it was wound to the top and has burst: the reels rush until they brake */
+  get winds(): boolean {
+    return this.taps > 0 && !this.locked && !this.quick;
+  }
+  get storms(): boolean {
+    return this.on && this.full && !this.back && this.stops.hits === 0;
+  }
   /** this press belongs to the spin that has just run: it is no new ticket and hurries nothing */
   get drumming(): boolean {
     return this.drum.slip;
@@ -312,6 +319,7 @@ export class Wind {
     const share = Math.min(1, (this.level + W.perLamp) / W.full);
     this.h.shake(lerp(W.tap.y[0], W.tap.y[1], share), W.tap.s);
     this.h.quake(lerp(BLOW.tap[0], BLOW.tap[1], share));
+    this.h.desk.moves.tap(share);
     if (this.full) return true;
     this.fx.wound(share);
     this.gear += TOOTH * W.tap.teeth;

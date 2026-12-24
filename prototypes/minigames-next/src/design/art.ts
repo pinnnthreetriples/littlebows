@@ -315,7 +315,10 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // the columns between the drums (tools/home_theatre.py): a link of the shaft, the stone at a row's joint, the capital, the base
   rl_col: a("rl_col.png", "reels", 42), rl_col_joint: a("rl_col_joint.png", "reels", 23), rl_col_cap: a("rl_col_cap.png", "reels", 29), rl_col_base: a("rl_col_base.png", "reels", 26),
   rl_dw: a("rl_dw.png", "reels", 518),
-  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 585, DESK),
+  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 420, DESK),
+  // the parts of the console that move (tools/make-console.py; games/reels/deskRig.ts)
+  rl_dk_arch: a("rl_dk_arch.png", "reels", 585, DESK), rl_dk_petal: a("rl_dk_petal.png", "reels", 24, DESK), rl_dk_leaf: a("rl_dk_leaf.png", "reels", 20, DESK), rl_dk_curl: a("rl_dk_curl.png", "reels", 40, DESK),
+  rl_dk_tassel: a("rl_dk_tassel.png", "reels", 22, DESK), rl_dk_rope: a("rl_dk_rope.png", "reels", 18, DESK), rl_dk_bead: a("rl_dk_bead.png", "reels", 9, DESK),
   // the console (tools/make-desk.py, make-ruby.py): the ruby, its fire, what flashes on it as the light goes round; the ring, the bezel, the signs in the stone
   rl_gem: a("rl_gem.png", "reels", 135, DESK), rl_gem_hot: a("rl_gem_hot.png", "reels", 70, DESK), rl_gem_a: a("rl_gem_a.png", "reels", 100, DESK), rl_gem_b: a("rl_gem_b.png", "reels", 100, DESK), rl_gem_c: a("rl_gem_c.png", "reels", 100, DESK),
   rl_ring: a("rl_ring.png", "reels", 184, DESK), rl_bezel: a("rl_bezel.png", "reels", 184, DESK), rl_arrow: a("rl_arrow.png", "reels", 90, DESK), rl_stop: a("rl_stop.png", "reels", 74, DESK), rl_stop_in: a("rl_stop_in.png", "reels", 38, DESK), rl_pip: a("rl_pip.png", "reels", 14, DESK), rl_lamp_off: a("rl_lamp_off.png", "reels", 14, DESK), rl_plate: a("rl_plate.png", "reels", 104, DESK),
