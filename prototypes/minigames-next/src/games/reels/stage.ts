@@ -244,6 +244,7 @@ export class Stage {
     this.sale.place(top, h, foot, over);
     this.big.place(top, this.deskY + C.over, wide);
     this.gears.place(top, this.deskY, h);
+    this.film.place(this.deskY + F.floor);
     this.spin.place(top, this.deskY);
     this.tense.place(top, this.deskY, low);
     this.magic.place(top, this.deskY, C.gem.x * C.k, this.deskY + C.gem.y * C.k);
