@@ -197,6 +197,32 @@ describe("the gears of a round he does not have any more", () => {
     await expect(reels.reelsPlay()).rejects.toMatchObject({ code: "gears_gone" });
     expect(game.getWallet().tries).toBe(3);
   });
+  it("another device used them and was offered the next: that one comes at the return", async () => {
+    server.answers[SPIN] = [{ body: reelsSpin(offered) }];
+    await reels.reelsPlay();
+    reels.reelsCaught(4);
+    server.usual[LIST] = reelsList({ gears: { ...all, round: 504 }, gears_next: 4 });
+    await reels.reelsReturn(() => false);
+    expect(reels.reelsChance()).toBe(0);
+    expect(take()).toMatchObject({ play: 504, catch: true });
+  });
+  it("his spin with them was lost, and he has caught the next ones since: those stay when it comes", async () => {
+    server.answers[SPIN] = [{ body: reelsSpin(offered) }, ...Array.from({ length: 20 }, () => lost)];
+    await reels.reelsPlay();
+    reels.reelsCaught(4);
+    await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
+    server.usual[LIST] = reelsList({ gears: { ...all, round: 504 }, gears_next: 4, last: "the other device's" });
+    await reels.reelsReturn(() => false);
+    expect(take()).toMatchObject({ play: 504, catch: true });
+    reels.reelsCaught(8);
+    server.answers[SPIN] = [{ body: reelsSpin({ gears: reelsGears({ used: 4 }) }, { play_id: 501 }) }, { body: reelsSpin({ gears: reelsGears({ used: 8 }) }, { play_id: 505 }) }];
+    await reels.reelsPlay();
+    expect(bodies(SPIN).at(-1), "the lost one, as it was").toMatchObject({ round: 500, caught: 4 });
+    expect(reels.reelsChance()).toBe(100);
+    await reels.reelsPlay();
+    expect(bodies(SPIN).at(-1)).toMatchObject({ round: 504, caught: 8 });
+    expect(reels.reelsChance()).toBe(0);
+  });
 });
 
 describe("a discount that is open on two devices", () => {

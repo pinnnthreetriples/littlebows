@@ -41,12 +41,15 @@ function hand(w: Wait): ReelsPlay {
 // ---- a spin ----
 /** the server lets two spins in half a second through one by one: a quick row is asked again */
 const PACE = { more: 2, ms: 1000 };
+/** the round that the request on its way names: a lost one is sent again as it was, whatever was caught since */
+let named: number | null = null;
 async function ask(): Promise<Play> {
+  if (!reelsLost()) named = caughtNow()?.round ?? null;
   for (let n = 0; ; n++) {
     try {
       const p = await askReels(caughtNow(), fits), { gears } = p.reels!, mine = caughtNow();
       // not after every answer: that of a lost spin may be older than the gears that wait
-      if (mine && typeof gears?.used === "number") {
+      if (mine && mine.round === named && typeof gears?.used === "number") {
         answer(mine.round);
         keepCaught(null);
       }
@@ -98,7 +101,7 @@ function found(w: Wait): void {
 async function refused(code: string | undefined): Promise<void> {
   if (code === "busy" || code === "too_often") return;
   const gone = code === "gears_gone";
-  if (gone) keepCaught(null);
+  if (gone && caughtNow()?.round === named) keepCaught(null);
   await Promise.all([refresh().catch(quiet), gone && list().catch(quiet)]);
 }
 /** The answer of a spin was lost. Once the server is back it says which spin of the player was the last it has made. If it is this one, the same request
@@ -146,7 +149,7 @@ async function read(): Promise<{ open: boolean; plays: Play[] }> {
   if (r.open) {
     const got = caughtNow();
     if (got && !old && got.round !== r.gears?.round) keepCaught(null);
-    else if (!got && r.gears && r.gears.round !== shown?.id) all.push(gearsOf(r.gears.round));
+    if (!caughtNow() && r.gears && r.gears.round !== shown?.id) all.push(gearsOf(r.gears.round));
   }
   if (!old) soon = r.gears_next ?? null;
   fill(all, old);
@@ -207,7 +210,7 @@ async function look(): ReturnType<typeof list> {
 }
 function closed(r: { open: boolean } | void): "in" | "off" {
   if (!r || r.open || first()) return "in";
-  void refresh().catch(quiet); // the home's card
+  void refresh().catch(quiet); // the numbers; the home builds its card anew only with the page
   return "off";
 }
 /** The app is in front of the player again: another device may have spent, chosen or won meanwhile. Not while a spin is asked or shown (`busy`). */
