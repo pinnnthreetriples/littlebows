@@ -146,7 +146,8 @@ export class Kit {
     this.halos[side].visible = false;
     const say = side < 0 ? words.keep : words.sell, label = new Lettering(say.length, true);
     label.text(say);
-    label.position.set(0, S.label.y);
+    // both words stand on one line, however big their medals are
+    label.position.set(0, (S.label.y * S.lead[0]) / S.lead[side < 0 ? 0 : 1]);
     label.scale.set(S.label.k);
     c.addChild(spr(side < 0 ? "rl_fm_keep" : "rl_fm_sell"), label);
     c.eventMode = "static";
@@ -337,10 +338,10 @@ export class Kit {
     const u = 1 - Math.exp(-dt * V.ease), p = this.blow < 0 ? 1 : clamp01(this.blow / M.s);
     this.lens2 = lerp(this.lens2, this.cam, u);
     this.lens = lerp(this.lens, this.lens2, u);
-    const near = this.lens + M.punch * this.power * bell(Math.sqrt(p)), { x, y } = this.mid;
+    const near = this.lens + M.punch * this.power * bell(Math.sqrt(p)), big = 1 + near, { x, y } = this.mid;
     this.h.camera(near, x, y);
-    this.cloth.scale.set(1 + near);
-    this.cloth.pivot.set((x * near) / (1 + near), (y * near) / (1 + near));
+    this.cloth.scale.set(big);
+    this.cloth.pivot.set((x * near) / big, (y * near) / big);
   }
   /** a wave runs through the symbols from here */
   wave(x: number, y: number, k: number): void {

@@ -72,14 +72,16 @@ export class Strip extends Container {
    *  `smear`: how fast it runs, 0..1. */
   show(f: Frames, run: number, at: number, smear: number): void {
     const { pose, next, rule } = this, whole = Math.floor(run), gone = run - whole, wide = f.across(1), n = Math.floor(at), v = 1 - T.stretch * clamp01(smear);
+    // each picture comes nearer from the moment it shines through to its end, without a jump
+    const fresh = 1 - f.zoom * (at - n), old = fresh - f.zoom;
     for (let i = 0; i < TILES; i++) {
       const pic = this.pics[i], t = f.at((whole + i) * T.stride + n);
       if (pic.texture !== t) pic.texture = t;
-      pic.lay(pose, (gone - i) * P - HALF, wide, v);
+      pic.lay(pose, (gone - i) * P - HALF, wide * old, v * old);
     }
     const t = f.at(whole * T.stride + n + 1);
     if (next.texture !== t) next.texture = t;
-    next.lay(pose, gone * P - HALF, wide, v);
+    next.lay(pose, gone * P - HALF, wide * fresh, v * fresh);
     next.alpha = at - n;
     // light over light would be more of it
     this.pics[0].alpha = this.echo ? 1 - next.alpha : 1;

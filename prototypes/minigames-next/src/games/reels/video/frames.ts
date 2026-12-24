@@ -29,11 +29,14 @@ export class Frames {
   readonly pics: readonly Texture[];
   /** how dark they are, 0..1 */
   readonly dim: number;
+  /** how much nearer the eye comes to one picture while it is on: what does not move by itself still lives */
+  readonly zoom: number;
   /** pictures a second */
   readonly fps: number;
   constructor(piece: Piece | null) {
     this.pics = piece?.frames ?? Array.from({ length: V.n }, (_, i) => part(`rl_frag${i}` as ArtName));
     this.dim = piece ? (dims.get(piece) ?? 1) : V.dim;
+    this.zoom = piece ? 0 : V.zoom;
     this.fps = piece ? peekLook.sheet.fps : V.fps;
   }
   at(n: number): Texture {

@@ -12,7 +12,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb84a, ember: 0xff8a2a, glass: 0x35105e, lilac: 0xd9b8ff, white: 0xffffff },
   /** how small the window is where the clappers meet, how big it is shown in the middle; how near that first place may be to the field's edges; how high all of it stands over the window's
    *  middle and under it (on a shorter field, under `tall`, all of it is so much smaller, `least` at the least); its way there: when after the clap, how long, how far it goes past */
-  place: { from: 0.48, k: 0.8, edge: 300, up: 620, down: 735, tall: 1440, least: 0.72, at: 0.06, s: 0.4, over: 1.5 },
+  place: { from: 0.48, k: 0.8, edge: 300, up: 620, down: 770, tall: 1475, least: 0.72, at: 0.06, s: 0.4, over: 1.5 },
   /** the dark over the reels and the velvet: while the rays look for the clappers, while the window hangs, as the time runs out */
   veil: { color: 0x14043c, hunt: 0.8, a: 0.04, hot: 0.34 },
   /** the lamps are out while the rays look for the clappers: how quickly they go and come back, a s */
@@ -28,7 +28,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   words: { y: -520, k: 1.02, from: 1.7, s: 0.13, pow: 3, press: 0.09, hz: 34, damp: 9, breath: 0.012, breathHz: 3.4, outS: 0.14, out: 0.7, power: 0.35, quake: 18, /** under the clapper, under the key: when after the blow it strikes */ yours: { y: 400, k: 1, /** wide as it is, it falls from nearer */ from: 1.16, at: 0.12, quake: 16, power: 0.3 },
     /** «НЕ УСПЕЛ!» in the smoke: when after the puff, how long it stands, how the smoke takes it: s, how far up, how much bigger, how far its letters are turned */ lost: { y: -10, k: 1.12, from: 1.4, at: 0.12, quake: 14, stayS: 0.78, outS: 0.3, up: 190, grow: 0.3, dust: 16 } },
   edge: { from: 0.78, to: 1.36, stops: [[0, "rgba(255,120,20,0)"], [0.45, "rgba(255,120,20,.07)"], [1, "rgba(255,120,20,.42)"]] as Stops },
-  back: { a: 0.75, k: 18, /** the prize: how much wider and brighter it is */ prize: { k: 1.35, a: 1.25 }, /** the wheel of light behind the prize: two of them turn against each other, rad a s */ wheel: { k: [2.7, 2.1], a: 0.62, turn: [0.55, -0.8], from: 0.3, s: 0.34, over: 1.4, color: 0xb48cff, heart: 0xffd27a }, rays: { r: 640, a: 0.26, turn: 0.35 }, beams: { k: 3.1, a: 0.85, turn: 0.22, breath: 0.07, hz: 5 } },
+  back: { a: 0.75, k: 18, /** the prize: how much wider and brighter it is */ prize: { k: 1.35, a: 0.72 }, /** the wheel of light behind the prize: two of them turn against each other, rad a s */ wheel: { k: [2.7, 2.1], a: 0.6, turn: [0.55, -0.8], from: 0.3, s: 0.34, over: 1.4, color: 0xa86cff, heart: 0xffb04a }, rays: { r: 640, a: 0.26, turn: 0.35 }, beams: { k: 3.1, a: 0.85, turn: 0.22, breath: 0.07, hz: 5 } },
   /** a blow: the round light out of its point, the flare, the rings, how the reels jump */
   blow: { flash: { a: 0.8, s: 0.3, from: 4, k: 11 }, flare: { from: 0.6, to: 3.4, s: 0.6, turn: 0.6 }, hoop: { from: 0.3, to: 7, s: 0.6, lag: 0.1, a: 0.75 }, shake: { y: 16, s: 0.5 }, streaks: 20 },
   /** what a blow does to the symbols round it: a wave runs through them, each is thrown away from it and swings back */
@@ -55,7 +55,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** the pictures: `frame` one of them tall; `open`: how far from the middle the window shows them; how they smear as they run; the gold rule between them */
   strip: { frame: 732, open: 366, rows: 4, stride: 5, stretch: 0.35, rule: { h: 8, color: 0xffc64d, a: 0.6 },
     /** the lamp of a cinema in them: warm; the picture once more as light, how strong, how much less of it under what lies on the glass */ film: 0xffecd8, echo: 0.34, echoLess: 0.75 },
-  spare: { n: 5, fps: 0.9, /** how much of the lamp they need */ dim: 0.45 },
+  spare: { n: 5, fps: 0.9, /** how much of the lamp they need */ dim: 0.2, zoom: 0.07 },
   /** the clapper turns over in `turnS` into the window; `frames` pictures run by in it for `s` s from the clap, slower and slower by `pow` */
   run: {
     turnS: 0.95, turns: 1.5, soft: 1.35, out: 2.6, thin: 0.03, hop: 90, small: 0.62, near: 0.42, swell: 0.1, back: 0.35, pop: 0.2, popS: 0.55, dustV: 0.8, s: 1.75, frames: 13, pow: 2, fast: 14, feel: 9, glow: 0.8, signsAt: 1.75, end: 2.3, /** a medal was pressed before: the choice begins so long after the stop */ wishS: 0.22,
@@ -64,7 +64,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   },
   /** the window: the ruby frame of the videos over the chests, round a square (tools/make-video-frame.py) */
   gate: {
-    grid: 6, power: 1, dust: 14, art: { w: 880, h: 960, x: 0, y: 0 },
+    grid: 6, power: 0.8, dust: 14, art: { w: 880, h: 960, x: 0, y: 0 },
     /** The lamp behind the pictures, added to them: a dark one is never an empty square. A soft light and the same one so much wider: its colours, how strong; warmer and stronger as the time runs out */
     lamp: { heart: { tint: 0x7a50ff, a: 0.36, cut: 0.94 }, wide: { tint: 0x5a34d8, a: 0.46, cut: 0.5 }, /** a piece so bright (0..255) needs all of it, so bright `least` of it */ dark: [40, 120], least: 0.25, hot: 0xff3e6c, hotA: 0.5 },
     flood: { a: 0.45, from: 0.2, to: 0.95, stops: [[0, "rgba(255,255,255,.4)"], [1, "rgba(255,255,255,.95)"]] as Stops },
@@ -80,7 +80,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** the round on the crest of the frame: `y` over its middle; its light, the number */
   clock: { k: 0.92, y: 424, /** it goes in the moment of the choice, s */ outS: 0.18, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 1.5, strike: 1.25, dim: 0.35, strikeS: 0.3 },
   /** the medals under the window, what each does under it (capitals `cap` high) */
-  sign: { x: 292, y: 532, from: 0.3, over: 2, k: 0.98, label: { y: 170, k: 0.4 }, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.2, ding: 0.12, beat: 0.05, shrink: 0.12, away: 0.25, low: 0.7,
+  sign: { x: 292, y: 532, from: 0.3, over: 2, k: 0.98, label: { y: 164, k: 0.4 }, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.13, ding: 0.1, beat: 0.05, shrink: 0.12, away: 0.25, low: 0.7,
     /** «ЗАБРАТЬ» leads: how much bigger each is, the colour of the light behind it and how strong it is */ lead: [1.12, 0.98], halo: [0x3cff9e, 0xff5a7c], haloA: [0.5, 0.26],
     /** under the finger: how much smaller, how quickly, a s */ dip: 0.1, dipRate: 45 },
   /** the last seconds strike over the window: a number so high (units), from how big it falls, how long, how it goes; the blow, the lamps for 3, 2, 1; less of it over a choice that is being made */

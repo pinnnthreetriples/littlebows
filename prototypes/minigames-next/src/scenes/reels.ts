@@ -15,7 +15,7 @@ import { ease, time } from "../design/tokens";
 import { reelsLook } from "../design/parts/reels";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
-import { dropPieces, loadPiece } from "../games/chest/peek";
+import { demoPeek, dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
 import { lightAhead } from "../games/reels/win/lights";
@@ -71,8 +71,8 @@ class Reels implements Scene {
     this.tearDown();
     sizeLater(LATER_SHEETS);
     this.fit(layout());
-    // the window's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
-    const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
+    // the window's moments: until the server sends the video's own piece, the reels' own pictures, as the players see them; `&peek`: the drawn ones of the demo (never in the bot's build)
+    const pieces = import.meta.env.MODE !== "bot" && demoPeek() ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
     const q = [...lightAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
