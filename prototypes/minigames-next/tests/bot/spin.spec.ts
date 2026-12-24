@@ -1,7 +1,7 @@
 // A spin against a shaky server (contract C6, rows "Spin: network error or 502/503/504" and "Spin: 400"):
 // re-sent with the same request_id after ~1.5 s and ~3.5 s, never «Error <n>» in the toast.
 import { test, expect, type Page } from "@playwright/test";
-import { TOO_OFTEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, toasts, watch, type Hit } from "./tg";
+import { allFrames, TOO_OFTEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, toasts, watch, type Hit } from "./tg";
 
 async function ready(page: Page): Promise<ReturnType<typeof watch>> {
   const w = watch(page);
@@ -77,6 +77,7 @@ test("spin: 400 with the server's message (cooldown) — that message in the toa
 });
 
 test("spin: the win's own sparks leave room for its coins (a trail counted in seconds, not in milliseconds)", async ({ page }) => {
+  allFrames(page.context());
   const w = await ready(page);
   await openGame(page);
   await home(page);

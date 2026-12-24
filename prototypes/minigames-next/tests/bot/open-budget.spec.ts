@@ -8,10 +8,11 @@ import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
-import { homeAtRest } from "./tg";
+import { allFrames, homeAtRest } from "./tg";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
+test.beforeEach(({ context }) => allFrames(context));
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
 const SPAN = 1500;
 /** and at least this many frames drawn in it, however slow the runner */
