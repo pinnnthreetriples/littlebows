@@ -421,7 +421,10 @@ export class Wind {
       this.fx.close();
     }
     const reels = this.h.reels;
-    const last = reels.length - 1, { stops } = this, held = stops.tense > 0 && stops.hits === last, creep = stops.tense ? (this.quick || stops.thrown ? CREEP.quick : CREEP.s) : 0;
+    const last = reels.length - 1, { stops } = this;
+    // a share of what the watch held falls into each reel as it strikes; the last one is not waited for with it
+    if (this.full) for (let i = 0; i < reels.length; i++) this.fx.due(i, i < stops.hits ? 0 : stops.at(i, this.brake) - (i === last ? stops.tense : 0) + spinLook.reel.brakeS - this.t);
+    const held = stops.tense > 0 && stops.hits === last, creep = stops.tense ? (this.quick || stops.thrown ? CREEP.quick : CREEP.s) : 0;
     this.lastV = held ? approach(this.lastV, W.tense.v, W.tense.rate, dt) : this.v;
     let still = true;
     for (let i = 0; i < reels.length; i++) {
