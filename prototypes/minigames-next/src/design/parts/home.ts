@@ -224,7 +224,7 @@ export const homeLook = {
     soon: { tint: "dim5", nameAlpha: 0.75, minW: 64, inset: 6 },
     /** a tap on a card that opens: it goes down to this size in so long, up to that one, back; its picture flashes and glows on; a light runs round the frame's four lamps (a lap, the
      *  share of it a lamp comes up in, how far the lamps are from the edges, how big their light is) until the scene is there */
-    answer: { down: [0.93, 0.05], up: [1.05, 0.09], rest: 0.3, flash: { a: 0.6, s: 0.22, low: 0.06, high: 0.22 }, lap: 0.44, on: 0.2, inset: 11, size: 62, tint: 0xffe2a0 },
+    answer: { down: [0.93, 0.05], up: [1.05, 0.09], rest: 0.3, flash: { a: 0.9, s: 0.24, low: 0.06, high: 0.22 }, lap: 0.44, on: 0.2, inset: 11, size: 62, tint: 0xffe2a0 },
   },
   /** the wheel's camera: the game-mode height range and the tension grow */
   camera: {

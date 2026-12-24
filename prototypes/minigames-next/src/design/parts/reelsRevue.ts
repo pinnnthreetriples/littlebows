@@ -6,12 +6,12 @@ export const revueLook = /* @__PURE__ */ skinned({
   /** the first one so long after the reels have come to rest, how long from one to the next; so long after an act its sparks still fly */
   first: 3, every: 6.5, tail: 0.7,
   /** a wave runs through the symbols, corner to corner: how high they hop, how long, from one to its neighbour */
-  wave: { up: 30, s: 0.3, lag: 0.055, over: 1 },
+  wave: { up: 50, s: 0.32, lag: 0.06, big: 0.09, over: 1.05 },
   /** The white glove leans out from under the arch between two reels, snaps its fingers, and a symbol whirls round and stands: where its fingers are (under the arch's foot), how big,
    *  how it comes; when it snaps, when it goes; the star of the snap */
   glove: {
-    y: 190, k: 1.02, wrist: [0.6, 0.84], grip: [0.73, 0.17], from: -470, lean: 0.12, turn: 0.35, inS: 0.34, back: 0.2, shiver: 0.016, snap: 0.62, kick: 0.34, kickS: 0.14, away: 0.98, outS: 0.26, over: 1.75,
-    star: { k: 1.9, s: 0.3 }, n: 8, spit: { arts: ["rl_twinkle", "rl_glow"], vMin: 260, vMax: 820, sizeMin: 36, sizeMax: 92, lifeMin: 0.25, lifeMax: 0.5, fade: 4, g: 500, drag: 2.2 },
+    y: 236, k: 1.16, wrist: [0.6, 0.84], grip: [0.73, 0.17], from: -560, lean: 0.12, turn: 0.35, inS: 0.34, back: 0.2, shiver: 0.016, snap: 0.62, kick: 0.34, kickS: 0.14, away: 0.98, outS: 0.26, over: 1.75,
+    star: { k: 2.3, s: 0.3 }, n: 8, spit: { arts: ["rl_twinkle", "rl_glow"], vMin: 260, vMax: 820, sizeMin: 36, sizeMax: 92, lifeMin: 0.25, lifeMax: 0.5, fade: 4, g: 500, drag: 2.2 },
     /** the symbol: so long after the snap, how many whole turns, how high it goes, how dark its edge is */ whirl: { at: 0.05, turns: 2, s: 0.85, up: 46, dark: 0.45, k: 0.12, land: 0.05 },
   },
   /** the counter's gears turn and its drums go round once, one after another */

@@ -107,7 +107,7 @@ export class Revue {
     this.side = -this.side;
     if (this.act === "wave") {
       const V = L.wave;
-      for (let i = 0; i < ROWS; i++) h.reels[this.side > 0 ? i : ROWS - 1 - i].hop(i * V.lag, V.up, V.lag, V.s);
+      for (let i = 0; i < ROWS; i++) h.reels[this.side > 0 ? i : ROWS - 1 - i].hop(i * V.lag, V.up, V.lag, V.s, V.big);
       h.marquee.sweep();
     } else if (this.act === "heart") h.lamps.rise(L.heart.rise);
     else if (this.act === "glove") {

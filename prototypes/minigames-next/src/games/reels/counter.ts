@@ -296,8 +296,8 @@ export class Counter extends Container {
   /** Nobody plays: its drums go round once, one after another, `t` s since the first set off (`revueLook.drums`); it says whether they do: not while it shows a sum or says a word */
   whirl(t: number, dt: number): boolean {
     const W = revueLook.drums;
-    if (this.said || this.roll.moving || this.roll.goal || this.burns) return false;
-    this.whirls = t < W.s + C.least * W.lag;
+    this.whirls = !this.said && !this.roll.moving && !this.roll.goal && !this.burns && t < W.s + C.least * W.lag;
+    if (this.said || this.roll.moving || this.roll.goal) return false;
     this.turn += this.whirls ? dt * C.spin * W.gear * bell(t / (W.s + C.least * W.lag)) : 0;
     for (let i = 0; i < C.least; i++) {
       const s = this.slots[i], u = clamp01((t - (C.least - 1 - i) * W.lag) / W.s), was = s.rot;

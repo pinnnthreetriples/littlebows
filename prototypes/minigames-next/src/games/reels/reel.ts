@@ -178,6 +178,7 @@ export class Reel {
   /** one row later than the one over it by so much; how long a hop is */
   private hopLag = 0;
   private hopS: number = M.hop.s;
+  private hopBig = 0;
   private shrugT = Infinity;
   /** the quick mode: it is let go sooner */
   brisk = false;
@@ -261,13 +262,14 @@ export class Reel {
     this.nearY = y;
     this.draw();
   }
-  /** a neighbour has struck, `wait` s ago or yet to be felt: what stands here hops, `k` how high; `lag`: a wave, one row after another */
-  hop(wait: number, k: number, lag = 0, s: number = M.hop.s): void {
+  /** a neighbour has struck, `wait` s ago or yet to be felt: what stands here hops, `k` how high; `lag`: a wave, one row after another, `big`: how much nearer each comes at its top */
+  hop(wait: number, k: number, lag = 0, s: number = M.hop.s, big = 0): void {
     if (this.phase !== "still") return;
     this.hopT = -wait;
     this.hopK = k;
     this.hopLag = lag;
     this.hopS = s;
+    this.hopBig = big;
   }
   /** nothing has come: what stands here shrugs its shoulders, one row after another, `wait` s from now */
   shrug(wait: number): void {
@@ -281,10 +283,10 @@ export class Reel {
     this.shrugT += dt;
     if (this.phase !== "still") return void (this.hopT = this.shrugT = Infinity);
     for (let r = 0; r < ROWS; r++) {
-      const c = this.row(r), q = hump((this.shrugT - r * S.lag) / S.s), u = clamp01((this.hopT - r * this.hopLag) / this.hopS), up = this.hopK * bell(u), press = u > H.down ? bell((u - H.down) / (1 - H.down)) : 0;
+      const c = this.row(r), q = hump((this.shrugT - r * S.lag) / S.s), u = clamp01((this.hopT - r * this.hopLag) / this.hopS), top = bell(u), up = this.hopK * top, big = 1 + this.hopBig * top, press = u > H.down ? bell((u - H.down) / (1 - H.down)) : 0;
       if (c.away) continue;
       c.y = this.rest(r) - up + S.y * q;
-      c.scale.set(ONE.x + S.x * q + H.squash * press, ONE.y - S.x * q - H.squash * press);
+      c.scale.set(big + S.x * q + H.squash * press, big - S.x * q - H.squash * press);
     }
   }
   /** what it will stand on (the column from the top); it runs until it is told */
