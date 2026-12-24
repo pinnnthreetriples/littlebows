@@ -133,5 +133,5 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** What the lamps play (games/reels/lamps.ts), the garland from the arch's crown down to the ruby. The chase: lamps a s, so many lit of so many, how dark the others are, how soon it comes
    *  and goes; the wait: how dark between two beats, how soon light comes back; a blaze: how soon it is out; the run of light as the theatre has closed: lamps a s, its tail */
-  lamps: { chase: { v: 18, lit: 3, of: 8, soft: 1, base: 0.3, rate: 14, off: 7 }, wait: { low: 0.35, back: 16 }, flare: { s: 0.2 }, run: { v: 34, tail: 2.2, /** the same way back, up to the crown, in so long */ riseS: 0.5 } },
+  lamps: { chase: { v: 18, lit: 3, of: 8, soft: 1, base: 0.3, rate: 14, off: 7 }, wait: { low: 0.35, back: 16 }, flare: { s: 0.2 }, run: { v: 34, tail: 2.2, /** the same way back, up to the crown, in so long; each lamp swells so much as it passes, the others go so dark, till so long after it has come */ riseS: 0.5, grow: 0.9, aside: 0.8, asideS: 0.2 } },
 } as const, home.spin);

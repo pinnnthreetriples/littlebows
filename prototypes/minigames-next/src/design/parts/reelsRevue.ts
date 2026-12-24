@@ -17,7 +17,7 @@ export const revueLook = /* @__PURE__ */ skinned({
   /** the counter's gears turn and its drums go round once, one after another */
   drums: { s: 0.75, lag: 0.09, gear: 3, over: 1.35 },
   /** the ruby beats twice, hard; its light runs along the console and up both sides of the arch to the crown, where the big ruby flashes: when each beat is, how sharp, how strong; when the light sets out */
-  heart: { beats: [0.12, 0.42], soft: 0.075, k: 2.4, rise: 0.44, crown: [585, 14], over: 1.7, thump: 3 },
+  heart: { beats: [0.12, 0.42], soft: 0.075, k: 2.4, rise: 0.44, crown: [585, 14], /** the star there */ star: 3, over: 1.7, thump: 3 },
   /** the ruby lets its ribbon and a few cards fly round the theatre; as they come home it beats, a ring of sparks leaves it */
   magic: { over: 1.75, soft: 0.09, n: 14, spit: { arts: ["rl_glow", "rl_twinkle"], vMin: 300, vMax: 900, sizeMin: 36, sizeMax: 90, lifeMin: 0.25, lifeMax: 0.55, fade: 4, g: 300, drag: 2.4 } },
 } as const, home.revue);

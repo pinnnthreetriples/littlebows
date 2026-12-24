@@ -5,11 +5,11 @@
 import type { Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { approach, clamp01, lerp, mod } from "../../fx/curves";
+import { approach, bell, clamp01, lerp, mod } from "../../fx/curves";
 
 const L = spinLook.lamps, ARCH = reelsLook.arch.bulbs.length, HALF = reelsLook.console.bulbs.length;
 /** how far down the garland the lamp `i` is: 0 beside the crown, the last one beside the ruby */
-const rank = (i: number): number => (i < ARCH ? Math.abs(i - (ARCH - 1) / 2) - 0.5 : ARCH / 2 + (i - ARCH < HALF ? HALF - 1 - (i - ARCH) : i - ARCH - HALF));
+const rank = (i: number): number => (i < ARCH ? Math.abs(i - (ARCH - 1) / 2) - 0.5 : ARCH / 2 + (i - ARCH < HALF ? i - ARCH : 2 * HALF - 1 - (i - ARCH)));
 const LAST = ARCH / 2 + HALF - 1;
 
 export class Lamps {
@@ -28,9 +28,13 @@ export class Lamps {
   private flareK = 0;
   private clock = 0;
   private readonly ranks: Float32Array;
+  /** how big each lamp is by itself; one of them is bigger now */
+  private readonly size: Float32Array;
+  private grown = false;
   constructor(private readonly bulbs: readonly Sprite[]) {
-    // the console's lamps are told from the ruby outwards on its left side and then on its right one (desk.ts): the farthest from it is the first under the arch
+    // the console's lamps are told from left to right (desk.ts): the farthest from the ruby on either side is the first under the arch
     this.ranks = Float32Array.from(bulbs, (_, i) => rank(i));
+    this.size = Float32Array.from(bulbs, (b) => b.scale.x);
   }
   /** one run of light from the crown to the ruby, `wait` s from now */
   run(wait: number): void {
@@ -60,6 +64,8 @@ export class Lamps {
     this.chase = approach(this.chase, this.chasing ? 1 : 0, this.chasing ? C.rate : C.off, dt);
     this.dark = this.wait < 0 ? approach(this.dark, 0, W.back, dt) : 1;
     const flare = this.flareK * Math.exp(-this.flareT / L.flare.s), left = (1 - this.wait) * (LAST + 1), at = this.runT * R.v;
+    // while light climbs to the crown the other lamps step back, or nobody sees it go
+    const climbs = this.riseT > 0 && this.riseT < R.riseS * 2, aside = climbs ? R.aside * bell(clamp01(this.riseT / (R.riseS + R.asideS))) : 0; // not-look: its tail is out
     for (let i = 0; i < b.length; i++) {
       const n = this.ranks[i];
       let a = b[i].alpha;
@@ -72,11 +78,13 @@ export class Lamps {
         // the last alive are the ones beside the crown: the dark climbs from the ruby up
         a = lerp(a, this.wait < 0 ? a : clamp01(left - n) * lerp(W.low, 1, this.beat), this.dark);
       if (this.runT > 0 && at < LAST + R.tail * 4) a = Math.max(a, n > at ? Math.max(0, 1 - (n - at)) : Math.exp(-(at - n) / R.tail));
-      if (this.riseT > 0 && this.riseT < R.riseS * 2) { // not-look: its tail is out
-        const d = (this.riseT / R.riseS) * LAST - (LAST - n);
-        a = Math.max(a, d < 0 ? Math.max(0, 1 + d) : Math.exp(-d / R.tail));
-      }
+      if (climbs) {
+        const d = (this.riseT / R.riseS) * LAST - (LAST - n), k = d < 0 ? Math.max(0, 1 + d) : Math.exp(-d / R.tail);
+        a = Math.max(a * (1 - aside), k);
+        b[i].scale.set(this.size[i] * (1 + R.grow * k));
+      } else if (this.grown) b[i].scale.set(this.size[i]);
       b[i].alpha = Math.min(1, Math.max(a, flare)) * (1 - this.gloom);
     }
+    this.grown = climbs;
   }
 }

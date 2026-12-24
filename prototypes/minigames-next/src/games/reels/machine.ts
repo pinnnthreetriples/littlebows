@@ -984,8 +984,8 @@ export class Machine {
     s.sparks.step(ms);
     s.coins.step(ms);
     if (!this.busy && !this.left && this.h.waits() && this.h.free()) this.owes(); // frame-ok: once, when he is back
-    // the theatre's own acts throw sparks: they do not end the rest
-    const calm = (this.quiet || (s.life.revue.on && !this.busy && !this.left)) && this.dark === 0;
+    // the theatre's own acts throw sparks: they do not end the rest; it begins as the way in has ended
+    const calm = s.landed && (this.quiet || (s.life.revue.on && !this.busy && !this.left)) && this.dark === 0;
     s.drums.rest(dt, calm);
     s.life.step(dt, calm);
     // after the emerald's call: an arrow on its way home is not pulled upright by it

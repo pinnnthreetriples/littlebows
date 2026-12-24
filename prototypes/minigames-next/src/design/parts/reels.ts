@@ -146,8 +146,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the columns fall after them, in between them, the middle one first, and stand with the last of them: when, how long; how they swing; the dark under the drums until then */
     columns: { at: 0.38, lag: 0.012, fallS: 0.24, pow: 2.2, back: 26 }, pit: 0x03031c,
     clap: { at: 0.04, s: 0.42, hit: 0.6, back: 0.12, flare: 1, run: 0.08, give: 0.8 },
-    /** all stands: a bow of the house: a wave through the symbols so long after it (as `hop`), then the ruby beats twice: when, how big, up, back, from one to the next */
-    bow: { at: 0.06, up: 26, lag: 0.045, s: 0.3, big: 0.05, gem: 0.36, k: [1.12, 1.2], upS: 0.07, backS: 0.2 },
+    /** all stands: a bow of the house: a wave through the symbols so long after it (as `hop`); then the ruby calls (reelsRevue.ts, `heart`) */
+    bow: { at: 0.06, up: 26, lag: 0.045, s: 0.3, big: 0.05 },
     outS: 0.2, outEase: ease.in, /** so much of their way in; the console goes down less: under it the drums' dark ends */ outArch: 0.45, outDesk: 0.3, veil: { at: 0.05, s: 0.17 },
   },
   /** The answer is slow to come: after `at` s a light goes to and fro over the arch's lamps, the rest of them low, and the emerald's arrow turns bright

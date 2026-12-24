@@ -70,6 +70,8 @@ export class Life {
   private turn = 0;
   private rang = -1;
   private rings = false;
+  /** s since an act of the theatre let a ring out of it */
+  private hail = Infinity;
   private runs = 0;
   private star = 0;
   /** where the last one stirred, and what the last ones were */
@@ -99,7 +101,7 @@ export class Life {
       s.visible = false;
       return { s, t: 0, size: 1, turn: 0 };
     });
-    this.revue = new Revue({ reels: host.reels, counter: host.counter, magic: host.magic, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, gem: (n) => fly(host.sparks, revueLook.magic.spit, D.gem.x * D.k, this.deskY + D.gem.y * D.k, n), star: (x, y) => this.flash(x, y) });
+    this.revue = new Revue({ reels: host.reels, counter: host.counter, magic: host.magic, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, ring: () => this.toll(), gem: (n) => fly(host.sparks, revueLook.magic.spit, D.gem.x * D.k, this.deskY + D.gem.y * D.k, n), star: (x, y, k) => this.flash(x, y, 0, k) });
     this.shine.addChild(...this.stars.map((s) => s.s), this.glint, this.revue.star);
     for (const s of [...this.air.children, ...this.shine.children]) s.blendMode = "add";
     this.shine.eventMode = this.air.eventMode = "none";
@@ -125,6 +127,7 @@ export class Life {
     this.first = L.sweep.first;
     this.ran = this.swept = this.rest = this.star = this.runs = 0;
     this.next = L.act.first;
+    this.hail = Infinity;
     this.glint.stop();
     this.revue.stop();
     this.home();
@@ -137,6 +140,16 @@ export class Life {
   /** the reels are back after a scene that stood before them: one does its trick at once, or they would stand dead */
   back(): void {
     this.solo = L.act.back;
+  }
+  /** all of it has come to stand for a new visit: the ruby beats twice, its light climbs both sides to the crown and runs down over everything, back to the ruby: «press me» */
+  open(): void {
+    this.first = L.sweep.enter;
+    this.revue.early();
+  }
+  /** a ring leaves the ruby with an act of the theatre; the heart's own one waits its turn */
+  private toll(): void {
+    this.hail = 0;
+    this.rang = this.turn;
   }
   /** s until it does */
   private solo = Infinity;
@@ -177,14 +190,14 @@ export class Life {
     this.play(dt);
     this.flicker(dt);
     const since = this.rest - this.ran;
-    // the light waits for the ring of the emerald
-    if (since > (this.runs ? L.sweep.every : this.first) && !this.call.visible) {
+    // the light waits for the heart's own ring; the ring of an act sends it on its way
+    if (since > (this.runs ? L.sweep.every : this.first) && (!this.call.visible || this.hail < L.gem.ring.s)) {
       this.runs++;
       this.ran = this.rest;
       this.run();
     }
     // while the theatre acts the symbols watch
-    if (this.rest > this.next && !this.revue.on && this.stir()) this.next = this.rest + lerp(L.act.gapMin, L.act.gapMax, Math.random());
+    if (this.rest > this.next && !this.revue.acts && this.stir()) this.next = this.rest + lerp(L.act.gapMin, L.act.gapMax, Math.random());
   }
   private play(dt: number): void {
     for (let i = 0; i < this.stirring.length; i++) {
@@ -222,14 +235,16 @@ export class Life {
     this.stone.scale.set(ONE.x + G.swell * k);
     // the fire in its heart beats with it
     this.host.desk.ruby.beat = calls ? k : 0;
-    const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), v = r - (turn * G.s) / Q.s;
+    const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), beat = r - (turn * G.s) / Q.s;
     if (!calm) this.rang = -1; // not-look: the first one comes a beat sooner
     if (turn !== this.turn) {
       this.turn = turn;
       this.rings = turn - this.rang >= Q.every && !this.glint.visible && this.rest - this.swept > Q.after;
       if (this.rings) this.rang = turn;
     }
-    call.visible = calm && this.rings && v > 0 && v < 1;
+    this.hail += dt;
+    const own = this.hail < Q.s, v = own ? this.hail / Q.s : beat;
+    call.visible = calm && (own || (this.rings && v > 0 && v < 1));
     if (calm) this.host.desk.arrow.rotation = call.visible ? G.nudge.turn * Math.sin(v * TAU * G.nudge.waves) * (1 - v) ** 2 : 0;
     if (!call.visible) return;
     call.scale.set(lerp(Q.from, Q.to, outCubic(v)));
@@ -331,14 +346,14 @@ export class Life {
       s.s.visible = u < 1;
     }
   }
-  /** `late`: s until it comes */
-  private flash(x: number, y: number, late = 0): void {
+  /** `late`: s until it comes; `k`: how much bigger than the others */
+  private flash(x: number, y: number, late = 0, k = 1): void {
     const T = L.star;
     for (let i = 0; i < this.stars.length; i++) {
       const s = this.stars[i];
       if (s.s.visible) continue;
       s.t = -late;
-      s.size = lerp(T.sizeMin, T.sizeMax, Math.random());
+      s.size = k * lerp(T.sizeMin, T.sizeMax, Math.random());
       s.turn = -T.turn / 2;
       s.s.position.set(x, y);
       s.s.scale.set(0);

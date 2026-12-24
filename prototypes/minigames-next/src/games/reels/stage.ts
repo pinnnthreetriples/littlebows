@@ -315,7 +315,7 @@ export class Stage {
   arrive(wait: number): void {
     this.landing = -wait;
     this.shaft.visible = this.pit.visible = true;
-    this.fallen = this.bowed = 0;
+    this.fallen = 0;
     this.hang();
     this.close();
   }
@@ -381,26 +381,18 @@ export class Stage {
       this.bowing = 0;
     }
   }
-  /** s since all of it has come to stand; how much of the bow has been made */
+  /** s since all of it has come to stand */
   private bowing = Infinity;
-  private bowed = 0;
-  /** the house bows: a wave goes through the symbols, the ruby beats twice; who spins at once has seen enough */
+  /** the house bows: a wave goes through the symbols, then the ruby calls (life.ts); who spins at once has seen enough */
   private bow(dt: number): void {
     const B = R.entry.bow;
     if (this.bowing === Infinity) return;
     this.bowing += dt;
     if (this.wind.on) return void (this.bowing = Infinity);
-    if (!this.bowed && this.bowing >= B.at) {
-      this.bowed = 1;
-      for (let i = 0; i < ROWS; i++) this.reels[i].hop(i * B.lag, B.up, B.lag, B.s, B.big);
-    }
-    if (this.bowing < B.gem) return;
+    if (this.bowing < B.at) return;
     this.bowing = Infinity;
-    const { gem, arrow } = this.desk;
-    for (const [o, one] of [[gem, 1], [arrow, R.console.arrow.k]] as const) {
-      const line = this.acts.line({ overwrite: true });
-      for (const k of B.k) line.to(o.scale, { x: one * k, y: one * k, duration: B.upS, ease: ease.out }).to(o.scale, { x: one, y: one, duration: B.backS, ease: ease.inOut });
-    }
+    for (let i = 0; i < ROWS; i++) this.reels[i].hop(i * B.lag, B.up, B.lag, B.s, B.big);
+    this.life.open();
   }
   /** the light on the running reels: they step back behind the clockwork, the one that is waited for burns */
   private silk(): void {

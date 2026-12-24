@@ -20,7 +20,7 @@ const ACTS = ["heart", "wave", "glove", "drums", "magic"] as const;
 export interface RevueHost {
   reels: readonly Reel[]; counter: Counter; magic: Magic; lamps: Lamps; marquee: Marquee; sparks: Emitter;
   /** a blow the theatre feels; a star at a place */
-  quake: (units: number) => void; /** sparks out of the ruby */ gem: (n: number) => void; star: (x: number, y: number) => void;
+  quake: (units: number) => void; /** a ring runs out of the ruby */ ring: () => void; /** sparks out of the ruby */ gem: (n: number) => void; star: (x: number, y: number, k: number) => void;
 }
 
 export class Revue {
@@ -56,6 +56,14 @@ export class Revue {
   /** an act is on, or what flew out of it still flies: the picture is not at rest */
   get on(): boolean {
     return this.t !== OFF;
+  }
+  /** it acts now: the symbols watch */
+  get acts(): boolean {
+    return this.act !== "";
+  }
+  /** the first act of a visit comes as soon as the reels are at rest */
+  early(): void {
+    this.wait = 0;
   }
   /** everything stands as it stood, at once */
   stop(): void {
@@ -140,10 +148,12 @@ export class Revue {
       if (this.beats === i && t >= H.beats[i]) this.beats++;
     }
     if (this.beats > was && this.beats <= H.beats.length) this.h.quake(H.thump);
+    // the light sets out with the harder one
+    if (this.beats > was && this.beats === H.beats.length) this.h.ring();
     if (this.beats > H.beats.length || t < H.rise + this.h.lamps.climb) return;
     // the light has come to the crown
     this.beats = H.beats.length + 1;
-    this.h.star(H.crown[0], H.crown[1]);
+    this.h.star(H.crown[0], H.crown[1], H.star);
     this.h.marquee.sweep();
   }
   /** the glove: it leans out, draws its fingers together, snaps them, is gone */
