@@ -1,4 +1,4 @@
-// What stands round the window: the dark over the reels, the rays that look for the clappers in it, the theatre's velvet that shuts behind the window, the light on it, a blow (a flash,
+// What stands round the window: the dark over the reels, the theatre's velvet that shuts behind the window, the arch's rays that cross on it, the light on it, a blow (a flash,
 // a flare, two rings, the reels give a little), gold dust, the feast of the prize, the red at the edges in the last seconds, the two medals of the choice. The dark, the light and the
 // red are only told where to go: they come to it softly by themselves, so nothing jumps where one part of the show gives way to the next.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
@@ -6,7 +6,7 @@ import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { approach, bell, clamp01, inQuad, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
+import { approach, bell, clamp01, inQuad, lerp, mixTint, outBack, outCubic, sprung, TAU } from "../../../fx/curves";
 import { type Emitter, type Flight, fly, scaled } from "../../../fx/particles";
 import { rays } from "../../../fx/textures";
 import { words } from "../../../i18n/reels/ru";
@@ -58,6 +58,8 @@ export class Kit {
   private parts = -1;
   private met = false;
   private sealed = false;
+  /** how much quicker the show goes than the clock: the velvet keeps up with it */
+  pace = 1;
   /** under the window; the medals; the light of a blow, which the show puts over or under its things. What shines lies together, so that it is one draw call */
   readonly back = new Container({ label: "filmBack" });
   readonly front = new Container({ label: "filmFront" });
@@ -236,9 +238,9 @@ export class Kit {
   get goalY(): number {
     return this.goal.y;
   }
-  /** the window goes from where the clappers met to the middle of the reels and grows, `t` s after it has set off */
+  /** the window leaps from its place on the reels to the middle of the stage and grows, `t` s after it has set off: it draws back first, goes past and comes to rest */
   carry(t: number): void {
-    this.gone = outBack(clamp01(t / P.s), P.over);
+    this.gone = sprung(P.leap, t);
     this.settle();
   }
   // ---- the velvet ----
@@ -273,14 +275,21 @@ export class Kit {
       this.sealed = true;
       // the symbols are not seen now: they stand in their places again, the winning ones too
       this.calm();
-      for (const c of this.around) c.seen();
+      for (const c of this.around) {
+        c.seen();
+        c.alpha = 1;
+      }
     }
     if (this.met || this.parts >= 0 || curtain.gap > 0) return;
     this.met = true;
     this.h.quake(Y.quake);
     this.h.lamps(Y.lamps);
     haptic("land");
-    for (let i = 0; i < Y.rows; i++) burst(this.h.sparks, W / 2, lerp(this.top, this.floor, (i + 0.5) / Y.rows), Y.dust); // not-look: the middle of each part
+    for (let i = 0; i < Y.rows; i++) {
+      const y = lerp(this.top, this.floor, (i + 0.5) / Y.rows); // not-look: the middle of each part
+      // the window hangs before the seam: no dust on its glass
+      if (Math.abs(y - this.mid.y) > (V.gate.art.h / 2) * this.k) burst(this.h.sparks, W / 2, y, Y.dust);
+    }
   }
 
   // ---- light ----
@@ -424,7 +433,7 @@ export class Kit {
     this.ease(dt);
     this.eye(dt);
     this.swing(dt);
-    this.hang(dt);
+    this.hang(dt * this.pace);
     for (const d of SIDES) this.dip[d] = approach(this.dip[d], this.pressed === d ? 1 : 0, S.dipRate, dt);
     this.fan.rotation = this.clock * LIT.rays.turn;
     this.beams.rotation = -this.clock * LIT.beams.turn;

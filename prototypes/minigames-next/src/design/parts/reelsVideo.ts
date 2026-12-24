@@ -1,5 +1,5 @@
-// The show of a won video in «Барабаны» (games/reels/video/): the dark in which three rays find the clappers, their blow, the clapper that turns over before the velvet into a
-// window in the ruby frame with a piece of the video, its words, the six seconds, the three ways out. Units of the stage 1170 wide, times in s, turns in rad, shares
+// The show of a won video in «Барабаны» (games/reels/video/): the clappers of the line whirl into the middle one, which turns over at its place on the reels into a little window
+// in the ruby frame with a piece of the video; that leaps out before the velvet; its words, the six seconds, the three ways out. Units of the stage 1170 wide, times in s, turns in rad, shares
 // of the window 0..1. The window and its dial are laid out big and shown `place.k` of that.
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
@@ -10,19 +10,20 @@ export const videoLook = /* @__PURE__ */ skinned({
    *  how quickly the light, the dark and the red come to where they are told to go, a s; under what they are not seen */
   eye: 2400, think: 6, rush: 2.1, tailStep: 36, quick: 1.8, ease: 15, few: 0.004,
   colors: { gold: 0xffb84a, ember: 0xff8a2a, glass: 0x35105e, lilac: 0xd9b8ff, white: 0xffffff },
-  /** how small the window is where the clappers meet, how big it is shown in the middle; how near that first place may be to the field's edges; how high all of it stands over the window's
-   *  middle and under it (on a shorter field, under `tall`, all of it is so much smaller, `least` at the least); its way there: when after the clap, how long, how far it goes past */
-  place: { from: 0.48, k: 0.8, edge: 300, up: 690, down: 770, tall: 1545, least: 0.72, /** in a lower field the window is a little smaller still than all the rest: it sways clear of the medals */ low: 1.6, at: 0.06, s: 0.4, over: 1.5 },
-  /** the dark over the reels and the velvet: while the rays look for the clappers, while the window hangs, as the time runs out; under `few` it is not drawn */
-  veil: { color: 0x14043c, hunt: 0.8, a: 0, hot: 0.34, few: 0.01 },
-  /** the lamps are out while the rays look for the clappers: how quickly they go and come back, a s */
-  gloom: { out: 26, back: 14 },
+  /** how small the window is at its place on the reels, how big it is shown in the middle; how near that first place may be to the field's edges; how high all of it stands over the window's
+   *  middle and under it (on a shorter field, under `tall`, all of it is so much smaller, `least` at the least) */
+  place: { from: 0.48, k: 0.8, edge: 350, up: 690, down: 770, tall: 1545, least: 0.72, /** in a lower field the window is a little smaller still than all the rest: it sways clear of the medals */ low: 1.6,
+    /** its leap to the middle: the blow of its pictures as they stop lets the velvet go (`drape` s after it), then it draws back and springs out (`at`); it leans back on the way; then it stands */
+    drape: 0.04, at: 0.16, leap: { back: 0.06, backT: 0.1, freq: 15, damp: 0.62 }, tilt: 0.3, tiltS: 0.42, restS: 1 },
+  /** the dark over the reels: while the window is born among the symbols, deeper in the breath before the clap; before the velvet there is none, but as the time runs out; under `few` it is not drawn */
+  veil: { color: 0x14043c, reels: 0.34, hush: 0.6, a: 0, hot: 0.34, few: 0.01 },
+  /** the lamps hold their breath with the clapper: how far they go out, how quickly, how quickly they come back, a s */
+  gloom: { a: 0.85, out: 26, back: 40 },
   /** the console's half-dark while the video stands: its lamps burn */ desk: 0.35,
   /** the theatre's velvet: its colour under the window's; it shuts in `inS` out of the clap, opens in `outS`; the blow and the dust of its seam as the halves meet, `rows` handfuls */
   velvet: { tint: 0xb4a8f0, inS: 0.27, /** its hem has come to rest: nothing is seen under it */ sealS: 1.1, outS: 0.42, quake: 10, lamps: 0.6, rows: 7, dust: { n: 3, size: 0.6, v: 420, r: 30 } },
-  /** The rays from the arch's crown. In the dark one for each clapper: where they come from (over the field's top), so wide at the end, so far past what they find; how bright; how quickly each strikes.
-   *  Before the velvet two from the corners cross on the window: they sway, in the last seconds they beat, over the prize they are brighter and swing out */
-  spots: { n: 4, up: 70, wide: 300, past: 1.25, a: 0.95, inS: 0.05, outS: 0.16, color: 0xe8dcff, stage: { x: 470, wide: 620, past: 1.5, a: 0.3, prize: 0.42, inS: 0.35, sway: 0.05, hz: 1.1, swing: 0.16 },
+  /** Two rays from the arch's corners cross on the window before the velvet (they come from over the field's top): they sway, in the last seconds they beat, over the prize they are brighter and swing out */
+  spots: { n: 2, up: 70, color: 0xe8dcff, stage: { x: 470, wide: 620, past: 1.5, a: 0.3, prize: 0.42, inS: 0.35, sway: 0.05, hz: 1.1, swing: 0.16 },
     /** its picture: soft at its sides (`soft` layers), bright at its source */ art: { w: 96, h: 192, top: 0.16, soft: 9, stops: [[0, "rgba(255,255,255,.9)"], [0.5, "rgba(255,255,255,.62)"], [0.8, "rgba(255,255,255,.42)"], [1, "rgba(255,255,255,0)"]] as Stops } },
   /** its words: «ВИДЕО!» over the window, what it has become under it. From how big they fall, how long, how they are pressed and ring, how they breathe, how they go */
   words: { y: -575, k: 1.02, from: 1.6, s: 0.13, pow: 3, press: 0.09, hz: 34, damp: 9, breath: 0.012, breathHz: 3.4, outS: 0.12, out: 0.35, /** «ПРИДЁТ В ЧАТ» on its ribbon under «ТВОЁ ВИДЕО!», `at` s after it; the letters: how big, over the picture's middle */ chat: { y: 560, k: 0.68, word: 0.86, room: 790, line: -18, at: 0.35, from: 1.15, s: 0.14, over: 1.6 }, power: 0.35, quake: 18, /** under the clapper, under the key: when after the blow it strikes */ yours: { y: 400, k: 1, /** wide as it is, it falls from nearer */ from: 1.16, at: 0.12, quake: 16, power: 0.3 },
@@ -47,27 +48,33 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** the arch's counter */
   counter: { x: 583, y: 280, sparks: { n: 14, size: 0.6, v: 900, r: 190 }, quake: 14, streaks: 12, wave: 0.7, glow: { size: 360, grow: 1.4, life: 0.42, fade: 3.4, a: 0.2 }, star: { size: 240, grow: 1.2, life: 0.34, fade: 3.4, turn: 2, a: 0.32 } },
 
-  /** the clappers of the line fly into the middle one, it lifts its arm, snaps it (`at`) */
+  /** the clappers of the line whirl into the middle one, it lifts its arm higher with each, snaps it (`at`) */
   clap: {
-    most: 4, k0: 0.372, k: 0.66, gotS: 0.24, gotStreaks: 9, turn: 0.5,
-    /** in the dark the rays find them, one after another: when, how much bigger each leaps, how long */ lit: { dark: 0x2a2460, at: 0.1, lag: 0.09, pop: 0.3, s: 0.24, sparks: { n: 9, size: 0.7, v: 620, r: 40 } },
-    /** they draw back from the middle, so far, and strike it together at `hit` */ back: { at: 0.33, s: 0.12, r: 70 }, hit: 0.56, pow: 2.6, ghost: 1.1, strike: { power: 1.15, quake: 24, lamps: 1 },
-    /** out of the blow it is big at once, its arm up: how soon, how far past; it holds its breath and snaps */ growS: 0.14, over: 2.6, snap: 0.72, at: 0.82, quake: 12,
-    lean: -0.12, squash: 0.06, power: 0.8, dust: 14, charge: [0.42, 0.6], pull: 9, shiver: 0.035, shiverHz: 62, trail: { n: 2, size: 0.5, v: 170, r: 55 }, arm: { ax: 0.126, ay: 0.644, x: -206, y: -155, body: 70, open: -0.3, up: -0.72 },
+    most: 4, k0: 0.372, k: 0.64,
+    /** each leaps where it stands, one after another: how much later, how much bigger, how long */ wake: { lag: 0.05, pop: 0.24, s: 0.26 },
+    /** Then they set off one after another: each draws back from the middle, so far, and flies there in a bow (a share of its way), all bows the same way round, quicker and quicker by `pow`; it turns, it is so big as it strikes */
+    fly: { at: 0.06, lag: 0.08, drawS: 0.1, r: 64, s: 0.26, pow: 2.2, bow: 0.34, turn: 1, ghost: 0.86, trail: { n: 2, size: 0.5, v: 170, r: 55 } },
+    /** at each blow it is so much bigger at once: how soon, how far past; how long it is pressed by it; the lights that fly, the blow, the lamps */ growS: 0.16, over: 2.6, gotS: 0.24, strike: { streaks: 7, quake: 7, lamps: 0.45 },
+    /** it holds its breath with the lamps, and snaps */ hush: 0.56, snap: 0.64, at: 0.74, power: 0.95, quake: 16, lamps: 1, dust: 14,
+    lean: -0.12, squash: 0.07, charge: [0.1, 0.3, 0.48], pull: 9, shiver: 0.035, shiverHz: 62, arm: { ax: 0.126, ay: 0.644, x: -206, y: -155, body: 70, open: -0.3, up: -0.72 },
+    /** the places they have left do not gape: their symbols come back in so much light, when after the clap, how long */ faint: { a: 0.7, at: 0.3, s: 0.5 },
   },
   /** the pictures: `frame` one of them tall; `open`: how far from the middle the window shows them; how they smear as they run; the gold rule between them */
   strip: { frame: 732, open: 366, rows: 4, stride: 7, stretch: 0.35, rule: { h: 8, color: 0xffc64d, a: 0.6 },
     /** the lamp of a cinema in them: warm; the picture once more as light, how strong, how much less of it under what lies on the glass */ film: 0xffecd8, echo: 0.34, echoLess: 0.75 },
   spare: { n: 5, fps: 0.9, /** each stands so much of its time */ stand: 0.62, /** how much of the lamp they need */ dim: 0.2, zoom: 0.07 },
-  /** the clapper turns over in `turnS` into the window; `frames` pictures run by in it for `s` s from the clap, slower and slower by `pow` */
+  /** the clapper turns over in `turnS` into the window at its place on the reels; `frames` pictures run by in it for `s` s from the clap, slower and slower by `pow`. They stop with a blow; then it leaps out (`place`), so long after the
+   *  stop its word strikes (`word`) and its medals come (`signs`), and `end` s after the clap the choice begins */
   run: {
-    turnS: 0.95, turns: 1.5, soft: 1.35, out: 2.6, thin: 0.03, hop: 90, small: 0.62, near: 0.42, swell: 0.1, back: 0.35, pop: 0.1, popS: 0.55, dustV: 0.8, s: 1.75, frames: 13, pow: 2, fast: 14, feel: 9, glow: 0.8, signsAt: 1.75, end: 2.3, /** a medal was pressed before: the choice begins so long after the stop */ wishS: 0.22,
+    turnS: 0.95, turns: 1.5, soft: 1.35, out: 2.6, thin: 0.03, hop: 90, small: 0.62, near: 0.42, swell: 0.14, back: 0.35, pop: 0.2, popS: 0.55, dustV: 0.8, s: 1.4, frames: 13, pow: 1.7, fast: 14, feel: 10, glow: 0.8, word: 0.54, signs: 0.5, end: 2.42, /** a medal was pressed before: the choice begins so long after the stop */ wishS: 0.58,
+    /** a picture that comes by strikes the frame, the slower they run the more it is felt: how far it gives, how it nods, how the light and the lamps answer, how long */
+    tick: { y: 34, nod: 0.16, glow: 0.6, lamps: 0.35, s: 0.16 }, /** the lamps as the pictures stop */ lamps: 0.8,
     /** it sways a little as it hangs there: rad, how quickly */
     sway: 0.2, swayHold: 0.07, swayHz: 2.6, nod: 0.6, blinks: 3, blinkS: 0.2,
   },
   /** the window: the ruby frame of the videos over the chests, round a square (tools/make-video-frame.py) */
   gate: {
-    grid: 6, power: 0.8, dust: 14, art: { w: 880, h: 960, x: 0, y: 0 },
+    grid: 6, power: 0.7, dust: 14, art: { w: 880, h: 960, x: 0, y: 0 },
     /** The lamp behind the pictures, added to them: a dark one is never an empty square. A soft light and the same one so much wider: its colours, how strong; warmer and stronger as the time runs out */
     lamp: { heart: { tint: 0x7a50ff, a: 0.36, cut: 0.94 }, wide: { tint: 0x5a34d8, a: 0.46, cut: 0.5 }, /** a piece so bright (0..255) needs all of it, so bright `least` of it */ dark: [40, 120], least: 0.25, hot: 0xff3e6c, hotA: 0.5 },
     flood: { a: 0.45, from: 0.2, to: 0.95, stops: [[0, "rgba(255,255,255,.4)"], [1, "rgba(255,255,255,.95)"]] as Stops },
