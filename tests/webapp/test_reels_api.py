@@ -1,5 +1,6 @@
 """«Барабаны» over the API: who gets in, a spin's answer, a run of spins, the refusals, the feed."""
 
+import json
 from random import Random
 
 import pytest
@@ -9,12 +10,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.games import streak
+from shop_bot.services.games.hold import BURN_AFTER
+from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels import spin as spin_module
+from shop_bot.services.games.reels.grid import SYMBOLS
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.webapp import api_reels
 from tests.analytics_capture import Recorder
 from tests.reels_setup import prize
 from tests.webapp.conftest import ADMIN, auth
+from tests.webapp.contract_shapes import MOCKED
 from tests.webapp.reels_helpers import URL, shop, spin
 
 SHAPE = {"symbol": "s1", "length": 3, "rows": 1}
@@ -50,6 +55,17 @@ async def test_the_page_lists_what_can_be_won(
         "choice_seconds": 6,
         "waits": [],
         "gears": None,
+    }
+
+
+def test_the_page_has_the_same_symbols_time_and_gears() -> None:
+    """`tests/bot/reels-terms.json` is the list both sides keep: the page draws a picture for each
+    of these symbols. A symbol's id is permanent, so a new one is only ever added."""
+    kept = json.loads((MOCKED.parent / "reels-terms.json").read_text(encoding="utf-8"))
+    assert kept == {
+        "symbols": list(SYMBOLS),
+        "choice_seconds": BURN_AFTER.total_seconds(),
+        "gears": {"all": gears.ALL, "step": gears.STEP},
     }
 
 

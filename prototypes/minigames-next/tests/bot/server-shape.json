@@ -247,6 +247,5 @@
   "spin.withdraw.pending": "number",
   "spin.withdraw.state": "string",
   "spin.withdraw.wager_left": "number",
-  "spin.won_tries": "number",
-  "symbols": "s1|s2|s3|s4|s5|s6|s7|s8"
+  "spin.won_tries": "number"
 }

@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
-from shop_bot.services.games.reels.grid import SYMBOLS
 from shop_bot.services.games.reels.terms import SWITCH
 from tests.reels_setup import no_prizes, past, prize, setup
 from tests.webapp.conftest import PLAYER, auth
@@ -52,8 +51,8 @@ async def _page(web: TestClient) -> dict:
 
 async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> dict[str, str]:
     """`reels` (GET /api/reels before anything happened, and with won videos and a round of gears
-    waiting), `spin` (POST /api/reels/spin that won stars, without gears and with them) and `symbols`:
-    the ids of the symbols, which the page has a picture for each of. PLAYER exists already."""
+    waiting) and `spin` (POST /api/reels/spin that won stars, without gears and with them). PLAYER
+    exists already."""
     await _prizes(maker, prize("videos", 2))
     async with maker() as session:
         uow = Uow(session)
@@ -68,6 +67,5 @@ async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> d
         throttle.reset()
         answers.append(await spin(web, request_id, **gears))
     assert [status for status, _ in answers] == [200, 200, 200]
-    symbols = {"symbols": "|".join(SYMBOLS)}
     stars = [body for _, body in answers[1:]]
-    return _of_all("reels", quiet, waiting) | _of_all("spin", *stars) | symbols
+    return _of_all("reels", quiet, waiting) | _of_all("spin", *stars)

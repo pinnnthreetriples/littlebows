@@ -24,6 +24,7 @@ async def test_changes_of_the_reels_are_told(sessionmaker: async_sessionmaker) -
         await editor.edit_prize(uow, joker, weight=7)  # the same: no row
         await editor.delete_prize(uow, clock)
         await editor.set_setting(uow, "reels_big_stars", 300)
+        await editor.set_gears(uow, False)
         await uow.commit()
         number = joker.id
     was, now = (f"5 ⭐, 3 в ряд ×1 (🃏 Джокер), вес {n}, для купленных 9" for n in (9, 7))
@@ -34,4 +35,5 @@ async def test_changes_of_the_reels_are_told(sessionmaker: async_sessionmaker) -
         (ADMIN, "prize_edit", f"«Барабаны»: приз №{number}", was, now),
         (ADMIN, "prize_delete", gone, "", ""),
         (ADMIN, "setting", "«Барабаны»: крупный приз от", "0 ⭐", "300 ⭐"),
+        (ADMIN, "setting", "«Барабаны»: «Лови шестерёнки»", "включено", "выключено"),
     ]
