@@ -24,8 +24,8 @@ import { Machine } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
-import { demoTry, getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSold, reelsWaits, reelsWant } from "../services/reels";
+import { getWallet, onWallet, reelsHere } from "../services/game";
+import { REELS_START, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSeen, reelsSold, reelsWaits, reelsWant } from "../services/reels";
 import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
@@ -48,7 +48,7 @@ const DEAF = 600; // not-look: longer than the pause that opens it
 const VIDEO = 3;
 async function inTries(price: number): Promise<boolean> {
   if (getWallet().tries < price) return false;
-  for (let i = 0; i < price; i++) demoTry();
+  reelsHere({ tries: -price });
   return true;
 }
 
@@ -136,7 +136,7 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: () => VIDEO, buy: inTries,
+      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: () => VIDEO, buy: inTries,
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {

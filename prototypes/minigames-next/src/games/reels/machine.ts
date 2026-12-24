@@ -32,6 +32,8 @@ export interface MachineHost {
   play: () => Promise<ReelsPlay>;
   failed: (e: unknown) => void;
   paid: (stars: number) => void;
+  /** the reels stand on what came, or he has gone from them: the numbers may say the rest of it (tries, a coupon) */
+  seen: () => void;
   /** a video, a discount or the gears he left before he saw them: what waits for him, and what is to wait */
   waits: () => ReelsPlay | null; keep: (show: ReelsPlay | null) => void;
   /** how many gears were caught: the next spin's chance */
@@ -370,6 +372,7 @@ export class Machine {
     if (late) await Promise.race([late, this.acts.wait(F.patience)]);
     // he has gone again before they came: `quit` has put the prize away for him
     if (this.dead) return;
+    this.h.seen();
     while (!this.stage.landed) await this.acts.wait(F.rest);
     await this.give(show);
   }
@@ -417,6 +420,7 @@ export class Machine {
     // gone before it was known what came: it is the player's all the same
     if (this.dead) {
       if (show?.stars) this.h.paid(show.stars);
+      this.h.seen();
       return void (show && this.leave(show));
     }
     reels.forEach((r, i) => r.aim(show ? show.grid.map((g) => g[i]) : was[i]));
@@ -449,6 +453,7 @@ export class Machine {
       this.showPack();
       return this.h.failed(wrong);
     }
+    this.h.seen();
     this.visit.tapped(wind.taps);
     this.mark();
     if (charged && !show.stars) counter.set(0);
@@ -831,6 +836,8 @@ export class Machine {
   }
   /** the stars are the player's at once; the wallet shows them when the first one has flown there */
   private pay(stars: number, from: { x: number; y: number }): void {
+    // no star would fly, and none would ever land: the gears after it would wait for ever
+    if (!stars) return;
     const { flock, wallet, coins } = this.stage;
     coins.hurry(winLook.air.pay);
     this.flying = true;
@@ -930,6 +937,7 @@ export class Machine {
   quit(): void {
     this.dead = true;
     if (this.owed) this.h.paid((kept.stars = this.owed));
+    this.h.seen();
     if (this.due) this.leave(this.due);
     this.visit.end();
   }
