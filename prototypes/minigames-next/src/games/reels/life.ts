@@ -134,6 +134,10 @@ export class Life {
   shrugOff(): void {
     this.solo = L.act.solo;
   }
+  /** the reels are back after a scene that stood before them: one does its trick at once, or they would stand dead */
+  back(): void {
+    this.solo = L.act.back;
+  }
   /** s until it does */
   private solo = Infinity;
   private home(): void {

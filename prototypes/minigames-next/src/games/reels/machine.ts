@@ -825,7 +825,11 @@ export class Machine {
     if (!this.flying && flock.left <= 0) return;
     // the last of them has struck
     while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
-    await this.acts.wait(F.savour.s);
+    if (this.rowGoes()) return this.acts.wait(F.savour.s);
+    if (this.quick) return this.acts.wait(F.savour.quick);
+    // its echo has the stage: the win goes out by itself, it is not swept away
+    this.afterglow();
+    await this.acts.wait(F.savour.gears);
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
   private arrive(last: boolean): void {
@@ -878,6 +882,7 @@ export class Machine {
     this.h.arrow(true);
     desk.sleep(false);
     this.clear();
+    this.revive();
     this.pace = B.calm;
   }
   private async discount(percent: number): Promise<void> {
@@ -893,6 +898,7 @@ export class Machine {
     this.h.arrow(true);
     desk.sleep(false);
     this.clear();
+    this.revive();
     this.pace = B.calm;
   }
   /** the player has gone from the reels */
@@ -921,6 +927,11 @@ export class Machine {
     kept.chance = n < R.catch.n ? n * R.catch.percent : SURE;
     this.h.caught(n);
     if (!n) counter.set(0);
+    this.revive();
+  }
+  /** a prize's scene has gone and nobody spins on: the reels are alive at once */
+  private revive(): void {
+    if (!this.rowGoes()) this.stage.life.back();
   }
 
   /** nothing has come: the lamps breathe out, the emerald answers; nobody waits for it */

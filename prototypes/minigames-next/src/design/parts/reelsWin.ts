@@ -153,7 +153,7 @@ export const winLook = /* @__PURE__ */ skinned({
    *  down so soon, s (`tallS`); `lit`: the light in the window, how bright, s, as wide and high as `window` (of a glow); the light on its star; units of the quake */
   wallet: {
     k: 0.3, s: 0.26, tallS: [0.034, 0.08, 0.2], window: [5.6, 2.7],
-    hit: { leap: 0.47, tall: 0.16, lit: 0.4, litS: 0.11, glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 } },
-    last: { leap: 1.17, tall: 0.35, lit: 0.6, litS: 0.24, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9 },
+    hit: { leap: 0.47, tall: 0.16, lit: 0.8, litS: 0.13, glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 } },
+    last: { leap: 1.17, tall: 0.35, lit: 1, litS: 0.34, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9 },
   },
 } as const, home.win);
