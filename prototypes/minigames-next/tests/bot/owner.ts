@@ -43,20 +43,20 @@ const ROOM = {
 
 /** The editor is drawn on the canvas: its texts are read through the probe. */
 export const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text));
-/** from the home: the profile, its gear (it has no text: its place on a 390×844 screen), the editor with its tabs */
+/** from the home: the profile, its gear (it has no text: its place, 37 px from the screen's end), the editor with its tabs */
 export async function openEditor(page: Page): Promise<void> {
   await go(page, "profile");
   await settle(page);
   await page.waitForTimeout(1000);
-  await page.mouse.click(353, 41);
+  await page.mouse.click(page.viewportSize()!.width - 37, 41);
   await expect.poll(() => shows(page, /^НАСТРОЙКИ$/), { timeout: 30_000, message: "the editor's tabs" }).toBe(true);
   await settle(page);
 }
 
 /** The server of the owner. `who`: whether this admin is the main one (`{}`: a server that does not say). `files`: the query of
- *  every request for the owner's file. `room`, `reels`: the room and «Барабаны» as the server has them now. A whole set (admin_set.py)
+ *  every request for the owner's file. `room`, `reels`: the room and «Барабаны» as the server has them now, `spins`: those made there. A whole set (admin_set.py)
  *  changes the wheel, the room and the limits the other answers tell of. */
-export async function adminServer(page: Page, state = stateBody({ admin: true }), who: { main_admin?: boolean } = { main_admin: true }): Promise<{ files: string[]; room: typeof ROOM; reels: ReelsMock["state"] }> {
+export async function adminServer(page: Page, state = stateBody({ admin: true }), who: { main_admin?: boolean } = { main_admin: true }): Promise<{ files: string[]; room: typeof ROOM; reels: ReelsMock["state"]; spins: ReelsMock["spins"] }> {
   const files: string[] = [], reels = reelsServer();
   page.on("request", (r) => new URL(r.url()).pathname.includes("/owner/") && files.push(new URL(r.url()).search));
   await installTelegram(page);
@@ -97,5 +97,5 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
     if (path.startsWith("samples/")) return json(r, { samples: samples.map((s) => (path === `samples/${s.id}` ? Object.assign(s, body) : s)) });
     return json(r, { error: "notice", message: `not mocked: ${path}` }, 400);
   });
-  return { files, room, reels: reels.state };
+  return { files, room, reels: reels.state, spins: reels.spins };
 }

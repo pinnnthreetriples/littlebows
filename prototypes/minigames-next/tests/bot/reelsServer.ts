@@ -18,10 +18,16 @@ export const REFUSAL = "Нельзя: купленный билет вернул
 /** what a bought ticket gives here: a percent of its price for each percent of «100 звёзд», and forty more */
 const back = (p: ReelRow[]): number => 0.4 + p.find((x) => x.id === 3)!.bought / 100_000;
 
-interface Body { prizes: { id: number; free: number; bought: number }[]; settings: Partial<ReelsState["settings"]> }
-export interface ReelsMock { state: typeof REELS; answer(r: Route, path: string, main: boolean): Promise<void> }
+export const MOVED = "Шансы тем временем изменили в другом месте, ничего не записано. Проверьте, что получится, и сохраните ещё раз.";
+export const GONE = "Призы тем временем изменили в боте, ничего не записано.";
+interface Chance { id: number; free: number; bought: number }
+interface Body { prizes: Chance[]; settings: Partial<ReelsState["settings"]>; was?: Chance[] }
+/** `spins`: how many were made so far */
+export interface ReelsMock { state: typeof REELS; spins: { made: number }; answer(r: Route, path: string, main: boolean): Promise<void> }
 export function reelsServer(): ReelsMock {
-  const state = structuredClone(REELS);
+  const state = structuredClone(REELS), log = { made: 23 };
+  const there = (): Chance[] => state.prizes.filter((p) => p.kind !== "empty").map(({ id, free, bought }) => ({ id, free, bought }));
+  const same = (a: Chance[] | undefined, b: Chance[]): boolean => JSON.stringify(a) === JSON.stringify(b);
   const apply = (b: Body): ReelRow[] => state.prizes.map((p) => {
     const rest = (side: Side): number => state.units - b.prizes.reduce((a, x) => a + x[side], 0);
     return p.kind === "empty" ? { ...p, free: rest("free"), bought: rest("bought") } : { ...p, ...b.prizes.find((x) => x.id === p.id) };
@@ -30,25 +36,29 @@ export function reelsServer(): ReelsMock {
     if (prizes[0].free < 0 || prizes[0].bought < 0) return { sides: null, refusal: "Нельзя: шансы призов вместе больше 100%.", never: {}, dollars: null };
     const b = back(prizes), over = b + 0.01 > 0.85, cap = settings.reels_week_video_cap;
     const side = (hit: number, plain: number, limit: number, past: boolean) => ({ hit, back: plain, most: settings.reels_gears_enabled ? plain + 0.01 : plain, limit, over: past });
-    return { sides: { free: side(1 - prizes[0].free / state.units, 0.12, 0.25, false), bought: side(1 - prizes[0].bought / state.units, b, 0.85, over) }, refusal: over ? REFUSAL : null, never: cap && cap < 5 && prizes[4].free ? { 5: "cap" } : {}, dollars: null };
+    return { sides: { free: side(1 - prizes[0].free / state.units, 0.12, 0.25, false), bought: side(1 - prizes[0].bought / state.units, b, 0.85, over) }, refusal: over ? REFUSAL : null, never: cap && cap < 5 && prizes.some((p) => p.id === 5 && p.free) ? { 5: "cap" } : {}, dollars: null };
   };
   const now = (main: boolean): ReelsState => ({ ...state, verdict: verdict(state.prizes, state.settings), main_admin: main });
   const spin = (id: number): ReelSpinRow => ({ id, at: 1_790_000_000 + id * 60, player: id % 2 ? "@lucky" : "Анна", ticket: id % 2 ? "bought" : "bonus", kind: id === 23 ? "stars" : "empty", amount: id === 23 ? 100 : 0, cost: id % 2 ? 25 : 0, gears: id === 23 ? 8 : null, added: id === 23 });
   const spins = (before: number): ReelSpins => {
-    const from = before ? before - 1 : 23, ids = Array.from({ length: Math.min(20, from) }, (_, i) => from - i);
+    const from = before ? before - 1 : log.made, ids = Array.from({ length: Math.min(20, from) }, (_, i) => from - i);
     return { spins: ids.map(spin), next: from > 20 ? ids[19] : null };
   };
   const report = (days: number): ReelsReport => ({
     days, players: 12, spins: 500, bought: 200, hits: { fact: 0.48, plan: 0.44, early: true }, back: { fact: 0.61, plan: 0.45, stray: 0.23, early: true },
-    prizes: [{ kind: "stars", amount: 5, came: 88, plan: 90, early: false }, { kind: "stars", amount: 100, came: 12, plan: 10, early: false }, { kind: "videos", amount: 5, came: 1, plan: 3.5, early: true }],
+    prizes: [{ kind: "stars", amount: 5, came: 88, plan: 90, early: false }, { kind: "stars", amount: 100, came: 12, plan: 10, early: false }, { kind: "videos", amount: 5, came: 1, plan: 3.5, early: true }, { kind: "videos", amount: 10, came: 0, plan: 0.02, early: true }],
   });
   return {
     state,
+    spins: log,
     async answer(r, path, main) {
       const url = new URL(r.request().url()), body = r.request().postDataJSON() as Body | null;
       if (path === "reels/spins") return json(r, spins(Number(url.searchParams.get("before") ?? 0)));
       if (path === "reels/report") return json(r, report(Number(url.searchParams.get("days"))));
       if (!body) return json(r, now(main));
+      const other = (message: string) => json(r, { error: "reels_changed", message }, 409);
+      if (!same(body.prizes.map((p) => ({ ...p, free: 0, bought: 0 })), there().map((p) => ({ ...p, free: 0, bought: 0 })))) return other(GONE);
+      if (path === "reels" && !same(body.was, there())) return other(MOVED);
       const prizes = apply(body), settings = { ...state.settings, ...body.settings }, said = verdict(prizes, settings);
       if (path === "reels/check") return json(r, said);
       if (said.refusal) return json(r, { error: "notice", message: said.refusal }, 400);

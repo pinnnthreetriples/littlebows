@@ -4,7 +4,7 @@ import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { admin, wording } from "../../services/admin";
 import { date, num } from "../../services/i18n";
-import { givesOf, REELS_REPORT, REELS_SPINS, type ReelSpinRow, type ReelSpins, type ReelsReport } from "../../services/reelsTable";
+import { givesOf, newestOver, REELS_REPORT, REELS_SPINS, type ReelSpinRow, type ReelSpins, type ReelsReport } from "../../services/reelsTable";
 import { label } from "../../ui/pixi/kit";
 import { one, pct } from "./fmt";
 import { centred, cut, errorBlock, infoRow, noteBlock, segments, textButton, tk, type Block } from "./kit";
@@ -14,45 +14,47 @@ const E = editorLook.px, R = E.reels;
 type Days = "1" | "7" | "30";
 const PERIODS: { id: Days; text: string }[] = [{ id: "1", text: "editor.moneyDay" }, { id: "7", text: "editor.moneyWeek" }, { id: "30", text: "editor.moneyMonth" }];
 const share = (x: number | null): string => (x === null ? "—" : pct(x));
+/** how many times a prize should have come: almost never is not «never» */
+const planned = (n: number): string => (!n ? "—" : one(n) === one(0) ? tk("editor.reelsUnder") : one(n));
 const ticketOf = (s: ReelSpinRow): string => {
   if (s.ticket === "bought") return s.cost ? tk("editor.reelsPaid", { n: s.cost }) : tk("editor.reelsTicketBought");
   return tk(s.ticket === "free" ? "editor.reelsTicketFree" : "editor.reelsTicketWon");
 };
 
 export interface SpinsPart {
-  /** it is shown: what is not here yet is asked for */
+  /** it is shown: everything is asked for again, what is here stays on the screen meanwhile */
   open(): void;
   draw(col: Column): void;
 }
 export function spinsPart(page: Page): SpinsPart {
   const got: Partial<Record<Days, ReelsReport>> = {};
   let days: Days = "7", reportErr: string | null = null;
-  let rows: ReelSpinRow[] | null = null, next: number | null = null, rowsErr: string | null = null, busy = false;
+  let list: ReelSpins | null = null, listErr: { text: string; older: boolean } | null = null, asked = 0;
 
   async function report(): Promise<void> {
-    const asked = days;
+    const mine = days;
     reportErr = null;
-    if (got[asked]) return page.render();
-    page.render();
+    page.again();
     try {
-      got[asked] = await admin<ReelsReport>("GET", `${REELS_REPORT}?days=${asked}`);
+      got[mine] = await admin<ReelsReport>("GET", `${REELS_REPORT}?days=${mine}`);
     } catch (e) {
-      if (asked === days) reportErr = wording(e);
+      if (mine === days) reportErr = wording(e);
     }
-    if (asked === days) page.render();
+    if (mine === days) page.render();
   }
-  async function more(): Promise<void> {
-    if (busy) return;
-    busy = true;
-    rowsErr = null;
+  /** the page after the spins that are here (`older`), or the newest ones over them */
+  async function read(older: boolean): Promise<void> {
+    const mine = ++asked;
+    if (listErr) page.again();
+    listErr = null;
     try {
-      const page_ = await admin<ReelSpins>("GET", next === null ? REELS_SPINS : `${REELS_SPINS}?before=${next}`);
-      rows = [...(rows ?? []), ...page_.spins];
-      next = page_.next;
+      const found = await admin<ReelSpins>("GET", older ? `${REELS_SPINS}?before=${list!.next}` : REELS_SPINS);
+      if (mine !== asked) return;
+      list = older ? { spins: [...list!.spins, ...found.spins], next: found.next } : newestOver(found, list);
     } catch (e) {
-      rowsErr = wording(e);
+      if (mine !== asked) return;
+      listErr = { text: wording(e), older };
     }
-    busy = false;
     page.render();
   }
 
@@ -86,7 +88,7 @@ export function spinsPart(page: Page): SpinsPart {
     return { root, h };
   }
   function prizes(col: Column, r: ReelsReport): void {
-    const line = (rw: number, p: ReelsReport["prizes"][number]): Block => drawn(rw, givesOf(p), num(p.came), p.plan ? one(p.plan) : "—", "row");
+    const line = (rw: number, p: ReelsReport["prizes"][number]): Block => drawn(rw, givesOf(p), num(p.came), planned(p.plan), "row");
     const sure = r.prizes.filter((p) => !p.early), early = r.prizes.filter((p) => p.early);
     page.group(col, tk("editor.reelsOften"), (c, rw) => {
       c.put(drawn(rw, "", tk("editor.reelsCame"), tk("editor.reelsPlanned"), "cap"));
@@ -109,31 +111,32 @@ export function spinsPart(page: Page): SpinsPart {
     return { root, h: S.h };
   }
   function latest(col: Column): void {
-    const list = rows;
     page.group(col, tk("editor.reelsLatest"), (c, rw) => {
       if (!list) return void c.put(noteBlock(rw, tk("editor.moneyLoading")));
-      if (!list.length) return void c.put(noteBlock(rw, tk("editor.reelsNone")));
-      for (const s of list) c.put(spin(rw, s));
+      if (!list.spins.length) return void c.put(noteBlock(rw, tk("editor.reelsNone")));
+      for (const s of list.spins) c.put(spin(rw, s));
     }, { hint: tk("editor.hintReelsLatest") });
-    if (next !== null && !rowsErr) col.put(centred(page.w, textButton(tk("editor.reelsMore"), "cap", page.tap(() => void more()), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH }), E.act.addH));
+    if (list?.next && !listErr) col.put(centred(page.w, textButton(tk("editor.reelsMore"), "cap", page.tap(() => void read(true)), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH }), E.act.addH));
   }
 
   return {
     open() {
-      if (!got[days]) void report();
-      if (!rows) void more();
+      void report();
+      void read(false);
     },
     draw(col) {
-      const w = page.w, r = got[days];
-      col.put(segments(w, E.seg.kindH, PERIODS.map((x) => ({ id: x.id, text: tk(x.text) })), days, (id) => void (!page.host.moved() && id !== days && ((days = id), void report())), E.seg.kindH));
+      const w = page.w, r = got[days], failed = listErr;
+      const again = (): void => void (failed && retry(col, w, failed.text, () => void read(failed.older)));
+      col.space(E.gap); // the strip over this one keeps the whole height of a tap
+      col.put(segments(w, E.seg.h, PERIODS.map((x) => ({ id: x.id, text: tk(x.text) })), days, (id) => void (!page.host.moved() && id !== days && ((days = id), void report()))));
+      if (reportErr) retry(col, w, reportErr, () => void report());
       if (r) {
         plan(col, r);
         if (r.prizes.length) prizes(col, r);
-      } else if (reportErr) retry(col, w, reportErr, () => void report());
-      else col.put(noteBlock(w, tk("editor.moneyLoading")));
-      if (rowsErr && !rows) return retry(col, w, rowsErr, () => void more());
-      latest(col);
-      if (rowsErr) retry(col, w, rowsErr, () => void more());
+      } else if (!reportErr) col.put(noteBlock(w, tk("editor.moneyLoading")));
+      if (!failed?.older) again();
+      if (list || !failed) latest(col);
+      if (failed?.older) again();
     },
   };
 }

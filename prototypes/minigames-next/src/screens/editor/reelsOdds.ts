@@ -85,6 +85,8 @@ export function oddsPart(page: Page, o: OddsHost): (col: Column) => void {
     if (v?.dollars && !over("bought")) c.put(noteBlock(rw, tk("editor.reelsDollars", { usd: dollars(s.terms.cents), p: pct(v.dollars) }), true));
   }
 
+  /** the table still has the prize: it is read again under the open keys, and the prize may have been removed in the bot */
+  const has = (id: number): boolean => id in o.draft().chances;
   /** what the keys' sheet tells while a chance is typed: the answer about an earlier value is dropped */
   function live(id: number, side: Side): Live {
     let n = 0;
@@ -92,8 +94,9 @@ export function oddsPart(page: Page, o: OddsHost): (col: Column) => void {
       ask(value, say) {
         const mine = ++n, s = o.state();
         if (value === null) return say("", "");
+        if (!has(id)) return say("", tk("editor.reelsGone"), true);
         const d = withChance(o.draft(), id, side, Math.round((value * s.units) / 100)), left = emptyOf(d, side, s.units);
-        const line = tk("editor.reelsLive", { odds: oneIn(d.chances[id][side], s.units), left: percentOf(left, s.units) });
+        const line = tk(left < 0 ? "editor.reelsLiveOver" : "editor.reelsLive", { odds: oneIn(d.chances[id][side], s.units), left: percentOf(Math.abs(left), s.units) });
         say(line, tk("editor.reelsCounting"));
         setTimeout(() => {
           if (mine !== n) return;
@@ -109,7 +112,7 @@ export function oddsPart(page: Page, o: OddsHost): (col: Column) => void {
     const s = o.state(), was = o.draft().chances[p.id][side];
     const n = await askNumber({ title: tk(SHEETS[side]), value: (was * 100) / s.units, min: 0, max: 100, digits: DIGITS, live: live(p.id, side) });
     const units = n === null ? was : Math.round((n * s.units) / 100);
-    if (units !== was) o.change(withChance(o.draft(), p.id, side, units));
+    if (units !== was && has(p.id)) o.change(withChance(o.draft(), p.id, side, units));
   }
 
   /** a prize: what it gives over its row of pictures, then its two chances */
@@ -121,10 +124,10 @@ export function oddsPart(page: Page, o: OddsHost): (col: Column) => void {
     line.y = R.lineY;
     root.addChild(gives, line);
     for (const side of SIDES) {
-      const n = empty ? emptyOf(d, side, s.units) : d.chances[p.id][side], text = percentOf(n, s.units);
+      const n = empty ? emptyOf(d, side, s.units) : d.chances[p.id][side], text = percentOf(Math.abs(n), s.units);
       const box = empty || !o.main() ? label(text, n < 0 ? "hot" : "row", { align: "center" }) : valueBox(text, page.tap(() => void ask(p, side)), "num", R.rowH);
       box.position.set(middle(rw, side), R.boxY);
-      const odds = label(n < 0 ? "" : oneIn(n, s.units), "line", { align: "center" });
+      const odds = label(n < 0 ? tk("editor.reelsOver") : oneIn(n, s.units), "line", { align: "center" });
       odds.position.set(middle(rw, side), R.oddsY);
       root.addChild(box, odds);
     }

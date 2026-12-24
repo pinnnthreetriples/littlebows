@@ -99,10 +99,13 @@ export const editorLook = {
     lock: { h: 120, titleY: 44, textY: 80 },
     loadingY: 40,
     /** the number sheet: the value on a plate, its range under it, the keys in three columns, «ГОТОВО» under them. What is told while the
-     *  value is typed stands in the range's place: `liveH` in all, its line's middle and its word's top from there */
+     *  value is typed stands in the range's place: `liveH` in all, its line's middle and its word's top from there. `low`: where such a
+     *  sheet would stand taller than the screen everything is closer, the word's letters are the smallest there are, and the keys as high
+     *  as there is room for, not under `keyMin` */
     keys: {
       show: { w: 176, h: 48, plate: { r: radius.md, fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 } },
       noteH: 16, keyH: 48, bottom: space[4], liveH: 108, liveLineY: 8, liveWordY: 24,
+      low: { show: 36, gap: 6, group: space[2], bottom: space[2], keyMin: 36 },
     },
     /** the «are you sure» sheet: its line, then the two answers side by side */
     ask: { btnH: 48, bottom: space[4] },

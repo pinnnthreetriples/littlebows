@@ -2,8 +2,8 @@
 // owner's changes are put on what the server has at the moment of the save. The numbers here are invented.
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ru as owner } from "../../src/i18n/owner/ru";
-import { addTexts } from "../../src/services/i18n";
-import { bodyOf, draftOf, emptyOf, givesOf, lineOf, NUMBERS, oneIn, percentOf, rebase, reelChanges, SETTING_NAMES, settingText, SWITCHES, type ReelRow, type ReelsState } from "../../src/services/reelsTable";
+import { addTexts, t, type Key } from "../../src/services/i18n";
+import { bodyOf, draftOf, emptyOf, givesOf, lineOf, newestOver, NUMBERS, oneIn, percentOf, rebase, reelChanges, saveOf, SETTING_NAMES, settingText, SWITCHES, type ReelRow, type ReelSpins, type ReelsState } from "../../src/services/reelsTable";
 
 vi.hoisted(() => {
   const none = { getItem: () => null };
@@ -48,6 +48,10 @@ describe("the draft", () => {
     expect(bodyOf(d, NOW)).toEqual({ prizes: [{ id: 2, free: 20_000, bought: 25_000 }, { id: 3, free: 10, bought: 5_000 }, { id: 4, free: 1, bought: 10_000 }], settings: { reels_enabled: true, reels_fund_pct: 0 } });
     expect(bodyOf(draftOf(NOW), NOW)).toMatchObject({ settings: {} });
   });
+  it("is saved with the chances the list was made from, not with its own", () => {
+    const d = draft((x) => (x.chances[2].free = 1));
+    expect(saveOf(d, NOW)).toEqual({ ...bodyOf(d, NOW), was: [{ id: 2, free: 20_000, bought: 25_000 }, { id: 3, free: 10, bought: 5_000 }, { id: 4, free: 9_990, bought: 10_000 }] });
+  });
   it("is put on what is there now: what the owner did not touch stays as it was changed meanwhile", () => {
     const mine = draft((d) => ((d.chances[2].free = 21_000), (d.settings.reels_big_stars = 0)));
     const now = changed((s) => ((s.prizes[1].bought = 24_000), (s.prizes[2].free = 20), (s.settings.reels_week_stars_cap = 70), (s.settings.reels_big_stars = 900)));
@@ -72,10 +76,24 @@ describe("in words", () => {
     expect(NOW.prizes.slice(1).map(lineOf)).toEqual(["Шар ×3", "Шар ×4, 2 ряда", "Шар ×3"]);
     expect(givesOf(row(9, "tries", 3, 0, 0))).toBe("3 билета");
   });
+  it("the price of a ticket agrees with its number", () => {
+    const said = (price: number): string => t("editor.reelsTerms" as Key, { price, usd: "$1", key: "120,9" }).replace(/\s/g, " ");
+    expect([21, 22, 25, 111].map((n) => said(n).match(/стоит (.+) или/)![1])).toEqual(["21 звезду", "22 звезды", "25 звёзд", "111 звёзд"]);
+  });
   it("a setting: 0 has a word of its own where it means «no limit»", () => {
     expect([settingText("reels_week_stars_cap", 0), settingText("reels_big_stars", 0), settingText("reels_fund_pct", 0), settingText("reels_enabled", true)]).toEqual(["без лимита", "нет крупных", "0", "ВКЛ"]);
     expect([...NUMBERS, ...SWITCHES].filter((k) => !((SETTING_NAMES[k]) in owner))).toEqual([]);
   });
+});
+
+describe("the latest spins read again", () => {
+  const spins = (...ids: number[]): ReelSpins["spins"] => ids.map((id) => ({ id, at: 0, player: "", ticket: "free", kind: "empty", amount: 0, cost: 0, gears: null, added: false }));
+  const ids = (s: ReelSpins): [number[], number | null] => [s.spins.map((x) => x.id), s.next];
+  const had: ReelSpins = { spins: spins(9, 8, 7, 5, 4), next: 4 };
+  it("stand over those that are here, none twice; the next page is the one after the old ones", () => expect(ids(newestOver({ spins: spins(12, 11, 9), next: 9 }, had))).toEqual([[12, 11, 9, 8, 7, 5, 4], 4]));
+  it("nothing new changes nothing", () => expect(ids(newestOver({ spins: spins(9, 8, 7), next: 7 }, had))).toEqual(ids(had)));
+  it("a gap between the two: the old ones go", () => expect(ids(newestOver({ spins: spins(30, 29, 28), next: 28 }, had))).toEqual([[30, 29, 28], 28]));
+  it("nothing was here", () => expect([newestOver(had, null), newestOver(had, { spins: [], next: null })]).toEqual([had, had]));
 });
 
 describe("«было → станет»", () => {

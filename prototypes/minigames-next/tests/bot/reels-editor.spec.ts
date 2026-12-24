@@ -1,50 +1,13 @@
 // «БАРАБАНЫ» of the owner's editor (src/screens/editor/reels.ts): the chances in percents with «Пусто» as the rest, the server's word on a
 // draft before it is saved, «было → станет», what another admin sees, and the spins.
-import { expect, test, type Page } from "@playwright/test";
-import { errors, home, json, openGame, settle, tapText, texts, toasts, watch, type Hit } from "./tg";
-import { adminServer, openEditor } from "./owner";
+import { expect, test } from "@playwright/test";
+import { errors, json, settle, tapText, texts, toasts, watch } from "./tg";
+import { adminServer } from "./owner";
 import { sees, shows } from "./ownerList";
+import { bring, chance, openReels, sent, take } from "./reelsPage";
 import { REFUSAL } from "./reelsServer";
 
 const PATH = "/api/admin/reels", CHECK = `${PATH}/check`;
-const plain = (s: string): string => s.replace(/\s+/g, " ");
-async function openReels(page: Page): Promise<void> {
-  await openGame(page);
-  await home(page);
-  await openEditor(page);
-  await tapText(page, /^БАРАБАНЫ$/);
-  await sees(page, /^ПРИЗЫ И ШАНСЫ, %$/);
-  await settle(page);
-}
-/** scrolls until the text stands well inside the screen */
-async function bring(page: Page, re: RegExp): Promise<{ x: number; y: number }> {
-  let at = { x: 0, y: 0 };
-  const view = page.viewportSize()!;
-  await expect.poll(async () => {
-    const t = (await texts(page)).find((x) => re.test(plain(x.text)) && !x.off);
-    if (!t) return false;
-    at = { x: t.x + t.w / 2, y: t.y + t.h / 2 };
-    if (at.y > 60 && at.y < view.height - 40) return true;
-    await page.mouse.move(view.width / 2, view.height / 2);
-    await page.mouse.wheel(0, at.y - view.height / 2);
-    await settle(page);
-    return false;
-  }, { timeout: 30_000, message: `the line ${re}` }).toBe(true);
-  return at;
-}
-/** taps the chance of the prize whose first line is `prize` and types: the boxes stand at the end of its line, 80 px apart */
-async function chance(page: Page, prize: RegExp, side: "free" | "bought", n: string): Promise<void> {
-  const { y } = await bring(page, prize);
-  await page.mouse.click(page.viewportSize()!.width - 64 - (side === "free" ? 80 : 0), y);
-  await sees(page, /^ГОТОВО$/, "the keys");
-  await page.keyboard.type(n);
-}
-const take = async (page: Page): Promise<void> => {
-  await page.keyboard.press("Enter");
-  await expect.poll(() => shows(page, /^ГОТОВО$/), { timeout: 15_000, message: "the keys are gone" }).toBe(false);
-  await settle(page);
-};
-const sent = (hits: Hit[], method: string) => hits.filter((h) => h.method === method).map((h) => h.body);
 
 test("a chance is typed in percents: «Пусто» is what is left, the server judges every draft, too generous is not saved, the rest is after «было → станет»", async ({ page }) => {
   const errs = errors(page), w = watch(page);
@@ -65,9 +28,10 @@ test("a chance is typed in percents: «Пусто» is what is left, the server 
   await expect(page.getByRole("dialog"), "over the limit: nothing to save").toHaveCount(0);
 
   await chance(page, /^100 звёзд$/, "bought", "60");
-  await sees(page, /^1 из 1,7 · «Пусто» — -5 %$/);
+  await sees(page, /^1 из 1,7 · перебор 5 %$/);
   await sees(page, /^Нельзя: шансы призов вместе больше 100%\.$/);
   await take(page);
+  await sees(page, /^перебор$/, "«Пусто» is not a number below 0");
   await chance(page, /^100 звёзд$/, "bought", "5,125");
   await sees(page, /^Купленный билет отдаёт до 46,1 % цены, можно до 85,0 %$/);
   await take(page);
@@ -92,7 +56,8 @@ test("a chance is typed in percents: «Пусто» is what is left, the server 
   await sheet.getByRole("button", { name: "СОХРАНИТЬ" }).click();
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => toasts(page)).toContain("Сохранено");
-  expect(puts()).toEqual([{ prizes: [{ id: 2, free: 20_000, bought: 15_000 }, { id: 3, free: 0, bought: 5_125 }, { id: 4, free: 19_000, bought: 29_000 }, { id: 5, free: 500, bought: 1_000 }], settings: { reels_enabled: true } }]);
+  expect(puts()).toEqual([{ prizes: [{ id: 2, free: 20_000, bought: 15_000 }, { id: 3, free: 0, bought: 5_125 }, { id: 4, free: 19_000, bought: 29_000 }, { id: 5, free: 500, bought: 1_000 }], settings: { reels_enabled: true },
+    was: [{ id: 2, free: 20_000, bought: 15_000 }, { id: 3, free: 0, bought: 5_000 }, { id: 4, free: 19_000, bought: 29_000 }, { id: 5, free: 500, bought: 1_000 }] }]);
   await settle(page);
   await tapText(page, /^СОХРАНИТЬ$/);
   await page.waitForTimeout(700);
@@ -140,7 +105,7 @@ test("the spins: the plan beside the fact with «рано судить», the la
   await openReels(page);
   expect(w.of(`${PATH}/report`), "asked for when they are opened").toHaveLength(0);
   await tapText(page, /^ПРОКРУТЫ$/);
-  for (const re of [/^61,0 %$/, /^45,0 % ± 23,0 %$/, /^Рано судить: нужно хотя бы 1 000 купленных прокрутов\.$/, /^Рано судить: должны были выпасть меньше 5 раз$/, /^3,5$/]) await sees(page, re);
+  for (const re of [/^61,0 %$/, /^45,0 % ± 23,0 %$/, /^Рано судить: нужно хотя бы 1 000 купленных прокрутов\.$/, /^Рано судить: должны были выпасть меньше 5 раз$/, /^3,5$/, /^<0,1$/, /^Прокрутов с выигрышем$/]) await sees(page, re);
   await tapText(page, /^30 ДНЕЙ$/);
   await expect.poll(() => w.all.filter((r) => r.url().includes("/reels/report")).map((r) => new URL(r.url()).search)).toEqual(["?days=7", "?days=30"]);
   await sees(page, /^приз от шестерёнок: 8$/);

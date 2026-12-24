@@ -11,6 +11,7 @@ export interface ChangesSheet {
   /** what the save would change (nothing: it says so); null: there is nothing to save yet */
   show(groups: ChangeGroup[] | null): void;
   fail(text: string | null): void;
+  close(): void;
 }
 /** `head`: what stands over the list; `yes`: the gold button; `send` writes; `done` afterwards, also when a save was refused with the
  *  sheet already closed: the page then shows what is really there. */
@@ -55,5 +56,6 @@ export function openChanges(o: { title: string; yes: string; head?: HTMLElement;
       yes.disabled = !groups?.length;
     },
     fail: (text) => err.show(text),
+    close: () => sheet.close(),
   };
 }

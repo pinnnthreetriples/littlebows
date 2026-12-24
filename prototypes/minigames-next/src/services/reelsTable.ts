@@ -71,11 +71,24 @@ export function rebase(d: ReelsDraft, was: ReelsDraft, now: ReelsState): ReelsDr
   for (const key of [...NUMBERS, ...SWITCHES]) if (d.settings[key] !== was.settings[key]) Object.assign(next.settings, { [key]: d.settings[key] });
   return next;
 }
+const rowsOf = (d: ReelsDraft): object[] => Object.entries(d.chances).map(([id, c]) => ({ id: +id, ...c }));
 /** What is sent: every chance, and the settings that become others. */
 export const bodyOf = (d: ReelsDraft, now: ReelsState): object => ({
-  prizes: Object.entries(d.chances).map(([id, c]) => ({ id: +id, ...c })),
+  prizes: rowsOf(d),
   settings: Object.fromEntries(Object.entries(d.settings).filter(([key, v]) => v !== now.settings[key as ReelNumber])),
 });
+
+/** What a save sends: the chances «было → станет» was drawn from too. The server refuses when the table has others by now: every chance is
+ *  written, so the older ones would come back without a word. */
+export const saveOf = (d: ReelsDraft, now: ReelsState): object => ({ ...bodyOf(d, now), was: rowsOf(draftOf(now)) });
+
+/** The newest spins put over those that are here (`had`: with the address of the page after them). When more than a page of them came
+ *  meanwhile there is a gap between the two: the older ones go. */
+export function newestOver(fresh: ReelSpins, had: ReelSpins | null): ReelSpins {
+  const top = had?.spins[0]?.id, last = fresh.spins[fresh.spins.length - 1]?.id;
+  if (!had || top === undefined || last === undefined || last > top) return fresh;
+  return { spins: [...fresh.spins.filter((s) => s.id > top), ...had.spins], next: had.next };
+}
 
 const GIVES: Record<ReelKind, string> = {
   stars: "editor.reelsStars", videos: "editor.amtVideos", tries: "editor.reelsTickets", discount: "editor.amtDiscount", coupon: "editor.amtCoupon", empty: "editor.kindEmpty",

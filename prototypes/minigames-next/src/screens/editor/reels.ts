@@ -4,8 +4,9 @@
 // that saves). Only the main admin changes anything here: the others read. Prizes and pictures are added in the bot.
 import { editorLook } from "../../design/parts/editor";
 import { admin, setsPrices, wording } from "../../services/admin";
+import { ApiError } from "../../services/api";
 import {
-  bodyOf, draftOf, rebase, reelChanges, REELS_CHECK, REELS_PATH, SETTING_NAMES, settingText, SWITCHES,
+  bodyOf, draftOf, rebase, reelChanges, REELS_CHECK, REELS_PATH, saveOf, SETTING_NAMES, settingText, SWITCHES,
   type ReelNumber, type ReelsDraft, type ReelsState, type ReelSwitch, type Verdict,
 } from "../../services/reelsTable";
 import { num } from "../../services/i18n";
@@ -30,6 +31,8 @@ const SHORT: Record<ReelNumber, string> = {
 };
 const CAPS: ReelNumber[] = ["reels_week_stars_cap", "reels_week_video_cap", "reels_day_tries_cap"];
 const BIG: ReelNumber[] = ["reels_big_stars", "reels_fund_pct"];
+/** the table is another by now than the one the page was drawn from: it is read again */
+const isOther = (e: unknown): boolean => e instanceof ApiError && e.code === "reels_changed";
 const same = (a: ReelsDraft, b: ReelsDraft): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export function buildReels(width: number, host: Host): Tab {
@@ -37,20 +40,27 @@ export function buildReels(width: number, host: Host): Tab {
   let saved: ReelsDraft | null = null, d: ReelsDraft | null = null;
   /** what the server says of the draft; null: it is being asked */
   let verdict: Verdict | null = null;
-  let err: string | null = null, part: Part = "odds", asked = 0;
+  /** `err`: a request failed; `told`: what became of the owner's changes, said until they change something again */
+  let err: string | null = null, told: string | null = null, part: Part = "odds", asked = 0, reading = 0;
   const dirty = (): boolean => !!d && !!saved && !same(d, saved);
   const page = new Page(width, host, draw, dirty);
   const spins = spinsPart(page);
   const odds = oddsPart(page, { state: () => now!, draft: () => d!, verdict: () => verdict, main: () => setsPrices(now!), judge, change: (next) => change(next) });
 
-  /** the server's answer is what is there now; `draft`: the owner's changes put on top of it */
-  function take(answer: ReelsState, draft: ReelsDraft | null = null): void {
+  /** The server's answer is what is there now; what the owner has changed since `base` is put on top of it and judged anew. */
+  async function take(answer: ReelsState, base: ReelsDraft): Promise<void> {
+    const next = d && !same(d, base) ? rebase(d, base, answer) : draftOf(answer);
+    if (!next) told = tk("editor.reelsOther");
     now = answer;
     saved = draftOf(answer);
-    d = draft ?? draftOf(answer);
+    d = next ?? draftOf(answer);
     asked++;
+    reading++;
     verdict = answer.verdict;
     err = null;
+    const judged = dirty() ? ask() : null;
+    page.render();
+    await judged;
   }
   function judge(draft: ReelsDraft): Promise<Verdict> {
     return admin<Verdict>("POST", REELS_CHECK, bodyOf(draft, now!));
@@ -64,48 +74,61 @@ export function buildReels(width: number, host: Host): Tab {
       const said = await judge(d!);
       if (n === asked) verdict = said;
     } catch (e) {
+      if (n === asked && isOther(e)) return load();
       if (n === asked) err = wording(e);
     }
     if (n === asked) page.render();
   }
   function change(next: ReelsDraft): void {
     d = next;
+    told = null;
     void ask();
     page.render();
   }
-  /** Reads the table again: the owner's changes stay, put on what is there now, and are judged anew. */
+  /** Reads the table again; the owner's changes stay. An answer older than what is here by now is dropped. */
   async function load(): Promise<void> {
+    const n = ++reading;
     err = null;
-    page.render();
+    page.again();
     try {
-      const answer = await admin<ReelsState>("GET", REELS_PATH), changed = dirty();
-      const next = changed ? rebase(d!, saved!, answer) : null;
-      take(answer, next);
-      if (changed && !next) err = tk("editor.reelsOther");
-      else if (dirty()) await ask();
+      const answer = await admin<ReelsState>("GET", REELS_PATH);
+      if (n === reading) await take(answer, saved ?? draftOf(answer));
     } catch (e) {
+      if (n !== reading) return;
       err = wording(e);
+      page.render();
     }
-    page.render();
   }
   async function save(): Promise<void> {
     page.busy(true);
     await load();
     page.busy(false);
-    if (dirty() && verdict && !verdict.refusal && !err) confirm(now!, d!);
+    if (dirty() && verdict && !verdict.refusal && !err) confirm();
   }
-  function confirm(was: ReelsState, next: ReelsDraft): void {
-    let answer: ReelsState | null = null;
+  function confirm(): void {
+    let was = now!, next = d!, answer: ReelsState | null = null;
+    const list = (): void => sheet.show(reelChanges(was, next));
     const sheet = openChanges({
       title: tk("editor.reelsSaveTitle"), yes: tk("editor.save"),
-      send: async () => void (answer = await admin<ReelsState>("PUT", REELS_PATH, bodyOf(next, was))),
-      done: () => {
-        if (!answer) return void load();
-        take(answer);
-        page.render();
+      send: async () => {
+        try {
+          answer = await admin<ReelsState>("PUT", REELS_PATH, saveOf(next, was));
+        } catch (e) {
+          if (isOther(e)) {
+            // the refusal is said over the list of what a save would change now
+            await load();
+            was = now!;
+            next = d!;
+            if (dirty()) list();
+            else sheet.close();
+          }
+          throw e;
+        }
       },
+      // the owner may have closed the sheet and changed more while the save ran
+      done: () => void (answer ? take(answer, next) : load()),
     });
-    sheet.show(reelChanges(was, next));
+    list();
   }
 
   // ------------------------------------------------------------------ the limits and the switches
@@ -137,12 +160,12 @@ export function buildReels(width: number, host: Host): Tab {
   }
 
   // ------------------------------------------------------------------ the page
-  /** the refusal and the button; nothing for an admin who only reads */
+  /** the refusal and the button; an admin who only reads gets no «СОХРАНИТЬ» */
   function foot(col: Column): void {
-    const w = page.w, why = err ?? verdict?.refusal;
+    const w = page.w, why = err ?? told ?? verdict?.refusal;
     if (why) col.put(errorBlock(w, why));
+    if (err) col.put(centred(w, textButton(tk("editor.moneyRetry"), "cap", page.tap(() => void load()), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH }), E.act.addH));
     if (!setsPrices(now!)) return;
-    if (err && dirty()) col.put(centred(w, textButton(tk("editor.moneyRetry"), "cap", page.tap(() => (void ask(), page.again())), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH }), E.act.addH));
     const off = !dirty() || !verdict || !!verdict.refusal;
     col.put(centred(w, textButton(tk("editor.save"), "gold", page.tap(() => void save()), { h: E.act.addH, w, rowH: E.act.addH, off }), E.act.addH));
   }
@@ -166,6 +189,13 @@ export function buildReels(width: number, host: Host): Tab {
     foot(col);
   }
 
+  page.render();
   void load();
-  return Object.assign(page, { shown: () => void load() });
+  return Object.assign(page, {
+    shown() {
+      told = null;
+      void load();
+      if (part === "spins") spins.open();
+    },
+  });
 }
