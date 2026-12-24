@@ -4,6 +4,7 @@
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { reelsLook, type Sym } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
+import { settings } from "../../../core/quality";
 import { approach, clamp01, lerp, mixTint, outCubic, smooth, TAU } from "../../../fx/curves";
 import { middle } from "../parts";
 import { light } from "./lights";
@@ -69,11 +70,11 @@ class Rays extends Mesh<MeshGeometry> {
   }
   /** `t`: s; `open`: how far they have come out, 0..1; `thin`: how much of their width they have; `x`: where on the field they start: they end at its sides */
   turn(t: number, open: number, thin: number, x: number): void {
-    const { pos } = this;
+    const { pos } = this, weak = settings().rays < Y.full;
     let k = 0;
     for (let i = 0; i < Y.n; i++) {
       const beat = 0.5 + 0.5 * Math.sin(t * Y.hz * (0.7 + own(i, 1)) + TAU * own(i, 2)), a = (TAU * (i + own(i, 3) * 0.7)) / Y.n + t * Y.turn + Y.sway * Math.sin(t * own(i, 4) + i); // not-look: no two alike
-      const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * thin * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
+      const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * (weak && i % 2 ? 0 : thin) * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
       for (let j = 0; j <= Y.steps; j++) {
         const v = j / Y.steps, d = Math.min(Y.from + len * v, (c > 0 ? W - x : x) / Math.max(Math.abs(c), 1e-3)), half = w * (0.12 + v); // not-look: narrow at the heart
         for (let e = -1; e <= 1; e++) {
