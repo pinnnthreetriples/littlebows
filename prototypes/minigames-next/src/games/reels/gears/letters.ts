@@ -15,7 +15,7 @@ interface Letter {
   /** what the blows have done to it: how high it is, how much bigger, how it leans, and how fast that goes */
   oy: number; vy: number; ok: number; vk: number; or: number; vr: number;
   /** s since it was struck */ lit: number;
-  /** how many go into the point before it */ nth: number;
+  /** how many go into the point before it; -1: it is there */ nth: number;
 }
 
 /** the letters of a picture: they share its place in the memory */
@@ -230,8 +230,8 @@ export class Letters {
     const { s } = o, up = outQuad(clamp01(this.gone / D.crouch)), q = clamp01((this.gone - D.crouch - o.nth * D.lag) / D.s), u = q ** D.pow, v = 1 - u;
     if (q >= 1) {
       s.visible = false;
-      if (o.in) this.home?.(o.nth === this.all.length - 1);
-      o.in = false;
+      if (o.nth >= 0) this.home?.(o.nth === this.all.length - 1);
+      o.nth = -1;
       return 0;
     }
     const x0 = s.position.x * (1 - D.small * up), y0 = s.position.y * (1 - D.small * up) - D.up * up, x1 = x0 + o.side * D.bow, y1 = y0 - D.rise, { toX, toY } = this;
