@@ -113,7 +113,7 @@ for (const [name, stars, title, far] of [
     await page.mouse.click(195, 376);
     await seen(page, title);
     expect(w.count("/api/play"), "no play is asked").toBe(0);
-    // the last line of the far one: on a busy machine the lines over it stand still before it comes in
+    // the last line of the far one: the home, still leaving, says «НЕТ ПОПЫТОК» too
     if (far) await seen(page, /^Бесплатная попытка через$/);
     await settle(page);
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
@@ -147,8 +147,8 @@ test("the pack of five's price comes with five single tries' price struck out wh
   await openGame(page);
   await home(page);
   await page.mouse.click(195, 376);
-  // five tries alone: 125 ★, struck out; the pack: 100 ★
-  await seen(page, /^НЕТ ПОПЫТОК$/);
+  // five tries alone: 125 ★, struck out; the pack: 100 ★. The window's last line, not its title: the home says «НЕТ ПОПЫТОК» too
+  await seen(page, /^Бесплатная попытка через$/);
   await settle(page);
   const all = await words(page);
   expect(all, all.join(" | ")).toContain("125");
