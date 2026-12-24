@@ -577,7 +577,7 @@ export class Machine {
     this.ground = mixTint(winLook.dusk.ground, stage.win.hue, winLook.dusk.hue);
     this.measure(stage.win.middle);
     for (const l of show.lines) for (let c = 0; c < l.n; c++) this.won.add(stage.reels[c].row(l.path[c]));
-    this.fade(1, W.duskS);
+    this.fade(1, this.bright ? winLook.dusk.s : W.duskS);
     haptic(show.stars >= F.big ? "big" : "win");
   }
   /** how far every cell is from the heart of the win */
@@ -589,7 +589,7 @@ export class Machine {
     const { acts, stage } = this, { counter, win } = stage, free = this.room(show), big = show.stars >= F.big, K = winLook.count, going = this.laid > 0;
     if (!going) this.lay(show);
     // the beam may be on its way already: the count begins that much sooner
-    const ready = Math.max(0, this.laid - win.since), said = big ? ready + winLook.beat.big : show.stars ? ready : Math.max(0, F.say - win.since);
+    const ready = Math.max(0, this.laid - win.since), said = big ? ready + win.finale : show.stars ? ready : Math.max(0, F.say - win.since);
     this.laid = 0;
     this.pace = B.win;
     // a tap while the beam runs: all is struck at once, and the whole sum comes with it
@@ -673,7 +673,7 @@ export class Machine {
       flock.rush();
     };
     counter.say([]);
-    const whole = tally.count(stars, y, s, k, win.hue);
+    const whole = tally.count(stars, y, s, k, win.hue, win.ring);
     if (hasty) tally.hurry();
     else flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
     await whole;
@@ -741,23 +741,29 @@ export class Machine {
     this.flying = true;
     this.owed = 0;
     this.h.paid(stars);
-    flock.landed = () => this.arrive();
+    flock.landed = (n, last) => this.arrive(n, last);
+    // the eye follows them
+    this.stage.win.aside();
     flock.fly(from.x, from.y, wallet.x, wallet.y, () => {
       this.flying = false;
       this.sync();
-    }, stars);
+    }, stars, this.quick);
   }
   /** what was won is in the wallet and seen there before the next thing begins */
   private async savour(): Promise<void> {
-    if (!this.flying) return;
-    while (this.flying) await this.acts.wait(F.savour.look);
+    const { flock } = this.stage;
+    if (!this.flying && flock.left <= 0) return;
+    // the last of them has struck
+    while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
     await this.acts.wait(F.savour.s);
   }
-  /** a star is in the wallet: its number leaps, a light over it */
-  private arrive(): void {
-    const { desk, sparks, wallet } = this.stage, G = winLook.wallet.glow;
-    desk.leap();
-    haptic("tick");
+  /** a star is in the wallet: its number shivers, a light over it; the last one is a blow */
+  private arrive(n: number, last: boolean): void {
+    const { desk, sparks, wallet, quake } = this.stage, Q = winLook.wallet, G = last ? Q.last.glow : Q.glow;
+    desk.leap(last ? Q.last.leap : Q.hits[n % Q.hits.length]);
+    if (last) quake.hit(Q.last.quake);
+    if (last) haptic("spinStart");
+    else if (n % Q.felt === 0) haptic("tick");
     sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size * desk.shine, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
   /** the line goes and all the symbols step back a little: the video is alone in the light */

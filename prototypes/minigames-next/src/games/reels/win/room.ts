@@ -2,12 +2,13 @@
 // behind it to the edges, rays that turn; it breathes while the sum counts and sinks when the show is over. Two stretched lights and one mesh of rays,
 // all of them in the one call of the symbols (lights.ts). A function of the time since the blow.
 import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
+import type { Sym } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
 import { approach, clamp01, lerp, mixTint, outCubic, smooth, TAU } from "../../../fx/curves";
 import { middle } from "../parts";
 import { light } from "./lights";
 
-const Q = winLook.room, Y = Q.rays, N = winLook.colors, ACROSS = 3, SIX = 6; // not-look: a ray's two edges and its middle; two triangles
+const Q = winLook.room, Y = Q.rays, N = winLook.colors, HUES = winLook.hues, ACROSS = 3, SIX = 6; // not-look: a ray's two edges and its middle; two triangles
 /** a number 0..1 that belongs to a ray */
 const own = (i: number, n: number): number => (i * 0.618 + n * 0.37) % 1; // not-look: far from its neighbours'
 
@@ -76,6 +77,9 @@ export class Room {
   private y = 0;
   private toX = 0;
   private toY = 0;
+  /** the won stars fly: it steps back; how far it has */
+  private apart = false;
+  private low = 0;
   constructor() {
     this.back.addChild(this.wide, this.heart, this.rays);
     this.wave.blendMode = "add";
@@ -90,8 +94,12 @@ export class Room {
     this.left = 0;
     this.back.visible = this.wave.visible = false;
   }
-  /** out of (x, y), in the colour of the winners; `k`: how much of it; `soft`: without a blow */
-  open(x: number, y: number, hue: number, k: number, soft = false): void {
+  /** the eye is to follow something else: it sinks to a part of itself */
+  aside(): void {
+    this.apart = true;
+  }
+  /** out of (x, y), in the light of the winners; `k`: how much of it; `soft`: without a blow */
+  open(x: number, y: number, id: Sym, k: number, soft = false): void {
     // the blow may hold the picture still: it is held in the light
     this.t = soft ? Q.s : Q.at;
     this.k = k;
@@ -99,22 +107,25 @@ export class Room {
     this.going = soft ? -1 / Q.openS : 0;
     this.x = this.toX = x;
     this.y = this.toY = y;
-    this.dye(hue);
+    this.apart = false;
+    this.low = 0;
+    this.dye(id);
     this.back.visible = true;
     this.wave.visible = !soft;
     this.step(0);
   }
-  private dye(hue: number): void {
-    this.heart.tint = deep(mixTint(hue, N.gold, Q.heart.gold));
-    this.wide.tint = mixTint(Q.wide.tint, hue, Q.wide.hue);
+  private dye(id: Sym): void {
+    const { light: hue, heart, far, ring } = HUES[id];
+    this.heart.tint = heart;
+    this.wide.tint = far;
     this.rays.tint = mixTint(deep(hue), N.white, Y.tint);
-    this.wave.tint = hue;
+    this.wave.tint = ring;
   }
   /** another line is shown now: the light goes over to it */
-  move(x: number, y: number, hue: number): void {
+  move(x: number, y: number, id: Sym): void {
     this.toX = x;
     this.toY = y;
-    this.dye(hue);
+    this.dye(id);
   }
   /** it goes out in `s` s */
   sink(s: number): void {
@@ -125,7 +136,8 @@ export class Room {
     this.t += dt;
     this.left = clamp01(this.left - dt * this.going);
     if (this.left <= 0 && this.going > 0) return this.still();
-    const { t, back, wide, heart, rays, wave } = this, W = Q.wave, on = this.left * this.left * (3 - 2 * this.left) * this.k; // not-look: smoothstep
+    const { t, back, wide, heart, rays, wave } = this, W = Q.wave, on = this.left * this.left * (3 - 2 * this.left) * this.k * lerp(1, Q.aside, this.low); // not-look: smoothstep
+    this.low = approach(this.low, this.apart ? 1 : 0, 1 / Q.asideS, dt);
     this.x = approach(this.x, this.toX, 1 / Q.moveS, dt);
     this.y = approach(this.y, this.toY, 1 / Q.moveS, dt);
     back.position.set(this.x, this.y);

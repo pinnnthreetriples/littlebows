@@ -19,12 +19,13 @@ export class Tally {
   /** the numbers and what lies behind them; the light over them */
   readonly body = new Container({ label: "tally" });
   readonly shine = new Container({ label: "tallyShine" });
-  private readonly dark = spr("rl_shade");
+  private readonly dark = middle(light("warm"));
   private readonly glow = middle(light("warm"));
   private readonly rays = spr("rl_vd_burst");
   private readonly row = new Container({ label: "tallyRow" });
   private readonly hotRow = new Container({ label: "tallyHot" });
   private readonly star = spr("rb_star", 0, 0, D.star);
+  private readonly rim = spr("rb_star", 0, 0, D.star);
   private readonly tail = spr("rl_fm_streak");
   private readonly hoop = middle(light("hoop"));
   private readonly pics: Texture[] = Array.from({ length: TEN }, (_, i) => part(`rl_bw_d${i}` as ArtName));
@@ -67,6 +68,8 @@ export class Tally {
       this.row.addChild(s);
       this.hotRow.addChild(h);
     }
+    this.rim.tint = D.rim.tint;
+    this.row.addChildAt(this.rim, 0);
     this.row.addChild(this.star);
     this.hoop.blendMode = this.tail.blendMode = "add";
     this.body.addChild(this.dark, this.rays, this.glow, this.row);
@@ -82,8 +85,8 @@ export class Tally {
   get at(): { x: number; y: number } {
     return { x: MID, y: this.y };
   }
-  /** Springs up at the height `y` in the light `hue` and runs up to `sum` in `s` s, then holds its breath and its last number falls; resolves as that strikes. `share`: how big a win it is, 0..1. */
-  count(sum: number, y: number, s: number, share: number, hue: number): Promise<void> {
+  /** Springs up at the height `y` in the light `hue` (`ring`: of its blow) and runs up to `sum` in `s` s, then holds its breath and its last number falls; resolves as that strikes. `share`: how big a win it is, 0..1. */
+  count(sum: number, y: number, s: number, share: number, hue: number, ring: number): Promise<void> {
     this.y = y;
     this.sum = sum;
     this.share = share;
@@ -93,11 +96,12 @@ export class Tally {
     this.hangs = this.falls = this.punch = this.knock = this.stands = this.flight = this.left = NEVER;
     this.body.alpha = this.shine.alpha = 1;
     this.body.visible = this.shine.visible = true;
-    this.hoop.tint = hue;
+    this.hoop.tint = ring;
     this.glow.tint = mixTint(T.glow.tint, deep(hue), T.glow.hue);
     this.rays.tint = mixTint(winLook.colors.white, hue, T.rays.tint);
-    this.roll.set(0);
-    this.write(0);
+    const first = Math.min(sum - 1, Math.ceil(sum * T.open.first));
+    this.roll.set(first);
+    this.write(first);
     this.places.clear();
     this.wide = this.places.step(this.shown, 1) + D.starW;
     void this.roll.go(Math.min(sum - 1, Math.floor(sum * H.at)), s, inQuad).then(() => this.hangs === NEVER && (this.hangs = 0));
@@ -199,7 +203,7 @@ export class Tally {
     const { row, hotRow } = this, a = H.shake * hang;
     row.position.set(MID + a * Math.sin(this.t * H.hz[0]), y + a * Math.sin(this.t * H.hz[1]));
     row.scale.set(k * (1 + ring * 0.6), k * (1 - ring)); // not-look: it widens less than it flattens
-    row.alpha = clamp01((2 * this.t) / T.open.s);
+    row.alpha = clamp01((this.t - T.open.wait) / T.open.inS);
     hotRow.position.copyFrom(row.position);
     hotRow.scale.copyFrom(row.scale);
   }
@@ -219,15 +223,18 @@ export class Tally {
     this.star.x = end + D.starW / 2;
     this.star.scale.set(D.star * (1 + 3 * T.punch.k * hit));
     this.star.rotation = Math.sin(this.t * L.hz) * T.punch.k + 2 * T.punch.k * hit;
+    this.rim.x = this.star.x;
+    this.rim.rotation = this.star.rotation;
+    this.rim.scale.set(this.star.scale.x * D.rim.k);
   }
   /** what it stands in the light of; `a`: how much of it is left as it leaves */
   private behind(k: number, y: number, share: number, hit: number, a: number): void {
-    const { dark, glow, rays } = this, on = a * clamp01(this.t / T.open.s), w = this.wide * k, h = this.pics[0].height * k, G = T.glow, beat = 1 + G.pulse * (share * Math.sin(this.t * G.hz) + hit);
+    const { dark, glow, rays } = this, on = a * clamp01(this.t / T.open.s), soon = a * clamp01(this.t / T.open.inS), w = this.wide * k, h = this.pics[0].height * k, G = T.glow, beat = 1 + G.pulse * (share * Math.sin(this.t * G.hz) + hit);
     dark.position.set(MID, y);
     glow.position.set(MID, y);
     rays.position.set(MID, y);
     dark.setSize(w * T.dark.w, h * T.dark.h);
-    dark.alpha = T.dark.a * on;
+    dark.alpha = T.dark.a * soon;
     glow.setSize(w * G.w * beat, h * G.h * beat);
     glow.alpha = on * Math.min(1, lerp(G.a[0], G.a[1], share) + G.hit * hit);
     rays.scale.set(T.rays.k * k * beat * (ONE.x + hit / 2));

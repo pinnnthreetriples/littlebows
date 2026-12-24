@@ -126,8 +126,8 @@ export class Ring {
   hide(): void {
     this.face.visible = this.back.visible = this.lights.visible = this.halo.visible = false;
   }
-  /** round a place `w` × `h`; `hue`: the light of what stands in it, `velvet`: the colour of its ground; `order`: no two run alike */
-  place(x: number, y: number, w: number, h: number, hue: number, velvet: number, order: number): void {
+  /** round a place `w` × `h`; `hue`: the light of what stands in it, `velvet`: the colour of its ground, `gold`: the tone of its frame; `order`: no two run alike */
+  place(x: number, y: number, w: number, h: number, hue: number, velvet: number, gold: number, order: number): void {
     for (const c of [this.face, this.back, this.lights, this.halo]) c.position.set(x, y);
     this.w = w * F.w;
     this.h = h * F.h;
@@ -135,6 +135,7 @@ export class Ring {
     if (this.face.height !== this.h / this.k) this.face.height = this.h / this.k;
     this.back.setSize(this.w, this.h);
     this.back.tint = velvet;
+    this.face.tint = gold;
     this.bx = this.back.scale.x;
     this.by = this.back.scale.y;
     this.halo.setSize(w * L.w, h * L.h);

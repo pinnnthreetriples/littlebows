@@ -97,6 +97,7 @@ export class WinLine extends Container {
     this.trace(px, py, won);
     this.glow.tint = mixTint(hue, winLook.colors.white, this.paler);
     this.ball.tint = this.glow.tint;
+    this.core.tint = mixTint(L.core.tint, this.glow.tint, L.core.hue);
     this.times.length = this.knots.length = 0;
     for (let c = 0; c < won; c++) {
       this.times.push(hits[c]);

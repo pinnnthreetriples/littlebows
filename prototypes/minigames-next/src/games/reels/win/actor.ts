@@ -11,7 +11,7 @@ import { middle, part, spr } from "../parts";
 import type { Cell } from "../reel";
 import { Rig } from "../rig";
 import { light } from "./lights";
-import { blows, Pose } from "./pose";
+import { blows, main, Pose } from "./pose";
 import { Ring, shock } from "./ring";
 import { Gleam } from "./sheet";
 
@@ -19,7 +19,7 @@ const V = winLook, J = V.jump, H = V.halo, G = V.gleam, P = V.prize, N = V.color
 /** the whole picture of a symbol */
 const FACES = Object.fromEntries(SYMBOLS.map((s) => [s, `rl_s_${s}`])) as Record<Sym, ArtName>;
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; /** where its cell rests: its reel may still swing */ rest: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests: its reel may still swing */ rest: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void; /** the trick: it has vanished */ gone: (a: Actor) => void }
 
 export class Actor {
@@ -56,6 +56,11 @@ export class Actor {
   /** the beam has struck it; it vanishes before the blow of all, and has */
   private hit = false;
   private tricky = false;
+  private lag = 0;
+  private slam = 0;
+  /** how near the player it stays, how near it is thrown */
+  private near = 1;
+  private top = 1;
   private vanished = false;
   /** how big its cell stood, how high over its place, as it left it */
   private k0 = 1;
@@ -108,6 +113,12 @@ export class Actor {
     this.power = o.power;
     this.few = o.few;
     this.order = o.order;
+    this.lag = o.lag;
+    this.slam = o.slam;
+    // it fills its frame, and the frame stays whole
+    this.near = Math.min(J.near, J.room / (part(FACES[id]).orig.width * cell.fit));
+    this.top = this.near + (J.top - J.near) * (o.few ? J.crowd : 1);
+    this.gleam.tint = V.hues[id].shine;
     this.dx = o.dx;
     this.dy = o.dy;
     this.ringed = o.hoop;
@@ -132,9 +143,9 @@ export class Actor {
     this.lamp.tint = this.echo.tint = rigs[id].light;
     this.prize.visible = false;
     if (o.prize) this.prize.texture = part(o.prize);
-    this.hoop.tint = o.hue;
+    this.hoop.tint = V.hues[id].ring;
     this.burst.tint = mixTint(N.white, o.hue, H.burst.tint);
-    this.ring.place(cell.x, o.rest, o.w, o.h, o.hue, V.hues[id].velvet, o.order);
+    this.ring.place(cell.x, o.rest, o.w, o.h, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order);
   }
   private hide(): void {
     this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = false;
@@ -238,7 +249,7 @@ export class Actor {
       this.body.tint = this.fresh ? N.white : mixTint(NIGHT, N.white, this.seen);
     }
     const gone = Math.max(0, this.off), stay = 1 - gone, lit = this.hit ? stay * this.seen : 0, gift = this.at < Infinity;
-    const life = gift ? this.eve(t) : t - Math.max(this.all + this.order * V.prize.lag, this.since), live = life < 0 ? 0 : lit;
+    const life = gift ? this.eve(t) : this.acts(t), live = life < 0 ? 0 : lit;
     pose.set(this.id, life, this.again && life < 0 ? lit : live, this.again);
     this.count(life, dt);
     const card = this.stands(t), turn = this.turning(t);
@@ -281,6 +292,12 @@ export class Actor {
     const hit = actLook[this.id].win.hit, lead = Math.min(this.at, hit);
     return t < this.at ? hit * clamp01(1 - (this.at - t) / lead) : hit + t - this.at;
   }
+  /** How far its own act is, `t` s after the strike. In a big win they rise one after another, hang over the player, and come down all at once. */
+  private acts(t: number): number {
+    const own = t - Math.max(this.all + this.lag, this.since), M = V.grand, left = this.all + this.slam - t, { hit } = actLook[this.id].win;
+    if (!this.slam || this.since > 0) return own;
+    return left <= 0 ? hit - left : left < M.fall ? hit - left : Math.min(own, hit - M.fall);
+  }
   /** the blows of its act */
   private count(life: number, dt: number): void {
     this.rang += dt;
@@ -298,7 +315,7 @@ export class Actor {
     const all = hump((t - this.all) / J.allS) * this.power, lit = stay * this.seen;
     this.gave = Math.min(J.giveS, this.gave + dt);
     const u = clamp01((t - this.at) / P.s), turning = u > 0;
-    let k = lerp(1, J.near + (lerp(J.near, J.top, this.power) - J.near) * ring, up) + J.all * all + J.give * bell(this.gave / J.giveS);
+    let k = lerp(1, this.near + (this.top - this.near) * this.power * ring, up) + J.all * (this.few ? J.crowd : 1) * all + J.give * bell(this.gave / J.giveS);
     k = lerp(k, 1, turning ? smooth(0, 1, u) : 1 - lit) + (turning ? P.grow * hump(u) : 0);
     // what it has won breathes and sways, from nothing
     const won = Math.max(0, t - this.at - P.s), alive = smooth(0, P.liveS, won) * stay;
@@ -307,10 +324,13 @@ export class Actor {
     this.nigh = clamp01(this.nigh + (this.alone ? dt : -dt) / V.tour.s);
     k += V.tour.k * smooth(0, 1, this.nigh);
     if (t < 0) k = this.k0;
+    // a big win's breath before they slam
+    const M = V.grand, hang = this.slam && t < this.all + this.slam ? smooth(this.all + this.lag, this.all + this.slam - M.fall, t) : 0;
+    k += M.nigh * hang;
     this.prize.rotation = alive * P.sway * Math.sin((won * P.hz) / 2);
     const gone = this.off >= 0, { stood } = this, cx = gone ? stood.x : cell.x, cy = gone ? stood.y : cell.y, fit = gone ? stood.fit : cell.fit;
     const near = smooth(0, J.upS * 2, t) * lit, sx = lerp(gone ? stood.kx : cell.curve.x, 1, near) * k * fit, sy = lerp(gone ? stood.ky : cell.curve.y, 1, near) * k * fit;
-    this.x = cx + pose.mx * fit + this.dx * near;
+    this.x = cx + pose.mx * fit + this.dx * near + M.shake * hang * Math.sin(t * M.hz + this.order);
     this.y = cy + pose.my * fit - J.hop * all + this.dy * near - (t < 0 ? this.y0 : 0);
     body.position.set(this.x, this.y);
     body.rotation = pose.turn;
@@ -326,6 +346,7 @@ export class Actor {
       if (c <= 0 && !this.turned) {
         this.turned = true;
         this.gleam.texture = this.prize.texture;
+        this.gleam.tint = N.white;
         this.h.born(this);
       }
     }
@@ -363,14 +384,14 @@ export class Actor {
   }
   /** what shines in the symbol itself, in its own colour, and the ring that runs out of the blow of its act */
   private lit(stay: number): void {
-    const { id, pose, lamp, echo } = this, on = this.turned ? 0 : stay, L = V.lamp, E = V.echo, [x, y] = L.at[id], a = pose.glow * L.a * on, kx = this.body.scale.x, ky = Math.abs(this.body.scale.y);
+    const { id, pose, lamp, echo } = this, on = this.turned ? 0 : stay, L = V.lamp, E = V.echo, big = this.beats === main(id), [x, y] = L.at[id], a = pose.glow * L.a * on, kx = this.body.scale.x, ky = Math.abs(this.body.scale.y);
     lamp.visible = a > 0;
     if (lamp.visible) {
       lamp.position.set(this.x + x * kx, this.y + y * ky);
       lamp.scale.set(L.k * (1 + pose.glow / 4));
       lamp.alpha = Math.min(1, a);
     }
-    this.wave(echo, this.rang / E.s, E.from, this.beats > 1 ? E.next : E.to, (this.beats > 1 ? E.low : E.a) * on, this.x + x * kx, this.y + y * ky);
+    this.wave(echo, this.rang / E.s, E.from, big ? E.to : E.next, (big ? E.a : E.low) * on, this.x + x * kx, this.y + y * ky);
   }
   /** the light that runs over it, or over its prize; the white of the strike */
   private shimmer(t: number, stay: number): void {

@@ -30,10 +30,12 @@ const PAINT: Record<Light, (u: number, v: number) => void> = {
   card: (u, v) => {
     const C = S.card, x = Math.max(0, Math.abs(2 * u - 1) - C.inner[0] + C.round), y = Math.max(0, Math.abs(2 * v - 1) - C.inner[1] + C.round), d = (Math.hypot(x, y) - C.round) / (1 - C.inner[1]);
     out.v = clamp01(1 - Math.max(0, d)) ** C.pow;
+    out.cover = C.cover;
   },
   ray: (u, v) => {
     const R = S.ray;
     out.v = smooth(0, 1, 1 - Math.abs(2 * u - 1)) ** R.pow * smooth(0, R.rise, v) * (1 - v) ** R.fall;
+    out.cover = R.cover;
   },
   body: (u, v) => {
     const B = S.body, d = Math.abs(2 * v - 1), on = lerp(B.low, 1, wave(u)), glow = (1 - d) ** B.pow, tube = smooth(B.tube, B.tube / 2, d);
