@@ -52,6 +52,7 @@ export const abcLook = {
   "%": [0, 790, 152, 125.8],
   "!": [152, 790, 54, 27.2],
   "Ё": [312, 790, 110, 83.8],
+  ":": [422, 790, 54, 27.2],
   "?": [206, 790, 106, 80.0],
   } as Readonly<Record<string, readonly [number, number, number, number]>>,
 } as const;

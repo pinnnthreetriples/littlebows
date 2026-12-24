@@ -21,7 +21,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     shade: { a: 0.75, w: 240, h: 1.5 }, dusk: { tint: 0x1c0a02, a: 0.95, w: 1.7, h: [760, 520] },
     dust: { rows: 9, n: 2, wide: 40, lag: 0.028 },
     /** the hem has come to rest after the rail; so long the fan and its sum stand on the shut velvet, to be read */
-    settleS: 0.2, throwS: 0.5,
+    settleS: 0.16, throwS: 0.2,
   },
 
   /** a tap anywhere on the way in: it runs so much quicker, comes to that softly, a s */
@@ -57,11 +57,11 @@ export const prizeLook = /* @__PURE__ */ skinned({
       /** it breathes: how far, how quick, how much later each blade */
       breath: { a: 0.022, hz: 3.1, lag: 0.55, all: 0.02 },
       /** a light runs over it; the blade's flash as it opens */
-      gleam: { every: 1.05, s: 0.7, a: 0.55, wide: 1.3, thin: 0.3, open: 0.9, fadeS: 0.3 },
+      /** a blade's colour at rest, in the light */ tints: [0xc4bee6, 0xffffff], gleam: { every: 1.05, s: 0.7, a: 1, wide: 1.3, thin: 0.3, open: 1, fadeS: 0.3 },
       /** the click of a blade: sparks at its stone */
       tip: 478, sparks: 2,
       /** it shuts as the sum leaves, the outer ones first, and bursts into sparks; in how many s it is gone, how small, over which share it goes out, its light */
-      shut: { s: 0.16, lag: 0.008, all: 0.2, end: 0.42, gone: [0.55, 0.85], a: 0.12, sparks: 14 },
+      shut: { s: 0.16, lag: 0.008, all: 0.2, end: 0.42, gone: [0.55, 0.85], sparks: 14 },
       /** the soft dark under the sum, so that the gold is read on the white */
       shade: { kx: 9.4, ky: 3.5, a: 0.62, tint: 0x2a1203 },
     },
@@ -84,7 +84,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** The stage. How the podium gives under a blow: units, how it rings out; the way each chest falls, how it stretches as it falls and is flattened */
   stage: {
     dip: { most: 34, damp: 7, hz: 21, chest: 16, mid: 24 },
-    fall: { from: 1150, s: 0.36, gap: 0.2, stretch: 0.16, wide: 1.2, flat: 0.72, settleS: 0.75, tilt: 0.05 },
+    fall: { from: 1150, s: 0.36, gap: 0.13, stretch: 0.16, wide: 1.2, flat: 0.72, settleS: 0.75, tilt: 0.05 },
     /** what a landing throws up: dust to both sides, sparks along the foot, a ring of light on the podium, the lamps */
     dust: { n: 9, v: 420, up: 90, size: 170, sizeMax: 330, grow: 1.2, life: 0.95, fade: 1.7, drag: 2.6, a: 0.55, tint: 0xffe6bc, wide: 150 },
     streaks: 14, ring: { from: 0.6, to: 3.6, flat: 0.24, s: 0.6, a: 1, y: -16 }, lamps: 0.35, /** the lamps of the sign and the podium burn at so much */ bulbs: 0.6,
@@ -100,28 +100,33 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  a blow, their own breath */
   hall: {
     fan: {
-      n: 13, pivot: 1.5, y: 40, k: 1.86, spread: 1.4, tint: 0xe4ddd1, dusk: 0xaca191, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
+      n: 11, pivot: 1.5, y: 40, k: 1.56, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
+      tints: [0x8f86c8, 0xf4f0ff], calm: { at: 0.3, s: 0.5 }, dusk: 0xaca191, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
       turn: [190, 6.5, 420], long: [320, 10, 300], most: 0.12, click: 0.7,
-      breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.4, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
-      shut: { s: 0.4, lag: 0.02, a: 0 },
+      breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.6, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
+      shut: { s: 0.4, lag: 0.02 },
     },
+    /** The warm light behind each chest: it leaps to `hit` as the chest lands, comes to its rest so quickly, a s; the ones at the sides are smaller; `open`: a chest that gives its video away */
+    warm: { tint: 0xffb85a, a: 0.5, k: 7.2, flat: 0.8, side: 0.8, y: 330, hit: 2.4, open: 1.8, ease: 5, breath: 0.14, hz: 2.1, few: 0.01 },
     /** how much of the dark beside the stage lies over the fan's ends; the soft dark on the stage's sides there */ wing: 620, edge: { w: 190, h: 1.7, a: 0.95 },
     /** a chest that falls, a kick from inside, a purchase: how hard the blades feel it, aside and outwards; how wide */
     blow: { turn: 0.55, long: -1.1, wide: 0.45 }, joy: { turn: 0.8, long: 1.7, wide: 2 },
-    /** what stands behind a purchase goes darker */ dusk: 0xcabfb0, duskS: 0.4,
+    /** what stands behind a purchase goes darker, by so much of it; the fan in its full light again, s */ dusk: 0xcabfb0, duskS: 0.4, bought: 1, gladS: 0.3,
     drape: { /** its outer edge hangs out of sight, units */ out: 10, spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
   },
   /** At rest: a chest breathes; one after another something in them knocks on the lid (`thumps`: when, how hard), light leaks out under it; the gold glitters */
   chest: {
     breath: 0.011, breathHz: 2.1, first: 0.9, every: 1.15, thumps: [[0, 0.75], [0.17, 0.55], [0.34, 1.1]] as P2, thumpS: 0.15, lid: 74, tilt: 0.055, hop: 20, squash: 0.045, lock: 0.3, lockHz: 34,
+    /** Every third time something else happens: the lid flies back, the clapper that is in it leaps up, looks about and is shut in again. s up, how long it is out, s down; where it stands, from where; how it leans; the light round it; the wait after it */
+    peep: { every: 3, inS: 0.3, stay: 0.62, outS: 0.18, /** it is in the chest so much sooner than the lid shuts */ dive: 2.2, y: -520, from: -330, k: 1.55, small: 0.7, lean: 0.09, hz: 13, damp: 4, glow: 0.3, over: 2, /** its arm: how far up, when it snaps, s */ open: -0.5, snapAt: 0.46, /** the big clapper's picture as big as a sign */ clap: 0.5, wait: 2.1, press: 14 },
     leak: { y: -292, kx: 5, ky: 1.25, a: 1, out: 0.3 }, sparks: { n: 3, size: 0.75, v: 420 }, sparkY: -300, sparkW: 420,
-    poofY: 120,
+    poofY: 120, /** one that has given its video stands back in the shade */ spent: 0x7a72a8,
     twinkle: { every: 0.24, at: [[-250, -400], [248, -400], [0, -440], [-180, -250], [190, -250], [0, -150], [-270, -90], [270, -90], [-300, -300], [300, -300]] as P2 },
   },
   /** the discount burns: embers fly up from the words of the sign and from the price */
   scorch: { /** what was written goes brown as it burns, then it is gone: s from the first spark, how long */ char: 0xa8622e, goneAt: 0.2, goneS: 0.26, n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xffb878, sway: 26 },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.12, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.04, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
     digits: { most: 5, between: 27, star: 1.5, /** as big as that is on the screen when it strikes, px */ starPx: 56, gap: 22 }, dull: 0xd8c4a4,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
@@ -136,8 +141,8 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** «Закрыть?»: all but the question and its buttons goes so much darker */
   asks: { dark: 0.5, s: 0.22 },
   /** the button and the plate breathe, a light runs over them */
-  button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
-  plate: { line: { k: 1, /** a short line is written large, a long one as large as this room lets it */ room: 800, word: 0.85, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
+  button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, /** a soft light under the glass: how far it stays off the ends, how narrow, how high, how it leans */ sheen: { every: 2.4, s: 0.8, a: 0.85, in: 150, kx: 1.15, ky: 1.62, lean: 0.32, tint: 0xd8ffe0 } },
+  plate: { line: { k: 1, /** a short line is written large, a long one as large as this room lets it */ room: 800, word: 0.85, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.5, in: 130, kx: 0.8, ky: 1.05, lean: 0.32, tint: 0xffd0c8 }, twinkle: { every: 0.5, x: 432, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
   /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
@@ -148,7 +153,10 @@ export const prizeLook = /* @__PURE__ */ skinned({
     paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
     column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, tint: 0xffe6c6 }, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
-    rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 2.7, k2: 3.5, a: 0.26, a2: 0.32, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30 },
+    rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 3.3, /** the warm ones within */ k2: 2.3, a: 0.46, a2: 0.3, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1, warm: 0xffa63a }, meet: { streaks: 30 },
+    /** The clapper never stands still: its arm goes up, snaps, all of it gives under the blow. In the pictures' units: the middle of the body under the middle of the whole, the rivet
+     *  the arm turns on (from the middle; its place in the arm's picture, shares); as the videos meet it is open and snaps after `first` s; then every so often. `power`: how much weaker these blows are */
+    clap: { body: 60, x: -198, y: -112.6, ax: 0.114, ay: 0.782, open: -0.72, upS: 0.2, snapS: 0.06, first: 0.2, every: 1.5, squash: 0.06, squashS: 0.3, streaks: 12, press: 16, power: 0.5, tip: [250, -150] },
     /** «×3» strikes on it */
     slam: { streaks: 18, press: 30 },
     hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },

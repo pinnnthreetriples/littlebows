@@ -5,38 +5,37 @@ import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
-import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
+import { bell, clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import type { Curtain } from "./curtain";
 import { middle, part, spr } from "./parts";
-import { Pose } from "./win/pose";
 import { shock } from "./win/ring";
-import { Gleam } from "./win/sheet";
 
 const L = prizeLook, N = L.colors, STAGE = reelsLook.stage.w, OFF = Infinity, RING = L.stage.ring, COL = L.joy.column;
-/** a thing that is not bent */
-const FLAT = new Pose();
 
-/** a light that runs over a picture now and then: it has the picture's own shape */
+interface SheenLook { every: number; s: number; a: number; /** what it stays off the ends */ in: number; kx: number; ky: number; lean: number; tint: number }
+/** A soft slanted light that runs under a button's glass, over a plate, now and then: it fades out before the rim. */
 export class Sheen {
-  readonly gleam: Gleam;
+  readonly gleam = spr("rl_glow");
   private t: number;
+  private readonly far: number;
   /** `of`: the picture on the stage that it follows, under `root` */
-  constructor(art: ArtName, private readonly of: Container, private readonly how: { every: number; s: number; a: number }, wait = 0) {
-    this.gleam = new Gleam(part(art));
+  constructor(art: ArtName, private readonly of: Container, private readonly how: SheenLook, wait = 0) {
+    this.far = part(art).orig.width / 2 - how.in;
+    this.gleam.tint = how.tint;
+    this.gleam.blendMode = "add";
     this.t = -wait;
   }
   /** `x`, `y`, `k`, `turn`: where the picture stands in the layer of the lights */
   step(dt: number, x: number, y: number, k: number, turn: number, a: number): void {
     const { gleam, how } = this;
     this.t += dt;
-    const u = this.t < 0 ? 1 : (this.t % how.every) / how.s;
+    const u = this.t < 0 ? 1 : (this.t % how.every) / how.s, way = this.far * (2 * u - 1) * k;
     gleam.visible = u < 1 && a > 0 && this.of.visible;
     if (!gleam.visible) return;
-    gleam.position.set(x, y);
-    gleam.scale.set(k);
-    gleam.rotation = turn;
-    gleam.alpha = how.a * a;
-    gleam.run(FLAT, u, false);
+    gleam.position.set(x + way * Math.cos(turn), y + way * Math.sin(turn));
+    gleam.scale.set(how.kx * k, how.ky * k);
+    gleam.rotation = turn + how.lean;
+    gleam.alpha = how.a * a * Math.sqrt(bell(u)); // not-look: it is there soon and stays till the end
   }
 }
 

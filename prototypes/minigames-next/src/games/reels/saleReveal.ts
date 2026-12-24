@@ -85,7 +85,6 @@ export class Reveal {
     this.back.addChild(this.dusk, this.glow, this.rays, this.burst, this.tail);
     this.shade.tint = F.shade.tint;
     this.body.addChild(...this.tags.map((q) => q.s), this.fan.body, this.shade, this.row);
-    this.lights.addChild(this.fan.shine);
     this.lights.addChild(this.core, this.spark, ...this.hoops, this.flash);
     for (let i = 0; i < MOST; i++) {
       const s = spr("rl_tag_minus"), g = spr("rl_tag_minus");

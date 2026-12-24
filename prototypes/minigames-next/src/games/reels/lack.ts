@@ -67,7 +67,7 @@ export class Lack extends Container {
     this.line.position.y = L.line.y;
     this.tube.position.y = L.tube.y;
     this.tube.scale.set(L.tube.k);
-    this.glow.blendMode = "add";
+    // (laid over, not added: another blend mode here would cost two draw calls)
     this.glow.tint = prizeLook.colors.gold;
     this.tube.addChild(spr("rl_sl_tube"), this.gold, this.goal, this.glow, this.head);
     this.addChild(this.tube, this.line);
