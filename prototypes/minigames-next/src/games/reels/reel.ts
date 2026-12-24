@@ -90,11 +90,14 @@ export class Cell extends Container {
   sit(rig: Rig): void {
     this.round.removeChild(rig);
     this.pic.visible = true;
-    this.shade.alpha = theme.cast.a;
+    this.cast();
   }
-  /** how much of its shadow the picture that stirs still throws */
-  throws(k: number): void {
-    this.shade.alpha = theme.cast.a * k;
+  /** its shadow goes with the picture that stirs: how much of it there still is, how wide and how tall it is, how far it has come up or down */
+  throws(k: number, x: number, y: number, up: number): void {
+    const S = theme.cast;
+    this.shade.alpha = S.a * k;
+    this.shade.scale.set(this.k * x, this.k * y);
+    this.shade.position.set(S.dx, S.dy + up * this.k);
   }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {

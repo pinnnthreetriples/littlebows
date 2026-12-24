@@ -63,7 +63,7 @@ export const actLook = {
   },
   /** Draws itself up. Won: crouches, leaps, slams; the blow runs up it like a jelly, its small gear spins. */
   seven: {
-    foot: 148, gear: -34, hop: 118, wide: 0.7, /** edge on it is still so wide */ thin: 0.07, jelly: 0.2, hz: 24, damp: 7,
+    foot: 148, gear: -34, hop: 118, wide: 0.7, /** edge on it is still so wide */ thin: 0.12, jelly: 0.2, hz: 24, damp: 7,
     gems: [[-112, -118], [-60, -128], [10, -122], [78, -128], [118, -118], [100, -70], [58, 10], [26, 80], [12, 126], [-50, 126], [-98, 122], [-80, 60], [-38, -8], [-104, -52]] as readonly Spot[],
     rest: { s: 0.95, hit: 0.46, press: [[0, 1], [0.13, 0.9], [0.34, 1.13, "out"], [0.46, 1.06, "in"], [0.52, 0.93, "out"], [0.66, 1.03], [0.95, 1]], up: [[0, 0], [0.13, 0], [0.32, 0.17, "out"], [0.46, 0, "in"], [0.95, 0]], turn: [[0, 0], [0.13, 0.03], [0.34, -0.07, "out"], [0.5, 0.02], [0.7, -0.01], [0.95, 0]], spin: [[0, 0], [0.12, -0.3], [0.8, 6.283, "out"]] },
     more: {
@@ -91,7 +91,7 @@ export const actLook = {
   },
   /** Gallops up and down its pole. Won: rears, leaps, whirls round the pole, lands and gallops on. */
   horse: {
-    pole: 6, rise: 84, hoof: [-60, 134] as Spot, legs: 17, split: 60, legY: 30, tail: 20, tailX: -50, head: 10, nod: [70, -40] as Spot,
+    pole: 6, rise: 84, /** edge on it is still so wide */ thin: 0.13, hoof: [-60, 134] as Spot, legs: 17, split: 60, legY: 30, tail: 20, tailX: -50, head: 10, nod: [70, -40] as Spot,
     rest: { s: 1.15, hit: 0.98, up: [[0, 0], [0.12, -0.1], [0.32, 0.3, "out"], [0.52, 0, "in"], [0.58, -0.07], [0.78, 0.24, "out"], [0.98, 0, "in"], [1.04, -0.05], [1.15, 0]], rock: [[0, 0], [0.13, 0.07], [0.3, -0.11, "out"], [0.54, 0.07], [0.76, -0.08], [0.95, 0.03], [1.07, 0]], whirl: none },
     more: { s: 1.3, hit: 0.9, up: [[0, 0], [0.14, -0.13], [0.4, 0.72, "out"], [0.68, 0.62], [0.9, 0, "in"], [0.96, -0.12, "out"], [1.12, 0.04], [1.3, 0]], rock: [[0, 0], [0.16, -0.14], [0.4, -0.17], [0.74, 0.05], [0.9, 0.09], [1.06, -0.03], [1.3, 0]], whirl: [[0, 0], [0.32, 0], [0.82, 1], [1.3, 1]] },
     win: { s: 1.05, hit: 0.9, up: [[0, 0], [0.14, -0.14], [0.42, 1, "out"], [0.72, 0.9], [0.9, 0, "hit"], [0.96, -0.14, "out"], [1.05, 0]], rock: [[0, 0], [0.16, -0.16], [0.4, -0.2], [0.78, 0.05], [0.9, 0.1], [1.05, 0]], whirl: [[0, 0], [0.36, 0], [0.84, 1]] },
