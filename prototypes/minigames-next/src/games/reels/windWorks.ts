@@ -2,11 +2,13 @@
 // climax the screen falls into it (windHole.ts draws it then, from the same numbers). One quad with a shader; a frame only moves its numbers.
 import { type Container, GlProgram, Mesh, MeshGeometry, Shader, type Texture, UniformGroup } from "pixi.js";
 import { app } from "../../core/app";
-import { worksLook as L, worksPaint, worksVertex } from "../../design/parts/reelsWorks";
+import { worksLen, worksLook as L, worksPaint, worksVertex } from "../../design/parts/reelsWorks";
 import { approach, clamp01, lerp } from "../../fx/curves";
 import { part } from "./parts";
 
-const E = L.edge, T = L.turn, I = L.lit;
+const E = L.edge, T = L.turn, I = L.lit, W = L.wave, K = L.kick, RINGS = L.edges.length, WAVES = 2;
+/** the middle of each ring, strips from the edge of the clockwork */
+const MIDDLE = L.edges.map((at, i) => (at + (L.edges[i + 1] ?? 1)) / 2);
 const CORNERS = [-1, -1, 1, -1, 1, 1, -1, 1] as const;
 let made: GlProgram | null = null;
 const program = (): GlProgram => (made ??= GlProgram.from({ vertex: worksVertex, fragment: worksPaint, name: "windWorks" }));
@@ -18,6 +20,13 @@ export class Works extends Mesh<MeshGeometry, Shader> {
   private readonly gear: Float32Array;
   private readonly lit: Float32Array;
   private readonly eye: Float32Array;
+  /** the waves a tap sends through it: [where, how strong] of two; the later one takes the place of the older */
+  private readonly waves: Float32Array;
+  private next = 0;
+  /** each ring jumps on as a wave passes it: how far it has been thrown, where it is (its spring), how fast */
+  private readonly to = new Float32Array(RINGS);
+  private readonly at: readonly [Float32Array, Float32Array];
+  private readonly atV = new Float32Array(RINGS);
   /** its edge and how fast that moves; what a tap has thrown on: the turn, the light */
   private edge: number = E.hid;
   private edgeV = 0;
@@ -30,7 +39,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
 
   constructor() {
     const rings = part("rl_wa_rings");
-    const works = new UniformGroup({ uGear: { value: new Float32Array(4), type: "vec4<f32>" }, uLit: { value: new Float32Array(4), type: "vec4<f32>" }, uEye: { value: new Float32Array(4), type: "vec4<f32>" } }); // not-look: four numbers each
+    const works = new UniformGroup({ uGear: { value: new Float32Array(4), type: "vec4<f32>" }, uLit: { value: new Float32Array(4), type: "vec4<f32>" }, uEye: { value: new Float32Array(4), type: "vec4<f32>" }, uWave: { value: new Float32Array(4), type: "vec4<f32>" }, uKickA: { value: new Float32Array(4), type: "vec4<f32>" }, uKickB: { value: new Float32Array(4), type: "vec4<f32>" } }); // not-look: four numbers each
     const side = new UniformGroup({ uCut: { value: 0, type: "f32" } });
     super({
       geometry: new MeshGeometry({ positions: new Float32Array(CORNERS), uvs: new Float32Array(CORNERS.length), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) }), // not-look: two triangles
@@ -43,6 +52,8 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     this.gear = works.uniforms.uGear as Float32Array;
     this.lit = works.uniforms.uLit as Float32Array;
     this.eye = works.uniforms.uEye as Float32Array;
+    this.waves = works.uniforms.uWave as Float32Array;
+    this.at = [works.uniforms.uKickA as Float32Array, works.uniforms.uKickB as Float32Array];
     this.label = "windWorks";
     this.eventMode = "none";
     this.visible = false;
@@ -56,18 +67,48 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     this.gear.fill(0);
     this.lit.fill(0);
     this.eye.fill(0);
+    this.waves.fill(0);
+    this.to.fill(0);
+    this.atV.fill(0);
+    for (const a of this.at) a.fill(0);
     this.visible = false;
   }
-  /** a tap throws it on; `stage`: a change of gear */
-  push(stage: boolean): void {
+  /** a tap throws it on; `stage`: a change of gear; `level`: how far it is wound */
+  push(stage: boolean, level: number): void {
     this.open = true;
+    this.wave(stage ? W.stage : lerp(W.a[0], W.a[1], level));
     this.edgeV += (stage ? E.stage : E.tap) * E.stiff;
     this.more += stage ? T.stage : T.tap;
     this.flash = Math.max(this.flash, stage ? I.stage : I.tap);
   }
+  private wave(a: number): void {
+    this.waves[this.next * 2] = W.from;
+    this.waves[this.next * 2 + 1] = a;
+    this.next = (this.next + 1) % WAVES;
+  }
+  /** the waves run out from behind the watch; each ring they pass jumps on, and rings on its spring */
+  private ripple(dt: number, h: number): void {
+    const { waves, to, atV } = this;
+    for (let n = 0; n < WAVES; n++) {
+      const was = waves[n * 2], a = waves[n * 2 + 1];
+      if (!a) continue;
+      const now = (waves[n * 2] = was + W.v * dt);
+      for (let i = 0; i < RINGS; i++) {
+        const r = this.edge * Math.exp(-MIDDLE[i] * worksLen);
+        if (r > was && r <= now) to[i] += Math.sign(L.speed[i]) * K.by * a;
+      }
+      if (now > this.edge * L.room) waves[n * 2 + 1] = 0;
+    }
+    for (let i = 0; i < RINGS; i++) {
+      const at = this.at[i >> 2], k = i & 3; // not-look: four numbers in each
+      atV[i] += ((to[i] - at[k]) * K.stiff - atV[i] * K.damp) * h;
+      at[k] += atV[i] * h;
+    }
+  }
   /** the watch has struck its place: it springs out from behind it */
   show(): void {
     this.open = true;
+    this.wave(W.stage);
     this.edgeV += E.tap * E.stiff;
     this.flash = I.stage;
   }
@@ -84,6 +125,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
   /** its rings run in, `v` strips a s (under 0: out), wound into a spiral; past its edge it goes on, so much lit */
   fall(dt: number, v: number, wind: number, past: number): void {
     const { gear, eye, lit } = this;
+    this.waves.fill(0);
     gear[3] += v * dt;
     eye[1] = v * dt * L.turn.shutter;
     eye[2] = wind;
@@ -96,6 +138,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     const to = on && this.open ? lerp(E.from, E.to, clamp01(level) ** E.bend) * (still ? E.breath : 1) : E.hid;
     this.edgeV += ((to - this.edge) * E.stiff - this.edgeV * E.damp) * h;
     this.edge = Math.max(E.hid, this.edge + this.edgeV * h);
+    this.ripple(dt * flow, h);
     this.more = approach(this.more, 0, T.lose, dt);
     this.flash = approach(this.flash, 0, I.out, dt);
     this.visible = this.edge > E.hid + 1 && at.visible; // not-look: all of it is behind the watch

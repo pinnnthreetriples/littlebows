@@ -1,17 +1,25 @@
 // The antique pocket watch of «Тапай, заводи»: it comes up out of the console's stone, the chain comes down to it out of the arch, and it stands in the middle of the running reels. A tap never moves
-// it aside: it is pressed straight in, its crown is pushed, one more numeral burns and its hands (windHands.ts) run faster, the movement with them. Wound to the top its hands meet at
+// it aside: it winds it. The rim (windRim.ts) turns a click on, the crown is driven into the neck, the bow is thrown back, all of it is pressed straight in and leaps out again, one more numeral burns and its hands
+// (windHands.ts) are thrown on and run faster, the movement with them. Wound to the top its hands meet at
 // the twelve and it holds its breath; the rest is the finale's (windFinale.ts).
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { watchLook as L } from "../../design/parts/reelsWatch";
-import { approach, clamp01, inCubic, lerp, outBack, smooth, TAU } from "../../fx/curves";
+import { approach, bell, clamp01, inCubic, lerp, outBack, smooth, TAU } from "../../fx/curves";
 import { type Emitter, scaled } from "../../fx/particles";
 import { spr } from "./parts";
 import { Hands } from "./windHands";
+import { Rim } from "./windRim";
 
 export type Mood = "wind" | "breath" | "storm";
-const T = L.train, N = L.lit, D = L.dust, C = L.crown, ALL = L.numerals, OFF = -1;
+const T = L.train, N = L.lit, D = L.dust, C = L.crown, EAR = L.ear, X = L.shell.glint, STONES = 4, ALL = L.numerals, OFF = -1;
 const between = (p: readonly [number, number]): number => lerp(p[0], p[1], Math.random());
+/** a spring: how far, how fast */
+interface Spring { x: number; v: number }
+const swing = (s: Spring, to: { readonly stiff: number; readonly damp: number }, h: number): void => {
+  s.v += (-s.x * to.stiff - s.v * to.damp) * h;
+  s.x += s.v * h;
+};
 const NUMERALS = Array.from({ length: ALL }, (_, i) => `rl_wa_n${i + 1}` as ArtName);
 
 export class Watch {
@@ -28,6 +36,11 @@ export class Watch {
   private readonly spring = spr("rl_wa_spring", T.at[0][0], T.at[0][1]);
   private readonly balance = spr("rl_wa_balance", T.balance.x, T.balance.y);
   private readonly crown = spr("rl_wa_crown", C.x, C.y);
+  private readonly bow = spr("rl_wa_bow", 0, EAR.hinge);
+  private readonly rim = new Rim();
+  /** its rubies flash, the crown's flares */
+  private readonly glints: Sprite[] = [];
+  private readonly crownStar = spr("rl_vd_burst", C.x, C.flare.y);
   /** the numerals that burn; since when (under 0: dark); how bright; the flash one is thrown out of the enamel with; the fire of the last ones */
   private readonly lit: Sprite[] = [];
   private readonly litT = new Float32Array(ALL).fill(OFF);
@@ -45,8 +58,11 @@ export class Watch {
   private toY = 0;
   private t = -1;
   private out = -1;
-  private k = 0;
-  private kv = 0;
+  /** pressed in (under 0) by a tap; its hands and numerals leap out; the crown is down (1); the bow is thrown back */
+  private readonly press: Spring = { x: 0, v: 0 };
+  private readonly leap: Spring = { x: 0, v: 0 };
+  private readonly down: Spring = { x: 0, v: 0 };
+  private readonly ear: Spring = { x: 0, v: 0 };
   private wide = 0;
   private struck = false;
   private early = 0;
@@ -54,14 +70,15 @@ export class Watch {
   private wind = 0;
   private tapT = OFF;
   private tapA = 0;
-  private swing = 0;
+  private swung = 0;
+  /** the first gear: rounds */
+  private train = 0;
   private dustT = 0;
   private clock = 0;
 
   /** `dust`: where the gold off its hands flies */
   constructor(private readonly dust: Emitter) {
-    const shell = spr("rl_wa_case");
-    shell.anchor.y = L.parts.case;
+    this.bow.anchor.y = EAR.at;
     this.chain.anchor.y = L.parts.chain;
     this.gears.forEach((g, i) => g.position.set(T.at[i][0], T.at[i][1]));
     for (let i = 0; i < ALL; i++) {
@@ -75,12 +92,13 @@ export class Watch {
       this.hot.push(g);
     }
     const [g0, g1, g2] = this.gears;
-    this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, shell, this.crown, this.hands.body);
+    this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.bow, this.rim, this.crown, spr("rl_wa_neck", L.neck.x, L.neck.y), this.hands.body);
+    for (let i = 0; i < STONES; i++) this.glints.push(spr("rl_twinkle"));
     this.glow.tint = L.window.tint;
     this.sheen.tint = L.sheen.tint;
     this.trail.tint = L.trail.tint;
     this.trail.anchor.x = 1; // not-look: its head is its end
-    this.lights.addChild(this.trail, this.glow, this.sheen, ...this.rims, ...this.hot, ...this.flashes);
+    this.lights.addChild(this.trail, this.glow, this.sheen, ...this.rims, ...this.hot, ...this.flashes, ...this.glints, this.crownStar);
     for (const r of this.rims) r.tint = L.rim.tint;
     for (const s of this.lights.children) s.blendMode = "add";
     this.show(false);
@@ -102,6 +120,10 @@ export class Watch {
   get stands(): boolean {
     return this.t >= L.inS && this.out < 0;
   }
+  /** where its first ruby stands: what a tap throws off the rim leaves from there */
+  get turned(): number {
+    return this.rim.rotation;
+  }
   get size(): number {
     return this.fit;
   }
@@ -121,7 +143,9 @@ export class Watch {
     if (this.on && this.out < 0) return;
     this.t = 0;
     this.out = this.tapT = OFF;
-    this.k = this.kv = this.early = this.pace = this.wind = this.dustT = this.burn = this.tapA = 0;
+    this.early = this.pace = this.wind = this.dustT = this.burn = this.tapA = this.train = 0;
+    for (const s of [this.press, this.leap, this.down, this.ear]) s.x = s.v = 0;
+    this.rim.fresh();
     this.litT.fill(OFF);
     this.litK.fill(0);
     this.struck = false;
@@ -140,8 +164,13 @@ export class Watch {
   }
   /** a tap; `h`: how far it is wound */
   hit(h: number): void {
-    this.k = Math.min(this.k, -lerp(L.press[0], L.press[1], h));
-    this.kv = 0;
+    // in the frame of the touch it is in as far as it goes; from there all of it springs
+    this.press.x = Math.min(this.press.x, -lerp(L.press[0], L.press[1], h));
+    this.press.v = 0;
+    this.leap.v = lerp(L.leap.v[0], L.leap.v[1], h);
+    this.down.x = 1; // not-look: all the way
+    this.down.v = 0;
+    this.ear.v = lerp(EAR.v[0], EAR.v[1], h);
     this.hands.hit(Math.min(1, h + 1 / ALL));
     this.tapT = 0;
     this.tapA = L.tap.a;
@@ -162,12 +191,16 @@ export class Watch {
     this.t += dt;
     this.clock += dt;
     if (this.out >= 0) this.out += dt;
-    this.kv += (-this.k * L.spring.stiff - this.kv * L.spring.damp) * Math.min(dt, 0.02); // not-look: a long frame does not throw the spring
-    this.k += this.kv * Math.min(dt, 0.02); // not-look: the same
+    const h = Math.min(dt, 0.02); // not-look: a long frame does not throw the springs
+    swing(this.press, L.spring, h);
+    swing(this.leap, L.leap, h);
+    swing(this.down, C.spring, h);
+    swing(this.ear, EAR.spring, h);
     const now = !this.struck && this.t >= L.inS;
     if (now) {
       this.struck = true;
-      this.kv += L.slam;
+      this.press.v += L.slam;
+      this.ear.v = EAR.v[0];
       for (; this.early > 0; this.early--) this.hit(heat);
     }
     const { hands } = this, leaves = this.out >= 0;
@@ -175,6 +208,8 @@ export class Watch {
     this.pace = hands.climb;
     // the finale rules them in its storm
     if (mood !== "storm") this.burn = Math.floor((leaves ? Math.min(heat, 1 - this.out / L.downS) : heat) * ALL + 0.05); // not-look: the rounding of a share
+    // it turns back as it runs down
+    this.rim.step(dt, leaves ? 0 : heat * ALL, mood === "storm");
     this.works(dt, heat);
     this.numerals(dt);
     this.shine(dt);
@@ -191,16 +226,21 @@ export class Watch {
   private works(dt: number, heat: number): void {
     const { gears, hands } = this, B = T.balance, S = T.spring, n = T.teeth;
     this.wind = approach(this.wind, heat, S.rate, dt);
-    gears[0].rotation = (hands.run / T.slow) * TAU;
+    this.train += Math.min(hands.v / T.slow, T.most / n[0]) * dt;
+    gears[0].rotation = this.train * TAU;
     for (let i = 1; i < gears.length; i++) {
       const a = T.at[i - 1], b = T.at[i], to = Math.atan2(b[1] - a[1], b[0] - a[0]);
       gears[i].rotation = to + Math.PI * (1 - 1 / n[i]) + ((to - gears[i - 1].rotation) * n[i - 1]) / n[i];
     }
     this.spring.rotation = gears[0].rotation - this.wind * S.turn;
-    this.spring.scale.set(lerp(S.k[0], S.k[1], this.wind));
-    this.swing += TAU * lerp(B.hz[0], B.hz[1], this.pace) * dt * (hands.v > 0 ? 1 : 0);
-    this.balance.rotation = lerp(B.swing[0], B.swing[1], this.pace) * Math.sin(this.swing);
-    this.crown.y = C.y + C.push * clamp01(-this.k / L.press[1]);
+    this.spring.scale.set(lerp(S.k[0], S.k[1], this.wind) * (1 + this.press.x * S.press));
+    this.swung += TAU * lerp(B.hz[0], B.hz[1], this.pace) * dt * (hands.v > 0 ? 1 : 0);
+    this.balance.rotation = lerp(B.swing[0], B.swing[1], this.pace) * Math.sin(this.swung);
+    this.crown.y = C.y + C.push * this.down.x;
+    this.crown.scale.set(1 + C.wide * this.down.x, 1 - C.flat * this.down.x); // not-look: its own size and what its spring adds
+    this.bow.scale.y = 1 + this.ear.x; // not-look: its own size and what its spring adds
+    hands.body.scale.set(1 + L.leap.hands * this.leap.x); // not-look: its own size and what its spring adds
+    this.rim.scale.set(1 + L.leap.rim * this.leap.x); // not-look: its own size and what its spring adds
   }
   /** the numeral `i` flashes */
   flare(i: number): void {
@@ -223,7 +263,8 @@ export class Watch {
       if (!s.visible) continue;
       // it is thrown out of the enamel and answers the hand that passes it
       s.alpha = k;
-      s.scale.set((u < 1 ? lerp(N.from, 1, clamp01(u * (2 - u))) : 1) + N.pass * Math.pow(Math.max(0, Math.cos(hands.angle - ((i + 1) / ALL) * TAU)), 12)); // not-look: only as it is over it
+      const hop = this.tapT < 0 ? 0 : bell(clamp01((this.tapT - (this.burn - 1 - i) * N.hop.lag) / N.hop.s)) * N.hop.k;
+      s.scale.set((1 + L.leap.lit * this.leap.x + hop) * (u < 1 ? lerp(N.from, 1, clamp01(u * (2 - u))) : 1) + N.pass * Math.pow(Math.max(0, Math.cos(hands.angle - ((i + 1) / ALL) * TAU)), 12)); // not-look: only as it is over it
       if (!f.visible) continue;
       f.alpha = N.bright * (1 - u) * (1 - u);
       f.scale.set(lerp(1, N.flash, u));
@@ -235,7 +276,8 @@ export class Watch {
     if (this.tapT >= 0) this.tapT += dt;
     // a tap runs round the rim, never over the dial: there the hand is to be seen
     const u = this.tapT < 0 ? 1 : clamp01(this.tapT / G.s), hit = this.tapA * (1 - u) * (1 - u);
-    this.glow.alpha = lerp(L.window.a[0], L.window.a[1], pace);
+    this.glow.alpha = lerp(L.window.a[0], L.window.a[1], pace) + hit * L.window.tap;
+    this.stones();
     sheen.alpha = lerp(S.a[0], S.a[1], pace);
     sheen.rotation = hands.angle + S.lag;
     for (let i = 0; i < 2; i++) {
@@ -244,11 +286,30 @@ export class Watch {
       rims[i].visible = rims[i].alpha > 0.01; // not-look: as good as out
     }
   }
+  /** the rubies of the rim and of the crown answer a tap with their own light */
+  private stones(): void {
+    const { tapT, glints, crownStar, rim } = this, F = C.flare, u = tapT < 0 ? 1 : tapT / X.s, w = tapT < 0 ? 1 : tapT / F.s;
+    for (let i = 0; i < STONES; i++) {
+      const g = glints[i], a = rim.rotation + (i / STONES) * TAU;
+      g.visible = u < 1;
+      if (!g.visible) continue;
+      g.position.set(Math.cos(a) * X.r, Math.sin(a) * X.r);
+      g.scale.set(lerp(X.k[0], X.k[1], u));
+      g.rotation = u;
+      g.alpha = X.a * (1 - u * u);
+    }
+    crownStar.visible = w < 1;
+    if (!crownStar.visible) return;
+    crownStar.y = F.y + C.push * this.down.x;
+    crownStar.scale.set(lerp(F.k[0], F.k[1], w));
+    crownStar.rotation = w;
+    crownStar.alpha = F.a * (1 - w) ** 2;
+  }
   private draw(): void {
     const { body, lights, chain, trail, fit, out } = this, u = clamp01(this.t / L.inS), low = 1 - Math.pow(u, L.rise), v = clamp01((out - L.downS) / (L.outS - L.downS)), go = inCubic(v), down = low + (1 - low) * go;
     // nearer for a moment before it goes; drawn out along its way
     const lift = out < 0 ? 0 : L.lift * smooth(0, L.downS, out) * (1 - v), way = u < 1 ? u : v, long = L.long * Math.sin(way * Math.PI);
-    this.wide = fit * lerp(1, L.from, low) * lerp(1, L.away, go) * (1 + this.k + lift);
+    this.wide = fit * lerp(1, L.from, low) * lerp(1, L.away, go) * (1 + this.press.x + lift);
     body.position.set(lerp(this.x, this.toX, down), lerp(this.y, this.toY, down));
     body.scale.set(this.wide * (1 - long / 2), this.wide * (1 + long));
     lights.position.copyFrom(body.position);
@@ -256,7 +317,7 @@ export class Watch {
     // the chain keeps its size and hangs from the arch: it is there as the watch strikes its place, and up again as it falls
     const S = L.chain, off = u < 1 ? 1 - outBack((u - S.from) / (1 - S.from), 0.8) : smooth(0, 0.6, v); // not-look: it swings past its end a little
     chain.scale.set(fit / body.scale.x, fit / body.scale.y);
-    chain.position.set((this.x - body.x) / body.scale.x, (this.y + fit * (L.bow * (1 + this.k + lift) - S.drop * off) - body.y) / body.scale.y);
+    chain.position.set((this.x - body.x) / body.scale.x, (this.y + fit * ((EAR.hinge + (L.bow - EAR.hinge) * this.bow.scale.y) * (1 + this.press.x + lift) - S.drop * off) - body.y) / body.scale.y);
     chain.visible = off < 1;
     trail.visible = way > 0 && way < 1;
     if (!trail.visible) return;

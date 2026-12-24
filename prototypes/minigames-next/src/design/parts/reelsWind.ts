@@ -34,12 +34,23 @@ export const windLook = /* @__PURE__ */ skinned({
   pool: { color: 0x0a0428, a: 9, k: 9.5, open: 0.016, y: 20 },
 
   /** under the finger: a burst, soon out, and a ring that runs out from under it; `soft`: how much of its own light it has. The last tap jams it: all of it is jolted once, then it is still */
-  touch: { /** wider than a fingertip, and wider still as it is wound */ burst: [0.3, 0.42] as Pair, hoop: [1.2, 1.7] as Pair, calm: 0.3, calmHoop: 1, quick: 3.2, soft: 0.8, last: { burst: 0.5, hoop: 1.1, quick: 6, y: 12, s: 0.12, eye: 0.5 } },
+  touch: { /** wider than a fingertip, and wider still as it is wound */ burst: [0.38, 0.55] as Pair, hoop: [1.5, 2.2] as Pair, calm: 0.3, calmHoop: 1, quick: 3.2, soft: 0.8, last: { burst: 0.5, hoop: 1.1, quick: 6, y: 12, s: 0.12, eye: 0.5 } },
   /** embers that rise off it all the time, more as it is wound (`ember`) */
   /** the light a blow throws out of it: thin streaks, out as soon as they are slow (`least`, units a s): a slow one is a scratch on the glass */
   streak: { arts: ["rl_fm_streak"], vMin: 1000, vMax: 2700, sizeMin: 130, sizeMax: 340, lifeMin: 0.2, lifeMax: 0.42, fade: 5.5, g: 0, drag: 3, align: true, least: 620 },
-  /** what a tap throws off the rim of the clockwork, the way it turns: [the first tap, the last one], a stage throws so many more; how far from its middle, units; drawn into nothing as it falls */
-  chips: { n: [3, 7] as Pair, stage: 8, r: 400, v: [900, 2300] as Pair, out: 0.7, up: 500, g: 3000, drag: 0.8, size: [64, 140] as Pair, life: [0.45, 0.8] as Pair, fade: 7, spin: 14, arts: ["rl_wa_loz", "rl_wa_gear2", "rl_wa_star", "rl_wa_screw", "rl_wa_moon", "rl_wa_gear1", "rl_wa_cog"] },
+  /** What a tap that winds throws out of the watch (windSalvo.ts): four shots, one after another; [the first tap, the last one] in each. `r`: the rim, `v` units a s, `out`/`on`: which part of it goes away from the middle
+   *  and along the rim; every thing is drawn into nothing as it falls */
+  salvo: {
+    kinds: 4, r: 372, fade: 7, spin: 15, streak: { drag: 3.2, size: [150, 360] as Pair, life: [0.18, 0.36] as Pair, fade: 5.5, tint: 0xffe2a0, least: 1000 },
+    /** six jets, three things in each, one behind the other */
+    jets: { arts: ["rl_wa_gear2", "rl_wa_loz", "rl_wa_screw"], n: [12, 21] as Pair, one: 3, slower: 0.2, lag: 0.03, v: [1700, 2900] as Pair, out: 0.62, up: 260, g: 2600, drag: 0.9, size: [70, 150] as Pair, life: [0.5, 0.8] as Pair },
+    /** a ring that opens at once, all but stands and falls */
+    ring: { arts: ["rl_wa_loz"], n: [14, 22] as Pair, v: [2300, 3700] as Pair, up: 0, g: 1700, drag: 5.2, size: [90, 120] as Pair, life: [0.55, 0.7] as Pair },
+    /** out of the crown, a fan that rises and rains down; `y`: the crown */
+    fountain: { arts: ["rl_wa_gear1", "rl_wa_star", "rl_wa_gear2", "rl_wa_cog"], n: [10, 18] as Pair, y: -520, spread: 1.15, v: [1500, 2500] as Pair, more: 1.35, g: 4300, drag: 0.4, size: [80, 170] as Pair, life: [0.7, 1] as Pair, lag: 0.05 },
+    /** arms of a whirl: what leaves first is the slowest */
+    spiral: { arts: ["rl_wa_star", "rl_wa_moon", "rl_wa_star", "rl_wa_loz"], n: [12, 22] as Pair, arms: 4, wind: 1.5, least: 0.5, on: 0.55, lag: 0.09, v: [1900, 3100] as Pair, up: 120, g: 1500, drag: 1.9, size: [70, 140] as Pair, life: [0.5, 0.75] as Pair },
+  },
   ember: { every: [0.09, 0.03] as Pair, v: [90, 380] as Pair, up: 240, size: [18, 46] as Pair, life: 0.8, fade: 2.2, drag: 0.8, r: [300, 400] as Pair, sway: 60 },
   /** at a stage a star of light flies from the dial to each lamp it lights, the lamp bursts; a tap sends one from the finger to its lamp on the dial, quicker */
   fly: { n: 10, tap: 0.1, s: 0.2, arc: 220, k: 0.18, trail: 0.5, wide: 1.2 }, pop: { n: 8, s: 0.26, glow: 2, star: 0.32 },
@@ -48,7 +59,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** a stage: a hoop out of the dial; what is thrown open is the blow */
   stage: { burst: 0, hoop: 2.8, streaks: 9, quick: 3, soft: 0.5 },
   /** the eye: nearer with every tap that winds, never back again; thrown by a tap, a stage, the blow; it trembles in the storm */
-  camera: { k: 0.15, tap: 0.3, stage: 0.7, blow: 1.1, breath: 0.088, storm: 0.05, tremble: 0, hz: 47, stiff: 300, damp: 32, outS: 0.2 },
+  camera: { k: 0.15, tap: 1, stage: 1.9, blow: 1.1, breath: 0.088, storm: 0.05, tremble: 0, hz: 47, stiff: 330, damp: 26, outS: 0.2 },
 
   /** it bursts: the flash over the field, one hoop, what flies; `lock`: the key falls in (the sparks) and is turned to its end (the hoop) */
   blast: { flash: 0.8, flashS: 0.12, flashK: 24, streaks: 30, jolt: 9, lock: { burst: 0, hoop: 5.4, streaks: 14, quick: 3, soft: 0 } },

@@ -26,7 +26,7 @@ export const finaleLook = {
   parts: PARTS,
   tints: { gold: 0xffc04a, pale: 0xffe2a0, amber: 0xff9a2c, ruby: 0xff3a52, royal: 0x2f55e0 },
   /** the clock strikes: the light in the dial beats once, then the twelve numerals flash round, one after another */
-  strike: { pulse: { at: 0.03, s: 0.2, k: [2, 7.5] as Pair, a: 0.8 }, at: 0.09, round: 0.19, s: 0.13, k: [2.1, 0.5] as Pair, glow: 1.5 },
+  strike: { pulse: { at: 0.03, s: 0.2, k: [2, 7.5] as Pair, a: 0.8 }, at: 0.06, round: 0.17, s: 0.12, k: [2.1, 0.5] as Pair, glow: 1.5 },
   /** Time is let go: the watch draws breath, the screen is taken (`take`), its dial opens and all of the screen goes into it, slowly at first, then all at once; it gulps, falls together into a point of light, for a
    *  moment there is nothing (till `s`), and it bursts. From .. to: when. */
   swallow: {

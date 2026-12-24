@@ -13,11 +13,18 @@ export const worksLook = {
   /** the light that runs in the groove under each ring */
   light: [[1, 0.62, 0.12], [1, 0.12, 0.22], [1, 0.7, 0.2], [0.3, 0.5, 1], [1, 0.45, 0.1], [0.72, 0.26, 1], [1, 0.12, 0.22], [1, 0.7, 0.2]] as readonly (readonly [number, number, number])[],
   /** how wide it stands from the middle of the watch: hidden behind it, after the first tap, after the last; how it leaps past that at a tap (its spring) and how much farther */
-  edge: { hid: 330, from: 424, to: 900, bend: 0.85, stiff: 420, damp: 15, tap: 4.6, stage: 9, /** it draws itself together before it is let go */ breath: 0.86 },
+  edge: { hid: 330, from: 424, to: 900, bend: 0.85, stiff: 420, damp: 15, tap: 6.4, stage: 11, /** it draws itself together before it is let go */ breath: 0.86 },
   /** rad a s it turns, by the pace of the hands; what a tap throws on, how soon that is lost; most of a turn that a frame smears */
   turn: { v: [0.16, 3.6] as Pair, bend: 1.6, tap: 2.6, stage: 6, lose: 5, /** as the clock strikes it is wound back, so fast; as it is a tunnel it turns so much slower: its rings run in then */ back: 1.6, deep: 0.45, smear: 0.1, /** and how long the shutter stands open, shares of a frame */ shutter: 0.5 },
+  /** A tap sends a wave through it, out from behind the watch: from where, how fast (units a s), how strong [the first tap, the last one], a stage; how wide it is, how far it lifts the metal towards the eye (units),
+   *  how much red, green and blue its crest adds (gold stays gold), how dark the trough that runs before it */
+  wave: { from: 300, v: 2500, a: [0.6, 1] as Pair, stage: 1.35, wide: 62, lift: 46, light: [1.05, 0.72, 0.3], dark: 0.5 },
+  /** and each ring it passes jumps so far on (rad), one after another, and rings */
+  kick: { by: 0.17, stiff: 900, damp: 22 },
+  /** gold is thrown out from behind the watch at a tap: broad rays over the rings; how far they reach at rest and with all the light, units; how bright */
+  rays: { reach: [60, 330] as Pair, a: 0.85 }, /** and near the top the gold glows into ruby: from how lit on, how much of it */ blush: { from: 0.86, k: 0.5 },
   /** how lit it is, unwound and wound; the light of a tap and how soon it is gone */
-  lit: { a: [0.62, 1] as Pair, breath: 0.62, rate: 8, tap: 0.7, stage: 1.1, out: 6 },
+  lit: { a: [0.62, 1] as Pair, breath: 0.62, rate: 8, tap: 0.95, stage: 1.35, out: 6.5 },
   /** the quad, for its glow and shadow, past its edge */
   room: 1.3,
 } as const;
@@ -34,6 +41,8 @@ uniform vec4 uGear;
 uniform vec4 uLit;
 /** px of the screen to its unit, how far a frame has run in, how much it is wound into a spiral (rad a strip), how many of its units the screen is high */
 uniform vec4 uEye;
+/** the two waves: where, how strong each; how far each ring has been thrown on */
+uniform vec4 uWave, uKickA, uKickB;
 const float PI = 3.14159265, LEN = ${f(worksLen)};
 const float AT[${N + 1}] = float[${N + 1}](${[...W.edges, 1].map(f).join(", ")});
 const float SPEED[${N}] = float[${N}](${W.speed.map(f).join(", ")});
@@ -51,7 +60,7 @@ vec4 works(float r, float a) {
   float deep = -log(max(r, 0.01) / uGear.z) / LEN, d = deep + uGear.w, s = fract(d), px = r * uEye.x;
   int i = 0;
   for (int k = 1; k < ${N}; k++) if (s > AT[k]) i = k;
-  float v = SPEED[i], b = a + uEye.z * deep, lod = max(0.0, log2(${f((2048 * W.round) / Math.PI)} / px));
+  float v = SPEED[i], b = a + uEye.z * deep + (i < 4 ? uKickA[i] : uKickB[i - 4]), lod = max(0.0, log2(${f((2048 * W.round) / Math.PI)} / px));
   vec4 c = vec4(0.0);
   // what does not run is looked up once
   if (max(abs(uGear.y * v), abs(uEye.y) * LEN) * px < 1.5) c = strip(vec2((b + uGear.x * v) * ${f(W.round / Math.PI)}, s), i, lod);
@@ -92,16 +101,25 @@ in highp vec2 vAt;
 out vec4 finalColor;
 uniform float uCut;
 ${worksGlsl}
+float crest(float x) { x /= ${f(W.wave.wide)}; return exp(-x * x); }
 void main() {
-  float r = length(vAt), E = uGear.z, out_ = r / E - 1.0;
+  float r = length(vAt), E = uGear.z;
   if (r < ${f(W.edge.hid - 20)}) discard;
-  vec4 c = r < E ? works(r, atan(vAt.y, vAt.x)) : vec4(0.0);
+  // a wave lifts the metal it passes: what stands on its crest is nearer to the eye and bright, the dark runs before it
+  float one = r - uWave.x, two = r - uWave.z, up1 = uWave.y * crest(one), up2 = uWave.w * crest(two), high = up1 + up2, q = r - (one * up1 + two * up2) * ${f(W.wave.lift / W.wave.wide)}, out_ = q / E - 1.0;
+  vec4 c = q < E ? works(q, atan(vAt.y, vAt.x)) : vec4(0.0);
+  float trough = uWave.y * crest(one - ${f(W.wave.wide * 2.2)}) + uWave.w * crest(two - ${f(W.wave.wide * 2.2)});
+  c.rgb *= (1.0 + vec3(${W.wave.light.map(f).join(", ")}) * min(high, 1.2)) * (1.0 - ${f(W.wave.dark)} * min(trough, 1.0));
   float shade = exp(-max(out_, 0.0) * 9.0) * 0.72, room = smoothstep(${f(W.room - 1)}, 0.1, out_);
   // light that is thrown out from behind it, in broad rays that turn with it
   float a = atan(vAt.y, vAt.x), ray = 0.55 + 0.45 * sin(a * 14.0 + uGear.x * 0.5) * sin(a * 9.0 - uGear.x * 0.8);
   vec3 glow = mix(vec3(1.0, 0.2, 0.16), vec3(1.0, 0.66, 0.2), exp(-max(out_, 0.0) * 12.0)) * exp(-max(out_, 0.0) * 7.0) * ray * (uLit.x * 0.75 + uLit.y * 0.9 - 0.3);
   c = c + vec4(max(glow, 0.0) * room, shade * room) * (1.0 - c.a);
-  // under the watch it is dark
+  // gold out from behind the watch
+  float reach = mix(${f(W.rays.reach[0])}, ${f(W.rays.reach[1])}, min(uLit.y, 1.0)), spoke = 0.5 + 0.5 * sin(a * 11.0 + uGear.x * 0.7) * sin(a * 7.0 - uGear.x * 0.9);
+  float red = smoothstep(${f(W.blush.from)}, 1.0, uLit.x);
+  c.rgb = mix(c.rgb, c.rgb * vec3(1.22, 0.62, 0.66) + vec3(0.1, 0.0, 0.03) * c.a, red * ${f(W.blush.k)});
   c.rgb *= mix(0.22, 1.0, smoothstep(${f(W.edge.hid + 25)}, ${f(W.edge.hid + 120)}, r));
+  c.rgb += mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.36, 0.2), red) * pow(spoke, 3.0) * exp(-(r - ${f(W.edge.hid)}) / reach) * min(uLit.y, 1.2) * ${f(W.rays.a)};
   finalColor = uCut > 0.5 ? vec4(0.0, 0.0, 0.0, c.a) : c;
 }`;

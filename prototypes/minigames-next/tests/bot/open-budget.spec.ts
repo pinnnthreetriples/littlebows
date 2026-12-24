@@ -152,11 +152,11 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
 interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
-async function reelsHome(page: Page, first: number): Promise<void> {
+async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
   test.setTimeout(300_000);
   await install(page);
   await installTelegram(page);
-  await page.goto(`${await demo()}?demo&tr=20&bal=1240&reels=${first}`);
+  await page.goto(`${await demo()}?demo&tr=20&bal=1240&reels=${first}${more}`);
   await home(page);
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
@@ -167,14 +167,15 @@ async function reelsReady(page: Page): Promise<void> {
   await expect.poll(async () => (await reels(page))!.made, { timeout: 60_000, message: "the pictures of the rare shows have come" }).toBe(true);
   await settle(page);
 }
-async function reelsScene(page: Page, first: number): Promise<void> {
-  await reelsHome(page, first);
+async function reelsScene(page: Page, first: number, more = ""): Promise<void> {
+  await reelsHome(page, first, more);
   await tapLabel(page, "reels_sq");
   await reelsReady(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
 async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film", spans: number): Promise<Cost> {
-  await reelsScene(page, first);
+  // the gears come by themselves after every fourth spin alone
+  await reelsScene(page, first, flag === "catch" ? "&catch" : "");
   const alone = await draws(page);
   await markAtOpening(page, 1, "", `reels.${flag}`);
   await tapLabel(page, "gem");
@@ -451,14 +452,13 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
     await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came without a press" }).toBe(true);
   });
 
-// Every result one after another by themselves: a win and the gears after it, a video that goes up in smoke, the discount's stage, the big win.
+// Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
 test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", async ({ page }) => {
   await reelsScene(page, 0);
   await tapLabel(page, "fast");
   await mark(page);
   const from = Date.now();
   await tapLabel(page, "auto");
-  await expect.poll(async () => (await reels(page))!.catch, { timeout: 60_000, message: "the gears jumped out" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
   // its stage stands: the cross asks, asked again by Back it stays; then it is closed
@@ -470,7 +470,8 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
     await page.waitForTimeout(700);
   }
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 30_000, message: "the discount closed" }).toBe(false);
-  // fifty stars, nothing, a thousand
+  // fifty stars and the gears, the spin they are for, nothing, a thousand
+  await expect.poll(async () => (await reels(page))!.catch, { timeout: 60_000, message: "the gears jumped out" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.big, { timeout: 60_000, message: "the big win" }).toBe(true);
   await page.waitForTimeout(6000);
   const all = await take(page, Date.now() - from);

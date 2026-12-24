@@ -4,20 +4,20 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
-import type { ArtName } from "../../design/art";
 import { finaleLook } from "../../design/parts/reelsFinale";
 import { rushLook } from "../../design/parts/reelsRush";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { windLook } from "../../design/parts/reelsWind";
 import { watchLook } from "../../design/parts/reelsWatch";
 import { approach, clamp01, lerp, outCubic, smooth, TAU } from "../../fx/curves";
-import { type Emitter, fly, scaled } from "../../fx/particles";
+import { type Emitter, fly } from "../../fx/particles";
 import type { Desk } from "./desk";
 import { Blows } from "./gears/blow";
 import { Hand } from "./gears/hand";
 import { middle, spr } from "./parts";
 import { Finale } from "./windFinale";
 import { Rush } from "./windRush";
+import { Salvo } from "./windSalvo";
 import { type Mood, Watch } from "./windWatch";
 import { WindWords } from "./windWords";
 import { Works } from "./windWorks";
@@ -57,6 +57,7 @@ export class WindFx {
   private lifts = 1;
   private mood: Mood = "wind";
   private readonly watch: Watch;
+  private readonly salvo: Salvo;
   private readonly rush = new Rush();
   private readonly works = new Works();
   private readonly finale: Finale;
@@ -113,6 +114,7 @@ export class WindFx {
   constructor(private readonly h: FxHost, texts: Container) {
     this.words = new WindWords(texts);
     this.watch = new Watch(h.sparks);
+    this.salvo = new Salvo(h.coins, h.sparks, this.watch);
     this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, glare: [this.under, this.rush], burst: () => this.broke() });
     this.veil.tint = L.veil.color;
     this.pool.tint = L.pool.color;
@@ -194,6 +196,7 @@ export class WindFx {
     this.finale.fresh();
     this.rush.fresh();
     this.works.fresh();
+    this.salvo.fresh();
     this.pace = rushLook.pace.plain;
     this.flow = 1;
   }
@@ -259,19 +262,10 @@ export class WindFx {
     this.shine(L.calm.tap);
     const stage = (W.stages as readonly number[]).includes(Math.round(level * W.full));
     this.rush.push(this.pace, stage);
-    this.works.push(stage);
+    this.works.push(stage, level);
     this.eyeV += stage ? C.stage : C.tap * lerp(0.6, 1.4, level); // not-look: the harder the more it is wound
-    this.shake(level, stage);
+    this.salvo.fire(level, stage);
   }
-  /** stones and cogs are shaken off its rim, the way it turns */
-  private shake(level: number, stage: boolean): void {
-    const K = L.chips, { x, y } = this.watch.body, k = this.watch.size;
-    for (let i = scaled(Math.round(lerp(K.n[0], K.n[1], level)) + (stage ? K.stage : 0)); i > 0; i--) {
-      const a = Math.random() * TAU, c = Math.cos(a), s = Math.sin(a), v = lerp(K.v[0], K.v[1], level) * (0.6 + 0.8 * Math.random()); // not-look: not one like another
-      this.h.coins.add({ art: K.arts[(this.chip = (this.chip + 1) % K.arts.length)] as ArtName, x: x + c * K.r * k, y: y + s * K.r * k, vx: (c * K.out - s) * v, vy: (s * K.out + c) * v - K.up, g: K.g, drag: K.drag, size: between(K.size), life: between(K.life), fade: K.fade, vr: (Math.random() - 0.5) * 2 * K.spin });
-    }
-  }
-  private chip = 0;
   /** the reels behind it light up: [how much, s] */
   private shine(p: readonly [number, number]): void {
     if (this.lift > p[0]) return;

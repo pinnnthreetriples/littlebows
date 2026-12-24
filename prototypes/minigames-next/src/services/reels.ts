@@ -39,9 +39,9 @@ const SHOWS: readonly ReelsPlay[] = [
 ];
 /** what the caught gears bring: only a small prize is added */
 const BONUS: ReelsPlay = { ...NONE, grid: rows("watch hat cards heart", "horse horse horse orb", "jester orb watch hat", "hat heart seven cards"), stars: 5, lines: [line("1111", 3)] };
-/** the demo's rules of the gears: the first time at once, then after every fourth plain spin; `base`: how often a spin wins without them */
-const CATCH = { all: 8, percent: 5, first: 1, every: 4, base: 0.59, notAfter: 500 };
-let caught = 0, wait = CATCH.first;
+/** the demo's rules of the gears: after every fourth spin, but not after one that «Тапай, заводи» comes in (every `watch`th); `base`: how often a spin wins without them */
+const CATCH = { all: 8, percent: 5, every: 4, watch: 3, base: 0.59, notAfter: 500 };
+let caught = 0, spins = 0, since = 0;
 /** The gears caught: they are for the next spin alone. The demo only shows it; in the game the server will count them. */
 export const reelsCaught = (n: number): void => void (caught = n);
 function boosted(): ReelsPlay {
@@ -53,11 +53,13 @@ const DEMO_VIDEO = 80;
 /** `?reels=5` in the demo: the first spin shows the sixth result */
 let turn = Number(dev("reels")) || 0;
 
-/** do the gears come after this spin? `?catch`: after every plain one. Never without a ticket for the spin they are for */
-function gears(show: ReelsPlay): boolean {
-  if (show.video || show.sale || show.stars >= CATCH.notAfter || !getWallet().tries) return false;
-  if (dev("catch") === null && --wait > 0) return false;
-  wait = CATCH.every;
+/** Do the gears come after this spin? `?catch`: after every plain one. If something else comes with it they wait for the next one; never without a ticket for the spin they are for */
+function gears(show: ReelsPlay, more: boolean): boolean {
+  spins++;
+  since++;
+  const due = dev("catch") !== null || (since >= CATCH.every && spins % CATCH.watch > 0);
+  if (!due || more || show.video || show.sale || show.stars >= CATCH.notAfter || !getWallet().tries) return false;
+  since = 0;
   return true;
 }
 
@@ -76,7 +78,7 @@ export async function reelsPlay(): Promise<ReelsPlay> {
   // `?stars=700`: a win of stars in the demo is of so many
   const asked = Number(dev("stars"));
   // `drawable`: the server's grid goes through it too
-  return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: !more && gears(show) };
+  return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: gears(show, more) };
 }
 /** The won stars are the player's. */
 export const reelsPaid = (stars: number): void => moveOut(stars);

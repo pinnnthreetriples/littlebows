@@ -62,6 +62,7 @@ export class Hands {
   run = 0;
   private speed = 0;
   private kick = 0;
+  private seen = 0;
   private minute = 0;
   private hour = 0;
   private trail = 0;
@@ -86,14 +87,14 @@ export class Hands {
   /** they stand at ten past ten and begin to tick */
   fresh(): void {
     this.speed = H.ladder[0];
-    this.kick = this.run = this.v = this.trail = 0;
+    this.kick = this.run = this.v = this.trail = this.seen = 0;
     this.minute = 1 / 6; // not-look: ten past ten, as every watch in a shop window
     this.hour = 10 / 12; // not-look: the same
     this.snapT = -1;
   }
-  /** how far up its ladder the hand is, 0..1 */
+  /** how far up its ladder the hand is, 0..1, for all that speeds up with it: of the throw of a tap it feels only a part, or it would all but stop after each */
   get climb(): number {
-    return climbed(this.v);
+    return this.seen;
   }
   /** a tap: `to`, how far it is wound with it */
   hit(to: number): void {
@@ -111,6 +112,7 @@ export class Hands {
       const left = Math.exp(-H.damp * dt), thrown = (this.kick * (1 - left)) / H.damp, by = this.speed * dt + thrown;
       this.kick *= left;
       this.v = this.speed + this.kick;
+      this.seen = climbed(this.speed + this.kick * H.kick.seen);
       this.run += by;
       this.minute += by;
       this.hour += by / H.hour;
@@ -132,6 +134,7 @@ export class Hands {
     this.hour = lerp(s[2], s[3], q);
     this.speed = this.kick = 0;
     this.v = u < 1 ? pace(1) * (1 - q) : 0;
+    this.seen = climbed(this.v);
   }
   /** `turned`: rounds in this frame */
   private draw(turned: number, dt: number): void {
