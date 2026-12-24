@@ -20,6 +20,8 @@ const past = { historyEmpty: false, played: false };
 const seen: Readonly<typeof past> = past;
 export { seen as past };
 export const setPast = (p: Partial<typeof past>): void => void Object.assign(past, p);
+/** A play of «Сапёр» is known by what its hats show, the game closed meanwhile or not. */
+export const ofSapper = (p: Play): boolean => !!p.params?.reveal;
 export const prizeOfPlay = (res: Play): Prize =>
   prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, coupon: res.coupon, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents, price_stars: res.price_stars });
 
