@@ -1,11 +1,10 @@
-// The climax of «Тапай, заводи»: the watch, wound to the top, strikes twelve and opens its dial, and the whole screen goes down into it as into a black hole (windHole.ts), cards and rubies with it. It
-// shrinks to a point of light and bursts: numerals, hands, gears, rubies and cards scatter over the reels and bounce off their edges, time all but stands, and then all of it is drawn down into the four
-// reels, a share into each, and each reel strikes home as its share falls in. Everything is made in the constructor; every piece is moved by `step` alone.
+// The climax of «Тапай, заводи»: the watch, wound to the top, strikes twelve and opens its dial, and the whole screen goes down into it as into a black hole (windHole.ts), cards and rubies with it, and we
+// after it: through the dial, down the clockwork as down a tunnel. At its end the theatre comes back, unwinds and is slammed into its place, and there all of the watch bursts: numerals, hands, gears, rubies and
+// cards scatter over the reels and bounce off their edges, time all but stands, and then all of it is drawn down into the four reels, a share into each, and each reel strikes home as its share falls in. Everything is made in the constructor; every piece is moved by `step` alone.
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { finaleLook as L } from "../../design/parts/reelsFinale";
 import { gearsLook } from "../../design/parts/reelsGears";
-import { holeLook } from "../../design/parts/reelsHole";
 import { watchLook } from "../../design/parts/reelsWatch";
 import { approach, bell, clamp01, inCubic, lerp, outBack, outCubic, outQuad, ring, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly, scaled } from "../../fx/particles";
@@ -24,7 +23,7 @@ const SHARE = [T.gold, T.ruby, T.royal, T.amber] as const;
 export interface FinaleHost {
   watch: Watch; works: Works; words: WindWords; sparks: Emitter;
   shake: (y: number, s: number) => void; quake: (a: number) => void;
-  /** what only shines on the reels: it is not taken with the screen */
+  /** what only shines on the reels, and the dark under the watch: they are not taken with the screen */
   glare: readonly Container[];
   /** it breaks open: the flash of the field, the light up the bars, the blow in the eye */
   burst: () => void;
@@ -208,7 +207,6 @@ export class Finale {
     this.open += dt;
     if (was < L.burst.sayAt && this.open >= L.burst.sayAt && !this.falls) this.h.words.say("peak");
     this.shock();
-    this.reveal(dt);
     this.dent(dt);
     if (!this.falls) this.flight(dt);
     else if (this.sink(dt)) this.fresh();
@@ -232,36 +230,83 @@ export class Finale {
     }
     if (t > X.at + X.round + X.s) this.rung = OFF;
   }
-  /** The screen goes into the dial. The watch drinks it, gulps, falls together into a point of light. */
+  /** The screen goes into the dial, and we after it, through the clockwork and out of it. */
   private swallow(dt: number): void {
-    const { hole, t } = this, { watch } = this.h, C = G.crush, u = clamp01((t - G.pull[0]) / (G.pull[1] - G.pull[0])), c = clamp01((t - C.at) / C.s), drunk = u * u;
+    const { hole, t } = this, { watch } = this.h, V = G.dive, u = clamp01((t - G.pull[0]) / (G.pull[1] - G.pull[0])), drunk = u * u, dive = clamp01((t - V.at) / V.s), gone = dive >= 1;
     // the frame that takes the screen draws it twice: all that only shines waits for the next one
-    const takes = !hole.on && t >= G.take;
-    this.trails.visible = this.lights.visible = !takes;
+    const takes = !hole.on && t >= G.take, again = hole.on && !this.shot && t >= G.out.at, dark = takes || again;
+    this.trails.visible = this.lights.visible = !dark;
     if (takes) {
       // the dial opens: what the hand has left behind it on the enamel is gone
-      watch.hands.gold.visible = false;
+      watch.hands.gold.visible = this.shot = false;
       hole.take([this.trails, watch.body, watch.lights, this.lights], watch.hands.body, this.body, this.h.glare);
     }
-    // together for a moment, then greater and greater; it throws itself up a last time before it is gone
-    const size = this.fit * (1 - G.breath * bell(t / G.open[0] / 2) * (1 - u) + (G.grow + this.more) * drunk + G.throb.k * u * Math.sin(t * TAU * G.throb.hz) + G.gulp.k * bell((t - G.gulp.at) / G.gulp.s)) * (1 - c * c * ((C.back + 1) * c - C.back)); // not-look: the breath is over as the dial opens
+    if (again) {
+      this.shot = true;
+      hole.again(this.h.glare);
+    }
+    // together for a moment, then greater and greater; it swells as the last of the screen goes down, draws itself together and comes over us
+    const back = V.back * smooth(0, V.till, dive), over = clamp01((dive - V.till) / (1 - V.till)) ** V.pow;
+    const size = this.fit * (1 - G.breath * bell(t / G.open[0] / 2) * (1 - u) + (G.grow + this.more) * drunk + G.throb.k * u * Math.sin(t * TAU * G.throb.hz) * (1 - dive) + G.gulp.k * bell((t - G.gulp.at) / G.gulp.s) - back) * V.to ** over; // not-look: the breath is over as the dial opens
     // its own step has just set its size
     watch.body.scale.set(size);
     watch.lights.scale.set(size);
-    watch.body.visible = watch.hands.body.visible = c < 1;
-    watch.lights.visible = c < 1 && !takes;
+    watch.body.visible = !gone;
+    watch.lights.visible = !dark && dive < V.till;
+    watch.hands.body.visible = !gone;
     if (!hole.on) return;
-    const { pull, run } = hole, Z = G.star, I = G.iris, fast = u * u;
-    hole.aim(this.x, this.y, size, this.fit, watchLook.window.hole);
-    pull[0] = u ** G.pow;
-    pull[1] = outBack(clamp01((t - G.open[0]) / (G.open[1] - G.open[0])), 1); // not-look: a little past its rim
-    pull[3] = smooth(G.night[0], G.night[1], t);
-    run[0] = holeLook.wide * (1 - inCubic(clamp01((t - I.at) / I.s)));
-    run[1] = smooth(Z.at, Z.at + Z.inS, t);
+    const { pull, run, way } = hole, E = G.ember, Z = G.flight, O = G.out;
+    // its hands go down before us
+    hole.aim(this.x, this.y, gone ? this.fit : size, this.fit, watchLook.window.hole, gone ? 0 : 1 - smooth(0, V.hands, dive), V.spin * dive * dive);
+    if (gone) hole.through();
+    else pull[1] = outBack(clamp01((t - G.open[0]) / (G.open[1] - G.open[0])), 1); // not-look: a little past its rim
+    this.gulp(t);
+    const out = clamp01((t - O.at) / O.s), flies = smooth(Z.from, Z.to, t) * (1 - smooth(O.at + O.s / 2, G.s, t)); // not-look: it is over as the theatre stands
+    // in it is wound up more and more; out it comes from far away, unwound to the last
+    pull[0] = again || this.shot ? O.from * (1 - out) ** O.pow : u ** G.pow;
+    pull[3] = this.shot ? 1 - clamp01((t - O.at) / O.inS) : u < 1 ? 0 : 1;
+    run[1] = 1 + this.land(t);
+    run[2] = this.shot ? 1 : 0;
     run[3] = t;
-    this.h.works.fall(dt, lerp(G.run[0], G.run[1], fast), G.wind * fast, smooth(G.pull[0], G.pull[0] + G.lit, t));
-    this.stream(t, u, 1 - pull[3]);
+    way[0] = Z.bend * flies * Math.sin((t - Z.from) * TAU * Z.hz[0]);
+    way[1] = Z.bend * flies * Math.sin((t - Z.from) * TAU * Z.hz[1]);
+    way[2] = flies;
+    way[3] = E.k * smooth(E.at, E.at + E.s, t) * (1 - smooth(O.at + O.inS, O.at + O.inS + E.outS, t));
+    const fast = u * u, in_ = lerp(G.run[0], G.run[1], fast) * (1 - smooth(G.gulp.at, V.at + V.s * V.till, t)), past = lerp(Z.v, Z.last, out) * smooth(V.at + (V.s * V.till) / 2, Z.to, t); // not-look: it stands still as the watch draws itself together
+    this.h.works.fall(dt, in_ - past, G.wind * (this.shot ? (1 - out) ** 2 : fast), smooth(G.pull[0], G.pull[0] + G.lit, t)); // not-look: wound up no more as the theatre stands
+    if (dive < V.till) this.stream(t, u, 1 - smooth(G.gulp.at, V.at, t));
+    else this.rays(t, smooth(V.at + V.s * V.till, Z.to, t) * (1 - out)); // not-look: they are gone as the theatre stands
     this.drawn(t);
+  }
+  /** the page was taken again; the last of the screen is down */
+  private shot = false;
+  private gulped = false;
+  /** the last of the screen goes over the rim with a snap of light, and all shakes */
+  private gulp(t: number): void {
+    const U = G.gulp, q = (t - U.at) / U.s;
+    this.hole.run[0] = q > 0 ? Math.max(0, 1 - q / 2) ** 2 : 0; // not-look: it burns on a little longer than the swell
+    if (q <= 0) this.gulped = false;
+    if (q <= 0 || this.gulped) return;
+    this.gulped = true;
+    this.h.quake(U.quake);
+    this.h.shake(U.y, U.shakeS);
+  }
+  /** the theatre swings nearer than its place and is slammed back into it: how much bigger it is */
+  private land(t: number): number {
+    const D = G.land, q = clamp01((t - G.s + D.s) / D.s);
+    return D.k * (q < D.up ? outQuad(q / D.up) : 1 - inCubic((q - D.up) / (1 - D.up)));
+  }
+  /** as we fly the light runs out past us */
+  private rays(t: number, a: number): void {
+    const B = G.beams, U = B.out;
+    for (let i = 0; i < this.beams.length; i++) {
+      const b = this.beams[i], q = (t * U.rate * (0.7 + (i % 5) / 8) + i * 0.618) % 1, r = lerp(U.from, B.from, q * q), way = i * 2.4 + 0.3 * q; // not-look: no two alike; the golden angle: to all sides
+      b.visible = a > 0;
+      b.position.set(this.x + Math.cos(way) * r, this.y + Math.sin(way) * r);
+      b.rotation = way;
+      b.scale.set(lerp(B.long[0], B.long[1], q), lerp(B.wide[1], B.wide[0], q));
+      b.alpha = a * U.a * Math.min(1, q * 4); // not-look: it comes out of nothing
+    }
   }
   /** near the top the watch begins to draw light in */
   private lure(dt: number, k: number): void {
@@ -295,18 +340,6 @@ export class Finale {
       o.s.scale.set(o.k * lerp(D.k[0], D.k[1], u));
     }
   }
-  /** a ring of light runs out of the point: within it the page is back */
-  private reveal(dt: number): void {
-    const { hole } = this, u = this.open / L.burst.ringS;
-    if (!hole.on) return;
-    if (u >= 1) return hole.off();
-    // the rings are thrown out past the edges of the screen before it
-    this.h.works.fall(dt, -L.burst.out * (1 - u), 0, 1);
-    hole.pull[2] = holeLook.nova * outQuad(u);
-    hole.run[0] = 2 * holeLook.wide; // not-look: it stands wide open
-    hole.run[1] = 1 - u;
-    hole.run[3] = this.t;
-  }
   /** it bursts */
   private break(): void {
     const { h, x, y } = this;
@@ -325,7 +358,7 @@ export class Finale {
       o.s.visible = o.trail.visible = true;
     }
     for (const b of this.beams) b.visible = false;
-    this.hole.burst();
+    this.hole.off();
     h.watch.gone();
     h.burst();
     h.quake(L.burst.quake);

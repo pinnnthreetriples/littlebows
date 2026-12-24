@@ -1,5 +1,5 @@
-// The look of the climax of «Тапай, заводи» (games/reels/windFinale.ts): twelve strikes, the watch opens its dial and draws the whole screen into it (its paint: reelsHole.ts), shrinks to a point of light
-// and bursts; all that was in it scatters over the reels, hangs, and falls into them.
+// The look of the climax of «Тапай, заводи» (games/reels/windFinale.ts): twelve strikes, the watch opens its dial and draws the whole screen into it (its paint: reelsHole.ts), we go down after it,
+// through the clockwork, and out of it into the theatre; there all that was wound bursts over the reels, hangs, and falls into them.
 // Units of the stage 1170 wide, times in s, turns in rad.
 import type { ArtName } from "../art";
 import { watchLook } from "./reelsWatch";
@@ -27,18 +27,22 @@ export const finaleLook = {
   tints: { gold: 0xffc04a, pale: 0xffe2a0, amber: 0xff9a2c, ruby: 0xff3a52, royal: 0x2f55e0 },
   /** the clock strikes: the light in the dial beats once, then the twelve numerals flash round, one after another */
   strike: { pulse: { at: 0.03, s: 0.2, k: [2, 7.5] as Pair, a: 0.8 }, at: 0.06, round: 0.17, s: 0.12, k: [2.1, 0.5] as Pair, glow: 1.5 },
-  /** Time is let go: the watch draws breath, the screen is taken (`take`), its dial opens and all of the screen goes into it, slowly at first, then all at once; it gulps, falls together into a point of light, for a
-   *  moment there is nothing (till `s`), and it bursts. From .. to: when. */
+  /** Time is let go. The watch draws breath, the screen is taken (`take`), its dial opens; the edges of the screen bend first, then all of it goes round and down into the dial, faster and faster, the last of it
+   *  with a snap of light (`gulp`). The watch draws itself together and comes over us: we go down after the screen (`dive`), its hands before us, and fly through the clockwork (`flight`). At its end there is a
+   *  light (`ember`), in it the theatre, small and wound up; it unwinds as it comes nearer (`out`), swings past its place and is slammed into it (`land`): there all that was wound bursts (`s`). From .. to: when. */
   swallow: {
-    s: 1.2, take: 0.08, breath: 0.08, open: [0.08, 0.3] as Pair, pull: [0.08, 0.98] as Pair, pow: 2.5, /** how it grows as it drinks; a tap makes it greater still; how it throbs */ grow: 0.13, tap: 0.04, throb: { k: 0.022, hz: 9 },
-    gulp: { at: 0.88, s: 0.17, k: 0.2 }, crush: { at: 0.99, s: 0.13, back: 1.4 }, night: [0.84, 1.02] as Pair,
-    /** the tunnel: how fast its rings run in, strips a s; how much it is wound into a spiral, rad a strip; how soon it is lit past the edge of the clockwork; the iris that shuts on it */ run: [0.5, 3.4] as Pair, wind: 1.1, lit: 0.12, iris: { at: 0.93, s: 0.2 },
-    star: { at: 1.04, inS: 0.06 },
-    /** light and things that are drawn in: they wind round it on their way, `lag` one after another; from so far to so near, units */
-    beams: { n: 20, rate: 2.6, from: 1250, to: 240, wind: 1.5, /** the last taps call them already: from which share of the winding, how bright */ early: [0.45, 1] as Pair, soft: 0.9, long: [0.4, 1.7] as Pair, wide: [1.8, 0.7] as Pair, a: 0.9 }, things: { at: 0.14, lag: 0.055, s: 0.46, from: 1150, wind: 4.4, k: [1.25, 0.1] as Pair, pow: 2 },
+    s: 2.58, take: 0.08, breath: 0.08, open: [0.08, 0.42] as Pair, pull: [0.1, 1.3] as Pair, pow: 2.5, /** how it grows as it drinks; a tap makes it greater still; how it throbs */ grow: 0.13, tap: 0.03, throb: { k: 0.022, hz: 9 },
+    gulp: { at: 1.1, s: 0.24, k: 0.17, quake: 13, y: 9, shakeS: 0.16 }, /** from when, how long; how far it draws itself together, till which share; so many times its size it is past the edges of the screen; how soon its hands are gone down */
+    dive: { at: 1.26, s: 0.42, back: 0.13, till: 0.36, to: 4.4, pow: 2.4, hands: 0.72, spin: 5 },
+    /** the tunnel: how fast its rings run in, strips a s; how much it is wound into a spiral, rad a strip; how soon it is lit past the edge of the clockwork */ run: [0.5, 3.2] as Pair, wind: 1.1, lit: 0.12,
+    /** its rings run out past us: from .. to when they are at speed, strips a s at the most and as the theatre lands; it bends: how far, shares of the height, how often a s across and up */ flight: { from: 1.36, to: 1.85, v: 3.1, last: 1.1, bend: 0.1, hz: [1.05, 0.8] as Pair },
+    ember: { at: 1.42, s: 0.4, k: 0.85, outS: 0.4 },
+    /** the theatre as it is now is taken; how far it is wound up at first, how it comes; how soon it is seen */ out: { at: 1.7, s: 0.8, from: 3.6, pow: 2.1, inS: 0.14 }, land: { s: 0.26, up: 0.5, k: 0.1 },
+    /** light and things that are drawn in: they wind round it on their way, `lag` one after another; from so far to so near, units; in the flight the light runs out past us */
+    beams: { n: 20, rate: 2.6, from: 1250, to: 240, wind: 1.5, /** the last taps call them already: from which share of the winding, how bright */ early: [0.45, 1] as Pair, soft: 0.9, long: [0.4, 1.7] as Pair, wide: [1.8, 0.7] as Pair, a: 0.9, out: { from: 60, rate: 1.9, a: 0.8 } }, things: { at: 0.2, lag: 0.08, s: 0.62, from: 1150, wind: 4.4, k: [1.25, 0.1] as Pair, pow: 2 },
   },
-  /** it bursts out of the point: the blow, its light, two rings one after another; the ring that gives the page back (its paint: reelsHole.ts) */
-  burst: { ringS: 0.4, /** the rings run out before it, strips a s */ out: 5, quake: 32, y: 20, s: 0.3, k: 2.3, heart: 6.5, lightS: 0.34, hoops: [{ at: 0, to: 7.2, s: 0.42, a: 1 }, { at: 0.07, to: 5.2, s: 0.5, a: 0.75 }] as const, sayAt: 0.2 },
+  /** the theatre is slammed into its place and all that was wound bursts over it: the blow, its light, two rings one after another */
+  burst: { quake: 32, y: 20, s: 0.3, k: 2.3, heart: 6.5, lightS: 0.34, hoops: [{ at: 0, to: 7.2, s: 0.42, a: 1 }, { at: 0.07, to: 5.2, s: 0.5, a: 0.75 }] as const, sayAt: 0.2 },
   /** and small change with them, over everything, soon gone: [how many] */
   chips: { n: 34, arts: ["rl_wa_loz", "rl_wa_gear2", "rl_wa_star", "rl_wa_screw", "rl_wa_moon", "rl_wa_gear1", "rl_wa_cog"] as readonly ArtName[], vMin: 900, vMax: 3600, sizeMin: 56, sizeMax: 130, lifeMin: 0.55, lifeMax: 1.05, fade: 6, g: 2600, drag: 1.1 },
   /** they fly: light ones and heavy ones, units a s; drawn down a little, held back by the air; how they turn; an edge gives them back so much; `r`: how thick they are, a share of their width */

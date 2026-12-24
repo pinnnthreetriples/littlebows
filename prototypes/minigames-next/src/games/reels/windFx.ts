@@ -115,7 +115,7 @@ export class WindFx {
     this.words = new WindWords(texts);
     this.watch = new Watch(h.sparks);
     this.salvo = new Salvo(h.coins, h.sparks, this.watch);
-    this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, glare: [this.under, this.rush], burst: () => this.broke() });
+    this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, glare: [this.under, this.rush, this.pool], burst: () => this.broke() });
     this.veil.tint = L.veil.color;
     this.pool.tint = L.pool.color;
     this.flash.tint = L.colors.warm;

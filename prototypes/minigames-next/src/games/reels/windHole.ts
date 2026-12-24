@@ -1,5 +1,6 @@
 // The mouth of the watch of «Тапай, заводи»: a picture of the whole screen, taken once as the time stands, goes into the dial (the paint: design/parts/reelsHole.ts). While it does nothing of the page under
-// it is drawn; the watch and what flies into it stand between its two quads. Then a ring of light gives the live page back.
+// it is drawn; the watch and what flies into it stand between its two quads. As we fly through the clockwork the page is taken again, as it is now: that picture unwinds at the end of the tunnel, and as it lies
+// in its place the live page takes over.
 import { Container, GlProgram, Mesh, MeshGeometry, RenderTexture, Shader, UniformGroup } from "pixi.js";
 import { app } from "../../core/app";
 import { holeLook as L, holePaint, holeVertex } from "../../design/parts/reelsHole";
@@ -14,10 +15,12 @@ interface Home { readonly c: Container; readonly parent: Container; readonly at:
 export class Hole {
   /** over all the page, under the arrow back */
   readonly root = new Container({ label: "windMouth" });
-  /** how far the screen has gone in, how far the dial is open, the ring of the blow, how much of the screen is lost in the dark */
+  /** how far the screen is wound up, how far the dial is open, nothing, how little of the screen is seen */
   readonly pull: Float32Array;
-  /** how wide the iris stands open, the size of the last point of light, nothing, the clock */
+  /** the light on the rim as the last of the screen goes in, the size of the screen as it comes back, whether it does (0 or 1: it is not torn then, and seen whole from afar), the clock */
   readonly run: Float32Array;
+  /** how the tunnel bends (across, up), how much we fly, the light at its end */
+  readonly way: Float32Array;
   private readonly at: Float32Array;
   private readonly picture = RenderTexture.create({ width: 1, height: 1, resolution: L.sharp }); // not-look: grows to the page in place()
   private readonly back: Mesh<MeshGeometry, Shader>;
@@ -33,7 +36,7 @@ export class Hole {
   constructor(private readonly works: Works) {
     const both = new UniformGroup({
       uAt: { value: new Float32Array([0.5, 0.5, 0.5, 0.2]), type: "vec4<f32>" }, // not-look: overwritten before it is drawn
-      uPull: { value: new Float32Array(4), type: "vec4<f32>" }, uRun: { value: new Float32Array(4), type: "vec4<f32>" }, // not-look: four numbers each
+      uPull: { value: new Float32Array(4), type: "vec4<f32>" }, uRun: { value: new Float32Array(4), type: "vec4<f32>" }, uWay: { value: new Float32Array(4), type: "vec4<f32>" }, // not-look: four numbers each
     });
     const lay = (front: number): Mesh<MeshGeometry, Shader> => {
       const side = new UniformGroup({ uFront: { value: front, type: "f32" } });
@@ -45,6 +48,7 @@ export class Hole {
     this.at = both.uniforms.uAt as Float32Array;
     this.pull = both.uniforms.uPull as Float32Array;
     this.run = both.uniforms.uRun as Float32Array;
+    this.way = both.uniforms.uWay as Float32Array;
     this.root.eventMode = "none";
     this.root.visible = false;
     this.root.addChild(this.back, this.seat, this.front, this.hold, this.over);
@@ -76,34 +80,51 @@ export class Hole {
     for (const c of mid) homes.push({ c, parent: c.parent!, at: c.parent!.getChildIndex(c) });
     for (const c of [top, hands]) homes.push({ c, parent: c.parent!, at: c.parent!.getChildIndex(c) });
     for (const { c } of homes) c.renderable = false;
-    for (const c of glare) c.renderable = false;
-    this.lids(false);
     this.works.cut(true);
-    app.renderer.render({ container: app.stage, target: this.picture, clearColor: [0, 0, 0, 0] }); // not-look: clear
+    this.shoot(glare);
     this.works.cut(false);
-    this.lids(true);
     for (const { c } of homes) c.renderable = true;
-    for (const c of glare) c.renderable = true;
     this.seat.addChild(...mid);
     this.hold.addChild(hands);
     this.over.addChild(top);
     this.pull.fill(0);
     this.run.fill(0);
-    this.run[0] = 2 * L.wide; // not-look: it does not shut yet
+    this.way.fill(0);
+    this.run[1] = 1; // not-look: its own size
     this.root.visible = true;
     // this frame has drawn the page already: the front has nothing to show yet
     this.front.visible = false;
     this.cover(true);
   }
-  /** the watch stands at (x, y) of the stage, `k` times its size (`rest`: as it was before); `r`: how wide its dial is, its own units */
-  aim(x: number, y: number, k: number, rest: number, r: number): void {
-    this.front.visible = this.pull[1] > 0 && k > 0;
+  /** the page as it is now takes the place of the one that has gone in: nothing of that is seen any more */
+  again(glare: readonly Container[]): void {
+    const { root, works } = this;
+    root.visible = works.renderable = false;
+    this.cover(false);
+    this.shoot(glare);
+    this.cover(true);
+    root.visible = works.renderable = true;
+  }
+  /** a picture of the page, without the arrow back that lies over it */
+  private shoot(glare: readonly Container[]): void {
+    for (const c of glare) c.renderable = false;
+    this.lids(false);
+    app.renderer.render({ container: app.stage, target: this.picture, clearColor: [0, 0, 0, 0] }); // not-look: clear
+    this.lids(true);
+    for (const c of glare) c.renderable = true;
+  }
+  /** the watch stands at (x, y) of the stage, `k` times its size (`rest`: as it was before); `r`: how wide its dial is, its own units; `hands`: how big its hands are still, how far they have turned as they fall */
+  aim(x: number, y: number, k: number, rest: number, r: number, hands: number, turn: number): void {
     const { a, d: e, tx, ty } = this.root.worldTransform, { width, height } = app.screen, { at } = this, far = Math.max(k * r * a, 0.5); // not-look: never nothing
     this.hold.position.set(x, y);
-    this.hold.scale.set(k);
+    this.hold.scale.set(k * hands);
+    this.hold.rotation = turn;
     at[0] = (x * a + tx) / width;
     at[1] = (y * e + ty) / height;
     at[3] = far / height;
+    this.front.visible = this.pull[1] > 0;
+    // its dial is wider than the screen: what is behind the watch is not seen
+    this.back.visible = !this.front.visible || at[3] < L.all;
     this.works.seen(rest * a, height);
     const p = this.front.geometry.getBuffer("aPosition"), d = p.data as Float32Array, w = (2 * far * L.front) / width, h = (2 * far * L.front) / height, cx = at[0] * 2 - 1, cy = 1 - at[1] * 2;
     for (let i = 0; i < CORNERS.length; i += 2) {
@@ -112,18 +133,19 @@ export class Hole {
     }
     p.update();
   }
-  /** the page is live again under the ring of the blow; the watch and the rest go back where they were */
-  burst(): void {
-    this.cover(false);
+  /** we are through its dial: the watch is behind us */
+  through(): void {
+    this.pull[1] = 0;
     this.front.visible = false;
-    for (const { c, parent, at } of this.homes) parent.addChildAt(c, at);
-    this.homes.length = 0;
+    this.back.visible = true;
   }
-  /** nothing of it is left */
+  /** nothing of it is left: the page is live again, the watch and the rest go back where they were */
   off(): void {
     if (!this.on) return;
-    this.burst();
+    this.cover(false);
     this.root.visible = false;
+    for (const { c, parent, at } of this.homes) parent.addChildAt(c, at);
+    this.homes.length = 0;
   }
   /** what lies over it (the arrow back) stays there and is not in the picture that goes in */
   private lids(on: boolean): void {
