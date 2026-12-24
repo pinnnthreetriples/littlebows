@@ -424,7 +424,7 @@ export class WinShow {
         this.lumps("stones", px([0, X.seven.foot]), py([0, X.seven.foot]), "rl_w_bit", many(F.stones), F.rubies);
         return shine(X.seven.gems, first || share < 1 ? 1 : 3); // not-look: how many stones flash
       case "cards":
-        for (let i = 0, n = many(F.cards); i < n; i++) this.lumps("cards", px(F.tips[1]), py(F.tips[1]), F.packs[(a.beats + a.order + i) % F.packs.length], 1);
+        for (let i = 0, n = many(F.cards); i < n; i++) this.lumps("cards", px(F.tips[1]), py(F.tips[1]), F.packs[(a.beats + a.order + i) % F.packs.length], 1); // not-look: another card each time, one at a time
         return shine(F.tips, first ? 1 : F.tips.length);
       case "orb": return this.discharge(a, k);
       case "horse":

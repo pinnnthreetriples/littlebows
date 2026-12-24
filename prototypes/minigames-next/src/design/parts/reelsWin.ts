@@ -9,9 +9,9 @@ export const winLook = /* @__PURE__ */ skinned({
   /** The light of each symbol's win; the velvet it stands on in its frame: always another hue than its own, so that it is clear of it; what lies nearest to the winners on the cloth (`heart`) and far from them (`far`);
    *  `shine`: the light that runs over the symbol itself: it wakes its stones and leaves its gold as it is */
   hues: {
-    seven: { light: 0xff1f3d, velvet: 0x5c2468, heart: 0xb80a26, far: 0x4a0e52, shine: 0xff2038 }, horse: { light: 0xffb43c, velvet: 0x7a5cff, heart: 0xc87814, far: 0x5a2cc0, shine: 0xffb450 },
+    seven: { light: 0xff1f3d, velvet: 0x5c2468, heart: 0xb80a26, far: 0x4a0e52, shine: 0xff2038 }, horse: { light: 0xffb43c, velvet: 0x7a5cff, heart: 0xc86808, far: 0x6a1c98, shine: 0xffb450 },
     hat: { light: 0xa64cff, velvet: 0x5a78e0, heart: 0x7a1ee0, far: 0x3a1ab0, shine: 0xb070ff }, orb: { light: 0x1fd2ff, velvet: 0x5a50d8, heart: 0x0784b8, far: 0x1c3cb0, shine: 0x40c8ff },
-    cards: { light: 0xffdca0, velvet: 0x9a3cf0, heart: 0xb88850, far: 0x6a2cb0, shine: 0xc08850 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff },
+    cards: { light: 0xffdca0, velvet: 0x8a2cc8, heart: 0x98305c, far: 0x4a1a98, shine: 0xb07840 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff },
     jester: { light: 0x1fd67c, velvet: 0x6a48e0, heart: 0x0a8a4c, far: 0x1a4c90, shine: 0x50e090 }, heart: { light: 0xff4a9c, velvet: 0x5a48d8, heart: 0xc01468, far: 0x6a1a9c, shine: 0xff60a8 },
   },
   /** the losers and the drums while the win stands: dimmed, but still jewels; how much of the winner's light the drums take; what is `dark` in a line shown alone; how far apart (a share of the change) the cells
@@ -102,22 +102,22 @@ export const winLook = /* @__PURE__ */ skinned({
     /** the hat pours: the next one so much later, s; how wide, how fast */ pour: { lag: 0.055, spread: 0.42, v: 1050, vMax: 1650, size: 50, sizeMax: 88 },
     pinks: [0xffffff, 0xffc4e0, 0xff9ccc], colours: [0xffcf4a, 0x2be38a, 0xff4668, 0xb45cff, 0xffffff], rubies: [0xff2a48, 0xffd27a, 0xff5a6a], brass: [0xffffff, 0xffe2a0], packs: ["rl_p_cards_star", "rl_p_cards_moon", "rl_p_cards_back"],
     /** what the hooves strike out of the ground */ dust: { n: 9, size: 0.5, v: 620 },
-    /** the light that flies from the hours of the watch: from so far, a s, how long */ hour: { r: 128, v: 1150, drag: 4.2, size: 120, life: 0.4, fade: 5, tint: 0x8fc0ff },
+    /** the light that flies from the hours of the watch: from so far, a s, how long */ hour: { r: 128, v: 1150, drag: 4.2, size: 230, life: 0.46, fade: 5, tint: 0xa8d0ff },
   },
   bit: { wide: 40, v: 520, up: 980, g: 1250, drag: 1.3, size: 24, sizeMax: 40, life: 1.5, fade: 2.4, sway: 90, flip: 3, flipMax: 9 },
   /** heavier than paper: cards, gears, stars, stones: how far to the sides, how high */
-  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 34, sizeMax: 60, flip: 0, flipMax: 0 }, stars: { v: 620, up: 900, size: 30, sizeMax: 54, flip: 3, flipMax: 8 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 460, up: 1080, size: 32, sizeMax: 58, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
+  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 52, sizeMax: 92, flip: 0, flipMax: 0 }, stars: { v: 620, up: 1000, size: 40, sizeMax: 72, flip: 3, flipMax: 8 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 460, up: 1080, size: 32, sizeMax: 58, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
   /** the link of a line's winners: one ribbon of light through the middles of their cells, gently bent: a wide glow in their colour, a bright heart, two thin threads wound about it; waves of light run along it */
   line: {
     points: 120, past: 30, /** how far the bend reaches from cell to cell, a share of the way */ bend: 0.5, runOff: 0.1,
-    glow: { w: 150, a: 0.95 }, core: { w: 26, tint: 0xfff0d0, a: 1 }, strand: { w: 16, amp: 24, k: 0.17, k2: 0.29, hz: 9, hz2: 7, swell: 0.6 },
+    glow: { w: 150, a: 0.95 }, /** the heart is no white hose: so much of the winners' light in it */ core: { w: 18, tint: 0xfff0d0, a: 1, hue: 0.3 }, strand: { w: 13, amp: 30, k: 0.17, k2: 0.29, hz: 9, hz2: 7, swell: 0.6 },
     /** it hangs and sways a little */ sway: { y: 7, k: 0.09, hz: 3.2 },
     /** how fast the waves run, pictures a second; so many pictures lie on it */ run: 0.9, tiles: 3.2,
     /** narrower behind a symbol, so that it is clear of it; how far from its middle */ neck: { k: 0.3, from: 70, to: 225 },
     beat: { low: 0.86, amp: 0.14, w: 7 }, swell: { k: 1.1, s: 0.4 }, /** in the breath of the trick it nearly goes out */ calm: 0.06, calmS: 0.04, /** it goes and comes as another line is shown */ hideS: 0.14, head: { k: 2.5, burst: 0.5, spin: 9, offS: 0.2, tail: 0.95, tailH: 1.5 },
     /** the second and the third line's light: so much whiter, so that two of one symbol are told apart */ paler: [0, 0.35, 0.6],
     /** lightning that jumps from a strike */
-    fork: { n: 5, points: 9, len: [120, 260], w: 40, s: 0.26, jag: 26, hz: 26, most: 4, /** the ball's: a bolt over the field to the next ball, `most` at once, the threads of each; round the ball itself */ bolt: { most: 6, n: 3, w: 62, s: 0.34, jag: 58, tint: 0x9cecff, own: 1.25 } },
+    fork: { n: 5, points: 9, len: [120, 260], w: 40, s: 0.26, jag: 26, hz: 26, most: 4, /** the ball's: a bolt over the field to the next ball, `most` at once, the threads of each; round the ball itself */ bolt: { most: 6, n: 3, points: 17, w: 40, s: 0.36, jag: 62, tint: 0x9cecff, own: 1.25 } },
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
   pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 0.86, end: 0.3, born: 0.42, thin: 2, spin: 4, flip: 11, coin: 88, /** the size its star is drawn at once, px of the screen */ star: 36, coins: 2, from: 128, /** of the first one's way the count waits so much, the smallest win and the full one */ lead: [0.34, 0.62], tail: 0.9, tailH: 1.3, tailA: 0.9, /** they fall in at the plate's two ends, never over its digits: how far from its middle, how far that varies */ endX: 265, vary: 50, fast: 3, /** they leave over so long at least */ leaveS: 0.12 },
@@ -126,8 +126,8 @@ export const winLook = /* @__PURE__ */ skinned({
   home: {
     by: [[0, 12, 0.95, 0.028, 0.6, 0], [100, 20, 1, 0.026, 0.8, 4], [500, 30, 1.08, 0.024, 1, 3], [1000, 40, 1.15, 0.022, 1.15, 3]], s: 0.44, quick: [0.27, 0.014],
     /** where they start, how far to the sides; the two bends of the way: how far from the edge, how far they lie under the counter and over the wallet; how far the stream sways there, rad from one to the next */
-    low: 74, spread: 130, edge: 112, under: 60, over: 760, sway: 62, step: 0.62, vary: 26, k: 1, /** half way it is nearest */ swell: 0.42,
-    /** the light behind each */ tail: 1.05, tailH: 1.8, tailA: 0.95, differ: 0.18, end: 0.72, born: 0.1, thin: 3, rush: 2, coin: 78, sparks: { n: 2, size: 0.42, v: 420 }, /** the last one */ last: { n: 14, size: 0.62, v: 900 }, ring: { from: 0.6, to: 3.4, s: 0.28, a: 1, tint: 0xffcf70 },
+    low: 74, spread: 130, edge: 112, under: 60, over: 760, sway: 58, step: 0.62, vary: 46, k: 1, /** half way it is nearest */ swell: 0.42,
+    /** the light behind each */ tail: 1.05, tailH: 1.8, tailA: 0.95, /** no two of one size, nor evenly one behind another */ differ: 0.28, late: 0.7, end: 0.72, born: 0.1, thin: 3, rush: 2, coin: 78, sparks: { n: 2, size: 0.24, v: 760 }, /** the last one */ last: { n: 16, size: 0.3, v: 1500 }, ring: { from: 0.6, to: 3.4, s: 0.28, a: 1, tint: 0xffcf70 },
   },
   flock: { pool: 64 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */
@@ -140,5 +140,5 @@ export const winLook = /* @__PURE__ */ skinned({
   lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9 },
   coin: { /** they jump out from round a symbol, not all out of its middle */ ring: 120, /** a blow throws them up to here at most: the counter's digits stay clear */ ceil: 400, /** out of a number's ends they go almost straight up: clear of the back arrow */ fan: 0.3, spread: 1.35, v: 620, vMax: 1450, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 46, sizeMax: 92, life: 1.4, fade: 4 },
   /** the wallet as they strike it: a shiver of its number, two strengths in turn, a light; the last one is a blow: how far its number leaps, the light, units of the quake */
-  wallet: { glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 }, leap: 0.3, leapS: 0.26, hits: [0.36, 0.08], last: { leap: 1.15, glow: { size: 420, grow: 0.8, life: 0.36, fade: 4, alpha: 0.6 }, quake: 9 }, /** the hand feels every which of them */ felt: 3 },
+  wallet: { glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 }, leap: 0.3, leapS: 0.26, hits: [0.36, 0.08], last: { leap: 1.15, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9 }, /** the hand feels every which of them */ felt: 3 },
 } as const, home.win);

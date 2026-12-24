@@ -5,7 +5,7 @@ import { winLook } from "../../../design/parts/reelsWin";
 import { lerp, TAU } from "../../../fx/curves";
 import { light } from "./lights";
 
-const F = winLook.line.fork, O = F.bolt, K = F.points, SIX = 6; // not-look: two triangles
+const F = winLook.line.fork, O = F.bolt, SIX = 6; // not-look: two triangles
 /** a number 0..1 that belongs to `n`: no list of them is kept */
 const chance = (n: number): number => {
   const v = Math.sin(n * 127.1) * 43758.5453; // not-look: a hash
@@ -17,10 +17,12 @@ export class Forks extends Mesh<MeshGeometry> {
   private readonly hits: { x: number; y: number; dx: number; dy: number; t: number; seed: number; k: number }[];
   private readonly n: number;
   private readonly s: number;
+  /** the points of a branch */
+  private readonly k: number;
   private next = 0;
   private seed = 0;
   constructor(private readonly far = false) {
-    const most = far ? O.most : F.most, n = far ? O.n : F.n, ALL = most * n;
+    const most = far ? O.most : F.most, n = far ? O.n : F.n, K = far ? O.points : F.points, ALL = most * n;
     const idx = new Uint32Array(ALL * (K - 1) * SIX), uvs = new Float32Array(ALL * K * 4);
     for (let b = 0, k = 0; b < ALL; b++)
       for (let i = 0; i < K; i++) {
@@ -33,6 +35,7 @@ export class Forks extends Mesh<MeshGeometry> {
     super({ geometry: g, texture: light("core"), label: "forks" });
     this.n = n;
     this.s = far ? O.s : F.s;
+    this.k = K;
     this.hits = Array.from({ length: most }, () => ({ x: 0, y: 0, dx: 0, dy: 0, t: Infinity, seed: 0, k: 1 }));
     if (far) this.blendMode = "add";
     this.pos = g.getBuffer("aPosition").data as Float32Array;
@@ -75,11 +78,12 @@ export class Forks extends Mesh<MeshGeometry> {
   }
   /** a thread of a bolt: held at both its ends, it writhes between them */
   private bolt(b: number): void {
-    const h = this.hits[Math.floor(b / O.n)], n = b % O.n, u = h.t / O.s, p = this.pos, o = b * K * 4;
+    const h = this.hits[Math.floor(b / O.n)], n = b % O.n, u = h.t / O.s, p = this.pos, K = this.k, o = b * K * 4;
     if (!(u < 1)) return void p.fill(0, o, o + K * 4);
     const len = Math.hypot(h.dx, h.dy) || 1, nx = -h.dy / len, ny = h.dx / len, beat = Math.floor(h.t * F.hz), s = h.seed + n * 7, w = (O.w / 2) * (n ? 0.45 : 1) * (1 - u) ** 0.7; // not-look: the side threads are thin; it dies late
     for (let i = 0; i < K; i++) {
-      const v = i / (K - 1), jag = (chance(s + i * 3 + beat * 11) - 0.5) * 2 * O.jag * Math.sin(Math.PI * v) * (n ? 1.5 : 1), x = h.x + h.dx * v + nx * jag, y = h.y + h.dy * v + ny * jag, k = o + i * 4; // not-look: far from the last beat's; to both sides
+      // great bends, small ones on them
+      const v = i / (K - 1), c = i >> 2, wide = lerp(chance(s + c * 3 + beat * 11), chance(s + c * 3 + 3 + beat * 11), i / 4 - c), jag = ((wide - 0.5) * 1.7 + (chance(s + i * 5 + beat * 13) - 0.5) * 0.7) * O.jag * Math.sin(Math.PI * v) * (n ? 1.5 : 1), x = h.x + h.dx * v + nx * jag, y = h.y + h.dy * v + ny * jag, k = o + i * 4; // not-look: far from the last beat's; to both sides
       p[k] = x + nx * w;
       p[k + 1] = y + ny * w;
       p[k + 2] = x - nx * w;
@@ -87,7 +91,7 @@ export class Forks extends Mesh<MeshGeometry> {
     }
   }
   private branch(b: number): void {
-    const h = this.hits[Math.floor(b / F.n)], n = b % F.n, u = h.t / F.s, p = this.pos, o = b * K * 4;
+    const h = this.hits[Math.floor(b / F.n)], n = b % F.n, u = h.t / F.s, p = this.pos, K = this.k, o = b * K * 4;
     if (!(u < 1)) return void p.fill(0, o, o + K * 4);
     const s = h.seed + n * 7, a = ((n + chance(s)) / F.n) * TAU, len = lerp(F.len[0], F.len[1], chance(s + 1)) * h.k * (0.35 + 0.65 * Math.sqrt(u)), cx = Math.cos(a), sx = Math.sin(a), beat = Math.floor(h.t * F.hz); // not-look: how it grows
     for (let i = 0; i < K; i++) {

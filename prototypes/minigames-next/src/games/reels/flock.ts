@@ -76,7 +76,7 @@ export class Flock extends Container {
     const [, n, size, gap, wide, coins] = row, [quickS, quickGap] = H.quick, lag = quick ? quickGap : gap;
     this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
-      const o = this.take("home", -i * lag, i, coins > 0 && i % coins === coins - 1);
+      const o = this.take("home", -(i + (i ? H.late * Math.random() : 0)) * lag, i, coins > 0 && i % coins === coins - 1);
       if (!o) break;
       // the stream sways as it runs, and every one keeps a little aside of the one before
       const sway = wide * H.sway * Math.sin(i * H.step), aside = wide * H.vary * 2 * (Math.random() - 0.5); // not-look: to both sides
