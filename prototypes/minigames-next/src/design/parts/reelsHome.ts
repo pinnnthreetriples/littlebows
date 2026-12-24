@@ -62,11 +62,11 @@ export const home = {
   },
   gears: {
     colors: { deep: 0x060a3a },
-    gear: { rim: { dark: 0x6a58c4, ink: 0x080426 }, light: { dark: 0x8680bc, deep: 0x3c3a88 }, halo: { tints: [0x7466ff, 0xcfc4ff], a: 0.5 } },
+    gear: { rim: { dark: 0x6a58c4, ink: 0x080426 }, light: { dark: 0x8680bc, deep: 0x3c3a88 }, halo: { tints: [0xff9a3c, 0xffc46a], a: 0.5 } },
     hall: {
-      pool: { tint: 0x0a0644 }, rays: { tint: 0x8a80ff }, glow: { tint: 0x6a4bff },
+      pool: { tint: 0x0a0644 }, rays: { tint: 0x8a80ff }, glow: { tint: 0x7a50ff },
     },
-    /** behind the gears it is solid, only darker: the number in it keeps its gold */ ring: { tint: 0xb2a6e4, behind: { a: 0.96, lights: 0.5 }, plate: { tint: 0x0a0644 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] } },
+    /** behind the gears it is solid, only darker: the number in it keeps its gold */ ring: { tint: 0xb2a6e4, behind: { a: 0.96, tint: 0x978dc2, lights: 0.5 }, plate: { tint: 0x0a0644, a: 0.34 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#4a34d6"], [0.4, "#2a1c98"], [0.8, "#0e0a50"], [1, "#04041e"]] } },
     start: { gem: { tint: 0x8c1c40 } },
     take: { apart: { dim: 0x5a4e9a } },
     last: { burst: { tint: 0xb294ff, a: 0.24 }, glow: { a: 0.2 }, train: { shade: { tint: 0x0a0644 } }, shade: { tint: 0x0a0644 }, tint: 0xb4acff },

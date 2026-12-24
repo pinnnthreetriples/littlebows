@@ -63,6 +63,9 @@ export class ClockRing {
   private readonly shines: Sprite[] = [];
   private readonly set: Float32Array;
   private readonly pics = [part("rl_bw_d1"), part("rl_bw_d2"), part("rl_bw_d3")];
+  private readonly eight = part("rl_bw_d8");
+  /** s since the last of the stones has locked: the dial says «8»; under 0: not all of them are caught */
+  private whole = -1;
   private readonly num = middle(this.pics[0]);
   private readonly old = middle(this.pics[0]);
   private readonly dots: Sprite[] = [];
@@ -159,9 +162,13 @@ export class ClockRing {
     this.lights.position.copyFrom(this.body.position);
     this.trails.position.copyFrom(this.body.position);
   }
+  /** the stones are to fly together there */
+  aim(to: number): void {
+    this.toY = to - this.y;
+  }
   open(): void {
     this.t = this.second = this.filled = this.back = 0;
-    this.gone = this.freed = -1;
+    this.gone = this.freed = this.whole = -1;
     this.since = this.struck = this.moved = 1;
     this.turned = this.turnFrom = this.turnTo = this.burns = 0;
     this.set.fill(-1);
@@ -199,6 +206,17 @@ export class ClockRing {
     this.turnTo += TAU / this.set.length;
     this.moved = this.struck = 0;
   }
+  /** all eight are in */
+  get crowned(): boolean {
+    return this.whole >= 0;
+  }
+  /** the last stone of all has locked: «8» strikes the second out, the flare runs round the stones */
+  complete(): void {
+    this.whole = this.since = 0;
+    this.old.visible = false;
+    this.num.texture = this.eight;
+    this.num.visible = true;
+  }
   /** caught them all, or the time is over */
   close(): void {
     this.gone = 0;
@@ -211,6 +229,7 @@ export class ClockRing {
     this.struck += dt;
     this.chain += dt;
     this.moved += dt;
+    if (this.whole >= 0) this.whole += dt;
     this.turned = lerp(this.turnFrom, this.turnTo, outBack(this.moved / A.s, A.over));
     this.burns = approach(this.burns, this.gone < 0 && hot > 0 ? 1 : 0, I.rate, dt);
     if (this.freed >= 0) this.freed += dt;
@@ -240,7 +259,7 @@ export class ClockRing {
   }
   /** the quarters: each is thrown in on a bow, strikes its place at full speed, is pressed in and springs; `apart`: how far they have flown out again, every one its own way */
   private frame(dt: number, apart: number): void {
-    const tint = mixTint(mixTint(R.tint, R.ember, this.burns), R.bright, Math.max(apart, 1 - clamp01(Math.abs(this.t - R.inS) / R.beat.s), A.lit * bell(this.moved / A.flareS))), out = outQuad(apart);
+    const tint = mixTint(mixTint(mixTint(R.tint, G.tint, this.back), R.ember, this.burns), R.bright, Math.max(apart, 1 - clamp01(Math.abs(this.t - R.inS) / R.beat.s), A.lit * bell(this.moved / A.flareS))), out = outQuad(apart);
     for (let q = 0; q < FOUR; q++) {
       const s = this.quarters[q], law = LAWS[q], since = this.t - Q.lags[q] - Q.s, u = clamp01(1 + since / Q.s), far = 1 - inQuad(u), a = (q / FOUR) * TAU + this.turned, b = a + Q.turn * far + law.off * out;
       const r = Q.r * R.d + Q.from * far - Q.kick * ring(since, Q.hz, Q.damp) + Q.out * law.v * out, x = Math.sin(b) * r, y = -Math.cos(b) * r + Q.fall * apart * apart;
@@ -299,7 +318,7 @@ export class ClockRing {
       stone.visible = shine.visible = on && gather < 1;
       if (!stone.visible) continue;
       this.set[i] += dt;
-      const u = clamp01(this.set[i] / S.lockS), r = S.r * (1 - g) + S.bulge * bell(gather), run = Math.max(i < this.newest ? bell((this.chain - (this.newest - i) * S.chain.lag) / S.chain.s) : 0, A.stones * bell(this.moved / A.flareS));
+      const u = clamp01(this.set[i] / S.lockS), r = S.r * (1 - g) + S.bulge * bell(gather), run = Math.max(i < this.newest ? bell((this.chain - (this.newest - i) * S.chain.lag) / S.chain.s) : 0, A.stones * bell(this.moved / A.flareS), this.lap(i));
       stone.position.set(Math.cos(a) * r, Math.sin(a) * r + this.toY * g);
       stone.rotation = S.turn * (1 - outBack(u, S.over));
       stone.scale.set(S.k * lerp(S.big, 1, outBack(u, S.over)) * (1 + S.swell * g + S.flare.k * bell((this.gone - i * S.flare.lag) / S.flare.s) + S.chain.k * run));
@@ -307,6 +326,13 @@ export class ClockRing {
       shine.scale.set(S.glow.k * (1 + S.swell * g));
       shine.alpha = S.glow.a + S.glow.amp * Math.sin(this.t * S.glow.hz + i) + S.chain.a * run;
     }
+  }
+  /** all eight are in: the flare on its way round them, at the stone `i` */
+  private lap(i: number): number {
+    const Z = A.eight;
+    let most = 0;
+    if (this.whole >= 0) for (let l = 0; l < Z.laps; l++) most = Math.max(most, bell((this.whole - (i + l * this.set.length) * Z.lag) / Z.flareS));
+    return most * Z.flare;
   }
   private lit(left: number, hot: number): void {
     const tint = mixTint(K.warm, K.ember, hot);
@@ -336,7 +362,7 @@ export class ClockRing {
   /** the number flips up and away as the next one flips in under it */
   private count(sec: number, hot: number): void {
     const { num, old } = this;
-    if (sec !== this.second && sec > 0 && this.gone < 0) {
+    if (sec !== this.second && sec > 0 && this.gone < 0 && this.whole < 0) {
       this.since = 0;
       old.texture = num.texture;
       old.visible = this.second > 0;
@@ -344,9 +370,10 @@ export class ClockRing {
       num.visible = true;
     }
     this.second = sec;
+    if (this.whole >= 0) return this.eighth(hot);
     num.visible &&= this.gone < 0;
-    old.visible &&= this.since < N.inS && this.gone < 0;
-    const u = clamp01(this.since / N.inS), v = clamp01((this.since - N.inS) / N.fadeS), up = inQuad(u), tint = mixTint(N.tint, N.hot, Math.max(hot, 1 - v));
+    old.visible &&= this.since < N.outS && this.gone < 0;
+    const u = clamp01((this.since - N.outS) / N.inS), v = clamp01((this.since - N.inS) / N.fadeS), up = inQuad(this.since / N.outS), tint = mixTint(N.tint, N.hot, Math.max(hot, 1 - v));
     num.scale.set(N.k * lerp(N.wide, 1, u), N.k * outBack(u, N.over));
     num.y = N.y * (1 - outCubic(u));
     // in the last second the rays behind it are brighter: it stands out of them as the ones before it did
@@ -354,5 +381,14 @@ export class ClockRing {
     num.tint = old.tint = tint;
     old.scale.set(N.k, N.k * (1 - up));
     old.y = -N.y * up;
+  }
+  /** the number of the caught ones: it comes from the player's side and stands till the shutter closes over it */
+  private eighth(hot: number): void {
+    const { num } = this, Z = A.eight, u = clamp01(this.whole / Z.s), shut = this.gone < 0 ? 0 : inCubic(this.gone / (E.hold + E.shutS));
+    num.visible = shut < 1;
+    num.y = 0;
+    num.alpha = 1;
+    num.tint = mixTint(N.tint, N.hot, Math.max(hot, 1 - u));
+    num.scale.set(N.k * lerp(Z.from, 1, outBack(u, Z.over)) * (1 - shut));
   }
 }

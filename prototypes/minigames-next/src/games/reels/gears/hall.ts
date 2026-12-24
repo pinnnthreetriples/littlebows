@@ -29,8 +29,12 @@ export class Hall {
   private gone = -1;
   /** the halves have struck each other */
   private met = false;
-  /** s since a heartbeat */
+  /** s since a heartbeat, how hard it was */
   private struck = 1;
+  private power: number = G.beat;
+  /** how hot the cloth is, 0..1; how many of the gears are caught, a share: the stage is the brighter */
+  private heat = 0;
+  won = 0;
   private top = 0;
   private tall = 1;
   constructor(private readonly sparks: Emitter) {
@@ -59,7 +63,7 @@ export class Hall {
   }
   open(): void {
     const { curtain } = this;
-    this.lit = this.owed = this.t = this.quiet = 0;
+    this.lit = this.owed = this.t = this.quiet = this.heat = this.won = 0;
     this.gone = -1;
     this.met = false;
     this.struck = 1;
@@ -85,7 +89,9 @@ export class Hall {
   get hangs(): boolean {
     return this.curtain.visible;
   }
-  beat(): void {
+  /** a heartbeat; a catch, `u` 0 to 1: how late a one */
+  beat(u = -1): void {
+    this.power = u < 0 ? G.beat : lerp(G.hits[0], G.hits[1], u);
     this.struck = 0;
   }
   /** `rays`: how bright they are to be; `hot`: how near the end. True in the frame the halves have met. */
@@ -103,14 +109,18 @@ export class Hall {
   private light(dt: number, rays: number, hot: number): void {
     const here = smooth(H.inS, H.inS + H.litS, this.t) * (this.gone < 0 ? 1 : 1 - clamp01(this.gone / H.darkS)), beat = Math.exp(-this.struck * G.calm);
     this.lit = approach(this.lit, rays, R.rate, dt);
-    this.pool.alpha = H.pool.a * here * (1 - G.clear * hot);
+    this.heat = approach(this.heat, hot, hot > this.heat ? H.dye.up : H.dye.down, dt);
+    const { heat } = this;
+    this.pool.alpha = lerp(H.pool.game, H.pool.a, this.quiet) * here * (1 - G.clear * heat);
+    this.curtain.tint = mixTint(0xffffff, H.dye.tint, heat); // not-look: its own colours
     this.pool.visible = here > 0;
+    this.curtain.gloom = lerp(H.dusk[1], H.dusk[0], this.quiet);
     this.quiet = approach(this.quiet, this.words ? 1 : 0, H.hush.rate, dt);
     this.hush.alpha = H.hush.a * this.quiet * here;
     this.hush.visible = this.hush.alpha > 0;
-    this.glow.tint = mixTint(G.tint, G.hot, hot);
-    this.glow.scale.set(G.k * (1 + G.swell * beat));
-    this.glow.alpha = here * (lerp(G.a, G.hotA, hot) + G.breath * Math.sin(this.t * G.hz) + G.beat * beat);
+    this.glow.tint = mixTint(G.tint, G.hot, heat);
+    this.glow.scale.set(G.k * (1 + G.swell * beat + G.wide * heat));
+    this.glow.alpha = here * (lerp(G.a + G.won * this.won, G.hotA + G.won * this.won, heat) + G.breath * Math.sin(this.t * G.hz) + this.power * beat);
     for (let i = 0; i < this.fans.length; i++) {
       const s = this.fans[i];
       s.alpha = this.lit * here;
