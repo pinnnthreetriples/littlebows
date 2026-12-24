@@ -860,7 +860,7 @@ export class Machine {
       if ((this.shown?.stars ?? 0) >= F.big) this.wink = 0;
     }
     haptic(last ? "spinStart" : "tick");
-    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size * desk.shine, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
+    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
   /** the line goes and all the symbols step back a little: the video is alone in the light */
   private settle(): void {

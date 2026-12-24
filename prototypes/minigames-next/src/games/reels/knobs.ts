@@ -1,9 +1,11 @@
-// The console's six buttons: keys cut out of a stone, each in a socket with a gold rim. The rim stands still, the key goes down in it under the finger and its upper edge throws a
-// shade on it; let go, it clicks: a flash runs over it and it springs up. The pluses turn over at a tap, the bolt of «fast» flares and
-// throws sparks, the arrows of «auto» are drawn back, let go and run. What moves after the tap is a function of time; what is added to the picture stands in `lights`.
+// The console's six buttons, the app's own: round ones of violet and green glass on the plates of the numbers, two capsules for «fast» and «auto»; the stars' plate is a button
+// itself. Under the finger a button goes down and its plate with it (the plate of the row leans to the side that is pressed); let go, it clicks: a flash runs over it and it
+// springs up. On, the glass of «fast» and «auto» burns; the bolt flares and throws sparks, the arrows are drawn back, let go and run. What moves after the tap is a function
+// of time; what is added to the picture stands in `lights`.
 import { Container, type FederatedPointerEvent, Rectangle, type Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
+import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { deskLook } from "../../design/parts/reelsDesk";
 import { ease } from "../../design/tokens";
@@ -11,11 +13,13 @@ import { approach, mixTint } from "../../fx/curves";
 import type { Acts } from "./acts";
 import { spr } from "./parts";
 
-const D = reelsLook.console, B = D.button, L = deskLook, Z = L.bolt, A = L.auto, NEAR = 0.004; // not-look: a share that is as good as reached
+const D = reelsLook.console, B = D.button, L = deskLook, P = L.plate, Z = L.bolt, A = L.auto, NEAR = 0.004; // not-look: a share that is as good as reached
 const ONE = { x: 1, y: 1 } as const; // not-look: its own size
 export type ButtonName = keyof typeof D.buttons;
+type Plates = Record<keyof typeof D.plates, Container>;
 const NAMES = Object.keys(D.buttons) as ButtonName[];
-interface Knob { key: Container; face: Sprite; sign: Sprite; glow: Sprite; /** the flash of the click */ click: Sprite; mark: Sprite | null; able: boolean; held: boolean }
+interface Look { art?: ArtName; lit?: ArtName; sign?: ArtName; plate?: keyof Plates; lean?: number; x: number; y: number; zone: readonly [number, number, number, number] }
+interface Knob { /** what goes down */ key: Container; face: Sprite; /** the same burning */ lit: Sprite | null; sign: Sprite | null; glow: Sprite; /** the flash of the click */ click: Sprite; able: boolean; held: boolean }
 
 /** a press answers at the touch, the act comes with the lift; `look` says true if the hand has felt it already */
 export function pressing(c: Container, able: () => boolean, look: (down: boolean) => boolean | void, act: () => void): void {
@@ -49,12 +53,12 @@ export class Knobs {
   private readonly play = spr("rl_i_play");
   private readonly halt = spr("rl_stop_in", 0, 0, A.stop);
 
-  constructor(private readonly acts: Acts, press: (b: ButtonName) => void) {
+  constructor(private readonly acts: Acts, private readonly plates: Plates, press: (b: ButtonName) => void) {
     for (const name of NAMES) this.button(name, () => press(name));
     const F = D.buttons.fast;
-    this.flare = spr("rl_i_fast", F.x + F.dx, F.y, Z.k);
+    this.flare = spr("rl_i_fast", F.x, F.y, Z.k);
     this.sparks = Array.from({ length: Z.sparks.n }, () => {
-      const s = spr("rl_glow", F.x + F.dx, F.y);
+      const s = spr("rl_glow", F.x, F.y);
       s.tint = Z.sparks.tint;
       return s;
     });
@@ -67,30 +71,37 @@ export class Knobs {
     this.throw();
   }
   private button(name: ButtonName, act: () => void): void {
-    const K = D.buttons[name], box = new Container({ label: name }), key = new Container({ label: `key:${name}` }), face = spr(K.art), sign = spr(K.sign, K.dx), plus = K.sign === "rl_i_plus";
-    box.position.set(K.x, K.y);
-    key.addChild(face, sign);
-    box.addChild(spr(K.rim), key);
-    const glow = spr("rl_glow", K.x, K.y), click = spr(K.art, K.x, K.y);
+    const K: Look = D.buttons[name], on = K.plate ? this.plates[K.plate] : null, art = K.art ?? (K.plate && D.plates[K.plate].art), plus = K.sign === "rl_i_plus";
+    // without a picture of its own the whole plate is the key
+    const own = K.art ? new Container({ label: `key:${name}` }) : null, key = own ?? on;
+    if (!art || !key) throw new Error(`no picture of ${name}`);
+    const face = own ? spr(art) : (key.children[0] as Sprite), sign = K.sign ? spr(K.sign) : null, lit = K.lit ? spr(K.lit) : null;
+    if (own) {
+      own.position.set(K.x, K.y);
+      own.addChild(face);
+      if (lit) own.addChild(lit);
+      if (sign) own.addChild(sign);
+      (on ?? this.all).addChild(own);
+    }
+    const glow = spr("rl_glow", K.x, K.y), click = spr(art, K.x, K.y);
     glow.width = face.texture.width * B.lampW;
     glow.height = face.texture.height * B.lampH;
+    if (lit) glow.tint = B.warm;
     glow.alpha = click.alpha = 0;
     this.lights.addChild(glow, click);
-    let mark: Sprite | null = null;
-    if ("lamp" in K) {
-      const [x, y] = K.lamp;
-      mark = spr("rl_pip", x, y, L.mark.k);
-      mark.alpha = 0;
-      box.addChild(spr("rl_lamp_off", x, y, L.mark.k), mark);
-    }
-    const hit = new Container({ label: `hit:${name}` }), [x0, y0, x1, y1] = K.zone;
+    const hit = new Container({ label: `hit:${name}` }), [x0, y0, x1, y1] = K.zone, plate = on && on !== key ? on : null, low = own ? B.down : P.down, deep = own ? B.fall : P.fall;
     hit.eventMode = "static";
     hit.cursor = "pointer";
     hit.hitArea = new Rectangle(x0, y0, x1 - x0, y1 - y0);
     pressing(hit, () => this.of[name].able, (down) => {
-      const b = this.of[name], to = down ? B.down : 1, duration = down ? B.downS : B.upS, how = down ? ease.out : B.up;
+      const b = this.of[name], to = down ? low : 1, duration = down ? B.downS : B.upS, how = down ? ease.out : B.up;
       this.acts.to(key.scale, { x: to, y: to, duration, ease: how, overwrite: true });
-      this.acts.to(key, { y: down ? B.fall : 0, duration, ease: how, overwrite: true });
+      this.acts.to(key, { y: K.y + (down ? deep : 0), duration, ease: how, overwrite: true });
+      if (plate && K.lean) this.acts.to(plate, { rotation: down ? K.lean * P.lean : 0, duration, ease: how, overwrite: true });
+      else if (plate) {
+        this.acts.to(plate.scale, { x: down ? P.down : 1, y: down ? P.down : 1, duration, ease: how, overwrite: true });
+        this.acts.to(plate, { y: K.y + (down ? P.fall : 0), duration, ease: how, overwrite: true });
+      }
       if (b.held && !down) this.clicked(name);
       b.held = down;
       this.paint(name);
@@ -98,13 +109,13 @@ export class Knobs {
       if (plus && this.of[name].able) this.turnOver(name);
       act();
     });
-    this.all.addChild(box, hit);
-    this.of[name] = { key, face, sign, glow, click, mark, able: true, held: false };
+    this.all.addChild(hit);
+    this.of[name] = { key, face, lit, sign, glow, click, able: true, held: false };
   }
   /** it is let go: the light flashes over it and runs out from under its rim */
   private clicked(name: ButtonName): void {
     const { click } = this.of[name], C = B.click;
-    this.acts.fromTo(click, { alpha: C.a }, { alpha: 0, duration: C.s, ease: ease.out, overwrite: true });
+    this.acts.fromTo(click, { alpha: name === "plusS" ? P.click : C.a }, { alpha: 0, duration: C.s, ease: ease.out, overwrite: true });
     this.acts.fromTo(click.scale, { ...ONE }, { x: C.k, y: C.k, duration: C.s, ease: ease.out, overwrite: true });
   }
   /** the colour of its face and its sign: in the shade while it is held, dull while it can do nothing */
@@ -112,17 +123,19 @@ export class Knobs {
     const { face, sign, able, held } = this.of[name];
     if (name === "fast" || name === "auto") return this.shade(name);
     face.tint = held ? B.tint : able ? 0xffffff : B.dull; // not-look: no tint
-    sign.tint = able ? 0xffffff : B.dullSign; // not-look: no tint
+    if (sign) sign.tint = able ? 0xffffff : B.dullSign; // not-look: no tint
   }
   /** the plus turns over: it has heard */
   private turnOver(name: ButtonName): void {
-    const { sign } = this.of[name], P = L.plus;
-    this.acts.fromTo(sign, { rotation: P.turn }, { rotation: 0, duration: P.s, ease: P.ease, overwrite: true });
-    this.acts.fromTo(sign.scale, { x: P.k, y: P.k }, { ...ONE, duration: P.s, ease: ease.out, overwrite: true });
+    const { sign } = this.of[name], T = L.plus;
+    if (!sign) return;
+    this.acts.fromTo(sign, { rotation: T.turn }, { rotation: 0, duration: T.s, ease: T.ease, overwrite: true });
+    this.acts.fromTo(sign.scale, { x: T.k, y: T.k }, { ...ONE, duration: T.s, ease: ease.out, overwrite: true });
   }
-  /** «look here»: the button hops and its light fades */
+  /** «look here»: the button hops, its plate with it, and its light fades */
   call(name: ButtonName): void {
-    const { key, glow } = this.of[name], H = D.hop;
+    const { key, glow } = this.of[name], H = D.hop, K: Look = D.buttons[name], plate = K.plate && this.plates[K.plate];
+    if (plate && plate !== key) this.acts.fromTo(plate.scale, { x: P.call, y: P.call }, { ...ONE, duration: H.s, ease: H.ease, overwrite: true });
     this.acts.fromTo(key.scale, { x: H.k, y: H.k }, { ...ONE, duration: H.s, ease: H.ease, overwrite: true });
     this.acts.fromTo(glow, { alpha: B.call }, { alpha: 0, duration: B.callS, overwrite: true, onComplete: () => void (this.inviting && this.beckon()) });
   }
@@ -132,7 +145,7 @@ export class Knobs {
     if (b.able === on) return;
     b.able = on;
     this.paint(name);
-    this.acts.to(b.sign, { alpha: on ? 1 : B.off, duration: B.offS, overwrite: "auto" });
+    if (b.sign) this.acts.to(b.sign, { alpha: on ? 1 : B.off, duration: B.offS, overwrite: "auto" });
   }
   /** no tickets: the plus beside them breathes until there are some */
   invite(on: boolean): void {
@@ -178,14 +191,19 @@ export class Knobs {
     this.shade(name);
   }
   private shade(name: "fast" | "auto"): void {
-    const { face, sign, mark, held } = this.of[name], u = this.bright[name], S = held ? 0xffffff : mixTint(L.face.sign, 0xffffff, u); // not-look: to no tint
-    face.tint = held ? B.tint : mixTint(L.face.off, L.face.on, u);
-    sign.tint = S;
+    const { face, lit, sign, held, able } = this.of[name], u = this.bright[name], S = able ? mixTint(L.face.sign.off, L.face.sign.on, u) : B.dullSign;
+    face.tint = held ? B.tint : able ? 0xffffff : B.dull; // not-look: no tint
+    if (lit) {
+      lit.alpha = u;
+      lit.visible = u > 0;
+      lit.tint = held ? B.tint : 0xffffff; // not-look: no tint
+    }
+    if (sign) sign.tint = S;
     if (name === "auto") this.play.tint = this.halt.tint = S;
-    if (mark) mark.alpha = u;
   }
   private run(dt: number): void {
     const { sign } = this.of.auto;
+    if (!sign) return;
     if (this.auto) {
       this.autoT += dt;
       this.spin = approach(this.spin, this.autoT < A.kickS ? A.kick : A.rate, A.follow, dt);
@@ -197,7 +215,7 @@ export class Knobs {
     }
   }
   private crackle(dt: number): void {
-    const { flare } = this, { sign } = this.of.fast, K = D.buttons.fast, S = Z.sparks;
+    const { flare } = this, { sign } = this.of.fast, S = Z.sparks;
     if (this.boltT < Math.max(Z.s, S.s)) {
       this.boltT += dt;
       this.throw();
@@ -205,12 +223,12 @@ export class Knobs {
     const u = this.boltT / Z.s, again = this.fast && this.idle < Z.again.s && this.boltT > Z.s, left = u < 1 ? 1 - u : again ? 1 - this.idle / Z.again.s : 0;
     flare.visible = left > 0;
     if (left <= 0) {
-      if (sign.x !== K.dx) sign.x = K.dx;
+      if (sign?.x) sign.x = 0;
       return;
     }
     const t = u < 1 ? this.boltT : this.idle, flick = Math.sin(t * Z.hz) > 0 ? 1 : 0.25; // not-look: on, and nearly off
     flare.alpha = (u < 1 ? Z.a : Z.again.a) * left * flick;
-    sign.x = K.dx + (u < 1 ? Z.jolt * left * Math.sin(t * Z.hz * 1.7) : 0); // not-look: not in step with the light
+    if (sign) sign.x = (u < 1 ? Z.jolt * left * Math.sin(t * Z.hz * 1.7) : 0); // not-look: not in step with the light
   }
   /** the sparks of the bolt: where they are so long after it was lit */
   private throw(): void {
@@ -219,7 +237,7 @@ export class Knobs {
       const s = this.sparks[i], a = i * 2.4 + 0.5, far = way * (0.6 + 0.4 * ((i * 0.618) % 1)); // not-look: no two go the same way
       s.visible = on;
       if (!on) continue;
-      s.position.set(K.x + K.dx + Math.cos(a) * far, K.y + Math.sin(a) * far * 0.8 + S.g * t * t); // not-look: they start wide
+      s.position.set(K.x + Math.cos(a) * far, K.y + Math.sin(a) * far * 0.8 + S.g * t * t); // not-look: they start wide
       s.scale.set(S.size * (1 - t / S.s) * (0.7 + 0.3 * Math.cos(i * 5))); // not-look: they differ
       s.alpha = 1 - t / S.s;
     }

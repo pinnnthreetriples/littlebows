@@ -24,7 +24,7 @@ export const home = {
     stage: { back: 0x02061a, footColor: 0x1a0c14 },
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { /** the arch's lamps are painted out there */ archR: 0, color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
     console: {
-      flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0xb4aed0,
+      flash: { tint: 0x96220f }, asleep: 0xb4aed0,
     },
     sale: {
       beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },

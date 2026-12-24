@@ -160,20 +160,21 @@ export const reelsLook = /* @__PURE__ */ skinned({
   console: {
     k: 0.585, h: 857, baseY: 60, over: 72,
     /** the middles of its lamps on the drawing, the left half (tools/make-desk.py `seated`) */
-    bulbs: [[259.9, 215.1], [344, 209.4], [435, 198.9], [527.1, 180.4], [612.6, 153.4], [694.2, 108.3], [779.9, 67.7], [876.1, 47.5]], bulb: 1.5,
-    /** A number and its icon stand as one group in the middle of what is free between its two neighbours, `left` to `right`: its digits at their
-     *  biggest, its window. `pad`: the least air at the group's sides, `gap`: between the icon and the digits; from `bare` digits on the star gives them its place */
+    bulbs: [[278, 226], [362.2, 219.4], [447.4, 208.6], [532.5, 191.4], [614.9, 164.7], [695.1, 121.7], [778, 81.5], [873, 59.6]], bulb: 1.85, bulbTint: 0xffae3c,
+    /** the plates the numbers stand on: the app's capsules */
+    plates: { stars: { art: "rl_cap_l", x: 352, y: 440 }, bet: { art: "rl_cap_b", x: 385, y: 698 }, tickets: { art: "rl_cap_l", x: 1648, y: 440 } },
+    /** A number stands in the middle of what is free on its plate, `left` to `right`: its digits at their biggest, the window its drums turn in. `pad`: the least air at its sides */
     drums: {
-      stars: { icon: "star", left: 70, right: 476, y: 441, n: 7, digit: 0.98, from: 346, to: 532 },
-      bet: { icon: "bet", left: 220, right: 480, y: 695, n: 3, digit: 0.98, from: 606, to: 786 },
-      tickets: { icon: "ticket", left: 1376, right: 1772, y: 441, n: 4, digit: 0.98, from: 346, to: 532 },
+      stars: { left: 226, right: 624, y: 438, n: 7, digit: 0.98, from: 367, to: 511 },
+      bet: { left: 224, right: 546, y: 696, n: 3, digit: 1.08, from: 629, to: 767 },
+      tickets: { left: 1528, right: 1770, y: 438, n: 4, digit: 0.98, from: 367, to: 511 },
     },
-    group: { pad: 8, gap: 16, /** the bet: from its icon to «×», from there to its digits; how much smaller two digits are */ times: { gap: 4, after: 10, two: 0.92 }, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 24, from: 5,
-      /** a long balance leaves the star no room beside it: there it is a seal on the well's frame */ seal: { x: 84, y: 352, k: 0.66, r: 46, rim: 6, color: "#1a1060", line: "#d79a30", edge: "#3a1a0c", /** the number makes room for it */ aside: 5 }, /** the light of a star that comes there */ sealGlow: 0.6 },
+    group: { pad: 6, /** the bet: from «×» to its digits; how much smaller two digits are */ times: { after: 10, two: 0.94 }, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 22, from: 4 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
     gap: 9, follow: 0.035,
     rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
-    icons: { star: [440, 0.76], bet: [695, 1], ticket: [440, 1] },
+    /** the app's star and ticket at their plates' ends */
+    icons: { star: { x: 152, y: 438, k: 1.2 }, ticket: { x: 1440, y: 440, k: 0.98 } },
     /** `fall`: how far the stone sinks into its bed for the whole of its size */
     gem: { x: 1000, y: 474, r: 300, hitY: 462, down: 0.9, downS: 0.05, upS: 0.34, /** how dark it is under the finger */ held: 0.3, /** the darkest it gets */ dull: 0x7f7aa2, fall: 90 },
     arrow: { x: 1000, y: 474, k: 1.06, s: 0.8, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 3.4, home: 7, homeLeast: 0.4, /** its gold while a press does nothing new */ spent: 0xb0968a },
@@ -196,22 +197,22 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** that number: how much room it has, its digits at their biggest */
     count: { most: 4, room: 118, digit: 1.12 },
     /** no tickets: one with a small plus, the way to them; a press shakes the stone and opens it once the finger has been still so long; `after`: it comes when no more than this is left of the arrow */
-    want: { k: 1.42, after: 0.12, x: -10, y: -8, turn: 0, plus: { k: 0.62, x: 84, y: 66 }, s: 0.5 },
+    want: { k: 1.1, after: 0.12, x: -10, y: -8, turn: 0, plus: { k: 0.62, x: 84, y: 66 }, s: 0.5 },
     /** a press that is refused: how far the stone shakes, how often */
     nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
     teeth: 30,
     flash: { x: 1000, y: 474, k: 5.2, tint: 0x9e6d2b, press: 0.55, pressS: 0.4 },
     /** the scroll with a small ruby that holds the two sides together under the ring */ plate: { x: 1000, y: 801 },
-    /** its rim, the key in it, its sign, the sign's shift, the lamp in its lower rim that says it is on, place, the touch zone (x, y to x, y) */
+    /** its picture, the same burning, its sign; the plate it stands on (without a picture the plate itself is the button), the side the plate leans to; place, the touch zone (x, y to x, y) */
     buttons: {
-      minus: { rim: "rl_rim_round", art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, x: 150, y: 695, zone: [0, 574, 300, 857] },
-      plusB: { rim: "rl_rim_round", art: "rl_btn_minus", sign: "rl_i_plus", dx: 0, x: 556, y: 695, zone: [442, 574, 752, 857] },
-      plusS: { rim: "rl_rim_round", art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 556, y: 441, zone: [12, 318, 672, 566] },
-      plusT: { rim: "rl_rim_round", art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 1848, y: 441, zone: [1328, 318, 1988, 566] },
-      fast: { rim: "rl_rim_fast", art: "rl_btn_fast", sign: "rl_i_fast", dx: 22, lamp: [0, 72], x: 1460, y: 695, zone: [1255, 574, 1640, 857] },
-      auto: { rim: "rl_rim_auto", art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, lamp: [0, 72], x: 1794, y: 695, zone: [1640, 574, 2000, 857] },
+      minus: { art: "rl_btn_minus", sign: "rl_i_minus", plate: "bet", lean: -1, x: 148, y: 698, zone: [0, 574, 300, 857] },
+      plusB: { art: "rl_btn_minus", sign: "rl_i_plus", plate: "bet", lean: 1, x: 622, y: 698, zone: [442, 574, 752, 857] },
+      plusS: { plate: "stars", x: 352, y: 440, zone: [12, 318, 672, 566] },
+      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", plate: "tickets", x: 1848, y: 440, zone: [1328, 318, 1988, 566] },
+      fast: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_fast", x: 1437.5, y: 698, zone: [1255, 574, 1614, 857] },
+      auto: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_auto", x: 1792.5, y: 698, zone: [1614, 574, 2000, 857] },
     },
-    button: { down: 0.955, /** and so far into its socket */ fall: 8, downS: 0.045, upS: 0.32, up: ease.popStrong, /** the key in the shade of its socket; one that can do nothing, its sign */ tint: 0x7c86d0, dull: 0x6c6796, dullSign: 0xb4a8c4, /** it is let go: a flash over it that runs out: how bright, how much bigger, s */ click: { a: 0.85, k: 1.16, s: 0.24 }, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, /** the sign of a dull one; the plus that invites */ off: 0.55, invite: 0.6, inviteS: 1.1 },
+    button: { down: 0.94, /** and so far down */ fall: 6, downS: 0.045, upS: 0.32, up: ease.popStrong, /** in the shade under the finger; one that can do nothing, its sign */ tint: 0xc4b8e4, dull: 0xa898b8, dullSign: 0xc4b8d8, /** it is let go: a flash over it that runs out: how bright, how much bigger, s */ click: { a: 0.7, k: 1.14, s: 0.24 }, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, /** its colour on a key that burns */ warm: 0xffa032, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, /** the sign of a dull one; the plus that invites */ off: 0.6, invite: 0.6, inviteS: 1.1 },
     hop: { k: 1.35, s: 0.5, ease: ease.spring },
     /** the console behind a stage or a video */
     asleep: 0x8c8088, asleepS: 0.5, /** under a big win it only stands back */ doze: 0.65,

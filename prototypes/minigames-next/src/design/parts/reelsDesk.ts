@@ -6,9 +6,9 @@ import { ease } from "../tokens";
 /** how big each picture of the console stands, units of its drawing */
 export const deskSize = {
   rl_base: [2000, 797], rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462], rl_ring: [628, 628], rl_bezel: [628, 628],
-  rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_pip: [40, 40], rl_lamp_off: [40, 40], rl_plate: [356, 124], rl_ticket: [132, 116],
-  rl_rim_round: [156, 156], rl_rim_fast: [382, 188], rl_rim_auto: [294, 188], rl_btn_minus: [124, 124], rl_btn_plus: [124, 124], rl_btn_fast: [382, 160], rl_btn_auto: [294, 160],
-  rl_i_minus: [84, 84], rl_i_plus: [84, 84], rl_i_fast: [104, 136], rl_i_auto: [132, 132], rl_i_play: [60, 60], rl_i_spin: [92, 92], rl_dl: [924, 130],
+  rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_pip: [56, 56], rl_lamp_off: [60, 60], rl_plate: [356, 124], rl_ticket: [172, 150],
+  rl_cap_l: [624, 220], rl_cap_b: [690, 210], rl_cap_s: [335, 210], rl_cap_on: [335, 210], rl_btn_minus: [144, 144], rl_btn_plus: [144, 144],
+  rl_i_minus: [87, 87], rl_i_plus: [87, 87], rl_i_fast: [124, 164], rl_i_auto: [176, 176], rl_i_play: [72, 72], rl_dl: [1232, 130],
   // the words of «Завод», units of the stage
   rl_ww_hint: [876, 399], rl_ww_more: [615, 299], rl_ww_go: [856, 256], rl_ww_peak: [1017, 455], rl_ww_lasts: [790, 182],
   rl_vw_0: [755, 210], rl_vw_1: [987, 206], rl_vw_2: [905, 186], rl_vw_3: [893, 179],
@@ -24,17 +24,17 @@ export const deskLook = {
   /** The small stones in the bezel: the spins of a row stand round the ruby like the hours of a clock and go out one by one from the top. `chase`: at a press a light runs round them once */
   pips: { n: 20, r: 247.5, x: 1000, y: 474, rate: 14, out: { s: 0.38, k: 1.1 }, chase: { s: 0.42, wide: 3.2, a: 0.95 } },
   /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges: only while it turns (a s) */
-  drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 56, w: 160, end: 28, color: "2,3,20", from: 8, on: 22, off: 9 } },
-  /** each digit's width in its box of 84, then «×»; how big «×» is beside the number */
-  digit: { box: 84, wide: [70, 37, 64, 64, 67, 62, 64, 60, 67, 64, 42], times: 0.78 },
+  drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 38, w: 160, end: 28, color: "50,28,128", from: 0, on: 22, off: 9 } },
+  /** each digit's width in its box, then «×»; how big «×» is beside the number */
+  digit: { box: 112, wide: [86, 47, 78, 79, 83, 76, 79, 73, 83, 79, 51], times: 0.86, /** clear over it in its box */ head: 16 },
   /** a number that has grown swells, a light flashes behind it */
   punch: { k: 0.2, s: 0.32, glow: 0.5, wide: 3.4, high: 1.7, tint: 0xffc66a },
   /** the plus turns over once at a tap */
   plus: { turn: -Math.PI / 2, s: 0.34, ease: ease.popStrong, k: 1.3 },
-  /** off a button is a stone in the shade, on it burns: its face, its sign */
-  face: { off: 0xa4a8d2, on: 0xffffff, sign: 0xe6d2b4, rate: 14 },
-  /** the lamp in a button's rim */
-  mark: { k: 0.72 },
+  /** off a key is calm violet glass with a gold sign; on its glass burns and the sign stands dark in the light */
+  face: { sign: { off: 0xffffff, on: 0x5a1a7c }, rate: 14 },
+  /** a plate goes down with the button on it: how far, how deep; the plate of the row leans to the side that is pressed, rad */
+  plate: { down: 0.968, fall: 5, lean: 0.011, call: 1.07, /** the flash of one that is itself the button */ click: 0.45, /** the stars' plate as a volley strikes it */ blow: 0.04 },
   /** «fast» goes on: the bolt flares, jumps and throws sparks; while it is on it flickers now and then */
   bolt: {
     s: 0.5, hz: 74, jolt: 5, a: 0.9, k: 1.12, again: { every: 3.4, s: 0.2, a: 0.45 },
