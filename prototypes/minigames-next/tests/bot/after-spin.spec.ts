@@ -2,7 +2,7 @@
 // chest, the gift of the day, its number in the counter, and only then the shop or the next spin. And what happens when it is broken
 // off in the middle: a chest that cannot open, an answer that was lost, Back while the wheel turns.
 import { test, expect, type Page } from "@playwright/test";
-import { errors, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
+import { errors, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
 
 const LONG = { timeout: 60_000 };
 const GIFT = { streak_bonus: 1, streak_days: 3, streak_gift: { kind: "try", amount: 1 } };
@@ -241,4 +241,45 @@ test("a tap on the ruby while the camera still comes in: the wheel spins once it
   await expect.poll(spins(w), LONG).toBe(1);
   await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(1);
+});
+
+test("a second tap on the ruby while the server has not answered the first: it is not kept, and the next way into the wheel starts no spin", async ({ page }) => {
+  test.slow();
+  const state = stateBody({ tries: 5, stars: 0, free: false }), w = await start(page, state);
+  let answer = (): void => {};
+  const answered = new Promise<void>((go) => (answer = go));
+  await page.route("**/api/play", async (r) => {
+    await answered;
+    state.tries.balance = 4;
+    await json(r, playBody({ videos: 0, won_tries: 0, order_id: null, held: false, cards: [], product_name: "Пусто", free: false, tries: 4, stars_balance: 0 }));
+  });
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  const show = await page.evaluate(() => (window as unknown as Page_).__probe.hook("spinShow") as { z: number; wheel: { x: number; y: number } });
+  expect(show.z, "the wheel still waits for the answer").toBe(0);
+  await page.mouse.click(show.wheel.x, show.wheel.y);
+  answer();
+  const left = sees(page, /^Попыток осталось: 4$/);
+  await expect.poll(left, LONG).toBe(true);
+  await settle(page);
+  await back(page);
+  await expect.poll(left, LONG).toBe(false);
+  // the wheel comes back to its place; the next Back is the way home
+  await expect.poll(async () => {
+    if ((await depth(page)) === 2) await back(page);
+    return depth(page);
+  }, { ...LONG, intervals: [700] }).toBe(1);
+  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
+  await home(page);
+  await page.mouse.click(195, 376);
+  await expect.poll(() => depth(page), LONG).toBe(2);
+  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(false);
+  await settle(page);
+  // measures that nothing starts by itself once the camera stands: a fixed wait on purpose
+  await page.waitForTimeout(3000);
+  expect(w.count("/api/play"), "no spin without a tap").toBe(1);
+  // and the wheel does wait for a tap: the next one spins
+  await page.mouse.click(show.wheel.x, show.wheel.y);
+  await expect.poll(spins(w), LONG).toBe(2);
 });

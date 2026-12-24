@@ -84,7 +84,7 @@ export class HomePad {
 
   /** a tap on the ruby spins; while the camera is still coming in it waits for it */
   private hubTap(): void {
-    if (this.now.busy && !this.wheel.S.spinning && !this.now.win && this.now.mode === "game" && !this.play.spinCtl) this.spinQueued = true;
+    if (this.now.entering) this.spinQueued = true;
     else void this.play.spin();
   }
 }
