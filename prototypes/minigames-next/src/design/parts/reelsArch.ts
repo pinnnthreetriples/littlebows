@@ -41,6 +41,4 @@ export const archLook = {
   /** the lights on what shines: how big at their brightest, their colour */
   spark: { star: { k: 0.62, tint: 0xffe6a8 }, rosette: { k: 0.24, tint: 0xff4a6a }, orn: { k: 0.2, tint: 0xff4a6a }, gem: 0xff4a6a, /** the great ruby: its red light, the white star on its facet and where that is */ ruby: { k: 1.25, tint: 0xf02a4c, star: { x: -10, y: -14, k: 1, tint: 0xffe0e4 } }, bead: { k: 0.42, tint: 0xfff0c0 } },
   /** so much of its lights goes as the theatre grows dark round the last reel */ dusk: 0.35,
-  /** Under the discount's sign only the ends of the arch are seen: so far in; no stone or star stands farther in than this */
-  ends: { band: 214, parts: 200 },
 } as const;

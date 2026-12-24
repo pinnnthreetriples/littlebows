@@ -59,15 +59,13 @@ export class Strand extends Mesh<MeshGeometry> {
     this.run(0);
   }
   private readonly pitch: number;
-  /** so much of the curve it lies on, from its end: what is farther in is covered by something else */
-  reach = Infinity;
   /** it has slid `s` along the curve; `bow(u)`: how far it is out of its line at the share `u` of its way (a string that trembles) */
   run(s: number, bow: ((u: number) => number) | null = null): void {
     if (s === this.was && !bow) return;
     this.was = bow ? NaN : s;
-    const { curve, pitch: tile, most, pos, uv, h, mid } = this, from = mod(s, tile) - tile, half = most * CORNERS, long = Math.min(curve.long, this.reach);
+    const { curve, pitch: tile, most, pos, uv, h, mid } = this, from = mod(s, tile) - tile, half = most * CORNERS;
     for (let i = 0; i < most; i++) {
-      const a = from + i * tile, d0 = Math.max(0, Math.min(long, a)), d1 = Math.max(0, Math.min(long, a + tile)), o = i * CORNERS, u0 = (d0 - a) / tile, u1 = (d1 - a) / tile;
+      const a = from + i * tile, d0 = Math.max(0, Math.min(curve.long, a)), d1 = Math.max(0, Math.min(curve.long, a + tile)), o = i * CORNERS, u0 = (d0 - a) / tile, u1 = (d1 - a) / tile;
       const b0 = bow ? bow(d0 / curve.long) : 0, b1 = bow ? bow(d1 / curve.long) : 0;
       curve.point(d0, b0 + h / 2, pos, o);
       curve.point(d1, b1 + h / 2, pos, o + 2);

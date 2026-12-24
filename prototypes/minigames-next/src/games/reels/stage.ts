@@ -175,7 +175,7 @@ export class Stage {
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, over, lights, quake: (a) => this.quake.hit(a),
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
-    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
+    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => {
       haptic("press");
@@ -215,7 +215,7 @@ export class Stage {
     lights.addChildAt(this.sky.dust, 0);
     lights.addChildAt(this.sale.runs, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.arch.lamps, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
   }
   /** What it still needs, a small piece a step. */
@@ -265,11 +265,19 @@ export class Stage {
     this.tally.place(top, this.cell);
     this.magic.place(top, this.deskY, C.gem.x * C.k, this.deskY + C.gem.y * C.k);
   }
-  /** the arch without its word and counter: the discount's sign stands over it; with them the console comes back */
+  /** the discount's own sign stands in the arch's place; when it goes the console comes back */
   private strip(bare: boolean): void {
-    this.arch.strip(bare);
     this.sky.warm = bare ? 1 : 0;
     if (!bare) this.sink(false);
+  }
+  /** the discount's velvet hangs over the arch: it goes out under it, or is there again behind the shut velvet and its lamps come back as that opens */
+  private cloak(on: boolean): void {
+    const { archBody: body, arch: { lamps, lights } } = this, all = [body, lamps, lights];
+    for (const c of all) c.visible = true;
+    if (!on) body.alpha = lamps.alpha = 1;
+    this.acts.to(on ? all : lights, { alpha: on ? 0 : 1, duration: R.sale.sign.archS, ease: on ? ease.in : ease.out, overwrite: true, onComplete: () => {
+      for (const c of all) c.visible = !on;
+    } });
   }
   /** the console goes down out of sight, or comes back */
   sink(on: boolean): void {

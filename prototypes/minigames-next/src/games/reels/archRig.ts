@@ -1,7 +1,7 @@
 // The arch with «WIN» out of its parts: the band with its rope, beads, stars, rosettes and bulbs, the swags behind it, the palmettes and scrolls on it, the wings, the crown and the great ruby over the board with the word,
 // the plate the counter turns in. Where they stand: design/parts/reelsArch.ts; how they move with what the reels do: archMoves.ts. All of them are sprites and two small meshes; nothing is made after the constructor.
 // The console is put together the same way (deskRig.ts) and lends its rope, bead, star, rosette, scroll, palmette and bulb.
-import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { archLook as L } from "../../design/parts/reelsArch";
@@ -10,7 +10,7 @@ import type { Moment } from "../../design/parts/reelsDeskMoves";
 import { approach, clamp01, lerp, mixTint, mod } from "../../fx/curves";
 import { ArchMoves, type Limbs } from "./archMoves";
 import type { Glint } from "./glint";
-import { middle, part, spr } from "./parts";
+import { spr } from "./parts";
 import { Curve, Strand } from "./strand";
 
 const X = L.x, R = reelsLook.arch, S = L.spark, WIDE = reelsLook.stage.w, NEAR = 0.01, CON = L.con; // not-look: a light nobody sees
@@ -60,12 +60,6 @@ export class ArchRig {
   private readonly shade = flat("rl_ar_shade", L.shade);
   private readonly cloth = flat("rl_ar_cloth", L.cloth);
   private readonly band = flat("rl_ar_band", L.band);
-  /** the two ends of the band alone, of the same picture */
-  private readonly tips = [0, 1].map((right) => {
-    const t = part("rl_ar_band"), f = t.frame, w = L.ends.band, k = w / t.orig.width, s = middle(new Texture({ source: t.source, frame: new Rectangle(f.x + (right ? f.width * (1 - k) : 0), f.y, f.width * k, f.height), orig: new Rectangle(0, 0, w, t.orig.height) }), right ? WIDE - w : 0, L.band[1]);
-    s.anchor.set(0);
-    return s;
-  });
   private readonly swags = pair("rl_ar_swag", L.swags.at, L.swags.pin);
   private readonly rope = new Strand("rl_dk_rope", new Curve(L.rope.path), L.rope.h, X);
   private readonly row = new Curve(L.beads.path);
@@ -95,10 +89,6 @@ export class ArchRig {
   /** the light of the word as it is slammed */
   private readonly flash = spr("rl_glow", L.word.x, L.board[1]);
   private readonly spot = new Float32Array(2);
-  /** units along the rope and the beads to where the ends stop */
-  private readonly inner: { rope: number; beads: number };
-  /** only the ends of the arch are seen */
-  private ends = false;
   /** how much the word burns, 0..1 */
   private burnt = 0;
   private burnT = 0;
@@ -110,10 +100,9 @@ export class ArchRig {
       ...sprites(this.wings), this.plate, ...sprites(this.orns), counter, this.board, ...sprites(this.sides), stand("rl_ar_shade_front", L.shadeFront), this.crown, this.crest, this.ruby, this.word, this.fire,
     );
     body.addChild(
-      this.shade, this.cloth, ...sprites(this.swags), this.band, ...this.tips, this.beads, this.rope, ...sprites(this.stars), ...sprites(this.drops), ...sprites(this.scrolls), ...sprites(this.palms), core,
+      this.shade, this.cloth, ...sprites(this.swags), this.band, this.beads, this.rope, ...sprites(this.stars), ...sprites(this.drops), ...sprites(this.scrolls), ...sprites(this.palms), core,
     );
     this.lamps.addChild(...this.lit);
-    for (const s of this.tips) s.visible = false;
     this.fire.visible = false;
     const spark = (art: ArtName, k: number, tint: number, x = 0, y = 0) => (on: Piece): Spark => {
       const s = spr(art, on.s.x, on.s.y);
@@ -135,31 +124,7 @@ export class ArchRig {
     this.moves = new ArchMoves({
       x: X, reels: reelsLook.cols, wings: xs(this.wings), palms: xs(this.palms), scrolls: xs(this.scrolls), sides: xs(this.sides), swags: xs(this.swags), drops: xs(this.drops), stars: xs(this.stars), gems: this.sparks.map((k) => k.on.s.x),
     });
-    this.inner = { rope: this.along(new Curve(L.rope.path), L.ends.band), beads: this.along(this.row, L.ends.band) };
     this.pose(1);
-  }
-  /** units along the curve to where it passes `x` */
-  private along(c: Curve, x: number): number {
-    let d = 0;
-    for (; d < c.long; d++) {
-      c.point(d, 0, this.spot, 0);
-      if (this.spot[0] >= x) break;
-    }
-    return d;
-  }
-  /** the arch without its middle (the discount's own sign hangs there), or whole again */
-  strip(ends: boolean): void {
-    this.ends = ends;
-    const seen = (of: readonly Piece[]): void => of.forEach(({ s }) => (s.visible = !ends || Math.abs(s.x - X) > X - L.ends.parts));
-    for (const c of [this.core, this.cloth, this.shade, this.band, this.red, this.wink]) c.visible = !ends;
-    for (const s of this.tips) s.visible = ends;
-    for (const of of [this.stars, this.drops, this.palms]) seen(of);
-    for (const { s } of this.scrolls) s.visible = !ends;
-    this.rope.reach = ends ? this.inner.rope : Infinity;
-    this.beads.reach = ends ? this.inner.beads : Infinity;
-    const shown = reelsLook.sale.sign.arch as readonly number[];
-    this.bulbs.forEach((l, i) => (l.visible = !ends || shown.includes(i)));
-    this.lit.forEach((l, i) => (l.renderable = !ends || Math.abs(R.bulbs[i][0] - X) > X - L.ends.parts));
   }
   /** the word burns as much as there is a win, 0..1: it is slammed on its board as the win comes, trembles like a flame, and goes out slowly */
   burn(dt: number, to: number): void {
@@ -172,13 +137,12 @@ export class ArchRig {
   }
   /** the light that runs over all the theatre begins its way here, `s` long */
   sheen(g: Glint, s: number): void {
-    if (this.ends) return;
     const run = (o: Sprite): void => {
       const { x, y } = o.anchor, w = (0.5 - x) * o.texture.width * o.scale.x, h = (0.5 - y) * o.texture.height * o.scale.y, c = Math.cos(o.rotation), n = Math.sin(o.rotation); // not-look: its middle
       // a part is met as the light comes to its place, and is quicker to cross than all of the arch
       g.add(o.texture, o.x + w * c - h * n, o.y + w * n + h * c, o.scale.x, o.scale.y, s * 0.55 * (o.x / WIDE), s * 0.6, 1, o.rotation); // not-look: shares of its way
     };
-    for (const o of [...this.tips, ...sprites(this.wings), ...sprites(this.palms), ...sprites(this.sides), this.board, this.crest, this.ruby, this.crown, this.word]) run(o);
+    for (const o of [...sprites(this.wings), ...sprites(this.palms), ...sprites(this.sides), this.board, this.crest, this.ruby, this.crown, this.word]) run(o);
   }
   /** how many pictures the light meets here */
   static readonly shines = 13; // not-look: a count
@@ -189,7 +153,7 @@ export class ArchRig {
     this.pose(light);
   }
   private pose(light: number): void {
-    const { moves: m, core, stars, drops, swags, ends } = this, B = P.body.most;
+    const { moves: m, core, stars, drops, swags } = this, B = P.body.most;
     core.y = Math.max(-B, Math.min(B, m.body.x[0]));
     for (let i = 0; i < swags.length; i++) {
       const { s, side, lean } = swags[i];
@@ -211,7 +175,7 @@ export class ArchRig {
     this.limb(this.sides, m.sides, -P.side.turn, 0, 0);
     this.head();
     this.burning(light);
-    if (!ends) this.running(light);
+    this.running(light);
   }
   /** a kind of carved parts: `turn`, `wide`, `tall`: what one spread wide has more of each (it leans away from the crest) */
   private limb(of: readonly Piece[], by: Limbs, turn: number, wide: number, tall: number): void {

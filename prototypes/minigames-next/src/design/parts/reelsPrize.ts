@@ -72,7 +72,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     twinkle: { every: 0.07, x: 430, y: 170 },
   },
   /** up into the sign: it crouches, stretches, flies; what the sign does as it takes it */
-  rise: { s: 0.34, crouch: 0.2, /** the word on the sign makes room before the sum comes: s, so long before */ room: 0.16, before: 0.04, down: 60, end: 0.42, arc: 150, pow: 2, lightS: 0.22,
+  rise: { s: 0.34, crouch: 0.2, /** the minus is left behind on its way, from this share of it to that */ minus: [0.3, 0.8], down: 60, arc: 150, pow: 2, lightS: 0.22,
     /** its light goes with it: the glow and the star behind it (how big they get, how bright), a comet's tail that grows with its speed, sparks along the way */
     glow: { k: 5.6, a: 0.5 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.6 },
     stretch: 0.1, hit: { streaks: 22, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
@@ -83,7 +83,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
 
   /** The stage. How the podium gives under a blow: units, how it rings out; the way each chest falls, how it stretches as it falls and is flattened */
   stage: {
-    dip: { most: 34, damp: 7, hz: 21, chest: 16, mid: 24 },
+    dip: { most: 34, damp: 7, hz: 21, chest: 16, mid: 24, /** a chest at a side leans it, rad */ lean: 0.006 },
     fall: { from: 1150, s: 0.34, gap: 0.09, stretch: 0.16, wide: 1.2, flat: 0.72, settleS: 0.75, tilt: 0.05 },
     /** what a landing throws up: dust to both sides, sparks along the foot, a ring of light on the podium, the lamps */
     dust: { n: 9, v: 420, up: 90, size: 170, sizeMax: 330, grow: 1.2, life: 0.95, fade: 1.7, drag: 2.6, a: 0.55, tint: 0xffe6bc, wide: 150 },
@@ -100,7 +100,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  a blow, their own breath */
   hall: {
     fan: {
-      n: 11, pivot: 1.5, y: 40, k: 1.5, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
+      n: 11, pivot: 1.5, y: 60, k: 1.24, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
       tints: [0x8f86c8, 0xf4f0ff], calm: { at: 0.3, s: 0.5 }, dusk: 0xaca191, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
       turn: [190, 6.5, 420], long: [320, 10, 300], most: 0.12, click: 0.7,
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.6, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
@@ -113,7 +113,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** a chest that falls, a kick from inside, a purchase: how hard the blades feel it, aside and outwards; how wide */
     blow: { turn: 0.55, long: -1.1, wide: 0.45 }, joy: { turn: 0.8, long: 1.7, wide: 2 },
     /** what stands behind a purchase goes darker, by so much of it; the fan in its full light again, s */ dusk: 0xcabfb0, duskS: 0.4, bought: 0.45, /** in its full colours so long after the blow, s */ standS: 0.7, gladS: 0.3,
-    drape: { /** its outer edge hangs out of sight, units */ out: 10, spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
+    drape: { spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
   },
   /** At rest: a chest breathes; one after another something in them knocks on the lid (`thumps`: when, how hard), light leaks out under it; the gold glitters */
   chest: {

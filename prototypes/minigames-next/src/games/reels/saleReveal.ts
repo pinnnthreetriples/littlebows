@@ -58,6 +58,8 @@ export class Reveal {
   /** s since it was told to fly up; what takes it there */
   private up = OFF;
   private readonly to = { x: 0, y: 0 };
+  /** how big its figures are there */
+  private end = 1;
   private taken: (() => void) | null = null;
   /** when the sum has stood long enough; who waits for it */
   private stood = 0;
@@ -172,9 +174,10 @@ export class Reveal {
   }
   /** s from the call of `fly` to the blow on the sign */
   readonly flight = R.crouch + R.s;
-  /** Up into the sign at x, y; resolves as it goes in. */
-  fly(x: number, y: number): Promise<void> {
+  /** Up into the sign at x, y, where its figures are `k` big; resolves as it goes in. */
+  fly(x: number, y: number, k: number): Promise<void> {
     if (!this.on) return Promise.resolve();
+    this.end = k;
     this.to.x = x;
     this.to.y = y;
     this.up = this.way = 0;
@@ -332,8 +335,9 @@ export class Reveal {
   }
   /** the signs of the sum come down one after another, stand, breathe */
   private sum(b: number, x: number, y: number, u: number, crouch: number): void {
-    const { row, h } = this, k = S.k * lerp(1, R.end, smooth(0, 1, u)) * (1 + S.breath * Math.sin(b * S.breathHz)) * (1 + S.near * smooth(0, S.nearS, b - S.at - this.used * S.lag)) * (this.hit < 0 ? 1 : 1 + S.jolt * Math.exp(-this.hit * S.damp) * Math.cos(this.hit * S.hz));
-    row.position.set(x, y + S.y * (1 - u));
+    const { row, h } = this, k = lerp(S.k, this.end, smooth(0, 1, u)) * (1 + S.breath * Math.sin(b * S.breathHz)) * (1 + S.near * smooth(0, S.nearS, b - S.at - this.used * S.lag)) * (this.hit < 0 ? 1 : 1 + S.jolt * Math.exp(-this.hit * S.damp) * Math.cos(this.hit * S.hz));
+    // the figures without their minus stand in the middle there
+    row.position.set(x - (S.w.minus / 2) * k * u, y + S.y * (1 - u));
     row.scale.set(k * (1 + R.stretch * crouch - R.stretch * bell(u)), k * (1 - R.stretch * crouch + R.stretch * bell(u)));
     for (let i = 0; i < MOST; i++) {
       const s = this.signs[i], v = b - S.at - i * S.lag, q = clamp01(v / S.s), after = Math.max(0, v - S.s);
@@ -342,6 +346,8 @@ export class Reveal {
       s.position.set(this.at[i] * lerp(S.side, 1, q * q), 0);
       s.scale.set(lerp(S.from, 1, q * q) * (1 - S.over * Math.sin(Math.PI * clamp01(after / S.overS)) * (1 - clamp01(after / S.overS))));
       s.alpha = smooth(0, S.inU, q);
+      const left = 1 - smooth(R.minus[0], R.minus[1], u);
+      if (!i && u > 0) s.scale.set(left);
       if (q < 1 || v - S.s >= this.t - this.was) continue;
       const last = i === this.used - 1;
       haptic(last ? "land" : "tick");
