@@ -2,6 +2,7 @@
 // great fan of cards opens in the light, three chests on one round podium, the price in attempts in a capsule under it (till.ts, price.ts), and one button. A tapped chest opens, its
 // video leaps out and stays; the button takes the opened ones, or all of them while none is open, and the sum is counted anew each time. The offer lives only while the stage is open, and closing it
 // untouched asks once. Built once, ahead, in steps. Every picture is drawn for it; its numbers are on the digit drums.
+// All its prices and its balance are attempts, not stars. Four comments below still say «stars» of them: the server's patches (HOST-CHANGES.md, part 3) are written against these lines.
 import { Container, type FederatedPointerEvent, Rectangle, RenderLayer, type Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
@@ -49,11 +50,11 @@ export interface SaleHost {
   shake: (y: number, s: number) => void; /** a blow the whole theatre feels, units */ quake: (a: number) => void; camera: (k: number, x: number, y: number) => void;
   /** the lamps blaze, how much */
   lamps: (k: number) => void;
-  /** the player goes for attempts: so many are needed for what was chosen */
+  /** the player goes for stars: so many are needed for what was chosen */
   topup: (need: number) => void;
-  /** pays for `n` videos, in attempts; false: not enough of them */
+  /** pays for `n` videos; false: not enough stars */
   buy: (n: number, price: number) => Promise<boolean>;
-  /** the attempts the player has */
+  /** the stars the player has */
   balance: () => number;
   /** the arch loses its word and counter, or has them back */
   arch: (bare: boolean) => void;
@@ -496,11 +497,11 @@ export class Sale {
     this.now.alpha = this.cross.alpha = 0;
     this.say();
     this.total();
-    this.till.still();
     for (const c of this.chests) c.shut();
     this.seats(0);
     this.arrange([]);
     for (const c of this.chests) c.alpha = 0;
+    this.till.still();
     this.drop();
     await this.close(V.shutS);
     this.reveal.struck();
@@ -838,7 +839,7 @@ export class Sale {
     this.busy = false;
     this.offer();
   }
-  /** Too few attempts for it: nothing is bought. The chests knock in vain, the light goes down, the price folds away and the capsule shows how far the attempts go. */
+  /** Too few stars for it: nothing is bought. The chests knock in vain, the light goes down, the price folds away and the window shows how far the stars go. */
   private async short(price: number): Promise<void> {
     const { acts, balance } = this.h, L = Z.lack;
     this.lacks = true;

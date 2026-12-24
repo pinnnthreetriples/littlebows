@@ -37,9 +37,9 @@ export interface MachineHost {
   /** how many gears were caught: the next spin's chance */
   caught: (n: number) => void;
   fate: (f: Fate) => void;
-  /** a video's price without the discount, a purchase: both in attempts */
+  /** a video's price without the discount, a purchase */
   price: () => number; buy: (price: number) => Promise<boolean>;
-  /** `pressed`: a press on the emerald opens it, and may not be the last one */ shop: (pressed?: boolean) => void; /** the stars' own */ topup: (need?: number) => void;
+  /** `pressed`: a press on the emerald opens it, and may not be the last one */ shop: (pressed?: boolean) => void; /** `need`: the stars of what was being bought */ topup: (need?: number) => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
   /** the pictures of the rare shows: nothing if they are here, else when they will be */
