@@ -376,7 +376,8 @@ export class Big extends Container {
       hat.blaze(clamp01((t - I.suck[0]) / (I.suck[1] - I.suck[0])));
     }
     this.bend(clamp01((t - I.suck[0]) / (I.suck[1] - I.suck[0])));
-    if (this.cue(I.gulp)) hat.press(B.hat.gulp);
+    if (t >= I.suck[0]) hat.load(I.burst - t);
+    if (this.cue(I.gulp)) haptic("press");
     if (t < I.burst) return;
     this.h.camera(0, 0, 0);
     hat.press(-B.hat.burst);

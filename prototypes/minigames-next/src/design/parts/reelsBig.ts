@@ -92,7 +92,7 @@ export const bigLook = /* @__PURE__ */ skinned({
 
   /** the hat: how big, where it stands (its middle over the console's crest), its mouth (from its middle), the line of its lip: what comes out of it is behind it; how it falls, is pressed, gulps, bursts */
   hat: {
-    k: 1, over: 272, /** in a low field it stands lower behind the console: so much of this as the field lacks of its height */ sink: 420, mouth: -188, from: -1500, turn: -0.5, squash: 0.3, w: 19, damp: 7.5, gulp: 0.2, burst: 0.34, tremble: 0.012, hz: 47, thump: 0.02, /** it gathers itself and throws a handful of coins: [s, how much higher it is] */ pump: [[0, 0], [0.06, -0.08], [0.14, 0.07], [0.32, 0]] as Spots,
+    k: 1, over: 272, /** in a low field it stands lower behind the console: so much of this as the field lacks of its height */ sink: 420, mouth: -188, from: -1500, turn: -0.5, squash: 0.3, w: 19, damp: 7.5, gulp: 0.2, burst: 0.34, /** what is drawn in fills it: so much taller; then it crouches so deep, trembles harder and harder, and bursts out of that crouch: from when, s before the burst */ load: { full: 0.11, down: 0.3, shake: 0.035, hz: 118, s: 0.17, fill: 0.14 }, tremble: 0.012, hz: 47, thump: 0.02, /** it gathers itself and throws a handful of coins: [s, how much higher it is] */ pump: [[0, 0], [0.06, -0.08], [0.14, 0.07], [0.32, 0]] as Spots,
     /** the lip's points on the picture, shares: under them the hat hides what comes out */
     lip: [[0.03, 0.2], [0.15, 0.212], [0.2, 0.245], [0.27, 0.276], [0.38, 0.302], [0.5, 0.311], [0.62, 0.302], [0.73, 0.276], [0.8, 0.245], [0.85, 0.212], [0.97, 0.2]] as Spots,
     /** the light in its mouth, the column of light over it */
