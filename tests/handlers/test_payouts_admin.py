@@ -151,6 +151,9 @@ async def test_admin_can_reject_and_refund_payout_notifying_player(
         user = await session.get(User, USER_ID)
     assert row is not None and row.status == "rejected" and row.sent_at is not None
     assert user is not None and (user.game_stars, user.game_stars_out) == (250, 250)
+    # without a key he could not start the window himself
+    assert user.withdraw_started_at == row.sent_at
+    assert (user.withdraw_seen, user.withdraw_notified) == (False, False)
     await admin.press("🚫 Отклонены")
     assert "@anna · ⭐ 250" in admin.text()
 

@@ -46,12 +46,12 @@ export function wheelFit(l: Layout, game: Rect, W: WheelShape, S: WheelStage): W
 }
 
 /** The part of the window the turbo's salute has (px of the screen): the cannons stand in its bottom corners, the plaque hangs over the
- *  wheel's axis `mid`. */
-export interface Show { x: number; w: number; h: number; mid: number }
+ *  wheel's axis `mid`, under the safe `top`. */
+export interface Show { x: number; w: number; h: number; mid: number; top: number }
 /** Beside a panel the show ends where the game does; else it has the window. */
 export function showFit(l: Layout, game: Rect): Show {
   if (l.arrange === "stack") return wholeShow(l);
-  return { x: l.rtl ? game.x : 0, w: l.rtl ? l.width - game.x : game.x + game.w, h: l.height, mid: game.x + game.w / 2 };
+  return { x: l.rtl ? game.x : 0, w: l.rtl ? l.width - game.x : game.x + game.w, h: l.height, mid: game.x + game.w / 2, top: l.safe.top };
 }
 /** the whole window, the wheel in its middle */
-export const wholeShow = (l: Layout): Show => ({ x: 0, w: l.width, h: l.height, mid: l.width / 2 });
+export const wholeShow = (l: Layout): Show => ({ x: 0, w: l.width, h: l.height, mid: l.width / 2, top: l.safe.top });

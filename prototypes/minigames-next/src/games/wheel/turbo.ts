@@ -96,7 +96,7 @@ export class TurboFx {
   private S: WheelState | null = null;
   // the salute
   private at = { x: 0, y: 0, r: 0 };
-  private area: Show = { x: 0, w: 0, h: 0, mid: 0 };
+  private area: Show = { x: 0, w: 0, h: 0, mid: 0, top: 0 };
   /** the screen's size */
   private W = 0;
   private H = 0;
@@ -418,7 +418,9 @@ export class TurboFx {
     const fk = Math.min(1, (s.w / 2 - WD.margin) / half);
     this.word.scale.set(this.plaque.k * fk);
     const side = WD.margin + half * fk;
-    this.word.position.set(Math.max(s.x + side, Math.min(s.x + s.w - side, s.mid)), s.h * WD.y - this.plaque.rise);
+    // nor under Telegram's buttons in full screen
+    const y = Math.max(s.h * WD.y, s.top + WD.up * fk);
+    this.word.position.set(Math.max(s.x + side, Math.min(s.x + s.w - side, s.mid)), y - this.plaque.rise);
   }
 
   /** the button has burst: it is gone with its word; its flash, a shock ring and the spray of shards, stars and glints

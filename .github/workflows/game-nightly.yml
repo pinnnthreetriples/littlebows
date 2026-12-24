@@ -3,7 +3,8 @@ name: Game at night
 # The game's own page tests (prototypes/minigames-next/tests/e2e, about 2070: every screen in every window, the home in every
 # language, the memory after 50 trips and 20 spins, the lesson, «Сапёр») every night, and by hand: Actions → Game at night → Run workflow. CI runs only
 # tests/bot on a pull request; these take about ten hours of machine time. What is left out, and why: playwright.night.config.ts.
-# Not a check of other pull requests: one runs it only when it changes this run or the tests themselves.
+# Not a check of other pull requests: one that edits these tests runs the files it edits (at most four machines), and one that
+# changes their helpers or this run also a few of all of them (scripts/night_tests.py). All of them on a branch: by hand.
 # A red night sends one Telegram message (scripts/alert.sh); the failed tests' traces are in the run's artifacts.
 on:
   schedule:
@@ -14,6 +15,7 @@ on:
       - .github/workflows/game-nightly.yml
       - prototypes/minigames-next/playwright.night.config.ts
       - prototypes/minigames-next/tests/e2e/**
+      - scripts/night_tests.py
 
 permissions:
   contents: read
@@ -23,7 +25,48 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which tests run, and on how many machines.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      machines: ${{ steps.tests.outputs.machines }}
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      # a pull request is checked out merged into main: its first parent is main, the rest is what the pull request changes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: prototypes/minigames-next/.nvmrc
+          cache: npm
+          cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      # pipefail: a crash is a red job, never "nothing to run"
+      - id: tests
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          npm run --silent e2e:night -- --list > "$RUNNER_TEMP/listed.txt"
+          choose() { python3 ../../scripts/night_tests.py "$RUNNER_TEMP/listed.txt" "$RUNNER_TEMP/night-tests.txt" "$@"; }
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only --no-renames -z HEAD^1 HEAD | choose --changed | tee -a "$GITHUB_OUTPUT"
+          else
+            choose | tee -a "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: night-tests
+          path: ${{ runner.temp }}/night-tests.txt
+          retention-days: 14
+
   pages:
+    needs: plan
+    if: needs.plan.outputs.machines != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -31,7 +74,7 @@ jobs:
       # half of the machines the account may have at once: the pull requests' CI keeps the other half
       max-parallel: 10
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]
+        part: ${{ fromJSON(needs.plan.outputs.machines) }}
     defaults:
       run:
         working-directory: prototypes/minigames-next
@@ -52,7 +95,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
       - run: npx playwright install chromium
-      # Dealt out like cards, every 42nd test to a machine: `--shard` cuts the list into runs of neighbours, and one machine
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: night-tests
+          path: ${{ runner.temp }}
+      # Dealt out like cards, each next test to the next machine: `--shard` cuts the list into runs of neighbours, and one machine
       # would get all the withdrawal's sizes (two minutes each), another only the home's (8 seconds each).
       - name: This machine's tests
         env:
@@ -60,7 +107,7 @@ jobs:
           TOTAL: ${{ strategy.job-total }}
         run: |
           set -o pipefail
-          npm run --silent e2e:night -- --list | grep ' › ' | awk -v i="$INDEX" -v n="$TOTAL" '(NR - 1) % n == i' | tee "$RUNNER_TEMP/part.txt"
+          awk -v i="$INDEX" -v n="$TOTAL" '(NR - 1) % n == i' "$RUNNER_TEMP/night-tests.txt" | tee "$RUNNER_TEMP/part.txt"
           test -s "$RUNNER_TEMP/part.txt"
       - run: npm run e2e:night -- --test-list="$RUNNER_TEMP/part.txt"
         env:
