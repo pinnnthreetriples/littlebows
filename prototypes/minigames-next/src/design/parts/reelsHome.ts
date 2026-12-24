@@ -10,7 +10,7 @@ export const home = {
   /** the drums (reelsField.ts) */
   theme: {
     /** one cloth, in play and at rest: the rays are only in the winning places */ play: undefined, light: "rl_dr_light",
-    dusk: 0x646297, dim: 0x74709e, grand: { dusk: 0x4c4c88, dim: 0x666294 }, bar: 0xd8cdea, crest: 0xe2d6ea,
+    dusk: 0x545290, dim: 0x74709e, grand: { dusk: 0x44447e, dim: 0x666294 }, bar: 0xf0e4ea, crest: 0xfff0e4,
     run: [[0, shade(0.8)], [0.2, shade(0.5)], [0.5, shade(0.2)], [0.8, shade(0.5)], [1, shade(0.8)]],
     round: [[0, shade(0.9)], [0.09, shade(0.6)], [0.18, shade(0.26)], [0.3, shade(0.04)], [0.37, light(0.04)], [0.46, light(0.1)], [0.55, light(0.04)], [0.64, shade(0.04)], [0.8, shade(0.24)], [0.92, shade(0.56)], [1, shade(0.88)]],
     shade: [[0, shade(0.72)], [0.03, shade(0.34)], [0.08, shade(0.08)], [0.2, shade(0)], [0.84, shade(0)], [0.92, shade(0.22)], [1, shade(0.7)]],

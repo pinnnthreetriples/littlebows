@@ -311,7 +311,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
   // the theatre's dark top behind the arch, its left half, and the same cloth under the arch's lamps (games/reels/sky.ts)
   rl_sky: a("rl_sky.png", "reels", 221, DRUMS), rl_sky_lit: a("rl_sky_lit.png", "reels", 195, DRUMS),
-  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_cell_glass: a("rl_cell_glass.png", "reels", 40), rl_axle: a("rl_axle.png", "reels", 44), rl_lamp: a("rl_lamp.png", "reels", 48), rl_back: a("rl_back.png", "reels", 40),
+  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_cell_glass: a("rl_cell_glass.png", "reels", 40), rl_nought: a("rl_nought.png", "reels", 34), rl_axle: a("rl_axle.png", "reels", 44), rl_lamp: a("rl_lamp.png", "reels", 48), rl_back: a("rl_back.png", "reels", 40),
   // the columns between the drums (tools/home_theatre.py): three links of the shaft, the ruby at a row's joint, the capital, the base
   rl_col: a("rl_col.png", "reels", 42), rl_col_joint: a("rl_col_joint.png", "reels", 23), rl_col_cap: a("rl_col_cap.png", "reels", 29), rl_col_base: a("rl_col_base.png", "reels", 26),
   rl_dw: a("rl_dw.png", "reels", 518),

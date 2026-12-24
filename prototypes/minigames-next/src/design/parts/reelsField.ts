@@ -61,7 +61,7 @@ export const fieldLook = {
   /** the cloths change places: hidden in the run, from this much smear; back when the reels have stood `wait` s, a drum `lag` s after the one before, in `s` */
   change: { at: 0.6, wait: 1, lag: 0.16, s: 0.8 },
   /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
-  row: { mid: 0.37, down: 0, /** within so many cells of the arch it is not seen, behind the console it is */ in: 0.3 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.66, cell: 443, least: 0.54, /** how strong it is at rest; within so many cells of the window's edge it is not seen */ a: 0.82, in: 0.3 },
+  row: { mid: 0.37, down: 0, /** within so many cells of the arch it is not seen, behind the console it is */ in: 0.3 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.66, cell: 443, least: 0.54, /** how strong it is at rest; within so many cells of the window's edge it is not seen */ a: 0.94, in: 0.3 },
   /** the drum at speed: how much of the cloth, the bars and the crests is still made out (the lines between the cells are not: they made mud of the colours), how far the bars and the crests are drawn out */
   smear: { cloth: 0.2, row: 0, crest: 0, k: 2.6 },
   /** The columns between the drums. Where the middle of each capital is, units under the arch's foot (the plate of the counter hangs lower than its sides), and of each
@@ -69,9 +69,12 @@ export const fieldLook = {
    *  `dusk`: how they go into the shade on their way down, `w` wide; the light that runs down them: s from one to the farthest, from top to foot, over a piece */
   column: {
     cap: [18, 38, 38, 38, 18], foot: [128, 108, 22, 108, 128], joints: 3, most: 160, inset: 0.009,
-    dusk: { h: 256, w: 36, tint: 0xa594a8, stops: [[0, "rgba(6,3,30,.1)"], [0.05, "rgba(6,3,30,0)"], [0.3, "rgba(6,3,30,.07)"], [0.42, "rgba(6,3,30,.02)"], [0.62, "rgba(6,3,30,.15)"], [1, "rgba(6,3,30,.46)"]] as Stops },
+    dusk: { h: 256, w: 36, tint: 0xc4a492, stops: [[0, "rgba(6,3,30,.1)"], [0.05, "rgba(6,3,30,0)"], [0.3, "rgba(6,3,30,.07)"], [0.42, "rgba(6,3,30,.02)"], [0.62, "rgba(6,3,30,.15)"], [1, "rgba(6,3,30,.46)"]] as Stops },
     sweep: { lag: 0.24, fall: 0.9, s: 0.5, a: 0.8 },
   },
+  /** The two great columns at the sides of a screen wider than the theatre by `from` units: how much larger than the columns of the drums, their capital and base; the arch springs from
+   *  their capitals, so far over its foot, an ornament stands on each; their rubies, units under the arch's foot (0) or the console's upper edge (1) */
+  posts: { from: 24, k: 1.8, cap: 1.5, top: 124, crown: 0.8, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [300, 0.78], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [296, 0.82], jester: [250, 0.93] },

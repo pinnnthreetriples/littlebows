@@ -10,10 +10,10 @@ import { bake, down, middle, part, spr } from "./parts";
 
 const C = fieldLook.column, X = reelsLook.edges, CORNERS = 8, SIDES = [0, 1, 2, 0, 2, 3]; // not-look: numbers of one quad's four corners; its two triangles
 
-/** the shafts of all the columns, link by link */
-class Links extends Mesh<MeshGeometry> {
+/** the shafts of all the columns, link by link; `wide`: how much wider than painted */
+export class Links extends Mesh<MeshGeometry> {
   private n = 0;
-  constructor() {
+  constructor(private readonly wide = 1) {
     const most = C.most, idx = new Uint32Array(most * SIDES.length), uv = new Float32Array(most * CORNERS);
     for (let i = 0; i < idx.length; i++) idx[i] = Math.floor(i / SIDES.length) * 4 + SIDES[i % SIDES.length];
     // half a pixel of the picture is left off its two ends: past them lies the clear air of the page, and the joints of the links would show
@@ -28,7 +28,7 @@ class Links extends Mesh<MeshGeometry> {
   }
   put(x: number, y: number, h: number): void {
     if (this.n >= C.most) return;
-    const p = this.geometry.positions, w = this.texture.width / 2, o = this.n++ * CORNERS;
+    const p = this.geometry.positions, w = (this.texture.width * this.wide) / 2, o = this.n++ * CORNERS;
     p[o] = p[o + 3 * 2] = x - w;
     p[o + 2] = p[o + 4] = x + w;
     p[o + 1] = p[o + 3] = y;
