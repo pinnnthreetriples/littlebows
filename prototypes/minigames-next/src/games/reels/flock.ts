@@ -67,13 +67,13 @@ export class Flock extends Container {
     }
     return null;
   }
-  /** `first`: called when the first of them has come; `stars`: how many were won: the more, the thicker the stream */
+  /** `first`: called when the first of them has come; `stars`: how many were won: the more, the thicker the stream; a few of them are as many as they are */
   fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number, quick = false): void {
     this.first?.();
     this.first = first;
     let row: (typeof H.by)[number] = H.by[0];
     for (const b of H.by) if (stars >= b[0]) row = b;
-    const [, n, size, gap, wide, coins] = row, [quickS, quickGap] = H.quick, lag = quick ? quickGap : gap;
+    const [, most, size, gap, wide, coins] = row, n = Math.min(most, stars), [quickS, quickGap] = H.quick, lag = quick ? quickGap : gap;
     this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
       const o = this.take("home", -(i + (i ? H.late * Math.random() : 0)) * lag, i, coins > 0 && i % coins === coins - 1);
