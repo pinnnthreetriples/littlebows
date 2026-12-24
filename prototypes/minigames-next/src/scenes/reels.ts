@@ -25,7 +25,7 @@ import { dropParts } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuyChests, reelsCaught, reelsFate, reelsKeep, reelsPaid, reelsPlay, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWant, type Fate } from "../services/reels";
+import { REELS_START, reelsBuyChests, reelsCaught, reelsChance, reelsFate, reelsKeep, reelsPaid, reelsPlay, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWant, type Fate } from "../services/reels";
 import { t } from "../services/i18n";
 import { notice, noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
@@ -128,7 +128,7 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, sale: reelsSale, buy: reelsBuyChests, saleClosed: reelsSaleClosed,
+      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, sale: reelsSale, buy: reelsBuyChests, saleClosed: reelsSaleClosed,
       wallet: getWallet, fate: (f) => void this.chosen(f), failed: (e) => this.failed(e),
       shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {

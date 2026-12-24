@@ -21,9 +21,9 @@ import { onward } from "./wish";
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
 const LOSSES = 4, SURE = 100; // not-look: per cent
 
-/** What the player chose, the chance the gears gave for the next spin, what his last spin stands on and the stars it brought if he did not wait for
- *  them: it is all there when he comes back to the reels. */
-const kept: { pack: number; quick: boolean; chance: number; grid: ReelsPlay["grid"] | null; stars: number } = { pack: 0, quick: false, chance: 0, grid: null, stars: 0 };
+/** What the player chose, what his last spin stands on and the stars it brought if he did not wait for them: it is all there when he comes back to
+ *  the reels. (The chance the gears gave for the next spin is the host's: it outlives the page.) */
+const kept: { pack: number; quick: boolean; grid: ReelsPlay["grid"] | null; stars: number } = { pack: 0, quick: false, grid: null, stars: 0 };
 
 export interface MachineHost {
   acts: Acts;
@@ -36,8 +36,8 @@ export interface MachineHost {
   seen: () => void;
   /** a video, a discount or the gears he left before he saw them: what waits for him, and what is to wait */
   waits: () => ReelsPlay | null; keep: (show: ReelsPlay | null) => void;
-  /** how many gears were caught: the next spin's chance */
-  caught: (n: number) => void;
+  /** how many gears were caught; the chance they add to the next spin, per cent (0: none wait for it) */
+  caught: (n: number) => void; chance: () => number;
   fate: (f: Fate) => void;
   /** the discount's prices by the server's own count and the chests bought of it already; a purchase of these chests; it is closed */
   sale: (percent: number) => SaleTerms; buy: (chests: readonly number[], price: number) => Promise<Purchase>; saleClosed: () => void;
@@ -147,9 +147,10 @@ export class Machine {
     this.stage.desk.show("tickets", w.tries, true);
     this.pack = kept.pack;
     if (kept.quick) this.stage.desk.toggle("fast", (this.quick = true));
-    if (kept.chance) {
+    const chance = h.chance();
+    if (chance) {
       this.promised = true;
-      this.stage.counter.say([...(kept.chance < SURE ? ["+"] : []), ...String(kept.chance), "%"]);
+      this.stage.counter.say([...(chance < SURE ? ["+"] : []), ...String(chance), "%"]);
     } else if (kept.stars) this.stage.counter.set(kept.stars);
     kept.stars = 0;
     this.stage.desk.show("bet", this.chosen(), true);
@@ -393,11 +394,10 @@ export class Machine {
     this.ended = this.stands = this.early = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
     // the reels start under the finger; what they will stand on comes while they run
-    const asked = ready ?? this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised, { chance } = kept;
+    const asked = ready ?? this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised;
     this.pace = B.spin;
     this.clear();
     this.promised = false;
-    kept.chance = 0;
     if (!charged && counter.speaks) counter.set(0);
     else if (counter.value > 0) counter.clear(R.arch.counter.wipe.hold);
     haptic("spinStart");
@@ -445,9 +445,9 @@ export class Machine {
     this.pace = B.calm;
     counter.burns = 0;
     if (!show) {
-      // it was not spent: it is for the next one
-      this.promised = charged;
-      kept.chance = chance;
+      // it was not spent: it is for the next one, unless the server knows nothing of it any more
+      this.promised = charged && this.h.chance() > 0;
+      if (charged && !this.promised) counter.set(0);
       this.busy = false;
       this.left = 0;
       this.setAuto(false);
@@ -958,7 +958,6 @@ export class Machine {
     this.h.arrow(true);
     desk.sleep(false);
     this.promised = n > 0;
-    kept.chance = n < R.catch.n ? n * R.catch.percent : SURE;
     this.h.caught(n);
     if (!n) counter.set(0);
     this.revive();
