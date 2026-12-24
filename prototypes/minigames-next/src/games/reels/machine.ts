@@ -944,6 +944,8 @@ export class Machine {
     const { stage } = this, how = this.losses++ % LOSSES;
     // by turns: the wave, a symbol that takes it lightly (not in a row: the next spin would cut it short), the wave, the ruby alone
     if (how === 1 && !this.rowGoes()) return stage.life.shrugOff();
+    // «again?»: the ring runs out of the ruby with its beat; in a row nothing calls for a press
+    if (!this.rowGoes()) stage.life.toll(how === LOSSES - 1 ? spinLook.reel.shrug.at : spinLook.sigh.again.at);
     if (how === LOSSES - 1) return stage.pulse(spinLook.reel.shrug.at);
     this.sigh = -spinLook.reel.shrug.at;
     stage.shrug();

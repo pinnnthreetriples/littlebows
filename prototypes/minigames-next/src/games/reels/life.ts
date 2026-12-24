@@ -70,7 +70,7 @@ export class Life {
   private turn = 0;
   private rang = -1;
   private rings = false;
-  /** s since an act of the theatre let a ring out of it */
+  /** s since a ring was let out of it, with an act or after a loss */
   private hail = Infinity;
   private runs = 0;
   private star = 0;
@@ -101,7 +101,7 @@ export class Life {
       s.visible = false;
       return { s, t: 0, size: 1, turn: 0 };
     });
-    this.revue = new Revue({ reels: host.reels, counter: host.counter, magic: host.magic, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, ring: () => this.toll(), gem: (n) => fly(host.sparks, revueLook.magic.spit, D.gem.x * D.k, this.deskY + D.gem.y * D.k, n), star: (x, y, k) => this.flash(x, y, 0, k) });
+    this.revue = new Revue({ reels: host.reels, counter: host.counter, magic: host.magic, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, ring: () => this.toll(0), gem: (n) => fly(host.sparks, revueLook.magic.spit, D.gem.x * D.k, this.deskY + D.gem.y * D.k, n), star: (x, y, k) => this.flash(x, y, 0, k) });
     this.shine.addChild(...this.stars.map((s) => s.s), this.glint, this.revue.star);
     for (const s of [...this.air.children, ...this.shine.children]) s.blendMode = "add";
     this.shine.eventMode = this.air.eventMode = "none";
@@ -146,9 +146,9 @@ export class Life {
     this.first = L.sweep.enter;
     this.revue.early();
   }
-  /** a ring leaves the ruby with an act of the theatre; the heart's own one waits its turn */
-  private toll(): void {
-    this.hail = 0;
+  /** a ring leaves the ruby `wait` s from now, with an act of the theatre or as it asks «again?»; the heart's own one waits its turn */
+  toll(wait: number): void {
+    this.hail = -wait;
     this.rang = this.turn;
   }
   /** s until it does */
@@ -191,7 +191,7 @@ export class Life {
     this.flicker(dt);
     const since = this.rest - this.ran;
     // the light waits for the heart's own ring; the ring of an act sends it on its way
-    if (since > (this.runs ? L.sweep.every : this.first) && (!this.call.visible || this.hail < L.gem.ring.s)) {
+    if (since > (this.runs ? L.sweep.every : this.first) && (!this.call.visible || this.tolls)) {
       this.runs++;
       this.ran = this.rest;
       this.run();
@@ -243,12 +243,15 @@ export class Life {
       if (this.rings) this.rang = turn;
     }
     this.hail += dt;
-    const own = this.hail < Q.s, v = own ? this.hail / Q.s : beat;
-    call.visible = calm && (own || (this.rings && v > 0 && v < 1));
+    const own = this.tolls, v = own ? this.hail / Q.s : beat;
+    call.visible = calls && (own || (calm && this.rings && v > 0 && v < 1));
     if (calm) this.host.desk.arrow.rotation = call.visible ? G.nudge.turn * Math.sin(v * TAU * G.nudge.waves) * (1 - v) ** 2 : 0;
     if (!call.visible) return;
     call.scale.set(lerp(Q.from, Q.to, outCubic(v)));
     call.alpha = Q.a * (1 - v) ** 2;
+  }
+  private get tolls(): boolean {
+    return this.hail >= 0 && this.hail < L.gem.ring.s;
   }
   private dust(dt: number): void {
     const M = L.mote;
