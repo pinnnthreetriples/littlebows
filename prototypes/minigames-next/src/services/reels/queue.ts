@@ -46,8 +46,11 @@ export function fill(list: readonly Wait[], old = false): void {
     const w = waits[i], over = w.show.lapsed || (asks(w.show) && w.until < now);
     if (w.ours) continue;
     // he has not heard yet that its time is over
-    if (over && !list.some((x) => x.id === w.id)) waits[i] = w.show.lapsed ? w : lapsed(w);
+    const same = list.find((x) => x.id === w.id);
+    if (over && !same) waits[i] = w.show.lapsed ? w : lapsed(w);
     else waits.splice(i, 1);
+    // its time runs from when the page first got it, not from this list
+    if (same && !over) same.until = Math.min(same.until, w.until);
   }
   list.forEach(put);
 }

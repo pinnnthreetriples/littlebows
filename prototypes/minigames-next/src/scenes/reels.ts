@@ -472,7 +472,8 @@ class Reels implements Scene {
       this.deaf = performance.now() + DEAF;
     }
     // (once the rules are made: what they draw stays on the graphics card, or their first opening would send it there again)
-    if (this.alone || navBusy() || this.rulesQ.length) return;
+    // (who plays at once does not keep the home there for it)
+    if (this.alone || navBusy() || (this.rulesQ.length && !this.machine.busy)) return;
     this.alone = true;
     park(this.root, { sources: reelsRulesSources() }); // frame-ok: once, in the first frame after the way in
   };

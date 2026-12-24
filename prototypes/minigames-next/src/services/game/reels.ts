@@ -14,11 +14,11 @@ export const reelsLost = (): string | null => lostId(SPIN);
 /** the discount the player has since that spin: the home says it once it is seen */
 let offer: Offer | null = null;
 
+/** «Too often» may answer the repeat of a spin that the server is still busy with: under another number it would take a second ticket. */
+const sameAgain = (e: unknown): boolean => isUndecided(e) || (e instanceof ApiError && e.code === "too_often");
 /** One spin for a ticket. A spin whose answer was lost is asked again as it was. `gears`: the round that was caught for it; `fits` throws when
  *  the answer cannot be shown: nothing of it is written then. The numbers have all of the win and nobody has heard of it yet: `reelsHold` keeps
  *  back what is not seen and tells the rest. Throws ApiError (ReelsRefusal). */
-/** «Too often» may answer the repeat of a spin that the server is still busy with: under another number it would take a second ticket. */
-const sameAgain = (e: unknown): boolean => isUndecided(e) || (e instanceof ApiError && e.code === "too_often");
 export function askReels(gears: { round: number; caught: number } | null, fits: (p: Play) => void): Promise<Play> {
   return alone(async () => {
     const res = await paid<Play>(SPIN, () => ({ request_id: requestId(), pay: null, price: null, ...gears }), SPIN, sameAgain);

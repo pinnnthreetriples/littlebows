@@ -282,6 +282,17 @@ describe("the way in", () => {
     await reels.reelsEnter();
     expect(reels.reelsWaits()).toBeNull();
   });
+  it("a visit in between does not start its time anew", async () => {
+    server.answers[SPIN] = [{ body: reelsVideos(1) }];
+    reels.reelsKeep(await reels.reelsPlay());
+    server.usual[LIST] = reelsList({ waits: [reelsVideos(1)] });
+    await pass(8 * 60);
+    await reels.reelsEnter();
+    server.usual[LIST] = reelsList();
+    await pass(8 * 60);
+    await reels.reelsEnter();
+    expect(take()).toMatchObject({ play: 500, lapsed: true });
+  });
   it("he left a video and chose on another device in time: nothing is told", async () => {
     server.answers[SPIN] = [{ body: reelsVideos(1) }];
     reels.reelsKeep(await reels.reelsPlay());

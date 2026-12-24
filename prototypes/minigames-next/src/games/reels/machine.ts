@@ -425,7 +425,7 @@ export class Machine {
   private leave(show: ReelsPlay): void {
     if (!asks(show) && !show.catch) return;
     kept.grid = show.grid;
-    this.h.keep(show.stars || show.tries ? { ...show, stars: 0, tries: 0, lines: [] } : show);
+    this.h.keep(show.stars || show.tries || show.coupon ? { ...show, stars: 0, tries: 0, coupon: 0, lines: [] } : show);
   }
 
   // ---- one spin ----
@@ -823,7 +823,7 @@ export class Machine {
     this.laid = stage.win.begin(show.lines, show.tries ? ticketsLook.worth[show.tries > 1 ? 1 : 0] : show.stars, show.video || show.videos ? "video" : show.sale ? "sale" : show.tries ? "tries" : show.coupon ? "coupon" : "stars", stage.cell, this.quick);
     stage.desk.moves.win(stage.win.strength);
     this.won.clear();
-    if (show.coupon) stage.coupon.begin(show.coupon, this.quick);
+    if (show.coupon && !this.h.scenery()) stage.coupon.begin(show.coupon, this.quick);
     this.big = show.stars >= F.big || !!show.sale;
     this.bright = !asks(show);
     this.ground = mixTint(winLook.dusk.ground, stage.win.hue, stage.win.dye);
@@ -841,7 +841,12 @@ export class Machine {
     // without the pictures of the great win its sum stands on the reels as any other
     const { acts, stage } = this, { counter, win } = stage, whole = this.quick || show.stars < tallyLook.from, free = this.room(show), big = show.stars >= F.big && !this.h.scenery(), paid = show.stars > 0 || !!show.tries, going = this.laid > 0;
     if (!going) this.lay(show);
-    if (show.coupon) return this.coupon(show);
+    if (show.coupon && stage.coupon.on) return this.coupon(show);
+    // its pictures have not come: the counter and a word tell of it
+    if (show.coupon) {
+      this.stamped(show.coupon);
+      this.h.missed(show);
+    }
     // the beam may be on its way already: the count begins that much sooner
     const ready = Math.max(0, this.laid - win.since), said = big ? ready + win.finale : paid ? ready : Math.max(0, F.say - win.since);
     this.laid = 0;
