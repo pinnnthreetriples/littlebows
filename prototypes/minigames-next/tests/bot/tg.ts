@@ -198,7 +198,10 @@ async function spare(page: Page): Promise<void> {
 }
 /** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
  *  short. Called before anything else. */
-export const allFrames = (ctx: BrowserContext): void => void counted.add(ctx);
+export function allFrames(ctx: BrowserContext): void {
+  if (spared.has(ctx)) throw new Error("allFrames comes before installTelegram and mockServer: the pages of this context are held to fewer frames already");
+  counted.add(ctx);
+}
 
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
