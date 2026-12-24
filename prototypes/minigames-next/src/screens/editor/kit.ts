@@ -37,10 +37,13 @@ export function stopTree(c: Container): void {
   gsap.killTweensOf(c.scale);
   for (const k of c.children) stopTree(k as Container);
 }
-/** Takes everything out of `c` for good. */
+/** Takes everything out of `c` for good. What moves `c` itself goes on: a tab drawn again while it still fades in (the server
+ *  answered at once) stayed unseen for good when its fade was stopped here (CI 2026-12-24). */
 export function clear(c: Container): void {
-  stopTree(c);
-  c.removeChildren().forEach((k) => k.destroy({ children: true }));
+  for (const k of c.removeChildren()) {
+    stopTree(k as Container);
+    k.destroy({ children: true });
+  }
 }
 /** What has just opened comes from a little above, fading in. */
 export function reveal(c: Container): void {

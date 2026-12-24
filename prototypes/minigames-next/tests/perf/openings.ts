@@ -22,6 +22,8 @@ export interface Opening {
   /** the source files it covers (from src/) */
   src: string[];
   budget: Budget;
+  /** a DOM screen over the whole stage: the picture under it must rest, not be drawn on (core/loop.ts setRenderPaused) */
+  covers?: true;
   /** why the budget is not zero yet: a ceiling measured on the day named, which may only go down */
   ceiling?: string;
 }
@@ -42,6 +44,7 @@ export const OPENINGS = [
   { id: "withdraw", what: "Дом: «ВЫВОД ЗВЁЗД» по звёздам", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 40 } },
   { id: "streak-gift", what: "Колесо: окно «ДНИ ПОДРЯД» после прокрутки", src: ["screens/sheets/streak.ts", "screens/sheets/streakWeek.ts", "screens/sheets/streakFlight.ts"], budget: { ...ZERO, draws: 40 } },
   { id: "economy-set", what: "Редактор: «НАБОР ЦЕЛИКОМ»", src: ["screens/editor/set.ts"], budget: { ...ZERO, draws: 4 } },
+  { id: "peek-studio", what: "Редактор: «ПРЕВЬЮ», видеоредактор", src: ["screens/editor/peekStudio.ts"], budget: { ...ZERO, draws: 0 }, covers: true },
 ] as const satisfies readonly Opening[];
 export type OpeningId = (typeof OPENINGS)[number]["id"];
 

@@ -1,4 +1,4 @@
-"""zm1videotries: the chests get the price and the payment in tries, the offers made before keep what
+"""zn1videotries: the chests get the price and the payment in tries, the offers made before keep what
 was paid in stars; the downgrade takes the new columns away."""
 
 import asyncio
@@ -11,7 +11,7 @@ from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI
 
-BEFORE, THIS = "zl1payoutheld", "zm1videotries"
+BEFORE, THIS = "zm1peekeditor", "zn1videotries"
 
 
 def _config(db: Path) -> Config:
