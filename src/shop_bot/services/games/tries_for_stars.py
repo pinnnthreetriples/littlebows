@@ -37,7 +37,7 @@ async def buy(uow: Uow, user_id: int, count: int, shown: int | None, request_id:
         if shown != stars:
             raise PriceChanged(t(PRICE_CHANGED))
         cooldown("web_buy", user_id)  # after the price: the next press, at the new one, may come
-        if await uow.wallet.change(user_id, -stars, LEDGER, count, request_id) is None:
+        if await uow.wallet.change(user_id, -stars, LEDGER, count, request_id=request_id) is None:
             raise NoStars(t(NO_STARS))
         await uow.users.add_tries(user_id, count, bonus=False)
         await uow.commit()

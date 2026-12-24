@@ -20,7 +20,7 @@ from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.games import GameStats
+from shop_bot.repos.list_rows import GameStats
 from shop_bot.services import admins
 from shop_bot.services.games import editor, new_game, streak
 from shop_bot.services.games.daily import day_of, local_now
@@ -73,6 +73,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
+    rows.append([cb("🎰 Барабаны", adm("reels"))])  # it has prizes of its own (reels.py)
     waiting = f"💸 Выплаты звёзд: ждут {await ctx.uow.payout_lists.waiting()}"
     if main:
         rows.append([cb(waiting, adm("payouts"))])

@@ -29,6 +29,7 @@ from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.gifts import SETTINGS as GIFTS
+from shop_bot.services.games.reels.terms import check_terms, hold
 from shop_bot.services.games.room import FREE_CAP, TOP_DEPOSIT, wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
 from shop_bot.services.games.withdraw import DAYS_KEY, DAYS_MAX, MIN_KEY, MIN_MAX, limits
@@ -198,10 +199,12 @@ async def save_room_wheel(
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
     ones come), the price when it is given and changed and, when they are given, the packs, the
     withdrawal's (days, min), the big sectors' gate (check_gate) and the gifts (check_gifts)."""
+    await hold(uow)
     now = [(stars, weight) for _, stars, weight in await wheel(uow)]
     if sectors != now or price not in (None, await uow.settings.get_int(PRICE_KEY)):
         # a save of the other values is not refused for a return it does not change
         await check_live_rtp(uow, sectors=sectors, spin_price=price)
+        await check_terms(uow, sectors=sectors, price=price)
     before = _sectors_text(now)
     target, after = "колесо секретной комнаты, звёзды (вес)", _sectors_text(sectors)
     admin_journal.changed(uow, uow.actor, "wheel", target, before, after)

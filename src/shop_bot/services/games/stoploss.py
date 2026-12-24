@@ -4,8 +4,9 @@ next week. Off until the owner turns it on.
 
 Once in WINDOW, at the first bought play after it, `recount` compares
 
-    fact   = the stars won in the room / the bought plays at a try's price, over WINDOW
-             (the «Отдача» of the tab «ДЕНЬГИ», economy_report.turnover)
+    fact   = the stars won in the room / the bought plays at a try's price (as the tab «ДЕНЬГИ»
+             counts, economy_report.turnover), over WINDOW, both of the pool games alone:
+             nothing «Барабаны» takes or gives moves it (`room_won`)
     target = the return the wheel is set to (payout.state: its model)
 
 and sets  factor = the factor before × target / fact, kept within LOW…HIGH. With fewer bought
@@ -51,12 +52,20 @@ def weights(prizes: Sequence[GamePrize], drawn: Sequence[int], factor: float) ->
     )
 
 
+async def room_won(uow: Uow, span: Span) -> int:
+    """The room's stars that the pool games gave. A spin of the room is paid with a key and keys
+    are also got for videos sold from «Барабаны»; a key has no origin, so the win is scaled by
+    the pool games' share of the keys sold in the span."""
+    won = (await uow.economy.moves(span)).get("win", 0)
+    pool, every = await uow.economy.keys_sold(span)
+    return won if pool == every else round(won * pool / every)
+
+
 async def recount(uow: Uow, prizes: Sequence[GamePrize], now: datetime) -> float:
     """Counts the last WINDOW, writes the factor and the log's row; returns the factor."""
     span = Span(now - WINDOW, now)
     plays = (await uow.economy.plays(span, paid=True)).plays
-    spent = await turnover(uow, plays)
-    paid_out = (await uow.economy.moves(span)).get("win", 0)
+    spent, paid_out = await turnover(uow, plays), await room_won(uow, span)
     target = (await payout.state(uow, prizes))["rtp"]
     before = await uow.settings.get_int(FACTOR) / 1000
     enough = plays >= await uow.settings.get_int(MIN_PLAYS) and spent > 0 and target is not None

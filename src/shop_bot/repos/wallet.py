@@ -9,9 +9,10 @@ from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.stats import refunded
 
-# Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
-# a withdrawal takes from them and never from the stars to play with.
-OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
+# Moves of the stars that can be taken out, alone: a win (the room's or «Барабаны»'s) or a
+# refunded withdrawal adds to them, a withdrawal takes from them and never from the stars to play
+# with.
+OUT_KINDS = frozenset({"win", "reelwin", "withdraw", "wd_back"})
 # Spent from the stars to play with alone (owner 2026-12-24: the won ones are only to be taken out).
 PLAY_KINDS = frozenset({"spin", "tries"})
 
@@ -28,7 +29,7 @@ class WalletRepo:
         self, session: AsyncSession, on_move: Callable[[StarMove], None] | None = None
     ) -> None:
         self.session = session
-        self.on_move = on_move  # told of every ledger row written (the unit of work's analytics)
+        self.on_move = on_move  # told of the ledger rows written (the unit of work's analytics)
 
     async def _reload(self, user_id: int) -> None:
         user = await self.session.get(User, user_id)
@@ -41,7 +42,9 @@ class WalletRepo:
         amount: int,
         kind: str,
         ref: int | None = None,
+        *,
         request_id: str | None = None,
+        told: bool = True,
     ) -> StarMove | None:
         """Adds `amount` stars (negative: takes them) and writes the ledger row, which is
         returned. A conditional statement, so parallel spends never go below zero: None, and
@@ -49,7 +52,9 @@ class WalletRepo:
 
         The account follows the kind: OUT_KINDS move the stars that can be taken out; any other
         kind adds stars to play with, or takes those first and the ones to take out after them (a
-        refund); PLAY_KINDS never take the won ones."""
+        refund); PLAY_KINDS never take the won ones.
+
+        `told` False: `on_move` does not hear of it («Барабаны» tell of a whole visit at once)."""
         total = User.game_stars + amount
         stmt = update(User).where(User.id == user_id)
         if kind in OUT_KINDS:
@@ -74,7 +79,7 @@ class WalletRepo:
         self.session.add(move)
         await self.session.flush()
         await self._reload(user_id)
-        if self.on_move is not None:
+        if told and self.on_move is not None:
             self.on_move(move)
         return move
 
@@ -126,8 +131,11 @@ class WalletRepo:
         return spin
 
     async def sectors(self) -> list[RoomSector]:
-        """The room's star wheel, in the order of its sectors."""
-        return list(await self.session.scalars(select(RoomSector).order_by(RoomSector.id)))
+        """The room's star wheel, in the order of its sectors; as it is now, though the session
+        may have read it before (reels/terms.py `hold`)."""
+        stmt = select(RoomSector).order_by(RoomSector.id)
+        stmt = stmt.execution_options(populate_existing=True)
+        return list(await self.session.scalars(stmt))
 
     async def set_sectors(self, values: list[tuple[int, int]]) -> None:
         """Makes the wheel exactly `values` (stars, weight) with ids 1..N: the rows there are
@@ -195,8 +203,9 @@ class WalletRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def won_total(self, user_id: int) -> int:
+        """The stars the player has won: in the room and in «Барабаны»."""
         stmt = select(func.coalesce(func.sum(StarMove.amount), 0)).where(
-            StarMove.user_id == user_id, StarMove.kind == "win"
+            StarMove.user_id == user_id, StarMove.kind.in_(("win", "reelwin"))
         )
         return int(await self.session.scalar(stmt) or 0)
 

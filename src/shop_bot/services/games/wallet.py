@@ -7,6 +7,8 @@ One Telegram Star bought is one game star. A pack is a payable of its own kind (
 the invoice's delivery credits `invoice.item` stars with a `topup` row of the ledger, once. It is
 paid with Telegram Stars or CryptoBot, as the page asks (webapp/api_room.py)."""
 
+from typing import Any
+
 from aiogram import Bot
 
 from shop_bot.db.models.invoices import Invoice
@@ -36,6 +38,13 @@ def packs_of(value: str) -> list[int]:
     if not all(p.strip().isdecimal() for p in parts):
         parts = DEFAULTS[PACKS_KEY].split(",")
     return [int(p) for p in parts]
+
+
+def topup_json(cfg: dict[str, str]) -> dict[str, Any] | None:
+    """What the page sells, by the settings read together (view.py); None: the top-up is closed."""
+    if cfg[TOPUP_KEY] != "1":
+        return None
+    return {"packs": packs_of(cfg[PACKS_KEY]), "min": CUSTOM_MIN, "max": CUSTOM_MAX}
 
 
 async def packs(uow: Uow) -> list[int]:

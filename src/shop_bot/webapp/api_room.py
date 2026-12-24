@@ -38,16 +38,18 @@ def _report(task: asyncio.Task[None]) -> None:
 
 
 async def post_choose(request: web.Request) -> web.Response:
-    """The player's choice for a deck: the cards to sell (the rest are kept)."""
+    """The player's choice for a deck: the cards to sell and, in «Барабаны», those that
+    `burn`ed with no choice (the rest are kept)."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, sell = _int(body.get("play_id")), body.get("sell")
-    if play_id is None or not isinstance(sell, list):
+    burn = body.get("burn", [])
+    if play_id is None or not isinstance(sell, list) or not isinstance(burn, list):
         raise Notice(t(BAD_REQUEST))
-    cards = [_int(card) for card in sell]
-    answer, fresh = await choose(
-        uow, user_id, play_id, [c for c in cards if c is not None], utc_now()
+    sold, burned = (
+        [c for card in cards if (c := _int(card)) is not None] for cards in (sell, burn)
     )
+    answer, fresh = await choose(uow, user_id, play_id, sold, utc_now(), burned)
     if fresh:  # the kept videos go to the chat, away from the answer
         app = request.app
         task = asyncio.create_task(deliver(app[BOT], app[MAKER], app[CONFIG].tz, user_id, play_id))
@@ -101,18 +103,21 @@ async def _rest(request: web.Request, play_id: int, action: str, shown: int | No
 
 
 async def post_sale(request: web.Request) -> web.Response:
-    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «all», then
-    «rest» after «one», or «skip» (the player closed them). `price`: the tries of one video the
-    page shows. Too few tries: error "no_tries", the page opens the shop and asks again."""
+    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «some» (with
+    `chests`: one to three of them), «all», then «rest» after either of the first two, or «skip»
+    (the player closed them). `price`: the tries of one video the page shows. Too few tries: error
+    "no_tries", the page opens the shop and asks again."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
     chest = _int(body.get("chest"), nullable=True)
-    if play_id is None or action not in sale.ACTIONS:
+    picked = body.get("chests") if action == sale.SOME else [] if chest is None else [chest]
+    if play_id is None or action not in sale.ACTIONS or not isinstance(picked, list):
         raise Notice(t(BAD_REQUEST))
+    picked = [n for one in picked if (n := _int(one)) is not None]
     try:
         shown = _int(body.get("price"), nullable=True)
-        answer, sent = await sale.choose(uow, user_id, play_id, action, chest, shown, utc_now())
+        answer, sent = await sale.choose(uow, user_id, play_id, action, picked, shown, utc_now())
     except (NoTries, PriceMoved) as notice:
         return _unpaid(notice)
     if sent is not None:  # the bought videos go to the chat

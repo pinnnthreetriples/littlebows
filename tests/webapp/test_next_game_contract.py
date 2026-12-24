@@ -45,6 +45,7 @@ from tests.webapp.contract_shapes import (
     shapes,
 )
 from tests.webapp.deck_helpers import choose, give, play
+from tests.webapp.reels_helpers import shapes_of_the_answers
 from tests.webapp.test_game_discount_api import _game as coupon_game
 from tests.webapp.test_game_discount_api import _play as play_coupon
 from tests.webapp.test_sale_chests import _game as discount_game
@@ -270,6 +271,7 @@ async def test_the_pages_tests_know_what_the_server_answers(
     state = await (await web.get("/api/state", headers=auth())).json()
     won = await (await play(web, game_id, tier_id, deck=True)).json()
     real = kinds(state, "state") | kinds(won, "play")
+    real |= await shapes_of_the_answers(web, sessionmaker)  # «Барабаны»: `reels`, `spin`
     if os.environ.get("UPDATE_SERVER_SHAPE"):
         MOCKED.write_text(json.dumps(real, indent=2) + "\n", encoding="utf-8", newline="\n")
     assert json.loads(MOCKED.read_text(encoding="utf-8")) == real

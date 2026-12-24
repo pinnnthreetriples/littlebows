@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "zn1videotries"
-down_revision = "zm1peekeditor"
+down_revision = "ze1reels"
 branch_labels = None
 depends_on = None
 

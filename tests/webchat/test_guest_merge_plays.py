@@ -124,9 +124,9 @@ async def test_the_sale_chests_can_be_bought(migrated: async_sessionmaker, game:
         user.game_tries = 10
         before = user.tries_balance
 
-        _, sent = await sale.choose(uow, TG, play_id, "one", 1, UNIT, NOW)
+        _, sent = await sale.choose(uow, TG, play_id, "one", [1], UNIT, NOW)
         assert sent is not None
-        await sale.choose(uow, TG, play_id, "skip", None, None, NOW)
+        await sale.choose(uow, TG, play_id, "skip", [], None, NOW)
 
         assert await _has(uow) == (STARS + GIFT, 0, ["cancelled", "delivered"], 1)
         user = await uow.users.get(TG)
