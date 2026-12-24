@@ -2,6 +2,7 @@
 // after its object is destroyed, throws on every frame, and the whole game stands still. It was found three times in two days
 // (the way home from the secret room 2026-12-23, the plate of a message and the rows of the history 2026-12-24).
 // Several objects are stopped by `stopTweens` (src/core/tweens.ts). There are no exceptions: the call it replaces does nothing more.
+// A tween with a `stagger` is stopped by neither, so it is kept in a variable, to be ended by its own `kill`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import gsap from "gsap";
@@ -10,6 +11,9 @@ import { describe, expect, it } from "vitest";
 import { stopTweens } from "../../src/core/tweens";
 
 const SRC = join(__dirname, "../../src");
+
+/** the code without its comments */
+const bare = (src: string): string => src.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, "$1");
 
 /** what stands in the brackets of the call whose `(` is at `open` */
 function argAt(code: string, open: number): string {
@@ -23,7 +27,7 @@ function argAt(code: string, open: number): string {
 
 /** The calls that give `killTweensOf` a list: one made in place, one a list's method gives, or a name this file declares as a list. */
 export function listCalls(src: string): string[] {
-  const code = src.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, "$1"), out: string[] = [];
+  const code = bare(src), out: string[] = [];
   for (const m of code.matchAll(/\bkillTweensOf\s*\(/g)) {
     const arg = argAt(code, m.index + m[0].length - 1), name = /^(?:this\.)?(\w+)$/.exec(arg)?.[1];
     const made = /^\[/.test(arg) || /\.(map|filter|concat|slice|flat|flatMap)\s*\(/.test(arg) || /\.children$/.test(arg);
@@ -33,12 +37,29 @@ export function listCalls(src: string): string[] {
   return out;
 }
 
+/** The tweens with a `stagger` that nothing keeps. */
+export function looseStaggers(src: string): string[] {
+  const code = bare(src);
+  return [...code.matchAll(/^.*\bgsap\.(?:to|from|fromTo)\(/gm)]
+    .filter((m) => /\bstagger\s*:/.test(argAt(code, m.index + m[0].length - 1)) && !/=\s*\(?gsap\.\w+\($/.test(m[0]))
+    .map((m) => m[0].trim());
+}
+
+/** what `look` finds in every file of the game */
+const everywhere = (look: (src: string) => string[]): string[] =>
+  (readdirSync(SRC, { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".ts"))
+    .flatMap((f) => look(readFileSync(join(SRC, f), "utf8")).map((c) => `${f.replace(/\\/g, "/")}: ${c}`));
+
 describe("tweens are stopped one object at a time", () => {
   it("no file gives killTweensOf a list", () => {
-    const found = (readdirSync(SRC, { recursive: true }) as string[])
-      .filter((f) => f.endsWith(".ts"))
-      .flatMap((f) => listCalls(readFileSync(join(SRC, f), "utf8")).map((c) => `${f.replace(/\\/g, "/")}: ${c}`));
-    expect(found, "use stopTweens(a, b) of src/core/tweens.ts").toEqual([]);
+    expect(everywhere(listCalls), "use stopTweens(a, b) of src/core/tweens.ts").toEqual([]);
+  });
+
+  it("every tween with a stagger is kept", () => {
+    expect(everywhere(looseStaggers), "keep it (this.x = gsap.to(…)) and end it with its own kill()").toEqual([]);
+    expect(looseStaggers("if (a) gsap.fromTo(rows, { y: 1 }, {\n  y: 0,\n  stagger: 0.1,\n});")).toHaveLength(1);
+    expect(looseStaggers("this.rowsIn = gsap.to(rows, { y: 0, stagger: 0.1 });\ngsap.to(a, { y: 0 });")).toEqual([]);
   });
 
   it("the check sees a list however it is written", () => {
@@ -54,16 +75,15 @@ describe("tweens are stopped one object at a time", () => {
     for (const good of ["gsap.killTweensOf(c.scale);", "gsap.killTweensOf(S, \"theta\");", "// not killTweensOf([a, b])", "for (const c of all) gsap.killTweensOf(c);"]) expect(listCalls(good), good).toEqual([]);
   });
 
-  it("a tween that has not begun is stopped too, one row of a stagger as well", () => {
+  it("a tween that has not begun is stopped too", () => {
     const a = new Container(), b = new Container();
     const tweens = [
       gsap.to(a, { y: 5, duration: 1 }),
       gsap.fromTo(b, { y: 1 }, { y: 5, duration: 1, delay: 1 }),
-      gsap.fromTo([a, b], { y: 1 }, { y: 5, duration: 1, stagger: 0.1 }),
     ];
     stopTweens(a, null, b, undefined);
     a.destroy();
     b.destroy();
-    expect(tweens.map((t) => t.parent)).toEqual([null, null, null]);
+    expect(tweens.map((t) => t.parent)).toEqual([null, null]);
   });
 });

@@ -323,6 +323,8 @@ class Profile implements Scene {
   }
 
   // ------------------------------------------------------------------ history
+  /** the rows rising one after another: ended by its own `kill`, `killTweensOf` does not stop a stagger (core/tweens.ts) */
+  private rowsIn: gsap.core.Tween | null = null;
   /** draws the rows from `from` on; from the top (0) the old rows go first, animated or not (a reset used to add the
    *  whole history again under the old one on every visit) */
   private renderRows(animate: boolean, from = 0): void {
@@ -330,7 +332,7 @@ class Profile implements Scene {
     if (!animate) from = 0;
     if (from === 0) {
       this.emptyPart = null;
-      stopTweens(...this.rowParts.map((r) => r.wrap.children[0]));
+      this.rowsIn?.kill();
       this.list.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
       this.rowParts = [];
     }
@@ -357,7 +359,7 @@ class Profile implements Scene {
       this.list.addChild(this.emptyPart.root);
     }
     this.layoutHistory();
-    if (animate && fresh.length) gsap.fromTo(fresh, { y: M.rows.dy, alpha: 0 }, { y: 0, alpha: 1, duration: M.rows.duration, ease: ease.pop, stagger: M.rows.stagger });
+    if (animate && fresh.length) this.rowsIn = gsap.fromTo(fresh, { y: M.rows.dy, alpha: 0 }, { y: 0, alpha: 1, duration: M.rows.duration, ease: ease.pop, stagger: M.rows.stagger });
   }
 
   /** the wallet changed: a payment that came while the player looks has its row at once */
@@ -502,8 +504,8 @@ class Profile implements Scene {
   private resetMotion(): void {
     this.tl?.kill();
     this.tl = null;
-    const targets: Container[] = [this.backBtn, this.ribbonWrap, ...this.cards.map((c) => c.inner), ...this.rowParts.map((r) => r.wrap.children[0])];
-    stopTweens(...targets);
+    this.rowsIn?.kill();
+    stopTweens(this.backBtn, this.ribbonWrap, ...this.cards.map((c) => c.inner));
     this.backBtn.y = L.back.y;
     this.backBtn.alpha = 1;
     this.ribbonWrap.y = L.ribbon.top - L.topPad;
