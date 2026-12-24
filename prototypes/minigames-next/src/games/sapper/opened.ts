@@ -75,8 +75,7 @@ export class Opened extends Container {
     z.show(p, shown);
     z.alpha = 0;
     if (z.plate) z.plate.alpha = 0;
-    play(tl, this.glow, R.glow.track, at);
-    play(tl, this.rays, R.rays.track, at);
+    this.lit(tl, at);
     z.stand(OVER.x, OVER.y);
     z.dx = MOUTH.x - OVER.x;
     z.dy = MOUTH.y + L.prize.below - OVER.y;
@@ -89,15 +88,24 @@ export class Opened extends Container {
     play(tl, z.plate ?? undefined, R.plate, at);
   }
 
+  /** The light of its depth comes up, and stays. */
+  lit(tl: gsap.core.Timeline, at: number): void {
+    play(tl, this.glow, R.glow.track, at);
+    play(tl, this.rays, R.rays.track, at);
+  }
+
   /** The blast next to it: sooty, some of its flags bent. */
   burn(tl: gsap.core.Timeline, at: number): void {
-    const B = L.bomb.blast, flags = this.front.all("flag");
-    tl.call(() => {
-      this.soot.alpha = 0;
-      this.soot.visible = this.bent.visible = true;
-      for (const i of A.bent.flags) flags[i].alpha = 0;
-    }, [], at);
+    const B = L.bomb.blast;
+    tl.call(() => this.sooty(), [], at);
     play(tl, this.soot, B.soot, at);
     this.bent.parts.forEach((b, i) => play(tl, b, B.bent[i % B.bent.length], at));
+  }
+  /** its soot and bent flags take the place of the whole ones */
+  sooty(): void {
+    const flags = this.front.all("flag");
+    this.soot.alpha = 0;
+    this.soot.visible = this.bent.visible = true;
+    for (const i of A.bent.flags) flags[i].alpha = 0;
   }
 }

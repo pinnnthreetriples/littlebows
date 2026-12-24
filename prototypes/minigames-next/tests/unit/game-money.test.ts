@@ -397,8 +397,10 @@ describe("a play", () => {
     expect(game.unsettled()).toBe(true);
     await expect(game.spin()).rejects.toMatchObject({ code: "busy" });
     free();
-    await first;
-    expect([bodies("/api/play").length, told, game.unsettled()], "not over while the screens are told").toEqual([1, [true], false]);
+    const spun = await first;
+    expect([bodies("/api/play").length, told, game.unsettled()], "not over while the screens are told, nor before its window").toEqual([1, [true], true]);
+    game.applyWin(spun);
+    expect(game.unsettled()).toBe(false);
   });
 });
 

@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
-import { BILL, INVOICE_URL, NO_TRIES, TEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, watch, type InvoiceOutcome } from "./tg";
+import { BILL, INVOICE_URL, NO_TRIES, TEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch, type InvoiceOutcome } from "./tg";
 
 const SALE = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
 const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook(n), name) as Promise<T | undefined>;
@@ -99,6 +99,17 @@ test("the price under a chest with too few tries: paid, that very chest is bough
   await tapText(page, TEN);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(1);
   expect(asked(w)).toEqual([["all", null], ["one", 2], ["one", 2]]);
+});
+
+// the offer's half hour ran out: the server answers 200, «done», with nothing bought by this tap
+test("a purchase after the offer ran out: it says so, and the way on", async ({ page }) => {
+  const { w } = await toSale(page, "paid");
+  await page.route("**/api/play/sale", (r) => json(r, { ...SALE, state: "done", tries: 3 }));
+  await tapText(page, /^ЗАБРАТЬ ВСЕ 3$/);
+  await expect.poll(async () => (await toasts(page)).join(" ").replace(/\s+/g, " "), { timeout: 15_000 }).toContain("Предложение больше не действует");
+  await tapText(page, /^К КОЛЕСУ$/);
+  await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 10_000 }).toBe(false);
+  expect(w.of("/api/play/sale").map((h) => h.body?.action), "nothing left to give back").not.toContain("skip");
 });
 
 test("the payment is cancelled: nothing is asked again and the button works", async ({ page }) => {

@@ -96,6 +96,8 @@ def answer(chest: NewbieChest, user: User) -> dict[str, Any]:
         "chest": chest.chest,
         "keys": user.game_keys,
         "tries": user.tries_balance,
+        # read by a page opened before the prices were in tries: without it the stars on it are NaN
+        "stars_balance": user.game_stars,
         "rest": chest.rest,
     }
 

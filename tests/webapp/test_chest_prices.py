@@ -32,6 +32,8 @@ async def test_open_all_takes_the_tries_once(
     answers = [await r.json() for r in both]
     assert all(r.status == 200 for r in both) and {a["outcome"] for a in answers} == {"all"}
     assert [a["tries"] for a in answers] == [1, 1]
+    # a page opened before the prices were in tries counts its stars by this one
+    assert [a["stars_balance"] for a in answers] == [200, 200]
     row = await user_row(sessionmaker)
     assert (row.bonus_tries, row.game_tries) == (0, 1)  # the won ones first
     assert row.game_stars == 200 and await moves(sessionmaker) == []  # the won stars are left
