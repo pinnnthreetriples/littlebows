@@ -759,7 +759,7 @@ export class Machine {
   }
   /** Attempts are won: each watch throws its ticket, they clap together into the ones that are his, their sum is struck in beside them with its word, and one after another they strike the console. */
   private async admit(show: ReelsPlay, n: number, hasty: boolean): Promise<void> {
-    const { stage } = this, { tickets, tally, win, counter, lamps, quake } = stage, G = ticketsLook, C = G.clap, i = n > 1 ? 1 : 0, whole = this.quick || hasty, pace = this.quick ? G.quick : hasty ? G.hasty : this.rowGoes() ? G.row : 1, at = this.nook(show), y = tally.level(at), row = this.quick ? tallyLook.small.quick[0] : this.rowGoes() ? tallyLook.row : 1;
+    const { stage } = this, { tickets, tally, win, counter, lamps, quake } = stage, G = ticketsLook, C = G.clap, i = n > 1 ? 1 : 0, whole = this.quick || hasty, pace = this.quick ? G.quick : hasty ? G.hasty : this.rowGoes() ? G.row : 1, at = this.nook(show), y = tally.level(at), row = this.quick ? tallyLook.small.quick[1] : this.rowGoes() ? tallyLook.row : 1;
     counter.say([]);
     const met = tickets.gather(n, win.winners, y, stage.reels[0].rest(0), pace);
     this.skip = () => {
@@ -800,7 +800,7 @@ export class Machine {
     };
     win.aside();
     stage.coins.hurry(winLook.air.go);
-    const down = tickets.fly(pocket.x, pocket.y), up = tally.fly().then(() => {
+    const down = tickets.fly(pocket.x, pocket.y), up = tally.fly(this.quick).then(() => {
       counter.say(["+", ...String(n)]);
       haptic("land");
       this.cheer(win.strength);

@@ -28,7 +28,7 @@ export const ticketsLook = {
   /** The sum rams them from the left as it is struck in, and they fly aside to their place beside it: from how far it comes, in so many s, faster and faster, how it leans; how they swing there. How much room is kept for them, units of the sum's own */
   ram: { x: -760, s: 0.17, pow: 2.1, lean: -0.12, /** the clap has this long to itself */ after: [0.1, 0.16], damp: 10, w: 24, tilt: 0.5, room: [300, 400] },
   /** how big the sum is, its strength among wins (reelsTally.ts `share`), how big its word; how long they stand, one and more; how far under the middle of the free rows the sum stands so that its word has room over it; how much room it and its word need up and down */
-  sum: { share: [0.55, 1], word: 0.98, stand: [0.62, 1.05], low: 104, up: 390, down: 250 },
+  sum: { share: [0.55, 1], word: 0.98, stand: [0.62, 1.05], low: 104, up: 440, down: 250 },
   /** Home: one after another, the uppermost first; it draws itself back, is thrown up and to the side and falls into the capsule, faster and faster; how often it turns over; how small it arrives */
   home: { gap: 0.21, s: 0.62, crouch: 0.2, back: 46, swell: 0.16, pow: 1.55, out: [110, -520], over: [60, -640], turns: 2, lean: 0.9, end: 0.24, sparks: { n: 9, size: 0.34, v: 900 }, last: { n: 18, size: 0.4, v: 1500 }, ring: { from: 1.4, to: 6.4, s: 0.32, a: 0.9 }, quake: [4, 9], glow: { size: 300, grow: 0.9, life: 0.24, fade: 4.5, alpha: 0.26 } },
 } as const;

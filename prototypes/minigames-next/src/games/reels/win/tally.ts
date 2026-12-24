@@ -70,6 +70,7 @@ export class Tally {
   private knock: number = NEVER;
   private stands: number = NEVER;
   private flight: number = NEVER;
+  private flightS: number = F.s;
   /** s since the next spin took it away */
   private left: number = NEVER;
   private done: (() => void) | null = null;
@@ -234,9 +235,10 @@ export class Tally {
     this.whole = null;
     whole?.();
   }
-  /** up into the counter; resolves when it is there */
-  fly(): Promise<void> {
+  /** up into the counter, in a hurry if `quick`; resolves when it is there */
+  fly(quick = false): Promise<void> {
     this.flight = 0;
+    this.flightS = quick || this.small ? M.flyS : F.s;
     return new Promise((done) => (this.done = done));
   }
   /** the next spin takes it away wherever it is: it goes out in a moment */
@@ -287,7 +289,7 @@ export class Tally {
         this.numbers.land(this.sum);
       }
     } else if (this.falls < NEVER && (this.falls += dt) >= (this.gift ? G.s : Q.s)) this.land();
-    const share = clamp01(this.value / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / (this.small ? M.flyS : F.s)) : 0, hang = this.hangs < NEVER ? clamp01(this.hangs / H.s) : 0, draw = 1 - lerp(H.draw[0], H.draw[1], this.share) * outQuad(hang);
+    const share = clamp01(this.value / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / this.flightS) : 0, hang = this.hangs < NEVER ? clamp01(this.hangs / H.s) : 0, draw = 1 - lerp(H.draw[0], H.draw[1], this.share) * outQuad(hang);
     this.long = this.t < T.open.s / 2 ? this.numbers.wide : lerp(this.long, this.numbers.wide, fit);
     const { long, row, hotRow } = this;
     const still = this.stands < NEVER;
