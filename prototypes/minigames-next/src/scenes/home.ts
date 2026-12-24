@@ -572,7 +572,7 @@ class Home implements Scene {
     // and forced a full RenderGroup/index-buffer rebuild at 30–60 Hz
     const turbo = this.late.turboMade; // none yet: it is still on its way
     if (turbo && (this.now.mode === "game" || qm > 0 || S.spinning || S.heat > 0 || this.late.turboTop.visible)) {
-      turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
+      turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height, this.L.safe.top);
       turbo.update(S, t, dt, this.L.width, this.L.height);
     }
     this.gameBack.renderable = !this.late.turboMade?.plaqueUp;
