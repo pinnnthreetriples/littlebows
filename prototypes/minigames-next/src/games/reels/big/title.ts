@@ -22,11 +22,15 @@ export class Sheen extends Mesh<MeshGeometry> {
     this.blendMode = "add";
     this.eventMode = "none";
   }
+  /** how bright each of its windows is, for `a` where they all lie one over another */
+  static share(a: number): number {
+    return a / S.steps;
+  }
   /** `u`: how far it has crossed the picture, 0..1 */
   lay(u: number): void {
-    const { orig } = this.texture, { width: w, height: h } = orig, x = lerp(-this.w - this.lean, w, u), { pos, uv } = this;
+    const { orig } = this.texture, { width: w, height: h } = orig, x = lerp(-this.w - this.lean, w, u), edge = Math.min(S.feather, this.w / 2), { pos, uv } = this;
     for (let i = 0; i < pos.length / 2; i++) {
-      const c = i % 4, q = (i - c) / 4, m = this.rows.length, right = c === 1 || c === 2, v = this.rows[q % m][c > 1 ? 1 : 0], soft = (((q - (q % m)) / m) * S.feather) / (S.steps - 1), px = Math.max(0, Math.min(w, x + this.lean * (1 - v) + (right ? this.w - soft : soft)));
+      const c = i % 4, q = (i - c) / 4, m = this.rows.length, right = c === 1 || c === 2, v = this.rows[q % m][c > 1 ? 1 : 0], soft = (((q - (q % m)) / m) * edge) / S.steps, px = Math.max(0, Math.min(w, x + this.lean * (1 - v) + (right ? this.w - soft : soft)));
       pos[2 * i] = px - w / 2;
       pos[2 * i + 1] = (v - 0.5) * h;
       uv[2 * i] = px / w;
@@ -331,7 +335,7 @@ export class Word {
     const u = (mod(since - this.shone, S.every) - (S.every - S.s)) / S.s;
     for (let i = 0; i < this.bands.length; i++) {
       const b = this.bands[i];
-      this.follow(b, u > 0 && out <= 0 ? (S.a * bell(u)) / S.steps : 0);
+      this.follow(b, u > 0 && out <= 0 ? Sheen.share(S.a * bell(u)) : 0);
       if (b.visible) b.lay(smooth(0, 1, u));
     }
   }

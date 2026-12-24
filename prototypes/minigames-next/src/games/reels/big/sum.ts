@@ -302,7 +302,7 @@ export class Sum {
     hotFrame.visible = hot > 0;
     sheen.visible = run > 0;
     if (run > 0) {
-      sheen.alpha = F.sheen.a * bell(run);
+      sheen.alpha = Sheen.share(F.sheen.a * bell(run));
       sheen.lay(smooth(0, 1, run));
     }
     for (let i = 0; i < this.rubies.length; i++) {

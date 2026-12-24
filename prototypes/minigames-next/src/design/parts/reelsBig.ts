@@ -40,7 +40,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   tiers: [0, 500, 1000],
   titles,
   /** The field it was laid out for: in a lower one everything stands nearer to its middle, and is smaller by this share of that, a number a show; a taller one pushes it apart, but not farther than `most`. */
-  fit: { tall: 1773, small: [0.8, 0.72, 0.94], /** how much higher a show stands then: so much of this as the field lacks of its height */ up: [330, 0, 0], most: 1.1, /** how high a word is over its middle */ word: 180, /** the coins behind the first title are darker so far over and under its middle */ dusk: 260 },
+  fit: { tall: 1773, small: [0.8, 0.72, 0.94], /** how much higher a show stands then: so much of this as the field lacks of its height */ up: [200, 0, 0], most: 1.1, /** how high a word is over its middle */ word: 180, /** the coins behind the first title are darker so far over and under its middle */ dusk: 260 },
 
   /** The course of it. The way in: the hat falls and lands, the reels are drawn into it, it gulps, it bursts. A show: how long the count climbs in it before the next begins. How long the whole sum
    *  stands in the second and in the third one; the way out: the hat comes, the scene goes into it, it gulps, the number flies, the hat goes. After a tap everything goes `brisk` times quicker. */
@@ -53,7 +53,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** the lamps die one after another, with the last of them (`dark`: from, to) the room, all at once; the light falls on the glove, it gives the sign, white, the words. Then a new blow every
      *  550 to 650 ms, each greater than the last but one: a wave of light through the letters (how high it throws them, the second word `waveLag` later), the light's laps round the theatre, the crown, the
      *  ribbon, the horses rear, the digits turn over, both cannons (`quake`: how hard these two jolt it all). It comes `grow` nearer from the ribbon to the cannons. */
-    three: { die: 0.3, dark: [0.26, 0.38], hop: 1.7, wave: 2.15, waveLag: 0.12, laps: 2.68, round: { s: 0.55, n: 2, near: 0.2, low: 0.1 }, turn: 5.02, cannon: 5.62, quake: [28, 40], grow: 0.035, /** how many lamps go out together; how much of the light on the theatre goes */ at: 4, left: 0.8, /** the last stars before the sum: they click over one by one in the hush */ clicks: 9, spot: 0.52, snap: 1.12, white: 1.2, words: 1.21, frame: 1.62, horses: 1.95, crown: 2.62, ribbon: 3.82, rear: 4.42, end: 6.9 },
+    three: { die: 0.3, dark: [0.26, 0.38], hop: 1.7, wave: 2.15, waveLag: 0.12, laps: 2.68, round: { s: 0.55, n: 2, near: 0.2, low: 0.1 }, turn: 5.02, cannon: 5.62, quake: [28, 40], grow: 0.035, /** how many lamps go out together; how much of the light on the theatre goes */ at: 4, left: 0.8, /** the last stars before the sum: they click over one by one in the hush */ clicks: 9, spot: 0.52, snap: 1.12, white: 1.2, words: 1.21, frame: 1.62, horses: 1.95, crown: 2.62, ribbon: 3.82, rear: 4.42, end: 6.7 },
     out: { hat: 0, up: 0.22, suck: [0.22, 0.56], gulp: 0.56, spit: 0.68, fly: 0.26, drop: 0.78, dropS: 0.26, cells: 0.4, cellS: 0.24, cellLag: 0.026, end: 1.1 },
     brisk: 2.4,
     /** a tap: how soon the number is there */ rush: 0.3,

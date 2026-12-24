@@ -64,6 +64,10 @@ export class Air {
     this.salvo += n;
     this.owed.fire = F.lag;
   }
+  /** no more rockets go up: it is all going away */
+  hold(): void {
+    this.salvo = 0;
+  }
   private launch(): void {
     const r = this.up.find((o) => o.t <= 0), U = F.up, near = this.next++ % F.front === 1, [x, y] = near ? F.near : [F.x, F.y];
     if (!r) return;

@@ -586,6 +586,7 @@ export class Big extends Container {
   private leave(): void {
     this.go("out", 0);
     this.brisk = 1;
+    this.air.hold();
     for (const c of this.cells) {
       c.pivot.set(0);
       c.rotation = 0;
