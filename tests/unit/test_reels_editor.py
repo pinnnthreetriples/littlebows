@@ -25,7 +25,7 @@ async def _room(uow: Uow) -> None:
 
 async def snapshot(uow: Uow) -> tuple[list[tuple[Any, ...]], str]:
     await uow.flush()
-    prizes = [tuple(getattr(p, f) for f in editor.FIELDS) for p in await uow.reel_prizes.all()]
+    prizes = [tuple(getattr(p, f) for f in editor.FIELDS) for p in await uow.reels.prizes.all()]
     return prizes, await uow.settings.get("reels_enabled")
 
 
@@ -88,7 +88,7 @@ async def test_a_return_above_85_percent_is_refused_by_its_number(uow: Uow) -> N
     await refused(uow, r"86\.0%", stars(uow, 43))
     prize = await stars(uow, 42)  # 21 stars of 25: 84%
     await refused(uow, "85%", editor.edit_prize(uow, prize, amount=43))
-    blank = (await uow.reel_prizes.all())[0]
+    blank = (await uow.reels.prizes.all())[0]
     await refused(uow, "85%", editor.delete_prize(uow, blank))
     await refused(uow, "85%", editor.edit_prize(uow, blank, paid_weight=0))
 
@@ -131,13 +131,13 @@ async def test_turning_on_needs_an_empty_prize_and_wins_for_both_tries(uow: Uow)
     await editor.edit_prize(uow, win, paid_weight=1)
     await editor.set_switch(uow, True)
     assert await uow.settings.get("reels_enabled") == "1"
-    blank = (await uow.reel_prizes.all())[0]
+    blank = (await uow.reels.prizes.all())[0]
     await refused(uow, "Пусто", editor.delete_prize(uow, blank))
     await refused(uow, "выигрыш", editor.delete_prize(uow, win))
     await refused(uow, "выигрыш", editor.edit_prize(uow, win, weight=0))
     await editor.set_switch(uow, False)
     await editor.delete_prize(uow, win)
-    assert [p.kind for p in await uow.reel_prizes.all()] == ["empty"]
+    assert [p.kind for p in await uow.reels.prizes.all()] == ["empty"]
 
 
 @pytest.mark.parametrize("key", list(editor.SETTINGS))
@@ -173,7 +173,7 @@ async def test_a_working_game_keeps_a_small_win_for_bought_tries(uow: Uow) -> No
     await editor.set_setting(uow, "reels_big_stars", 401)
     await editor.set_setting(uow, "reels_big_stars", 0)  # none is big
     await editor.delete_prize(uow, small)
-    assert await uow.reel_prizes.all() != [] and big.amount == 500
+    assert await uow.reels.prizes.all() != [] and big.amount == 500
 
 
 async def _videos_game(uow: Uow, enabled: bool = True) -> None:

@@ -70,5 +70,5 @@ async def closed(
         local.replace(tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
         for local in (now - WEEK, midnight)
     )
-    won = Won(*await uow.reels.won(user_id, FREE_SOURCES, week_from, day_from))
+    won = Won(*await uow.reels.spins.won(user_id, FREE_SOURCES, week_from, day_from))
     return [prize for prize in prizes if over(prize.kind, prize.amount, caps, won)]

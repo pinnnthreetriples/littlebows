@@ -10,7 +10,7 @@ from shop_bot.services.games.reels.grid import lines
 
 async def reels_json(uow: Uow, play: GamePlay) -> dict[str, Any]:
     """What a spin of «Барабаны» showed; nothing for a play of another game."""
-    spun = await uow.reels.spin(play.id)
+    spun = await uow.reels.spins.of_play(play.id)
     if spun is None:
         return {}
     return {

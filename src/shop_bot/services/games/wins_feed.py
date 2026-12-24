@@ -65,7 +65,7 @@ async def _build(uow: Uow, since: datetime) -> list[dict[str, Any]]:
                 found.append((at, play_id, {"who": who, "kind": kind, "n": n}))
     for name, stars, spin_id, at in await uow.wallet.spin_wins_since(since, FEED_SIZE):
         found.append((at, spin_id, {"who": who_of(name), "kind": "stars", "n": stars}))
-    for name, stars, play_id, at in await uow.reels.star_wins_since(since, FEED_SIZE):
+    for name, stars, play_id, at in await uow.reels.spins.star_wins_since(since, FEED_SIZE):
         found.append((at, play_id, {"who": who_of(name), "kind": "stars", "n": stars}))
     found.sort(key=lambda row: (row[0], row[1]), reverse=True)
     feed = [entry for _, _, entry in found[:FEED_SIZE]]

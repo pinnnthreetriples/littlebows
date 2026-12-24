@@ -32,7 +32,7 @@ async def _report(uow: Uow, days: int = 7) -> Report:
 
 
 async def _made(uow: Uow, request_id: str, **kwargs: object) -> ReelSpin:
-    made = await uow.reels.spin((await run(uow, request_id, **kwargs)).play_id)
+    made = await uow.reels.spins.of_play((await run(uow, request_id, **kwargs)).play_id)
     assert made is not None
     return made
 
@@ -44,7 +44,7 @@ async def test_spins_share_a_row_of_settings_until_anything_changes(uow: Uow) ->
     kept = await uow.session.get(ReelConfig, first.config_id)
     assert kept is not None and kept.price == TRY_PRICE
     assert [(row["kind"], row["amount"], row["weight"]) for row in kept.prizes] == [("stars", 7, 1)]
-    won = (await uow.reels.prizes())[0]
+    won = (await uow.reels.prizes.all())[0]
     won.weight = 2
     await uow.commit()
     third = await _made(uow, "c")
@@ -85,9 +85,9 @@ async def test_the_report_of_a_week(uow: Uow) -> None:
     await past(uow, "empty", source="free", at=at, shut={"1": "cap", "2": "cap", "3": "fund"})
     await past(uow, "stars", 500, cost=99, at=at, admin=True)  # a check of the owner's
     await past(uow, "stars", 500, cost=99, at=NOW - 8 * DAY, user_id=USER + 1)
-    await uow.reels.refused("2026-11-06", "no_tries")
-    await uow.reels.refused("2026-11-06", "no_tries")
-    await uow.reels.refused("2026-10-01", "failed")
+    await uow.reels.spins.refused("2026-11-06", "no_tries")
+    await uow.reels.spins.refused("2026-11-06", "no_tries")
+    await uow.reels.spins.refused("2026-10-01", "failed")
     r = await _report(uow)
     assert (r.players, r.spins, r.cost, r.worth) == (1, 5, 50, 220)
     assert r.tries == {

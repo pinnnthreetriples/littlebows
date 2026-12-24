@@ -192,7 +192,7 @@ async def test_star_wins_join_the_feed(
 
 async def _refused(maker: async_sessionmaker) -> dict[str, int]:
     async with maker() as session:
-        return await Uow(session).reel_stats.refusals("2000-01-01")
+        return await Uow(session).reels.stats.refusals("2000-01-01")
 
 
 async def test_refusals_are_counted_by_their_reason(

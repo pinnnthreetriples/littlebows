@@ -30,7 +30,7 @@ async def _open(admin: Chatter) -> None:
 
 async def _prizes(maker: async_sessionmaker) -> list[ReelPrize]:
     async with maker() as session:
-        return await Uow(session).reel_prizes.all()
+        return await Uow(session).reels.prizes.all()
 
 
 async def _add_empty(admin: Chatter) -> None:
@@ -192,11 +192,11 @@ async def test_a_prize_free_tries_never_draw_says_so(
     async with sessionmaker() as session:
         uow = Uow(session)
         for symbol, amount in (("s1", 5), ("s2", 101), ("s6", 500)):
-            await uow.reel_prizes.add(
+            await uow.reels.prizes.add(
                 ReelPrize(kind="stars", amount=amount, symbol=symbol, weight=1)
             )
         await uow.commit()
-        ids = [prize.id for prize in await uow.reel_prizes.all()]
+        ids = [prize.id for prize in await uow.reels.prizes.all()]
     await admin.say("/admin")
     texts = []
     for prize_id in ids:
@@ -215,12 +215,12 @@ async def test_the_statistics_open_and_change_their_period(
     assert "Барабаны за 7 дней" in admin.text() and "Прокруток пока не было" in admin.text()
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.reel_prizes.add(
+        await uow.reels.prizes.add(
             ReelPrize(kind="stars", amount=5, symbol="s1", weight=1, paid_weight=1)
         )
         at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=2)
         await past(uow, "stars", 5, cost=25, at=at)
-        await uow.reels.refused(at.strftime("%Y-%m-%d"), "no_tries")
+        await uow.reels.spins.refused(at.strftime("%Y-%m-%d"), "no_tries")
         await uow.commit()
     await admin.press("30 дней")
     assert "Прокруток: 1, игроков: 1" in admin.text()

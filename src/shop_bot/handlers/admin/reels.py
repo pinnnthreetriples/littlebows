@@ -85,7 +85,7 @@ def _prize_rows(prizes: list[ReelPrize], look: editor.Outlook) -> Rows:
 
 async def list_panel(ctx: Ctx) -> Rendered:
     on = await ctx.uow.settings.get_bool(SWITCH)
-    prizes = await ctx.uow.reel_prizes.all()
+    prizes = await ctx.uow.reels.prizes.all()
     look = await editor.outlook(ctx.uow, prizes)
     text = [
         f"🎰 Барабаны — {'✅ включены' if on else '⛔ выключены'}",
@@ -129,7 +129,7 @@ async def _never(ctx: Ctx, prize: ReelPrize) -> list[str]:
 
 
 async def prize_panel(ctx: Ctx, prize: ReelPrize) -> Rendered:
-    prizes = await ctx.uow.reel_prizes.all()
+    prizes = await ctx.uow.reels.prizes.all()
     look = await editor.outlook(ctx.uow, prizes)
     at = next(i for i, one in enumerate(prizes) if one.id == prize.id)
     text = "\n".join(

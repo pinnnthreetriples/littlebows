@@ -34,7 +34,7 @@ async def big_open(uow: Uow) -> BigPrizes:
     gets a figure that the next spin may change."""
     threshold = max(await uow.settings.get_int(BIG_STARS), 0)
     pct = min(max(await uow.settings.get_int(FUND_PCT), 0), 100)
-    paid, paid_out = await uow.reels.money()
+    paid, paid_out = await uow.reels.spins.money()
     return BigPrizes(threshold, max(paid * pct // 100 - paid_out, 0))
 
 

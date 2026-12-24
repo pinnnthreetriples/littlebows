@@ -146,7 +146,7 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
 
 async def _replay(uow: Uow, play: GamePlay, request: _Request) -> SpinResult:
     """The spin the request made already; another user's, or another game's play, is refused."""
-    made = await uow.reels.spin(play.id)
+    made = await uow.reels.spins.of_play(play.id)
     if play.user_id != request.user_id or made is None:
         raise _unavailable()
     return replace(_result(play, made, request.utc), replayed=True)
@@ -164,7 +164,7 @@ async def _open(uow: Uow, request: _Request) -> tuple[Game, User]:
 async def _prizes(uow: Uow, user_id: int) -> tuple[list[ReelPrize], list[ReelPrize]]:
     """All the prizes, and those of them that cannot be honoured now (the archive cannot pay
     them, nobody gives them)."""
-    prizes = await uow.reels.prizes()
+    prizes = await uow.reels.prizes.all()
     if not prizes:
         raise _unavailable()
     videos = {kind for kind, giver in GIVERS.items() if giver.videos}

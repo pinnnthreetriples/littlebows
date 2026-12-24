@@ -86,7 +86,7 @@ class _Config:
 async def _configs(uow: Uow, groups: list[Group]) -> dict[int | None, _Config]:
     ids = {group.config_id for group in groups if group.config_id is not None}
     found: dict[int | None, _Config] = {}
-    for key, config in (await uow.reel_stats.configs(ids)).items():
+    for key, config in (await uow.reels.stats.configs(ids)).items():
         rows = [ReelPrize(**{f: row[f] for f in FIELDS}) for row in config.prizes]
         found[key] = _Config(rows, config.key_stars, config.price)
     return found
@@ -137,7 +137,7 @@ def _expected(
 
 async def money_of(uow: Uow, span: Span) -> tuple[list[Group], float]:
     """The spins of the span in groups, and what the bought ones won in stars."""
-    groups = await uow.reel_stats.groups(span)
+    groups = await uow.reels.stats.groups(span)
     worth, _plan = _money(groups, await _configs(uow, groups))
     return groups, worth
 
@@ -149,7 +149,7 @@ async def report(
     `without`: the admins."""
     utc = now.replace(tzinfo=None)
     span = Span(utc - timedelta(days=days), utc, without)
-    stats = uow.reel_stats
+    stats = uow.reels.stats
     groups = await stats.groups(span)
     configs = await _configs(uow, groups)
     worth, plan = _money(groups, configs)

@@ -1,5 +1,4 @@
-"""The prizes of «Барабаны» as its editor reads and writes them (services/games/reels/editor.py).
-The spin reads them through ReelRepo (reels.py), which changes nothing."""
+"""The prizes of «Барабаны»: the spin reads them, its editor changes them (services/games/reels/)."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

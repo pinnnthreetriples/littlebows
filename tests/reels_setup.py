@@ -87,7 +87,7 @@ async def past(
     await uow.flush()
     spin_row = ReelSpin(play_id=play.id, user_id=user_id, kind=kind, amount=amount, cost=cost)
     spin_row.grid, spin_row.created_at = [], at
-    spin_row.config_id = await config_of(uow, await uow.reels.prizes())
+    spin_row.config_id = await config_of(uow, await uow.reels.prizes.all())
     for name, value in spun.items():
         setattr(spin_row, name, value)
     uow.add(spin_row)

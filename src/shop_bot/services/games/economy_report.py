@@ -57,7 +57,7 @@ async def _reels_json(uow: Uow, span: Span) -> dict[str, Any]:
     return {
         "plays": sum(group.spins for group in groups),
         "paid_plays": sum(group.spins for group in groups if group.source == BOUGHT),
-        "players": await uow.reel_stats.players(span),
+        "players": await uow.reels.stats.players(span),
         "spent": spent,
         "won": sum(group.stars for group in groups),
         "return": worth / spent if spent else None,

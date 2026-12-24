@@ -28,7 +28,7 @@ async def check_terms(
     MAX_RTP. Called by the editors of those two before they write."""
     if not await uow.settings.get_bool(SWITCH):
         return
-    bought = average(await uow.reel_prizes.all(), BOUGHT)
+    bought = average(await uow.reels.prizes.all(), BOUGHT)
     key_stars, old_price = await terms_now(uow)
     was = returned(bought, key_stars, old_price)
     now = returned(

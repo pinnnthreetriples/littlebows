@@ -86,7 +86,7 @@ async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
 async def _chosen(uow: Uow, play: GamePlay, *, late: bool) -> None:
     """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time.
     A spin of «Барабаны» writes it down and sends nothing: the page tells of the whole visit."""
-    spun = await uow.reels.spin(play.id)
+    spun = await uow.reels.spins.of_play(play.id)
     if spun is not None:
         spun.late = late
         return
@@ -96,7 +96,7 @@ async def _chosen(uow: Uow, play: GamePlay, *, late: bool) -> None:
 
 async def _burn(uow: Uow, play: GamePlay, count: int, now: datetime) -> None:
     """Checks that `count` cards of the play may burn now, and writes them down on its spin."""
-    spun = await uow.reels.spin(play.id)
+    spun = await uow.reels.spins.of_play(play.id)
     if spun is None or play.held_at is None or now < play.held_at + BURN_AFTER:
         raise Notice(t(NOT_HELD))  # another game's deck, or the time to choose is not over
     spun.burned = count

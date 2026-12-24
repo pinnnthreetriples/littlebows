@@ -118,9 +118,9 @@ async def test_the_unpayable_prizes_can_be_asked_outside_a_spin(uow: Uow) -> Non
     await setup(uow, prize("stars", 100), prize("stars", 500), prize("stars", 900))
     await _fuse(uow)
     await past(uow, cost=1200)
-    assert [p.amount for p in fund.closed(await fund.big_open(uow), await uow.reels.prizes())] == [
-        900
-    ]
+    assert [
+        p.amount for p in fund.closed(await fund.big_open(uow), await uow.reels.prizes.all())
+    ] == [900]
 
 
 async def test_two_spins_at_once_cannot_both_use_the_fund(filedb: async_sessionmaker) -> None:
@@ -139,4 +139,4 @@ async def test_two_spins_at_once_cannot_both_use_the_fund(filedb: async_sessionm
 
     assert sorted(await asyncio.gather(one(USER), one(OTHER))) == ["empty", "stars"]
     async with filedb() as s:
-        assert await Uow(s).reels.money() == (1000, 500)
+        assert await Uow(s).reels.spins.money() == (1000, 500)

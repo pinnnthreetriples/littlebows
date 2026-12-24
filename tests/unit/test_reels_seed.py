@@ -9,7 +9,7 @@ from tests.reels_setup import no_prizes
 
 
 async def test_a_new_shop_has_them_and_the_game_is_closed(uow: Uow) -> None:
-    prizes = await uow.reel_prizes.all()
+    prizes = await uow.reels.prizes.all()
     assert [tuple(getattr(p, f) for f in editor.FIELDS) for p in prizes] == list(PRIZES)
     assert (sum(p.weight for p in prizes), sum(p.paid_weight for p in prizes)) == (100_000,) * 2
     assert await uow.settings.get("reels_enabled") == "0"
@@ -23,7 +23,7 @@ async def test_the_editor_would_take_every_one(uow: Uow) -> None:
 
 
 async def test_what_a_try_gives_back(uow: Uow) -> None:
-    look = await editor.outlook(uow, await uow.reel_prizes.all())
+    look = await editor.outlook(uow, await uow.reels.prizes.all())
     assert look.rtp is not None and look.rtp < 0.5
     assert look.bought.stars == pytest.approx(8.15)
     assert look.bought.tries == pytest.approx(0.12)

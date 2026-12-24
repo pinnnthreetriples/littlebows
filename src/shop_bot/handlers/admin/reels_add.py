@@ -50,7 +50,7 @@ async def shape_rows(
     """The lines of this symbol no other prize has taken."""
     taken = {
         (p.length, p.rows)
-        for p in await ctx.uow.reel_prizes.all()
+        for p in await ctx.uow.reels.prizes.all()
         if p.symbol == symbol and p.id != item_id
     }
     return [

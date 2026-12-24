@@ -84,7 +84,7 @@ async def outlook(uow: Uow, prizes: Sequence[ReelPrize]) -> Outlook:
 
 
 async def prize_of(uow: Uow, prize_id: int) -> ReelPrize:
-    prize = await uow.reel_prizes.get(prize_id)
+    prize = await uow.reels.prizes.get(prize_id)
     if prize is None:
         raise Notice("Приз не найден.")
     return prize
@@ -193,10 +193,10 @@ async def add_prize(
         weight=weight,
         paid_weight=paid_weight,
     )
-    prizes = await uow.reel_prizes.all()
+    prizes = await uow.reels.prizes.all()
     _check_prize(prize, prizes)
     await _check_table(uow, prizes, [*prizes, prize])
-    added = await uow.reel_prizes.add(prize)
+    added = await uow.reels.prizes.add(prize)
     admin_journal.note(uow, uow.actor, "prize_add", f"«Барабаны»: {_terms(added)}")
     return added
 
@@ -205,27 +205,27 @@ async def edit_prize(uow: Uow, prize: ReelPrize, **changes: object) -> None:
     """Changes the named fields (FIELDS) together: a new kind comes with its amount."""
     values = {field: getattr(prize, field) for field in FIELDS} | changes
     after = ReelPrize(id=prize.id, **values)  # never added to the session
-    prizes = await uow.reel_prizes.all()
+    prizes = await uow.reels.prizes.all()
     _check_prize(after, [p for p in prizes if p.id != prize.id])
     await _check_table(uow, prizes, [after if p.id == prize.id else p for p in prizes])
     before = _terms(prize)
-    await uow.reel_prizes.update(prize, **changes)
+    await uow.reels.prizes.update(prize, **changes)
     target = f"«Барабаны»: приз №{prize.id}"
     admin_journal.changed(uow, uow.actor, "prize_edit", target, before, _terms(prize))
 
 
 async def delete_prize(uow: Uow, prize: ReelPrize) -> None:
-    prizes = await uow.reel_prizes.all()
+    prizes = await uow.reels.prizes.all()
     await _check_table(uow, prizes, [p for p in prizes if p.id != prize.id])
     target = f"«Барабаны»: {_terms(prize)}"
-    await uow.reel_prizes.delete(prize)
+    await uow.reels.prizes.delete(prize)
     admin_journal.note(uow, uow.actor, "prize_delete", target)
 
 
 async def set_switch(uow: Uow, enabled: bool) -> None:
     """Turning the game on asks for everything a working game needs; off is always allowed."""
     if enabled:
-        prizes = await uow.reel_prizes.all()
+        prizes = await uow.reels.prizes.all()
         await _check_playable(uow, prizes)
         await _check_money(uow, [], prizes)
     await uow.settings.set(SWITCH, "1" if enabled else "0")
@@ -238,5 +238,5 @@ async def set_setting(uow: Uow, key: str, value: int) -> None:
     if not low <= value <= high:
         raise Notice(BAD_SETTING.format(low=low, high=high))
     if key == fund.BIG_STARS and await uow.settings.get_bool(SWITCH):
-        await _check_playable(uow, await uow.reel_prizes.all(), value)
+        await _check_playable(uow, await uow.reels.prizes.all(), value)
     await uow.settings.set(key, str(value))

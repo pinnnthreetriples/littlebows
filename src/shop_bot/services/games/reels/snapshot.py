@@ -29,7 +29,7 @@ async def config_of(uow: Uow, prizes: Sequence[ReelPrize]) -> int:
         "price": price,
     }
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
-    known = await uow.reels.config(digest)
+    known = await uow.reels.spins.config(digest)
     if known is None:
         known = ReelConfig(
             digest=digest,

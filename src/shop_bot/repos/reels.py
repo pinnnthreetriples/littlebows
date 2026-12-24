@@ -1,4 +1,4 @@
-"""The prizes and the spins of «Барабаны» (db/models/reels.py), and what tells its plays from those
+"""The spins of «Барабаны» (db/models/reels.py), and what tells its plays from those
 of the games that share the common pool."""
 
 from datetime import datetime
@@ -8,7 +8,7 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
-from shop_bot.db.models.reels import KIND, ReelConfig, ReelPrize, ReelRefusal, ReelSpin
+from shop_bot.db.models.reels import KIND, ReelConfig, ReelRefusal, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import User
 from shop_bot.repos.sale import DONE
@@ -23,10 +23,7 @@ class ReelRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def prizes(self) -> list[ReelPrize]:
-        return list(await self.session.scalars(select(ReelPrize).order_by(ReelPrize.id)))
-
-    async def spin(self, play_id: int) -> ReelSpin | None:
+    async def of_play(self, play_id: int) -> ReelSpin | None:
         return await self.session.get(ReelSpin, play_id)
 
     async def waiting(

@@ -128,7 +128,7 @@ async def test_closed_to_players_open_to_admins(uow: Uow) -> None:
 async def test_a_replay_is_the_spin_as_it_was_drawn(uow: Uow) -> None:
     await setup(uow, prize("stars", 5))
     first = await run(uow, "a")
-    one = (await uow.reels.prizes())[0]
+    one = (await uow.reels.prizes.all())[0]
     one.kind, one.amount = "tries", 9
     await uow.commit()
     again = await run(uow, "a", admin=False)  # answered even when the game is closed

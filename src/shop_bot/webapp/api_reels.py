@@ -84,7 +84,7 @@ async def _count_refusal(request: web.Request, now: datetime, reason: str) -> No
     if reason not in PAGE_TELLS:
         analytics.capture(request[USER_ID], "reels_refused", {"reason": reason})
     try:
-        await request[UOW].reels.refused(day_of(now), reason)
+        await request[UOW].reels.spins.refused(day_of(now), reason)
         await request[UOW].commit()
     except SQLAlchemyError as error:  # never instead of the answer itself
         await request[UOW].rollback()
@@ -101,7 +101,7 @@ async def get_reels(request: web.Request) -> web.Response:
             "length": prize.length,
             "rows": prize.rows,
         }
-        for prize in await request[UOW].reels.prizes()
+        for prize in await request[UOW].reels.prizes.all()
         if prize.kind != EMPTY and (prize.weight or prize.paid_weight)
     ]
     return web.json_response(
@@ -115,7 +115,7 @@ async def get_reels(request: web.Request) -> web.Response:
 
 async def _waits(request: web.Request) -> list[dict[str, Any]]:
     now = utc_now()
-    plays = await request[UOW].reels.waiting(
+    plays = await request[UOW].reels.spins.waiting(
         request[USER_ID], now - HOLD_TIMEOUT, now - SALE_TIMEOUT
     )
     return [await _play_body(request, play) for play in plays]

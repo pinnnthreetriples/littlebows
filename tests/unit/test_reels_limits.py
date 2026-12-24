@@ -32,7 +32,7 @@ async def _caps(uow: Uow, stars: int = 0, videos: int = 0, tries: int = 0) -> No
 async def _closed(
     uow: Uow, source: str = "free", now: datetime = NOW, tz: ZoneInfo = UTC
 ) -> list[tuple[str, int]]:
-    prizes = await uow.reels.prizes()
+    prizes = await uow.reels.prizes.all()
     shut = await limits.closed(uow, prizes, USER, source, now, tz)
     return [(one.kind, one.amount) for one in shut]
 
@@ -119,7 +119,7 @@ async def test_the_day_of_tries_starts_at_the_shop_s_midnight(uow: Uow) -> None:
 async def test_a_capped_free_try_spins_onto_the_empty_prize(uow: Uow) -> None:
     sure = prize("stars", 60, weight=NEARLY_SURE, paid_weight=NEARLY_SURE)
     await setup(uow, sure, prize("empty", 0), bonus_tries=1, game_tries=1)
-    empty = (await uow.reels.prizes())[1]
+    empty = (await uow.reels.prizes.all())[1]
     empty.weight = empty.paid_weight = 1
     await _caps(uow, stars=100)
     kinds = [(await run(uow, request_id)).kind for request_id in "abc"]
