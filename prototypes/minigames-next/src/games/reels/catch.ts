@@ -26,7 +26,7 @@ const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P
 type Phase = "off" | "call" | "start" | "go" | "end";
 /** a gear: not out yet, out, caught (its light is on the way to the counter), leaving when the time is over */
 type Where = "in" | "out" | "comet" | "leaves" | "gone";
-interface Gear { cog: Cog; /** the stone on its way to the dial, its place there (-1: it is there, or not caught) */ stone: Sprite; seat: number; streak: Sprite; head: Sprite; run: Runner; sx: number; sy: number; sk: number; t: number; where: Where; nth: number; owed: number; /** its light has come to the counter */ told: boolean }
+interface Gear { cog: Cog; /** the stone on its way to the dial, its place there (-1: it is there, or not caught) */ stone: Sprite; seat: number; streak: Sprite; head: Sprite; run: Runner; sx: number; sy: number; sk: number; t: number; where: Where; nth: number; owed: number; /** the light its stone draws behind it */ wake: Sprite; /** its light has come to the counter */ told: boolean }
 
 export interface CatchHost {
   sparks: Emitter; coins: Emitter; say: (g: readonly Glyph[]) => void; punch: () => void;
@@ -163,14 +163,16 @@ export class Catch {
     ];
   }
   private gear(i: number): void {
-    const cog = new Cog(i, C.n), stone = spr("rl_pt_hub"), streak = spr("rl_fm_streak"), head = spr("rl_vd_burst");
-    streak.anchor.x = G.tail.ax;
-    streak.blendMode = head.blendMode = "add";
-    streak.visible = head.visible = stone.visible = false;
+    const cog = new Cog(i, C.n), stone = spr("rl_pt_hub"), streak = spr("rl_fm_streak"), wake = spr("rl_fm_streak"), head = spr("rl_vd_burst");
+    streak.anchor.x = wake.anchor.x = G.tail.ax;
+    wake.tint = T.stone.wake.tint;
+    streak.blendMode = wake.blendMode = head.blendMode = "add";
+    streak.visible = wake.visible = head.visible = stone.visible = false;
     this.stones.addChild(stone);
-    this.gears.push({ cog, stone, seat: -1, streak, head, run: runner(), sx: 0, sy: 0, sk: 1, t: 0, where: "in", nth: 0, owed: 0, told: false });
+    this.gears.push({ cog, stone, seat: -1, streak, head, run: runner(), sx: 0, sy: 0, sk: 1, t: 0, where: "in", nth: 0, owed: 0, wake, told: false });
     this.glows.addChild(cog.under);
     this.field.addChild(cog.box);
+    this.glows.addChild(wake);
     this.gleams.addChild(cog.over, streak, head);
   }
   /** `top`: the arch's foot; `desk`: where the console begins; `end`: the stage's end */
@@ -270,7 +272,7 @@ export class Catch {
       o.seat = -1;
       o.told = false;
       o.cog.hide();
-      o.streak.visible = o.head.visible = o.stone.visible = false;
+      o.streak.visible = o.wake.visible = o.head.visible = o.stone.visible = false;
     });
   }
   /** the promise in the counter */
@@ -282,6 +284,7 @@ export class Catch {
     this.h.say(["1", "0", "0", "%"]);
     this.h.punch();
     this.h.laps();
+    this.hall.beat(1);
     this.h.quake(N.sum);
     this.blows.hit(C.fly.x, C.fly.y, T.land.flash, T.land.flash * 2);
   }
@@ -618,7 +621,7 @@ export class Catch {
   private move(o: Gear, dt: number): void {
     if (o.where === "in") return;
     o.t += dt;
-    if (o.seat >= 0) this.stone(o);
+    if (o.seat >= 0) this.stone(o, dt);
     if (o.where === "gone") return;
     if (o.where === "comet") this.comet(o, dt);
     else this.loosely(o, dt);
@@ -638,8 +641,8 @@ export class Catch {
     cog.fade(r.alpha);
   }
   /** its stone flies to its place in the dial and locks there; the last of all eight goes right to where the sum is to stand */
-  private stone(o: Gear): void {
-    const M = T.stone, { stone, seat } = o, u = clamp01((o.t - M.at) / M.s), q = Math.pow(u, M.pow), over = this.phase === "end" && o.t - this.t < L.few, cx = W / 2, cy = this.eyeY, x = over ? cx : this.ring.seatX(seat), y = over ? this.sumY : this.ring.seatY(seat);
+  private stone(o: Gear, dt: number): void {
+    const M = T.stone, { stone, seat } = o, x0 = stone.x, y0 = stone.y, u = clamp01((o.t - M.at) / M.s), q = Math.pow(u, M.pow), over = this.phase === "end" && o.t - this.t < L.few, cx = W / 2, cy = this.eyeY, x = over ? cx : this.ring.seatX(seat), y = over ? this.sumY : this.ring.seatY(seat);
     stone.visible = u > 0 && u < 1 && this.ring.body.visible;
     if (over) stone.position.set(lerp(o.sx, x, q), lerp(o.sy, y, q));
     else {
@@ -648,6 +651,7 @@ export class Catch {
       stone.position.set(cx + Math.cos(near) * r, cy + Math.sin(near) * r);
     }
     stone.rotation = M.spin * q;
+    this.wake(o, dt, stone.x - x0, stone.y - y0);
     stone.scale.set(lerp(o.sk * o.cog.own * this.size * G.parts.hub.k, L.ring.seats.k * L.ring.seats.big * this.ring.grown, q) * (1 + M.swell * bell(u)));
     if (u < 1) return;
     o.seat = -1;
@@ -662,6 +666,15 @@ export class Catch {
     this.h.quake(N.quake);
     this.h.blaze(1);
     haptic("big");
+  }
+  /** the light behind a stone on its way, which has gone so far in this frame */
+  private wake(o: Gear, dt: number, dx: number, dy: number): void {
+    const { wake, stone } = o, K = T.stone.wake, v = dt > 0 ? Math.hypot(dx, dy) / dt : 0;
+    wake.visible = stone.visible && o.t > T.stone.at + dt;
+    wake.position.copyFrom(stone.position);
+    wake.rotation = Math.atan2(dy, dx);
+    wake.scale.set(K.k * clamp01(v / K.full), K.wide);
+    wake.alpha = K.a;
   }
   /** all eight stones are in: the dial says so */
   private eighth(): void {

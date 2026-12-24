@@ -114,11 +114,12 @@ export class Hall {
     this.pool.alpha = lerp(H.pool.game, H.pool.a, this.quiet) * here * (1 - G.clear * heat);
     this.curtain.tint = mixTint(0xffffff, H.dye.tint, heat); // not-look: its own colours
     this.pool.visible = here > 0;
+    this.curtain.gloom = lerp(H.dusk[1], H.dusk[0], this.quiet);
     this.quiet = approach(this.quiet, this.words ? 1 : 0, H.hush.rate, dt);
     this.hush.alpha = H.hush.a * this.quiet * here;
     this.hush.visible = this.hush.alpha > 0;
     this.glow.tint = mixTint(G.tint, G.hot, heat);
-    this.glow.scale.set(G.k * (1 + G.swell * beat));
+    this.glow.scale.set(G.k * (1 + G.swell * beat + G.wide * heat));
     this.glow.alpha = here * (lerp(G.a + G.won * this.won, G.hotA + G.won * this.won, heat) + G.breath * Math.sin(this.t * G.hz) + this.power * beat);
     for (let i = 0; i < this.fans.length; i++) {
       const s = this.fans[i];

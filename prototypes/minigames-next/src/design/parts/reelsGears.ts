@@ -55,7 +55,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     royal: { rock: 0.2, hz: 4.2, lean: 0.16 },
     /** the lamp up on the left: the face as it looks away from it and at it; the flash on the way; deep in the dial it is dark */
     light: { x: -0.6, y: -0.8, dark: 0x9a6e40, full: 0xffffff, rest: 1, amp: 0.4, at: 0.3, w: 0.1, a: 0.5, deep: 0x6e4420 },
-    halo: { k: 2.6, a: 0.55, amp: 0.16, hz: 7, tints: [0xffa52c, 0xffe2a0] },
+    halo: { k: 5, a: 0.55, amp: 0.16, hz: 7, tints: [0xffa52c, 0xffe2a0] },
     /** the light it draws behind it: only a quick one has it */
     tail: { ax: 0.93, k: 0.95, wide: 2.3, from: 620, full: 1700, a: 0.8 },
     /** «tap me», until the first is caught: a swell and a ring that runs out of it */
@@ -70,7 +70,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
   },
   /** what the reels go behind: the theatre's velvet (curtain.ts): how long its rail runs, in and out, how soon the light comes on it and goes; dust off its seam; the light behind the dial, in the last second, how it breathes and
    *  beats; rays out of the dial (how bright in the game, as the sum stands, as nobody caught any) */
-  hall: { inS: 0.27, outS: 0.42, litS: 0.3, darkS: 0.2, /** a soft dark on the cloth behind the words, the dial and the sum: the braid steps back there */ pool: { w: 1240, h: 1080, a: 0.7, /** while the gears fly there are no words on it */ game: 0.4, tint: 0x1c0a02 }, /** one more on the braid alone while words or the sum stand on it: gold on gold is not read; its middle under the dial's */ hush: { w: 330, h: 1250, a: 0.82, y: 150, rate: 9 }, seam: { rows: 11, n: 2, v: 420, size: 0.7 }, rays: { tint: 0xffd98a, k: [4.1, 4.7], a: 0.2, hot: 0.14, sum: 0.24, none: 0.16, turn: [0.16, -0.11], rate: 5 }, /** the cloth itself in that heat, how soon it is hot, cold again, a s */ dye: { tint: 0xff7896, up: 40, down: 4.5 }, glow: { k: 9.7, tint: 0xe09a3c, a: 0.6, /** each catch leaves it brighter: so much more with all of them */ won: 0.22, hot: 0xff3e6c, hotA: 0.72, /** the soft dark on the cloth is so much less then */ clear: 0.45, breath: 0.05, hz: 12.6, beat: 0.3, /** a catch, the first and the last */ hits: [0.12, 0.34] as Pair, swell: 0.12, calm: 7 },
+  hall: { inS: 0.27, outS: 0.42, litS: 0.3, darkS: 0.13, /** a soft dark on the cloth behind the words, the dial and the sum: the braid steps back there */ pool: { w: 1240, h: 1080, a: 0.7, /** while the gears fly there are no words on it */ game: 0.4, tint: 0x1c0a02 }, /** one more on the braid alone while words or the sum stand on it: gold on gold is not read; its middle under the dial's */ hush: { w: 330, h: 1250, a: 0.82, y: 150, rate: 9 }, seam: { rows: 11, n: 2, v: 420, size: 0.7 }, rays: { tint: 0xffd98a, k: [4.1, 4.7], a: 0.2, hot: 0.14, sum: 0.24, none: 0.16, turn: [0.16, -0.11], rate: 5 }, /** the cloth itself in that heat, how soon it is hot, cold again, a s */ dye: { tint: 0xffa0b6, up: 40, down: 4.5 }, /** so much of the curtain's dark under the arch and at its foot, in the words and in the game */ dusk: [0.75, 0.45] as Pair, glow: { k: 12.5, /** so much wider when it is hot */ wide: 0.3, tint: 0xe09a3c, a: 0.68, /** each catch leaves it brighter: so much more with all of them */ won: 0.22, hot: 0xff3e6c, hotA: 0.85, /** the soft dark on the cloth is so much less then */ clear: 0.45, breath: 0.05, hz: 12.6, beat: 0.3, /** a catch, the first and the last */ hits: [0.12, 0.5] as Pair, swell: 0.12, calm: 7 },
     /** dust that flies at the player out of the dial */ dust: { every: 0.035, from: 190, v: 700, vMax: 1700, size: 60, sizeMax: 190, life: 0.62, fade: 3, a: 0.5 } },
   /** the dial they come out of, its fuse; the numbers in it */
   ring: {
@@ -138,7 +138,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** it comes apart: pressed and ablaze, then all its pieces fly, units of the wheel */
     apart: { at: 0.034, press: 0.2, glow: 0.06, s: 0.26, fade: 0.16, /** all of them away from the dial, and down */ away: 200, g: 3000, /** the blow's light is out sooner: the pieces are to be seen */ quick: 5, /** they grow smaller as they fly */ small: 1.7, rim: 520, band: 620, screw: 1300, crown: 800, turn: 2.2, dim: 0xd0a870 },
     /** its stone flies to its place in the dial: when, how long, how it swells on the way, how far aside; the spark as it is set */
-    stone: { at: 0.05, s: 0.23, pow: 1.8, swell: 0.35, spin: 7, flash: 0.32, streaks: 5 },
+    stone: { at: 0.05, s: 0.23, pow: 1.8, swell: 0.35, spin: 7, flash: 0.42, streaks: 6, /** the ruby light it draws behind it: how long at which speed, how wide, how bright */ wake: { tint: 0xff4a6e, k: 1.15, full: 4200, wide: 3.4, a: 0.95 } },
     land: { flash: 0.42, streaks: 6, k: 0.7 },
     /** from the third on a hoop runs out of the dial, each time wider; from the fifth on the theatre feels it, each time harder */ grow: { from: 3, hoop: 2, more: 0.45, quakeFrom: 5, quake: 10, step: 2.5 },
   },
@@ -173,7 +173,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     blow: { pop: 0.7, out: 9, hoop: 4, side: 500, low: 190, v: 0.6 },
     /** all eight: the light behind the whole is ruby, how soon, a s */ grand: { tint: 0xff7aa4, glow: 0xff3e6c, /** as it strikes, then */ a: [0.95, 0.5] as Pair, rays: [0.95, 0.62] as Pair, rate: 40, /** so long it burns, how soon it is calm, a s */ s: 0.6, calm: 3.5, /** how hot the cloth is then */ cloth: [1, 0.62] as Pair, /** a second hoop so long after the first */ echo: 0.09, echoHoop: 5.4 },
     /** small gears and stars shoot up from both sides of the console as it strikes and once more as the crown sits: from where (x, over the emerald), how many, how fast, how they lean inwards and scatter */
-    fount: { x: 60, up: 190, n: 14, v: 1500, vMax: 2750, g: 2500, drag: 0.35, lean: 0.12, spread: 0.13, life: 1.7, fade: 4, size: 44, sizeMax: 96 },
+    fount: { x: 60, up: 190, n: 14, v: 1500, vMax: 2750, g: 2500, drag: 0.35, lean: 0.12, spread: 0.13, thin: { n: 7, spread: 0.035 }, life: 1.7, fade: 4, size: 44, sizeMax: 96 },
     crown: { /** it comes up from behind the gears and sits down on them: so far over the middle of the highest */ y: -170, k: 1, small: 0.5, at: 0.94, s: 0.34, over: 2.6, ring: 0.09, ringHz: 26, ringDamp: 8 },
     twinkle: { every: 0.2, w: 520, h: 230, size: 60, sizeMax: 130, life: 0.45, fade: 4, turn: 2.4 },
     streaks: 28, /** a chance is no win: small gears and stars, never coins */ bits: 16, rain: 1, /** they fall at the sides, so wide */ side: 0.15, /** shares of `awayS`: first the words go out where they stand, then the sum dives, its gears run after it, the curtain opens */ dive: { words: 0.24, small: 0.85, from: 0.12, to: 0.78, gears: 0.3, curtain: 0.5, /** nobody caught any: not before the last shard is out */ none: 0.72, back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.1, streaks: 16, turn: 6 },

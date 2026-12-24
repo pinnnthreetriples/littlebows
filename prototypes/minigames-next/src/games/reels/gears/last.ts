@@ -352,7 +352,7 @@ export class Last {
     this.crowned = true;
     this.h.dark(false);
     this.h.lamps(1);
-    throwFounts(this.h.coins, this.gemY - L.fount.up);
+    throwFounts(this.h.coins, this.gemY - L.fount.up, true);
     this.train.dip();
     haptic("land");
     this.h.blows.hit(this.x, this.y + this.train.top + X.y, 1, 2);

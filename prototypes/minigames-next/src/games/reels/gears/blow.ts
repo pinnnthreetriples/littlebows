@@ -81,11 +81,11 @@ export function throwBits(e: Emitter, x: number, y: number, n: number, k = 1, sp
     e.add({ art: S.arts[i % S.arts.length] as ArtName, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, vr: lerp(-S.spin, S.spin, Math.random()), size: lerp(S.size, S.sizeMax, Math.random()), life: S.life * lerp(0.6, 1, Math.random()), fade: S.fade }); // not-look: as above
   }
 }
-/** two fountains of small gears and stars, from the left and the right of the stage */
-export function throwFounts(e: Emitter, y: number): void {
-  const F = gearsLook.last.fount;
-  for (let i = 0, all = scaled(F.n) * 2; i < all; i++) {
-    const side = i % 2 ? 1 : -1, a = -Math.PI / 2 - side * F.lean + lerp(-F.spread, F.spread, Math.random()), v = lerp(F.v, F.vMax, Math.random());
+/** two fountains of small gears and stars, from the left and the right of the stage; `thin`: words are on their way in between, they stay at the edges */
+export function throwFounts(e: Emitter, y: number, thin = false): void {
+  const F = gearsLook.last.fount, lean = thin ? 0 : F.lean, spread = thin ? F.thin.spread : F.spread;
+  for (let i = 0, all = scaled(thin ? F.thin.n : F.n) * 2; i < all; i++) {
+    const side = i % 2 ? 1 : -1, a = -Math.PI / 2 - side * lean + lerp(-spread, spread, Math.random()), v = lerp(F.v, F.vMax, Math.random());
     e.add({ art: S.arts[(i >> 1) % S.arts.length] as ArtName, x: W / 2 + side * (W / 2 - F.x), y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: F.g, drag: F.drag, vr: lerp(-S.spin, S.spin, Math.random()), size: lerp(F.size, F.sizeMax, Math.random()), life: F.life * lerp(0.6, 1, Math.random()), fade: F.fade }); // not-look: they do not go out all at once
   }
 }

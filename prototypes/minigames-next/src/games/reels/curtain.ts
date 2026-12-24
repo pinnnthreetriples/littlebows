@@ -65,6 +65,8 @@ export class Curtain extends Container {
   private t = 0;
   /** where the rail stands: 0 is open, 1 is shut */
   shut = 0;
+  /** how much of the dark under the arch and at the foot there is */
+  gloom = 1;
   constructor() {
     super({ label: "curtain" });
     for (const s of this.shades) s.alpha = V.shade.a;
@@ -113,7 +115,7 @@ export class Curtain extends Container {
     press = Math.min(V.pressMost, press * V.press);
     this.halves[0].hang(reach, this.tall, this.t, wave, lift, press);
     this.halves[1].hang(reach, this.tall, this.t, wave, lift, press);
-    const edge = reach[Math.floor(ROWS / 2)] * FULL, a = clamp01(this.shut * 1.5 - 0.5) * V.dusk.a; // not-look: it comes when the curtain is half shut
+    const edge = reach[Math.floor(ROWS / 2)] * FULL, a = clamp01(this.shut * 1.5 - 0.5) * V.dusk.a * this.gloom; // not-look: it comes when the curtain is half shut
     this.shades[0].x = edge;
     this.shades[1].x = STAGE - edge;
     for (let i = 0; i < 2; i++) this.dusk[i].alpha = a;
