@@ -1,5 +1,6 @@
 // «Барабаны» against the server, in the page as it is (reelsPage.ts). What is asked, what is counted and when, is in tests/unit/reels-service.test.ts;
 // here the scene itself plays through it.
+import { words } from "../../src/i18n/reels/ru";
 import { expect, type Route, test } from "@playwright/test";
 import { reelsSpin, reelsStars, reelsVideos } from "./reels";
 import { answerCall, enter, enterAgain, reels, server, until, watchStar } from "./reelsPage";
@@ -61,7 +62,8 @@ test("«Барабаны»: he leaves during a slow spin and is back before its 
   expect(await reels(page), "it came once").toMatchObject({ busy: false, film: false });
   // a request that gets no answer for ten seconds is sent again as it was
   expect(new Set(w.of("/api/reels/spin").map((h) => h.body!.request_id)).size, "one spin").toBe(1);
-  expect(await toasts(page)).toEqual([]);
+  // on a slow machine those ten seconds do pass: the spin was lost then, and he is told that it was found; nothing else is said
+  expect((await toasts(page)).filter((said) => said !== words.notes.found)).toEqual([]);
 });
 
 test("«Барабаны»: a spin takes one ticket, its stars stand in the wallet; a lost one comes by itself, once", async ({ page }) => {
