@@ -39,7 +39,8 @@ export const OPENINGS = [
   { id: "prize-super", what: "Дом: окно «СУПЕР-ПРИЗ»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "prize-full", what: "Дом: окно «ПОЛНЫЙ ДОСТУП»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "streak-gift", what: "Колесо: окно «ДНИ ПОДРЯД» после прокрутки", src: ["screens/sheets/streak.ts", "screens/sheets/streakWeek.ts", "screens/sheets/streakFlight.ts"], budget: { ...ZERO, draws: 40 } },
-  { id: "economy-set", what: "Редактор: «НАБОР ЦЕЛИКОМ»", src: ["screens/editor/set.ts"], budget: { ...ZERO, draws: 4 } },
+  { id: "economy-set", what: "Редактор: «НАБОР ЦЕЛИКОМ»", src: ["screens/editor/set.ts", "screens/editor/changes.ts"], budget: { ...ZERO, draws: 4 } },
+  { id: "reels-save", what: "Редактор: «БЫЛО → СТАНЕТ» барабанов", src: ["screens/editor/reels.ts", "screens/editor/changes.ts"], budget: { ...ZERO, draws: 4 } },
 ] as const satisfies readonly Opening[];
 export type OpeningId = (typeof OPENINGS)[number]["id"];
 

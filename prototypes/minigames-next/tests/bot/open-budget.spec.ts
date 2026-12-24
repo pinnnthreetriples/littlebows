@@ -176,6 +176,26 @@ async function streakGift(page: Page): Promise<Cost> {
   return { open, over: withIt - (await draws(page)) };
 }
 
+/** a sheet of the owner's editor: its tab, what is done there first, the button it opens by */
+async function editorSheet(page: Page, tab: RegExp, button: RegExp, before?: () => Promise<void>): Promise<Cost> {
+  await install(page);
+  await adminServer(page);
+  await openGame(page);
+  await home(page);
+  await openEditor(page);
+  await tapText(page, tab);
+  await before?.();
+  await expect.poll(() => shows(page, button), { timeout: 15_000 }).toBe(true);
+  await settle(page);
+  if (CPU) await slowCpu(page, CPU);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapText(page, button);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN, FRAMES);
+  return { open, over: (await draws(page)) - alone };
+}
+
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -274,23 +294,16 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "prize-super": (page) => prize(page, "superPrize"),
   "prize-full": (page) => prize(page, "fullAccess"),
   "streak-gift": streakGift,
-  "economy-set": async (page) => {
-    await install(page);
-    await adminServer(page);
-    await openGame(page);
-    await home(page);
-    await openEditor(page);
-    await tapText(page, /^НАСТРОЙКИ$/);
-    await expect.poll(() => shows(page, /^ВСТАВИТЬ НАБОР$/), { timeout: 15_000 }).toBe(true);
+  "economy-set": (page) => editorSheet(page, /^НАСТРОЙКИ$/, /^ВСТАВИТЬ НАБОР$/),
+  "reels-save": (page) => editorSheet(page, /^БАРАБАНЫ$/, /^СОХРАНИТЬ$/, async () => {
+    await tapText(page, /^ЛИМИТЫ$/);
+    await expect.poll(() => shows(page, /^Барабаны для игроков$/), { timeout: 15_000 }).toBe(true);
+    const line = (await texts(page)).find((t) => t.text === "Барабаны для игроков")!;
+    await page.mouse.click(300, line.y + line.h / 2); // the switch at the end of the line: something to save
     await settle(page);
-    if (CPU) await slowCpu(page, CPU);
-    const alone = await draws(page);
-    await markAtOpening(page);
-    await tapText(page, /^ВСТАВИТЬ НАБОР$/);
-    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
-    return { open, over: (await draws(page)) - alone };
-  },
+    await page.mouse.move(195, 420);
+    await page.mouse.wheel(0, 5000);
+  }),
 };
 
 // The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a

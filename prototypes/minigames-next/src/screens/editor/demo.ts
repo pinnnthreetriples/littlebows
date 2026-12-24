@@ -4,6 +4,8 @@ import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
 import type { EconomyReport, EditorState, Limit, Method, Pool, Prize, RoomState } from "../../services/admin";
 import type { EconomySet, SetAnswer } from "../../services/economySet";
+import { demoReels } from "./demoReels";
+import { REELS_PATH } from "../../services/reelsTable";
 import { samplesPage } from "../../services/samples";
 import { noTriesAt, type Scenario } from "../../services/scenarios";
 
@@ -99,6 +101,7 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (method === "GET" && path.endsWith("/room")) return copy(ROOM) as T;
   if (method === "GET" && path.includes("/economy")) return { ...copy(MONEY), days: Number(path.split("days=")[1]) } as T;
   if (method === "GET" && path.endsWith("/editor")) return { pool: copy(POOL), ...copy(REST) } as T;
+  if (path.startsWith(REELS_PATH)) return copy(demoReels(method, path, body)) as T;
   if (path.endsWith("/set")) return wholeSet(method, body as EconomySet) as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
   if (path.includes("/samples")) return samples(method, path, (body ?? {}) as Record<string, unknown>) as T;

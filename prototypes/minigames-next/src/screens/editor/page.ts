@@ -27,6 +27,8 @@ export interface Tab {
   setW(w: number): void;
   /** it holds changes that are not saved yet */
   dirty(): boolean;
+  /** it is shown again: what it tells of may have been changed on another tab */
+  shown?(): void;
 }
 
 export interface Column { put(b: Block, fresh?: boolean): Block; space(d: number): void; readonly y: number; readonly h: number }
@@ -64,6 +66,8 @@ export function card(w: number, fill: (col: Column, rw: number) => void, look: P
 
 export class Page implements Tab {
   readonly root = new Container({ label: "tab" });
+  /** what is drawn again: `root` itself is faded in by the screen, and an answer that comes meanwhile must not stop that */
+  private body = this.root.addChild(new Container({ label: "tabBody" }));
   h = 0;
   /** the open hint, and what has just opened (it fades in) */
   hint: string | null = null;
@@ -76,8 +80,8 @@ export class Page implements Tab {
   again = (): void => queueMicrotask(this.render);
   render = (): void => {
     if (this.root.destroyed) return;
-    clear(this.root);
-    const col = column(this.root, 0, E.gap);
+    clear(this.body);
+    const col = column(this.body, 0, E.gap);
     this.draw(col);
     this.h = col.h;
     this.fresh = null;

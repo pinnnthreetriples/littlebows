@@ -4,7 +4,7 @@ import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { sheetsLook } from "../../design/parts/sheets";
 import { plate } from "../../ui/pixi/frames";
-import { pressable } from "../../ui/pixi/kit";
+import { label, pressable } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { ui } from "../../ui/dom/sheet";
 import { Sheet } from "../sheets/base";
@@ -12,6 +12,8 @@ import { note, smallButton, type SmallButton } from "../sheets/parts";
 import { glyph, tk } from "./kit";
 
 const E = editorLook.px, B = sheetsLook.layout.border;
+/** as the owner writes a fraction */
+const COMMA = ",";
 
 /** a small button that is pressed about its middle, at (x, y) of its top-left */
 function key(b: SmallButton, x: number, y: number, onTap: () => void): SmallButton {
@@ -21,11 +23,15 @@ function key(b: SmallButton, x: number, y: number, onTap: () => void): SmallButt
   return b;
 }
 
-/** Asks for a whole number from `min` to `max`; null: the owner closed the sheet. */
-export async function askNumber(o: { title: string; value: number; min: number; max: number }): Promise<number | null> {
+/** What is told under the value while it is typed: a line at once and, in its own time, a longer word (`warn`: in yellow). `ask` is
+ *  called for every new value (null: nothing is typed) and may say more than once. */
+export interface Live { ask(n: number | null, say: (line: string, word: string, warn?: boolean) => void): void }
+
+/** Asks for a number from `min` to `max`, whole or (`digits`) with up to so many figures after the comma; null: the owner closed the sheet. */
+export async function askNumber(o: { title: string; value: number; min: number; max: number; digits?: number; live?: Live }): Promise<number | null> {
   const P = E.keys, s = await Sheet.open({ title: o.title, tone: "epic" });
-  const cx = s.bw / 2, cw = s.inner, rows: Container[] = [];
-  let text = String(o.value), fresh = true, out: number | null = null;
+  const cx = s.bw / 2, cw = s.inner, rows: Container[] = [], digits = o.digits ?? 0;
+  let text = String(o.value).replace(".", COMMA), fresh = true, out: number | null = null, over = false;
   let y = s.top;
 
   const show = new Container({ label: "value" });
@@ -35,20 +41,33 @@ export async function askNumber(o: { title: string; value: number; min: number; 
   show.addChild(box, word);
   show.position.set(cx, y + P.show.h / 2);
   y += P.show.h + E.gap;
-  const range = note(tk("editor.range", { min: o.min, max: o.max }), cw);
+  const value = (): number | null => (text ? Number(text.replace(COMMA, ".")) : null);
+  // the range, or in its place what is told while the value is typed
+  const tell = o.live && liveLines(cx, cw, y), range = note(tk("editor.range", { min: o.min, max: o.max }), cw), under = tell?.root ?? range;
   range.position.set(cx, y + P.noteH / 2);
-  y += P.noteH + E.group;
-  s.content.addChild(show, range);
-  rows.push(show, range);
+  y += (tell ? P.liveH : P.noteH) + E.group;
+  s.content.addChild(show, under);
+  rows.push(show, under);
 
   const kw = (cw - 2 * E.gap) / 3;
   const grid = new Container({ label: "keys" });
   const ok = smallButton(tk("editor.done"), { kind: "gold", w: cw, h: P.keyH, sheen: false });
   s.errorSlot(y, [grid, ok]);
-  const paint = (): void => void (word.text = text || " ");
+  const listen = (): void => o.live?.ask(value(), (line, more, warn) => void (!over && tell?.say(line, more, !!warn)));
+  const paint = (): void => {
+    word.text = text || " ";
+    listen();
+  };
   const digit = (d: string): void => {
     s.showError(null);
-    text = fresh || text === "0" ? d : text.length < String(o.max).length ? text + d : text;
+    const at = text.indexOf(COMMA), room = at < 0 ? text.length < String(o.max).length : text.length - at <= digits;
+    text = fresh || text === "0" ? d : room ? text + d : text;
+    fresh = false;
+    paint();
+  };
+  const comma = (): void => {
+    s.showError(null);
+    text = fresh || !text ? `0${COMMA}` : text.includes(COMMA) ? text : text + COMMA;
     fresh = false;
     paint();
   };
@@ -59,16 +78,16 @@ export async function askNumber(o: { title: string; value: number; min: number; 
     paint();
   };
   const done = (): void => {
-    if (!text) return s.showError(tk("editor.enter"));
-    const n = Number(text);
+    const n = value();
+    if (n === null) return s.showError(tk("editor.enter"));
     if (n < o.min || n > o.max) return s.showError(tk("editor.range", { min: o.min, max: o.max }));
     out = n;
     s.close();
   };
   const cell = (i: number): [number, number] => [B + (i % 3) * (kw + E.gap), y + Math.floor(i / 3) * (P.keyH + E.gap)];
   const cap = (value: string): SmallButton => smallButton(value, { kind: "cap", role: "num", w: kw, h: P.keyH, sheen: false });
-  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0"].forEach((d, i) => {
-    const b = key(cap(d), ...cell(i), d ? () => digit(d) : erase);
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", ...(digits ? [COMMA] : [])].forEach((d, i) => {
+    const b = key(cap(d), ...cell(i), d === COMMA ? comma : d ? () => digit(d) : erase);
     if (!d) {
       const sign = glyph("erase");
       sign.position.set(kw / 2, P.keyH / 2);
@@ -85,14 +104,35 @@ export async function askNumber(o: { title: string; value: number; min: number; 
   // a keyboard, where there is one, types into the same value
   const onKey = (e: KeyboardEvent): void => {
     if (/^\d$/.test(e.key)) digit(e.key);
+    else if (digits && /^[.,]$/.test(e.key)) comma();
     else if (e.key === "Backspace") erase();
     else if (e.key === "Enter") done();
   };
   document.addEventListener("keydown", onKey);
   s.present(y + B, rows);
+  listen();
   await s.done;
+  over = true;
   document.removeEventListener("keydown", onKey);
   return out;
+}
+
+/** The place of what is told while the value is typed: a line, and under it a word of up to a few lines, `keys.liveH` in all. */
+function liveLines(cx: number, w: number, top: number): { root: Container; say(line: string, word: string, warn: boolean): void } {
+  const P = E.keys, root = new Container({ label: "live" });
+  const line = label("", "row", { align: "center" }), calm = note("", w), warned = label("", "hot", { align: "center", wrap: w });
+  line.position.set(cx, top + P.liveLineY);
+  root.addChild(line, calm, warned);
+  return {
+    root,
+    say(text, word, warn) {
+      line.text = text;
+      const on = warn ? warned : calm;
+      (warn ? calm : warned).text = "";
+      on.text = word;
+      on.position.set(cx, top + P.liveWordY + on.height / 2);
+    },
+  };
 }
 
 /** «Are you sure»: true when the owner chose `yes`. */

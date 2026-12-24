@@ -1,6 +1,7 @@
 // The server of the previews and of the owner's editor for tests/bot: the bodies copy what src/shop_bot/webapp/samples_api.py,
 // admin_samples.py, admin_scenarios.py and services/games/admin_view.py answer.
 import { expect, type Page } from "@playwright/test";
+import { reelsServer, type ReelsMock } from "./reelsServer";
 import { go, HASH, QUERY, installTelegram, isReady, json, mockServer, settle, stateBody, texts } from "./tg";
 
 const file = (id: number, name: string) => `/media/samples/signed/${id}/${name}`;
@@ -53,10 +54,10 @@ export async function openEditor(page: Page): Promise<void> {
 }
 
 /** The server of the owner. `who`: whether this admin is the main one (`{}`: a server that does not say). `files`: the query of
- *  every request for the owner's file. `room`: the room as the server has it now. A whole set (admin_set.py)
+ *  every request for the owner's file. `room`, `reels`: the room and «Барабаны» as the server has them now. A whole set (admin_set.py)
  *  changes the wheel, the room and the limits the other answers tell of. */
-export async function adminServer(page: Page, state = stateBody({ admin: true }), who: { main_admin?: boolean } = { main_admin: true }): Promise<{ files: string[]; room: typeof ROOM }> {
-  const files: string[] = [];
+export async function adminServer(page: Page, state = stateBody({ admin: true }), who: { main_admin?: boolean } = { main_admin: true }): Promise<{ files: string[]; room: typeof ROOM; reels: ReelsMock["state"] }> {
+  const files: string[] = [], reels = reelsServer();
   page.on("request", (r) => new URL(r.url()).pathname.includes("/owner/") && files.push(new URL(r.url()).search));
   await installTelegram(page);
   await mockServer(page, state);
@@ -71,6 +72,7 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
   await page.route("**/api/admin/**", (r) => {
     const path = new URL(r.request().url()).pathname.slice("/api/admin/".length);
     const body = (r.request().postDataJSON() ?? {}) as Record<string, unknown>;
+    if (path.startsWith("reels")) return reels.answer(r, path, who.main_admin !== false);
     if (path === "module") return json(r, { key: "test-key" });
     if (path === "editor") return json(r, { games: [{ id: 1, kind: "wheel", title: "Колесо", enabled: true, week_plays: 412, week_videos: 96 }], sectors_over: 0, pool, scenarios: SCENARIOS, ...SETTINGS, limits, ...who });
     if (path === "set") {
@@ -95,5 +97,5 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
     if (path.startsWith("samples/")) return json(r, { samples: samples.map((s) => (path === `samples/${s.id}` ? Object.assign(s, body) : s)) });
     return json(r, { error: "notice", message: `not mocked: ${path}` }, 400);
   });
-  return { files, room };
+  return { files, room, reels: reels.state };
 }

@@ -30,6 +30,7 @@ import { clear, segments, tk } from "./editor/kit";
 import { buildMoney } from "./editor/money";
 import { buildNewbies } from "./editor/newbies";
 import type { Host, Tab } from "./editor/page";
+import { buildReels } from "./editor/reels";
 import { buildRoom } from "./editor/room";
 import { buildScreens } from "./editor/screens";
 import { buildSettings } from "./editor/settings";
@@ -38,10 +39,10 @@ import { buildWheel } from "./editor/wheel";
 const E = editorLook.px, L = profileLook.layout, M = profileLook.motion;
 
 interface Data { room: RoomState; editor: EditorState; set: SetAnswer }
-type TabId = "wheel" | "room" | "newbies" | "settings" | "money" | "screens";
-/** two strips of three */
+type TabId = "wheel" | "reels" | "room" | "newbies" | "settings" | "money" | "screens";
+/** two strips: the games and their chances, then the rest */
 const TABS: { id: TabId; text: string }[][] = [
-  [{ id: "wheel", text: "editor.tabWheel" }, { id: "room", text: "editor.tabRoom" }, { id: "newbies", text: "editor.tabNewbies" }],
+  [{ id: "wheel", text: "editor.tabWheel" }, { id: "reels", text: "editor.tabReels" }, { id: "room", text: "editor.tabRoom" }, { id: "newbies", text: "editor.tabNewbies" }],
   [{ id: "settings", text: "editor.tabSettings" }, { id: "money", text: "editor.tabMoney" }, { id: "screens", text: "editor.tabScreens" }],
 ];
 
@@ -175,6 +176,7 @@ class Editor implements Scene {
     const host: Host = { moved: () => this.moved, changed: () => this.changed(), mayLeave: () => this.mayLeave(), reload: () => void this.load(this.at), show: (y, h) => this.show(y, h) };
     const build: Record<TabId, () => Tab> = {
       wheel: () => buildWheel(d!.editor.pool, this.cw, host),
+      reels: () => buildReels(this.cw, host),
       room: () => buildRoom(d!.room, this.cw, host),
       newbies: () => buildNewbies(d!.editor.scenarios, this.cw, host),
       settings: () => buildSettings(d!.editor, d!.set, this.cw, host),
@@ -183,6 +185,7 @@ class Editor implements Scene {
     };
     if (this.at === "screens") this.listAt = this.scroll;
     this.at = id;
+    this.made[id]?.shown?.();
     const now = (this.made[id] ??= build[id]());
     if (!now.root.parent) this.body.addChild(now.root);
     for (const t of Object.values(this.made)) t.root.visible = t === now;

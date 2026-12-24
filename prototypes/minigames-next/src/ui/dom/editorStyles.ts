@@ -31,6 +31,7 @@ const css = `
 .ed-changes[hidden]{display:none}
 .ed-change{display:flex;justify-content:space-between;gap:var(--sp-3);margin:0;font:var(--fw-body) var(--fs-caption)/var(--lh-caption) var(--ff-text);color:var(--c-white)}
 .ed-change b{flex:none;color:var(--c-gold5);direction:ltr}
+.ed-change+.dm-h{margin-block-start:var(--sp-2)}
 `;
 
 let done = false;
