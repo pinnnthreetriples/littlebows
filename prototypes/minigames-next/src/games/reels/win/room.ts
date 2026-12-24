@@ -146,8 +146,11 @@ export class Room {
   ring(): void {
     if (this.t !== Infinity) this.ran = 0;
   }
-  /** out of (x, y), in the light of the winners; `k`: how much of it; `soft`: without a blow */
-  open(x: number, y: number, id: Sym, k: number, soft = false): void {
+  /** a great sum is lit by the fire whatever has won it: how much greater it is, 0: it is no such sum */
+  private rich = 0;
+  /** out of (x, y), in the light of the winners; `k`: how much of it; `rich`: it is a great sum, its fire so much greater; `soft`: without a blow */
+  open(x: number, y: number, id: Sym, k: number, rich: number, soft = false): void {
+    this.rich = rich;
     // the blow may hold the picture still: it is held in the light
     this.t = soft ? Q.s : Q.at;
     this.k = k;
@@ -166,12 +169,13 @@ export class Room {
   }
   private dye(id: Sym): void {
     const { light: hue, heart, far, ring } = HUES[id];
-    this.heart.tint = heart;
+    // the fire of a sum is gold through and through, a symbol's own takes its colour
+    this.heart.tint = this.rich > 0 ? N.white : heart;
     this.wide.tint = far;
-    this.gilt = winLook.gilt.of.includes(id);
+    this.gilt = this.rich > 0 || winLook.gilt.of.includes(id);
     this.heart.texture = light(this.gilt ? "fire" : "warm");
     this.rays.texture = light(this.gilt ? "flame" : "ray");
-    this.rays.tint = this.gilt ? heart : mixTint(deep(hue), N.white, Y.tint);
+    this.rays.tint = this.gilt ? this.heart.tint : mixTint(deep(hue), N.white, Y.tint);
     this.wave.tint = ring;
   }
   /** another line is shown now: the light goes over to it */
@@ -212,7 +216,7 @@ export class Room {
   }
   /** The fire of a gold win: a thinner gold would be a grey rose on the violet, so a smaller win, its breath and its end are less of it, never paler. */
   private blaze(t: number, open: number, flash: number, beat: number, after: number): void {
-    const G = winLook.gilt, k = open * lerp(G.least, 1, lerp(this.k, 1, this.hot) * this.part) * (1 + Q.throw * this.hot) * lerp(1, G.aside, this.low) * lerp(G.point, 1, this.left ** 2), a = flash * smooth(0, G.fade, this.left);
+    const G = winLook.gilt, k = open * (this.rich || 1) * lerp(G.least, 1, lerp(this.k, 1, this.hot) * this.part) * (1 + Q.throw * this.hot) * lerp(1, G.aside, this.low) * lerp(G.point, 1, this.left ** 2), a = flash * smooth(0, G.fade, this.left);
     this.lay(this.heart, Q.heart, G.size * k * lerp(beat, 1 + Q.breath, after), a);
     this.rays.alpha = a * G.rays;
     this.rays.turn(t, k, G.thin * k, this.x, G.from * k);

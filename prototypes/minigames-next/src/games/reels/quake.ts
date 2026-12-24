@@ -11,6 +11,10 @@ export class Quake {
   private x = 0;
   private y = 0;
   private s = 1;
+  /** the living eye over it (eye.ts): how much nearer it is, how far the picture is thrown aside and down, units */
+  private near = 0;
+  private dx = 0;
+  private dy = 0;
   constructor(private readonly root: Container, private readonly midX: number) {}
   /** where the theatre stands: its corner on the screen, its scale */
   seat(x: number, y: number, s: number): void {
@@ -25,6 +29,14 @@ export class Quake {
     this.a = a;
     this.t = 0;
     if (a >= Q.stop.from) this.still = Q.stop.s;
+  }
+  /** where the eye is now; it keeps the picture's edges out of sight by itself */
+  look(near: number, dx: number, dy: number): void {
+    if (near === this.near && dx === this.dx && dy === this.dy) return;
+    this.near = near;
+    this.dx = dx;
+    this.dy = dy;
+    this.put();
   }
   /** what is left of the last blow, units */
   private get left(): number {
@@ -47,8 +59,8 @@ export class Quake {
     return this.still > 0;
   }
   private put(): void {
-    const e = this.a ? this.left : 0, k = 1 + e / Q.grow;
+    const e = this.a ? this.left : 0, q = e / Q.grow, k = 1 + q + this.near;
     this.root.scale.set(this.s * k);
-    this.root.position.set(this.x + (Q.side * e * Math.sin(this.t * Q.w[1]) - this.midX * (k - 1)) * this.s, this.y + (e * Math.cos(this.t * Q.w[0]) - this.midX * (k - 1)) * this.s);
+    this.root.position.set(this.x + (this.dx + Q.side * e * Math.sin(this.t * Q.w[1]) - this.midX * (k - 1)) * this.s, this.y + (this.dy + e * Math.cos(this.t * Q.w[0]) - this.midX * q - Q.eyeY * this.near) * this.s);
   }
 }

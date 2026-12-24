@@ -564,8 +564,7 @@ def fan():
 def numbers():
     for i in range(10):
         inked(f"rl_tag_d{i}")
-        inked(f"rl_bw_d{i}")
-    for name in ("rl_tag_minus", "rl_tag_pct", "rl_ct_plus", "rl_ct_pct", "rl_sl_x", "rl_sl_tube"):
+    for name in ("rl_tag_minus", "rl_tag_pct", "rl_sl_x", "rl_sl_tube"):
         inked(name)
 
 
@@ -583,41 +582,11 @@ def big():
     """after it `make-show.py frame` puts the crest on the grand frame again"""
     m = script("make-big.py", HONEY=RUBY, SILK=SILKY, NIGHT=NIGHT, CLOTH=NAVY)
     m.was = lambda name: was(name, "b66e2cfa9")
-    m.plate()
-    m.case()
     m.scroll()
     m.cloth()
     m.SILK = CLARET
     m.crown()
-    dimmed()
-    cooled("rl_bw_plate", "rl_bw_case", "rl_bw_scroll", "rl_bw_crown")
-
-
-def dimmed():
-    """the lamps of the plate that do not burn: dark violet glass with a small light; the drapes of the grand frame: a soft light, no torn white"""
-    a = np.asarray(Image.open(HOME / "rl_bw_plate.png")).astype(float)
-    y, x = grid(a)
-    for lx, ly in [(160 + 87 * i, v) for i in range(9) for v in (130, 428)] + [(u, v) for u in (53, 965) for v in (237, 322)]:
-        near = (np.hypot(x - lx, y - ly) < 30) * brown(a) * on((0.42 - lum(a)) / 0.08)
-        cx, cy = (np.sum(near * x) / near.sum(), np.sum(near * y) / near.sum()) if near.sum() > 60 else (lx, ly)
-        q = np.hypot(x - cx, y - cy) / 17.5
-        c = ramp(on(0.34 + 0.4 * smooth(q * (y - cy > 0), 0.3, 1) - 0.3 * smooth(q, 0.82, 1)), [(0, "#120638"), (0.34, "#2b1470"), (1, "#5a38c0")])
-        c = c + np.exp(-(((x - cx + 5) / 4.2) ** 2 + ((y - cy + 6.5) / 2.8) ** 2))[..., None] * np.array([150, 140, 150.0])
-        put(a, on((1 - q) * 17.5), np.clip(c, 0, 255))
-    save(a, "rl_bw_plate")
-    a, old = np.asarray(Image.open(HOME / "rl_bw_case.png")).astype(float), was("rl_bw_case", "b66e2cfa9")
-    v, l = violet(old), (0.35 * old[..., 0] + 0.35 * old[..., 1] + 0.3 * old[..., 2]) / 255
-    r, g, b = rgb(a)
-    h, w = v.shape
-    y, x = grid(a)
-    side = np.interp(y, [280, 330, 400, 470, 560, 640, 720, 800, 900], [262, 250, 215, 165, 152, 172, 205, 235, 260])
-    far = np.minimum(x, w - 1 - x)
-    cloth = blur(((far < side + 16) | (y < 290)) * 1.0, 1) * np.maximum(v, blur(v, 1))
-    n = np.maximum(blur(v, 2.2), 0.05)
-    soft = blur(l * v, 2.2) / n
-    c = ramp(on(soft * 2.1 - 0.02), [(0, "#0a0430"), (0.14, "#1c0b63"), (0.32, "#351a9a"), (0.52, "#4326b8"), (0.74, "#6644da"), (1, "#a58cff")])
-    put(a, cloth * on((b - g * 1.05) / 12), c)
-    save(a, "rl_bw_case")
+    cooled("rl_bw_scroll", "rl_bw_crown")
 
 
 FINER = 4  # the letters are gilded so many times bigger, then brought down: no steps along a slanting edge

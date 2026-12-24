@@ -7,7 +7,7 @@ import { quakeLook } from "../../design/parts/reelsQuake";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { windLook } from "../../design/parts/reelsWind";
 import { ease } from "../../design/tokens";
-import { approach } from "../../fx/curves";
+import { approach, lerp } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
@@ -19,6 +19,8 @@ import { WindFx } from "./windFx";
 
 const CREEP = spinLook.reel.creep, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w, BLOW = quakeLook.at.wind, LURE = W.lure;
 const ALL = reelsLook.cols.length;
+/** from these taps on it is harder in the hand, and harder still */
+const HARD = 5, TOP = 9; // not-look: three strengths for eleven taps
 const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
 /** the two lamps of pair `n`: the console's from its stone to its ends, then the arch's from its ends to its stone */
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
@@ -70,6 +72,10 @@ export class Wind {
   private t = 0;
   private brake = 0;
   private since: number = W.latest;
+  /** when the last tap fell, by the clock of the page: the game's own stands while a blow holds the picture, and two thumbs may fall into one frame */
+  private tapAt = -Infinity;
+  /** whose it was: another finger always counts, however soon */
+  private finger = -1;
   private seen = 0;
   /** a tap of the quick mode wants the reels to stop */
   private asked = false;
@@ -145,7 +151,7 @@ export class Wind {
       // the last reel only rings: what it stands on is hurried
       if (this.stops.all) h.hurry();
       const p = h.over.toLocal(e.global);
-      this.tap(p.x, p.y);
+      this.tap(p.x, p.y, e.pointerId);
     });
   }
   /** drawn once ahead: its shader is made then, not in the frame the clockwork comes */
@@ -271,10 +277,20 @@ export class Wind {
   set watched(on: boolean) {
     this.zone.eventMode = on ? "static" : "none";
   }
-  /** false: it was not felt as one */
-  tap(x: number, y: number): boolean {
-    if (!this.on || this.since < W.minTap) return false;
-    haptic("tap");
+  /** `finger`: which one (the browser's number of it). False: it was not felt as a tap */
+  tap(x: number, y: number, finger = 0): boolean {
+    const at = performance.now() / 1000;
+    if (!this.on) return false;
+    // one finger that bounced: it is seen, not counted
+    if (at - this.tapAt < W.minTap && finger === this.finger) {
+      this.fx.touch(x, y);
+      return false;
+    }
+    this.tapAt = at;
+    this.finger = finger;
+    // the harder in the hand the more it is wound; what makes a blow of its own (a stage, the last one) is felt as that
+    const next = Math.floor(this.level + W.perLamp), winds = !this.quick && !this.locked && !this.wound && !this.full;
+    if (!winds || !(W.stages as readonly number[]).includes(next)) haptic(!winds || next < HARD ? "tap" : next < TOP ? "tapHard" : "tapTop");
     // nothing to wind in the quick mode: the reels brake as soon as it is known what they stand on
     if (this.quick) this.asked = true;
     if (this.quick || this.locked || this.wound) this.fx.tap(x, y, true);
@@ -288,10 +304,11 @@ export class Wind {
     this.drum.wound(this.clock);
     this.taps++;
     this.hinting = false;
-    this.h.shake(W.tap.y, W.tap.s);
-    this.h.quake(BLOW.tap);
+    const share = Math.min(1, (this.level + W.perLamp) / W.full);
+    this.h.shake(lerp(W.tap.y[0], W.tap.y[1], share), W.tap.s);
+    this.h.quake(lerp(BLOW.tap[0], BLOW.tap[1], share));
     if (this.full) return true;
-    this.fx.wound();
+    this.fx.wound(share);
     this.gear += TOOTH * W.tap.teeth;
     if (!this.wound) {
       this.boost = Math.min(W.top - W.base, this.boost + W.perTap);
@@ -303,9 +320,9 @@ export class Wind {
     this.level = Math.min(W.full, this.level + W.perLamp);
     const now = Math.floor(this.level);
     if (now === was || this.wound) return true;
-    const at = (W.stages as readonly number[]).indexOf(now), pair = PAIRS[now - 1];
-    if (at >= 0 && this.seen <= at) {
-      this.stage(at);
+    const stage = (W.stages as readonly number[]).indexOf(now), pair = PAIRS[now - 1];
+    if (stage >= 0 && this.seen <= stage) {
+      this.stage(stage);
       this.fx.lamps(pair[0], pair[1]);
     }
     if (now === W.full) this.top();
@@ -314,7 +331,7 @@ export class Wind {
   private stage(i: number): void {
     const { acts } = this.h, S = W.streak;
     this.seen = i + 1;
-    haptic("spinStart");
+    haptic("big");
     this.h.quake(BLOW.stage);
     this.flash = W.flash.s;
     this.fx.stage(i);
@@ -333,13 +350,12 @@ export class Wind {
     this.stops.beat(W.fullGap);
     this.gear -= TOOTH * H.back;
     this.fx.breath();
-    haptic("press");
     acts.to(desk.gem.scale, { x: H.press, y: H.press, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.to(desk.arrow.scale, { x: H.press * DESK.arrow.k, y: H.press * DESK.arrow.k, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.call(H.backS, () => {
       const S = W.streak, k = DESK.arrow.k, up = 1 + H.upK;
       this.back = this.dimmed = false;
-      haptic("spinStart");
+      haptic("big");
       if (row) this.wound = true;
       this.v = W.peak;
       this.fx.strike();

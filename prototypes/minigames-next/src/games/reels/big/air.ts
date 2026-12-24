@@ -17,7 +17,7 @@ export class Air {
   half = 1;
   /** rockets on their way up: where each opens, when, its colour */
   private readonly up = Array.from({ length: F.most }, () => ({ x: 0, y: 0, t: 0, tint: 0, near: false }));
-  private readonly owed = { dust: 0, glint: 0, fire: 0, draught: 0 };
+  private readonly owed = { dust: 0, glint: 0, fire: 0, draught: 0, burn: 0 };
   private salvo = 0;
   /** one of so many opens before the words, but high at a side */
   private next = 0;
@@ -29,7 +29,7 @@ export class Air {
   /** `sparks`, `flakes`: the theatre's, before everything */
   constructor(private readonly sparks: Emitter, private readonly flakes: Emitter) {}
   clear(): void {
-    this.owed.dust = this.owed.glint = this.owed.fire = this.owed.draught = this.salvo = 0;
+    this.owed.dust = this.owed.glint = this.owed.fire = this.owed.draught = this.owed.burn = this.salvo = 0;
     for (const r of this.up) r.t = 0;
     this.fires.clear();
     this.papers.clear();
@@ -42,11 +42,11 @@ export class Air {
       to.add({ art: "rl_fm_streak", x: ox + x + c * R.x * k * this.k, y: oy + y + q * R.y * this.k, vx: c * v, vy: q * v * lerp(R.flat, 1, Math.abs(q)), g: L.g, drag: L.drag, size: rnd(L.sizeMin, L.sizeMax), life: rnd(L.lifeMin, L.lifeMax), fade: L.fade, align: true });
     }
   }
-  /** a few lights that jump off the plate's two ends */
+  /** a few lights that jump off the number's two ends */
   edge(y: number, n: number): void {
     for (let i = 0, m = scaled(n); i < m; i++) {
       const d = i % 2 ? 1 : -1, v = rnd(L.vMin, L.vMax) / 2;
-      this.sparks.add({ art: "rl_fm_streak", x: this.x + d * Z.plateW * this.k, y: this.y + y + rnd(-1, 1) * Z.plateH * this.k, vx: d * v, vy: rnd(-1, 1) * v, g: L.g, drag: L.drag, size: L.sizeMin, life: L.lifeMin, fade: L.fade, align: true }); // not-look: to either side
+      this.sparks.add({ art: "rl_fm_streak", x: this.x + d * Z.sumW * this.k, y: this.y + y + rnd(-1, 1) * Z.sumH * this.k, vx: d * v, vy: rnd(-1, 1) * v, g: L.g, drag: L.drag, size: L.sizeMin, life: L.lifeMin, fade: L.fade, align: true }); // not-look: to either side
     }
   }
   hundred(y: number): void {
@@ -101,8 +101,13 @@ export class Air {
       (near ? this.flakes : this.papers).add({ art: P.arts[i % P.arts.length], x: (near ? this.x : 0) + (d * W) / 2, y: (near ? this.y : 0) + this.half, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: P.g, drag: P.drag, size: rnd(P.size, P.sizeMax), life: P.life * rnd(0.7, 1), fade: P.fade, vf: rnd(-P.flip, P.flip), sway: near ? 0 : P.sway, vr: rnd(-3, 3) }); // not-look: they do not go out together
     }
   }
-  /** what never stops while it lasts: dust, glints on the letters (at `title`) and on the plate's edge (at `plate`), rockets; `dust`, `every`: how much of it (0: none) */
-  step(dt: number, dust: number, title: number, plate: number, every: number): void {
+  /** the fire behind the number of the show `i`: its middle, half its width */
+  burn(dt: number, i: number, y: number, half: number): void {
+    const S = bigLook.sum.fire, { owed } = this;
+    for (owed.burn += (dt * S.rate[i] * scaled(100)) / 100; owed.burn >= 1; owed.burn--) this.fires.add({ art: "rl_glow", tint: pick(S.tints[i]), x: rnd(-half, half), y: y + rnd(-S.h, S.h) * this.k, vx: rnd(-S.side, S.side), vy: -S.up * rnd(0.5, 1), g: 0, size: rnd(S.size, S.sizeMax) * this.k, grow: S.grow, life: S.life, fade: S.fade, alpha: S.a }); // frame-ok: a tongue is born
+  }
+  /** what never stops while it lasts: dust, glints on the letters (at `title`) and round the number (at `sum`), rockets; `dust`, `every`: how much of it (0: none) */
+  step(dt: number, dust: number, title: number, sum: number, every: number): void {
     const { owed, sparks, up } = this;
     owed.dust += (dt * dust * scaled(100)) / 100;
     for (; owed.dust >= 1; owed.dust--) {
@@ -113,7 +118,7 @@ export class Air {
     if (owed.glint > Z.every) {
       owed.glint = 0;
       const high = Math.random() < 0.6; // not-look: more of them on the title
-      sparks.add({ art: "fx_glint", x: this.x + rnd(-1, 1) * (high ? Z.w : Z.plateW) * this.k, y: this.y + (high ? title + rnd(-Z.h, Z.h) * this.k : plate + (Math.random() < 0.5 ? -Z.plateH : Z.plateH) * this.k), g: 0, size: rnd(Z.size, Z.sizeMax), grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn }); // frame-ok: a glint is born
+      sparks.add({ art: "fx_glint", x: this.x + rnd(-1, 1) * (high ? Z.w : Z.sumW) * this.k, y: this.y + (high ? title + rnd(-Z.h, Z.h) * this.k : sum + (Math.random() < 0.5 ? -Z.sumH : Z.sumH) * this.k), g: 0, size: rnd(Z.size, Z.sizeMax), grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn }); // frame-ok: a glint is born
     }
     if (this.salvo > 0 || every > 0) {
       owed.fire += dt;

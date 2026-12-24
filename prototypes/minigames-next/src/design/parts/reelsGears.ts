@@ -1,5 +1,5 @@
-// The look of «Лови шестерёнки» (games/reels/catch.ts, games/reels/gears/): eight jewelled gears fly out of the depth of a dial at the
-// player's face, glide by and come again; a fuse burns round the dial, each catch is a blow, the sum of the percents stands in light. Units of the stage 1170 wide, times in s, turns in rad.
+// The look of «Лови шестерёнки» (games/reels/catch.ts, games/reels/gears/): eight jewelled gears are thrown out of a dial, scatter over the stage and
+// bounce off its four edges; a dial on the cloth behind them is the clock, each catch is a blow, the sum of the percents stands in light. Units of the stage 1170 wide, times in s, turns in rad.
 import type { BigWord } from "./reelsBig";
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
@@ -18,29 +18,31 @@ export const gearsLook = /* @__PURE__ */ skinned({
   haste: { times: 3, start: 0.95, end: 0.8 },
   /** when each gear comes out of the dial, s from the start */
   out: [0, 0.08, 0.16, 0.34, 0.42, 0.5, 0.7, 0.78],
-  /** how a gear flies (gearRun.ts); sizes are shares of its working size, ways are shares of the oval round the dial (`rx`, `ry` units, `wall`: how near the field's edge) */
+  /** how a gear flies (gearRun.ts), units, s, rad: thrown out of the dial, straight on over the stage, off its four edges */
   flight: {
-    rx: 425, ry: 900, wall: 130, /** the eight places all over the field (shares of its half), the order they are taken in: far from one another */ seats: [[-1, -1], [1, 1], [0.08, 0.54], [1, -0.94], [-1, 0.12], [-0.08, -0.54], [-1, 0.94], [1, -0.12]] as readonly Pair[],
-    /** each goes round its own place: how far, no more than such a share of the field, how fast */ round: { x: 92, y: 96, most: 0.2, rate: 2.6 },
-    /** the sparks as a gear snaps shut */ snap: 5, /** out of the depth: how small, how long; the first time right at the player's face: how big, when, how it springs back */
-    deep: 0.1, /** one that comes again is seen only once it is out of the dial (shares of the way out) */ clear: [0.34, 0.5] as Pair, rushS: 0.4, leap: 0.3, faceS: 0.5, face: { k: 2.2, at: 0.52, /** it closes with a blow there: how much it swells */ punch: 0.16, over: 1.1 },
-    /** the time to catch it: how long (each its own), how it grows as it comes nearer */
-    glideS: [0.85, 1.35] as Pair, vary: 0.618, from: 0.84, out: 1.12, /** where it hangs then: from here to there it goes outward */ near: 0.95, far: 1.06,
-    /** past the glass: how big, how far out, over which share it goes clear; so long behind the player; still caught after it has gone */
-    passS: 0.26, past: 3.3, wide: 1.4, fade: 0.14, gapS: 0.06, graceS: 0.06,
-    /** how they whirl out of the dial, how they bob */
-    swirl: 1.1, bob: 16, bobHz: 3.1, bobY: 0.8,
-    /** a blow throws them aside: how hard, how far it is felt, the spring that brings them back; how much quicker they turn, how soon that is over */
-    spring: { v: 620, far: 900, k: 90, damp: 9, whirl: 9, calm: 3 },
-    /** the time is over: past the player one after another, or home into the dial */
-    fleeS: 0.26, fleeLag: 0.012, fleeWide: 2.4, /** all eight at once: so much of their tails */ fleeTail: 0.45, dropS: 0.4, dropLag: 0.012, dropWide: 0.6, /** they stand still till the shutter slams: its blow throws them */ hold: 0.17, /** the biggest are the faintest: all eight at the glass at once would be a sheet of gold */ melt: 0.4, /** what is left falls: a hop first, how hard down */ hop: 620, fall: 6400,
-    /** how far a gear has come apart: out of the depth the first time and later (till which share of the way it is whole), past the glass, as it falls */
-    open: { /** it flies in pieces, so far apart, till a share of the way, and snaps shut in the next few hundredths; its joints spring once */ first: 1, held: 0.62, from: 0.38, till: 0.52, again: 0.6, againFrom: 0.42, againTill: 0.62, spring: 0.16, springW: 0.14, pass: 0.42, flee: 1, drop: 1, /** a blow opens it in this share of its way */ burst: 0.7, /** a blow, a miss near by: its joints give a little; how quickly, how soon they close */ jolt: 0.45, quick: 34, calm: 7.5 },
+    /** out of the dial: how fast, how small at first, how long till it has its size and is whole, how far past it */ out: { v: 2900, k: 0.24, s: 0.2, over: 2.2 },
+    /** which way each is thrown, shares of a turn: one after another to opposite sides; no way runs along an edge: at least so much of it across */ ways: [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875], slant: 0.42,
+    /** how fast the heaviest and the lightest go by themselves, which radius that is */ v: [840, 1100] as Pair, weigh: [88, 142] as Pair,
+    /** an edge gives it another speed (a share of its own) and turns its way a little: one after another */ laws: [{ k: 1, turn: 0.1 }, { k: 1.16, turn: -0.16 }, { k: 0.88, turn: 0.2 }, { k: 1.08, turn: -0.08 }, { k: 0.95, turn: 0.14 }, { k: 1.12, turn: -0.2 }, { k: 0.92, turn: 0.05 }],
+    /** quicker than its own speed: how soon that is over, a s; slower: how soon it runs again */ calm: 4.6, wake: 14,
+    /** an edge: how much of its speed it keeps, no less than so much of its own; how fast is a full blow, the weakest one; how it is pressed there (one frame), springs; its joints give; the frame's rest that is carried over, s */
+    edge: { keep: 0.8, kick: 1.15, full: 1500, least: 0.62, press: 0.28, hz: 62, damp: 15, jolt: 0.24, late: 0.034 },
+    /** how it turns: as it is thrown, by itself, what an edge rubs into it (1: it rolls along it), the least of that; how soon it is calm */ spin: { out: 12, rest: 3, rub: 1.15, least: 5, calm: 1.4 },
+    /** two of them that touch: how near (a share of both radii), how much they give back, how hard a click is, how their joints give; not before they are out of the dial */ meet: { near: 0.94, give: 0.92, least: 260, jolt: 0.2, after: 0.24 },
+    /** a catch or a miss near by throws them away from it: how hard, how far it is felt, how they whirl */ shove: { v: 1500, far: 760, spin: 9 },
+    /** the console's hill: its top under the console's upper edge, how much lower its ends are, from where to where from its middle it falls; the arch's foot over the field's top; the sides */ floor: { top: 12, sag: 98, from: 40, to: 380 }, roof: 8, side: 0,
+    /** the last second: all of them quicker */ rush: 1.22, /** the sparks as a gear snaps shut */ snap: 4, /** all eight run at once: so much of their tails */ fleeTail: 0.5,
+    /** the time is over: they stand still till the shutter slams; nobody has caught any: a step back, then off the screen, one after another (how far, how long); else they fall apart: a hop, down */
+    hold: 0.17, fleeS: 0.36, fleeLag: 0.014, flee: 2700, back: 60, dropS: 0.4, dropLag: 0.012, dropWide: 190, melt: 0.4, hop: 620, fall: 6400,
+    /** how far a gear has come apart: as it leaves the dial; it snaps shut (`shut`) and its joints spring; as it falls in this share of its way; a blow: its joints give a little, how quickly, how soon they close */
+    open: { first: 0.5, shut: 0.1, spring: 0.1, springS: 0.1, springHz: 40, springDamp: 16, burst: 0.7, jolt: 0.4, quick: 34, calm: 7.5 },
   },
+  /** an edge a gear has met (gears/edge.ts): the dent of light along it: how many are kept, how long, its glow (how wide at first and at last, how high) and its white-hot line; the sparks that fly back; two gears that click: their spark; the lamps answer a blow on the arch or the console */
+  dent: { n: 12, s: 0.32, tint: 0xff9a3c, glow: { wide: [2.6, 6.4] as Pair, high: 2.9, a: 1 }, line: { wide: [1.8, 5] as Pair, high: 0.8 }, /** so far in from the edge: a half of it would be off the screen */ inset: 10, spark: { n: 5, fan: 1.25, v: [500, 1500] as Pair, g: 1400, drag: 2.4, size: [70, 190] as Pair, life: [0.18, 0.36] as Pair, fade: 5 }, click: 3, lamps: 0.32 },
   /** a gear: the pictures, how wide its wheel stands, units, `k` of that at its working size, how it sways about an axis that turns, how thick it is */
   gear: {
-    art: ["rl_wd_gear", "rl_ct_gear1"] as const, royalEvery: 4, d: 285, k: 0.62, /** on a short field they are smaller */ short: { tall: 1500, least: 0.82 }, /** a finger takes the nearest one within so much */ touch: 235, thick: 1.1,
-    tilt: 0.5, tiltHz: [2.1, 3.1] as Pair, axisHz: 0.45, spin: 2.6, flat: 0.2, run: 700, /** how much quicker it turns as it comes at the glass */ rush: 3,
+    art: ["rl_wd_gear", "rl_ct_gear1"] as const, royalEvery: 4, d: 285, k: 0.62, /** how big each is, shares of that: small light ones, great heavy ones; the crowned ones are great */ sizes: [1.24, 1, 1.42, 1.5, 1.08, 1.32, 1.14, 1.6], /** on a short field they are smaller */ short: { tall: 1500, least: 0.82 }, /** a finger takes the nearest one within so much */ touch: 235,
+    tilt: 0.42, tiltHz: [2.1, 3.1] as Pair, axisHz: 0.45, flat: 0.2, run: 700,
     /** its side: the plain edge laid so many times through its depth, a little darker at the back */
     rim: { n: 3, depth: 46, tint: 0xffffff, dark: 0xa06a3c, /** the farthest is its dark outline */ ink: 0x1c0a02 },
     /** its pieces (tools/make-parts.py): how far the middle of each is from the wheel's, units; how far each goes when it is all open; which come later out and earlier in (a share of the way) */
@@ -55,7 +57,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     royal: { rock: 0.2, hz: 4.2, lean: 0.16 },
     /** the lamp up on the left: the face as it looks away from it and at it; the flash on the way; deep in the dial it is dark */
     light: { x: -0.6, y: -0.8, dark: 0x9a6e40, full: 0xffffff, rest: 1, amp: 0.4, at: 0.3, w: 0.1, a: 0.5, deep: 0x6e4420 },
-    halo: { k: 5, a: 0.55, amp: 0.16, hz: 7, tints: [0xffa52c, 0xffe2a0] },
+    halo: { k: 5, /** no bigger than round a gear of this size */ most: 0.8, a: 0.55, amp: 0.16, hz: 7, tints: [0xffa52c, 0xffe2a0] },
     /** the light it draws behind it: only a quick one has it */
     tail: { ax: 0.93, k: 0.95, wide: 2.3, from: 620, full: 1700, a: 0.8 },
     /** «tap me», until the first is caught: a swell and a ring that runs out of it */
@@ -71,11 +73,11 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** what the reels go behind: the theatre's velvet (curtain.ts): how long its rail runs, in and out, how soon the light comes on it and goes; dust off its seam; the light behind the dial, in the last second, how it breathes and
    *  beats; rays out of the dial (how bright in the game, as the sum stands, as nobody caught any) */
   hall: { inS: 0.27, outS: 0.42, litS: 0.3, darkS: 0.13, /** a soft dark on the cloth behind the words, the dial and the sum: the braid steps back there */ pool: { w: 1240, h: 1080, a: 0.55, /** while the gears fly there are no words on it */ game: 0.4, tint: 0x1c0a02 }, /** one more on the braid alone while words or the sum stand on it: gold on gold is not read; its middle under the dial's */ hush: { w: 330, h: 1250, a: 0.82, y: 150, rate: 9 }, seam: { rows: 11, n: 2, v: 420, size: 0.7 }, rays: { tint: 0xffd98a, k: [4.1, 4.7], a: 0.2, hot: 0.14, sum: 0.24, none: 0.24, turn: [0.16, -0.11], rate: 5 }, /** the cloth itself in that heat, how soon it is hot, cold again, a s */ dye: { tint: 0xffa0b6, up: 40, down: 4.5 }, /** so much of the curtain's dark under the arch and at its foot, in the words and in the game */ dusk: [0.6, 0.45] as Pair, glow: { k: 12.5, /** so much wider when it is hot */ wide: 0.45, tint: 0xe09a3c, a: 0.68, /** each catch leaves it brighter: so much more with all of them */ won: 0.22, hot: 0xff3e6c, hotA: 0.95, /** the soft dark on the cloth is so much less then */ clear: 0.45, breath: 0.05, hz: 12.6, beat: 0.3, /** a catch, the first and the last */ hits: [0.12, 0.5] as Pair, swell: 0.12, calm: 7 },
-    /** dust that flies at the player out of the dial */ dust: { every: 0.035, from: 190, v: 700, vMax: 1700, size: 60, sizeMax: 190, life: 0.62, fade: 3, a: 0.5 } },
+    /** dust that flies out of the dial */ dust: { every: 0.035, from: 190, v: 700, vMax: 1700, size: 60, sizeMax: 190, life: 0.62, fade: 3, a: 0.5 } },
   /** the dial they come out of, its fuse; the numbers in it */
   ring: {
-    /** in the game it stands behind everything: how big, how much of it is seen, more in the last second, its lights; how soon it goes back, comes forward again */
-    behind: { k: 1.9, a: 0.36, /** its gold is duller then: the gears are read before it */ tint: 0xccbb9c, lights: 0.5, wait: 0.12, backS: 0.34, foreS: 0.13 },
+    /** in the game it stands behind everything, a shadow of itself on the cloth: how big, how much of it is seen, how much `more` in the last second; its lights, its caught stones; its number as it flips in and as it stands; its fuse: how small, how often it spits; how soon it goes back, comes forward again */
+    behind: { k: 1.9, a: 0.32, more: 0.08, stones: 0.8, num: [0.62, 0.4] as Pair, head: 0.45, every: 0.12, /** its gold is duller then: the gears are read before it */ tint: 0xccbb9c, lights: 0.3, wait: 0.12, backS: 0.34, foreS: 0.13 },
     d: 470, y: 0.5, inS: 0.23, tint: 0xf0dcb8, bright: 0xffffff, /** the enamel and its gold in the last second */ ember: 0xd08a78,
     /** that second's fire in the enamel: a ring of light, `k` of the dial; at first, at the end, with a beat; how soon it is there, a s */
     fire: { d: 300, k: 1.04, tint: 0xff3e6c, stops: [[0, "rgba(255,255,255,0)"], [0.6, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.8, "rgba(255,255,255,1)"], [0.9, "rgba(255,255,255,.7)"], [1, "rgba(255,255,255,0)"]] as Stops, a: 0.4, hot: 0.62, beat: 0.3, rate: 9, few: 0.02 },
@@ -99,7 +101,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
   },
   fuse: { arts: ["rl_glow", "rl_fm_streak"], vMin: 120, vMax: 620, sizeMin: 34, sizeMax: 110, lifeMin: 0.18, lifeMax: 0.42, fade: 5, g: 700, drag: 1.5, align: true },
   /** the last second: everything runs quicker, the heart beats */
-  hot: { at: 2, /** they come nearer: so much bigger */ near: 0.12, pace: 1.38, beats: [2, 2.34, 2.6, 2.8], blow: { punch: 0.55, lamps: 0.6 } },
+  hot: { at: 2, beats: [2, 2.34, 2.6, 2.8], blow: { punch: 0.55, lamps: 0.6 } },
   camera: { run: 0.035, hot: 0.03, punch: 0.035, damp: 6, ease: 7 },
 
   /** the way in: light is drawn into the emerald, the plate slams, flies to the arch, the emerald bursts */
@@ -132,11 +134,11 @@ export const gearsLook = /* @__PURE__ */ skinned({
   },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {
-    /** a finger that finds nothing: a small spark, two screws off the glass, the gears near by open a little and close */ miss: { streaks: 4, flash: 0.36, hoop: 0.9, whirl: 0.5, screws: 2, shove: 0.16, jolt: 1 }, flash: [0.62, 0.95] as Pair, hoop: [1.6, 3] as Pair, streaks: [14, 26] as Pair, /** how hard it throws the others aside */ shove: [0.5, 0.9] as Pair, lamps: [0.35, 1] as Pair,
+    /** a finger that finds nothing: a small spark, two screws off the glass, the gears near by open a little and close */ miss: { streaks: 6, flash: 0.5, hoop: 1.3, screws: 3, shove: 0.14, jolt: 1, /** how far it is felt */ far: 900 }, flash: [1.15, 1.6] as Pair, hoop: [2, 3.2] as Pair, streaks: [16, 28] as Pair, /** how much of the soft light under it; the screws that spring off; the other gears all but stand while the finger's blow is felt: how long, how much of their time goes on */ soft: 0.55, screws: 5, still: { s: 0.07, k: 0.12 }, /** how hard it throws the others aside */ shove: [0.5, 0.9] as Pair, lamps: [0.35, 1] as Pair,
     /** it goes up along the near edge and turns in at the top: past the number, not over it; the farther the longer */
     comet: { /** the score is out first */ wait: 0.07, s: [0.24, 0.36] as Pair, far: 1700, edge: 40, bow: 0.2, pow: 1.45, head: 0.42, headEnd: 0.24, long: 1.25, wide: 2.6, spark: 0.022 },
     /** it comes apart: pressed and ablaze, then all its pieces fly, units of the wheel */
-    apart: { at: 0.034, press: 0.2, glow: 0.06, s: 0.26, fade: 0.16, /** all of them away from the dial, and down */ away: 200, g: 3000, /** the blow's light is out sooner: the pieces are to be seen */ quick: 5, /** they grow smaller as they fly */ small: 1.7, rim: 520, band: 620, screw: 1300, crown: 800, turn: 2.2, dim: 0xd0a870 },
+    apart: { /** it stands white and swells for so long */ at: 0.05, swell: 0.26, glow: 0.07, s: 0.42, fade: 0.3, /** all of them away from the dial, and down */ away: 200, g: 3000, /** the blow's light is out sooner: the pieces are to be seen */ quick: 5, /** they grow smaller as they fly: they stay on the stage */ small: 0.8, rim: 520, band: 620, screw: 1300, crown: 800, turn: 2.2, dim: 0xd0a870 },
     /** its stone flies to its place in the dial: when, how long, how it swells on the way, how far aside; the spark as it is set */
     stone: { at: 0.05, s: 0.23, pow: 1.8, swell: 0.35, spin: 7, flash: 0.42, streaks: 6, /** the ruby light it draws behind it: how long at which speed, how wide, how bright */ wake: { tint: 0xff4a6e, k: 1.15, full: 4200, wide: 3.4, a: 0.95 } },
     land: { flash: 0.42, streaks: 6, k: 0.7 },
@@ -185,8 +187,8 @@ export const gearsLook = /* @__PURE__ */ skinned({
   hand: { k: 1, ax: 0.012, ay: 0.985, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, /** it flies in from so far aside and over it, turned, and out again the same way; solid from `solid` of its way on */ inS: 0.13, outS: 0.09, fly: { x: 300, y: -200, turn: 0.55, solid: 0.35 },
     shadow: { color: 0x1c0a02, dx: 52, dy: 70, least: 0.14, a: 0.55, far: 0.25 },
     /** «Лови шестерёнки»: nobody has caught any so long after the burst: it shows how; how quickly it follows its gear */
-    late: 0.95, again: 0.75, /** not so late in the game; only at a gear so far over or under the dial's middle: the number stays in sight */ until: 2, clear: 230, small: 0.72, follow: 22, turn: 0.52 },
-  /** nobody caught any: they fly past the player, the words are thrown after them, hang and lean back into the dark */
+    late: 0.95, again: 0.75, /** not so late in the game */ until: 2, small: 0.72, follow: 22, turn: 0.52 },
+  /** nobody caught any: they run off the screen, the words are thrown after them, hang and lean back into the dark */
   sigh: { at: 0.5, stay: 0.98, outS: 0.42, y: 0.47, streaks: 8, shake: 7, drop: 16, small: 0.86, sink: 40,
-    /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.62, s: 0.56, from: -120, to: 1090, y: -168, arch: 46, k: 0.8, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },
+    /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.62, s: 0.56, from: -120, to: 1090, y: -168, arch: 46, k: 1, spin: 9, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },
 } as const, home.gears);

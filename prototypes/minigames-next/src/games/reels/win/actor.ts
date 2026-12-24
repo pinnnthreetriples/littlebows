@@ -8,7 +8,7 @@ import { actLook, rigs } from "../../../design/parts/reelsRigs";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, hump, inCubic, lerp, mixTint, outBack, outCubic, smooth } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
-import type { Cell } from "../reel";
+import { type Cell, LID } from "../reel";
 import { Rig } from "../rig";
 import { light } from "./lights";
 import { blows, main, Pose } from "./pose";
@@ -19,7 +19,7 @@ const V = winLook, J = V.jump, H = V.halo, G = V.gleam, P = V.prize, N = V.color
 /** the whole picture of a symbol */
 const FACES = Object.fromEntries(SYMBOLS.map((s) => [s, `rl_s_${s}`])) as Record<Sym, ArtName>;
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; /** how big that stands */ size: number; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests, and the middle of its place there: its reel may still swing, or stand nearer to the player */ rest: number; mid: number; w: number; h: number; /** so much of its frame is not there at its foot, at its head */ cut: number; cap: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** its act goes so much quicker */ pace: number; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; /** how big that stands */ size: number; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests, and the middle of its place there: its reel may still swing, or stand nearer to the player */ rest: number; mid: number; w: number; h: number; /** so much of its frame is not there at its foot, at its head */ cut: number; cap: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** its act goes so much quicker */ pace: number; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win; it is gold */ hue: number; gilt: boolean }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void; /** the trick: it has vanished */ gone: (a: Actor) => void }
 
 export class Actor {
@@ -155,7 +155,7 @@ export class Actor {
     this.gift = o.size;
     this.hoop.tint = V.hues[id].ring;
     this.burst.tint = mixTint(N.white, o.hue, H.burst.tint);
-    this.ring.place(o.mid, o.rest + (o.cap - o.cut) / 2, o.w, o.h - o.cap - o.cut, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order, V.gilt.of.includes(id));
+    this.ring.place(o.mid, o.rest + (o.cap - o.cut) / 2, o.w, o.h - o.cap - o.cut, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order, o.gilt);
   }
   private hide(): void {
     this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = false;
@@ -356,6 +356,8 @@ export class Actor {
     const near = smooth(0, J.upS * 2, t) * lit, sx = lerp(gone ? stood.kx : cell.curve.x, 1, near) * k * fit, sy = lerp(gone ? stood.ky : cell.curve.y, 1, near) * k * fit;
     this.x = cx + pose.mx * fit + this.dx * near + M.shake * hang * Math.sin(t * M.hz + this.order);
     this.y = cy + pose.my * fit - J.hop * all - Z.up * room * high * lit + this.dy * near - (t < 0 ? this.y0 : 0);
+    // in the top row it grows down: the counter over it never cuts it
+    if (this.dy > 0) this.y = lerp(this.y, Math.max(this.y, LID + (SIZE[FACES[this.id]]![1] / 2) * sy * pose.ky * card), near);
     body.position.set(this.x, this.y);
     body.rotation = pose.turn;
     body.skew.y = F.skew * (1 - Math.min(1, turn)) * (t < 0 ? 1 : -1);

@@ -242,10 +242,11 @@ export class ClockRing {
     this.body.scale.set(k);
     this.lights.scale.set(k);
     this.body.y = this.lights.y = this.y + sink;
-    this.dial.alpha = lerp(1, G.a, this.back);
+    // while the gears fly it is a part of the stage behind them; in the last second it comes forward a little
+    this.dial.alpha = lerp(1, G.a + G.more * this.burns, this.back);
     this.plate.alpha = R.plate.a * this.back;
     this.plate.visible = this.back > 0;
-    this.lights.alpha = lerp(1, G.lights, this.back) * clamp01((this.t - R.inS) / R.beat.s) * (over ? 1 - clamp01((this.gone - slam - E.wait) / E.outS) : 1);
+    this.lights.alpha = lerp(1, G.lights + G.more * this.burns, this.back) * clamp01((this.t - R.inS) / R.beat.s) * (over ? 1 - clamp01((this.gone - slam - E.wait) / E.outS) : 1);
     this.fire.visible = this.burns > I.few;
     this.fire.alpha = this.burns * (lerp(I.a, I.hot, hot) + I.beat * Math.max(0, 1 - this.struck / R.beat.s));
     this.frame(dt, over ? clamp01((this.gone - slam - E.wait) / E.apartS) : 0);
@@ -316,6 +317,7 @@ export class ClockRing {
       hole.scale.set(S.hole * outBack((this.t - R.inS) / S.inS - i * S.lag, S.over));
       hole.position.set(Math.cos(a) * S.r, Math.sin(a) * S.r);
       stone.visible = shine.visible = on && gather < 1;
+      stone.alpha = lerp(1, G.stones, this.back);
       if (!stone.visible) continue;
       this.set[i] += dt;
       const u = clamp01(this.set[i] / S.lockS), r = S.r * (1 - g) + S.bulge * bell(gather), run = Math.max(i < this.newest ? bell((this.chain - (this.newest - i) * S.chain.lag) / S.chain.s) : 0, A.stones * bell(this.moved / A.flareS), this.lap(i));
@@ -351,11 +353,12 @@ export class ClockRing {
     const beat = 1 + H.beat * Math.sin(this.t * H.hz);
     head.position.set(x, y);
     glow.position.set(x, y);
-    head.scale.set(H.k * beat * (1 + hot / 2));
+    const small = lerp(1, G.head, this.back);
+    head.scale.set(H.k * beat * small * (1 + hot / 2));
     head.rotation += dt * 3;
-    glow.scale.set(H.glow * beat * (1 + hot / 2));
+    glow.scale.set(H.glow * beat * small * (1 + hot / 2));
     this.owed += dt * (1 + hot);
-    if (this.owed < H.every) return;
+    if (this.owed < lerp(H.every, G.every, this.back)) return;
     this.owed = 0;
     fly(this.sparks, gearsLook.fuse, this.body.x + x * k, this.body.y + y * k, 2);
   }
@@ -377,7 +380,8 @@ export class ClockRing {
     num.scale.set(N.k * lerp(N.wide, 1, u), N.k * outBack(u, N.over));
     num.y = N.y * (1 - outCubic(u));
     // in the last second the rays behind it are brighter: it stands out of them as the ones before it did
-    num.alpha = lerp(1, lerp(N.rest, 1, hot), v);
+    num.alpha = lerp(lerp(1, lerp(N.rest, 1, hot), v), lerp(G.num[0], G.num[1], v) + G.more * this.burns, this.back);
+    old.alpha = num.alpha;
     num.tint = old.tint = tint;
     old.scale.set(N.k, N.k * (1 - up));
     old.y = -N.y * up;

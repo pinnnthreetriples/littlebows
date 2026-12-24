@@ -1,5 +1,5 @@
 // What the reels go behind while the gears fly: the theatre's one velvet (curtain.ts), shut on a snap of the glove; on it the light behind the dial, which breathes,
-// goes over to ruby in the last second and beats with its heart, and slow rays; dust that flies at the player.
+// goes over to ruby in the last second and beats with its heart, and slow rays; dust that flies out of the dial.
 import { Container, type Sprite } from "pixi.js";
 import { settings } from "../../../core/quality";
 import { reelsLook } from "../../../design/parts/reels";
