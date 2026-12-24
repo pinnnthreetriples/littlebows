@@ -824,6 +824,8 @@ export class Sale {
     if (this.root.destroyed) return;
     this.arrange(["topup"]);
     this.busy = false;
+    // what is in them waits with the player
+    this.next.knock = K.first;
     void this.funds();
   }
   private fill(): void {
@@ -1081,7 +1083,7 @@ export class Sale {
   }
   /** what the stage does while the player thinks */
   private alive(dt: number): void {
-    const { next, chests, bar, only, now } = this, idle = !this.sold && !this.asking && !this.lacks && this.curtain.shut < 1, breath = 1 + BT.breath * Math.sin(this.t * BT.breathHz);
+    const { next, chests, bar, only, now } = this, idle = !this.sold && !this.asking && this.curtain.shut < 1, breath = 1 + BT.breath * Math.sin(this.t * BT.breathHz);
     if (idle && (next.knock -= dt) < 0) {
       next.who = (next.who + 1) % C.n;
       // (a lid that flies open beside a chosen chest would look chosen too)
@@ -1093,7 +1095,8 @@ export class Sale {
     if (idle && (next.gold -= dt) < 0) {
       const c = chests[Math.floor(Math.random() * C.n)], [x, y] = K.twinkle.at[Math.floor(Math.random() * K.twinkle.at.length)];
       next.gold = K.twinkle.every;
-      if (c.alpha === 1 && !c.open && c.y === c.home.y) this.glint(c.x + x * c.home.k, c.y + y * c.home.k);
+      // (a tween ends on a rounded place: on a low field that is not quite its home)
+      if (c.alpha === 1 && !c.open && Math.abs(c.y - c.home.y) < 1) this.glint(c.x + x * c.home.k, c.y + y * c.home.k);
     }
     bar.scale.set(this.barS * breath);
     this.halo.alpha = BT.halo.a * (0.6 + 0.4 * Math.sin(this.t * BT.breathHz)); // not-look: how deep it breathes

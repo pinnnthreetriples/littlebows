@@ -472,21 +472,22 @@ export class Kit {
 
   // ---- the medals ----
   /** `come`: how far they have come up; `side`, `near`: where the finger leads it, how far; `beat` 0..1: on every second */
-  signsAt(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number): void {
+  signsAt(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number, asked: number): void {
     const { mid } = this;
     for (const d of SIDES) {
       const c = this.signs[d], i = d < 0 ? 0 : 1, on = d === side ? near : 0, off = d === side || !side ? 0 : near;
-      const halo = this.halos[d];
+      // one after the other calls the finger
+      const halo = this.halos[d], call = bell(((asked - S.call.at - i * S.call.lag) % S.call.every) / S.call.s) * (1 - near);
       c.visible = halo.visible = come > 0;
       if (!c.visible) continue;
       // out from behind the window to the place under it
       const go = lerp(S.from, 1, outBack(come, S.over));
       c.position.set(mid.x + d * (S.x * this.fit * go + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y + S.y * this.fit * go);
-      c.scale.set(S.k * S.lead[i] * (1 - S.dip * this.dip[d]) * this.fit * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
+      c.scale.set(S.k * S.lead[i] * (1 - S.dip * this.dip[d]) * this.fit * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat + S.call.k * call) * (1 - S.shrink * off));
       c.alpha = 1 - S.away * off;
       halo.position.copyFrom(c.position);
-      halo.scale.set(S.glow * c.scale.x);
-      halo.alpha = lerp(S.haloA[i] * lerp(S.low, 1, on), 1, this.dip[d]) * c.alpha;
+      halo.scale.set(S.glow * c.scale.x * (1 + S.call.glow * call));
+      halo.alpha = lerp(S.haloA[i] * lerp(S.low, 1, Math.max(on, call)), 1, this.dip[d]) * c.alpha;
       this.labels[d].alpha = 1;
     }
   }

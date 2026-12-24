@@ -334,9 +334,9 @@ export class Catch {
     this.hand.hide();
     this.pop(o);
   }
-  /** the later a catch, the stronger */
+  /** The later a catch, the stronger; in the last second each strikes as hard as the last of all. */
   private pop(o: Gear): void {
-    const { sparks } = this.h, u = (o.nth - 1) / (C.n - 1), x = o.sx, y = o.sy;
+    const { sparks } = this.h, u = Math.max((o.nth - 1) / (C.n - 1), this.hot), x = o.sx, y = o.sy;
     o.where = "comet";
     o.seat = o.nth - 1;
     // its pieces fly behind those that are still to be caught
@@ -352,7 +352,7 @@ export class Catch {
     this.hall.won = o.nth / C.n;
     this.hall.beat(u);
     if (o.nth >= M.from) this.blows.hit(W / 2, this.eyeY, 0, M.hoop + M.more * (o.nth - M.from), 2, 0); // not-look: only its hoop
-    if (o.nth >= M.quakeFrom) this.h.quake(M.quake + M.step * (o.nth - M.quakeFrom));
+    if (o.nth >= M.quakeFrom || this.hot > 0) this.h.quake(M.quake + M.step * Math.max(0, o.nth - M.quakeFrom, M.late * this.hot));
     this.punch = Math.max(this.punch, 0.4 + u / 2); // not-look: a share of the camera's punch
     haptic(u > 0.5 ? "big" : "win");
     // the last stone flies to its place first
