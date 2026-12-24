@@ -2,7 +2,7 @@
 import { DEMO, type Play, type ServerStreakGift } from "../api";
 import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./offer";
 import { refresh } from "./state";
-import { emit, gain, hidden, NOTHING, setCounts, setHidden, wallet } from "./wallet";
+import { countTries, emit, gain, hidden, NOTHING, setCounts, setHidden, wallet } from "./wallet";
 
 export interface StreakGift { days: number; kind: ServerStreakGift["kind"]; n: number;
   /** a coupon: when it burns, on this page's clock; the percent of a bigger discount the shop would take first (0: none) */
@@ -60,11 +60,14 @@ export function streakCoupon(): void {
 }
 /** The gift is in its place: the numbers say it. */
 export function streakLanded(): void {
-  setCounts({ tries: wallet.tries + hidden.tries, keys: wallet.keys + hidden.keys });
+  const tries = hidden.tries;
+  setCounts({ keys: wallet.keys + hidden.keys });
   gain(hidden.stars, "play");
   // stars spent while these were on their way: which of them went, only the server knows
   if (hidden.stars && !DEMO) void refresh().catch(() => undefined);
   setHidden(NOTHING);
+  // a try on its way is a real play's: counted again from the server's balance
+  if (tries) countTries();
   streakCoupon();
   emit();
 }

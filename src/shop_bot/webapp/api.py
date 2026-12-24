@@ -23,6 +23,7 @@ from shop_bot.services.games.reels.spin import playable
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.spend import PriceChanged
 from shop_bot.services.games.streak import coupon_of
+from shop_bot.services.games.unseen import unseen_play_json
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.lifetime import utc_now
@@ -46,6 +47,7 @@ from shop_bot.webapp.site_gate import telegram_only
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+PLAY_ID = re.compile(r"[0-9]{1,18}")  # always fits the database's integer
 PAY_METHODS = ("stars", "cryptobot")  # in the order the page offers them
 BAD_REQUEST = mark("Некорректный запрос.")
 
@@ -112,8 +114,11 @@ async def _offer(
 async def get_last_play(request: web.Request) -> web.Response:
     now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
     uow, admin = request[UOW], request[IS_ADMIN]
-    new, reels = await new_game.is_open(uow, admin), await playable(uow, admin)
-    body = await last_play_json(uow, request[USER_ID], now, new, reels)
+    new, asked, body = await new_game.is_open(uow, admin), request.query.get("play"), None
+    if asked is None:
+        body = await last_play_json(uow, request[USER_ID], now, new, await playable(uow, admin))
+    elif new and PLAY_ID.fullmatch(asked):
+        body = await unseen_play_json(uow, request[USER_ID], int(asked), now)
     if body is not None:
         gift = body.get("streak_gift") or {}  # the daily streak's may be a coupon too
         coupon = body["discount"] if body["coupon"] else gift.get("left", 0)

@@ -61,14 +61,29 @@ export function moveOut(delta: number): void {
 }
 /** a gift try is on its way to the counter: the next spin will be free */
 export const tryComing = (): boolean => hidden.tries > 0;
-/** how many states were read: a win's numbers are in those read after its play (play.ts `applyWin`) */
-let reads = 0;
-export const walletReads = (): number => reads;
+/** the balance of tries the server told last, and the won ones still waiting for their window, by play */
+let told = 0;
+const pocket = new Map<number, number>();
+/** The tries the counter shows: the server's balance less what waits for a window or a gift's flight, and the free one. */
+export function countTries(): void {
+  let waiting = hidden.tries;
+  for (const n of pocket.values()) waiting += n;
+  wallet.tries = Math.max(0, told - waiting) + (wallet.free ? 1 : 0);
+}
+/** A play's answer: the balance with what it won, which shows only once its window is up (`openPocket`). */
+export function playedTries(balance: number, playId: number, won: number): void {
+  told = balance;
+  if (won > 0) pocket.set(playId, won);
+  countTries();
+}
+export function openPocket(playId: number): void {
+  if (pocket.delete(playId)) countTries();
+}
 /** The wallet as the server's state says it. */
 export function walletFrom(s: ServerState, free: boolean): void {
-  reads++;
   wallet.free = !!free;
-  wallet.tries = s.tries.balance - hidden.tries + (wallet.free ? 1 : 0);
+  told = s.tries.balance;
+  countTries();
   accountsOf(s);
   wallet.keys = (s.keys ?? 0) - hidden.keys;
   wallet.won = s.won_total ?? 0;
