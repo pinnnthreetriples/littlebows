@@ -74,7 +74,7 @@ const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
 });
 
 interface Light { box: readonly Sprite[]; t: number; k: number }
-interface Hope { cell: Cell | null; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
+interface Hope { cell: Cell | null; /** its reel */ col: number; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
 interface Drop { s: Sprite; y: number; v: number; far: number }
 
 export class SpinFx {
@@ -123,6 +123,8 @@ export class SpinFx {
   /** the fourth reel is waited for; how much of its own light it turns in, 0..1: there is no dusk on it */
   private waited = false;
   lone = 0;
+  /** how far the winners step back from the frame of the wait, 0..1 */
+  push = 0;
   private jolt = 0;
   private joltT: number = OFF;
   private joltS = 1;
@@ -146,7 +148,7 @@ export class SpinFx {
       s.anchor.set(0, 1);
       return { box: [s], t: OFF, k: 1 };
     });
-    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
+    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
     this.sheets = reelsLook.cols.map((x) => ({ box: [gold(light("sheet", x), B.sheet.tint)], t: OFF, k: 1 }));
     this.bars = reelsLook.cols.map((x) => ({ box: [gold(light("bar", x), B.bar.tint)], t: OFF, k: 1 }));
@@ -282,6 +284,7 @@ export class SpinFx {
     if (!o.cell) o.sure = more;
     o.lit *= 1 - o.out;
     o.cell = cell;
+    o.col = EDGES.findIndex((x) => x > cell.x) - 1;
     o.y = y;
     o.t = -wait;
     o.more = more;
@@ -291,6 +294,11 @@ export class SpinFx {
   /** the light of a win has come for this one: it lets it go */
   pass(cell: Cell): void {
     for (let i = 0; i < this.hopes.length; i++) if (this.hopes[i].cell === cell) this.hopes[i].held = false;
+  }
+  /** the wait is over: they stand in their places again, at once */
+  release(): void {
+    this.push = 0;
+    for (const o of this.hopes) if (o.cell && o.col < REELS - 1) o.cell.x = reelsLook.cols[o.col];
   }
   private quit(o: Hope): void {
     if (o.cell && o.t !== OFF) {
@@ -472,14 +480,16 @@ export class SpinFx {
       o.sure = approach(o.sure, o.more, H.rate, dt);
       const on = clamp01(3 * o.lit) * clamp01(1 - o.out), a = on * lerp(H.pair, 1, o.sure), k = 1 + H.breath * beat, grow = outCubic(o.lit); // not-look: it opens three times as long as it lights up
       o.dark.visible = o.halo.visible = o.rays.visible = true;
-      const wide = EDGES[1] * H.box.k, tall = this.cell * H.box.k, open = lerp(H.box.from, 1, grow);
+      const back = o.held && o.col < REELS - 1 ? this.push : 0, less = 1 - L.tense.push.k[o.col] * back;
+      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back;
+      const wide = EDGES[1] * H.box.k * less, tall = this.cell * H.box.k * less, open = lerp(H.box.from, 1, grow);
       o.dark.setSize(wide * open, tall * open);
       o.dark.position.set(c.x, o.y);
       o.dark.alpha = on * H.box.a;
       o.halo.position.set(c.x, o.y);
       o.rays.position.set(c.x, o.y);
       o.halo.setSize(wide * H.ember.kx * grow * k, tall * H.ember.ky * grow * k);
-      o.rays.scale.set(H.rays * grow * k);
+      o.rays.scale.set(H.rays * grow * k * less);
       o.rays.rotation = this.clock * H.turn + i;
       // it burns lower and higher with the heart of the wait
       o.halo.alpha = a * lerp(H.low, H.high, this.fuel);
@@ -493,11 +503,11 @@ export class SpinFx {
       }
       // it is pressed by the blow, leaps, lands soft
       const t = o.t - J.at, u = clamp01(t / J.s), up = bell(u), press = u > J.down ? bell((u - J.down) / (1 - J.down)) : 0; // not-look: it gives a little as it comes down
-      if (t < 0 || (u >= 1 && (!o.held || beat <= 0))) {
+      if (t < 0 || (u >= 1 && (!o.held || (beat <= 0 && !back)))) {
         if (u >= 1) c.pivot.y = 0;
         continue;
       }
-      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0);
+      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0) - (1 - less);
       c.pivot.y = (J.up + J.upMore * o.more) * up;
       c.scale.set(big + J.squash * press * 0.5, big - J.squash * press * 0.5);
     }

@@ -7,7 +7,7 @@ import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
 import { fieldLook } from "../../design/parts/reelsField";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { bell, clamp01, hump, lerp, outQuad, smooth } from "../../fx/curves";
+import { bell, clamp01, hump, lerp, outQuad, smooth, TAU } from "../../fx/curves";
 import { type Drum, seen, turned } from "./field";
 import { light } from "./lights";
 import { part, spr } from "./parts";
@@ -171,6 +171,7 @@ export class Reel {
   /** it steps out to the player: how much bigger it is seen, the height that stays where it is; its right side stays too */
   private near = 1;
   private nearY = 0;
+  private nearX = 0;
   /** s since a neighbour struck, since it has begun to shrug: what stands on it moves a little and comes back; how high the hop is */
   private hopT = Infinity;
   private hopK = 0;
@@ -240,7 +241,7 @@ export class Reel {
       const c = this.cells[i];
       const v = ROWS / 2 - i + f + 0.5;
       c.y = lerp(this.nearY, this.top + (ROWS / 2 + seen(v) + this.give) * this.cell, k);
-      c.x = lerp(this.side, this.x, k);
+      c.x = lerp(this.side, this.x, k) + this.nearX;
       c.bend(v, k);
       c.visible = f !== 0 || (i > 0 && i <= ROWS);
       if (!c.visible) continue;
@@ -249,10 +250,11 @@ export class Reel {
       c.rush(m, long, n % 2 ? 1 : -1);
     }
   }
-  /** The eye comes nearer to this reel: `k` times as big, the height `y` stays where it is (as its right side does). */
-  nearer(k: number, y: number): void {
-    if (k === this.near && y === this.nearY) return;
+  /** The eye comes nearer to this reel: `k` times as big, the height `y` stays where it is (as its right side does); `dx`: aside. */
+  nearer(k: number, y: number, dx = 0): void {
+    if (k === this.near && y === this.nearY && dx === this.nearX) return;
     this.near = k;
+    this.nearX = dx;
     this.nearY = y;
     this.draw();
   }
@@ -418,6 +420,8 @@ export class Reel {
     if (this.phase === "creep") {
       const u = clamp01(this.t / this.long);
       this.pos = this.from + C.v * this.t + (((this.v0 - C.v) * this.long) / this.pow) * (1 - (1 - u) ** this.pow);
+      // a pawl drags at every symbol as it comes to its place, and slips: tick, tick, and once more
+      this.pos -= (C.pawl / TAU) * bell(u * u) * Math.sin(TAU * this.pos);
       if (this.t < this.long) return;
       // it hangs over its place, holds its breath, and lets go
       this.t -= this.long + this.held;

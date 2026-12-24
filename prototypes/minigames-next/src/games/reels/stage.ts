@@ -114,6 +114,7 @@ export class Stage {
   private readonly foot = plain(R.stage.footColor);
   private readonly low = new Container({ label: "low" });
   private readonly word = new Container({ label: "archWord" });
+  private readonly archBody = new Container({ label: "arch" });
   private readonly bare = spr("rl_sc_arch");
   /** the console stands (0) or has sunk under the screen (1); how far that is */
   private down = 0;
@@ -126,7 +127,7 @@ export class Stage {
 
   constructor(private readonly acts: Acts, start: readonly (readonly Sym[])[], on: StageHost) {
     const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
-    const arch = new Container({ label: "arch" }), covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
+    const arch = this.archBody, covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
@@ -161,7 +162,10 @@ export class Stage {
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
-    this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), snapped: () => haptic("press") });
+    this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), snapped: () => {
+      haptic("press");
+      this.lamps.flare(1);
+    } });
     this.magic = new Magic(this.bulbs);
     this.lamps = new Lamps(this.bulbs);
     this.shaft.anchor.set(0);
@@ -377,6 +381,13 @@ export class Stage {
   shake(y: number, s: number): void {
     this.spin.shake(y, s);
   }
+  /** the arch and the console go dark round the last reel, `k` how far, 0..1 */
+  private darkened = 0;
+  private darken(k: number): void {
+    if (k === this.darkened) return;
+    this.darkened = k;
+    this.archBody.tint = this.low.tint = mixTint(0xffffff, spinLook.tense.room.tint, k); // not-look: from no tint
+  }
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
     this.land(dt);
@@ -385,6 +396,8 @@ export class Stage {
     this.tense.step(dt);
     this.spin.heat = this.wind.heat;
     this.spin.lone = this.tense.lone;
+    this.spin.push = this.tense.push;
+    this.darken(this.tense.room);
     this.spin.step(dt, this.tense.beat, this.tense.on);
     this.magic.step(dt);
     this.seek(dt);
