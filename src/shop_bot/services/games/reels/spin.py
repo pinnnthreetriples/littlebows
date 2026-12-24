@@ -217,6 +217,7 @@ async def _settle(
     rng: random.Random,
 ) -> SpinResult:
     """Records the spin, gives its prize and decides whether gears fly out after it."""
+    held = user.tries_balance  # its own is taken; the day's gift and the prize are still to come
     row = await _journal(uow, user, game, request, spent)
     prize, catch, windowless = draw.drawn.prize, request.catch, user.withdraw_started_at is None
     symbol = None if prize.kind == EMPTY else prize.symbol  # no line is ever shown for no win
@@ -241,7 +242,7 @@ async def _settle(
     await uow.flush()
     if prize.kind != EMPTY:
         await GIVERS[prize.kind].give(Win(uow, user, row, prize.amount, request.utc))
-    made.offers = await gears.offer(uow, user, made, draw.shut.rules)
+    made.offers = await gears.offer(uow, made, draw.shut.rules, held)
     await uow.flush()
     opened = windowless and user.withdraw_started_at is not None
     return replace(_result(row, made, request.utc), opened_now=opened)

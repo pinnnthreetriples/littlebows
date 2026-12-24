@@ -102,7 +102,7 @@ async def _plain(uow: Uow, count: int, **spun: object) -> ReelSpin:
 
 
 async def _offered(uow: Uow, made: ReelSpin, big: BigPrizes = NO_BIG) -> bool:
-    return await gears.offer(uow, await player(uow), made, big)
+    return await gears.offer(uow, made, big, (await player(uow)).tries_balance)
 
 
 async def test_the_first_round_comes_after_the_fourth_spin(uow: Uow) -> None:
@@ -178,6 +178,21 @@ async def test_no_round_without_a_try_to_spend_on_it_or_with_the_gears_off(uow: 
     await uow.settings.set(gears.SWITCH, "0")
     assert await _offered(uow, made) is False
     assert await gears.spins_left(uow, USER) is None
+
+
+@pytest.mark.parametrize(("bought", "offered"), [(1, True), (0, False)])
+async def test_a_try_the_spin_itself_brought_brings_no_round(
+    uow: Uow, bought: int, offered: bool
+) -> None:
+    """The last try wins a try: by the tries he had the page has told the scene already that no
+    gears come, so they come after a later spin."""
+    await _game(uow, prize("tries", 1), game_tries=bought)
+    results = [await run(uow, n) for n in ("a", "b", "c", "d")]  # the day's free one, then won ones
+    assert {won.kind for won in results} == {"tries"}
+    assert (await player(uow)).tries_balance == bought + 1
+    made = await uow.reels.spins.of_play(results[3].play_id)
+    assert made is not None and made.offers is offered
+    assert await gears.spins_left(uow, USER) == (4 if offered else 1)
 
 
 async def test_a_spin_offers_a_round_and_the_next_one_uses_it(uow: Uow) -> None:
