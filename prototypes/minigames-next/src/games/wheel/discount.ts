@@ -3,6 +3,7 @@
 // stopwatch with the digit timer. Rows are placed on the 390 x 700 stage; the window fades them in with the other lines.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
+import { stopTweens } from "../../core/tweens";
 import { winLook } from "../../design/parts/win";
 import { rgba, touch } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
@@ -285,7 +286,7 @@ export class DiscountRows {
   /** the new price's star before it pops in: hidden at rest, no glint; the old price undimmed */
   private resetStar(): void {
     const star = this.newP.star;
-    gsap.killTweensOf([star, star.scale, this.oldP.num, this.oldP.star]);
+    stopTweens(star, star.scale, this.oldP.num, this.oldP.star);
     this.starLive = false;
     star.rotation = 0;
     star.scale.set(winLook.rest.x, winLook.rest.y);

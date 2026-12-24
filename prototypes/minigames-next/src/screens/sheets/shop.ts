@@ -4,6 +4,7 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
+import { stopTweens } from "../../core/tweens";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { ease, palette } from "../../design/tokens";
@@ -99,14 +100,14 @@ class PackCard extends Container {
   choose(on: boolean, animate: boolean): void {
     if (on === this.picked && animate) {
       // tapped again: the tickets jump
-      gsap.killTweensOf([this.stackIn.scale, this.stackIn]);
+      stopTweens(this.stackIn.scale, this.stackIn);
       gsap.fromTo(this.stackIn.scale, { x: P.pick.from, y: P.pick.from }, { ...K.rest, duration: P.pick.duration, ease: ease.pop });
       gsap.fromTo(this.stackIn, { rotation: P.pick.turn * D2R }, { rotation: 0, duration: P.pick.duration, ease: ease.pop });
       return;
     }
     this.picked = on;
     // a new pick ends whatever the last one was still doing (two picks in a row left the cards between two states)
-    gsap.killTweensOf([this.lift, this.jel, this.jel.scale, this.halo, this.ok.scale, this.stackIn.scale, this.stackIn]);
+    stopTweens(this.lift, this.jel, this.jel.scale, this.halo, this.ok.scale, this.stackIn.scale, this.stackIn);
     this.jel.scale.set(K.rest.x, K.rest.y);
     this.stackIn.scale.set(K.rest.x, K.rest.y);
     this.stackIn.rotation = 0;

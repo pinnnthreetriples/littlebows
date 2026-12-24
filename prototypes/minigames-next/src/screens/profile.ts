@@ -35,6 +35,7 @@ import { onCancel } from "../core/pointer";
 import { openEditor } from "../services/owner";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { go } from "../core/nav";
+import { stopTweens } from "../core/tweens";
 import { stakingLook } from "../design/parts/staking";
 import { stakingOn, totals } from "../services/staking";
 
@@ -329,7 +330,7 @@ class Profile implements Scene {
     if (!animate) from = 0;
     if (from === 0) {
       this.emptyPart = null;
-      gsap.killTweensOf(this.rowParts.map((r) => r.wrap.children[0]));
+      stopTweens(...this.rowParts.map((r) => r.wrap.children[0]));
       this.list.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
       this.rowParts = [];
     }
@@ -502,7 +503,7 @@ class Profile implements Scene {
     this.tl?.kill();
     this.tl = null;
     const targets: Container[] = [this.backBtn, this.ribbonWrap, ...this.cards.map((c) => c.inner), ...this.rowParts.map((r) => r.wrap.children[0])];
-    gsap.killTweensOf(targets);
+    stopTweens(...targets);
     this.backBtn.y = L.back.y;
     this.backBtn.alpha = 1;
     this.ribbonWrap.y = L.ribbon.top - L.topPad;

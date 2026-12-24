@@ -10,6 +10,7 @@ import { overDom } from "../../core/overDom";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
+import { stopTweens } from "../../core/tweens";
 import type { RibbonTone } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, grid, palette, time, z } from "../../design/tokens";
@@ -470,7 +471,7 @@ export class Sheet {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
     if (this.pageNode) stopTree(this.pageNode);
-    gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
+    stopTweens(this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale);
     for (const n of this.kept) {
       // a kept node may be on the next sheet already (the window opened again while this one was falling): it is that sheet's now,
       // with its tweens; taken out here, the new window stood empty
