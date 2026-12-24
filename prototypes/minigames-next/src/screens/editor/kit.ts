@@ -184,6 +184,14 @@ export function textButton(text: string, kind: "gold" | "cap", onTap: () => void
   return b as unknown as Control;
 }
 
+/** A part whose origin is its middle, in the middle of a line `w` wide and `h` tall. */
+export function centred(w: number, b: Container, h: number): Block {
+  const root = new Container({ label: "centred" });
+  b.position.set(w / 2, h / 2);
+  root.addChild(b);
+  return { root, h };
+}
+
 /** A sign that is a button (remove a sector, a step); `off`: pale, takes no taps. Origin: its middle. */
 export function signButton(kind: Glyph, onTap: () => void, off = false, rowH?: number): Container {
   const c = new Container({ label: kind }), H = E.help.size;

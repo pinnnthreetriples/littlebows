@@ -285,7 +285,7 @@ export const art = {
   sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
 } satisfies Record<string, ArtDef>;
 
-/** The layers of the wheel's star prizes of 100+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
+/** The layers of the wheel's star prizes of 30+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
  *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Apart from `art`, which is in the
  *  start's script: only the asset build reads this list. */
 const starSheet = <K extends string>(max: Record<K, number>): Record<K, ArtDef> =>

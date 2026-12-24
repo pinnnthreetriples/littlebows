@@ -16,6 +16,8 @@ export interface Host {
   changed(): void;
   /** the owner is about to be taken off the editor: false when he stays with what is not saved */
   mayLeave(): Promise<boolean>;
+  /** everything is asked for again and every tab is built anew: a change here reaches the others */
+  reload(): void;
   /** brings the piece at `y`, `h` tall (the tab's own px) into view */
   show(y: number, h: number): void;
 }
