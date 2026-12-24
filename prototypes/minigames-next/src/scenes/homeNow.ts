@@ -9,6 +9,8 @@ export type Mode = "home" | "game";
 export class HomeNow {
   mode: Mode = "home";
   busy = false;
+  /** the camera is on its way from the home into the wheel's game (`busy` too, but so is a spin that waits for the server) */
+  entering = false;
   win: WinWindow | null = null;
   chestOpen = false;
   /** an undecided deck is on its way */
