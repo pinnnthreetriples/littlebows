@@ -1,7 +1,8 @@
-"""The player whose withdrawal is returned hears of it once, whatever happens to the connection or
+"""The player whose withdrawal is sent or returned hears of it once, whatever happens to the connection or
 to the bot in that second."""
 
 import asyncio
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -19,9 +20,10 @@ from shop_bot.services import jobs
 from shop_bot.services.fulfil import ANNOUNCE_WINDOW
 from shop_bot.services.games.pay_out import (
     ban_button,
-    notify_refunded,
+    notify_handled,
     reject_button,
-    tell_refunded,
+    sent_button,
+    tell_payouts,
 )
 from shop_bot.services.lifetime import utc_now
 from tests.flaky_telegram import Failure, FlakyTelegram, flaky, lost, server, wait
@@ -30,6 +32,7 @@ from tests.outbox import texts
 from tests.unit.test_one_delivered_message import SlowFirst
 
 NOTICE = "Заявка на вывод 250 ⭐ отклонена — звёзды возвращены на игровой счёт."
+SENT = "✅ Вывод 250 ⭐ одобрен — звёзды отправлены."
 MINUTE = timedelta(minutes=1)
 
 
@@ -122,18 +125,38 @@ async def test_the_player_hears_of_it_once_telegram_is_back(
     assert await _balance(sessionmaker) == (250, 250)
 
 
+@pytest.mark.parametrize(
+    ("button", "notice"), [(reject_button, NOTICE), (sent_button, SENT)], ids=["returned", "sent"]
+)
 async def test_a_player_who_was_told_is_not_told_again(
     sessionmaker: async_sessionmaker,
     config: Settings,
     admin: Chatter,
     telegram: FlakyTelegram,
     payout_id: int,
+    button: Callable[[int], str],
+    notice: str,
 ) -> None:
     await admin.say("/admin")
-    await admin.press_data(reject_button(payout_id))
-    assert texts(telegram, USER_ID) == [NOTICE]
+    await admin.press_data(button(payout_id))
+    assert texts(telegram, USER_ID) == [notice]
+    await admin.press_data(button(payout_id))  # pressed again
     await _ticks(sessionmaker, admin.bot, config)
-    assert texts(telegram, USER_ID) == [NOTICE]
+    assert texts(telegram, USER_ID) == [notice]
+
+
+async def test_the_job_tells_of_stars_sent_while_telegram_was_down(
+    sessionmaker: async_sessionmaker,
+    config: Settings,
+    admin: Chatter,
+    telegram: FlakyTelegram,
+    payout_id: int,
+) -> None:
+    await _press(admin, telegram, sent_button(payout_id), lost)
+    assert texts(telegram, USER_ID) == []
+    telegram.failure = None
+    await _ticks(sessionmaker, admin.bot, config)
+    assert texts(telegram, USER_ID) == [SENT]
 
 
 async def test_a_player_who_blocked_the_bot_is_tried_once(
@@ -213,11 +236,11 @@ async def test_the_button_and_the_job_at_the_same_moment_tell_once(
 
     async def job() -> None:
         async with filedb() as session:
-            await tell_refunded(Uow(session), bot)
+            await tell_payouts(Uow(session), bot)
 
     async def button(payout_id: int) -> None:
         async with filedb() as session:
-            await notify_refunded(Uow(session), bot, payout_id)
+            await notify_handled(Uow(session), bot, payout_id)
 
     slow_job = asyncio.create_task(job())
     await telegram.asked.wait()  # it is at the first one and has both on its list
@@ -236,9 +259,9 @@ async def test_the_button_looks_again_when_the_job_was_quicker(filedb: async_ses
         uow = Uow(session)
         payout = await uow.wallet.reject_payout(payout_id, utc_now(), refund=True)
         await uow.commit()  # the job comes before the button gets to its message
-        await tell_refunded(Uow(job), bot)
+        await tell_payouts(Uow(job), bot)
         assert payout is not None and payout.notified_at is None  # held, and older than the job
-        await notify_refunded(uow, bot, payout_id)
+        await notify_handled(uow, bot, payout_id)
     assert texts(telegram, USER_ID) == [NOTICE]
 
 
@@ -260,5 +283,5 @@ async def test_a_message_that_breaks_stops_no_other_and_is_tried_again(
 
 
 async def test_a_return_that_is_gone_is_told_to_nobody(uow: Uow, telegram: FlakyTelegram) -> None:
-    await notify_refunded(uow, Bot(TEST_TOKEN, session=telegram), 9999)
+    await notify_handled(uow, Bot(TEST_TOKEN, session=telegram), 9999)
     assert telegram.calls == []

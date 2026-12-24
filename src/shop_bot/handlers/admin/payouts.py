@@ -4,15 +4,16 @@ for them to be sent, who got them, and which were rejected. Only the main admin 
 offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban, after a
 second question)."""
 
-from datetime import UTC, datetime
+from datetime import UTC
 
 from shop_bot.db.models.room import Payout
+from shop_bot.db.models.shop import User
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import admin_journal, admins
-from shop_bot.services.games.pay_out import SECTION, notify_refunded, request
+from shop_bot.services.games.pay_out import SECTION, notify_handled, request
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
 
@@ -22,28 +23,31 @@ SURE = "⛔ Точно отклонить и забанить? Звёзды не
 TITLES = {"new": "⏳ Ждут отправки", "sent": "✅ Отправлены", "rejected": "🚫 Отклонены"}
 
 
-def _person(first_name: str, username: str, user_id: int) -> str:
-    return f"@{username}" if username else f"{first_name or 'без имени'} (id {user_id})"
+def _person(user: User) -> str:
+    name = (
+        f"@{user.username}" if user.username else f"{user.first_name or 'без имени'} (id {user.id})"
+    )
+    return f"⛔ бан · {name}" if user.banned else name
 
 
-def _line(payout: Payout, person: str, shown: datetime | None, ctx: Ctx) -> str:
-    at = (shown or payout.created_at).replace(tzinfo=UTC).astimezone(ctx.config.tz)
-    return f"{person} · ⭐ {payout.amount} · {at:%d.%m %H:%M}"
+def _line(payout: Payout, user: User, ctx: Ctx) -> str:
+    at = (payout.sent_at or payout.created_at).replace(tzinfo=UTC).astimezone(ctx.config.tz)
+    return f"{_person(user)} · ⭐ {payout.amount} · {at:%d.%m %H:%M}"
 
 
 async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
-    total = await ctx.uow.wallet.payouts_count(status)
+    total = await ctx.uow.payout_lists.count(status)
     pages = max((total + LIMIT - 1) // LIMIT, 1)
     page = min(max(page, 0), pages - 1)
-    found = await ctx.uow.wallet.payouts(status, LIMIT, offset=page * LIMIT)
-    lines = [_line(p, _person(name, nick, p.user_id), p.sent_at, ctx) for p, name, nick in found]
+    found = await ctx.uow.payout_lists.page(status, LIMIT, offset=page * LIMIT)
+    lines = [_line(payout, user, ctx) for payout, user in found]
     start = page * LIMIT + 1
     body = "\n".join(f"{n}. {line}" for n, line in enumerate(lines, start=start)) or "Пока никого."
     rows: Rows = []
     if status == "new":
         rows = [
             [cb(f"✅ Отправил: {line}", adm(SECTION, "sent", p.id), "success")]
-            for (p, _, _), line in zip(found, lines, strict=True)
+            for (p, _), line in zip(found, lines, strict=True)
         ]
     if total > LIMIT:
         nav = []
@@ -80,7 +84,7 @@ async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
     await _note(ctx, "payout_ban" if banned else "payout_lost" if ban else "payout_back", payout)
     await ctx.uow.commit()
     if not ban:
-        await notify_refunded(ctx.uow, ctx.bot, payout.id)
+        await notify_handled(ctx.uow, ctx.bot, payout.id)
         return "Выплата отклонена, звёзды возвращены"
     return "Выплата отклонена, аккаунт заблокирован"
 
@@ -111,6 +115,7 @@ async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
             if payout is not None:
                 await _note(ctx, "payout_sent", payout)
             await ctx.uow.commit()
+            await notify_handled(ctx.uow, ctx.bot, data.item_id)
         screen = await payouts_panel(ctx, "new")
         screen.toast = "Отмечено: отправлено" if done else HANDLED
         return screen

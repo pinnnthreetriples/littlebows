@@ -255,6 +255,8 @@
     "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Çekim için en az bir bakiye yükleme veya deneme satın alma gerekir.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Çekim için oyunlarda {need} ⭐ daha oynaman gerekir.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "{amount} ⭐ tutarındaki çekim talebin reddedildi — yıldızlar bakiyene iade edildi.",
+    "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ {amount} ⭐ çekimi onaylandı — yıldızlar gönderildi.",
+    "⭐ Платёж на {amount} ⭐ дошёл, но этот счёт уже оплачен или закрыт. Администратор уже знает и разберётся.": "⭐ {amount} ⭐ ödemen ulaştı, ancak bu fatura zaten ödenmiş veya kapatılmış. Yönetici durumu biliyor ve çözecek.",
     "До подарка осталось потратить звёзд: {count}.": "Hediyeye kadar harcanacak yıldız: {count}.",
     "Этот подарок сейчас недоступен.": "Bu hediye şu anda kullanılamıyor.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Hediye hâlâ hazırlanıyor. Kaybolmaz, daha sonra tekrar bak.",

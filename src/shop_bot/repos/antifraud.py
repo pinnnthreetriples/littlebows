@@ -17,7 +17,7 @@ class PlayerActivity:
     """Financial and gameplay summary for withdrawal eligibility and admin risk dossiers."""
 
     topup_stars: int
-    bought_tries_stars: int
+    packs: tuple[tuple[int, int], ...]  # the packs of tries paid for: (stars, tries), oldest first
     star_spend_stars: int
     star_spin_count: int
     paid_spins: int
@@ -26,13 +26,19 @@ class PlayerActivity:
 
     @property
     def deposited_stars(self) -> int:
-        return self.topup_stars + self.bought_tries_stars
+        return self.topup_stars + sum(stars for stars, _tries in self.packs)
 
-    def wagered_stars(self, spin_price: int) -> int:
-        # Cap try-based wagering by actually bought tries so re-won bought tries never inflate it.
-        try_spins = max(self.paid_spins - self.star_spin_count, 0)
-        try_spend = min(self.bought_tries_stars, try_spins * max(spin_price, 0))
-        return self.star_spend_stars + try_spend
+    @property
+    def wagered_stars(self) -> int:
+        """The stars played: a bought try counts as what was paid for it (not as today's price, which the owner
+        may change), pack after pack, so that a later cheaper pack takes nothing from what is played already; and
+        never more tries than were bought."""
+        played, tries = max(self.paid_spins - self.star_spin_count, 0), 0
+        for stars, count in self.packs:
+            used = min(played, count)
+            tries += stars * used // count
+            played -= used
+        return self.star_spend_stars + tries
 
 
 @dataclass(frozen=True)
@@ -96,20 +102,25 @@ class AntifraudRepo:
     async def _scalar_int(self, stmt) -> int:
         return int(await self.session.scalar(stmt) or 0)
 
+    async def _packs(self, user_id: int) -> tuple[tuple[int, int], ...]:
+        """(stars, tries) of every pack of tries paid for, oldest first, without the refunded ones."""
+        stmt = select(Invoice.stars, Invoice.item).where(
+            Invoice.user_id == user_id,
+            Invoice.kind == "game_tries",
+            Invoice.status == "delivered",
+            Invoice.stars > 0,
+            Invoice.item > 0,
+            ~refunded(),
+        )
+        packs = (await self.session.execute(stmt.order_by(Invoice.id))).all()
+        return tuple((stars, tries) for stars, tries in packs)
+
     async def activity(self, user_id: int) -> PlayerActivity:
         """Aggregates deposits (not the refunded ones), spends and spins for `user_id`."""
         taken_back = exists().where(Invoice.id == StarMove.ref, refunded())
         topup = await self._scalar_int(
             select(func.coalesce(func.sum(StarMove.amount), 0)).where(
                 StarMove.user_id == user_id, StarMove.kind == "topup", ~taken_back
-            )
-        )
-        bought_tries = await self._scalar_int(
-            select(func.coalesce(func.sum(Invoice.stars), 0)).where(
-                Invoice.user_id == user_id,
-                Invoice.kind == "game_tries",
-                Invoice.status == "delivered",
-                ~refunded(),
             )
         )
         spend = await self._scalar_int(
@@ -139,7 +150,7 @@ class AntifraudRepo:
         )
         return PlayerActivity(
             topup_stars=topup,
-            bought_tries_stars=bought_tries,
+            packs=await self._packs(user_id),
             star_spend_stars=spend,
             star_spin_count=star_spins,
             paid_spins=paid_spins,

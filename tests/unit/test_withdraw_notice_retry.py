@@ -14,10 +14,11 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos import settings
+from shop_bot.repos.payout_lists import PayoutListRepo
 from shop_bot.repos.uow import Uow
-from shop_bot.repos.wallet import WalletRepo
 from shop_bot.services.games import withdraw_notice
 from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.lifetime import utc_now
@@ -75,20 +76,21 @@ def _restart() -> None:
     withdraw_notice._told.clear()
 
 
-async def _players(maker: async_sessionmaker, count: int = 1) -> list[int]:
+async def _players(maker: async_sessionmaker, count: int = 1, *, played: bool = True) -> list[int]:
+    """Players who may take all their stars out: the days are over, a top-up, the wager played."""
     ids = [PLAYER + n for n in range(count)]
+    all_won = {"game_stars": 10_000, "game_stars_out": 10_000}
+    started = utc_now() - OLD
     async with maker() as session:
-        for user_id in ids:
+        for id_ in ids:
             session.add(
-                User(
-                    id=user_id,
-                    first_name="Анна",
-                    lang="ru",
-                    withdraw_started_at=utc_now() - OLD,
-                    game_stars=10_000,
-                    game_stars_out=10_000,
-                )
+                User(id=id_, first_name="Анна", lang="ru", withdraw_started_at=started, **all_won)
             )
+        await session.flush()
+        for user_id in ids:
+            session.add(StarMove(user_id=user_id, amount=50, kind="topup", ref=1))
+            if played:
+                session.add(StarMove(user_id=user_id, amount=-20_000, kind="spin", ref=1))
         await session.commit()
     return ids
 
@@ -223,7 +225,7 @@ async def test_a_mark_the_database_did_not_take_repeats_nothing(
         raise OperationalError("UPDATE users", {}, Exception("database is locked"))
 
     with monkeypatch.context() as down:
-        down.setattr(WalletRepo, "mark_withdraw_notified", locked)
+        down.setattr(PayoutListRepo, "mark_notified", locked)
         await _ticks(sessionmaker, telegram, clock, timedelta(hours=2))
     await _ticks(sessionmaker, telegram, clock, timedelta(hours=6))
     assert _heard(telegram) == 1 and await _marked(sessionmaker)
@@ -279,3 +281,19 @@ async def test_a_window_that_began_meanwhile_keeps_its_own_message(
     telegram = Busy()
     await _tick(filedb, telegram)
     assert _heard(telegram) == 1 and not await _marked(filedb)
+
+
+async def test_a_player_who_may_not_take_the_stars_is_not_called_and_asked_again_in_an_hour(
+    sessionmaker: async_sessionmaker, telegram: Deaf, clock: Clock
+) -> None:
+    """The days are over but the wager is not played: «Звёзды можно вывести» would be a lie."""
+    await _players(sessionmaker, played=False)
+    await _ticks(sessionmaker, telegram, clock, timedelta(minutes=5))
+    assert _heard(telegram) == 0 and not await _marked(sessionmaker)
+    async with sessionmaker() as session:
+        session.add(StarMove(user_id=PLAYER, amount=-20_000, kind="spin", ref=1))
+        await session.commit()
+    await _ticks(sessionmaker, telegram, clock, timedelta(minutes=50))
+    assert _heard(telegram) == 0
+    await _ticks(sessionmaker, telegram, clock, timedelta(minutes=10))
+    assert _heard(telegram) == 1 and await _marked(sessionmaker)

@@ -255,6 +255,8 @@
     "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Serve almeno una ricarica o un acquisto di tentativi per prelevare.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Gioca ancora per {need} ⭐ per poter prelevare.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "La richiesta di prelievo di {amount} ⭐ è stata rifiutata — le stelle sono tornate sul saldo.",
+    "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Prelievo di {amount} ⭐ approvato — le stelle sono state inviate.",
+    "⭐ Платёж на {amount} ⭐ дошёл, но этот счёт уже оплачен или закрыт. Администратор уже знает и разберётся.": "⭐ Il tuo pagamento di {amount} ⭐ è arrivato, ma questa fattura è già pagata o chiusa. L'amministratore lo sa già e se ne occuperà.",
     "До подарка осталось потратить звёзд: {count}.": "Stelle ancora da spendere per il regalo: {count}.",
     "Этот подарок сейчас недоступен.": "Questo regalo non è disponibile al momento.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Il regalo è ancora in preparazione. Non andrà perso, torna più tardi.",
