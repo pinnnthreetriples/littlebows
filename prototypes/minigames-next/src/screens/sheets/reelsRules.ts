@@ -1,7 +1,7 @@
 // «КАК ИГРАТЬ» of «Барабаны»: three lines, each beside a living picture of the reels' own (three alike, a gear, the crystal ball), then on a second
 // page what every picture gives, as the server has it now. It opens by itself on the first entry and by the «?» (scenes/reels.ts), made ahead in
 // steps like the other rules (rulesLines.ts). Its look: design/parts/reelsStates.ts.
-import { Container } from "pixi.js";
+import { Container, type TextureSource } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { reelsLook } from "../../design/parts/reels";
 import { statesLook } from "../../design/parts/reelsStates";
@@ -47,10 +47,10 @@ function videoIcon(): Icon {
 /** what one picture gives, the picture first */
 function row(prizes: readonly ReelsPrize[], w: number): Container {
   const node = new Container({ label: "prizeRow" }), art = pic(`rl_s_${prizes[0].symbol}`, P.icon), at = P.icon + P.gap, text = prizeLine(prizes);
-  const line = starLines(text, "text", w - at, 0) ?? label(text, "text", { align: "left", wrap: w - at }), tall = Math.max(P.row, line.height);
+  const lines = starLines(text, "text", w - at, 0), line = lines ?? label(text, "text", { align: "left", wrap: w - at }), tall = Math.max(P.row, line.height);
   art.position.set(P.icon / 2, tall / 2);
   // starLines hangs from its top, a label stands on its middle
-  line.position.set(at, text.includes("★") ? (tall - line.height) / 2 : tall / 2);
+  line.position.set(at, lines ? (tall - line.height) / 2 : tall / 2);
   node.addChild(art, line);
   return node;
 }
@@ -96,19 +96,21 @@ const rules = new RulesWindow({
 /** the prizes, on the window's second page */
 function prizesPage(s: Sheet): void {
   const page = new Container({ label: "prizesPage" }), { node, h } = list(s.inner), b = new LampButton(words.rules.go, ctaW(), { onTap: () => s.close() });
-  const rest = s.top + C.top + b.h + C.bottom + B, k = Math.min(1, (s.maxH - rest) / h);
+  const rest = s.top + C.top + b.h + C.bottom + B, air = P.head, k = Math.min(1, (s.maxH - rest - air) / h);
   // a low screen: the whole list is smaller
   node.scale.set(k);
-  node.position.set(B + (s.inner * (1 - k)) / 2, s.top);
-  b.position.set(s.bw / 2, s.top + h * k + C.top + b.h / 2);
+  node.position.set(B + (s.inner * (1 - k)) / 2, s.top + air);
+  b.position.set(s.bw / 2, s.top + air + h * k + C.top + b.h / 2);
   page.addChild(node, b);
   s.tick((time) => {
     if (!b.destroyed) b.update(time);
   });
-  s.page(page, h * k + rest, prizesWord);
+  s.page(page, air + h * k + rest, prizesWord);
 }
 
 export const reelsRulesAhead = (q: Step[]): void => rules.ahead(q);
 export const dropReelsRules = (): void => rules.drop();
 /** the server has not said what can be won: the lines alone */
-export const openReelsRules = (): Promise<void> => rules.open(["reels"], (s) => (reelsPrizes().length ? prizesPage(s) : s.close()));
+export const openReelsRules = (shown?: () => void): Promise<void> => rules.open(["reels"], (s) => (reelsPrizes().length ? prizesPage(s) : s.close()), shown);
+/** what the window draws: the scene keeps it on the graphics card */
+export const reelsRulesSources = (): TextureSource[] => rules.sources();

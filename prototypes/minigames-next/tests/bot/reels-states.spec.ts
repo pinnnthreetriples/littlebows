@@ -87,7 +87,7 @@ test("five videos at once: one choice for all of them, without a clock; the keys
   expect(wrong).toEqual([]);
 });
 
-test("his first stars: when they can be taken out, once, and the window that tells of it", async ({ page }) => {
+test("his stars open the withdrawal: when they can be taken out, once, and the window that tells of it", async ({ page }) => {
   const has = player();
   await server(page, has);
   let n = 0;
@@ -101,7 +101,7 @@ test("his first stars: when they can be taken out, once, and the window that tel
   await settle(page);
   await tapLabel(page, "gem");
   await until(page, (r) => r.board === "window", "it is said");
-  await says(page, "Вывести их можно через 21 день");
+  await says(page, "Вывод звёзд через 21 день, условия внутри");
   await tapLabel(page, "boardMain");
   await says(page, "ВЫВОД ЗВЁЗД");
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
@@ -116,6 +116,7 @@ test("the first entry: how it is played, then the prize that waits; never by its
   await server(page, player(), [reelsVideos(1, { play_id: 490 })], true);
   await enter(page);
   await says(page, "КАК ИГРАТЬ");
+  await page.waitForTimeout(3000);
   expect((await reels(page))!.board, "the prize waits under it").toBeNull();
   await tapText(page, /^ДАЛЬШЕ$/);
   await says(page, "ПРИЗЫ");
@@ -163,6 +164,8 @@ test("a slow answer: after ten seconds he is told that nothing is lost, once", a
   await settle(page);
   await tapLabel(page, "gem");
   await told(page, "Связь слабая, попытка не пропадёт");
+  // said again and again it would never go
+  await expect(page.locator("#ui > [role=status]")).toBeEmpty({ timeout: 20_000 });
   answer();
   await until(page, (r) => !r.busy, "it comes");
   expect((await toasts(page)).filter((t) => t.startsWith("Связь слабая"))).toHaveLength(1);
@@ -194,6 +197,21 @@ test("he has gone before the reels stood: the home tells what they brought", asy
   await backHome(page);
   answer();
   await told(page, "«Барабаны»: +50 ★");
+});
+
+test("he leaves while the reels still run: the home tells what they bring, and the days of the withdrawal wait for his next visit", async ({ page }) => {
+  const has = player();
+  await server(page, has);
+  await page.route("**/api/reels/spin", (r) => json(r, reelsStars(50, { tries: 5, stars_balance: (has.stars = 150) })));
+  await enter(page);
+  await settle(page);
+  const came = page.waitForResponse("**/api/reels/spin");
+  await tapLabel(page, "gem");
+  await came;
+  await backHome(page);
+  await told(page, "«Барабаны»: +50 ★");
+  await enterAgain(page);
+  await until(page, (r) => r.board === "window", "the days are told now");
 });
 
 test("blocked: the game ends in the server's words", async ({ page }) => {

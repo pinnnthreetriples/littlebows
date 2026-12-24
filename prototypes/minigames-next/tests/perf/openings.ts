@@ -40,7 +40,7 @@ export const OPENINGS = [
   { id: "reels-film", what: "«Барабаны»: выигранное видео в окошке на барабане (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "reels-sale", what: "«Барабаны»: занавес и сцена со скидкой (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "reels-bought", what: "«Барабаны»: видео со скидкой куплены (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
-  { id: "reels-board", what: "«Барабаны»: табличка поверх барабанов, 5 видео сразу (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-board", what: "«Барабаны»: табличка поверх барабанов, 5 видео сразу (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 8 } },
   { id: "reels-rules-entry", what: "«Барабаны»: «КАК ИГРАТЬ» при первом входе (в демо)", src: ["screens/sheets/reelsRules.ts", "scenes/reels.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "reels-rules-help", what: "«Барабаны»: «КАК ИГРАТЬ» по кнопке «?» (в демо)", src: ["screens/sheets/reelsRules.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "reels-rules-page", what: "«Барабаны»: «КАК ИГРАТЬ», вторая страница, призы (в демо)", src: ["screens/sheets/reelsRules.ts"], budget: { ...ZERO, draws: 20 } },

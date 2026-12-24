@@ -27,8 +27,8 @@ export const statesLook = {
   piecesS: 1.5,
   /** the reels under a board */
   dusk: 0.6,
-  /** the list of the prizes in «КАК ИГРАТЬ»: a row's height, its picture, from it to the words */
-  prizes: { row: 40, icon: 34, gap: 12, foot: 14 },
+  /** the list of the prizes in «КАК ИГРАТЬ»: a row's height, its picture, from it to the words; `head`: under the ribbon's tail */
+  prizes: { row: 40, icon: 34, gap: 12, foot: 14, head: 14 },
   /** the pictures of the rules' lines: three alike, their size and step; how they bob, px, s */
   rules: { alike: { size: 30, step: 18, bob: 2.5, period: 2.2, lag: 0.18 }, gear: { size: 50, turnS: 9 }, video: { size: 48, bob: 3, period: 2.6 } },
 } as const;

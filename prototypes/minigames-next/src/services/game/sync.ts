@@ -59,19 +59,22 @@ export async function untilBack(stop: () => boolean): Promise<boolean> {
   while (!stop()) {
     const went = await refresh().then(() => "ok", (e) => (isUndecided(e) ? "away" : "refused"));
     if (went !== "away") return went === "ok" && !stop();
-    await new Promise<void>((done) => {
-      const go = (): void => {
-        clearTimeout(timer);
-        removeEventListener("online", go);
-        done();
-      };
-      const timer = setTimeout(go, BACK_MS);
-      addEventListener("online", go);
-    });
+    await netBack();
   }
   return false;
 }
 const BACK_MS = 3000;
+/** The phone is online again, or so much time has gone: the server may be asked once more. */
+export const netBack = (): Promise<void> =>
+  new Promise<void>((done) => {
+    const go = (): void => {
+      clearTimeout(timer);
+      removeEventListener("online", go);
+      done();
+    };
+    const timer = setTimeout(go, BACK_MS);
+    addEventListener("online", go);
+  });
 
 /** Re-reads the wallet until `changed` (the server settles a payment late): 8 times over ~15 s (old watchBalance). */
 export function watchWallet(changed: () => boolean): Promise<boolean> {

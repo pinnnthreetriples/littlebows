@@ -25,6 +25,10 @@ export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly 
   videos?: number;
   /** a prize this page does not know (a newer server): it is in the player's numbers */
   other?: boolean;
+  /** its answer had been lost, and was found again */
+  found?: boolean;
+  /** it came as the 24-hour coupon, a discount whose chests could not be made too */
+  coupon?: boolean;
   /** its stars opened the window of the withdrawal */
   opened?: boolean }
 
@@ -82,7 +86,7 @@ export function playOf(p: Play): ReelsPlay {
   return {
     // a line with nothing to pay would hold the machine for ever
     grid: drawable(r.grid.map((line) => line.map(picture))), lines: stars || won || percent ? r.lines : [], stars, video, sale: percent,
-    catch: !!r.gears?.offered, ticket: r.ticket, cost: r.cost, play: p.play_id, kind, amount, late, opened: !!p.opened_now,
+    catch: !!r.gears?.offered, ticket: r.ticket, cost: r.cost, play: p.play_id, kind, amount, late, coupon: !!p.coupon, opened: !!p.opened_now,
     ...(won > 1 ? { videos: won } : {}), ...(other ? { other } : {}),
     ...(video ? { peeks: cards!.map((c) => c.peek ?? "") } : percent ? { peeks: sale!.peeks ?? [] } : {}),
   };

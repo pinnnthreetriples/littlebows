@@ -90,6 +90,8 @@ describe("a spin", () => {
     await pass(3);
     await expect(two).rejects.toMatchObject({ code: "too_often" });
     expect(asked(SPIN)).toBe(5);
+    // the server may be busy with the very first of them: under a new number it would take a second ticket
+    expect(new Set(bodies(SPIN).slice(2).map((b) => b!.request_id)).size, "one spin, one number").toBe(1);
   });
   it("an answer of another shape is a failure: nothing of it is written, the state is read", async () => {
     const say = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -106,6 +108,7 @@ describe("a prize of a newer server", () => {
   it("costs one ticket like any other, and the numbers are read again", async () => {
     server.answers[SPIN] = [{ body: reelsSpin({ kind: "gold", amount: 5 }) }];
     expect(await reels.reelsPlay()).toMatchObject({ other: true, lines: [] });
+    expect(game.getWallet().tries).toBe(4);
     await pass(0);
     expect(asked("/api/state")).toBe(1);
     expect(asked(SPIN)).toBe(1);
@@ -130,6 +133,19 @@ describe("a spin whose answer was lost", () => {
     reels.reelsPaid(50);
     expect(numbers()).toEqual({ tries: 4, stars: 150, play: 30, out: 120, keys: 1 });
     expect(reels.reelsWaits()).toBeNull();
+  });
+  it("its stars are not in the numbers while it is looked for", async () => {
+    let answer = (): void => undefined;
+    server.answers[SPIN] = [lost, { body: reelsStars(50), wait: new Promise((r) => (answer = r)) }];
+    server.usual[LIST] = made();
+    player({ stars: 150, wallet: { play: 30, out: 120 } }, 4);
+    await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
+    await pass(5);
+    expect(asked(SPIN)).toBe(2);
+    expect(game.getWallet().stars).toBe(100);
+    answer();
+    await pass(0);
+    expect(reels.reelsWaits()).toMatchObject({ play: 500, found: true });
   });
   it("the server did not take it: nothing is asked without a press, and the press sends the same request", async () => {
     server.answers[SPIN] = [lost, { body: reelsSpin() }];
@@ -253,6 +269,25 @@ describe("the way in", () => {
     expect(reels.reelsOver()).toBe(false);
     await pass(15 * 60 + 1);
     expect(reels.reelsOver()).toBe(true);
+  });
+  it("he left a video and is back after its time: he hears of it once, though the server has it no more", async () => {
+    server.answers[SPIN] = [{ body: reelsVideos(1) }];
+    const show = await reels.reelsPlay();
+    reels.reelsKeep(show);
+    server.usual[LIST] = reelsList();
+    await pass(15 * 60 + 1);
+    await reels.reelsEnter();
+    await reels.reelsReturn(() => false);
+    expect(take()).toMatchObject({ play: 500, lapsed: true, video: false });
+    await reels.reelsEnter();
+    expect(reels.reelsWaits()).toBeNull();
+  });
+  it("he left a video and chose on another device in time: nothing is told", async () => {
+    server.answers[SPIN] = [{ body: reelsVideos(1) }];
+    reels.reelsKeep(await reels.reelsPlay());
+    server.usual[LIST] = reelsList();
+    await reels.reelsEnter();
+    expect(reels.reelsWaits()).toBeNull();
   });
   it("what can be won is known from the way in on, and a closed game does not take it away", async () => {
     expect(reels.reelsPrizes()).toEqual([]);

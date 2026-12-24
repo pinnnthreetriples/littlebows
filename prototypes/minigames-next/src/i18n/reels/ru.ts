@@ -36,17 +36,17 @@ export const words = {
   stay: "ОСТАТЬСЯ",
   close: "ЗАКРЫТЬ",
   /** the hint over chests whose videos have no piece to look at */
-  hintPrice: "Нажми на сундук, чтобы выбрать",
+  hintPrice: "Выбери сундук — увидишь цену",
   // ---- what the machine says for itself (games/reels/states/board.ts): real text, never painted. `btns`: the green one, the violet one ----
   boards: {
     video: { title: "ТЕБЯ ЖДЁТ ВИДЕО", line: "На выбор будет 6 секунд", btns: ["ОТКРЫТЬ"] },
     sale: { title: "ТЕБЯ ЖДЁТ СКИДКА", line: "Три сундука с видео за попытки", btns: ["ОТКРЫТЬ"] },
     gears: { title: "ТЕБЯ ЖДУТ ШЕСТЕРЁНКИ", line: "Поймай их: шанс на приз вырастет", btns: ["ЛОВИТЬ"] },
-    coming: { title: "ПРИЗ ЖДЁТ", line: "Картинки грузятся, приз не пропадёт", btns: [] },
+    coming: { title: "ПРИЗ ЖДЁТ", line: "Картинки грузятся, сейчас покажем", btns: [] },
     many: { title: "5 ВИДЕО СРАЗУ!", line: "Выбери для всех, спешить не нужно", btns: ["ВСЕ В ЧАТ", "НА КЛЮЧИ"] },
     over: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, попытка осталась у тебя", btns: ["НА ГЛАВНУЮ"] },
     saved: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, шестерёнки сохранены", btns: ["НА ГЛАВНУЮ"] },
-    window: { title: "ПЕРВЫЕ ЗВЁЗДЫ!", line: "Вывести их можно через {n}", btns: ["ПОДРОБНЕЕ"] },
+    window: { title: "ОКНО ВЫВОДА ОТКРЫТО", line: "Вывод звёзд через {n}, условия внутри", btns: ["ПОДРОБНЕЕ"] },
   },
   /** «КАК ИГРАТЬ» (screens/sheets/reelsRules.ts); the lines with a number in them: `rulesText` */
   rules: {
@@ -58,6 +58,7 @@ export const words = {
   notes: {
     saleOver: "Скидка закончилась",
     soldElsewhere: "Видео уже отдано за ключ",
+    burnedElsewhere: "Время вышло, видео сгорело",
     slow: "Связь слабая, попытка не пропадёт",
     found: "Нашли твой прошлый спин",
     other: "Приз уже в твоих числах",
@@ -81,7 +82,7 @@ export const rulesText = {
 export const prizesWord = words.rules.prizes;
 interface Given { kind: string; amount: number; length: number; rows: number }
 const GIVES: Readonly<Record<string, (n: number) => string>> = {
-  stars: (n) => `${n.toLocaleString("ru-RU")} ★`, tries: (n) => triesWord(n).replace(" ", " "), videos: (n) => (n > 1 ? `${n} видео` : "видео"), discount: (n) => `видео со скидкой ${n} %`, coupon: (n) => `скидка ${n} % на попытки`,
+  stars: (n) => `${n.toLocaleString("ru-RU")} ★`, tries: (n) => triesWord(n).replace(" ", " "), videos: (n) => (n > 1 ? `${n} видео` : "видео"), discount: (n) => `видео со скидкой ${n} %`, coupon: (n) => `скидка ${n} % на покупку видео`,
 };
 /** «3 в ряд: 5 ★, 4 в ряд: 25 ★» */
 export const prizeLine = (all: readonly Given[]): string => all.map((p) => `${p.rows > 1 ? "две линии" : `${p.length} в ряд`}: ${GIVES[p.kind]?.(p.amount) ?? "приз"}`).join(", ");

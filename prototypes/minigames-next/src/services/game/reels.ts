@@ -1,6 +1,6 @@
 // «Барабаны» for real money: a spin, the choice of a won video, the purchase of a won discount's chests, and what a spin won that its screen
 // has not told yet. What is asked when, and what waits for the player, is in services/reels/.
-import { once, requestId, type Play, type Sale, type SaleAction } from "../api";
+import { ApiError, isUndecided, once, requestId, type Play, type Sale, type SaleAction } from "../api";
 import { setWithdraw, wdOf } from "./numbers";
 import { offerOf, setOffer, type Offer } from "./offer";
 import { alone, took } from "./play";
@@ -17,9 +17,11 @@ let offer: Offer | null = null;
 /** One spin for a ticket. A spin whose answer was lost is asked again as it was. `gears`: the round that was caught for it; `fits` throws when
  *  the answer cannot be shown: nothing of it is written then. The numbers have all of the win and nobody has heard of it yet: `reelsHold` keeps
  *  back what is not seen and tells the rest. Throws ApiError (ReelsRefusal). */
+/** «Too often» may answer the repeat of a spin that the server is still busy with: under another number it would take a second ticket. */
+const sameAgain = (e: unknown): boolean => isUndecided(e) || (e instanceof ApiError && e.code === "too_often");
 export function askReels(gears: { round: number; caught: number } | null, fits: (p: Play) => void): Promise<Play> {
   return alone(async () => {
-    const res = await paid<Play>(SPIN, () => ({ request_id: requestId(), pay: null, price: null, ...gears }));
+    const res = await paid<Play>(SPIN, () => ({ request_id: requestId(), pay: null, price: null, ...gears }), SPIN, sameAgain);
     fits(res);
     took(res, false);
     setTries(res.tries);

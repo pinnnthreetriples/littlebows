@@ -143,6 +143,7 @@ async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
 async function reelsReady(page: Page): Promise<void> {
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
   await expect.poll(async () => (await reels(page))!.made, { timeout: 60_000, message: "the pictures of the rare shows have come" }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the rules are made ahead" }).toBe(true);
   await settle(page);
 }
 async function reelsScene(page: Page, first: number, more = ""): Promise<void> {
@@ -300,7 +301,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, SPAN, FRAMES);
     await settle(page);
     const withIt = await draws(page);
-    await tapLabel(page, "close");
+    await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
     await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
     await settle(page);
     return { open, over: withIt - (await draws(page)) };

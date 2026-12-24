@@ -16,9 +16,9 @@ export function payBegun(): () => void {
 
 /** A paid request whose answer never came, or came as a server failure (5xx: the play may be written all the same):
  * the next tap sends it again as it was (same request_id, so the server answers a repeat with what it already decided),
- * until an answer or a refusal ends it. */
+ * until an answer or a refusal ends it. `again`: which failures leave it to be sent once more. */
 const pending = new Map<string, Record<string, unknown>>();
-export async function paid<T>(path: string, fresh: () => Record<string, unknown>, key = path): Promise<T> {
+export async function paid<T>(path: string, fresh: () => Record<string, unknown>, key = path, again: (e: unknown) => boolean = isUndecided): Promise<T> {
   const body = pending.get(key) ?? fresh();
   pending.set(key, body);
   try {
@@ -26,7 +26,7 @@ export async function paid<T>(path: string, fresh: () => Record<string, unknown>
     pending.delete(key);
     return res;
   } catch (e) {
-    if (!isUndecided(e)) pending.delete(key);
+    if (!again(e)) pending.delete(key);
     throw e;
   }
 }

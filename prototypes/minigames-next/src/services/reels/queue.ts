@@ -41,6 +41,13 @@ export function answer(id: number): void {
 }
 /** The server's list takes the place of the one before it. `old`: it is older than what the page knows, it only adds. */
 export function fill(list: readonly Wait[], old = false): void {
-  for (let i = waits.length - 1; i >= 0; i--) if (!waits[i].ours && !old) waits.splice(i, 1);
+  const now = Date.now();
+  for (let i = waits.length - 1; i >= 0 && !old; i--) {
+    const w = waits[i], over = w.show.lapsed || (asks(w.show) && w.until < now);
+    if (w.ours) continue;
+    // he has not heard yet that its time is over
+    if (over && !list.some((x) => x.id === w.id)) waits[i] = w.show.lapsed ? w : lapsed(w);
+    else waits.splice(i, 1);
+  }
   list.forEach(put);
 }

@@ -191,8 +191,8 @@ export class RulesWindow {
     this.kept?.destroy();
     this.kept = null;
   }
-  /** `go`: what the main button does */
-  async open(bundles: string[], go: (s: Sheet) => void): Promise<void> {
+  /** `go`: what the main button does; `shown`: the window is before the player */
+  async open(bundles: string[], go: (s: Sheet) => void, shown?: () => void): Promise<void> {
     const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles });
     // the scene made the lines ahead; opened without it (or before it had the time), they are made here, in one go
     const r = (this.kept ??= this.make());
@@ -203,6 +203,7 @@ export class RulesWindow {
     s.keep(...r.rows);
     s.tick(r.tick);
     s.present(h, r.rows);
+    shown?.();
     await s.done;
   }
 }

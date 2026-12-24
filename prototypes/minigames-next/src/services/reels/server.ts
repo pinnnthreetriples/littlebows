@@ -1,7 +1,7 @@
 // «Барабаны» against the server: a spin and one whose answer was lost, what waits for the player, the way in and the return to the app. What he
 // answers to a prize is in answers.ts. The numbers and the requests are kept by services/game.
 import { ApiError, call, isUndecided, type Play, type ServerReels } from "../api";
-import { askReels, onReturn, reelsHold, reelsLost, reelsTold, refresh, streakGift, unseenStreak, untilBack } from "../game";
+import { askReels, onReturn, reelsHold, reelsLost, reelsTold, refresh, netBack, streakGift, unseenStreak } from "../game";
 import { REELS_START } from "./demo";
 import { caughtNow, keepCaught, type Caught } from "./gears";
 import { asks, fits, playOf, prizesOf, type ReelsPlay, type ReelsPrize } from "./map";
@@ -34,7 +34,8 @@ function waitOf(p: Play, ours: boolean): Wait {
 function hand(w: Wait): ReelsPlay {
   shown = w;
   drop(w.id);
-  grid = w.show.grid;
+  // the reels do not go to one whose time is over
+  if (!w.show.lapsed) grid = w.show.grid;
   return w.show;
 }
 
@@ -105,18 +106,29 @@ async function refused(code: string | undefined): Promise<void> {
   if (gone && caughtNow()?.round === named) keepCaught(null);
   await Promise.all([refresh().catch(quiet), gone && list().catch(quiet)]);
 }
+/** The player's last spin, once the server is back. The numbers are not read on the way: they would show the stars of the lost spin before the reels do. */
+async function lastSpin(stop: () => boolean): Promise<string | null | undefined> {
+  while (!stop())
+    try {
+      return (await call<ServerReels>("/api/reels")).last;
+    } catch (e) {
+      if (!isUndecided(e)) throw e;
+      await netBack();
+    }
+}
 /** The answer of a spin was lost. Once the server is back it says which spin of the player was the last it has made. If it is this one, the same request
  *  brings it for no more ticket. Else nothing is asked, for it would take one: the next press sends the same request. */
 async function find(): Promise<void> {
   const id = reelsLost(), mine = ++searches, over = (): boolean => searches !== mine || !id || reelsLost() !== id;
   for (let n = 0; n < FIND.times; n++) {
     if (n) await pause(FIND.ms);
-    if (!(await untilBack(over))) return;
     try {
-      const { last } = await call<ServerReels>("/api/reels");
-      if (over() || last !== id) return;
+      const last = await lastSpin(over);
+      if (over()) return;
+      // the server has never seen it: the numbers are as they were, or another device has changed them
+      if (last !== id) return void (await refresh().catch(quiet));
       const w = waitOf(await asking(), true);
-      if (searches === mine) found(w);
+      if (searches === mine) found({ ...w, show: { ...w.show, found: true } });
       return;
     } catch (e) {
       if (!isUndecided(e)) return refused(codeOf(e));
@@ -217,7 +229,7 @@ async function look(): ReturnType<typeof list> {
 }
 function closed(r: { open: boolean } | void): "in" | "off" {
   if (!r || r.open || first()) return "in";
-  void refresh().catch(quiet); // the numbers; the home builds its card anew only with the page
+  void refresh().catch(quiet); // the numbers; the home builds its cards anew by them
   return "off";
 }
 /** The app is in front of the player again: another device may have spent, chosen or won meanwhile. Not while a spin is asked or shown (`busy`). */
