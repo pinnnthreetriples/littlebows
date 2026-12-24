@@ -163,16 +163,6 @@ def lay(src, scale, mid, at=(0, 0), turn=0.0, tall=1.0):
 
 
 # ---- the finish: the same light over all of them ----
-<<<<<<< HEAD
-def gilded(a):
-    """where it is gold: lifted, its deep amber turns pale, so the light goes past it"""
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    share = g / np.maximum(r, 1)
-    return on((r - b - 50) / 50) * smooth(share, 0.36, 0.5) * (1 - smooth(share, 0.9, 1.0))
-
-
-||||||| 921656b3d
-=======
 def gilt(a):
     """how much of each px is gold: by its hue and its depth, 0..1"""
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -192,19 +182,11 @@ def as_gold(a, was, k, deep=1.05, white=0.14):
     a[..., :3] = a[..., :3] * (1 - w) + np.minimum(to, 255) * w
 
 
->>>>>>> wk/symmk
 def curve(a, lift, k=None):
     """the middle tones up by `lift`, the deepest stay deep; `k`: where. Gold is bright enough as it was painted: half of it, and what is too bright does not turn white"""
     gold = gilt(a)
     v = np.maximum(lum(a), 1e-3)
-<<<<<<< HEAD
-    lift = lift * (1 - 0.85 * gilded(a))
-    to = v + lift * 4 * v * (1 - v) * smooth(v, 0.02, 0.3)
-||||||| 921656b3d
-    to = v + lift * 4 * v * (1 - v) * smooth(v, 0.02, 0.3)
-=======
     to = v + lift * (1 - 0.5 * gold) * 4 * v * (1 - v) * smooth(v, 0.02, 0.3)
->>>>>>> wk/symmk
     q = a[..., :3] * (to / v)[..., None]
     spill = np.maximum(q.max(-1, keepdims=True) - 255, 0) * (1 - gold[..., None])
     q = np.minimum(np.minimum(q, 255) + spill * 0.4, 255)
@@ -217,17 +199,9 @@ def vivid(a, k):
     a[..., :3] = np.clip(v + (a[..., :3] - v) * k, 0, 255)
 
 
-<<<<<<< HEAD
-def lit(a, rim=0.75, bounce=0.5, soft=2.4, warm=(255, 236, 190), below=(180, 82, 15)):
-    """a light rim on the upper left, the amber of the stage from below: violet there turned the gold to rose"""
-||||||| 921656b3d
-def lit(a, rim=0.75, bounce=0.5, soft=2.4, warm=(255, 236, 190), cool=(134, 92, 255)):
-    """a light rim on the upper left, violet from below"""
-=======
 def lit(a, rim=0.75, bounce=0.5, soft=2.4, warm=(255, 236, 190), cool=(134, 92, 255)):
     """a light rim on the upper left, violet from below"""
     was, gold = a[..., :3].copy(), gilt(a)
->>>>>>> wk/symmk
     solid = a[..., 3] / 255
     gy, gx = np.gradient(blur(solid, soft * FINE))
     n = np.hypot(gx, gy) + 1e-6
@@ -235,14 +209,8 @@ def lit(a, rim=0.75, bounce=0.5, soft=2.4, warm=(255, 236, 190), cool=(134, 92, 
     light(a, rim * edge * on((gx * 0.62 + gy * 0.78) / n) ** 1.5, warm)
     hy, hx = np.gradient(blur(solid, 3 * soft * FINE))
     m = np.hypot(hx, hy) + 1e-6
-<<<<<<< HEAD
-    light(a, bounce * solid * smooth(m * FINE * 3 * soft, 0.1, 0.4) * on((-hx * 0.45 - hy * 0.9) / m) ** 1.5, below)
-||||||| 921656b3d
-    light(a, bounce * solid * smooth(m * FINE * 3 * soft, 0.1, 0.4) * on((-hx * 0.45 - hy * 0.9) / m) ** 1.5, cool)
-=======
     light(a, bounce * solid * smooth(m * FINE * 3 * soft, 0.1, 0.4) * on((-hx * 0.45 - hy * 0.9) / m) ** 1.5, cool)
     as_gold(a, was, gold)
->>>>>>> wk/symmk
     return a
 
 
@@ -361,23 +329,11 @@ def velvet(a, satin, shade, lining):
     k = blur(on((b - g * 1.25 - 6) / 24) * on((b - r * 0.95) / 16), 0.5)
     red = on((r - np.maximum(g, b) * 1.6 - 8) / 30)
     v = lum(a)
-<<<<<<< HEAD
-    mix(a, 0.94 * k, ramp(v, [(0, "#22053f"), (0.03, "#420c7c"), (0.08, "#6a1cb8"), (0.17, "#9438e6"), (0.34, "#c888ff"), (1, "#f4e2ff")]))
-    mix(a, 0.92 * k * lining, ramp(v, [(0, "#5e0636"), (0.03, "#9a1060"), (0.1, "#d62c8e"), (0.3, "#ff74bc"), (1, "#ffe0f2")]))
-    mix(a, 0.5 * k * shade * (1 - lining), np.array([72, 10, 140.0]))
-    light(a, 0.32 * k * satin * (1 - lining), (214, 160, 255))
-||||||| 921656b3d
-    mix(a, 0.94 * k, ramp(v, [(0, "#3c0a6e"), (0.03, "#6a16b4"), (0.08, "#9c30ee"), (0.17, "#c05cff"), (0.34, "#e2a4ff"), (1, "#fff2ff")]))
-    mix(a, 0.92 * k * lining, ramp(v, [(0, "#a80a62"), (0.03, "#e01e8c"), (0.1, "#ff4fb8"), (0.3, "#ff9ad6"), (1, "#fff0fa")]))
-    mix(a, 0.5 * k * shade * (1 - lining), np.array([72, 10, 140.0]))
-    light(a, 0.8 * k * satin * (1 - lining), (244, 214, 255))
-=======
     # velvet is dark where it is looked at straight and shines only where a fold turns away: deep plum, and a steep way up to the light
     mix(a, 0.94 * k, ramp(v, [(0, "#220450"), (0.03, "#400c8c"), (0.08, "#661ac2"), (0.17, "#9038ea"), (0.3, "#bc74fb"), (0.5, "#e4c0ff"), (1, "#fff2ff")]))
     mix(a, 0.92 * k * lining, ramp(v, [(0, "#8c0a5c"), (0.03, "#bc1a80"), (0.1, "#ea40aa"), (0.3, "#ff8ccf"), (1, "#fff0fa")]))
     mix(a, 0.55 * k * shade * (1 - lining), np.array([44, 6, 100.0]))
     light(a, 0.34 * k * satin * (1 - lining), (214, 160, 255))
->>>>>>> wk/symmk
     curve(a, 0.16, red)
     curve(a, 0.08)
 
