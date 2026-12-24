@@ -71,7 +71,7 @@ export class Flock extends Container {
     }
     return null;
   }
-  /** `first`: called when the first of them has come; `stars`: how many were won: the more, the more volleys and the fuller; a few of them are as many as they are */
+  /** the first of a volley is a star, never a coin. `first`: called when the first of them has come; `stars`: how many were won: the more, the more volleys and the fuller; a few of them are as many as they are */
   fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number, quick = false): void {
     this.first?.();
     this.first = first;
@@ -80,7 +80,7 @@ export class Flock extends Container {
     const [, volleys, each, size, coins, gap] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1;
     this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
-      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && i % coins === coins - 1);
+      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && m > 0 && i % coins === coins - 1);
       if (!o) break;
       // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle, each behind it is smaller
       const side = m ? (((m * H.scatter) % 1) * 2 - 1) * H.wide : 0; // not-look: to both sides
@@ -170,7 +170,8 @@ export class Flock extends Container {
       vy = f * f * (o.my - o.y0) + 2 * f * e * (o.ny - o.my) + e * e * (o.y1 - o.ny);
     }
     const born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born, go = Math.min(1, 2 * e), out = pour ? 0 : clamp01((e - H.tailOut[0]) / (H.tailOut[1] - H.tailOut[0])); // not-look: the first moments
-    s.scale.set(o.coin ? k * Math.cos(o.t * P.flip + o.n) : k, k);
+    const c = Math.cos(o.t * P.flip + o.n);
+    s.scale.set(o.coin ? k * (c < 0 ? Math.min(c, -P.edge) : Math.max(c, P.edge)) : k, k);
     s.rotation = o.coin ? 0 : o.n + P.spin * o.t;
     tail.position.copyFrom(s.position);
     tail.rotation = Math.atan2(vy, vx);

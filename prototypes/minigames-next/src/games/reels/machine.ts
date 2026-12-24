@@ -831,10 +831,10 @@ export class Machine {
     // the last of them has struck
     while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
     if (this.rowGoes()) return this.acts.wait(F.savour.s);
-    if (this.quick) return this.acts.wait(F.savour.quick);
-    // its echo has the stage: the win goes out by itself, it is not swept away
+    // its echo has the stage: the win goes out by itself, it is not swept away; nothing of it falls through the next scene
     this.afterglow();
-    await this.acts.wait(F.savour.gears);
+    this.stage.coins.hurry(winLook.air.go);
+    await this.acts.wait(this.quick ? F.savour.quick : F.savour.gears);
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
   private arrive(last: boolean): void {
