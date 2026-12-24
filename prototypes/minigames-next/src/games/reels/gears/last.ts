@@ -1,7 +1,7 @@
 // The end of «Лови шестерёнки». Caught: the gears themselves come back out of the counter, one after another they fall into an arch and catch each other's
 // teeth (train.ts), each strikes 5 % more into the great sum that stands under them right on the stage, before turning rays; the words under it say what it is
 // good for. All eight: «+40 %» trembles and leaps to «100 %» with a crown. Then all of it is drawn into the emerald, which flashes: the next spin has
-// it. Nobody caught any: the gears have flown past the player, great words are thrown after them, hang and lean back into the dark.
+// it. Nobody caught any: the gears have run off the screen, great words are thrown after them, hang and lean back into the dark.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import { reelsLook } from "../../../design/parts/reels";

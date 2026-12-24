@@ -16,8 +16,9 @@ interface Piece { s: Sprite; way: number; r: number; law: Law }
 const LAWS: readonly Law[] = P.laws;
 
 export class Cog {
-  /** the wheel itself; what shines under it; what shines over it */
+  /** the wheel itself (`wheel` turns in it, so that an edge can press it from its own side); what shines under it; what shines over it */
   readonly box = new Container({ label: "gear" });
+  private readonly wheel = new Container({ label: "gearWheel" });
   readonly under = new Container({ label: "gearGlow" });
   readonly over = new Container({ label: "gearGleam" });
   private readonly halo: Sprite;
@@ -38,11 +39,11 @@ export class Cog {
   readonly royal: boolean;
   /** its own share of the working size: no two are quite alike */
   readonly own: number;
-  constructor(private readonly i: number, n: number) {
+  constructor(private readonly i: number) {
     const royal = (this.royal = i % G.royalEvery === G.royalEvery - 1);
     this.way = i % 2 ? 1 : -1;
     this.hz = lerp(G.tiltHz[0], G.tiltHz[1], (i * 0.618) % 1); // not-look: spread evenly over the range
-    this.own = G.k * lerp(1, G.thick, i / (n - 1));
+    this.own = G.k * G.sizes[i % G.sizes.length];
     this.halo = spr("rl_glow");
     this.halo.tint = H.tints[royal ? 1 : 0];
     this.tail = spr("rl_fm_streak");
@@ -58,7 +59,7 @@ export class Cog {
       }
       this.rims.push(set);
       this.flats.push(flat);
-      this.box.addChild(flat);
+      this.wheel.addChild(flat);
     }
     const face = this.flats[R.n], top = new Container();
     this.enamel = royal ? [{ s: spr("rl_pt_ring1"), way: 0, r: 0, law: LAWS[0] }] : [0, 1].map((h) => ({ s: spr("rl_pt_band"), way: h * Math.PI, r: P.band, law: LAWS[h * 3] }));
@@ -69,7 +70,8 @@ export class Cog {
     if (royal) face.addChildAt((this.crown = spr("rl_pt_crown")), 0);
     top.addChild(this.hub);
     this.flats.push(top);
-    this.box.addChild(top);
+    this.wheel.addChild(top);
+    this.box.addChild(this.wheel);
     this.gleam.scale.set(G.d / this.gleam.texture.orig.width);
     this.shine.addChild(this.gleam);
     this.over.addChild(this.shine, this.call);
@@ -80,10 +82,10 @@ export class Cog {
   hide(): void {
     this.box.visible = this.under.visible = this.over.visible = false;
   }
-  /** `x`, `y`: where; `k`: how big; `near`: 0 deep in the dial, 1 out of it; `vx`, `vy`: how fast it goes; `whirl`: how much quicker it turns; `t`: s since it was thrown; `open`: 0 whole, 1 in pieces; `asks`: it calls the finger */
-  pose(x: number, y: number, k: number, near: number, vx: number, vy: number, whirl: number, t: number, dt: number, open: number, asks: boolean): void {
-    const { box, under, over, i } = this;
-    this.spin += dt * this.way * G.spin * (1 + whirl);
+  /** `x`, `y`: where; `k`: how big; `near`: 0 deep in the dial, 1 out of it; `vx`, `vy`: how fast it goes; `spin`: how it turns, rad a s; `t`: s since it was thrown; `open`: 0 whole, 1 in pieces; `asks`: it calls the finger; `px`, `py`: how much an edge presses it from the side, from above or below */
+  pose(x: number, y: number, k: number, near: number, vx: number, vy: number, spin: number, t: number, dt: number, open: number, asks: boolean, px = 0, py = 0): void {
+    const { box, wheel, under, over, i } = this;
+    this.spin += dt * spin;
     const tilt = G.tilt * Math.sin(t * this.hz * 2 + i), axis = i + t * G.axisHz * this.way, c = Math.cos(tilt), s = Math.sin(tilt), out = c < 0 ? -s : s, flat = Math.abs(c) < G.flat ? (c < 0 ? -G.flat : G.flat) : c;
     const beat = asks ? ((t + i * 0.37) % C.every) / C.s : 1, size = k * (1 + (asks ? C.swell * bell(beat * 2) : 0)); // not-look: they do not all call at once
     // how much the face looks at the lamp, up on the left: -1 to 1
@@ -92,11 +94,12 @@ export class Cog {
     box.position.set(x, y);
     over.position.set(x, y);
     under.position.set(x, y);
-    box.rotation = this.shine.rotation = axis;
-    box.scale.set(size);
-    over.scale.set(size);
+    wheel.rotation = this.shine.rotation = axis;
+    // what is pressed from one side gives way to the others
+    box.scale.set(size * (1 - px + py / 2), size * (1 - py + px / 2));
+    over.scale.copyFrom(box.scale);
     this.lean(out, flat);
-    this.paint(mixTint(L.deep, mixTint(L.dark, L.full, clamp01(L.rest + L.amp * lit)), clamp01(near / gearsLook.flight.from)));
+    this.paint(mixTint(L.deep, mixTint(L.dark, L.full, clamp01(L.rest + L.amp * lit)), clamp01(near)));
     this.spread(turn, open);
     if (this.crown) this.wear(this.crown, Q.rock * Math.sin(t * Q.hz + i) + clamp01(Math.abs(vx) / G.run) * Math.sign(vx) * Q.lean - axis, open * P.crown.far);
     this.hub.visible = true;
@@ -106,9 +109,9 @@ export class Cog {
     this.gleam.rotation = turn;
     const off = (lit - L.at) / L.w;
     // the joints close with a flash, as it comes out of the depth
-    this.gleam.alpha = open > 0 && near < gearsLook.flight.near ? P.lock.a * clamp01(1 - open / P.lock.from) : L.a * Math.exp(-off * off);
+    this.gleam.alpha = open > 0 && near < 1 ? P.lock.a * clamp01(1 - open / P.lock.from) : L.a * Math.exp(-off * off);
     this.gleam.visible = this.gleam.alpha > gearsLook.few;
-    this.halo.scale.set(H.k * Math.min(size, G.k * G.thick)); // at the glass it is no bigger: a light over the whole screen would only cost
+    this.halo.scale.set(H.k * Math.min(size, H.most));
     this.halo.alpha = (H.a + H.amp * Math.sin(t * H.hz + i)) * clamp01(near);
     const v = Math.hypot(vx, vy), quick = clamp01((v - T.from) / (T.full - T.from));
     this.tail.visible = quick > gearsLook.few;
@@ -164,18 +167,18 @@ export class Cog {
       o.s.scale.set(P.screw.k * (1 + out) * (1 - smooth(P.screw.gone, 1, open)));
     }
   }
-  /** Caught, `t` s ago: it stands pressed for two frames, its joints blaze, the screws shoot out, then the quarters, the enamel and the crown; the stone has gone to the dial. `awayX`, `awayY`: the way from the dial. False: nothing of it is left. */
+  /** Caught, `t` s ago: it stands white under the finger for three frames and swells, the screws shoot out, then the quarters, the enamel and the crown; the stone has gone to the dial. `awayX`, `awayY`: the way from the dial. False: nothing of it is left. */
   burst(x: number, y: number, k: number, t: number, awayX: number, awayY: number): boolean {
-    const u = clamp01((t - B.at) / B.s), press = u > 0 ? 1 : 1 - B.press * bell(t / B.at), far = outQuad(u), s = u * B.s, push = far * B.away, gone = clamp01((1 - u) / B.fade), { box, over, crown } = this, turn = this.spin - box.rotation;
+    const u = clamp01((t - B.at) / B.s), swell = 1 + B.swell * outQuad(t / B.at) * (1 - u), far = outQuad(u), s = u * B.s, push = far * B.away, gone = clamp01((1 - u) / B.fade), { box, over, crown } = this, turn = this.spin - this.wheel.rotation;
     box.visible = u < 1;
     this.under.visible = false;
     over.visible = t < B.at + B.glow;
     if (u >= 1) return false;
     box.position.set(x + awayX * push, y + awayY * push + (B.g * s * s) / 2);
-    box.scale.set(k * press);
+    box.scale.set(k * swell);
     box.alpha = gone;
     over.position.set(x, y);
-    over.scale.set(k * press);
+    over.scale.set(k * swell);
     over.alpha = 1;
     this.call.visible = false;
     this.gleam.visible = true;
@@ -192,7 +195,7 @@ export class Cog {
       this.set(o, turn, far, B.screw, P.screw.turn);
       o.s.scale.set(P.screw.k * lerp(1, 2, far) * (1 - smooth(P.screw.gone, 1 - B.fade, u)));
     }
-    if (crown) this.wear(crown, -box.rotation + u * B.turn, far * B.crown);
+    if (crown) this.wear(crown, -this.wheel.rotation + u * B.turn, far * B.crown);
     return true;
   }
   fade(a: number): void {
