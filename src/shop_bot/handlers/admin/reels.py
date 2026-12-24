@@ -4,16 +4,18 @@ the main one changes anything (services/main_only.py), so the others get no butt
 
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.handlers.admin.common import back, panel
-from shop_bot.handlers.admin.reels_common import percent, prize_text, reel_cb
+from shop_bot.handlers.admin.reels_common import OFF, ON, percent, prize_text, reel_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.services import admins
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.reels import editor, fund, limits
+from shop_bot.services.games.reels import editor, fund, gears, limits, terms
 from shop_bot.services.games.reels.economics import FREE, Average
 from shop_bot.services.games.reels.rules import never
 from shop_bot.services.games.reels.terms import LIMITS, SWITCH
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.games.tries import price
+from shop_bot.services.pricing import usd
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 # A setting's key -> (the button, its unit, what 0 reads as, what it means).
 SETTINGS = {
@@ -56,9 +58,10 @@ SETTINGS = {
 }
 
 GEARS_ABOUT = (
-    "Они вылетают раз в 5–11 прокрутов: каждая пойманная добавляет 5% к шансу приза "
-    "следующего прокрута, все 8 — приз точно. Добавляют они только небольшие призы из таблицы: до "
-    "10 ⭐, один билет или купон."
+    f"Они вылетают после каждого {gears.EVERY}-го прокрута. Если в нём выпал крупный приз, видео или "
+    "скидка либо билеты кончились — после следующего подходящего. Каждая пойманная добавляет "
+    f"{gears.STEP}% к шансу приза следующего прокрута, все {gears.ALL} — приз точно. Добавляют они "
+    f"только небольшие призы из таблицы: до {gears.SMALL_STARS} ⭐, один билет или купон."
 )
 
 
@@ -114,6 +117,25 @@ def _prize_rows(prizes: list[ReelPrize], look: editor.Outlook) -> Rows:
     ]
 
 
+def _switch(on: bool) -> BtnSpec:
+    if on:
+        return cb("⛔ Выключить", reel_cb("switch", value=OFF))
+    return cb("✅ Включить", reel_cb("switch", value=ON))
+
+
+async def _cheap_dollars(ctx: Ctx, prizes: list[ReelPrize], look: editor.Outlook) -> list[str]:
+    """Warns of a dollar price far below the price in stars: no limit of the game looks at it."""
+    cents, _stars = await price(ctx.uow)
+    share = terms.dollar_share(look.terms, prizes, cents)
+    if share is None or share <= LIMITS[BOUGHT]:
+        return []
+    return [
+        f"⚠️ В долларах билет стоит {usd(cents)}: за такую цену купленный билет возвращает "
+        f"{percent(share)} (звезда — {terms.STAR_CENTS:g} ¢, как в начальных ценах билета). Предел "
+        f"{percent(LIMITS[BOUGHT])} считается только по цене в звёздах и без скидок."
+    ]
+
+
 async def list_panel(ctx: Ctx) -> Rendered:
     on = await ctx.uow.settings.get_bool(SWITCH)
     prizes = await ctx.uow.reels.prizes.all()
@@ -130,17 +152,18 @@ async def list_panel(ctx: Ctx) -> Rendered:
             "выигрышами отдача выйдет слишком большой."
         )
     state = "включены" if look.terms.gears else "выключены"
-    text += ["", *_worth_lines(look), "", f"⚙️ Шестерёнки {state}. {GEARS_ABOUT}", "", "Настройки:"]
+    text += ["", *_worth_lines(look), *await _cheap_dollars(ctx, prizes, look)]
+    text += ["", f"⚙️ Шестерёнки {state}. {GEARS_ABOUT}", "", "Настройки:"]
     change: Rows = [
         [cb("➕ Приз", reel_cb("add"), "success")],
-        [cb(f"⚙️ Шестерёнки: {state}", reel_cb("gears"))],
+        [cb(f"⚙️ Шестерёнки: {state}", reel_cb("gears", value=OFF if look.terms.gears else ON))],
     ]
     for key, (label, _unit, _zero, about) in SETTINGS.items():
         value = shown(key, await ctx.uow.settings.get_int(key))
         text.append(f"• {label}: {value}. {about}")
         change.append([cb(f"{label}: {value}", reel_cb("set", value=key))])
     main = admins.is_main(ctx.config, ctx.user_id)
-    first = [cb("⛔ Выключить" if on else "✅ Включить", reel_cb("switch"))] if main else []
+    first = [_switch(on)] if main else []
     rows: Rows = [[*first, cb("📊 Статистика", reel_cb("stats"))], *_prize_rows(prizes, look)]
     rows += change if main else []
     big = await fund.big_open(ctx.uow)

@@ -14,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from shop_bot.db.models.reels import ReelPrize
+from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import MAX_RTP, room_average
@@ -26,6 +27,9 @@ PRICE = "game_try_price_stars"
 MAX_FREE = 0.25
 LIMITS = {BOUGHT: MAX_RTP, FREE: MAX_FREE}
 SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
+# What a star is taken to be worth, in cents, where a dollar price is told beside the stars': by the
+# two prices a try starts with, 50 cents or 25 stars.
+STAR_CENTS = int(DEFAULTS["game_try_price_cents"]) / int(DEFAULTS[PRICE])
 CHECKED = (PRICE, SWITCH, gears.SWITCH, fund.BIG_STARS)  # what the editors' checks read
 GENEROUS = {
     BOUGHT: "Нельзя: в «Барабанах» купленный билет стал бы возвращать {share:.1f}% своей цены{gears}, "
@@ -46,6 +50,13 @@ class Terms:
         """What a try of this `source` gives at most, of the price; None: won tries never end."""
         spin = average(prizes, source, gears=self.gears)
         return returned(spin, self.key_stars, self.price)
+
+
+def dollar_share(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:
+    """What a try bought for `cents` gives back at most, of that price, by STAR_CENTS; None: won
+    tries never end. Only to warn: the limits go by the price in stars."""
+    share = terms.share(prizes, BOUGHT)
+    return None if share is None else share * terms.price * STAR_CENTS / max(cents, 1)
 
 
 async def terms_now(uow: Uow) -> Terms:

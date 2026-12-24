@@ -156,7 +156,7 @@ async def test_without_the_empty_prize_the_wins_must_take_all(uow: Uow) -> None:
 async def test_only_the_end_is_judged_not_the_way_to_it(uow: Uow) -> None:
     """One prize made more frequent and the others rare: the first half alone would be refused."""
     await editor.set_switch(uow, True)
-    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 14_000)}
+    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 13_900)}
     assert "85%" in ((await table.judge(uow, alone, {})).refusal or "")
     both = alone | {await _id(uow, "stars", stars): (0, 0) for stars in (15, 25, 30, 50)}
     assert (await table.judge(uow, both, {})).refusal is None
@@ -236,8 +236,8 @@ async def test_a_dollar_price_too_low_is_told_and_not_refused(uow: Uow) -> None:
     await uow.settings.set("game_try_price_cents", "10")
     verdict = await table.judge(uow, wins, {})
     assert verdict.refusal is None and verdict.look is not None
-    # 25 stars at 1.5 cents are 37.5 cents: a try for 10 gives back 3.75 times the share in stars
-    assert verdict.dollars == pytest.approx((verdict.look.most[BOUGHT] or 0) * 3.75)
+    # 25 stars at 2 cents are 50 cents: a try for 10 gives back 5 times the share in stars
+    assert verdict.dollars == pytest.approx((verdict.look.most[BOUGHT] or 0) * 5)
 
 
 async def _save(maker: async_sessionmaker, kind: str, amount: int, free: int) -> str | None:

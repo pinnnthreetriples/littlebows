@@ -55,6 +55,8 @@ async def test_the_page_lists_what_can_be_won(
         "choice_seconds": 6,
         "waits": [],
         "gears": None,
+        "gears_next": 4,
+        "last": None,
     }
 
 
@@ -85,7 +87,7 @@ async def test_a_star_win_shows_its_line_and_a_repeat_is_the_same_spin(
         line["n"] == 3
         and [shown["grid"][r][c] for c, r in enumerate(line["path"])][:3] == ["s1"] * 3
     )
-    assert shown["gears"] == {"offered": False, "used": None, "added": False}
+    assert shown["gears"] == {"offered": False, "used": None, "added": False, "next": 3}
     assert body["opened_now"] is True and body["withdraw"]["state"] == "run"
     assert await spin(web, "reel-0001") == (200, body | {"opened_now": False})
     assert (shown["paid"], shown["ticket"], shown["cost"]) == (False, "free", 0)

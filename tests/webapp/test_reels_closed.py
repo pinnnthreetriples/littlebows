@@ -36,6 +36,12 @@ async def _get(web: TestClient, path: str, user_id: int = PLAYER) -> dict:
     return await resp.json()
 
 
+def _without_gears(body: dict) -> dict:
+    """The spin as it is told while the reels are closed: no round can come."""
+    reels = body["reels"]
+    return body | {"reels": reels | {"gears": reels["gears"] | {"next": None}}}
+
+
 async def _count(maker: async_sessionmaker) -> tuple[int, int, int, int]:
     async with maker() as session:
         return await written(Uow(session))
@@ -74,7 +80,8 @@ async def test_a_spin_whose_answer_was_lost_is_answered_after_the_closing(
         await session.commit()
     before = await _count(sessionmaker)
     status, again = await spin(web, "reel-0001")
-    assert status == 200 and again == first | {"opened_now": False, "tries": first["tries"] + 10}
+    fresh = {"opened_now": False, "tries": first["tries"] + 10}
+    assert status == 200 and again == _without_gears(first) | fresh
     assert (await spin(web, "reel-0001", user_id=ADMIN))[0] == 400  # not his
     assert (await spin(web, "reel-0002"))[1]["error"] == "reels_off"
     assert await _count(sessionmaker) == before
@@ -96,7 +103,8 @@ async def test_an_unanswered_prize_waits_while_the_reels_are_closed(
     state, page = await _get(web, "/api/state"), await _get(web, "/api/reels")
     assert (state["reels"], state["reels_waits"]) == (False, True)
     assert (page["open"], page["prizes"], page["gears"]) == (False, [], None)
-    assert page["waits"] == [won]
+    assert (page["gears_next"], page["last"]) == (None, "reel-0001")
+    assert page["waits"] == [_without_gears(won)]
     # a page that knows nothing of the reels still gets the videos, as a held play of any game
     last = await _get(web, "/api/plays/last")
     assert (last["play_id"] if last else None) == (won["play_id"] if kind == "videos" else None)
@@ -120,20 +128,41 @@ async def test_a_round_of_gears_over_the_api(
     web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
 ) -> None:
     await shop(sessionmaker, prize("empty", 0, 10**9, 10**9), prize("coupon", 20))
-    offered = [(await spin(web, f"reel-000{n}"))[1]["reels"]["gears"] for n in range(3)]
-    assert [one["offered"] for one in offered] == [False, False, True]
-    waiting = (await _get(web, "/api/reels"))["gears"]
-    assert waiting == {"round": 3, "all": 8, "step": 5}
+    offered = [(await spin(web, f"reel-000{n}"))[1]["reels"]["gears"] for n in range(4)]
+    seen = [(one["offered"], one["next"]) for one in offered]
+    assert seen == [(False, 3), (False, 2), (False, 1), (True, 4)]
+    page = await _get(web, "/api/reels")
+    assert (page["gears"], page["gears_next"]) == ({"round": 4, "all": 8, "step": 5}, 4)
     assert (await _get(web, "/api/reels", ADMIN))["gears"] is None
     status, body = await spin(web, "reel-0010", round=99, caught=8)
     assert (status, body["error"]) == (409, "gears_gone") and body["message"]
-    status, body = await spin(web, "reel-0010", round=3, caught=8)
+    status, body = await spin(web, "reel-0010", round=4, caught=8)
     assert (status, body["reels"]["kind"]) == (200, "coupon")
-    assert body["reels"]["gears"] == {"offered": False, "used": 8, "added": True}
-    assert await spin(web, "reel-0010", round=3, caught=8) == (200, body)
-    assert (await spin(web, "reel-0011", round=3, caught=8))[1]["error"] == "gears_gone"
-    assert (await _get(web, "/api/reels"))["gears"] is None
-    assert await _count(sessionmaker) == (4, 4, 0, 0)
+    assert body["reels"]["gears"] == {"offered": False, "used": 8, "added": True, "next": 3}
+    assert await spin(web, "reel-0010", round=4, caught=8) == (200, body)
+    assert (await spin(web, "reel-0011", round=4, caught=8))[1]["error"] == "gears_gone"
+    page = await _get(web, "/api/reels")
+    assert (page["gears"], page["gears_next"]) == (None, 3)
+    assert await _count(sessionmaker) == (5, 5, 0, 0)
+
+
+async def test_the_page_learns_which_spin_was_the_last(
+    web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
+) -> None:
+    """So that after a lost answer it asks again only for a spin that was made."""
+    await shop(sessionmaker, prize("coupon", 20), game_tries=1)
+
+    async def last(user_id: int = PLAYER) -> str | None:
+        return (await _get(web, "/api/reels", user_id))["last"]
+
+    assert await last() is None
+    for request_id in ("reel-0001", "reel-0002"):
+        assert (await spin(web, request_id))[0] == 200
+        assert await last() == request_id
+    assert (await spin(web, "reel-0003"))[1]["error"] == "no_tries"
+    assert (await spin(web, "reel-0001"))[0] == 200  # a repeat is no new spin
+    await _switch(sessionmaker, SWITCH, False)
+    assert (await last(), await last(ADMIN)) == ("reel-0002", None)
 
 
 async def test_a_round_waits_out_a_closing_and_the_gears_being_switched_off(
@@ -146,9 +175,11 @@ async def test_a_round_waits_out_a_closing_and_the_gears_being_switched_off(
     assert (await spin(web, "reel-0001", round=offer, caught=8))[1]["error"] == "reels_off"
     await _switch(sessionmaker, SWITCH, True)
     await _switch(sessionmaker, gears.SWITCH, False)
-    assert (await _get(web, "/api/reels"))["gears"]["round"] == offer
+    page = await _get(web, "/api/reels")
+    assert (page["gears"]["round"], page["gears_next"]) == (offer, None)
     status, body = await spin(web, "reel-0001", round=offer, caught=0)
-    assert (status, body["reels"]["gears"]["used"]) == (200, 0)  # used, though none was caught
+    shown = body["reels"]["gears"]
+    assert (status, shown["used"], shown["next"]) == (200, 0, None)  # though none was caught
     assert (await _get(web, "/api/reels"))["gears"] is None
 
 

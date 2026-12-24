@@ -60,12 +60,22 @@ class ReelRepo:
         stmt = select(ReelSpin.play_id).where(ReelSpin.round_of == play_id)
         return await self.session.scalar(stmt) is not None
 
-    async def plain_since(self, user_id: int, play_id: int) -> int:
-        """The user's spins after the spin `play_id` that used no round."""
-        stmt = select(func.count()).where(
-            ReelSpin.user_id == user_id, ReelSpin.play_id > play_id, ReelSpin.round_of.is_(None)
+    async def since_offer(self, user_id: int, most: int) -> int:
+        """The user's spins after the latest one that offered the gears (all of them, when none
+        did), counted up to `most`: no more of them are read."""
+        stmt = select(ReelSpin.offers).where(ReelSpin.user_id == user_id)
+        latest = await self.session.scalars(stmt.order_by(ReelSpin.play_id.desc()).limit(most))
+        offers = list(latest)
+        return offers.index(True) if True in offers else len(offers)
+
+    async def last_request(self, user_id: int) -> str | None:
+        """The `request_id` of the user's latest spin."""
+        stmt = (
+            select(GamePlay.request_id)
+            .join(ReelSpin, ReelSpin.play_id == GamePlay.id)
+            .where(ReelSpin.user_id == user_id)
         )
-        return int(await self.session.scalar(stmt) or 0)
+        return await self.session.scalar(stmt.order_by(ReelSpin.play_id.desc()).limit(1))
 
     async def config(self, digest: str) -> ReelConfig | None:
         return await self.session.scalar(select(ReelConfig).where(ReelConfig.digest == digest))
@@ -104,14 +114,13 @@ class ReelRepo:
                 ReelSpin.user_id,
                 User.username,
                 User.first_name,
-                GamePlay.source,
+                ReelSpin.source,
                 ReelSpin.kind,
                 ReelSpin.amount,
                 ReelSpin.cost,
                 used,
                 ReelSpin.added,
             )
-            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
             .join(User, User.id == ReelSpin.user_id)
             .where(ReelSpin.admin.is_(False), *others(ReelSpin.user_id, without))
             .order_by(ReelSpin.play_id.desc())
@@ -123,14 +132,13 @@ class ReelRepo:
         return [SpinRow(row[0], row[1], Who(*row[2:5]), *row[5:]) for row in rows]
 
     async def money(self, source: str) -> tuple[int, int]:
-        """(stars really paid for all the spins, stars won by the tries of this `source`). An
-        admin's spins are his checks of the game: they count in neither."""
-        players = ReelSpin.admin.is_(False)
-        paid = select(func.coalesce(func.sum(ReelSpin.cost), 0)).where(players)
-        won = (
-            select(func.coalesce(func.sum(ReelSpin.amount), 0))
-            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
-            .where(players, ReelSpin.kind == "stars", GamePlay.source == source)
+        """(stars really paid for the tries of this `source`, stars they won). An admin's spins are
+        his checks of the game: they count in neither. Read from the index alone, but every spin of
+        the source ever made is in the sum."""
+        mine = ReelSpin.source == source, ReelSpin.admin.is_(False)
+        paid = select(func.coalesce(func.sum(ReelSpin.cost), 0)).where(*mine)
+        won = select(func.coalesce(func.sum(ReelSpin.amount), 0)).where(
+            *mine, ReelSpin.kind == "stars"
         )
         return int(await self.session.scalar(paid) or 0), int(await self.session.scalar(won) or 0)
 
@@ -148,14 +156,12 @@ class ReelRepo:
             counted = (ReelSpin.kind == kind) & (ReelSpin.created_at >= since)
             return func.coalesce(func.sum(case((counted, ReelSpin.amount), else_=0)), 0)
 
-        stmt = (
-            select(total("stars", week_from), total("videos", week_from), total("tries", day_from))
-            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
-            .where(
-                ReelSpin.user_id == user_id,
-                ReelSpin.created_at >= min(week_from, day_from),
-                GamePlay.source.in_(sources),
-            )
+        stmt = select(
+            total("stars", week_from), total("videos", week_from), total("tries", day_from)
+        ).where(
+            ReelSpin.user_id == user_id,
+            ReelSpin.created_at >= min(week_from, day_from),
+            ReelSpin.source.in_(sources),
         )
         stars, videos, tries = (await self.session.execute(stmt)).one()
         return int(stars), int(videos), int(tries)

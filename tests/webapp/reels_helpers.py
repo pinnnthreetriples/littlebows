@@ -50,9 +50,9 @@ async def _page(web: TestClient) -> dict:
 
 
 async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> dict[str, str]:
-    """`reels` (GET /api/reels before anything happened, and with won videos and a round of gears
-    waiting) and `spin` (POST /api/reels/spin that won stars, without gears and with them). PLAYER
-    exists already."""
+    """`reels` (GET /api/reels before anything happened, with won videos and a round of gears
+    waiting, and closed with them) and `spin` (POST /api/reels/spin that won stars, without gears,
+    with them, and repeated after the closing). PLAYER exists already."""
     await _prizes(maker, prize("videos", 2))
     async with maker() as session:
         uow = Uow(session)
@@ -67,5 +67,9 @@ async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> d
         throttle.reset()
         answers.append(await spin(web, request_id, **gears))
     assert [status for status, _ in answers] == [200, 200, 200]
+    async with maker() as session:
+        await Uow(session).settings.set(SWITCH, "0")
+        await session.commit()
+    closed, again = await _page(web), (await spin(web, "contract-03"))[1]
     stars = [body for _, body in answers[1:]]
-    return _of_all("reels", quiet, waiting) | _of_all("spin", *stars)
+    return _of_all("reels", quiet, waiting, closed) | _of_all("spin", *stars, again)

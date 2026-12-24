@@ -30,6 +30,7 @@ PAID_ABOUT = (
     "Это вес для купленных билетов: считается так же, но отдельно. 0 — с купленным билетом "
     "не выпадает."
 )
+ON, OFF = "1", "0"  # what a switch's button turns it to
 
 
 def reel_cb(action: str, item_id: int = 0, value: str = "") -> str:

@@ -4,7 +4,8 @@ ADDS the tables `reel_prizes` (with the prizes the game starts with), `reel_spin
 and `reel_refusals`,
 and the row «Барабаны» of `games`. The players do not see it: its switch `reels_enabled` is off and
 no list of the shared pool's games shows it. No data is changed or dropped. The downgrade drops the
-tables and the row.
+tables, and the row too unless somebody has played: its plays stay in `game_plays` like any other
+game's and name it.
 """
 
 import sqlalchemy as sa
@@ -77,6 +78,7 @@ def upgrade() -> None:
         "reel_spins",
         sa.Column("play_id", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("user_id", sa.BigInteger(), nullable=False),
+        sa.Column("source", sa.String(length=8), nullable=False),
         sa.Column("prize_id", sa.Integer(), nullable=True),
         sa.Column("kind", sa.String(length=16), nullable=False),
         sa.Column("amount", sa.Integer(), server_default="0", nullable=False),
@@ -101,6 +103,9 @@ def upgrade() -> None:
         sa.UniqueConstraint("round_of"),
     )
     op.create_index("ix_reel_spins_created", "reel_spins", ["created_at"])
+    op.create_index(
+        "ix_reel_spins_fund", "reel_spins", ["source", "admin", "kind", "amount", "cost"]
+    )
     op.create_index("ix_reel_spins_user_id", "reel_spins", ["user_id"])
     op.execute(
         "INSERT INTO games (kind, title, enabled, sort) SELECT 'reels', 'Барабаны', 0, 4 "
@@ -113,4 +118,7 @@ def downgrade() -> None:
     op.drop_table("reel_refusals")
     op.drop_table("reel_configs")
     op.drop_table("reel_prizes")
-    op.execute("DELETE FROM games WHERE kind = 'reels'")
+    op.execute(
+        "DELETE FROM games WHERE kind = 'reels' "
+        "AND NOT EXISTS (SELECT 1 FROM game_plays WHERE game_plays.game_id = games.id)"
+    )

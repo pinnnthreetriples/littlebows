@@ -101,39 +101,51 @@ async def _plain(uow: Uow, count: int, **spun: object) -> ReelSpin:
     return await past(uow, **spun)
 
 
-async def _offered(uow: Uow, dice: Dice, made: ReelSpin, big: BigPrizes = NO_BIG) -> bool:
-    return await gears.offer(uow, await player(uow), made, big, dice)
+async def _offered(uow: Uow, made: ReelSpin, big: BigPrizes = NO_BIG) -> bool:
+    return await gears.offer(uow, await player(uow), made, big)
 
 
-async def test_the_first_round_comes_after_the_third_spin(uow: Uow) -> None:
+async def test_the_first_round_comes_after_the_fourth_spin(uow: Uow) -> None:
     await _game(uow)
-    seen = [await _offered(uow, Dice(1), await past(uow)) for _ in range(4)]
-    assert seen == [False, False, True, True]
+    assert await gears.spins_left(uow, USER) == 4
+    seen = [
+        (await _offered(uow, await past(uow)), await gears.spins_left(uow, USER)) for _ in range(5)
+    ]
+    assert seen == [(False, 3), (False, 2), (False, 1), (True, 1), (True, 1)]
 
 
-@pytest.mark.parametrize(
-    ("plain", "of"), [(4, None), (5, 7), (6, 6), (10, 2), (11, 1), (12, 1), (30, 1)]
-)
-async def test_a_later_round_comes_after_five_to_eleven_plain_spins(
-    uow: Uow, plain: int, of: int | None
+@pytest.mark.parametrize(("used_by", "comes_after"), [(1, 4), (3, 4), (4, 4), (6, 6)])
+async def test_a_later_round_comes_after_the_fourth_spin_from_the_last_offer(
+    uow: Uow, used_by: int, comes_after: int
 ) -> None:
-    """A throw of `of` faces decides: one in 7 after the fifth, sure after the eleventh."""
+    """The spin that used the round counts like any other; one kept for longer holds the next back
+    until it is used, and that very spin may offer again."""
     await _game(uow)
     first = await past(uow, offers=True)
-    await past(uow, round_of=first.play_id, gears=4)  # the spin that used it is not plain
-    made = await _plain(uow, plain)
-    dice = Dice(0)
-    assert await _offered(uow, dice, made) is (of is not None)
-    assert dice.asked == ([] if of is None else [of])
-    assert await _offered(uow, Dice(1), made) is False
+    assert await gears.spins_left(uow, USER) == 4
+    for n in range(1, comes_after + 1):
+        made = await past(uow, round_of=first.play_id if n == used_by else None)
+        assert await _offered(uow, made) is (n == comes_after)
+        assert await gears.spins_left(uow, USER) == max(4 - n, 1)
 
 
 async def test_no_round_is_offered_while_another_waits(uow: Uow) -> None:
     await _game(uow)
     first = await past(uow, offers=True)
     made = await _plain(uow, 20)
-    assert await _offered(uow, Dice(0), made) is False
+    assert await _offered(uow, made) is False
     assert await gears.open_round(uow, USER) == first.play_id
+
+
+async def test_the_rhythm_is_the_players_own(uow: Uow) -> None:
+    await _game(uow)
+    uow.add(User(id=USER + 1))
+    await uow.commit()
+    await _plain(uow, 3)
+    for _ in range(3):
+        await past(uow, offers=True, user_id=USER + 1)
+    assert await gears.spins_left(uow, USER) == 1
+    assert await _offered(uow, await past(uow)) is True
 
 
 @pytest.mark.parametrize(
@@ -152,25 +164,27 @@ async def test_a_round_never_covers_a_prize_with_a_screen_of_its_own(
     uow: Uow, kind: str, amount: int, offered: bool
 ) -> None:
     await _game(uow)
-    made = await _plain(uow, 5, kind=kind, amount=amount)
-    assert await _offered(uow, Dice(0), made, BigPrizes(500, 0)) is offered
+    made = await _plain(uow, 4, kind=kind, amount=amount)
+    assert await _offered(uow, made, BigPrizes(500, 0)) is offered
+    assert await _offered(uow, await past(uow)) is True  # then after the next spin that fits
 
 
 async def test_no_round_without_a_try_to_spend_on_it_or_with_the_gears_off(uow: Uow) -> None:
     await _game(uow, game_tries=0)
-    made = await _plain(uow, 5)
-    assert await _offered(uow, Dice(0), made) is False
+    made = await _plain(uow, 4)
+    assert await _offered(uow, made) is False
     await uow.users.add_tries(USER, 1, bonus=True)
-    assert await _offered(uow, Dice(0), made) is True
+    assert await _offered(uow, made) is True
     await uow.settings.set(gears.SWITCH, "0")
-    assert await _offered(uow, Dice(0), made) is False
+    assert await _offered(uow, made) is False
+    assert await gears.spins_left(uow, USER) is None
 
 
 async def test_a_spin_offers_a_round_and_the_next_one_uses_it(uow: Uow) -> None:
     await _game(uow, prize("empty", 0, NEARLY_SURE, NEARLY_SURE), prize("coupon", 20))
-    results = [await run(uow, n) for n in ("a", "b", "c")]
+    results = [await run(uow, n) for n in ("a", "b", "c", "e")]
     round_ = await gears.open_round(uow, USER)
-    assert round_ == results[2].play_id
+    assert round_ == results[3].play_id
     await uow.settings.set(gears.SWITCH, "0")  # one offered before is kept
     await uow.commit()
     won = await run(uow, "d", catch=Catch(round_, 8))

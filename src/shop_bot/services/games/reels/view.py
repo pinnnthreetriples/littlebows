@@ -16,7 +16,8 @@ from shop_bot.services.games.sale import SALE_TIMEOUT
 
 
 async def reels_json(uow: Uow, play: GamePlay) -> dict[str, Any]:
-    """What a spin of «Барабаны» showed; nothing for a play of another game."""
+    """What a spin of «Барабаны» showed; nothing for a play of another game. `gears.next` belongs to
+    the player and not to the spin: api_reels.py puts it in while the reels are open to him."""
     spun = await uow.reels.spins.of_play(play.id)
     if spun is None:
         return {}
@@ -33,6 +34,7 @@ async def reels_json(uow: Uow, play: GamePlay) -> dict[str, Any]:
                 "offered": spun.offers,
                 "used": spun.gears if spun.round_of is not None else None,
                 "added": spun.added,
+                "next": None,
             },
         }
     }

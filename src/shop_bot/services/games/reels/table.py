@@ -35,16 +35,13 @@ from shop_bot.services.games.reels.rules import (
     check_change,
     never,
 )
-from shop_bot.services.games.reels.terms import LIMITS, SWITCH, hold
+from shop_bot.services.games.reels.terms import LIMITS, SWITCH, dollar_share, hold
 from shop_bot.services.games.tries import price
 
 UNITS = 100_000
 SIDES = (FREE, BOUGHT)
 SWITCHES = (SWITCH, gears.SWITCH)
 KEYS = (*SWITCHES, *SETTINGS)
-# About what a game star costs the shop when a player takes it out, in cents: what Telegram sells one
-# for. Only the warning about the dollar price of a try is worked out from it.
-STAR_CENTS = 1.5
 
 OTHER_PRIZES = "Призы тем временем изменили в боте. Откройте страницу заново."
 BAD_CHANCE = "Нельзя: шанс — от 0 до 100%."
@@ -143,10 +140,10 @@ async def save_table(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> None:
         await uow.settings.set(key, str(int(value)))
 
 
-async def _dollars(uow: Uow, look: Outlook) -> float | None:
-    cents, stars = await price(uow)
-    back = (look.most[BOUGHT] or 0) * stars * STAR_CENTS / max(cents, 1)
-    return back if back > LIMITS[BOUGHT] else None
+async def _dollars(uow: Uow, now: Setup) -> float | None:
+    cents, _stars = await price(uow)
+    back = dollar_share(now.terms, now.prizes, cents)
+    return back if back is not None and back > LIMITS[BOUGHT] else None
 
 
 async def judge(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> Verdict:
@@ -165,5 +162,5 @@ async def judge(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> Verdict:
     look = outlook_of(now.prizes, now.terms)
     told = {prize.id: never(prize, now.big, caps) for prize in now.prizes}
     return Verdict(
-        look, refusal, {k: why for k, why in told.items() if why}, await _dollars(uow, look)
+        look, refusal, {k: why for k, why in told.items() if why}, await _dollars(uow, now)
     )
