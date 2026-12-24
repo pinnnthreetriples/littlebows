@@ -44,8 +44,8 @@ export class Life {
   /** the theatre's own acts */
   readonly revue: Revue;
   private readonly stars: Star[];
-  /** the symbols that stir now, three at the most; when the next one will, s of rest; where the last ones were and what */
-  private readonly stirring: Stirring[] = Array.from({ length: L.act.most }, () => ({ rig: new Rig(), pose: new Pose(), cell: null, t: 0, bold: false }));
+  /** the symbols that stir now, three at the most by themselves, more in an act of several; when the next one will, s of rest; where the last ones were and what */
+  private readonly stirring: Stirring[] = Array.from({ length: L.act.rigs }, () => ({ rig: new Rig(), pose: new Pose(), cell: null, t: 0, bold: false }));
   private next: number = L.act.first;
   private readonly beams: Cut[];
   private readonly motes: Mote[];
@@ -209,7 +209,7 @@ export class Life {
         this.sit(s);
         continue;
       }
-      s.pose.stir(s.cell.id, s.t, s.bold);
+      s.pose.stir(s.cell.id, Math.max(0, s.t), s.bold);
       s.rig.stand(s.pose, s.cell.pic.scale.x);
       const p = s.pose, wide = p.wide * Math.abs(p.kx);
       s.cell.throws(clamp01(1 + Math.min(0, p.my) / L.act.lift) * p.cast * clamp01(wide), wide, Math.abs(p.ky), p.my);
@@ -300,29 +300,38 @@ export class Life {
   }
   /** A symbol stirs: not beside one that does or did last, nor of the kinds of the last two. Is there one? */
   private stir(solo = false): boolean {
-    let free: Stirring | null = null;
-    for (const s of this.stirring) if (!s.cell) free = s;
-    if (!free) return false;
+    let busy = 0;
+    for (const s of this.stirring) if (s.cell) busy++;
+    if (busy >= L.act.most) return false;
     const from = Math.floor(Math.random() * PLACES);
     for (let n = 0; n < PLACES; n++) {
       const i = (from + n) % PLACES, c = this.at(i);
       if (c.id === this.kind || c.id === this.kind2 || !c.pic.visible || this.beside(i, this.last) || !this.dark(i, restOf(c.id, solo || !this.trick).s)) continue;
       // the last reel still rings
       if (solo && i % ROWS === ROWS - 1) continue;
-      free.cell = c;
-      free.t = 0;
-      free.bold = this.trick = solo || !this.trick;
-      free.rig.dress(c.id);
-      free.pose.stir(c.id, 0, free.bold);
-      free.rig.stand(free.pose, c.pic.scale.x);
-      c.stir(free.rig);
+      const bold = (this.trick = solo || !this.trick);
+      this.act(c, bold);
       this.last = i;
       this.kind2 = this.kind;
       this.kind = c.id;
-      this.sparkle(c, restOf(c.id, free.bold).hit);
       return true;
     }
     return false;
+  }
+  /** this one does its small move or its trick (`bold`), `wait` s from now; false: every hand is full, or it is at it already */
+  act(c: Cell, bold: boolean, wait = 0): boolean {
+    let free: Stirring | null = null;
+    for (const s of this.stirring) if (!s.cell) free = s;
+    if (!free || !c.pic.visible) return false;
+    free.cell = c;
+    free.t = -wait;
+    free.bold = bold;
+    free.rig.dress(c.id);
+    free.pose.stir(c.id, 0, bold);
+    free.rig.stand(free.pose, c.pic.scale.x);
+    c.stir(free.rig);
+    this.sparkle(c, wait + restOf(c.id, bold).hit);
+    return true;
   }
   // ---- the stars ----
   private flicker(dt: number): void {

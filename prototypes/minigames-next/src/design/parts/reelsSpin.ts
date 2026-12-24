@@ -23,8 +23,8 @@ export const spinLook = /* @__PURE__ */ skinned({
     smear: { from: 11, to: 22, settle: 0.04, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0xbcaeea, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
-    /** Nothing has come: every symbol drops its shoulders and leans, now left, now right, and springs up past its place, row after row, reel after reel: a wave that is over in a moment. `down`: the share of it that it sinks for; how far it sinks and springs up, units; how it spreads; how it leans, rad */
-    shrug: { /** so long after the last blow: the last reel has come to rest as its turn comes */ at: 0.17, s: 0.36, lag: 0.035, reel: 0.045, down: 0.5, y: 46, up: 48, x: 0.09, turn: 0.27, /** a bar of light runs up each reel as they spring up */ light: 0.6, /** its light sinks with it */ dim: 0.3 },
+    /** Nothing has come, but the gears: how soon the symbols take it, reel after reel (their manners: reelsEndings.ts); after any loss a bar of light may run up each reel */
+    shrug: { at: 0.17, reel: 0.045, light: 0.6 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
     dent: { x: 0.07, y: 0.125, foot: 0.36, w: 32, damp: 11, /** as deep as this at so many cells a s, at most `most` times it */ at: 11, most: 1.5 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
