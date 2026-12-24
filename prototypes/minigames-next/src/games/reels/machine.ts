@@ -429,7 +429,8 @@ export class Machine {
     this.asking = Infinity;
     if (show) {
       kept.grid = show.grid;
-      this.visit.spin(show, !next, quick, next || this.auto);
+      // what waited for him was counted in the visit that brought it
+      if (!ready) this.visit.spin(show, !next, quick, next || this.auto);
       this.waits = show.lines.filter((l) => l.n >= R.cols.length - 1);
       this.owed = show.stars;
       this.due = show;

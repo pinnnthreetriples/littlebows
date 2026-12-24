@@ -8,6 +8,7 @@ const NONE = {
   spins: 0, runs: 0, fast: 0, auto: 0, taps: 0, free: 0, bonus: 0, bought: 0, n_empty: 0, n_stars: 0, n_videos: 0, n_tries: 0, n_discount: 0, n_coupon: 0,
   cost: 0, stars: 0, videos: 0, tries: 0, kept: 0, sold: 0, burned: 0, bonus_offered: 0, bonus_done: 0, caught: 0,
 };
+const KIND = { empty: "n_empty", stars: "n_stars", videos: "n_videos", tries: "n_tries", discount: "n_discount", coupon: "n_coupon" } as const satisfies Record<NonNullable<ReelsPlay["kind"]>, keyof typeof NONE>;
 const FATE = { keep: "kept", sell: "sold", gone: "burned" } as const satisfies Record<Fate, keyof typeof NONE>;
 
 export class Visit {
@@ -28,8 +29,11 @@ export class Visit {
     n[show.ticket ?? "free"]++;
     n.cost += show.cost ?? 0;
     n.stars += show.stars;
-    if (show.video) n.videos++;
-    n[show.video ? "n_videos" : show.sale ? "n_discount" : show.stars ? "n_stars" : "n_empty"]++;
+    // the server names the prize, one the reels cannot show too; the demo's written results are told by what they show
+    const kind = show.kind ?? (show.video ? "videos" : show.sale ? "discount" : show.stars ? "stars" : "empty");
+    n[KIND[kind]]++;
+    if (kind === "videos") n.videos += show.amount ?? 1; // not-look: one
+    if (kind === "tries") n.tries += show.amount ?? 1; // not-look: one
   }
   tapped(taps: number): void {
     this.n.taps += taps;
