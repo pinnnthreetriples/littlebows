@@ -250,7 +250,8 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
   if (over.wheel === "none") games.shift();
   if (over.wheel === "empty") games[0].tiers = [];
   return {
-    games,
+    // a copy for each test: some change the sectors in place, and the next test of the same worker got their wheel («Купон 20 %» for «Купон 25 %»)
+    games: structuredClone(games),
     tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }], methods: ["stars"] },
     keys: over.keys ?? 1,
     stars: wallet.play + wallet.out,
