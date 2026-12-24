@@ -183,8 +183,8 @@ function badgeLow(tk: number, tagW: number): number {
 
 /** The tag's capsule in the ticket's units: the middles of its round ends and their radius (drawn `inset` inside its
  * frame). */
-export function tagEnds(tk: number, tagW: number): { ends: { x: number; y: number }[]; r: number } {
+export function tagEnds(tk: number, tagW: number, x: number = H.badge.tag.x): { ends: { x: number; y: number }[]; r: number } {
   const TG = H.badge.tag;
   const r = (uiLook.tag.h / 2 - TG.inset) * tk, e = Math.max(0, tagW / 2 - uiLook.tag.h / 2) * tk, tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
-  return { ends: [-1, 1].map((sx) => ({ x: TG.x + sx * e * tc, y: TG.y + sx * e * ts })), r };
+  return { ends: [-1, 1].map((sx) => ({ x: x + sx * e * tc, y: TG.y + sx * e * ts })), r };
 }

@@ -14,7 +14,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.payables import Kind, Payable
+from shop_bot.services.payables import Kind, Payable, discount_for, take_off
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
@@ -49,6 +49,19 @@ def terms_of(cents: int, stars: int) -> dict[str, Any]:
     }
 
 
+async def terms_for(uow: Uow, user_id: int, cents: int, stars: int) -> dict[str, Any]:
+    """`terms_of` with the packs at what this player is asked for them: his promo code or his own
+    discount is off (payables.py), as in the invoice."""
+    terms = terms_of(cents, stars)
+    percent = (await discount_for(uow, user_id, _payable(1, cents, stars))).percent
+    for pack in terms["packs"]:
+        pack["cents"], pack["stars"] = (
+            take_off(pack["cents"], percent),
+            take_off(pack["stars"], percent),
+        )
+    return terms
+
+
 def pack_label(pack: dict[str, int]) -> str:
     """«1 попытка — 25 ⭐ ($0.50)»: the pack's button in the bot."""
     form = PACK_ONE if pack["count"] == 1 else PACK_MANY
@@ -58,7 +71,10 @@ def pack_label(pack: dict[str, int]) -> str:
 async def quote(uow: Uow, count: int) -> Payable:
     if count not in PACKS:
         raise Notice(t(BAD_PACK))
-    cents, stars = await price(uow)
+    return _payable(count, *await price(uow))
+
+
+def _payable(count: int, cents: int, stars: int) -> Payable:
     return Payable(
         kind=KEY,
         item=count,

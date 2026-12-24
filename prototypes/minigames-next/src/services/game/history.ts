@@ -16,10 +16,10 @@ export function playerPhoto(): Promise<ImageBitmap | null> {
 
 /** A page of the ledger, newest first: stars (topup, spin, win) and the wheel's wins (won_video, won_tries, won_key,
  * won_discount). `next` is the server's cursor for the page after it, sent back as it came (an opaque string; older
- * servers give a number). */
+ * servers give a number). Throws when it did not come. */
 export async function history(before?: string | number): Promise<{ items: HistoryItem[]; next: string | number | null }> {
   if (asNewcomer()) return { items: [], next: null };
   if (DEMO) return demoHistory();
   const q = before !== undefined && before !== "" ? `?before=${encodeURIComponent(String(before))}` : "";
-  return call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`).catch(() => ({ items: [], next: null }));
+  return call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`);
 }

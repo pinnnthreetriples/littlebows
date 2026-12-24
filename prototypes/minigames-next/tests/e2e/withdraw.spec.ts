@@ -110,7 +110,7 @@ test.describe("the flows", () => {
   test("«ВЫВЕСТИ» takes the whole balance once and writes the history", async ({ page }) => {
     const errors = await toProfile(page, "wd=ready&play=0&out=600", "ru");
     await tap(page, MESSAGES.ru["stars.out"]);
-    const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }));
+    const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }).replace("★", "")); // its star is the drawn one
     // a double tap (a finger's, a few frames apart): one withdrawal
     await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
     await page.waitForTimeout(120);

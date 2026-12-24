@@ -117,13 +117,13 @@ for (const [w, h] of SIZES)
 for (const [w, h] of [[320, 480], [390, 844]] as const)
   test(`the discount window's prices are in stars ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    // ?show opens the window without a spin (no win is credited): the 20 % is given as held, so the window has its price
-    expect(await open(page, "q=low&show=2&to=2&disc=20&coupon")).toEqual([]);
+    // ?show opens the window without a spin (no win is credited): the 25 % is given as held, so the window has its price
+    expect(await open(page, "q=low&show=2&to=2&disc=25&coupon")).toEqual([]);
     await expect.poll(async () => !!find(await texts(page), /^КУПИТЬ$/), { timeout: 30_000 }).toBe(true);
     await page.waitForTimeout(3500);
     const t = (await texts(page)).filter((x) => !x.off);
     expect(find(t, /^240$/), "the old price, 3 × 80").toBeTruthy();
-    expect(find(t, /^192$/), "the new price, 20 % off").toBeTruthy();
+    expect(find(t, /^180$/), "the new price, 25 % off").toBeTruthy();
     expect(t.filter((x) => /[$€£]|USD/.test(x.text)).map((x) => x.text), "no currency but stars").toEqual([]);
   });
 
@@ -195,10 +195,10 @@ async function spinHome(page: Page, atWin?: () => Promise<void>): Promise<void> 
   }, { timeout: 10_000 }).toBe(1);
 }
 
-for (const [had, won, shown] of [[10, 20, 20], [50, 20, 50], [0, 20, 20]] as const)
+for (const [had, won, shown] of [[10, 25, 25], [50, 25, 50], [0, 25, 25]] as const)
   test(`a ${won}% coupon won on the wheel, ${had}% held → the plate says ${shown}%`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    // the demo's sector 2 gives 20 % off, here as the coupon: only that one is kept and shown on the plate
+    // the demo's sector 2 gives 25 % off, here as the coupon: only that one is kept and shown on the plate
     const errors = await open(page, `q=low&tr=5&to=2&disc=${had}&coupon`);
     // the win window: with a bigger discount in hand the prices are that one's, and the row over the counts says so
     const row = shown > won ? `ЦЕНЫ С ТВОЕЙ −${shown}%` : "СКОЛЬКО ВИДЕО?";

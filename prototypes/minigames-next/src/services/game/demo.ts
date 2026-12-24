@@ -22,7 +22,7 @@ function demoOffer(): Offer | null {
 export const DEMO_PACKS = [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }];
 function demoSectors(): Sector[] {
   const set: Parameters<typeof prizeOf>[0][] = [
-    { videos: 1 }, { tries: 3 }, { discount: 20 }, {}, { videos: 5 }, { tries: 1 }, { discount: 50 }, { videos: 10 },
+    { videos: 1 }, { tries: 3 }, { discount: 25 }, {}, { videos: 5 }, { tries: 1 }, { discount: 50 }, { videos: 10 },
   ];
   const n = Math.max(4, Math.min(12, Number(dev("n")) || 8)), coupon = dev("coupon") !== null;
   const out: Sector[] = [];
@@ -100,13 +100,14 @@ function demoGifts(): ServerGifts {
   });
   return { spent, items };
 }
-/** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home) */
+/** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home), &wddep=1 (no top-up yet),
+ *  &wdwag=<stars left to play>, &wdpend=<stars asked for> */
 const DEMO_WD = { days: 21, min: 500, left: 14 };
 function demoWithdraw(): Withdraw {
   const st = dev("wd");
   const state: WithdrawState = st === "run" || st === "ready" ? st : "none";
   const left = state === "run" ? Number(dev("wdleft") ?? DEMO_WD.left) * DAY : 0;
-  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1", needDeposit: dev("wddep") === "1", wagerLeft: Math.max(0, Number(dev("wdwag") ?? 0)) };
+  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1", needDeposit: dev("wddep") === "1", wagerLeft: Math.max(0, Number(dev("wdwag") ?? 0)), pending: Math.max(0, Number(dev("wdpend") ?? 0)) };
 }
 
 /** The demo's moves of this page (a withdrawal), newest first: the history shows them over its own rows. */
@@ -115,10 +116,11 @@ export function demoMoved(n: number): void {
   demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
 }
 
-const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
+const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 25, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
 /** A page of the ledger. */
 export function demoHistory(): { items: HistoryItem[]; next: null } {
   if (dev("empty") !== null) return { items: [], next: null };
+  if (dev("histerr") === "1") throw new ApiError("network", "network"); // the history that did not come
   const now = Date.now();
   return { items: [...demoMoves, ...AGO.map(([kind, amount, m], i) => ({ id: i + 1, kind, amount, at: new Date(now - m * 60_000).toISOString() }))], next: null };
 }

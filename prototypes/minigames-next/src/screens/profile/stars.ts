@@ -3,7 +3,7 @@
 // them are only to play with (bought: never taken out), a quiet line with their number; then «ПОПОЛНИТЬ», the card's
 // only button. Then two gold chips of the wallet's look, each with its number, its word under it and, on its top
 // edge, a tag of what waits there. The chest of the wins: the stars that can be taken out; the days left while the
-// withdrawal window counts, the clock on its last day, a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
+// withdrawal window counts, the clock on its last day, then «ОТЫГРЫШ» while there are stars still to play, a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
 // its income dripping, «+0,412», green once there is a whole star to take. A tap on a chip opens its window, where the
 // rest is said. Numbers count up or down to a new value.
 import gsap from "gsap";
@@ -204,10 +204,12 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
       root.addChild(btn);
     }
     btn!.position.set((W - bw) / 2, S.btn.y + down);
-    // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take («ВЫВЕСТИ»)
-    const wd = getWithdraw();
+    // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take: «ВЫВЕСТИ», or
+    // «ОТЫГРЫШ» while the wager is not met
+    const wd = getWithdraw(), enough = wd.state === "ready" && w.out >= wd.min;
     out.look(cw, wd.state === "run" ? { text: wd.left < DAY ? time(wd.left) : tr("wd.days", { n: Math.ceil(wd.left / DAY) }), go: false }
-      : wd.state === "ready" && w.out >= wd.min ? { text: tr("wd.go.short"), go: true } : null);
+      : enough && wd.wagerLeft > 0 ? { text: tr("wd.tag"), go: false }
+      : enough && !wd.needDeposit ? { text: tr("wd.go.short"), go: true } : null);
     out.root.position.set(stake ? S.pad + cw / 2 : W / 2, cy);
     if (!stake) return;
     // the income drips on the chip: calm under a whole star, green once there is one to take

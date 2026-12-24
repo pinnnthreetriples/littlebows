@@ -163,7 +163,7 @@ async def test_a_repeated_request_is_the_same_spin_and_costs_nothing(
     first = await (await _spin(web)).json()
     monkeypatch.setattr(room, "_RNG", Fixed(0))  # a replay never draws again
     again = await (await _spin(web)).json()
-    assert again == first
+    assert again == {**first, "opened_now": False}  # the window began with the first answer
     user = await user_row(sessionmaker)
     assert (user.game_keys, user.game_stars) == (1, 350)
     assert len(await moves(sessionmaker)) == 1
@@ -226,3 +226,17 @@ async def test_videos_and_a_topup_paid_count_together(
     await _bought(sessionmaker, 80, kind="stars_topup", method="cryptobot")
     monkeypatch.setattr(room, "_RNG", Fixed(0, FULL))
     assert (await _spin(web)).status == 200
+
+
+async def test_a_spin_starts_the_window_its_entry_did_not(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The entry's own request was lost on the way: the key is gone with this spin, so the days begin here."""
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=2)
+    monkeypatch.setattr(room, "_RNG", Fixed(6))
+    first = await (await _spin(web)).json()
+    assert first["opened_now"] is True and first["withdraw"]["state"] == "run"
+    throttle.reset()
+    second = await (await _spin(web, "spin-req-0002")).json()
+    assert second["opened_now"] is False and second["withdraw"]["state"] == "run"

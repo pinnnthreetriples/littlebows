@@ -3,7 +3,7 @@
 // build here, so every page that started over is an old one still: the cache on the way that must not make a loop.
 // Time is the browser's fake clock: the home's look at the server (every 45 s) comes in a jump of it.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, INVOICE_URL, QUERY, backHome, entries, go, home, installTelegram, json, mockServer, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { HASH, BILL, INVOICE_URL, QUERY, backHome, entries, go, home, installTelegram, json, mockServer, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 const NEXT = "main-NEXT.js";
 /** past the page's first minute */
@@ -26,7 +26,7 @@ async function clock(page: Page): Promise<void> {
 }
 
 async function open(page: Page, state = stateBody(), query = QUERY) {
-  let build = "";
+  let build = "", answer: Promise<void> = Promise.resolve();
   await clock(page);
   const w = watch(page), opened = entries(page);
   // what the page that is coming up waits for
@@ -37,7 +37,10 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
   for (const end of ["requestfinished", "requestfailed"] as const) page.on(end as "requestfinished", (r) => void asked.delete(r.url().split(/[?#]/)[0]));
   await installTelegram(page);
   await mockServer(page, state);
-  await page.route("**/api/state", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: build ? { "X-Game-Build": build } : {}, body: JSON.stringify(state) }));
+  await page.route("**/api/state", async (r) => {
+    await answer;
+    await r.fulfill({ status: 200, contentType: "application/json", headers: build ? { "X-Game-Build": build } : {}, body: JSON.stringify(state) });
+  });
   return {
     w, opened,
     start: async () => {
@@ -46,6 +49,12 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
     },
     own: () => page.evaluate(() => document.querySelector<HTMLScriptElement>("script[type=module][src]")!.src.split("/").pop()!),
     deploy: (name = NEXT) => void (build = name),
+    /** the server keeps its answers until the returned call */
+    hold: () => {
+      let go = (): void => undefined;
+      answer = new Promise((done) => (go = done));
+      return go;
+    },
     /** `ms` go by; measures that the page stays: a fixed wait on purpose */
     stays: async (why: string, ms = LOOK) => {
       const n = opened.length;
@@ -164,7 +173,7 @@ test("a play the server has not answered: the page waits until the player has it
 test("a payment made in the chat: the page waits until its tries have come", async ({ page }) => {
   const state = stateBody(), g = await open(page, state);
   await installTelegram(page, { invoice: "failed" }); // the client would not open the invoice here: its link opens in the chat
-  await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, method: "stars" }));
+  await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
   await g.start();
   g.deploy();
   await page.mouse.click(367, 37);
@@ -179,6 +188,7 @@ test("a payment made in the chat: the page waits until its tries have come", asy
   await g.stays("the player pays", MINUTE);
   await g.stays("the player still pays");
   state.tries.balance += 5;
+  state.settled = [BILL];
   await seen(page, true); // back in the game: the wallet is read again
   await expect.poll(async () => (await toasts(page)).join(), { timeout: 20_000 }).toMatch(/Попытки/i);
   await g.startsOver("the payment has come");
@@ -216,8 +226,11 @@ test("back from the background and touched: the page waits until the player is s
   await seen(page, false);
   g.deploy();
   await g.stays("hidden", MINUTE);
+  // the look of the page that is back starts it over as soon as the server has answered: on a slow machine that came before the touch
+  const answer = g.hold();
   await seen(page, true);
   await page.mouse.click(195, 780);
+  answer();
   await g.stays("the player is here", 1000);
   await g.startsOver("half a minute without a touch");
 });

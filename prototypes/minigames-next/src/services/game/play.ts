@@ -4,13 +4,14 @@ import { prizeOf, samePrize, type Prize } from "../../design/catalog";
 import { ApiError, call, DEMO, requestId, type Play, type RoomSpin } from "../api";
 import { landOn } from "../retry";
 import { demoPlay, practicePlay, roomForNothing, roomHere, spinHere, winHere } from "./madeUp";
-import { countSpent, giftsSpent } from "./numbers";
+import { deckLeft } from "./deck";
+import { countSpent, giftsSpent, setWithdraw, wdOf } from "./numbers";
 import { offerOf, setOffer } from "./offer";
 import { isAsking, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./plays";
 import { inPractice, spinsForNothing } from "./practice";
-import { paid, wrote } from "./requests";
+import { isLost, paid, playKey, wrote } from "./requests";
 import { keepStreak } from "./streak";
-import { emit, hidden, setCounts, setTotal, tryComing, wallet } from "./wallet";
+import { emit, hidden, setCounts, setTotal, tryComing, wallet, walletReads } from "./wallet";
 import { getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./wheel";
 
 /** What the next spin costs: a try, stars, or nothing possible. */
@@ -19,8 +20,8 @@ export function nextSpin(): "try" | "stars" | "none" {
   if (wallet.stars >= wallet.price) return "stars";
   return "none";
 }
-/** The next spin will cost stars, those of a gift on their way counted: the button must say so. */
-export const spinForStars = (): boolean => nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
+/** The next spin will cost stars, those of a gift on their way counted: the button must say so. Chests left undecided open first, for nothing. */
+export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
 
 /** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
@@ -40,6 +41,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     if (res.free) setCounts({ free: false });
     // the try is spent now; won tries arrive with the win window (applyWin)
     setCounts({ tries: res.tries - res.won_tries - hidden.tries + (wallet.free ? 1 : 0) });
+    readsAtPlay = walletReads();
     setTotal(res.stars_balance, "out");
     if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
     // a bought try counts too, by what its pack cost: only the server knows
@@ -50,6 +52,9 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     setAsking(false);
   }
 }
+
+/** A play of this game (the wheel's) whose answer was lost: asked again it is the same play, already paid for or free to be. */
+export const playLost = (game = wheelGame()): boolean => isLost(playKey(game));
 
 /** Asks for a spin. Resolves with the decided sector BEFORE any animation. Throws ApiError no_tries/no_stars. */
 export async function spin(): Promise<SpinResult> {
@@ -69,23 +74,33 @@ export async function spin(): Promise<SpinResult> {
   return { index, prize, play: res, paid, wallet: { ...wallet } };
 }
 
+let readsAtPlay = 0;
 /** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the
  * prize was shown. */
 export function applyWin(r: SpinResult): void {
   if (!r.play) return winHere(r);
-  setCounts({ tries: r.play.tries - hidden.tries + (wallet.free ? 1 : 0) });
+  // a state read since the play has the won tries already, and those bought meanwhile too
+  if (walletReads() === readsAtPlay) setCounts({ tries: r.play.tries - hidden.tries + (wallet.free ? 1 : 0) });
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play.offer) setOffer(offerOf(r.play.offer));
   emit();
   if (!r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
 }
 
-export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null }> {
+const ROOM_SPIN = "/api/room/spin";
+let keysBefore = 0;
+/** A spin of the room whose answer was lost. «made»: the server took its key, so asked again it answers with that spin's prize;
+ *  «asked»: it is not known to have taken it; null: there is none. */
+export const roomSpinLost = (): "made" | "asked" | null => (!isLost(ROOM_SPIN) ? null : wallet.keys < keysBefore ? "made" : "asked");
+/** `opened`: this spin started the window of the withdrawal (the entry's own request was lost) */
+export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null; opened?: boolean }> {
   if (spinsForNothing()) return roomForNothing();
-  if (wallet.keys <= 0) throw new ApiError("no keys", "no_keys", 400);
+  if (wallet.keys <= 0 && !isLost(ROOM_SPIN)) throw new ApiError("no keys", "no_keys", 400);
   if (DEMO || inPractice()) return roomHere();
-  const res = await paid<RoomSpin>("/api/room/spin", () => ({ request_id: requestId() }));
+  if (!isLost(ROOM_SPIN)) keysBefore = wallet.keys;
+  const res = await paid<RoomSpin>(ROOM_SPIN, () => ({ request_id: requestId() }));
   wrote();
+  if (res.withdraw) setWithdraw(wdOf(res.withdraw));
   setCounts({ keys: res.keys - hidden.keys });
   setTotal(res.stars_balance, "out");
   emit();
@@ -94,6 +109,7 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
   const roomSectors = getRoom();
   const at = landOn(roomSectors.map((p) => p.n), res.index, res.stars);
   if (at !== res.index) noteEditedWheel();
-  if (at >= 0) return { index: at, prize: roomSectors[at], res };
-  return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res };
+  const opened = !!res.opened_now;
+  if (at >= 0) return { index: at, prize: roomSectors[at], res, opened };
+  return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res, opened };
 }

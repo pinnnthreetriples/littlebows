@@ -1,4 +1,5 @@
 from shop_bot.handlers.context import Ctx, view
+from shop_bot.handlers.user.closed import soon_screen
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
@@ -19,11 +20,6 @@ TOPUP = "stars_topup"
 PLAY_BUTTON, WITHDRAW_BUTTON = "sys:luck_play", "sys:stars_withdraw"
 WEB_PLAY, WEB_PLAY_BUTTON = "web_play", "sys:web_play"
 PACKS_PER_ROW = 2
-
-
-async def soon_screen(ctx: Ctx) -> Rendered:
-    """What a player sees while the owner keeps the game closed (services/games/new_game.py)."""
-    return await compose(ctx.uow, "game_soon", admin=ctx.edit_mode)
 
 
 def _opens(rows: Rows, button: str, url: str) -> Rows:

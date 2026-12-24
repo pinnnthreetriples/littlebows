@@ -19,7 +19,7 @@ import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
-import { ApiError, isRetryable, type Sale, type SaleAction } from "../../services/api";
+import { ApiError, isUndecided, type Sale, type SaleAction } from "../../services/api";
 import { chooseSale, recount, starsCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
@@ -60,7 +60,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     title.scale.set(lay.rk);
     title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
     title.position.set(cx - (L.ribbon.w * lay.rk) / 2 + Ribbon.mid.x * lay.rk, lay.ribbonY + Ribbon.mid.y * lay.rk);
-    let said = tk("sale.hint");
+    const invite = tk(sale.peeks?.some(Boolean) || demoPeek() ? "sale.hint" : "sale.hintPrice");
+    let said = invite;
     const hint = new Tip(said, W - 2 * L.side);
     const tell = (text: string) => void hint.set((said = text));
     hint.position.set(cx, lay.hintY);
@@ -144,8 +145,9 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       if (closed || asking || busy || state.state === "done" || opened.has(i)) return;
       haptic("press");
       settle();
+      if (!peek) return; // nothing to look at: the hint asks to choose a price
       if (looked.size === 0) quiet(); // the hint is done: the piece shows in its place
-      if (!peek || looked.has(i)) return;
+      if (looked.has(i)) return;
       looked.add(i);
       await peek.settled();
       if (!closed && !opened.has(i)) run(() => peek.crack(gsap.timeline(), i, 0));
@@ -172,8 +174,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
           await recount(short);
         } else {
           noticeError(e);
-          // a refusal (the chests are gone): the way on
-          if (!isRetryable(e) && !closed) run(() => over());
+          // a refusal (the chests are gone): the way on. A failure of the server is none: the discount stands, the next tap asks again
+          if (!isUndecided(e) && !closed) run(() => over());
         }
       } finally {
         busy = false;
@@ -186,12 +188,18 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       const pay = shown?.prices ? shown.lamps[shown.lamps.length - 1] : null;
       waiting = true;
       pay?.setOff(true);
+      dimTags(SM.tagWait);
       const come = await starsCome(short);
       waiting = false;
       if (closed) return;
       pay?.setOff(false);
+      dimTags(1);
+      // fewer came than are missing, or none yet (the payment's own plate says it): the next tap asks again
       if (come) void act(action, chest);
     }
+
+    /** the prices of the chests still closed: they answer nothing while they are dim */
+    const dimTags = (alpha: number): void => tags.forEach((g, i) => void (opened.has(i) || run(() => gsap.to(g.node, { alpha, duration: SM.tagOut, overwrite: "auto" }))));
 
     /** the server's answer: the chests it sold open with their pieces (their prices go), the ribbon names it, the way on comes */
     function land(r: Sale): void {
@@ -219,7 +227,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
         tl.to(tags[i].node, { alpha: 0, duration: SM.tagOut, ease: ease.in, onComplete: () => void (tags[i].node.visible = false) }, at);
         peek?.ownShow(tl, i, burst + PK.ownAt, together ? PK.own / 2 : PK.own);
       });
-      say(tk(fresh.length === count ? "trio.toChatAll" : "trio.toChat"), tl, together ? M.resultAllAt : M.resultAt);
+      say(fresh.length > 1 ? tk("trio.toChatAll", { n: fresh.length }) : tk("trio.toChat"), tl, together ? M.resultAllAt : M.resultAt);
       const next = done ? makeExits(lay, false, finish, finish) : null;
       if (next) tl.add(() => show({ bar: next.ways, lamps: next.lamps }, gsap.timeline()), together ? M.exitAllAt : M.exitAt);
       else if (!same) tl.add(() => show(restBar(lay, r.price, r.unit, left, () => void act("rest"), finish), gsap.timeline()), M.exitAt);
@@ -262,6 +270,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       state = { ...state, state: "done" };
       notice("alert", tk("trio.restGone"));
       disarm();
+      quiet();
+      dimTags(0);
       const ways = makeExits(lay, false, finish, finish);
       show({ bar: ways.ways, lamps: ways.lamps }, gsap.timeline());
     }
@@ -287,7 +297,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       if (!asking || closed) return;
       asking = false;
       popOverlay("saleAsk");
-      tell(tk("sale.hint"));
+      tell(invite);
       if (looked.size) quiet();
       if (peek) run(() => gsap.to(peek.layer, { alpha: 1, duration: SM.swap, ease: ease.out, overwrite: true }));
       run(() => show(buy, gsap.timeline()));

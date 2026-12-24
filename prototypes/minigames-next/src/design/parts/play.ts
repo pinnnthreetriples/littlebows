@@ -92,4 +92,6 @@ export const playLook = {
   /** the wallet in the corner steps aside while the wheel turns and comes back when the round is over (owner 2026-12-14) */
   hud: { duration: time.medium3 },
   back: { edge: 20 },
+  /** the price of the next play (ui/pixi/priceTag.ts) under the waiting wheel, where the turbo's meter comes once it turns */
+  price: { x: 195, y: 620 },
 } as const;

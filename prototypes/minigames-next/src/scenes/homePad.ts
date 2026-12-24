@@ -33,7 +33,7 @@ export class HomePad {
     // the pad covers the screen; a tap off the wheel and its hub does nothing (the analytics' dead_tap)
     inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
-      can: () => this.now.mode === "game" && !this.now.busy && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
+      can: () => this.now.mode === "game" && !this.now.busy && !this.now.resuming && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.fit().s }),
       onThrow: (v) => void this.play.spin(v),
       onTouch: () => {

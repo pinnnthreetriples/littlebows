@@ -90,6 +90,8 @@ export class Turns<H extends Spot> {
     const o = this.round.open();
     await this.field.open(h, o, hush);
     if (!o.last) return this.host.say(this.round.pair ? "pair" : "start");
+    // a hat tapped while the wand was still on its way to the last one: it is not the first of a new game (it paid for one by itself)
+    this.next = null;
     if (!o.bomb) this.host.say("won");
     await this.host.over(this.play);
     this.play = null;

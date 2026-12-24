@@ -77,6 +77,14 @@ RULES = f'📜 Почему столько ждать — <a href="{RULES_URL}">
         (Withdrawal(opened=True, days_left=1), f"⏳ До вывода <b>1</b> день<br>{RULES}"),
         (Withdrawal(opened=True, stars=600), "✅ Можно вывести <b>600</b> ★"),
         (Withdrawal(opened=True, short=40), "До вывода не хватает <b>40</b> ★"),
+        (
+            Withdrawal(opened=True, need_deposit=True, wager_left=900),
+            "Для вывода нужно хотя бы одно пополнение или покупка попыток.",
+        ),
+        (
+            Withdrawal(opened=True, wager_left=900),
+            "Для вывода нужно сыграть в играх ещё на <b>900</b> ⭐.",
+        ),
     ],
 )
 async def test_the_withdrawal_line_and_button_come_with_the_withdrawal(

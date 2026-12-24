@@ -13,7 +13,7 @@ from shop_bot.services import payments_check
 from shop_bot.services.stars_bot import POOL, PREVIOUS, SETTING
 from shop_bot.services.stars_pool import Spare, dump
 from tests.unit.payments_check_fakes import DAY, HOUR, MORNING, STARS_TOKEN, Shop, deal
-from tests.unit.stars_fakes import PAYER
+from tests.unit.stars_fakes import PAYER, saved
 
 SPARE, OLD = "3:spare", "4:old"
 MINUTE = timedelta(minutes=1)
@@ -63,11 +63,37 @@ async def test_a_payment_of_the_last_minutes_is_told_the_next_day(shop: Shop) ->
     assert "платёж late" in shop.told[0]
 
 
-async def test_a_refund_the_shop_missed_is_told_once(shop: Shop) -> None:
+async def test_a_refund_the_shop_missed_is_applied_and_told_once(shop: Shop) -> None:
     shop.telegram.lists[STARS_TOKEN] = [deal("back", 3 * HOUR), deal("back", refund=True)]
     await shop.saved("back")
     await shop.check()
     await shop.check(DAY)
+    [message] = shop.told
+    assert "Telegram вернул покупателю 160 XTR" in message and "платёж back" in message
+    payment = await saved(shop.maker, "back")
+    assert payment is not None and payment.status == "refunded"
+
+
+async def test_a_refund_of_the_last_minutes_is_left_to_its_own_update(shop: Shop) -> None:
+    shop.telegram.lists[STARS_TOKEN] = [
+        deal("back", 3 * HOUR),
+        deal("back", 9 * MINUTE, refund=True),
+    ]
+    await shop.saved("back")
+    await shop.check()
+    payment = await saved(shop.maker, "back")
+    assert payment is not None and payment.status == "credited"
+
+
+async def test_a_missed_refund_the_database_refuses_is_still_told(
+    shop: Shop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def nothing(*_: object) -> None: ...
+
+    monkeypatch.setattr(payments_check, "stars_refunded", nothing)
+    shop.telegram.lists[STARS_TOKEN] = [deal("back", 3 * HOUR), deal("back", refund=True)]
+    await shop.saved("back")
+    await shop.check()
     [message] = shop.told
     assert "Возврат не отмечен в базе: 160 ⭐" in message and "Платежа нет" not in message
 

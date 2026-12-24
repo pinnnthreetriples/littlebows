@@ -2,7 +2,7 @@
 // (with its tone) on the panel's top edge, the round cross in its corner. Pixi, on its own layer above every scene. One
 // sheet at a time; Back, Escape, the cross and a tap on the dim close it.
 import gsap from "gsap";
-import { BitmapFontManager, BitmapText, Container, Graphics, Rectangle, type TextureSource } from "pixi.js";
+import { BitmapFontManager, BitmapText, Container, Graphics, type TextureSource } from "pixi.js";
 import { app } from "../../core/app";
 import { acquire, release, warm } from "../../core/assets";
 import { keepDrawn, onFrame, stir } from "../../core/loop";
@@ -256,6 +256,8 @@ export class Sheet {
     }
     const d = shift - this.errShift;
     this.errShift = shift;
+    // rows still rising in go to the places they had: the entrance ends first
+    if (d && this.entrance?.isActive()) this.entrance.progress(1);
     for (const c of this.errBelow) c.y += d;
     if (d && this.h) this.resize(this.h + d);
   }
@@ -269,6 +271,13 @@ export class Sheet {
     this.resize(h);
   }
 
+  /** Where a tap is the panel's, not the dim's: the panel and its ribbon, which stands over the panel's top (a tap on the title closed
+   *  the sheet). */
+  private solid(h: number): { contains(x: number, y: number): boolean } {
+    const R = LY.ribbon, half = (R.w * this.rk) / 2, top = LY.border + R.top + R.pivotY * (1 - this.rk);
+    return { contains: (x, y) => y < h && (y >= 0 ? x >= 0 && x < this.bw : y >= top && Math.abs(x - this.bw / 2) <= half) };
+  }
+
   /** The panel becomes `h` tall (its top moves, the bottom stays on the safe edge). */
   private resize(h: number): void {
     this.h = h;
@@ -278,7 +287,7 @@ export class Sheet {
       this.body = panel(this.bw, h, LY.border);
       this.box.addChildAt(this.body, 0);
     }
-    this.box.hitArea = new Rectangle(0, 0, this.bw, h);
+    this.box.hitArea = this.solid(h);
     gsap.killTweensOf(this.box);
     this.layoutAll();
     this.box.y = this.restY - this.lifted;
@@ -299,9 +308,9 @@ export class Sheet {
   /** The panel is `h` tall: puts everything in place and plays the entrance. `rows` rise in one after another. */
   present(h: number, rows: Container[] = []): void {
     current = this;
+    h += this.errShift; // a refusal said before the panel came up
     this.h = h;
     const inside = this.box;
-    this.box.hitArea = new Rectangle(0, 0, this.bw, h);
     this.box.eventMode = "static";
     this.ribbon.pivot.set(LY.ribbon.pivotX, LY.ribbon.pivotY);
     this.ribbon.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
@@ -316,6 +325,7 @@ export class Sheet {
     screenHit(this.cross, { x: -half, y: -half, w: LY.close.size, h: LY.close.size });
     this.body = panel(this.bw, h, LY.border);
     inside.addChild(this.body, this.content, this.ribbon, this.cross);
+    this.box.hitArea = this.solid(h);
     this.dim.eventMode = "static";
     this.dim.on("pointertap", () => this.dismiss());
     this.root.addChild(this.dim, this.box);
@@ -352,7 +362,9 @@ export class Sheet {
       tl.fromTo(r, { y: y + M.rows.rise, alpha: 0 }, { y, alpha: 1, duration: time.medium4, ease: ease.pop, lazy: false }, M.rows.at + i * M.rows.step);
     });
     this.loops.push(tl);
+    this.entrance = tl;
   }
+  private entrance: gsap.core.Timeline | null = null;
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;

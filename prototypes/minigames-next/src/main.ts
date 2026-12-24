@@ -10,6 +10,7 @@ import { boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./
 import { initViewport, setRtl } from "./core/viewport";
 import { current, initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp, onGpuGone } from "./core/app";
+import { panelOnlyFor } from "./core/telemetry";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { acquire, addLazyBundles, initAssets, onBundleLost } from "./core/assets";
@@ -17,12 +18,12 @@ import { activeScene, go, lazy, navBusy, onSceneShown, register, root } from "./
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
 import { initDataStale } from "./services/retry";
-import { inPractice, isOwner, load, serverLang } from "./services/game";
+import { inPractice, isOwner, load, serverLang, wasOwner } from "./services/game";
 import { openEditor, showCrown } from "./services/owner";
 import { isSamplesPage, loadSamples, samplesPage } from "./services/samples";
 import { reloadNow } from "./services/reload";
 import { session } from "./services/session";
-import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
+import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, startBroke, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { fetchTurbo } from "./games/wheel/turboPiece";
@@ -133,6 +134,7 @@ async function main(): Promise<void> {
     if (inPractice()) void showCrown();
   }
   startAdaptive(q);
+  panelOnlyFor(wasOwner);
   // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)
   onBundleLost(lostPiece);
   onGpuGone(() => {
@@ -152,5 +154,5 @@ async function main(): Promise<void> {
 main().catch((e) => {
   console.error(e);
   document.body.dataset.error = String(e?.message ?? e);
-  fatal("boot", e);
+  startBroke(e);
 });

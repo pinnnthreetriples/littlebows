@@ -97,7 +97,7 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
     await look("topup");
   },
   async almost(page, lang, look, q) {
-    for (const [bal, title] of [[3, "almost.noStars"], [18, "almost.title"]] as const) {
+    for (const [bal, title] of [[3, "almost.noStars"], [22, "almost.title"]] as const) {
       await open(page, `${q}&tr=0&free=0&bal=${bal}`);
       await tapPart(page, "wheel");
       // the home's tiles are gone: the game is on

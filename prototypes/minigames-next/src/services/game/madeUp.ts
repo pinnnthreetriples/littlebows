@@ -210,7 +210,7 @@ export function withdrawHere(): number {
   if (wallet.out < w.min) throw new ApiError(t("wd.short", { n: w.min - wallet.out }), "below_min", 400);
   const n = wallet.out;
   setOut(0);
-  setWithdraw({ state: "none", ask: false });
+  setWithdraw({ state: "none", ask: false, pending: w.pending + n });
   if (DEMO) demoMoved(n);
   emit();
   return n;

@@ -206,3 +206,14 @@ async def test_a_handled_withdrawal_is_not_asked_about(
         assert admin.alerts()[-1] == "Эта выплата уже обработана другим админом."
         assert "Точно" not in admin.text()
     assert await _outcome(sessionmaker, payout_id) == ("sent", False, 0)
+
+
+async def test_a_banned_player_is_marked_in_the_list(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _payout(sessionmaker, 120, "new", "pay-req-00001")
+    async with sessionmaker() as session:
+        await Uow(session).users.set_banned(USER_ID, True)
+        await session.commit()
+    await _open(admin, 1)
+    assert "⛔ бан · @anna · ⭐ 120" in admin.text()

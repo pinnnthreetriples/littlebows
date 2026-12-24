@@ -1,9 +1,12 @@
 """Every way stars can arrive ends in the goods given exactly once, or in the admins hands."""
 
+import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services import fulfil
+from shop_bot.services import stars_paid as module
+from shop_bot.services.messenger import Unreachable
 from shop_bot.services.stars_paid import MANUAL_REPLY, PAID_REPLY, stars_paid
 from tests.handlers.harness import ADMIN_ID
 from tests.unit.stars_fakes import (
@@ -92,9 +95,24 @@ async def test_the_same_invoice_paid_twice_delivers_once_and_flags_the_second(
     invoice_id = await invoice(sessionmaker)
     await _pay(sessionmaker, OWNER, f"inv-{invoice_id}", "ch-1")
     reply, buyer, admins = await _pay(sessionmaker, OWNER, f"inv-{invoice_id}", "ch-2")
-    assert reply == MANUAL_REPLY and buyer == []
+    assert reply == MANUAL_REPLY  # the payer hears that the money is seen
+    assert len(buyer) == 1 and "160 ⭐ дошёл" in buyer[0]
     assert len(await orders(sessionmaker, OWNER)) == 1
     assert len(admins) == 1 and "ch-2" in admins[0] and "уже оплачен" in admins[0]
+
+
+async def test_a_payer_who_blocked_the_bot_does_not_break_the_second_payment(
+    sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def blocked(*_: object, **__: object) -> None:
+        raise Unreachable("blocked")
+
+    await archive(sessionmaker)
+    invoice_id = await invoice(sessionmaker)
+    await _pay(sessionmaker, OWNER, f"inv-{invoice_id}", "ch-1")
+    monkeypatch.setattr(module, "send_screen", blocked)
+    reply, _, admins = await _pay(sessionmaker, OWNER, f"inv-{invoice_id}", "ch-2")
+    assert reply == MANUAL_REPLY and len(admins) == 1 and "ch-2" in admins[0]
 
 
 async def test_an_expired_or_cancelled_invoice_that_gets_paid_is_still_delivered(
