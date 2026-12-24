@@ -125,7 +125,7 @@ export class Finale {
     this.falls = false;
     this.more = 0;
     this.hole.off();
-    this.h.watch.hands.gold.visible = this.trails.visible = true;
+    this.h.watch.hands.gold.visible = this.trails.visible = this.lights.visible = true;
     for (const c of [this.body, this.lights, this.trails]) for (const s of c.children) s.visible = false;
     for (const d of this.dents) d.t = OFF;
     this.struck.fill(OFF);
@@ -235,9 +235,10 @@ export class Finale {
   /** The screen goes into the dial. The watch drinks it, gulps, falls together into a point of light. */
   private swallow(dt: number): void {
     const { hole, t } = this, { watch } = this.h, C = G.crush, u = clamp01((t - G.pull[0]) / (G.pull[1] - G.pull[0])), c = clamp01((t - C.at) / C.s), drunk = u * u;
-    // the frame that takes the screen draws it twice: the streaks wait for the next one
-    this.trails.visible = hole.on || t < G.take;
-    if (!hole.on && t >= G.take) {
+    // the frame that takes the screen draws it twice: all that only shines waits for the next one
+    const takes = !hole.on && t >= G.take;
+    this.trails.visible = this.lights.visible = !takes;
+    if (takes) {
       // the dial opens: what the hand has left behind it on the enamel is gone
       watch.hands.gold.visible = false;
       hole.take([this.trails, watch.body, watch.lights, this.lights], watch.hands.body, this.body, this.h.glare);
@@ -247,7 +248,8 @@ export class Finale {
     // its own step has just set its size
     watch.body.scale.set(size);
     watch.lights.scale.set(size);
-    watch.body.visible = watch.lights.visible = watch.hands.body.visible = c < 1;
+    watch.body.visible = watch.hands.body.visible = c < 1;
+    watch.lights.visible = c < 1 && !takes;
     if (!hole.on) return;
     const { pull, run } = hole, Z = G.star, I = G.iris, fast = u * u;
     hole.aim(this.x, this.y, size, this.fit, watchLook.window.hole);
