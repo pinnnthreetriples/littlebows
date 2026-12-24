@@ -80,7 +80,7 @@ class ReelStatsRepo:
         stmt = (
             select(
                 ReelSpin.config_id,
-                GamePlay.source,
+                ReelSpin.source,
                 func.count(),
                 _sum(case((ReelSpin.kind != EMPTY, 1), else_=0)),
                 _sum(ReelSpin.cost),
@@ -88,9 +88,8 @@ class ReelStatsRepo:
                 _won("videos"),
                 _won("tries"),
             )
-            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
             .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
-            .group_by(ReelSpin.config_id, GamePlay.source)
+            .group_by(ReelSpin.config_id, ReelSpin.source)
         )
         rows = (await self.session.execute(stmt)).all()
         return [Group(row[0], str(row[1]), *(int(value) for value in row[2:])) for row in rows]
@@ -107,10 +106,9 @@ class ReelStatsRepo:
 
     async def drawn(self, span: Span) -> dict[tuple[str, int, str], int]:
         """How many times each prize came out, by (kind, amount, the kind of try)."""
-        what = (ReelSpin.kind, ReelSpin.amount, GamePlay.source)
+        what = (ReelSpin.kind, ReelSpin.amount, ReelSpin.source)
         stmt = (
             select(*what, func.count())
-            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
             .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
             .group_by(*what)
         )

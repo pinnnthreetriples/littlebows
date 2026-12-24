@@ -101,14 +101,13 @@ class ReelRepo:
         return [(str(n), int(s), int(i), at) for n, s, i, at in await self.session.execute(stmt)]
 
     async def money(self, source: str) -> tuple[int, int]:
-        """(stars really paid for all the spins, stars won by the tries of this `source`). An
-        admin's spins are his checks of the game: they count in neither."""
-        players = ReelSpin.admin.is_(False)
-        paid = select(func.coalesce(func.sum(ReelSpin.cost), 0)).where(players)
-        won = (
-            select(func.coalesce(func.sum(ReelSpin.amount), 0))
-            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
-            .where(players, ReelSpin.kind == "stars", GamePlay.source == source)
+        """(stars really paid for the tries of this `source`, stars they won). An admin's spins are
+        his checks of the game: they count in neither. Read from the index alone, but every spin of
+        the source ever made is in the sum."""
+        mine = ReelSpin.source == source, ReelSpin.admin.is_(False)
+        paid = select(func.coalesce(func.sum(ReelSpin.cost), 0)).where(*mine)
+        won = select(func.coalesce(func.sum(ReelSpin.amount), 0)).where(
+            *mine, ReelSpin.kind == "stars"
         )
         return int(await self.session.scalar(paid) or 0), int(await self.session.scalar(won) or 0)
 
@@ -126,14 +125,12 @@ class ReelRepo:
             counted = (ReelSpin.kind == kind) & (ReelSpin.created_at >= since)
             return func.coalesce(func.sum(case((counted, ReelSpin.amount), else_=0)), 0)
 
-        stmt = (
-            select(total("stars", week_from), total("videos", week_from), total("tries", day_from))
-            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
-            .where(
-                ReelSpin.user_id == user_id,
-                ReelSpin.created_at >= min(week_from, day_from),
-                GamePlay.source.in_(sources),
-            )
+        stmt = select(
+            total("stars", week_from), total("videos", week_from), total("tries", day_from)
+        ).where(
+            ReelSpin.user_id == user_id,
+            ReelSpin.created_at >= min(week_from, day_from),
+            ReelSpin.source.in_(sources),
         )
         stars, videos, tries = (await self.session.execute(stmt)).one()
         return int(stars), int(videos), int(tries)

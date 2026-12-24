@@ -223,6 +223,7 @@ async def _settle(
     made = ReelSpin(
         play_id=row.id,
         user_id=user.id,
+        source=spent.source,
         prize_id=prize.id,
         kind=prize.kind,
         amount=prize.amount,

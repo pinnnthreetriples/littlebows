@@ -78,7 +78,11 @@ class ReelSpin(Base):
     an edit of the prize later changes no spin made) and the `grid` shown: 4 rows of 4 symbols."""
 
     __tablename__ = "reel_spins"
-    __table_args__ = (Index("ix_reel_spins_created", "created_at"),)
+    __table_args__ = (
+        Index("ix_reel_spins_created", "created_at"),
+        # all that the fund adds up (repos/reels.py `money`), so the rows themselves are not read
+        Index("ix_reel_spins_fund", "source", "admin", "kind", "amount", "cost"),
+    )
 
     play_id: Mapped[int] = mapped_column(
         ForeignKey("game_plays.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
@@ -86,6 +90,7 @@ class ReelSpin(Base):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
+    source: Mapped[str] = mapped_column(String(8))  # the kind of try, as on the play
     prize_id: Mapped[int | None] = mapped_column(Integer)  # may be deleted since
     kind: Mapped[str] = mapped_column(String(16))
     amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

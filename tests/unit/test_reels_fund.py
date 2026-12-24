@@ -3,6 +3,8 @@
 import asyncio
 
 import pytest
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import User
@@ -97,6 +99,28 @@ async def test_an_admins_spins_count_in_nothing(uow: Uow) -> None:
     await past(uow, cost=5000, admin=True)
     await past(uow, "stars", 300, admin=True)
     assert (await fund.big_open(uow)).fund == 500
+
+
+async def test_the_fund_is_added_up_from_the_index_alone(uow: Uow) -> None:
+    """It is asked under the lock that every writer waits for, over all the spins ever made."""
+    asked: list[tuple[str, tuple]] = []
+
+    def note(_conn, _cursor, statement, parameters, _context, _many) -> None:
+        asked.append((statement, tuple(parameters)))
+
+    event.listen(Engine, "before_cursor_execute", note)
+    try:
+        await uow.reels.spins.money("bought")
+    finally:
+        event.remove(Engine, "before_cursor_execute", note)
+    connection = await uow.session.connection()
+    plans = [
+        (await connection.exec_driver_sql(f"EXPLAIN QUERY PLAN {what}", given)).fetchall()
+        for what, given in asked
+    ]
+    steps = [row[3] for plan in plans for row in plan]
+    index = "SEARCH reel_spins USING COVERING INDEX ix_reel_spins_fund (source=? AND admin=?"
+    assert len(steps) == 2 and all(step.startswith(index) for step in steps), steps
 
 
 @pytest.mark.parametrize(
