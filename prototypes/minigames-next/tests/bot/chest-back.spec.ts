@@ -73,7 +73,8 @@ for (const gap of [60, 250])
     await tapText(page, /^К КОЛЕСУ$/, 40_000);
     await backHome(page);
     await home(page);
-    expect(await sees(page, /^КОСТИ$/)()).toBe(true);
+    // the wheel may still be on its way back to its place: the tiles come after it (CI 2026-12-25)
+    await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
     expect(w.count("/api/play")).toBe(1);
     expect(errs).toEqual([]);
   });

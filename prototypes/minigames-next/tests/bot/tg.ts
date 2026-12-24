@@ -370,9 +370,10 @@ export const noticeBox = (page: Page) =>
  *  slow machine only takes longer. */
 export async function backHome(page: Page, timeout = 30_000): Promise<void> {
   await expect.poll(() => page.evaluate(() => {
-    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void } }).__probe;
+    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void; hook(n: string): { z: number } | undefined } }).__probe;
     if (p.depth() > 1 && !p.busy()) p.back();
-    return p.depth() === 1 && !p.busy();
+    // the wheel is in its place too: on its way there the home has no tiles yet and passes taps over (CI 2026-12-25)
+    return p.depth() === 1 && !p.busy() && (p.hook("spinShow")?.z ?? 0) === 0;
   }), { timeout, intervals: [250], message: "back to the home, one back at a time" }).toBe(true);
 }
 
