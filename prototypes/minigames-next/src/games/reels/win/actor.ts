@@ -7,7 +7,7 @@ import { ONE, reelsLook, type Sym, SYMBOLS } from "../../../design/parts/reels";
 import { actLook, rigs } from "../../../design/parts/reelsRigs";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, hump, inCubic, lerp, mixTint, outBack, outCubic, smooth } from "../../../fx/curves";
-import { middle, part, spr } from "../parts";
+import { blink, part, spr } from "../parts";
 import { type Cell, LID } from "../reel";
 import { Rig } from "../rig";
 import { light } from "./lights";
@@ -31,14 +31,14 @@ export class Actor {
   readonly pose = new Pose();
   /** the burst it stands in: drawn over the dark velvet of its frame, not added to it, so that its gold stays gold */
   readonly burst = spr("rl_vd_burst");
-  private readonly hoop = middle(light("hoop"));
+  private readonly hoop = blink(light("hoop"));
   /** the ring it leaves as it vanishes; the edge of the card in the strike's light */
-  private readonly puff = middle(light("hoop"));
-  private readonly blade = middle(light("blade"));
-  private readonly echo = middle(shock());
+  private readonly puff = blink(light("hoop"));
+  private readonly blade = blink(light("blade"));
+  private readonly echo = blink(shock());
   private readonly rig = new Rig();
   private readonly gleam: Gleam;
-  private readonly lamp = spr("rl_glow");
+  private readonly lamp = blink("rl_glow");
   private readonly prize = spr("rl_video");
   cell: Cell | null = null;
   id: Sym = "seven";

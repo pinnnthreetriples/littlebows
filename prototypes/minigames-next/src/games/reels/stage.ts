@@ -111,8 +111,8 @@ export class Stage {
   readonly life: Life;
   /** what the symbols do when nothing has come */
   readonly endings: Endings;
-  readonly sparks = new Emitter(true);
-  readonly coins = new Emitter();
+  readonly sparks = new Emitter(true, true);
+  readonly coins = new Emitter(false, true);
   /** the arch's eight lamps, then the console's sixteen; what they play at rest */
   readonly bulbs: Sprite[];
   readonly marquee: Marquee;

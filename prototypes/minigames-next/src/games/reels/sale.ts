@@ -84,7 +84,7 @@ export class Sale {
   private readonly next = { knock: 0, who: 0, gold: 0, ember: 0, peep: 0 };
   private readonly motes: { s: Sprite; x: number; d: number }[] = [];
   /** what a purchase throws up from behind its clapper */
-  private readonly paper = new Emitter();
+  private readonly paper = new Emitter(false, true);
   /** s since the lamps began to run round */
   private laps = Infinity;
   private readonly podium = new Container({ label: "podium" });

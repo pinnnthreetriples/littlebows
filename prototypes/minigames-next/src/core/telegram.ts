@@ -125,9 +125,19 @@ export function colors(bg: string): void {
   if (at("7.10")) safe(() => tg.setBottomBarColor?.(bg));
 }
 
+let still = false;
+/** What `fn` does is not felt in the hand (a scene that is played ahead of time where nobody sees it). */
+export function silently(fn: () => void): void {
+  still = true;
+  try {
+    fn();
+  } finally {
+    still = false;
+  }
+}
 export function haptic(ev: HapticEvent): void {
   const h = tg?.HapticFeedback;
-  if (!h || !at("6.1")) return;
+  if (still || !h || !at("6.1")) return;
   const d = haptics[ev] as { kind: string; style?: string };
   safe(() => {
     if (d.kind === "impact") h.impactOccurred(d.style ?? "light");

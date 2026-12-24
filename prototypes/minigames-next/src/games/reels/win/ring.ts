@@ -4,7 +4,7 @@ import { Container, Mesh, MeshGeometry, NineSliceSprite, type Sprite, type Textu
 import { reelsLook } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
 import { clamp01, lerp, outBack } from "../../../fx/curves";
-import { bake, middle, part, spr } from "../parts";
+import { bake, blink, middle, part } from "../parts";
 import { light } from "./lights";
 
 const F = winLook.frame, C = F.comet, G = F.ruby, L = winLook.halo.glow, W = reelsLook.size.rl_w_frame![0], K = C.points, CORNERS = 4, SIX = 6; // not-look: two triangles
@@ -113,13 +113,13 @@ export class Ring {
   constructor() {
     this.lights.addChild(this.comets);
     for (let i = 0; i < CORNERS; i++) {
-      const s = middle(light("soft"));
+      const s = blink(light("soft"));
       s.tint = G.tint;
       this.rubies.push(s);
       this.lights.addChild(s);
     }
     for (let i = 0; i < C.n; i++) {
-      const s = spr("rl_twinkle");
+      const s = blink("rl_twinkle");
       this.stars.push(s);
       this.lights.addChild(s);
     }

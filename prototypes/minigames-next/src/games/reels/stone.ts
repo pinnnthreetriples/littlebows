@@ -5,7 +5,7 @@ import { reelsLook } from "../../design/parts/reels";
 import { deskLook } from "../../design/parts/reelsDesk";
 import { approach, clamp01, lerp, mixTint, outBack, TAU } from "../../fx/curves";
 import { Digits, long } from "./digits";
-import { spr } from "./parts";
+import { blink, spr } from "./parts";
 
 const D = reelsLook.console, L = deskLook, F = L.fire, TEN = 10, NEAR = 0.004; // not-look: ten digits; a share that is as good as reached
 /** what the ruby does at a press, as it is seen on it (design/parts/reels.ts `modes`) */
@@ -50,7 +50,7 @@ export class Ruby {
     count.alpha = this.frame.alpha = this.full.alpha = want.alpha = 0;
     gem.addChild(this.stone, this.frame, this.full, count, want);
     this.arrow = spr("rl_arrow", D.arrow.x, D.arrow.y, D.arrow.k);
-    this.glints = F.glints.map((name) => spr(name));
+    this.glints = F.glints.map((name) => blink(name));
     this.fire.addChild(this.hot, ...this.glints);
     for (const s of this.fire.children) s.blendMode = "add";
   }
