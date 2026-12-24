@@ -22,7 +22,7 @@ import type { Tally } from "./tally";
 import { Trace } from "./trace";
 
 const V = winLook, R = reelsLook, B = V.beat, A = V.wave, S = V.streaks, J = V.jump, X = V.trick, G = V.grand, F = V.flies, W = R.stage.w;
-export type Prize = "stars" | "video" | "sale";
+export type Prize = "stars" | "video" | "sale" | "coupon";
 const WHITE: readonly number[] = [V.colors.white];
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -39,6 +39,8 @@ export interface WinHost {
   glare: (tint: number, k: number) => void;
   /** the beam has struck this one: what lit it before goes out */
   pass: (cell: Cell) => void;
+  /** a coupon: the winner `i` has done its act and throws a piece of it out of itself */
+  throws: (i: number, x: number, y: number) => void;
 }
 
 export class WinShow {
@@ -123,7 +125,7 @@ export class WinShow {
     this.rest();
     this.power = lerp(P.least, 1, small);
     this.share = small;
-    const paid = prize === "stars", brisk = quick && paid, pace = brisk ? B.quick : 1;
+    const paid = prize === "stars", thrown = prize === "coupon", brisk = quick && (paid || thrown), pace = brisk ? B.quick : 1;
     this.tier = V.tiers[0];
     for (const o of V.tiers) if (!paid || stars >= o.from) this.tier = o;
     this.tricky = this.tier.trick && paid && !quick && stars < R.flow.big;
@@ -158,7 +160,7 @@ export class WinShow {
       this.owners[order] = owns.get(cell)!;
       x += mid / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], size: prize === "stars" ? 1 : V.prize.k[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, gilt: this.rich > 0 || V.gilt.of.includes(cell.id), w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: paid || thrown ? null : V.prize.art[prize], size: paid || thrown ? 1 : V.prize.k[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, gilt: this.rich > 0 || V.gilt.of.includes(cell.id), w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -384,8 +386,8 @@ export class WinShow {
       const a = this.actors[i];
       if (!a.cell) continue;
       this.shoot(a.x, a.y, tier.sparks);
-      // a big win keeps its gold for its show
-      if (!grand) this.coins(a.x, a.y, tier.coins);
+      // a big win keeps its gold for its show; a coupon is paper, not money
+      if (!grand && this.kept?.[2] !== "coupon") this.coins(a.x, a.y, tier.coins);
     }
     for (let i = 0; i < this.many; i++) {
       this.lines[i].dim(false);
@@ -502,6 +504,7 @@ export class WinShow {
   }
   /** the blow of a symbol's own act: what it is known for flies out of it */
   private beat(a: Actor): void {
+    if (this.kept?.[2] === "coupon" && a.beats === main(a.id)) this.h.throws(a.order, a.x, a.y);
     // shown once more, or paid, it only lives: the stars on their way to the wallet are the news, and nothing hangs in the air as the next scene comes
     if (this.again || (this.spent && a.beats !== main(a.id))) return;
     const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === main(a.id) ? 0 : 1, share = this.live > V.frame.few ? V.jump.crowd : lerp(V.jump.crowd, 1, this.power); // not-look: the place of the act's own blow in each list

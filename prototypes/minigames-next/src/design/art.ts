@@ -415,6 +415,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
 
   rl_bw_c0: a("rl_bw_c0.png", "reels", 60, GRAND), rl_bw_c1: a("rl_bw_c1.png", "reels", 60, GRAND), rl_bw_c2: a("rl_bw_c2.png", "reels", 60, GRAND), rl_bw_c3: a("rl_bw_c3.png", "reels", 60, GRAND), rl_bw_c4: a("rl_bw_c4.png", "reels", 60, GRAND), rl_bw_c5: a("rl_bw_c5.png", "reels", 60, GRAND), rl_bw_c6: a("rl_bw_c6.png", "reels", 60, GRAND), rl_bw_c7: a("rl_bw_c7.png", "reels", 60, GRAND),
   rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, DRUMS), rl_bw_star: a("rl_bw_star.png", "reels", 59, DRUMS),
+  // a won coupon (tools/make-coupon.py; games/reels/coupon.ts): the voucher, the three pieces of it, its upper half from behind, its seal
+  rl_cu_body: a("rl_cu_body.png", "reels", 360, GRAND), rl_cu_a: a("rl_cu_a.png", "reels", 120, GRAND), rl_cu_b: a("rl_cu_b.png", "reels", 120, GRAND), rl_cu_c: a("rl_cu_c.png", "reels", 120, GRAND), rl_cu_back: a("rl_cu_back.png", "reels", 240, GRAND), rl_cu_seal: a("rl_cu_seal.png", "reels", 118, GRAND),
   // «Лови шестерёнки» (games/reels/gears/): the crowned gear, the gears' gold side, the glove, the signs beside the big win's numbers
   rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS),
   rl_ct_plus: a("rl_ct_plus.png", "reels", 76, DRUMS), rl_ct_pct: a("rl_ct_pct.png", "reels", 92, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),
