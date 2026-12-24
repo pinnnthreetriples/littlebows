@@ -87,6 +87,10 @@ export class Emitter extends Container {
       s.alpha = Math.min(1, p.life * p.fade) * p.alpha;
     }
   }
+  /** what is in the air has no more than `s` s left */
+  hurry(s: number): void {
+    for (let i = 0; i < this.live.length; i++) this.live[i].life = Math.min(this.live[i].life, s);
+  }
   clear(): void {
     for (const p of this.live) {
       p.s.visible = false;

@@ -1,5 +1,5 @@
 // What was won in flight: stars and coins that pour out of the winning symbols into the arch's counter while it counts, then the stars from
-// the counter to the wallet, volley after volley down the left edge, each a blow on the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
+// the counter to the wallet, volley after volley down the gap between the first two reels, each a blow on the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { reelsLook } from "../../design/parts/reels";
@@ -84,13 +84,13 @@ export class Flock extends Container {
       o.lead = m ? "no" : v === last ? "last" : "volley";
       if (o.coin) o.k *= H.coin / P.coin;
       o.k *= size * (m ? lerp(H.sizes[0], H.sizes[1], Math.random()) : H.sizes[1]);
-      o.x0 = x + side * H.spread;
+      o.x0 = x + H.aside + side * H.spread;
       o.y0 = y + H.low;
       o.x1 = toX;
       o.y1 = toY;
-      o.mx = H.edge + side;
+      o.mx = H.bend[0] + side;
       o.my = y + H.under;
-      o.nx = H.edge + side;
+      o.nx = H.bend[1] + side;
       o.ny = toY - H.over;
     }
   }
@@ -166,13 +166,14 @@ export class Flock extends Container {
       vx = f * f * (o.mx - o.x0) + 2 * f * e * (o.nx - o.mx) + e * e * (o.x1 - o.nx);
       vy = f * f * (o.my - o.y0) + 2 * f * e * (o.ny - o.my) + e * e * (o.y1 - o.ny);
     }
-    const born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born * (pour ? 1 : 1 + H.swell * Math.sin(Math.PI * e)), go = Math.min(1, 2 * e); // not-look: the first moments
+    const born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born, go = Math.min(1, 2 * e), out = pour ? 0 : clamp01((e - H.tailOut[0]) / (H.tailOut[1] - H.tailOut[0])); // not-look: the first moments
     s.scale.set(o.coin ? k * Math.cos(o.t * P.flip + o.n) : k, k);
     s.rotation = o.coin ? 0 : o.n + P.spin * o.t;
     tail.position.copyFrom(s.position);
     tail.rotation = Math.atan2(vy, vx);
-    tail.scale.set(Q.tail * go, Q.tailH * (0.5 + go / 2));
-    tail.alpha = Q.tailA * go;
+    tail.scale.set(Q.tail * go, Q.tailH * (0.5 + go / 2) * lerp(1, H.tailThin, out));
+    tail.alpha = Q.tailA * go * (1 - out * out) * (pour || o.lead !== "no" ? 1 : H.tailRest);
+    tail.visible = out < 1;
   }
   private come(o: Item): void {
     const pour = o.kind === "pour";

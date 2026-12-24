@@ -755,6 +755,7 @@ export class Machine {
         this.again = true;
         tally.stop();
       };
+      stage.coins.hurry(winLook.air.go);
       await tally.fly();
     }
     // also what the sum left there as it was struck: a press must not end in it once all is over
@@ -763,6 +764,7 @@ export class Machine {
     haptic("land");
     this.pay(stars, R.arch.counter);
     this.cheer(win.strength);
+    stage.coins.hurry(winLook.air.last);
     stage.quake.hit(winLook.counter.last.quake);
     if (!this.again) await this.hold(rest);
   }
@@ -804,7 +806,8 @@ export class Machine {
   }
   /** the stars are the player's at once; the wallet shows them when the first one has flown there */
   private pay(stars: number, from: { x: number; y: number }): void {
-    const { flock, wallet } = this.stage;
+    const { flock, wallet, coins } = this.stage;
+    coins.hurry(winLook.air.pay);
     this.flying = true;
     this.owed = 0;
     this.h.paid(stars);
@@ -826,8 +829,8 @@ export class Machine {
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
   private arrive(last: boolean): void {
-    const { desk, sparks, wallet, quake, lamps } = this.stage, Q = winLook.wallet, G = last ? Q.last.glow : Q.glow;
-    desk.leap(last ? Q.last.leap : Q.hits);
+    const { desk, sparks, wallet, quake, lamps } = this.stage, Q = winLook.wallet, { glow: G } = last ? Q.last : Q.hit;
+    desk.leap(last);
     if (last) {
       quake.hit(Q.last.quake);
       // the lamps answer it, a great sum twice

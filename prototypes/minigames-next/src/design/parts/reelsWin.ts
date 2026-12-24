@@ -129,15 +129,17 @@ export const winLook = /* @__PURE__ */ skinned({
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
   pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 0.86, end: 0.3, born: 0.42, thin: 2, spin: 4, flip: 11, coin: 88, /** the size its star is drawn at once, px of the screen */ star: 36, coins: 2, from: 128, /** of the first one's way the count waits so much, the smallest win and the full one */ lead: [0.34, 0.62], tail: 0.9, tailH: 1.3, tailA: 0.9, /** they fall in at the plate's two ends, never over its digits: how far from its middle, how far that varies */ endX: 265, vary: 50, fast: 3, /** they leave over so long at least */ leaveS: 0.12 },
-  /** To the wallet: from under the counter's digits they sweep to the left edge and fall down along it, clear of the symbols, faster and faster (`rush`), in volleys, each a blow on the wallet. `by`: from so many stars won: how many volleys, how many in
+  /** To the wallet: from under the counter's left gear they fall down the gap between the first two reels, clear of the symbols, and swing over to it past the last row, faster and faster (`rush`), in volleys, each a blow on the wallet. `by`: from so many stars won: how many volleys, how many in
    *  each, how big, every which of them is a coin (0: none), s between two volleys. `hold`: so much more before the last one; `lag`: between two of one volley; `quick`: the quick mode's s, how much of the pauses is left */
   home: {
     by: [[0, 2, 4, 0.9, 0, 0.105], [21, 3, 5, 0.95, 0, 0.105], [100, 5, 7, 1, 4, 0.115], [500, 7, 8, 1.04, 3, 0.128], [1000, 8, 9, 1.1, 3, 0.138]], hold: 0.055, lag: 0.006, s: 0.44, quick: [0.27, 0.5],
-    /** where they start, how much wider than on the way; how far from the middle of the way they lie, how they are strewn there, how big they are; the two bends of the way: how far from the edge (it is drawn past it, for the way cuts the bends), how far they lie under the counter and over the wallet */
-    /** as they leave the winners' lines are only so bright, how soon (a s) */ dim: { a: 0.4, rate: 14 }, low: 74, spread: 1.6, wide: 75, scatter: 0.618, sizes: [0.5, 1.5], edge: -50, under: 60, over: 760, k: 0.8, /** half way it is nearest */ swell: 0.3,
-    /** the light behind each */ tail: 1.7, tailH: 2, tailA: 0.95, /** small as it falls into the wallet */ end: 0.35, born: 0.1, thin: 5, rush: 2, coin: 78, sparks: { n: 6, size: 0.26, v: 900 }, /** the last one */ last: { n: 16, size: 0.3, v: 1500 }, ring: { from: 0.6, to: 3.4, s: 0.28, a: 1, tint: 0xffcf70 },
+    /** where they start, from the counter's middle, how much wider than on the way; how far from the middle of the way they lie, how they are strewn there, how big they are; the two bends of the way: where (the way cuts them, so they lie on both sides of the gap), how far under the counter and over the wallet */
+    /** as they leave the winners' lines are only so bright, how soon (a s) */ dim: { a: 0.4, rate: 14 }, aside: -250, low: 74, spread: 1, wide: 30, scatter: 0.618, sizes: [0.5, 1.2], bend: [225, 440], under: 60, over: 520, k: 0.8,
+    /** the light behind each */ tail: 1.7, tailH: 2, tailA: 0.95, /** the console's numbers stay clear: past this share of the way it goes out, there it is out, so much narrower */ tailOut: [0.62, 0.9], tailThin: 0.35, /** only the first of a volley draws all of it: more of them on one another are a white bar */ tailRest: 0.3, /** small as it falls into the wallet */ end: 0.35, born: 0.1, thin: 5, rush: 2, coin: 78, sparks: { n: 6, size: 0.26, v: 900 }, /** the last one */ last: { n: 16, size: 0.3, v: 1500 }, ring: { from: 0.6, to: 3.4, s: 0.28, a: 1, tint: 0xffcf70 },
   },
   flock: { pool: 72 },
+  /** The gold of the feast in the air goes before the payout, of the same gold, comes: so many s it still has as the sum sets off for the counter, as the first stars leave it, and what jumps out of the counter then */
+  air: { go: 0.3, pay: 0.18, last: 0.5 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */
   counter: {
     /** while the sum stands on the field the counter is empty and its wheels turn so much slower than in a count */ idle: 0.4, /** a big win's sum runs on the field: here its digits are of this gold, on plates a little deeper than at rest */ echo: 0xffe6b8, echoTile: 0xb8a8e8,
@@ -147,6 +149,11 @@ export const winLook = /* @__PURE__ */ skinned({
   /** the arch's lamps blaze at the blows and go out softly */
   lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9, /** after a great win's last star they go out and blaze so many times: how long each takes, how dark they are */ wink: { n: 2, s: 0.22, dark: 0.92 } },
   coin: { /** they jump out from round a symbol, not all out of its middle */ ring: 120, /** a blow throws them up to here at most: the counter's digits stay clear */ ceil: 400, /** out of a number's ends they go almost straight up: clear of the back arrow */ fan: 0.3, spread: 1.35, v: 620, vMax: 1450, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 46, sizeMax: 92, life: 1.4, fade: 4 },
-  /** the wallet as they strike it: a shiver of its number, a light; the last one is a blow: how far its number leaps, the light, units of the quake */
-  wallet: { /** a volley pushes it down, units */ down: 6, glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 }, leap: 0.3, leapS: 0.26, hits: 0.47, last: { leap: 1.17, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9 } },
+  /** The wallet as a volley strikes it, and as the last one does. `leap`: how far its number and its star leap (`k`, s), the number no wider than its window; `tall`: how much higher the number stands then, from its foot: it is up, begins to sink and is
+   *  down so soon, s (`tallS`); `lit`: the light in the window, how bright, s, as wide and high as `window` (of a glow); the light on its star; units of the quake */
+  wallet: {
+    k: 0.3, s: 0.26, tallS: [0.034, 0.08, 0.2], window: [5.6, 2.7],
+    hit: { leap: 0.47, tall: 0.16, lit: 0.4, litS: 0.11, glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 } },
+    last: { leap: 1.17, tall: 0.35, lit: 0.6, litS: 0.24, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9 },
+  },
 } as const, home.win);

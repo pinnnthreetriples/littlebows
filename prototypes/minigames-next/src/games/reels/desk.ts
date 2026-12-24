@@ -6,7 +6,7 @@ import { deskLook } from "../../design/parts/reelsDesk";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { approach, bell, lerp, mixTint, smooth as soft, TAU } from "../../fx/curves";
+import { approach, bell, clamp01, lerp, mixTint, smooth as soft, TAU } from "../../fx/curves";
 import { smooth } from "../../ui/pixi/smooth";
 import type { Acts } from "./acts";
 import { Digits, digitAt, long, Roll } from "./digits";
@@ -14,7 +14,7 @@ import { type ButtonName, Knobs, pressing } from "./knobs";
 import { bake, middle, round, spr } from "./parts";
 import { type Mode, Ruby } from "./stone";
 
-const D = reelsLook.console, L = deskLook, NINE = 10, THREE = 3, STILL = 0.05, NEAR = 0.004, TIMES = 10; // not-look: ten digits; by thousands; a width that is as good as reached; a share that is; «×» stands after the 9
+const D = reelsLook.console, V = winLook.wallet, L = deskLook, NINE = 10, THREE = 3, STILL = 0.05, NEAR = 0.004, TIMES = 10; // not-look: ten digits; by thousands; a width that is as good as reached; a share that is; «×» stands after the 9
 export type { ButtonName };
 type NumName = keyof typeof D.drums;
 const NUMS = Object.keys(D.drums) as NumName[];
@@ -175,10 +175,11 @@ export class Desk extends Container {
     this.flash.visible = this.flash.alpha > 0;
     this.knobs.step(dt);
     this.ruby.step(dt, this.dim);
-    if (this.leapT < winLook.wallet.leapS) {
+    if (this.leapT < V.s) {
       this.leapT += dt;
       this.dirty = true;
-      if (this.leapT >= winLook.wallet.leapS) this.icons.star.scale.set(this.starK);
+      if (this.leapT >= V.s) this.icons.star.scale.set(this.starK);
+      this.lit();
     }
     if (!this.dirty) return;
     this.dirty = false;
@@ -202,6 +203,18 @@ export class Desk extends Container {
     s.alpha = P.glow * bell(this.grown[name]);
     s.visible = this.grown[name] < 1;
     this.dirty = true;
+  }
+  /** the light in the wallet's window as a volley strikes it */
+  private lit(): void {
+    const s = this.shines.stars, on = this.leapT < V.s, a = this.blow.lit * (1 - clamp01(this.leapT / this.blow.litS)) ** 2;
+    s.alpha = Math.max(a, L.punch.glow * bell(this.grown.stars));
+    s.visible = on || this.grown.stars < 1;
+    s.scale.set(on ? V.window[0] : L.punch.wide, on ? V.window[1] : L.punch.high);
+  }
+  /** how much higher than ever the wallet's number stands now: it shoots up from its foot, stands a moment, sinks back */
+  private get tall(): number {
+    const [up, stay, down] = V.tallS, t = this.leapT;
+    return t >= down ? 1 : 1 + this.blow.tall * (t < up ? clamp01(t / up) : 1 - soft(stay, down, t));
   }
   /** Each digit takes the room of its own width: a «1» is half a «0», and in equal places they would stand pressed together or torn apart. */
   private drum(name: NumName, dt: number): void {
@@ -232,10 +245,11 @@ export class Desk extends Container {
     }
     const icon = this.icons[N.icon], pic = icon.texture.width * D.icons[N.icon][1], head = (pic + gap) * u, k = Math.min(most, (N.right - N.left - 2 * G.pad - head) / sum);
     // a star that comes throws up the icon; the number swells only as far as its neighbours let it
-    const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? this.leapK * (1 - this.leapT / winLook.wallet.leapS) ** 2 : 0, more = winLook.wallet.leap * throwing + L.punch.k * bell(this.grown[name]);
+    const throwing = name === "stars" && this.leapT < V.s ? this.blow.leap * (1 - this.leapT / V.s) ** 2 : 0, more = V.k * throwing + L.punch.k * bell(this.grown[name]);
     const size = more ? Math.min(k * (1 + more), Math.max(k, (N.right - N.left - G.pad - head) / sum)) : k;
     if (throwing || (name === "stars" && u !== this.sealed)) icon.scale.set((name === "stars" ? this.starK : D.icons[N.icon][1]) * (1 + G.leap * throwing));
-    const y = N.y + winLook.wallet.down * throwing, to = (N.left + N.right - head - sum * k) / 2 + (1 - u) * G.seal.aside, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
+    // its window is as wide as four digits: what it cannot give to the sides it gives upwards
+    const high = name === "stars" ? Math.max(size, k * this.tall) : size, y = N.y - ((high - size) * reelsLook.digit.h) / 2, to = (N.left + N.right - head - sum * k) / 2 + (1 - u) * G.seal.aside, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
     if (lead !== to) this.dirty = true;
     icon.x = lead + pic / 2;
     this.shines[name].x = lead + head + (sum * k) / 2;
@@ -251,15 +265,15 @@ export class Desk extends Container {
       x -= (W[i] + D.gap + (i % THREE === THREE - 1 ? wide : 0)) * size;
       // it stays in the middle at both ends of its way, so the number is read while it runs
       const f = soft(L.drum.stay, 1 - L.drum.stay, o.f);
-      if (o.whole || !i) this.turn(o.d, at, y, size, k / N.digit, -f, N.from, N.to);
-      if (f > 0) this.turn((o.d + 1) % NINE, at, y, size, k / N.digit, 1 - f, N.from, N.to);
+      if (o.whole || !i) this.turn(o.d, at, y, size, high, k / N.digit, -f, N.from, N.to);
+      if (f > 0) this.turn((o.d + 1) % NINE, at, y, size, high, k / N.digit, 1 - f, N.from, N.to);
     }
     if (times) this.digits.put(TIMES, x - ((T[TIMES] * Q.times) / 2 + G.times.after) * size, N.y, size * Q.times, size * Q.times, N.from, N.to);
   }
   /** a digit on its drum, `u` steps from the front: farther round it is lower and narrower up and down */
-  private turn(d: number, x: number, y: number, size: number, k: number, u: number, from: number, to: number): void {
+  private turn(d: number, x: number, y: number, size: number, high: number, k: number, u: number, from: number, to: number): void {
     const a = u * L.drum.turn;
-    this.digits.put(d, x, y + L.drum.r * k * Math.sin(a), size, size * Math.cos(a), from, to);
+    this.digits.put(d, x, y + L.drum.r * k * Math.sin(a), size, high * Math.cos(a), from, to);
   }
 
   /** how much of the star stood beside the number a frame ago; how big it is there, or as a seal */
@@ -271,14 +285,15 @@ export class Desk extends Container {
   get shine(): number {
     return lerp(D.group.sealGlow, 1, this.star);
   }
-  /** the wallet's number leaps: a won star has come; `k`: how strongly */
-  leap(k = 1): void {
+  /** the wallet's number leaps: a volley of won stars has come, `last`: the last one */
+  leap(last: boolean): void {
     this.leapT = 0;
-    this.leapK = k;
+    this.blow = last ? V.last : V.hit;
     this.dirty = true;
   }
-  private leapT: number = winLook.wallet.leapS;
-  private leapK = 1;
+  /** s since; which it was */
+  private leapT: number = V.s;
+  private blow: typeof V.hit | typeof V.last = V.hit;
 
   // ---- its answers ----
   hop(o: Container, base = 1): void {
