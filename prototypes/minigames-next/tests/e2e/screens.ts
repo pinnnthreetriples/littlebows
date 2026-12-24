@@ -5,6 +5,7 @@
 import { expect, type Page } from "@playwright/test";
 import { cardUp, nightSpot, open, probe, settle, texts, type TextReport } from "./helpers";
 import { MESSAGES, type Lang } from "./langs";
+import { touch } from "../../src/design/tokens";
 
 export type Group = "home" | "room" | "chest" | "sapper" | "pages";
 /** how the page is opened: the language of the words and the rest of the address */
@@ -21,7 +22,7 @@ export interface Screen {
 }
 
 interface Point { x: number; y: number }
-interface Node { label?: string; visible: boolean; children: Node[]; getBounds(): Point & { width: number; height: number } }
+interface Node { label?: string; visible: boolean; alpha: number; children: Node[]; getGlobalPosition(): Point; getBounds(): Point & { width: number; height: number } }
 interface Hooks {
   spinShow: { camSettled: boolean; meterVisible: boolean; hands: boolean; asked: number };
   roomSpinShow: { made: boolean; camSettled: boolean; meterVisible: boolean; hands: boolean; asked: number };
@@ -32,7 +33,7 @@ interface Hooks {
   sale: { chests: Point[]; cross: Point; asking: boolean };
   intro: { step: number; win: number; card: unknown; spot: (Point & { w: number; h: number }) | null };
 }
-declare const __probe: { texts(): TextReport[]; hook<N extends keyof Hooks>(name: N): Hooks[N] | undefined; busy(): boolean; stage(): Node; freeze(ms: number | null): void };
+declare const __probe: { texts(): TextReport[]; taps(): (Point & { label: string; w: number; h: number })[]; hook<N extends keyof Hooks>(name: N): Hooks[N] | undefined; busy(): boolean; stage(): Node; freeze(ms: number | null): void };
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 const hook = <N extends keyof Hooks>(page: Page, name: N) => page.evaluate((n) => __probe.hook(n as N), name) as Promise<Hooks[N] | undefined>;
@@ -74,9 +75,11 @@ async function tapPart(page: Page, label: string): Promise<void> {
   await press(page, label);
   await still(page, 1500);
 }
-/** whether a text is the word under this key (a small window has the short one, a hint is in capitals) */
+/** the word under this key as it may be drawn (a small window has the short one, a hint is in capitals) */
+const spelled = (lang: Lang, key: string): string[] => [MESSAGES[lang][key], MESSAGES[lang][`${key}.short`] ?? ""].map((s) => flat(s).toLowerCase());
+/** whether a text is that word */
 const isWord = (lang: Lang, key: string): ((t: TextReport) => boolean) => {
-  const same = [MESSAGES[lang][key], MESSAGES[lang][`${key}.short`] ?? ""].map((s) => flat(s).toLowerCase());
+  const same = spelled(lang, key);
   return (t) => same.includes(flat(t.text).toLowerCase());
 };
 /** waits for a word by its key and taps it (the one on the top layer: a sheet may repeat a word of the page under it) */
@@ -86,6 +89,21 @@ async function tapWord(page: Page, lang: Lang, key: string): Promise<void> {
   await settle(page);
   const middle = async () => ((t) => (t ? { x: t.x + t.w / 2, y: t.y + t.h / 2 } : null))(await at());
   await click(page, await onScreen(page, middle, `«${word}» (${key})`));
+}
+/** Waits until the button with this word answers and taps the middle of what the window shows of it. For a button that stands at the edge of
+ *  a low window: its letters are inside by a hair on one machine and past the edge on another (a line of the text over it more), and
+ *  a player taps the part he sees. Where less of it is left than half of the smallest zone there is nothing to tap: the test fails. */
+async function tapSeen(page: Page, lang: Lang, key: string): Promise<void> {
+  const { width, height } = page.viewportSize()!, ends = spelled(lang, key).filter(Boolean).map((s) => `«${s}»`);
+  const seen = async () => {
+    const z = (await page.evaluate(() => __probe.taps())).find((t) => ends.some((e) => flat(t.label).toLowerCase().endsWith(e)));
+    if (!z) return null;
+    const x = Math.max(0, z.x), y = Math.max(0, z.y), w = Math.min(width, z.x + z.w) - x, h = Math.min(height, z.y + z.h) - y;
+    return Math.min(w, h) < touch.min / 2 ? null : { x: x + w / 2, y: y + h / 2 };
+  };
+  await expect.poll(async () => !!(await seen()), { timeout: 30_000, message: `the button ${ends[0]} (${key}) can be tapped on the screen` }).toBe(true);
+  await settle(page);
+  await click(page, (await seen())!);
 }
 /** waits until the sheet or the page with this title stands alone (the one before it has left); `over`: a sheet whose title may be
  *  the very word of the button under it, so only the word above the page counts */
@@ -200,7 +218,7 @@ const tutorial = (n: number): Go => async (page, lang) => {
     await page.waitForTimeout(600);
   }
   if (n === 1) return still(page, 1500);
-  await tapWord(page, lang, "intro.go");
+  await tapSeen(page, lang, "intro.go");
   await step(2);
   if (n > 2) {
     await tapWord(page, lang, "intro.next");
@@ -256,11 +274,15 @@ export const SCREENS: Screen[] = [
   at("room", "room-spin", "keys=2&to=3", async (page, lang) => {
     await toRoom(page, lang);
     await click(page, (await hook(page, "roomHub"))!);
+    // the turbo's button comes up from under the edge and is half there on its way: it has come when it is all there and stands where it stood a frame before
     await page.waitForFunction(() => {
-      const s = __probe.hook("roomSpinShow")!;
-      if (!s.asked || !s.camSettled || !s.meterVisible) return false;
-      __probe.freeze(performance.now());
-      return true;
+      const w = window as unknown as { lastY?: number }, s = __probe.hook("roomSpinShow")!;
+      const find = (n: Node): Node | undefined => (!n.visible ? undefined : n.label === "meter" ? n : n.children.map(find).find(Boolean));
+      const m = s.asked && s.camSettled && s.meterVisible ? find(__probe.stage()) : undefined;
+      const y = m?.alpha === 1 ? m.getGlobalPosition().y : undefined, stands = y !== undefined && y === w.lastY;
+      w.lastY = y;
+      if (stands) __probe.freeze(performance.now());
+      return stands;
     }, null, { timeout: 60_000 });
   }, true),
   at("room", "room-rules", "keys=2", async (page, lang) => { await toRoom(page, lang); await tapPart(page, "help"); await shows(page, lang, "intro.next"); }),

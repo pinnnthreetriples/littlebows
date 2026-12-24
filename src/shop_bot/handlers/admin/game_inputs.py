@@ -23,7 +23,7 @@ from shop_bot.handlers.admin.game_prizes import get_prize, prize_panel
 from shop_bot.handlers.admin.games import card_panel, get_game, list_panel
 from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
-from shop_bot.services import admin_journal
+from shop_bot.services import admin_journal, main_only
 from shop_bot.services.games import editor
 from shop_bot.services.games.limits import set_cap
 
@@ -73,6 +73,7 @@ async def on_game_cap(message: Message, ctx: Ctx, payload: dict[str, Any]) -> No
 async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game = await get_game(ctx, int(payload["game_id"]))
     videos, tries, discount = parse_prize(message.text or "")
+    main_only.require_discount(ctx.config, ctx.user_id, discount)
     coupon = coupon_asked(message.text or "")
     text = (
         f"Приз: {videos_word(videos, tries, discount, coupon)}. Какой у него вес? Шанс = вес / сумма весов призов, "
@@ -113,6 +114,8 @@ async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any
 async def on_prize_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
     videos, tries, discount = parse_prize(message.text or "")
+    if discount != prize.discount_pct:  # a big one from the main admin may stay
+        main_only.require_discount(ctx.config, ctx.user_id, discount)
     coupon = coupon_asked(message.text or "")
     await editor.edit_prize(
         ctx.uow, prize, videos=videos, tries=tries, discount=discount, coupon=coupon
