@@ -40,19 +40,15 @@ export function stopTree(c: Container): void {
   for (const k of c.children) stopTree(k as Container);
 }
 
-/** The last steps of a sheet made ahead (core/ahead.ts) that is laid out anew at every opening: `dry` with its lines on it is drawn once where
- *  nobody sees it, its frame's pictures go to the graphics card, and it is taken apart. The letters and the baked pictures stay made. */
-export function aheadOf(dry: Sheet, lay: () => unknown): Step[] {
+/** The last steps of a sheet made ahead (sheets/spare.ts), its lines on it: its frame's pieces are made, it is drawn once where nobody sees it,
+ *  its pictures go to the graphics card. */
+export function aheadOf(dry: Sheet): Step[] {
   const stand = new Container({ label: "sheetStand" });
   return [
     ...dry.frameSteps(),
-    () => void lay(),
     () => drawAhead(dry.content, stand),
     () => warm(dry.frameSources()),
-    () => {
-      dry.drop();
-      stand.destroy();
-    },
+    () => stand.destroy(),
   ];
 }
 
@@ -144,9 +140,16 @@ export class Sheet {
     return new Sheet(o, id, turn);
   }
 
-  /** A sheet that is never shown, to draw its lines ahead of time (the pieces they are made of stay made). */
+  /** A sheet that is not shown, to draw its lines ahead of time: the pieces they are made of stay made, or `wake` opens it as it is. */
   static dry(o: SheetOpts): Sheet {
     return new Sheet(o, "dry");
+  }
+  /** A dry sheet becomes the one that opens now: what `open` does, with nothing to build (the caller calls `present`). */
+  async wake(): Promise<void> {
+    current?.close();
+    this.turn = ++seq;
+    this.id = `sheet-${this.turn}`;
+    await Promise.all(this.bundles.map((b) => acquire(b, this.id, undefined, true)));
   }
   /** The sheet's frame pieces drawn ahead of the sheet: the panel's gold border and the cross (pictures drawn once at their size
    *  by smooth(), kept: the sheet finds them made, and its opening draws and sends nothing of them). */

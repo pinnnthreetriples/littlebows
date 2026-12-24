@@ -15,7 +15,7 @@ export default defineConfig({
   // one test left alone in a file would leave out all the others, and the machines without it would be green with none
   forbidOnly: !!process.env.CI,
   workers: Number(process.env.PW_WORKERS) || 2,
-  reporter: [["list"]],
+  reporter: [["list"], ["./tests/bot/deal.ts"]],
   webServer: {
     command: "node tests/bot/serve.mjs",
     url: `http://127.0.0.1:${PORT}/`,

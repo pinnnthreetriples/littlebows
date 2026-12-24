@@ -8,7 +8,7 @@
 // the wallet while the sheet is open; the window's days and the least withdrawal are the owner's settings.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
-import { aheadAtRest, drawAhead, type Step } from "../../core/ahead";
+import { drawAhead, type Step } from "../../core/ahead";
 import { back, top } from "../../core/nav";
 import { probeHook } from "../../core/probe";
 import { haptic, openStarsRules } from "../../core/telegram";
@@ -27,10 +27,11 @@ import { LampButton, priceLamp } from "../../ui/pixi/lampButton";
 import { Price, starLines } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Words } from "../../ui/intro/words";
-import { aheadOf, Sheet, type SheetOpts } from "./base";
+import { Sheet, type SheetOpts } from "./base";
 import { refuse, tk } from "./flows";
 import { Bar, glintMark, note, smallButton, tickSmall } from "./parts";
 import { openShop, openTopup } from "../sheets";
+import { Spare } from "./spare";
 
 const W = withdrawLook.sheet, B = sheetsLook.layout.border;
 /** whole days left (a part of a day counts as a day) */
@@ -51,7 +52,7 @@ const modeOf = (): Mode => {
 /** what the sheet says: only a change of it lays the lines out again (the wallet is told of every refresh) */
 const shows = (): string => {
   const w = getWithdraw();
-  return `${modeOf()} ${getWallet().out} ${daysLeft(w.left)} ${w.needDeposit} ${w.wagerLeft} ${w.pending} ${getWallet().play < w.wagerLeft}`;
+  return `${modeOf()} ${getWallet().out} ${getWallet().play} ${daysLeft(w.left)}/${w.days} ${w.min} ${w.needDeposit} ${w.wagerLeft} ${w.pending} ${w.left < DAY}`;
 };
 
 /** `festive`: the window of the last day (its own title and a line under the buttons). */
@@ -60,13 +61,18 @@ const sheetOf = (o: Opts): SheetOpts => ({ title: o.festive ? tk("wd.festive", {
 
 /** Opens the sheet in the state the window is in. */
 export async function openWithdraw(o: Opts = {}): Promise<void> {
-  return withdrawOn(await Sheet.open(sheetOf(o)), o).show();
+  return (o.festive ? withdrawOn(await Sheet.open(sheetOf(o)), o) : await withdrawSpare.open()).show();
 }
 
-/** The sheet's lines on `s`: `lay` puts them there for the state now, `show` opens them (a dry sheet only lays them, `withdrawAhead`). */
-function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: number }; show: () => Promise<void> } {
+/** the lines on the sheet: which rise in, how tall the panel is */
+interface Lines { rows: Container[]; h: number }
+/** The sheet's lines on `s`: `lay` puts them there for the state now, `show` opens the sheet with them. */
+interface Laid { s: Sheet; lay: () => void; show: () => Promise<void> }
+function withdrawOn(s: Sheet, o: Opts): Laid {
   const cx = s.bw / 2, cw = s.inner;
   let ticks: ((t: number) => void)[] = [];
+  /** the bars of the lines, which fill up once the sheet is seen */
+  let grows: (() => void)[] = [];
   let busy = false, done = 0, doneAt = 0;
   s.tick((t) => ticks.forEach((f) => f(t)));
 
@@ -76,11 +82,12 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
    *  `fold`: a low screen — the terms wait on the sheet's second page behind a small «УСЛОВИЯ ВЫВОДА»; `low`: the lowest ones,
    *  where the heading has no room of its own under the ribbon either; `least`: a phone lying on its side, where the stars won so far
    *  are only the line of what is missing, and what the terms say anyway is left to them */
-  const build = (fold: boolean, low = false, least = false): { rows: Container[]; h: number } => {
+  const build = (fold: boolean, low = false, least = false): Lines => {
     const mode: Mode = done ? "done" : modeOf();
     const w = getWithdraw(), stars = getWallet().out;
     spendApart = w.wagerLeft > 0 && (mode === "run" ? low : least && w.needDeposit);
     ticks = [];
+    grows = [];
     const rows: Container[] = [];
     let y = s.top;
     const add = (c: Container, h: number, gap = s.gap): void => {
@@ -141,7 +148,7 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
         bar.scale.x *= -1;
         bar.x += cw;
       }
-      bar.grow(w.min ? Math.min(1, stars / w.min) : 1);
+      grows.push(() => void bar.grow(w.min ? Math.min(1, stars / w.min) : 1));
       ticks.push((t) => bar.tick(t));
       block.addChild(sum, bar);
       if (head) y += W.head.top;
@@ -202,6 +209,7 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
       const bar = dayBar(cw, w.days, w.days - daysLeft(w.left));
       bar.node.position.set(B, W.bar.top);
       ticks.push(bar.tick);
+      grows.push(bar.grow);
       add(bar.node, W.bar.top + W.bar.h, 0);
       const d = note(tk("wd.opens", { date: dayMonth(new Date(Date.now() + w.left * 1000)) }), cw);
       d.position.set(cx, W.date.top + d.height / 2);
@@ -291,7 +299,7 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
   };
   /** the lines with the terms in them, or, when the panel would be taller than the screen allows, folded. Where stars can be taken out
    *  there is room for a refusal too: with it the panel went over the screen's top, its cross with it */
-  const lay = (): { rows: Container[]; h: number } => {
+  const lay = (): Lines => {
     const most = s.maxH - (!done && modeOf() === "ready" ? W.fold.refusal : 0);
     let it = build(false);
     for (const tight of [0, 1, 2]) {
@@ -324,6 +332,7 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
     if (s.onPage) s.leavePage();
     clear();
     s.refit(lay().h);
+    for (const grow of grows) grow();
   };
 
   /** the request is taken: its sum */
@@ -365,7 +374,12 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
     if (was !== old && !busy && !done && !s.isClosed) refuse(e, s);
   };
 
-  let was = shows();
+  /** what the lines were laid for, and they */
+  let was = "", laid: Lines | null = null;
+  const layNow = (): Lines => {
+    was = shows();
+    return (laid = lay());
+  };
   const show = (): Promise<void> => {
     const stop = onWallet(() => {
       if (busy || done || shows() === was) return;
@@ -373,41 +387,37 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
       rebuild();
     });
     void s.done.then(stop);
-    const { rows, h } = lay();
+    // the numbers may have changed since the lines were made ahead
+    if (laid && shows() !== was) {
+      clear();
+      laid = null;
+    }
+    const { rows, h } = laid ?? layNow();
     s.present(h, rows);
+    for (const grow of grows) grow();
     return s.done;
   };
-  return { lay, show };
+  return { s, lay: layNow, show };
 }
 
-/** The sheet made ahead for what it says now, and again each time that changes (a win, a purchase, a day of the window): its sums and lines
- *  are other pictures then, and the tap that opened it made them. */
-export function withdrawAtRest(q: Step[], inner: number): void {
-  let is = shows();
-  q.push(...withdrawAhead(inner));
-  onWallet(() => {
-    if (!is || shows() === is) return;
-    // several changes before the next rest are one work
-    is = "";
-    made = false;
-    aheadAtRest((rest) => {
-      rest.push(() => {
-        is = shows();
-        rest.push(...withdrawAhead(inner));
-      });
-    });
-  });
-}
-/** What the sheet is made of, a step each (core/ahead.ts): the terms' small letters, the big sum, the heading, the bars, the buttons, its
- *  frame with the title; then the whole of it once, as a tap would open it now. */
-function withdrawAhead(inner: number): Step[] {
+/** The sheet is kept ready for what it says now: its sums and lines are other pictures after a win, a purchase, a day of the window. */
+export const withdrawSpare = new Spare<Laid>({
+  opts: () => sheetOf({}),
+  says: () => `${shows()} ${topupClosed()}`,
+  begin: (s) => withdrawOn(s, {}),
+  warm: (l) => warmParts(l.s.inner),
+  lay: (l) => [l.lay],
+});
+probeHook("withdraw", () => ({ made: withdrawSpare.made }));
+
+/** What the lines are made of, a step each: the terms' small letters, the big sum, the heading, the bars, the buttons. */
+function warmParts(inner: number): Step[] {
   const stand = new Container({ label: "wdStand" }), bw = Math.min(W.cta.w, inner), w = getWithdraw();
   const once = (make: () => Container) => (): void => {
     const c = make();
     drawAhead(c, stand);
     c.destroy({ children: true, context: true });
   };
-  const dry = Sheet.dry(sheetOf({}));
   return [
     once(() => terms(inner, termTexts(w.days, w.min)).node),
     once(() => new Price(`${num(getWallet().out)} / ${num(w.min)}`, "big")),
@@ -415,19 +425,13 @@ function withdrawAhead(inner: number): Step[] {
     once(() => dayBar(inner, w.days, 0).node),
     once(() => priceLamp(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
     once(() => new LampButton(tk("wd.play"), bw, { short: tk("wd.play.short"), violet: true })),
-    ...aheadOf(dry, () => withdrawOn(dry, {}).lay()),
-    () => {
-      stand.destroy();
-      made = true;
-    },
+    () => stand.destroy(),
   ];
 }
-let made = false;
-probeHook("withdraw", () => ({ made }));
 
 /** The bar of the window's days: the sheets' bar (a dark capsule, the gold jelly with its running stripes) filled up to
  *  today, thin notches between the days, a glint twinkling on the fill's end (today). Right to left it fills from the right. */
-function dayBar(w: number, days: number, gone: number): { node: Container; tick: (t: number) => void } {
+function dayBar(w: number, days: number, gone: number): { node: Container; tick: (t: number) => void; grow: () => void } {
   const R = W.bar, K = sheetsLook.bar, node = new Container({ label: "dayBar" });
   const bar = new Bar(w), run = w - K.edge, lit = Math.min(days, gone + 1);
   node.addChild(bar);
@@ -443,12 +447,12 @@ function dayBar(w: number, days: number, gone: number): { node: Container; tick:
   glint.alpha = 0;
   node.addChild(glint);
   const p = (run * lit) / days / (run + K.fillGrow);
-  bar.grow(p).eventCallback("onComplete", () => void (glint.alpha = 1));
+  const grow = (): void => void bar.grow(p).eventCallback("onComplete", () => void (glint.alpha = 1));
   if (isRtl()) {
     node.scale.x *= -1;
     node.pivot.x = w;
   }
-  return { node, tick: (t) => (bar.tick(t), glint.tick(t)) };
+  return { node, tick: (t) => (bar.tick(t), glint.tick(t)), grow };
 }
 
 const termTexts = (d: number, min: number): string[] => [tk("wd.term1", { d }), tk("wd.term2", { d }), tk("wd.term3", { min: num(min) }), tk("wd.term4"), tk("wd.term5")];

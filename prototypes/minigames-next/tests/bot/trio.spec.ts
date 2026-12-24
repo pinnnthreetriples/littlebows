@@ -24,7 +24,7 @@ async function toTrio(page: Page): Promise<ReturnType<typeof watch>> {
 }
 
 test("a tap on a chest sends its number; the page opens the chest the server named", async ({ page }) => {
-  await page.route("**/api/play/chest", (r) => json(r, { outcome: "one", chest: 2, keys: 0, stars_balance: 30 }));
+  await page.route("**/api/play/chest", (r) => json(r, { outcome: "one", chest: 2, keys: 0, tries: 3 }));
   const w = await toTrio(page);
   const at = (await hook(page))!.chests[0];
   await page.mouse.click(at.x, at.y);
@@ -60,7 +60,7 @@ const plate = async (page: Page) => {
 for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], ["sell", "ПРОДАТЬ"]] as const)
   test(`«${action}»: the newbie's discount plate is on the home right after the choice`, async ({ page }) => {
     const keys = action === "sell" ? 1 : 0;
-    await page.route("**/api/play/chest", (r) => json(r, { outcome: action, chest: action === "one" ? 1 : null, keys, stars_balance: 30, offer: NEWBIE }));
+    await page.route("**/api/play/chest", (r) => json(r, { outcome: action, chest: action === "one" ? 1 : null, keys, tries: 3, offer: NEWBIE }));
     await toTrio(page);
     expect(await plate(page)).toEqual([]);
     if (word) {

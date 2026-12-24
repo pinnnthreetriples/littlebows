@@ -1,5 +1,5 @@
-// One game of «Сапёр» as a list: the server has decided what the hats show and in which order (services/game.ts
-// `sapperPlay`); the player only says which hat is next. Nothing here draws.
+// One game of «Сапёр» as a list: the server has decided what the hats show and in which order (services/sapper.ts
+// `askRound`); the player only says which hat is next. Nothing here draws.
 import { samePrize, type Prize } from "../../design/catalog";
 
 /** What the hats show, in order. A bomb is the last of them (its prize is «Пусто»). */

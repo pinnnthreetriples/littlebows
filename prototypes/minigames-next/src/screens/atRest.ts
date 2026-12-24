@@ -41,12 +41,12 @@ async function sheetsAhead(): Promise<void> {
   release("win", "atRest");
   aheadAtRest((q) => {
     q.push(() => {
-      const dry = Sheet.dry({ title: "", tone: "epic" }), inner = dry.inner;
+      const dry = Sheet.dry({ title: "", tone: "epic" });
       q.push(...dry.frameSteps(), () => dry.drop());
       for (const { w } of Object.values(cta)) q.push(...lampBakes(Sheet.ctaW(w)));
       for (const { w } of [cta.main, cta.compact]) q.push(...lampBakes(Sheet.ctaW(w), true).slice(0, 1));
-      shop.shopAhead(q);
-      w.withdrawAtRest(q, inner);
+      shop.shopSpare.keep(q);
+      w.withdrawSpare.keep(q);
     });
   });
 }
