@@ -17,6 +17,8 @@ RED, FIRST = "512d6ae33", "9ee5c7db"  # the console painted in gold; the home's 
 W, H, S = 2000, 797, 2  # the console, units; px a unit
 CX, CY = 1000, 414  # the middle of the stone
 STONE, BEZEL, ROOT, TEETH = 230, (226, 266), 281, 307
+# aged gold, warm in its lights (relief.py's own is a shade greyer)
+GOLD = [(0, "#1c0810"), (0.14, "#43200c"), (0.3, "#80460e"), (0.46, "#b57118"), (0.6, "#dc9c2c"), (0.74, "#f4c354"), (0.88, "#ffe3a0"), (1, "#fff9e2")]
 ENAMEL = [(0, "#070322"), (0.18, "#160852"), (0.4, "#2f168e"), (0.6, "#4a28bd"), (0.78, "#7350e6"), (0.92, "#ab97ff"), (1, "#e9e3ff")]
 NIGHT = [(0, "#01020f"), (0.3, "#060a30"), (0.6, "#0f1a5c"), (0.85, "#2a3fa0"), (1, "#6d86ea")]
 SAPPHIRE = [(0, "#010a30"), (0.2, "#052a86"), (0.42, "#0b55d0"), (0.62, "#1e86f6"), (0.8, "#6cbcff"), (0.93, "#c8eaff"), (1, "#ffffff")]
@@ -31,7 +33,7 @@ def keep(im, name):
     im.save((HOME if (ART / f"{name}.png").exists() and name not in NEW else ART) / f"{name}.png", optimize=True)
 
 
-NEW = ("rl_bezel", "rl_stop", "rl_stop_in", "rl_pip", "rl_lamp_off", "rl_i_play", "rl_i_spin")  # they have no twin
+NEW = ("rl_rim_round", "rl_rim_fast", "rl_rim_auto", "rl_bezel", "rl_stop", "rl_stop_in", "rl_pip", "rl_lamp_off", "rl_wd_dim", "rl_i_play", "rl_i_spin")  # they have no twin
 
 
 def was(name, at):
@@ -120,17 +122,48 @@ LEAVES = [
     [(34, 394), (56, 394), (62, 430), (72, 458), (84, 464), (112, 476), (143, 480), (143, 504), (34, 504)],
     [(34, 507), (143, 507), (143, 534), (112, 542), (84, 548), (62, 560), (60, 600), (58, 618), (34, 618)],
     [(34, 648), (52, 648), (60, 690), (70, 716), (100, 722), (143, 736), (143, 758), (34, 758)],
-    [(664, 500), (716, 500), (720, 560), (770, 620), (800, 612), (870, 640), (870, 752), (800, 748), (770, 700), (742, 664), (738, 634), (716, 600), (686, 578), (672, 536)],
-    [(666, 690), (752, 678), (750, 744), (700, 756), (666, 754)],
     [(764, 96), (800, 92), (852, 74), (900, 60), (964, 60), (1001, 80), (1001, 140), (764, 160)],
 ]
 # half a wheel here, a corner of a plate there: what looks out between the leaves and is no leaf
 CRUMBS = [
     [(466, 246), (516, 250), (516, 268), (466, 268)], [(560, 247), (616, 252), (614, 268), (556, 268)], [(560, 205), (580, 202), (584, 226), (572, 240), (560, 232)], [(596, 186), (626, 186), (622, 204), (598, 208)],
-    [(655, 492), (692, 492), (692, 503), (655, 504)], [(650, 490), (760, 490), (760, 566), (716, 590), (650, 590)],
-    [(636, 258), (664, 262), (676, 296), (650, 296)], [(184, 214), (206, 214), (206, 236), (190, 238)], [(664, 660), (700, 660), (722, 682), (716, 706), (690, 712), (664, 730)], [(740, 126), (762, 126), (760, 138), (742, 136)], [(690, 190), (706, 190), (706, 208), (692, 208)],
+    [(636, 258), (664, 262), (676, 296), (650, 296)], [(184, 214), (206, 214), (206, 236), (190, 238)], [(740, 126), (762, 126), (760, 138), (742, 136)], [(690, 190), (706, 190), (706, 208), (692, 208)],
+    [(727, 128), (742, 128), (741, 137), (727, 137)], [(752, 133), (765, 133), (765, 147), (752, 147)], [(796, 95), (807, 95), (807, 106), (800, 107)], [(547, 204), (562, 204), (562, 216), (551, 216)], [(689, 183), (703, 183), (703, 193), (689, 193)], [(680, 206), (711, 206), (711, 224), (680, 226)],
 ]
 CROWN = [(1000, 23), (981, 44), (963, 49), (963.5, 57), (973, 62), (976.5, 76), (989, 96), (993, 106), (1007, 106), (1011, 96), (1023.5, 76), (1027, 62), (1036.5, 57), (1037, 49), (1019, 44)]
+
+
+def tendril():
+    """The scroll between the lower well and the great ring: dots (x, y, r) of a round thread of gold. It grows out of three beads, runs along the ring, thicker and thicker, and curls in to its eye"""
+    r, a0, a1, q0 = 336, 21, 57, 24
+    out = [(CX - r * np.cos(np.radians(a)), CY + r * np.sin(np.radians(a)), k) for a, k in ((18.4, 3.6), (16.2, 2.8), (14.4, 2.1))]
+    for u in np.linspace(0, 1, 420):
+        a = np.radians(a0 + (a1 - a0) * u)
+        out.append((CX - r * np.cos(a), CY + r * np.sin(a), 1.2 + 5.2 * u**1.3))
+    # the volute begins where the thread runs the same way
+    turn = np.radians(-57)
+    x, y = CX - r * np.cos(np.radians(a1)) - q0 * np.cos(turn), CY + r * np.sin(np.radians(a1)) - q0 * np.sin(turn)
+    for u in np.linspace(0, 1, 420):
+        a, q = turn + u * 1.7 * 2 * np.pi, q0 * (1 - u) ** 0.85
+        out.append((x + q * np.cos(a), y + q * np.sin(a), 6.4 - 3.8 * u))
+    return [*out, (x, y, 5.6)]
+
+
+def scrolls(sh, x, y):
+    """the thread of `tendril`, its shade first"""
+    ink, h = np.full(x.shape, -99.0, np.float32), np.zeros(x.shape, np.float32)
+    here = (x > 660) & (x < 850) & (y > 480) & (y < 750)
+    u, v = x[here], y[here]
+    d, top = np.full(u.shape, -99.0, np.float32), np.zeros(u.shape, np.float32)
+    for cx, cy, r in tendril():
+        e = r - np.hypot(u - cx, v - cy)
+        top = np.maximum(top, np.sqrt(np.clip(e * (2 * r - e), 0, None)))
+        d = np.maximum(d, e)
+    ink[here], h[here] = d, top
+    m = on(ink * S + 0.5)
+    sh.shade(blur(np.roll(on((ink + 1.5) * S), 4 * S, 0), 3 * S) * 0.75 * (sh.a > 0.5), INK)
+    sh.shade(on((ink + 1.4) * S) * 0.85, (20, 6, 24))
+    sh.lay(ramp(on(mirror(blur(h, 0.7) * S)), GOLD), m)
 
 
 def pieces(m):
@@ -239,6 +272,7 @@ def base():
     sh.lay(colour, k * on(np.hypot(x - CX, y - CY) - 300))
     # --- the bed of the great ring: a dark well, a gold lip round it
     bed(sh, x, y)
+    scrolls(sh, x, y)
     for lx, ly in seated():
         lamp(sh, x, y, lx, ly, True)
         # its light on the enamel round it
@@ -258,9 +292,10 @@ def well(sh, d, x, y, y0, y1):
     # rings of an engine turned over it, hardly seen
     v = v + 0.012 * np.cos(np.hypot(x - 270, (y - (y0 + y1) / 2) * 1.6) * 1.1)
     sh.lay(ramp(v, NIGHT), m)
-    # the upper edge's shade lies on it, the lower edge throws a little light back
-    deep = blur(np.roll(1 - m, round(13 * S), 0), 9 * S) * m
-    sh.shade(on(deep * 1.5) * 0.92, (1, 1, 12))
+    # The upper and the lower edge throw their shade on the drum along the whole well, as far as the thin gold line; the lower edge throws a little light back
+    far = np.maximum(0, y - y0 - 18), np.maximum(0, y1 - 18 - y)
+    for q, a, wide in ((far[0], 0.72, 46), (far[1], 0.6, 38)):
+        sh.shade(on(1 - q / wide) ** 1.5 * a * m, (1, 1, 14))
     sh.shade(on(blur(1 - m, 5 * S) * 1.6) * m * 0.7, (1, 1, 12))
     sh.light((70, 84, 220), np.exp(-(((d + 15) / 3.2) ** 2)) * smooth(u, 0.6, 0.95) * 0.3 * m)
     rail(sh, d - 1.5, 11.0, drop=4)
@@ -330,13 +365,15 @@ def ring():
     gy, gx = np.gradient(h * s)
     out, run = (gx * x + gy * y) / np.maximum(q, 1), np.abs(gy * x - gx * y) / np.maximum(q, 1)
     # its edges: bright to the outside, less at the flanks, dark towards the stone
-    v = 0.62 - 0.5 * out + 0.16 * run + 0.05 * grain(RING * s, RING * s, 0, 0, 3) * 0.3
-    v = v + 0.06 * np.cos(q * 4.4) * face  # turned on a lathe
+    v = 0.5 - 0.36 * out - 0.24 * run + 0.05 * grain(RING * s, RING * s, 0, 0, 3) * 0.3
+    # each tooth is a little round, brighter towards its tip
+    v = v + 0.16 * smooth(q, ROOT - 2, TEETH) * (1 - (side / 13) ** 2 * 0.8) * (q > ROOT - 4) * face
+    v = v + 0.05 * np.cos(q * 4.4) * face  # turned on a lathe
     v = v - 0.5 * np.exp(-(((q - 276.5) / 1.3) ** 2)) + 0.26 * np.exp(-(((q - 274) / 1.1) ** 2))
     sh = Sheet(RING * s, RING * s)
     m = on(blur(gear * 1.0, 0.7) * 1.5 - 0.25)
     sh.lay(INK, on(cast(m, s, 0, 2.4, 1.5)))
-    sh.lay(ramp(on(v), GOLD) * np.array([0.95, 0.9, 0.86], np.float32), m)
+    sh.lay(ramp(on(v), GOLD) * np.array([1.0, 0.95, 0.88], np.float32), m)
     # a dot under every tooth
     a = (np.round(t - 0.5) + 0.5) * 2 * np.pi / 30
     dot = np.hypot(x - 288 * np.cos(a), y - 288 * np.sin(a))
@@ -511,6 +548,8 @@ def pip():
     # only the lamp itself: its cup is the console's
     sh.a = sh.a * on((17.4 - q) * s)
     save(sh, "rl_lamp_off", w, w)
+    # the same on the dial of the winding, in the sheet of its works
+    save(sh, "rl_wd_dim", w, w)
 
 
 def plate():
@@ -553,30 +592,41 @@ def plate():
 
 
 # ---- the buttons ----
-def cut_stone(sh, d, nx, ny, s, stops, rim, x, y, cx, cy, tall, step=15.0):
-    """a stone cut in steps in a rim of gold. `d`: units inside, `nx`, `ny`: which way its nearest side looks"""
-    m = on(d * s + 0.5)
+def socket(sh, d, s, rim):
+    """the rim of a key and the dark well in it. `d`: units inside"""
     sh.lay(INK, cast(on((d + 2) * s), s, 4.5, 4, 0.9))
     sh.lay((20, 6, 24), on((d + 2.2) * s + 0.5))
-    tube = dome(np.minimum(d, rim), rim / 2) * s
-    tube = np.where(d < rim / 2, dome(d, rim / 2), dome(rim - d, rim / 2)) * s
-    sh.lay(ramp(on(mirror(tube)), GOLD), m)
-    g = d - rim
-    k = on(g * s + 0.5)
-    u = (y - cy) / tall + 0.5
+    hole = on((d - rim + 1) * s + 0.5)
+    sh.lay((7, 3, 30), hole)
+    # the light catches the well's lower wall
+    gy, _ = np.gradient(blur(d, 1.2))
+    sh.light((70, 60, 190), hole * np.exp(-np.maximum(0, d - rim) / 3) * np.clip(-gy * s, 0, 1) * 0.6)
+    h = np.where(d < rim / 2, dome(d, rim / 2), dome(rim - d, rim / 2)) * s
+    sh.lay(ramp(on(mirror(h)), GOLD), on(d * s + 0.5) * (1 - hole))
+    sh.shade(on(1 - np.abs(d - rim) * 1.1) * 0.75, (24, 8, 18))
+
+
+def cut_stone(sh, d, nx, ny, s, stops, x, y, tall, step=15.0, bevel=3.0):
+    """a key cut out of a stone: one broad facet all round, a clean table with a pool of light in it. `d`: units inside, `nx`, `ny`: which way its nearest side looks"""
+    m = on(d * s + 0.5)
+    u, w = y / tall + 0.5, x / tall
     side = -(0.35 * nx + 0.94 * ny)  # 1: it looks up into the light
-    table = 0.34 + 0.3 * smooth(u, 0.35, 1.0) - 0.05 * (x - cx) / tall + 0.05 * np.cos((x - cx) * 0.05 + (y - cy) * 0.09) * np.cos((x - cx) * 0.043 - (y - cy) * 0.08)
-    first = 0.44 + 0.38 * np.maximum(0, side) - 0.2 * np.maximum(0, -side) + 0.1 * np.abs(nx) * (nx < 0)
-    second = 0.38 + 0.2 * np.maximum(0, side) + 0.24 * np.maximum(0, -side)
-    v = np.where(g < step * 0.55, first, np.where(g < step, second, table))
-    v = v - 0.34 * np.exp(-np.maximum(0, g) / 2.6)
+    up_, down = np.maximum(0, side), np.maximum(0, -side)
+    # the table: deep at its top, lit from below as a stone is, the light gathers in its middle
+    table = 0.3 + 0.24 * smooth(u, 0.16, 0.98) + 0.13 * np.exp(-((w / 0.62) ** 2 + ((u - 0.66) / 0.34) ** 2))
+    facet = 0.4 + 0.42 * up_ - 0.22 * down + 0.08 * np.abs(nx) * (nx < 0)
+    v = facet + (table - facet) * on((d - step) * s + 0.5)
+    # its outer edge turns away
+    v = v - 0.3 * np.exp(-np.maximum(0, d) / 1.7)
     c = ramp(on(v), stops)
-    # the light that runs along the edges of the facets, a soft shine over the upper half of the table
-    for at, w, a in ((step * 0.55, 0.9, 0.35), (step, 1.0, 0.5)):
-        c = c + (np.exp(-(((g - at) / w) ** 2)) * a * (0.45 + 0.55 * np.maximum(0, side)))[..., None] * np.array([210, 225, 255], np.float32)
-    c = c + (smooth(g, step, step + 5) * smooth(u, 0.52, 0.2) * 0.17)[..., None] * np.array([255, 255, 255], np.float32)
-    sh.lay(np.clip(c, 0, 255), k)
-    return g
+    glass = np.array([215, 228, 255], np.float32)
+    # one hard bevel where the facet meets the table: a line of light over it, a dark one under it
+    c = c + (np.exp(-(((d - step) / (bevel * 0.42)) ** 2)) * (0.16 + 0.5 * up_ + 0.3 * down))[..., None] * glass
+    c = c * (1 - np.exp(-(((d - step - bevel) / (bevel * 0.7)) ** 2)) * (0.1 + 0.3 * up_))[..., None]
+    # the room lies on its upper half: a soft light with a round lower edge
+    sky = smooth(d, step + bevel, step + bevel + 5) * on((0.47 + 0.1 * w * w * (tall < 150) - u) * tall * 0.35 + 0.5) * smooth(u, 0.62, 0.06)
+    c = c + (sky * 0.3)[..., None] * glass
+    sh.lay(np.clip(c, 0, 255), m)
 
 
 def sides(d):
@@ -590,30 +640,45 @@ FAST = [(-86, -80), (179, -80), (179, 80), (-184, 80)]
 AUTO = [(-135, -80), (135, -80), (135, 80), (-135, 80)]
 
 
-def round_button(name, stops, r=69.0, pad=9):
+def round_rim(r=69.0, pad=9):
     s, w = 5, round(2 * (r + pad))
     x, y = grid(w, w, s)
-    x, y = x - w / 2, y - w / 2 + 1
+    sh = Sheet(w * s, w * s)
+    socket(sh, r - np.hypot(x - w / 2, y - w / 2 + 1), s, 11)
+    save(sh, "rl_rim_round", w, w)
+
+
+def side_rim(name, points, w, h):
+    s = 4
+    x, y = grid(h, w, s)
+    sh = Sheet(h * s, w * s)
+    socket(sh, -round_poly(x - w / 2, y - h / 2 + 2, points, 15), s, 12)
+    save(sh, name, w, h)
+
+
+def round_button(name, stops, r=56.0, pad=6):
+    s, w = 5, round(2 * (r + pad))
+    x, y = grid(w, w, s)
+    x, y = x - w / 2, y - w / 2
     q, t = np.hypot(x, y), np.arctan2(y, x)
     sh = Sheet(w * s, w * s)
     # sixteen facets round the table
     n = 16
     a = (np.floor(t * n / (2 * np.pi)) + 0.5) * 2 * np.pi / n
-    d = r - np.maximum(q, 0)
-    cut_stone(sh, d, np.cos(a), np.sin(a), s, stops, 11, x, y, 0, 0, 2 * r, step=15)
+    cut_stone(sh, r - q, np.cos(a), np.sin(a), s, stops, x, y, 2 * r, step=13, bevel=2.4)
     edge = np.abs(t * n / (2 * np.pi) - np.round(t * n / (2 * np.pi))) * 2 * np.pi / n * q
-    sh.light((190, 200, 220), np.exp(-((edge / 0.8) ** 2)) * on((d - 11) * 2) * on((26 - d) * 2) * 0.3)
+    sh.light((190, 200, 220), np.exp(-((edge / 0.8) ** 2)) * on((r - q - 1) * 2) * on((13 - r + q) * 2) * 0.3)
     save(sh, name, w, w)
 
 
 def side_button(name, points, w, h):
     s = 4
     x, y = grid(h, w, s)
-    x, y = x - w / 2, y - h / 2 + 2
-    d = -round_poly(x, y, points, 15)
+    x, y = x - w / 2, y - h / 2
+    d = -round_poly(x, y, points, 15) - 13
     nx, ny = sides(d)
     sh = Sheet(h * s, w * s)
-    cut_stone(sh, d, nx, ny, s, SAPPHIRE, 12, x, y, 0, 0, 160, step=19)
+    cut_stone(sh, d, nx, ny, s, SAPPHIRE, x, y, 134, step=13)
     save(sh, name, w, h)
 
 
@@ -638,7 +703,7 @@ def signs():
     save(sh, "rl_i_fast", w, h)
     w = 132
     x, y = grid(w, w, s)
-    x, y = x - w / 2, y - w / 2
+    x, y = (x - w / 2) / 0.88, (y - w / 2) / 0.88  # clear of the rim and of the lamp in it
     q, t = np.hypot(x, y), np.degrees(np.arctan2(y, x))
     m = np.full(x.shape, -99.0, np.float32)
     for k in (0, 180):
@@ -657,10 +722,13 @@ def signs():
 
 
 def buttons():
+    round_rim()
+    side_rim("rl_rim_fast", FAST, 382, 188)
+    side_rim("rl_rim_auto", AUTO, 294, 188)
     round_button("rl_btn_plus", EMERALD)
     round_button("rl_btn_minus", AMETHYST)
-    side_button("rl_btn_fast", FAST, 382, 188)
-    side_button("rl_btn_auto", AUTO, 294, 188)
+    side_button("rl_btn_fast", FAST, 382, 160)
+    side_button("rl_btn_auto", AUTO, 294, 160)
     signs()
 
 

@@ -7,7 +7,7 @@ import { ease } from "../tokens";
 export const deskSize = {
   rl_base: [2000, 797], rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462], rl_ring: [628, 628], rl_bezel: [628, 628],
   rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_pip: [40, 40], rl_lamp_off: [40, 40], rl_plate: [356, 124], rl_ticket: [132, 116],
-  rl_btn_minus: [156, 156], rl_btn_plus: [156, 156], rl_btn_fast: [382, 188], rl_btn_auto: [294, 188],
+  rl_rim_round: [156, 156], rl_rim_fast: [382, 188], rl_rim_auto: [294, 188], rl_btn_minus: [124, 124], rl_btn_plus: [124, 124], rl_btn_fast: [382, 160], rl_btn_auto: [294, 160],
   rl_i_minus: [84, 84], rl_i_plus: [84, 84], rl_i_fast: [104, 136], rl_i_auto: [132, 132], rl_i_play: [60, 60], rl_i_spin: [92, 92], rl_dl: [924, 130],
   // the words of «Завод», units of the stage
   rl_ww_hint: [876, 399], rl_ww_more: [615, 299], rl_ww_go: [856, 256], rl_ww_peak: [1017, 455], rl_ww_lasts: [790, 182],
@@ -23,8 +23,8 @@ export const deskLook = {
   },
   /** The small stones in the bezel: the spins of a row stand round the ruby like the hours of a clock and go out one by one from the top. `chase`: at a press a light runs round them once */
   pips: { n: 20, r: 247.5, x: 1000, y: 474, rate: 14, out: { s: 0.38, k: 1.1 }, chase: { s: 0.42, wide: 3.2, a: 0.95 } },
-  /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges */
-  drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 56, w: 160, end: 28, color: "2,3,20", from: -6 } },
+  /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges: only while it turns (a s) */
+  drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 56, w: 160, end: 28, color: "2,3,20", from: 8, on: 22, off: 9 } },
   /** each digit's width in its box of 84, then «×»; how big «×» is beside the number */
   digit: { box: 84, wide: [70, 37, 64, 64, 67, 62, 64, 60, 67, 64, 42], times: 0.78 },
   /** a number that has grown swells, a light flashes behind it */
