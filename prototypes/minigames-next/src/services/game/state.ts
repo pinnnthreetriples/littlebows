@@ -6,6 +6,7 @@ import { fromState } from "./numbers";
 import { isAsking, past } from "./plays";
 import { asNewcomer, inPractice, practiceGone, pretending } from "./practice";
 import { writesSoFar } from "./requests";
+import { dropRound } from "./round";
 import { emit, wallet } from "./wallet";
 import { compareWheels } from "./wheel";
 
@@ -24,7 +25,10 @@ export async function refresh(): Promise<void> {
   if (mine !== reads) return;
   if (before !== writesSoFar()) return refresh();
   state = s;
-  if (inPractice() && s.admin !== true) practiceGone();
+  if (inPractice() && s.admin !== true) {
+    practiceGone();
+    dropRound(); // a made-up round
+  }
   // a made-up player keeps his numbers: the server's wait in `state`
   if (!pretending()) fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   remember(s.admin === true);

@@ -28,7 +28,7 @@ import { PriceTag } from "../ui/pixi/priceTag";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { deckLeft, demoKeys, playLost, spinForStars, streakGift, getOffer, getSectors, getWallet, spinsForNothing, onPractice, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { deckLeft, demoKeys, heldGame, owedOfSapper, owedWheel, playLost, roundHere, spinForStars, streakGift, getOffer, getSectors, getWallet, spinsForNothing, onPractice, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
@@ -198,7 +198,11 @@ class Home implements Scene {
     this.sheens.push(this.tick.tickSheen);
     this.buildHero();
     this.buildOffer();
-    buildGames(this.games, this.uiGlow, this.homeAnims, { free: () => this.now.mode === "home" && !this.now.busy && !navBusy(), sapper: () => this.openSapper(), reels: () => this.openReels() });
+    buildGames(this.games, this.uiGlow, this.homeAnims, {
+      free: () => this.now.mode === "home" && !this.now.busy && !navBusy(), sapper: () => this.openSapper(), reels: () => this.openReels(),
+      // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
+      waits: () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines",
+    });
     this.buildGame();
     this.room = new HomeRoom({
       now: this.now,
@@ -232,6 +236,7 @@ class Home implements Scene {
       fit: () => this.stageFit,
       enterGame: () => this.enterGame(),
       openShop: () => this.openShop(),
+      openSapper: () => this.openSapper(),
       grab: () => this.pad.grab,
     });
     this.ask = new HomeAsk(this.now, () => this.enterGame());
@@ -654,9 +659,11 @@ class Home implements Scene {
       if (document.hidden) return;
       void onReturn(() => this.now.busy || this.wheel.S.spinning || !!this.now.win || this.now.chestOpen || this.now.resuming).then((yes) => {
         // (never under an open sheet: the next tap on the wheel opens it, or the next look)
-        const h = yes && !overlayOpen(["wheelGame"]) ? takeHeld() : null;
+        // (chests of «Сапёр» wait for his own way there)
+        const h = yes && !overlayOpen(["wheelGame"]) && heldGame() !== "mines" ? takeHeld() : null;
         if (streakGift()) this.days.askGift();
         if (h) void this.play.resumeDeck(h.prize);
+        else if (owedWheel()) this.play.bringDeck();
         // (at the room's door too it waits: the new page stands at the day's wheel)
         else if (!this.now.taken() && this.quiet() && (!this.room.night || this.room.night.atDay)) startOver(cameBack);
       });

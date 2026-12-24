@@ -49,11 +49,14 @@ function cardArt(art: CardArt, w: number, h: number): ReturnType<typeof atlasPie
   return t;
 }
 
+/** What a tap on a tile opens; `free`: nothing else opens now; `waits`: something of the player's waits in «Сапёр» */
+type Opens = { free: () => boolean; sapper: () => Promise<void>; reels: () => Promise<void>; waits: () => boolean };
 /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
- *  tap says so on a plate off the tile. A game that is open to this player is bright and opens (`free`: nothing else opens now). */
-export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[], open: { free: () => boolean; sapper: () => Promise<void>; reels: () => Promise<void> }): void {
+ *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. A closed «Сапёр» where something
+ *  of the player's waits opens all the same. */
+export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[], open: Opens): void {
   const GC = H.gameCard, SN = GC.soon;
-  const mk = (art: CardArt, name: string, k: number, into?: () => Promise<void>) => {
+  const mk = (art: CardArt, name: string, k: number, into?: () => Promise<void>, mine?: () => boolean) => {
     const c = new Container({ label: art });
     const fr = panel(GC.w, GC.h, GC.r);
     fr.label = "frame";
@@ -79,7 +82,7 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
       // the tap is answered at once: the game's scene is fetched and built meanwhile
       answer?.start();
       void into().finally(() => answer?.stop());
-    } : (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
+    } : () => (mine?.() ? void open.sapper() : notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
     anims.push({ el: c, fn: (t) => {
       c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
     } });
@@ -87,7 +90,7 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
   };
   // the reels stand in the demo alone until the server has them (services/reels.ts)
   const first = REELS && DEMO ? mk("reels_sq", REELS_NAME, 0, open.reels) : mk("dice_sq", tr("home.dice"), 0);
-  games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined));
+  games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined, open.waits));
 }
 
 /** The cards side by side from (`x`, `y`) of the page, each `gw` × `gh`. */
