@@ -2,7 +2,7 @@
 for them to be sent, who got them, and which were rejected. Only the main admin gets here
 (services/main_only.py). The owner's message about a withdrawal
 offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban, after a
-second question)."""
+second question). One stopped by a refund of the player's payment has only the last two."""
 
 from datetime import UTC
 
@@ -13,9 +13,9 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import admin_journal, admins
-from shop_bot.services.games.pay_out import SECTION, notify_handled, request
+from shop_bot.services.games.pay_out import HELD, SECTION, notify_handled, request, warnings
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 LIMIT = 20  # the latest payouts of one list
 HANDLED = "Эта выплата уже обработана другим админом."
@@ -35,20 +35,29 @@ def _line(payout: Payout, user: User, ctx: Ctx) -> str:
     return f"{_person(user)} · ⭐ {payout.amount} · {at:%d.%m %H:%M}"
 
 
+def _action(payout: Payout, line: str) -> BtnSpec:
+    if payout.held_at is not None:
+        return cb(f"⛔ Стоп: {line}", adm(SECTION, "item", payout.id), "danger")
+    return cb(f"✅ Отправил: {line}", adm(SECTION, "sent", payout.id), "success")
+
+
 async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
     total = await ctx.uow.payout_lists.count(status)
     pages = max((total + LIMIT - 1) // LIMIT, 1)
     page = min(max(page, 0), pages - 1)
     found = await ctx.uow.payout_lists.page(status, LIMIT, offset=page * LIMIT)
     lines = [_line(payout, user, ctx) for payout, user in found]
-    start = page * LIMIT + 1
-    body = "\n".join(f"{n}. {line}" for n, line in enumerate(lines, start=start)) or "Пока никого."
+    entries = [f"{n}. {line}" for n, line in enumerate(lines, start=page * LIMIT + 1)]
     rows: Rows = []
     if status == "new":
-        rows = [
-            [cb(f"✅ Отправил: {line}", adm(SECTION, "sent", p.id), "success")]
-            for (p, _), line in zip(found, lines, strict=True)
+        payouts = [payout for payout, _ in found]
+        rows = [[_action(p, line)] for p, line in zip(payouts, lines, strict=True)]
+        told = await warnings(ctx.uow, payouts, ctx.config.tz)
+        entries = [
+            f"{entry}\n{told[p.id]}" if p.id in told else entry
+            for p, entry in zip(payouts, entries, strict=True)
         ]
+    body = "\n".join(entries) or "Пока никого."
     if total > LIMIT:
         nav = []
         if page > 0:
@@ -96,7 +105,7 @@ async def _request(ctx: Ctx, payout_id: int, *, ban: bool) -> Rendered:
         screen = await payouts_panel(ctx, "new")
         screen.toast = HANDLED
         return screen
-    text, rows = await request(ctx.uow, payout)
+    text, rows = await request(ctx.uow, payout, ctx.config.tz)
     if ban:
         text = f"{text}\n\n{SURE}"
         rows = [
@@ -110,12 +119,15 @@ async def _request(ctx: Ctx, payout_id: int, *, ban: bool) -> Rendered:
 async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "sent":
         done = await ctx.uow.wallet.claim_payout(data.item_id, utc_now())
-        if done:
-            payout = await ctx.uow.wallet.payout(data.item_id)
-            if payout is not None:
-                await _note(ctx, "payout_sent", payout)
+        payout = await ctx.uow.wallet.payout(data.item_id)
+        if done and payout is not None:
+            await _note(ctx, "payout_sent", payout)
             await ctx.uow.commit()
             await notify_handled(ctx.uow, ctx.bot, data.item_id)
+        elif payout is not None and payout.status == "new":  # it still waits: a refund stopped it
+            screen = await _request(ctx, data.item_id, ban=False)
+            screen.toast = HELD
+            return screen
         screen = await payouts_panel(ctx, "new")
         screen.toast = "Отмечено: отправлено" if done else HANDLED
         return screen

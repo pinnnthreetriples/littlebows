@@ -196,10 +196,11 @@ class WalletRepo:
         return await self.session.get(Payout, payout_id)
 
     async def claim_payout(self, payout_id: int, sent_at: datetime) -> bool:
-        """Atomically marks a 'new' payout as 'sent'; False if already sent or missing."""
+        """Atomically marks a 'new' payout as 'sent'; False if already sent, missing, or stopped by a refund
+        (`PayoutListRepo.hold`)."""
         result = await self.session.execute(
             update(Payout)
-            .where(Payout.id == payout_id, Payout.status == "new")
+            .where(Payout.id == payout_id, Payout.status == "new", Payout.held_at.is_(None))
             .values(status="sent", sent_at=sent_at)
             .execution_options(synchronize_session=False)
         )
