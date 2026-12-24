@@ -47,14 +47,14 @@ export const winLook = /* @__PURE__ */ skinned({
     body: { cover: 0.8, pow: 2.3, tube: 0.3, low: 0.62, edge: [0.8, 0.55, 0.8] }, core: { cover: 0.7, tube: 0.5, low: 0.45 }, comet: { pow: 2.4, head: 0.94, cover: 0.25 },
   },
   /** several lines on a board nobody spins: they stand together so long, then each of them alone, then together again; how quickly the others go into the dark; its winners begin their dance anew, one after another */
-  tour: { all: 0.4, each: 1.3, last: 0.7, s: 0.2, lag: 0.06, /** the one that is alone comes nearer */ k: 0.07 },
+  tour: { all: 0.4, each: 1.45, last: 0.7, s: 0.2, lag: 0.06, /** the one that is alone comes nearer */ k: 0.07 },
   /** after a big win the winners come back to stand in their frames, all together and without a blow: when their own small dance begins, s; past which moment of a strike they stand */
   recall: { still: 1.7, past: 1.2 },
   /** how strong a win is: `least` for the smallest, 1 from `full` stars on; a prize that is not stars */
   power: { /** from here on its blow is a heavy one in the hand */ heavy: 0.8, least: 0.45, from: 5, full: 250, prize: 0.8, bend: 1.5 },
   /** when the beam strikes the 1st, 2nd .. symbol, s after the last reel has struck; the lines after the first run beside it, each `next` later; the blow of all of them together after the last strike (a big
    *  win's own show, a quick mode: so much of the time); when the count begins, s after that blow; how soon the light of a win goes out when a spin takes it away */
-  beat: { hits: [0.07, 0.15, 0.23, 0.3], next: 0.1, all: 0.12, count: 0.06, big: 0.3, quick: 0.55, offS: 0.16, /** a tap while the beam runs: all are struck now, their blow comes so soon after */ rush: 0.06 },
+  beat: { hits: [0.07, 0.15, 0.23, 0.3], next: 0.1, all: 0.12, count: 0.06, big: 0.3, quick: 0.55, /** and the winners' own acts are so much quicker then: their blow falls before they turn back */ act: 1.7, offS: 0.16, /** a tap while the beam runs: all are struck now, their blow comes so soon after */ rush: 0.06 },
   /** a struck symbol turns over like a card: it is edge on after `s`, comes back in its frame in `openS`, too wide at first (`over`); how much it leans as it turns; the white edge of light it has then */
   flip: { s: 0.075, /** no narrower than this */ edge: 0.14, openS: 0.21, over: 3, skew: 0.2, blade: { w: 56, h: 600, s: 0.14, a: 1 } },
   /** Before a big win's show the line has its moment: one after another from the left (`lag`) the winners rise and hang over the player, the light holds its breath (`hush` s), and all of them slam at once, `slam` s after their first blow; it is seen `after`
@@ -103,7 +103,7 @@ export const winLook = /* @__PURE__ */ skinned({
   /** what a symbol's act shines and throws (how it moves: reelsRigs.ts): its own light, where from the middle; the ring that runs out of its blow, the later ones smaller;
    *  the coins of the hat, the lightning of the ball, the tips of the cards, the small hearts and the confetti */
   lamp: { k: 2.1, a: 0.5, at: { hat: [0, -84], seven: [0, 120], cards: [0, -40], orb: [0, -50], horse: [0, 0], watch: [-4, 15], heart: [-4, 18], jester: [-14, 30] } as Readonly<Record<Sym, readonly [number, number]>> },
-  echo: { from: 0.35, to: 1.5, next: 0.85, s: 0.5, a: 0.85, low: 0.4 },
+  echo: { from: 0.35, to: 1.5, next: 0.85, s: 0.5, a: 0.85, low: 0.4, /** a heart's is its own shape */ heart: { from: 1.1, to: 2.3, next: 1.65 } },
   flies: {
     tips: [[-112, -96], [0, -128], [112, -96]] as readonly (readonly [number, number])[], /** the act's own blow, each later one of the loop: how many of them fly */
     coins: [13, 5], cards: [4, 1], hearts: [14, 5], bits: [26, 7], stones: [9, 4], gears: [5, 2], stars: [7, 3], hours: [12, 4],
@@ -114,7 +114,7 @@ export const winLook = /* @__PURE__ */ skinned({
   },
   bit: { wide: 40, v: 520, up: 980, g: 1250, drag: 1.3, size: 24, sizeMax: 40, life: 1.5, fade: 2.4, sway: 90, flip: 3, flipMax: 9 },
   /** heavier than paper: cards, gears, stars, stones: how far to the sides, how high */
-  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 52, sizeMax: 92, flip: 0, flipMax: 0 }, /** edge on a star is a black dash: they only spin */ stars: { v: 620, up: 1000, size: 40, sizeMax: 72, flip: 0, flipMax: 0 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 460, up: 1080, size: 32, sizeMax: 58, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
+  lump: { cards: { v: 620, up: 1500, size: 74, sizeMax: 104, flip: 5, flipMax: 11 }, gears: { v: 760, up: 1250, size: 52, sizeMax: 92, flip: 0, flipMax: 0 }, /** edge on a star is a black dash: they only spin */ stars: { v: 620, up: 1000, size: 40, sizeMax: 72, flip: 0, flipMax: 0 }, stones: { v: 900, up: 760, size: 20, sizeMax: 34, flip: 4, flipMax: 12 }, hearts: { v: 520, up: 1120, size: 34, sizeMax: 74, flip: 0, flipMax: 0 }, g: 2300, drag: 0.5, life: 1.25, fade: 4, spin: 7 },
   /** the link of a line's winners: one ribbon of light through the middles of their cells, gently bent: a wide glow in their colour, a bright heart, two thin threads wound about it; waves of light run along it */
   line: {
     points: 120, past: 30, /** how far the bend reaches from cell to cell, a share of the way */ bend: 0.5, runOff: 0.1,
