@@ -84,7 +84,6 @@ export class WindWords {
       if (!o.on) continue;
       o.t += dt;
       if (o.out >= 0) o.out += dt;
-      else if (k === "peak" && o.t > P.stays) o.out = 0;
       const peak = k === "peak", inS = peak ? P.inS : W.inS, u = clamp01(o.t / inS), X = W.struck, q = clamp01(o.out / (o.flat ? X.outS : W.outS));
       if (q >= 1 || o.t < 0) {
         o.on = q < 1;

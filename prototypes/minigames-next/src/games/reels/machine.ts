@@ -988,7 +988,6 @@ export class Machine {
     this.patience(dt);
     this.lamps(dt);
     s.wind.step(dt);
-    s.cover();
     if (this.sets && this.shown) this.lay(this.shown);
     s.counter.step(dt);
     s.win.step(dt);

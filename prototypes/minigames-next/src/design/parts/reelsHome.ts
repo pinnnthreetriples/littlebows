@@ -93,9 +93,17 @@ export const home = {
   wind: {
     veil: { color: 0x090a46 }, pool: { color: 0x070838 }, gale: { tints: [0x9db6ff, 0xc2aaff, 0xfff3d2] }, rays: { tint: 0x6c62ff, back: 0xd8d0ff },
   },
+  /** the fires: indigo and violet, blue at the tips, a warm white heart; the lamps on the frame stay warm */
+  windFire: [
+    ["mix(vec3(0.85, 0.36, 0.05), vec3(0.84, 0.3, 0.04),", "mix(vec3(0.2, 0.2, 0.9), vec3(0.28, 0.16, 0.92),"],
+    ["mix(vec3(1.0, 0.68, 0.24), vec3(1.0, 0.63, 0.2),", "mix(vec3(0.5, 0.42, 1.0), vec3(0.62, 0.38, 1.0),"],
+    ["vec3(1.0, 0.9, 0.68), core", "vec3(1.0, 0.93, 0.84), core"],
+    ["vec3(1.0, 0.8, 0.42), ember", "vec3(0.7, 0.86, 1.0), ember"],
+  ],
   /** indigo flames; the line along the frame's inner edge is lilac, not white; the lamps on the gold lead */
   tenseFire: [
     ["vec3(1.0, 0.36, 0.05) *", "vec3(0.3, 0.14, 1.0) *"], ["vec3(0.12, 0.42, 0.06) *", "vec3(0.12, 0.16, 0.0) *"], ["vec3(0.1, 0.3, 0.6) *", "vec3(0.1, 0.1, 0.0) *"],
     ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.9, 0.64, 0.27) * glow"],
   ],
+  works: { shade: { color: 0x050424 }, lamps: { off: 0x2a2070 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
 } as const;
