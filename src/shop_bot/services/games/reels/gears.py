@@ -27,7 +27,7 @@ ALL, STEP = 8, 5  # the gears of a round; the percent points each adds (all of t
 # from LEAST to SURE, every number as likely.
 FIRST, LEAST, SURE = 3, 5, 11
 SMALL_STARS = 10
-GONE = mark("Эти шестерёнки уже использованы. Крути дальше: скоро будут новые.")
+GONE = mark("Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.")
 
 
 class GearsGone(Notice):

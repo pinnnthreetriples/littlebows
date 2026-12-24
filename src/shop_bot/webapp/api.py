@@ -19,6 +19,7 @@ from shop_bot.services.games import new_game
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import NoStars, NoTries, PlayResult, play
+from shop_bot.services.games.reels.spin import playable
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.spend import PriceChanged
 from shop_bot.services.games.streak import coupon_of
@@ -110,8 +111,9 @@ async def _offer(
 
 async def get_last_play(request: web.Request) -> web.Response:
     now = datetime.now(UTC).replace(tzinfo=None)  # created_at is stored in UTC
-    new = await new_game.is_open(request[UOW], request[IS_ADMIN])
-    body = await last_play_json(request[UOW], request[USER_ID], now, new)
+    uow, admin = request[UOW], request[IS_ADMIN]
+    new, reels = await new_game.is_open(uow, admin), await playable(uow, admin)
+    body = await last_play_json(uow, request[USER_ID], now, new, reels)
     if body is not None:
         gift = body.get("streak_gift") or {}  # the daily streak's may be a coupon too
         coupon = body["discount"] if body["coupon"] else gift.get("left", 0)

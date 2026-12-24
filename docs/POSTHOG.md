@@ -39,7 +39,7 @@
 | `stars_move` | сервер: изменились игровые звёзды (кроме прокруток «Барабанов») | `kind` (topup/spin/win/chests/withdraw/wd_back/refund/streak), `amount` (± звёзды) |
 | `room_spin` | сервер: прокрутка колеса тайной комнаты за ключ | `stars` (выигрыш, 0 — пусто) |
 | `deck_choice` | сервер: игрок решил, какие видео из колоды оставить (кроме «Барабанов») | `kept`, `sold` (продано за ключи), `late` (не ответил вовремя) |
-| `reels_refused` | сервер: «Барабаны» не дали прокрутить | `reason` (nothing_to_win/price_changed/refused/failed). Нехватку билетов и звёзд показывает `short_open` |
+| `reels_refused` | сервер: «Барабаны» не дали прокрутить | `reason` (nothing_to_win/price_changed/reels_off/gears_gone/refused/failed). Нехватку билетов и звёзд показывает `short_open` |
 | `chests_choice` | сервер: новичок выбрал в трёх сундуках | `outcome` (one/all/sell/late), `kept` (видео), `sold` (ключей) |
 
 Открытая игра после выкладки сама берёт новую версию, пока игрок ничего не делает. Это не новое открытие: `page_open`,

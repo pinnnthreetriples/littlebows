@@ -1,13 +1,16 @@
-"""A shop with «Барабаны» open to PLAYER, and a spin over the API."""
+"""A shop with «Барабаны» open to PLAYER, a spin over the API, and the shapes of its answers."""
 
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.uow import Uow
+from shop_bot.services import throttle
+from shop_bot.services.games.reels.grid import SYMBOLS
 from shop_bot.services.games.reels.terms import SWITCH
-from tests.reels_setup import setup
+from tests.reels_setup import no_prizes, past, prize, setup
 from tests.webapp.conftest import PLAYER, auth
+from tests.webapp.contract_shapes import kinds
 
 URL = "/api/reels/spin"
 
@@ -24,3 +27,47 @@ async def spin(web: TestClient, request_id: str, user_id: int = PLAYER, **body) 
     sent = {"request_id": request_id} | body
     resp = await web.post(URL, headers=auth(user_id), json=sent)
     return resp.status, await resp.json() if resp.content_type == "application/json" else {}
+
+
+def _of_all(name: str, *bodies: dict) -> dict[str, str]:
+    """The fields of several answers of one address: a field that may be null says so."""
+    found = kinds(list(bodies), name)
+    return {at.replace(f"{name}[]", name, 1): kind for at, kind in found.items() if at != name}
+
+
+async def _prizes(maker: async_sessionmaker, *prizes: ReelPrize) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        await no_prizes(uow)
+        uow.session.add_all(prizes)
+        await uow.settings.set(SWITCH, "1")
+        await uow.commit()
+
+
+async def _page(web: TestClient) -> dict:
+    resp = await web.get("/api/reels", headers=auth())
+    assert resp.status == 200
+    return await resp.json()
+
+
+async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> dict[str, str]:
+    """`reels` (GET /api/reels before anything happened, and with won videos and a round of gears
+    waiting), `spin` (POST /api/reels/spin that won stars, without gears and with them) and `symbols`:
+    the ids of the symbols, which the page has a picture for each of. PLAYER exists already."""
+    await _prizes(maker, prize("videos", 2))
+    async with maker() as session:
+        uow = Uow(session)
+        await uow.users.add_tries(PLAYER, 5, bonus=False)
+        await uow.commit()
+    quiet, answers = await _page(web), [await spin(web, "contract-01")]
+    await _prizes(maker, prize("stars", 5))
+    async with maker() as session:
+        round_ = (await past(Uow(session), offers=True, user_id=PLAYER)).play_id
+    waiting = await _page(web)
+    for request_id, gears in (("contract-02", {}), ("contract-03", {"round": round_, "caught": 8})):
+        throttle.reset()
+        answers.append(await spin(web, request_id, **gears))
+    assert [status for status, _ in answers] == [200, 200, 200]
+    symbols = {"symbols": "|".join(SYMBOLS)}
+    stars = [body for _, body in answers[1:]]
+    return _of_all("reels", quiet, waiting) | _of_all("spin", *stars) | symbols

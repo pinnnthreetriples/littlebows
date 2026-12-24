@@ -4,21 +4,20 @@ from random import Random
 
 import pytest
 from aiohttp.test_utils import TestClient
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.games import GamePlay
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.games import streak
 from shop_bot.services.games.reels import spin as spin_module
-from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.webapp import api_reels
 from tests.analytics_capture import Recorder
 from tests.reels_setup import prize
-from tests.webapp.conftest import ADMIN, PLAYER, auth
+from tests.webapp.conftest import ADMIN, auth
 from tests.webapp.reels_helpers import URL, shop, spin
+
+SHAPE = {"symbol": "s1", "length": 3, "rows": 1}
 
 
 @pytest.fixture(autouse=True)
@@ -27,42 +26,30 @@ def _seeded(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(api_reels, "SPIN_PAUSE", 0.0)
 
 
-async def test_only_admins_get_in_until_both_switches_are_on(
-    web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
-) -> None:
-    await shop(sessionmaker, prize("stars", 7), on=False)
-
-    async def seen(user_id: int) -> tuple[int, bool]:
-        page = await web.get("/api/reels", headers=auth(user_id))
-        state = await (await web.get("/api/state", headers=auth(user_id))).json()
-        return page.status, state["reels"]
-
-    assert await seen(PLAYER) == (404, False) and await seen(ADMIN) == (200, True)
-    assert (await spin(web, "reel-0001"))[0] == 404
-    async with sessionmaker() as session:
-        assert await session.scalar(select(func.count()).select_from(GamePlay)) == 0
-        await Uow(session).settings.set(SWITCH, "1")
-        await session.commit()
-    assert await seen(PLAYER) == (200, True)
-
-
 async def test_the_whole_game_being_closed_closes_the_reels(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await shop(sessionmaker, prize("stars", 7))
     assert (await web.get("/api/reels", headers=auth())).status == 404
+    assert (await spin(web, "reel-0001"))[0] == 404
     assert "reels" not in await (await web.get("/api/state", headers=auth())).json()
 
 
 async def test_the_page_lists_what_can_be_won(
     web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
 ) -> None:
-    await shop(sessionmaker, prize("empty", 0), prize("stars", 7), prize("tries", 2, 0, 0))
+    never, paid = prize("tries", 2, 0, 0), prize("coupon", 20, 0, 2)
+    await shop(sessionmaker, prize("empty", 0, 3, 1), prize("stars", 7), never, paid)
     body = await (await web.get("/api/reels", headers=auth())).json()
     assert body == {
-        "prizes": [{"kind": "stars", "amount": 7, "symbol": "s1", "length": 3, "rows": 1}],
+        "open": True,
+        "prizes": [
+            {"kind": "stars", "amount": 7, "free": 0.25, "bought": 0.25} | SHAPE,
+            {"kind": "coupon", "amount": 20, "free": 0, "bought": 0.5} | SHAPE,
+        ],
         "choice_seconds": 6,
         "waits": [],
+        "gears": None,
     }
 
 
@@ -82,7 +69,9 @@ async def test_a_star_win_shows_its_line_and_a_repeat_is_the_same_spin(
         line["n"] == 3
         and [shown["grid"][r][c] for c, r in enumerate(line["path"])][:3] == ["s1"] * 3
     )
-    assert await spin(web, "reel-0001") == (200, body)
+    assert shown["gears"] == {"offered": False, "used": None, "added": False}
+    assert body["opened_now"] is True and body["withdraw"]["state"] == "run"
+    assert await spin(web, "reel-0001") == (200, body | {"opened_now": False})
     assert (shown["paid"], shown["ticket"], shown["cost"]) == (False, "free", 0)
     paid = (await spin(web, "reel-0002"))[1]  # the free try is gone: a bought one
     assert (paid["tries"], paid["reels"]["paid"]) == (4, True)
@@ -128,17 +117,16 @@ async def test_the_pause_is_between_spins_not_repeats(
     assert (await spin(web, "reel-0001"))[0] == 200
     assert (await spin(web, "reel-0001"))[0] == 200
     status, body = await spin(web, "reel-0002")
-    assert status == 400 and "Слишком часто" in body["message"]
+    assert (status, body["error"]) == (429, "too_often") and "Слишком часто" in body["message"]
 
 
-async def test_videos_wait_for_the_choice_and_come_back_on_entry(
+async def test_videos_wait_for_the_choice_and_not_as_the_last_play(
     web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
 ) -> None:
     await shop(sessionmaker, prize("videos", 2))
     body = (await spin(web, "reel-0001"))[1]
     assert body["held"] is True and len(body["cards"]) == 2
-    last = await (await web.get("/api/plays/last", headers=auth())).json()
-    assert (last["play_id"], last["reels"]) == (body["play_id"], body["reels"])
+    assert await (await web.get("/api/plays/last", headers=auth())).json() is None
     sent = {"play_id": body["play_id"], "sell": [body["cards"][0]["id"]]}
     chosen = await web.post("/api/play/choose", headers=auth(), json=sent)
     assert chosen.status == 200
@@ -158,7 +146,20 @@ async def test_a_discount_comes_as_chests_and_a_coupon_as_an_offer(
 
 
 @pytest.mark.parametrize(
-    "body", [{"request_id": "x"}, {"request_id": "reel-0001", "pay": "usd"}, {}]
+    "body",
+    [
+        {"request_id": "x"},
+        {},
+        {"request_id": "reel-0001", "pay": "usd"},
+        {"request_id": "reel-0001", "pay": "stars"},  # at what price?
+        {"request_id": "reel-0001", "pay": "stars", "price": "25"},
+        {"request_id": "reel-0001", "round": 1},
+        {"request_id": "reel-0001", "caught": 3},
+        {"request_id": "reel-0001", "round": 1, "caught": 9},
+        {"request_id": "reel-0001", "round": 1, "caught": -1},
+        {"request_id": "reel-0001", "round": "1", "caught": 1},
+        {"request_id": "reel-0001", "round": 1, "caught": True},
+    ],
 )
 async def test_a_wrong_request_is_refused(
     web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None, body: dict
@@ -225,7 +226,8 @@ async def test_nothing_to_win_is_a_refusal_of_its_own(
     web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
 ) -> None:
     await shop(sessionmaker, prize("videos", 1), links=0)
-    assert (await spin(web, "reel-0001"))[0] == 400
+    status, body = await spin(web, "reel-0001")
+    assert (status, body["error"]) == (409, "nothing_to_win") and body["message"]
     assert await _refused(sessionmaker) == {"nothing_to_win": 1}
 
 

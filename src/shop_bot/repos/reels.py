@@ -37,7 +37,11 @@ class ReelRepo:
             select(GamePlay)
             .join(ReelSpin, ReelSpin.play_id == GamePlay.id)
             .outerjoin(SaleChest, SaleChest.play_id == GamePlay.id)
-            .where(ReelSpin.user_id == user_id, or_(held, offered))
+            .where(
+                ReelSpin.user_id == user_id,
+                ReelSpin.created_at > min(held_since, offered_since),  # not every spin he made
+                or_(held, offered),
+            )
             .order_by(GamePlay.id)
         )
         return list(await self.session.scalars(stmt))

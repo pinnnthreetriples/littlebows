@@ -184,13 +184,17 @@ class GameRepo:
         stmt = select(GamePlay).where(GamePlay.order_id == order_id)
         return await self.session.scalar(stmt)
 
-    async def waiting_play(self, user_id: int, since: datetime) -> GamePlay | None:
-        """The player's play whose deck still waits for the choice (held after `since`)."""
+    async def waiting_play(
+        self, user_id: int, since: datetime, *, reels: bool = True
+    ) -> GamePlay | None:
+        """The player's play whose deck still waits for the choice (held after `since`); without
+        `reels` those of «Барабаны» are left out."""
         stmt = select(GamePlay).where(
             GamePlay.user_id == user_id,
             GamePlay.deck_sold.is_(None),
             GamePlay.held_at > since,
         )
+        stmt = stmt if reels else stmt.where(pool_plays())
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
     async def expired_holds(self, before: datetime, limit: int = 50) -> list[GamePlay]:
