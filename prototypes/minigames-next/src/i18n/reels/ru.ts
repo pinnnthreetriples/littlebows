@@ -16,7 +16,8 @@ export const words = {
   hint: "Нажми на сундук — посмотри видео",
   sure: "Скидка сгорит — точно закрыть?",
   boughtSign: "КУПЛЕНО",
-  balance: "БАЛАНС",
+  /** the attempts that are left, as they are paid */
+  balance: "ОСТАЛОСЬ",
   bought: "Видео уже в чате",
   boughtAll: "Все 3 видео уже в чате",
   takeAll: "ВЗЯТЬ ВСЕ 3",
@@ -25,11 +26,15 @@ export const words = {
   takeSome: "ВЗЯТЬ ЭТИ",
   more: "ЕЩЁ ДВА",
   last: "ЕЩЁ ОДИН",
+  // «НЕ ХВАТАЕТ 1 ПОПЫТКИ», «НЕ ХВАТАЕТ 3 ПОПЫТОК»: how the word ends, `lacksWord`
   lacks: "НЕ ХВАТАЕТ",
+  lacksOf: ["ПОПЫТКИ", "ПОПЫТОК"],
   wait: "Скидка подождёт",
-  topup: "ПОПОЛНИТЬ",
+  topup: "КУПИТЬ ПОПЫТКИ",
   back: "ГОТОВО",
   alone: "К БАРАБАНАМ",
   stay: "ОСТАТЬСЯ",
   close: "ЗАКРЫТЬ",
 } as const;
+/** «не хватает» asks for the genitive: 1, 21, 101 of them are «попытки», all the others (2, 5, 11) «попыток» */
+export const lacksWord = (n: number): string => words.lacksOf[n % 10 === 1 && n % 100 !== 11 ? 0 : 1]; // not-look: the rule of the last two digits

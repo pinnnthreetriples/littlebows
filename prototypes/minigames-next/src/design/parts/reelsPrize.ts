@@ -126,17 +126,31 @@ export const prizeLook = /* @__PURE__ */ skinned({
   },
   /** the discount burns: embers fly up from the words of the sign and from the price */
   scorch: { /** what was written goes brown as it burns, then it is gone: s from the first spark, how long */ char: 0xa8622e, goneAt: 0.2, goneS: 0.26, n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xffb878, sway: 26 },
-  /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.04, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 690, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.5, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
-    /** the new one's digits, its star, the old one's colour */
-    digits: { most: 5, between: 14, star: 1.5, /** as big as that is on the screen when it strikes, px */ starPx: 56, gap: 22 }, dull: 0xd8c4a4,
-    glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
-  /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go and stops short with a knock; what is missing is
-   *  said over it as it sets off. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
-   *  the tube, a s); the star at its head, the dull one that waits at the end; when a top-up has come: the wait for the sheet to go, the run, the stand */
+  /** The capsule under the podium (till.ts), units: as high as the home's counters with their rim, `least` as wide, `pad` round what stands in it. Its width is a spring: [pull,
+   *  drag]; under a blow it goes down (units a second: the blade, the new price, a new count, each paid ticket) and gives; `rise`: the way in, s, from how small */
+  till: {
+    h: 168, least: 300, pad: 76, spring: [620, 31], dip: { pull: 1250, drag: 17, most: 30, squash: 0.85 }, blows: { cut: 240, strike: 900, short: 330, fold: 420, paid: -170 }, rise: { at: 0.1, s: 0.42, from: 0.5 },
+    /** the paid tickets: so many are seen at most, each one attempt while they are not more; the biggest one on the screen, px; its size in the counter, at the top of its way (a share of it) and as it falls in; how it turns; one after another */
+    fare: { most: 12, px: 48, k: 0.42, grow: 1.4, top: 0.4, end: 0.75, lean: 0.35, turns: 1, g: 5600, at: 0.2, every: 0.055, s: 0.5, /** one video alone goes quicker */ one: { at: 0.12, every: 0.05, s: 0.34 }, streaks: 5 },
+  },
+  /** The price in it, px of the main screen. The counters' figures, so many times bigger, the ticket after them. The old one is cut through with a blow and falls aside, small; the
+   *  new one is struck in beside it */
+  price: {
+    most: 3, zoom: 1.9, between: 0.5, dy: -0.5, gap: 9, keepK: 0.7, keepGap: 12, keepY: 0, dull: 0xd8c4a4,
+    /** the line through the old one: how thick (times the app's own) */ line: { k: 1.35, y: 1.4 },
+    /** its picture; its biggest place on the screen, px; how wide it is without the clear air; `turns`: how often it turns over as the blow throws it in, `fly`: from how high; then it rocks */
+    ticket: { k: 0.196, px: 47, wide: 43.4, y: 0.6, back: 0x8f9fd0, outS: 0.1, inS: 0.62, turns: 1.5, fly: 13, rock: 0.045, hz: 2.6 },
+    /** the blade: s through the price, how far to each side of it, aslant */ blade: { s: 0.1, reach: 1.25, rise: 0.3, turn: -0.29, long: 0.34, h: 0.42, goS: 0.12, tint: 0xfff4e0 },
+    jolt: 0.22, asideAt: 0.3, asideS: 0.26, hop: 9, tilt: 0.3, restS: 0.4, nowAt: 0.46, slamS: 0.12, from: 2.3, great: 1.34, greatS: 0.16, nowS: 0.26, wide: 1.2, flat: 0.78, streaks: 14, cutStreaks: 9, backS: 0.3,
+    /** the light of the blow, of a new count: units, how it grows and goes */ glow: { size: 620, grow: 0.9, life: 0.34, fade: 4.2, alpha: 0.95 }, spark: { size: 380, grow: 0.7, life: 0.24, fade: 5, alpha: 0.6 },
+    /** other chests are taken: the figures snap in from so flat, the ticket turns, sparks */ short: { wide: 1.24, flat: 0.2, s: 0.3, lag: 0.05, flipS: 0.4, sparks: 6 },
+    pulse: { first: 3, every: 1.7, s: 0.42, k: 0.07 } },
+  /** Too few attempts: the price folds away, the capsule grows, in it a tube fills with gold as far as the attempts go and stops short with a knock; what is missing is
+   *  said over it as it sets off. How wide it all is; where the line and the tube stand; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
+   *  the tube, a s); the ticket at its head, the dull one that waits at the end; when more have come: the wait for the sheet to go, the run, the stand */
   lack: {
-    line: { y: -31, k: 0.7, room: 580, /** it stays off the podium's stones */ from: 1.2, s: 0.3 }, tube: { y: 41, k: 0.76, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
-    knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.56, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.5, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
+    wide: 600, line: { y: -26, k: 0.47, room: 590, from: 1.2, s: 0.3 }, tube: { y: 27, k: 0.72, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
+    knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.4, px: 30, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.36, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
   /** «Закрыть?»: all but the question and its buttons goes so much darker */
@@ -149,7 +163,6 @@ export const prizeLook = /* @__PURE__ */ skinned({
   joy: {
     /** the light the videos fly into */
     core: { from: 2, k: 9, streaks: 12 },
-    /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
     paid: { lift: 106, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
     column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, /** it goes with its chest, a s */ follow: 16, tint: 0xffe6c6 }, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */

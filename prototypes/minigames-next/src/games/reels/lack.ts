@@ -1,5 +1,5 @@
-// Too few stars for the chosen chests: in the podium's window a tube fills with gold as far as the player's stars go, stops short with a knock; what is
-// missing is said over it. When stars come it runs on, to its end if they are enough now. Built ahead with the stage of the discount.
+// Too few attempts for the chosen chests: in the price's capsule a tube fills with gold as far as the player's attempts go, a ticket at its head, stops short with a
+// knock; how many are missing is said over it. When more come it runs on, to its end if they are enough now. Built ahead with the stage of the discount.
 import { Container, Mesh, MeshGeometry } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { prizeLook } from "../../design/parts/reelsPrize";
@@ -7,12 +7,12 @@ import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { bell, clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
-import { words } from "../../i18n/reels/ru";
+import { lacksWord, words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import { Roll } from "./digits";
-import { Money } from "./lettering";
+import { Tries } from "./lettering";
 import { burst, part, spr } from "./parts";
-import { star } from "./price";
+import { type Held, ticket } from "./till";
 
 const L = prizeLook.lack, H = L.head, O = L.goal, K = L.knock, [FROM, TO] = L.fill;
 const even = (u: number): number => smooth(0, 1, u);
@@ -45,20 +45,21 @@ class Gold extends Mesh<MeshGeometry> {
   }
 }
 
-export class Lack extends Container {
-  private readonly line = new Money(words.lacks, L.line.k, L.line.room);
+export class Lack extends Container implements Held {
+  readonly wide = L.wide;
+  private readonly line = new Tries(words.lacks, L.line.k, L.line.room, words.lacksOf);
   private readonly tube = new Container({ label: "tube" });
   private readonly gold = new Gold();
   private readonly glow = spr("rl_glow");
-  private readonly head = star(winLook.pour.star, 0, 1);
-  /** the star at the tube's end: it is dull until the gold has come to it */
-  private readonly goal = star(winLook.pour.star, O.x, O.k);
+  private readonly head = ticket(H.px, 0, H.k);
+  /** the ticket at the tube's end: it is dull until the gold has come to it */
+  private readonly goal = ticket(H.px, O.x, O.k);
   private readonly roll = new Roll();
   private t = 0;
   /** s since the gold stopped, since the last spark */
   private stopped = Infinity;
   private spark = 0;
-  /** the stars it shows */
+  /** the attempts it shows */
   had = -1;
   /** `at`: a place of the tube on the stage */
   constructor(private readonly h: { acts: Acts; sparks: Emitter }, private readonly at: (x: number, y: number) => { x: number; y: number }) {
@@ -89,14 +90,18 @@ export class Lack extends Container {
     await acts.wait(L.runAt);
     const share = Math.max(L.least, Math.min(1, had / need));
     // it is said as the gold sets off: the window is not empty while that runs
-    this.line.set(need - had);
+    this.lacking(need - had);
     const k = this.line.scale.x;
     acts.fromTo(this.line, { alpha: 0 }, { alpha: 1, duration: W.s / 3, overwrite: true });
     acts.fromTo(this.line.scale, { x: k * W.from, y: k * W.from }, { x: k, y: k, duration: W.s, ease: ease.pop, overwrite: true });
     await this.roll.go(share, lerp(L.runS[0], L.runS[1], share), even);
     this.knock();
   }
-  /** Stars have come: `had` of `need` now. True: they are enough, the tube is full. */
+  /** «НЕ ХВАТАЕТ 3 ПОПЫТОК» */
+  private lacking(n: number): void {
+    this.line.set(n, lacksWord(n));
+  }
+  /** Attempts have come: `had` of `need` now. True: they are enough, the tube is full. */
   async more(had: number, need: number): Promise<boolean> {
     const { acts, sparks } = this.h, B = L.back, full = had >= need;
     this.had = had;
@@ -105,7 +110,7 @@ export class Lack extends Container {
     await this.roll.go(Math.max(L.least, Math.min(1, had / need)), B.s, even);
     if (!full) {
       this.knock();
-      this.line.set(need - had);
+      this.lacking(need - had);
       return false;
     }
     const { x, y } = this.at(O.x * L.tube.k, L.tube.y);
@@ -127,7 +132,7 @@ export class Lack extends Container {
     this.visible = false;
     this.had = -1;
   }
-  /** the gold up to where it is now, the star at its head */
+  /** the gold up to where it is now, the ticket at its head */
   private lay(): void {
     const s = this.stopped, back = s < K.s ? K.k * Math.exp(-s * K.damp) * Math.abs(Math.sin(s * K.hz)) : 0, share = this.roll.v, x = this.gold.to(Math.max(0, share - back * Math.min(1, share * 4))); // not-look: a short run gives a short knock
     this.head.x = this.glow.x = x;

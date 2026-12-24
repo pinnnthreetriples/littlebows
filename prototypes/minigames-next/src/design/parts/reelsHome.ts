@@ -87,7 +87,7 @@ export const home = {
       /** now and then one glint on the smooth gold and its stones */
       twinkle: { every: 1.2, at: [[-214, -427], [213, -427], [-2, -420], [-150, -575], [150, -575], [-300, -300], [300, -300], [-285, -60], [285, -60], [0, -227]] },
     },
-    price: { dull: 0xaaa2da }, lack: { goal: { dull: 0x5c549c } }, film: 0xffffff,
+    price: { dull: 0xded2ff }, lack: { goal: { dull: 0x6a62ac } }, film: 0xffffff,
     joy: { column: { tint: 0xbcb2ff }, rays: { tint: 0x9288ff } },
   },
   wind: {

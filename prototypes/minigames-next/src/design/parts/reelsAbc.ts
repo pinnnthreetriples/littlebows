@@ -3,7 +3,7 @@
 // ui/pixi/sticker.ts and prints this list. Written with the picture: a new letter comes into both. Russian only, as i18n/reels.
 export const abcLook = {
   /** the box's height, where the capitals' middle is under its top; the space between words */
-  h: 176, mid: 85, space: 36, /** the star after a sum; how many digits a sum may have */ star: { k: 0.9, gap: 34, digits: 6 },
+  h: 176, mid: 85, space: 36, /** a number and the word after it */ after: 46, /** the ticket after a number of attempts: how big, its biggest place on the screen, px, the gap before it, how wide its picture is without the clear air, units; how many digits the number may have */ ticket: { k: 0.42, px: 36, gap: 30, wide: 221, y: 0, digits: 6 },
   glyphs: {
   "А": [0, 0, 146, 119.5],
   "Б": [146, 0, 122, 103.7],

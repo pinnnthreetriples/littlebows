@@ -1,6 +1,6 @@
 // What the discount's stage turns into once videos are bought: they fly up out of their chests, meet over the podium and become one big
-// clapper in a burst of light: its arm snaps, how many it stands for strikes on it, and while it is there it claps again and again; the podium's
-// window shows the balance running down. Built ahead with the stage, its clock is one timeline.
+// clapper in a burst of light: its arm snaps, how many it stands for strikes on it, and while it is there it claps again and again; the capsule
+// under the podium counts down the attempts that are left. Built ahead with the stage, its clock is one timeline.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
@@ -8,26 +8,24 @@ import { ONE, reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { bell, clamp01, lerp, outCubic, smooth } from "../../fx/curves";
+import { bell, clamp01, lerp, outCubic } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Chest } from "./chest";
-import { Roll } from "./digits";
-import { Money } from "./lettering";
+import { Tries } from "./lettering";
 import { burst, part, spr } from "./parts";
 
 const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors, K = Y.clap;
 /** s in which the videos rise and fall together; one alone is quicker */
 const MANY = { up: B.up.s, merge: B.merge.s }, SINGLE = { up: B.one.up, merge: B.one.merge };
 const pace = (n: number): { up: number; merge: number } => (n > 1 ? MANY : SINGLE);
-const even = (u: number): number => smooth(0, 1, u);
 
 export class Bought extends Container {
   /** behind the podium: the wheel of light */
   readonly rays = new Container({ label: "rays" });
-  /** in the podium's window */
-  readonly purse = new Money(words.balance, B.purse.k, B.purse.room);
+  /** in the capsule: the attempts that are left */
+  readonly purse = new Tries(words.balance, B.purse.k, B.purse.room);
   private readonly prize = new Container({ label: "prize" });
   private readonly count = new Container({ label: "count" });
   private readonly arm = spr("rl_sc_varm", K.x, K.y);
@@ -48,7 +46,6 @@ export class Bought extends Container {
   /** all of the clapper: it gives under a blow */
   private readonly body = new Container();
   private readonly shade: Sprite;
-  private readonly roll = new Roll();
   private k = 1;
   private t = 0;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void, private readonly wave: (k: number) => void, private readonly blast: () => void) {
@@ -103,18 +100,20 @@ export class Bought extends Container {
     acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
   }
 
-  /** The balance runs from `had` down by `price`, `n` videos' worth. */
-  pay(had: number, price: number, n: number): void {
-    const { acts } = this.h, P = B.pay;
-    this.purse.visible = true;
-    this.purse.set(had);
-    this.roll.set(had);
-    acts.fromTo(this.purse, { alpha: 0 }, { alpha: 1, duration: P.inS, delay: P.inAt, overwrite: true });
-    acts.call(P.at, () => void this.roll.go(had - price, n > 1 ? P.s : B.one.pay, even).then(() => {
-      haptic("land");
-      this.purse.set(had - price);
-      acts.fromTo(this.purse.body.scale, { x: P.pop, y: P.pop }, { ...ONE, duration: P.popS, ease: ease.popStrong, overwrite: true });
-    }));
+  /** The attempts are counted down from `had` by `price`, a step with each of the `tickets` that leap out: the first after `at` s, the next ones `every` s later. */
+  pay(had: number, price: number, tickets: number, at: number, every: number): void {
+    const { acts } = this.h, P = B.pay, { purse } = this;
+    purse.visible = true;
+    purse.set(had);
+    acts.fromTo(purse, { alpha: 0 }, { alpha: 1, duration: P.inS / 2, delay: P.foldS, overwrite: true });
+    acts.fromTo(purse.body.scale, { x: P.wide, y: 0 }, { ...ONE, duration: P.inS, delay: P.foldS, ease: ease.popStrong, overwrite: true });
+    for (let i = 1; i <= tickets; i++) acts.call(at + (i - 1) * every, () => {
+      const last = i === tickets, [k, mark] = last ? P.pop : P.tick, duration = last ? P.popS : P.tickS;
+      haptic(last ? "land" : "tick");
+      purse.set(had - Math.round((price * i) / tickets));
+      acts.fromTo(purse.body.scale, { x: k, y: k }, { ...ONE, duration, ease: ease.popStrong, overwrite: true });
+      purse.leap(acts, mark, duration);
+    });
   }
   /** s from the first move of `n` videos to the blow */
   static meets(n: number): number {
@@ -200,10 +199,6 @@ export class Bought extends Container {
     this.h.lamps(power);
   }
   step(dt: number): void {
-    if (this.roll.moving) {
-      this.roll.step(dt);
-      this.purse.set(Math.round(this.roll.v));
-    }
     if (!this.visible) return;
     this.t += dt;
     const R = Y.rays, H = Y.hoops, { star, fan, hoop } = this, u = (this.since += dt) / H.s;
