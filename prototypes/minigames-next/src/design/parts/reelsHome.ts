@@ -24,7 +24,7 @@ export const home = {
     stage: { back: 0x02061a, footColor: 0x1a0c14 },
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { /** the arch's lamps are painted out there */ archR: 0, color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
     console: {
-      flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0xb4aed0,
+      flash: { tint: 0x96220f }, asleep: 0xb4aed0,
     },
     /** The chest is the main screen's own (tools/make-chest.py): one pixel of its picture is 1.574 units, so it is as wide as the honey one and stands half as high again */
     size: { rl_sc_box: [661, 183], rl_sc_heap: [535, 236], rl_sc_front: [661, 315], rl_sc_lid: [661, 296], rl_sc_open: [611, 408] },

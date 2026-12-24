@@ -53,7 +53,7 @@ export class Ruby {
     const { gem, count, want } = this, Q = D.want, B = Q.plus;
     gem.position.set(D.gem.x, D.gem.y);
     want.rotation = Q.turn;
-    want.addChild(spr("rl_ticket", Q.x, Q.y, Q.k), spr("rl_rim_round", B.x, B.y, B.k), spr("rl_btn_plus", B.x, B.y, B.k), spr("rl_i_plus", B.x, B.y, B.k));
+    want.addChild(spr("rl_ticket", Q.x, Q.y, Q.k), spr("rl_btn_plus", B.x, B.y, B.k), spr("rl_i_plus", B.x, B.y, B.k));
     count.alpha = this.frame.alpha = this.full.alpha = want.alpha = 0;
     gem.addChild(this.stone, this.frame, this.full, count, want);
     this.arrow = spr("rl_arrow", D.arrow.x, D.arrow.y, D.arrow.k);
