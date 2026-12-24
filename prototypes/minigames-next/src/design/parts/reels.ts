@@ -295,7 +295,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the sum of the opened chests, the full one struck out */
     price: { turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
-    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.84, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
+    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
     enter: { wait: 0.22, cross: 0.4, now: 0.6, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
     /** the sign is not empty while the velvet closes: its words burn, then it flies off as the velvet shuts */ burn: { goS: 0.24, waitS: 0.42, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
