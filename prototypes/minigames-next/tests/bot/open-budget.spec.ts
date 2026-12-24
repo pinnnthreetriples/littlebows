@@ -150,7 +150,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean }
+interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
@@ -174,7 +174,7 @@ async function reelsScene(page: Page, first: number, more = ""): Promise<void> {
   await reelsReady(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
-async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film", spans: number): Promise<Cost> {
+async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film" | "coupon", spans: number): Promise<Cost> {
   // the gears come by themselves after every fourth spin alone
   await reelsScene(page, first, flag === "catch" ? "&catch" : "");
   const alone = await draws(page);
@@ -313,6 +313,8 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the way in, the choice nobody makes, the smoke
   "reels-film": (page) => reelsShow(page, 1, "film", 14),
   "reels-big": (page) => reelsShow(page, 5, "big", 4),
+  // the pieces, the coupon, its flight to the way back
+  "reels-coupon": (page) => reelsShow(page, 8, "coupon", 10),
   "room-window": async (page) => {
     await nearRoom(page, false, true);
     await markAtOpening(page, 0, "windowOpened");

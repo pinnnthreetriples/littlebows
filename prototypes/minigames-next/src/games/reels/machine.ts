@@ -944,6 +944,8 @@ export class Machine {
   }
   /** its pieces are one: the masks step back into their places, into the dark behind it */
   private struckWhole(): void {
+    // their light lies over the coupon: it goes at once
+    this.stage.win.over.visible = false;
     this.stage.win.leave();
     for (const c of this.won) c.calm();
     this.won.clear();

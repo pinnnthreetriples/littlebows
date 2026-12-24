@@ -34,12 +34,12 @@ export const couponLook = {
   hang: { y: [520, 15], a: [300, 9], most: 46, lean: 0.12, breath: 0.012, hz: 2.5, sway: 0.011, swayHz: 1.45, float: 5 },
   /** a light that runs along the gold rim, over and over; the glitter of the gold; the sheet of light that crosses the whole of it */
   rim: { first: 0.15, every: 1.15, s: 0.95, k: 2.1, a: 0.95, in: 17, tint: 0xfff0d0, glints: { every: 0.16, at: [[-470, -212], [470, -212], [-470, 212], [452, 190], [-344, -60], [-250, -226], [180, -226], [80, 226], [-330, 226], [310, -226]] as readonly (readonly [number, number])[] } },
-  gleam: { first: 0.3, every: 1.3, s: 0.62, half: 90, lean: 0.45, strips: 3, a: 0.17, tint: 0xffe2c8 },
+  gleam: { first: 0.3, every: 1.3, s: 0.62, half: 150, lean: 0.45, strips: 7, a: 0.072, tint: 0xffe2c8 },
   /** The capsules: the first slides down from behind the coupon, the second from behind the first. The picture's ends, which are not stretched; how wide each is, its middle under the coupon's, how big
    *  its picture stands; when after the seal's blow, s, over; the second one swings on: [pull, drag], how far a blow throws it */
   caps: {
     end: 210, dy: 6, inS: 0.3, over: 1.9, outS: 0.13, /** as they come out they are so much narrower */ thin: 0.72,
-    word: { y: 350, w: 1085, k: 0.98, room: 905, letters: 0.38, at: 0.05, from: 170 }, life: { y: 494, w: 470, k: 0.82, letters: 0.47, at: 0.25, from: 120, gap: 22, swing: [120, 3.2], throws: 0.85, idle: 0.014, hz: 1.5 },
+    word: { y: 350, w: 1146, k: 0.98, room: 884, letters: 0.38, at: 0.05, from: 170 }, life: { y: 494, w: 700, k: 0.86, letters: 0.5, at: 0.25, from: 120, gap: 22, swing: [120, 3.2], throws: 0.85, idle: 0.014, hz: 1.5 },
     /** the stopwatch: px of the main screen; it is so much bigger here, in units; it shakes as it comes, its hand flies round once: the day it has begun to count */
     watch: { look: { size: 30, btn: 12, btnY: -17, hand: 4, handY: 2, handAnchor: 0.86, steps: 8, hop: 1.7, hopFrac: 0.12 }, k: 3, wide: 92, dy: -2, whirl: 0.7, shake: 0.16, shakeHz: 30, shakeS: 0.5 }, clack: { v: 170, streaks: 5 },
   },
@@ -48,7 +48,7 @@ export const couponLook = {
   stand: { s: 2.5, least: 0.5, hurry: 2.6, quick: 1.75, quickS: 1.35 },
   /** The capsules slip back; it crouches, its upper half is folded down with a snap; then it draws back and flies in an arc to the way back, smaller and smaller, its light after it */
   fold: { at: 0.09, s: 0.15, snapS: 0.13, squash: 0.12, shade: 0x8a7ab4, dust: 12, up: 34, quake: 6 },
-  fly: { crouch: 0.12, back: 46, s: 0.42, pow: 1.75, arc: 210, end: 0.085, turn: -0.5, stretch: 0.12, tail: { ax: 0.93, long: 3, wide: 6, a: 0.6 }, step: 46, streaks: 14, glow: { size: 620, grow: 0.9, life: 0.4, fade: 3.4 } },
+  fly: { crouch: 0.12, back: 46, s: 0.42, pow: 1.75, arc: 210, end: 0.085, turn: -0.5, stretch: 0.12, tail: { ax: 1, long: 3, wide: 7, a: 0.6 }, step: 46, streaks: 14, glow: { size: 620, grow: 0.9, life: 0.4, fade: 3.4 } },
   /** the way back takes it: the arrow is struck back, rings, turns to and fro; a glint on it, then twice more */
   taken: { k: 1.36, downS: 0.07, s: 0.7, turn: 0.3, turnS: 0.6, glint: { size: 46, k: 1.5, s: 0.32, n: 3, lag: 0.33, x: -9, y: -10 } },
 } as const;
