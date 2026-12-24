@@ -2,7 +2,10 @@
 // it was closed (2026-12-19: a dim that began after a quick Back left the wheel at 0.3 till the next spin).
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { less } from "./fast";
 import { open, probe, texts, throughChest } from "./helpers";
+
+test.beforeEach(({ context }) => less(context));
 
 interface Node { label?: string; alpha: number; children: Node[] }
 type Win = { __probe: { stage(): Node; depth(): number } };

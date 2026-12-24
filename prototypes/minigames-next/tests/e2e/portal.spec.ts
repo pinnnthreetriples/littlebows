@@ -2,7 +2,7 @@
 // the tunnel carries the player to the room; back, the tunnel carries them home. Five round trips: no errors, each
 // scene arrives, and the memory comes back to where it was (the portal's pictures leave the GPU after every trip).
 import { test, expect, type Page } from "./fast";
-import { nightSpot, open, probe, SIZES, texts } from "./helpers";
+import { cardUp, nightSpot, open, probe, rested, SIZES, texts } from "./helpers";
 import { grid } from "../../src/design/tokens";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }
@@ -51,6 +51,8 @@ test("door → room → back, five times", async ({ page }) => {
   const errors = await open(page, "q=low&keys=99");
   // the portal's pictures are fetched a moment after the door shows
   await page.waitForTimeout(3000);
+  // the resting home makes its windows ahead: they are not the trips'
+  await rested(page);
   const gc = async () => {
     for (let i = 0; i < 2; i++) {
       await page.evaluate(() => (globalThis as unknown as { gc?: () => void }).gc?.());
@@ -207,6 +209,7 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
   await expect.poll(() => has("^1 / \\d+$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
   for (let i = 0; i < 2; i++) {
+    await cardUp(page);
     await page.mouse.move(195, 425);
     await page.mouse.down();
     for (let j = 1; j <= 12; j++) await page.mouse.move(195 - (150 * j) / 12, 425 + j);
@@ -239,6 +242,7 @@ test("the first sale's «В КОМНАТУ»: the key comes together over the ni
   await expect.poll(() => has("^1 / \\d+$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
   for (let i = 0; i < 2; i++) {
+    await cardUp(page);
     await page.mouse.move(195, 425);
     await page.mouse.down();
     for (let j = 1; j <= 12; j++) await page.mouse.move(195 - (150 * j) / 12, 425 + j);
