@@ -4,9 +4,11 @@ makes a prize of a later spin likelier.
 A round is offered after every EVERY-th spin (`ReelSpin.offers`), counted from the spin that offered
 the last one, whatever the tries; the first after the player's EVERY-th spin ever. It comes only
 after a spin with no show of its own (nothing, a few stars, tries, a coupon) and only to a player who
-has a try to spend on it, else after the next spin that fits. It waits with no clock until a spin of
-the same player uses it, once (`round_of`); a spin that does not name it leaves it alone, and while
-it waits no other is offered. So of all the spins a player has made, one of EVERY at most used one.
+has a try to spend on it, else after the next spin that fits. A try that very spin brought does not
+count: the page knows before the reels start whether gears may come, by the tries he then has. It
+waits with no clock until a spin of the same player uses it, once (`round_of`); a spin that does not
+name it leaves it alone, and while it waits no other is offered. So of all the spins a player has
+made, one of EVERY at most used one.
 
 Each of the 8 gears adds 5 percent points to the chance of a prize, all 8 make it sure. They only
 ever replace an empty spin: the ordinary draw goes first, and the prize they add is one of the
@@ -20,7 +22,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from shop_bot.db.models.reels import EMPTY, ReelPrize, ReelSpin
-from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.reels.fund import BigPrizes
@@ -99,12 +100,13 @@ async def spins_left(uow: Uow, user_id: int) -> int | None:
     return max(EVERY - await uow.reels.spins.since_offer(user_id, EVERY), 1)
 
 
-async def offer(uow: Uow, user: User, made: ReelSpin, big: BigPrizes) -> bool:
-    """Whether a round is offered after the spin just `made` (flushed, its prize given)."""
+async def offer(uow: Uow, made: ReelSpin, big: BigPrizes, held: int) -> bool:
+    """Whether a round is offered after the spin just `made` (flushed). `held`: the tries the player
+    had left once it took its own, before its prize and the day's gift. The day's free try is not
+    among them: a spin takes it first."""
     quiet = made.kind in (EMPTY, "tries", "coupon", "stars") and not big.big(made.kind, made.amount)
-    # the day's free try is always spent by now: a spin takes it first
-    if not quiet or user.tries_balance <= 0 or not await uow.settings.get_bool(SWITCH):
+    if not quiet or held <= 0 or not await uow.settings.get_bool(SWITCH):
         return False
-    if await uow.reels.spins.since_offer(user.id, EVERY) < EVERY:
+    if await uow.reels.spins.since_offer(made.user_id, EVERY) < EVERY:
         return False
-    return await open_round(uow, user.id) is None
+    return await open_round(uow, made.user_id) is None
