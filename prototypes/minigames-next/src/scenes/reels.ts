@@ -37,6 +37,8 @@ const DULL = 1;
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
 const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
+/** the page's colour reaches so far over the screen's edge, units: it shakes with the theatre */
+const BLEED = 90; // not-look: more than the strongest blow moves it
 /** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
 const DEAF = 600; // not-look: longer than the pause that opens it
 
@@ -45,7 +47,7 @@ class Reels implements Scene {
   root = new Container({ label: ID });
   private acts!: Acts;
   private machine!: Machine;
-  /** the page's colour round the reels: over them, under them, at both sides */
+  /** the page's colour round the reels, in the theatre: over them, under them, at both sides */
   private ground!: Sprite[];
   private arrow!: ReturnType<typeof backArrow>;
   private face!: Sprite;
@@ -145,7 +147,8 @@ class Reels implements Scene {
     });
     this.face = spr("rl_back");
     this.arrow = backArrow(() => back(), this.face);
-    this.root.addChild(...this.ground, this.machine.stage.root, this.arrow);
+    this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
+    this.root.addChild(this.machine.stage.root, this.arrow);
   }
   /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
   private async warm(all: Container[], gone = (): boolean => false): Promise<void> {
@@ -248,14 +251,14 @@ class Reels implements Scene {
     this.machine.stage.quake.seat(x, y, this.s);
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
-    const { from, to } = this.machine.stage.solid, y0 = y + from * this.s, y1 = y + to * this.s;
+    const { from, to } = this.machine.stage.solid, left = -x / this.s, over = y / this.s, wide = l.width / this.s, foot = (l.height - y) / this.s;
     this.ground.forEach((g, i) => {
       if (i < 2) {
-        g.y = i ? y1 : 0;
-        g.setSize(l.width, i ? l.height - y1 : y0);
+        g.position.set(left - BLEED, i ? to : -over - BLEED);
+        g.setSize(wide + 2 * BLEED, (i ? foot - to : over + from) + BLEED);
       } else {
-        g.position.set(i > 2 ? x + S.w * this.s : 0, y0);
-        g.setSize(Math.max(0, x), y1 - y0);
+        g.position.set(i > 2 ? S.w : left - BLEED, from);
+        g.setSize(x > 0 ? BLEED - left : 0, to - from);
       }
     });
     this.face.setSize(Math.min(BK.most, Math.max(BK.least, BK.size * one)));

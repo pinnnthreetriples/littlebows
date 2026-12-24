@@ -62,7 +62,9 @@ function plain(color: number): Sprite {
 }
 
 export class Stage {
-  readonly root = new Container({ label: "reelsStage" });
+  /** A group of its own: a blow moves one matrix on the graphics card, not the 3000 objects under it (Pixi walks the hidden ones too: a quarter
+   *  of the time of a great win). What it draws shares no batch with what lies outside of it, so the page's colour stands in it too. */
+  readonly root = new Container({ label: "reelsStage", isRenderGroup: true });
   /** a blow the whole theatre feels */
   readonly quake = new Quake(this.root, W / 2); // not-look: the middle
   /** everything on the paper: it jumps when a reel lands */
@@ -486,15 +488,29 @@ export class Stage {
     // the reels rest while the discount's scenery, or the velvet of the gears or of the video, stands before them
     const covered = this.sale.covers || this.gears.covers || this.film.covers;
     if (covered !== this.hidden) this.field.visible = !(this.hidden = covered);
+    if (this.eyed && !covered) this.eye();
     if (!this.spot || this.tense.on) return;
     this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);
     this.lastPaper();
   }
   /** the eye comes `k` nearer to a place on the reels: it stays where it is, the rest moves away from it */
   private nearer(k: number, x: number, y: number): void {
-    const s = 1 + k, d = k / s;
+    this.near = k;
+    this.eyeX = x;
+    this.eyeY = y;
+    if (this.hidden) this.eyed = true;
+    else this.eye();
+  }
+  private near = 0;
+  private eyeX = 0;
+  private eyeY = 0;
+  /** the eye has moved while something stood before the reels: they follow as they are seen again (Pixi walks through all of a hidden field that is scaled) */
+  private eyed = false;
+  private eye(): void {
+    const s = 1 + this.near, d = this.near / s;
+    this.eyed = false;
     this.field.scale.set(s);
-    this.field.pivot.set(x * d, y * d);
+    this.field.pivot.set(this.eyeX * d, this.eyeY * d);
   }
   /** where the wallet's star stands */
   get wallet(): { x: number; y: number } {
