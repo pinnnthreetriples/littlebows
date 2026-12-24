@@ -240,7 +240,7 @@ async def _settle(
     await uow.flush()
     if prize.kind != EMPTY:
         await GIVERS[prize.kind].give(Win(uow, user, row, prize.amount, request.utc))
-    made.offers = await gears.offer(uow, user, made, draw.shut.rules, rng)
+    made.offers = await gears.offer(uow, user, made, draw.shut.rules)
     await uow.flush()
     opened = windowless and user.withdraw_started_at is not None
     return replace(_result(row, made, request.utc), opened_now=opened)

@@ -58,12 +58,22 @@ class ReelRepo:
         stmt = select(ReelSpin.play_id).where(ReelSpin.round_of == play_id)
         return await self.session.scalar(stmt) is not None
 
-    async def plain_since(self, user_id: int, play_id: int) -> int:
-        """The user's spins after the spin `play_id` that used no round."""
-        stmt = select(func.count()).where(
-            ReelSpin.user_id == user_id, ReelSpin.play_id > play_id, ReelSpin.round_of.is_(None)
+    async def since_offer(self, user_id: int, most: int) -> int:
+        """The user's spins after the latest one that offered the gears (all of them, when none
+        did), counted up to `most`: no more of them are read."""
+        stmt = select(ReelSpin.offers).where(ReelSpin.user_id == user_id)
+        latest = await self.session.scalars(stmt.order_by(ReelSpin.play_id.desc()).limit(most))
+        offers = list(latest)
+        return offers.index(True) if True in offers else len(offers)
+
+    async def last_request(self, user_id: int) -> str | None:
+        """The `request_id` of the user's latest spin."""
+        stmt = (
+            select(GamePlay.request_id)
+            .join(ReelSpin, ReelSpin.play_id == GamePlay.id)
+            .where(ReelSpin.user_id == user_id)
         )
-        return int(await self.session.scalar(stmt) or 0)
+        return await self.session.scalar(stmt.order_by(ReelSpin.play_id.desc()).limit(1))
 
     async def config(self, digest: str) -> ReelConfig | None:
         return await self.session.scalar(select(ReelConfig).where(ReelConfig.digest == digest))

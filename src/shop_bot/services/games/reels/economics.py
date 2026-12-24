@@ -7,8 +7,9 @@ spin wins (stars, videos) grows by 1 / (1 − tries); with `tries` ≥ 1 the cha
 is worth what a key of the secret room wins on average (economics.room_average); a discount and a
 coupon pay nothing out and count as 0.
 
-`gears`: as if the player caught every gear of every round (gears.py). One spin of gears.EVERY then
-never ends with nothing: the empty prize gives that part of its chance to the small ones."""
+`gears`: as if the player caught every gear of every round (gears.py) and used each at once. One spin
+of gears.EVERY then never ends with nothing: the empty prize gives that part of its chance to the
+small ones. A round goes with whatever try comes next, so each source is taken to use its share."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass

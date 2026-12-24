@@ -9,7 +9,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.services import admins
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.reels import editor, fund, limits
+from shop_bot.services.games.reels import editor, fund, gears, limits
 from shop_bot.services.games.reels.economics import FREE, Average
 from shop_bot.services.games.reels.terms import LIMITS, SWITCH
 from shop_bot.services.render import Rendered, Rows
@@ -55,9 +55,10 @@ SETTINGS = {
 }
 
 GEARS_ABOUT = (
-    "Они вылетают раз в 5–11 прокрутов: каждая пойманная добавляет 5% к шансу приза "
-    "следующего прокрута, все 8 — приз точно. Добавляют они только небольшие призы из таблицы: до "
-    "10 ⭐, один билет или купон."
+    f"Они вылетают после каждого {gears.EVERY}-го прокрута. Если в нём выпал крупный приз, видео или "
+    "скидка либо билеты кончились — после следующего подходящего. Каждая пойманная добавляет "
+    f"{gears.STEP}% к шансу приза следующего прокрута, все {gears.ALL} — приз точно. Добавляют они "
+    f"только небольшие призы из таблицы: до {gears.SMALL_STARS} ⭐, один билет или купон."
 )
 
 

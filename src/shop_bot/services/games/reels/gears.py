@@ -1,11 +1,16 @@
 """«Лови шестерёнки»: between two spins of «Барабаны» gears fly out, and each one the player catches
 makes a prize of a later spin likelier.
 
-A round is offered after a spin (`ReelSpin.offers`) and waits with no clock until a spin of the same
-player uses it, once (`round_of`); a spin that does not name it leaves it alone. Each of the 8 gears
-adds 5 percent points to the chance of a prize, all 8 make it sure. They only ever replace an empty
-spin: the ordinary draw goes first, and the prize they add is one of the table's own small ones, by
-the weights of the same try, open to this player.
+A round is offered after every EVERY-th spin (`ReelSpin.offers`), counted from the spin that offered
+the last one, whatever the tries; the first after the player's EVERY-th spin ever. It comes only
+after a spin with no show of its own (nothing, a few stars, tries, a coupon) and only to a player who
+has a try to spend on it, else after the next spin that fits. It waits with no clock until a spin of
+the same player uses it, once (`round_of`); a spin that does not name it leaves it alone, and while
+it waits no other is offered. So of all the spins a player has made, one of EVERY at most used one.
+
+Each of the 8 gears adds 5 percent points to the chance of a prize, all 8 make it sure. They only
+ever replace an empty spin: the ordinary draw goes first, and the prize they add is one of the
+table's own small ones, by the weights of the same try, open to this player.
 
 The count comes from the page and nobody can check the taps, so everything is judged as if all were
 always caught (economics.py). A round offered before the owner switched the gears off is kept."""
@@ -23,10 +28,7 @@ from shop_bot.services.i18n import mark, t
 
 SWITCH = "reels_gears_enabled"
 ALL, STEP = 8, 5  # the gears of a round; the percent points each adds (all of them: a sure prize)
-# The plain spins (those that used no round) before the first round ever, and before each later one:
-# from LEAST to SURE, every number as likely.
-FIRST, LEAST, SURE = 3, 5, 11
-EVERY = (LEAST + SURE) // 2 + 1  # one spin of so many uses a round, when each is used at once
+EVERY = 4  # the spins from one offer to the next; economics.py takes it that each round is used
 SMALL_STARS = 10
 GONE = mark("Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.")
 
@@ -76,7 +78,8 @@ def draw(
 
 
 async def open_round(uow: Uow, user_id: int) -> int | None:
-    """The spin whose round waits for the player; there is never more than one."""
+    """The spin whose round waits for the player. A player is offered one at a time; only an account
+    with spins of its own joined to another's may have had two, and of those the later one counts."""
     last = await uow.reels.spins.last_offer(user_id)
     return None if last is None or await uow.reels.spins.round_used(last) else last
 
@@ -88,16 +91,20 @@ async def check(uow: Uow, user_id: int, catch: Catch | None) -> None:
         raise GearsGone(t(GONE))
 
 
-async def offer(uow: Uow, user: User, made: ReelSpin, big: BigPrizes, rng: random.Random) -> bool:
+async def spins_left(uow: Uow, user_id: int) -> int | None:
+    """How many spins at least until a round may be offered: 1 is the next one. None: the gears are
+    switched off."""
+    if not await uow.settings.get_bool(SWITCH):
+        return None
+    return max(EVERY - await uow.reels.spins.since_offer(user_id, EVERY), 1)
+
+
+async def offer(uow: Uow, user: User, made: ReelSpin, big: BigPrizes) -> bool:
     """Whether a round is offered after the spin just `made` (flushed, its prize given)."""
     quiet = made.kind in (EMPTY, "tries", "coupon", "stars") and not big.big(made.kind, made.amount)
     # the day's free try is always spent by now: a spin takes it first
     if not quiet or user.tries_balance <= 0 or not await uow.settings.get_bool(SWITCH):
         return False
-    last = await uow.reels.spins.last_offer(user.id)
-    if last is None:
-        return await uow.reels.spins.plain_since(user.id, 0) >= FIRST
-    plain = await uow.reels.spins.plain_since(user.id, last)
-    if plain < LEAST or not await uow.reels.spins.round_used(last):
+    if await uow.reels.spins.since_offer(user.id, EVERY) < EVERY:
         return False
-    return rng.randrange(max(SURE + 1 - plain, 1)) == 0
+    return await open_round(uow, user.id) is None

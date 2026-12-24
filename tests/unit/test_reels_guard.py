@@ -26,7 +26,7 @@ def row(kind: str, amount: int, symbol: str | None, weight: int, paid: int) -> R
 
 def table() -> list[ReelPrize]:
     """A free try wins a video in a fifth of the spins, a bought one in a tenth. With a key worth 5
-    stars and a try of 25 they give 4% and 2.9%."""
+    stars and a try of 25 they give 4% and, with the gears, 4.6%."""
     return [
         row("empty", 0, None, 700, 810),
         row("coupon", 20, "s7", 100, 50),
@@ -125,16 +125,16 @@ def generous() -> list[ReelPrize]:
 
 
 async def test_the_return_counts_every_gear_as_caught(uow: Uow) -> None:
-    """5 stars of 6 are 83.3%; the gears add a ninth of the empty half: 92.6%."""
+    """5 stars of 6 are 83.3%; the gears add a quarter of the empty half, 1.25 stars: 104.2%."""
     await _shop(uow, *generous())
-    with pytest.raises(Notice, match=r"92\.6% своей цены \(если всегда ловить все шестерёнки\)"):
+    with pytest.raises(Notice, match=r"104\.2% своей цены \(если всегда ловить все шестерёнки\)"):
         await games_editor.set_try_price(uow, stars=6)
     await editor.set_gears(uow, False)
     await games_editor.set_try_price(uow, stars=6)
     with pytest.raises(Notice, match=BOUGHT_OVER):
         await editor.set_gears(uow, True)
     assert await uow.settings.get(gears.SWITCH) == "0"
-    await games_editor.set_try_price(uow, stars=7)  # 79.4% with them
+    await games_editor.set_try_price(uow, stars=8)  # 78.1% with them
     await editor.set_gears(uow, True)
     assert await uow.settings.get(gears.SWITCH) == "1"
 

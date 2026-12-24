@@ -12,7 +12,11 @@ GET  /api/reels       -> {open, prizes[]: kind, amount, symbol (s1 to s8), lengt
                       with no new try, closed or not. Videos wait hold.HOLD_TIMEOUT and then go to
                       the chat, the chests sale.SALE_TIMEOUT. Won tries and stars are in the balance
                       gears: {round, all, step} | null: a round of «Лови шестерёнки» offered and not used
-                      yet: the spin that offered it, the gears in it, the percent points each adds}
+                      yet: the spin that offered it, the gears in it, the percent points each adds
+                      gears_next: how many spins at least until a round may be offered, 1 is the next
+                      one; null while the gears are off or the reels closed
+                      last: the request_id of his latest spin, closed or not (null: none), by which a
+                      page whose answer was lost knows whether that spin was made}
 POST /api/reels/spin  {request_id, pay: "stars" | null, price: the stars the page showed (with `pay`),
                       round, caught (0 to 8): the round of gears this spin uses, both or neither}
                       -> the body of /api/play (view.play_json) with `reels`: grid (4 rows of 4
@@ -20,7 +24,8 @@ POST /api/reels/spin  {request_id, pay: "stars" | null, price: the stars the pag
                       reels from the first; grid.py), kind (empty, stars, videos, tries, discount, coupon),
                       amount, paid (a bought try), ticket (free, bonus, bought), cost (stars paid for it),
                       gears: offered (after this spin), used (caught in the round it used, or null),
-                      added (they brought the prize). Won stars add `withdraw` and `opened_now`, as a spin of
+                      added (they brought the prize), next (`gears_next` as it is now, in every answer
+                      with a spin). Won stars add `withdraw` and `opened_now`, as a spin of
                       the secret room does (withdraw.py).
                       The page adds them up into one `reels_visit` (events.py). `sector` is null and
                       `product_name` says nothing of won stars. One request is one spin: ten in a row
@@ -100,13 +105,17 @@ async def get_reels(request: web.Request) -> web.Response:
     await _game_open(request)
     uow, user_id = request[UOW], request[USER_ID]
     on = await playable(uow, request[IS_ADMIN])
+    left = await gears.spins_left(uow, user_id) if on else None
+    waiting = await waits(uow, user_id, utc_now())
     return web.json_response(
         {
             "open": on,
             "prizes": prizes_json(await uow.reels.prizes.all()) if on else [],
             "choice_seconds": int(BURN_AFTER.total_seconds()),
-            "waits": [await _play_body(request, p) for p in await waits(uow, user_id, utc_now())],
+            "waits": [await _play_body(request, play, left) for play in waiting],
             "gears": await gears_json(uow, user_id) if on else None,
+            "gears_next": left,
+            "last": await uow.reels.spins.last_request(user_id),
         }
     )
 
@@ -163,17 +172,21 @@ async def _answer(request: web.Request, result: SpinResult) -> dict[str, Any]:
         raise LookupError(f"play {result.play_id} is gone")
     if play.coupon and play.discount_pct and not result.replayed:
         _announce_later(request, user_id, play.id)
-    body = await _play_body(request, play)
+    on = await playable(uow, request[IS_ADMIN])  # a repeat is answered while they are closed too
+    left = await gears.spins_left(uow, user_id) if on else None
+    body = await _play_body(request, play, left)
     if result.kind == "stars":  # they can be taken out: the first ones start the window
         body["withdraw"] = await withdraw_json(uow, await uow.users.get(user_id), utc_now())
         body["opened_now"] = result.opened_now
     return body
 
 
-async def _play_body(request: web.Request, play: GamePlay) -> dict[str, Any]:
+async def _play_body(request: web.Request, play: GamePlay, left: int | None) -> dict[str, Any]:
+    """The body of a spin; `left`: gears.spins_left, None while the reels are closed to him."""
     uow = request[UOW]
     made = await result_of(uow, play)
     body = await play_json(uow, made, new_game=True)
+    body["reels"]["gears"]["next"] = left
     coupon = (play.discount_pct if play.coupon else 0) or coupon_of(
         made.gift
     )  # the daily streak's gift may be one too
