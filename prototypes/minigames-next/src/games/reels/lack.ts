@@ -80,6 +80,7 @@ export class Lack extends Container implements Held {
     this.visible = true;
     this.had = had;
     this.line.alpha = 0;
+    this.tube.y = T.y;
     this.goal.tint = O.dull;
     this.goal.scale.set(O.k);
     this.stopped = Infinity;
@@ -106,14 +107,18 @@ export class Lack extends Container implements Held {
     const { acts, sparks } = this.h, B = L.back, full = had >= need;
     this.had = had;
     this.stopped = Infinity;
-    if (full) acts.to(this.line, { alpha: 0, duration: B.s / 2, overwrite: true });
+    if (full) {
+      // nothing is missing: the words go, the tube comes into the middle
+      acts.to(this.line, { alpha: 0, duration: B.s / 2, overwrite: true });
+      acts.to(this.tube, { y: 0, duration: B.s, ease: ease.inOut, overwrite: true });
+    }
     await this.roll.go(Math.max(L.least, Math.min(1, had / need)), B.s, even);
     if (!full) {
       this.knock();
       this.lacking(need - had);
       return false;
     }
-    const { x, y } = this.at(O.x * L.tube.k, L.tube.y);
+    const { x, y } = this.at(O.x * L.tube.k, this.tube.y);
     haptic("win");
     this.goal.tint = winLook.colors.white;
     fly(sparks, winLook.streak, x, y, B.streaks);
@@ -123,7 +128,7 @@ export class Lack extends Container implements Held {
   }
   /** the gold stops short */
   private knock(): void {
-    const p = this.at(this.head.x * L.tube.k, L.tube.y);
+    const p = this.at(this.head.x * L.tube.k, this.tube.y);
     haptic("land");
     this.stopped = 0;
     fly(this.h.sparks, winLook.streak, p.x, p.y, L.streaks);
@@ -154,7 +159,7 @@ export class Lack extends Container implements Held {
     glow.alpha = H.a * outCubic(clamp01(this.roll.v / L.least / 2)) * (0.6 + 0.4 * Math.max(run, Math.sin(this.t * H.hz))); // not-look: how deep it breathes
     if (!moving || (this.spark -= dt) > 0) return;
     this.spark = L.spark.every;
-    const p = this.at(head.x * L.tube.k, L.tube.y);
+    const p = this.at(head.x * L.tube.k, this.tube.y);
     burst(this.h.sparks, p.x, p.y, L.spark.art);
   }
 }
