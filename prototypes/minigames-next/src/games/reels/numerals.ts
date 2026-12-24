@@ -161,7 +161,7 @@ export class Numerals {
     this.write(v);
     for (let i = 0; i < this.n; i++) {
       const p = this.places[i];
-      if (i >= had) p.age = -(had * L.lag + (i - had) * N.s + L.s / 2); // not-look: the last turn is half over
+      if (i >= had) p.age = -((had - 1) * L.lag + (i - had) * N.s + L.s / 2); // not-look: the last turn is half over
       else {
         p.last = true;
         p.runs = false;
