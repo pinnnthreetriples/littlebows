@@ -88,12 +88,55 @@ class Sale(TypedDict):
 
 
 @with_config(STRICT)
+class ReelLine(TypedDict):
+    """A line that won."""
+
+    path: list[int]
+    """The row on each reel."""
+    n: int
+    """3 or 4 reels from the first."""
+
+
+@with_config(STRICT)
+class ReelGears(TypedDict):
+    """The gears of a spin (services/games/reels/gears.py)."""
+
+    offered: bool
+    """A round of them comes after this spin."""
+    used: int | None
+    """Caught in the round this spin used; null: it used none."""
+    added: bool
+    """They brought the prize."""
+    next: int | None
+    """How many spins at least until a round may be offered; null but in the answers of «Барабаны»
+    themselves (webapp/api_reels.py)."""
+
+
+@with_config(STRICT)
+class ReelSpinShown(TypedDict):
+    """What a spin of «Барабаны» showed (services/games/reels/view.py)."""
+
+    grid: list[list[str]]
+    """4 rows of 4 symbols, top to bottom."""
+    lines: list[ReelLine]
+    kind: Literal["empty", "stars", "videos", "tries", "discount", "coupon"]
+    amount: int
+    paid: bool
+    """By a bought try."""
+    ticket: Literal["free", "bonus", "bought"]
+    cost: int
+    """The stars paid for it."""
+    gears: ReelGears
+
+
+@with_config(STRICT)
 class Play(TypedDict):
     """POST /api/play, and GET /api/plays/last (null: there is none to show again; without the new game's
     fields once the owner has switched the game off: view.py `play_json`)."""
 
     play_id: int
-    prize_id: int
+    prize_id: int | None
+    """null: a spin of «Барабаны», whose prizes are its own."""
     game_id: int
     tier_id: int | None
     order_id: int | None
@@ -125,6 +168,8 @@ class Play(TypedDict):
     """Only while the videos wait for the player's choice (services/games/hold.py)."""
     cards: NotRequired[list[PlayCard]]
     """Only a held deck."""
+    reels: NotRequired[ReelSpinShown]
+    """Only a spin of «Барабаны» (GET /api/plays/last may return one)."""
     chests: NotRequired[Chests]
     """Only one held video, given as three closed chests instead of the cards."""
     streak_bonus: int

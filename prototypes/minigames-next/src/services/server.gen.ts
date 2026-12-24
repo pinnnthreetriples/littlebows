@@ -213,7 +213,10 @@ export interface HistoryPage {
  */
 export interface Play {
   play_id: number;
-  prize_id: number;
+  /**
+   * null: a spin of «Барабаны», whose prizes are its own.
+   */
+  prize_id: number | null;
   game_id: number;
   tier_id: number | null;
   order_id: number | null;
@@ -265,6 +268,10 @@ export interface Play {
    * Only a held deck.
    */
   cards?: PlayCard[];
+  /**
+   * Only a spin of «Барабаны» (GET /api/plays/last may return one).
+   */
+  reels?: ReelSpinShown;
   /**
    * Only one held video, given as three closed chests instead of the cards.
    */
@@ -366,6 +373,63 @@ export interface PlayCard {
    * null: none.
    */
   peek: string | null;
+}
+/**
+ * What a spin of «Барабаны» showed (services/games/reels/view.py).
+ */
+export interface ReelSpinShown {
+  /**
+   * 4 rows of 4 symbols, top to bottom.
+   */
+  grid: string[][];
+  lines: ReelLine[];
+  kind: "empty" | "stars" | "videos" | "tries" | "discount" | "coupon";
+  amount: number;
+  /**
+   * By a bought try.
+   */
+  paid: boolean;
+  ticket: "free" | "bonus" | "bought";
+  /**
+   * The stars paid for it.
+   */
+  cost: number;
+  gears: ReelGears;
+}
+/**
+ * A line that won.
+ */
+export interface ReelLine {
+  /**
+   * The row on each reel.
+   */
+  path: number[];
+  /**
+   * 3 or 4 reels from the first.
+   */
+  n: number;
+}
+/**
+ * The gears of a spin (services/games/reels/gears.py).
+ */
+export interface ReelGears {
+  /**
+   * A round of them comes after this spin.
+   */
+  offered: boolean;
+  /**
+   * Caught in the round this spin used; null: it used none.
+   */
+  used: number | null;
+  /**
+   * They brought the prize.
+   */
+  added: boolean;
+  /**
+   * How many spins at least until a round may be offered; null but in the answers of «Барабаны»
+   * themselves (webapp/api_reels.py).
+   */
+  next: number | null;
 }
 /**
  * A gift of the days in a row (services/games/streak.py).
@@ -584,7 +648,7 @@ export interface ServerState {
   stars: number;
   wallet: ServerWallet;
   /**
-   * The stars won in the room so far.
+   * The stars won so far, in the room and in «Барабаны».
    */
   won_total: number;
   room: ServerRoom;
@@ -594,6 +658,18 @@ export interface ServerState {
   spin_price: number;
   topup: ServerTopup;
   withdraw: ServerWithdraw;
+  /**
+   * «Барабаны» are open to the player (webapp/api_reels.py).
+   */
+  reels: boolean;
+  /**
+   * They are closed to the players: this admin alone sees them.
+   */
+  reels_preview: boolean;
+  /**
+   * A prize of theirs waits for the player's answer, closed or not.
+   */
+  reels_waits: boolean;
   /**
    * The gifts for the stars spent.
    */

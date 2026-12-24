@@ -169,12 +169,18 @@ class ServerState(TypedDict):
     same rule the server keeps (services/game/wallet.ts `setTotal`)."""
     wallet: ServerWallet
     won_total: int
-    """The stars won in the room so far."""
+    """The stars won so far, in the room and in «Барабаны»."""
     room: ServerRoom
     spin_price: int
     """What a play costs in game stars."""
     topup: ServerTopup
     withdraw: ServerWithdraw
+    reels: bool
+    """«Барабаны» are open to the player (webapp/api_reels.py)."""
+    reels_preview: bool
+    """They are closed to the players: this admin alone sees them."""
+    reels_waits: bool
+    """A prize of theirs waits for the player's answer, closed or not."""
     gifts: ServerGifts
     """The gifts for the stars spent."""
     offer: ServerOffer | None

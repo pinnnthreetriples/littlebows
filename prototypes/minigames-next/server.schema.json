@@ -244,7 +244,15 @@
           "type": "integer"
         },
         "prize_id": {
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null: a spin of «Барабаны», whose prizes are its own."
         },
         "game_id": {
           "type": "integer"
@@ -342,6 +350,10 @@
             "$ref": "#/$defs/PlayCard"
           },
           "type": "array"
+        },
+        "reels": {
+          "$ref": "#/$defs/ReelSpinShown",
+          "description": "Only a spin of «Барабаны» (GET /api/plays/last may return one)."
         },
         "chests": {
           "$ref": "#/$defs/Chests",
@@ -514,6 +526,140 @@
         "rarity"
       ],
       "title": "PrizeLook",
+      "type": "object"
+    },
+    "ReelGears": {
+      "additionalProperties": false,
+      "description": "The gears of a spin (services/games/reels/gears.py).",
+      "properties": {
+        "offered": {
+          "description": "A round of them comes after this spin.",
+          "type": "boolean"
+        },
+        "used": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Caught in the round this spin used; null: it used none."
+        },
+        "added": {
+          "description": "They brought the prize.",
+          "type": "boolean"
+        },
+        "next": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many spins at least until a round may be offered; null but in the answers of «Барабаны»\nthemselves (webapp/api_reels.py)."
+        }
+      },
+      "required": [
+        "offered",
+        "used",
+        "added",
+        "next"
+      ],
+      "title": "ReelGears",
+      "type": "object"
+    },
+    "ReelLine": {
+      "additionalProperties": false,
+      "description": "A line that won.",
+      "properties": {
+        "path": {
+          "description": "The row on each reel.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "n": {
+          "description": "3 or 4 reels from the first.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "n"
+      ],
+      "title": "ReelLine",
+      "type": "object"
+    },
+    "ReelSpinShown": {
+      "additionalProperties": false,
+      "description": "What a spin of «Барабаны» showed (services/games/reels/view.py).",
+      "properties": {
+        "grid": {
+          "description": "4 rows of 4 symbols, top to bottom.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/ReelLine"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "empty",
+            "stars",
+            "videos",
+            "tries",
+            "discount",
+            "coupon"
+          ],
+          "type": "string"
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "paid": {
+          "description": "By a bought try.",
+          "type": "boolean"
+        },
+        "ticket": {
+          "enum": [
+            "free",
+            "bonus",
+            "bought"
+          ],
+          "type": "string"
+        },
+        "cost": {
+          "description": "The stars paid for it.",
+          "type": "integer"
+        },
+        "gears": {
+          "$ref": "#/$defs/ReelGears"
+        }
+      },
+      "required": [
+        "grid",
+        "lines",
+        "kind",
+        "amount",
+        "paid",
+        "ticket",
+        "cost",
+        "gears"
+      ],
+      "title": "ReelSpinShown",
       "type": "object"
     },
     "RoomEntered": {
@@ -1045,7 +1191,7 @@
           "$ref": "#/$defs/ServerWallet"
         },
         "won_total": {
-          "description": "The stars won in the room so far.",
+          "description": "The stars won so far, in the room and in «Барабаны».",
           "type": "integer"
         },
         "room": {
@@ -1060,6 +1206,18 @@
         },
         "withdraw": {
           "$ref": "#/$defs/ServerWithdraw"
+        },
+        "reels": {
+          "description": "«Барабаны» are open to the player (webapp/api_reels.py).",
+          "type": "boolean"
+        },
+        "reels_preview": {
+          "description": "They are closed to the players: this admin alone sees them.",
+          "type": "boolean"
+        },
+        "reels_waits": {
+          "description": "A prize of theirs waits for the player's answer, closed or not.",
+          "type": "boolean"
         },
         "gifts": {
           "$ref": "#/$defs/ServerGifts",
@@ -1127,6 +1285,9 @@
         "spin_price",
         "topup",
         "withdraw",
+        "reels",
+        "reels_preview",
+        "reels_waits",
         "gifts",
         "offer",
         "wins_feed",
