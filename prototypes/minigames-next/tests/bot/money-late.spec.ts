@@ -244,6 +244,8 @@ test("chests left with Back: the next tap on the wheel opens them again and pays
   expect(w.count("/api/play"), "no new spin").toBe(1);
   expect(await shows(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/), "nothing is sold over them").toBe(false);
   await settle(page);
+  // the look every 45 s opens the chests by itself once the server has said they wait: on a slow machine that came before the button was read
+  await page.route("**/api/plays/last", () => undefined);
   await back(page);
   await expect.poll(() => shows(page, /^ОТКРЫТЬ ВСЕ$/), LONG).toBe(false);
   await settle(page);
