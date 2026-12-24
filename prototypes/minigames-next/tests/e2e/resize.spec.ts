@@ -6,7 +6,7 @@ import { settle, texts } from "./helpers";
 import { homeLook } from "../../src/design/parts/home";
 
 const SMALL = { width: 599, height: 500 }, BIG = { width: 599, height: 889 };
-const WORDS = ["СКИДКА", "КОСТИ", "САПЁР"];
+const WORDS = ["СКИДКА", "БАРАБАНЫ", "САПЁР"];
 const BOB = 2 * homeLook.games.bob;
 
 async function places(page: Page): Promise<Record<string, number>> {
