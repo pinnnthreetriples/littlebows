@@ -1166,7 +1166,7 @@
     },
     "ServerState": {
       "additionalProperties": false,
-      "description": "GET /api/state while the game is open to the player. Once the owner has switched it off, a page still\nopen gets an answer without the fields of the new game (view.py `_new_game_json`) and without\n`sectors`: the game keeps its fallbacks for them.",
+      "description": "GET /api/state while the game is open to the player. Once the owner has switched it off, a page still\nopen gets an answer without the fields of the new game (view.py `_new_game_json`), the three\n`reels…` and `sectors`: the game keeps its fallbacks for them.",
       "properties": {
         "games": {
           "items": {

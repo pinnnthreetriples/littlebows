@@ -157,8 +157,8 @@ class TelegramOnly(TypedDict):
 @with_config(STRICT)
 class ServerState(TypedDict):
     """GET /api/state while the game is open to the player. Once the owner has switched it off, a page still
-    open gets an answer without the fields of the new game (view.py `_new_game_json`) and without
-    `sectors`: the game keeps its fallbacks for them."""
+    open gets an answer without the fields of the new game (view.py `_new_game_json`), the three
+    `reels…` and `sectors`: the game keeps its fallbacks for them."""
 
     games: list[ServerGame]
     tries: ServerTries
