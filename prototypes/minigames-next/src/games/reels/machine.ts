@@ -8,7 +8,7 @@ import { spinLook } from "../../design/parts/reelsSpin";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
 import { bell, clamp01, flash, lerp, mixTint, smooth } from "../../fx/curves";
-import type { ReelsLine, ReelsPlay } from "../../services/reels";
+import type { Purchase, ReelsLine, ReelsPlay, SaleTerms } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
@@ -39,8 +39,8 @@ export interface MachineHost {
   /** how many gears were caught: the next spin's chance */
   caught: (n: number) => void;
   fate: (f: Fate) => void;
-  /** a video's price without the discount, a purchase */
-  price: () => number; buy: (price: number) => Promise<boolean>;
+  /** the discount's prices by the server's own count and the chests bought of it already; a purchase of these chests; it is closed */
+  sale: (percent: number) => SaleTerms; buy: (chests: readonly number[], price: number) => Promise<Purchase>; saleClosed: () => void;
   /** `pressed`: a press on the emerald opens it, and may not be the last one */ shop: (pressed?: boolean) => void; /** `need`: the stars of what was being bought */ topup: (need?: number) => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
@@ -123,7 +123,8 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, topup: () => h.shop(true), balance: () => h.wallet().tries, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, taken: () => h.sale(0).taken, topup: () => h.shop(true), balance: () => h.wallet().tries, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
+        h.saleClosed();
         this.clear();
         // its buttons wait until the discount has gone: a finger that still drums on «ГОТОВО» would open the shop, whose plus rises under it
         this.stage.desk.wake();
@@ -924,7 +925,7 @@ export class Machine {
     desk.sleep(true);
     this.stage.sink(true);
     this.h.staged(true);
-    await sale.open(percent, this.h.price());
+    await sale.open(percent, this.h.sale(percent));
     counter.set(0);
     this.h.staged(false);
     this.h.arrow(true);

@@ -85,10 +85,10 @@ export const sold = (): void => reelsHere({ keys: 1 });
 /** the chests bought of the discount on the screen */
 let sale: number[] | null = null;
 export const taken = (): readonly number[] => (sale ??= []);
-/** Not enough stars: false. */
+/** Paid with tickets; not enough of them: false. */
 export function buy(chests: readonly number[], price: number): boolean {
-  if (!spinsForNothing() && getWallet().stars < price) return false;
-  reelsHere({ stars: -price });
+  if (!spinsForNothing() && getWallet().tries < price) return false;
+  reelsHere({ tries: -price });
   sale = [...taken(), ...chests];
   return true;
 }

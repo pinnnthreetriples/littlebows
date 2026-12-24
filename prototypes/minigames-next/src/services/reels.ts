@@ -2,7 +2,7 @@
 // answer (services/reels/server.ts, answers.ts); in the demo and in the owner's practice the page makes it up (demo.ts).
 //   reels/map: what the server says and what the reels show of it; reels/queue: what waits for the player; reels/gears: the caught gears.
 import { ApiError, DEMO } from "./api";
-import { getWallet, inPractice, reelsTold, spinsForNothing, videoUnit, type Wallet } from "./game";
+import { getWallet, inPractice, reelsTold, spinsForNothing, type Wallet } from "./game";
 import { t } from "./i18n";
 import * as answers from "./reels/answers";
 import * as demo from "./reels/demo";
@@ -16,8 +16,8 @@ export type { Fate, Fated, Purchase, SaleTerms } from "./reels/answers";
 
 /** nothing goes to the server */
 const here = (): boolean => DEMO || inPractice();
-/** the usual price of a video, stars, when nothing says it */
-const VIDEO = 80;
+/** the usual price of a video, tickets, when nothing says it */
+const VIDEO = 3;
 
 // ---- the way in ----
 /** Before the reels are shown: what waits for the player is asked for. «off»: they are closed to him and nothing waits. Never throws. */
@@ -66,12 +66,12 @@ export async function reelsFate(f: answers.Fate): Promise<answers.Fated> {
 export const reelsSold = (): void => void reelsFate("sell");
 
 // ---- a won discount ----
-/** what a video costs without a discount, stars */
-export const reelsVideo = (): number => (here() ? videoUnit() : answers.terms().full) || VIDEO;
-/** The prices of the discount on the screen, stars, by the server's own count (`percent` is for the made-up ones), and the chests bought before. */
+/** what a video costs without a discount, tickets */
+export const reelsVideo = (): number => (here() ? 0 : answers.terms().full) || VIDEO;
+/** The prices of the discount on the screen, tickets, by the server's own count (`percent` is for the made-up ones), and the chests bought before. */
 export function reelsSale(percent: number): answers.SaleTerms {
   const full = reelsVideo();
-  return here() ? { full, unit: full - Math.floor((full * percent) / 100), taken: demo.taken() } : { ...answers.terms(), full };
+  return here() ? { full, unit: Math.max(1, Math.floor((full * (100 - percent)) / 100)), taken: demo.taken() } : { ...answers.terms(), full };
 }
 /** Buys these chests (0..2), all or none; `price`: what they cost together on the screen. Throws ApiError when it is not known what came of it. */
 export async function reelsBuyChests(chests: readonly number[], price: number): Promise<answers.Purchase> {
@@ -80,7 +80,7 @@ export async function reelsBuyChests(chests: readonly number[], price: number): 
 }
 /** The discount is closed: the chests that are left go back. */
 export const reelsSaleClosed = (): void => void (here() || answers.closed());
-/** Videos bought at the won price; false: not enough stars. The scene does not say which chests: only all that are left can be bought so. */
+/** Videos bought at the won price; false: not enough tickets. The scene does not say which chests: only all that are left can be bought so. */
 export async function reelsBuy(price: number): Promise<boolean> {
   if (here()) return demo.buy([], price);
   const { unit, taken } = answers.terms(), left = [0, 1, 2].filter((i) => !taken.includes(i)); // the three chests
