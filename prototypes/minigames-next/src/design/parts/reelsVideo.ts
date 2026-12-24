@@ -12,7 +12,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb84a, ember: 0xff8a2a, glass: 0x35105e, lilac: 0xd9b8ff, white: 0xffffff },
   /** how small the window is where the clappers meet, how big it is shown in the middle; how near that first place may be to the field's edges; how high all of it stands over the window's
    *  middle and under it (on a shorter field, under `tall`, all of it is so much smaller, `least` at the least); its way there: when after the clap, how long, how far it goes past */
-  place: { from: 0.48, k: 0.8, edge: 300, up: 690, down: 770, tall: 1545, least: 0.72, at: 0.06, s: 0.4, over: 1.5 },
+  place: { from: 0.48, k: 0.8, edge: 300, up: 690, down: 770, tall: 1545, least: 0.72, /** in a lower field the window is a little smaller still than all the rest: it sways clear of the medals */ low: 1.6, at: 0.06, s: 0.4, over: 1.5 },
   /** the dark over the reels and the velvet: while the rays look for the clappers, while the window hangs, as the time runs out; under `few` it is not drawn */
   veil: { color: 0x14043c, hunt: 0.8, a: 0, hot: 0.34, few: 0.01 },
   /** the lamps are out while the rays look for the clappers: how quickly they go and come back, a s */
@@ -39,6 +39,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   camera: { run: 0.06, hold: 0.025, punch: 0.055, s: 0.5 },
   /** lights that fly out of a blow with a tail, and those that are drawn into what is about to happen */
   streak: { arts: ["rl_fm_streak"], vMin: 1300, vMax: 3000, sizeMin: 190, sizeMax: 460, lifeMin: 0.28, lifeMax: 0.55, fade: 5, g: 0, drag: 2.6, align: true },
+  /** the streaks of the prize's blow leave the words under it free: so far from straight down, rad */ clear: 0.9,
   gather: { r: 620, near: 0.55, life: 0.42, size: 150, sizeMax: 280, fade: 6 },
   /** the gold catches the light, now here, now there */
   twinkle: { every: 0.24, size: 16, grow: 8, life: 0.55, fade: 3.2, turn: 2.4 },
@@ -55,7 +56,7 @@ export const videoLook = /* @__PURE__ */ skinned({
     lean: -0.12, squash: 0.06, power: 0.8, dust: 14, charge: [0.42, 0.6], pull: 9, shiver: 0.035, shiverHz: 62, trail: { n: 2, size: 0.5, v: 170, r: 55 }, arm: { ax: 0.126, ay: 0.644, x: -206, y: -155, body: 70, open: -0.3, up: -0.72 },
   },
   /** the pictures: `frame` one of them tall; `open`: how far from the middle the window shows them; how they smear as they run; the gold rule between them */
-  strip: { frame: 732, open: 366, rows: 4, stride: 5, stretch: 0.35, rule: { h: 8, color: 0xffc64d, a: 0.6 },
+  strip: { frame: 732, open: 366, rows: 4, stride: 7, stretch: 0.35, rule: { h: 8, color: 0xffc64d, a: 0.6 },
     /** the lamp of a cinema in them: warm; the picture once more as light, how strong, how much less of it under what lies on the glass */ film: 0xffecd8, echo: 0.34, echoLess: 0.75 },
   spare: { n: 5, fps: 0.9, /** each stands so much of its time */ stand: 0.62, /** how much of the lamp they need */ dim: 0.2, zoom: 0.07 },
   /** the clapper turns over in `turnS` into the window; `frames` pictures run by in it for `s` s from the clap, slower and slower by `pow` */

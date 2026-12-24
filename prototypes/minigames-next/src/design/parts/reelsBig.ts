@@ -83,7 +83,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   },
   /** a blow: its flash, burst and hoops, a number a show */
   blow: {
-    flash: { a: [0.36, 0.5, 0.6], s: 0.34, k: [20, 22, 28] }, burst: { from: 2.2, to: [6, 7, 9.5], s: 0.6, turn: 0.5, a: 0.75 }, tint: [0xffdc90, 0xffa0d0, 0xffe0c0],
+    flash: { a: [0.36, 0.5, 0.6], s: 0.34, k: [20, 22, 28] }, burst: { from: 2.2, to: [6, 7, 9.5], s: 0.6, turn: 0.5, a: 0.75 }, /** the words of a show stand in its heart: so much of all this for theirs, a number a show; in the last one it would be a white hole */ words: [1, 1, 0.3], tint: [0xffdc90, 0xffa0d0, 0xffe0c0],
     hoop: { n: 2, from: 0.8, to: [6.5, 7.5, 9.5], s: 0.6, lag: 0.09, a: 0.85 }, streaks: [26, 30, 44], coins: [18, 16, 34], zoom: { /** (the last title is nearly as wide as the screen: more would cut it) */ k: [0.05, 0.06, 0.055], damp: 6 },
     /** where its lights start: on this ring round the word */ rim: { x: 430, y: 130, flat: 0.62, down: 0.2 },
     /** the sum stands: how much of a title's blow that is */ land: 0.8,
@@ -142,7 +142,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** it holds its breath: how it trembles, units, rad a s */ shiver: 3.5, shiverHz: 95, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 },
     /** the whole sum strikes: its digits are so much higher at the blow and spring back one after another */ flip: { s: 0.24, lag: 0.03, from: 1.1 }, /** they turn over, one after another from the left, the number springs out by `pop` */ turn: { s: 0.34, lag: 0.07, pop: 0.16, popS: 0.4 }, /** a number that is narrow for its plate is drawn so much higher at most; how high it may stand in each show */ tall: 1.3, high: [272, 272, 372], dark: 0x9a86d8 },
   /** the crown: how far over the first word's middle it stands; how long it sinks to `hover` over its place, hangs there, falls */
-  crown: { up: 262, from: -640, sink: 0.34, hang: 0.14, hover: 170, drawn: 26, s: 0.12, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 0.98, power: 0.8, near: 1.5, /** how far it presses the letters down */ press: 2.6 },
+  crown: { up: 262, from: -640, sink: 0.34, hang: 0.14, hover: 170, drawn: 26, s: 0.12, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 0.98, power: 0.8, /** the tent blazes as it lands: how bright, how long */ blaze: [1.45, 0.32], near: 1.5, /** how far it presses the letters down */ press: 2.6 },
   /** the glove in its light: where it stands, how it comes, how it draws back and strikes */
   glove: { x: 0, y: -196, k: 1, from: 640, inS: 0.24, over: 1.9, back: -0.14, backS: 0.16, hit: 0.12, hitS: 0.07, down: 46, /** where its fingers meet, from its middle; the star that flies out of them */ snap: [80, -227], star: 430, starS: 0.36, spot: { k: 4.6, tall: 1.05, a: 0.8, tint: 0xd8ccff, pool: 7.5, poolA: 0.12, /** the lamp it comes from, at the arch's edge */ lamp: 2.6, lampA: 0.9, /** behind the arch's edge: its hard upper end is not seen */ drop: -80 }, streaks: 14 },
   /** the tent's curtain in both upper corners: how far over the field's edge it hangs, how it sways */

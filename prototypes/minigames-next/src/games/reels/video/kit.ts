@@ -7,7 +7,7 @@ import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { videoLook } from "../../../design/parts/reelsVideo";
 import { approach, bell, clamp01, inQuad, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
-import { type Emitter, fly, scaled } from "../../../fx/particles";
+import { type Emitter, type Flight, fly, scaled } from "../../../fx/particles";
 import { rays } from "../../../fx/textures";
 import { words } from "../../../i18n/reels/ru";
 import { Curtain } from "../curtain";
@@ -226,7 +226,7 @@ export class Kit {
     const { mid, from, goal, gone: u } = this;
     mid.x = lerp(from.x, goal.x, u);
     mid.y = lerp(from.y, goal.y, u);
-    this.k = lerp(P.from, P.k * this.fit, u);
+    this.k = lerp(P.from, P.k * this.fit ** P.low, u);
   }
 
   /** the window's place in the middle of the reels: its words stand round it */
@@ -400,10 +400,11 @@ export class Kit {
     this.starT = 0;
     this.h.sparks.add({ art: "fx_glint", x, y, g: 0, size: Z.size, grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn });
   }
-  bang(x: number, y: number, power: number, color: number): void {
+  /** a blow of light at (x, y); `lights`: the streaks it throws, none where a word is to be read */
+  bang(x: number, y: number, power: number, color: number, lights: Flight | null = V.streak): void {
     this.blow = 0;
     this.wave(x, y, power);
-    fly(this.h.sparks, V.streak, x, y, Math.round(B.streaks * power));
+    if (lights) fly(this.h.sparks, lights, x, y, Math.round(B.streaks * power));
     this.power = power;
     this.flare.position.set(x, y);
     this.flash.tint = color;

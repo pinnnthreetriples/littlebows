@@ -294,7 +294,7 @@ export class Big extends Container {
   }
   private strike(word: Word): void {
     const { tier, sum, light, coins, air, k: size } = this, { x, y, k } = word.look, words = this.titles[tier], whole = ++this.struck === words.length, at = y * this.ky - this.ups[tier], side = Math.sign(x);
-    light.bang(x * size, at, k);
+    light.bang(x * size, at, k, B.blow.words[tier]);
     word.wave(k);
     // each blow throws the words that stand already
     for (let i = 0; i < this.struck - 1; i++) words[i].nudge(1);
@@ -536,7 +536,10 @@ export class Big extends Container {
     if (this.cue(T.crown + Crown.whole)) {
       light.bang(0, title - B.crown.up * this.k, B.crown.power);
       air.spray(0, title - B.crown.up * this.k, H.streaks[1], B.crown.power / 2, true); // not-look: it is half as wide as a title
-      light.flood(B.white.blow);
+      light.flood(B.crown.blaze[0], B.crown.blaze[1]);
+      light.ring(B.horses.y * ky, 1);
+      // the horses rear with it: they stand again before the next time
+      this.reared = 0;
       for (const w of this.titles[TOP]) w.nudge(-B.crown.press); // frame-ok: once, as the crown lands
       this.titles[TOP][0].wave(B.crown.power);
       sum.crowned();
@@ -660,7 +663,7 @@ export class Big extends Container {
       this.coins.lure = Infinity;
       hat.press(B.hat.gulp);
       // the counter is empty when the number comes: its drums run back to nought
-      this.h.follow(0);
+      this.h.follow(0, true);
       for (const words of this.titles) for (const w of words) w.hide(); // frame-ok: once, when all is in
       this.crown.body.visible = false;
       this.horses.hide();

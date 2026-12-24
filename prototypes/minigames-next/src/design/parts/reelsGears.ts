@@ -48,7 +48,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
       rim: 98, side: 87, band: 40.5, rimFar: 190, bandFar: 120, tumble: 1, bandLate: 0.2,
       /** no two quarters go alike: how fast, how far off their own way, how they turn, how much sooner each is home */
       laws: [{ v: 0.85, off: 0.22, turn: 1.1, soon: 0 }, { v: 1.12, off: -0.28, turn: -1.7, soon: 0.14 }, { v: 0.95, off: 0.16, turn: 1.5, soon: 0.06 }, { v: 1.25, off: -0.2, turn: -2.1, soon: 0.22 }],
-      screw: { r: 98, k: 0.62, far: 250, early: 2.4, turn: 9 }, hub: { k: 0.84, turn: 1.6 }, crown: { r: 156, far: 120 },
+      screw: { r: 98, k: 0.62, far: 250, early: 2.4, turn: 9, /** from here on they grow smaller, to nothing */ gone: 0.45 }, hub: { k: 0.84, turn: 1.6 }, crown: { r: 156, far: 120 },
       /** the flash as the joints close: how bright, how near closed it begins */ lock: { a: 0.75, from: 0.2 },
     },
     /** the crowned ones: how the crown rocks and leans the way they fly */

@@ -13,7 +13,7 @@ import { shock } from "./win/ring";
 
 const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10, QUIET = 3, OFF = -Infinity; // not-look: frames; it is not
 /** the pictures among its glyphs (-1: nothing) */
-const PICS = { video: -2, key: -3 } as const;
+const PICS = { video: -2, key: -3 } as const, PCT = SIGN0 + SIGNS.indexOf("%");
 /** a sign or a digit of the word, or a picture in its cell */
 export type Glyph = string | "video" | "key";
 /** `old`: what stood in it before and rolls out as the new one rolls in (also out of a cell that folds), `lit`: whether it was bright; -1: nothing. `rot`: how far the drum has
@@ -114,6 +114,7 @@ export class Counter extends Container {
     this.light.addChild(this.flare);
     this.addChild(this.dim, this.digits, this.icons.video, this.icons.key, glass);
     this.icons.video.visible = this.icons.key.visible = false;
+    this.icons.key.rotation = C.keyTurn;
     this.count = C.least;
     this.glow.tint = K.heat.color;
     this.hoop.tint = this.burst.tint = this.edge.tint = this.runner.tint = winLook.colors.warm;
@@ -245,7 +246,7 @@ export class Counter extends Container {
       s.glyph = glyph;
       if (g !== "video" && g !== "key") continue;
       const pic = this.icons[g], w = pic.texture.width, h = pic.texture.height;
-      this.icon = { s: pic, slot: i, t: s.drop, k: C.icon / Math.max(w, h) };
+      this.icon = { s: pic, slot: i, t: s.drop, k: C.icon[g] / Math.max(w, h) };
     }
     this.fit(all);
   }
@@ -472,7 +473,7 @@ export class Counter extends Container {
       if (s.old >= 0 && u < 1) this.put(s.lit, s.old, s.x, C.dy + C.roll * u, k, C.digit);
       if (!s.goal && (this.said || s.old >= 0)) continue;
       if (this.said) {
-        if (s.glyph >= 0) this.put(!this.mute, s.glyph, s.x, y, k, C.digit);
+        if (s.glyph >= 0) this.put(!this.mute, s.glyph, s.x, y, k * (s.glyph === PCT ? C.pct : 1), C.digit * (s.glyph === PCT ? C.pct : 1));
         continue;
       }
       const whole = Math.floor(s.rot + S.near), f = Math.max(0, s.rot - whole), d = whole % SIGN0, fast = Math.min(1, Math.abs(s.v) / S.blurAt), q = s.swing - i * S.lag;

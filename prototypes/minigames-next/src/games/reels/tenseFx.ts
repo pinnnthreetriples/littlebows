@@ -75,6 +75,8 @@ export class TenseFx {
   /** the light of what has come, on it: a breath of it */
   private readonly own = middle(whiteLight());
   private readonly mid = { x: (F.x[0] + F.x[1]) / 2, y: 0 };
+  /** the middle of its right side; before a wide screen's column it stands further in */
+  private right: number = F.x[1];
   private tall = 1;
   /** s since it began; how long it will last; since it ended */
   private t: number = OFF;
@@ -161,8 +163,10 @@ export class TenseFx {
     this.flash.visible = this.own.visible = this.burst.visible = this.rings[0].visible = this.rings[1].visible = false;
   }
   /** `deep`: where the field ends */
-  place(top: number, foot: number, deep: number): void {
-    const y0 = top + F.top, y1 = foot + F.foot, h = (this.tall = y1 - y0), w = F.x[1] - F.x[0], k = w / F.wide;
+  place(top: number, foot: number, deep: number, posts: boolean): void {
+    this.right = F.x[1] - (posts ? F.post : 0);
+    this.mid.x = (F.x[0] + this.right) / 2;
+    const y0 = top + F.top, y1 = foot + F.foot, h = (this.tall = y1 - y0), w = this.right - F.x[0], k = w / F.wide;
     this.mid.y = (y0 + y1) / 2;
     this.dark.y = top - reelsLook.paper.above;
     this.dark.setSize(reelsLook.edges[LAST], deep - this.dark.y);
@@ -309,7 +313,9 @@ export class TenseFx {
   private nearer(u: number, e: number): void {
     if (e === OFF) this.step1 = P.k * (1 - Math.exp(-this.t * P.damp) * Math.cos(this.t * P.w)) + P.more * u * u + P.hang * this.hushed;
     else this.step1 = this.won ? (this.stepEnd + P.hit) * (1 - clamp01(e / P.hitS)) ** 2 : this.stepEnd * (1 - smooth(0, P.miss, e));
-    this.h.reel.nearer(1 + this.step1, this.lineY, P.dx * (this.step1 / P.k) + this.shiver(u, e));
+    // its symbols stand clear of the frame's sides; the blow throws them out of it whole
+    const on = clamp01(this.step1 / P.k), k = this.won && e !== OFF ? 1 : lerp(1, P.sym, on);
+    this.h.reel.nearer((1 + this.step1) * k, this.lineY, P.dx * (this.step1 / P.k) - (F.x[1] - this.right) * on * P.post + this.shiver(u, e));
   }
   /** it strains against what holds it: harder and harder, hardest as it hangs */
   private shiver(u: number, e: number): number {
@@ -381,7 +387,7 @@ export class TenseFx {
     const S = T.sparks;
     if (this.spark < S.every || this.hushed) return;
     this.spark = 0;
-    this.rise(Math.random() < 0.5 ? F.x[0] : F.x[1], this.mid.y + this.tall * (0.5 - Math.random() * 0.9), S.v + (S.vMax - S.v) * Math.random()); // not-look: all the way up
+    this.rise(Math.random() < 0.5 ? F.x[0] : this.right, this.mid.y + this.tall * (0.5 - Math.random() * 0.9), S.v + (S.vMax - S.v) * Math.random()); // not-look: all the way up
   }
   private rise(x: number, y: number, v: number): void {
     const S = T.sparks;
@@ -393,7 +399,7 @@ export class TenseFx {
     v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span) ** 2) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
     v.visible = v.alpha > 0;
     // its right side stays at the screen's edge, its left one comes over the neighbour
-    const w = F.x[1] - F.x[0], wide = 1 + this.step1, tall = 1 + this.step1 * P.tall, off = -(w * this.step1) / 2 + this.shiver(clamp01(this.t / this.span), e);
+    const w = this.right - F.x[0], wide = 1 + this.step1, tall = 1 + this.step1 * P.tall, off = -(w * this.step1) / 2 + this.shiver(clamp01(this.t / this.span), e);
     this.box.x = this.mid.x + off;
     this.fire.x = off;
     if (e === OFF) {
@@ -419,11 +425,11 @@ export class TenseFx {
     this.box.visible = this.box.alpha > 0;
     const lone = this.lone, S = P.shadow;
     this.bed.alpha = lone;
-    this.bed.width = this.lid.width = this.sill.width = this.bed.x - F.x[1] + w * wide;
+    this.bed.width = this.lid.width = this.sill.width = this.bed.x - this.right + w * wide;
     this.lid.height = this.mid.y - (this.tall / 2) * tall - this.lid.y; // not-look: to the middle of its top bar
     this.sill.height = Math.max(0, this.sill.y - this.mid.y - (this.tall / 2) * tall); // not-look: from the middle of its bottom bar
     this.lid.alpha = this.sill.alpha = lone;
-    this.shadow.x = F.x[1] - w * wide;
+    this.shadow.x = this.right - w * wide;
     this.shadow.width = S.w;
     this.shadow.alpha = S.a * lone * a;
     this.bed.visible = this.shadow.visible = this.lid.visible = this.sill.visible = lone > 0;
