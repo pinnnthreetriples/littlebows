@@ -4,6 +4,7 @@ import { ApiError, type GiftKind, type ServerGift, type ServerGifts, type Server
 import { t } from "../i18n";
 import { clock, offerOf, setOffer } from "./offer";
 import { forget } from "./requests";
+import { roundHere } from "./round";
 import { emit, walletFrom } from "./wallet";
 
 // ---- the gifts for the stars spent (server: /api/state `gifts`, /api/gift) ----
@@ -62,7 +63,9 @@ export const freeLeft = (): number | null => (freeEnd === null ? null : Math.max
 
 /** The server's state is put into every number of the player. */
 export function fromState(s: ServerState, free: boolean): void {
-  setOffer(offerOf(s.offer));
+  // a coupon won by the round on the table is the hats' to tell first: the plate stays as it is
+  const round = roundHere()?.play.result;
+  if (!(round?.play && round.prize.kind === "discount" && round.prize.coupon)) setOffer(offerOf(s.offer));
   if (s.withdraw) wd = wdOf(s.withdraw);
   // a withdrawal whose answer was lost: the server has it
   if (withdrawTaken() > 0) forget(WITHDRAW);
