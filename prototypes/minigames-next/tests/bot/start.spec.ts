@@ -3,7 +3,7 @@
 // "setHeaderColor on a client < 6.9").
 import { test, expect, type Page } from "@playwright/test";
 import { bootLook } from "../../src/design/parts/boot";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, homeAtRest, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
+import { allFrames, HASH, QUERY, UNAUTHORIZED, downShown, errors, home, homeAtRest, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
@@ -166,6 +166,7 @@ for (const [why, o] of [["a computer", { platform: "tdesktop" }], ["a client old
   });
 
 test("over the whole screen the home's texts stay below the phone's bar and Telegram's buttons", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 59, content: 46 } });
   await mockServer(page);
   await openGame(page);
@@ -270,6 +271,7 @@ test("once the game is up the last of the light comes in its time: every bulb li
 });
 
 test("the light behind the wheel never burns before the wheel stands over it", async ({ page }) => {
+  allFrames(page.context());
   await page.addInitScript(() => {
     const seen: { wheel: number; aura: number }[] = ((window as unknown as { __entrance: unknown }).__entrance = []);
     const look = (): void => {
