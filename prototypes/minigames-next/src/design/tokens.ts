@@ -175,6 +175,10 @@ export const haptics = {
   spinStart: { kind: "impact", style: "medium" },
   tick: { kind: "selection" },
   tap: { kind: "impact", style: "light" },
+  /** «Тапай, заводи»: the taps grow under the finger; a small part clacks into its place */
+  tapHard: { kind: "impact", style: "medium" },
+  tapTop: { kind: "impact", style: "rigid" },
+  clack: { kind: "selection" },
   big: { kind: "impact", style: "heavy" },
   land: { kind: "impact", style: "heavy" },
   win: { kind: "notification", style: "success" },

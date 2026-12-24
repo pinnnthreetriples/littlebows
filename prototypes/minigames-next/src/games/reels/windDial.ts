@@ -31,9 +31,16 @@ export class Dial {
   /** the push of a blow, on a spring */
   private k = 0;
   private kv = 0;
-  /** it gives a hair's breadth to the finger; how hard it trembles, strained */
+  /** the frame of the touch: it stands pressed in, no spring moves it yet */
+  private held = false;
+  /** it tips to the finger, turns round under it, each on its spring; how hard it trembles, strained */
   private leanX = 0;
   private leanY = 0;
+  private leanVX = 0;
+  private leanVY = 0;
+  private roll = 0;
+  private rollV = 0;
+  private heat = 0;
   private strain = 0;
   /** the taps that came while it was thrown in */
   private early = 0;
@@ -62,7 +69,10 @@ export class Dial {
   private show(on: boolean): void {
     this.body.visible = this.lights.visible = this.fire.visible = on;
   }
-  place(x: number, y: number, fit: number, toX: number, toY: number, foot: number): void {
+  /** `side`: half of the screen; `roof`, `foot`: where the counter ends, where the console begins */
+  place(x: number, y: number, fit: number, toX: number, toY: number, side: number, roof: number, foot: number): void {
+    this.works.side = side / fit;
+    this.works.roof = (y - roof) / fit;
     this.works.floor = (foot - y) / fit;
     this.x = x;
     this.y = y;
@@ -88,9 +98,9 @@ export class Dial {
     if (this.on && this.out < 0) return;
     this.t = 0;
     this.out = -1;
-    this.k = this.kv = this.fuel = this.power = this.glow = this.leanX = this.leanY = this.strain = this.early = 0;
+    this.k = this.kv = this.fuel = this.power = this.glow = this.leanX = this.leanY = this.leanVX = this.leanVY = this.roll = this.rollV = this.heat = this.strain = this.early = 0;
     this.mood = D.size;
-    this.struck = false;
+    this.struck = this.held = false;
     this.breathT = -1;
     this.works.fresh();
     this.show(true);
@@ -101,17 +111,24 @@ export class Dial {
     this.out = 0;
     this.works.shut();
   }
-  /** a tap from (x, y): the key is turned, the dial is squeezed; `poke`: the glove's, which (-1: a finger) */
+  /** a tap from (x, y): the dial is pressed in and tips to the finger, the key is turned, what lies under the finger jumps loose; `poke`: the glove's, which (-1: a finger) */
   hit(x: number, y: number, poke: number): void {
+    const T = D.tip, V = D.roll.v, h = this.heat, dx = (x - this.x) / this.fit, dy = (y - this.y) / this.fit, r = Math.hypot(dx, dy) || 1, ux = dx / r, uy = dy / r;
     // it holds its breath: nothing moves it
     if (this.breathT >= 0) return;
-    // while the parts are out nothing pushes them
-    if (this.works.out) return;
-    this.kv = D.push;
-    this.fuel = Math.max(this.fuel, poke < 0 ? F.tap : L.glove.fire[poke % L.glove.fire.length]);
-    const dx = x - this.x, dy = y - this.y, r = Math.hypot(dx, dy) || 1;
-    this.leanX = dx / r;
-    this.leanY = dy / r;
+    // the parts are out: it drives them home
+    if (this.works.out) return this.works.drive(dx, dy);
+    // pressed at once, in the frame of the touch; the next tap finds it where it is and presses it again
+    this.k = Math.min(this.k, -lerp(D.press[0], D.press[1], h));
+    this.kv = 0;
+    this.held = true;
+    const m = Math.min(1, T.near + r / T.reach) * (1 + T.more * h);
+    this.leanX = ux * m;
+    this.leanY = uy * m;
+    this.leanVX = this.leanVY = 0;
+    this.rollV = (ux > 0 ? 1 : -1) * lerp(V[0], V[1], h);
+    this.fuel = Math.max(this.fuel, poke < 0 ? lerp(F.tap[0], F.tap[1], h) : L.glove.fire[poke % L.glove.fire.length]);
+    this.works.knock(ux, uy, r, h);
     if (poke >= 0) this.works.poke(poke);
     else this.works.tap();
   }
@@ -136,13 +153,22 @@ export class Dial {
     this.clock += dt;
     if (this.out >= 0) this.out += dt;
     const S = D.spring, storm = mood === "storm", breath = mood === "breath";
-    for (let left = Math.min(dt, 0.05); left > 0; left -= worksLook.step) { // not-look: a long frame does not throw the spring
+    const T = D.tip, Z = D.roll;
+    if (!this.held) for (let left = Math.min(dt, 0.05); left > 0; left -= worksLook.step) { // not-look: a long frame does not throw the spring
       const h = Math.min(left, worksLook.step);
       this.kv += (-this.k * S.stiff - this.kv * S.damp) * h;
       this.k += this.kv * h;
+      this.leanVX += (-this.leanX * T.stiff - this.leanVX * T.damp) * h;
+      this.leanX += this.leanVX * h;
+      this.leanVY += (-this.leanY * T.stiff - this.leanVY * T.damp) * h;
+      this.leanY += this.leanVY * h;
+      this.rollV += (-this.roll * Z.stiff - this.rollV * Z.damp) * h;
+      this.roll += this.rollV * h;
     }
-    this.leanX = approach(this.leanX, 0, S.damp / 2, dt);
-    this.leanY = approach(this.leanY, 0, S.damp / 2, dt);
+    this.held = false;
+    this.heat = clamp01(heat);
+    this.works.leanX = this.leanX;
+    this.works.leanY = this.leanY;
     if (breath && this.breathT < 0) {
       this.breathT = this.k = this.kv = 0;
       this.breathK = this.mood;
@@ -168,7 +194,9 @@ export class Dial {
       this.power = F.storm;
       this.mood = D.storm.k;
     }
-    this.strain = approach(this.strain, storm || breath || this.out >= 0 ? 0 : D.tremble * heat * heat, F.rate, dt);
+    // drawn in, it can hardly hold itself
+    const tight = breath ? BREATH.tremble * clamp01((this.breathT - BREATH.jam - BREATH.hold - worksLook.move.suck.s) / worksLook.move.suck.s) : 0;
+    this.strain = breath ? tight : approach(this.strain, storm || this.out >= 0 ? 0 : D.tremble * heat * heat, F.rate, dt);
     this.draw(dt, heat);
     this.burn(dt, storm, breath, heat);
     if (this.out < D.outS) return now;
@@ -181,10 +209,10 @@ export class Dial {
     const k = this.fit * lerp(1, D.from, low) * (this.mood + this.k) * lerp(1, D.away, go) * (1 + up);
     this.wide = k;
     // it crouches back and up a little before it dives
-    const down = low + (1 - low) * go, x = lerp(this.x, this.toX, down) + this.leanX * D.lean * D.ring, y = lerp(this.y, this.toY, down) - L.dive.bow * outCubic(this.out / D.liftS) * (1 - go) + this.leanY * D.lean * D.ring + this.strain * Math.sin(this.clock * D.trembleHz);
+    const down = low + (1 - low) * go, x = lerp(this.x, this.toX, down) + this.leanX * D.tip.x, y = lerp(this.y, this.toY, down) - L.dive.bow * outCubic(this.out / D.liftS) * (1 - go) + this.leanY * D.tip.x + this.strain * Math.sin(this.clock * D.trembleHz);
     body.position.set(x, y);
     body.scale.set(k);
-    body.rotation = D.turnIn * low + D.spinOut * go + D.crouch * outCubic(this.out / D.liftS) * (1 - go);
+    body.rotation = D.turnIn * low + D.spinOut * go + D.crouch * outCubic(this.out / D.liftS) * (1 - go) + this.roll;
     body.alpha = clamp01(u * 12); // not-look: solid at once; it goes into the stone as solid
     lights.position.copyFrom(body.position);
     lights.scale.set(k);
