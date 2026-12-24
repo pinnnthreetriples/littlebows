@@ -90,15 +90,19 @@ export const reelsLook = /* @__PURE__ */ skinned({
   wind: {
     full: 12, /** lamps a tap lights */ perLamp: 1, stages: [3, 8], /** all the lamps at a blow: s, how soon they are out; from so many pairs on the next dark one blinks: how bright, rad a s */ flash: { s: 0.15, outS: 0.06 }, lure: { from: 8, a: 0.6, w: 38 }, quiet: 0.8, drain: 2, base: 25, perTap: 1.1, top: 38, peak: 48, wound: 36, fadeAfter: 0.3, fade: 4,
     /** when the first reel brakes (s from the start) and the gap to the next ones: a spin of its own, a plain one of a row, a wound row, the quick mode */
-    first: 2.9, plain: 1.15, gap: 0.41, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09, /** a tap in the quick mode: they may brake now, but not before they have run */ quickLeast: 0.3, /** and then all but together */ quickSlam: 0.03,
+    first: 2.3, plain: 1.15, /** a spin of one who has wound the last one and needs no hint: time for his first tap */ ready: 1.3, gap: 0.41, /** wound to the top the stops are its reward */ fullGap: 0.16, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09, /** a tap in the quick mode: they may brake now, but not before they have run */ quickLeast: 0.3, /** and then all but together */ quickSlam: 0.03,
+    /** the beat of the stops: how often the first two strike as one, how often the last one comes `lateS` later, with a beat of the ruby */
+    beats: { pair: 0.15, late: 0.15, lateS: 0.25 },
+    /** a tap when nothing winds any more stops the reels: s between those that are left; the last one's wait, if it was waited for already */
+    slam: { gap: 0.05, wait: 0.3 },
     /** the result has not come from the server yet: the reels run at least so long after it */
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
-    tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 0.76, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.02, sink: 7, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
+    tense: { s: 1.5, seven: 1.95, /** the small win */ horse: 1.1, quick: 0.55, v: 13, rate: 4 },
+    keep: 0.76, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 1.3, /** the first of a row, that says what it is good for */ stormTold: 2.02, sink: 7, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintMost: 6, /** after so many hints without an answer it comes no more, but in these spins of a visit */ lazy: 1, hintAgain: [6, 14], minTap: 0.08, lockAt: 0.38, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
-    /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
-    guard: { start: 0.3, slip: 0.35, again: 0.6, /** so long after the reels stand at the most */ over: 0.8, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
+    /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger: one that has wound so many times (`least`) and pauses no longer than `again` */
+    guard: { start: 0.3, slip: 0.35, least: 3, again: 0.4, /** so long after the reels stand at the most */ over: 0.35, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
     cover: { archR: 13, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
     emerald: { k: 5, tint: 0x9e6d2b }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
@@ -114,6 +118,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
       /** as a sum lands: how long the light is on it, how strong, on the plate's edge; how fast the gears are thrown; the light runs
        *  once round the plate; its digits hop one after another */
       land: { s: 0.62, a: 0.95, edge: 0.9, spin: 620, runS: 0.42, lag: 0.05, hop: { s: 0.2, k: 0.13, y: 7 } },
+      /** a new spin: the sum stands over the reels as they start, then its drums are turned to their blank side, one `lag` s after another */
+      wipe: { hold: 0.35, s: 0.11, lag: 0.02 },
       /** the gears on the shaft: how far from the drums and never farther than the bearing; the small one that bites into each; the shaft's pieces */
       gear: 0.82, gearX: 53, gearMost: 320, gearR: 30, pinion: { x: -33, y: -34, k: 0.62, ratio: 1.95, turn: 0.2 }, axle: { x: 264 },
       /** a drum comes after its number so quickly, `near`: it is there; at `blurAt` digits a s its digit is drawn out by `blur`; as it stops it swings `far` units, drum after drum */
@@ -212,7 +218,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.05, s: 0.3 }, glowS: 2.6, big: 500, bigHold: 0.5, video: 0.25,
+  flow: { next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.05, s: 0.3 }, /** a window has gone: how soon it is seen, how long the eye has until a win goes on */ clear: { look: 0.05, s: 0.2 }, glowS: 2.6, big: 500, bigHold: 0.5, video: 0.25,
     /** the prize is in the counter, or the video is smoke: the light comes back to the reels */
     dawn: 0.55,
     /** the back arrow goes for the discount and comes again */

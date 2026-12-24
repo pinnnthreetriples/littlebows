@@ -5,7 +5,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
+import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { Fire } from "./fire";
 import { bake, down, middle, part, round, spr, whiteLight } from "./parts";
@@ -75,6 +75,8 @@ export class TenseFx {
   /** s since it began; how long it will last; since it ended */
   private t: number = OFF;
   private span = 1;
+  /** a tap has cut it short: so long it is to be now */
+  private spanTo = 1;
   /** how much quicker its end goes by (the quick mode) */
   private pace = 1;
   private end: number = OFF;
@@ -98,6 +100,9 @@ export class TenseFx {
   private snapT: number = OFF;
   private gloveUp = false;
   private hasGlove = false;
+  /** it does not snap this time, it knocks on the frame: how many knocks are to come (under 0: it snaps), s since the last */
+  private raps = OFF;
+  private rapT: number = OFF;
   private readonly hand = { top: 0, foot: 0 };
   private phase = 0;
   /** the way of the light through the three to the frame: a height a reel; s since it set out, how far it has been drawn; s since it struck the frame */
@@ -202,15 +207,20 @@ export class TenseFx {
     this.inhaled = 0;
     this.gloveUp = high;
     this.hasGlove = !quick;
-    this.gloveT = this.snapT = OFF;
+    this.gloveT = this.snapT = this.rapT = OFF;
+    this.raps = Math.random() < V.rap.share ? V.rap.at.length : OFF;
     this.step1 = this.stepEnd = 0;
     this.pace = quick ? T.hurry : 1;
     this.t = this.ticked = this.spark = this.phase = this.near = this.hushed = this.beat = 0;
     this.end = OFF;
     this.late = quick ? T.after.quick : T.after.s;
-    this.span = span - this.late;
+    this.span = this.spanTo = span - this.late;
     this.tickT = E.tickS;
     this.hush();
+  }
+  /** he does not want to wait: all that grows in it is at its top in `s` s */
+  hurry(s: number): void {
+    if (this.on) this.spanTo = Math.min(this.span, this.t + s);
   }
   /** the frame slams on */
   private slam(): void {
@@ -273,6 +283,7 @@ export class TenseFx {
       this.slam();
     }
     this.t += dt;
+    if (this.span !== this.spanTo) this.span = approach(this.span, this.spanTo, T.hastened.rate, dt);
     if (this.h.reel.left < T.near.at) this.near = Math.min(1, this.near + dt / T.near.s);
     this.hushed = clamp01(this.hushed + (this.h.reel.hung ? dt : -dt) / T.near.hushS);
     const e = this.end === OFF ? OFF : (this.end += dt * this.pace), u = clamp01(this.t / this.span);
@@ -420,7 +431,9 @@ export class TenseFx {
       g.visible = true;
     }
     this.gloveT += dt;
+    if (this.rapT !== OFF) this.rapT += dt;
     if (this.snapT !== OFF) this.snapT += dt;
+    else if (this.raps >= 0) this.rap(lets, e);
     else if (lets <= V.snap || e !== OFF) {
       this.snapT = 0;
       g.texture = this.open;
@@ -431,28 +444,42 @@ export class TenseFx {
     const c = clamp01(this.gloveT / V.inS), come = outBack(c, 1.4), out = e === OFF ? 0 : clamp01((e - V.wait) / V.outS), away = 1 - come + out * out; // not-look: it leans a little too far and settles
     // drawn back and trembling as the reel hangs, thrown forward as it snaps
     const wound = smooth(V.inAt - V.inS, V.snap, lets), draw = this.snapT === OFF ? V.shiver * wound * Math.sin(this.gloveT * 90) - V.back * wound : V.kick * Math.exp(-this.snapT / V.kickS) * Math.cos((this.snapT / V.kickS) * 4); // not-look: it rings out
-    const x = V.x, y = this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y, L = V.lean, [rx, ry] = this.reach;
+    // it strikes the frame quicker and quicker, and is thrown back by it
+    const K = V.rap, near = this.raps > 0 ? clamp01(1 - (lets - K.at[K.at.length - this.raps]) / K.s) ** 3 : 0, hit = this.raps < 0 ? 0 : Math.max(near, this.rapT === OFF ? 0 : Math.exp(-this.rapT / K.backS)); // not-look: its bend
+    const x = V.x + K.way * hit, y = this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y, L = V.lean, [rx, ry] = this.reach;
     // its wrist stands so that its fingers meet at the place as it leans at rest; from above it is the same hand upside down
     g.position.set(x - rx * Math.cos(L) + ry * Math.sin(L) + V.from[0] * away, y + up * (rx * Math.sin(L) + ry * Math.cos(L) + V.from[1] * away));
-    g.rotation = -up * (L + V.turn * away + draw);
+    g.rotation = -up * (L + V.turn * away + (this.raps < 0 ? draw : lerp(-V.back / 2, K.turn, hit))); // not-look: it draws back half as far
     g.scale.set(V.k, -V.k * up);
     if (out >= 1) (g.visible = false), (this.hasGlove = false);
-    if (this.snapT === OFF) return;
-    const S = V.star, q = clamp01(this.snapT / S.s);
+    const since = this.snapT === OFF ? this.rapT : this.snapT, big = this.raps < 0 ? 1 : K.star;
+    if (since === OFF) return;
+    const S = V.star, q = clamp01(since / S.s);
     this.star.position.set(x - this.mid.x, y - this.mid.y);
-    this.star.scale.set(S.k * outCubic(q));
+    this.star.scale.set(big * S.k * outCubic(q));
     this.star.rotation = q;
     this.star.alpha = (1 - q) ** 1.5; // not-look: quick at first
     this.star.visible = q < 1;
-    const o = clamp01(this.snapT / S.ringS), h = clamp01(this.snapT / S.coreS);
+    const o = clamp01(since / S.ringS), h = clamp01(since / S.coreS);
     this.core.position.copyFrom(this.star.position);
-    this.core.scale.set(S.core * (0.6 + 0.4 * outCubic(h))); // not-look: it is there at once
+    this.core.scale.set(big * S.core * (0.6 + 0.4 * outCubic(h))); // not-look: it is there at once
     this.core.alpha = (1 - h) ** 2;
     this.core.visible = h < 1;
     this.clap.position.copyFrom(this.star.position);
-    this.clap.scale.set(S.ring * outCubic(o));
+    this.clap.scale.set(big * S.ring * outCubic(o));
     this.clap.alpha = (1 - o) ** 2;
     this.clap.visible = o < 1;
+  }
+  /** knock, knock: the frame flares at each, with the last the reel lets go */
+  private rap(lets: number, e: number): void {
+    const K = V.rap;
+    if (!this.raps || e !== OFF || lets > K.at[K.at.length - this.raps]) return;
+    this.raps--;
+    this.rapT = this.flareT = 0;
+    this.star.visible = this.clap.visible = this.core.visible = true;
+    this.h.jolt(K.jolt);
+    if (this.raps) this.h.beat();
+    else this.h.snapped();
   }
   private blow(e: number): void {
     if (!this.won) return;

@@ -173,8 +173,9 @@ export class Reel {
   private pow = 1;
   private from = 0;
   private v0 = 0;
-  /** how long it hangs still at the end of the wait */
+  /** how long it hangs still at the end of the wait; how much quicker its time goes on that last way */
   private held = 0;
+  private rate = 1;
   /** how far the blow has pressed its symbols on their feet now, cells */
   private give = 0;
   /** it steps out to the player: how much bigger it is seen, the height that stays where it is; its right side stays too */
@@ -429,15 +430,21 @@ export class Reel {
     this.held = s * C.hold;
     const way = this.end - C.hang - this.pos, mean = way / s;
     this.phase = "creep";
+    this.rate = 1;
     this.from = this.pos;
     this.v0 = this.even = v;
     this.pow = Math.max(C.soft, (v - C.v) / Math.max(C.v, mean - C.v));
     this.long = way / (C.v + (v - C.v) / this.pow);
     this.t = 0;
   }
+  /** he does not want to wait: what is left of its last way takes `s` seconds at the most */
+  hurry(s: number): void {
+    const { lets } = this;
+    if (lets < Infinity) this.rate = Math.max(this.rate, (lets * this.rate) / s);
+  }
   private fall(dt: number): void {
     const C = M.creep;
-    this.t += dt;
+    this.t += dt * this.rate;
     if (this.phase === "creep") {
       const u = clamp01(this.t / this.long);
       this.pos = this.from + C.v * this.t + (((this.v0 - C.v) * this.long) / this.pow) * (1 - (1 - u) ** this.pow);
@@ -473,7 +480,7 @@ export class Reel {
   }
   /** s until it lets go of the edge it hangs on; Infinity while that is not known */
   get lets(): number {
-    return this.phase === "creep" ? this.long + this.held - this.t : this.phase === "drop" ? Math.max(0, -this.t) : Infinity;
+    return this.phase === "creep" ? (this.long + this.held - this.t) / this.rate : this.phase === "drop" ? Math.max(0, -this.t) / this.rate : Infinity;
   }
   get still(): boolean {
     return this.phase === "still";

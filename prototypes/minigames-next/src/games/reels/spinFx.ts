@@ -255,13 +255,13 @@ export class SpinFx {
     this.shake(B.jolt.y * k * (heavy ? B.wound.jolt : 1), 0);
     for (const side of SIDES) {
       const at = x + side * (EDGES[i + 1] - EDGES[i]) * S.side;
-      for (let n = 0, m = scaled(S.n * k); n < m; n++) {
+      for (let n = 0, m = scaled(S.n * k * (heavy ? B.wound.sparks : 1)); n < m; n++) {
         const a = -Math.PI / 2 + side * lerp(S.out[0], S.out[1], Math.random()), v = lerp(S.vMin, S.vMax, Math.random()) * Math.sqrt(k);
-        this.h.sparks.add({ art: S.arts[0], x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: lerp(S.sizeMin, S.sizeMax, Math.random()), life: lerp(S.lifeMin, S.lifeMax, Math.random()), fade: S.fade, align: true });
+        this.h.sparks.add({ art: S.arts[0], x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: lerp(S.sizeMin, S.sizeMax, Math.random()), life: lerp(S.lifeMin, S.lifeMax, Math.random()), fade: S.fade, align: true, tint: heavy && n % 2 ? B.wound.tint : 0xffffff }); // not-look: no tint
       }
-      for (let n = 0, m = scaled(E.n * k * (this.quick ? B.quick : 1)); n < m; n++) {
+      for (let n = 0, m = scaled(E.n * k * (this.quick ? B.quick : heavy ? B.wound.sparks : 1)); n < m; n++) {
         const a = -Math.PI / 2 + side * lerp(E.out[0], E.out[1], Math.random()), v = lerp(E.vMin, E.vMax, Math.random()) * Math.sqrt(k);
-        this.h.sparks.add({ art: "rl_glow", x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: E.g, drag: E.drag, vr: 0, size: lerp(E.sizeMin, E.sizeMax, Math.random()), life: lerp(E.lifeMin, E.lifeMax, Math.random()), fade: E.fade, tint: n % 2 ? N.rose : N.gold });
+        this.h.sparks.add({ art: "rl_glow", x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: E.g, drag: E.drag, vr: 0, size: lerp(E.sizeMin, E.sizeMax, Math.random()), life: lerp(E.lifeMin, E.lifeMax, Math.random()), fade: E.fade, tint: n % 2 ? (heavy ? B.wound.tint : N.rose) : N.gold });
       }
       if (!this.quick) for (let n = 0, m = scaled(D.n * k * (heavy ? B.wound.dust : 1)); n < m; n++)
         this.dust.add({ art: "rl_smoke", x: at, y: y - D.up * Math.random(), vx: side * D.v * (0.3 + Math.random()), vy: -D.up * 2 * Math.random(), g: -D.up, drag: D.drag, size: lerp(D.size, D.sizeMax, Math.random()) * k, life: D.life, fade: D.fade, grow: D.grow, alpha: D.a, tint: D.tint }); // not-look: not one like another

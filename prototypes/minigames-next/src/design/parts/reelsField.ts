@@ -92,7 +92,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
     /** how bright a colour is to the eye; the glow round the band's sharp heart */
     eye: [0.42, 0.42, 0.16], soft: 0.35 },
   /** the symbols stir (each its own way: reelsRigs.ts): the first so soon, then one after another, three at the most at once; one that leaps so high throws no shadow */
-  act: { most: 3, first: 0.6, gapMin: 0.45, gapMax: 0.8, lift: 90 },
+  act: { most: 3, first: 0.6, /** after a spin that brought nothing one takes it lightly so soon */ solo: 0.16, gapMin: 0.45, gapMax: 0.8, lift: 90 },
   /** small stars of light on the gems: how often, how long, how big; on the arch and the console (units of the stage; of the console's drawing) */
   star: {
     n: 7, every: 0.3, s: 0.85, sizeMin: 0.7, sizeMax: 1.35, turn: 0.7, a: 0.95, crest: 0.22, /** of those on the columns' rubies and not on the crests */ joint: 0.5, arch: 0.22, tint: 0xfff0c8,

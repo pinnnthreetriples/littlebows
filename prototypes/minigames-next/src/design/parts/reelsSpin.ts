@@ -70,7 +70,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     streaks: { n: 12, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.16, lifeMax: 0.34, fade: 6, g: 2600, drag: 2.2, align: true, /** how far from straight up they fly, rad: along the foot, not over the symbols */ out: [0.75, 1.4], side: 0.4 },
     /** beside them glowing sparks, every other one rose */ embers: { n: 10, vMin: 500, vMax: 1700, sizeMin: 34, sizeMax: 92, lifeMin: 0.3, lifeMax: 0.62, fade: 3, g: 3000, drag: 1.4, out: [0.15, 1.1] },
     dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xe8cfa0 },
-    jolt: { y: 5, s: 0.05 }, /** the clockwork was wound to the top (its heat went over `from`): the reels strike heavier, not brighter */ wound: { from: 1.2, jolt: 1.35, dust: 1.45 }, lamps: { a: 1, s: 0.55 },
+    jolt: { y: 5, s: 0.05 }, /** the clockwork was wound to the top (its heat went over `from`): the reels strike heavier, with so many more sparks in the violet of its storm */ wound: { from: 1.2, jolt: 1.35, dust: 1.45, sparks: 2, tint: 0xb06cff }, lamps: { a: 1, s: 0.55 },
   },
   /** symbols that may make a line: each in a dark jewel box with a gold edge, gold light in it, rays that turn, a leap */
   hope: {
@@ -90,7 +90,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** three alike stand and the last reel still runs */
   tense: {
     /** how dark the other reels go; how soon */
-    others: 1, hurry: 2.1, /** after the third blow the three have the eye for so long, then the frame slams on */ after: { s: 0.12, quick: 0.04 },
+    others: 1, hurry: 2.1, /** a tap has cut the wait short: how long it is still, how soon it comes to that */ hastened: { s: 0.6, rate: 14 }, /** after the third blow the three have the eye for so long, then the frame slams on */ after: { s: 0.12, quick: 0.04 },
     /** from so many cells before its place on what comes is in sight: one step up, so quick; then the breath before the drop: how soon, how low the fire and the lamps go */ near: { at: 2.3, s: 0.12, hushS: 0.05, low: 0.4 },
     dimS: 0.3, spotS: 0.35, lead: { s: 0.5, quick: 0.16 }, veil: { a: 0.22, more: 0.48, inS: 0.28, outS: 0.26 },
     /** the painted frame round the reel: the middles of its sides, how far it stands from the arch and the console, how it slams on. In px of its drawing: from side to
@@ -115,6 +115,8 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the glove that snaps its fingers over it: how long before the reel is let go it comes and it snaps; where its fingers are (x; units from the arch's foot down, or from the console up
      *  when the winner beside it stands high); how big, how it leans in, how far it draws back; the star of the snap */
     glove: { inAt: 0.62, inS: 0.3, snap: 0.17, x: 776, y: 400, low: 345, k: 1.22, /** in its picture: the wrist it turns about, where its fingers meet */ wrist: [0.6, 0.84], grip: [0.73, 0.17], from: [-150, -520], lean: 0.1, turn: -0.3, back: 0.22, /** it trembles as it is drawn back */ shiver: 0.018, kick: 0.3, kickS: 0.16, outS: 0.2, wait: 0.06, star: { k: 2.6, s: 0.26, ring: 1.7, ringS: 0.28, /** the hot heart of it */ core: 3.4, coreS: 0.13 }, /** the frame's lamps flare as it snaps, so much, for so long */ lit: 2.4, litS: 0.05,
+      /** or it knocks on the frame instead: how often it is so, s before the reel is let go, how far it reaches, how long one is on its way there and back, how it nods, how big the star is, the jolt */
+      rap: { share: 0.33, at: [0.36, 0.17], way: 62, s: 0.1, backS: 0.05, turn: 0.2, star: 0.6, jolt: 5 },
       spits: 12, spit: { arts: ["rl_twinkle", "rl_glow"], vMin: 380, vMax: 1100, sizeMin: 40, sizeMax: 110, lifeMin: 0.2, lifeMax: 0.42, fade: 4, g: 700, drag: 2.4 } },
     sparks: { every: 0.06, more: 2.4, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.55, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13 }, /** the heart of the wait: how much it swells, s from beat to beat at first and at last, s up, s down; how much of its swell it has at first */ pulse: 0.12, beat: { from: 0.52, to: 0.24, up: 0.085, down: 0.17, low: 0.62, /** how hard the theatre thumps with it at first and at last */ quake: [1.6, 5] }, tail: 1.6,

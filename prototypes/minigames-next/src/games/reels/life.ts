@@ -130,7 +130,14 @@ export class Life {
     this.home();
     for (const s of this.stars) s.s.visible = false;
   }
+  /** nothing has come: one symbol takes it lightly and does its trick, the rest stand */
+  shrugOff(): void {
+    this.solo = L.act.solo;
+  }
+  /** s until it does */
+  private solo = Infinity;
   private home(): void {
+    this.solo = Infinity;
     for (const s of this.stirring) this.sit(s);
   }
   private sit(s: Stirring): void {
@@ -140,6 +147,10 @@ export class Life {
   /** `calm`: nothing decisive moves and no win stands on the reels */
   step(dt: number, calm: boolean): void {
     this.clock += dt;
+    if (this.solo !== Infinity && (this.solo -= dt) <= 0) {
+      this.solo = Infinity;
+      this.stir(true);
+    }
     const to = this.host.covered() ? 0 : 1;
     if (this.air.alpha !== to) this.air.alpha += Math.sign(to - this.air.alpha) * Math.min(Math.abs(to - this.air.alpha), dt * L.haze.rate);
     this.air.visible = this.air.alpha > 0;
@@ -150,6 +161,8 @@ export class Life {
     if (!calm) {
       if (this.still) this.hush();
       this.still = false;
+      // the one that took a loss lightly goes on with its trick
+      this.play(dt);
       return;
     }
     this.still = true;
@@ -263,17 +276,19 @@ export class Life {
     return t + s < on || t > on + S.s;
   }
   /** A symbol stirs: not beside one that does or did last, nor of the kinds of the last two. Is there one? */
-  private stir(): boolean {
+  private stir(solo = false): boolean {
     let free: Stirring | null = null;
     for (const s of this.stirring) if (!s.cell) free = s;
     if (!free) return false;
     const from = Math.floor(Math.random() * PLACES);
     for (let n = 0; n < PLACES; n++) {
       const i = (from + n) % PLACES, c = this.at(i);
-      if (c.id === this.kind || c.id === this.kind2 || !c.pic.visible || this.beside(i, this.last) || !this.dark(i, restOf(c.id, !this.trick).s)) continue;
+      if (c.id === this.kind || c.id === this.kind2 || !c.pic.visible || this.beside(i, this.last) || !this.dark(i, restOf(c.id, solo || !this.trick).s)) continue;
+      // the last reel still rings
+      if (solo && i % ROWS === ROWS - 1) continue;
       free.cell = c;
       free.t = 0;
-      free.bold = this.trick = !this.trick;
+      free.bold = this.trick = solo || !this.trick;
       free.rig.dress(c.id);
       free.pose.stir(c.id, 0, free.bold);
       free.rig.stand(free.pose, c.pic.scale.x);

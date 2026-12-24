@@ -106,8 +106,26 @@ export class Kit {
     c.eventMode = "static";
     c.cursor = "pointer";
     c.hitArea = new Rectangle(-S.hit, -S.hit, 2 * S.hit, 2 * S.hit);
+    c.on("pointerdown", () => this.sink(side));
+    c.on("pointerup", () => this.sink(0));
+    c.on("pointerupoutside", () => this.sink(0));
     c.on("pointertap", () => this.h.choose(side < 0 ? "keep" : "sell"));
     return c;
+  }
+  /** the medal under the finger, how far it is pressed in; how long the medals have been seen, s */
+  private under: -1 | 0 | 1 = 0;
+  private readonly deep: Record<-1 | 1, number> = { [-1]: 0, 1: 0 };
+  private seen = 0;
+  /** long enough for a tap on one to be meant for it: until then it is one that hurries the show and has met a medal by chance */
+  get stand(): boolean {
+    return this.seen > S.press.seen;
+  }
+  sink(side: -1 | 0 | 1): void {
+    this.under = side;
+  }
+  private give(dt: number): void {
+    this.seen = this.signs[-1].visible ? this.seen + dt : 0;
+    for (const d of SIDES) this.deep[d] = clamp01(this.deep[d] + (d === this.under ? dt : -dt) / S.press.s);
   }
   hide(): void {
     for (const all of [this.back, this.front, this.over]) {
@@ -126,6 +144,8 @@ export class Kit {
   begin(top: number, floor: number, x: number, y: number, around: readonly Cell[]): void {
     const { mid, from, goal } = this, h = floor - top;
     this.hide();
+    this.under = 0;
+    this.seen = this.deep[-1] = this.deep[1] = 0;
     this.around = around;
     this.hit.t = -1;
     this.cam = this.lens = this.lens2 = this.starT = 0;
@@ -304,6 +324,7 @@ export class Kit {
   }
   step(dt: number): void {
     this.clock += dt;
+    this.give(dt);
     this.ease(dt);
     this.eye(dt);
     this.swing(dt);
@@ -352,7 +373,7 @@ export class Kit {
       // out from behind the window to the place under it
       const go = lerp(S.from, 1, outBack(come, S.over));
       c.position.set(mid.x + d * (S.x * this.fit * go + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y + S.y * this.fit * go);
-      c.scale.set(S.k * this.fit * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
+      c.scale.set(S.k * this.fit * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off) * (1 - S.press.k * this.deep[d]));
       c.alpha = 1 - S.away * off;
       halo.position.copyFrom(c.position);
       halo.scale.set(S.glow * c.scale.x);
