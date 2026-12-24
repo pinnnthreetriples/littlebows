@@ -2,7 +2,7 @@
 import { expect, type Page } from "@playwright/test";
 import { openEditor } from "./owner";
 import { sees, shows } from "./ownerList";
-import { home, openGame, settle, tapText, texts, type Hit } from "./tg";
+import { home, openGame, settle, stillness, tapText, texts, type Hit } from "./tg";
 
 const plain = (s: string): string => s.replace(/\s+/g, " ");
 export async function openReels(page: Page): Promise<void> {
@@ -13,21 +13,22 @@ export async function openReels(page: Page): Promise<void> {
   await sees(page, /^ПРИЗЫ И ШАНСЫ, %$/);
   await settle(page);
 }
-/** scrolls until the text stands well inside the screen */
+/** scrolls until the text stands well inside the screen, drawn where it is said to be: on a slow machine a page made anew is there before
+ *  its first frame, and a tap finds none of its buttons yet */
 export async function bring(page: Page, re: RegExp): Promise<{ x: number; y: number }> {
-  let at = { x: 0, y: 0 };
-  const view = page.viewportSize()!;
+  let hit: { x: number; y: number; w: number; h: number } | undefined;
+  const view = page.viewportSize()!, near = (a: number, b: number): boolean => Math.abs(a - b) < 1;
+  const still = stillness(page, async () => (hit = (await texts(page)).find((x) => re.test(plain(x.text)) && !x.off)), (a, b) => !!a && !!b && near(a.x, b.x) && near(a.y, b.y));
   await expect.poll(async () => {
-    const t = (await texts(page)).find((x) => re.test(plain(x.text)) && !x.off);
-    if (!t) return false;
-    at = { x: t.x + t.w / 2, y: t.y + t.h / 2 };
-    if (at.y > 60 && at.y < view.height - 40) return true;
+    if (!(await still()) || !hit) return false;
+    const y = hit.y + hit.h / 2;
+    if (y > 60 && y < view.height - 40) return true;
     await page.mouse.move(view.width / 2, view.height / 2);
-    await page.mouse.wheel(0, at.y - view.height / 2);
+    await page.mouse.wheel(0, y - view.height / 2);
     await settle(page);
     return false;
-  }, { timeout: 30_000, message: `the line ${re}` }).toBe(true);
-  return at;
+  }, { timeout: 30_000, intervals: [100], message: `the line ${re}` }).toBe(true);
+  return { x: hit!.x + hit!.w / 2, y: hit!.y + hit!.h / 2 };
 }
 /** taps the box at the end of the line, `left` px from the last one's middle, and types */
 async function type(page: Page, line: RegExp, left: number, n: string): Promise<void> {
