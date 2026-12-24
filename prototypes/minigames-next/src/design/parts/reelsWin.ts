@@ -121,12 +121,12 @@ export const winLook = /* @__PURE__ */ skinned({
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
   pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 0.86, end: 0.3, born: 0.42, thin: 2, spin: 4, flip: 11, coin: 88, /** the size its star is drawn at once, px of the screen */ star: 36, coins: 2, from: 128, /** of the first one's way the count waits so much, the smallest win and the full one */ lead: [0.34, 0.62], tail: 0.9, tailH: 1.3, tailA: 0.9, /** they fall in at the plate's two ends, never over its digits: how far from its middle, how far that varies */ endX: 265, vary: 50, fast: 3, /** they leave over so long at least */ leaveS: 0.12 },
-  /** To the wallet: one thick stream leaves from under the counter's digits, sweeps to the left edge and falls down along it, faster and faster (`rush`). `by`: from so many stars won: how many fly, how big, how close one behind another, s, how wide the stream is, every which of
+  /** To the wallet: one thick stream leaves from under the counter's digits, sweeps to the left edge and falls down along it, faster and faster (`rush`). `by`: from so many stars won: how many fly, how big, how close one behind another, s, how wide the stream is (from 1 on it is two, wound about each other), every which of
    *  them is a coin (0: none). `quick`: the quick mode's s, its lag */
   home: {
-    by: [[0, 12, 0.95, 0.028, 0.6, 0], [100, 20, 1, 0.026, 0.8, 4], [500, 30, 1.08, 0.024, 1, 3], [1000, 40, 1.15, 0.022, 1.15, 3]], s: 0.44, quick: [0.27, 0.014],
+    by: [[0, 12, 0.95, 0.028, 0.6, 0], [100, 20, 1, 0.026, 0.8, 4], [500, 30, 1.08, 0.024, 1.5, 3], [1000, 42, 1.18, 0.022, 1.9, 3]], s: 0.44, quick: [0.27, 0.014],
     /** where they start, how far to the sides; the two bends of the way: how far from the edge, how far they lie under the counter and over the wallet; how far the stream sways there, rad from one to the next */
-    low: 74, spread: 130, edge: 112, under: 60, over: 760, sway: 58, step: 0.62, vary: 46, k: 1, /** half way it is nearest */ swell: 0.42,
+    low: 74, spread: 130, edge: 112, more: 46, under: 60, over: 760, sway: 58, step: 0.62, vary: 46, k: 1, /** half way it is nearest */ swell: 0.42,
     /** the light behind each */ tail: 1.05, tailH: 1.8, tailA: 0.95, /** no two of one size, nor evenly one behind another */ differ: 0.28, late: 0.7, end: 0.72, born: 0.1, thin: 3, rush: 2, coin: 78, sparks: { n: 2, size: 0.24, v: 760 }, /** the last one */ last: { n: 16, size: 0.3, v: 1500 }, ring: { from: 0.6, to: 3.4, s: 0.28, a: 1, tint: 0xffcf70 },
   },
   flock: { pool: 64 },

@@ -79,7 +79,7 @@ export class Flock extends Container {
       const o = this.take("home", -(i + (i ? H.late * Math.random() : 0)) * lag, i, coins > 0 && i % coins === coins - 1);
       if (!o) break;
       // the stream sways as it runs, and every one keeps a little aside of the one before
-      const sway = wide * H.sway * Math.sin(i * H.step), aside = wide * H.vary * 2 * (Math.random() - 0.5); // not-look: to both sides
+      const sway = wide * H.sway * Math.sin(i * H.step) * (wide > 1 && i % 2 ? -1 : 1), edge = H.edge + H.more * Math.max(0, wide - 1), aside = wide * H.vary * 2 * (Math.random() - 0.5); // not-look: to both sides
       this.out++;
       if (o.coin) o.k *= H.coin / P.coin;
       o.k *= size * lerp(1 - H.differ, 1 + H.differ, Math.random());
@@ -87,9 +87,9 @@ export class Flock extends Container {
       o.y0 = y + H.low;
       o.x1 = toX;
       o.y1 = toY;
-      o.mx = H.edge + sway + aside;
+      o.mx = edge + sway + aside;
       o.my = y + H.under;
-      o.nx = H.edge - sway + aside;
+      o.nx = edge - sway + aside;
       o.ny = toY - H.over;
     }
   }
