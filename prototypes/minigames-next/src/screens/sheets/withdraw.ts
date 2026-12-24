@@ -68,8 +68,9 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
   let spendApart = false;
   /** lays the lines out for the state now; returns the rows (they rise in on the first time) and the panel's height.
    *  `fold`: a low screen — the terms wait on the sheet's second page behind a small «УСЛОВИЯ ВЫВОДА»; `low`: the lowest ones,
-   *  where the heading has no room of its own under the ribbon either */
-  const build = (fold: boolean, low = false): { rows: Container[]; h: number } => {
+   *  where the heading has no room of its own under the ribbon either; `least`: a phone lying on its side, where the stars won so far
+   *  are only the line of what is missing */
+  const build = (fold: boolean, low = false, least = false): { rows: Container[]; h: number } => {
     const mode: Mode = done ? "done" : modeOf();
     const w = getWithdraw(), stars = getWallet().out;
     spendApart = low && mode === "run" && w.wagerLeft > 0;
@@ -117,7 +118,9 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
     };
     /** the stars won so far out of the least withdrawal: «340 / 500 ★», their bar, what is missing. `head`: the heading over them */
     const goal = (head: string | null): void => {
-      const G = W.goal, block = new Container({ label: "goal" }), miss = Math.max(0, w.min - stars);
+      const G = W.goal, miss = Math.max(0, w.min - stars), left = miss ? tk("wd.short", { n: num(miss) }) : tk("wd.enough");
+      if (least) return say([left]);
+      const block = new Container({ label: "goal" });
       let gy = 0;
       if (head) {
         const h = new Sticker({ text: head, role: "head", fit: cw });
@@ -138,7 +141,7 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
       if (head) y += W.head.top;
       add(block, bar.y + sheetsLook.bar.h, G.line);
       const own = getWallet().play;
-      say([miss ? tk("wd.short", { n: num(miss) }) : tk("wd.enough"), ...(own > 0 && !low ? [tk("stars.playOnly", { n: num(own) })] : [])]);
+      say([left, ...(own > 0 && !low ? [tk("stars.playOnly", { n: num(own) })] : [])]);
     };
     if (mode === "none" || mode === "run") goal(low ? null : tk("wd.saved"));
     /** the stars still to play stand big in the heading's place, or there is only a purchase to make */
@@ -285,10 +288,10 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
   const lay = (): { rows: Container[]; h: number } => {
     const most = s.maxH - (!done && modeOf() === "ready" ? W.fold.refusal : 0);
     let it = build(false);
-    for (const low of [false, true]) {
+    for (const tight of [0, 1, 2]) {
       if (it.h <= most) break;
       clear();
-      it = build(true, low);
+      it = build(true, tight > 0, tight > 1);
     }
     return it;
   };

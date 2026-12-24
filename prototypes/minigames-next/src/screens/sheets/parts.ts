@@ -232,7 +232,8 @@ export class Bar extends Container {
     this.set(0);
   }
   private set(p: number): void {
-    const B = K.bar, w = Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p);
+    // (a full one ends at the frame's inner edge)
+    const B = K.bar, w = Math.min(this.w - 2 * B.fillInset, Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p));
     this.fill.resize(w, B.fillH);
     this.flow.fit(B.fillInset, B.fillInset, w, B.fillH);
   }
