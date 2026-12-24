@@ -4,7 +4,9 @@ The admins always get the details: the report is saved in the transaction that t
 back (services/admin_alerts.py). An invoice that was paid but not given yet is closed, so its
 goods are never handed out for stars that are gone; goods already given cannot be taken back, and
 the report says so. A redelivered refund changes nothing: the payment row moves to "refunded"
-with one conditional UPDATE, exactly once. A refund that comes before its payment is saved as a
+with one conditional UPDATE, exactly once. The same transaction stops the player's withdrawals that wait
+(«Отправил» no longer works for them), so a press in that very second is either refused or already
+seen by the report. A refund that comes before its payment is saved as a
 row that is "refunded" already, so the payment finds it (stars_paid.save) and credits nothing."""
 
 import logging
@@ -20,6 +22,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_alerts, admins
+from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notify import who
 from shop_bot.services.purchases import KINDS
 from shop_bot.services.stars_paid import RETRY_DELAYS, retrying
@@ -65,7 +68,11 @@ async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> AdminAl
         if payment.status == "refunded":
             return None
         if await uow.stars_payments.mark_refunded(payment.id, payment.status):
-            report = await _close_invoice(uow, config, refund, payment)
+            invoice = await uow.invoices.get(payment.invoice_id) if payment.invoice_id else None
+            report = await _close_invoice(uow, config, refund, invoice)
+            player = payment.payer_id if invoice is None else invoice.user_id
+            if player is not None:
+                report += await _stop_payouts(uow, player)
             alert = await admin_alerts.keep(uow, report)
             await uow.commit()
             return alert
@@ -98,10 +105,15 @@ async def _remember(uow: Uow, refund: RefundedPayment) -> AdminAlert | None:
     return alert
 
 
-async def _waiting_payout(uow: Uow, user_id: int) -> str:
-    """A withdrawal of the same player that the owner may be about to pay by hand."""
+async def _stop_payouts(uow: Uow, user_id: int) -> str:
+    """Stops the player's withdrawals that the owner may be about to pay by hand; what the report
+    says of them, and of the stars that are gone already."""
+    await uow.payout_lists.hold(user_id, utc_now())
     pending = await uow.payout_lists.pending(user_id)
-    return f"\n⛔ У игрока ждёт вывод ⭐ {pending}: не отправляйте." if pending else ""
+    sent = await uow.payout_lists.sent_total(user_id)
+    waits = f"\n⛔ У игрока ждёт вывод ⭐ {pending}: не отправляйте, бот его остановил."
+    gone = f"\n💸 Уже отправлено этому игроку: ⭐ {sent}."
+    return f"{waits if pending else ''}{gone if sent else ''}"
 
 
 async def _clawback_delivered(
@@ -115,11 +127,10 @@ async def _clawback_delivered(
     else:
         taken, shortfall = await uow.users.clawback_tries(invoice.user_id, invoice.item)
         unit = "попыток"
-    waiting = await _waiting_payout(uow, invoice.user_id)
     if shortfall <= 0:
         return (
             f"↩️ {_head(refund)}. Счёт №{invoice.id} ({invoice.kind}), покупатель {buyer}: "
-            f"списано {taken} {unit}.{waiting}"
+            f"списано {taken} {unit}."
         )
     banned = not await admins.is_admin(uow, config, invoice.user_id)
     if banned:
@@ -127,14 +138,13 @@ async def _clawback_delivered(
     note = "Аккаунт заблокирован." if banned else "Аккаунт админа не заблокирован."
     return (
         f"⚠️ {_head(refund)}. Счёт №{invoice.id} ({invoice.kind}), покупатель {buyer}: "
-        f"списано {taken} {unit}, уже потрачено {shortfall} {unit}. {note}{waiting}"
+        f"списано {taken} {unit}, уже потрачено {shortfall} {unit}. {note}"
     )
 
 
 async def _close_invoice(
-    uow: Uow, config: Settings, refund: RefundedPayment, payment: StarsPayment
+    uow: Uow, config: Settings, refund: RefundedPayment, invoice: Invoice | None
 ) -> str:
-    invoice = await uow.invoices.get(payment.invoice_id) if payment.invoice_id else None
     if invoice is None:
         return f"{_head(refund)}. Платёж не был привязан к счёту: товар не выдавался."
     buyer = await who(uow, invoice.user_id)

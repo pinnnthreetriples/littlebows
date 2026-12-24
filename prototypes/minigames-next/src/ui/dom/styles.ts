@@ -54,7 +54,7 @@ const css = `
 /* sheets */
 .dm-dim{position:fixed;inset:0;z-index:var(--z-dim);background:rgb(var(--rgb-ink6) / ${C.dimAlpha});opacity:0;transition:opacity var(--t-medium2) var(--e-out)}
 .dm-dim.on{opacity:1}
-.dm-sheet{position:fixed;inset-inline:0;inset-block-end:0;z-index:var(--z-sheet);max-inline-size:${px(C.sheet.maxW)};margin-inline:auto;max-block-size:${C.sheet.maxH}dvh;
+.dm-sheet{position:fixed;inset-inline:0;inset-block-end:0;z-index:var(--z-sheet);max-inline-size:${px(C.sheet.maxW)};margin-inline:auto;max-block-size:${C.sheet.maxH}vh;max-block-size:${C.sheet.maxH}dvh;
   display:flex;flex-direction:column;border-start-start-radius:var(--r-xxl);border-start-end-radius:var(--r-xxl);color:var(--c-white);
   background:linear-gradient(var(--c-violet7) -${C.sheetFromStop}%,var(--c-violet14) ${C.sheetMidStop}%,var(--c-night4));
   box-shadow:inset 0 ${px(C.sheet.top)} 0 var(--c-gold5),${ring(`rgb(var(--rgb-gold5) / ${C.ringAlpha})`)},0 -${px(C.sheet.drop[0])} ${px(C.sheet.drop[1])} rgb(var(--rgb-ink6) / ${C.sheetShadowAlpha});

@@ -125,6 +125,7 @@ KNOWN = (
     # a player's first bought plays draw «1 видео» and «+1 попытка» more often (games/first_paid.py)
     Known("first_paid_plays", NUMBER, "0", 0, 10),  # how many; 0: off until the owner turns it on
     Known("first_paid_boost_pct", NUMBER, "180", 100, 300),  # their weights × this / 100
+    Known("economy_set_before", JSON),  # the numbers the last whole set replaced (economy_set.py)
     # the stars withdrawal (services/games/withdraw.py): its window in days, the least balance …
     Known("withdraw_days", NUMBER, "21", 1, 365),
     Known("withdraw_min", NUMBER, "500", 1, 100_000),  # … that can be withdrawn, in game stars
