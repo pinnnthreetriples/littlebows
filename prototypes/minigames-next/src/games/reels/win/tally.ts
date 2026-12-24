@@ -327,12 +327,13 @@ export class Tally {
   }
   /** the ring of the blow; the light it leaves behind as it goes up */
   private trail(x: number, y: number, k: number, up: number): void {
-    const { hoop, tail } = this, H = T.hoop, word = this.crowned < NEVER ? this.crowned - X.fall.s : -1, u = (word < 0 ? this.stands : word) / H.s;
-    hoop.visible = u < 1;
+    // a number that a word follows has none: the ring is the word's, as that strikes
+    const { hoop, tail } = this, H = T.hoop, word = !this.small && this.sum >= X.from, u = (word ? this.crowned - X.fall.s : this.stands) / H.s;
+    hoop.visible = u >= 0 && u < 1;
     if (hoop.visible) {
-      // the word, as it strikes, has a ring of its own
-      hoop.position.set(x, word < 0 ? y : this.wordY);
-      hoop.scale.set(lerp(word < 0 ? H.from : H.word, H.to, outCubic(u)) * (this.small ? M.hoop : 1));
+      const part = this.small ? M.hoop : 1, from = word ? H.word : Math.max(H.from * part, (this.wide * k) / (2 * H.r)); // not-look: half its width
+      hoop.position.set(x, word ? this.wordY : y);
+      hoop.scale.set(lerp(from, word ? H.to : from + H.run * part, outCubic(u)));
       hoop.alpha = H.a * (1 - u) ** 2;
     }
     tail.visible = up > 0;

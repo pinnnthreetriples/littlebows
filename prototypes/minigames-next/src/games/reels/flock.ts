@@ -10,7 +10,9 @@ import { smooth as small } from "../../ui/pixi/smooth";
 import { burst, middle, spr } from "./parts";
 import { light } from "./win/lights";
 
-const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter;
+const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter, D = reelsLook.console;
+/** the middle of the wallet's window */
+const WELL = ((D.drums.stars.left + D.drums.stars.right) / 2) * D.k; // not-look: halfway
 interface Point { readonly x: number; readonly y: number }
 type Kind = "none" | "pour" | "home";
 /** the first of its volley strikes the wallet for all of it, the last volley's one hardest */
@@ -47,7 +49,8 @@ export class Flock extends Container {
       s.visible = tail.visible = false;
       this.items.push({ s, tail, kind: "none", lead: "no", t: 0, n: 0, coin: false, k: 1, x0: 0, y0: 0, mx: 0, my: 0, nx: 0, ny: 0, x1: 0, y1: 0 });
       this.tails.addChild(tail);
-      this.addChild(s);
+      // the first of a volley over all that follow it
+      this.addChildAt(s, 0);
     }
     this.ring.blendMode = "add";
     this.ring.tint = H.ring.tint;
@@ -68,7 +71,7 @@ export class Flock extends Container {
     }
     return null;
   }
-  /** `first`: called when the first of them has come; `stars`: how many were won: the more, the more volleys and the fuller; a few of them are as many as they are */
+  /** the first of a volley is a star, never a coin. `first`: called when the first of them has come; `stars`: how many were won: the more, the more volleys and the fuller; a few of them are as many as they are */
   fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number, quick = false): void {
     this.first?.();
     this.first = first;
@@ -77,13 +80,13 @@ export class Flock extends Container {
     const [, volleys, each, size, coins, gap] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1;
     this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
-      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && i % coins === coins - 1);
+      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && m > 0 && i % coins === coins - 1);
       if (!o) break;
-      // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle
+      // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle, each behind it is smaller
       const side = m ? (((m * H.scatter) % 1) * 2 - 1) * H.wide : 0; // not-look: to both sides
       o.lead = m ? "no" : v === last ? "last" : "volley";
       if (o.coin) o.k *= H.coin / P.coin;
-      o.k *= size * (m ? lerp(H.sizes[0], H.sizes[1], Math.random()) : H.sizes[1]);
+      o.k *= size * (m ? lerp(H.sizes[1] * H.next, H.sizes[0], (m - 1) / Math.max(1, each - 2)) : H.sizes[1]); // not-look: from the second one to the last
       o.x0 = x + H.aside + side * H.spread;
       o.y0 = y + H.low;
       o.x1 = toX;
@@ -167,7 +170,8 @@ export class Flock extends Container {
       vy = f * f * (o.my - o.y0) + 2 * f * e * (o.ny - o.my) + e * e * (o.y1 - o.ny);
     }
     const born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born, go = Math.min(1, 2 * e), out = pour ? 0 : clamp01((e - H.tailOut[0]) / (H.tailOut[1] - H.tailOut[0])); // not-look: the first moments
-    s.scale.set(o.coin ? k * Math.cos(o.t * P.flip + o.n) : k, k);
+    const c = Math.cos(o.t * P.flip + o.n);
+    s.scale.set(o.coin ? k * (c < 0 ? Math.min(c, -P.edge) : Math.max(c, P.edge)) : k, k);
     s.rotation = o.coin ? 0 : o.n + P.spin * o.t;
     tail.position.copyFrom(s.position);
     tail.rotation = Math.atan2(vy, vx);
@@ -187,7 +191,7 @@ export class Flock extends Container {
     burst(this.sparks, o.x1, o.y1, last ? H.last : H.sparks);
     if (last) {
       this.rang = 0;
-      this.ring.position.set(o.x1, o.y1);
+      this.ring.position.set(WELL, o.y1);
     }
     this.landed?.(last);
   }

@@ -218,7 +218,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.02, s: 0.06, /** the gears come next: the last star rings out first and the winners' light with it; in the quick mode */ gears: 0.32, quick: 0.15 }, /** a window has gone: how soon it is seen, how long the eye has until a win goes on */ clear: { look: 0.05, s: 0.2 }, glowS: 2.6, big: 500, bigHold: 0.5, /** the next spin is asked for already: the sum is seen so long all the same */ glance: 0.15, video: 0.25,
+  flow: { next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.02, s: 0.06, /** the gears come next: the last star rings out first and the winners' light with it; in the quick mode */ gears: 0.32, quick: 0.17 }, /** a window has gone: how soon it is seen, how long the eye has until a win goes on */ clear: { look: 0.05, s: 0.2 }, glowS: 2.6, big: 500, bigHold: 0.5, /** the next spin is asked for already: the sum is seen so long all the same */ glance: 0.15, video: 0.25,
     /** the prize is in the counter, or the video is smoke: the light comes back to the reels */
     dawn: 0.55,
     /** the back arrow goes for the discount and comes again */
