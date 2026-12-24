@@ -248,6 +248,7 @@ export class Pose {
   private orb(t: number, won: boolean): void {
     const L = won ? A.orb.win : this.bold ? A.orb.more : A.orb.rest;
     this.fog(track(L.spin, t), this.of(L.swell, t), this.of(L.up, t), this.of(L.glow, t));
+    if (won) this.mx = A.orb.tremble.a * track(A.orb.win.shake, t) * Math.sin(t * A.orb.tremble.hz) * this.live;
   }
   private fog(spin: number, swell: number, up: number, glow: number): void {
     const O = A.orb, mist = this.bits[LOW], gloss = this.bits[LOW + 1];

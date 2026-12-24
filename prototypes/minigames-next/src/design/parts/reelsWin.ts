@@ -47,7 +47,7 @@ export const winLook = /* @__PURE__ */ skinned({
     body: { cover: 0.8, pow: 2.3, tube: 0.3, low: 0.62, edge: [0.8, 0.55, 0.8] }, core: { cover: 0.7, tube: 0.5, low: 0.45 }, comet: { pow: 2.4, head: 0.94, cover: 0.25 },
   },
   /** several lines on a board nobody spins: they stand together so long, then each of them alone, then together again; how quickly the others go into the dark; its winners begin their dance anew, one after another */
-  tour: { all: 0.4, each: 1.3, last: 0.7, s: 0.2, lag: 0.06, /** the one that is alone comes nearer */ k: 0.07 },
+  tour: { all: 0.4, each: 1.45, last: 0.7, s: 0.2, lag: 0.06, /** the one that is alone comes nearer */ k: 0.07 },
   /** after a big win the winners come back to stand in their frames, all together and without a blow: when their own small dance begins, s; past which moment of a strike they stand */
   recall: { still: 1.7, past: 1.2 },
   /** how strong a win is: `least` for the smallest, 1 from `full` stars on; a prize that is not stars */

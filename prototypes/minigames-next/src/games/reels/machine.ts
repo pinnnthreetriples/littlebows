@@ -605,6 +605,8 @@ export class Machine {
     wind.watched = false;
     tally.stop();
     win.leave(true);
+    // the light comes back to a clear field
+    this.stage.coins.hurry(winLook.air.go);
     this.fade(0, winLook.rest.dawn);
   }
   /** the lines and what stood on them are gone */
@@ -691,15 +693,24 @@ export class Machine {
     stage.wind.watched = show.lines.length > 1;
     this.pace = B.calm;
   }
-  /** Where the sum of a win may stand: a small one in the row beside the winners, close to them, so that what they do is seen; the great one of a good win in the middle of the rows under them, or over them, that are free; 0 if none is. */
+  /** Where the sum of a win may stand: in the free rows between its lines, else under them, else over them; a small one close to its winners, so that what they do is seen, the great one of a good win in the middle of those rows; 0 if none is. */
   private room(show: ReelsPlay): number {
     if (!show.stars || show.stars >= F.big) return 0;
-    let high: number = R.cols.length, low = -1;
-    for (const l of show.lines) for (let c = 0; c < l.n; c++) (high = Math.min(high, l.path[c])), (low = Math.max(low, l.path[c]));
-    const reel = this.stage.reels[0], last = R.cols.length - 1, under = low < last;
-    if (!under && high === 0) return 0;
-    if (show.stars < tallyLook.from) return under ? reel.rest(low + 1) - tallyLook.small.near : reel.rest(high - 1) + tallyLook.small.near;
-    return lerp(reel.rest(under ? low + 1 : high - 1), reel.rest(under ? last : 0), show.stars < tallyLook.crown.from ? tallyLook.far : tallyLook.crown.far);
+    const reel = this.stage.reels[0], last = R.cols.length - 1, S = tallyLook, small = show.stars < S.from, taken = (r: number): boolean => show.lines.some((l) => l.path.some((p, c) => c < l.n && p === r));
+    let high = 0, low = last;
+    while (high < last && !taken(high)) high++;
+    while (low > high && !taken(low)) low--;
+    let from = high + 1;
+    while (from < low && taken(from)) from++;
+    if (from < low) {
+      let to = from;
+      while (!taken(to + 1)) to++;
+      return (reel.rest(from) + reel.rest(to)) / 2; // not-look: between them
+    }
+    if (low === last && !high) return 0;
+    const under = low < last, near = reel.rest(under ? low + 1 : high - 1);
+    if (small) return near + (under ? -S.small.near : S.small.near);
+    return lerp(near, reel.rest(under ? last : 0), show.stars < S.crown.from ? S.far : S.crown.far);
   }
   /** a good win: the sum grows on the field, what the winners give falls into it, its last number falls, and it goes up into the counter */
   private async grow(show: ReelsPlay, y: number, hasty: boolean): Promise<void> {
