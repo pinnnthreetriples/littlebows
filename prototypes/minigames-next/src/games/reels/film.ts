@@ -12,6 +12,7 @@ import type { Piece } from "../chest/peek";
 import type { Acts } from "./acts";
 import { spr, tapRing, whiteLight } from "./parts";
 import type { Cell } from "./reel";
+import { weigh } from "./video/frames";
 import { type Fate, Kit } from "./video/kit";
 import { type Choice, MID, Show } from "./video/show";
 
@@ -69,7 +70,10 @@ export class Film extends Container {
   /** The videos' moments, before the first show: they are drawn once with everything else (the scene's `warm`). */
   load(pieces: readonly Piece[]): void {
     this.pieces = pieces;
-    for (const p of pieces) this.stand.addChild(new Sprite(p.frames[0]));
+    for (const p of pieces) {
+      weigh(p);
+      this.stand.addChild(new Sprite(p.frames[0]));
+    }
   }
   /** the velvet is shut: nothing of the reels is seen */
   get covers(): boolean {

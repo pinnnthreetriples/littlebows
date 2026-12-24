@@ -53,10 +53,11 @@ export class Kit {
   /** the velvet behind it all; the eye comes nearer to it as to the reels */
   readonly cloth = new Container({ label: "filmCloth" });
   private readonly curtain = new Curtain();
-  /** s since it was let go, since it began to part (under 0: it has not); its halves have met */
+  /** s since it was let go, since it began to part (under 0: it has not); its halves have met; its hem has come to rest */
   private falls = -1;
   private parts = -1;
   private met = false;
+  private sealed = false;
   /** under the window; the medals; the light of a blow, which the show puts over or under its things. What shines lies together, so that it is one draw call */
   readonly back = new Container({ label: "filmBack" });
   readonly front = new Container({ label: "filmFront" });
@@ -162,7 +163,7 @@ export class Kit {
     }
     this.halos[-1].visible = this.halos[1].visible = this.edge.visible = this.curtain.visible = false;
     this.falls = this.parts = -1;
-    this.met = false;
+    this.met = this.sealed = false;
     this.calm();
     this.around = [];
     this.h.camera(0, 0, 0);
@@ -228,7 +229,7 @@ export class Kit {
   }
   /** nothing of the reels is seen */
   get shut(): boolean {
-    return this.met && this.parts < 0;
+    return this.sealed && this.parts < 0;
   }
   /** how far the velvet has gone, 0..1 */
   get open(): number {
@@ -245,15 +246,18 @@ export class Kit {
     if (this.parts >= 0) this.parts += dt;
     curtain.shut = this.parts < 0 ? inQuad(this.falls / Y.inS) : 1 - outCubic(this.parts / Y.outS);
     curtain.step(dt);
+    if (!this.sealed && this.falls > Y.sealS) {
+      this.sealed = true;
+      // the symbols are not seen now: they stand in their places again, the winning ones too
+      this.calm();
+      for (const c of this.around) c.seen();
+    }
     if (this.met || this.parts >= 0 || curtain.gap > 0) return;
     this.met = true;
     this.h.quake(Y.quake);
     this.h.lamps(Y.lamps);
     haptic("land");
     for (let i = 0; i < Y.rows; i++) burst(this.h.sparks, W / 2, lerp(this.top, this.floor, (i + 0.5) / Y.rows), Y.dust); // not-look: the middle of each part
-    // the symbols are not seen now: they stand in their places again, the winning ones too
-    this.calm();
-    for (const c of this.around) c.seen();
   }
 
   // ---- light ----
@@ -434,9 +438,9 @@ export class Kit {
   feast(side: boolean, x: number, y: number, k: number): void {
     const F = side ? X.side : X.up, e = this.h.flakes;
     for (let i = 0, all = scaled(F.n * k) * (side ? 2 : 1); i < all; i++) {
-      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? -d * X.side.lean : 0) + F.a * (2 * Math.random() - 1), v = lerp(F.v, F.vMax, Math.random()), j = i % X.arts.length;
+      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + d * F.lean + F.a * (2 * Math.random() - 1), v = lerp(F.v, F.vMax, Math.random()), j = (i + (i >> 2)) % X.arts.length; // not-look: both sides get some of each
       e.add({
-        art: X.arts[j] as ArtName, x: side ? W / 2 + d * (W / 2 - X.side.x) : x, y: side ? this.floor : y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: X.g, vf: lerp(X.flip, X.flipMax, Math.random()) * d, flipY: j === 2, // not-look: one kind turns over its other axis
+        art: X.arts[j] as ArtName, x: (side ? W / 2 + d * (W / 2 - X.side.x) : x) + F.wide * (2 * Math.random() - 1), y: side ? this.floor : y - X.up.y * this.fit, delay: F.lag * Math.random(), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: X.g, vf: lerp(X.flip, X.flipMax, Math.random()) * d, flipY: j === 2, // not-look: one kind turns over its other axis
         size: lerp(X.size, X.sizeMax, Math.random()), life: X.life * lerp(0.7, 1, Math.random()), fade: X.fade, // not-look: not all at once
       });
     }

@@ -70,6 +70,8 @@ export class Window extends Container {
   private readonly rim = new Slab(part("rl_fm_frame"), G.art.w, G.art.h, G.art.x, G.art.y);
   readonly light = new RimLight();
   private readonly stamps: Record<-1 | 1, Sprite>;
+  /** how dark the pictures are, 0..1: so much of the lamp they need */
+  dim = 1;
   /** `echo`: the pictures once more as light */
   constructor(private readonly echo: Strip) {
     super({ label: "window" });
@@ -85,7 +87,7 @@ export class Window extends Container {
       if (!s.visible) continue;
       s.lay(p);
       s.tint = mixTint(L.tint, LAMP.hot, heat * LAMP.hotA);
-      s.alpha = a * L.a * (1 + heat * beat * LAMP.hotA);
+      s.alpha = a * L.a * lerp(LAMP.least, 1, this.dim) * (1 + heat * beat * LAMP.hotA);
     }
   }
   /** `a`: its strength; `glint`: how far the glint has crossed the glass, 0..1; `heat`, `beat`: how the last seconds burn in it */
@@ -104,7 +106,7 @@ export class Window extends Container {
   /** the choice the finger leads it to: `side`, how far 0..1, `ding`: a swell when it has been led far enough; `a`: its strength */
   choice(p: Pose, side: -1 | 0 | 1, near: number, ding: number, a = 1): void {
     this.dye(N.glass, side ? G.flood.a * near * a : 0);
-    this.echo.alpha = T.echo * a * (1 - T.echoLess * near);
+    this.echo.alpha = T.echo * this.dim * a * (1 - T.echoLess * near);
     for (const d of [-1, 1] as const) { // frame-ok: two sides, a constant list
       const s = this.stamps[d], u = d === side ? clamp01((near - S.from) / (1 - S.from)) : 0;
       s.visible = u * a > 0;
@@ -130,6 +132,6 @@ export class Window extends Container {
   }
   calm(): void {
     this.stamps[-1].visible = this.stamps[1].visible = this.flood.visible = false;
-    this.echo.alpha = T.echo;
+    this.echo.alpha = T.echo * this.dim;
   }
 }

@@ -114,6 +114,7 @@ export class Show extends Container {
     for (const c of cells) c.hide();
     this.setChildIndex(kit.over, this.children.length - 1);
     this.window.calm();
+    this.window.dim = this.frames.dim;
     this.dial.visible = true;
     for (const s of this.counts) s.visible = false;
     this.clapper.visible = this.video.visible = this.key.visible = this.title.visible = this.lost.visible = this.yours[-1].visible = this.yours[1].visible = false;
@@ -152,7 +153,6 @@ export class Show extends Container {
   leave(f: Fate): void {
     this.t = this.was = 0;
     this.act = f;
-    this.setChildIndex(this.kit.over, this.children.length - 1);
   }
   private at(at: number): boolean {
     return this.was < at && this.t >= at;
@@ -427,6 +427,8 @@ export class Show extends Container {
     if (this.at(Q.pullAt)) kit.gather(x0, y0, Q.pull);
     const many = side < 0 ? 1 : F.key;
     if (this.at(Q.at)) {
+      // from now on the blows' light lies over all of it
+      this.setChildIndex(kit.over, this.children.length - 1);
       kit.bang(x0, y0, Q.power, N.gold);
       kit.dust(x0, y0, Q.dust);
       kit.h.quake(Q.quake);
@@ -463,7 +465,7 @@ export class Show extends Container {
     const { kit } = this, c = side < 0 ? this.video : this.key, I = side < 0 ? Q.video : Q.key, born = clamp01(b / Q.bornS), wind = hump((b - Q.hold) / Q.windS), q = Math.pow(fly, V.rush);
     c.visible = b > 0 && fly < 1;
     if (c.visible) {
-      const k = I.k * kit.fit * lerp(Q.bornK, 1, outBack(born, Q.over)) * lerp(1, Q.end, q);
+      const k = I.k * kit.fit * lerp(Q.bornK, 1, outBack(born, Q.over)) * lerp(1, Q.end, q) * (1 + F.thump * hump((b - L.yours.at - F.again) / F.thumpS));
       c.position.set(lerp(x0, TO.x, q) + I.arc * hump(q), lerp(y0, TO.y, q * q) + Q.wind * wind - Q.breath * (1 - Math.cos(b * Q.breathHz)) * (1 - q));
       c.scale.set(k * Math.sin((outCubic(born) * Math.PI) / 2), k);
       c.rotation = I.rest + Q.sway * Math.sin(b * Q.breathHz) * (1 - q) + side * TAU * q;
@@ -484,9 +486,10 @@ export class Show extends Container {
     // it goes out before the blow, whose own light takes over
     kit.light(u < X.darkAt ? 1 : 0, N.ember, kit.mid.x, kit.mid.y);
     kit.dark(p > 0 ? V.veil.a : V.veil.hot);
-    this.beams(Infinity, 0, p > 0 ? 0 : 1);
+    this.beams(p > 0 ? 0 : Infinity, 0, 1);
     if (this.at(X.homeS / 2)) kit.gather(kit.mid.x, kit.mid.y, X.pull);
     if (this.at(X.at)) {
+      this.setChildIndex(kit.over, this.children.length - 1);
       kit.snuff();
       kit.bang(kit.mid.x, kit.mid.y, X.power, N.lilac);
       kit.dust(kit.mid.x, kit.mid.y, X.dust, X.dustV);
