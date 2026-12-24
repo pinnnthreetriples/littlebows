@@ -493,8 +493,14 @@ export class Big extends Container {
     if (!this.hasty) this.brisk = 1;
     this.coins.back.visible = true;
     if (t) this.gloom = this.outs = 1;
-    this.count.go(this.total - 1, K.three.snap, 1 / K.pow);
+    // in a hurry the words strike sooner than the sign would be given: all of the way is run by then, else the number would leap over half of it
+    this.count.go(this.total - 1, this.hasty ? (K.three.words - this.t) / this.brisk + this.lastHit(TOP) : K.three.snap, 1 / K.pow);
     haptic("press");
+  }
+  /** s from the throw of the first word of the show `i` to the blow of its last one, as quickly as it all goes now */
+  private lastHit(i: number): number {
+    const n = this.titles[i].length - 1;
+    return this.sets(i, n) + this.titles[i][n].look.hit;
   }
   /** «СУПЕРПРИЗ!» */
   private three(dt: number): void {
@@ -790,9 +796,10 @@ export class Big extends Container {
     const heat = this.landed || this.act === "in" ? 0 : inQuad(this.count.share) * (this.count.runs ? 1 : 0);
     this.throb(dt, heat);
     this.felt = lerp(this.felt, this.thump, 1 - Math.exp(-dt * Q.soft));
+    // before the drawing: a blow holds the picture on this very frame, and the number must fit into it
+    this.lens(dt);
     this.draw(dt, heat);
     this.alive(dt, heat);
-    this.lens(dt);
     this.house(dt);
   }
   /** the number, on the field and in the counter */
@@ -882,6 +889,7 @@ export class Big extends Container {
     const T = K.three;
     this.grown = this.act === "three" ? smooth(T.ribbon, T.cannon, this.t) : this.grown * Math.exp(-dt * Z.damp);
     const k = this.k * (1 + T.grow * this.grown) * (1 - T.held.back * this.held) * (1 + Z.k[i] * this.power * Math.exp(-this.jolt * Z.damp) * (this.act === "out" ? 0 : 1));
+    this.sum.near = k;
     for (let n = 0; n < hearts.length; n++) hearts[n].scale.set(k);
   }
   /** the theatre round it: the lamps die one after another, the arch and the console go dark with them */

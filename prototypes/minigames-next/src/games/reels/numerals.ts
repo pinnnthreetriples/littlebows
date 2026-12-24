@@ -216,6 +216,10 @@ export class Numerals {
   get many(): number {
     return this.n;
   }
+  /** how far from the row's middle its star reaches: it is there at once as a place comes, and bigger as it turns, while the row still makes room */
+  get reach(): number {
+    return this.star.x + this.star.width / 2;
+  }
 
   /** every frame; `fly`: how far they are on their way up to `tx`, `ty` (the row's units), 0..1, under 0: they stand */
   step(dt: number, tall: number, fly: number, tx: number, ty: number): void {
