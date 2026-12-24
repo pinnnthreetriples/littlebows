@@ -10,6 +10,7 @@ import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
 import { fieldLook } from "../../design/parts/reelsField";
 import { quakeLook } from "../../design/parts/reelsQuake";
+import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, clamp01, lerp, mixTint, outBack } from "../../fx/curves";
 import { Emitter } from "../../fx/particles";
@@ -423,8 +424,11 @@ export class Stage {
   }
   /** the light on the running reels: they step back behind the clockwork, the one that is waited for burns */
   private silk(): void {
-    const S = spinLook.reel.smear, dye = mixTint(S.tint, S.calm, this.wind.dim);
-    for (let i = 0; i < ROWS; i++) this.reels[i].dye = i < ROWS - 1 ? dye : mixTint(dye, S.lit, this.tense.lone);
+    const S = spinLook.reel.smear, R = rushLook.smear, { pace, dim } = this.wind, dye = mixTint(S.tint, R.hot, pace);
+    for (let i = 0; i < ROWS; i++) {
+      const own = mixTint(dye, S.calm, dim * (1 - pace * (i % (ROWS - 1) ? R.inner : R.free)));
+      this.reels[i].dye = i < ROWS - 1 ? own : mixTint(own, S.lit, this.tense.lone);
+    }
   }
   /** what comes is not known for long: the arch says so */
   late = false;
@@ -494,6 +498,9 @@ export class Stage {
     for (let i = 0; i < ROWS; i++) this.reels[i].stir(dt);
     this.tense.step(dt);
     this.spin.heat = this.wind.heat;
+    this.spin.pace = this.lamps.drive = this.wind.pace;
+    this.lamps.v = lerp(rushLook.lamps.v[0], rushLook.lamps.v[1], this.wind.pace);
+    this.lamps.flow = this.wind.flow;
     this.spin.lone = this.tense.lone;
     this.spin.push = this.tense.push;
     this.darken(this.tense.room);

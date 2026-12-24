@@ -90,7 +90,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** «Завод»: taps on the turning reels wind the theatre up. A tap clicks the gear, lights the next pair of the 24 lamps (from the emerald out
    *  along the console, then up the arch to the ruby) and speeds the reels; the twelfth is «ПОЛНЫЙ ЗАВОД!». The result does not depend on it. */
   wind: {
-    full: 12, /** lamps a tap lights */ perLamp: 1, stages: [3, 8], /** all the lamps at a blow: s, how soon they are out; from so many pairs on the next dark one blinks: how bright, rad a s */ flash: { s: 0.15, outS: 0.06 }, lure: { from: 8, a: 0.6, w: 38 }, quiet: 0.8, drain: 2, base: 25, perTap: 1.5, top: 41, peak: 48, wound: 36, fadeAfter: 0.3, fade: 4,
+    full: 12, /** lamps a tap lights */ perLamp: 1, stages: [3, 8], /** all the lamps at a blow: s, how soon they are out; from so many pairs on the next dark one blinks: how bright, rad a s */ flash: { s: 0.15, outS: 0.06 }, lure: { from: 8, a: 0.6, w: 38 }, quiet: 0.8, drain: 2, /** cells a s: a spin nobody winds, let loose at the top, a wound row and the quick mode; what the taps give: `ladder` in reelsRush.ts */ base: 25, peak: 58, wound: 36,
     /** when the first reel brakes (s from the start) and the gap to the next ones: a spin of its own, a plain one of a row, a wound row, the quick mode */
     first: 2.3, plain: 1.15, /** a spin of one who has wound the last one and needs no hint: time for his first tap */ ready: 1.3, gap: 0.41, /** wound to the top the stops are its reward */ fullGap: 0.16, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09, /** a tap in the quick mode: they may brake now, but not before they have run */ quickLeast: 0.3, /** and then all but together */ quickSlam: 0.03,
     /** the beat of the stops: how often the first two strike as one, how often the last one comes `lateS` later, with a beat of the ruby */
@@ -101,16 +101,16 @@ export const reelsLook = /* @__PURE__ */ skinned({
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, /** the small win */ horse: 1.1, quick: 0.55, v: 13, rate: 4 },
-    keep: 0.76, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath (all four still smeared: a symbol that can be read looks like a spin that has ended), how soon */ storm: 1.85, /** the first of a row, that says what it is good for */ stormTold: 2.47, sink: 18, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintMost: 6, /** after so many hints without an answer it comes no more, but in these spins of a visit */ lazy: 1, hintAgain: [6, 14], /** two touches of one finger nearer than this are one that bounced (by the clock of the page); another finger always counts */ minTap: 0.045, lockAt: 0.38, end: 0.06,
-    tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
+    keep: 0.76, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath (their smears hang in the air: no symbol can be read while they run), how soon */ storm: 1.85, /** the first of a row, that says what it is good for */ stormTold: 2.47, sink: 1.2, sinkRate: 18, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintMost: 6, /** after so many hints without an answer it comes no more, but in these spins of a visit */ lazy: 1, hintAgain: [6, 14], /** two touches of one finger nearer than this are one that bounced (by the clock of the page); another finger always counts */ minTap: 0.045, lockAt: 0.38, end: 0.06,
+    tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.5,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger: one that has wound so many times (`least`) and pauses no longer than `again` */
     guard: { start: 0.3, slip: 0.35, least: 3, again: 0.4, /** so long after the reels stand at the most */ over: 0.35, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
     cover: { archR: 13, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
     emerald: { k: 5, tint: 0x9e6d2b }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
     ring: { r: 100, line: 12, pad: 8, color: "#ffe9a8" },
-    /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
-    tap: { y: [7, 14] as readonly [number, number], s: 0.1, surge: 8, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, /** a press throws the ring so many teeth on */ throws: 2, spring: { stiff: 520, damp: 17 },
+    /** a tap: the field jolts, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
+    tap: { y: [7, 14] as readonly [number, number], s: 0.1, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, /** a press throws the ring so many teeth on */ throws: 2, spring: { stiff: 520, damp: 17 },
     hit: { back: 5, backS: 0.34, /** the clockwork is in the stone: cells a second more, and when it was not wound to the top */ leap: 12, least: 7, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
     blink: 0.08,
   },

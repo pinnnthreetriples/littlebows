@@ -4,6 +4,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
+import { rushLook } from "../../design/parts/reelsRush";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { windLook } from "../../design/parts/reelsWind";
 import { watchLook } from "../../design/parts/reelsWatch";
@@ -37,6 +38,9 @@ export class WindFx {
   readonly words: WindWords;
   /** how hard the spin is driven now, for the lines of speed on the reels (spinFx.ts) */
   heat = 0;
+  /** how fast all that is behind the watch runs, 0..1: the pace of its hands; how much of the time still runs (0: it stands as the clock strikes) */
+  pace: number = rushLook.pace.plain;
+  flow = 1;
   /** in this frame the clockwork has gone into the stone */
   landed = false;
   /** how far the running reels have stepped back behind it, 0..1 */
@@ -44,8 +48,6 @@ export class WindFx {
   /** what a tap or a stage gives them back of their light, how quickly it is gone */
   private lift = 0;
   private lifts = 1;
-  /** the first stage has been wound: the wind comes */
-  private windy = false;
   private mood: Mood = "wind";
   private readonly watch = new Watch();
   private readonly rush = new Rush();
@@ -154,7 +156,7 @@ export class WindFx {
     this.gemY = desk + DESK.gem.y * DESK.k;
     this.watch.place(this.x, this.y, fit, this.gemX, this.gemY);
     this.finale.place(this.x, this.y, fit, top, desk);
-    this.rush.place(this.x, this.y, fit, top, desk);
+    this.rush.place(top, desk);
     this.words.place(this.x, this.y, fit);
     this.veil.position.set(0, top);
     this.veil.setSize(STAGE, tall + reelsLook.field.down);
@@ -175,13 +177,20 @@ export class WindFx {
   /** a new spin: nothing of the last one is left */
   fresh(): void {
     this.mood = "wind";
-    this.leaving = this.full = this.asks = this.windy = false;
+    this.leaving = this.full = this.asks = false;
     this.calm = this.lift = this.level = this.sent = 0;
     this.finale.fresh();
+    this.rush.fresh();
+    this.pace = rushLook.pace.plain;
+    this.flow = 1;
   }
   /** how much of their light the running reels have lost behind it, 0..1 */
   get dim(): number {
     return this.calm * (1 - this.lift);
+  }
+  /** the watch stands there and holds the time back */
+  get holds(): boolean {
+    return this.watch.on && !this.leaving;
   }
   /** the clockwork comes; `hint`: it says what to do, and the glove shows it */
   open(hint: boolean): void {
@@ -236,6 +245,9 @@ export class WindFx {
     this.hand.hide();
     this.punch = 0;
     this.shine(L.calm.tap);
+    const stage = (W.stages as readonly number[]).includes(Math.round(level * W.full));
+    this.rush.push(this.pace, stage);
+    this.eyeV += stage ? C.stage : C.tap;
   }
   /** the reels behind it light up: [how much, s] */
   private shine(p: readonly [number, number]): void {
@@ -292,11 +304,9 @@ export class WindFx {
   /** the 3rd or the 8th pair of lamps */
   stage(i: number): void {
     const S = L.stage;
-    this.windy = true;
     this.shine(L.calm.stage);
     this.words.say(i ? "go" : "more");
     this.race(0);
-    this.eyeV += C.stage;
     this.blows.hit(this.x, this.y, S.burst, S.hoop, S.quick, S.soft);
     fly(this.h.sparks, L.streak, this.x, this.y, S.streaks);
   }
@@ -320,7 +330,7 @@ export class WindFx {
     this.stormT = 0;
     this.full = true;
     this.finale.start();
-    this.rush.turn();
+    this.rush.push(1, true);
     this.eyeV += C.blow;
     fly(h.sparks, L.streak, x, y, B.streaks);
     this.blows.hit(x, y, B.burst, B.hoop, B.quick, B.soft);
@@ -350,7 +360,7 @@ export class WindFx {
     if (this.leaving) this.words.struck(this.watch.foot, !this.watch.on);
     if (this.landed) this.home();
     this.stormT += dt;
-    this.rush.step(dt, this.leaving || !this.windy || this.mood === "breath" ? 0 : this.heat, storm);
+    this.run(dt, drive, storm);
     this.lift = Math.max(0, this.lift - dt * this.lifts);
     const Q = L.calm, back = this.watch.on && (stands || this.leaving) ? (storm ? Q.storm : 1) : 0;
     this.calm = back >= this.calm ? Math.min(back, this.calm + dt / Q.inS) : Math.max(back, this.calm - dt / Q.outS);
@@ -366,6 +376,13 @@ export class WindFx {
     this.raced(dt);
     if (this.dent >= 0) this.dented(dt);
     else if (this.punch >= 0) this.punched(dt);
+  }
+  /** the background runs at the pace of the hands: at once up with them, softly down */
+  private run(dt: number, drive: number, storm: boolean): void {
+    const P = rushLook.pace, still = this.mood === "breath" && !this.leaving, to = storm || (this.full && drive > 0) ? P.storm : this.holds ? this.watch.pace : drive > L.heat.rest ? P.wound : P.plain;
+    this.flow = approach(this.flow, still ? 0 : 1, still ? P.stop : P.go, dt);
+    if (!still) this.pace = to > this.pace ? to : approach(this.pace, to, P.fall, dt);
+    this.rush.step(dt, this.pace, this.flow, storm || still || (drive > 0 && (this.holds || to > P.plain)));
   }
   /** the clockwork has struck its place */
   private struck(): void {
@@ -430,7 +447,7 @@ export class WindFx {
     if (!on && !this.away) return;
     this.away = true;
     if (on) {
-      const h = Math.min(dt, 0.033), to = this.mood === "breath" ? C.breath : storm ? C.storm : C.k * Math.min(1, this.heat); // not-look: a long frame does not throw the spring
+      const h = Math.min(dt, 0.033), to = this.mood === "breath" ? C.breath : storm ? C.storm : C.k * this.level; // not-look: a long frame does not throw the spring
       this.eyeV += ((to - this.eye) * C.stiff - this.eyeV * C.damp) * h;
       this.eye += this.eyeV * h;
     } else {

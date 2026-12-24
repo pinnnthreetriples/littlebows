@@ -12,15 +12,15 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** how a reel moves */
   reel: {
     /** it draws back, trembles as it is charged, and is thrown: the speed goes `surge` past its own and comes to it at `calm` a s */
-    pull: 0.36, pullS: 0.13, holdS: 0.05, shiver: 0.014, shiverHz: 95, upS: 0.13, surge: 0.42, calm: 6.5, /** the speed the eye still follows (cells a s: half a cell a frame), how much of what is over it the strip goes faster */ eye: 28, over: 0.12, /** the share of it each reel runs at: four strips, not one plate */ own: [1, 0.93, 1.06, 0.97],
+    pull: 0.36, pullS: 0.13, holdS: 0.05, shiver: 0.014, shiverHz: 95, upS: 0.13, surge: 0.42, calm: 6.5, /** the speed the eye still follows (cells a s: half a cell a frame), how much of what is over it the strip goes faster */ eye: 33, over: 0.16, /** the share of it each reel runs at: four strips, not one plate */ own: [1, 0.93, 1.06, 0.97],
     /** the same in the quick mode */
     quick: { pull: 0.22, pullS: 0.08, holdS: 0, upS: 0.1 },
     /** the symbols are pressed as it draws back, drawn out as it is thrown */
     crouch: 0.07,
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
-    brakeS: 0.17, /** each reel harder than the one before */ strike: [0.32, 0.38, 0.45, 0.56], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
+    brakeS: 0.17, /** driven slower than this (cells a s) it holds its breath and does not begin to brake */ idle: 6, /** each reel harder than the one before */ strike: [0.32, 0.38, 0.45, 0.56], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0xbcaeea, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    smear: { from: 11, to: 22, settle: 0.04, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0xbcaeea, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
     /** Nothing has come: every symbol drops its shoulders and leans, now left, now right, and springs up past its place, row after row, reel after reel: a wave that is over in a moment. `down`: the share of it that it sinks for; how far it sinks and springs up, units; how it spreads; how it leans, rad */
@@ -50,11 +50,11 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** light that runs up a gold hoop: its size, how long, its tail */
   rail: { w: 0.62, h: 3.4, s: 0.42, a: 1, heart: 0.42 },
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
-  rush: { n: 6, w: 9, h: 340, wide: 2.6, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.42, gold: 0.62, from: 13, to: 26, edge: 30, up: 220 },
-  /** Light that runs up the gold between the drums while they run, against the stream, column after column: how wide and long one is (its picture falls: it is turned over), s from one to the next, the share of that it is on its way, how much later on the next column, how strong; the quick mode has more of them */
-  climb: { w: 190, h: 900, every: 0.6, quick: 0.3, way: 0.62, lag: 0.19, a: 1, tints: [0xffd27a, 0xff9ad6, 0xffe6a8, 0x9fd0ff, 0xffd27a], from: 17, to: 26 },
+  rush: { n: 8, w: 9, h: 340, wide: 2.6, /** driven harder than this none of them is rose */ gilt: 0.2, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.42, gold: 0.62, from: 13, to: 26, edge: 30, up: 220 },
+  /** Light that runs up the gold between the drums while they run, against the stream, column after column: how wide and long one is (its picture falls: it is turned over), s from one to the next (`climb` in reelsRush.ts; the quick mode), the share of that it is on its way, how much later on the next column, how strong */
+  climb: { w: 190, h: 900, quick: 0.3, way: 0.62, lag: 0.19, a: 1, tints: [0xffd27a, 0xffb45a, 0xffe6a8, 0xffb45a, 0xffd27a], from: 9, to: 20 },
   /** The round of a running drum: dark at its top and its foot and a little at its sides (from the arch down: [place, how dark]; `side`) */
-  dusk: { a: 0.88, color: "3,4,30", stops: [[0, 0.86], [0.12, 0.62], [0.3, 0.14], [0.46, 0], [0.62, 0.1], [0.84, 0.6], [1, 0.9]] as readonly (readonly [number, number])[], side: 0.42 },
+  dusk: { a: 0.88, from: 6, to: 14, color: "3,4,30", stops: [[0, 0.86], [0.12, 0.62], [0.3, 0.14], [0.46, 0], [0.62, 0.1], [0.84, 0.6], [1, 0.9]] as readonly (readonly [number, number])[], side: 0.42 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
   charged: { heat: 0.5, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
     /** the counter's gold edge: its middle, its size, its line from the soft to the sharp ([width, light]), room round it; light runs once round it as the reels are
@@ -135,7 +135,7 @@ export const spinLook = /* @__PURE__ */ skinned({
       streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.2, lifeMax: 0.42, fade: 5, g: 600, drag: 2.6, align: true }, },
   },
 
-  /** What the lamps play (games/reels/lamps.ts), the garland from the arch's crown down to the ruby. The chase: lamps a s, so many lit of so many, how dark the others are, how soon it comes
+  /** What the lamps play (games/reels/lamps.ts), the garland from the arch's crown down to the ruby. The chase (how fast: `lamps` in reelsRush.ts): so many lit of so many, how dark the others are, how soon it comes
    *  and goes; the wait: how dark between two beats, how soon light comes back; a blaze: how soon it is out; the run of light as the theatre has closed: lamps a s, its tail */
-  lamps: { chase: { v: 18, lit: 3, of: 8, soft: 1, base: 0.3, rate: 14, off: 7 }, wait: { low: 0.35, back: 16 }, flare: { s: 0.2 }, run: { v: 34, tail: 2.2, /** the same way back, up to the crown, in so long; each lamp swells so much as it passes, the others go so dark, till so long after it has come */ riseS: 0.5, grow: 0.9, aside: 0.8, asideS: 0.2 } },
+  lamps: { chase: { lit: 3, of: 8, soft: 1, base: 0.3, rate: 14, off: 7 }, wait: { low: 0.35, back: 16 }, flare: { s: 0.2 }, run: { v: 34, tail: 2.2, /** the same way back, up to the crown, in so long; each lamp swells so much as it passes, the others go so dark, till so long after it has come */ riseS: 0.5, grow: 0.9, aside: 0.8, asideS: 0.2 } },
 } as const, home.spin);

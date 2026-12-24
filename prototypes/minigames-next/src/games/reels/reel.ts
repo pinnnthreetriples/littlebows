@@ -6,6 +6,7 @@ import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
 import { fieldLook } from "../../design/parts/reelsField";
+import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { bell, clamp01, grey, hump, lerp, outQuad, smooth, TAU } from "../../fx/curves";
 import { type Drum, seen, turned } from "./field";
@@ -13,7 +14,7 @@ import { part, spr } from "./parts";
 import type { Rig } from "./rig";
 import { theme } from "./theme";
 
-const FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
+const SMEAR = rushLook.smear, FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
 /** the counter's lower edge: no symbol of the top row goes under it */
 export const LID = reelsLook.arch.counter.y + spinLook.hope.box.lid;
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)], back = (n: number): number => (n + RING) % RING;
@@ -160,6 +161,8 @@ export class Reel {
   private drive = 0;
   /** the speed of the creep without its pawl: its smear does not come and go with every tick */
   private even = 0;
+  /** it is waited for */
+  private lone = false;
   /** how smeared it is seen now: the blow stops it at once, the smear settles after it */
   private haze = 0;
   private phase: Phase = "still";
@@ -252,7 +255,8 @@ export class Reel {
   /** The strip runs down as `pos` grows; the tape's cell `pos` stands in the bottom row. Once it has struck its cells keep their symbols. */
   private draw(): void {
     const base = this.phase === "ring" ? this.end : Math.floor(this.pos), f = this.pos - base, S = M.smear;
-    const m = this.haze, long = this.phase === "ring" ? 1 + (S.stretch * m) / 4 : 1 + S.stretch * clamp01((this.drive - S.from) / (S.reach - S.from));
+    // a slow stream is short drops of colour the eye can follow, a fast one runs together; the one that is waited for stays woven
+    const m = this.haze, long = this.phase === "ring" ? 1 + S.settle * m : this.lone ? 1 : Math.max(SMEAR.least, Math.min(SMEAR.most, (this.drive / SMEAR.at) ** SMEAR.bend));
     this.drum.draw(f, this.top, this.cell, m);
     const k = this.near;
     for (let i = 0; i < CELLS; i++) {
@@ -373,8 +377,9 @@ export class Reel {
     this.vel = this.phase === "pull" || this.phase === "ring" ? 0 : dt > 0 ? (this.pos - was) / dt : 0;
     if (this.phase !== "run") this.drive = this.vel;
     // a reel that is waited for runs slower: it stays smeared until it creeps, and clears on that last way
-    const S = this.phase === "creep" || (creep && this.phase === "run") ? M.creep.smear : M.smear;
-    this.haze = Math.max(smooth(S.from, S.to, this.phase === "creep" ? this.even : this.vel), this.haze - dt / M.smear.outS);
+    const S = this.phase === "creep" ? M.creep.smear : M.smear;
+    this.lone = creep > 0;
+    this.haze = Math.max(this.phase === "run" ? smooth(SMEAR.ramp[0], SMEAR.ramp[1], this.ramp) : smooth(S.from, S.to, this.phase === "creep" ? this.even : this.vel), this.haze - dt / M.smear.outS);
     this.draw();
   }
   /** the blow, `late` s ago */
@@ -419,7 +424,8 @@ export class Reel {
     const way = (now * (1 + this.strike) * M.brakeS) / 2;
     if (this.end < 0) {
       this.more(Math.floor(this.pos) + CELLS);
-      if (creep || !this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
+      // it only holds its breath: the way to its place is not counted from this speed
+      if (driven < M.idle || creep || !this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
       this.goal(Math.ceil(this.pos) + ROWS + 1);
     }
     if (this.pos < this.end - way) return;
