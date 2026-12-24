@@ -105,6 +105,8 @@ LATER = {
         "✅ Аккаунт с сайта перенесён в Telegram: покупки, попытки и призы теперь здесь.\n\n"
         "🎬 Видео можно получить бесплатно — жми кнопку ниже."
     ),
+    # zn1gameprize: a video may be won in any game, not only on the wheel.
+    "game_prize": "🎁 Видео твоё — приз из игры. Смотри:",
 }
 # Shipped no more: the Discord bot's wheel screen and its button went with the Discord bot.
 GONE = {"wheel_spin", "sys:wheel"}
@@ -140,7 +142,7 @@ async def test_untouched_defaults_are_rewritten_and_stale_translations_go(tmp_pa
     assert screens["games"][2] == {"de": MANUAL}  # the shipped old one is gone, the owner's stays
     assert screens["videos"][2] == {"en": SHIPPED}  # only the register changed: it stays
     assert screens["videos"][1] == "Какое видео хочешь?"
-    assert screens["game_prize"][1] == "🎁 Видео твоё — приз колеса удачи. Смотри:"
+    assert screens["game_prize"][1] == LATER["game_prize"]
     buttons = _buttons(db)
     assert buttons["sys:archive"] == ("📂 Мой архив", {"de": "Mein Archiv"})
     assert buttons["sys:language"][0] == "🌐 Язык"
