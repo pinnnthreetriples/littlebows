@@ -131,8 +131,8 @@ export class Close {
     c.vy = rnd(N.fall.vy, N.fall.vyMax);
     c.phase = 0;
   }
-  /** `half`: half the height of what is seen; `left`: how much of them is seen */
-  step(dt: number, half: number, left: number): void {
+  /** `half`: half the height of what is seen; `left`: how much of them is seen; `crest`: the console's upper edge: they go out before it, its numbers stay clear */
+  step(dt: number, half: number, left: number, crest: number): void {
     for (let i = 0; i < this.all.length; i++) {
       const c = this.all[i], { s } = c;
       if (!c.on) continue;
@@ -146,8 +146,8 @@ export class Close {
       c.age += dt;
       // one that comes nearer and nearer is past the eye soon
       const past = c.phase ? clamp01((N.life - c.age) * N.fade) : 1;
-      s.alpha = N.a * left * past;
       const r = s.texture.height * c.size;
+      s.alpha = N.a * left * past * clamp01((crest - c.y - r / 4) / N.clear); // not-look: its middle is still over the edge
       c.on = s.visible = past > 0 && c.y < half + r && Math.abs(c.x) < lerp(half, half + r, 0.5);
     }
   }

@@ -2,7 +2,7 @@
 // for the whole scene. What goes in or comes out lies between its picture and its lip: the same picture cut along the near edge of its mouth.
 import { Container } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { clamp01, inCubic, inQuad, lerp, outBack } from "../../../fx/curves";
+import { clamp01, inCubic, inQuad, keyed, lerp, outBack } from "../../../fx/curves";
 import { Cut } from "../cut";
 import { middle, part, spr, whiteLight } from "../parts";
 
@@ -13,26 +13,30 @@ export class Hat {
   readonly body = spr("rl_bw_hat");
   /** what hides the coins as they rise; what hides the scene as it sinks in */
   readonly lips = [lip(), lip()] as const;
-  /** the light in its mouth and over it, for the layer of the lights */
+  /** the light in its mouth, for the layer of the lights; the column of light over it, for the lights behind the title */
   readonly shine = new Container({ label: "bigHatShine" });
   private readonly glow = middle(whiteLight());
-  private readonly column = middle(whiteLight());
+  readonly column = middle(whiteLight());
   /** where it stands; the last press (how hard, s since), how hot its mouth is */
   private y = 0;
   private hard = 0;
   private since = Infinity;
   private hot = 0;
   private clock = 0;
+  /** s since it gathered itself to throw a handful of coins; how hard */
+  private pumped = Infinity;
+  private pumps = 1;
   constructor() {
     this.glow.tint = H.glow.tint;
     this.column.tint = H.column.tint;
     this.glow.blendMode = this.column.blendMode = "add";
     this.column.anchor.y = 1; // not-look: it stands on its foot
-    this.shine.addChild(this.column, this.glow);
+    this.shine.addChild(this.glow);
     this.hide();
   }
   hide(): void {
-    this.body.visible = this.shine.visible = false;
+    this.body.visible = this.shine.visible = this.column.visible = false;
+    this.pumped = Infinity;
     for (const l of this.lips) l.visible = false;
     this.since = H.over / H.w; // not-look: long since
     this.hot = 0;
@@ -50,6 +54,11 @@ export class Hat {
     this.hard = k;
     this.since = 0;
   }
+  /** it gathers itself and throws: `k` how hard */
+  pump(k: number): void {
+    this.pumped = 0;
+    this.pumps = k;
+  }
   /** its mouth blazes */
   blaze(k: number): void {
     this.hot = Math.max(this.hot, k);
@@ -59,9 +68,10 @@ export class Hat {
   step(dt: number, fall: number, up: number, beat: number, burn: number, which: 0 | 1): void {
     const { body, lips, shine, glow, column } = this;
     this.since += dt;
+    this.pumped += dt;
     this.clock += dt;
     this.hot = Math.max(burn, this.hot * Math.exp(-dt * H.damp / 2));
-    const e = Math.exp(-this.since * H.damp), p = this.hard * e * Math.cos(this.since * H.w) + H.thump * beat + (burn > 0 ? H.tremble * Math.sin(this.clock * H.hz) : 0), tall = body.texture.height * H.k;
+    const e = Math.exp(-this.since * H.damp), p = -this.pumps * keyed(H.pump, this.pumped) + this.hard * e * Math.cos(this.since * H.w) + H.thump * beat + (burn > 0 ? H.tremble * Math.sin(this.clock * H.hz) : 0), tall = body.texture.height * H.k;
     const drop = inQuad(clamp01(fall)), k = H.k, sy = 1 - p, sx = 1 + p * 0.7; // not-look: it keeps its volume
     // its foot stands still while it is pressed
     body.position.set(0, lerp(H.from, this.y, drop) + (tall * (1 - sy)) / 2 + (1 - outBack(up)) * tall * 1.3); // not-look: a little more than its height
@@ -75,7 +85,7 @@ export class Hat {
       l.scale.copyFrom(body.scale);
       l.rotation = body.rotation;
     }
-    shine.visible = body.visible && this.hot > bigLook.few;
+    shine.visible = column.visible = body.visible && this.hot > bigLook.few;
     if (!shine.visible) return;
     const y = body.y + H.mouth * k * sy, flick = 1 + H.thump * Math.sin(this.clock * H.hz);
     glow.position.set(0, y);

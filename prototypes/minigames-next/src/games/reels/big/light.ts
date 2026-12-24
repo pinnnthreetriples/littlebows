@@ -1,11 +1,11 @@
 // The light of a big win: the fans the three shows stand in, and the lights that move on them: a glow, rays that turn against each other, the lights of the hall
-// that sweep; the flash and the hoops of a blow; what the show throws on the arch and on the console; the white of its greatest moment. The ground is
+// that sweep; the flash and the hoops of a blow; what the show throws on the arch and on the console; the white of its greatest moment, one frame of it, then the show's own colour. The ground is
 // opaque and the lights lie in one run over it: two draw calls in all.
 import { Container, Sprite, Texture } from "pixi.js";
 import { settings } from "../../../core/quality";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { clamp01, lerp, mixTint, outBack, outCubic, smooth } from "../../../fx/curves";
+import { clamp01, lerp, mixTint, outCubic } from "../../../fx/curves";
 import { beam, type Cut, disc } from "../cut";
 import { bake, middle, part, spr, whiteLight } from "../parts";
 import { Fan } from "./fan";
@@ -55,15 +55,18 @@ export class Light {
   private next = 0;
   /** what the show throws on the arch and on the console */
   private readonly rims = [middle(whiteLight()), middle(whiteLight())] as const;
+  /** the white of a great moment behind the title and the hat; what of it falls on the arch, the console and the title */
   private readonly sheet = new Sprite(Texture.WHITE);
+  private readonly veil = new Sprite(Texture.WHITE);
   /** how many turning lights this phone draws */
   private many: number = L.rays.length;
   private tier = 0;
-  /** s since the ground of this show opened, since the last blow, since it went white (how white) */
+  /** s since the ground of this show came, since the last blow, since it went white (how white) */
   private opened = Infinity;
   private blow = Infinity;
   private white = Infinity;
   private whites = 0;
+  private hue = 0;
   private power = 1;
   /** what a blow has added; what is left of the lights when the lamps go out */
   private kick = 0;
@@ -74,15 +77,15 @@ export class Light {
   private stretch = 1;
   private fit = 1;
   constructor() {
-    this.sheet.anchor.set(0.5);
+    for (const s of [this.sheet, this.veil]) s.anchor.set(0.5);
     for (const b of this.sweep) b.scale.set(S.k[0], S.k[1]);
     this.sweep.forEach((b, i) => {
       b.tint = S.tints[i % S.tints.length];
     });
-    for (const s of [this.glow, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings, ...this.rims, this.sheet]) s.blendMode = "add";
+    for (const s of [this.glow, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings, ...this.rims, this.sheet, this.veil]) s.blendMode = "add";
     this.ground.addChild(...this.fans, this.edge);
-    this.rays.addChild(this.glow, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings);
-    this.over.addChild(...this.rims, this.sheet);
+    this.rays.addChild(this.glow, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings, this.sheet);
+    this.over.addChild(...this.rims, this.veil);
     this.hide();
   }
   /** `half`: half the field's height; `wide`: half the screen's width */
@@ -94,7 +97,8 @@ export class Light {
     this.rims[1].setSize(L.rim.w, L.rim.desk);
     this.rims[0].y = -half + L.rim.archY;
     this.rims[1].y = half + L.rim.deskY;
-    this.sheet.setSize(2 * wide, 4 * half); // not-look: over the arch and the console too
+    this.sheet.setSize(2 * wide, 2 * (half + V.over));
+    this.veil.setSize(2 * wide, 4 * half); // not-look: over the arch and the console too
   }
   private wide = W / 2;
   size(fit: number, stretch: number): void {
@@ -112,16 +116,16 @@ export class Light {
   open(): void {
     this.hide();
     this.many = Math.min(L.rays.length, settings().rays);
-    this.over.visible = true;
+    this.over.visible = this.rays.visible = true;
   }
   /** where the heart of a show is, in the field's units */
   heart(tier: number): number {
     return L.y[tier] * this.stretch * this.fit;
   }
-  /** the light of the show `tier` takes the ground: it opens out of its heart, or stands there at once */
-  begin(tier: number, at: boolean): void {
+  /** the light of the show `tier` takes the ground, at once: a white frame or the curtain hides how it comes */
+  begin(tier: number): void {
     this.tier = tier;
-    this.opened = at ? F.open : 0;
+    this.opened = 0;
     this.ground.visible = this.rays.visible = true;
     this.fans.forEach((f, i) => (f.visible = i === tier));
     for (const s of [this.glow, ...this.turning]) s.visible = true;
@@ -136,15 +140,22 @@ export class Light {
       s.position.set(x, y);
       s.tint = tint;
     }
+    this.flash.tint = V.tint[this.tier];
   }
   /** a lesser swell: a beat, a hundred */
   swell(k: number): void {
     this.kick = Math.max(this.kick, k);
   }
-  /** everything is white for a moment */
-  blind(k: number): void {
+  /** everything is white for a frame, then in the colour of the show `tier` for a moment */
+  blind(k: number, tier = this.tier): void {
     this.white = 0;
     this.whites = k;
+    this.hue = V.tint[tier];
+  }
+  /** the colour alone, without the white */
+  flood(k: number): void {
+    this.blind(k);
+    this.white = V.hold;
   }
   /** a beat: a ring runs out from `y`; `heat`: how strong, 0..1 */
   ring(y: number, heat: number): void {
@@ -154,19 +165,22 @@ export class Light {
     this.rings[i].y = y;
     this.rings[i].tint = N.tint[this.tier];
   }
-  /** `hush`: the lamps are out; `gone`: how far it has all gone into the hat's mouth at `mouth`, 0..1; `beat`: what is left of a beat */
-  step(dt: number, hush: boolean, gone: number, mouth: number, beat: number): void {
+  /** `hush`: how much of the light is out, 0..1; `gone`: how far it has all gone into the hat's mouth at `mouth`, 0..1; `beat`: what is left of a beat */
+  step(dt: number, hush: number, gone: number, mouth: number, beat: number): void {
     const H = L.hush;
     this.clock += dt;
     this.opened += dt;
     this.kick *= Math.exp(-dt * L.damp);
-    this.left = hush ? lerp(this.left, H.left, 1 - Math.exp(-dt * H.rate)) : 1;
+    this.left = hush ? lerp(this.left, lerp(1, H.left, hush), 1 - Math.exp(-dt * H.rate)) : 1;
     if (this.ground.visible) this.shine(dt, gone, mouth, beat);
     this.widen(dt, 1 - gone);
     this.bow(dt);
-    const w = this.white += dt, { sheet, rims } = this, a = this.whites * (1 - smooth(V.hold, V.hold + V.s, w));
-    sheet.visible = a > bigLook.few;
+    const { sheet, veil, rims } = this, first = this.white < V.hold, a = this.whites * (first ? V.a[0] : V.a[1] * (1 - clamp01((this.white - V.hold) / V.s)) ** 2); // not-look: quick at first
+    this.white += dt;
+    sheet.visible = veil.visible = a > bigLook.few;
     sheet.alpha = a;
+    veil.alpha = a * V.veil;
+    sheet.tint = veil.tint = first ? 0xffffff : this.hue; // not-look: no tint
     const lit = this.ground.visible ? (L.rim.a + L.rim.kick * this.kick) * this.left * (1 - gone) : 0;
     for (let i = 0; i < 2; i++) {
       rims[i].visible = lit > bigLook.few;
@@ -177,14 +191,14 @@ export class Light {
   private shine(dt: number, gone: number, mouth: number, beat: number): void {
     const { tier, clock, left, kick } = this, fan = this.fans[tier], look = fan.look, y = this.heart(tier), G = L.glow, swell = 1 + L.kick * kick, stay = left * Math.max(0, 1 - 2 * gone);
     // it covers the farthest corner of the screen from its heart
-    const reach = (Math.hypot(this.wide, this.half * 1.12 + Math.abs(y)) * F.reach) / F.r, open = outBack(clamp01(this.opened / F.open), 1); // not-look: the console's edge is lower than the field
+    const reach = (Math.hypot(this.wide, this.half * 1.12 + Math.abs(y)) * F.reach) / F.r; // not-look: the console's edge is lower than the field
     fan.position.set(0, lerp(y, mouth, Math.min(1, gone * 1.2))); // not-look: it is at the hat a little before it is gone
     fan.rotation += dt * look.turn * (1 + F.kick * kick) + dt * gone * 9; // not-look: it whirls as it goes
-    fan.scale.set(reach * open * (1 + F.swell * kick + F.pulse * beat) * (1 - gone));
+    fan.scale.set(reach * (1 + F.swell * kick + F.pulse * beat) * (1 - gone));
     fan.tint = mixTint(F.dark, 0xffffff, left); // not-look: no tint
     this.edge.visible = gone < 1;
     this.edge.tint = bigLook.edge.tint[tier];
-    this.edge.alpha = bigLook.edge.a[tier] * clamp01(this.opened / F.open) * (1 - gone);
+    this.edge.alpha = bigLook.edge.a[tier] * (1 - gone);
     this.glow.position.set(0, y);
     this.glow.tint = G.tint[tier];
     this.glow.alpha = Math.min(1, G.a[tier] * swell * (1 + G.breath * Math.sin(clock * G.hz)) * stay);
@@ -195,7 +209,7 @@ export class Light {
       s.position.set(0, y);
       s.tint = L.rayTint[tier];
       s.rotation += dt * r.turn * (1 + F.kick * kick);
-      s.scale.set(r.k * open * lerp(1, swell, 0.5)); // not-look: half of the swell
+      s.scale.set(r.k * lerp(1, swell, 0.5)); // not-look: half of the swell
       s.alpha = Math.min(1, r.a[tier] * swell * stay);
     }
     const on = tier === 1 ? clamp01(this.opened / S.inS) * stay : 0;

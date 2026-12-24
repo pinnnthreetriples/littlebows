@@ -3,6 +3,7 @@
 #   fans: the light each show stands in, blades side by side from the middle (up) to the edge (down): gold for the hat, magenta and orange for the blast, the stripes of a tent
 #   velvet: a half of the curtain that is torn apart; frame: the grand frame with a crest where its painted crown was
 #   cut: the painted things (the hat, the cards, the horse, the glove), cut and brought to their size, from the folder PAINTED (the painter's pictures of 1254 px, not kept here)
+#   star: the star after a number, in the numbers' own dark line
 #   near: a coin and a card so near the eye that they are out of focus
 # What has a twin in the honey look goes to art/home/, the rest to art/. It prints each picture's size in units for design/parts/reels.ts.
 import functools
@@ -107,14 +108,18 @@ WINE_IN = [(0, "#5a0a4a"), (0.4, "#34042e"), (1, "#1c0220")]
 BRASS = [(0, "#d98a1c"), (0.2, "#9a5208"), (0.55, "#6a2f06"), (1, "#2a0e06")]
 VIOLET_SIDE = [(0, "#5a3cc8"), (0.25, "#2c1a80"), (1, "#0d0534")]
 # name: text, the capitals' height (units), the air between letters, how much it is arched (below 0: its middle is lower), how narrow, bevel, rim, side, colours of the face, enamel, side; own kerning: letter's number: units
+# (the enamel between the rim and the letter is TRENCH wide; the ruby letters are the reddest thing of the show: nearly none of it, a thinner bevel)
 WORDS = {
     "rl_bw_t0": ("ОТЛИЧНО!", 128, 0.2, 0.3, 0.92, 9, 9, 24, WARM, VIOLET_IN, VIOLET_SIDE, {1: -4, 2: -20, 7: -4}),
     "rl_bw_t1a": ("ВОТ", 150, 0.2, 0, 0.92, 10, 9, 24, SNOW, WINE_IN, BRASS, {2: -8}),
     "rl_bw_t1b": ("ЭТО", 150, 0.2, 0, 0.92, 10, 9, 24, SNOW, WINE_IN, BRASS, {1: -6, 2: -6}),
     "rl_bw_t1c": ("ДА!", 236, 0.17, 0, 1, 13, 11, 34, BLAZE, WINE_IN, BRASS, {1: -10}),
-    "rl_bw_t2a": ("СУПЕР", 222, 0.13, 0.16, 0.86, 13, 11, 36, RUBY, VIOLET_IN, BRASS, {1: -8}),
-    "rl_bw_t2b": ("ПРИЗ!", 222, 0.13, 0, 0.94, 13, 11, 36, RUBY, VIOLET_IN, BRASS, {}),
+    "rl_bw_t2a": ("СУПЕР", 222, 0.13, 0.16, 0.86, 9, 12, 36, RUBY, VIOLET_IN, BRASS, {1: -8}),
+    "rl_bw_t2b": ("ПРИЗ!", 222, 0.13, 0, 0.94, 9, 12, 36, RUBY, VIOLET_IN, BRASS, {}),
 }
+
+
+TRENCH = {"rl_bw_t2a": 4, "rl_bw_t2b": 4}
 
 
 @functools.cache
@@ -221,7 +226,7 @@ def words():
         t = line(text, tall * k, gap, kern)
         if narrow != 1:
             t = np.asarray(Image.fromarray(t).resize((round(t.shape[1] * narrow), t.shape[0]), Image.LANCZOS))
-        im = gild(arched(t, bow) if bow else t, 9 * k, side * k, bevel * k, rim * k, face, enamel, edge)
+        im = gild(arched(t, bow) if bow else t, TRENCH.get(name, 9) * k, side * k, bevel * k, rim * k, face, enamel, edge)
         im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox())
         night(save(small(im, im.width / k, im.height / k), name, own="t2" not in name), name.replace("_t", "_h"))
 
@@ -261,10 +266,10 @@ def blade(w, h, stops, seam, folds, seed, sheen=0.16, seam_w=0.035, dark=0.5):
 
 
 FANS = {
-    # the hat's: gold that goes out into violet
+    # the hat's: beams of gold in a violet night; the gold goes over ruby into the violet, never through brown
     "rl_bw_f0": [
-        dict(stops=[(0, "#fff3c0"), (0.1, "#ffd45e"), (0.28, "#f59a20"), (0.55, "#b8501c"), (0.8, "#5e1c4a"), (1, "#260b4c")], seam=None, folds=3, seed=2),
-        dict(stops=[(0, "#ffeaa0"), (0.1, "#ffb83c"), (0.28, "#c9601a"), (0.55, "#7a2a4e"), (0.8, "#3c1470"), (1, "#1c0a4a")], seam=None, folds=4, seed=5),
+        dict(stops=[(0, "#fff0b0"), (0.1, "#ffd25a"), (0.27, "#f7a021"), (0.42, "#f0702a"), (0.56, "#b8338a"), (0.72, "#5a1f9c"), (1, "#1c0b4a")], seam=None, folds=3, seed=2, sheen=0.12, dark=0.34),
+        dict(stops=[(0, "#ffdc8a"), (0.07, "#e07ac0"), (0.18, "#7a2cc8"), (0.36, "#4a1a94"), (0.6, "#3a1668"), (0.8, "#260f58"), (1, "#160840")], seam=None, folds=4, seed=5, sheen=0.12, dark=0.34),
     ],
     # the blast's: magenta and orange
     "rl_bw_f1": [
@@ -396,6 +401,22 @@ def drape():
     save(small(Image.fromarray(out, "RGBA"), w, h), "rl_bw_drape")
 
 
+def star():
+    """the star after a number: the game's own, with the numbers' dark line round it; brought down once, softly, so that its edge is no saw"""
+    im = Image.open(ART / "rb_star.png").convert("RGBa")
+    w, k = 176, 3  # units; three pixels of the painting's own for one of them
+    pad = 10 * k
+    big = im.resize((w * k - 2 * pad, round((w * k - 2 * pad) * im.height / im.width)), Image.LANCZOS)
+    a = np.pad(np.asarray(big).astype(float), ((pad, pad), (pad, pad), (0, 0)))
+    line_ = on(blur(far(a[..., 3] <= 127, 24) * -1.0, 0.8) + 7 * k)[..., None]
+    drop = np.roll(line_, 3 * k, 0)
+    rgb = a[..., :3] + np.array([26, 12, 58]) * line_ * (1 - a[..., 3:4] / 255)
+    whole = on(np.maximum(line_, drop) + a[..., 3:4] / 255)
+    rgb += np.array([10, 4, 30]) * on(whole - np.maximum(line_, a[..., 3:4] / 255))
+    out = Image.fromarray(np.uint8(np.clip(np.dstack([rgb, whole * 255]), 0, 255)), "RGBa").convert("RGBA")
+    save(small(out, w, w * out.height / out.width), "rl_bw_star")
+
+
 def near():
     coin = Image.open(ART / "rl_bw_c1.png").convert("RGBA")
     card = Image.open(ART / "rl_bw_k0.png").convert("RGBA")
@@ -407,7 +428,7 @@ def near():
         save(small(out, out.width * 0.4, out.height * 0.4), f"rl_bw_n{i}")
 
 
-PARTS = {"words": words, "fans": fans, "velvet": velvet, "frame": frame, "cut": cut, "near": near}
+PARTS = {"star": star, "words": words, "fans": fans, "velvet": velvet, "frame": frame, "cut": cut, "near": near}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

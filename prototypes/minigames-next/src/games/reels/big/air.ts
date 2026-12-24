@@ -19,8 +19,10 @@ export class Air {
   private readonly up = Array.from({ length: F.most }, () => ({ x: 0, y: 0, t: 0, tint: 0, near: false }));
   private readonly owed = { dust: 0, glint: 0, fire: 0, draught: 0 };
   private salvo = 0;
-  /** every second one opens before the words, but high at a side */
+  /** one of so many opens before the words, but high at a side */
   private next = 0;
+  /** how many have opened */
+  opened = 0;
   /** rockets and paper that fly behind the words and the number: the show's own two emitters, about its middle */
   readonly fires = new Emitter(true);
   readonly papers = new Emitter();
@@ -62,8 +64,12 @@ export class Air {
     this.salvo += n;
     this.owed.fire = F.lag;
   }
+  /** no more rockets go up: it is all going away */
+  hold(): void {
+    this.salvo = 0;
+  }
   private launch(): void {
-    const r = this.up.find((o) => o.t <= 0), U = F.up, near = this.next++ % 2 > 0, [x, y] = near ? F.near : [F.x, F.y];
+    const r = this.up.find((o) => o.t <= 0), U = F.up, near = this.next++ % F.front === 1, [x, y] = near ? F.near : [F.x, F.y];
     if (!r) return;
     r.near = near;
     r.x = rnd(x[0], x[1]) * (Math.random() < 0.5 ? -1 : 1);
@@ -73,6 +79,7 @@ export class Air {
     this.fires.add({ art: "rl_fm_streak", tint: r.tint, x: r.x, y: r.y + U.from, vy: -U.from / U.s, vx: 0, g: 0, size: U.size, life: U.s, fade: F.fade * 9, align: true }); // not-look: it is bright to its end
   }
   private open(px: number, py: number, tint: number, near: boolean): void {
+    this.opened++;
     const fires = near ? this.sparks : this.fires, turn = Math.random(), x = px + (near ? this.x : 0), y = py + (near ? this.y : 0);
     fires.add({ art: "rl_vd_burst", tint, alpha: F.flashA, x, y, g: 0, vr: 0, size: F.flash, grow: 0.5, life: 0.4, fade: 3 }); // not-look: a short flash
     for (let i = 0, n = scaled(F.n); i < n; i++) {
