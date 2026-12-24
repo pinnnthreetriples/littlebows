@@ -122,8 +122,8 @@ const noReturnCheck = (page: Page) => page.addInitScript(() => {
   window.setInterval = ((f: TimerHandler, ms?: number) => (ms === 45_000 ? 0 : every(f, ms))) as typeof window.setInterval;
 });
 
-/** A sale's window closed with Back: its chests are given up, once, and none opens. */
-test("a discount's window closed unopened gives its chests back", async ({ page }) => {
+/** A sale's window closed with Back: its chests open all the same; closing them asks first, and only then they go back. */
+test("a discount's window closed unopened opens its chests, and they ask before the discount burns", async ({ page }) => {
   const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
   const state = structuredClone(stateBody());
   for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
@@ -136,6 +136,15 @@ test("a discount's window closed unopened gives its chests back", async ({ page 
   await expect.poll(sees(page, /^ОТКРЫТЬ СУНДУКИ$/), LONG).toBe(true);
   await page.waitForTimeout(1500);
   await back(page);
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as Page_).__probe.hook("sale")), LONG).toBe(true);
+  await page.waitForTimeout(2500);
+  expect(w.count("/api/play/sale"), "nothing is given up yet").toBe(0);
+  const asking = () => page.evaluate(() => (window as unknown as Page_).__probe.hook("sale") as { asking: boolean; buttons: { x: number; y: number; word: string }[] } | undefined);
+  await back(page);
+  await expect.poll(async () => (await asking())?.asking, LONG).toBe(true);
+  await page.waitForTimeout(1500);
+  const close = (await asking())!.buttons[0];
+  await page.mouse.click(close.x, close.y);
   await expect.poll(() => w.of("/api/play/sale").map((h) => h.body?.action), LONG).toEqual(["skip"]);
   await page.waitForTimeout(2500);
   expect(w.count("/api/play/sale")).toBe(1);

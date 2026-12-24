@@ -131,7 +131,8 @@ class ReelSpinShown(TypedDict):
 
 @with_config(STRICT)
 class Play(TypedDict):
-    """POST /api/play, and GET /api/plays/last (null: there is none to show again; without the new game's
+    """POST /api/play, and GET /api/plays/last (null: there is none to show again, or the
+    play asked for by `?play=<id>` is over, services/games/unseen.py; without the new game's
     fields once the owner has switched the game off: view.py `play_json`)."""
 
     play_id: int
