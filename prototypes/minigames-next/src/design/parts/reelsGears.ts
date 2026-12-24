@@ -140,7 +140,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** its stone flies to its place in the dial: when, how long, how it swells on the way, how far aside; the spark as it is set */
     stone: { at: 0.05, s: 0.23, pow: 1.8, swell: 0.35, spin: 7, flash: 0.42, streaks: 6, /** the ruby light it draws behind it: how long at which speed, how wide, how bright */ wake: { tint: 0xff4a6e, k: 1.15, full: 4200, wide: 3.4, a: 0.95 } },
     land: { flash: 0.42, streaks: 6, k: 0.7 },
-    /** from the third on a hoop runs out of the dial, each time wider; from the fifth on the theatre feels it, each time harder */ grow: { from: 3, hoop: 2, more: 0.45, quakeFrom: 5, quake: 10, step: 2.5 },
+    /** from the third on a hoop runs out of the dial, each time wider; from the fifth on the theatre feels it, each time harder */ grow: { from: 3, hoop: 2, more: 0.45, quakeFrom: 5, quake: 10, step: 2.5, /** in the last moment as if so many more were caught */ late: 3 },
   },
   /** «+5 %» that leaps up from it: the later the bigger */
   score: { gap: -34, plus: 0.8, pct: 0.78, /** two digits fit between the number of the dial and the field's edge */ k: [0.75, 0.95] as Pair, from: 0.3, inS: 0.16, over: 2.6, /** it stands under where the gear was: the light of the catch flies up from there, its burst is not over the digits; no room for it there: over it */ up: -205, low: 60, aside: 110, /** never over the number of the dial: at least so far from its middle; one too wide for that goes over or under the number (half of its room across and down) */ clear: 325, count: [205, 300] as Pair, rise: 90, s: 0.5, fade: 0.16, last: 0.1, edge: 170, /** the air between it and the field's edge; how much wider it is as it leaps out */ air: 24, wide: 1.14, tilt: 0.07, roof: 130,
