@@ -45,19 +45,22 @@ export function looseStaggers(src: string): string[] {
     .map((m) => m[0].trim());
 }
 
-/** what `look` finds in every file of the game */
-const everywhere = (look: (src: string) => string[]): string[] =>
-  (readdirSync(SRC, { recursive: true }) as string[])
-    .filter((f) => f.endsWith(".ts"))
-    .flatMap((f) => look(readFileSync(join(SRC, f), "utf8")).map((c) => `${f.replace(/\\/g, "/")}: ${c}`));
+/** every file of the game with its text, read once and outside the tests: on a busy machine the disk alone takes seconds */
+const FILES = (readdirSync(SRC, { recursive: true }) as string[])
+  .filter((f) => f.endsWith(".ts"))
+  .map((f) => ({ name: f.replace(/\\/g, "/"), src: readFileSync(join(SRC, f), "utf8") }));
+
+/** what `look` finds in the files that have the word at all */
+const everywhere = (word: string, look: (src: string) => string[]): string[] =>
+  FILES.filter((f) => f.src.includes(word)).flatMap((f) => look(f.src).map((c) => `${f.name}: ${c}`));
 
 describe("tweens are stopped one object at a time", () => {
   it("no file gives killTweensOf a list", () => {
-    expect(everywhere(listCalls), "use stopTweens(a, b) of src/core/tweens.ts").toEqual([]);
+    expect(everywhere("killTweensOf", listCalls), "use stopTweens(a, b) of src/core/tweens.ts").toEqual([]);
   });
 
   it("every tween with a stagger is kept", () => {
-    expect(everywhere(looseStaggers), "keep it (this.x = gsap.to(…)) and end it with its own kill()").toEqual([]);
+    expect(everywhere("stagger", looseStaggers), "keep it (this.x = gsap.to(…)) and end it with its own kill()").toEqual([]);
     expect(looseStaggers("if (a) gsap.fromTo(rows, { y: 1 }, {\n  y: 0,\n  stagger: 0.1,\n});")).toHaveLength(1);
     expect(looseStaggers("this.rowsIn = gsap.to(rows, { y: 0, stagger: 0.1 });\ngsap.to(a, { y: 0 });")).toEqual([]);
   });
