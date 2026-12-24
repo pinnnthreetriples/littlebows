@@ -89,10 +89,6 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     lit[3] = past;
     this.deep = T.deep;
   }
-  /** it goes back behind the watch */
-  shut(): void {
-    this.open = false;
-  }
   /** `on`: the watch is there; `level`: how far it is wound; `pace`: how fast the hands run; `flow`: how much of the time runs; `still`: the clock strikes; the watch stands on `at` and is so big at rest */
   step(dt: number, on: boolean, level: number, pace: number, flow: number, still: boolean, at: Container, size: number): void {
     const { gear, lit } = this, h = Math.min(dt, 0.025); // not-look: a long frame does not throw the spring
@@ -109,9 +105,11 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     lit[0] = approach(lit[0], lerp(I.a[0], I.a[1], level) * (still ? I.breath : 1), I.rate, dt);
     lit[1] = this.flash;
     lit[2] += dt * flow;
-    if (!this.visible) return;
+    // as a tunnel it is drawn by the mouth, which sees to the rest
+    if (!this.visible || this.deep < 1) return;
     this.position.copyFrom(at.position);
-    this.scale.set(size);
+    // the watch goes back into the stone: it goes with it
+    this.scale.set(on ? size : Math.min(size, at.scale.x));
     // (as it was in the last frame: the eye comes nearer by a hair in one)
     this.seen(Math.max(this.worldTransform.a, size / 4), app.screen.height); // not-look: it has not been drawn yet
     const p = this.geometry.positions, R = this.edge * L.room;
