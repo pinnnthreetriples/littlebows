@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, func
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -29,6 +29,13 @@ class VideoPeek(Base):
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
     error: Mapped[str] = mapped_column(String(256), default="", server_default="")
     next_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Manual cut made by the owner in the Mini App's preview editor (services/peek_studio.py):
+    # `manual` stops the background queue from replacing it; `clips` holds [{start, end, frames}],
+    # `blur` the chosen blur radius, `frames` the sheet's frame count.
+    manual: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    clips: Mapped[list[dict] | None] = mapped_column(JSON, default=None)
+    blur: Mapped[float | None] = mapped_column(Float, default=None)
+    frames: Mapped[int | None] = mapped_column(Integer, default=None)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()
     )

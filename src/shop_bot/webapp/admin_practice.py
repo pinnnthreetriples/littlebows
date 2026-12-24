@@ -22,10 +22,10 @@ PIECES = 3
 
 async def get_practice(request: web.Request) -> web.Response:
     uow = request[UOW]
-    tokens = await uow.peeks.some_ready(PIECES) if await peek.on(uow) else []
+    pieces = await uow.peeks.some_ready_pieces(PIECES) if await peek.on(uow) else []
     return web.json_response(
         {
-            "peeks": [peek.address(t) for t in tokens],
+            "peeks": [peek.address(*p) for p in pieces],
             "chest_price": await chests.price(uow),
             "video_stars": await prize_value_stars(uow, 1),
         }
