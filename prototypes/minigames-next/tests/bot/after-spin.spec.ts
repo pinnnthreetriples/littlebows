@@ -118,7 +118,7 @@ const noReturnCheck = (page: Page) => page.addInitScript(() => {
 
 /** A sale's window closed with Back: its chests are given up, once, and none opens. */
 test("a discount's window closed unopened gives its chests back", async ({ page }) => {
-  const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
   const state = structuredClone(stateBody());
   for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
   const w = await start(page, state);

@@ -3,6 +3,7 @@
 // sheet at a time; Back, Escape, the cross and a tap on the dim close it.
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Graphics, type TextureSource } from "pixi.js";
+import { drawAhead, type Step } from "../../core/ahead";
 import { app } from "../../core/app";
 import { acquire, release, warm } from "../../core/assets";
 import { keepDrawn, onFrame, stir } from "../../core/loop";
@@ -36,6 +37,22 @@ export function stopTree(c: Container): void {
   gsap.killTweensOf(c);
   gsap.killTweensOf(c.scale);
   for (const k of c.children) stopTree(k as Container);
+}
+
+/** The last steps of a sheet made ahead (core/ahead.ts) that is laid out anew at every opening: `dry` with its lines on it is drawn once where
+ *  nobody sees it, its frame's pictures go to the graphics card, and it is taken apart. The letters and the baked pictures stay made. */
+export function aheadOf(dry: Sheet, lay: () => unknown): Step[] {
+  const stand = new Container({ label: "sheetStand" });
+  return [
+    ...dry.frameSteps(),
+    () => void lay(),
+    () => drawAhead(dry.content, stand),
+    () => warm(dry.frameSources()),
+    () => {
+      dry.drop();
+      stand.destroy();
+    },
+  ];
 }
 
 export interface SheetOpts {

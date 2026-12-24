@@ -1,5 +1,5 @@
 """«Забрать оба» (the video preview, peek.py): after the free chest the two other videos are still
-offered, for the price of «open all» (the owner, 18.12: 120 ★ as «Открыть все» now).
+offered, for the price of «open all»: two videos in tries (video_price.py).
 
 With the preview on, «one» does not give the two other videos back to the archive at once: they
 move to an order of their own that waits (`hold`). The page then offers them while the chests'
@@ -12,11 +12,12 @@ from typing import Any
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.scenarios import NewbieChest
-from shop_bot.db.models.shop import Order
+from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_sequence import NEVER
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import video_price
 from shop_bot.services.games.award import SOURCE
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.videos import order_name
@@ -25,14 +26,9 @@ logger = logging.getLogger(__name__)
 REST, SKIP = "rest", "skip"
 ACTIONS = (REST, SKIP)
 HELD, TAKEN, GONE = "held", "taken", "gone"
+COUNT = 3  # the chests of a win
 REST_TIMEOUT = timedelta(minutes=10)
 GONE_NOW = mark("Предложение больше не действует.")
-NO_STARS = mark("Не хватает звёзд. Пополните счёт.")
-
-
-class NoStars(Notice):
-    """«Open all» or «Забрать оба» costs more stars than the player has: the page offers to top
-    up (it gets error "no_stars") and asks again once they arrive."""
 
 
 async def hold(
@@ -67,33 +63,47 @@ async def _give_back(uow: Uow, chest: NewbieChest) -> None:
     chest.rest = GONE
 
 
-async def _buy(uow: Uow, play: GamePlay, chest: NewbieChest, now: datetime) -> None:
-    if await uow.wallet.change(play.user_id, -chest.price, "chests", play.id) is None:
-        raise NoStars(t(NO_STARS))
+async def cost(uow: Uow, chest: NewbieChest) -> int:
+    """The tries the two others cost: the play's price, today's for chests from before it."""
+    if chest.price_tries is None:
+        return (COUNT - 1) * await video_price.price(uow)
+    return chest.price_tries
+
+
+async def charge(uow: Uow, chest: NewbieChest, shown: int | None) -> None:
+    """Takes what the two others cost (`shown`: the price the page shows)."""
+    tries = await cost(uow, chest)
+    chest.paid_bought += await video_price.pay(uow, chest.user_id, tries, shown)
+    chest.paid_tries += tries
+
+
+async def _buy(
+    uow: Uow, play: GamePlay, chest: NewbieChest, shown: int | None, now: datetime
+) -> None:
+    await charge(uow, chest, shown)
     order = await uow.orders.get(chest.rest_order_id) if chest.rest_order_id else None
     kept = len(await uow.deck.cards(order.id)) if order is not None else 0
     if order is not None:
         order.status = "delivered"
         await uow.deliveries.release(order.id, now)
-    chest.paid += chest.price
     chest.rest = TAKEN
     play.deck_kept = (play.deck_kept or 0) + kept
 
 
-def answer(chest: NewbieChest, keys: int, stars: int) -> dict[str, Any]:
+def answer(chest: NewbieChest, user: User) -> dict[str, Any]:
     return {
         "outcome": chest.outcome,
         "chest": chest.chest,
-        "keys": keys,
-        "stars_balance": stars,
+        "keys": user.game_keys,
+        "tries": user.tries_balance,
         "rest": chest.rest,
     }
 
 
 async def choose(
-    uow: Uow, user_id: int, play_id: int, action: str, now: datetime
+    uow: Uow, user_id: int, play_id: int, action: str, shown: int | None, now: datetime
 ) -> tuple[dict[str, Any], int | None]:
-    """Settles «rest» or «skip» (`now` is UTC) and commits: the answer and the order to send (the
+    """Settles «rest» (`shown`: the price the page shows) or «skip» (`now` is UTC) and commits: the answer and the order to send (the
     bought videos; None otherwise). A repeat answers as before and changes nothing."""
     try:
         await uow.video_starter.lock(user_id)  # the writer lock first: two taps settle once
@@ -107,16 +117,16 @@ async def choose(
         if chest.rest != HELD:
             if chest.rest is None:
                 raise Notice(t(GONE_NOW))
-            return answer(chest, user.game_keys, user.game_stars), None
+            return answer(chest, user), None
         late = chest.settled_at is None or now >= chest.settled_at + REST_TIMEOUT
         if action == REST and not late:
-            await _buy(uow, play, chest, now)
+            await _buy(uow, play, chest, shown, now)
         else:
             await _give_back(uow, chest)
         await uow.commit()
         await uow.refresh(user)
         sent = chest.rest_order_id if chest.rest == TAKEN else None
-        return answer(chest, user.game_keys, user.game_stars), sent
+        return answer(chest, user), sent
     except BaseException:  # Includes cancellation: never leave a writer lock open.
         await uow.rollback()
         raise

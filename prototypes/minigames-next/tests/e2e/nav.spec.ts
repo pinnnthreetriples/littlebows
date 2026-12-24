@@ -62,7 +62,7 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
 }
 
 test("tries chip → «ПОПЫТКИ» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 367, 37)));
-test("stars chip → «НЕ ХВАТАЕТ ЗВЁЗД» (15 of 20: under 80 %) and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 211, 37)));
+test("stars chip → «ВЫВОД ЗВЁЗД» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 211, 37)));
 test("offer card → «ЛИЧНАЯ СКИДКА» and back", ({ page }) => path(page, "keys=0", (p) => tapText(p, /^СКИДКА/)));
 test("profile → «ПОПОЛНИТЬ» sheet, back twice", ({ page }) =>
   path(page, "keys=0", async (p) => {

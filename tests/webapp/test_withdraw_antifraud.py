@@ -272,3 +272,10 @@ def test_a_later_cheaper_pack_takes_nothing_from_what_is_played() -> None:
     assert _activity((125, 5), paid_spins=5).wagered_stars == 125
     assert _activity((125, 5), (100, 10), paid_spins=5).wagered_stars == 125
     assert _activity((125, 5), (100, 10), paid_spins=7).wagered_stars == 145
+
+
+def test_a_bought_try_paid_for_a_chests_video_counts_like_a_played_one() -> None:
+    assert _activity((115, 5), paid_spins=2, chest_tries=3).wagered_stars == 115
+    assert _activity((115, 5), chest_tries=1).wagered_stars == 23
+    # tries bought with the game's stars were counted when they were bought
+    assert _activity(chest_tries=3, star_spin_count=5, star_spend_stars=115).wagered_stars == 115

@@ -12,6 +12,13 @@ from shop_bot.repos.stats import refunded
 # Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
 # a withdrawal takes from them and never from the stars to play with.
 OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
+# Spent from the stars to play with alone (owner 2026-12-24: the won ones are only to be taken out).
+PLAY_KINDS = frozenset({"spin", "tries"})
+
+# The plays the rows «spin» and «tries» of the wallet's ledger paid for: one, or so many tries.
+PAID_WITH_STARS = func.coalesce(
+    func.sum(case((StarMove.kind == "tries", StarMove.ref), else_=1)), 0
+)
 
 
 class WalletRepo:
@@ -37,7 +44,8 @@ class WalletRepo:
         nothing is written, when the balance is too small.
 
         The account follows the kind: OUT_KINDS move the stars that can be taken out; any other
-        kind adds stars to play with, or spends those first and the ones to take out after them."""
+        kind adds stars to play with, or takes those first and the ones to take out after them (a
+        refund); PLAY_KINDS never take the won ones."""
         total = User.game_stars + amount
         stmt = update(User).where(User.id == user_id)
         if kind in OUT_KINDS:
@@ -47,6 +55,8 @@ class WalletRepo:
         else:
             # what is left covers the stars to take out, or they shrink to it
             out = case((total < User.game_stars_out, total), else_=User.game_stars_out)
+            if kind in PLAY_KINDS and amount < 0:
+                stmt = stmt.where(total >= User.game_stars_out)
         if amount < 0:
             stmt = stmt.where(User.game_stars >= -amount)
         result = await self.session.execute(

@@ -1,5 +1,7 @@
-"""The player's star wallet of the games: topped up with Telegram Stars through the common
-payment flow, spent on plays (play.py) and won in the secret room (room.py).
+"""The player's star wallet of the games: won in the secret room (room.py) and taken out
+(withdraw.py). The stars are not sold (owner 2026-12-24: tries pay for the plays and the videos): the
+switch `game_topup_enabled` is off, and only it opens the top-up below again, here, in the bot and on
+the page. Stars bought before pay for plays until they are gone (spend.py).
 
 One Telegram Star bought is one game star. A pack is a payable of its own kind (services/payables.py):
 the invoice's delivery credits `invoice.item` stars with a `topup` row of the ledger, once. It is
@@ -18,10 +20,12 @@ from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 KEY = "game_stars"
+TOPUP_KEY = "game_topup_enabled"
 PACKS_KEY = "game_star_packs"  # the owner's packs: "50,100,250,500" (room_editor.py)
 # One's own amount (the owner, 2026-12-19): besides the packs, any whole number of stars in these
 # bounds; the page offers it as «СВОЯ СУММА» and says the bounds (view.py).
 CUSTOM_MIN, CUSTOM_MAX = 10, 10_000
+CLOSED = mark("Звёзды больше не продаются: играй и открывай видео за попытки.")
 BAD_PACK = mark("Выбери пакет звёзд из списка.")
 NO_WALLET = mark("Игровой счёт не найден.")
 
@@ -43,7 +47,14 @@ def own_amount(count: int) -> bool:
     return CUSTOM_MIN <= count <= CUSTOM_MAX
 
 
+async def sold(uow: Uow) -> bool:
+    """The top-up is open."""
+    return await uow.settings.get_bool(TOPUP_KEY)
+
+
 async def quote(uow: Uow, count: int) -> Payable:
+    if not await sold(uow):
+        raise Notice(t(CLOSED))
     if count not in await packs(uow) and not own_amount(count):
         raise Notice(t(BAD_PACK))
     cents, stars = await price(uow)

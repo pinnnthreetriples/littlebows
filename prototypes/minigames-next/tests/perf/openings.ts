@@ -38,6 +38,8 @@ export const OPENINGS = [
   { id: "room-rules-page", what: "Секретная комната: «?», вторая страница — вывод звёзд", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "prize-super", what: "Дом: окно «СУПЕР-ПРИЗ»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "prize-full", what: "Дом: окно «ПОЛНЫЙ ДОСТУП»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "shop", what: "Дом: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts"], budget: { ...ZERO, draws: 90 } },
+  { id: "withdraw", what: "Дом: «ВЫВОД ЗВЁЗД» по звёздам", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 40 } },
   { id: "streak-gift", what: "Колесо: окно «ДНИ ПОДРЯД» после прокрутки", src: ["screens/sheets/streak.ts", "screens/sheets/streakWeek.ts", "screens/sheets/streakFlight.ts"], budget: { ...ZERO, draws: 40 } },
   { id: "economy-set", what: "Редактор: «НАБОР ЦЕЛИКОМ»", src: ["screens/editor/set.ts"], budget: { ...ZERO, draws: 4 } },
 ] as const satisfies readonly Opening[];
@@ -47,7 +49,7 @@ export type OpeningId = (typeof OPENINGS)[number]["id"];
  *  taken out when its opening gets a driver. tests/unit/openings.test.ts holds the same list frozen, so nothing new hides here. */
 export const UNCHECKED: readonly string[] = [
   "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts", "screens/samples.ts",
-  "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts", "screens/sheets/shop.ts",
+  "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts",
   "screens/sheets/stake.ts", "screens/sheets/stakeIntro.ts", "screens/sheets/telegramOnly.ts", "screens/sheets/topup.ts",
-  "screens/sheets/topupOwn.ts", "screens/sheets/withdraw.ts", "screens/sheets/payChoice.ts",
+  "screens/sheets/topupOwn.ts", "screens/sheets/payChoice.ts",
 ];

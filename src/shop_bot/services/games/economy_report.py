@@ -53,7 +53,8 @@ async def report_json(
     span = Span(now - timedelta(days=days), now, without)
     eco = uow.economy
     moves = await eco.moves(span)
-    bought, spent, won = moves.get("topup", 0), -moves.get("spin", 0), moves.get("win", 0)
+    bought, won = moves.get("topup", 0), moves.get("win", 0)
+    spent = -moves.get("spin", 0) - moves.get("tries", 0)
     taken = await eco.paid_out(span)
     held, held_out = await eco.balances(without)
     payers = await eco.payers(span)
@@ -69,7 +70,7 @@ async def report_json(
             "new_payers": payers.new,
             "repeat_payers": payers.repeat,
             "spent": spent,
-            "chests": -moves.get("chests", 0),
+            "chest_tries": (await uow.chests.totals(span)).tries,
             "won": won,
             "return": _share(won, spent),
             "taken": taken,
@@ -93,6 +94,6 @@ async def report_json(
             "given": sale.given,
             "sold": sale.sold,
             "videos": sale.videos,
-            "stars": sale.stars,
+            "tries": sale.tries,
         },
     }

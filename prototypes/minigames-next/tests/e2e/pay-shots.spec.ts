@@ -36,24 +36,23 @@ for (const [w, h] of SIZES) {
         await page.waitForTimeout(4800);
         await snap(page, `trio-${w}x${h}-2-${name}`);
       });
-    test("pay window: tries shop and top-up", async ({ page }) => {
+    test("the shop of tries, how to pay, and the shop at the chests with too few tries", async ({ page }) => {
       test.skip(!OUT);
-      await open(page, "q=high&lang=ru");
+      await open(page, "q=high&lang=ru&bal=40");
       await page.mouse.click(w - 23, 37);
-      await tapWord(page, "ОПЛАТИТЬ");
+      await expect.poll(async () => (await texts(page)).some((t) => norm(t.text) === "ПОПЫТКИ" && !t.off), { timeout: 20_000 }).toBe(true);
+      await page.waitForTimeout(1500);
+      await settle(page);
+      await snap(page, `pay-${w}x${h}-shop`);
+      await tapWord(page, "× 1");
       await page.waitForTimeout(600);
       await settle(page);
       await snap(page, `pay-${w}x${h}-window`);
-      await page.reload();
-      await toTrio(page, "&bal=15");
+      await toTrio(page, "&tr=1");
       await tapWord(page, "ОТКРЫТЬ ВСЕ");
       await page.waitForTimeout(1800);
       await settle(page);
-      await snap(page, `pay-${w}x${h}-topup-sheet`);
-      await tapWord(page, "ОПЛАТИТЬ");
-      await page.waitForTimeout(900);
-      await settle(page);
-      await snap(page, `pay-${w}x${h}-topup-window`);
+      await snap(page, `pay-${w}x${h}-chests-shop`);
     });
   });
 }

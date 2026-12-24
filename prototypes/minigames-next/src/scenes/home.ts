@@ -42,7 +42,7 @@ import { camera } from "../games/wheel/spin";
 import { tickFast } from "../games/wheel/round";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest } from "../core/ahead";
-import { openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openStars, openTelegramOnly } from "../screens/sheets";
 import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
@@ -293,10 +293,10 @@ class Home implements Scene {
   private buildTop(): void {
     const av = new Avatar();
     this.homeAnims.push({ el: av, fn: (t) => av.anim(t) });
-    // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the star balance tops the stars up
-    // (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
+    // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the stars open their withdrawal (how
+    // many are missing, when its window opens: owner 2026-12-24); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
     // of tries, as the tickets did, and nothing led to the stars)
-    const wallet = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
+    const wallet = new WalletRow({ stars: () => this.openStars(), tries: () => this.openShop() });
     this.wallet = wallet;
     this.homeAnims.push({ el: wallet, fn: (t) => wallet.live(t) });
     this.uiGlow.attach(wallet.stars.sheen, wallet.tries.sheen);
@@ -352,7 +352,7 @@ class Home implements Scene {
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
     // wallet capsules (top right)
-    const row = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
+    const row = new WalletRow({ stars: () => this.openStars(), tries: () => this.openShop() });
     this.gameWallet = row;
     this.hud.addChild(row);
     this.gameAnims.push((t) => row.live(t));
@@ -890,9 +890,9 @@ class Home implements Scene {
     this.now.busy = false;
   }
 
-  private openTopup(): void {
+  private openStars(): void {
     if (telegramOnly()) void openTelegramOnly("wallet");
-    else void openTopup();
+    else void openStars();
   }
 
   private openShop(): void {

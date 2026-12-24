@@ -12,11 +12,12 @@ from shop_bot.repos.span import Span
 
 @dataclass(frozen=True)
 class ChestTotals:
-    """The chests given in a span: how each ended (None: still waiting) and the stars «open all»
-    took."""
+    """The chests given in a span: how each ended (None: still waiting) the stars «open all»
+    took before the prices in tries, and the tries since."""
 
     outcomes: dict[str | None, int]
     stars: int
+    tries: int = 0
 
     @property
     def given(self) -> int:
@@ -44,11 +45,18 @@ class ChestRepo:
 
     async def totals(self, span: Span) -> ChestTotals:
         stmt = (
-            select(NewbieChest.outcome, func.count(), func.coalesce(func.sum(NewbieChest.paid), 0))
+            select(
+                NewbieChest.outcome,
+                func.count(),
+                func.coalesce(func.sum(NewbieChest.paid), 0),
+                func.coalesce(func.sum(NewbieChest.paid_tries), 0),
+            )
             .where(*span.bounds(NewbieChest.created_at, NewbieChest.user_id))
             .group_by(NewbieChest.outcome)
         )
         rows = (await self.session.execute(stmt)).all()
         return ChestTotals(
-            {outcome: int(n) for outcome, n, _ in rows}, sum(int(s) for *_, s in rows)
+            {outcome: int(n) for outcome, n, *_ in rows},
+            sum(int(stars) for *_, stars, _ in rows),
+            sum(int(tries) for *_, tries in rows),
         )

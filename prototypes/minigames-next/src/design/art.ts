@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper";
+export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper" | "shop";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -127,6 +127,10 @@ export const art = {
   ic_vstack: a("ic_vstack.webp", "core", 130),
   ic_vchest: a("ic_vchest.webp", "core", 130),
   ic_ticket: a("ic_ticket.webp", "core", 130),
+  // the shop of tries: the pouch and the box its middle packs come in (the night wheel's prizes, small here; a bundle of their own, the
+  // night's sheet is the biggest of the game): screens/sheets/shopArt.ts
+  sh_pouch: a("pz_pouch.webp", "shop", 90), sh_pouch_front: a("pz_pouch_front.webp", "shop", 82),
+  sh_box: a("pz_box.webp", "shop", 100), sh_box_front: a("pz_box_front.webp", "shop", 100),
   // «ДНИ ПОДРЯД» (ChatGPT; a bundle of their own, fetched on the home, on the card only for the gift's window and flight: screens/sheets/streak.ts):
   // the gifts at the size they come at the eyes (up to 390 css px: the icons of 110-130 px and their masters of 610 px turned to mush there)
   sk_ticket: a("sk_ticket.webp", "streak", 390),

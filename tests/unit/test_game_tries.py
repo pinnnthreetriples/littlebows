@@ -44,20 +44,26 @@ async def _tries(uow: Uow) -> int:
 
 def test_tries_are_a_payable_kind_with_the_promo_scope() -> None:
     assert KINDS[KEY].key == "game_tries" and KINDS[KEY].back == "tries"
-    assert PACKS == (1, 5, 10)
+    assert tuple(PACKS) == (1, 5, 10, 25, 50, 100)
 
 
-async def test_a_pack_costs_the_try_price_times_the_count(uow: Uow) -> None:
+def test_the_bigger_the_pack_the_cheaper_its_try() -> None:
+    offs = list(PACKS.values())
+    assert offs == sorted(set(offs)) and offs[0] == 0
+
+
+async def test_a_pack_costs_the_try_price_times_the_count_less_its_percent(uow: Uow) -> None:
+    stars = {1: 25, 5: 115, 10: 220, 25: 525, 50: 1000, 100: 1800}
     for count in PACKS:
         payable = await quote(uow, count)
         assert (payable.kind, payable.item) == ("game_tries", count)
-        assert (payable.cents, payable.stars) == (count * 50, count * 25)
+        assert (payable.cents, payable.stars) == (stars[count] * 2, stars[count])
     await uow.settings.set("game_try_price_cents", "30")
     await uow.settings.set("game_try_price_stars", "12")
     again = await quote(uow, 5)
-    assert (again.cents, again.stars) == (150, 60)
+    assert (again.cents, again.stars) == (138, 56)
     listed = await terms(uow)
-    assert listed["packs"][2] == {"count": 10, "cents": 300, "stars": 120}
+    assert listed["packs"][2] == {"count": 10, "cents": 264, "stars": 106, "was_stars": 120}
     assert (listed["price_cents"], listed["price_stars"]) == (30, 12)
 
 
@@ -79,7 +85,7 @@ async def test_a_paid_pack_adds_its_tries_exactly_once(uow: Uow, count: int) -> 
 async def test_the_packs_add_up(uow: Uow) -> None:
     for count in PACKS:
         await deliver(uow, (await _invoice(uow, count)).id)
-    assert await _tries(uow) == 16
+    assert await _tries(uow) == sum(PACKS)
 
 
 async def test_an_unpaid_invoice_adds_nothing(uow: Uow) -> None:
@@ -96,7 +102,7 @@ async def test_a_promo_code_takes_its_percent_off_the_pack(uow: Uow) -> None:
     user.promo_code = "TRY50"
     await uow.commit()
     price = await price_of(uow, USER, await quote(uow, 5))
-    assert (price.cents, price.stars, price.discount.code) == (125, 63, "TRY50")
+    assert (price.cents, price.stars, price.discount.code) == (115, 58, "TRY50")
 
 
 async def test_a_code_for_videos_only_does_not_touch_tries(uow: Uow) -> None:
@@ -107,7 +113,7 @@ async def test_a_code_for_videos_only_does_not_touch_tries(uow: Uow) -> None:
     user.promo_code = "VID"
     await uow.commit()
     price = await price_of(uow, USER, await quote(uow, 5))
-    assert (price.cents, price.stars, price.discount.code) == (250, 125, None)
+    assert (price.cents, price.stars, price.discount.code) == (230, 115, None)
 
 
 async def test_a_free_code_gives_the_tries_without_a_payment(uow: Uow) -> None:

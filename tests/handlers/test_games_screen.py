@@ -75,7 +75,7 @@ async def test_games_screen_is_the_profile_that_opens_the_mini_app(
     await client.tap("🍀 Зона удачи")
     assert client.rich() == PROFILE.format(stars=0, keys=0)
     assert _web_apps(client) == [OPEN_WITHDRAW, (PLAY, GAME)]
-    assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
+    assert client.buttons() == [WITHDRAW, PLAY, "Назад"]
     await client.press("Назад")
     assert client.text().startswith("Выбери раздел")
 
@@ -184,12 +184,15 @@ async def test_buying_tries_in_the_bot_goes_through_the_common_payment_screen(
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
     assert client.buttons() == [
         "1 попытка — 25 ⭐ ($0.50)",
-        "5 попыток — 125 ⭐ ($2.50)",
-        "10 попыток — 250 ⭐ ($5)",
+        "5 попыток — 115 ⭐ ($2.30) · −8%",
+        "10 попыток — 220 ⭐ ($4.40) · −12%",
+        "25 попыток — 525 ⭐ ($10.50) · −16%",
+        "50 попыток — 1000 ⭐ ($20) · −20%",
+        "100 попыток — 1800 ⭐ ($36) · −28%",
         "Назад",
     ]
     await client.press("5 попыток")
-    assert client.text().startswith("Попытки в играх: 5\n⭐ 125 · 💲 $2.50\n\nВыбери способ")
+    assert client.text().startswith("Попытки в играх: 5\n⭐ 115 · 💲 $2.30\n\nВыбери способ")
     assert "💲 Оплатить CryptoBot" in client.buttons() and "🏷 Ввести промокод" in client.buttons()
     await client.press("Назад")  # back from the payment screen to the packs, as with videos
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")

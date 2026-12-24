@@ -3,27 +3,47 @@
 import { cta, space, time } from "../tokens";
 
 export const sheetsLateLook = {
-  // ---- tries shop ----
+  // ---- tries shop (owner 2026-12-24: «как в клеш рояль»: six packs, each its own buy button, a chest on top) ----
   shop: {
-    cta: { ...cta.wide, top: -6, bottom: -6 },
-    /** gap: from the note to the packs: the chosen one is lifted, its tick stands over its corner */
-    note: { gap: 16 },
-    cols: 3, gap: 8,
-    pack: {
-      border: 14, h: 129,
-      /** parts, measured from the panel's top: ticket stack centre, count, price pill */
-      stackY: 35, countY: 77, priceY: 107,
-      /** tickets in the stack: for up to `one` tries 1, up to `few` 3, else 5 */
-      tickets: { one: 1, few: 5, counts: [1, 3, 5] },
-      stack: { w: 56, spread: 6, rise: 1.2, turn: 9, bob: 3, bobTurn: 4, bobPeriod: time.loop5 },
-      /** the dark plate under the price (uiLook.tag); on a narrow card its sides come in to `pillPad` */
-      pillAlpha: 0.8, pillPad: 6,
-      /** the chosen one: lift, the green jelly inset, the glow behind; the glass opens from `from` of its size in `inT`
-       *  and the card it left clears in `outT`; the hop and the settling take `duration` */
-      on: { lift: 5, jelly: 7, border: 24, glowAlpha: 0.85, glowK: 1.5, from: 0.86, inT: time.short3, outT: time.short3, duration: time.medium3 },
-      ok: { size: 26, right: 7, top: 5, duration: time.medium2 },
-      /** the tickets hop: from this size (inside the card: at 1.3 they went over its frame), turn, time */
-      pick: { from: 1.14, turn: -6, duration: time.medium4 },
+    /** the note over the packs; it goes first on a screen too low for all of it */
+    note: { gap: 14 },
+    /** the rows from the top: the chest across the sheet, two middle packs, three small ones; `h` a row's height, `low` the least it
+     *  may come down to on a low screen (all of them by the same share); `gap` between the cards and the rows */
+    rows: [{ cols: 1, h: 156, low: 116 }, { cols: 2, h: 158, low: 84 }, { cols: 3, h: 122, low: 82 }],
+    gap: 10, bottom: 2, border: 14,
+    /** a card's lines from its bottom: the green price button (height, its sides off the card), the struck price, the count; the
+     *  picture has the rest under `top`, the count over its foot by `lap`; the struck price goes on a card lower than `was.from`. On one
+     *  lower than `side.under` the count stands beside the picture's foot (both off the middle by a share of the width), the button is lower */
+    card: { btn: { h: 34, side: 9, bottom: 10, pad: 8 }, was: { h: 20, from: 136 }, count: 24, lap: 14, top: 10, side: { under: 104, art: 0.14, count: 0.2, btn: 30 }, press: 0.97 },
+    /** the percent on a card's top right corner: over its edge by `up`, `right` off its side; `k`: its size on a small card */
+    tag: { up: 2, right: 2, k: 0.8 },
+    /** the struck price: how dim */
+    dim: 0.6,
+    /** the chest's card: the picture's middle and the words' column as shares of the width; the lines as shares of the height */
+    hero: {
+      art: { x: 0.28, y: 0.56 }, words: { x: 0.73, w: 0.46 },
+      name: { y: 0.2, w: 0.42 }, count: 0.41, was: 0.59, btn: { y: 0.8, h: 40 },
+      /** lower than this, the name and «ВЫГОДНЕЕ ВСЕГО» go (the ribbon's tail is over it), and the lines take their room */
+      full: 132, low: { count: 0.27, was: 0.49, btn: 0.77 },
+      rays: { size: 330, tint: "gold4", alpha: 0.5, spin: time.turn2, inset: 6 },
+      glow: { w: 230, h: 190, tint: "gold5", alpha: 0.5 },
+      /** «ВЫГОДНЕЕ ВСЕГО» on the top edge of the card, over the words */
+      best: { y: 0, pad: 14 },
+      /** the hanging tag with the percent: width, its place from the card's top left, its number, the swing */
+      tag: { w: 54, x: 30, y: -4, pct: { fit: 44, y: 45 }, deg: 5, period: time.loop9, pivotY: 0.12 },
+      glints: [{ size: 26, x: 0.1, y: 0.68, lag: 0 }, { size: 22, x: 0.45, y: 0.3, lag: -1.1 }, { size: 18, x: 0.38, y: 0.86, lag: -1.9 }],
+    },
+    /** the pictures of the packs, drawn for `box` px of height and scaled to the room a card has. Tickets: x, y, width, turn (degrees);
+     *  each floats `bob` px in turn */
+    art: {
+      bob: 1.6, lag: 0.55, period: time.loop7, star: 0.34,
+      ticket: { box: 46, at: [[0, 0, 66, -8]] },
+      fan: { box: 50, at: [[-13, 3, 58, -20], [0, 0, 58, -4], [13, 3, 58, 12]] },
+      pile: { box: 54, at: [[-20, 6, 54, -28], [20, 6, 54, 24], [-11, -1, 54, -14], [11, 0, 54, 12], [0, 6, 56, -2]] },
+      pouch: { box: 88, w: 74, y: 10, front: 14.8, at: [[-17, -24, 46, -38], [17, -24, 46, 34], [0, -30, 48, -86]] },
+      box: { box: 84, w: 96, y: 14, front: 6.5, at: [[-26, -16, 50, -34], [26, -16, 50, 30], [-10, -24, 52, -72], [12, -22, 52, 66], [0, -10, 54, -4]] },
+      chest: { box: 132, w: 142, y: 26, front: 0, lid: { w: 138, y: -46, squash: 0.8 },
+        at: [[-42, -14, 54, -40], [42, -14, 54, 36], [-24, -30, 56, -64], [24, -30, 56, 60], [0, -34, 58, -88], [-22, -12, 60, -16], [22, -12, 60, 14], [0, -6, 62, -2]] },
     },
   },
 

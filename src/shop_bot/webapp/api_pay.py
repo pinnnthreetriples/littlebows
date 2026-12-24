@@ -6,11 +6,12 @@ from typing import Any
 
 from aiohttp import web
 
+from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import open_free, open_invoice
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import complete
-from shop_bot.services.games import tries, wallet
-from shop_bot.services.games.spend import PRICE_CHANGED
+from shop_bot.services.games import tries, tries_for_stars, wallet
+from shop_bot.services.games.spend import PRICE_CHANGED, PriceChanged
 from shop_bot.services.i18n import t
 from shop_bot.services.payables import price_of
 from shop_bot.services.throttle import cooldown
@@ -26,17 +27,29 @@ def _paid(body: dict[str, Any]) -> frozenset[int]:
     return frozenset(i for i in ids if type(i) is int) if isinstance(ids, list) else frozenset()
 
 
+async def _buy_for_stars(uow: Uow, user_id: int, count: int, shown: int | None) -> web.Response:
+    cooldown("web_buy", user_id)
+    try:
+        await tries_for_stars.buy(uow, user_id, count, shown)
+    except PriceChanged as notice:
+        return web.json_response({"error": "price_changed", "message": str(notice)}, status=409)
+    return web.json_response({"url": "", "method": tries_for_stars.METHOD})
+
+
 async def post_buy_tries(request: web.Request) -> web.Response:
     """The link to pay for a pack of tries with the chosen method; the page opens it inside
     Telegram, and the tries arrive when the payment is settled. None are sold while the game they are
     spent in is closed. A 100% promo code gives them at once: the link is empty. `price`: the stars
-    the page shows for the pack; it costs more now: error "price_changed", no invoice."""
+    the page shows for the pack; it costs more now: error "price_changed", no invoice. The method
+    «wallet» pays with the game's stars and gives them at once, with no link too."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     count, method = _int(body.get("count")), body.get("method")
     shown = _int(body.get("price"), nullable=True)
     if count is None or not isinstance(method, str):
         raise Notice(t(BAD_REQUEST))
+    if method == tries_for_stars.METHOD:
+        return await _buy_for_stars(uow, user_id, count, shown)
     app = request.app
     price = await price_of(uow, user_id, await tries.quote(uow, count))
     if shown is not None and price.stars > shown:

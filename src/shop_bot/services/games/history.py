@@ -6,7 +6,7 @@ An item is {id, kind, amount, at} (`at`: ISO UTC with "Z"). A star move keeps it
 «won_video» (the videos the player kept: the cards of a deck he sold are not his), «won_key» (the
 keys those sold cards gave), «won_tries» (the tries of the prize) and «won_discount» (the percent). The daily streak's gift
 (streak.py) is an item of its own of the same kinds with `gift` true; its stars are a star move («streak»).
-A paid pack of tries is «bought_tries» (`amount`: the tries).
+A paid pack of tries is «bought_tries» (`amount`: the tries); one bought with the game's stars is a star move («tries»).
 `id` is a string unique in the history: "m<move id>", "p<play id>:<kind>" or "i<invoice id>".
 
 `next` is the cursor of the next page, an opaque string the page sends back as `?before=`; null

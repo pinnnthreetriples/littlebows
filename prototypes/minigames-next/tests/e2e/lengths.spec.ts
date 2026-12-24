@@ -92,12 +92,20 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
     await tapPart(page, "avatar");
     await shows(page, lang, "profile.title");
     await look("profile");
+    await home(page);
+    await tapPart(page, "starsChip");
+    await shows(page, lang, "wd.title");
+    await look("withdraw");
+    // the owner has the top-up open
+    await open(page, `${q}&bal=15&topup`);
+    await tapPart(page, "avatar");
+    await shows(page, lang, "profile.title");
     await tapWord(page, lang, "profile.topup");
     await shows(page, lang, "topup.title", true);
     await look("topup");
   },
   async almost(page, lang, look, q) {
-    for (const [bal, title] of [[3, "almost.noStars"], [22, "almost.title"]] as const) {
+    for (const [bal, title] of [[3, "almost.noTries"], [22, "almost.title"]] as const) {
       await open(page, `${q}&tr=0&free=0&bal=${bal}`);
       await tapPart(page, "wheel");
       // the home's tiles are gone: the game is on

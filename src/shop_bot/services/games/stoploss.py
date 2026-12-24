@@ -55,7 +55,7 @@ async def recount(uow: Uow, prizes: Sequence[GamePrize], now: datetime) -> float
     span = Span(now - WINDOW, now)
     plays = (await uow.economy.plays(span, paid=True)).plays
     moves = await uow.economy.moves(span)
-    spent, paid_out = -moves.get("spin", 0), moves.get("win", 0)
+    spent, paid_out = -moves.get("spin", 0) - moves.get("tries", 0), moves.get("win", 0)
     target = (await payout.state(uow, prizes))["rtp"]
     before = await uow.settings.get_int(FACTOR) / 1000
     enough = plays >= await uow.settings.get_int(MIN_PLAYS) and spent > 0 and target is not None

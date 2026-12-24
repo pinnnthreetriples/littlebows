@@ -82,11 +82,12 @@ async def test_the_owner_sets_it_within_its_ranges(web: TestClient) -> None:
 
 @pytest.fixture
 async def near_the_limit(web: TestClient, sessionmaker: async_sessionmaker) -> None:
-    """A bought play gives back 80 % of its price: 0.4 keys, each worth two plays."""
+    """A bought play gives back 59 % of its price (0.4 keys, 37 stars each), a try of the biggest
+    pack 82 %."""
     await open_game(sessionmaker, prizes=((1, 30), (5, 2), (0, 68)))
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.wallet.set_sectors([(50, 1)] * 4)
+        await uow.wallet.set_sectors([(37, 1)] * 4)
         await uow.settings.set("game_try_price_stars", "25")
         await uow.commit()
 
@@ -105,8 +106,8 @@ async def test_the_first_plays_keep_within_the_return_limit(web: TestClient) -> 
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("PUT", "/api/admin/room", {"sectors": [{"stars": 52, "weight": 1}] * 4}),
-        ("PATCH", "/api/admin/prizes/{video}", {"paid_weight": 33}),
+        ("PUT", "/api/admin/room", {"sectors": [{"stars": 38, "weight": 1}] * 4}),
+        ("PATCH", "/api/admin/prizes/{video}", {"paid_weight": 31}),
     ],
 )
 async def test_the_wheel_and_the_room_are_judged_with_the_first_plays(
@@ -115,18 +116,18 @@ async def test_the_wheel_and_the_room_are_judged_with_the_first_plays(
     """Each of these changes is within the limit for the other plays, not for the first ones."""
     prizes = (await _send(web, "GET", "/api/admin/editor"))["pool"]["prizes"]
     path = path.format(video=next(p["id"] for p in prizes if p["videos"] == 1))
-    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 110})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 233})
     assert "Щедрые первые купленные попытки" in await _error(web, method, path, body)
-    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 110})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 233})
     await _send(web, method, path, body)
 
 
 async def test_the_return_asked_for_is_judged_with_the_first_plays(web: TestClient) -> None:
-    more = {"rtp": 80, "hit": 45}
+    more = {"rtp": 60, "hit": 45}
     await _send(web, "PUT", PAYOUT, {"rtp": 50, "hit": 45})
-    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 150})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 270})
     assert "Щедрые первые купленные попытки" in await _error(web, "PUT", PAYOUT, more)
-    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 150})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 270})
     await _send(web, "PUT", PAYOUT, more)
 
 

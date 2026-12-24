@@ -199,7 +199,7 @@ async def test_the_choices_of_the_three_chests_fit_chest_answer(
 ) -> None:
     monkeypatch.setitem(settings.DEFAULTS, peek.SWITCH, "1")  # «rest» is offered only with it
     game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),))
-    await give(sessionmaker, stars=500)
+    await give(sessionmaker, tries=(0, 20))
     body = await (await play(web, game_id, tier_id, deck=True)).json()
     check(body, "Play")
     assert "peeks" in body["chests"]
@@ -214,18 +214,18 @@ async def test_the_choices_of_a_discounts_chests_fit_sale(
     web: TestClient, sessionmaker: async_sessionmaker, actions: tuple[str, ...]
 ) -> None:
     game_id, _ = await discount_game(sessionmaker)
-    await give(sessionmaker, stars=500)
+    await give(sessionmaker, tries=(0, 20))
     body = await (await play(web, game_id, None, deck=True)).json()
     check(body, "Play")
     assert {"count", "peeks"} <= set(body["sale"])  # the page draws the chests from them
     for action in actions:
-        choice = {"play_id": body["play_id"], "action": action}
+        choice = {"play_id": body["play_id"], "action": action, "price": body["sale"]["unit"]}
         choice |= {"chest": 1} if action == "one" else {}
         resp = await web.post("/api/play/sale", headers=auth(), json=choice)
         assert resp.status == 200, await resp.text()
         answer = await resp.json()
         check_answer(answer, "/api/play/sale")
-        assert "stars_balance" in answer  # the page's wallet is counted from it
+        assert "tries" in answer  # the page's wallet is counted from it
 
 
 async def test_a_taken_gift_fits(web: TestClient, sessionmaker: async_sessionmaker) -> None:
@@ -249,6 +249,7 @@ async def test_a_taken_gift_fits(web: TestClient, sessionmaker: async_sessionmak
         ("/api/wallet/topup", {"stars": 100, "method": "stars"}),
     ],
 )
+@pytest.mark.usefixtures("topup_on")
 async def test_the_links_to_pay_fit(
     web: TestClient, sessionmaker: async_sessionmaker, path: str, asked: dict
 ) -> None:

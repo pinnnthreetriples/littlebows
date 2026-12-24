@@ -26,7 +26,7 @@ import { Coach } from "../games/sapper/coach";
 import type { Hat } from "../games/sapper/hat";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, winLights, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
-import { openAlmost, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openShop, openStars, openTelegramOnly } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
@@ -169,11 +169,11 @@ class Sapper implements Scene {
         this.settle(p);
       },
     });
-    // the same wallet as the home's: the stars top up, the tickets' plus buys tries (owner 2026-12-24)
+    // the same wallet as the home's: the stars open their withdrawal, the tickets' plus buys tries (owner 2026-12-24)
     const sells = (open: () => Promise<unknown>, what: "wallet" | "spin") => (): void => {
       if (this.free()) void (telegramOnly() ? openTelegramOnly(what) : open());
     };
-    this.wallet = new WalletRow({ stars: sells(openTopup, "wallet"), tries: sells(openShop, "spin") });
+    this.wallet = new WalletRow({ stars: sells(openStars, "wallet"), tries: sells(openShop, "spin") });
     this.priceTag = new PriceTag();
     this.arrow = backArrow(() => back());
     this.hud = new Container({ label: "hud" });

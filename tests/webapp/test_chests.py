@@ -1,5 +1,5 @@
 """The three chests: a one-video win (the newbie's scenario video and any other) as a choice of one
-free chest, all three for stars, or a key; held like a deck, settled once, the first video when
+free chest, the others for tries, or a key; held like a deck, settled once, the first video when
 time runs out."""
 
 import json
@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
@@ -20,7 +21,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_dispatch import dispatch
 from tests.limits_off import set_enabled
 from tests.unit.starter_fakes import STARTER, setup
-from tests.webapp.chest_helpers import chest_row, owned, pick, to_the_video
+from tests.webapp.chest_helpers import TWO, chest_row, owned, pick, to_the_video
 from tests.webapp.conftest import auth, open_game
 from tests.webapp.deck_helpers import age_play, choose, give, moves, play, sent, user_row
 
@@ -33,7 +34,7 @@ async def test_the_video_comes_as_three_closed_chests(
 ) -> None:
     body = await to_the_video(web, sessionmaker)
     assert body["held"] is True and "cards" not in body
-    assert body["chests"]["count"] == 3 and body["chests"]["price"] == 120
+    assert body["chests"]["count"] == 3 and body["chests"]["price"] == TWO
     assert 0 < body["chests"]["left"] <= 15 * 60
     assert not any(url in json.dumps(body) for url in STARTER)  # the page cannot peek
     lines, status, mine = await owned(sessionmaker, body["order_id"])
@@ -62,23 +63,54 @@ async def test_one_chest_is_free_and_the_others_go_back(
     assert await sent(web, bot) == texts  # a repeat changes and sends nothing
 
 
-async def test_open_all_takes_the_stars_once(
+async def test_open_all_takes_the_tries_once(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
     body = await to_the_video(web, sessionmaker)
     resp = await pick(web, body["play_id"], "all")
-    assert resp.status == 400 and (await resp.json())["error"] == "no_stars"
+    assert resp.status == 400 and (await resp.json())["error"] == "no_tries"
     assert (await chest_row(sessionmaker, body["play_id"])).outcome is None  # still waiting
-    await give(sessionmaker, stars=200)
+    await give(sessionmaker, stars=200, tries=(2, 5))
     both = [await pick(web, body["play_id"], "all") for _ in range(2)]  # a tap and its repeat
     answers = [await r.json() for r in both]
     assert all(r.status == 200 for r in both) and {a["outcome"] for a in answers} == {"all"}
-    assert [a["stars_balance"] for a in answers] == [80, 80]
-    assert await moves(sessionmaker) == [("chests", -120, body["play_id"])]
+    assert [a["tries"] for a in answers] == [1, 1]
+    row = await user_row(sessionmaker)
+    assert (row.bonus_tries, row.game_tries) == (0, 1)  # the won ones first
+    assert row.game_stars == 200 and await moves(sessionmaker) == []  # the won stars are left
     lines, _, mine = await owned(sessionmaker, body["order_id"])
     assert len(lines) == 3 and mine == 3
-    assert (await chest_row(sessionmaker, body["play_id"])).paid == 120
+    chest = await chest_row(sessionmaker, body["play_id"])
+    assert (chest.paid_tries, chest.paid_bought, chest.paid) == (TWO, 4, 0)
     assert (await sent(web, bot))[-1].startswith(OFFER)
+
+
+@pytest.mark.parametrize("shown", [None, 120, TWO - 1])
+async def test_a_page_that_shows_another_price_pays_nothing(
+    web: TestClient, sessionmaker: async_sessionmaker, shown: int | None
+) -> None:
+    """A page opened before the prices were in tries names none, or the stars."""
+    body = await to_the_video(web, sessionmaker)
+    await give(sessionmaker, tries=(0, 200))
+    resp = await pick(web, body["play_id"], "all", price=shown)
+    assert resp.status == 409 and (await resp.json())["error"] == "price_changed"
+    assert (await user_row(sessionmaker)).game_tries == 200
+    assert (await chest_row(sessionmaker, body["play_id"])).outcome is None
+
+
+async def test_chests_from_before_the_prices_in_tries_take_todays_price(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await to_the_video(web, sessionmaker)
+    async with sessionmaker() as session:
+        await session.execute(update(NewbieChest).values(price=120, price_tries=None))
+        await Uow(session).settings.set("video_price_tries", "4")
+        await session.commit()
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert last["chests"]["price"] == 8
+    await give(sessionmaker, tries=(0, 8))
+    assert (await pick(web, body["play_id"], "all", price=8)).status == 200
+    assert (await user_row(sessionmaker)).game_tries == 0
 
 
 async def test_selling_gives_one_key_and_no_video(
@@ -178,7 +210,7 @@ async def test_a_player_who_had_every_video_still_gets_chests(
     """No one card (owner 2026-12-20): all three his, the next win is chests again."""
     game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),), links=3, tries=1)
     await _no_scenarios(sessionmaker)
-    await give(sessionmaker, stars=500)
+    await give(sessionmaker, tries=(0, 20))
     first = await (await play(web, game_id, tier_id, request_id="had-all-1", deck=True)).json()
     assert first["chests"]["count"] == 3
     assert (await pick(web, first["play_id"], "all", None)).status == 200
@@ -203,7 +235,7 @@ async def test_the_choice_brings_the_newbie_offer_at_once(
     """The scenario ended at the play: its answer and the choice's both carry the offer (the
     lobby's badge right away), the same as the state's."""
     body = await to_the_video(web, sessionmaker)
-    await give(sessionmaker, stars=200)
+    await give(sessionmaker, tries=(0, 20))
     answer = await (await pick(web, body["play_id"], action, chest)).json()
     state = await (await web.get("/api/state", headers=auth())).json()
     assert answer["offer"] is not None and answer["offer"]["percent"] > 0
@@ -278,7 +310,7 @@ async def test_a_choice_sends_its_videos_at_once(
     taken: int,
 ) -> None:
     body = await to_the_video(web, sessionmaker)
-    await give(sessionmaker, stars=300)
+    await give(sessionmaker, tries=(0, 20))
     assert (await pick(web, body["play_id"], action, chest)).status == 200
     await sent(web, bot)
     done, _, total = await _rows(sessionmaker, body["order_id"])

@@ -48,9 +48,9 @@ async def test_a_spend_takes_the_stars_to_play_with_first(
     await give(sessionmaker, stars=150, out=50)
     assert await _change(sessionmaker, -80, "spin")
     assert await _accounts(sessionmaker) == (20, 50)
-    assert await _change(sessionmaker, -30, "chests")  # 20 to play with, then 10 of the won
-    assert await _accounts(sessionmaker) == (0, 40)
-    assert not await _change(sessionmaker, -41, "spin")  # more than there is: nothing changes
+    assert not await _change(sessionmaker, -21, "spin")  # the won ones are never played
+    assert await _accounts(sessionmaker) == (20, 50)
+    assert await _change(sessionmaker, -30, "refund")  # 20 to play with, then 10 of the won
     assert await _accounts(sessionmaker) == (0, 40)
 
 

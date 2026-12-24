@@ -1,5 +1,5 @@
 // What is sold for money: the packs of tries and stars, the ways to pay, a video's price in stars, and the two purchases themselves.
-import { ApiError, call, DEMO, type Bill } from "../api";
+import { ApiError, call, DEMO, dev, type Bill } from "../api";
 import { DEMO_PACKS } from "./demo";
 import { topupHere, triesHere } from "./madeUp";
 import { getOffer } from "./offer";
@@ -8,10 +8,13 @@ import { refresh, serverState } from "./state";
 import { getSectors } from "./wheel";
 
 export const packs = () => serverState()?.tries.packs ?? DEMO_PACKS;
-export const topupPacks = () => serverState()?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
+/** The top-up of stars is closed (owner 2026-12-24: the games are paid with tries, the stars are won and taken out): a tap on the stars
+ *  opens the withdrawal. The bot's setting `game_topup_enabled` opens it again. */
+export const topupClosed = (): boolean => (DEMO ? dev("topup") === null : !serverState()?.topup);
+export const topupPacks = () => serverState()?.topup?.packs.slice(0, 6) ?? [50, 100, 250, 500];
 /** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
-export const topupMin = () => serverState()?.topup.min ?? 10;
-export const topupMax = () => serverState()?.topup.max ?? 10_000;
+export const topupMin = () => serverState()?.topup?.min ?? 10;
+export const topupMax = () => serverState()?.topup?.max ?? 10_000;
 export const methods = () => serverState()?.tries.methods ?? ["stars"];
 
 /** The shop's price of one video in stars for the discount window: the offer's, else in the owner's practice the shop's own
@@ -32,16 +35,16 @@ const paidBills: number[] = [];
 export const billPaid = (id: number | undefined): void => void (id !== undefined && paidBills.push(id));
 const seenPaid = (): { paid?: number[] } => (paidBills.length ? { paid: paidBills } : {});
 
-/** `price`: what the page shows for them. */
+/** `price`: what the page shows for them. `method` «wallet»: the game's own stars, the tries come with the answer. */
 export async function buyTries(count: number, method: string, price: number): Promise<Bill> {
-  if (DEMO || inPractice()) return triesHere(count);
+  if (DEMO || inPractice()) return triesHere(count, method === "wallet" ? price : 0);
   try {
     const r = await call<Bill>("/api/tries/buy", { count, method, price, ...seenPaid() });
     if (!r.url) await refresh().catch(() => undefined);
     return r;
   } catch (e) {
-    // the new price comes to the sheet with the state
-    if (e instanceof ApiError && e.code === "price_changed") await refresh().catch(() => undefined);
+    // the new price comes to the sheet with the state; and the game's own stars may be spent though the answer was lost
+    if (method === "wallet" || (e instanceof ApiError && e.code === "price_changed")) await refresh().catch(() => undefined);
     throw e;
   }
 }

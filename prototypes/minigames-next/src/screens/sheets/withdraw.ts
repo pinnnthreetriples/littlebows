@@ -1,20 +1,23 @@
-// «ВЫВОД ЗВЁЗД»: the state of the player's window on top, the terms under it, the buttons. Three states (the server's,
-// services/game.ts `getWithdraw`): no window yet — it only explains; the window runs — the days left, a bar of its days,
-// the day it opens (a clock on the last day); the days are over — the whole balance can be taken out at once (or, under
-// the least withdrawal, what is missing). What else is asked (a top-up, the stars still to play) is said from the window's first
+// «ВЫВОД ЗВЁЗД», what a tap on the stars opens (owner 2026-12-24: «сколько нужно для вывода и через сколько из 21 дня»): the stars won
+// so far out of the least withdrawal with their bar, the state of the player's window, the terms under it, the buttons. Three states (the
+// server's, services/game.ts `getWithdraw`): no window yet — it only explains; the window runs — the days left of its days, a bar of
+// them, the day it opens (a clock on the last day); the days are over — the whole balance can be taken out at once (or, under
+// the least withdrawal, what is missing). What else is asked (tries bought once, the stars still to play) is said from the window's first
 // day. «ВЫВЕСТИ» asks for the stars and the sheet says that the request is taken: the owner sends them by hand, and until he
 // does the sheet names the sum that waits. An answer lost on the way is looked up once the server is back. The numbers follow
 // the wallet while the sheet is open; the window's days and the least withdrawal are the owner's settings.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
+import { drawAhead, type Step } from "../../core/ahead";
 import { back, top } from "../../core/nav";
+import { probeHook } from "../../core/probe";
 import { haptic, openStarsRules } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { withdrawLook } from "../../design/parts/withdraw";
 import { palette, touch } from "../../design/tokens";
 import { glow, haloNight } from "../../fx/textures";
 import { isUndecided } from "../../services/api";
-import { DAY, getWallet, getWithdraw, onWallet, refresh, withdraw, withdrawFound } from "../../services/game";
+import { DAY, getWallet, getWithdraw, onWallet, refresh, topupClosed, withdraw, withdrawFound } from "../../services/game";
 import { dayMonth, isRtl, num, time } from "../../services/i18n";
 import { DigitClock } from "../../ui/pixi/clock";
 import { plate } from "../../ui/pixi/frames";
@@ -24,16 +27,16 @@ import { LampButton, priceLamp } from "../../ui/pixi/lampButton";
 import { Price, starLines } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Words } from "../../ui/intro/words";
-import { Sheet } from "./base";
+import { aheadOf, Sheet, type SheetOpts } from "./base";
 import { refuse, tk } from "./flows";
 import { Bar, glintMark, note, smallButton, tickSmall } from "./parts";
-import { openTopup } from "./topup";
+import { openShop, openTopup } from "../sheets";
 
 const W = withdrawLook.sheet, B = sheetsLook.layout.border;
 /** whole days left (a part of a day counts as a day) */
 export const daysLeft = (left: number): number => Math.ceil(left / DAY);
 
-/** «wait»: no window, and a request the owner has not sent yet; «blocked»: enough stars, and a top-up or the wager is missing */
+/** «wait»: no window, and a request the owner has not sent yet; «blocked»: enough stars, and a purchase or the wager is missing */
 type Mode = "none" | "wait" | "run" | "ready" | "short" | "blocked" | "done";
 /** the gold heading of a state */
 const HEAD = { wait: "wd.wait", run: "wd.left", ready: "wd.can", short: "wd.need", blocked: "wd.wager", done: "wd.done" } as const;
@@ -45,11 +48,17 @@ const modeOf = (): Mode => {
   return w.needDeposit || w.wagerLeft > 0 ? "blocked" : "ready";
 };
 
-/** Opens the sheet in the state the window is in. `festive`: the window of the last day (its own title and a line under
- *  the buttons). */
-export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void> {
-  const first = getWithdraw();
-  const s = await Sheet.open({ title: o.festive ? tk("wd.festive", { n: first.days }) : tk("wd.title"), tone: o.festive ? "legend" : "epic", home: true });
+/** `festive`: the window of the last day (its own title and a line under the buttons). */
+interface Opts { festive?: boolean }
+const sheetOf = (o: Opts): SheetOpts => ({ title: o.festive ? tk("wd.festive", { n: getWithdraw().days }) : tk("wd.title"), tone: o.festive ? "legend" : "epic", home: true });
+
+/** Opens the sheet in the state the window is in. */
+export async function openWithdraw(o: Opts = {}): Promise<void> {
+  return withdrawOn(await Sheet.open(sheetOf(o)), o).show();
+}
+
+/** The sheet's lines on `s`: `lay` puts them there for the state now, `show` opens them (a dry sheet only lays them, `withdrawAhead`). */
+function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: number }; show: () => Promise<void> } {
   const cx = s.bw / 2, cw = s.inner;
   let ticks: ((t: number) => void)[] = [];
   let busy = false, done = 0, doneAt = 0;
@@ -106,9 +115,35 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
         add(line, h);
       }
     };
-    /** the stars still to play stand big in the heading's place, or there is only a top-up to make */
+    /** the stars won so far out of the least withdrawal: «340 / 500 ★», their bar, what is missing. `head`: the heading over them */
+    const goal = (head: string | null): void => {
+      const G = W.goal, block = new Container({ label: "goal" }), miss = Math.max(0, w.min - stars);
+      let gy = 0;
+      if (head) {
+        const h = new Sticker({ text: head, role: "head", fit: cw });
+        h.position.set(cx, W.head.h / 2);
+        block.addChild(h);
+        gy = W.head.h + W.big.gap;
+      }
+      const sum = new Price(miss ? `${num(stars)} / ${num(w.min)}` : num(stars), "big"), bar = new Bar(cw);
+      sum.position.set(cx, gy + W.big.h / 2);
+      bar.position.set(B, gy + W.big.h + G.bar);
+      if (isRtl()) {
+        bar.scale.x *= -1;
+        bar.x += cw;
+      }
+      bar.grow(w.min ? Math.min(1, stars / w.min) : 1);
+      ticks.push((t) => bar.tick(t));
+      block.addChild(sum, bar);
+      if (head) y += W.head.top;
+      add(block, bar.y + sheetsLook.bar.h, G.line);
+      const own = getWallet().play;
+      say([miss ? tk("wd.short", { n: num(miss) }) : tk("wd.enough"), ...(own > 0 && !low ? [tk("stars.playOnly", { n: num(own) })] : [])]);
+    };
+    if (mode === "none" || mode === "run") goal(low ? null : tk("wd.saved"));
+    /** the stars still to play stand big in the heading's place, or there is only a purchase to make */
     const wager = mode === "blocked" && w.wagerLeft > 0;
-    if (mode === "none") say([tk("wd.none")]);
+    if (mode === "none") say([tk("wd.none", { d: w.days })]);
     else if (mode === "blocked" && !wager) {
       const head = new Sticker({ text: tk("wd.blocked"), role: "head", fit: cw });
       head.position.set(cx, W.head.h / 2);
@@ -131,7 +166,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
           ticks.push(() => (clock.text = time(getWithdraw().left)));
           block.addChild(clock);
         } else {
-          const big = new Sticker({ text: tk("wd.days", { n: daysLeft(w.left) }), role: "big", fit: cw });
+          const big = new Sticker({ text: tk("wd.daysOf", { n: daysLeft(w.left), d: w.days }), role: "big", fit: cw });
           big.position.set(cx, bigY);
           block.addChild(big);
         }
@@ -206,12 +241,14 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       button(tk("wd.go", { n: num(stars) }), tk("wd.go.short"), false, () => void take());
       button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
     } else if (mode === "blocked") {
-      // the bought stars do not reach: the won ones would be played away
-      if (w.needDeposit || getWallet().play < w.wagerLeft) {
-        button(tk("wd.topup"), tk("wd.topup"), false, () => {
+      // only bought tries (or bought stars) count
+      const closed = topupClosed();
+      if (closed || w.needDeposit || getWallet().play < w.wagerLeft) {
+        const word = tk(closed ? "wd.buyTries" : "wd.topup");
+        button(word, word, false, () => {
           s.close();
           // paid: the window comes back and says what is left (its lines follow the numbers)
-          void openTopup().then((went) => went && void openWithdraw(o));
+          void (closed ? openShop() : openTopup()).then((went) => went && void openWithdraw(o));
         });
         button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
       } else {
@@ -325,26 +362,46 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
     return `${modeOf()} ${getWallet().out} ${daysLeft(w.left)} ${w.needDeposit} ${w.wagerLeft} ${w.pending} ${getWallet().play < w.wagerLeft}`;
   };
   let was = shows();
-  const stop = onWallet(() => {
-    if (busy || done || shows() === was) return;
-    was = shows();
-    rebuild();
-  });
-  void s.done.then(stop);
-  const { rows, h } = lay();
-  s.present(h, rows);
-  return s.done;
+  const show = (): Promise<void> => {
+    const stop = onWallet(() => {
+      if (busy || done || shows() === was) return;
+      was = shows();
+      rebuild();
+    });
+    void s.done.then(stop);
+    const { rows, h } = lay();
+    s.present(h, rows);
+    return s.done;
+  };
+  return { lay, show };
 }
 
-/** The sheet's costly words, a step each (core/ahead.ts): the terms' small letters, the buttons'. `inner`: the panel's inside. */
-export function withdrawAhead(inner: number): (() => void)[] {
-  const gone = (c: Container): void => c.destroy({ children: true, context: true }), bw = Math.min(W.cta.w, inner);
+/** What the sheet is made of, a step each (core/ahead.ts): the terms' small letters, the big sum, the heading, the bars, the buttons, its
+ *  frame with the title; then the whole of it once, as a tap would open it now. */
+export function withdrawAhead(inner: number): Step[] {
+  const stand = new Container({ label: "wdStand" }), bw = Math.min(W.cta.w, inner), w = getWithdraw();
+  const once = (make: () => Container) => (): void => {
+    const c = make();
+    drawAhead(c, stand);
+    c.destroy({ children: true, context: true });
+  };
+  const dry = Sheet.dry(sheetOf({}));
   return [
-    () => gone(terms(inner, termTexts(getWithdraw().days, getWithdraw().min)).node),
-    () => gone(priceLamp(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
-    () => gone(new LampButton(tk("wd.play"), bw, { short: tk("wd.play.short"), violet: true })),
+    once(() => terms(inner, termTexts(w.days, w.min)).node),
+    once(() => new Price(`${num(getWallet().out)} / ${num(w.min)}`, "big")),
+    once(() => new Sticker({ text: tk("wd.saved"), role: "head", fit: inner })),
+    once(() => dayBar(inner, w.days, 0).node),
+    once(() => priceLamp(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
+    once(() => new LampButton(tk("wd.play"), bw, { short: tk("wd.play.short"), violet: true })),
+    ...aheadOf(dry, () => withdrawOn(dry, {}).lay()),
+    () => {
+      stand.destroy();
+      made = true;
+    },
   ];
 }
+let made = false;
+probeHook("withdraw", () => ({ made }));
 
 /** The bar of the window's days: the sheets' bar (a dark capsule, the gold jelly with its running stripes) filled up to
  *  today, thin notches between the days, a glint twinkling on the fill's end (today). Right to left it fills from the right. */

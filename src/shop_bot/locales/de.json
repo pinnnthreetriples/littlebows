@@ -160,7 +160,7 @@
     "Напоминания включены.": "Erinnerungen sind eingeschaltet.",
     "Напоминания выключены.": "Erinnerungen sind ausgeschaltet.",
     "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.": "Keine Versuche mehr. Der kostenlose erneuert sich um 00:00 Uhr Moskauer Zeit — oder kaufen Sie weitere.",
-    "Выбери пакет: 1, 5 или 10 попыток.": "Wählen Sie ein Paket: 1, 5 oder 10 Versuche.",
+    "Выбери пакет попыток из списка.": "Wählen Sie ein Versuchspaket aus der Liste.",
     "Попытки в играх: {count}": "Spielversuche: {count}",
     "Попыток в любой игре зоны удачи: {count}": "Versuche für jedes Spiel der Glückszone: {count}",
     "Видео уже в чате с ботом": "Die Videos sind schon im Chat mit dem Bot",
@@ -210,7 +210,7 @@
     "📨 Отправлено тебе в Telegram": "📨 An dich in Telegram gesendet",
     "Это откроется в Telegram. Нажми кнопку ниже: всё, что сделано на сайте, перенесётся туда.": "Das öffnet sich in Telegram. Tippe auf den Button unten: Alles, was du auf der Website gemacht hast, wird dorthin übertragen.",
     "📲 Открыть в Telegram": "📲 In Telegram öffnen",
-    "Не хватает звёзд на попытку. Пополни счёт.": "Nicht genug Sterne für einen Versuch. Lade dein Guthaben auf.",
+    "Не хватает звёзд.": "Nicht genug Sterne.",
     "Цена попытки изменилась. Проверь новую цену и нажми ещё раз.": "Der Preis für einen Versuch hat sich geändert. Prüfe den neuen Preis und tippe noch einmal.",
     "Нет ключей. Продай выигранное видео — каждое даёт ключ.": "Keine Schlüssel. Verkaufe ein gewonnenes Video – jedes bringt einen Schlüssel.",
     "Этот запрос уже использован.": "Diese Anfrage wurde schon verwendet.",
@@ -231,7 +231,6 @@
     "Игровой счёт не найден.": "Das Spielkonto wurde nicht gefunden.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "Die Auswahlzeit ist abgelaufen: Das erste Video wurde bereits in den Chat gesendet.",
     "Такого сундука нет.": "Diese Truhe gibt es nicht.",
-    "Не хватает звёзд. Пополните счёт.": "Nicht genug Sterne. Lade dein Guthaben auf.",
     "Предложение больше не действует.": "Das Angebot gilt nicht mehr.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} Versuch – {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} Versuche – {stars} ⭐ ({price})",
@@ -252,7 +251,6 @@
     "Для вывода нужно не меньше {count} звёзд.": "Für die Auszahlung braucht man mindestens {count} Sterne.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} T. sind vergangen.\n\n",
     "Играть можно только в Telegram.": "Spielen ist nur in Telegram möglich.",
-    "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Für eine Auszahlung brauchst du mindestens eine Aufladung oder einen Kauf von Versuchen.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Spiele noch für {need} ⭐, um auszuzahlen.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Dein Auszahlungsantrag über {amount} ⭐ wurde abgelehnt — die Sterne wurden deinem Konto gutgeschrieben.",
     "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Auszahlung von {amount} ⭐ genehmigt — die Sterne wurden gesendet.",
@@ -260,6 +258,10 @@
     "До подарка осталось потратить звёзд: {count}.": "Noch auszugebende Sterne bis zum Geschenk: {count}.",
     "Этот подарок сейчас недоступен.": "Dieses Geschenk ist gerade nicht verfügbar.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Das Geschenk wird noch zusammengestellt. Es geht nicht verloren, schau später wieder vorbei.",
-    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Geschenke: Ziele von 0 bis {max} Sterne, Videos von 1 bis {videos}."
+    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Geschenke: Ziele von 0 bis {max} Sterne, Videos von 1 bis {videos}.",
+    "Не хватает попыток. Купи ещё, и видео твоё.": "Zu wenige Versuche. Kauf mehr, und das Video gehört dir.",
+    "Цена видео изменилась. Закрой игру и открой её снова.": "Der Preis des Videos hat sich geändert. Schließ das Spiel und öffne es neu.",
+    "Звёзды больше не продаются: играй и открывай видео за попытки.": "Sterne werden nicht mehr verkauft: Spiel und öffne Videos mit Versuchen.",
+    "Для вывода нужно хотя бы раз купить попытки.": "Für eine Auszahlung musst du mindestens einmal Versuche gekauft haben."
   }
 }

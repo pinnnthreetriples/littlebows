@@ -56,6 +56,9 @@ export const withdrawLook = {
      *  The heading stands `top` lower than the sheet's first line, clear of the ribbon's tails and stars */
     head: { h: 20, top: space[3] },
     big: { h: 34, gap: space[1] },
+    /** the stars won so far: a heading and «340 / 500 ★» as the state's, the sheets' bar `bar` under them, what is missing `line` under
+     *  it */
+    goal: { bar: space[2], line: space[2] },
     /** the bar of the window's days: the sheets' bar (sheetsLook.bar) filled up to today; thin notches between the days
      *  (dark on the gold, light on the dark rest), a glint on the fill's end `in` px before it */
     bar: {

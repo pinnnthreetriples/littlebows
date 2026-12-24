@@ -1,8 +1,8 @@
 // The chests of a «Скидка» sector: three ruby chests with videos at the won discount, here and now only. A tap on a
 // chest shows its blurred piece over it (nothing is paid to look); the price under a chest buys that one (any, in any
 // order: owner 2026-12-21, «"только это" это какое?»), «ЗАБРАТЬ ВСЕ 3» the three, and after one «ЗАБРАТЬ ЕЩЁ 2» the
-// others at the same price. Each price shows the full one struck out and the discounted one landing. Too few stars: the top-up
-// sheet, and the purchase goes on once the stars are there. The cross (and Back) asks «Скидка сгорит — точно закрыть?»
+// others at the same price. Each price shows the full one struck out and the discounted one landing. Too few tries: the shop
+// of tries, and the purchase goes on once they are there. The cross (and Back) asks «Скидка сгорит — точно закрыть?»
 // while nothing is bought; closed, the chests go back and the discount is gone (no timer: the server only keeps them half
 // an hour for a page that never says). The bought videos go to the chat and never into a deck: they cannot be sold for
 // keys. The server decides (services/games/sale.py) and its answer is what is shown, even a repeat's.
@@ -18,9 +18,9 @@ import { saleLook } from "../../design/parts/sale";
 import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
-import { openTopup } from "../../screens/sheets";
+import { openShop } from "../../screens/sheets";
 import { ApiError, isUndecided, type Sale, type SaleAction } from "../../services/api";
-import { chooseSale, recount, starsCome } from "../../services/game";
+import { chooseSale, recount, triesCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
@@ -166,30 +166,31 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       settle();
       let short = 0;
       try {
-        const r = await chooseSale(action, chest);
+        const r = await chooseSale(action, chest, sale.unit);
         if (!closed) run(() => land(r));
       } catch (e) {
-        if (e instanceof ApiError && e.code === "no_stars") {
+        if (e instanceof ApiError && e.code === "no_tries") {
           short = sale.unit * (action === "one" ? 1 : count - state.bought);
           await recount(short);
         } else {
           noticeError(e);
-          // a refusal (the chests are gone): the way on. A failure of the server is none: the discount stands, the next tap asks again
-          if (!isUndecided(e) && !closed) run(() => over());
+          // a refusal (the chests are gone): the way on. A failure of the server is none, nor another price: the discount stands, the
+          // next tap asks again
+          if (!isUndecided(e) && !(e instanceof ApiError && e.code === "price_changed") && !closed) run(() => over());
         }
       } finally {
         busy = false;
       }
       if (!short) return;
-      // the top-up sheet says how many are missing; the purchase goes on once the stars are there
-      const paid = await openTopup(short);
-      if (closed || paid !== "stars") return;
-      // the paid stars are on their way: nothing else is bought meanwhile (the button is dim), the cross still works
+      // the shop of tries; the purchase goes on once they are there
+      const paid = await openShop();
+      if (closed || (paid !== "stars" && paid !== "wallet")) return;
+      // the paid tries are on their way: nothing else is bought meanwhile (the button is dim), the cross still works
       const pay = shown?.prices ? shown.lamps[shown.lamps.length - 1] : null;
       waiting = true;
       pay?.setOff(true);
       dimTags(SM.tagWait);
-      const come = await starsCome(short);
+      const come = await triesCome(short);
       waiting = false;
       if (closed) return;
       pay?.setOff(false);

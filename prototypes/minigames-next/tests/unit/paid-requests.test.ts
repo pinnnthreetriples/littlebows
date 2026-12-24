@@ -17,7 +17,7 @@ const stateOf = () => ({
     { index: 3, prize_ids: [4], videos: 0, tries: 0, discount: 20, name: "", price_cents: 0, rarity: 0 },
   ] }] }],
   tries: { balance: 0, price_stars: 25, packs: [], methods: [] },
-  keys: 1, stars, won_total: 0, room: { prizes: roomPrizes.map((s, i) => ({ id: i + 1, stars: s })) }, topup: { packs: [] }, offer: null,
+  keys: 1, stars, wallet: { play: stars, out: 0 }, won_total: 0, room: { prizes: roomPrizes.map((s, i) => ({ id: i + 1, stars: s })) }, topup: { packs: [] }, offer: null,
 });
 const playOf = (id: number, balance: number, held = false) => ({
   play_id: id, prize_id: held ? 2 : 1, game_id: 1, order_id: null, videos: held ? 2 : 0, won_tries: held ? 0 : 1, discount: 0, product_name: "", price_cents: 0,
@@ -164,7 +164,7 @@ describe("the wallet", () => {
 
   it("takes the later of two reads", async () => {
     let free!: () => void;
-    answers["/api/state"] = [{ body: stateOf(), wait: new Promise<void>((r) => (free = r)) }, { body: { ...stateOf(), stars: 60 } }];
+    answers["/api/state"] = [{ body: stateOf(), wait: new Promise<void>((r) => (free = r)) }, { body: { ...stateOf(), stars: 60, wallet: { play: 60, out: 0 } } }];
     const old = game.refresh();
     await game.refresh();
     free();

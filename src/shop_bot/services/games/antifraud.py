@@ -18,7 +18,7 @@ WAGER_KEY = "withdraw_wager_x"
 WAGER_MAX = 20
 HIGH_RATIO = 5  # flag a player whose payouts in all are over 5x their lifetime deposits
 BIG_TOPUP = 1000  # stars paid within HOLD in all: Telegram may still take them back, better to wait
-DEPOSIT_REQUIRED = mark("Для вывода нужно хотя бы одно пополнение или покупка попыток.")
+DEPOSIT_REQUIRED = mark("Для вывода нужно хотя бы раз купить попытки.")
 WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
 
 

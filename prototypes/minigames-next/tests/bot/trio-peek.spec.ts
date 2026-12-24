@@ -8,7 +8,7 @@ import { home, installTelegram, json, mockServer, openGame, playBody, texts, wat
 
 const S = peekLook.sheet;
 const PIECES = [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`);
-const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840, peeks: PIECES } });
+const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840, peeks: PIECES } });
 type Hook = { chests: { x: number; y: number }[]; outcome: string | null };
 const hook = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio") as Hook | undefined);
 const has = async (page: Page, word: string) => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ").toUpperCase() === word);

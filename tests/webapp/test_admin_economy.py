@@ -29,7 +29,7 @@ def _play(game_id: int, n: int, at: datetime, user: int = PLAYER, **what: object
 
 async def _seed(maker: async_sessionmaker) -> None:
     """Two players. This week: 300 stars bought in two top-ups (one player's first, the other's
-    third), 100 spent on five plays, 40 on the chests, 150 won with one key, 500 taken out.
+    third), 100 spent on five plays, 150 won with one key, 500 taken out.
     Ten days ago: one more top-up, one more play."""
     now = utc_now()
     week, old = now - timedelta(days=2), now - timedelta(days=10)
@@ -46,7 +46,6 @@ async def _seed(maker: async_sessionmaker) -> None:
             (OTHER, 50, "topup", old),
             (PLAYER, -100, "spin", week),
             (OTHER, -20, "spin", old),
-            (PLAYER, -40, "chests", week),
             (PLAYER, 150, "win", week),
             (PLAYER, -500, "withdraw", week),
         ]
@@ -93,7 +92,7 @@ async def test_the_week_is_counted_from_what_happened(
         "new_payers": 1,
         "repeat_payers": 1,
         "spent": 100,
-        "chests": 40,
+        "chest_tries": 0,
         "won": 150,
         "return": 1.5,
         "taken": 500,

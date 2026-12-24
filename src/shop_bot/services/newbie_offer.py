@@ -1,6 +1,6 @@
 """The newbie's offer, right after the scenario's video (services/games/scenarios.py `finished`):
 the personal discount on regular videos (services/personal_discount.py) and a pack of tries at
-the usual price. It is made once, when the scenario ends and the discount is given; who already
+its price. It is made once, when the scenario ends and the discount is given; who already
 had a discount (or a code of the automatic notifications) gets no offer.
 
 In the chat it is the DB screen «newbie_offer»: the owner's text, the player's name above it and
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import name_marks
-from shop_bot.services.games.tries import price
+from shop_bot.services.games.tries import quote
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
@@ -29,7 +29,7 @@ from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 SCREEN = "newbie_offer"
-PACK = 5  # the pack of tries offered, at its usual price
+PACK = 5  # the pack of tries offered, at the price of that pack
 START = "videos"  # t.me/<bot>?start=videos opens the regular videos
 HELLO = mark("🎉 {name}, видео твоё!")
 HELLO_ANON = mark("🎉 Видео твоё!")
@@ -79,11 +79,11 @@ async def offer_json(uow: Uow, user_id: int, now: datetime, bot_name: str) -> di
     mine = await active(uow, user_id, now)
     if mine is None:
         return None
-    cents, stars = await price(uow)
+    pack = await quote(uow, PACK)
     return {
         "percent": mine.percent,
         "left": max(0, int((mine.ends_at - now).total_seconds())),
-        "pack": {"count": PACK, "stars": PACK * stars, "cents": PACK * cents},
+        "pack": {"count": PACK, "stars": pack.stars, "cents": pack.cents},
         "videos_url": f"https://t.me/{bot_name}?start={START}" if bot_name else "",
     }
 

@@ -33,7 +33,7 @@ export async function open(page: Page, re: RegExp): Promise<void> {
 export async function start(page: Page, storage: Record<string, string>, state = stateBody({ admin: true, tries: 7, stars: 30, free: false })): Promise<void> {
   await page.addInitScript((o) => Object.entries(o).forEach(([k, v]) => localStorage.getItem(k) ?? localStorage.setItem(k, v)), storage);
   await adminServer(page, state);
-  await page.route("**/api/admin/practice", (r) => json(r, { peeks: [], chest_price: 120, video_stars: 60 }));
+  await page.route("**/api/admin/practice", (r) => json(r, { peeks: [], chest_price: 6, video_stars: 60 }));
   await openGame(page);
   await home(page);
 }

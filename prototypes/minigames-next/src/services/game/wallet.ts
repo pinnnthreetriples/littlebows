@@ -82,5 +82,9 @@ export function setOut(n: number): void {
   wallet.out = n;
   wallet.stars = wallet.play + wallet.out;
 }
+/** The player's tries as an answer tells them (`balance`: without the day's free one, which is counted among the page's). */
+export const setTries = (balance: number): void => setCounts({ tries: balance - hidden.tries + (wallet.free ? 1 : 0) });
+/** The tries a video can be paid with: the day's free one is for a play alone. */
+export const triesToPay = (): number => Math.max(0, wallet.tries - (wallet.free ? 1 : 0));
 /** All the numbers of a made-up player (the demo's, the practice's). */
 export const setWallet = (n: Partial<Wallet>): void => void Object.assign(wallet, n);

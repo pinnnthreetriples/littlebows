@@ -165,12 +165,12 @@ export interface RoomState extends Asker {
 
 /** The plays of one kind of try in the period, and what they gave; `hit`: the share that gave anything (null: no plays). */
 export interface EconomyPlays { plays: number; players: number; hit: number | null; video: number; tries: number; discount: number; empty: number }
-/** «ДЕНЬГИ»: what the games took and gave in the last `days` days (services/games/economy_report.py). Stars everywhere;
- *  `return` is won / spent, `cash_out` is taken out / bought (null while there is nothing to divide by). */
+/** «ДЕНЬГИ»: what the games took and gave in the last `days` days (services/games/economy_report.py). Stars everywhere but
+ *  `chest_tries` and the sale's `tries`: the videos of the chests are paid with tries; `return` is won / spent, `cash_out` is taken out / bought (null while there is nothing to divide by). */
 export interface EconomyReport {
   days: number;
   money: {
-    bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chests: number; won: number;
+    bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chest_tries: number; won: number;
     return: number | null; taken: number; cash_out: number | null; waiting: number; held: number; held_out: number;
   };
   paid: EconomyPlays;
@@ -179,8 +179,8 @@ export interface EconomyReport {
   discounts: { won: number; used: number };
   /** what the days in a row gave (services/games/streak.py) */
   gifts: { stars: number; tries: number; keys: number; coupons: number; used: number };
-  /** the chests of a «Скидка» sector: offered, sold anything, videos and stars they sold */
-  sale: { given: number; sold: number; videos: number; stars: number };
+  /** the chests of a «Скидка» sector: offered, sold anything, the videos they sold and the tries they took */
+  sale: { given: number; sold: number; videos: number; tries: number };
 }
 
 /** what a prize gives, without its weights */

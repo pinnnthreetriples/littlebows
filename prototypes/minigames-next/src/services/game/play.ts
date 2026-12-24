@@ -11,17 +11,18 @@ import { isAsking, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } f
 import { inPractice, spinsForNothing } from "./practice";
 import { isLost, paid, playKey, wrote } from "./requests";
 import { keepStreak } from "./streak";
-import { emit, hidden, setCounts, setTotal, tryComing, wallet, walletReads } from "./wallet";
+import { emit, hidden, setCounts, setTotal, setTries, tryComing, wallet, walletReads } from "./wallet";
 import { getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./wheel";
 
 /** What the next spin costs: a try, stars, or nothing possible. */
 export function nextSpin(): "try" | "stars" | "none" {
   if (spinsForNothing() || wallet.tries > 0) return "try";
-  if (wallet.stars >= wallet.price) return "stars";
+  // the won ones are only to be taken out (owner 2026-12-24)
+  if (wallet.play >= wallet.price) return "stars";
   return "none";
 }
 /** The next spin will cost stars, those of a gift on their way counted: the button must say so. Chests left undecided open first, for nothing. */
-export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
+export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" && !tryComing() && wallet.play + hidden.stars >= wallet.price;
 
 /** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
@@ -40,7 +41,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     keepStreak(res, game === wheelGame());
     if (res.free) setCounts({ free: false });
     // the try is spent now; won tries arrive with the win window (applyWin)
-    setCounts({ tries: res.tries - res.won_tries - hidden.tries + (wallet.free ? 1 : 0) });
+    setTries(res.tries - res.won_tries);
     readsAtPlay = walletReads();
     setTotal(res.stars_balance, "out");
     if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
@@ -80,7 +81,7 @@ let readsAtPlay = 0;
 export function applyWin(r: SpinResult): void {
   if (!r.play) return winHere(r);
   // a state read since the play has the won tries already, and those bought meanwhile too
-  if (walletReads() === readsAtPlay) setCounts({ tries: r.play.tries - hidden.tries + (wallet.free ? 1 : 0) });
+  if (walletReads() === readsAtPlay) setTries(r.play.tries);
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play.offer) setOffer(offerOf(r.play.offer));
   emit();

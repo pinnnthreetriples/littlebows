@@ -82,6 +82,7 @@ async def test_a_player_can_neither_read_nor_save_it(web: TestClient) -> None:
     assert (await (await web.get(PATH, headers=auth(ADMIN))).json())["spin_price"] == 25
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_a_save_answers_the_wheel_and_the_players_see_it(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -196,6 +197,7 @@ async def test_a_refusal_speaks_the_owners_language(web: TestClient) -> None:
     )
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_the_edited_packs_can_be_bought_and_below_the_own_amount_only_they(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:

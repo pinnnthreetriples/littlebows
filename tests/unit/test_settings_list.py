@@ -12,7 +12,14 @@ from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.settings_list import KNOWN, NUMBER, NUMBERS, Known, known
 from shop_bot.repos.uow import Uow
 from shop_bot.services import video_counts
-from shop_bot.services.games import antifraud, chests, editor, first_paid, room_editor, withdraw
+from shop_bot.services.games import (
+    antifraud,
+    editor,
+    first_paid,
+    room_editor,
+    video_price,
+    withdraw,
+)
 from shop_bot.services.games import limits as caps
 from shop_bot.services.games import stoploss as week
 from shop_bot.webapp import admin_api
@@ -33,7 +40,7 @@ WRITERS: dict[str, tuple[int, int]] = {
     "game_try_price_cents": (1, max(CENTS_MAX, admin_api.CENTS[1])),
     "game_try_price_stars": (1, max(game_ask.STARS_MAX, admin_api.STARS[1], room_editor.PRICE_MAX)),
     "game_star_packs": (1, room_editor.PACK_MAX),
-    "newbie_chests_price": (min(chests.PRICES), max(chests.PRICES)),
+    "video_price_tries": (min(video_price.PRICES), max(video_price.PRICES)),
     "stoploss_factor": (round(week.LOW * 1000), round(week.HIGH * 1000)),
     **dict.fromkeys(("room_top_deposit", "room_free_cap"), STARS_OR_NONE),
     "first_paid_plays": (0, first_paid.PLAYS_MAX),

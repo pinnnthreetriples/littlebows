@@ -90,7 +90,7 @@ async def test_a_star_move_is_sent_only_once_committed(
     async with sessionmaker() as session:
         await add_user(Uow(session), PLAYER)
         await Uow(session).commit()
-    await give(sessionmaker, stars=30)
+    await give(sessionmaker, stars=30, out=0)
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.wallet.change(PLAYER, -10, "spin") is not None

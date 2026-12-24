@@ -160,7 +160,7 @@
     "Напоминания включены.": "Herinneringen staan aan.",
     "Напоминания выключены.": "Herinneringen staan uit.",
     "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.": "Je pogingen zijn op. De gratis wordt om 00:00 Moskouse tijd vernieuwd — of koop meer.",
-    "Выбери пакет: 1, 5 или 10 попыток.": "Kies een pakket: 1, 5 of 10 pogingen.",
+    "Выбери пакет попыток из списка.": "Kies een pakket pogingen uit de lijst.",
     "Попытки в играх: {count}": "Pogingen in spellen: {count}",
     "Попыток в любой игре зоны удачи: {count}": "Pogingen voor elk spel van de gelukszone: {count}",
     "Видео уже в чате с ботом": "De video's staan al in je chat met de bot",
@@ -210,7 +210,7 @@
     "📨 Отправлено тебе в Telegram": "📨 Naar je Telegram gestuurd",
     "Это откроется в Telegram. Нажми кнопку ниже: всё, что сделано на сайте, перенесётся туда.": "Dit opent in Telegram. Tik op de knop hieronder: alles wat je op de site hebt gedaan, gaat daarheen mee.",
     "📲 Открыть в Telegram": "📲 Openen in Telegram",
-    "Не хватает звёзд на попытку. Пополни счёт.": "Niet genoeg sterren voor een poging. Laad je saldo op.",
+    "Не хватает звёзд.": "Niet genoeg sterren.",
     "Цена попытки изменилась. Проверь новую цену и нажми ещё раз.": "De prijs van een poging is gewijzigd. Bekijk de nieuwe prijs en tik opnieuw.",
     "Нет ключей. Продай выигранное видео — каждое даёт ключ.": "Geen sleutels. Verkoop een gewonnen video: elke video levert een sleutel op.",
     "Этот запрос уже использован.": "Dit verzoek is al gebruikt.",
@@ -231,7 +231,6 @@
     "Игровой счёт не найден.": "Het spelsaldo is niet gevonden.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "De keuzetijd is voorbij: de eerste video is al naar de chat gestuurd.",
     "Такого сундука нет.": "Die kist bestaat niet.",
-    "Не хватает звёзд. Пополните счёт.": "Niet genoeg sterren. Waardeer je saldo op.",
     "Предложение больше не действует.": "Het aanbod is verlopen.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} poging — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} pogingen — {stars} ⭐ ({price})",
@@ -252,7 +251,6 @@
     "Для вывода нужно не меньше {count} звёзд.": "Om op te nemen heb je minstens {count} sterren nodig.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. zijn voorbij.\n\n",
     "Играть можно только в Telegram.": "Spelen kan alleen in Telegram.",
-    "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Je hebt minstens één opwaardering of aankoop van pogingen nodig om op te nemen.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Speel nog voor {need} ⭐ om te kunnen opnemen.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Je opnameverzoek van {amount} ⭐ is afgewezen — de sterren zijn teruggestort op je saldo.",
     "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Opname van {amount} ⭐ goedgekeurd — de sterren zijn verstuurd.",
@@ -260,6 +258,10 @@
     "До подарка осталось потратить звёзд: {count}.": "Nog uit te geven sterren tot het cadeau: {count}.",
     "Этот подарок сейчас недоступен.": "Dit cadeau is nu niet beschikbaar.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Het cadeau wordt nog samengesteld. Het gaat niet verloren, kom later terug.",
-    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Cadeaus: doelen van 0 tot {max} sterren, video's van 1 tot {videos}."
+    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Cadeaus: doelen van 0 tot {max} sterren, video's van 1 tot {videos}.",
+    "Не хватает попыток. Купи ещё, и видео твоё.": "Niet genoeg pogingen. Koop er meer en de video is van jou.",
+    "Цена видео изменилась. Закрой игру и открой её снова.": "De prijs van de video is veranderd. Sluit het spel en open het opnieuw.",
+    "Звёзды больше не продаются: играй и открывай видео за попытки.": "Sterren worden niet meer verkocht: speel en open video's met pogingen.",
+    "Для вывода нужно хотя бы раз купить попытки.": "Je moet minstens één keer pogingen hebben gekocht om op te nemen."
   }
 }

@@ -160,7 +160,7 @@
     "Напоминания включены.": "I promemoria sono attivi.",
     "Напоминания выключены.": "I promemoria sono disattivati.",
     "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.": "Tentativi esauriti. Quello gratuito si rinnova alle 00:00 ora di Mosca, oppure acquistane altri.",
-    "Выбери пакет: 1, 5 или 10 попыток.": "Scegli un pacchetto: 1, 5 o 10 tentativi.",
+    "Выбери пакет попыток из списка.": "Scegli un pacchetto di tentativi dall'elenco.",
     "Попытки в играх: {count}": "Tentativi di gioco: {count}",
     "Попыток в любой игре зоны удачи: {count}": "Tentativi per qualsiasi gioco della zona fortuna: {count}",
     "Видео уже в чате с ботом": "I video sono già nella chat con il bot",
@@ -210,7 +210,7 @@
     "📨 Отправлено тебе в Telegram": "📨 Inviato su Telegram",
     "Это откроется в Telegram. Нажми кнопку ниже: всё, что сделано на сайте, перенесётся туда.": "Si apre in Telegram. Tocca il pulsante qui sotto: tutto ciò che hai fatto sul sito verrà trasferito lì.",
     "📲 Открыть в Telegram": "📲 Apri in Telegram",
-    "Не хватает звёзд на попытку. Пополни счёт.": "Stelle insufficienti per un tentativo. Ricarica il saldo.",
+    "Не хватает звёзд.": "Stelle insufficienti.",
     "Цена попытки изменилась. Проверь новую цену и нажми ещё раз.": "Il prezzo del tentativo è cambiato. Controlla il nuovo prezzo e tocca di nuovo.",
     "Нет ключей. Продай выигранное видео — каждое даёт ключ.": "Nessuna chiave. Vendi un video vinto: ognuno dà una chiave.",
     "Этот запрос уже использован.": "Questa richiesta è già stata usata.",
@@ -231,7 +231,6 @@
     "Игровой счёт не найден.": "Il conto di gioco non è stato trovato.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "Il tempo per scegliere è scaduto: il primo video è già stato inviato in chat.",
     "Такого сундука нет.": "Questo forziere non esiste.",
-    "Не хватает звёзд. Пополните счёт.": "Stelle insufficienti. Ricarica il saldo.",
     "Предложение больше не действует.": "L'offerta non è più valida.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} tentativo — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} tentativi — {stars} ⭐ ({price})",
@@ -252,7 +251,6 @@
     "Для вывода нужно не меньше {count} звёзд.": "Per prelevare servono almeno {count} stelle.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ Sono passati {days} g.\n\n",
     "Играть можно только в Telegram.": "Si può giocare solo su Telegram.",
-    "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Serve almeno una ricarica o un acquisto di tentativi per prelevare.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Gioca ancora per {need} ⭐ per poter prelevare.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "La richiesta di prelievo di {amount} ⭐ è stata rifiutata — le stelle sono tornate sul saldo.",
     "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Prelievo di {amount} ⭐ approvato — le stelle sono state inviate.",
@@ -260,6 +258,10 @@
     "До подарка осталось потратить звёзд: {count}.": "Stelle ancora da spendere per il regalo: {count}.",
     "Этот подарок сейчас недоступен.": "Questo regalo non è disponibile al momento.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Il regalo è ancora in preparazione. Non andrà perso, torna più tardi.",
-    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Regali: obiettivi da 0 a {max} stelle, video da 1 a {videos}."
+    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Regali: obiettivi da 0 a {max} stelle, video da 1 a {videos}.",
+    "Не хватает попыток. Купи ещё, и видео твоё.": "Tentativi insufficienti. Comprane altri e il video è tuo.",
+    "Цена видео изменилась. Закрой игру и открой её снова.": "Il prezzo del video è cambiato. Chiudi il gioco e riaprilo.",
+    "Звёзды больше не продаются: играй и открывай видео за попытки.": "Le stelle non sono più in vendita: gioca e apri i video con i tentativi.",
+    "Для вывода нужно хотя бы раз купить попытки.": "Per prelevare devi aver comprato tentativi almeno una volta."
   }
 }

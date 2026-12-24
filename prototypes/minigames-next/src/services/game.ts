@@ -20,10 +20,10 @@ export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays
 export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, pretending, spinsForNothing, type Pretend } from "./game/practice";
 export { alwaysNewcomer, setAlwaysNewcomer, setPractice, setPretend } from "./game/practiceSwitch";
 export { payBegun } from "./game/requests";
-export { billPaid, buyTries, methods, packs, settled, topup, topupMax, topupMin, topupPacks, videoUnit } from "./game/shop";
+export { billPaid, buyTries, methods, packs, settled, topup, topupClosed, topupMax, topupMin, topupPacks, videoUnit } from "./game/shop";
 export { gameOf, isNewcomer, isOwner, playerName, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
 export { streakCoupon, streakGift, streakLanded, takeStreakGift, type StreakGift } from "./game/streak";
-export { load, onReturn, recount, resync, starsCome, unsettled, untilBack, watchWallet } from "./game/sync";
-export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
+export { load, onReturn, recount, resync, triesCome, unsettled, untilBack, watchWallet } from "./game/sync";
+export { getWallet, moveOut, onWallet, triesToPay, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 export { enterRoom, withdraw, withdrawFound, withdrawSeen } from "./game/withdraw";

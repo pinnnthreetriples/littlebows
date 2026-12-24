@@ -10,8 +10,11 @@ from shop_bot.db.models.antifraud import UserSignal
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, StarMove
+from shop_bot.db.models.sale import SaleChest
+from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.stats import refunded
+from shop_bot.repos.wallet import PAID_WITH_STARS
 
 
 @dataclass(frozen=True)
@@ -21,10 +24,11 @@ class PlayerActivity:
     topup_stars: int
     packs: tuple[tuple[int, int], ...]  # the packs of tries paid for: (stars, tries), oldest first
     star_spend_stars: int
-    star_spin_count: int
+    star_spin_count: int  # the plays and the tries paid with those stars
     paid_spins: int
     free_spins: int
     withdrawn_stars: int = 0
+    chest_tries: int = 0  # the bought tries paid for the videos of chests
 
     @property
     def deposited_stars(self) -> int:
@@ -32,10 +36,10 @@ class PlayerActivity:
 
     @property
     def wagered_stars(self) -> int:
-        """The stars played: a bought try counts as what was paid for it (not as today's price, which the owner
+        """The stars played or paid for videos: a bought try counts as what was paid for it (not as today's price, which the owner
         may change), pack after pack, so that a later cheaper pack takes nothing from what is played already; and
         never more tries than were bought."""
-        played, tries = max(self.paid_spins - self.star_spin_count, 0), 0
+        played, tries = max(self.paid_spins + self.chest_tries - self.star_spin_count, 0), 0
         for stars, count in self.packs:
             used = min(played, count)
             tries += stars * used // count
@@ -146,12 +150,12 @@ class AntifraudRepo:
         )
         spend = await self._scalar_int(
             select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
-                StarMove.user_id == user_id, StarMove.kind.in_(("spin", "chests"))
+                StarMove.user_id == user_id, StarMove.kind.in_(("spin", "tries", "chests"))
             )
         )
         star_spins = await self._scalar_int(
-            select(func.count(StarMove.id)).where(
-                StarMove.user_id == user_id, StarMove.kind == "spin"
+            select(PAID_WITH_STARS).where(
+                StarMove.user_id == user_id, StarMove.kind.in_(("spin", "tries"))
             )
         )
         paid_spins = await self._scalar_int(
@@ -169,6 +173,10 @@ class AntifraudRepo:
                 Payout.user_id == user_id, Payout.status != "rejected"
             )
         )
+        chest_tries = 0
+        for table in (NewbieChest, SaleChest):
+            paid = select(func.coalesce(func.sum(table.paid_bought), 0))
+            chest_tries += await self._scalar_int(paid.where(table.user_id == user_id))
         return PlayerActivity(
             topup_stars=topup,
             packs=await self._packs(user_id),
@@ -177,4 +185,5 @@ class AntifraudRepo:
             paid_spins=paid_spins,
             free_spins=free_spins,
             withdrawn_stars=withdrawn,
+            chest_tries=chest_tries,
         )

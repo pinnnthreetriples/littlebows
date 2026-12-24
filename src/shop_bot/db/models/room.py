@@ -5,7 +5,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
 
-MOVE_KINDS = ("topup", "spin", "win", "chests", "withdraw", "wd_back", "refund", "streak")
+MOVE_KINDS = (
+    "topup",
+    "spin",
+    "tries",
+    "win",
+    "chests",
+    "withdraw",
+    "wd_back",
+    "refund",
+    "streak",
+)
 
 
 class RoomSpin(Base):
@@ -38,7 +48,8 @@ class RoomSector(Base):
 class StarMove(Base):
     """The ledger of `users.game_stars`: every change of the balance has exactly one row, written
     in the same transaction. `kind`: «topup» (bought with Telegram Stars; ref = the invoice),
-    «spin» (paid for a play, negative; ref = the play), «win» (won on the room's wheel; ref = the
+    «spin» (paid for a play, negative; ref = the play), «tries» (paid for a pack of tries, negative;
+    ref = how many tries, games/tries_for_stars.py), «win» (won on the room's wheel; ref = the
     room spin), «chests» (the newbie's «open all», negative; ref = the play, games/chests.py),
     «withdraw» (all the stars that can be taken out, negative; no ref: the payout is found by its
     player and time, services/games/withdraw.py), «streak» (a gift for days in a row, to play with
