@@ -214,6 +214,16 @@ export class Hat extends Container {
     }
   }
 
+  /** Overturned at once, as `flip` leaves it (a round that waited). */
+  lie(opened: Opened): void {
+    this.state = "open";
+    this.opened = opened;
+    opened.clear();
+    this.up.visible = false;
+    this.turn.addChild(opened);
+    this.turn.deg = F.light.sway[2]; // where the sway of the somersault leaves it
+    opened.visible = true;
+  }
   /** Back to a standing hat for a new game. */
   close(tl: gsap.core.Timeline, at: number, done: (o: Opened) => void): void {
     const o = this.opened;

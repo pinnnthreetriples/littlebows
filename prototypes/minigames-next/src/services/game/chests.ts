@@ -1,6 +1,7 @@
 // The chests for real money: the three of a won video and the three of a won discount. Those of the demo and the practice are in madeUp.ts.
 import type { Prize } from "../../design/catalog";
 import { DEMO, once, type ChestAnswer, type Chests, type Play, type Sale, type SaleAction } from "../api";
+import { answered } from "./deck";
 import { demoChests, demoChoice, fakeChoice, noSaleHere, practiceChests, practiceChoice, saleHere, saleIsHere } from "./madeUp";
 import { offerOf, setOffer } from "./offer";
 import { last } from "./plays";
@@ -25,6 +26,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
   if (DEMO || !lastPlay) return demoChoice(action, chest);
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
   wrote();
+  answered(lastPlay.play_id);
   setCounts({ keys: r.keys - hidden.keys });
   setTotal(r.stars_balance, "out");
   // the scenario's offer comes with the choice: the lobby's badge is there on the way back

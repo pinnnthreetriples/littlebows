@@ -57,6 +57,7 @@ export class Board {
   private edge = glint("fx_glint", I.edge.size);
   private rest: gsap.core.Tween | null = null;
   private lately: number[] = [];
+  private gone = false;
 
   constructor(private host: BoardHost, onHat: (h: Hat) => void, look?: FrameLook) {
     this.frame = new Frame(look);
@@ -100,6 +101,27 @@ export class Board {
     this.lights.step(dt);
     this.mist.step(dt);
     this.paper.step(dt);
+  }
+
+  /** A round that waited: these hats stand overturned and their prizes lie in the nests, as `open` leaves them. Before the
+   *  field comes in, with no motion: what a hat keeps of its motions is played to the end at once. */
+  restore(list: readonly { hat: number; opening: Opening }[]): void {
+    const still = gsap.timeline({ paused: true });
+    for (const { hat, opening: o } of list) {
+      const h = this.hats[hat], opened = this.spare.pop()!;
+      h.lie(opened);
+      if (o.bomb) {
+        opened.sooty();
+        opened.burn(still, 0);
+        play(still, h.turn, L.bomb.blast.jolt);
+        this.nests.soot(o.nest);
+      } else {
+        opened.lit(still, 0);
+        this.from[o.nest] = h;
+        this.nests.put(o.prize, o.nest);
+      }
+    }
+    still.progress(1).kill();
   }
 
   // ---- one hat ----
@@ -272,6 +294,7 @@ export class Board {
   // ---- at rest ----
   /** the little life of the closed hats starts (or goes on) */
   private wake(): void {
+    if (this.gone) return;
     this.rest?.kill();
     this.rest = gsap.delayedCall(I.first, () => this.life());
   }
@@ -306,6 +329,7 @@ export class Board {
   }
 
   dispose(): void {
+    this.gone = true;
     this.calm();
     this.trembling?.kill();
     for (const tl of this.running) tl.kill();

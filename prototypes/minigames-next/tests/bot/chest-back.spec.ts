@@ -1,0 +1,164 @@
+// Back around the chests of a won prize: two quick ones on the win window, one before the chests stand on a slow network,
+// one after the choice. The chests stay standing or wait undecided, a discount's are never given up unseen, and a choice
+// already made never comes back as «not made».
+import { test, expect, type Page } from "@playwright/test";
+import { errors, home, backHome, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, watch } from "./tg";
+
+type Probe = { __probe: { depth(): number; busy(): boolean; back(): void; hook(n: string): unknown } };
+const LONG = { timeout: 60_000 };
+/** one video, held for the choice on its card */
+const VIDEO = playBody({ videos: 1, product_name: "1 видео", cards: [{ id: 1, name: "Видео №1", peek: null }] });
+const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840 } });
+const SALE = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+
+/** the game, with its probe up: the chests of a held play then open by themselves */
+const start = async (page: Page) => {
+  await openGame(page);
+  await page.waitForFunction(() => "__probe" in window);
+};
+const sees = (page: Page, re: RegExp) => async () => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
+const depth = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.depth());
+const back = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.back());
+const trio = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.hook("trio") as { chests: { x: number; y: number }[]; outcome: string | null } | undefined);
+
+/** The server: a play is the last one from its answer until its choice. */
+async function server(page: Page, play = VIDEO, state = stateBody({ tries: 1 })) {
+  const w = watch(page), at = { played: false, chosen: false };
+  await installTelegram(page);
+  await mockServer(page, state);
+  await page.route("**/api/plays/last", (r) => json(r, at.played ? { ...play, held: !at.chosen } : null));
+  await page.route("**/api/play", (r) => ((at.played = true), json(r, play)));
+  await page.route("**/api/play/choose", (r) => ((at.chosen = true), json(r, { keys: 2 })));
+  await page.route("**/api/play/chest", (r) => ((at.chosen = true), json(r, { outcome: "one", chest: 1, keys: 1, stars_balance: 30, rest: "gone" })));
+  return { w, at };
+}
+
+/** The chest's pictures do not come until `open` is called: a slow network. */
+async function slowChest(page: Page): Promise<() => void> {
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route("**/assets/chest/**", async (r) => (await gate, r.fallback()));
+  return open;
+}
+/** Back the moment the chests' screen is in the history (over the wheel's game). */
+const backAtOnce = (page: Page) => page.waitForFunction(() => {
+  const p = (window as unknown as Probe).__probe;
+  if (p.depth() < 3 || p.busy()) return false;
+  p.back();
+  return true;
+}, undefined, LONG);
+
+for (const gap of [60, 250])
+  test(`two Backs ${gap} ms apart on a video's win window: its chest stands or waits, and the home works`, async ({ page }) => {
+    test.slow();
+    const { w } = await server(page), errs = errors(page);
+    await openGame(page);
+    await home(page);
+    await spinOnce(page, () => w.count("/api/play") > 0);
+    await expect.poll(sees(page, /^ОТКРЫТЬ( СУНДУК)?$/), LONG).toBe(true);
+    await page.waitForTimeout(800);
+    await page.evaluate((ms) => new Promise<void>((done) => {
+      const p = (window as unknown as Probe).__probe;
+      p.back();
+      setTimeout(() => (p.back(), done()), ms);
+    }), gap);
+    // measures that nothing goes on leaving: a fixed wait on purpose
+    await page.waitForTimeout(3000);
+    if (!(await sees(page, /^ПРОДАТЬ$/)())) {
+      await backHome(page);
+      await home(page);
+      await page.mouse.click(195, 376);
+    }
+    await tapText(page, /^ПРОДАТЬ$/, 40_000);
+    await tapText(page, /^К КОЛЕСУ$/, 40_000);
+    await backHome(page);
+    await home(page);
+    expect(await sees(page, /^КОСТИ$/)()).toBe(true);
+    expect(w.count("/api/play")).toBe(1);
+    expect(errs).toEqual([]);
+  });
+
+test("the chest's pictures are slow: a quick Back is passed over, a later one leaves the video waiting", async ({ page }) => {
+  test.slow();
+  const { w, at } = await server(page), errs = errors(page);
+  at.played = true;
+  const arrive = await slowChest(page);
+  await start(page);
+  await backAtOnce(page);
+  expect(await depth(page), "the second tap of a double one").toBe(3);
+  await page.waitForTimeout(1500);
+  await back(page);
+  await expect.poll(() => depth(page)).toBe(2);
+  arrive();
+  await home(page).catch(() => undefined);
+  await backHome(page);
+  await home(page);
+  expect(await sees(page, /^ПРИЗ ЖДЁТ$/)(), "the home says the prize waits").toBe(true);
+  await page.mouse.click(195, 376);
+  await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);
+  expect(w.count("/api/play")).toBe(0);
+  expect(errs).toEqual([]);
+});
+
+test("a discount's chests left before they came are not given up", async ({ page }) => {
+  test.slow();
+  const state = structuredClone(stateBody({ tries: 1 }));
+  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
+  const { w } = await server(page, playBody({ videos: 0, discount: 20, coupon: false, cards: undefined, product_name: "", sale: SALE }), state);
+  const errs = errors(page);
+  await openGame(page);
+  await home(page);
+  const arrive = await slowChest(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
+  await backAtOnce(page);
+  await page.waitForTimeout(1500);
+  await back(page);
+  await expect.poll(() => depth(page)).toBe(2);
+  arrive();
+  await page.waitForTimeout(2000);
+  expect(w.count("/api/play/sale"), "no «skip» for chests nobody saw").toBe(0);
+  expect(await page.evaluate(() => !!(window as unknown as Probe).__probe.hook("sale"))).toBe(false);
+  await backHome(page);
+  expect(errs).toEqual([]);
+});
+
+test("Back after a chest was chosen: the home does not bring the chests again", async ({ page }) => {
+  test.slow();
+  const { w, at } = await server(page, CHESTS), errs = errors(page);
+  at.played = true;
+  await start(page);
+  await expect.poll(async () => !!(await trio(page)), LONG).toBe(true);
+  await page.waitForTimeout(2000);
+  const chest = (await trio(page))!.chests[1];
+  await page.mouse.click(chest.x, chest.y);
+  await expect.poll(async () => (await trio(page))?.outcome, LONG).toBe("one");
+  await back(page);
+  await expect.poll(() => depth(page)).toBe(2);
+  await backHome(page);
+  await home(page);
+  // measures that nothing opens by itself: a fixed wait on purpose
+  await page.waitForTimeout(3000);
+  expect(await trio(page)).toBeUndefined();
+  expect(await sees(page, /^ПРИЗ ЖДЁТ$/)()).toBe(false);
+  expect(w.count("/api/play/chest")).toBe(1);
+  expect(errs).toEqual([]);
+});
+
+test("Back on the deck's summary after the choice was taken: nothing waits on the home", async ({ page }) => {
+  test.slow();
+  const { w, at } = await server(page), errs = errors(page);
+  at.played = true;
+  await start(page);
+  await tapText(page, /^ПРОДАТЬ$/, 60_000);
+  await expect.poll(sees(page, /^К КОЛЕСУ$/), LONG).toBe(true);
+  await back(page);
+  await expect.poll(() => depth(page)).toBe(2);
+  await backHome(page);
+  await home(page);
+  await page.waitForTimeout(3000);
+  expect(await sees(page, /^ПРИЗ ЖДЁТ$/)()).toBe(false);
+  expect(await sees(page, /^ПРОДАТЬ$/)()).toBe(false);
+  expect(w.count("/api/play/choose")).toBe(1);
+  expect(errs).toEqual([]);
+});

@@ -4,14 +4,15 @@ import { prizeOf, samePrize, type Prize } from "../../design/catalog";
 import { ApiError, call, DEMO, requestId, type Play, type RoomSpin } from "../api";
 import { landOn } from "../retry";
 import { demoPlay, practicePlay, roomForNothing, roomHere, spinHere, winHere } from "./madeUp";
-import { deckLeft } from "./deck";
+import { deckLeft, dropOwed } from "./deck";
 import { countSpent, giftsSpent, setWithdraw, wdOf } from "./numbers";
 import { offerOf, setOffer } from "./offer";
 import { isAsking, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./plays";
 import { inPractice, spinsForNothing } from "./practice";
 import { isLost, paid, playKey, wrote } from "./requests";
 import { keepStreak } from "./streak";
-import { emit, hidden, setCounts, setTotal, tryComing, wallet, walletReads } from "./wallet";
+import { madeUnseen, seenPlay } from "./unseen";
+import { emit, hidden, openPocket, playedTries, setCounts, setTotal, tryComing, wallet } from "./wallet";
 import { getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./wheel";
 
 /** What the next spin costs: a try, stars, or nothing possible. */
@@ -37,11 +38,11 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
     wrote();
     setLast(res);
+    madeUnseen(res);
     keepStreak(res, game === wheelGame());
     if (res.free) setCounts({ free: false });
     // the try is spent now; won tries arrive with the win window (applyWin)
-    setCounts({ tries: res.tries - res.won_tries - hidden.tries + (wallet.free ? 1 : 0) });
-    readsAtPlay = walletReads();
+    playedTries(res.tries, res.play_id, res.won_tries);
     setTotal(res.stars_balance, "out");
     if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
     // a bought try counts too, by what its pack cost: only the server knows
@@ -74,13 +75,15 @@ export async function spin(): Promise<SpinResult> {
   return { index, prize, play: res, paid, wallet: { ...wallet } };
 }
 
-let readsAtPlay = 0;
 /** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the
  * prize was shown. */
 export function applyWin(r: SpinResult): void {
   if (!r.play) return winHere(r);
-  // a state read since the play has the won tries already, and those bought meanwhile too
-  if (walletReads() === readsAtPlay) setCounts({ tries: r.play.tries - hidden.tries + (wallet.free ? 1 : 0) });
+  // the chests, the sale and the stored choices answer for the last play: the wheel may have been played since a paused round
+  setLast(r.play);
+  seenPlay(r.play);
+  dropOwed(r.play.play_id);
+  openPocket(r.play.play_id);
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play.offer) setOffer(offerOf(r.play.offer));
   emit();

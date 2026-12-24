@@ -55,7 +55,7 @@ from shop_bot.services.games.pool import Pool, pool_of
 from shop_bot.services.games.prize import label_of, prize_name, prize_value_stars
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
-from shop_bot.services.games.sale import sale_json
+from shop_bot.services.games.sale import SALE_TIMEOUT, sale_json
 from shop_bot.services.games.streak import days_of, gift_json
 from shop_bot.services.games.tries import terms_for
 from shop_bot.services.games.wallet import CUSTOM_MAX, CUSTOM_MIN, PACKS_KEY, packs_of
@@ -72,6 +72,8 @@ SETTLED = 10
 # A play the page may not have shown (the connection dropped) is offered again only this long;
 # an older one was shown or is not worth a pop-up on entry.
 REPLAY_WINDOW = timedelta(minutes=10)
+# A play asked for by its id (its outcome was never shown): as long as a win is still offered.
+UNSEEN_WINDOW = SALE_TIMEOUT
 # The shipped names of the games and of their pool: shown in the player's language; a name the
 # owner has changed is shown as he wrote it.
 DEFAULT_NAMES = (mark("Колесо удачи"), mark("Кости"), mark("Сапёр"), mark("Призы"))
@@ -283,3 +285,14 @@ async def last_play_json(
     if play is None or (not held and now - play.created_at > REPLAY_WINDOW):
         return None
     return await play_json(uow, await result_of(uow, play), now, new_game)
+
+
+async def unseen_play_json(
+    uow: Uow, user_id: int, play_id: int, now: datetime
+) -> dict[str, Any] | None:
+    """The player's own play `play_id` while it is within UNSEEN_WINDOW, else None: a foreign id
+    answers as an unknown one. For the new game only."""
+    play = await uow.games.play_by_id(play_id)
+    if play is None or play.user_id != user_id or now - play.created_at > UNSEEN_WINDOW:
+        return None
+    return await play_json(uow, await result_of(uow, play), now, True)
