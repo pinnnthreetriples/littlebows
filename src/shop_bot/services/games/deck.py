@@ -107,7 +107,7 @@ async def _take_out(uow: Uow, order: Order, play: GamePlay, gone: list[Any]) -> 
     it, or it is cancelled. Each sold one gives a key."""
     kept_lines = await uow.deck.take_out(order, gone)
     if play.deck_sold:
-        await uow.wallet.add_keys(play.user_id, play.deck_sold)
+        await uow.wallet.add_keys(play.user_id, play.deck_sold, kind="deck", ref=play.id)
     if play.deck_kept:
         order.content, order.product_name = "\n".join(kept_lines), order_name(len(kept_lines))
     else:

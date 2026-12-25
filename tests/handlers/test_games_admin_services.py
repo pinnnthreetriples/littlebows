@@ -20,7 +20,8 @@ from shop_bot.services.games import play as play_module
 from shop_bot.services.games import withdraw as withdraw_module
 from shop_bot.services.games.chest_rest import GONE_NOW, choose
 from shop_bot.services.games.economics import check_rtp, paid_rtp
-from shop_bot.services.games.play import NoStars, NoTries, play
+from shop_bot.services.games.play import play
+from shop_bot.services.games.spend import NoStars, NoTries
 from shop_bot.services.i18n import t
 from tests.limits_off import set_enabled
 from tests.unit.test_games_play import LINKS, NOW, USER, _setup
@@ -70,8 +71,8 @@ async def test_a_try_taken_by_a_parallel_play_leaves_none_for_this_one(
     game_id, _ = await _setup(uow, tries=1)
     await _spent_free_try(uow, game_id)
 
-    async def taken(*_args: Any, **_kwargs: Any) -> str:
-        return ""
+    async def taken(*_args: Any, **_kwargs: Any) -> None:
+        return None
 
     monkeypatch.setattr(uow.users, "take_try", taken)
     with pytest.raises(NoTries):

@@ -12,9 +12,10 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import play as play_module
-from shop_bot.services.games.play import NoTries, play, result_of
+from shop_bot.services.games.play import play, result_of
 from shop_bot.services.games.pool import load_pool
 from shop_bot.services.games.sapper import KIND, SWITCH, SWITCHES, opening
+from shop_bot.services.games.spend import NoTries
 from shop_bot.services.games.view import play_json
 from tests.sapper_on import sapper_on
 from tests.unit.test_games_play import NOW, USER, _rng, _tries

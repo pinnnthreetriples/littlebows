@@ -1,6 +1,7 @@
-"""Once a day the shop's payments are compared with Telegram's own list, and the players' star
-balances with their ledger. It tells the admins; nothing is credited, given or refunded here, but a refund
-Telegram made that the shop missed is applied as its own update would be (services/stars_refund.py).
+"""Once a day the shop's payments are compared with Telegram's own list, and the players'
+balances (stars, keys, tries) with their ledgers. It tells the admins; nothing is credited, given or
+refunded here, but a refund Telegram made that the shop missed is applied as its own update would be
+(services/stars_refund.py).
 
 A Stars payment enters the shop through one successful_payment update; if that update is lost,
 nothing else in the shop knows of it. getStarTransactions does: the id of a transaction is the
@@ -23,6 +24,8 @@ from aiogram.types import RefundedPayment, StarTransaction, TransactionPartnerUs
 from aiogram.utils.token import TokenValidationError
 
 from shop_bot.config import Settings
+from shop_bot.db.models.room import BONUS, BOUGHT
+from shop_bot.db.models.room import KEY as GAME_KEY
 from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.daily import day_of, local_now
@@ -50,6 +53,7 @@ BOT_SECONDS = 30  # for the whole list of one bot: the other steps of the job wa
 SHOWN = 10
 INVOICE = "invoice_payment"  # the kind of transaction of a paid invoice
 STARTED = time.monotonic()
+WHAT = {GAME_KEY: "ключи", BOUGHT: "купленные попытки", BONUS: "бонусные попытки"}
 _Deal = tuple[StarTransaction, TransactionPartnerUser]
 
 
@@ -217,7 +221,7 @@ async def _payments(
 
 
 async def _balances(uow: Uow) -> list[Problem]:
-    return [
+    stars_off = [
         Problem(
             f"balance:{user_id}",
             f"Баланс игрока id {user_id}: на счёте {stars} ⭐, по истории {ledger} ⭐",
@@ -225,6 +229,15 @@ async def _balances(uow: Uow) -> list[Problem]:
         )
         for user_id, stars, ledger in await uow.wallet.off_ledger()
     ]
+    others_off = [
+        Problem(
+            f"balance:{what}:{user_id}",
+            f"Баланс игрока id {user_id}, {WHAT[what]}: на счёте {count}, по истории {ledger}",
+            mark=str(count - ledger),
+        )
+        for user_id, what, count, ledger in await uow.wallet.try_key_moves.off_ledger()
+    ]
+    return stars_off + others_off
 
 
 def _text(problems: list[Problem]) -> str:

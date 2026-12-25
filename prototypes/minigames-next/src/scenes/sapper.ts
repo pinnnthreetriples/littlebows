@@ -609,9 +609,10 @@ class Sapper implements Scene {
     }
     this.coach?.update(now);
     // (once the rules are made: what they and the shop of tries draw stays on the graphics card, or their first opening would send it there again)
+    // two pages of small pictures: letters and art have their own, and which of them is the newest depends on what was made first
     if (!this.alone && !navBusy() && !this.rulesQ.length) {
       this.alone = true;
-      park(this.root, { bundles: ["win", "shop"], sources: [...openPages(), ...rulesSources(), ...madeRays("shopChest")] }); // frame-ok: once, in the first frame after the way in
+      park(this.root, { bundles: ["win", "shop"], sources: [...openPages(2), ...rulesSources(), ...madeRays("shopChest")] }); // frame-ok: once, in the first frame after the way in
     }
   };
   /** for the checks (tests/e2e/sapper.spec.ts) */

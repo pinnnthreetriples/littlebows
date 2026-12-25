@@ -96,3 +96,21 @@ test("a coupon won on the wheel: «КУПИТЬ» opens the bot on the payment o
   const left = async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
   await expect.poll(left, PLATE).toEqual([["openTelegramLink", `${url}_10`], ["close"]]);
 });
+
+// the newbie's discount is the bigger one, so the server answers the coupon's play with the newbie's offer: the window counted
+// the videos by its pack of tries (3 videos 75 → 38 instead of 240 → 120)
+test("a coupon won with the newbie's bigger discount in hand: the window shows the videos' prices with that one", async ({ page }) => {
+  const w = watch(page), offer = { percent: 50, left: 86400, scope: "video", video_stars: 80, videos_url: "" };
+  await installTelegram(page);
+  const state = structuredClone(stateBody({ offer }));
+  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 30, coupon: true, name: "Купон 30%" });
+  await mockServer(page, state);
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, coupon: true, product_name: "Купон 30%", offer })));
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  const shown = async () => (await texts(page)).filter((t) => !t.off).map((t) => t.text);
+  await expect.poll(shown, { timeout: 40_000 }).toEqual(expect.arrayContaining(["ЦЕНЫ С ТВОЕЙ −50%", "240", "120"]));
+  await tapText(page, /^10$/);
+  await expect.poll(shown, PLATE).toEqual(expect.arrayContaining(["800", "400"]));
+});
