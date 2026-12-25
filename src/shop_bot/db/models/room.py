@@ -9,6 +9,11 @@ MOVE_KINDS = (
     *("topup", "spin", "tries", "win", "reelwin", "chests", "withdraw", "wd_back", "refund"),
     "streak",
 )
+KEY, BOUGHT, BONUS = "key", "bought", "bonus"  # what a TryKeyMove counts
+TRY_KEY_KINDS = (
+    *("opening", "buy", "play", "prize", "streak", "chest", "deck", "room", "admin"),
+    *("refund", "guest", "stars", "video"),
+)
 
 
 class RoomSpin(Base):
@@ -64,6 +69,29 @@ class StarMove(Base):
     ref: Mapped[int | None] = mapped_column(Integer)
     # The page's request the move answers («tries»): the same one again takes nothing more.
     request_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class TryKeyMove(Base):
+    """The ledger of the keys and tries: every change of `users.game_keys` (`what` «key»),
+    `users.game_tries` («bought») and `users.bonus_tries` («bonus») has exactly one row, written in
+    the same transaction. `kind`: «opening» (the balance on the day the ledger began), «buy» (ref =
+    the invoice), «play» (a try spent; ref = the play), «prize» (won in a play), «streak» (a gift
+    for days in a row), «chest» and «deck» (keys for videos sold), each with ref = the play, «room»
+    (a key spent; ref = the room spin), «admin» (a gift, no ref), «refund» (taken back; ref = the
+    invoice), «guest» (the won tries of a site guest that do not come along, negative, no ref:
+    services/web_guests.py), «stars» (a pack bought with the game stars; ref = the star move),
+    «video» (tries paid for videos of a play's chests; ref = the play)."""
+
+    __tablename__ = "try_key_moves"
+    __table_args__ = (Index("ix_try_key_moves_user_id_id", "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    what: Mapped[str] = mapped_column(String(8))
+    amount: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(8))
+    ref: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

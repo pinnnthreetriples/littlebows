@@ -11,8 +11,9 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.limits import KEYS
-from shop_bot.services.games.play import NoTries, PlayResult, play
+from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.pool import load_pool
+from shop_bot.services.games.spend import NoTries
 from shop_bot.services.games.view import play_json, state
 from tests.limits_off import scenarios_off
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
@@ -32,7 +33,7 @@ async def _caps(uow: Uow, videos: int = 1, tries: int = 3, budget: int = 20) -> 
 
 
 async def _give(uow: Uow, user_id: int, count: int, *, bonus: bool = True) -> None:
-    await uow.users.add_tries(user_id, count, bonus=bonus)
+    await uow.users.add_tries(user_id, count, bonus=bonus, kind="admin")
     await uow.commit()
 
 

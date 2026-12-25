@@ -238,7 +238,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$(cat ../../src/shop_bot/webapp/next.source)" != "$(bash ../../scripts/game_source.sh HEAD)" ]; then
-            echo "::warning::The build is of other sources. A change of the game brings no build: take main's (git checkout origin/main -- src/shop_bot/webapp/next src/shop_bot/webapp/next.source). If this is the build's own pull request, main has moved: run scripts/build_game.sh again."
+            echo "::warning::The build is of other sources. A change of the game brings no build: take main's (git rm -rqf src/shop_bot/webapp/next && git checkout origin/main -- src/shop_bot/webapp/next src/shop_bot/webapp/next.source). If this is the build's own pull request, main has moved: run scripts/build_game.sh again."
             [ "$EVENT" != pull_request ]
             exit
           fi

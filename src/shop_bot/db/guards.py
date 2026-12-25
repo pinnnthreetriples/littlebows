@@ -6,9 +6,10 @@ deletion for `ON DELETE CASCADE` too, so a person who has such a row cannot be d
 fire them for a row that `INSERT OR REPLACE` replaces. None may name another table: a later rebuild
 of that table would fail.
 
-A migrated database gets them from alembic/versions/zh1moneyguards, which keeps its own copy: change
-them here together with a new migration. `batch_alter_table` rebuilds a table without its triggers:
-such a migration creates them again at its end (tests/unit/test_money_guards.py compares the two)."""
+A migrated database gets them from alembic/versions/zh1moneyguards (`try_key_moves`: from
+zn1trykeymoves), which keep their own copies: change them here together with a new migration.
+`batch_alter_table` rebuilds a table without its triggers: such a migration creates them again at
+its end (tests/unit/test_money_guards.py compares the two)."""
 
 from sqlalchemy import DDL, MetaData, event
 
@@ -20,6 +21,7 @@ NEVER_DELETED = (
     "payouts",
     "star_moves",
     "tariff_purchases",
+    "try_key_moves",
 )
 # Only the balance columns: any other change of a row works, even of one that is wrong already.
 _WRITES = {"insert": "INSERT", "update": f"UPDATE OF {', '.join(BALANCES)}"}
