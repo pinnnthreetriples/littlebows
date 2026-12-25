@@ -173,7 +173,7 @@ async def test_the_play_json_tells_the_streak(uow: Uow) -> None:
     body = await play_json(uow, await _free_play(uow, game_id))
     assert (body["streak_bonus"], body["streak_days"]) == (1, 3)
     assert body["tries"] == 1
-    await uow.users.add_tries(USER, 1, bonus=True)
+    await uow.users.add_tries(USER, 1, bonus=True, kind="admin")
     await uow.commit()
     other = await play(uow, USER, game_id, "bonus", NOW, _rng(), tz=UTC)
     body = await play_json(uow, other)

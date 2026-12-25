@@ -108,7 +108,7 @@ async def test_a_prize_taken_out_of_the_table_is_still_his_who_won_it(
         path = "/api/play/sale"
         sent = {"play_id": won["play_id"], "action": "all", "price": unit}
         async with sessionmaker() as session:
-            await Uow(session).users.add_tries(PLAYER, 20, bonus=False)
+            await Uow(session).users.add_tries(PLAYER, 20, bonus=False, kind="buy")
             await session.commit()
     resp = await web.post(path, headers=auth(), json=sent)
     assert resp.status == 200, await resp.text()

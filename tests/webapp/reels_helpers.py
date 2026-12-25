@@ -56,7 +56,7 @@ async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> d
     await _prizes(maker, prize("videos", 2))
     async with maker() as session:
         uow = Uow(session)
-        await uow.users.add_tries(PLAYER, 5, bonus=False)
+        await uow.users.add_tries(PLAYER, 5, bonus=False, kind="buy")
         await uow.commit()
     quiet, answers = await _page(web), [await spin(web, "contract-01")]
     await _prizes(maker, prize("stars", 5))

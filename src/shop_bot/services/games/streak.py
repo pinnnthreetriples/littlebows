@@ -99,9 +99,9 @@ def coupon_of(gift: Gift | None) -> int:
 async def give(uow: Uow, play: GamePlay, gift: Gift, now: datetime) -> None:
     """Gives the player of the recorded `play` the gift (`now` is UTC); the caller commits."""
     if gift.kind == TRY:
-        await uow.users.add_tries(play.user_id, gift.amount, bonus=True)
+        await uow.users.add_tries(play.user_id, gift.amount, bonus=True, kind=LEDGER, ref=play.id)
     elif gift.kind == KEY:
-        await uow.wallet.add_keys(play.user_id, gift.amount)
+        await uow.wallet.add_keys(play.user_id, gift.amount, kind=LEDGER, ref=play.id)
     elif gift.kind == STARS:
         await uow.wallet.change(play.user_id, gift.amount, LEDGER, play.id)
     else:

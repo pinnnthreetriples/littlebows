@@ -32,7 +32,8 @@ class User(Base):
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
     # Game tries not played yet, usable in any game after the day's free try: `bonus_tries` were
     # won as a prize or gifted by an admin and are spent first, `game_tries` were bought. The
-    # player sees one balance (`tries_balance`).
+    # player sees one balance (`tries_balance`). Every change of the two and of the keys has a row
+    # in `try_key_moves` (db/models/room.py).
     bonus_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The secret room (services/games/room.py): a key per sold prize video pays for one spin of

@@ -12,7 +12,7 @@ from shop_bot.services.games.spend import NoTries
 from shop_bot.services.games.tries import BEST_OFF, PACKS, cheapest_stars
 from shop_bot.services.games.video_price import PriceMoved, less, pay
 
-PLAYER = 5
+PLAYER, PLAY = 5, 7
 
 
 @pytest.mark.parametrize(
@@ -37,7 +37,7 @@ async def test_the_won_tries_pay_first_and_the_bought_ones_are_told(
     await _player(sessionmaker, won=2, bought=5)
     async with sessionmaker() as session:
         uow = Uow(session)
-        assert await pay(uow, PLAYER, 3, 3) == 1
+        assert await pay(uow, PLAYER, PLAY, 3, 3) == 1
         user = await uow.users.get(PLAYER)
         assert user is not None and (user.bonus_tries, user.game_tries) == (0, 4)
 
@@ -49,10 +49,10 @@ async def test_too_few_tries_or_another_price_take_nothing(
     async with sessionmaker() as session:
         uow = Uow(session)
         with pytest.raises(NoTries):
-            await pay(uow, PLAYER, 3, 3)
+            await pay(uow, PLAYER, PLAY, 3, 3)
         with pytest.raises(PriceMoved):
-            await pay(uow, PLAYER, 2, 1)
-        assert await uow.users.take_tries(PLAYER + 1, 1) is None  # nobody's
+            await pay(uow, PLAYER, PLAY, 2, 1)
+        assert await uow.users.take_tries(PLAYER + 1, 1, kind="video", ref=PLAY) is None  # nobody's
         user = await uow.users.get(PLAYER)
         assert user is not None and user.tries_balance == 2
 
