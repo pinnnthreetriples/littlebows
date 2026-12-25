@@ -152,8 +152,9 @@ export const budget = {
   lobby: { drawCalls: 25, fullscreenLayers: 3, filters: 0, jsP95: 4 },
   spin: { drawCalls: 40, fullscreenLayers: 4, filters: 1, jsP95: 6 },
   bigWin: { drawCalls: 70, fullscreenLayers: 6, filters: 2, jsP95: 8 },
-  // Low is a 4 GB phone's level with High's sharp art since 2026-12-20 (quality.low): its budget is High's; Lite keeps 32
-  textureMiB: { ultra: 80, high: 80, low: 80, lite: 32 },
+  // what the graphics card may hold with the home or «Сапёр» open; the only place of these numbers (tests/e2e/budget.spec.ts and sapper.spec.ts
+  // read them). Low is a 4 GB phone's level with High's sharp art since 2026-12-20 (quality.low): its budget is High's; Lite keeps 32
+  textureMiB: { ultra: 86, high: 86, low: 86, lite: 32 },
   maxResolution: 2,
 } as const;
 

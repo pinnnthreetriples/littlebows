@@ -4,6 +4,7 @@
 import { Container, Sprite } from "pixi.js";
 import { palette, time } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
+import { skipWhenClear } from "../../ui/pixi/clear";
 import { bakeParts, Painter, type Part } from "../../ui/pixi/painter";
 import { beam, glow, rays } from "../../fx/textures";
 import { D2R, outBack, TAU } from "../../fx/curves";
@@ -79,6 +80,7 @@ export class ChestRig extends Container {
     this.rays.width = this.rays.height = R.rays.size * k;
     this.rays.y = R.rays.y * k;
     this.rays.alpha = 0;
+    skipWhenClear(this.rays);
     this.column = new Sprite(beam());
     this.column.anchor.set(0.5, 1);
     this.column.blendMode = "add";
@@ -95,6 +97,11 @@ export class ChestRig extends Container {
     this.ruby.tint = palette.red5;
     this.ruby.position.set(0, R.ruby.y * k);
     this.addChild(this.rays, this.column, this.norm, this.add, this.seam, this.ruby);
+  }
+
+  /** closed, or open with its lid, heap, clappers and crown (the last of them) in their places: only its loops move */
+  get settled(): boolean {
+    return !this.s.open || this.s.born > R.open.crown.t;
   }
 
   update(dtMs: number, nowMs: number): void {
