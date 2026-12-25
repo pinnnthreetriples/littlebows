@@ -96,7 +96,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       for (const l of lamps) l.update(t);
       title.update(t);
       sum.update(t, dt);
-      sum.word.scale.set(1 + SM.sum.breath * Math.sin(clock * SM.sum.hz));
+      sum.word.scale.set(UNIT.x + SM.sum.breath * Math.sin(clock * SM.sum.hz));
       question.update(t, dt);
       peek?.update(t);
       fx.step(dt);

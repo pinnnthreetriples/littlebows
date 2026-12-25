@@ -86,7 +86,7 @@ export class SaleBack extends Container {
     for (const side of [-1, 1]) for (let i = 0; i < P.at.length; i++) this.lamps.push({ s: spark(P.size, palette[P.tint]), phase: side * i + Math.random(), hz: rnd(P.hz[0], P.hz[1]) });
     for (let i = 0; i < U.n; i++)
       this.motes.push({ s: spark(rnd(U.size[0], U.size[1]), palette[U.tint]), x: rnd(U.x[0], U.x[1]) * W, y: rnd(U.y[0], U.y[1]) * H, dx: U.drift[0], dy: U.drift[1], phase: Math.random(), period: rnd(U.period[0], U.period[1]) });
-    this.drapes[1].scale.x = -1;
+    this.drapes[1].scale.x *= -1;
     this.addChild(...this.drapes);
   }
   /** Laid over the whole window `l`, whose safe zone holds the page (`W` × `H`): in the page's own px. */

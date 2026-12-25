@@ -185,6 +185,24 @@ test("«ОСТАТЬСЯ» before the tries come: they come, and the three are b
   expect(asked(s.w)).toEqual([["all", null], ["all", null]]);
 });
 
+test("«Скидка сгорит!»: Back and a tap beside the window both stay, the prices are where they were", async ({ page }) => {
+  const { w } = await toSale(page, "paid", "stars", 3);
+  await page.waitForTimeout(3000); // the prices have come in under the chests
+  const asking = async () => (await hook<SaleHook>(page, "sale"))?.asking;
+  for (const stay of [() => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back()), () => page.mouse.click(20, 400)]) {
+    await cross(page);
+    await expect.poll(asking).toBe(true);
+    await page.waitForTimeout(700); // the window has come in
+    await stay();
+    await expect.poll(asking).toBe(false);
+    await page.waitForTimeout(700);
+  }
+  expect(asked(w), "nothing is given up").toEqual([]);
+  const tag = (await hook<SaleHook>(page, "sale"))!.tags[0];
+  await page.mouse.click(tag.x, tag.y);
+  await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(1);
+});
+
 test("the tries never come: no tap buys twice meanwhile, then the button works again", async ({ page }) => {
   const s = await toWaiting(page);
   await tapText(page, /^Забрать все 3$/);

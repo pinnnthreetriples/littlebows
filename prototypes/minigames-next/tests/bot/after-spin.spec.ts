@@ -143,7 +143,7 @@ test("a discount's window closed unopened opens its chests, and they ask before 
   await back(page);
   await expect.poll(async () => (await asking())?.asking, LONG).toBe(true);
   await page.waitForTimeout(1500);
-  const close = (await asking())!.buttons[0];
+  const close = (await asking())!.buttons.find((b) => b.word === "Закрыть")!;
   await page.mouse.click(close.x, close.y);
   await expect.poll(() => w.of("/api/play/sale").map((h) => h.body?.action), LONG).toEqual(["skip"]);
   await page.waitForTimeout(2500);

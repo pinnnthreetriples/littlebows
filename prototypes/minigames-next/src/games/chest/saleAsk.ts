@@ -11,7 +11,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
 import { SaleSum } from "./saleSum";
 
-const A = saleLook.ask, M = A.motion, REST = { x: 1, y: 1 };
+const A = saleLook.ask, M = A.motion;
 
 export class SaleAsk extends Container {
   readonly lamps: LampButton[];
@@ -59,7 +59,7 @@ export class SaleAsk extends Container {
     sum.sparks = saleLook.burn.embers.calm;
     sum.burnt = 0;
     gsap.fromTo(veil, { alpha: 0 }, { alpha: A.veilAlpha, duration: M.outS, ease: ease.out });
-    gsap.fromTo(body.scale, { x: k * M.from, y: k * M.from }, { x: k * REST.x, y: k * REST.y, duration: M.inS, ease: ease.pop });
+    gsap.fromTo(body.scale, { x: k * M.from, y: k * M.from }, { x: k, y: k, duration: M.inS, ease: ease.pop });
     gsap.fromTo(sum, { heat: 0 }, { heat: A.tongues, duration: M.lightS, ease: ease.out });
     gsap.to(sum, { burnt: A.char.from, duration: M.lightS, ease: ease.out, onComplete: () => void gsap.to(sum, { burnt: A.char.to, duration: A.char.s, ease: ease.wave, yoyo: true, repeat: -1 }) });
   }
