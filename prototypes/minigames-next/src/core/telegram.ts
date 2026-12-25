@@ -36,9 +36,20 @@ interface WebApp {
   };
 }
 
-const w = window as unknown as { Telegram?: { WebApp?: WebApp } };
+const w = window as unknown as { Telegram?: { WebApp?: WebApp }; __lbTelegram?: Promise<unknown>; /** the game did not wait any longer (index.html) */ __lbAlone?: boolean };
 // the script defines WebApp in any browser; it is Telegram only when a client is there (platform is "unknown" outside)
-export const tg: WebApp | null = w.Telegram?.WebApp && (w.Telegram.WebApp as { platform?: string }).platform !== "unknown" ? w.Telegram.WebApp : null;
+const client = (): WebApp | null => (w.Telegram?.WebApp && (w.Telegram.WebApp as { platform?: string }).platform !== "unknown" ? w.Telegram.WebApp : null);
+/** Known for sure only once `arrived()` is over: nothing may keep an answer of this file from the time the modules load */
+export let tg: WebApp | null = client();
+/** the longest the start waits for Telegram's script once the game itself is here, ms */
+const WAIT_MS = 4000; // not-look: a wait for the net
+/** Telegram's own script is here, or did not come: refused, or telegram.org is silent. Without it the game opens all the same (the sign-in is
+ *  in the page's address), only without Telegram's buttons, vibration and invoices; one that comes later is left for the next opening. */
+export async function arrived(): Promise<void> {
+  await Promise.race([w.__lbTelegram, new Promise((r) => setTimeout(r, WAIT_MS))]);
+  tg = client();
+  w.__lbAlone = !tg;
+}
 /** Every call into Telegram goes through here: an old or odd client that throws never stops the game. */
 function safe<T>(f: () => T): T | undefined {
   try {
@@ -90,24 +101,24 @@ function signedUser(): TgUser | undefined {
 
 export function boot(bg: string): void {
   if (!tg) return;
-  safe(() => tg.expand());
-  if (at("7.7")) safe(() => tg.disableVerticalSwipes?.());
+  safe(() => tg?.expand());
+  if (at("7.7")) safe(() => tg?.disableVerticalSwipes?.());
   colors(bg);
 }
 
 /** Tells Telegram the page is ready: its own loader gives way to the game. Called once the first scene is up (or the
  * "down" screen is), not at the start, so the player never sees an empty page in between. */
 export function ready(): void {
-  if (tg) safe(() => tg.ready());
+  safe(() => tg?.ready());
 }
 
 /** Only the bars follow the game; the theme of Telegram never recolours the game itself (SPEC §5). A colour as
  * #rrggbb is taken by the header only from 6.9 (older clients throw on it). */
 export function colors(bg: string): void {
   if (!tg || !at("6.1")) return;
-  if (at("6.9")) safe(() => tg.setHeaderColor?.(bg));
-  safe(() => tg.setBackgroundColor?.(bg));
-  if (at("7.10")) safe(() => tg.setBottomBarColor?.(bg));
+  if (at("6.9")) safe(() => tg?.setHeaderColor?.(bg));
+  safe(() => tg?.setBackgroundColor?.(bg));
+  if (at("7.10")) safe(() => tg?.setBottomBarColor?.(bg));
 }
 
 let still = false;
@@ -148,8 +159,8 @@ export function backButton(show: boolean, fn?: () => void): void {
 
 export function on(event: string, fn: (...a: unknown[]) => void): () => void {
   if (!tg) return () => {};
-  safe(() => tg.onEvent(event, fn));
-  return () => void safe(() => tg.offEvent(event, fn));
+  safe(() => tg?.onEvent(event, fn));
+  return () => void safe(() => tg?.offEvent(event, fn));
 }
 
 /** What the phone (a notch, the home bar) and over it Telegram's own buttons cover at each side of the page. */
