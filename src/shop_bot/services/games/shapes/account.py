@@ -43,10 +43,11 @@ class Bill(TypedDict):
     """The invoice of POST /api/tries/buy and /api/wallet/topup (webapp/api_pay.py)."""
 
     url: str
-    """The link to pay. "": what was bought is here (a promo code took the whole price off)."""
+    """The link to pay. "": what was bought is here (a promo code took the whole price off,
+    or the game's own stars paid for it)."""
     id: NotRequired[int]
-    """Its number, which the state's `settled` tells once it is paid and given; none when a promo code
-    took the whole price off."""
+    """Its number, which the state's `settled` tells once it is paid and given; none when
+    there is nothing to pay (`url` is "")."""
     method: NotRequired[str]
     """Only for tries: the way to pay asked for."""
 

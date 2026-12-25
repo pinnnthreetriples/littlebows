@@ -5,11 +5,11 @@
       "description": "The invoice of POST /api/tries/buy and /api/wallet/topup (webapp/api_pay.py).",
       "properties": {
         "url": {
-          "description": "The link to pay. \"\": what was bought is here (a promo code took the whole price off).",
+          "description": "The link to pay. \"\": what was bought is here (a promo code took the whole price off,\nor the game's own stars paid for it).",
           "type": "string"
         },
         "id": {
-          "description": "Its number, which the state's `settled` tells once it is paid and given; none when a promo code\ntook the whole price off.",
+          "description": "Its number, which the state's `settled` tells once it is paid and given; none when\nthere is nothing to pay (`url` is \"\").",
           "type": "integer"
         },
         "method": {

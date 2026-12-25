@@ -10,12 +10,13 @@ export type WithdrawState = "none" | "run" | "ready";
  */
 export interface Bill {
   /**
-   * The link to pay. "": what was bought is here (a promo code took the whole price off).
+   * The link to pay. "": what was bought is here (a promo code took the whole price off,
+   * or the game's own stars paid for it).
    */
   url: string;
   /**
-   * Its number, which the state's `settled` tells once it is paid and given; none when a promo code
-   * took the whole price off.
+   * Its number, which the state's `settled` tells once it is paid and given; none when
+   * there is nothing to pay (`url` is "").
    */
   id?: number;
   /**
