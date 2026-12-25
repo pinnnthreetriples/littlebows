@@ -12,6 +12,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# git waits for a server that went silent for as long as the job may last: on 2026-12-25 one checkout stood for ten
+# minutes, the job was cancelled and main was left without a green check. With these two git gives up after 30 seconds
+# under 1000 bytes a second, and actions/checkout asks again (it tries three times).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
 jobs:
   # Which parts the change touches (scripts/ci_parts.py): only those are checked, anything unknown means all.
   # A pull request is compared with main. A commit on main is compared with the last main commit whose CI was
