@@ -184,7 +184,7 @@ SOMETIMES = frozenset(
     {
         "ServerState.telegram_only",  # only in a browser on the site (webapp/site_gate.py)
         "ServerOffer.options",  # only a discount won in a game (game_discount_offer.py)
-        "ServerOffer.pack",  # only the newbie's discount (newbie_offer.py)
+        "ServerOffer.video_stars",  # only the newbie's discount (newbie_offer.py)
         "Play.sale",  # only a discount's chests while they are offered (sale.py)
         "Play.held",  # only while the videos wait for the player's choice (hold.py)
         "Play.cards",  # only a held deck
