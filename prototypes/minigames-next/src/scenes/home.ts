@@ -374,11 +374,16 @@ class Home implements Scene {
   }
   private cards = "";
   private syncCards(): void {
-    bringTile(() => this.syncCards());
+    // the picture comes when it comes: the entrance goes on to its end first, a new layout would cut it short
+    bringTile(async () => {
+      await this.enterTl;
+      this.syncCards();
+    });
     const were = this.games.children.length;
     if (!this.L || this.now.mode !== "home" || this.now.busy || !this.buildCards()) return;
     this.layoutAll(this.L);
-    if (were === 1 && this.games.children.length > were) this.partCards();
+    // (before the entrance nobody has seen one card alone)
+    if (this.entered && were === 1 && this.games.children.length > were) this.partCards();
   }
   /** One card gave way to two: they part from the row's middle, the new one coming up from under the old one. A part of the entrance: a new
    *  layout ends it at once. */
@@ -692,7 +697,11 @@ class Home implements Scene {
     // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
-    if (!this.entered) this.entrance();
+    if (!this.entered) {
+      // from here on the home hears that the picture of the reels' card has come: the start did not wait for it
+      this.syncCards();
+      this.entrance();
+    }
     this.entered = true;
     if ((params as Staged | undefined)?.staged) {
       // the day's wheel from the top, and nothing opens by itself
