@@ -1167,8 +1167,8 @@ export class Machine {
     // its echo has the stage: the win goes out by itself, it is not swept away; nothing of it falls through the next scene
     this.afterglow();
     this.stage.coins.hurry(winLook.air.go);
-    // the glove is called as that light goes: it does not wait for the finger to rest, the gears do
-    if (this.h.free()) this.stage.gears.summon(true);
+    // the glove is called as that light goes: it does not wait for the finger to rest, the gears do; not over a board that waits for his tap
+    if (this.h.free() && !this.waited && !this.h.scenery()) this.stage.gears.summon(true);
     await this.acts.wait(this.quick ? F.savour.quick : F.savour.gears);
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
