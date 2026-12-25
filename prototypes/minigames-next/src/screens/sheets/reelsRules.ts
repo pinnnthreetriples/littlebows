@@ -9,7 +9,7 @@ import { videoLook } from "../../design/parts/reelsVideo";
 import { sapperLook } from "../../design/parts/sapper";
 import { sheetsLook } from "../../design/parts/sheets";
 import { prizeLine, prizesWord, rulesText, words } from "../../i18n/reels/ru";
-import { type ReelsPrize, reelsPrizes } from "../../services/reels";
+import { type ReelsPrize, reelsPrizes, reelsPrizesAnew } from "../../services/reels";
 import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -110,7 +110,10 @@ function prizesPage(s: Sheet): void {
 
 export const reelsRulesAhead = (q: Step[]): void => rules.ahead(q);
 export const dropReelsRules = (): void => rules.drop();
-/** the server has not said what can be won: the lines alone */
-export const openReelsRules = (shown?: () => void): Promise<void> => rules.open(["reels"], (s) => (reelsPrizes().length ? prizesPage(s) : s.close()), shown);
+/** `shown`: they come by themselves on the first entry, right after the table was read. The server has not said what can be won: the lines alone. */
+export function openReelsRules(shown?: () => void): Promise<void> {
+  if (!shown) reelsPrizesAnew();
+  return rules.open(["reels"], (s) => (reelsPrizes().length ? prizesPage(s) : s.close()), shown);
+}
 /** what the window draws: the scene keeps it on the graphics card */
 export const reelsRulesSources = (): TextureSource[] => rules.sources();
