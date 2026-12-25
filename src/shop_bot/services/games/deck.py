@@ -33,6 +33,7 @@ from shop_bot.services.games.chests import settle_late
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.hold import BURN_AFTER, HOLD_TIMEOUT, waiting
 from shop_bot.services.games.peek import addresses
+from shop_bot.services.games.shapes.play import DeckAnswer, PlayCard
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import made_by, send_offer
@@ -45,7 +46,7 @@ BAD_CARD = mark("Такой карточки в этом выигрыше нет
 CARD_NAME = mark("Видео №{n}")
 
 
-async def cards_json(uow: Uow, play: GamePlay) -> list[dict[str, Any]]:
+async def cards_json(uow: Uow, play: GamePlay) -> list[PlayCard]:
     """The deck as the page shows it: a card per video, its id is the video's issue, `peek` the
     address of the video's blurred piece (peek.py; null: none). Only a deck of one video has it:
     two and more are shown without (owner 2026-12-19: the player sells them for keys rather than
@@ -59,7 +60,7 @@ async def cards_json(uow: Uow, play: GamePlay) -> list[dict[str, Any]]:
     ]
 
 
-def _answer(keys: int, play: GamePlay) -> dict[str, int]:
+def _answer(keys: int, play: GamePlay) -> DeckAnswer:
     return {"keys": keys, "sold": play.deck_sold or 0, "kept": play.deck_kept or 0}
 
 
@@ -107,7 +108,7 @@ async def _take_out(uow: Uow, order: Order, play: GamePlay, gone: list[Any]) -> 
     it, or it is cancelled. Each sold one gives a key."""
     kept_lines = await uow.deck.take_out(order, gone)
     if play.deck_sold:
-        await uow.wallet.add_keys(play.user_id, play.deck_sold)
+        await uow.wallet.add_keys(play.user_id, play.deck_sold, kind="deck", ref=play.id)
     if play.deck_kept:
         order.content, order.product_name = "\n".join(kept_lines), order_name(len(kept_lines))
     else:
@@ -121,7 +122,7 @@ async def choose(
     sell: list[int],
     now: datetime,
     burn: list[int] | None = None,
-) -> tuple[dict[str, int], bool]:
+) -> tuple[DeckAnswer, bool]:
     """Settles the player's choice for the deck of `play_id` (`now` is UTC) and commits: the cards
     to `sell`, those that `burn`ed («Барабаны»), the rest are kept. Returns
     the answer and whether this call settled it: a repeat returns the answer already given (its

@@ -1,5 +1,5 @@
 // The withdrawal of the won stars: the whole of them at once, and its window, which the server starts when the room is opened.
-import { call, DEMO, requestId, type ServerWithdraw } from "../api";
+import { call, DEMO, requestId, type RoomEntered, type Withdrawn } from "../api";
 import { demoRoom, pretendRoom, withdrawHere } from "./madeUp";
 import { getWithdraw, setWithdraw, wdOf, WITHDRAW, withdrawAsked, withdrawTaken } from "./numbers";
 import { inPractice, pretending, spinsForNothing } from "./practice";
@@ -13,7 +13,7 @@ import { emit, setOut, wallet } from "./wallet";
 export async function withdraw(): Promise<number> {
   if (DEMO || inPractice()) return withdrawHere();
   if (!isLost(WITHDRAW)) withdrawAsked();
-  const r = await paid<{ amount: number; stars_balance: number; withdraw: ServerWithdraw }>("/api/withdraw", () => ({ request_id: requestId() }));
+  const r = await paid<Withdrawn>("/api/withdraw", () => ({ request_id: requestId() }));
   wrote();
   // only `out` is taken out
   setOut(Math.max(0, r.stars_balance - wallet.play));
@@ -32,7 +32,7 @@ export async function enterRoom(): Promise<boolean> {
   if (pretending()) return pretendRoom();
   if (DEMO) return demoRoom();
   const before = getWithdraw().state;
-  const r = await call<{ withdraw: ServerWithdraw; opened_now: boolean }>("/api/room/enter", {}).catch(() => null);
+  const r = await call<RoomEntered>("/api/room/enter", {}).catch(() => null);
   // the answer may be lost and the window started all the same: the state says it
   if (!r) {
     await refresh().catch(() => undefined);

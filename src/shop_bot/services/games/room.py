@@ -13,12 +13,13 @@ the owner's numbers; 0 in either means no such limit."""
 
 import random
 import secrets
-from typing import Any
 
 from shop_bot import analytics
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.shapes.room import RoomSpin as SpinShape
+from shop_bot.services.games.shapes.state import ServerRoom
 from shop_bot.services.games.withdraw import begin, withdraw_json
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
@@ -52,13 +53,13 @@ async def open_weights(uow: Uow, user_id: int, sectors: list[Sector]) -> list[in
     return small if any(small) else usual  # a wheel of big sectors alone stays as it is
 
 
-async def room_json(uow: Uow) -> dict[str, Any]:
+async def room_json(uow: Uow) -> ServerRoom:
     return {
         "prizes": [{"id": sector_id, "stars": stars} for sector_id, stars, _ in await wheel(uow)]
     }
 
 
-async def _body(uow: Uow, spin: RoomSpin, opened_now: bool = False) -> dict[str, Any]:
+async def _body(uow: Uow, spin: RoomSpin, opened_now: bool = False) -> SpinShape:
     """`index` is the sector's place on the wheel; `stars` what the spin paid when it was made;
     `withdraw` and `opened_now` as an entry's answer has them (withdraw.py `enter`)."""
     user = await uow.users.get(spin.user_id)
@@ -79,7 +80,7 @@ async def _body(uow: Uow, spin: RoomSpin, opened_now: bool = False) -> dict[str,
 
 async def spin(
     uow: Uow, user_id: int, request_id: str, rng: random.Random | None = None
-) -> dict[str, Any]:
+) -> SpinShape:
     """One spin for one key; a repeated `request_id` returns the spin it made and charges
     nothing. Commits."""
     try:
@@ -89,7 +90,8 @@ async def spin(
             if known.user_id != user_id:
                 raise Notice(t(SPIN_TAKEN))
             return await _body(uow, known)
-        if not await uow.wallet.take_key(user_id):
+        key = await uow.wallet.take_key(user_id, kind="room")
+        if key is None:
             raise NoKeys(t(NO_KEYS))
         sectors = await wheel(uow)
         weights = await open_weights(uow, user_id, sectors)
@@ -97,6 +99,7 @@ async def spin(
         made = await uow.wallet.add_spin(
             RoomSpin(user_id=user_id, request_id=request_id, prize_id=prize_id, stars=stars)
         )
+        key.ref = made.id
         if stars > 0:
             await uow.wallet.change(user_id, stars, "win", made.id)
         user = await uow.users.get(user_id)

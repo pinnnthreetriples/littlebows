@@ -147,6 +147,8 @@ const uk: Messages = {
   "profile.history": "ІСТОРІЯ",
   "profile.more": "ПОКАЗАТИ ЩЕ",
   "profile.historyEmpty": "Тут з'являться поповнення та\u00A0виграші",
+  "profile.music": "Музика",
+  "profile.sounds": "Звуки",
   "hist.topup": "Поповнення",
   "hist.spin": "Обертання колеса",
   "hist.win": "Виграш у\u00A0кімнаті",

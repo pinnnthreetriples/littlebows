@@ -7,6 +7,7 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
+import type { Sfx } from "../../audio/engine";
 import type { ArtName } from "../../design/art";
 import { isRtlText, Sticker, type StickerOpts } from "./sticker";
 import { screenHit } from "./hit";
@@ -31,7 +32,7 @@ export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize:
  *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts); `at`: the second of the clock its
  *  light runs at (one light that goes on from a button to the next one), else each has its own; `zoom`: the word of a grown button, so many times bigger;
  *  `tall`: `h` holds for a short button too (two side by side under a great one) */
-export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; spare?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; at?: number; zoom?: number; tall?: boolean }
+export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; spare?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; tone?: number; sound?: Sfx; at?: number; zoom?: number; tall?: boolean }
 
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
@@ -41,12 +42,7 @@ export function violetGlassSteps(): (() => void)[] {
   if (violetTex) return [];
   const g = tex("bt_glass"), r = g.source.resolution;
   const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  // read back at once: in the main memory, not on the graphics card, where the read waited for the card (the win window's
-  // chips bake it in one go when it was not drawn ahead: 7 s in getImageData on CI's software GL, the page frozen)
-  const c = cv.getContext("2d", { willReadFrequently: true })!;
+  let cv: HTMLCanvasElement, c: CanvasRenderingContext2D;
   let img: ImageData | null = null;
   const a = (L.violet.deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), s = L.violet.saturate, b = L.violet.brightness;
   const V = L.violet;
@@ -64,6 +60,14 @@ export function violetGlassSteps(): (() => void)[] {
   };
   const parts = 24 /* not-look: pieces of the picture (8 took 6 ms each on a slow phone: a frame of the field it ran in came late) */, steps: (() => void)[] = [
     () => {
+      // the canvas too is made in a step, not as the steps are listed: «Сапёр» lists them in the moment its «КАК ИГРАТЬ» rises (both
+      // wait for the win's pictures), and a player quicker than the home's rest had the canvas made under the window (2026-12-24)
+      cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      // read back at once: in the main memory, not on the graphics card, where the read waited for the card (the win window's
+      // chips bake it in one go when it was not drawn ahead: 7 s in getImageData on CI's software GL, the page frozen)
+      c = cv.getContext("2d", { willReadFrequently: true })!;
       c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
       img = c.getImageData(0, 0, w, h);
     },
@@ -119,7 +123,7 @@ export class LampButton extends Container {
       this.h = (w * CH.ratio.h) / CH.ratio.w;
       [this.glass, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
       this.stop = keepSharp(this, this.art, () => this.corner);
-      if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: -this.h / 2, w, h: this.h });
+      if (opts.onTap) this.tap(opts.onTap, opts, { x: -w / 2, y: -this.h / 2, w, h: this.h });
       return;
     }
     // `h`: a longer button of this height (two buttons of one height side by side, the newbie's chests); smooth() keeps
@@ -160,12 +164,12 @@ export class LampButton extends Container {
     this.addChild(this.art, this.word, this.light, ...this.glints);
     this.stop = keepSharp(this, this.art, () => this.corner);
     // the zone is the gold frame (the box's rest is its shadow and light: two buttons one above the other would overlap there)
-    if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: y0 - fh / 2, w, h: fh });
+    if (opts.onTap) this.tap(opts.onTap, opts, { x: -w / 2, y: y0 - fh / 2, w, h: fh });
   }
 
   /** the button catches taps over its box, grown to the touch minimum on the screen (a scaled-down scene shrinks it) */
-  private tap(onTap: () => void, hit: { x: number; y: number; w: number; h: number }): void {
-    pressable(this, onTap, { scale: L.pressScale, hit });
+  private tap(onTap: () => void, { tone, sound }: LampOpts, hit: { x: number; y: number; w: number; h: number }): void {
+    pressable(this, onTap, { scale: L.pressScale, hit, tone, sound });
     screenHit(this, hit);
   }
 

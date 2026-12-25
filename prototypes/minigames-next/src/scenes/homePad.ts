@@ -16,11 +16,13 @@ import type { HomePlay } from "./homePlay";
 
 export class HomePad {
   /** a press on the ruby in the hub (it is the spin button, owner 2026-12-16: no «КРУТИТЬ» over it) */
-  private hubDown: { x: number; y: number } | null = null;
+  private hubDown: { x: number; y: number; heard: boolean } | null = null;
   /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
   private glassDown: { x: number; y: number } | null = null;
   /** a tap on the ruby or on the panel's ticket that came while the camera was still coming in: the wheel spins once it can */
   spinQueued = false;
+  /** the queued tap has been heard */
+  queuedHeard = false;
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   grab: Grab;
   grabPad = new Container({ label: "grabPad" });
@@ -45,7 +47,7 @@ export class HomePad {
       if (this.onHub(e.global.x, e.global.y)) {
         this.swipeHint.seen(performance.now() / 1000);
         this.wheel.press();
-        this.hubDown = { x: e.global.x, y: e.global.y };
+        this.hubDown = { x: e.global.x, y: e.global.y, heard: this.play.press() };
       } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
         this.glassDown = { x: e.global.x, y: e.global.y };
@@ -56,7 +58,7 @@ export class HomePad {
     this.grabPad.on("pointerup", (e) => {
       const d = this.hubDown, g = this.glassDown;
       this.hubDown = this.glassDown = null;
-      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.press();
+      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.press(d.heard);
       else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
       this.grab.up();
     });
@@ -83,14 +85,16 @@ export class HomePad {
   }
 
   /** a tap on the ruby spins; while the camera is still coming in it waits for it */
-  private press(): void {
-    if (this.now.entering) this.spinQueued = true;
-    else void this.play.spin();
+  private press(heard: boolean): void {
+    if (this.now.entering) {
+      this.spinQueued = true;
+      this.queuedHeard = heard;
+    } else void this.play.spin(0, heard);
   }
 
   /** A tap on the ticket in the panel. It stands in one place on the home and in the game, so the second tap of a double one finds it while
-   *  the camera comes in: that one is kept for a try, never for stars. */
+   *  the camera comes in: that one is kept for a try, never for stars. (The ticket has sounded as any button does.) */
   pressTicket(): void {
-    if (!this.now.entering || nextSpin() === "try") this.press();
+    if (!this.now.entering || nextSpin() === "try") this.press(true);
   }
 }

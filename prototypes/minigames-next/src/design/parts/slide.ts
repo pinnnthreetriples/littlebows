@@ -69,5 +69,5 @@ export const slideLook = {
   /** the slide's settle: a ring of stars behind the arriving wheel */
   arrive: { sparks: 14, power: 1.2 },
   /** the key tag shakes `x` px when a keyless player taps the door (the door itself knocks: design/parts/room.ts) */
-  knock: { x: 9, duration: time.long4, ease: "elastic.out(1,.3)" },
+  knock: { x: 9, duration: time.long4, ease: "elastic.out(1,.3)", sound: { level: 0.7, rate: 0.8 } },
 } as const;

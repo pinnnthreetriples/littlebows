@@ -11,6 +11,7 @@ import { acquire, release } from "../core/assets";
 import { onFrame, setIdle } from "../core/loop";
 import { onCancel } from "../core/pointer";
 import { scrolls } from "../core/probe";
+import { sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
 import type { Layout } from "../core/layout";
 import { layout, onLayout } from "../core/viewport";
@@ -107,7 +108,7 @@ class Staking implements Scene {
   private build(): void {
     this.built = true;
     this.bd = new Backdrop();
-    this.backBtn = backArrow(() => !this.moved && back());
+    this.backBtn = backArrow(() => !this.moved && back(false, true));
     this.ribbon = new Ribbon(tr("stake.title"), "legend", PL.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
@@ -292,6 +293,7 @@ class Staking implements Scene {
     const n = claim();
     if (!n) return void (this.flying = false);
     haptic("win");
+    sfx("money");
     const C = M.claim, from = this.fly.toLocal(this.vault.root.toGlobal(this.vault.from)), to = this.fly.toLocal(this.vault.bal.star.getGlobalPosition());
     const count = Math.min(C.n, n);
     for (let i = 0; i < count; i++) {

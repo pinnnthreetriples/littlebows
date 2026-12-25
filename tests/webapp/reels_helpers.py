@@ -9,7 +9,7 @@ from shop_bot.services import throttle
 from shop_bot.services.games.reels.terms import SWITCH
 from tests.reels_setup import no_prizes, past, prize, setup
 from tests.webapp.conftest import PLAYER, auth
-from tests.webapp.contract_shapes import kinds
+from tests.webapp.contract_shapes import check, kinds
 
 URL = "/api/reels/spin"
 
@@ -25,7 +25,12 @@ async def shop(maker: async_sessionmaker, *prizes: ReelPrize, on: bool = True, *
 async def spin(web: TestClient, request_id: str, user_id: int = PLAYER, **body) -> tuple[int, dict]:
     sent = {"request_id": request_id} | body
     resp = await web.post(URL, headers=auth(user_id), json=sent)
-    return resp.status, await resp.json() if resp.content_type == "application/json" else {}
+    if resp.content_type != "application/json":
+        return resp.status, {}
+    answer = await resp.json()
+    if resp.status == 200:
+        check(answer, "Play")
+    return resp.status, answer
 
 
 def _of_all(name: str, *bodies: dict) -> dict[str, str]:
@@ -46,7 +51,9 @@ async def _prizes(maker: async_sessionmaker, *prizes: ReelPrize) -> None:
 async def _page(web: TestClient) -> dict:
     resp = await web.get("/api/reels", headers=auth())
     assert resp.status == 200
-    return await resp.json()
+    page = await resp.json()
+    check(page, "ServerReels")
+    return page
 
 
 async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> dict[str, str]:
@@ -56,7 +63,7 @@ async def shapes_of_the_answers(web: TestClient, maker: async_sessionmaker) -> d
     await _prizes(maker, prize("videos", 2))
     async with maker() as session:
         uow = Uow(session)
-        await uow.users.add_tries(PLAYER, 5, bonus=False)
+        await uow.users.add_tries(PLAYER, 5, bonus=False, kind="buy")
         await uow.commit()
     quiet, answers = await _page(web), [await spin(web, "contract-01")]
     await _prizes(maker, prize("stars", 5))

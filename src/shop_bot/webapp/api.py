@@ -18,10 +18,10 @@ from shop_bot.services.game_discount_offer import offer_json, send_discount
 from shop_bot.services.games import new_game
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
-from shop_bot.services.games.play import NoStars, NoTries, PlayResult, play
+from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.reels.spin import playable
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
-from shop_bot.services.games.spend import PriceChanged
+from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
 from shop_bot.services.games.streak import coupon_of
 from shop_bot.services.games.unseen import unseen_play_json
 from shop_bot.services.games.view import last_play_json, play_json, state

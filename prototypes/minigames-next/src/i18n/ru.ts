@@ -167,6 +167,8 @@ export const ru = {
   "profile.history": "ИСТОРИЯ",
   "profile.more": "ПОКАЗАТЬ ЕЩЁ",
   "profile.historyEmpty": "Здесь появятся пополнения и\u00A0выигрыши",
+  "profile.music": "Музыка",
+  "profile.sounds": "Звуки",
   "hist.topup": "Пополнение",
   "hist.spin": "Игра за звёзды",
   "hist.win": "Выигрыш в\u00A0комнате",

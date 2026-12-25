@@ -5,6 +5,7 @@
 // in the bot's bounds, typed with the phone's keyboard (topupOwn.ts). The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
+import { sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
@@ -16,7 +17,7 @@ import { num } from "../../services/i18n";
 import { screenHit } from "../../ui/pixi/hit";
 import { label } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { ease } from "../../design/tokens";
+import { ease, touch } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
 import { payTap, type PayMethod } from "./payChoice";
@@ -48,6 +49,7 @@ export async function openTopup(need = 0, typing = false): Promise<"stars" | "cr
     if (!field.corrected()) return buy();
     // this very tap changed the amount: it is shown, the next tap pays it
     haptic("error");
+    sfx("deny");
     gsap.fromTo(cells[pick].node.scale, { x: U.on.pop, y: U.on.pop }, { ...K.rest, duration: U.on.duration, ease: ease.pop, overwrite: true });
   };
   const cta = wantStars || wantCrypto ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: onBuy }) : null;
@@ -92,10 +94,11 @@ export async function openTopup(need = 0, typing = false): Promise<"stars" | "cr
     screenHit(node, { x: 0, y: 0, w, h: P.h }, { y: gapY / 2 });
     node.eventMode = "static";
     node.cursor = "pointer";
-    node.on("pointertap", () => {
+    node.on("pointerdown", () => {
       haptic("press");
-      tap();
+      sfx("tap", 0, 1, touch.tone.pick);
     });
+    node.on("pointertap", tap); // (one's own amount opens the keyboard: a phone allows it only at the lift)
     rPacks.addChild(node);
     const c = { node, rest, on, tick, halo };
     cells.push(c);

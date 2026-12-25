@@ -11,6 +11,7 @@ import { onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
+import { cue } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
@@ -117,7 +118,7 @@ class Home implements Scene {
   private priceTag = new PriceTag();
   /** made with the home, before the wheel: it paints its hand into the atlas first, and what is painted after keeps its place there */
   private swipeHint = new SwipeHint();
-  private gameBack = backArrow(() => back());
+  private gameBack = backArrow(() => back(false, true));
   /** the ticket's tag, made with the home, before the wheel: what is painted into the atlas after it keeps its place there */
   private badgeTagBg = jelly(H.badge.tag.minW, uiLook.tag.h, "green");
   private backLayer = new Container({ label: "backLayer" });
@@ -890,6 +891,7 @@ class Home implements Scene {
     tl.to(cam, { t: end, duration: end, ease: ease.linear, onUpdate: () => fly(sprung(M, cam.t)), onComplete: () => fly(1) }, G.camIn.at);
     tl.to(S, { punch: G.press.to, duration: G.press.duration, ease: G.press.ease }, 0);
     tl.to(S, { punch: 0, ...G.pop }, G.camIn.at + M.backT);
+    cue(tl, "swing", peak);
     tl.to(S, { lunge: C.accent.to, duration: C.accent.in, ease: ease.out }, peak - C.accent.in);
     tl.to(S, { lunge: 0, duration: C.accent.out, ease: ease.out }, peak);
     tl.to(S, { theta: S.theta + Math.PI * 2, duration: time.loop1, ease: ease.outStrong }, G.spin.at);
@@ -921,7 +923,7 @@ class Home implements Scene {
     // a tap on the ruby or the ticket while the camera came in
     if (this.pad.spinQueued) {
       this.pad.spinQueued = false;
-      void this.play.spin();
+      void this.play.spin(0, this.pad.queuedHeard);
     }
   }
 

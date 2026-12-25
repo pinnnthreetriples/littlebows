@@ -4,6 +4,7 @@
 // (see deckLook.card.size); the deck scales it, so a card never has to be redrawn. The clapper claps on a slow loop.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
+import { stopTweens } from "../../core/tweens";
 import { glow } from "../../fx/textures";
 import { ease, palette } from "../../design/tokens";
 import { peekLook } from "../../design/parts/peek";
@@ -114,7 +115,7 @@ export class VideoCard extends Container {
     if (!f) return null;
     const P = peekLook.card, T = P.turn;
     const dur = Math.max(P.show, f.duration);
-    gsap.killTweensOf([this.face.scale, f.scale]);
+    stopTweens(this.face.scale, f.scale);
     const tl = gsap.timeline({ delay });
     this.backOut(tl, 0);
     tl.to(f.scale, { x: 0, duration: T, ease: ease.in }, T + dur);

@@ -147,6 +147,8 @@ const pl: Messages = {
   "profile.history": "HISTORIA",
   "profile.more": "POKAŻ WIĘCEJ",
   "profile.historyEmpty": "Tu pojawią się doładowania i wygrane",
+  "profile.music": "Muzyka",
+  "profile.sounds": "Dźwięki",
   "hist.topup": "Doładowanie",
   "hist.spin": "Obrót koła",
   "hist.win": "Wygrana w pokoju",

@@ -17,6 +17,7 @@ import { ChestRig } from "../../games/chest/rig";
 import type { PrizeKind } from "../../scenes/homeMore";
 import type { GiftState } from "../../services/api";
 import { giftOf, giftsSpent, onWallet, refresh, takeGift, telegramOnly } from "../../services/game";
+import { sfx } from "../../core/sound";
 import { closeApp, haptic, openPage } from "../../core/telegram";
 import { notice, noticeError } from "../../ui/notice";
 import { pic } from "../../ui/pixi/kit";
@@ -259,6 +260,7 @@ export async function openPrize(kind: PrizeKind): Promise<boolean> {
       const got = await takeGift(kind);
       if (s.isClosed) return notice("done", tk("prize.done"));
       haptic("win");
+      sfx("money");
       turn(nowOf(kind)!);
       if (got.url) openPage(got.url);
     } catch (e) {

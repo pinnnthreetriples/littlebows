@@ -1,0 +1,182 @@
+// The wheel's clicks: one for each peg, at the moment it meets the pointer, however uneven the frames are.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import places from "../../src/audio/places.json";
+import type { Engine } from "../../src/audio/engine";
+import { makeSpin, meets, pegAt } from "../../src/audio/wheel";
+import { spinLook } from "../../src/design/parts/spin";
+import { wheelLook } from "../../src/design/parts/wheel";
+import { soundLook } from "../../src/design/parts/sound";
+
+const N = 10, STEP = (Math.PI * 2) / N, LATENCY = 0.05;
+/** slower than SLOW (rad/s) a peg bends the pointer and lets it go BENDS of a sector later: the click is heard then */
+const { k14: BENDS, k15: SLOW } = wheelLook.draw.update;
+
+/** Plays the wheel along `theta(t)` in frames of `frame()` s and gives the moments (s) its clicks are heard. */
+function clicks(theta: (t: number) => number, seconds: number, frame: () => number): number[] {
+  const S = { theta: theta(0), omega: 0, energy: 0 }, heard: number[] = [];
+  let t = 0;
+  const E = {
+    latency: LATENCY,
+    wind: () => ({ set: () => {}, stop: () => {} }),
+    under: () => {},
+    play: (name: string, hitIn: number) => void (/^tongue/.test(name) && heard.push(t + Math.max(hitIn, LATENCY))),
+  } as unknown as Engine;
+  const spin = makeSpin(E, S, N, (s) => theta(t + s));
+  while (t < seconds) {
+    const d = frame();
+    t += d;
+    S.omega = (theta(t) - S.theta) / d;
+    S.theta = theta(t);
+    spin.step(d);
+  }
+  return heard;
+}
+
+/** The moments the pointer is let go, found on a fine grid: by a fast wheel at the peg itself, by a slow one a little after it. */
+function releases(theta: (t: number) => number, seconds: number): number[] {
+  const out: number[] = [], fine = 1e-4;
+  let passed = pegAt(theta(0), STEP);
+  for (let t = 0; t < seconds; t += fine) {
+    const slow = theta(t + fine) - theta(t) <= SLOW * fine;
+    if (pegAt(theta(t + fine) - (slow ? BENDS * STEP : 0), STEP) <= passed) continue;
+    passed++;
+    out.push(t + fine);
+  }
+  return out;
+}
+
+describe("the wheel's clicks", () => {
+  // from full speed down to a stop 0.52 of a sector past a divider, as a near miss does
+  // (it stands for a moment first: a click cannot be heard sooner than the phone needs to play it)
+  const slowing = (t: number): number => 20.52 * STEP * (1 - (1 - Math.min(1, Math.max(0, t - 0.2) / 5.5)) ** 3);
+
+  it.each([["even frames", () => 1 / 60], ["a slow phone", () => 1 / 30], ["uneven frames", vi.fn(() => 0.01 + Math.random() * 0.05)]])("%s: every peg once and in time", (_, frame) => {
+    const want = releases(slowing, 6), got = clicks(slowing, 6, frame);
+    expect(got).toHaveLength(want.length);
+    // (the one peg met as the wheel becomes slow may be taken either way)
+    const late = got.filter((g, i) => Math.abs(g - want[i]) > 0.003);
+    expect(late.length).toBeLessThanOrEqual(1);
+  });
+  it("clicks once more when the wheel falls back over a divider", () => {
+    const back = (t: number): number => (0.52 - 0.42 * Math.min(1, Math.max(0, t - 0.4) / 0.5)) * STEP;
+    expect(clicks(back, 1.2, () => 1 / 60)).toHaveLength(1);
+  });
+  it("a guess that comes out short does not click back", () => {
+    let t = 0;
+    const heard: string[] = [], S = { theta: 0.49 * STEP, omega: 1, energy: 0 };
+    const E = { latency: 0.05, wind: () => ({ set: () => {}, stop: () => {} }), under: () => {}, play: (n: string) => void heard.push(n) } as unknown as Engine;
+    const spin = makeSpin(E, S, N, (s) => S.theta + (t ? 0.01 : 1) * s);
+    spin.step(0.016);
+    t = 1;
+    spin.step(0.016);
+    expect(heard).toHaveLength(1);
+  });
+  it("clicks with the pointer that trembles on a border, evenly, and not after it", () => {
+    let t = 0;
+    const heard: number[] = [], S = { theta: 0.3 * STEP, omega: 0, energy: 0 };
+    const E = { latency: LATENCY, wind: () => ({ set: () => {}, stop: () => {} }), under: () => {}, play: (_: string, hitIn: number) => void heard.push(t + hitIn) } as unknown as Engine;
+    const spin = makeSpin(E, S, N, () => S.theta), { first, clicks: count } = soundLook.wheel.near, shake = (Math.PI * 2) / wheelLook.draw.update.k9;
+    spin.slowing(3, 1);
+    for (; t < 2.4; t += 1 / 60) spin.step(1 / 60);
+    expect(heard).toHaveLength(count);
+    heard.forEach((h, i) => expect(Math.abs(h - (1 + first + i * shake))).toBeLessThan(0.02));
+    expect(first + (count - 1) * shake).toBeLessThan(spinLook.decay.nearHold);
+  });
+  it("finds the moment on both ways", () => {
+    expect(meets((s) => s * 2, 0.1, 0.12)).toBeCloseTo(0.05, 3);
+    expect(meets((s) => -s * 2, -0.1, 0.12)).toBeCloseTo(0.05, 3);
+  });
+});
+
+describe("on a sound card", () => {
+  /** an engine on a card that only writes down what was started and stopped */
+  async function engine() {
+    const card = { t: 1, look: () => {}, srcs: [] as { started: number; stopped: number | null; buffer?: { duration: number } }[] };
+    const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, setValueCurveAtTime() {} });
+    const node = () => ({ gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: <T>(to: T): T => to });
+    class Card {
+      state = "running"; outputLatency = LATENCY; baseLatency = 0;
+      get currentTime() { return card.t; }
+      createGain = node; createDynamicsCompressor = node; createWaveShaper = node;
+      createBufferSource() {
+        const s = { ...node(), playbackRate: param(), started: 0, stopped: null as number | null, start(at: number) { s.started = at; }, stop(at: number) { s.stopped = at; } };
+        card.srcs.push(s);
+        return s;
+      }
+      decodeAudioData = async () => ({ sampleRate: 1, getChannelData: () => [1], duration: 60 });
+    }
+    vi.stubGlobal("document", { hidden: false, addEventListener() {}, createElement: () => ({ canPlayType: () => "" }) });
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("addEventListener", () => undefined);
+    vi.stubGlobal("navigator", { userActivation: { hasBeenActive: true } });
+    vi.stubGlobal("AudioContext", Card);
+    vi.stubGlobal("OfflineAudioContext", Card);
+    vi.stubGlobal("fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+    vi.stubGlobal("setInterval", (look: () => void) => ((card.look = look), 0));
+    vi.resetModules();
+    const e = (await import("../../src/audio/engine")).startEngine()!;
+    await vi.waitFor(() => expect(e.play("tap")).not.toBeNull());
+    return { e, card };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("closed: the blows still to come are not heard, what has struck and the tap that closed it ring out", async () => {
+    const { e, card } = await engine();
+    const struck = e.play("take", 0.2)!, coming = e.play("crown", 0.6)!;
+    card.t += 0.3;
+    const tap = e.play("tap")!;
+    e.endShow(false);
+    const stopped = (v: typeof tap) => (v.src as unknown as { stopped: number | null }).stopped;
+    expect([stopped(struck), stopped(tap)]).toEqual([null, null]);
+    expect(stopped(coming)).toBeLessThan(coming.hitAt);
+  });
+  it("hurried: a blow still to come is told again so much sooner, once", async () => {
+    const { e, card } = await engine();
+    e.play("reveal", 0.65);
+    const n = card.srcs.length;
+    e.hurry(2);
+    expect(card.srcs.length).toBe(n + 1);
+    expect(card.srcs[n - 1].stopped).not.toBeNull();
+  });
+  it("the next tune is given to the phone ahead and comes in as the one before comes to its rest; that one is not cut", async () => {
+    const { card } = await engine(), M = soundLook.music, seconds = 60;
+    const tunes = () => card.srcs.filter((s) => s.buffer?.duration === seconds && s.started);
+    const first = await vi.waitFor(() => {
+      card.look();
+      return tunes().find((s) => s.started === 1)!;
+    });
+    const due = first.started + seconds - M.over, had = card.srcs.length;
+    card.t = due - M.readAhead + 0.5;
+    card.look();
+    await new Promise((r) => setTimeout(r));
+    card.look();
+    expect(card.srcs).toHaveLength(had);
+    card.t = due - M.sure + 0.5;
+    card.look();
+    expect(card.srcs).toHaveLength(had + 1);
+    expect(card.srcs[had].started).toBeCloseTo(due, 6);
+    expect(first.stopped).toBeNull();
+  });
+});
+
+describe("the music", () => {
+  it("steps back under a show and never goes, and no step is quick", () => {
+    expect(Math.min(...Object.values(soundLook.music.under))).toBeGreaterThanOrEqual(0.5);
+    expect(Math.min(...Object.values(soundLook.music.move))).toBeGreaterThanOrEqual(0.3);
+  });
+});
+
+describe("the effects", () => {
+  it("short ones have their blow in the first 20 ms", () => {
+    const short = ["tongue0", "tongue1", "tongue2", "tap", "press", "tap0", "tap1", "tap2", "stage1", "stage2", "take", "count", "slam"] as const;
+    for (const name of short) expect(places[name][2], name).toBeLessThanOrEqual(0.02);
+  });
+  it("the bigger the win, the longer its sound: a small win, a big one, the jackpot", () => {
+    const { win1, win2, win3 } = places;
+    expect(win1[1]).toBeLessThan(win2[1]);
+    expect(win2[1]).toBeLessThan(win3[1]);
+  });
+  it("the hold before a near miss's end is longer than the look ahead", () => {
+    expect(spinLook.decay.nearHold).toBeGreaterThan(soundLook.latency.most + soundLook.wheel.peg.ahead);
+  });
+});

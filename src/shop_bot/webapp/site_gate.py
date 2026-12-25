@@ -4,6 +4,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.shapes.state import TelegramOnly
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.seed_web import VIDEO_KEY
 from shop_bot.services.web_guests import PLAY_PREFIX, PLAY_START, adopt_link
@@ -22,7 +23,7 @@ async def support_url(uow: Uow) -> str:
     return DEFAULT_SUPPORT_URL
 
 
-async def telegram_only(request: web.Request) -> dict[str, str] | None:
+async def telegram_only(request: web.Request) -> TelegramOnly | None:
     """Returns Telegram deep-link info for site sessions, or None for Telegram clients."""
     if not request[ON_SITE]:
         return None

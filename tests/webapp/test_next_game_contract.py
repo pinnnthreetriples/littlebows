@@ -1,9 +1,7 @@
-"""The new game's client (prototypes/minigames-next) reads the server's JSON through the shapes in
-its `src/services/api.ts` and `game.ts`. This test builds the real answers of the API, reads those
-shapes from the TypeScript (contract_shapes.py) and checks that every field the client counts on is
-in the answer, with a JSON type the TypeScript type allows. A field marked `?` counts too when this
-server always sends it (contract_shapes.ALWAYS). A field renamed on either side fails here, naming
-it.
+"""The game (prototypes/minigames-next) reads the server's JSON by the shapes of services/games/shapes:
+its types are made of them. This test builds the real answers of the API and checks each against its
+shape to the letter (contract_shapes.py): a field added, renamed, left out or of another type fails
+here, naming it.
 
 The page's own tests play against a server written by hand (`tests/bot/tg.ts`). What the real one
 answers is kept in `tests/bot/server-shape.json`: a test here compares it with the real answers, and
@@ -26,24 +24,15 @@ from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services import personal_discount
 from shop_bot.services.games import peek, room
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.personal_discount import SCENARIO
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp.server import build_app
 from tests.webapp.chest_helpers import pick
 from tests.webapp.conftest import PLAYER, auth, open_game
-from tests.webapp.contract_shapes import (
-    ALWAYS,
-    API_TS,
-    MOCKED,
-    SOMETIMES,
-    check,
-    check_answer,
-    kinds,
-    mismatches,
-    optional_places,
-    shapes,
-)
+from tests.webapp.contract_shapes import MOCKED, check, check_answer, kinds
 from tests.webapp.deck_helpers import choose, give, play
 from tests.webapp.reels_helpers import shapes_of_the_answers
 from tests.webapp.test_game_discount_api import _game as coupon_game
@@ -64,34 +53,6 @@ async def web(
     app = build_app(config, sessionmaker, bot, StarsBot(bot=bot))
     async with TestClient(TestServer(app)) as client:
         yield client
-
-
-# ---- the parser itself ----
-def test_the_parser_reads_the_shapes_the_client_uses() -> None:
-    known = shapes(API_TS.read_text(encoding="utf-8"))
-    used = {"ServerPrize", "ServerSector", "ServerState", "Play", "RoomSpin", "HistoryItem"}
-    assert used <= set(known)
-    sector = {m.name: m for m in known["ServerSector"].members}
-    assert "id" not in sector and {"index", "prize_ids", "videos", "rarity"} <= set(sector)
-    assert sector["chance"].optional and not sector["rarity"].optional
-    assert mismatches({"index": 1}, known["ServerSector"], "S", known)  # the check does fail
-
-
-def test_every_optional_field_is_known_to_be_always_or_sometimes_sent() -> None:
-    """A new `?` in api.ts is put into one of the two lists, a field no longer there leaves them."""
-    known = shapes(API_TS.read_text(encoding="utf-8"))
-    marked = {place for name, shape in known.items() for place in optional_places(shape, name)}
-    assert not ALWAYS & SOMETIMES
-    assert marked == ALWAYS | SOMETIMES
-
-
-def test_a_field_always_sent_is_missed_though_the_client_marks_it_optional() -> None:
-    with pytest.raises(AssertionError, match=r"ServerWithdraw\.wager_left: missing"):
-        check(
-            {"state": "none", "left": 0, "days": 21, "min": 100, "available": 0, "ask": False}
-            | {"need_deposit": False},
-            "ServerWithdraw",
-        )
 
 
 # ---- the real answers ----
@@ -143,6 +104,22 @@ async def test_a_won_discount_fits_server_offer(
     assert (offer["percent"], offer["scope"]) == (25, "video") and 0 < offer["left"] <= 86400
 
 
+async def test_the_newbies_bigger_discount_fits_server_offer(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """A coupon won with a bigger newbie's discount in hand: its window counts by the newbie's."""
+    game_id = await coupon_game(sessionmaker, percent=25)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.users.touch(PLAYER, None, "Анна", None)
+        assert await personal_discount.grant(uow, PLAYER, utc_now(), SCENARIO) is not None
+        await uow.commit()
+    body = await play_coupon(web, game_id)
+    check(body, "Play")
+    assert body["discount"] == 25
+    assert (body["offer"]["percent"], body["offer"]["video_stars"]) == (50, 80)
+
+
 async def test_the_withdrawal_answers_fit_server_withdraw(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -176,9 +153,8 @@ async def test_a_room_spin_and_the_history_fit_their_shapes(
     assert resp.status == 200
     check(await resp.json(), "RoomSpin")
     history = await (await web.get("/api/wallet/history", headers=auth())).json()
-    assert set(history) == {"items", "next"} and history["items"]
-    for item in history["items"]:
-        check(item, "HistoryItem")
+    assert history["items"]
+    check(history, "HistoryPage")
 
 
 async def test_the_choice_for_a_deck_fits(

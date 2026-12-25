@@ -1,6 +1,6 @@
 // «Барабаны» for real money: a spin, the choice of a won video, the purchase of a won discount's chests, and what a spin won that its screen
 // has not told yet. What is asked when, and what waits for the player, is in services/reels/.
-import { ApiError, isUndecided, once, requestId, type Play, type Sale, type SaleAction } from "../api";
+import { ApiError, isUndecided, once, requestId, type DeckAnswer, type Play, type Sale, type SaleAction } from "../api";
 import { setWithdraw, wdOf } from "./numbers";
 import { offerOf, setOffer, type Offer } from "./offer";
 import { alone, took } from "./play";
@@ -48,8 +48,8 @@ export function reelsTold(stars: number, rest: boolean): void {
 const chooseKey = (play: number): string => `/api/play/choose:${play}`;
 /** The videos of a spin: `sell` go for keys, `burn` were shown for their time without a choice, the others are kept. The answer says what came
  *  of it (made already, it says that). Asked again after a lost answer, it is the same choice. */
-export async function chooseReels(play: number, sell: number[], burn: number[]): Promise<{ keys: number; sold: number; kept: number }> {
-  const r = await paid<{ keys: number; sold: number; kept: number }>("/api/play/choose", () => ({ play_id: play, sell, burn }), chooseKey(play));
+export async function chooseReels(play: number, sell: number[], burn: number[]): Promise<DeckAnswer> {
+  const r = await paid<DeckAnswer>("/api/play/choose", () => ({ play_id: play, sell, burn }), chooseKey(play));
   wrote();
   setCounts({ keys: r.keys - hidden.keys });
   emit();

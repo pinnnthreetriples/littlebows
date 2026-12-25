@@ -122,7 +122,7 @@ export const portalLook = {
       at: 1.66, duration: 0.34, ease: "back.out(2.4)", bowDeg: 90, ringDeg: -60, starDeg: 0, ringEase: "power3.out",
       /** the bow springs back to its size */
       springBack: { duration: 0.22, ease: "back.out(2)" },
-      rubies: { each: 0.12, duration: 0.2, ease: "power2.out" },
+      rubies: { each: 0.12, duration: 0.2, ease: "power2.out", sound: { level: 1.6, higher: 0.07 } },
       runner: { duration: 0.9, ease: "power1.inOut", size: 90 },
       seam: { to: 1, duration: 0.2, ease: ease.in },
       /** the combination: after the click the dial swings back the other way, the star against it (degrees they come to) */
@@ -135,7 +135,7 @@ export const portalLook = {
     /** THE CLICK (seconds from the tap): a flash in the lock, a ring, sparks, a tick in the hand; then the dial, the
      *  bolts and the rubies go */
     click: {
-      at: 1.82,
+      at: 1.82, sound: 0.6,
       ring: { size: 330, from: 0.3, duration: 0.4, ease: "power2.out", alpha: 0.9 },
       sparks: { n: 10, power: 0.8 },
     },
@@ -177,7 +177,7 @@ export const portalLook = {
     fly: { cruise: 1.7, slow: { duration: 0.8, ease: "power2.out" }, swirl: 0.8, path: "sine.inOut" },
     arrive: {
       /** from the start of the dive */
-      after: 2.5,
+      after: 2.5, sound: 0.8,
       open: { duration: 0.6, ease: ease.out },
       /** the wheel is a touch small under the tunnel, grows softly to its size and breathes once (never past its
        *  size: it fills the screen's width, a bigger wheel would be cut at the sides). Steps: [scale, seconds] */
@@ -245,7 +245,7 @@ export const portalLook = {
     hit: { at: 0.82, sparks: 22, power: 1.25, shake: [[0, 0], [-4, 3], [3, -3], [-2, 1], [1, 0], [0, 0]], step: 0.03 },
     /** the room's name: it lands over the key, where the door's top will be (this far above the door's frame and the
      *  key's bow, never nearer the screen's top than `top`), and stays until the leaves open */
-    title: { at: 1.0, gap: 30, top: 28, fit: 0.86, from: 1.7, duration: 0.26, ease: "back.out(1.8)", sparks: 10, out: 0.25 },
+    title: { at: 1.0, gap: 30, top: 28, fit: 0.86, from: 1.7, duration: 0.26, ease: "back.out(1.8)", sparks: 10, out: 0.25, sound: 0.5 },
     /** the door: its ceremony starts here and plays this much faster (so only this share of its waves of stars come);
      *  the key's own light goes as it leaves */
     door: { at: 1.9, speed: 1.7, waves: 0.55, lightOut: 0.4 },

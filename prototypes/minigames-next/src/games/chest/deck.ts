@@ -17,10 +17,12 @@ import { release, type SwipeKind } from "./swipe";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import type { Step } from "../../core/ahead";
+import { cue } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { settings } from "../../core/quality";
 import { probeHook } from "../../core/probe";
 import { onCancel } from "../../core/pointer";
+import { stopTweens } from "../../core/tweens";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { sameSize } from "../../ui/pixi/sticker";
@@ -188,7 +190,7 @@ export class Deck {
         c.rotation = M.deal.rot * D2R;
       }
       // the opening's fan (its bob may still run) lets go of the card
-      gsap.killTweensOf([c, c.scale]);
+      stopTweens(c, c.scale);
       c.alpha = 1;
       c.zIndex = M.deal.zBase + n - k;
       const d = (n - 1 - k) * M.deal.gap;
@@ -413,7 +415,9 @@ export class Deck {
       .to(c, { x: at.x, y: at.y, rotation: S.rise.rot * D2R, duration: S.rise.t, ease: ease.in })
       .to(c.scale, { x: g.face * S.rise.s, y: g.face * S.rise.s, duration: S.rise.t, ease: ease.in }, M.with)
       .to(c, { alpha: 0, duration: S.fade }, `-=${S.fadeLap}`)
-      .call(() => env.run(() => this.burst(at)))
+      .call(() => env.run(() => this.burst(at)));
+    cue(tl, "gone", tl.duration(), S.sound);
+    tl
       .call(() => void (c.visible = false));
   }
 
@@ -477,17 +481,21 @@ export class Deck {
           }
         },
       });
+    // it is heard as it drops into the socket; every next key a little higher
+    cue(tl, "take", tl.duration(), 1, 1 + Math.min(M.keyTone.most, (this.chosen.s - 1) * M.keyTone.step));
   }
 
   /** keep: into an envelope that flies to the «ОСТАВИТЬ» button */
   private keep(c: VideoCard): void {
     const g = this.geo, b = this.choice.g, K = M.keep;
     keepInEnvelope(this.env, this.fan, c, g.foc, g.s, g.face, { x: b.x, y: b.y }, M.topZ, () => void (c.visible = false));
-    gsap.delayedCall(K.arrive.at, () => this.env.run(() => {
+    const tl = gsap.timeline();
+    cue(tl, "take", K.arrive.at, M.keptSound.level, M.keptSound.rate);
+    tl.call(() => this.env.run(() => {
       b.flash();
       haptic("win");
       spray(this.env, K.arrive.n, "fx_star", b.x, b.y, K.arrive.k);
-    }));
+    }), [], K.arrive.at);
   }
 
   private finishSoon(): void {
