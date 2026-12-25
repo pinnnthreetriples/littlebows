@@ -15,7 +15,6 @@ import { quakeLook } from "../../design/parts/reelsQuake";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, clamp01, lerp, mixTint, outBack } from "../../fx/curves";
-import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import { ArchRig } from "./archRig";
 import { Big } from "./big/show";
@@ -41,6 +40,7 @@ import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Sky } from "./sky";
+import { Walled, walls } from "./walled";
 import { Wind } from "./wind";
 
 const R = reelsLook, W = R.stage.w, ROWS = 4;
@@ -112,8 +112,8 @@ export class Stage {
   readonly life: Life;
   /** what the symbols do when nothing has come */
   readonly endings: Endings;
-  readonly sparks = new Emitter(true, true);
-  readonly coins = new Emitter(false, true);
+  readonly sparks = new Walled(true, true);
+  readonly coins = new Walled(false, true);
   /** the arch's eight lamps, then the console's sixteen; what they play at rest */
   readonly bulbs: Sprite[];
   readonly marquee: Marquee;
@@ -258,7 +258,7 @@ export class Stage {
     this.pit.setSize(R.stage.w, R.entry.desk + F.down);
     this.sky.place(over, h + foot, wide);
     this.posts.place(h + foot, top, this.deskY, wide);
-    this.drums.columns.ends = !this.posts.visible;
+    this.drums.columns.ends = !walls(this.posts.visible);
     this.depth = h + foot - this.deskY + R.sink.more;
     this.quake.tall = h;
     this.room = quakeLook.foot.room + foot;

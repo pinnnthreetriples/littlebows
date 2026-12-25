@@ -8,6 +8,7 @@ import { bell, clamp01, inCubic, lerp, mod, mixTint, outBack, outCubic, smooth, 
 import type { Emitter } from "../../../fx/particles";
 import { burst, middle, spr } from "../parts";
 import { light } from "./lights";
+import { untilWall } from "../walled";
 import type { Tally } from "./tally";
 
 const T = ticketsLook, L = T.leap, H = T.hang, W = T.wheel, C = T.clap, F = T.fan, M = T.ram, G = T.home, WHITE = 0xffffff; // not-look: no tint
@@ -64,7 +65,7 @@ class Ticket {
     if (!tail.visible) return;
     tail.position.set(this.x, this.y);
     tail.rotation = Math.atan2(dy, dx);
-    tail.scale.set(T.tail.long * v, T.tail.w * k);
+    tail.scale.set(Math.min(T.tail.long * v, untilWall(this.x, -Math.cos(tail.rotation)) / tail.texture.width), T.tail.w * k);
     tail.alpha = T.tail.a * Math.min(1, v * 2) * k;
     tail.tint = tint;
   }
