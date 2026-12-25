@@ -30,10 +30,10 @@ export async function refresh(): Promise<void> {
     dropRound(); // a made-up round
   }
   // a made-up player keeps his numbers: the server's wait in `state`
-  if (!pretending()) fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
+  if (!pretending()) fromState(s);
   remember(s.admin === true);
   // the wheel itself, while no spin is asked: an edited (or emptied) wheel is noted; the idle home starts the page over
-  if (!isAsking()) compareWheels(s);
+  if (!isAsking()) compareWheels(s, othersOpen());
 }
 
 /** A game of the state by its kind; null while it is closed for this player. */
@@ -45,6 +45,8 @@ export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!game
 export const reelsOpen = (): boolean => DEMO || !!(state?.reels || state?.reels_waits);
 /** … to this admin alone: the players do not see them yet. */
 export const reelsPreview = (): boolean => state?.reels_preview === true;
+/** A game beside the wheel is open to this player: the home has something to stand for without it. */
+export const othersOpen = (): boolean => reelsOpen() || sapperOpen();
 
 /** Never played: no spin, no key, no stars won, an empty wallet history (so no paid spin or top-up either). The demo has
  * no past: it stands in for a newcomer only when asked (`&intro=auto`). */
@@ -53,8 +55,8 @@ export function isNewcomer(demoAsNew = false): boolean {
   if (DEMO) return demoAsNew && !past.played;
   return past.historyEmpty && !past.played && wallet.keys === 0 && wallet.won === 0;
 }
-/** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
- * server, the new game off for the player) — the ticker is then not shown. */
+/** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (the
+ * new game off for the player) — the ticker is then not shown. */
 export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
 
 /** The player's first name in the bot (the server's), if it said one. */

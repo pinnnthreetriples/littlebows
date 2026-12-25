@@ -76,7 +76,7 @@ async def test_prizes_are_added_shown_and_the_game_is_turned_on(
     await admin.press("⬅️ К барабанам")
     assert "🐴 Лошадь ×3 → 5 ⭐ · 9% / куп. 9%" in admin.buttons()
     assert "Пусто · 91% / куп. 91%" in admin.buttons()
-    assert "Возвращает 1.8% цены билета (0.4 ⭐), если все шестерёнки есть" in admin.text()
+    assert "Возвращает 1.8% цены попытки (0.4 ⭐), если все шестерёнки есть" in admin.text()
     assert "можно не больше 61.2%" in admin.text() and "можно не больше 25%" in admin.text()
     await admin.press("✅ Включить")
     assert "нужен купон" in admin.alerts()[-1]  # what the gears need
@@ -107,7 +107,7 @@ async def test_a_refused_number_writes_nothing_and_can_be_typed_again(
     assert "а можно не больше 61%" in admin.text()
     assert len(await _prizes(sessionmaker)) == 1
     await admin.say("0")
-    assert "Купленные билеты: вес 0" in admin.text()
+    assert "Купленные попытки: вес 0" in admin.text()
     assert len(await _prizes(sessionmaker)) == 2
 
 
@@ -177,9 +177,9 @@ async def test_the_settings_are_typed(admin: Chatter, sessionmaker: async_sessio
     assert "от 0 до 100" in admin.text()
     await admin.say("40")
     assert "🏦 Доля потраченного на крупные: 40%" in admin.buttons()
-    await admin.press("🎟 Выигранных билетов в день: 3")
+    await admin.press("🎟 Выигранных попыток в день: 3")
     await admin.say("0")
-    assert "🎟 Выигранных билетов в день: без лимита" in admin.buttons()
+    assert "🎟 Выигранных попыток в день: без лимита" in admin.buttons()
     async with sessionmaker() as session:
         settings = Uow(session).settings
         assert await settings.get("reels_fund_pct") == "40"
@@ -223,8 +223,8 @@ async def test_a_dollar_price_far_below_the_stars_is_warned_of(
             await uow.settings.set("game_try_price_cents", str(cents))
             await uow.commit()
         await _open(admin)
-        assert ("⚠️ В долларах билет стоит" in admin.text()) is warned
-    assert "$0.02: за такую цену купленный билет возвращает 150% (звезда — 2 ¢" in admin.text()
+        assert ("⚠️ В долларах попытка стоит" in admin.text()) is warned
+    assert "$0.02: за такую цену купленная попытка возвращает 150% (звезда — 2 ¢" in admin.text()
 
 
 async def test_only_admins_reach_it(client: Chatter, sessionmaker: async_sessionmaker) -> None:
@@ -272,11 +272,11 @@ async def test_the_statistics_open_and_change_their_period(
         await uow.commit()
     await admin.press("30 дней")
     assert "Прокруток: 1, игроков: 1" in admin.text()
-    assert "Факт: 5.0 ⭐ и 0.00 билета, возвращает 20% цены." in admin.text()
-    assert "План: 5.0 ⭐ и 0.00 билета, возвращает 20% цены." in admin.text()
+    assert "Факт: 5.0 ⭐ и 0.00 попытки, возвращает 20% цены." in admin.text()
+    assert "План: 5.0 ⭐ и 0.00 попытки, возвращает 20% цены." in admin.text()
     assert "Звёзд заплачено за прокруты: 25." in admin.text()
     assert "• 5 ⭐: купл. 1 / 1.0" in admin.text()
     assert "Шестерёнки: вылетали 0, ни разу не использованы." in admin.text()
-    assert "нет билетов 1" in admin.text()
+    assert "нет попыток 1" in admin.text()
     await admin.press("⬅️ К барабанам")
     assert "➕ Приз" in admin.buttons()

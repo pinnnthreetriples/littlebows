@@ -1,10 +1,7 @@
-"""«🎞 Пробники»: short preview videos the players watch in the Mini App before they buy.
+"""«🎞 Пробники»: short preview videos the players watched in the Mini App before they buy.
 
-The owner sends or forwards a video to the bot (services/sample_intake.py); the bot downloads it
-once into `Settings.samples_dir`, and the Mini App plays it from our server. `video_path` and
-`cover_path` are file names inside that folder. `title` and `description` are the owner's Russian
-texts; `titles[lang]` and `texts[lang]` are their translations (services/samples.py). A new
-sample is a hidden draft until the owner shows it."""
+The feature is gone (2026-12-25): nothing reads or writes the table. The table itself stays until a
+pull request of its own drops it."""
 
 from datetime import datetime
 

@@ -17,6 +17,7 @@ from shop_bot.services.games.wins_feed import CACHE_TTL, who_of, wins_feed
 from shop_bot.services.identity import GUEST_NAME
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.contract_shapes import check
 
 NOW = utc_now()
 NAMES = {1: "Анна", 2: "bob", 3: "🎉Кира", 4: "Мария Иванова", 5: "123", 6: GUEST_NAME}
@@ -168,6 +169,7 @@ async def test_the_state_carries_the_feed_without_ids_names_or_times(
     await _play(sessionmaker, game_id, 4, NOW - timedelta(minutes=1), "ivanova", videos_count=1)
     state = await (await web.get("/api/state", headers=auth(PLAYER))).json()
     assert len(state["wins_feed"]) == 6
+    check(state, "ServerState")
     assert "recent_wins" not in state  # the page shows the feed: the old list is not even read
     assert state["wins_feed"][0] == {"who": "М***", "kind": "videos", "n": 1}
     assert all(set(entry) == {"who", "kind", "n"} for entry in state["wins_feed"])

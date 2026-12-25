@@ -8,6 +8,7 @@ import gsap from "gsap";
 import type { Container } from "pixi.js";
 import type { Prize } from "../../design/catalog";
 import { ease } from "../../design/tokens";
+import { musicUnder, winSound } from "../../core/sound";
 import { playLook } from "../../design/parts/play";
 import { sparks, type Emitter } from "../../fx/particles";
 import { runSpin, type Spin } from "./spin";
@@ -80,7 +81,9 @@ export async function land(wheel: WheelView, index: number, prize: Prize, fx: Em
   S.mode = miss ? "idle" : "win";
   S.lamps = miss ? "idle" : "win";
   gsap.to(S, { glow: P.glow.to, duration: P.glow.duration, ease: ease.out });
-  if (!miss) {
+  if (miss) musicUnder("spin");
+  else {
+    winSound(prize, P.waitWin);
     gsap.fromTo(S, { pop: 0 }, { pop: P.pop.to, duration: P.pop.duration, ease: P.pop.ease });
     sparks(fx, at.x, at.y, P.sparks.count, P.sparks.speed);
   }

@@ -17,10 +17,12 @@ import type { HomePlay } from "./homePlay";
 export class HomePad {
   /** a press on the ruby in the hub (it is the spin button, owner 2026-12-16: no «КРУТИТЬ» over it), and a tap that came while
    *  the camera was still coming in: it spins once the wheel can */
-  private hubDown: { x: number; y: number } | null = null;
+  private hubDown: { x: number; y: number; heard: boolean } | null = null;
   /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
   private glassDown: { x: number; y: number } | null = null;
   spinQueued = false;
+  /** the queued tap has been heard */
+  queuedHeard = false;
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   grab: Grab;
   grabPad = new Container({ label: "grabPad" });
@@ -45,7 +47,7 @@ export class HomePad {
       if (this.onHub(e.global.x, e.global.y)) {
         this.swipeHint.seen(performance.now() / 1000);
         this.wheel.press();
-        this.hubDown = { x: e.global.x, y: e.global.y };
+        this.hubDown = { x: e.global.x, y: e.global.y, heard: this.play.press() };
       } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
         this.glassDown = { x: e.global.x, y: e.global.y };
@@ -56,7 +58,7 @@ export class HomePad {
     this.grabPad.on("pointerup", (e) => {
       const d = this.hubDown, g = this.glassDown;
       this.hubDown = this.glassDown = null;
-      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.hubTap();
+      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.hubTap(d.heard);
       else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
       this.grab.up();
     });
@@ -83,8 +85,10 @@ export class HomePad {
   }
 
   /** a tap on the ruby spins; while the camera is still coming in it waits for it */
-  private hubTap(): void {
-    if (this.now.entering) this.spinQueued = true;
-    else void this.play.spin();
+  private hubTap(heard: boolean): void {
+    if (this.now.entering) {
+      this.spinQueued = true;
+      this.queuedHeard = heard;
+    } else void this.play.spin(0, heard);
   }
 }

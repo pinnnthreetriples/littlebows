@@ -1,0 +1,297 @@
+"""The game's sounds: cuts, levels and packs them into src/audio/files (run by hand, after a recipe below changes).
+
+  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --music <folder of the six mp3> [--only effects,music]
+
+The recordings are not in the repository, which is public: the BOOM Library licence lets them sound inside the game and forbids handing
+them out as sounds. So every effect goes into ONE file, cut and mixed, and only that file is committed.
+Music: CC BY 4.0, credits in docs/SOUND.md.
+
+Every file is written twice, .ogg (Opus) and .m4a (AAC): iPhones before iOS 18.4 cannot decode Ogg.
+A decoder may add or cut some silence at the start (AAC does): each file of effects starts with a mark at MARK s, and the game counts
+its times from where it finds it (src/audio/engine.ts).
+"""
+
+import argparse
+import json
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+SR = 48000
+OUT = Path(__file__).resolve().parent.parent / "src" / "audio" / "files"
+MARK, FIRST, GAP = 0.05, 0.2, 0.08
+WISP, UI, RAW = "Boom Library Magic Wisp/Magic Wisp DS", "Casual_UI_DS", "Boom Library Magic Wisp/Magic Wisp CK"
+
+# name: (folder, file, hit in the file ms, before the hit ms, after it ms, loudness dB[, where this one's hit stands from the sound's own ms]);
+# several are laid hit on hit. Loudness is that of the loudest 50 ms over 500 Hz: what a phone's speaker plays.
+# One ladder for the whole game: a button -24 < a tap on the wheel -19 < a stage -16 < the turbo, the stop -14 < a small win -13 < a big one
+# -11.5 < the jackpot, the blast -10.
+Cut = tuple
+PEG = -21.0
+EFFECTS: dict[str, list[Cut]] = {
+    # the blows are sharp and mostly of the second pack (Casual_UI_DS), the air and the tails of the first (Magic Wisp)
+    # everywhere: a button; "no"; a tick or a seal is stamped; a thing has come to its place; money has come; the screen flies by
+    "tap": [(UI, "UIClick_CLICK-Playful", 3420, 18, 100, -23)],
+    "deny": [(UI, "UIMisc_DENY-Stop", 290, 25, 260, -19)],
+    "stamp": [(UI, "UIClick_CONFIRM-Check", 480, 40, 330, -19)],
+    "take": [(UI, "UIClick_CONFIRM-Playful", 5945, 20, 260, -19), (WISP, "MAGPoof_POOF LIGHT-Etherial Draw", 5195, 20, 380, -23)],
+    "money": [(UI, "UIMisc_MATCH-Building Blocks", 2715, 40, 260, -17), (WISP, "MAGMisc_IMPACT NEUTRAL-Hidden Path", 4415, 30, 220, -20), (UI, "UIClick_CONFIRM-Money Pot", 2090, 30, 330, -18)],
+    "swing": [(WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 615, 240, 420, -18)],
+    # the wheel: the press, the camera's rush, the player's taps, the meter's stages, the turbo; it stops; the number's count, its last blow
+    "press": [(UI, "UIClick_CLICK-Classic", 1555, 6, 130, -17), (WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 10815, 14, 200, -18)],
+    "launch": [(WISP, "MAGSpel_SWIRL NEUTRAL-Whirlwind", 440, 250, 900, -17)],
+    "tap0": [(WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 610, 14, 260, -20)],
+    "tap1": [(WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 4100, 14, 280, -19.5)],
+    "tap2": [(WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 10815, 14, 280, -19)],
+    "stage1": [(UI, "UIClick_CLICK-Playful", 260, 12, 120, -17), (WISP, "MAGPoof_POOF NEUTRAL-Purista", 355, 16, 800, -18)],
+    "stage2": [(UI, "UIMvmt_POP UP-Short Appearance", 4090, 8, 250, -15.5), (WISP, "MAGPoof_POOF NEUTRAL-Purista", 15725, 16, 900, -18)],
+    "turbo": [(UI, "MAGPoof_POOF-Power Puff", 4710, 40, 500, -14), (WISP, "DSGNWhsh_WHOOSH NEUTRAL-Arcane Gust", 495, 90, 700, -15.5), (WISP, "MAGMisc_IMPACT NEUTRAL-Celeris", 1115, 90, 500, -20)],
+    "stop": [(UI, "UIMisc_MATCH-Align", 5275, 16, 180, -16.5), (WISP, "DSGNWhsh_WHOOSH LIGHT-Fairy Dust", 28170, 20, 500, -21)],
+    "count": [(UI, "UIClick_CLICK-Tacky", 3040, 10, 60, -26)],
+    "slam": [(UI, "UIMvmt_POP UP-Short Appearance", 4090, 8, 250, -14.5), (WISP, "MAGSpel_CAST LIGHT-Enchanto", 12960, 14, 450, -15.5)],
+    # (the big ones' last blow)
+    "crown": [(UI, "MAGPoof_POOF-Power Puff", 13340, 15, 900, -10.5), (WISP, "MAGSpel_CAST LIGHT-Enchanto", 12960, 14, 450, -12), (WISP, "MAGPoof_POOF NEUTRAL-Fairy Powder", 5610, 40, 1600, -16.5)],
+    # the prize: it flies out of its cell, lands and opens (the blow: the window's burst); the jackpot's fireworks; the empty box drops
+    "win1": [(UI, "UIMvmt_WHOOSH NEUTRAL-Swiftrush", 6750, 220, 260, -21, -200), (UI, "MAGPoof_POOF-Mystery Box", 345, 20, 650, -13.5), (UI, "MAGPoof_POOF-Swirlsnap", 7100, 20, 200, -14.5)],
+    "win2": [(UI, "UIMvmt_WHOOSH NEUTRAL-Swiftrush", 6750, 220, 260, -21, -800), (UI, "UIMvmt_WHOOSH NEUTRAL-Rush Ripple", 795, 480, 30, -20), (UI, "MAGPoof_POOF-Mystery Box", 345, 20, 900, -12.7), (UI, "MAGPoof_POOF-Swirlsnap", 7100, 20, 260, -13.7), (WISP, "MAGPoof_POOF NEUTRAL-Fairy Powder", 16450, 30, 1300, -19)],
+    "win3": [(UI, "UIMvmt_WHOOSH NEUTRAL-Swiftrush", 6750, 220, 260, -21, -1400), (UI, "UIMvmt_WHOOSH NEUTRAL-Rush Ripple", 3805, 500, 30, -20), (UI, "MAGPoof_POOF-Wizzard Whip", 15840, 50, 1500, -11), (UI, "MAGPoof_POOF-Power Puff", 240, 30, 1000, -12), (WISP, "MAGPoof_POOF NEUTRAL-Fairy Powder", 16450, 30, 1900, -17)],
+    "salvo": [(UI, "MAGPoof_POOF-Pop Rocket", 7445, 200, 420, -16.5)],
+    "miss": [(UI, "UIMvmt_WHOOSH NEUTRAL -Soft Blow", 545, 250, 200, -25, -400), (UI, "MAGPoof_POOF-Bubble Stumble", 5545, 60, 350, -17)],
+    # the chests: one lands, one opens (it frets first), a card given for a key goes up in smoke
+    "chestLand": [(UI, "UIMisc_MATCH-Building Blocks", 2715, 40, 260, -17), (WISP, "MAGMisc_IMPACT NEUTRAL-Hidden Path", 4415, 30, 220, -20)],
+    "chest": [(UI, "MAGPoof_POOF-Charm", 485, 40, 900, -14), (UI, "MAGPoof_POOF-Mystery Box", 345, 20, 1100, -16), (WISP, "MAGPoof_POOF NEUTRAL-Fairy Powder", 11580, 40, 1500, -19.5)],
+    "gone": [(WISP, "MAGPoof_POOF NEUTRAL-Evaporate", 385, 210, 420, -17)],
+    # the secret room's door: the key turns in the lock, the leaves burst open, the camera is drawn through, the room is there
+    "lock": [(UI, "UIMisc_MATCH-Building Blocks", 5245, 20, 300, -16), (WISP, "MAGMisc_IMPACT NEUTRAL-Hidden Path", 605, 30, 260, -18)],
+    "leaves": [(UI, "UIMvmt_WHOOSH NEUTRAL-Rush Ripple", 3805, 650, 30, -17), (UI, "MAGPoof_POOF-Power Puff", 4710, 40, 700, -14), (WISP, "DSGNWhsh_WHOOSH NEUTRAL-Arcane Gust", 3960, 90, 1000, -15)],
+    "tunnel": [(WISP, "DSGNWhsh_WHOOSH NEUTRAL-Tranquil Zephyr", 5660, 850, 1250, -18), (WISP, "MAGMisc_BED NEUTRAL-Fujin", 16000, 500, 1900, -21)],
+    "arrive": [(WISP, "MAGPoof_POOF NEUTRAL-Purista", 355, 16, 900, -18)],
+    # «Сапёр»: the wand's touch, the hat lands, a prize is shown, the fuse beats, the blast
+    "wand": [(WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 615, 300, 120, -20), (UI, "UIMvmt_POP UP-Short Appearance", 4090, 8, 160, -20)],
+    "hat": [(UI, "UIMvmt_POP UP-Classic Call", 1940, 30, 120, -17), (UI, "MAGPoof_POOF-Bubble Stumble", 2905, 40, 260, -19)],
+    "reveal": [(UI, "UIMvmt_WHOOSH NEUTRAL-Rush Ripple", 3805, 320, 30, -22), (UI, "MAGPoof_POOF-Whoop Whoop", 2540, 20, 420, -14.5), (WISP, "MAGPoof_POOF NEUTRAL-Fairy Powder", 5610, 40, 900, -21)],
+    "blast": [(WISP, "MAGPoof_POOF DARK-Atantaru", 380, 20, 800, -10), (UI, "MAGPoof_POOF-Swishbang", 6210, 20, 600, -12), (WISP, "MAGPoof_POOF NEUTRAL-Houdini", 5405, 40, 1500, -17)],
+}
+# the same small hall round the big ones (dB of its own sound to the dry one): it makes one place of two packs and hides the cuts
+HALL = {"stop": -17, "slam": -18, "crown": -15, "win1": -17, "win2": -16, "win3": -15, "salvo": -14, "chestLand": -18, "chest": -16, "lock": -15, "leaves": -15, "reveal": -16, "blast": -13, "take": -22, "money": -18, "stage2": -20, "turbo": -18}
+HALL_S = 0.45
+# what is under LOWS_HZ goes down by this many dB
+LOWS, LOWS_HZ = -6, 260
+# the wind of the wheel, a loop: (folder, file, from s, length s, loudness)
+WIND = (WISP, "MAGMisc_BED NEUTRAL-Fujin", 14.0, 5.0, -17.0)
+LOOP_MIX = 0.8
+
+# file, the pieces of it that are played one after another [from s, to s], the fade at the end s, and how much its lows go down, dB
+# (then how much louder it is made, its peaks held): all of them are equally loud on a phone, not only in headphones.
+# Every tune comes to a rest of its own about 2 s before its end: there the next one comes in (`over` in src/design/parts/sound.ts), so
+# two tunes never play over each other. A second piece goes on where the same bars come again: the join is on a strike both have.
+TUNES = {
+    "black-waltz": ("The Black Waltz", [(23.0, 85.0)], 2.6, -2),
+    "show-must-be-go": ("The Show Must Be Go", [(0.0, 40.376), (180.013, 211.8)], 1.0, -5),
+    "one-eyed-maestro": ("One-eyed Maestro", [(18.0, 115.9)], 1.0, 0),
+    "magic-escape-room": ("Magic Escape Room", [(0.0, 80.95)], 2.5, -12, 5),
+    "snow-queen": ("The Snow Queen", [(0.0, 51.9)], 1.6, -3),
+    "carnivale-intrigue": ("Carnivale Intrigue", [(0.0, 37.909), (159.173, 197.4)], 0.6, -8),
+}
+MUSIC_LUFS, JOIN = -20, 0.03
+# A tune's own quiet places are lifted and its loud ones held, slowly: under the game's sounds a passage 10 dB down is not heard at all, as if
+# the music had gone. `share` of the way to its usual loudness, by no more than `up` and `down` dB, looked at over `over` s; from `rest` s
+# before its end it falls as it was played
+RIDE = {"share": 0.65, "up": 8, "down": 6, "over": 3.0, "rest": 2.6}
+
+
+def ff(*args: str, data: bytes | None = None) -> bytes:
+    return subprocess.run(["ffmpeg", "-v", "error", "-y", *args], input=data, capture_output=True, check=True).stdout
+
+
+def read(path: Path, start: float, length: float) -> np.ndarray:
+    raw = ff("-ss", f"{start:.4f}", "-t", f"{length:.4f}", "-i", str(path), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-")
+    return np.frombuffer(raw, np.float32).reshape(-1, 2).astype(np.float64)
+
+
+def high(x: np.ndarray, hz: float) -> np.ndarray:
+    """Everything over `hz` (a gentle slope below it)."""
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    return np.fft.irfft(np.fft.rfft(x, axis=0) * (1 / np.sqrt(1 + (hz / np.maximum(f, 1)) ** 6))[:, None], len(x), axis=0)
+
+
+def thin(x: np.ndarray) -> np.ndarray:
+    """The booms are taken down: a phone does not play them, and they would eat the room the rest needs."""
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    low = 10 ** (LOWS / 20)
+    return np.fft.irfft(np.fft.rfft(x, axis=0) * (low + (1 - low) / (1 + (LOWS_HZ / np.maximum(f, 1)) ** 4))[:, None], len(x), axis=0)
+
+
+def heard(x: np.ndarray) -> float:
+    p = (high(x, 500) ** 2).mean(1)
+    w = min(SR // 20, len(p))
+    return 10 * np.log10(np.convolve(p, np.ones(w) / w, "same").max() + 1e-12)
+
+
+def fades(x: np.ndarray, up: float, down: float) -> np.ndarray:
+    a, b = max(1, int(up * SR)), max(1, int(down * SR))
+    x = x.copy()
+    x[:a] *= np.sin(np.linspace(0, np.pi / 2, a))[:, None] ** 2
+    x[-b:] *= np.cos(np.linspace(0, np.pi / 2, b))[:, None] ** 2
+    return x
+
+
+def cut(packs: Path, c: Cut) -> tuple[np.ndarray, float]:
+    folder, name, hit, before, after, db = c[:6]
+    x = read(next((packs / folder).glob(name + "_B00M_*.wav")), (hit - before) / 1000, (before + after) / 1000)
+    x = thin(high(x, 90))
+    x = fades(x, min(before / 1000 * 0.5, 0.06), after / 1000 * 0.6)
+    return x * 10 ** ((db - heard(x)) / 20), before / 1000
+
+
+def hall(x: np.ndarray, db: float) -> np.ndarray:
+    """A short warm echo behind the sound, made here: noise that dies away, different in each ear."""
+    n = int(HALL_S * SR)
+    t = np.arange(n) / SR
+    echo = np.random.default_rng(7).standard_normal((n, 2)) * np.exp(-t / 0.11)[:, None]
+    echo = high(echo, 350)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    echo = np.fft.irfft(np.fft.rfft(echo, axis=0) / np.sqrt(1 + (f / 5200) ** 4)[:, None], n, axis=0)
+    echo[: int(0.012 * SR)] = 0
+    m = len(x) + n
+    wet = np.fft.irfft(np.fft.rfft(x, m, axis=0) * np.fft.rfft(echo, m, axis=0), m, axis=0)
+    wet *= 10 ** ((heard(x) + db - heard(wet)) / 20)
+    wet[: len(x)] += x
+    return fades(wet, 0.0005, HALL_S * 0.6)
+
+
+def effect(packs: Path, cuts: list[Cut], echo: float | None) -> tuple[np.ndarray, float]:
+    # each with its own hit moved: a flight comes before the blow
+    parts = [(x, h - (c[6] / 1000 if len(c) > 6 else 0)) for c in cuts for x, h in [cut(packs, c)]]
+    hit = max(h for _, h in parts)
+    n = max(int((hit - h) * SR) + len(x) for x, h in parts)
+    out = np.zeros((n, 2))
+    for x, h in parts:
+        a = int((hit - h) * SR)
+        out[a : a + len(x)] += x
+    if echo is not None:
+        out = hall(out, echo)
+    # (a soft limit: one peak must not make all of a big sound quieter than a small one)
+    return np.tanh(out / 0.7) * 0.7, hit
+
+
+def tongue(i: int) -> tuple[np.ndarray, float]:
+    """The click of a peg: the springy plastic tongue of a prize wheel, one dry blow. Made here: the packs have none. Three, a little different."""
+    rng, k = np.random.default_rng(i + 1), 1 + (i - 1) * 0.04
+    n = int(0.09 * SR)
+    t = np.arange(n) / SR
+    noise = rng.standard_normal((n, 2)) * 0.3 + rng.standard_normal((n, 1)) * 0.7
+
+    def hum(hz: float, fall: float) -> np.ndarray:
+        return (np.sin(2 * np.pi * hz * k * t) * np.exp(-t / fall))[:, None]
+
+    x = hum(720, 0.008) + hum(1580, 0.005) * 0.8 + hum(2750, 0.003) * 0.5 + noise * np.exp(-t / 0.0015)[:, None] * 0.5
+    x = fades(x, 0.0006, 0.03)
+    return x * 10 ** ((PEG - heard(x)) / 20), 0.002
+
+
+def loop(packs: Path, w: tuple[str, str, float, float, float]) -> np.ndarray:
+    """A loop: its end runs into its start by itself (what follows the end is mixed over the start)."""
+    folder, name, start, length, db = w
+    x = high(read(next((packs / folder).glob(name + "_B00M_*.wav")), start, length + LOOP_MIX), 150)
+    n, m = int(length * SR), int(LOOP_MIX * SR)
+    t = np.linspace(0, np.pi / 2, m)[:, None]
+    out = x[:n].copy()
+    out[:m] = out[:m] * np.sin(t) + x[n : n + m] * np.cos(t)
+    out *= 10 ** ((db - heard(out)) / 20)
+    return out * min(1.0, 0.89 / np.abs(out).max())
+
+
+def write(x: np.ndarray, name: str) -> None:
+    raw = x.astype(np.float32).tobytes()
+    src = ["-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-map_metadata", "-1"]
+    ff(*src, "-c:a", "libopus", "-b:a", "96k", "-fflags", "+bitexact", str(OUT / f"{name}.ogg"), data=raw)
+    ff(*src, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-fflags", "+bitexact", str(OUT / f"{name}.m4a"), data=raw)
+
+
+def pack(packs: Path) -> dict:
+    """One file of all the effects, and where each of its sounds stands in it: [from s, length s, its hit s after its start]."""
+    out, at, places = [np.zeros((int(FIRST * SR), 2))], FIRST, {}
+    out[0][int(MARK * SR) : int(MARK * SR) + 48] = 0.8
+
+    def put(key: str, x: np.ndarray, hit: float) -> None:
+        nonlocal at
+        places[key] = [round(at, 4), round(len(x) / SR, 4), round(hit, 4)]
+        n = int(round((at + len(x) / SR + GAP) * SR)) - int(round(at * SR))
+        out.append(np.vstack([x, np.zeros((n - len(x), 2))]))
+        at += len(x) / SR + GAP
+
+    for key, cuts in EFFECTS.items():
+        put(key, *effect(packs, cuts, HALL.get(key)))
+    for i in range(3):
+        put(f"tongue{i}", *tongue(i))
+    # the loop is given with a piece of itself on both sides: no decoder's edge falls into it
+    w, pad = loop(packs, WIND), SR // 10
+    put("wind", np.vstack([w[-pad:], w, w[:pad]]), 0)
+    s = places["wind"]
+    places["wind"] = [round(s[0] + 0.1, 4), round(len(w) / SR, 4), 0]
+    write(np.vstack(out), "effects")
+    return places
+
+
+def ride(x: np.ndarray) -> np.ndarray:
+    """The gain that keeps a tune at its usual loudness, as a phone plays it."""
+    step, p = SR // 20, (high(x, 500) ** 2).mean(1)
+    p = p[: len(p) // step * step].reshape(-1, step).mean(1)
+    w = np.hanning(int(RIDE["over"] * 20) + 2)[1:-1]
+    level = 10 * np.log10(np.convolve(p, w, "same") / np.convolve(np.ones(len(p)), w, "same") + 1e-9)
+    g = np.clip((np.median(level) - level) * RIDE["share"], -RIDE["down"], RIDE["up"])
+    end = len(g) - int(RIDE["rest"] * 20)
+    g[end:] = g[end]
+    g = np.convolve(np.pad(g, len(w) // 2, "edge"), w / w.sum(), "same")[len(w) // 2 :][: len(g)]
+    return 10 ** (np.interp(np.arange(len(x)) / step - 0.5, np.arange(len(g)), g) / 20)
+
+
+def tune(folder: Path, name: str) -> None:
+    file, pieces, fade, lows, *more = TUNES[name]
+    n, x = int(JOIN * SR), np.zeros((0, 2))
+    for a, b in pieces:
+        # (the piece before is read `JOIN` s longer, and goes over into this one on the strike)
+        y = read(folder / f"{file}.mp3", a, b - a + (JOIN if (a, b) != pieces[-1] else 0))
+        if len(x):
+            t = np.linspace(0, np.pi / 2, n)[:, None]
+            y[:n] = x[-n:] * np.cos(t) ** 2 + y[:n] * np.sin(t) ** 2
+            x = x[:-n]
+        x = np.vstack([x, y])
+    x = fades(x * ride(x)[:, None], 0.005, fade)
+    raw, src = x.astype(np.float32).tobytes(), ["-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-"]
+    shelf = f"bass=g={lows}:f=350:w=0.5"
+    said = subprocess.run(["ffmpeg", "-hide_banner", *src, "-af", f"{shelf},loudnorm=I={MUSIC_LUFS}:TP=-2:LRA=20:print_format=json", "-f", "null", "-"], input=raw, capture_output=True, check=True).stderr.decode(errors="replace")
+    m = json.JSONDecoder().raw_decode(said[said.rindex("{") :])[0]
+    gain = min(MUSIC_LUFS - float(m["input_i"]), -1 - float(m["input_tp"]))
+    more_db = f",volume={more[0]}dB,alimiter=limit=0.89:level=false" if more else ""
+    common = ["-af", f"{shelf},volume={gain:.2f}dB{more_db}", "-ar", str(SR), "-ac", "2", "-map_metadata", "-1", "-vn", "-fflags", "+bitexact"]
+    ff(*src, *common, "-c:a", "libopus", "-b:a", "64k", str(OUT / f"{name}.ogg"), data=raw)
+    ff(*src, *common, "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(OUT / f"{name}.m4a"), data=raw)
+    print(f"{name}: {len(x) / SR:.1f} s, {m['input_i']} LUFS, {gain:+.1f} dB")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--packs", type=Path, required=True)
+    p.add_argument("--music", type=Path, required=True)
+    p.add_argument("--only", default="effects,music")
+    a = p.parse_args()
+    only = a.only.split(",")
+    OUT.mkdir(parents=True, exist_ok=True)
+    places = OUT.parent / "places.json"
+    with ThreadPoolExecutor(4) as ex:
+        effects = ex.submit(pack, a.packs) if "effects" in only else None
+        tunes = [ex.submit(tune, a.music, t) for t in TUNES] if "music" in only else []
+        if effects:
+            places.write_text(json.dumps(effects.result(), indent=1) + "\n", newline="\n")
+        for t in tunes:
+            t.result()
+    for f in sorted(OUT.iterdir()):
+        print(f"{f.name:28} {f.stat().st_size / 1024:7.0f} KiB")
+
+
+if __name__ == "__main__":
+    main()

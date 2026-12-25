@@ -119,7 +119,7 @@ async def test_a_table_saved_before_is_refused_only_when_it_gives_still_more(uow
     look = await editor.outlook(uow, await uow.reels.prizes.all())
     assert (look.most[BOUGHT] or 0) > LIMITS[BOUGHT]
     big = next(p for p in await uow.reels.prizes.all() if (p.kind, p.amount) == ("stars", 250))
-    with pytest.raises(Notice, match="купленный билет вернул бы"):
+    with pytest.raises(Notice, match="купленная попытка вернула бы"):
         await editor.edit_prize(uow, big, paid_weight=big.paid_weight + 10)
     assert await uow.settings.get_bool(SWITCH)  # the game goes on
     await editor.set_setting(uow, "reels_week_stars_cap", 90)  # and so does the rest of its editor

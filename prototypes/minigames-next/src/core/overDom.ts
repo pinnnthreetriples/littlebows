@@ -1,4 +1,4 @@
-// A DOM screen (the profile, «Пробники») covers the canvas and the canvas rests. A sheet or a message shown over such a screen
+// A DOM screen («no connection») covers the canvas and the canvas rests. A sheet or a message shown over such a screen
 // brings the canvas over it for its time, transparent. Several may stand at once: the canvas goes back with the last of them.
 import { app } from "./app";
 import { setRenderPaused } from "./loop";

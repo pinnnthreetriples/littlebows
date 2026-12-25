@@ -1,5 +1,5 @@
 // When the server is read: at the start, after a failure, while a payment is on its way, back from the background.
-import { ApiError, call, DEMO, dev, isUndecided, type ServerState } from "../api";
+import { ApiError, call, DEMO, dev, isUndecided, type HistoryPage, type ServerState } from "../api";
 import { setReportsTaken } from "../errors";
 import { setEventsTaken } from "../events";
 import { askLast, askOwed, checkHeld } from "./deck";
@@ -8,7 +8,7 @@ import { fromState } from "./numbers";
 import { isAsking, setPast } from "./plays";
 import { practiceRestore } from "./practiceSwitch";
 import { requestsOpen } from "./requests";
-import { refresh, remember, setState } from "./state";
+import { othersOpen, refresh, remember, setState } from "./state";
 import { streakGift } from "./streak";
 import { anyUnderWay } from "./unseen";
 import { emit, triesToPay } from "./wallet";
@@ -29,15 +29,15 @@ export async function load(): Promise<void> {
   // the owner's switch is asked at once too: its gated endpoint answers 404 while the new game is off for this player
   const [s, hist] = await Promise.all([
     call<ServerState>("/api/state"),
-    call<{ items?: unknown[]; next?: number | null }>("/api/wallet/history").catch((e) => {
+    call<HistoryPage>("/api/wallet/history").catch((e) => {
       if (e instanceof ApiError && e.status === 404) throw e;
       return null;
     }),
   ]);
   setState(s);
   setPast({ historyEmpty: !!hist && Array.isArray(hist.items) && hist.items.length === 0 && !hist.next });
-  buildWheels(s);
-  fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
+  buildWheels(s, othersOpen());
+  fromState(s);
   setReportsTaken(s.reports === true);
   remember(s.admin === true);
   practiceRestore(s.admin === true);

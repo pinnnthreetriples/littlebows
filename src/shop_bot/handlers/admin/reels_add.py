@@ -113,7 +113,7 @@ async def on_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> 
     weight = parse_whole(message.text or "")
     rules.check_weight(weight)
     draft = dict(payload["draft"]) | {"weight": weight}
-    text = f"Какой вес для купленных билетов? Пришлите целое число.\n\n{PAID_ABOUT}"
+    text = f"Какой вес для купленных попыток? Пришлите целое число.\n\n{PAID_ABOUT}"
     screen = await ask(ctx, "reel_new_paid", text, reel_cb("list"), draft=draft)
     await show(message, screen, ctx)
 

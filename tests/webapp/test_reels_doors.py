@@ -36,7 +36,7 @@ async def _refused(web: TestClient, maker: async_sessionmaker, method: str, path
 
 async def test_a_dear_room_is_refused(web: TestClient, sessionmaker: async_sessionmaker) -> None:
     status, said = await _refused(web, sessionmaker, "PUT", "/api/admin/room", {"sectors": DEAR})
-    assert status == 400 and "бесплатный билет" in said and "25%" in said
+    assert status == 400 and "бесплатная попытка" in said and "25%" in said
 
 
 async def test_a_set_with_a_dear_room_is_refused(
@@ -46,11 +46,11 @@ async def test_a_set_with_a_dear_room_is_refused(
     status, said = await _refused(
         web, sessionmaker, "PUT", "/api/admin/set", now | {"sectors": DEAR}
     )
-    assert status == 400 and "бесплатный билет" in said
+    assert status == 400 and "бесплатная попытка" in said
 
 
 async def test_a_cheap_try_is_refused(web: TestClient, sessionmaker: async_sessionmaker) -> None:
     status, said = await _refused(
         web, sessionmaker, "PATCH", "/api/admin/settings", {"price_stars": 3}
     )
-    assert status == 400 and "бесплатный билет" in said
+    assert status == 400 and "бесплатная попытка" in said

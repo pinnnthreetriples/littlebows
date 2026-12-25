@@ -5,6 +5,7 @@
 // hat or in the nest. Its lights are made once, ahead (`Board.ready`); a flight only moves them.
 import { Container } from "pixi.js";
 import { warm } from "../../core/assets";
+import { cue } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { D2R } from "../../fx/curves";
 import { glow, rays } from "../../fx/textures";
@@ -22,8 +23,9 @@ const NEST = L.nests.icon / L.prize.size;
 export interface Point { x: number; y: number }
 /** One of the kind, out already: it comes up out of its nest; `leave` empties the nest, `home` fills it again. */
 export interface Mate { spot: Point; leave(): void; home(): void }
-/** Where a flight starts and ends, on the stage; the others of its kind; `last`: it ends the game and stays in the middle. */
-export interface Flight { from: Point; to: Point; prize: Prize; shown: number; mates: readonly Mate[]; last: boolean; home(): void }
+/** Where a flight starts and ends, on the stage; `nth`: how many prizes were found before it; the others of its kind; `last`: it ends the
+ *  game and stays in the middle. */
+export interface Flight { from: Point; to: Point; nth: number; prize: Prize; shown: number; mates: readonly Mate[]; last: boolean; home(): void }
 interface Place { readonly x: number; readonly y: number; readonly k: number }
 /** a carrier with the prize in it */
 interface Flier { body: Body; view: PrizeView | null; at: Place; from: Point }
@@ -80,7 +82,7 @@ export class Show extends Container {
     this.come(tl, hero);
     f.mates.forEach((m, i) => this.rise(tl, this.mates[i], m, S.at + i * S.rise.step));
     if (n === 1) this.touch(tl);
-    this.moment(tl, leave, f.last);
+    this.moment(tl, leave, f.last, f.nth);
     if (f.last) return { leave: S.hit, land: S.hit };
     for (const u of this.out) this.dive(tl, u, u === hero ? f.to : u.from, leave);
     tl.call(() => {
@@ -136,7 +138,7 @@ export class Show extends Container {
   }
 
   /** the middle: the burst behind it, stars, the plates jump */
-  private moment(tl: gsap.core.Timeline, leave: number, last: boolean): void {
+  private moment(tl: gsap.core.Timeline, leave: number, last: boolean, nth: number): void {
     const at = S.hit, near = at + S.near.at, end = leave + S.wind.time, n = this.out.length - 1;
     // the last one's lights burn until the three are one
     const burn = last ? L.win.meet.at + L.win.meet.time : end - at;
@@ -155,6 +157,7 @@ export class Show extends Container {
       if (u !== this.hero) u.view!.beat(tl, at);
       if (!last) move(tl, u.body, near, leave - near, { k: u.at.k * S.near.k }, ease.wave);
     }
+    cue(tl, "reveal", at, L.sound.reveal.level[n], 1 + n * L.sound.reveal.higher + nth * L.sound.reveal.next);
     tl.call(() => {
       haptic(n ? "big" : "tap");
       stars(this.field, C.x, C.y, S.stars[n], "show");
@@ -192,6 +195,7 @@ export class Show extends Container {
     if (!u?.view) return;
     play(tl, u.view, L.win.jump, at);
     u.view.beat(tl, at + L.win.beatAt);
+    cue(tl, "hat", at + L.win.beatAt, 1, 1 + i * L.sound.jump);
     tl.call(() => {
       stars(this.field, u.body.x, u.body.y, L.win.jumpStars, "up");
       haptic("tick");

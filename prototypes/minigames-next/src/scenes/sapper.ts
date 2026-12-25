@@ -11,6 +11,7 @@ import { onFrame, quietFor, setIdle, setRest } from "../core/loop";
 import { gameBar } from "./gameBar";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene } from "../core/nav";
 import { probeHook } from "../core/probe";
+import { endShow, musicUnder, sfx } from "../core/sound";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { layout, onLayout } from "../core/viewport";
@@ -81,6 +82,7 @@ class Shade extends Container {
 
 class Sapper implements Scene {
   id = ID;
+  softMusic = true;
   root = new Container({ label: ID });
   private bd!: Backdrop;
   private shade!: Shade;
@@ -192,7 +194,7 @@ class Sapper implements Scene {
     };
     this.wallet = new WalletRow({ stars: sells(openStars, "wallet"), tries: sells(openShop, "spin") });
     this.priceTag = new PriceTag();
-    this.arrow = backArrow(() => back());
+    this.arrow = backArrow(() => back(false, true));
     this.hud = new Container({ label: "hud" });
     this.help = helpButton(() => this.rules());
     this.hud.addChild(this.arrow, this.help, this.wallet);
@@ -419,8 +421,11 @@ class Sapper implements Scene {
     if (this.left) return;
     this.hold = false;
     const code = e instanceof ApiError ? e.code : undefined, broke = code === "no_tries" || code === "no_stars";
-    if (broke) haptic("error");
-    else if (code !== "busy") {
+    if (code !== "busy") endShow();
+    if (broke) {
+      haptic("error");
+      sfx("deny");
+    } else if (code !== "busy") {
       if (!(e instanceof ApiError)) console.error(e);
       noticeError(e);
     }
@@ -545,6 +550,7 @@ class Sapper implements Scene {
     this.board.taken();
     this.shade.power = L.room.shade.window;
     gsap.to(this.hud, { alpha: 0, ...playLook.hud });
+    if (p.bomb) musicUnder("spin");
     const act = await win.result, count = win.count;
     popOverlay("win");
     this.win = null;

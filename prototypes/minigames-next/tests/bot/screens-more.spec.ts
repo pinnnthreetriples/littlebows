@@ -1,7 +1,6 @@
 // The editor's tab «ЭКРАНЫ», the states that stand behind a tap of the player (how to pay, one's own amount, a sale half bought,
-// «Сапёр» with nothing to pay, the previews), the crown over a long scene, and made-up sums that follow the owner's own settings.
+// «Сапёр» with nothing to pay), the crown over a long scene, and made-up sums that follow the owner's own settings.
 import { test, expect, type Page } from "@playwright/test";
-import { SAMPLES, samplesBody } from "./owner";
 import { LONG, list, open, sees, shows, start } from "./ownerList";
 import { errors, json, settle, stateBody, tapText, watch, withdrawBody } from "./tg";
 
@@ -48,33 +47,6 @@ test("screens: with one way to pay there is no choice to show", async ({ page })
   await list(page);
   await sees(page, /^Купить попытки$/);
   expect(await shows(page, /^Чем оплатить$/)).toBe(false);
-});
-
-test("screens: the previews are a page of the game, without the hidden ones, the owner's tools or any video", async ({ page }) => {
-  test.slow();
-  const w = watch(page), media: string[] = [];
-  page.on("request", (r) => void (r.url().includes("/media/") && media.push(new URL(r.url()).pathname)));
-  await start(page, { lbPractice: "1" }, owners());
-  await page.route("**/api/samples", (r) => json(r, samplesBody({ admin: true, samples: SAMPLES.map((s, i) => ({ ...s, visible: i === 0 })) })));
-  await page.route("**/media/samples/**", (r) => r.fulfill({ status: 404, body: "" }));
-  await list(page);
-  for (const way of ["crown", "arrow"]) {
-    await open(page, /^Список пробников$/);
-    await expect(page.locator(".sm-item"), "the one that is not hidden").toHaveCount(1);
-    await expect(page.locator(".sm-item button"), "no tools of the owner").toHaveCount(1);
-    await sees(page, /^ПРОБНИКИ$/, "the page's head");
-    await settle(page);
-    if (way === "crown") await list(page);
-    else {
-      await page.locator(".dm-back").click();
-      await sees(page, /^КРУТИТЬ$/, "the home");
-      await settle(page);
-    }
-    await expect(page.locator(".dm-screen"), "the page is gone").toHaveCount(0);
-    expect(await shows(page, /^ПРОБНИКИ$/) && way === "arrow", "its head too").toBe(false);
-  }
-  expect(media.filter((p) => !p.endsWith(".jpg")), "no video is asked for").toEqual([]);
-  expect(changes(w)).toEqual([]);
 });
 
 test("screens: one tap on the crown in the first key's scene brings the list when the scene is over", async ({ page }) => {

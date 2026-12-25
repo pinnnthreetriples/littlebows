@@ -33,7 +33,7 @@ test("a chance is typed in percents: «Пусто» is what is left, the server 
   await take(page);
   await sees(page, /^перебор$/, "«Пусто» is not a number below 0");
   await chance(page, /^100 звёзд$/, "bought", "5,125");
-  await sees(page, /^Купленный билет отдаёт до 46,1 % цены, можно до 85,0 %$/);
+  await sees(page, /^Купленная попытка отдаёт до 46,1 % цены, можно до 85,0 %$/);
   await take(page);
   expect(w.of(CHECK).at(-1)!.body, "every chance and no setting").toEqual({
     prizes: [{ id: 2, free: 20_000, bought: 15_000 }, { id: 3, free: 0, bought: 5_125 }, { id: 4, free: 19_500, bought: 29_000 }, { id: 5, free: 500, bought: 1_000 }], settings: {},
@@ -71,7 +71,7 @@ test("what is not saved: Back asks first; an answer that did not come is asked f
   await adminServer(page);
   await openReels(page);
   await chance(page, /^5 звёзд$/, "free", "21");
-  await sees(page, /^Билет даром отдаёт до 13,0 % цены, можно до 25,0 %$/);
+  await sees(page, /^Попытка даром отдаёт до 13,0 % цены, можно до 25,0 %$/);
   await page.route(`**${CHECK}`, (r) => json(r, { error: "notice", message: "Сервер занят." }, 400), { times: 1 });
   await take(page);
   await bring(page, /^ПОВТОРИТЬ$/);

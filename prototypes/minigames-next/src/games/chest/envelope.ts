@@ -2,8 +2,10 @@
 // back and front, the flap folds down, the wax seal stamps, the envelope pops and flies to the «ОСТАВИТЬ» button.
 // The parts sit in the deck's sorted layer around the card (open flap and back under it, front, closed flap and seal
 // over it). One envelope per kept card; it destroys itself when it lands.
+import { cue } from "../../core/sound";
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import { stopTweens } from "../../core/tweens";
 import { ease } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { pic } from "../../ui/pixi/kit";
@@ -44,7 +46,7 @@ export function keepInEnvelope(env: Env, layer: Container, card: VideoCard, foc:
   const tl = gsap.timeline({
     onComplete: () => env.run(() => {
       for (const c of both) {
-        gsap.killTweensOf([c, c.scale]);
+        stopTweens(c, c.scale);
         c.destroy({ children: true });
       }
       onLand();
@@ -59,6 +61,7 @@ export function keepInEnvelope(env: Env, layer: Container, card: VideoCard, foc:
   tl.set(closed, { alpha: 1 }, K.flap.at);
   tl.to(closed.scale, { y: closed.scale.x, duration: K.flap.t, ease: ease.in }, K.flap.at);
   tl.set(card, { alpha: 0 }, K.hide);
+  cue(tl, "stamp", K.seal.at + K.seal.t);
   tl.to(seal, { alpha: 1, duration: K.seal.t, ease: ease.inStrong }, K.seal.at);
   tl.to(seal.scale, { x: sealK, y: sealK, duration: K.seal.t, ease: ease.inStrong }, K.seal.at);
   tl.call(() => env.run(() => spray(env, K.glints.n, "fx_glint", mid.x, mid.y + K.glints.dy * s, K.glints.k)), [], K.glints.at);

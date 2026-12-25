@@ -1,4 +1,5 @@
 // What the sheets do with the server (kept from the first sheets): an invoice, the wait for the wallet, the top-up.
+import { sfx } from "../../core/sound";
 import { openInvoice, openLink, tg } from "../../core/telegram";
 import { wording, type Bill } from "../../services/api";
 import { billPaid, buyTries, onWallet, payBegun, settled, topup, watchWallet as watch } from "../../services/game";
@@ -17,13 +18,16 @@ export const refuse = (e: unknown, sheet: Sheet): void => sheet.showError(msg(e)
 export type Bought = "stars" | number;
 const isStars = (what: Bought): what is "stars" => what === "stars";
 /** The plates of a payment: it is here (the numbers show it), it is paid and on its way, it is still to be paid. */
-export const paid = (what: Bought): void => notice(isStars(what) ? "stars" : "tries", tk(isStars(what) ? "topup.paid" : "shop.paid"));
+export const paid = (what: Bought): void => {
+  sfx("money");
+  notice(isStars(what) ? "stars" : "tries", tk(isStars(what) ? "topup.paid" : "shop.paid"));
+};
 const coming = (what: Bought): void => notice("wait", isStars(what) ? tk("topup.coming") : tk("shop.coming", { n: what }));
 const later = (what: Bought): void => notice("wait", tk(isStars(what) ? "topup.cryptoLater" : "shop.cryptoLater"));
 
 /** A payment whose end the page has not seen: the state is read again now and each time the page is back, and whichever read
  *  says this very invoice is settled (the home's own too) brings the plate. `slow`: said once when the first reads did not. */
-function follow(bill: Bill, what: Bought, slow?: () => void): void {
+function follow(bill: Pick<Bill, "id">, what: Bought, slow?: () => void): void {
   const end = payBegun();
   let running = false, on = true;
   const changed = (): boolean => settled(bill.id);
@@ -59,7 +63,7 @@ function follow(bill: Bill, what: Bought, slow?: () => void): void {
  * the numbers show it (the server hears of the payment a moment after the page). Pending (Telegram has not confirmed it yet): the plate
  * says «after the payment». The invoice of the separate stars bot that this client would not open
  * here ("failed"), or a client without invoices: the link opens in the chat (old startPayment), the plate says the same. Closed: false. */
-export async function pay(url: string, bill: Bill, what: Bought): Promise<boolean> {
+export async function pay(url: string, bill: Pick<Bill, "id">, what: Bought): Promise<boolean> {
   const status = await openInvoice(url).finally(payBegun());
   if (status === "paid") {
     billPaid(bill.id);
@@ -97,7 +101,7 @@ export async function runTries(n: number, sheet: Sheet, method: PayMethod, price
 
 /** CryptoBot: paid out of sight. Its link opens in Telegram, the plate says what comes after the payment, and
  * the state is read again when the player is back on the page. */
-function payCrypto(url: string, bill: Bill, what: Bought): void {
+function payCrypto(url: string, bill: Pick<Bill, "id">, what: Bought): void {
   if (/^https:\/\/t\.me\//.test(url) && tg?.openTelegramLink) tg.openTelegramLink(url);
   else window.open(url, "_blank", "noopener");
   later(what);

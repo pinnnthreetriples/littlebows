@@ -243,7 +243,7 @@ test("the two strips of ПРОКРУТЫ are high enough for a finger", async ({
 });
 
 // the longest refusal of the server's rules (services/games/reels/rules.py)
-const LONG = "Нельзя: пока включены шестерёнки, нужен купон с шансом больше 0 для билетов даром. Его не закрывают лимиты, и «поймал все — приз точно» остаётся правдой.";
+const LONG = "Нельзя: пока включены шестерёнки, нужен купон с шансом больше 0 для попыток даром. Его не закрывают лимиты, и «поймал все — приз точно» остаётся правдой.";
 for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]] as const) {
   test(`the keys of a chance on ${width}×${height}: the title, the longest refusal and every key have their places`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -254,7 +254,7 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]] a
     await sees(page, new RegExp(`^${LONG}$`));
     await settle(page);
     const all = await texts(page), one = (re: RegExp) => all.filter((t) => re.test(t.text.replace(/\s+/g, " "))).at(-1)!;
-    const title = one(/^ШАНС КУПЛЕННОГО, %$/), line = one(/^1 из 1 · перебор/), refusal = one(/^Нельзя: пока/), done = one(/^ГОТОВО$/);
+    const title = one(/^ШАНС КУПЛЕННОЙ, %$/), line = one(/^1 из 1 · перебор/), refusal = one(/^Нельзя: пока/), done = one(/^ГОТОВО$/);
     const mid = (re: RegExp) => one(re).y + one(re).h / 2, rows = mid(/^5$/) - mid(/^2$/);
     expect(title.y, "the title is on the screen").toBeGreaterThanOrEqual(0);
     expect(refusal.y).toBeGreaterThanOrEqual(line.y + line.h - 4);

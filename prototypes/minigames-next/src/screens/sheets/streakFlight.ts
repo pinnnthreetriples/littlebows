@@ -8,6 +8,7 @@ import { app } from "../../core/app";
 import { hold as holdPace, keepDrawn, onFrame } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { lock } from "../../core/quality";
+import { cue, hurryShow, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -131,7 +132,11 @@ export class Flight {
     this.node.addChild(this.halo, this.body);
     this.root.addChild(this.dim, this.ribbon, this.paper, this.light, this.node);
     app.stage.addChild(this.root);
-    const hurry = (): void => void this.tl.timeScale(F.hurry);
+    const hurry = (): void => {
+      if (this.tl.timeScale() === F.hurry) return;
+      this.tl.timeScale(F.hurry);
+      hurryShow(F.hurry);
+    };
     this.dim.on("pointertap", hurry);
     // Back hurries it too: the screen under it must not change while the gift is in the air
     pushOverlay("modal", SHOW, hurry);
@@ -157,6 +162,9 @@ export class Flight {
     const { hit, go } = this;
     tl.to(this.clock, { t: this.end, duration: this.end, ease: ease.linear }, 0);
     tl.to(this.dim, { alpha: F.dim, duration: hit * F.dimIn }, 0);
+    musicUnder("show");
+    cue(tl, "win2", hit, F.sound[gift.kind]);
+    cue(tl, "take", this.end);
     tl.add(() => sparks(this.light, from.x, from.y, F.sparks.start), 0);
     tl.add(() => this.boom(), hit);
     tl.fromTo(this.halo, { alpha: F.halo.hit }, { alpha: F.halo.rest, duration: go - hit, ease: ease.out, immediateRender: false }, hit);
@@ -167,6 +175,7 @@ export class Flight {
       this.flash(new Sprite(flare()), end, F.land.from, F.land.to, F.land.duration);
       sparks(this.light, end.x, end.y, F.sparks.land);
       haptic("win");
+      musicUnder("rest");
       this.to.landed(gift);
       popOverlay(SHOW);
       there();
@@ -175,6 +184,7 @@ export class Flight {
   /** the show could not go: nothing of it stays over the screen */
   drop(): void {
     this.tl.kill();
+    musicUnder("rest");
     this.flying = false;
     this.node.visible = this.ribbon.visible = false;
     this.dim.alpha = 0;

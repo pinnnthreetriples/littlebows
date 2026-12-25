@@ -7,7 +7,6 @@ import { DEFAULT_LIMITS } from "../../services/peekClips";
 import type { EconomySet, SetAnswer } from "../../services/economySet";
 import { demoReels } from "./demoReels";
 import { REELS_PATH } from "../../services/reelsTable";
-import { samplesPage } from "../../services/samples";
 import { noTriesAt, type Scenario } from "../../services/scenarios";
 
 // demo data: a string holds the numbers (they are a fixture, not a look)
@@ -51,15 +50,6 @@ function scenarios(method: Method, path: string, b: Partial<Scenario>): { scenar
   else if (path.endsWith("/copy")) all.push(fresh(`${all[at].title} (копия)`, all[at].steps));
   else all.push(fresh(b.title ?? "", b.steps ?? []));
   return { scenarios: copy(all) };
-}
-function samples(method: Method, path: string, b: Record<string, unknown>): unknown {
-  if (path.endsWith("/wait")) return { ok: true };
-  const all = [...samplesPage().samples];
-  const at = all.findIndex((s) => s.id === Number(path.split("/")[4]));
-  if (method === "DELETE") all.splice(at, 1);
-  else if (method === "PATCH") all[at] = { ...all[at], ...b };
-  else all.splice(at + (b.direction === "up" ? -1 : 1), 0, ...all.splice(at, 1));
-  return { samples: all };
 }
 function settings(b: Record<string, number | boolean>): unknown {
   for (const [k, v] of Object.entries(b)) {
@@ -133,7 +123,6 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (path.startsWith(REELS_PATH)) return copy(demoReels(method, path, body)) as T;
   if (path.endsWith("/set")) return wholeSet(method, body as EconomySet) as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
-  if (path.includes("/samples")) return samples(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.includes("/peeks")) return demoPeeks(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.endsWith("/settings")) return settings(b) as T;
   if (path.includes("/games/")) return { game: copy(Object.assign(REST.games[0], b)) } as T;

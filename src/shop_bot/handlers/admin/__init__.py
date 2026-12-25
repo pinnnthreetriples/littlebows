@@ -25,7 +25,6 @@ from shop_bot.handlers.admin import (  # noqa: F401
     reels_edit,
     repeat,
     repeat_inputs,
-    samples,
     scenario_card,
     screen_edit,
     screen_media,
@@ -74,7 +73,6 @@ def register(root: Router) -> None:
     widget_test.register(router)
     router.message.register(menu.on_admin, Command("admin"))
     router.message.register(menu.on_admin, F.text == ADMIN_BUTTON)
-    samples.register(router)  # a file the Mini App waits for wins over any other admin input
     router.message.register(common.handle_input, common.AdminInput.value, ~F.text.startswith("/"))
     screen_edit.register(router)
     screen_media.register(router)

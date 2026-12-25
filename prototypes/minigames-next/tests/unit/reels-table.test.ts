@@ -90,7 +90,7 @@ describe("in words", () => {
   it("a prize: what it gives and its row of pictures", () => {
     expect(NOW.prizes.map(givesOf)).toEqual(["Пусто", "5 звёзд", "2 видео", "Купон 20 %"]);
     expect(NOW.prizes.slice(1).map(lineOf)).toEqual(["Шар ×3", "Шар ×4, 2 ряда", "Шар ×3"]);
-    expect(givesOf(row(9, "tries", 3, 0, 0))).toBe("3 билета");
+    expect(givesOf(row(9, "tries", 3, 0, 0))).toBe("3 попытки");
   });
   it("the price of a ticket agrees with its number", () => {
     const said = (price: number): string => t("editor.reelsTerms" as Key, { price, usd: "$1", key: "120,9" }).replace(/\s/g, " ");
@@ -118,7 +118,7 @@ describe("«было → станет»", () => {
     const d = draft((x) => ((x.chances[2].free = 21_000), (x.chances[3].bought = 5_001), (x.settings.reels_enabled = true), (x.settings.reels_week_video_cap = 0)));
     expect(reelChanges(NOW, d)).toEqual([
       { tab: "ШАНСЫ ДАРОМ, %", lines: [{ name: "5 звёзд", was: "20", next: "21" }, { name: "Пусто", was: "70", next: "69" }] },
-      { tab: "ШАНСЫ КУПЛЕННОГО, %", lines: [{ name: "2 видео", was: "5", next: "5,001" }, { name: "Пусто", was: "60", next: "59,999" }] },
+      { tab: "ШАНСЫ КУПЛЕННОЙ, %", lines: [{ name: "2 видео", was: "5", next: "5,001" }, { name: "Пусто", was: "60", next: "59,999" }] },
       { tab: "ЛИМИТЫ", lines: [{ name: "Барабаны для игроков", was: "ВЫКЛ", next: "ВКЛ" }, { name: "Видео игроку за 7 дней", was: "3", next: "без лимита" }] },
     ]);
   });

@@ -87,7 +87,7 @@ function ownNumbers(): void {
   const state = serverState();
   setPlayer(null);
   if (DEMO) demoNumbers();
-  else if (state) fromState(state, state.games.find((x) => x.kind === "wheel")?.free_available ?? false);
+  else if (state) fromState(state);
 }
 /** Puts a made-up player on the screen (null: the owner himself, or the newcomer while his switch is on); the practice goes on by itself. */
 export async function setPretend(p: Pretend | null): Promise<void> {

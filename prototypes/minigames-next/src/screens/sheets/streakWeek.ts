@@ -6,6 +6,7 @@
 // A missed day: the ticks fall off and the medals go out.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
+import { cue } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { streakLook } from "../../design/parts/streak";
@@ -116,6 +117,7 @@ export class WeekStrip extends Container {
     tl.fromTo(medal, { alpha: 0 }, { alpha: 1, duration: E.drop * 0.5 }, drop);
     tl.fromTo(glow, { alpha: 1 }, { alpha: 0, duration: E.shine, ease: ease.out, immediateRender: false }, hit);
     tl.fromTo(tick.scale, { x: 0, y: 0 }, { x: k, y: k, duration: E.tick, ease: ease.popStrong }, hit);
+    cue(tl, whole ? "take" : "stamp", hit);
     tl.add(() => {
       sparks(this.light, node.x, node.y, E.sparks);
       haptic(whole ? "win" : "press");

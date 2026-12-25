@@ -1,4 +1,4 @@
-// Styles of the DOM screens («🎞 Пробники», «no connection», the DOM sheet they open). Only variables from design/css.ts
+// Styles of the DOM screens («no connection», the owner's DOM sheet). Only variables from design/css.ts
 // and numbers of design/parts/shell.ts (`css`); logical properties, so dir="rtl" mirrors everything; numbers carry
 // direction:ltr. Injected once.
 import { shellLook } from "../../design/parts/shell";
@@ -16,12 +16,6 @@ const css = `
 .dm-screen[hidden]{display:none}
 .dm-screen::-webkit-scrollbar,.dm-sheet ::-webkit-scrollbar{display:none}
 .dm-col{max-inline-size:var(--dm-col,${px(grid.tabletColumn)});margin-inline:auto;display:grid;gap:var(--sp-3)}
-.dm-top{display:flex;align-items:center;gap:var(--sp-2);min-block-size:var(--tap)}
-.dm-top h1{flex:1;margin:0;text-align:center;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);
-  color:var(--c-gold5);text-shadow:0 ${px(C.titleDrop)} 0 var(--c-violet13);overflow-wrap:anywhere}
-.dm-rib{flex:1;block-size:${shellLook.pageHead.box.h * shellLook.pageHead.scale}px;margin-block:calc(var(--sp-3) * -1) calc(var(--sp-2) * -1)}
-.dm-top .dm-vh{position:absolute;inline-size:${px(C.hideBox)};block-size:${px(C.hideBox)};overflow:hidden;clip-path:inset(${C.hideClip});white-space:nowrap}
-.dm-slot{inline-size:var(--tap);block-size:var(--tap);flex:none}
 .dm-card{border-radius:var(--r-xl);padding:var(--sp-4);display:grid;gap:var(--sp-2);
   background:linear-gradient(rgb(var(--rgb-violet7) / ${C.cardFillTop}),rgb(var(--rgb-violet14) / ${C.cardFillBottom}));
   box-shadow:${ring("var(--c-gold5)")},inset 0 0 0 ${px(C.cardRing2)} rgb(var(--rgb-ink6) / ${C.cardRingAlpha}),0 ${px(C.cardDrop[0])} ${px(C.cardDrop[1])} rgb(var(--rgb-ink6) / ${C.cardDropAlpha})}
@@ -46,7 +40,6 @@ const css = `
   box-shadow:${ring("var(--c-violet3)")},${drop(C.iconDrop)}}
 .dm-icon.gold{background:linear-gradient(var(--c-gold4),var(--c-gold9));color:var(--c-orange9);box-shadow:${ring("var(--c-gold3)")},${drop(C.iconDrop)}}
 .dm-icon svg{inline-size:${px(C.iconSvg)};block-size:${px(C.iconSvg)};fill:none;stroke:currentColor;stroke-width:${shellLook.styles.iconStroke};stroke-linecap:round;stroke-linejoin:round}
-.dm-back{inline-size:var(--tap);block-size:var(--tap);padding:0;flex:none;border:0;background:none;cursor:pointer}
 .dm-btn:focus-visible,.dm-sheet:focus-visible{outline:${px(C.focus)} solid var(--focus);outline-offset:${px(C.focus)}}
 .dm-star{inline-size:${C.star.size}em;block-size:${C.star.size}em;flex:none;vertical-align:-${C.star.drop}em}
 .dm-star path{fill:var(--c-gold5);stroke:var(--c-gold10);stroke-width:${shellLook.styles.starStroke};stroke-linejoin:round}

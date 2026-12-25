@@ -72,7 +72,11 @@ export const trioLook = {
     /** the chosen chest: it grows to `grow` (never past the grid), frets for `tense` s, the lock flies off (`lock` s),
      *  it bursts open; the others fade to `dim` and shrink to `shrink`. All three: first drawn together to `allK` of
      *  their size (an open chest is `openW` × its drawn width with its heap), then open `each` s apart */
-    open: { grow: 1.12, tense: 0.35, lock: 0.7, dim: 0.22, shrink: 0.82, fade: 0.4, each: 0.45, allK: 0.82, openW: 1.3 },
+    open: {
+      grow: 1.12, tense: 0.35, lock: 0.7, dim: 0.22, shrink: 0.82, fade: 0.4, each: 0.45, allK: 0.82, openW: 1.3,
+      /** how loud the lock and the burst are (the first chest, the ones after it, each `higher`); the music is back `rises` s later */
+      sound: { lock: 0.7, first: 0.9, next: 0.75, higher: 0.08, rises: 1.6 },
+    },
     /** the burst: sparks and a fountain from the open chest (counts, power), the flash's peak */
     burst: { sparks: 26, sparksK: 1.1, fountain: 18, fountainK: 0.8, flash: 0.9, flashK: 2.6 },
     /** the ribbon's word turns to the outcome: at `at` s it shrinks away (`out` s), the new one pops in (`pop` s) */

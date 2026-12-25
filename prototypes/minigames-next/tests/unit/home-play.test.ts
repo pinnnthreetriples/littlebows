@@ -2,7 +2,7 @@
 // before a next spin may write its own mark over it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ resync: vi.fn(), owedWheel: vi.fn(), breakOff: vi.fn(), spin: vi.fn(), after: [] as (() => void)[] }));
+const m = vi.hoisted(() => ({ resync: vi.fn(), owedWheel: vi.fn(), breakOff: vi.fn(), spin: vi.fn(), notice: vi.fn(), closed: false, after: [] as (() => void)[] }));
 const nothing = vi.hoisted(() => () => undefined);
 vi.mock("gsap", () => ({ default: { to: nothing, delayedCall: (_: number, fn: () => void) => void m.after.push(fn) } }));
 vi.mock("pixi.js", () => ({ Container: class {}, Rectangle: class {} }));
@@ -22,11 +22,11 @@ vi.mock("../../src/services/events", () => ({ gameEnded: nothing, gameLeft: noth
 vi.mock("../../src/services/game", () => ({
   breakOff: m.breakOff, owedWheel: m.owedWheel, resync: m.resync, spin: m.spin, deckLeft: () => false, heldGame: () => null,
   getWallet: () => ({ stars: 0, tries: 0, price: 25 }), spinForStars: () => false, streakGift: () => null, telegramOnly: () => null,
-  owedOfSapper: () => null,
+  owedOfSapper: () => null, wheelClosed: () => m.closed,
 }));
 vi.mock("../../src/services/intro", () => ({ markIntroDone: nothing }));
 vi.mock("../../src/services/session", () => ({ toChat: nothing }));
-vi.mock("../../src/ui/notice", () => ({ noticeError: nothing }));
+vi.mock("../../src/ui/notice", () => ({ notice: m.notice, noticeError: nothing }));
 
 const { HomePlay } = await import("../../src/scenes/homePlay");
 
@@ -61,5 +61,17 @@ describe("a spin whose window never came", () => {
     answer();
     await done;
     expect([h.now.busy, h.now.resuming], "its window is on the way").toEqual([false, true]);
+  });
+});
+
+describe("a closed wheel", () => {
+  it("asks for no spin from its own game either (a deck won before had led him in): he is told why", async () => {
+    m.closed = true;
+    m.spin.mockReset();
+    const h = host();
+    await new HomePlay(h as never).spin().finally(() => void (m.closed = false));
+    expect(m.spin).not.toHaveBeenCalled();
+    expect(m.notice).toHaveBeenCalledTimes(1);
+    expect(h.now.busy).toBe(false);
   });
 });

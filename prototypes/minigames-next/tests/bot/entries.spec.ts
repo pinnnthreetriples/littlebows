@@ -1,11 +1,10 @@
-// Every way into the Mini App: the old address, the previews («Пробники») and their owner's tools, the web version's session, the
+// Every way into the Mini App: the old address, the old «Пробники» address (now the game with its window), the web version's session, the
 // editor (its file comes by a signed address). The game's own start is in start.spec.ts.
 import { test, expect, type Page } from "@playwright/test";
 import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, homeAtRest, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
 import { adminServer, openEditor, openSamples, shows } from "./owner";
 import { open as scrollAndTap } from "./ownerList";
 
-const bought = async (page: Page) => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
 const has = async (page: Page, word: string): Promise<boolean> => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ").toUpperCase() === word && !t.off);
 const signIns = (page: Page): string[] => {
   const out: string[] = [];
@@ -40,30 +39,6 @@ test("«🎞 Пробники» (?p=samples, the old buttons too) open the game 
   await page.mouse.click(spin.x + spin.w / 2, spin.y + spin.h / 2);
   await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 15_000 }).toBe(false);
   expect(errs).toEqual([]);
-});
-
-test("the previews: the owner edits, moves, hides, deletes and adds them; «edit» in the address opens its sheet", async ({ page }) => {
-  const w = watch(page);
-  const asked = await adminServer(page);
-  await openSamples(page, "&edit=2");
-  const sheet = page.locator(".dm-sheet.on");
-  await expect(sheet.getByLabel("НАЗВАНИЕ")).toHaveValue("Второй");
-  await sheet.getByLabel("НАЗВАНИЕ").fill("Новое имя");
-  await sheet.getByRole("radio", { name: "ВЫКЛ" }).click();
-  await sheet.getByRole("button", { name: "СОХРАНИТЬ" }).click();
-  await expect.poll(() => w.of("/api/admin/samples/2").map((h) => [h.method, h.body])).toEqual([["PATCH", { title: "Новое имя", description: "", visible: false }]]);
-  await expect(page.locator(".sm-item").nth(1)).toContainText("СКРЫТ");
-  await expect(page.locator(".dm-sheet")).toHaveCount(0);
-  await page.locator(".sm-item").first().getByRole("button", { name: "Ниже" }).click();
-  await expect.poll(() => w.of("/api/admin/samples/1/move").map((h) => h.body)).toEqual([{ direction: "down" }]);
-  // the list is made anew with the answer (its arrows rest until then): a press between the two is lost with the old button
-  await expect(page.locator(".sm-item").first().getByRole("button", { name: "Ниже" })).toBeEnabled();
-  await page.getByRole("button", { name: "+ ПРОБНИК" }).click();
-  await expect(page.locator(".dm-sheet.on")).toContainText("ПРИШЛИ ВИДЕО БОТУ");
-  expect(w.of("/api/admin/samples/wait").map((h) => h.body)).toEqual([{ kind: "new" }]);
-  await page.getByRole("button", { name: "В ЧАТ С БОТОМ" }).click();
-  await expect.poll(() => bought(page)).toEqual([["close"]]);
-  expect(asked.files, "the owner's file came once, with its key").toEqual(["?k=test-key"]);
 });
 
 test("the web version: the session in the address signs every call, leaves the address, stays for the next visit", async ({ page }) => {
