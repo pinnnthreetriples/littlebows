@@ -5,6 +5,7 @@ import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
 import { quakeLook } from "../../design/parts/reelsQuake";
+import { seamsLook } from "../../design/parts/reelsSeams";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
@@ -248,6 +249,8 @@ export class Machine {
   /** The emerald starts the row. While the reels run it ends the row after this spin (a single spin it winds), while a win is shown it hurries it. */
   press(): void {
     const { wind, sale, film, gears } = this.stage;
+    // the velvet opens on the reels after a video: the press is for the next spin
+    if (film.visible && film.hastens()) return this.rowGoes() ? this.endRow() : void (this.again = true);
     if (sale.on || film.visible || gears.on) return;
     if (wind.on) return void (this.rowGoes() && !wind.slipped && this.endRow());
     if (wind.drumming) return;
@@ -306,7 +309,8 @@ export class Machine {
     this.skip?.();
     this.again = was;
   }
-  private next(): void {
+  /** `greeted`: the reels have just greeted him after a prize's own scene */
+  private next(greeted = false): void {
     const { acts } = this, { wind } = this.stage, out = this.tries < 1 && (this.auto || this.again || this.left > 0);
     if (this.tries < 1) this.setAuto(false);
     if (this.auto && !this.left) this.left = this.total = this.chosen();
@@ -331,7 +335,7 @@ export class Machine {
       if (this.h.free()) void this.spin();
       else acts.call(F.rest, go);
     };
-    acts.call(at ? 0 : this.quick ? F.nextQuick : wind.wound ? R.wind.rowPause : F.next, go);
+    acts.call(at ? 0 : greeted ? seamsLook.next : this.quick ? F.nextQuick : wind.wound ? R.wind.rowPause : F.next, go);
   }
   /** more tickets are wanted: the plus beside them calls for attention */
   private wanting(): void {
@@ -480,7 +484,7 @@ export class Machine {
       await this.gears();
     }
     this.busy = this.stands = false;
-    this.next();
+    this.next(show.video || !!show.sale);
   }
 
   // ---- three alike, and the fourth reel still runs ----
@@ -884,11 +888,11 @@ export class Machine {
   /** the sum that stands on the field goes up into the counter and is his; the counter has it for `rest` s */
   private async bank(stars: number, rest: number): Promise<void> {
     const { stage } = this, { tally, win, counter } = stage;
-    // the next spin is asked for, or it is on the way up: nobody waits for it
-    if (!this.again || this.tries < 1) {
+    // the next spin is asked for, or it is on the way up: nobody waits for it; no spin comes to sweep it away before the gears
+    if (!this.again || this.tries < 1 || this.shown?.catch) {
       this.skip = () => {
         this.again = true;
-        tally.stop();
+        if (!this.shown?.catch) tally.stop();
       };
       stage.coins.hurry(winLook.air.go);
       await tally.fly();
@@ -962,12 +966,16 @@ export class Machine {
   private async savour(): Promise<void> {
     const { flock } = this.stage;
     if (!this.flying && flock.left <= 0 && !this.shown?.tries) return;
-    // the last of them has struck
+    // the last of them has struck; a tap brings them home quicker
+    this.skip = () => flock.hasten();
     while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
+    this.skip = null;
     if (this.rowGoes()) return this.acts.wait(F.savour.s);
     // its echo has the stage: the win goes out by itself, it is not swept away; nothing of it falls through the next scene
     this.afterglow();
     this.stage.coins.hurry(winLook.air.go);
+    // the glove is called as that light goes: it does not wait for the finger to rest, the gears do
+    if (this.h.free()) this.stage.gears.summon(true);
     await this.acts.wait(this.quick ? F.savour.quick : F.savour.gears);
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
