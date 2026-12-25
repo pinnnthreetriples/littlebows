@@ -43,7 +43,7 @@ async function saleServer(page: Page, invoice: InvoiceOutcome, method: "stars" |
   });
   return s;
 }
-type SaleHook = { answers: boolean; asking: boolean; cross: { x: number; y: number }; chests: { x: number; y: number }[]; buttons: { name: string; x: number; y: number }[] };
+type SaleHook = { answers: boolean; stands: boolean[]; asking: boolean; cross: { x: number; y: number }; chests: { x: number; y: number }[]; buttons: { name: string; x: number; y: number }[] };
 /** the chests stand and answer */
 const saleOpen = (page: Page) => expect.poll(async () => (await hook<SaleHook>(page, "sale"))?.answers, { timeout: 60_000 }).toBe(true);
 async function toSale(page: Page, invoice: InvoiceOutcome, method: "stars" | "cryptobot" = "stars", had = 1) {
@@ -79,7 +79,11 @@ const click = async (page: Page, at: (s: SaleHook) => { x: number; y: number }) 
   await page.mouse.click(c.x, c.y);
 };
 const cross = (page: Page) => click(page, (s) => s.cross);
-const chest = (page: Page, i: number) => click(page, (s) => s.chests[i]);
+/** the page answers from the first chest that has landed; this one may still be falling (CI 2026-12-25) */
+const chest = async (page: Page, i: number) => {
+  await expect.poll(async () => (await hook<SaleHook>(page, "sale"))?.stands[i], { timeout: 60_000 }).toBe(true);
+  await click(page, (s) => s.chests[i]);
+};
 /** the cross: first back from the missing tries to the chests, then «точно закрыть?» */
 async function toAsking(page: Page): Promise<void> {
   await cross(page);

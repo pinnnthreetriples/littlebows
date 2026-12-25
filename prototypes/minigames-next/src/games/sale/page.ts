@@ -1053,7 +1053,7 @@ export class Sale {
   report(): Record<string, unknown> {
     const at = (c: Container): { x: number; y: number } => (({ x, y }) => ({ x, y }))(c.getGlobalPosition());
     return {
-      answers: this.answers, asking: this.asking, lacks: this.lacks, bought: C.n - this.left, taken: ALL.filter((i) => this.got[i]), chests: this.chests.map(at), looks: this.chests.map((c) => c.looks), cross: at(this.cross),
+      answers: this.answers, asking: this.asking, lacks: this.lacks, bought: C.n - this.left, taken: ALL.filter((i) => this.got[i]), /** the middle of each, where a finger goes: the feet dip with the podium */ chests: this.chests.map((c) => { const h = c.hitArea as Rectangle, p = c.toGlobal({ x: h.x + h.width / 2, y: h.y + h.height / 2 }); return { x: p.x, y: p.y }; }), stands: [...this.stands], looks: this.chests.map((c) => c.looks), cross: at(this.cross),
       hint: Object.entries(this.tips).find(([, c]) => c.visible)?.[0] ?? "", buttons: BTNS.filter((n) => this.btns[n].visible).map((n) => ({ name: n, word: this.faces[n].word.text, ...at(this.btns[n]) })),
     };
   }
