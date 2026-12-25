@@ -63,7 +63,6 @@ SCENE = one_of(
         "staking",
         "room",
         "sapper",
-        "samples",
         "reels",
     ),  # scenes
     *("win", "room_win", "deck", "sapper_coach", "intro", "sheet"),  # what opens over them

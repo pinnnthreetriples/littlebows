@@ -18,7 +18,7 @@
   // again and the browser answers from its cache (or joins the download). Which of the two files depends on Lite alone
   // (core/quality.ts, told here without making a drawing context). Low priority: the game's script goes first.
   var one = want && /^(lite|low|high|ultra)$/.test(want) ? want === "lite" : mem <= 2 || !window.WebGL2RenderingContext;
-  if (!(q.get("p") === "samples" && q.has("edit"))) D.ahead.forEach(function (f) {
+  D.ahead.forEach(function (f) {
     fetch(D.art + f[one ? 0 : 1], { priority: "low" }).then(function (r) { return r.blob(); }).catch(function () { /* the game asks again */ });
   });
   var left = 2; // the curtain and the portal show together

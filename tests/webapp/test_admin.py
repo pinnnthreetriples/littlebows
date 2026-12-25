@@ -46,7 +46,7 @@ def _routes(web: TestClient) -> list[tuple[str, str]]:
     for route in web.app.router.routes():
         path = route.resource.canonical if route.resource else ""
         if path.startswith("/api/admin/") and route.method != "HEAD":
-            for name in ("{game_id}", "{prize_id}", "{scenario_id}", "{sample_id}", "{link_id}"):
+            for name in ("{game_id}", "{prize_id}", "{scenario_id}", "{link_id}"):
                 path = path.replace(name, "1")
             found.append((route.method, path))
     return found
@@ -55,10 +55,10 @@ def _routes(web: TestClient) -> list[tuple[str, str]]:
 async def test_every_admin_endpoint_refuses_a_player_and_a_forged_login(web: TestClient) -> None:
     routes = _routes(web)
     # the 8 editor endpoints (the payout by two numbers among them), the 2 of the room's wheel,
-    # the 2 of the whole set, the 4 of the scenarios, the 4 of the samples, the 4 of the video
+    # the 2 of the whole set, the 4 of the scenarios, the 4 of the video
     # previews, the address of its code (owner_js), the owner's practice, the «ДЕНЬГИ» report and
     # the 5 of «БАРАБАНЫ»
-    assert len(routes) == 32
+    assert len(routes) == 28
     for method, path in routes:
         player = await web.request(method, path, json={}, headers=auth(PLAYER))
         assert player.status == 403 and (await player.json())["error"] == "forbidden"

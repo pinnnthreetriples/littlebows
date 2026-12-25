@@ -1,5 +1,4 @@
-// The owner's editor (screens/editor.ts, a Pixi screen opened from the profile's gear): its grid, its parts and their motion, and the
-// few numbers of the CSS that the tools of «🎞 Пробники» still use. Colours, spaces and radii are the design system's (design/tokens.ts).
+// The owner's editor (screens/editor.ts, a Pixi screen opened from the profile's gear): its grid, its parts and their motion. Colours, spaces and radii are the design system's (design/tokens.ts).
 import { radius, space } from "../tokens";
 
 export const editorLook = {
@@ -112,15 +111,12 @@ export const editorLook = {
     /** the field a name is typed in (the phone's own keyboard): it stands exactly over the value's box */
     entry: { rim: 1.5 },
   },
-  /** the numbers inside the CSS of the owner's tools of «🎞 Пробники» and of «НАБОР ЦЕЛИКОМ» (ui/dom/editorStyles.ts) */
+  /** the numbers inside the CSS of «НАБОР ЦЕЛИКОМ» (ui/dom/editorStyles.ts) */
   css: {
     fieldFillAlpha: 0.55,
     fieldRingAlpha: 0.6,
     fieldRing: 2,
-    segFillAlpha: 0.55,
-    segOnMid: 55,
     flowMin: 140,
-    busyOpacity: 0.6,
     /** «НАБОР ЦЕЛИКОМ»: the lines of its field, and how much of the screen's height its list takes before it scrolls */
     setLines: 4,
     listMaxH: 38,
