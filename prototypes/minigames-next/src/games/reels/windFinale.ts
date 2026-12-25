@@ -126,7 +126,9 @@ export class Finale {
     this.falls = false;
     this.more = 0;
     this.hole.off();
-    this.h.watch.hands.gold.visible = this.trails.visible = this.lights.visible = true;
+    const { hands } = this.h.watch;
+    // the flight before has left them in the dark at the end of the tunnel
+    hands.body.visible = hands.gold.visible = this.trails.visible = this.lights.visible = true;
     for (const c of [this.body, this.lights, this.trails]) for (const s of c.children) s.visible = false;
     for (const d of this.dents) d.t = OFF;
     this.struck.fill(OFF);
