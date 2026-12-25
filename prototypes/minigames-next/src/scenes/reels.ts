@@ -25,6 +25,7 @@ import { statesLook } from "../design/parts/reelsStates";
 import { lightAhead } from "../games/reels/win/lights";
 import { Machine, type Note } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
+import { rehearsal } from "../games/reels/rehearsal";
 import { daysWord, triesWord, words } from "../i18n/reels/ru";
 import { openShop, openStars } from "../screens/sheets";
 import { dropReelsRules, openReelsRules, reelsRulesAhead, reelsRulesSources } from "../screens/sheets/reelsRules";
@@ -49,6 +50,8 @@ const PIECES = 3;
 const DULL = 1;
 /** what one frame of the making gives to it, ms: the home still moves under it */
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
+/** what a frame of the resting reels gives to the rehearsal, ms */
+const REHEARSE = 2; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
 const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
 /** the rules' window is made once nothing has moved for so long, ms */
@@ -72,12 +75,17 @@ class Reels implements Scene {
   /** «?», at the other end of the top */
   private help!: Container;
   private helpX = 0;
+  /** what keeps the two there: their own scale is the press of the finger */
+  private readonly perches: Container[] = [];
   /** the light on it as a won coupon flies in (in the arrow's own batch: the clockwork of the next spin may be on already) */
   private glint!: Sprite;
   private glintK = 1;
   private arrowX = 0;
   private arrowY = 0;
   private built = false;
+  /** the theatre is as wide as the screen; what of the page's colour over and under it is drawn: nothing where the arch and the console hide it */
+  private narrow = false;
+  private readonly seen = [true, true];
   /** the home under the game has given the GPU back */
   private alone = false;
   private s = 1;
@@ -86,6 +94,8 @@ class Reels implements Scene {
   private made = false;
   /** a spin already waits for them */
   private hurry: (() => void) | null = null;
+  /** s the screen has been drawn: they come after `LATER.rest` */
+  private rested = 0;
   /** a prize waits for them */
   private wanted = false;
   /** a press on the emerald has asked for the tickets' window; until when no finger is heard once it stands (`DEAF`) */
@@ -99,6 +109,8 @@ class Reels implements Scene {
   private rulesQ: Step[] = [];
   private rulesDue: boolean | null = false;
   private scenery: Promise<void> = Promise.resolve();
+  /** what is left of the rehearsal */
+  private ahead: Step[] = [];
 
   async prepare(): Promise<void> {
     await addLazyBundles();
@@ -111,7 +123,8 @@ class Reels implements Scene {
     const q = [...lightAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
-    const more = this.machine.stage.steps();
+    const { made, played } = rehearsal(), more = [...this.machine.stage.steps(), ...made];
+    this.ahead = played;
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
     const { wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
@@ -128,10 +141,8 @@ class Reels implements Scene {
   private async bring(): Promise<void> {
     this.wanted = false;
     const { machine } = this, gone = (): boolean => !this.built || this.machine !== machine;
-    const rest = new Promise<void>((done) => {
-      this.hurry = done;
-      setTimeout(done, LATER.rest * 1000);
-    });
+    this.rested = 0;
+    const rest = new Promise<void>((done) => (this.hurry = done));
     for (let lost = 0; !(await fetchLater(LATER_SHEETS).then(() => true, () => false)); ) {
       if (machine.stage.board.says === "coming" && ++lost >= statesLook.lost.times) void this.startOver();
       await new Promise((done) => setTimeout(done, LATER.again * 1000));
@@ -151,6 +162,11 @@ class Reels implements Scene {
     const { sale, film, big, gears, coupon } = machine.stage;
     await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], gone, clear);
     if (!gone()) this.made = true;
+  }
+  /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts): a little in every frame once the way in is over, under his first spin too: a quick player's first win finds it done. */
+  private async rehearse(): Promise<void> {
+    const { machine, ahead } = this;
+    while (this.built && this.machine === machine && (navBusy() || !runAhead(ahead, REHEARSE))) await nextFrame();
   }
   /** A prize waits for pictures that this page cannot get any more: with the page it comes again, the server keeps it. */
   private async startOver(): Promise<void> {
@@ -172,6 +188,7 @@ class Reels implements Scene {
     this.built = true;
     this.alone = this.kept = false;
     this.acts = new Acts();
+    this.seen.fill(true);
     this.ground = Array.from({ length: 4 }, () => { // not-look: four sides
       const s = new Sprite(Texture.WHITE);
       s.tint = S.back;
@@ -197,7 +214,9 @@ class Reels implements Scene {
         this.arrow.interactiveChildren = on;
         // the discount's cross stands where the «?» was: unseen, it must not take the tap
         this.help.eventMode = on ? "static" : "none";
-        this.acts.to([this.arrow, this.help], { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
+        const k = on ? 1 : reelsLook.flow.arrowK, both = [this.arrow, this.help]; // not-look: its own size
+        this.acts.to(both, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, ease: on ? ease.out : ease.in, overwrite: true });
+        this.acts.to(both.map((b) => b.scale), { x: k, y: k, duration: reelsLook.flow.arrowS * (on ? 2 : 1), ease: on ? ease.popStrong : ease.out, overwrite: true });
       },
       home: () => this.taken(),
     });
@@ -208,7 +227,13 @@ class Reels implements Scene {
     this.arrow.addChild(this.glint);
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
     this.help = helpButton(() => void (!this.machine.busy && this.free() && openReelsRules()));
-    this.machine.stage.root.addChild(this.arrow, this.help);
+    this.perches.length = 0;
+    for (const b of [this.arrow, this.help]) {
+      const perch = new Container({ label: "perch" });
+      perch.addChild(b);
+      this.perches.push(perch);
+    }
+    this.machine.stage.root.addChild(...this.perches);
     this.root.addChild(this.machine.stage.root);
   }
   /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
@@ -263,6 +288,7 @@ class Reels implements Scene {
     this.machine.stage.arrive(time.sceneOut);
     void this.teach();
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
+    void this.rehearse();
   }
   /** nothing stands over the reels, and the page is before him */
   private free(): boolean {
@@ -318,6 +344,7 @@ class Reels implements Scene {
   private tearDown(): void {
     if (!this.built) return;
     this.built = false;
+    this.ahead = [];
     popOverlay(STAGED);
     this.machine.quit();
     reelsLeft();
@@ -341,6 +368,7 @@ class Reels implements Scene {
   }
   private place(l: Layout): void {
     const { x, y, h } = this.fit(l), BK = topLook.back, one = (S.w * this.s) / BK.of;
+    this.narrow = x <= 0;
     this.machine.stage.quake.seat(x, y, this.s);
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
@@ -360,17 +388,19 @@ class Reels implements Scene {
     this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
     this.still();
     this.machine.stage.coupon.seat((this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
-    this.machine.stage.sale.seat((l.width - this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
+    // the cross belongs to the discount's stage: on a wide screen it does not hang alone in the far corner
+    const { aside } = reelsLook.sale.cross, cross = (l.width - this.arrowX - x) / this.s;
+    this.machine.stage.sale.seat(Math.max(-aside, Math.min(S.w + aside, cross)), (this.arrowY - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }
 
   /** the arrow keeps its place and its size on the screen while the theatre shakes */
   private still(): void {
     const { x, y, scale } = this.machine.stage.root;
-    this.arrow.scale.set(1 / scale.x); // not-look: its own size
-    this.arrow.position.set((this.arrowX - x) / scale.x, (this.arrowY - y) / scale.x);
-    this.help.position.set((this.helpX - x) / scale.x, this.arrow.y);
-    this.help.scale.copyFrom(this.arrow.scale);
+    this.perches.forEach((p, i) => {
+      p.scale.set(1 / scale.x); // not-look: its own size
+      p.position.set(((i ? this.helpX : this.arrowX) - x) / scale.x, (this.arrowY - y) / scale.x);
+    });
   }
 
   // ---- what the machine asks for ----
@@ -467,10 +497,18 @@ class Reels implements Scene {
 
   // ---- every frame ----
   private quiet = (): boolean => this.machine.quiet && quietFor(0);
+  private show(i: number, on: boolean): void {
+    if (this.seen[i] !== on) this.ground[i].visible = this.seen[i] = on;
+  }
   private frame = (dt: number): void => {
+    const { stage } = this.machine;
+    // counted in frames, not by the clock: a phone that draws few of them is still on its way in
+    if (this.rested < LATER.rest && (this.rested += dt / 1000) >= LATER.rest) this.hurry?.();
     this.machine.step(dt);
     this.rules();
     this.still();
+    this.show(0, !this.narrow || !stage.roofed);
+    this.show(1, !this.narrow || !stage.floored);
     if (this.asked && top()?.id !== ID) {
       this.asked = false;
       this.deaf = performance.now() + DEAF;

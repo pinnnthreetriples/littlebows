@@ -95,9 +95,11 @@ def words():
     for name, (text, cap) in WORDS.items():
         size = cap / L.CAP
         edge, deep = L.outline(size)
-        room, base = edge + 26, edge + size
-        im = L.image(L.paint([(ch, room + x) for ch, x in L.places(text, size)[0]], size, (L.wide(text, size) + 2 * room, base + deep + room), base, FINER, soft=True))
-        im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox())
+        room, base, tail = edge + 26, edge + size, L.tail(text, size)
+        im = L.image(L.paint([(ch, room + x) for ch, x in L.places(text, size)[0]], size, (L.wide(text, size) + 2 * room, base + deep + room + tail), base, FINER, soft=True))
+        box = im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox()
+        top, low = L.level(im, box, tail * FINER)
+        im = im.crop((box[0], top, box[2], low))
         night(save(small(im, im.width / FINER, im.height / FINER), name), name.replace("_t", "_h"))
 
 

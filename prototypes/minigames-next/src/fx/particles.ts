@@ -6,6 +6,7 @@ import { tex } from "../core/assets";
 import { settings } from "../core/quality";
 import { fxLook } from "../design/parts/fx";
 import { palette } from "../design/tokens";
+import { Flicker } from "./flicker";
 
 const F = fxLook.particles;
 
@@ -25,15 +26,17 @@ export class Emitter extends Container {
   private live: P[] = [];
   private free: Sprite[] = [];
   private t = 0;
-  constructor(public additive = false) {
+  /** `steady`: a scene that draws much else in the same group: its sparks come and go without the group being made anew, all of them are hidden only while none is in the air */
+  constructor(public additive = false, private readonly steady = false) {
     super({ label: "particles" });
     this.eventMode = "none";
+    this.renderable = !steady;
   }
   get count(): number {
     return this.live.length;
   }
   private take(t: Texture): Sprite {
-    const s = this.free.pop() ?? new Sprite();
+    const s = this.free.pop() ?? (this.steady ? new Flicker() : new Sprite());
     s.texture = t;
     s.anchor.set(0.5);
     if (this.additive) s.blendMode = "add";
@@ -51,6 +54,7 @@ export class Emitter extends Container {
     });
     s.tint = o.tint ?? palette.white;
     s.visible = false;
+    this.renderable = true;
   }
   step(dt: number): void {
     const d = dt / 1000;
@@ -89,6 +93,7 @@ export class Emitter extends Container {
       s.alpha = Math.min(1, p.life * p.fade) * p.alpha;
       if (p.least) s.alpha *= Math.min(1, Math.max(0, Math.hypot(p.vx, p.vy) / p.least - 1));
     }
+    if (this.steady && !this.live.length) this.renderable = false;
   }
   /** what is in the air has no more than `s` s left, and goes out from as bright and as big as it is now */
   hurry(s: number): void {

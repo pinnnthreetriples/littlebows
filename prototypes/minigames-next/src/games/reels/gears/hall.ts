@@ -117,7 +117,8 @@ export class Hall {
     this.curtain.gloom = lerp(H.dusk[1], H.dusk[0], this.quiet);
     this.quiet = approach(this.quiet, this.words ? 1 : 0, H.hush.rate, dt);
     this.hush.alpha = H.hush.a * this.quiet * here;
-    this.hush.visible = this.hush.alpha > 0;
+    this.hush.visible = this.hush.alpha > 0.002; // not-look: under half a step of a colour
+    this.glow.visible = here > 0;
     this.glow.tint = mixTint(G.tint, G.hot, heat);
     this.glow.scale.set(G.k * (1 + G.swell * beat + G.wide * heat));
     this.glow.alpha = here * (lerp(G.a + G.won * this.won, G.hotA + G.won * this.won, heat) + G.breath * Math.sin(this.t * G.hz) + this.power * beat);

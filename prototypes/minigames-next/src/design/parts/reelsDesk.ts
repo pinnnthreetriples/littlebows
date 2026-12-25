@@ -15,8 +15,8 @@ export const deskSize = {
   rl_cap_l: [562, 195], rl_cap_b: [621, 195], rl_cap_s: [290, 195], rl_cap_on: [290, 195], rl_btn_minus: [138, 138], rl_btn_plus: [138, 138],
   rl_i_minus: [83, 83], rl_i_plus: [83, 83], rl_i_fast: [118, 156], rl_i_auto: [167, 167], rl_i_play: [68, 68], rl_dl: [1232, 130],
   // the words of «Завод», units of the stage
-  rl_ww_hint: [952, 353], rl_ww_more: [668, 248], rl_ww_go: [923, 222], rl_fw_w0: [1069, 229], rl_fw_h0: [1313, 469], rl_fw_w1: [969, 192], rl_fw_h1: [1213, 436], rl_ww_lasts: [905, 177],
-  rl_vw_0: [875, 184], rl_vw_1: [1065, 164], rl_vw_2: [1025, 163], rl_vw_3: [997, 159],
+  rl_ww_hint: [952, 393], rl_ww_more: [668, 298], rl_ww_go: [923, 267], rl_fw_w0: [1069, 229], rl_fw_h0: [1313, 469], rl_fw_w1: [969, 239], rl_fw_h1: [1210, 480], rl_ww_lasts: [905, 196],
+  rl_vw_0: [875, 228], rl_vw_1: [1065, 194], rl_vw_2: [1025, 163], rl_vw_3: [979, 153],
 } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 
 export const deskLook = {
@@ -26,6 +26,8 @@ export const deskLook = {
     /** a press lights it: how much more heat, flashes and pace, how soon that is over (a s) */ press: { heat: 0.9, glint: 0.7, pace: 26, rate: 2.6 },
     /** the heart beats with the ring that calls: so much more heat */ beat: 0.55, /** under a win that stands over the reels */ dusk: 0.8,
   },
+  /** the square of «stop» is screwed into the stone: from how small, how far round, how far past its size on the way */
+  stop: { from: 0.3, turn: -1.3, over: 3 },
   /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges: only while it turns (a s) */
   drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 38, w: 160, end: 28, color: "50,28,128", from: 0, on: 22, off: 9 } },
   /** each digit's width in its box, then «×»; how big «×» is beside the number */
@@ -34,6 +36,12 @@ export const deskLook = {
   punch: { k: 0.2, s: 0.32, glow: 0.5, wide: 3.4, high: 1.7, tint: 0xffc66a },
   /** the plus turns over once at a tap */
   plus: { turn: -Math.PI / 2, s: 0.34, ease: ease.popStrong, k: 1.3 },
+  /** the minus is drawn wide and springs back */
+  minus: { x: 1.34, y: 0.62 },
+  /** A tap on a button that can do nothing now: it shakes its head as the ruby does, its sign more than its glass. `stop`: the number of the row is at its end: its drum goes `by` more than it takes to be seen
+   *  (digits), strikes and is thrown back, `hops` times lower and lower. `ruby`: the reels run: the ruby, which has them, flares so much. `rate`: how soon a button goes dull and comes alive, a s; alive again its sign
+   *  hops, the plus after the minus */
+  nay: { x: 22, glass: 0.45, s: 0.38, waves: 2.5, stop: { by: 0.27, up: 0.06, s: 0.42, hops: 2 }, ruby: 0.6, rate: 13, back: { k: 1.32, upS: 0.08, s: 0.42, lag: 0.08 } },
   /** off a key is calm violet glass with a gold sign; on its glass burns and the sign stands dark in the light */
   face: { sign: { off: 0xffffff, on: 0x5a1a7c }, rate: 14 },
   /** a plate goes down with the button on it: how far, how deep; the plate of the row leans to the side that is pressed, rad */

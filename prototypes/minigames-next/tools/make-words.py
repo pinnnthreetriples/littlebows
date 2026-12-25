@@ -27,8 +27,6 @@ WORDS = {
     "rl_vw_0": (("ВИДЕО!",), 860, 138),
     "rl_vw_1": (("ТВОЁ ВИДЕО!",), 1040, 116),
     "rl_vw_2": (("ТВОЙ КЛЮЧ!",), 1000, 116),
-    # nobody chose
-    "rl_vw_3": (("НЕ УСПЕЛ!",), 980, 128),
     # a good win on the lines
     "rl_w_cool": (("КРУТО!",), 820, 138),
     # won tickets: 1, 2 to 4, 5 and more of them (i18n/reels/ru.ts `triesForm`)
@@ -41,6 +39,8 @@ WORDS = {
 # how high its capitals; a name instead of that: as high as those of that one
 THROWN = {
     "rl_ct_w0": ("ЛОВИ", 800, 168), "rl_ct_w1": ("ШЕСТЕРЁНКИ!", 1070, 104), "rl_ct_w4": ("ШАНС НА ПРИЗ", 1070, 106), "rl_ct_w5": ("ВСЕ 8 ПОЙМАНЫ!", 1070, 96),
+    # nobody chose: it breaks between its letters (video/lost.ts; `bits` in reelsVideo.ts); it has no light of its shape
+    "rl_vw_3": ("НЕ УСПЕЛ!", 980, 128),
     # the climax of «Тапай, заводи» (games/reels/windWords.ts; `cuts` in reelsWind.ts)
     "rl_fw_w0": ("ПОЛНЫЙ", 1070, 158), "rl_fw_w1": ("ЗАВОД!", 1070, "rl_fw_w0"),
 }
@@ -60,13 +60,14 @@ def word(name):
     across = max(L.wide(t, size) for t in lines) + 2 * (edge + ROOM)
     # (over the capitals stand the dots of Ё and the bow of Й)
     first = ROOM + edge + size
+    tail = L.tail(lines[-1], size)
     row = [(at, first + i * LINE * size) for i, t in enumerate(lines) for at in [[(ch, (across - L.wide(t, size)) / 2 + x) for ch, x in L.places(t, size)[0]]]]
     a = None
     for at, base in reversed(row):
         # the upper line lies over the lower one
-        b = L.paint(at, size, (across, first + (len(lines) - 1) * LINE * size + deep + edge + ROOM), base, S, soft=True)
+        b = L.paint(at, size, (across, first + (len(lines) - 1) * LINE * size + deep + edge + ROOM + tail), base, S, soft=True)
         a = b if a is None else np.asarray(Image.alpha_composite(L.image(a), L.image(b)), np.float32)
-    save(a, picture(name))
+    save(a, picture(name), tail)
 
 
 def spread(text, size):
@@ -105,7 +106,8 @@ def thrown(name):
     row, cuts, wide = spread(THROWN[name][0], size)
     edge, deep = L.outline(size)
     base = ROOM + edge + size
-    tall = base + deep + edge + ROOM
+    tail = L.tail(THROWN[name][0], size)
+    tall = base + deep + edge + ROOM + tail
     a = np.zeros((round(tall * S), round(wide * S), 4), np.float32)
     ends = [0, *(round(c * S) for c in cuts), a.shape[1]]
     # each by itself: its shadow ends softly where it is cut
@@ -119,8 +121,10 @@ def thrown(name):
     print(f"  size {size:.0f}; cuts: {[round(e / a.shape[1], 4) for e in ends[1:-1]]}")
     im = L.image(a)
     box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
-    put(im.crop((0, box[1], im.width, box[3])), name)
-    shape(name)
+    top, low = L.level(im, box, tail * S)
+    put(im.crop((0, top, im.width, low)), name)
+    if "_w" in name:
+        shape(name)
 
 
 def shape(name):
@@ -163,12 +167,13 @@ def alphabet():
     print(f"rl_abc: [{sheet.width // 2}, {sheet.height // 2}]", flush=True)
 
 
-def save(a, name):
+def save(a, name, tail):
     im = L.image(a)
     box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
     # the middle of the letters stays the middle of the picture across
     side = min(box[0], im.width - box[2])
-    put(im.crop((side, box[1], im.width - side, box[3])), name)
+    top, low = L.level(im, box, tail * S)
+    put(im.crop((side, top, im.width - side, low)), name)
     if name.startswith("rl_ct_"):
         shape(name)
 
