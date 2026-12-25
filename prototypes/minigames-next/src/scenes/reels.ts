@@ -466,10 +466,10 @@ class Reels implements Scene {
   /** the arrow keeps its place and its size on the screen while the theatre shakes */
   private still(): void {
     const { x, y, scale } = this.machine.stage.root;
-    this.perches.forEach((p, i) => {
-      p.scale.set(1 / scale.x); // not-look: its own size
-      p.position.set(((i ? this.helpX : this.arrowX) - x) / scale.x, (this.arrowY - y) / scale.x);
-    });
+    for (let i = 0; i < this.perches.length; i++) {
+      this.perches[i].scale.set(1 / scale.x); // not-look: its own size
+      this.perches[i].position.set(((i ? this.helpX : this.arrowX) - x) / scale.x, (this.arrowY - y) / scale.x);
+    }
   }
 
   // ---- what the machine asks for ----
