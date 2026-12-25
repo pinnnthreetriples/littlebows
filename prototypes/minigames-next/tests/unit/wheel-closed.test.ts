@@ -50,8 +50,12 @@ describe("a wheel with nothing to win", () => {
     expect(game.wheelChanged()).toBe(true);
   });
 
-  it("the day's free try is counted for «Сапёр», and not where no open game takes it", async () => {
+  it("the day's free try is any game's: «Сапёр»'s, and that of the reels, which are not in the list of games", async () => {
+    const free = { free_available: true, free_resets_in: 3600 }, spent = { free_available: false, free_resets_in: 3600 };
     expect((await start({ games: [mines(true)] })).getWallet()).toMatchObject({ free: true, tries: 3 });
-    expect((await start({ games: [{ ...wheel(true), tiers: [] }], reels: true })).getWallet()).toMatchObject({ free: false, tries: 2 });
+    expect((await start({ games: [], reels: true, ...free })).getWallet()).toMatchObject({ free: true, tries: 3 });
+    const game = await start({ games: [], reels: true, ...spent });
+    expect(game.getWallet()).toMatchObject({ free: false, tries: 2 });
+    expect(game.freeLeft(), "when the next one comes").toBeGreaterThan(3500);
   });
 });

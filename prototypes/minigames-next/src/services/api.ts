@@ -161,6 +161,8 @@ export interface TelegramOnly { url: string; support_url?: string }
 export interface ServerPack { count: number; cents: number; stars: number; was_stars?: number; /** the price in the game's own stars */ wallet_stars?: number }
 export interface ServerState {
   games: { id: number; kind: string; free_available: boolean; free_resets_in?: number; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
+  /** the day's free try, one for all the games: also here, for «Барабаны» are not in `games` (an older bot does not send it) */
+  free_available?: boolean; free_resets_in?: number;
   tries: { balance: number; price_stars?: number; packs: ServerPack[]; methods: string[] };
   keys: number; stars: number; won_total: number;
   telegram_only?: TelegramOnly;

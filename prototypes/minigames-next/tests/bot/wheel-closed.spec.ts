@@ -43,6 +43,20 @@ test("the wheel is off, the reels are open: the home stands, the ruby says why a
   expect(wrong).toEqual([]);
 });
 
+test("only the reels are open and he has nothing but the day's free try: they show it and spin with it", async ({ page }) => {
+  const w = watch(page), wrong = errors(page);
+  await server(page, { tries: 1, stars: 0, keys: 0 });
+  await page.route("**/api/state", (r) => json(r, { ...stateBody({ wheel: "none", reels: true, tries: 0, stars: 0, keys: 0, free: true }), games: [] }));
+  await openGame(page);
+  await comesTo(page).toBe("the home");
+  await home(page);
+  await enterAgain(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await expect.poll(() => w.count("/api/reels/spin"), { timeout: 30_000, message: "the reels spin" }).toBe(1);
+  expect(wrong).toEqual([]);
+});
+
 test("a video won on the wheel before it was closed still opens by itself", async ({ page }) => {
   const w = watch(page), wrong = errors(page);
   await server(page, has);

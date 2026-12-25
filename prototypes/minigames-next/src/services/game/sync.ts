@@ -8,7 +8,7 @@ import { fromState } from "./numbers";
 import { isAsking, setPast } from "./plays";
 import { practiceRestore } from "./practiceSwitch";
 import { requestsOpen } from "./requests";
-import { freeTry, othersOpen, refresh, remember, setState } from "./state";
+import { othersOpen, refresh, remember, setState } from "./state";
 import { streakGift } from "./streak";
 import { anyUnderWay } from "./unseen";
 import { emit, triesToPay } from "./wallet";
@@ -37,7 +37,7 @@ export async function load(): Promise<void> {
   setState(s);
   setPast({ historyEmpty: !!hist && Array.isArray(hist.items) && hist.items.length === 0 && !hist.next });
   buildWheels(s, othersOpen());
-  fromState(s, freeTry(s));
+  fromState(s);
   setReportsTaken(s.reports === true);
   remember(s.admin === true);
   practiceRestore(s.admin === true);

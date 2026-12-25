@@ -30,7 +30,7 @@ export async function refresh(): Promise<void> {
     dropRound(); // a made-up round
   }
   // a made-up player keeps his numbers: the server's wait in `state`
-  if (!pretending()) fromState(s, freeTry(s));
+  if (!pretending()) fromState(s);
   remember(s.admin === true);
   // the wheel itself, while no spin is asked: an edited (or emptied) wheel is noted; the idle home starts the page over
   if (!isAsking()) compareWheels(s, othersOpen());
@@ -47,8 +47,6 @@ export const reelsOpen = (): boolean => DEMO || !!(state?.reels || state?.reels_
 export const reelsPreview = (): boolean => state?.reels_preview === true;
 /** A game beside the wheel is open to this player: the home has something to stand for without it. */
 export const othersOpen = (): boolean => reelsOpen() || sapperOpen();
-/** The day's free try is one for all the games, and only the wheel and «Сапёр» take it: with neither open there is none to count. */
-export const freeTry = (s: ServerState): boolean => ["wheel", "mines"].map((kind) => s.games.find((g) => g.kind === kind && g.tiers.length)).find((g) => g)?.free_available ?? false;
 
 /** Never played: no spin, no key, no stars won, an empty wallet history (so no paid spin or top-up either). The demo has
  * no past: it stands in for a newcomer only when asked (`&intro=auto`). */

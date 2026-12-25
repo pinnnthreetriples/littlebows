@@ -2,6 +2,8 @@
   "state": "object",
   "state.admin": "boolean",
   "state.events": "boolean",
+  "state.free_available": "boolean",
+  "state.free_resets_in": "number",
   "state.games": "array",
   "state.games[]": "object",
   "state.games[].free_available": "boolean",

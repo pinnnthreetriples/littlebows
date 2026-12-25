@@ -5,8 +5,10 @@ from random import Random
 
 import pytest
 from aiohttp.test_utils import TestClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.games import Game
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.reels import gears
@@ -167,6 +169,25 @@ async def test_the_page_learns_which_spin_was_the_last(
     assert (await spin(web, "reel-0001"))[0] == 200  # a repeat is no new spin
     await _switch(sessionmaker, SWITCH, False)
     assert (await last(), await last(ADMIN)) == ("reel-0002", None)
+
+
+async def test_the_state_tells_of_the_free_try_when_the_reels_alone_are_open(
+    web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
+) -> None:
+    await shop(sessionmaker, prize("stars", 7))
+    async with sessionmaker() as session:
+        await session.execute(update(Game).values(enabled=False))
+        await session.commit()
+
+    async def seen() -> tuple[list, bool]:
+        state = await _get(web, "/api/state")
+        assert 0 < state["free_resets_in"] <= 24 * 3600
+        return state["games"], state["free_available"]
+
+    assert await seen() == ([], True)
+    status, body = await spin(web, "reel-0001")
+    assert (status, body["free"]) == (200, True)
+    assert await seen() == ([], False)
 
 
 async def test_a_round_waits_out_a_closing_and_the_gears_being_switched_off(

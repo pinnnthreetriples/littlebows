@@ -23,6 +23,7 @@ The body of `state` (the contract of GET /api/state):
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name (only while the new game is closed: its page has wins_feed)
     The new game's fields, only while it is open to the player (new_game.is_open):
+    free_available, free_resets_in: as in games[], which is empty when «Барабаны» alone are open
     keys, stars: the player's keys and game stars; won_total: the stars won so far
     wallet: play, out (the two accounts of `stars`: bought, only to play with; won, can be taken out)
     wins_feed[]: who, kind, n (the latest real wins of everybody for the running line on top: who is
@@ -52,7 +53,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import gifts, sapper, tries, wallet
 from shop_bot.services.games import new_game as switch
 from shop_bot.services.games.chests import chests_json
-from shop_bot.services.games.daily import day_of, resets_in
+from shop_bot.services.games.daily import day_of, free_json
 from shop_bot.services.games.deck import cards_json
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.play import PlayResult, result_of
@@ -98,11 +99,10 @@ SETTINGS = (
 
 @dataclass(frozen=True)
 class _Day:
-    """What one state request shares: whether today's free try is used, when it comes
-    back, the videos the archive can give him and the price of a video (read once, not per prize)."""
+    """What one state request shares: today's free try (daily.free_json), the videos the archive can
+    give him and the price of a video (read once, not per prize)."""
 
-    spent: bool
-    resets_in: int
+    free: dict[str, Any]
     stock: int
     video_cents: int
     new_game: bool  # the new game is open to the player: its fields are added
@@ -156,8 +156,7 @@ def _game_json(
         "id": game.id,
         "kind": game.kind,
         "title": t(game.title),
-        "free_available": not day.spent,
-        "free_resets_in": day.resets_in,
+        **day.free,
         "tiers": tiers,
     }
 
@@ -193,8 +192,7 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     cfg = await uow.settings.many(SETTINGS)  # read once, not by every prize and price
     new_game = switch.opened(is_admin, cfg[switch.SWITCH])
     day = _Day(
-        await uow.games.has_free_play(user_id, day_of(now)),
-        resets_in(now),
+        free_json(await uow.games.has_free_play(user_id, day_of(now)), now),
         await capacity(uow, user_id),
         int_of("video_price_cents", cfg["video_price_cents"]),  # as prize_value_cents(uow, 1)
         new_game,
@@ -222,6 +220,7 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     }
     if new_game:
         body |= await _new_game_json(uow, user, user_id, prices[1], cfg)
+        body |= day.free
         body["reels"] = switch.opened(is_admin, cfg[REELS])
         body["reels_preview"] = is_admin and cfg[REELS] != "1"
         body["reels_waits"] = bool(await waits(uow, user_id, utc_now()))  # closed or not

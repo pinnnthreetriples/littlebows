@@ -171,6 +171,7 @@ ALWAYS = frozenset(
     ServerState.lang ServerState.name ServerState.wins_feed ServerState.withdraw
     ServerState.gifts ServerState.settled ServerState.reports ServerState.events
     ServerState.reels ServerState.reels_waits ServerState.reels_preview
+    ServerState.free_available ServerState.free_resets_in
     ServerWithdraw.need_deposit ServerWithdraw.wager_left ServerWithdraw.pending
     RoomSpin.withdraw RoomSpin.opened_now
     ServerOffer.scope ServerOffer.options.hot ServerOffer.videos_url

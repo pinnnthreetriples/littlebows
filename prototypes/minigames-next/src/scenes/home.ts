@@ -585,7 +585,7 @@ class Home implements Scene {
     this.gameBack.renderable = !this.late.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
     const covered = this.now.chestOpen || !!this.now.win || overlayOpen(["wheelGame"]);
-    const waiting = !covered && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.pad.grab.held && z < playLook.swipe.zMax;
+    const waiting = !covered && !wheelClosed() && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.pad.grab.held && z < playLook.swipe.zMax;
     if (covered) {
       this.swipeHint.hold(t);
       this.late.tapMade?.hold();

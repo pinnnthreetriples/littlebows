@@ -82,9 +82,15 @@ export class HomePlay {
     if (this.now.resuming) return; // won chests are on their way: they open by themselves
     // chests of «Сапёр» open in its own scene
     if (this.now.mode === "home" && heldGame() === "mines") return void this.host.openSapper();
+    // a closed wheel is gone to only for chests that still wait there
+    if (wheelClosed()) {
+      if (!(await deckWaits())) return saysClosed();
+      await this.host.enterGame(true);
+      return void (await this.openLeft());
+    }
     const broke = nextSpin() === "none" && !telegramOnly();
-    await this.host.enterGame(deckLeft());
-    if ((await this.openLeft()) || wheelClosed()) return;
+    await this.host.enterGame();
+    if (await this.openLeft()) return;
     // the last spin's answer was lost: it is made and paid for, and its prize comes before anything is sold
     if (broke && playLost()) return void this.spin();
     if (broke && nextSpin() === "none" && this.now.mode === "game" && !this.now.busy && !this.now.chestOpen && !overlayOpen(["wheelGame"])) void openAlmost(getWallet().price);
