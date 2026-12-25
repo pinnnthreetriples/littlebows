@@ -1,84 +1,125 @@
-// The works of «Тапай, заводи» (games/reels/windWorks.ts): the clockwork in its parts, where each stands, what every tap does to them, how they fly apart and
-// come home. Units of the stage from the clockwork's middle, angles in rad (0 to the right, clockwise), times in s. The pictures: tools/make-clockwork.py.
-import { skinned } from "../reelsSkin";
-import { home } from "./reelsHome";
+// The look of the great clockwork behind the watch of «Тапай, заводи» (games/reels/windWorks.ts): a cog with holes, scrolls with rubies, a rope, numerals on sapphire, a row of little wheels, stars and moons on
+// amethyst, rubies: rings within rings, each turning its own way, cut from one painted strip (`rl_wa_rings`, tools/make-works.py) that goes on into itself. So it may grow without an end, and at the climax it is the tunnel the screen falls into (reelsHole.ts takes the same paint).
+// Units: those of the watch (reelsWatch.ts), times in s, turns in rad.
 type Pair = readonly [number, number];
-const TURN = Math.PI * 2, UP = -TURN / 4, SEAM = TURN / 8;
 
-export const worksLook = /* @__PURE__ */ skinned({
-  /** the most strikes in a frame that are told of */ hits: 12,
-  /** the great gear: its teeth, its pitch circle. The small ones bite into it: teeth, picture, where round it they stand: one at the top, two at the sides, like the marks of a clock; so small that they never look out from under the dial */
-  gear: { teeth: 24, pitch: 215, /** rad a second: quicker than this its teeth would seem to stand */ fastest: 7.2 },
-  pinions: [
-    { art: "rl_wd_wheel", teeth: 8, a: UP },
-    { art: "rl_wd_pinion", teeth: 7, a: TURN / 12 },
-    { art: "rl_wd_pinion", teeth: 7, a: (5 * TURN) / 12 },
-  ] as const,
-  /** they hide behind the gear until their tap */ hidden: { x: 130, k: 0.8 },
-  quarter: { /** its middle */ x: 258, /** how far the four stand apart by the taps it holds: a step a tap, wide steps at the two great openings, under the words of the stages (`wind.stages`: the 4th tap, the 10th); jammed, they strain apart */ rest: [0, 6, 12, 18, 30, 32, 34, 36, 38, 40, 54, 56, 58, 60, 62, 64, 66] as const, jam: 104 },
-  /** a screw: where it sits on its seam, in which order they go (opposite ones after one another), how many times it is turned out, how far it rises along the seam and to the eye */
-  screw: { x: 296, a: SEAM, order: [0, 2, 1, 3] as const, turns: 2, out: 34, k: 1.42 },
-  /** the pawl's axle, how the lever lies with its beak on the teeth; the kick of a tooth that passes under it */
-  pawl: { x: 326, a: -2.6, rot: -0.26, axle: 0.163, kick: -13, tick: -5 },
-  spring: { k: [1, 0.92, 0.84] as const, tight: 0.7, turn: 1.1, coil: -7 },
-  stone: { low: 1, up: 1.1, high: 1.2, turn: -0.25 },
-  /** the key is there from the start: every tap gives it a quarter of a turn on a spring of its own; the last tap jams it after so much */
-  key: { k: 1.12, /** its barrel is seen while it is out: from its hub, all of it seen so far from its place */ shank: { from: 34, x: 240 }, turn: TURN / 4, kick: 16, stiff: 3400, damp: 72, jam: 0.98, unwind: -5.2, /** nobody taps: after so long it slips back so far, trembling */ slip: { at: 0.35, far: 0.42, rate: 7, hz: 55, a: 0.035 } },
-  /** which tap does what: screws one by one, with the last of them the dial is thrown open, the stone rises, the small gears bite one by one, the spring is seen to tighten, it locks and all opens again; then a blow of its own for each, it jams */
-  taps: { screw: 1, open: 4, stone: 5, pinion: 6, tight: 9, lock: 10, late: 12, all: 16 },
-  /** the last taps: the stone rises, the pawl is thrown up, the gear leaps, the screws start */
-  late: { pawl: -30, leap: 2, swell: 9, last: 3 },
-  /** the metal: the great gear glows warmer as it is wound; the plate under it; the small ones */ tint: { cog: 0xffe0b4, hot: 0xffa861, small: 0xffeccb, plate: 0xe8c89c },
-  /** what has struck rings out on this spring; the gears' own turn has one that never runs back; it follows the key so much later */
-  stiff: 1700, damp: 46, gearStiff: 2600, gearDamp: 100, gearLag: 0.03, step: 0.006,
-  /** a tap: teeth it turns the gear by; the clock's own step before the first tap; a poke of the hint: the key turns so far and slips back */
-  tap: { teeth: 1 }, tick: { teeth: 1, every: 0.42 }, poke: { turn: 0.9, s: 0.2 },
-  /** The dial opens, straight outwards, all four by the same, and shuts gathering speed: how far, how much of it is there in the first frame, how long it opens, when it starts to shut and how long that takes, how the parts spring off.
-   *  `click`: any tap; `great`: the two stages. What lies in the middle comes nearer by a unit of it */
-  clap: {
-    click: { far: [22, 36] as Pair, first: 0.7, openS: 0.022, shutAt: 0.034, shutS: 0.05, pow: 2, off: 0 }, great: { far: [66, 78] as Pair, first: 0.42, openS: 0.05, shutAt: 0.11, shutS: 0.08, pow: 3, off: 380 },
-    /** the glove's pokes: each shows more of how it comes apart */ show: [{ far: [22, 22] as Pair, first: 0.7, openS: 0.022, shutAt: 0.034, shutS: 0.05, pow: 2, off: 0 }, { far: [44, 44] as Pair, first: 0.42, openS: 0.06, shutAt: 0.15, shutS: 0.09, pow: 3, off: 120 }, { far: [72, 72] as Pair, first: 0.42, openS: 0.07, shutAt: 0.2, shutS: 0.09, pow: 3, off: 260 }],
-    rise: { stone: 0.0009, spring: 0.0006, key: 0.0014, gear: 0.0003 } as Readonly<Record<string, number>>, stop: 0.033, /** a finger as late as this is not held up by the slam */ calm: 0.13,
-  },
-  /** the flights: how long, the curve (above 0: it gathers speed and strikes; below: it is shot off and brakes), how much nearer it comes on the way */
-  move: {
-    enter: { s: 0.15, pow: 3, near: 0, turns: false }, screw: { s: 0.11, pow: -3, near: 0.7, turns: true }, rise: { s: 0.085, pow: 2.5, near: 0.3, turns: true }, pinion: { s: 0.085, pow: 2.5, near: 0.26, turns: false },
-    leap: { s: 0.08, pow: 3, near: 0.16, turns: false }, jam: { s: 0.055, pow: -2, near: 0.06, turns: true }, turn: { s: 0.095, pow: -3, near: 0.1, turns: true }, home: { s: 0.09, pow: 3, near: 0.2, turns: true },
-    suck: { s: 0.12, pow: 3, near: 0, turns: false }, shut: { s: 0.07, pow: 2, near: 0, turns: false }, back: { s: 0.105, pow: 3, near: 0, turns: false }, last: { s: 0.15, pow: 2.4, near: 0, turns: true }, tuck: { s: 0.11, pow: -2, near: 0, turns: false },
-  },
-  /** where it strikes a part is crushed along its way, by so much, and rings out: metal, so only a little */ squash: { part: 0.055, clap: 0.04, key: 0.06, across: 0.5, s: 0.12, hz: 62, damp: 30 },
-  /** what flies quicker than `from` units in `s` leaves its picture behind: how many there are for all, how far apart, how faint; how far it is drawn out */
-  ghost: { n: 24, from: 60, s: 0.0167, long: 0.06, grow: 0.0006, gap: 0.45, turn: 0.5, a: [0.2, 0.1] as const },
-  /** the shadow each part throws on what is under it: how high it lies at rest (0..1), what its size and its way out add; low and high: how far it falls, how dark, how much bigger */
-  shade: {
-    color: 0x331503, rest: { quarter: 0.1, screw: 0.08, pinion: 0.04, pawl: 0.16, gear: 0.16, spring: 0.05, stone: 0.16, key: 0.34 } as Readonly<Record<string, number>>, size: 1.3, way: 0.0022, most: 1.25,
-    x: [2, 22] as Pair, y: [5, 58] as Pair, a: [0.62, 0.3] as Pair, k: 0.04, /** of all the dial, on the paper */ dial: { x: 8, y: 30, k: 1.07, a: 0.34, /** the fire puts it out */ fire: 1.6 },
-  },
-  /** sixteen lamps on the dial's rim, one a tap: where, how big; dark, lit; how each pops, its light; the last one flickers before it goes out */
-  lamps: { r: 336, k: 0.94, off: 0x6e4826, on: 0xffffff, popS: 0.09, pop: 0.75, glow: 0.66, a: 0.5, burst: 0.5, rate: 18, flicker: 40 },
-  breath: { /** then it stands frozen */ jam: 0.055, hold: 0.05, back: 0.3 },
+export const worksLook = {
+  /** so many times the strip goes round for each half a turn: the more the finer the rings */
+  round: 1,
+  /** where the rings part in the strip, from the outside in (make-works.py prints it); how fast each turns, one against the other */
+  edges: [0, 0.1279, 0.2568, 0.332, 0.4941, 0.7012, 0.7949, 0.917], speed: [0.62, -0.5, 1.3, 0.4, -0.7, 0.95, -0.55, 1.5],
+  /** the ring of little wheels: which it is, how many in the strip, their middle, how far they reach (px of the strip), how much faster they turn on their own */
+  wheels: { ring: 4, n: 12, at: 0.5905, r: 84, turn: 2.6 },
+  /** the light that runs in the groove under each ring */
+  light: [[1, 0.62, 0.12], [1, 0.12, 0.22], [1, 0.7, 0.2], [0.3, 0.5, 1], [1, 0.45, 0.1], [0.72, 0.26, 1], [1, 0.12, 0.22], [1, 0.7, 0.2]] as readonly (readonly [number, number, number])[],
+  /** how wide it stands from the middle of the watch: hidden behind it, after the first tap, after the last; how it leaps past that at a tap (its spring) and how much farther */
+  edge: { hid: 330, from: 424, to: 900, bend: 0.85, stiff: 420, damp: 15, tap: 6.4, stage: 11, /** it draws itself together before it is let go */ breath: 0.86 },
+  /** rad a s it turns, by the pace of the hands; what a tap throws on, how soon that is lost; most of a turn that a frame smears */
+  turn: { v: [0.16, 3.6] as Pair, bend: 1.6, tap: 2.6, stage: 6, lose: 5, /** as the clock strikes it is wound back, so fast; as it is a tunnel it turns so much slower: its rings run in then */ back: 1.6, deep: 0.45, smear: 0.1, /** and how long the shutter stands open, shares of a frame */ shutter: 0.5 },
+  /** A tap sends a wave through it, out from behind the watch: from where, how fast (units a s), how strong [the first tap, the last one], a stage; how wide it is, how far it lifts the metal towards the eye (units),
+   *  how much red, green and blue its crest adds (gold stays gold), how dark the trough that runs before it */
+  wave: { from: 300, v: 2500, a: [0.6, 1] as Pair, stage: 1.35, wide: 62, lift: 46, light: [1.05, 0.72, 0.3], dark: 0.5 },
+  /** and each ring it passes jumps so far on (rad), one after another, and rings */
+  kick: { by: 0.17, stiff: 900, damp: 22 },
+  /** gold is thrown out from behind the watch at a tap: broad rays over the rings; how far they reach at rest and with all the light, units; how bright */
+  rays: { reach: [60, 330] as Pair, a: 0.85 }, /** and near the top the gold glows into ruby: from how lit on, how much of it */ blush: { from: 0.86, k: 0.5 },
+  /** how lit it is, unwound and wound; the light of a tap and how soon it is gone */
+  lit: { a: [0.62, 1] as Pair, breath: 0.62, rate: 8, tap: 0.95, stage: 1.35, out: 6.5 },
+  /** the quad, for its glow and shadow, past its edge */
+  room: 1.3,
+} as const;
 
-  /** the burst: the clockwork as in a drawing of its parts. Where each goes, straight out along its own axis: how far, how big (nearer the eye), how many whole turns */
-  fling: {
-    s: 0.12, pow: 4, drift: 28, pull: 16, pullS: 0.07,
-    quarter: { x: 488, k: 1.3, turns: 0 }, pinion: { x: 352, k: 1.35, turns: 0.5 }, screw: { x: 640, k: 2.5, turns: 3, /** opposite ones alike */ each: [1.1, 0.86] as const }, pawl: { x: 395, k: 1.2, turns: 0 }, gear: { x: 0, k: 0.84, turns: 0.25 }, spring: { x: 0, k: 1.22, turns: -0.5 }, stone: { x: 0, k: 1.02, turns: 0 }, /** under the dial, its barrel to the middle, a little askew */ key: { x: 800, k: 1.5, turns: 0, tilt: -0.16, /** half of it, with a hair to spare: on a low field it stays nearer */ half: 150 },
-    /** when each strikes its place: the core, the small gears one by one, the dial in two claps, the pawl with all the screws, a silence, the key; how long it flies there */
-    at: { gear: [0.3], spring: [0.33], stone: [0.35], pinion: [0.4, 0.44, 0.48], quarter: [0.56, 0.63, 0.56, 0.63], pawl: [0.71], screw: [0.71, 0.71, 0.71, 0.71], key: [0.88] } as Readonly<Record<string, readonly number[]>>, hushAt: 0.73,
-  },
-  /** all of it runs again: how fast the great gear goes (slower than half a tooth a frame, or it seems to run back) */
-  run: { from: 2.6, to: 6.2, s: 0.4, /** once more it swells, and a light runs round its rim */ beat: { at: 0.34, push: 5 } },
-  /** a part strikes its place: the flash there, sparks; how hard each strikes */
-  land: {
-    core: 0.2, bite: 0.2, small: 0.24, quarter: 0.3, screw: 0.14, sparks: 1, last: 1, /** how it springs off, a screw's wobble, what the great gear feels when a small one bites */ off: 520, wobble: 26, recoil: 3,
-    /** the last click: the picture stands still for so long; the light behind the key */ stop: 0.066, flare: { s: 0.066, k: 8.4, a: 1, color: 0xfff6dc }, /** the star that bursts out from behind the key as it is let go */ star: { s: 0.2, k: 1.7, a: 0.8, turn: 0.5 },
-    /** what the whole dial feels, in size only: a part, the two halves of the dial, the slam of a stage, the key */ push: 0.5, half: -2.4, clap: -3.2, key: -7, /** the eye */ jolt: 1,
-  },
-  /** dust of the enamel and chips of brass out of the seams when it slams: `n` a seam */
-  dust: { r: 300, n: 3, v: [160, 520] as Pair, size: [60, 130] as Pair, life: [0.28, 0.5] as Pair, grow: 1.1, a: 0.5, fade: 3, drag: 4, g: -60, tint: 0xfff0d2, chips: 2, chipV: [520, 1150] as Pair, chipSize: [22, 40] as Pair, chipLife: [0.35, 0.6] as Pair, chipG: 2600, fan: 0.5 },
-  /** a light runs once round the rim: now and then, and at each slam */
-  sheen: { every: 1.7, s: 0.42, r: 304, long: 1.5, wide: 0.62, a: 0.5, lag: 0.26 },
-  /** a glint on a part now and then */
-  glint: { every: [0.6, 0.24] as Pair, s: 0.3, k: 1.25, turn: 1.6 },
-  /** it comes in with its parts still apart */
-  enter: { quarter: 150, screw: 560 },
-} as const, home.works);
+const f = (n: number): string => n.toFixed(4), W = worksLook, N = W.edges.length, V = W.wheels;
+/** the strip is twice as long as it is high */
+export const worksLen = Math.PI / (2 * W.round);
+/** The clockwork at the distance `r` and the angle `a`, light with its share of the whole in w. */
+export const worksGlsl = `
+uniform sampler2D uRings;
+/** turned (rad), smeared (rad), its edge, how far it has run in (strips) */
+uniform vec4 uGear;
+/** how lit, the light of a tap, the clock, how much is seen of what goes on past its edge */
+uniform vec4 uLit;
+/** px of the screen to its unit, how far a frame has run in, how much it is wound into a spiral (rad a strip), how many of its units the screen is high */
+uniform vec4 uEye;
+/** the two waves: where, how strong each; how far each ring has been thrown on */
+uniform vec4 uWave, uKickA, uKickB;
+const float PI = 3.14159265, LEN = ${f(worksLen)};
+const float AT[${N + 1}] = float[${N + 1}](${[...W.edges, 1].map(f).join(", ")});
+const float SPEED[${N}] = float[${N}](${W.speed.map(f).join(", ")});
+const vec3 LIGHT[${N}] = vec3[${N}](${W.light.map((c) => `vec3(${c.map(f).join(", ")})`).join(", ")});
+/** a point of the strip; the little wheels turn there on their own, one against the other */
+vec4 strip(vec2 p, int ring, float lod) {
+  if (ring == ${V.ring}) {
+    float n = floor(p.x * ${V.n}.0 + 0.5), z = uGear.x * ${V.turn} * (mod(n, 2.0) * 2.0 - 1.0);
+    vec2 mid = vec2(n / ${V.n}.0, ${V.at}), q = (p - mid) * vec2(2048.0, 1024.0);
+    if (dot(q, q) < ${V.r * V.r}.0) p = mid + vec2(cos(z) * q.x - sin(z) * q.y, sin(z) * q.x + cos(z) * q.y) / vec2(2048.0, 1024.0);
+  }
+  return textureLod(uRings, p, lod);
+}
+vec4 works(float r, float a) {
+  float deep = -log(max(r, 0.01) / uGear.z) / LEN, d = deep + uGear.w, s = fract(d), px = r * uEye.x;
+  int i = 0;
+  for (int k = 1; k < ${N}; k++) if (s > AT[k]) i = k;
+  float v = SPEED[i], b = a + uEye.z * deep + (i < 4 ? uKickA[i] : uKickB[i - 4]), lod = max(0.0, log2(${f((2048 * W.round) / Math.PI)} / px));
+  vec4 c = vec4(0.0);
+  // what does not run is looked up once
+  if (max(abs(uGear.y * v), abs(uEye.y) * LEN) * px < 1.5) c = strip(vec2((b + uGear.x * v) * ${f(W.round / Math.PI)}, s), i, lod);
+  else for (int k = 0; k < 5; k++) {
+    float q = float(k) / 4.0 - 0.5;
+    c += strip(vec2((b + (uGear.x + q * uGear.y) * v) * ${f(W.round / Math.PI)}, s + q * uEye.y), i, lod) / 5.0;
+  }
+  // the dark between the teeth of a cog that stands before another ring
+  if (deep > 1.0 || uLit.w > 0.0) c = vec4(c.rgb + vec3(0.05, 0.012, 0.05) * (1.0 - c.a), 1.0);
+  // smeared gold over the dark is amber and wine, never olive
+  c.rgb = pow(max(c.rgb, 0.0), vec3(0.9, 1.16, 1.0)) + vec3(0.05, 0.0, 0.045) * c.a;
+  // the lamps of the theatre stand still while the metal turns under them: two broad gleams, and small ones that every ring breaks its own way
+  float g = 0.5 + 0.5 * cos(2.0 * (a + 0.9)), h = 0.5 + 0.5 * cos(5.0 * a - 1.7 * float(i)), lum = dot(c.rgb, vec3(0.3, 0.6, 0.1));
+  float lit = uLit.x * (0.5 + 0.75 * g * g + 0.22 * h * h * h) + uLit.y * 0.5;
+  c.rgb = c.rgb * lit + vec3(1.0, 0.86, 0.55) * lum * lum * pow(g, 14.0) * uLit.x * 0.9;
+  // a groove between two rings, and light that runs in it when it is wound
+  float to = min(s - AT[i], AT[i + 1] - s) * LEN * px, run = a * sign(v) - uLit.z * (2.0 + 3.0 * abs(v)) + float(i) * 2.4;
+  c.rgb *= smoothstep(-0.6, 2.4, to);
+  float comet = pow(0.5 + 0.5 * cos(run), 24.0) + 0.6 * pow(0.5 + 0.5 * cos(run * 2.0 + 1.0), 40.0), in_ = (AT[i + 1] - s) * LEN * r;
+  c.rgb += LIGHT[i] * exp(-in_ / 7.0) * comet * smoothstep(0.35, 1.0, uLit.x + uLit.y) * 1.8 * c.a;
+  if (deep < 0.0) c.rgb *= uLit.w;
+  return c;
+}`;
+export const worksVertex = `#version 300 es
+in vec2 aPosition;
+out highp vec2 vAt;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+void main() {
+  vAt = aPosition;
+  gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+}`;
+/** it stands behind the watch: its own edge, the shadow it throws on the reels, the light round it, the shadow of the watch on it */
+export const worksPaint = `#version 300 es
+precision highp float;
+in highp vec2 vAt;
+out vec4 finalColor;
+uniform float uCut;
+${worksGlsl}
+float crest(float x) { x /= ${f(W.wave.wide)}; return exp(-x * x); }
+void main() {
+  float r = length(vAt), E = uGear.z;
+  if (r < ${f(W.edge.hid - 20)}) discard;
+  // a wave lifts the metal it passes: what stands on its crest is nearer to the eye and bright, the dark runs before it
+  float one = r - uWave.x, two = r - uWave.z, up1 = uWave.y * crest(one), up2 = uWave.w * crest(two), high = up1 + up2, q = r - (one * up1 + two * up2) * ${f(W.wave.lift / W.wave.wide)}, out_ = q / E - 1.0;
+  vec4 c = q < E ? works(q, atan(vAt.y, vAt.x)) : vec4(0.0);
+  float trough = uWave.y * crest(one - ${f(W.wave.wide * 2.2)}) + uWave.w * crest(two - ${f(W.wave.wide * 2.2)});
+  c.rgb *= (1.0 + vec3(${W.wave.light.map(f).join(", ")}) * min(high, 1.2)) * (1.0 - ${f(W.wave.dark)} * min(trough, 1.0));
+  float shade = exp(-max(out_, 0.0) * 9.0) * 0.72, room = smoothstep(${f(W.room - 1)}, 0.1, out_);
+  // light that is thrown out from behind it, in broad rays that turn with it
+  float a = atan(vAt.y, vAt.x), ray = 0.55 + 0.45 * sin(a * 14.0 + uGear.x * 0.5) * sin(a * 9.0 - uGear.x * 0.8);
+  vec3 glow = mix(vec3(1.0, 0.2, 0.16), vec3(1.0, 0.66, 0.2), exp(-max(out_, 0.0) * 12.0)) * exp(-max(out_, 0.0) * 7.0) * ray * (uLit.x * 0.75 + uLit.y * 0.9 - 0.3);
+  c = c + vec4(max(glow, 0.0) * room, shade * room) * (1.0 - c.a);
+  // gold out from behind the watch
+  float reach = mix(${f(W.rays.reach[0])}, ${f(W.rays.reach[1])}, min(uLit.y, 1.0)), spoke = 0.5 + 0.5 * sin(a * 11.0 + uGear.x * 0.7) * sin(a * 7.0 - uGear.x * 0.9);
+  float red = smoothstep(${f(W.blush.from)}, 1.0, uLit.x);
+  c.rgb = mix(c.rgb, c.rgb * vec3(1.22, 0.62, 0.66) + vec3(0.1, 0.0, 0.03) * c.a, red * ${f(W.blush.k)});
+  c.rgb *= mix(0.22, 1.0, smoothstep(${f(W.edge.hid + 25)}, ${f(W.edge.hid + 120)}, r));
+  c.rgb += mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.36, 0.2), red) * pow(spoke, 3.0) * exp(-(r - ${f(W.edge.hid)}) / reach) * min(uLit.y, 1.2) * ${f(W.rays.a)};
+  finalColor = uCut > 0.5 ? vec4(0.0, 0.0, 0.0, c.a) : c;
+}`;

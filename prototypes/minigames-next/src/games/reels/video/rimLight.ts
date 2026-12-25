@@ -1,34 +1,41 @@
-// The time as a line of light in the groove of the window's rim: whole at first, it goes out clockwise from the top, a spark at its end.
-// While the pictures run a comet runs round it. Its pieces are ribbons made once; a frame only moves their corners.
+// The time as a line of light in the enamel of the window's frame: whole at first, it goes out clockwise from the top, a spark at its end. It runs under
+// the scrolls and the rubies: each ruby burns while its share of the time lasts, and flares as the spark goes through it. While the pictures run a comet
+// runs round it. Its pieces are ribbons made once; a frame only moves their corners.
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { clamp01, lerp, mixTint, TAU } from "../../../fx/curves";
+import { clamp01, lerp, mixTint } from "../../../fx/curves";
 import { bake, middle, whiteLight } from "../parts";
 import type { Pose } from "./pose";
 
-const L = videoLook.gate.line, N = L.points;
+const L = videoLook.gate.line, G = L.gem, N = L.points, FIVE = 5, SHARE = L.x / (4 * (L.x + L.y)); // not-look: numbers a point; the way to the first ruby, a share
 
-/** the groove's middle line, clockwise from the top, evenly: x, y and the way out of the window */
+/** the enamel's middle line, clockwise from the top, evenly: x, y, the way out of the window, how much of the line is seen there */
 const path = ((): Float32Array => {
-  const flat = L.half - L.corner, arc = (L.corner * TAU) / 4, side = 2 * flat + arc, all = 4 * side, out = new Float32Array((N + 1) * 4); // not-look: a square has four sides; four numbers a point
+  const all = 4 * (L.x + L.y), out = new Float32Array((N + 1) * FIVE); // not-look: a rectangle's way round
   for (let i = 0; i <= N; i++) {
-    const s = (i / N) * all + flat, k = Math.floor(s / side), on = s - k * side, a = Math.max(0, on - 2 * flat) / L.corner; // not-look: from the middle of the side
-    // on the upper side, then turned to its own
-    const x = on < 2 * flat ? on - flat : flat + Math.sin(a) * L.corner, y = on < 2 * flat ? -L.half : -flat - Math.cos(a) * L.corner; // not-look: as above
-    const c = Math.round(Math.cos((k * TAU) / 4)), n = Math.round(Math.sin((k * TAU) / 4)), nx = Math.sin(a), ny = -Math.cos(a); // not-look: quarters
-    out.set([x * c - y * n, x * n + y * c, nx * c - ny * n, nx * n + ny * c], i * 4); // not-look: as above
+    let s = (i / N) * all, x = 0, y = 0, nx = 0, ny = 0;
+    if (s <= L.x) (x = s), (y = -L.y), (ny = -1);
+    else if ((s -= L.x) <= 2 * L.y) (x = L.x), (y = s - L.y), (nx = 1);
+    else if ((s -= 2 * L.y) <= 2 * L.x) (x = L.x - s), (y = L.y), (ny = 1);
+    else if ((s -= 2 * L.x) <= 2 * L.y) (x = -L.x), (y = L.y - s), (nx = -1);
+    else (x = s - 2 * L.y - L.x), (y = -L.y), (ny = -1);
+    const gem = clamp01((Math.hypot(Math.abs(x) - G.x, Math.abs(y) - G.y) - G.r) / G.soft), scroll = ny ? clamp01((Math.abs(x) - L.scroll.x) / L.scroll.soft) : 1;
+    out.set([x, y, nx, ny, gem * scroll], i * FIVE);
   }
   return out;
 })();
 /** the point last asked for */
-const spot = { x: 0, y: 0, nx: 0, ny: 0 };
+const spot = { x: 0, y: 0, nx: 0, ny: 0, seen: 0 };
 function find(share: number): void {
-  const s = (share - Math.floor(share)) * N, i = Math.floor(s) * 4, u = s - Math.floor(s); // not-look: four numbers a point
-  spot.x = lerp(path[i], path[i + 4], u);
-  spot.y = lerp(path[i + 1], path[i + 5], u); // not-look: as above
-  spot.nx = lerp(path[i + 2], path[i + 6], u); // not-look: as above
-  spot.ny = lerp(path[i + 3], path[i + 7], u); // not-look: as above
+  const s = (share - Math.floor(share)) * N, i = Math.floor(s) * FIVE, u = s - Math.floor(s);
+  spot.x = lerp(path[i], path[i + FIVE], u);
+  spot.y = lerp(path[i + 1], path[i + FIVE + 1], u);
+  spot.nx = lerp(path[i + 2], path[i + FIVE + 2], u);
+  spot.ny = lerp(path[i + 3], path[i + FIVE + 3], u);
+  spot.seen = lerp(path[i + 4], path[i + FIVE + 4], u); // not-look: the fifth number
 }
+/** the rubies: which way from the middle, the share of the way round each stands at */
+const GEMS = [[1, -1, SHARE], [1, 1, 0.5 - SHARE], [-1, 1, 0.5 + SHARE], [-1, -1, 1 - SHARE]] as const; // not-look: halves of the way
 
 /** light across the ribbon; `along`: it also grows from nothing to its head */
 const light = (key: string, along: boolean): Texture => bake(key, 64, 64, (c) => { // not-look: a small picture to be stretched
@@ -62,10 +69,11 @@ class Ribbon extends Mesh<MeshGeometry> {
     const { pos, n } = this, w = this.wide / 2;
     for (let i = 0, o = 0; i <= n; i++) {
       find(lerp(from, to, i / n));
-      p.put(spot.x + spot.nx * w, spot.y + spot.ny * w);
+      const wx = spot.nx * w * spot.seen, wy = spot.ny * w * spot.seen;
+      p.put(spot.x + wx, spot.y + wy);
       pos[o++] = p.px;
       pos[o++] = p.py;
-      p.put(spot.x - spot.nx * w, spot.y - spot.ny * w);
+      p.put(spot.x - wx, spot.y - wy);
       pos[o++] = p.px;
       pos[o++] = p.py;
     }
@@ -83,10 +91,15 @@ export class RimLight extends Container {
   private readonly core = new Ribbon(light("rl:fmLine", false), N, L.core);
   private readonly comet = new Ribbon(light("rl:fmComet", true), Math.ceil(N * L.comet.long), L.comet.wide);
   private readonly spark: Sprite = middle(whiteLight());
+  private readonly gems = GEMS.map(() => middle(whiteLight()));
   constructor() {
     super({ label: "rimLight" });
+    for (const s of this.gems) {
+      s.blendMode = "add";
+      s.tint = G.tint;
+    }
     this.spark.blendMode = "add";
-    this.addChild(this.halo, this.core, this.comet, this.spark);
+    this.addChild(...this.gems, this.halo, this.core, this.comet, this.spark);
     this.eventMode = "none";
   }
   /** `left`: the share of the time left; `heat`: 0 calm .. 1 the last second; `a`: its strength; `run`: how much of the light is the comet's, `clock` its time */
@@ -95,6 +108,7 @@ export class RimLight extends Container {
     this.halo.visible = this.core.visible = lit > 0 && left > 0;
     this.comet.visible = a * run > 0;
     this.spark.visible = this.core.visible && left < 1;
+    this.burn(p, left, beat, a * flat, run > 0 ? clock * C.hz : -1);
     if (this.core.visible) {
       this.halo.lay(p, 1 - left, 1);
       this.core.lay(p, 1 - left, 1);
@@ -115,6 +129,19 @@ export class RimLight extends Container {
     this.spark.scale.set(L.spark * p.ps * (1 + L.beat * beat));
     this.spark.tint = tint;
     this.spark.alpha = lit * clamp01((1 - left) / L.sparkIn);
+  }
+  /** each ruby burns while the line stands beside it; what runs by, the spark or the comet makes it flare (`head`: the comet's way; under 0 there is none) */
+  private burn(p: Pose, left: number, beat: number, a: number, head: number): void {
+    for (let i = 0; i < GEMS.length; i++) {
+      const s = this.gems[i], [x, y, at] = GEMS[i], gone = head < 0 ? 1 - left : head, d = Math.abs(gone - Math.floor(gone) - at), near = left < 1 || head >= 0 ? clamp01(1 - Math.min(d, 1 - d) / G.wide) : 0;
+      const lit = clamp01((at - (1 - left)) / G.wide + 1);
+      s.alpha = a * Math.max(lit * (G.a + G.beat * beat), near);
+      s.visible = s.alpha > 0;
+      if (!s.visible) continue;
+      p.put(x * G.x, y * G.y);
+      s.position.set(p.px, p.py);
+      s.scale.set(G.glow * p.ps * lerp(1, G.flash, near));
+    }
   }
   /** a place of the rim, a share of the way round it: into the pose's `px`, `py` */
   place(p: Pose, share: number): void {

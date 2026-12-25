@@ -1,13 +1,14 @@
 // The owner's practice goes on and off here, and a made-up player is put on the screen in place of his own numbers. What the practice shows
 // while it is on is in practice.ts, what its plays do is in madeUp.ts.
 import { DEMO, writesDone, type ServerGift } from "../api";
-import { dropHeld } from "./deck";
+import { dropHeld, dropOwed } from "./deck";
 import { DEMO_GIFTS, DEMO_HOURS, demoNumbers } from "./demo";
 import { DAY, fromState, giftsNow, setFreeEnd, setGifts, setWithdraw } from "./numbers";
 import { clock, setOffer } from "./offer";
 import { setLast } from "./plays";
 import { dropPicks, inPractice, practiceLoad, setPlayer, switchPractice, tellPractice, videoStars, type Pretend } from "./practice";
 import { isOwner, refresh, serverState } from "./state";
+import { dropRound } from "./round";
 import { dropStreak } from "./streak";
 import { emit, NOTHING, setHidden, setWallet } from "./wallet";
 
@@ -18,6 +19,9 @@ export async function setPractice(on: boolean): Promise<void> {
   // an answer to his real game still on its way belongs to his own numbers
   if (on) await writesDone();
   switchPractice(on);
+  // before other numbers are put on: a round dropped counts the tries again
+  dropRound();
+  dropOwed();
   dropPicks();
   try {
     localStorage.setItem(PRACTICE_KEY, on ? "1" : "0");
@@ -90,6 +94,7 @@ export async function setPretend(p: Pretend | null): Promise<void> {
   if (!inPractice()) await setPractice(true);
   if (!inPractice()) return;
   // from the server's numbers, not from the player before
+  dropRound();
   ownNumbers();
   dropPicks();
   const who = p ?? (newbie ? NEWCOMER : null);

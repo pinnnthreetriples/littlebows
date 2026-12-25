@@ -186,15 +186,25 @@ function fewerFrames(gap: number): void {
   window.cancelAnimationFrame = (i) => void asked.delete(i);
 }
 
+/** Runs in the page before any of its scripts: the loading screen's picture keeps its place, its bulbs and all their animations and is
+ *  only not painted. Its bulbs twinkle 60 times a second, and painting them by software was a third of what a start costs. */
+function unpainted(): void {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("#lb-boot .pic { visibility: hidden }");
+  document.adoptedStyleSheets.push(sheet);
+}
+
 /** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
- *  need every frame (`allFrames`), the frames over PW_FPS a second. */
+ *  need every frame (`allFrames`), the frames over PW_FPS a second and the loading screen's picture. */
 const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
 async function spare(page: Page): Promise<void> {
   const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
   if (spared.has(ctx)) return;
   spared.add(ctx);
   await less(ctx);
-  if (fps && !counted.has(ctx)) await ctx.addInitScript(fewerFrames, 1000 / fps);
+  if (!fps || counted.has(ctx)) return;
+  await ctx.addInitScript(fewerFrames, 1000 / fps);
+  await ctx.addInitScript(unpainted);
 }
 /** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
  *  short. Called before anything else. */
@@ -234,7 +244,8 @@ const SECTORS = WEIGHTS.map((w, i) => sector(i, i + 1, Math.floor(i / 2), w / 95
 const TIER = { id: 1, level: 1, title: "Обычный", prizes: SECTORS.map(({ index, prize_ids: _ids, ...p }) => ({ id: index + 1, ...p })), sectors: SECTORS };
 /** what the hats of «Сапёр» can show: 3 videos, 2 tries, 20 %, the bomb's «Пусто» */
 const HATS = [{ ...sector(0, 3, 1, 0.3) }, { ...sector(1, 0, 0, 0.3), tries: 2 }, { ...sector(2, 0, 1, 0.2), discount: 20 }, sector(3, 0, 0, 0.2)];
-const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [TIER] });
+// a copy for every state: a test puts prizes of its own into it, and the next test of the same worker used to get them
+const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [structuredClone(TIER)] });
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
@@ -242,7 +253,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
-  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
+  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [structuredClone({ ...TIER, id: 3, sectors: HATS })] }] : [])];
   games[0].free_available = over.free ?? true;
   // «Кости»: its free try today (the default), used up, or turned off by the owner (not in the list)
   if (over.sideGames === "spent") games.slice(1).forEach((g) => (g.free_available = false));

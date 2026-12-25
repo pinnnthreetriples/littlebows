@@ -1,4 +1,4 @@
-// A won discount: the three small fans wind into one place and strike together, a great white fan leaps out of the blow in a burst of light and opens
+// A won discount: the three small fans wind into one place and strike together, a great fan of cards leaps out of the blow in a burst of light and opens
 // blade by blade (saleFan.ts), «−25 %» is hammered before it in gold, sign by sign, with no plate under it. They stand there while the velvet closes
 // behind them, then the fan shuts and the sum flies up into the sign over the arch. Every value is a function of the time since the fans set off.
 import { Container, Rectangle, type Sprite } from "pixi.js";
@@ -29,7 +29,7 @@ export class Reveal {
   readonly body = new Container({ label: "reveal" });
   readonly lights = new Container({ label: "revealLights" });
   private readonly tags: Tag[] = Array.from({ length: TAGS }, () => ({ s: spr("rl_tag"), x: 0, y: 0, k: 1, turn: 0, lx: 0, ly: 0, way: 0 }));
-  private readonly fan = new Fan(prizeLook.born.fan, (i) => this.click(i));
+  private fan!: Fan;
   /** the dark that the reels go down in; the soft dark between the fan and the sum */
   private readonly dusk = spr("rl_glow");
   private readonly shade = spr("rl_glow");
@@ -58,6 +58,8 @@ export class Reveal {
   /** s since it was told to fly up; what takes it there */
   private up = OFF;
   private readonly to = { x: 0, y: 0 };
+  /** how big its figures are there */
+  private end = 1;
   private taken: (() => void) | null = null;
   /** when the sum has stood long enough; who waits for it */
   private stood = 0;
@@ -84,8 +86,7 @@ export class Reveal {
     this.dusk.tint = B.dusk.tint;
     this.back.addChild(this.dusk, this.glow, this.rays, this.burst, this.tail);
     this.shade.tint = F.shade.tint;
-    this.body.addChild(...this.tags.map((q) => q.s), this.fan.body, this.shade, this.row);
-    this.lights.addChild(this.fan.shine);
+    this.body.addChild(...this.tags.map((q) => q.s), this.shade, this.row);
     this.lights.addChild(this.core, this.spark, ...this.hoops, this.flash);
     for (let i = 0; i < MOST; i++) {
       const s = spr("rl_tag_minus"), g = spr("rl_tag_minus");
@@ -100,6 +101,11 @@ export class Reveal {
     this.body.interactiveChildren = false;
     this.body.hitArea = this.area;
     this.show(false);
+  }
+  /** its great fan: the cards come with the pictures of the stage */
+  make(): void {
+    this.fan = new Fan(prizeLook.born.fan, (i) => this.click(i));
+    this.body.addChildAt(this.fan.body, TAGS);
   }
   place(top: number, bottom: number): void {
     this.y = lerp(top, bottom, U.y);
@@ -146,7 +152,9 @@ export class Reveal {
     return new Promise((done) => (this.waits = done));
   }
   private write(percent: number): void {
-    const W = S.w, digits = String(percent), all = W.minus + digits.length * W.digit + W.pct;
+    const W = S.w, digits = String(percent), WIDE = reelsLook.digit.wide;
+    let all = W.minus + W.pct;
+    for (const d of digits) all += WIDE[+d] + W.gap;
     let x = -all / 2;
     this.used = digits.length + 2;
     const put = (i: number, art: ArtName, wide: number): void => {
@@ -155,7 +163,7 @@ export class Reveal {
       x += wide;
     };
     put(0, "rl_tag_minus", W.minus);
-    for (let i = 0; i < digits.length; i++) put(i + 1, `rl_tag_d${digits[i]}` as ArtName, W.digit);
+    for (let i = 0; i < digits.length; i++) put(i + 1, `rl_tag_d${digits[i]}` as ArtName, WIDE[+digits[i]] + W.gap);
     put(this.used - 1, "rl_tag_pct", W.pct);
   }
   /** the velvet has struck behind it: it jumps */
@@ -166,9 +174,10 @@ export class Reveal {
   }
   /** s from the call of `fly` to the blow on the sign */
   readonly flight = R.crouch + R.s;
-  /** Up into the sign at x, y; resolves as it goes in. */
-  fly(x: number, y: number): Promise<void> {
+  /** Up into the sign at x, y, where its figures are `k` big; resolves as it goes in. */
+  fly(x: number, y: number, k: number): Promise<void> {
     if (!this.on) return Promise.resolve();
+    this.end = k;
     this.to.x = x;
     this.to.y = y;
     this.up = this.way = 0;
@@ -326,8 +335,9 @@ export class Reveal {
   }
   /** the signs of the sum come down one after another, stand, breathe */
   private sum(b: number, x: number, y: number, u: number, crouch: number): void {
-    const { row, h } = this, k = S.k * lerp(1, R.end, smooth(0, 1, u)) * (1 + S.breath * Math.sin(b * S.breathHz)) * (1 + S.near * smooth(0, S.nearS, b - S.at - this.used * S.lag)) * (this.hit < 0 ? 1 : 1 + S.jolt * Math.exp(-this.hit * S.damp) * Math.cos(this.hit * S.hz));
-    row.position.set(x, y + S.y * (1 - u));
+    const { row, h } = this, k = lerp(S.k, this.end, smooth(0, 1, u)) * (1 + S.breath * Math.sin(b * S.breathHz)) * (1 + S.near * smooth(0, S.nearS, b - S.at - this.used * S.lag)) * (this.hit < 0 ? 1 : 1 + S.jolt * Math.exp(-this.hit * S.damp) * Math.cos(this.hit * S.hz));
+    // the figures without their minus stand in the middle there
+    row.position.set(x - (S.w.minus / 2) * k * u, y + S.y * (1 - u));
     row.scale.set(k * (1 + R.stretch * crouch - R.stretch * bell(u)), k * (1 - R.stretch * crouch + R.stretch * bell(u)));
     for (let i = 0; i < MOST; i++) {
       const s = this.signs[i], v = b - S.at - i * S.lag, q = clamp01(v / S.s), after = Math.max(0, v - S.s);
@@ -336,6 +346,8 @@ export class Reveal {
       s.position.set(this.at[i] * lerp(S.side, 1, q * q), 0);
       s.scale.set(lerp(S.from, 1, q * q) * (1 - S.over * Math.sin(Math.PI * clamp01(after / S.overS)) * (1 - clamp01(after / S.overS))));
       s.alpha = smooth(0, S.inU, q);
+      const left = 1 - smooth(R.minus[0], R.minus[1], u);
+      if (!i && u > 0) s.scale.set(left);
       if (q < 1 || v - S.s >= this.t - this.was) continue;
       const last = i === this.used - 1;
       haptic(last ? "land" : "tick");

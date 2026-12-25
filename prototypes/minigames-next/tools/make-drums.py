@@ -1,6 +1,6 @@
 # Paints the drums of «Барабаны» (design/parts/reelsField.ts) into art/: python3 tools/make-drums.py. The cloth of a cell (velvet or silk,
 # damask, the embroidered medallion, the hoops at its sides), the same run together for a drum at speed, the bar between two rows, the ruby
-# crest, the shadows of the eight symbols, the star and the lamp's light. The crest and the damask are cut from the paintings of the discount's
+# crest, the star and the lamp's light. The crest and the damask are cut from the paintings of the discount's
 # chest (rl_sc_lid) and of the video's first frame (rl_fm_frame as it was in the commit CARVED); needs numpy and Pillow.
 import io
 import subprocess
@@ -332,18 +332,6 @@ def ledge(theme, crested=True):
     return s
 
 
-def shadow(sym):
-    """what a symbol throws on the drum: its own outline, soft"""
-    a = Image.open(A + f"rl_s_{sym}.png").convert("RGBA").split()[3]
-    k = 110 / max(a.size)
-    a = a.resize((round(a.width * k), round(a.height * k)), Image.LANCZOS)
-    p = 17
-    m = Image.new("L", (a.width + 2 * p, a.height + 2 * p), 0)
-    m.paste(a, (p, p))
-    m = m.filter(ImageFilter.GaussianBlur(5.5))
-    return Image.merge("RGBA", [Image.new("L", m.size, 0)] * 3 + [m])
-
-
 def twinkle():
     n = 192
     Y, X = np.mgrid[0:n, 0:n] - (n - 1) / 2
@@ -385,9 +373,6 @@ def bar(theme):
     return full
 
 
-SYMS = ["bird", "seven", "fan", "gram", "horse", "key", "rose", "masks"]
-
-
 def calm(t):
     # the gold on the violet cloth a quarter weaker, the heart of the medallion a deep warm plum: the symbols, the violet ones too, stand off it
     im = np.asarray(t.convert("RGBA")).astype(float) / 255
@@ -418,9 +403,6 @@ def save():
         b.resize((584, round(b.height * 2 / 3)), Image.LANCZOS).save(A + f"rl_row_{c}.png", optimize=True)
     c = crown()
     c.save(A + "rl_crest.png", optimize=True)
-    for k in SYMS:
-        x = shadow(k)
-        x.save(A + f"rl_sh_{k}.png", optimize=True)
     twinkle().save(A + "rl_twinkle.png", optimize=True)
     haze().save(A + "rl_haze.png", optimize=True)
 

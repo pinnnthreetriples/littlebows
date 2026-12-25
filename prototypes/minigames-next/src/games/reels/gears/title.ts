@@ -2,7 +2,11 @@
 // rings, floats before a night of its own shape with a gleam over its letters.
 import { Container } from "pixi.js";
 import type { BigWord } from "../../../design/parts/reelsBig";
+import { gearsLook } from "../../../design/parts/reelsGears";
+import { clamp01, inQuad, outQuad } from "../../../fx/curves";
 import { Word } from "../big/title";
+
+const F = gearsLook.sigh.flee;
 
 export class Title {
   /** behind them (their night, the trail of their flight); the words; their light, for the layer of the lights */
@@ -28,9 +32,13 @@ export class Title {
     for (const c of this.parts) c.visible = false;
     for (const w of this.words) w.hide();
   }
-  /** they break into pieces, one after another */
-  break(): void {
-    for (const w of this.words) w.break();
+  /** they crouch back and dash off the screen, one after another: `u` 0..1 */
+  flee(u: number): void {
+    const n = this.words.length - 1;
+    for (let i = 0; i <= n; i++) {
+      const q = clamp01((u - i * F.lag) / (1 - n * F.lag)), back = clamp01(q / F.crouch), go = inQuad(clamp01((q - F.crouch) / (1 - F.crouch)));
+      this.words[i].slide(-F.back * outQuad(back) * (1 - go) + F.far * go, go > 0 ? F.long * Math.min(1, go * 4) : -F.press * back); // not-look: it is drawn out from its first quarter on
+    }
   }
   say(): void {
     this.t = this.struck = 0;
@@ -59,7 +67,7 @@ export class Title {
       if (i !== this.struck || this.t < L.at + L.hit) continue;
       this.struck++;
       // each blow throws those before it aside
-      for (let j = 0; j < i; j++) this.words[j].nudge(1);
+      for (let j = 0; j < i; j++) this.words[j].nudge(1, w);
       w.wave(L.k);
       this.hit(i, L.y);
     }

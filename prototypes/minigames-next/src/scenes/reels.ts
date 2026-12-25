@@ -12,23 +12,24 @@ import { probeHook } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS } from "../design/art";
 import { ease, time } from "../design/tokens";
-import { homeLook } from "../design/parts/home";
-import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
+import { couponLook } from "../design/parts/reelsCoupon";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
-import { dropPieces, loadPiece } from "../games/chest/peek";
+import { uiLook } from "../design/parts/ui";
+import { demoPeek, dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
-import { lineAhead } from "../games/reels/line";
+import { lightAhead } from "../games/reels/win/lights";
 import { Machine } from "../games/reels/machine";
-import { dropParts, setUnit } from "../games/reels/parts";
+import { dropParts } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
-import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuy, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSold, reelsVideo, reelsWaits, reelsWant } from "../services/reels";
+import { demoTry, getWallet, onWallet } from "../services/game";
+import { REELS_START, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSeen, reelsSold, reelsWaits, reelsWant } from "../services/reels";
 import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
+import { pic } from "../ui/pixi/kit";
 
 const ID = "reels", S = reelsLook.stage, STAGED = "reelsSale";
 /** how many different videos the window shows in turn, with the dull one */
@@ -39,17 +40,34 @@ const DULL = 1;
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
 const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
+/** the page's colour reaches so far over the screen's edge, units: it shakes with the theatre */
+const BLEED = 90; // not-look: more than the strongest blow moves it
 /** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
 const DEAF = 600; // not-look: longer than the pause that opens it
+
+/** What a video of the discount costs without it, in attempts (the owner's price; the server will say its own), and the demo's purchase: they are taken out of its
+ *  wallet; false: there are too few. */
+const VIDEO = 3;
+async function inTries(price: number): Promise<boolean> {
+  if (getWallet().tries < price) return false;
+  for (let i = 0; i < price; i++) demoTry();
+  return true;
+}
 
 class Reels implements Scene {
   id = ID;
   root = new Container({ label: ID });
   private acts!: Acts;
   private machine!: Machine;
-  /** the page's colour round the reels: over them, under them, at both sides */
+  /** the page's colour round the reels, in the theatre: over them, under them, at both sides */
   private ground!: Sprite[];
+  /** the way back, in the theatre too (it shares a batch with what flies there), and where it stands on the screen: no blow moves it */
   private arrow!: ReturnType<typeof backArrow>;
+  /** the light on it as a won coupon flies in (in the arrow's own batch: the clockwork of the next spin may be on already) */
+  private glint!: Sprite;
+  private glintK = 1;
+  private arrowX = 0;
+  private arrowY = 0;
   private built = false;
   /** the home under the game has given the GPU back */
   private alone = false;
@@ -72,24 +90,21 @@ class Reels implements Scene {
     this.tearDown();
     sizeLater(LATER_SHEETS);
     this.fit(layout());
-    // the window's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
-    const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
-    const q = [...lineAhead(), ...Film.ahead(), () => this.build()];
+    // the window's moments: until the server sends the video's own piece, the reels' own pictures, as the players see them; `&peek`: the drawn ones of the demo (never in the bot's build)
+    const pieces = import.meta.env.MODE !== "bot" && demoPeek() ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
+    const q = [...lightAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
     const more = this.machine.stage.steps();
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
-    const { wind, spin, tense, win, tally, life, root } = this.machine.stage;
-    await this.warm([wind.words, wind.fire, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, life.shine]);
+    const { wind, spin, tense, magic, win, tally, tickets, life, root } = this.machine.stage;
+    await this.warm([wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine]);
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
-    for (const c of [root, this.arrow]) {
-      const at = this.root.getChildIndex(c);
-      drawAhead(c, stand);
-      this.root.addChildAt(c, at);
-      await nextFrame();
-    }
+    drawAhead(root, stand);
+    this.root.addChild(root);
+    await nextFrame();
     stand.destroy();
   }
   /** The pictures of the big win, the video, the discount and the gears come once the reels stand: the way in does not wait for them.
@@ -110,8 +125,8 @@ class Reels implements Scene {
       if (gone()) return;
       warm([putLater(name)]);
     }
-    const { sale, film, big, gears } = machine.stage;
-    await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over], gone);
+    const { sale, film, big, gears, coupon } = machine.stage;
+    await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], gone);
     if (!gone()) this.made = true;
   }
   private build(): void {
@@ -126,7 +141,7 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: reelsVideo, buy: reelsBuy,
+      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: () => VIDEO, buy: inTries,
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {
@@ -143,9 +158,16 @@ class Reels implements Scene {
         this.arrow.interactiveChildren = on;
         this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
       },
+      home: () => this.taken(),
     });
     this.arrow = backArrow(() => back());
-    this.root.addChild(...this.ground, this.machine.stage.root, this.arrow);
+    this.glint = pic("fx_glint", couponLook.taken.glint.size);
+    this.glintK = this.glint.scale.x;
+    this.glint.visible = false;
+    this.arrow.addChild(this.glint);
+    this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
+    this.machine.stage.root.addChild(this.arrow);
+    this.root.addChild(this.machine.stage.root);
   }
   /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
   private async warm(all: Container[], gone = (): boolean => false): Promise<void> {
@@ -240,31 +262,52 @@ class Reels implements Scene {
   private fit(l: Layout): { x: number; y: number; h: number } {
     const top = l.safe.top, foot = Math.max(0, l.safe.bottom - S.foot), h = l.height - top - foot;
     this.s = Math.min(l.width, h * S.ratio) / S.w;
-    setUnit(this.s);
     return { x: (l.width - S.w * this.s) / 2, y: top, h };
   }
   private place(l: Layout): void {
-    const { x, y, h } = this.fit(l), { root } = this.machine.stage, BK = playLook.back;
-    root.position.set(x, y);
-    root.scale.set(this.s);
+    const { x, y, h } = this.fit(l), BK = topLook.back, one = (S.w * this.s) / BK.of;
+    this.machine.stage.quake.seat(x, y, this.s);
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
-    const { from, to } = this.machine.stage.solid, y0 = y + from * this.s, y1 = y + to * this.s;
+    const { from, to } = this.machine.stage.solid, left = -x / this.s, over = y / this.s, wide = l.width / this.s, foot = (l.height - y) / this.s;
     this.ground.forEach((g, i) => {
       if (i < 2) {
-        g.y = i ? y1 : 0;
-        g.setSize(l.width, i ? l.height - y1 : y0);
+        g.position.set(left - BLEED, i ? to : -over - BLEED);
+        g.setSize(wide + 2 * BLEED, (i ? foot - to : over + from) + BLEED);
       } else {
-        g.position.set(i > 2 ? x + S.w * this.s : 0, y0);
-        g.setSize(Math.max(0, x), y1 - y0);
+        g.position.set(i > 2 ? S.w : left - BLEED, from);
+        g.setSize(x > 0 ? BLEED - left : 0, to - from);
       }
     });
-    this.arrow.position.set(l.rtl ? l.width - l.margin - BK.edge : l.margin + BK.edge, y + (l.safe.top > 0 ? topLook.back : homeLook.comp.topInset + homeLook.starsChip.h / 2));
-    this.machine.stage.sale.seat((l.width - this.arrow.x - x) / this.s, (this.arrow.y - y) / this.s);
+    const side = Math.max(BK.x * one, uiLook.back.size / 2 + BK.air);
+    this.arrowX = l.rtl ? l.width - side : side;
+    this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
+    this.still();
+    this.machine.stage.coupon.seat((this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
+    this.machine.stage.sale.seat((l.width - this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }
 
+  /** the arrow keeps its place and its size on the screen while the theatre shakes */
+  private still(): void {
+    const { x, y, scale } = this.machine.stage.root;
+    this.arrow.scale.set(1 / scale.x); // not-look: its own size
+    this.arrow.position.set((this.arrowX - x) / scale.x, (this.arrowY - y) / scale.x);
+  }
+
   // ---- what the machine asks for ----
+  /** a won coupon has flown into the way back: the arrow is struck, rings, and glints once and again: there it waits for him */
+  private taken(): void {
+    const { acts, glint, arrow: { arrow } } = this, T = couponLook.taken, G = T.glint, d = Math.sign(arrow.scale.x), k = this.glintK;
+    acts.line().to(arrow.scale, { x: d * T.k, y: T.k, duration: T.downS, ease: ease.out }).to(arrow.scale, { x: d, y: 1, duration: T.s, ease: ease.spring }); // not-look: its own size
+    acts.fromTo(arrow, { rotation: -T.turn }, { rotation: 0, duration: T.turnS, ease: ease.spring });
+    glint.position.set(G.x, G.y);
+    const tl = acts.line({ onComplete: () => void (glint.visible = false) });
+    for (let i = 0; i < G.n; i++) {
+      tl.set(glint, { visible: true, alpha: 1 }, i * G.lag).fromTo(glint.scale, { x: 0, y: 0 }, { x: k * G.k, y: k * G.k, duration: G.s / 2, ease: ease.out, yoyo: true, repeat: 1 }, i * G.lag)
+        .fromTo(glint, { rotation: 0 }, { rotation: T.turnS * Math.PI, duration: G.s }, i * G.lag);
+    }
+  }
   private async shop(): Promise<void> {
     this.asked = true;
     await openShop();
@@ -288,6 +331,7 @@ class Reels implements Scene {
   private quiet = (): boolean => this.machine.quiet && quietFor(0);
   private frame = (dt: number): void => {
     this.machine.step(dt);
+    this.still();
     if (this.asked && top()?.id !== ID) {
       this.asked = false;
       this.deaf = performance.now() + DEAF;
@@ -300,7 +344,7 @@ class Reels implements Scene {
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, answers: stage.sale.answers, bought: stage.sale.sold, film: stage.film.visible, catch: stage.gears.on, big: stage.big.visible, still: stage.reels.every((r) => r.still),
+      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, answers: stage.sale.answers, bought: stage.sale.sold, film: stage.film.visible, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
       grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, wallet: getWallet().stars,
     };
   }

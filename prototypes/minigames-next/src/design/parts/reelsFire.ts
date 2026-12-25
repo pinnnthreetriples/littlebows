@@ -27,10 +27,13 @@ void main() {
   vec2 q = abs(vAt) - uBox.xy;
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), on = d < 0.0 ? 1.0 : 0.0;
   // outside it burns from the frame's outer edge, inside from its inner one: the gold between them stays gold
-  float a = mix(d, max(-d - uBar.z, 0.0), on), bar = on * step(-d, uBar.z), reach = uBox.w * mix(power, min(power, 1.3) * 0.5, on);
+  float in0 = max(q.x + uBar.z, q.y + uBar.z * THIN);
+  float a = mix(d, max(-in0, 0.0), on), bar = on * step(0.0, in0), reach = uBox.w * mix(power, min(power, 1.3) * 0.5, on);
   // tongues: the farther from the edge, the higher they have been blown
   float y = vAt.y + a * 1.5 + uFlow.x, side = sign(vAt.x) * 37.0 + 11.0 * on;
-  float stream = 0.5 + 0.5 * sin(vAt.y * PULSE + uFlow.y + (vAt.x > 0.0 ? 1.7 : 0.0));
+  // the two halves burn apart: over and under the frame they sink behind its ruby, and nothing is cut where they meet
+  float mid = q.x < 0.0 ? smoothstep(0.0, 90.0, abs(vAt.x)) : 1.0;
+  float stream = 0.5 + 0.5 * sin(vAt.y * PULSE + uFlow.y + mix(0.0, 1.7, smoothstep(-90.0, 90.0, vAt.x)));
   stream *= stream * stream;
   float f = 0.0;
   // the noise is the dear part: it is counted only where the longest tongue can reach (n is 1.1 at most) and not on the gold
@@ -56,8 +59,8 @@ void main() {
   vec2 r = vec2(d + uBar.z * 0.5, (fract(at) - 0.5) * uBar.y);
   float race = 0.5 + 0.5 * sin(lamp * 0.72 + uBar.w);
   float glow = exp(-dot(r, r) / 210.0) * on * (0.12 + 1.5 * race * race * race);
-  float heat = f * 1.25 + thread * 0.9 + bolt * 0.8;
+  float heat = (f + bolt * 0.7) * mid + thread * 0.45;
   vec3 c = vec3(1.0, 0.36, 0.05) * (heat * 1.05 + halo) + vec3(0.12, 0.42, 0.06) * heat * heat + vec3(0.1, 0.3, 0.6) * max(heat - 0.95, 0.0);
   c += vec3(1.0, 0.72, 0.3) * glow;
   finalColor = vec4(c * k, 0.0);
-}`.replace("PULSE", String(spinLook.tense.fire.pulse)).replace("SPREAD", "(0.45 + 0.55 * power)"), home.tenseFire);
+}`.replace("PULSE", String(spinLook.tense.fire.pulse)).replace("THIN", (spinLook.tense.frame.gold[1] / spinLook.tense.frame.gold[0]).toFixed(3)).replace("SPREAD", "(0.45 + 0.55 * power)"), home.tenseFire);

@@ -56,27 +56,37 @@ export class Strip extends Container {
   /** the video's next picture, that comes through the one in the window */
   private readonly next = new Band(Texture.WHITE, P);
   private readonly rule = new Band(Texture.WHITE, T.rule.h);
-  constructor(private readonly pose: Pose) {
+  /** `echo`: only the pictures, as light over themselves */
+  constructor(private readonly pose: Pose, private readonly echo = false) {
     super({ label: "strip" });
     this.pics = Array.from({ length: TILES }, () => new Band(Texture.WHITE, P));
     this.rule.tint = T.rule.color;
+    this.rule.alpha = T.rule.a;
     this.addChild(...this.pics, this.next, this.rule);
+    for (const c of [...this.pics, this.next]) {
+      c.tint = T.film;
+      if (echo) c.blendMode = "add";
+    }
   }
   /** `run`: how many pictures have gone by; `at`: the moment of the video in the window, a share of a picture on the way to the next one;
    *  `smear`: how fast it runs, 0..1. */
   show(f: Frames, run: number, at: number, smear: number): void {
     const { pose, next, rule } = this, whole = Math.floor(run), gone = run - whole, wide = f.across(1), n = Math.floor(at), v = 1 - T.stretch * clamp01(smear);
+    // each picture comes nearer from the moment it shines through to its end, without a jump
+    const fresh = 1 - f.zoom * (at - n), old = fresh - f.zoom;
     for (let i = 0; i < TILES; i++) {
       const pic = this.pics[i], t = f.at((whole + i) * T.stride + n);
       if (pic.texture !== t) pic.texture = t;
-      pic.lay(pose, (gone - i) * P - HALF, wide, v);
+      pic.lay(pose, (gone - i) * P - HALF, wide * old, v * old);
     }
     const t = f.at(whole * T.stride + n + 1);
     if (next.texture !== t) next.texture = t;
-    next.lay(pose, gone * P - HALF, wide, v);
-    next.alpha = at - n;
+    next.lay(pose, gone * P - HALF, wide * fresh, v * fresh);
+    next.alpha = f.mix(at - n);
+    // light over light would be more of it
+    this.pics[0].alpha = this.echo ? 1 - next.alpha : 1;
     next.visible &&= next.alpha > 0;
     rule.lay(pose, gone * P - HALF - T.rule.h / 2);
-    rule.visible &&= gone > 0;
+    rule.visible &&= gone > 0 && !this.echo;
   }
 }

@@ -1,23 +1,45 @@
-// What stands round the window: the dark over the reels, the light behind it, a blow (a flash, a flare, two rings, the reels give a little),
-// gold dust, the red at the edges in the last seconds, the two medals of the choice. The dark, the light and the red are only told where to
-// go: they come to it softly by themselves, so nothing jumps where one part of the show gives way to the next.
+// What stands round the window: the dark over the reels, the theatre's velvet that shuts behind the window, the arch's rays that cross on it, the light on it, a blow (a flash,
+// a flare, two rings, the reels give a little), gold dust, the feast of the prize, the red at the edges in the last seconds, the two medals of the choice. The dark, the light and the
+// red are only told where to go: they come to it softly by themselves, so nothing jumps where one part of the show gives way to the next.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { bell, clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
-import { type Emitter, fly, scaled } from "../../../fx/particles";
+import { approach, bell, clamp01, inQuad, lerp, mixTint, outBack, outCubic, sprung, TAU } from "../../../fx/curves";
+import { type Emitter, type Flight, fly, scaled } from "../../../fx/particles";
 import { rays } from "../../../fx/textures";
+import { words } from "../../../i18n/reels/ru";
+import { Curtain } from "../curtain";
+import { Lettering } from "../lettering";
 import { bake, burst, middle, part, spr, tapRing, whiteLight } from "../parts";
 import type { Cell } from "../reel";
 
-const V = videoLook, W = reelsLook.stage.w, B = V.blow, N = V.colors, S = V.sign, E = V.edge, LIT = V.back, A = V.wave, M = V.camera;
+const V = videoLook, W = reelsLook.stage.w, B = V.blow, N = V.colors, S = V.sign, E = V.edge, LIT = V.back, A = V.wave, M = V.camera, P = V.place, I = V.pick, Y = V.velvet, Z = V.spots, X = V.trade.feast, WHEEL = LIT.wheel;
 export type Fate = "keep" | "sell" | "gone";
 export type Side = -1 | 1;
 const SIDES = [-1, 1] as const;
 
-export interface KitHost { sparks: Emitter; flakes: Emitter; shake: (y: number, s: number) => void; landed: (f: "keep" | "sell") => void; /** the video is smoke */ gone: () => void; choose: (f: Fate) => void; camera: (k: number, x: number, y: number) => void }
+export interface KitHost { sparks: Emitter; flakes: Emitter; shake: (y: number, s: number) => void; /** a blow the whole theatre feels, units */ quake: (a: number) => void; /** the lamps blaze, how much; one run of light through them; how far they are out */ lamps: (k: number) => void; run: () => void; landed: (f: "keep" | "sell") => void; /** the video is smoke */ gone: () => void; choose: (f: Fate) => void; camera: (k: number, x: number, y: number) => void }
+
+/** a ray of the arch: narrow at its source, soft at its sides, gone at its end */
+const cone = (): Texture => bake("rl:fmCone", Z.art.w, Z.art.h, (c) => {
+  const { w, h, top, soft, stops } = Z.art, g = c.createLinearGradient(0, 0, 0, h);
+  c.fillStyle = `rgba(255,255,255,${1 / soft})`; // not-look: all its layers together are whole
+  for (let i = 1; i <= soft; i++) {
+    const far = ((w / 2) * i) / soft, near = far * top;
+    c.beginPath();
+    c.moveTo(w / 2 - near, 0);
+    c.lineTo(w / 2 + near, 0);
+    c.lineTo(w / 2 + far, h);
+    c.lineTo(w / 2 - far, h);
+    c.fill();
+  }
+  for (const [o, color] of stops) g.addColorStop(o, color);
+  c.globalCompositeOperation = "destination-in";
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+}, 1); // not-look: a unit left off the picture's clear edge
 
 /** a red light that comes in from the edges */
 const redEdge = (): Texture => bake("rl:fmEdge", 160, 160, (c) => { // not-look: a small picture to be stretched
@@ -28,6 +50,16 @@ const redEdge = (): Texture => bake("rl:fmEdge", 160, 160, (c) => { // not-look:
 }, 1); // not-look: a unit left off the picture's clear edge
 
 export class Kit {
+  /** the velvet behind it all; the eye comes nearer to it as to the reels */
+  readonly cloth = new Container({ label: "filmCloth" });
+  private readonly curtain = new Curtain();
+  /** s since it was let go, since it began to part (under 0: it has not); its halves have met; its hem has come to rest */
+  private falls = -1;
+  private parts = -1;
+  private met = false;
+  private sealed = false;
+  /** how much quicker the show goes than the clock: the velvet keeps up with it */
+  pace = 1;
   /** under the window; the medals; the light of a blow, which the show puts over or under its things. What shines lies together, so that it is one draw call */
   readonly back = new Container({ label: "filmBack" });
   readonly front = new Container({ label: "filmFront" });
@@ -37,6 +69,9 @@ export class Kit {
   /** a finer burst of light that turns the other way in front of the rays */
   private readonly beams = spr("rl_vd_burst");
   private readonly bloom = middle(whiteLight());
+  /** the arch's rays, the wheel of light behind the prize */
+  private readonly rays: Sprite[];
+  private readonly wheel: Sprite[];
   private readonly flash = middle(whiteLight());
   private readonly flare = spr("rl_vs_flare");
   private readonly hoops = [middle(tapRing()), middle(tapRing())];
@@ -46,12 +81,27 @@ export class Kit {
   readonly signs: Record<Side, Container>;
   /** the light behind each medal: it lies with the window's line of light */
   readonly halos: Record<Side, Sprite>;
+  private readonly labels: Record<Side, Lettering>;
+  /** the blow of light that answers a choice, its ring; which medal it was, where each of them stood */
+  private readonly answered = middle(whiteLight());
+  private readonly loop = spr("rl_bw_hoop");
+  private picked: Side = -1;
+  private readonly stood = { [-1]: { x: 0, y: 0, k: 1 }, 1: { x: 0, y: 0, k: 1 } } as Record<Side, { x: number; y: number; k: number }>;
   top = 0;
   floor = 0;
-  /** the window's middle; how much of its drawn size it has */
+  /** the window's middle; how much of its drawn size it has; how big all of it stands on this field */
   readonly mid = { x: W / 2, y: 0 };
-  readonly k = V.place.k;
+  k: number = P.from;
+  fit = 1;
+  /** where the clappers meet, where the window is to stand */
+  private readonly from = { x: 0, y: 0 };
+  private readonly goal = { x: W / 2, y: 0 };
+  /** how far it is on its way there: 0 where the clappers met, 1 there (and past it) */
+  private gone = 0;
   private clock = 0;
+  /** the medal under the finger; how far each has given in */
+  pressed: Side | 0 = 0;
+  private readonly dip = { [-1]: 0, 1: 0 } as Record<Side, number>;
   private blow = -1;
   /** what the dark, the red, the light and its rays go to */
   private readonly to = { dark: 0, red: 0, light: 0, fan: 0, color: 0 };
@@ -61,6 +111,9 @@ export class Kit {
   private fanned = 0;
   private color = 0;
   private power = 1;
+  /** how wide the light is to be, how wide it is */
+  private wide = 1;
+  private width = 1;
   /** the symbols that stand round it all; the wave that runs through them: from where, how strong, s since then */
   private around: readonly Cell[] = [];
   private readonly hit = { x: 0, y: 0, k: 0, t: -1 };
@@ -74,24 +127,45 @@ export class Kit {
     this.fan = middle(rays("reelsBlue", "cream1", 1));
     this.fan.setSize(LIT.rays.r * 2);
     this.halos = { [-1]: middle(whiteLight(), 0, 0, S.glow), 1: middle(whiteLight(), 0, 0, S.glow) } as Record<Side, Sprite>;
+    this.labels = { [-1]: new Lettering(words.keep.length), 1: new Lettering(words.sell.length) } as Record<Side, Lettering>;
     this.signs = { [-1]: this.medal(-1), 1: this.medal(1) } as Record<Side, Container>;
-    for (const s of [this.fan, this.beams, this.bloom, this.flash, this.flare, ...this.hoops, this.edge]) s.blendMode = "add";
-    this.back.addChild(this.veil, this.fan, this.beams, this.bloom);
+    this.rays = Array.from({ length: Z.n }, () => {
+      const s = middle(cone());
+      s.anchor.set(0.5, 0); // not-look: it hangs from its source
+      return s;
+    });
+    this.wheel = WHEEL.k.map((_, i) => {
+      const s = spr("rl_bw_rays");
+      s.tint = i ? WHEEL.heart : WHEEL.color;
+      return s;
+    });
+    for (const s of [this.fan, this.beams, this.bloom, ...this.rays, ...this.wheel, this.flash, this.flare, ...this.hoops, this.answered, this.loop, this.edge]) s.blendMode = "add";
+    this.curtain.tint = Y.tint;
+    this.cloth.addChild(this.curtain);
+    this.cloth.eventMode = "none";
+    this.back.addChild(this.veil, ...this.rays, this.fan, this.wheel[0], this.beams, this.bloom, this.wheel[1]);
     this.front.addChild(this.signs[-1], this.signs[1]);
-    this.over.addChild(this.flare, ...this.hoops, this.flash);
+    this.over.addChild(this.answered, this.loop, this.flare, ...this.hoops, this.flash);
     this.back.eventMode = this.over.eventMode = "none";
     for (const c of this.front.children) if (c !== this.signs[-1] && c !== this.signs[1]) c.eventMode = "none";
     this.hide();
   }
   private medal(side: Side): Container {
     const c = new Container({ label: side < 0 ? "keep" : "sell" });
-    this.halos[side].tint = N.gold;
+    this.halos[side].tint = S.halo[side < 0 ? 0 : 1];
     this.halos[side].blendMode = "add";
     this.halos[side].visible = false;
-    c.addChild(spr(side < 0 ? "rl_fm_keep" : "rl_fm_sell"));
+    const label = this.labels[side];
+    label.text(side < 0 ? words.keep : words.sell);
+    // both words stand on one line, however big their medals are
+    label.position.set(0, (S.label.y * S.lead[0]) / S.lead[side < 0 ? 0 : 1]);
+    label.scale.set(S.label.k);
+    c.addChild(spr(side < 0 ? "rl_fm_keep" : "rl_fm_sell"), label);
     c.eventMode = "static";
     c.cursor = "pointer";
     c.hitArea = new Rectangle(-S.hit, -S.hit, 2 * S.hit, 2 * S.hit);
+    // it gives in the very frame the finger comes down
+    c.on("pointerdown", () => void (this.dip[(this.pressed = side)] = 1));
     c.on("pointertap", () => this.h.choose(side < 0 ? "keep" : "sell"));
     return c;
   }
@@ -100,48 +174,159 @@ export class Kit {
       all.visible = false;
       for (const c of all.children) c.visible = false;
     }
-    this.halos[-1].visible = this.halos[1].visible = this.edge.visible = false;
+    this.halos[-1].visible = this.halos[1].visible = this.edge.visible = this.curtain.visible = false;
+    this.falls = this.parts = -1;
+    this.met = this.sealed = false;
+    this.calm();
+    this.around = [];
+    this.h.camera(0, 0, 0);
+  }
+  /** the symbols stand as if nothing had shaken them */
+  private calm(): void {
     for (const c of this.around) {
       c.pivot.set(0);
       c.rotation = 0;
     }
-    this.around = [];
-    this.h.camera(0, 0, 0);
   }
-  /** `x`, `y`: the place on the reels where it all goes on */
+  /** `x`, `y`: the place on the reels where the clappers meet */
   begin(top: number, floor: number, x: number, y: number, around: readonly Cell[]): void {
-    const P = V.place, h = floor - top;
     this.hide();
     this.around = around;
     this.hit.t = -1;
-    this.cam = this.lens = this.lens2 = this.starT = 0;
-    this.top = top;
-    this.floor = floor;
-    this.mid.x = x;
-    this.mid.y = Math.max(top + P.over, Math.min(floor - P.under, y));
+    this.cam = this.lens = this.lens2 = this.starT = this.pressed = this.dip[-1] = this.dip[1] = 0;
+    this.gone = 0;
+    this.curtain.shut = 0;
+    this.seat(top, floor, x, y);
+    this.curtain.settle();
+    this.curtain.visible = false;
     this.back.visible = this.front.visible = this.over.visible = this.veil.visible = true;
-    for (const s of [this.veil, this.edge]) {
-      s.position.set(W / 2, (top + floor) / 2);
-      s.setSize(W, h + 2 * reelsLook.paper.above);
-    }
     this.veil.alpha = this.edge.alpha = this.lit = this.fanned = 0;
     for (const all of [this.to, this.half]) all.dark = all.red = all.light = all.fan = 0;
+    this.wide = this.width = 1; // not-look: a factor back at rest, the light at its own size
     this.color = this.to.color = N.gold;
     this.blow = -1;
+  }
+
+  /** The field from `top` to `floor`, the clappers meet at `x`, `y`: how big all of it stands on it and where. The field may change under it at any moment: the window goes on from as far on its way as it was. */
+  seat(top: number, floor: number, x: number, y: number): void {
+    const { from, goal } = this, h = floor - top, over = reelsLook.paper.above;
+    this.top = top;
+    this.floor = floor;
+    this.fit = Math.max(P.least, Math.min(1, h / P.tall));
+    from.x = x;
+    from.y = Math.max(top + P.edge, Math.min(floor - P.edge, y));
+    goal.y = (top + floor + (P.up - P.down) * this.fit) / 2;
+    this.curtain.fit(top - over, floor + over);
+    for (const s of [this.veil, this.edge]) {
+      s.position.set(W / 2, (top + floor) / 2);
+      s.setSize(W, h + 2 * over);
+    }
+    this.settle();
+  }
+  /** the window is as far on its way as it has come */
+  private settle(): void {
+    const { mid, from, goal, gone: u } = this;
+    mid.x = lerp(from.x, goal.x, u);
+    mid.y = lerp(from.y, goal.y, u);
+    this.k = lerp(P.from, P.k * this.fit ** P.low, u);
+  }
+
+  /** the window's place in the middle of the reels: its words stand round it */
+  get goalX(): number {
+    return this.goal.x;
+  }
+  get goalY(): number {
+    return this.goal.y;
+  }
+  /** the window leaps from its place on the reels to the middle of the stage and grows, `t` s after it has set off: it draws back first, goes past and comes to rest */
+  carry(t: number): void {
+    this.gone = sprung(P.leap, t);
+    this.settle();
+  }
+  // ---- the velvet ----
+  /** it runs together behind what stands here */
+  drape(): void {
+    if (this.falls < 0) this.falls = 0;
+  }
+  /** it opens: the reels stand behind it as they did */
+  part(): void {
+    if (this.parts < 0) this.parts = 0;
+  }
+  /** nothing of the reels is seen */
+  get shut(): boolean {
+    return this.sealed && this.parts < 0;
+  }
+  /** how far the velvet has gone, 0..1 */
+  get open(): number {
+    return clamp01(this.parts / Y.outS);
+  }
+  /** something of the velvet is still on the stage */
+  get hangs(): boolean {
+    return this.curtain.visible;
+  }
+  private hang(dt: number): void {
+    const { curtain } = this;
+    if (this.falls < 0) return;
+    this.falls += dt;
+    if (this.parts >= 0) this.parts += dt;
+    curtain.shut = this.parts < 0 ? inQuad(this.falls / Y.inS) : 1 - outCubic(this.parts / Y.outS);
+    curtain.step(dt);
+    if (!this.sealed && this.falls > Y.sealS) {
+      this.sealed = true;
+      // the symbols are not seen now: they stand in their places again, the winning ones too
+      this.calm();
+      for (const c of this.around) {
+        c.seen();
+        c.alpha = 1;
+      }
+    }
+    if (this.met || this.parts >= 0 || curtain.gap > 0) return;
+    this.met = true;
+    this.h.quake(Y.quake);
+    this.h.lamps(Y.lamps);
+    haptic("land");
+    for (let i = 0; i < Y.rows; i++) {
+      const y = lerp(this.top, this.floor, (i + 0.5) / Y.rows); // not-look: the middle of each part
+      // the window hangs before the seam: no dust on its glass
+      if (Math.abs(y - this.mid.y) > (V.gate.art.h / 2) * this.k) burst(this.h.sparks, W / 2, y, Y.dust);
+    }
   }
 
   // ---- light ----
   dark(k: number): void {
     this.to.dark = k;
   }
-  /** the light behind a thing, `k` 0..1; `fan`: its rays */
-  light(k: number, color: number, x: number, y: number, fan = 0): void {
+  /** the light behind a thing, `k` 0..1; `fan`: its rays; `big`: how much wider it is */
+  light(k: number, color: number, x: number, y: number, fan = 0, big = 1): void {
+    this.wide = big;
     this.to.light = k;
     this.to.fan = k * fan;
     this.to.color = color;
     this.fan.position.set(x, y);
     this.bloom.position.set(x, y);
     this.beams.position.set(x, y);
+  }
+  /** The ray `i` from a place on the arch to what it finds: `wide` units at its end, `past` times as long as the way, `a` its strength. */
+  ray(i: number, from: number, x: number, y: number, wide: number, past: number, a: number, tint: number): void {
+    const s = this.rays[i], y0 = this.top - Z.up, dx = x - from, dy = y - y0;
+    s.visible = a > V.few;
+    if (!s.visible) return;
+    s.position.set(from, y0);
+    s.rotation = -Math.atan2(dx, dy);
+    s.setSize(wide, Math.hypot(dx, dy) * past);
+    s.alpha = a;
+    s.tint = tint;
+  }
+  /** the wheel behind the prize, `t` s since it was lit, how far it is `open`, `a`: how much of it is left */
+  turn(t: number, open: number, x: number, y: number, a: number): void {
+    for (let i = 0; i < this.wheel.length; i++) {
+      const s = this.wheel[i];
+      s.alpha = WHEEL.a * a;
+      s.visible = t > 0 && s.alpha > V.few;
+      s.position.set(x, y);
+      s.scale.set(WHEEL.k[i] * open * this.fit);
+      s.rotation = t * WHEEL.turn[i];
+    }
   }
   /** what is left of the light, too weak to be seen, goes at once: a draw call less under the blow */
   snuff(): void {
@@ -159,6 +344,7 @@ export class Kit {
     m.light = lerp(m.light, to.light, u);
     m.fan = lerp(m.fan, to.fan, u);
     this.veil.alpha = lerp(this.veil.alpha, m.dark, u);
+    this.veil.visible = this.veil.alpha > V.veil.few;
     this.edge.alpha = lerp(this.edge.alpha, m.red, u);
     this.edge.visible = this.edge.alpha > few;
     this.lit = lerp(this.lit, m.light, u);
@@ -171,8 +357,9 @@ export class Kit {
     this.fan.alpha = LIT.rays.a * this.fanned;
     this.beams.alpha = LIT.beams.a * this.fanned;
     this.beams.tint = this.color;
-    this.beams.scale.set(LIT.beams.k * (1 + LIT.beams.breath * Math.sin(this.clock * LIT.beams.hz)));
-    this.bloom.scale.set(LIT.k * this.k);
+    this.width = lerp(this.width, this.wide, u);
+    this.beams.scale.set(LIT.beams.k * this.width * (1 + LIT.beams.breath * Math.sin(this.clock * LIT.beams.hz)));
+    this.bloom.scale.set(LIT.k * this.k * this.width);
   }
   /** how much nearer the eye is to go */
   near(k: number): void {
@@ -182,7 +369,10 @@ export class Kit {
     const u = 1 - Math.exp(-dt * V.ease), p = this.blow < 0 ? 1 : clamp01(this.blow / M.s);
     this.lens2 = lerp(this.lens2, this.cam, u);
     this.lens = lerp(this.lens, this.lens2, u);
-    this.h.camera(this.lens + M.punch * this.power * bell(Math.sqrt(p)), this.mid.x, this.mid.y);
+    const near = this.lens + M.punch * this.power * bell(Math.sqrt(p)), big = 1 + near, { x, y } = this.mid;
+    this.h.camera(near, x, y);
+    this.cloth.scale.set(big);
+    this.cloth.pivot.set((x * near) / big, (y * near) / big);
   }
   /** a wave runs through the symbols from here */
   wave(x: number, y: number, k: number): void {
@@ -219,10 +409,11 @@ export class Kit {
     this.starT = 0;
     this.h.sparks.add({ art: "fx_glint", x, y, g: 0, size: Z.size, grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn });
   }
-  bang(x: number, y: number, power: number, color: number): void {
+  /** a blow of light at (x, y); `lights`: the streaks it throws, none where a word is to be read */
+  bang(x: number, y: number, power: number, color: number, lights: Flight | null = V.streak): void {
     this.blow = 0;
     this.wave(x, y, power);
-    fly(this.h.sparks, V.streak, x, y, Math.round(B.streaks * power));
+    if (lights) fly(this.h.sparks, lights, x, y, Math.round(B.streaks * power));
     this.power = power;
     this.flare.position.set(x, y);
     this.flash.tint = color;
@@ -242,6 +433,8 @@ export class Kit {
     this.ease(dt);
     this.eye(dt);
     this.swing(dt);
+    this.hang(dt * this.pace);
+    for (const d of SIDES) this.dip[d] = approach(this.dip[d], this.pressed === d ? 1 : 0, S.dipRate, dt);
     this.fan.rotation = this.clock * LIT.rays.turn;
     this.beams.rotation = -this.clock * LIT.beams.turn;
     if (this.blow < 0) return;
@@ -266,33 +459,92 @@ export class Kit {
   dust(x: number, y: number, n: number, fast = 1): void {
     const M = V.dust, e = this.h.flakes;
     for (let i = 0, all = scaled(n); i < all; i++) {
-      const a = Math.random() * TAU, v = M.v * fast * (0.3 + Math.random()), j = i % M.arts.length; // not-look: a share of the look's speed
+      const a = Math.random() * TAU, v = M.v * fast * (0.3 + Math.random()), j = i % M.arts.length, r = M.from * this.k; // not-look: a share of the look's speed
       e.add({
-        art: M.arts[j] as ArtName, tint: M.tints[j], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vf: lerp(M.flip, M.flipMax, Math.random()), sway: M.sway * Math.random(),
+        art: M.arts[j] as ArtName, tint: M.tints[j], x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vf: lerp(M.flip, M.flipMax, Math.random()), sway: M.sway * Math.random(),
         size: lerp(M.size, M.sizeMax, Math.random()), life: M.life * (0.5 + Math.random() / 2), fade: M.fade,
+      });
+    }
+  }
+
+  /** The feast of the prize: coins, stars and cards from behind it (`side` false) or a handful out of each lower corner; `k`: how many of them. */
+  feast(side: boolean, x: number, y: number, k: number): void {
+    const F = side ? X.side : X.up, e = this.h.flakes;
+    for (let i = 0, all = scaled(F.n * k) * (side ? 2 : 1); i < all; i++) {
+      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + d * F.lean + F.a * (2 * Math.random() - 1), v = lerp(F.v, F.vMax, Math.random()), j = (i + (i >> 2)) % X.arts.length; // not-look: both sides get some of each
+      e.add({
+        art: X.arts[j] as ArtName, x: (side ? W / 2 + d * (W / 2 - X.side.x) : x) + F.wide * (2 * Math.random() - 1), y: side ? this.floor : y - X.up.y * this.fit, delay: F.lag * Math.random(), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: X.g, vf: lerp(X.flip, X.flipMax, Math.random()) * d, flipY: j === 2, // not-look: one kind turns over its other axis
+        size: lerp(X.size, X.sizeMax, Math.random()), life: X.life * lerp(0.7, 1, Math.random()), fade: X.fade, // not-look: not all at once
       });
     }
   }
 
   // ---- the medals ----
   /** `come`: how far they have come up; `side`, `near`: where the finger leads it, how far; `beat` 0..1: on every second */
-  signsAt(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number): void {
+  signsAt(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number, asked: number): void {
     const { mid } = this;
     for (const d of SIDES) {
-      const c = this.signs[d], on = d === side ? near : 0, off = d === side || !side ? 0 : near;
-      const halo = this.halos[d];
+      const c = this.signs[d], i = d < 0 ? 0 : 1, on = d === side ? near : 0, off = d === side || !side ? 0 : near;
+      // one after the other calls the finger
+      const halo = this.halos[d], call = bell(((asked - S.call.at - i * S.call.lag) % S.call.every) / S.call.s) * (1 - near);
       c.visible = halo.visible = come > 0;
       if (!c.visible) continue;
-      // out from behind the window to the place beside it
-      c.position.set(mid.x + d * (S.x * lerp(S.from, 1, outBack(come, S.over)) + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y);
-      c.scale.set(S.k * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
+      // out from behind the window to the place under it
+      const go = lerp(S.from, 1, outBack(come, S.over));
+      c.position.set(mid.x + d * (S.x * this.fit * go + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y + S.y * this.fit * go);
+      c.scale.set(S.k * S.lead[i] * (1 - S.dip * this.dip[d]) * this.fit * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat + S.call.k * call) * (1 - S.shrink * off));
       c.alpha = 1 - S.away * off;
       halo.position.copyFrom(c.position);
-      halo.scale.set(S.glow * c.scale.x);
-      halo.alpha = lerp(S.low, 1, on) * c.alpha;
+      halo.scale.set(S.glow * c.scale.x * (1 + S.call.glow * call));
+      halo.alpha = lerp(S.haloA[i] * lerp(S.low, 1, Math.max(on, call)), 1, this.dip[d]) * c.alpha;
+      this.labels[d].alpha = 1;
     }
   }
-  /** it has flown into the counter */
+  /** a medal is chosen: it answers at once, with a blow of light of its own colour */
+  pick(side: Side): void {
+    const { x, y } = this.signs[side], tint = I.color[side < 0 ? 0 : 1];
+    this.picked = side;
+    this.pressed = 0;
+    for (const d of SIDES) {
+      const c = this.signs[d], at = this.stood[d];
+      at.x = c.x;
+      at.y = c.y;
+      at.k = c.scale.x;
+    }
+    for (const s of [this.answered, this.loop]) {
+      s.position.set(x, y);
+      s.tint = tint;
+    }
+    fly(this.h.sparks, V.streak, x, y, I.streaks);
+    const { flash: F } = I;
+    this.h.sparks.add({ art: "rl_glow", x, y, g: 0, vr: 0, size: F.size * this.fit, grow: F.grow, life: F.life, fade: F.fade, alpha: F.a, tint });
+    this.h.quake(I.quake);
+    this.h.lamps(I.lamps);
+  }
+  /** `t` s since then: its light runs out, the medal leaps and flies to `x`, `y`, the window's middle; the other one drops */
+  answer(t: number, x: number, y: number): void {
+    const u = clamp01(t / I.glow.s), r = clamp01(t / I.hoop.s), { answered: glow, loop, picked } = this;
+    glow.visible = u < 1;
+    glow.setSize(I.glow.size * this.fit * lerp(I.glow.from, 1, outCubic(u)));
+    glow.alpha = I.glow.a * (1 - u * u);
+    loop.visible = r < 1;
+    loop.scale.set(this.fit * lerp(I.hoop.from, I.hoop.to, outCubic(r)));
+    loop.alpha = I.hoop.a * (1 - r);
+    for (const d of SIDES) {
+      const c = this.signs[d], halo = this.halos[d], at = this.stood[d], mine = d === picked, q = clamp01(t / (mine ? I.s : I.drop.s)), go = Math.pow(q, mine ? I.pow : 2); // not-look: it falls
+      c.visible = halo.visible = q < 1;
+      if (q >= 1) continue;
+      if (mine) c.position.set(lerp(at.x, x, go), lerp(at.y, y, go));
+      else c.position.set(at.x, at.y + I.drop.y * this.fit * go);
+      c.scale.set(mine ? S.k * S.lead[d < 0 ? 0 : 1] * this.fit * lerp(I.pop, I.k, go) : at.k);
+      c.alpha = mine ? 1 : 1 - q;
+      this.labels[d].alpha = 1 - clamp01(t / I.wordS);
+      halo.position.copyFrom(c.position);
+      halo.scale.set(S.glow * c.scale.x);
+      halo.alpha = mine ? 1 : 0;
+    }
+  }
+  /** it has flown into the counter: the velvet opens on the blow */
   land(f: "keep" | "sell"): void {
     const L = V.counter;
     const { sparks } = this.h;
@@ -300,8 +552,9 @@ export class Kit {
     fly(sparks, V.streak, L.x, L.y, L.streaks);
     sparks.add({ art: "rl_glow", x: L.x, y: L.y, g: 0, vr: 0, size: L.glow.size, grow: L.glow.grow, life: L.glow.life, fade: L.glow.fade, alpha: L.glow.a, tint: N.gold });
     sparks.add({ art: "rl_vd_burst", x: L.x, y: L.y, g: 0, vr: L.star.turn, size: L.star.size, grow: L.star.grow, life: L.star.life, fade: L.star.fade, alpha: L.star.a });
+    this.part();
     this.wave(L.x, L.y, L.wave);
-    this.h.shake(L.shake.y, L.shake.s);
+    this.h.quake(L.quake);
     haptic("win");
     this.h.landed(f);
   }

@@ -18,13 +18,7 @@ export class Cuts {
   sy = 1;
   mx = 0.5;
   flash = 0;
-  constructor(private w: number, private h: number) {
-    this.step(0);
-  }
-  /** it is shown in other proportions now */
-  fit(w: number, h: number): void {
-    this.w = w;
-    this.h = h;
+  constructor(private readonly w: number, private readonly h: number) {
     this.step(0);
   }
   play(): void {
@@ -33,11 +27,6 @@ export class Cuts {
   }
   stop(): void {
     this.playing = false;
-  }
-  /** stands on the piece `n` */
-  pick(n: number): void {
-    this.i = ((n % C.n) + C.n) % C.n;
-    this.t = 0;
   }
   step(dt: number): void {
     if (this.playing) this.t += dt;

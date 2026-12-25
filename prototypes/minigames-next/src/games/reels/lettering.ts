@@ -1,17 +1,15 @@
 // Words and numbers in the gold lettering of the scene (art/rl_abc.png, design/parts/reelsAbc.ts): all the letters of a line are one small mesh over one
 // picture, written in place, so a sum that runs is no new picture and no new object. The word and the number beside it are the same letters.
-import { Container, Mesh, MeshGeometry } from "pixi.js";
+import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
 import { abcLook } from "../../design/parts/reelsAbc";
-import { winLook } from "../../design/parts/reelsWin";
+import { ease } from "../../design/tokens";
+import type { Acts } from "./acts";
 import { long } from "./digits";
 import { part } from "./parts";
-import { star } from "./price";
+import { type Held, ticket } from "./till";
 
 const A = abcLook, G = A.glyphs, CORNERS = 8, SIDES = [0, 1, 2, 0, 2, 3], TEN = 10; // not-look: numbers of one quad's four corners; its two triangles
 const DIGITS = Array.from({ length: TEN }, (_, i) => G[String(i)]);
-/** every digit has the place of the widest: a sum that runs does not shake its line */
-const EDGE = A.edge;
-const PLACE = Math.max(...DIGITS.map((g) => g[3]));
 
 export class Lettering extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
@@ -21,36 +19,30 @@ export class Lettering extends Mesh<MeshGeometry> {
   wide = 0;
   private words = 0;
   private after = 0;
-  /** `most`: letters; `bold`: its dark edge is wider, for a light ground */
-  constructor(private readonly most: number, private readonly bold = false) {
-    const all = most * (bold ? EDGE.length + 1 : 1), idx = new Uint32Array(all * SIDES.length);
+  /** `most`: letters */
+  constructor(private readonly most: number) {
+    const idx = new Uint32Array(most * SIDES.length);
     for (let i = 0; i < idx.length; i++) idx[i] = Math.floor(i / SIDES.length) * 4 + SIDES[i % SIDES.length];
-    const geometry = new MeshGeometry({ positions: new Float32Array(all * CORNERS), uvs: new Float32Array(all * CORNERS), indices: idx });
+    const geometry = new MeshGeometry({ positions: new Float32Array(most * CORNERS), uvs: new Float32Array(most * CORNERS), indices: idx });
     geometry.batchMode = "batch";
     super({ geometry, texture: part("rl_abc"), label: "lettering" });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
     this.uv = geometry.getBuffer("aUV").data as Float32Array;
     this.eventMode = "none";
   }
-  /** a letter with its left edge at `x`; where the next one begins */
+  /** a letter whose room begins at `x`; where the next one's does */
   private put(g: (typeof G)[string], x: number): number {
     if (this.n >= this.most) return x;
-    const left = x - (g[2] - g[3]) / 2, i = this.n++;
-    // the same letter pushed a little to every side lies under all the others: only its dark enamel looks out
-    if (this.bold) for (let e = 0; e < EDGE.length; e++) this.quad(g, i + e * this.most, left + EDGE[e][0], EDGE[e][1]);
-    this.quad(g, i + (this.bold ? EDGE.length * this.most : 0), left, 0);
-    return x + g[3] + A.gap;
-  }
-  private quad(g: (typeof G)[string], at: number, left: number, down: number): void {
-    const [gx, gy, box] = g, { width: w, height: h } = this.texture.orig, { pos: p, uv: t } = this, o = at * CORNERS;
+    const [gx, gy, box, room] = g, left = x - (box - room) / 2, { width: w, height: h } = this.texture.orig, { pos: p, uv: t } = this, o = this.n++ * CORNERS;
     p[o] = p[o + 4 + 2] = left;
     p[o + 2] = p[o + 4] = left + box;
-    p[o + 1] = p[o + 3] = down - A.mid;
-    p[o + 4 + 1] = p[o + 4 + 3] = down + A.h - A.mid;
+    p[o + 1] = p[o + 3] = -A.mid;
+    p[o + 4 + 1] = p[o + 4 + 3] = A.h - A.mid;
     t[o] = t[o + 4 + 2] = gx / w;
     t[o + 2] = t[o + 4] = (gx + box) / w;
     t[o + 1] = t[o + 3] = gy / h;
     t[o + 4 + 1] = t[o + 4 + 3] = (gy + A.h) / h;
+    return x + room;
   }
   /** The words, or a number's sign; a number may be written after them. */
   text(s: string): void {
@@ -64,22 +56,22 @@ export class Lettering extends Mesh<MeshGeometry> {
   private lack(c: string): never {
     throw new Error(`no letter «${c}» in rl_abc (design/parts/reelsAbc.ts)`);
   }
-  /** `v` after the words */
-  number(v: number): void {
+  /** `v` after the words, and what is said after it */
+  number(v: number, tail = ""): void {
     let x = this.after + (this.words ? A.space : 0);
     this.n = this.words;
     for (let i = long(v) - 1; i >= 0; i--) {
-      const g = DIGITS[Math.floor(v / TEN ** i) % TEN];
-      this.put(g, x + (PLACE - g[3]) / 2);
-      x += PLACE + A.gap;
+      x = this.put(DIGITS[Math.floor(v / TEN ** i) % TEN], x);
     }
+    if (tail) x += A.after;
+    for (const c of tail) x = this.put(G[c] ?? this.lack(c), x);
     this.end(x);
   }
   /** the line's middle stands at 0 */
   private end(x: number): void {
-    this.wide = Math.max(0, x - A.gap);
+    this.wide = x;
     this.pivot.x = this.wide / 2;
-    for (let from = 0; from < this.pos.length; from += this.most * CORNERS) this.pos.fill(0, from + this.n * CORNERS, from + this.most * CORNERS);
+    this.pos.fill(0, this.n * CORNERS);
     this.geometry.getBuffer("aPosition").update();
     this.geometry.getBuffer("aUV").update();
   }
@@ -90,24 +82,38 @@ export class Lettering extends Mesh<MeshGeometry> {
   }
 }
 
-/** words, a sum in stars after them, a star: their middle at 0 */
-export class Money extends Container {
+/** words, a number of attempts after them, and the app's ticket or what is said after the number: their middle at 0 */
+export class Tries extends Container implements Held {
   /** it is what leaps: the line itself has the size that fits its room */
   readonly body = new Container();
   private readonly letters: Lettering;
-  private readonly star = star(winLook.pour.star, 0, A.star.k);
-  constructor(words: string, private readonly k: number, private readonly room: number) {
-    super({ label: "money" });
-    this.letters = new Lettering(words.length + A.star.digits);
+  /** its ticket, if it has one */
+  readonly mark: Sprite | null;
+  /** units */
+  wide = 0;
+  /** `tails`: what may be said after the number, in place of the ticket */
+  constructor(words: string, private readonly k: number, private readonly room: number, tails: readonly string[] = []) {
+    super({ label: "tries" });
+    this.letters = new Lettering(words.length + A.ticket.digits + Math.max(0, ...tails.map((t) => t.length)));
     this.letters.text(words);
-    this.body.addChild(this.letters, this.star);
+    this.mark = tails.length ? null : ticket(A.ticket.px, 0, A.ticket.k / k);
+    this.body.addChild(this.letters);
+    if (this.mark) this.body.addChild(this.mark);
     this.addChild(this.body);
   }
-  set(v: number): void {
-    this.letters.number(v);
-    const w = this.letters.wide, star = A.star.gap + this.star.width, all = w + star;
-    this.letters.x = -star / 2;
-    this.star.x = (all - this.star.width) / 2;
-    this.scale.set(Math.min(this.k, this.room / all));
+  /** its ticket leaps: from so much bigger back to its size */
+  leap(acts: Acts, k: number, duration: number): void {
+    const own = A.ticket.k / this.k;
+    if (this.mark) acts.fromTo(this.mark.scale, { x: own * k, y: own * k }, { x: own, y: own, duration, ease: ease.popStrong, overwrite: true });
+  }
+  set(v: number, tail = ""): void {
+    const T = A.ticket;
+    this.letters.number(v, tail);
+    // the clear air round the ticket in its picture is not its width
+    const ticket = this.mark ? T.gap + (T.wide * T.k) / this.k : 0, all = this.letters.wide + ticket, k = Math.min(this.k, this.room / all);
+    this.letters.x = -ticket / 2;
+    this.mark?.position.set((all - ticket + T.gap) / 2, T.y);
+    this.scale.set(k);
+    this.wide = all * k;
   }
 }

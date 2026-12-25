@@ -2,6 +2,7 @@
 import { call, DEMO, photo, type HistoryItem } from "../api";
 import { demoHistory, demoPhoto } from "./demo";
 import { asNewcomer } from "./practice";
+import { underWay } from "./unseen";
 
 let shot: Promise<ImageBitmap | null> | null = null;
 /** The player's Telegram photo for the home's avatar and the profile, asked for once (asked again after it did not
@@ -21,5 +22,11 @@ export async function history(before?: string | number): Promise<{ items: Histor
   if (asNewcomer()) return { items: [], next: null };
   if (DEMO) return demoHistory();
   const q = before !== undefined && before !== "" ? `?before=${encodeURIComponent(String(before))}` : "";
-  return call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`);
+  const page = await call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`);
+  return { ...page, items: page.items.filter((x) => !told(x)) };
+}
+/** It would tell what a play this page has not shown yet has won (ids `p<play_id>:…`; its daily gift is no secret). */
+function told(x: HistoryItem): boolean {
+  const play = /^p(\d+):/.exec(String(x.id));
+  return !!play && !x.gift && underWay(Number(play[1]));
 }

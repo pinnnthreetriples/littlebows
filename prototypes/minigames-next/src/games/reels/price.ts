@@ -1,162 +1,227 @@
-// A price in stars on the discount's stage: the full one is cut through with a blow and falls aside, small, and the new one is struck in beside
-// it in a flash of gold, three times as big, in the same painted figures as «−25 %»; it beats now and then. Nothing is drawn for a price: the
-// digits are ready pictures.
-import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
-import type { ArtName } from "../../design/art";
+// The price on the discount's stage, in attempts: the full one stands in the capsule (till.ts) with the app's ticket beside it; a blade flies through it and leaves
+// it struck out, it falls aside, small; the new one is struck in beside it in a flash, great for a moment, and the ticket flips in after it. When other chests are
+// taken it is counted anew with a snap. The figures are the counters' own, all ten are drawn ahead: nothing is drawn for a price.
+import { Container, Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
 import { bell } from "../../fx/curves";
-import { ATLAS_RES } from "../../ui/pixi/atlas";
-import { smooth } from "../../ui/pixi/smooth";
+import { measure, Sticker } from "../../ui/pixi/sticker";
+import { strikeBar } from "../../ui/pixi/strike";
 import type { Acts } from "./acts";
 import { long } from "./digits";
-import { middle, part, spr } from "./parts";
+import { spr } from "./parts";
+import { type Held, ticket } from "./till";
 
-const P = reelsLook.sale.price, Q = prizeLook.price, G = Q.glow, TEN = 10, MOST = Q.digits.most, WIDE = reelsLook.digit.wide;
-const BIG = { x: Q.nowK, y: Q.nowK };
+const Q = prizeLook.price, K = Q.ticket, B = Q.blade, PX = reelsLook.sale.px, TEN = 10, TURN = 2 * Math.PI;
 
-const stars = new Map<number, Texture>();
-/** The star for a place where it stands no bigger than `px` of the screen: from its big picture at once its edge is all steps. As sharp on a weak phone. */
-export function star(px: number, x: number, k: number): Sprite {
-  let t = stars.get(px);
-  if (!t) {
-    const [w, h] = reelsLook.size.rl_star!, fine = (px * 2) / ATLAS_RES, p = smooth("rl_star", fine, fine); // not-look: two dots of the picture a px at every level
-    stars.set(px, (t = new Texture({ source: p.source, frame: p.frame, orig: new Rectangle(0, 0, w, h) })));
-  }
-  return middle(t, x, 0, k);
-}
-
-/** a price in painted digits, its star beside it */
-class Gold extends Container {
-  private readonly digits: Sprite[] = Array.from({ length: MOST }, () => this.addChild(spr("rl_tag_d0")));
-  readonly star = this.addChild(star(Q.digits.starPx, 0, Q.digits.star));
+/** a number in the counters' figures, its middle at 0; px of the main screen */
+class Figures extends Container {
+  private readonly digits: Sprite[] = Array.from({ length: Q.most }, () => this.addChild(new Sprite()));
   wide = 0;
-  set(v: number): void {
-    const F = Q.digits, n = long(v), star = this.star.width;
-    let bare = -F.between;
-    for (let i = 0, x = v; i < n; i++, x = Math.floor(x / TEN)) bare += WIDE[x % TEN] + F.between;
-    const all = bare + F.gap + star;
-    // from the last digit to the first, each as wide as it is drawn
-    for (let i = 0, x = v, right = bare - all / 2; i < MOST; i++, x = Math.floor(x / TEN)) {
-      const s = this.digits[i], d = x % TEN;
-      s.visible = i < n;
-      s.texture = part(`rl_tag_d${d}` as ArtName);
-      s.x = right - WIDE[d] / 2;
-      right -= WIDE[d] + F.between;
-    }
-    this.star.x = (all - star) / 2;
-    this.wide = all;
-    this.bare = bare;
+  /** how many digits it has */
+  n = 1;
+  constructor(private readonly of: readonly Sticker[]) {
+    super();
+    for (const s of this.digits) s.anchor.set(0.5);
   }
-  /** the digits alone, without the star */
-  bare = 0;
+  set(v: number): void {
+    const n = (this.n = Math.min(Q.most, long(v)));
+    this.wide = -Q.between;
+    for (let i = 0, x = v; i < n; i++, x = Math.floor(x / TEN)) this.wide += this.of[x % TEN].textWidth + Q.between;
+    // from the last digit to the first, each as wide as it is drawn
+    for (let i = 0, x = v, right = this.wide / 2; i < Q.most; i++, x = Math.floor(x / TEN)) {
+      const s = this.digits[i], from = this.of[x % TEN];
+      s.visible = i < n;
+      if (!s.visible) continue;
+      s.texture = from.parts[0].texture;
+      s.position.set(right - from.textWidth / 2, from.parts[0].y + Q.dy);
+      right -= from.textWidth + Q.between;
+    }
+  }
   dye(tint: number): void {
-    for (const s of this.children) s.tint = tint;
+    for (const s of this.digits) s.tint = tint;
   }
 }
 
-export class Price extends Container {
-  private readonly old = new Gold();
-  private readonly now = new Gold();
-  private readonly cut = spr("rl_cut");
-  /** the gold behind the new one: how bright it is, 1 as it is struck */
-  private readonly glow = spr("rl_glow");
+export class Price extends Container implements Held {
+  /** all of it in px of the main screen */
+  private readonly all = new Container();
+  private readonly figures: Sticker[] = [];
+  private readonly old = new Figures(this.figures);
+  private readonly now = new Figures(this.figures);
+  /** the line through the full price, for one digit, two… */
+  private readonly lines: Sprite[] = [];
+  /** the blade that strikes it out: it is gone at once */
+  private readonly blade = spr("rl_cut");
+  private readonly ticket = ticket(K.px, 0, K.k);
+  /** the full one is struck out, the new one stands beside it */
+  private both = false;
+  private turned = 0;
   private t = 0;
   constructor() {
     super({ label: "price" });
-    this.cut.anchor.set(0, 0.5);
-    this.cut.rotation = P.turn;
-    this.glow.scale.set(G.k, G.ky);
+    this.all.scale.set(PX);
+    this.blade.rotation = B.turn;
+    this.blade.tint = B.tint;
     this.old.dye(Q.dull);
-    this.old.addChild(this.cut);
-    this.addChild(this.glow, this.old, this.now);
+    this.all.addChild(this.old, this.ticket, this.now, this.blade);
+    this.addChild(this.all);
   }
-  /** both prices side by side */
+  /** its figures and the lines that strike them out, a piece a step; `shown`: how big a px of the main screen is on the screen here */
+  steps(shown: number): (() => void)[] {
+    return [
+      ...Array.from({ length: TEN }, (_, d) => () => void this.figures.push(new Sticker({ text: String(d), role: "num", zoom: Q.zoom, shown }))),
+      ...Array.from({ length: Q.most }, (_, i) => () => {
+        const bar = strikeBar((measure("0".repeat(i + 1), "num") * Q.zoom) / Q.line.k), all = new Container();
+        all.scale.set(Q.line.k);
+        all.addChild(bar);
+        bar.y += Q.line.y;
+        this.lines.push(bar);
+        this.old.addChild(all);
+      }),
+    ];
+  }
+  /** units */
   get wide(): number {
-    return this.old.bare * Q.keepK + Q.keepGap + this.now.wide * Q.nowK;
+    return (this.both ? this.old.wide * Q.keepK + Q.keepGap + this.now.wide : this.old.wide) * PX + (Q.gap + K.wide) * PX;
+  }
+  /** the ticket turns about its own middle: its back is darker */
+  private get flip(): number {
+    return this.turned;
+  }
+  private set flip(v: number) {
+    const c = Math.cos(v);
+    this.turned = v;
+    this.ticket.scale.set(K.k * c, K.k);
+    this.ticket.tint = c < 0 ? K.back : 0xffffff; // not-look: no tint
+  }
+  private line(share: number): void {
+    this.lines.forEach((l, i) => {
+      l.visible = share > 0 && i === this.old.n - 1;
+      l.scale.x = share;
+    });
+  }
+  /** where all stands: the full price alone, or both */
+  private get at(): { old: number; now: number; ticket: number } {
+    const w = this.wide / PX, left = -w / 2, end = w / 2 - K.wide / 2;
+    return { old: left + (this.old.wide * (this.both ? Q.keepK : 1)) / 2, now: left + this.old.wide * Q.keepK + Q.keepGap + this.now.wide / 2, ticket: end };
   }
   /** the full price stands, not struck out yet */
   set(full: number, now: number): void {
     this.old.set(full);
     this.now.set(now);
-    this.old.star.alpha = 1;
-    this.cut.x = -this.old.wide / 2 - (this.old.bare * (Q.cutK - 1)) / 2;
-    this.cut.height = Q.cutW;
-    this.cut.width = 0;
-    this.now.x = this.glow.alpha = this.old.rotation = 0;
-    this.old.position.set(0);
-    this.old.scale.set(Q.oldK);
-    this.old.alpha = 1;
+    this.both = false;
+    this.line(0);
+    this.scale.set(1); // not-look: its own size
+    this.old.position.set(this.at.old, 0);
+    this.old.rotation = this.now.rotation = 0;
+    this.old.scale.set(1); // not-look: its own size
+    this.old.dye(0xffffff); // not-look: no tint
+    this.old.alpha = this.ticket.alpha = 1;
+    this.blade.alpha = 0;
     this.now.visible = false;
+    this.ticket.position.set(this.at.ticket, K.y);
+    this.flip = 0;
     this.t = 0;
   }
-  /** where the new price's middle stands */
-  get middle(): number {
-    return this.now.x;
-  }
-  /** how far to each side of it it reaches now */
-  get reach(): number {
-    return (this.now.bare * this.now.scale.x * this.scale.x) / 2;
-  }
-  /** Other chests are taken: both prices stand in their places at once, the new one with a small leap. What it costs is read all the time. */
-  renew(tl: gsap.core.Timeline): void {
-    const all = this.wide, { old, now, cut, glow } = this, S = Q.short;
-    old.star.alpha = 0;
-    cut.width = old.bare * Q.cutK;
-    old.position.set((old.wide * Q.keepK - all) / 2, Q.keepY);
+  /** both stand in their places, the old one struck out */
+  private stand(): void {
+    const { at, old, now } = this;
+    this.line(1);
+    old.dye(Q.dull);
+    old.position.set(at.old, Q.keepY);
     old.scale.set(Q.keepK);
-    old.alpha = P.keepA;
-    now.x = glow.x = (all - now.wide * Q.nowK) / 2;
+    now.position.set(at.now, 0);
     now.alpha = 1;
     now.visible = true;
-    glow.scale.set(G.k, G.ky);
-    glow.alpha = G.a / 3; // not-look: as `strike` leaves it
-    tl.fromTo(now.scale, { x: Q.nowK * S.k, y: Q.nowK * S.k }, { ...BIG, duration: S.s, ease: ease.out });
+    now.scale.set(1); // not-look: its own size
+    this.ticket.position.set(at.ticket, K.y);
+    this.t = 0;
   }
-  /** The full price is cut through and falls aside, small; the new one is struck in beside it. `blow`: 0 as it is cut, 1 as the new one strikes, with its place. */
+  /** Other chests are taken: both prices are counted anew at once, the figures snap in, the ticket turns once. What it costs is read all the time. */
+  renew(tl: gsap.core.Timeline): void {
+    const S = Q.short, k = Q.keepK;
+    this.both = true;
+    this.stand();
+    tl.fromTo(this.now.scale, { x: S.wide, y: S.flat }, { x: 1, y: 1, duration: S.s, ease: ease.popStrong }, 0) // not-look: to its own size
+      .fromTo(this.old.scale, { x: k * S.wide, y: k * S.flat }, { x: k, y: k, duration: S.s, ease: ease.popStrong }, S.lag)
+      .fromTo(this, { flip: -TURN / 2 }, { flip: 0, duration: S.flipS, ease: ease.pop }, 0);
+  }
+  /** where the new price's middle stands, units */
+  get middle(): number {
+    return this.at.now * PX;
+  }
+  /** The full price is cut through and falls aside, small; the new one is struck in beside it, the ticket flips in. `blow`: 0 as it is cut, 1 as the new one strikes; its place, units. */
   strike(tl: gsap.core.Timeline, at: number, blow: (n: 0 | 1, x: number) => void): void {
-    const all = this.wide, { old, now, cut, glow } = this, x = (all - now.wide * Q.nowK) / 2, slam = at + Q.nowAt + Q.slamS, great = Math.min(Q.great, Q.room / now.wide / this.scale.x);
-    tl.to(cut, { width: old.bare * Q.cutK, duration: Q.cutS, ease: ease.linear }, at)
-      .add(() => blow(0, 0), at + Q.cutS / 2)
-      .fromTo(old, { rotation: -Q.jolt }, { rotation: 0, duration: Q.joltS, ease: ease.spring, immediateRender: false }, at + Q.cutS)
-      // its star goes out: the one beside the new price is enough
-      .to(old.star, { alpha: 0, duration: P.nowS / 2 }, at + Q.asideAt)
-      .to(old, { x: (old.wide * Q.keepK - all) / 2, y: Q.keepY, duration: P.nowS, ease: ease.pop }, at + Q.asideAt)
-      .to(old.scale, { x: Q.keepK, y: Q.keepK, duration: P.nowS, ease: ease.pop }, at + Q.asideAt)
+    const { old, now, blade } = this, cut = at + B.s, aside = at + Q.asideAt, land = aside + Q.asideS, slam = at + Q.nowAt + Q.slamS, reach = this.old.wide * B.reach, x0 = old.x;
+    this.both = true;
+    const to = this.at;
+    this.both = false;
+    tl.set(blade, { alpha: 1 }, at)
+      .fromTo(blade, { x: x0 - reach, y: reach * B.rise }, { x: x0 + reach, y: -reach * B.rise, duration: B.s, ease: ease.linear, immediateRender: false }, at)
+      .fromTo(blade.scale, { x: 0, y: B.h }, { x: B.long, y: B.h, duration: B.s, ease: ease.out, immediateRender: false }, at)
       .add(() => {
-        now.x = glow.x = 0;
+        this.line(1);
+        blow(0, x0 * PX);
+      }, at + B.s / 2)
+      .to(blade.scale, { y: 0, duration: B.goS, ease: ease.in }, cut)
+      .set(blade, { alpha: 0 }, cut + B.goS)
+      .fromTo(old, { rotation: -Q.jolt }, { rotation: 0, duration: Q.asideAt - B.s, ease: ease.spring, immediateRender: false }, cut)
+      // the ticket turns away: it comes with the new one
+      .to(this, { flip: TURN / 4, duration: K.outS, ease: ease.in }, aside - K.outS)
+      .set(this.ticket, { alpha: 0 }, aside)
+      .add(() => {
+        this.both = true;
+        old.dye(Q.dull);
+      }, aside)
+      // it hops up, falls to its side and bounces there
+      .to(old, { x: to.old, duration: Q.asideS, ease: ease.out }, aside)
+      .to(old, { y: -Q.hop, duration: Q.asideS / 3, ease: ease.out }, aside)
+      .to(old, { y: Q.keepY, duration: (Q.asideS * 2) / 3, ease: ease.in }, aside + Q.asideS / 3)
+      .to(old, { rotation: -Q.tilt, duration: Q.asideS / 2, ease: ease.out }, aside)
+      .to(old, { rotation: 0, duration: Q.asideS / 2, ease: ease.in }, aside + Q.asideS / 2)
+      .to(old.scale, { x: Q.keepK, y: Q.keepK, duration: Q.asideS, ease: ease.out }, aside)
+      .fromTo(old.scale, { x: Q.keepK * Q.wide, y: Q.keepK * Q.flat }, { x: Q.keepK, y: Q.keepK, duration: Q.restS, ease: ease.spring, immediateRender: false }, land)
+      // the new one comes down great, before the capsule, and settles in it
+      .add(() => {
+        now.position.set(to.now, 0);
         now.visible = true;
         this.t = 0;
       }, at + Q.nowAt)
-      // it comes down great, before the window, stands so for a moment and goes into its place
-      .fromTo(now, { alpha: 0 }, { alpha: 1, duration: Q.slamS / 2, immediateRender: false }, at + Q.nowAt)
-      .fromTo(now.scale, { x: Q.from, y: Q.from }, { x: great, y: great, duration: Q.slamS, ease: ease.in, immediateRender: false }, at + Q.nowAt)
-      // while it is great nothing stands under it
-      .to(old, { alpha: 0, duration: Q.clearS }, slam - Q.slamS - Q.clearS)
-      .to(old, { alpha: P.keepA, duration: Q.nowS / 2 }, slam + Q.greatS + Q.nowS / 2)
-      .add(() => blow(1, 0), slam)
-      .fromTo(now.scale, { x: great * Q.wide, y: great * Q.flat }, { x: great, y: great, duration: Q.greatS, ease: ease.spring, immediateRender: false }, slam)
-      .to([now, glow], { x, duration: Q.nowS, ease: ease.inOut }, slam + Q.greatS)
-      .to(now.scale, { ...BIG, duration: Q.nowS, ease: ease.pop }, slam + Q.greatS)
-      .fromTo(glow, { alpha: G.a }, { alpha: G.a / 3, duration: Q.greatS + Q.nowS, immediateRender: false }, slam)
-      .fromTo(glow.scale, { x: G.k * great, y: G.ky * great }, { x: G.k, y: G.ky, duration: Q.greatS + Q.nowS, ease: ease.in, immediateRender: false }, slam);
+      .fromTo(now, { alpha: 0 }, { alpha: 1, duration: Q.slamS / 3, immediateRender: false }, at + Q.nowAt)
+      .fromTo(now, { rotation: Q.tilt }, { rotation: 0, duration: Q.slamS, ease: ease.in, immediateRender: false }, at + Q.nowAt)
+      .fromTo(now.scale, { x: Q.from, y: Q.from }, { x: Q.great, y: Q.great, duration: Q.slamS, ease: ease.in, immediateRender: false }, at + Q.nowAt)
+      .add(() => blow(1, to.now * PX), slam)
+      .fromTo(now.scale, { x: Q.great * Q.wide, y: Q.great * Q.flat }, { x: Q.great, y: Q.great, duration: Q.greatS, ease: ease.popStrong, immediateRender: false }, slam)
+      .to(now.scale, { x: 1, y: 1, duration: Q.nowS, ease: ease.pop }, slam + Q.greatS) // not-look: to its own size
+      // the blow throws the ticket in: it turns over and over in the air and falls flat into its place
+      .set(this.ticket, { alpha: 1, x: to.ticket }, slam)
+      .fromTo(this, { flip: -TURN * K.turns }, { flip: 0, duration: K.inS, ease: ease.outStrong, immediateRender: false }, slam)
+      .fromTo(this.ticket, { y: K.y - K.fly }, { y: K.y, duration: K.inS, ease: ease.bounce, immediateRender: false }, slam);
   }
-  /** the new price beats now and then */
+  /** the new price beats now and then, its ticket rocks */
   step(dt: number): void {
-    if (!this.now.visible) return;
+    if (!this.visible || !this.now.visible) return;
     this.t += dt;
-    const u = (this.t % Q.pulse.every) / Q.pulse.s;
-    if (this.t > Q.pulse.first && u < 1.5) this.now.scale.set(Q.nowK * (1 + Q.pulse.k * bell(u))); // not-look: past the end, so that it comes to rest
+    const P = Q.pulse, u = (this.t % P.every) / P.s;
+    if (this.t > P.first && u < 1.5) this.now.scale.set(1 + P.k * bell(u)); // not-look: past the end, so that it comes to rest
+    this.ticket.rotation = K.rock * Math.sin(this.t * K.hz);
   }
   /** the discount is gone: the full price is back */
   back(acts: Acts): void {
-    this.now.visible = false;
-    this.glow.alpha = 0;
-    this.old.x = this.old.y = this.cut.width = 0;
-    this.old.scale.x = Q.oldK;
-    this.old.star.alpha = 1;
-    this.old.alpha = 1;
-    acts.fromTo(this.old.scale, { y: 0 }, { y: Q.oldK, duration: P.strikeS, ease: ease.popStrong });
+    this.both = this.now.visible = false;
+    this.line(0);
+    this.blade.alpha = this.old.rotation = 0;
+    this.old.dye(0xffffff); // not-look: no tint
+    this.old.position.set(this.at.old, 0);
+    this.ticket.position.set(this.at.ticket, K.y);
+    this.ticket.alpha = 1;
+    this.flip = 0;
+    acts.fromTo(this.old.scale, { x: 1, y: 0 }, { x: 1, y: 1, duration: Q.backS, ease: ease.popStrong }); // not-look: up to its own size
+  }
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    for (const f of this.figures) f.destroy();
+    super.destroy(options);
   }
 }

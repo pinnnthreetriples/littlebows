@@ -1,19 +1,21 @@
-// The light and the weight of a spin: the emerald's charge and the bolts that throw the reels, the lines of speed, what a blow does (gold up the
-// paper, a flash along the foot, sparks and dust to the sides, light up the hoops, the field gives), the symbols that may make a line. Every piece
+// The light and the weight of a spin: the ruby that bursts, the light that lets each reel go, the lines of speed and the round of a running drum, what a blow does (the whole
+// reel flashes, a bar of light runs up it, gold up the paper, sparks and dust to the sides, light up the hoops, the field gives), the symbols that may make a line. Every piece
 // is made once and stands in one of three layers, so that a blow costs no draw call more: `behind` and `over` are drawn with the symbols, `glare`
 // (added to the picture) lies over them inside the field, `air` with the lamps. What happens only writes how old a piece is; `step` moves it.
-import { Container, type Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { approach, bell, clamp01, lerp, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
+import { approach, bell, clamp01, lerp, mod, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
+import { blit } from "../../ui/pixi/painter";
 import { ember } from "./ember";
+import { light } from "./lights";
 import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
-import type { Cell, Reel } from "./reel";
-import { theme } from "./theme";
+import { type Cell, LID, type Reel } from "./reel";
 
-const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, REELS = reelsLook.cols.length;
+const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, C = L.climb, REELS = reelsLook.cols.length, ARCHED = reelsLook.arch.bulbs.length;
 const EDGES = reelsLook.edges, SIDES = [-1, 1] as const;
 /** a piece that is not on: its age */
 const OFF = -1;
@@ -41,17 +43,28 @@ const lineTex = (): Texture => bake("rl:spinRush", U.w * 2, U.h, (c) => {
   }
 });
 
-/** the dusk over a running drum: deep at its sides, thin along its middle */
-const duskTex = (): Texture => bake("rl:spinDusk", 128, 8, (c) => { // not-look: a strip to be stretched
-  const g = c.createLinearGradient(0, 0, 128, 0); // not-look: all of it
-  for (const [o, color] of theme.run) g.addColorStop(o, color);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 128, 8); // not-look: as above
+/** the round of a running drum: dark where it turns away over the top and under the foot, a little at its sides */
+const duskTex = (): Texture => bake("rl:spinDusk", 128, 384, (c) => { // not-look: a small picture to be stretched
+  const D = L.dusk, w = 128, h = 384; // not-look: all of it
+  for (let x = 0; x < w; x++) {
+    const side = D.side * Math.abs((2 * x + 1) / w - 1) ** 3, g = c.createLinearGradient(0, 0, 0, h);
+    for (const [at, a] of D.stops) g.addColorStop(at, `rgba(${D.color},${1 - (1 - a) * (1 - side)})`);
+    c.fillStyle = g;
+    c.fillRect(x, 0, 1, h);
+  }
 }, 1); // not-look: a unit left off the picture's clear edge
 
-/** the dark box a hopeful symbol shines in: near black inside, a thin gold edge */
-const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
-  const { w, h, r, pad, line, fill, edge, rim } = H.box;
+/** the dark box a hopeful symbol shines in: near black inside, a double gold edge, a leaf with a ruby on each corner */
+const boxTex = (h: number): Texture => bake(`rl:spinBox:${h}`, H.box.w, h, (c) => {
+  const { w, r, pad, line, fill, edge, rim, seat, thread, groove, inner, leaf } = H.box;
+  const lined = (inset: number, width: number, style: string | CanvasGradient): void => {
+    c.beginPath();
+    c.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, Math.max(1, r + pad - inset));
+    c.lineWidth = width;
+    c.strokeStyle = style;
+    c.stroke();
+  };
+  const gold = down(c, 0, h, edge);
   c.beginPath();
   c.roundRect(pad, pad, w - 2 * pad, h - 2 * pad, r);
   c.fillStyle = down(c, 0, h, fill);
@@ -65,13 +78,34 @@ const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
     c.stroke();
   }
   c.restore();
-  c.lineWidth = line;
-  c.strokeStyle = down(c, 0, h, edge);
-  c.stroke();
+  lined(pad, seat.line, seat.color);
+  lined(pad + (line + groove.line) / 2, groove.line, groove.color);
+  lined(pad + line / 2 + groove.line + inner.line / 2, inner.line, inner.color);
+  lined(pad, line, gold);
+  lined(pad - thread.up, thread.line, thread.color);
+  const T = leaf.tongue, at = pad + leaf.in;
+  for (const [x, y] of [[at, at], [w - at, at], [at, h - at], [w - at, h - at]] as const) {
+    const sx = x < w / 2 ? 1 : -1, sy = y < h / 2 ? 1 : -1;
+    // widest at the leaf, out to a point along the line
+    const tongue = (dx: number, dy: number, wide: number, to: number): void => {
+      const mid = lerp(T.from, to, 0.4); // not-look: where it bends in
+      c.beginPath();
+      c.moveTo(x + dx * T.from + dy * wide, y + dy * T.from + dx * wide);
+      c.quadraticCurveTo(x + dx * mid + dy * wide, y + dy * mid + dx * wide, x + dx * to, y + dy * to);
+      c.quadraticCurveTo(x + dx * mid - dy * wide, y + dy * mid - dx * wide, x + dx * T.from - dy * wide, y + dy * T.from - dx * wide);
+      c.fill();
+    };
+    for (const [style, wide, to] of [[seat.color, T.wide + T.seat, T.to + T.seat], [gold, T.wide, T.to], [thread.color, thread.line, T.to]] as const) {
+      c.fillStyle = style;
+      tongue(sx, 0, wide, to);
+      tongue(0, sy, wide, to);
+    }
+    blit(c, "rl_col_joint", x - leaf.size / 2, y - leaf.size / 2, leaf.size, leaf.size);
+  }
 });
 
 interface Light { box: readonly Sprite[]; t: number; k: number }
-interface Hope { cell: Cell | null; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
+interface Hope { cell: Cell | null; /** its reel */ col: number; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; /** its own colour over it, with every beat of the wait */ flush: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
 interface Drop { s: Sprite; y: number; v: number; far: number }
 
 export class SpinFx {
@@ -86,11 +120,18 @@ export class SpinFx {
   private readonly rails: Light[];
   private readonly drops: Drop[][];
   private readonly dusks: Sprite[];
+  /** the light that runs up the gold on both sides of each drum at speed */
+  private readonly climbers: Sprite[];
+  /** the flash of a whole reel, the bar that runs up it */
+  private readonly sheets: Light[];
+  private readonly bars: Light[];
   private readonly hopes: Hope[];
-  private readonly bolts: { head: Sprite; tail: Sprite; t: number }[];
   private readonly core = middle(whiteLight());
   private readonly star = spr("rl_vd_burst");
-  private readonly ring = middle(tapRing());
+  private readonly rings = [middle(tapRing()), middle(tapRing())];
+  /** s since the press for the reels that are not let go yet; how many have been */
+  private goT: number = OFF;
+  private gone = 0;
   private pressT: number = OFF;
   private readonly lamps = new Float32Array(REELS);
   private quick = false;
@@ -98,6 +139,9 @@ export class SpinFx {
   private gilt = 1;
   /** how hard the reels are driven («Завод»): more and wider lines */
   heat = 0;
+  /** how fast all of it runs, 0..1 (windFx.ts); how far the light that climbs the bars has come */
+  pace = 0;
+  private climbed = 0;
   /** it was wound to the top in this spin */
   private wound = false;
   private emberT = 0;
@@ -112,8 +156,11 @@ export class SpinFx {
   private used = 0;
   /** how high the lights behind them burn, 0..1 */
   private fuel = 1;
-  /** the fourth reel is waited for */
+  /** the fourth reel is waited for; how much of its own light it turns in, 0..1: there is no dusk on it */
   private waited = false;
+  lone = 0;
+  /** how far the winners step back from the frame of the wait, 0..1 */
+  push = 0;
   private jolt = 0;
   private joltT: number = OFF;
   private joltS = 1;
@@ -137,28 +184,37 @@ export class SpinFx {
       s.anchor.set(0, 1);
       return { box: [s], t: OFF, k: 1 };
     });
-    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
+    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(middle(Texture.EMPTY), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), flush: gold(spr("rl_glow"), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
+    this.sheets = reelsLook.cols.map((x) => ({ box: [gold(light("sheet", x), B.sheet.tint)], t: OFF, k: 1 }));
+    this.bars = reelsLook.cols.map((x) => ({ box: [gold(light("bar", x), B.bar.tint)], t: OFF, k: 1 }));
     this.over.addChild(...this.dusks);
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
-      const s = gold(middle(lineTex()), i % 2 ? N.ember : N.gold);
+      const s = gold(middle(lineTex()), i % 2 ? N.rose : N.gold);
       s.anchor.set(0.5, 1);
       this.over.addChild(s);
       return { s, y: 0, v: 1, far: i % 2 ? U.a : U.gold };
     }));
-    this.over.addChild(this.dust);
+    this.climbers = EDGES.map((x, i) => {
+      const s = gold(light("comet", x), C.tints[i]);
+      s.setSize(C.w, C.h);
+      s.scale.y *= -1;
+      this.over.addChild(s);
+      return s;
+    });
+    this.over.addChild(this.dust, ...this.sheets.map((l) => l.box[0]), ...this.bars.map((l) => l.box[0]));
     this.feet = reelsLook.cols.map((x) => ({ box: [gold(spr("rl_glow", x), N.ember), gold(middle(whiteLight(), x), N.white), gold(spr("rl_vd_burst", x), 0xffffff)], t: OFF, k: 1 })); // not-look: no tint
     this.rails = EDGES.map((x) => ({ box: [gold(spr("rl_glow", x), N.gold), gold(middle(whiteLight(), x), N.white)], t: OFF, k: 1 }));
-    this.glare.addChild(...this.feet.flatMap((f) => f.box), ...this.rails.flatMap((r) => r.box), ...this.hopes.map((o) => o.glint));
+    this.glare.addChild(...this.feet.flatMap((f) => f.box), ...this.rails.flatMap((r) => r.box), ...this.hopes.map((o) => o.flush), ...this.hopes.map((o) => o.glint));
     for (const s of this.glare.children) s.blendMode = "add";
-    this.bolts = reelsLook.cols.map(() => ({ head: gold(middle(whiteLight()), N.mint), tail: gold(spr("rl_fm_streak"), N.emerald), t: OFF }));
     this.core.tint = N.emerald;
     this.star.tint = N.mint;
-    this.ring.tint = N.emerald;
-    this.air.addChild(this.core, this.star, this.ring, ...this.bolts.flatMap((b) => [b.tail, b.head]));
-    for (const s of this.air.children) s.blendMode = "add";
-    for (const s of [this.core, this.star, this.ring]) s.visible = false;
-    for (const b of this.bolts) b.tail.anchor.set(1, 0.5);
+    for (const o of this.rings) o.tint = N.emerald;
+    this.air.addChild(this.core, this.star, ...this.rings);
+    for (const o of this.air.children) {
+      o.blendMode = "add";
+      o.visible = false;
+    }
     for (const c of [this.behind, this.over, this.glare, this.air]) c.eventMode = "none";
   }
   /** `foot`: where the console begins */
@@ -166,6 +222,8 @@ export class SpinFx {
     this.top = top;
     this.foot = foot;
     this.cell = (foot + G.over - top) / REELS;
+    const box = boxTex(Math.max(1, Math.round(this.cell / H.box.step)) * H.box.step);
+    for (const o of this.hopes) o.dark.texture = box;
     this.gemX = G.gem.x * G.k;
     this.gemY = foot + G.gem.y * G.k;
     this.washes.forEach((w, i) => {
@@ -176,14 +234,23 @@ export class SpinFx {
       s.y = top - reelsLook.paper.above;
       s.setSize(EDGES[i + 1] - EDGES[i], foot + reelsLook.field.down - s.y);
     });
+    const from = top - reelsLook.paper.above, tall = foot + reelsLook.field.down - from;
+    this.sheets.forEach((l, i) => {
+      l.box[0].position.set((EDGES[i] + EDGES[i + 1]) / 2, from + tall / 2);
+      l.box[0].setSize(EDGES[i + 1] - EDGES[i], tall);
+    });
+    this.bars.forEach((l, i) => {
+      l.box[0].x = (EDGES[i] + EDGES[i + 1]) / 2;
+      l.box[0].setSize(EDGES[i + 1] - EDGES[i], B.bar.h);
+    });
     this.feet.forEach((f, i) => {
       for (const s of f.box) s.y = foot + L.foot[i];
     });
-    for (const s of [this.core, this.star, this.ring]) s.position.set(this.gemX, this.gemY);
+    for (const s of this.air.children) s.position.set(this.gemX, this.gemY);
   }
 
   // ---- what happens ----
-  /** The emerald is pressed: it flares, and a bolt goes to every reel, there as the reel is let go. */
+  /** The ruby is pressed: it bursts, and the reels are let go one after another. */
   launch(quick: boolean, gap: number, charged = false): void {
     this.quick = quick;
     for (const r of this.h.reels) r.brisk = quick;
@@ -192,49 +259,85 @@ export class SpinFx {
     this.wound = false;
     this.used = 0;
     for (const o of this.hopes) this.quit(o);
-    this.pressT = 0;
-    this.core.visible = this.star.visible = this.ring.visible = true;
-    fly(this.h.sparks, B.streaks, this.gemX, this.gemY, P.sparks.n);
-    for (let i = 0; i < this.bolts.length; i++) this.bolts[i].t = 0;
+    this.pressT = -P.at;
+    this.goT = 0;
+    this.gone = 0;
     for (const reel of this.drops) for (const d of reel) d.y = OFF;
   }
   private flight(): number {
     const M = this.quick ? L.reel.quick : L.reel;
     return M.pullS + M.holdS;
   }
-  /** a bolt has come to the reel `i`: it is let go */
+  /** the magic has come to the reel `i`: it is let go */
   private kick(i: number): void {
     const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.quick;
     this.flare(this.feet[i], k);
-    this.flare(this.washes[i], k * k);
+    this.flash(i, k, N.rose);
     this.flare(this.rails[i], k);
     this.flare(this.rails[i + 1], k);
     this.lamps[i] = 1;
     if (!this.quick) burst(this.h.sparks, x, y, P.sparks);
+  }
+  private flash(i: number, k: number, tint: number): void {
+    this.sheets[i].box[0].tint = tint;
+    this.flare(this.sheets[i], k);
   }
   private flare(l: Light, k: number): void {
     l.t = 0;
     l.k = k;
     for (let i = 0; i < l.box.length; i++) l.box[i].visible = true;
   }
-  /** The reel `i` has struck: each one harder than the one before. */
-  blow(i: number): void {
-    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.power[i] * (this.quick ? B.quick : this.waited ? B.waited : 1), S = B.streaks, D = B.dust, heavy = this.wound;
+  /** The reel `i` has struck: each one harder than the one before; `power`: a share of it (a drum that has only dropped into its place). */
+  blow(i: number, power = 1): void {
+    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = power * B.power[i] * (this.quick ? B.quick : this.waited ? B.waited : 1), S = B.streaks, D = B.dust, E = B.embers, heavy = this.wound;
     this.flare(this.feet[i], k);
     this.flare(this.washes[i], Math.min(1, k));
+    this.flash(i, this.quick ? B.sheet.quick : Math.min(1, k + 0.1), B.sheet.tint); // not-look: the weakest is seen too
+    this.flare(this.bars[i], Math.min(1, k + 0.1)); // not-look: as above
     this.flare(this.rails[i], k);
     this.flare(this.rails[i + 1], k);
     this.lamps[i] = 1;
     this.shake(B.jolt.y * k * (heavy ? B.wound.jolt : 1), 0);
+    if (this.quick && i === REELS - 1) this.chord();
     for (const side of SIDES) {
       const at = x + side * (EDGES[i + 1] - EDGES[i]) * S.side;
-      for (let n = 0, m = scaled(S.n * k); n < m; n++) {
+      for (let n = 0, m = scaled(S.n * k * (heavy ? B.wound.sparks : 1)); n < m; n++) {
         const a = -Math.PI / 2 + side * lerp(S.out[0], S.out[1], Math.random()), v = lerp(S.vMin, S.vMax, Math.random()) * Math.sqrt(k);
-        this.h.sparks.add({ art: S.arts[0], x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: lerp(S.sizeMin, S.sizeMax, Math.random()), life: lerp(S.lifeMin, S.lifeMax, Math.random()), fade: S.fade, align: true });
+        this.h.sparks.add({ art: S.arts[0], x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: lerp(S.sizeMin, S.sizeMax, Math.random()), life: lerp(S.lifeMin, S.lifeMax, Math.random()), fade: S.fade, align: true, tint: heavy && n % 2 ? B.wound.tint : 0xffffff }); // not-look: no tint
+      }
+      for (let n = 0, m = scaled(E.n * k * (this.quick ? B.quick : heavy ? B.wound.sparks : 1)); n < m; n++) {
+        const a = -Math.PI / 2 + side * lerp(E.out[0], E.out[1], Math.random()), v = lerp(E.vMin, E.vMax, Math.random()) * Math.sqrt(k);
+        this.h.sparks.add({ art: "rl_glow", x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: E.g, drag: E.drag, vr: 0, size: lerp(E.sizeMin, E.sizeMax, Math.random()), life: lerp(E.lifeMin, E.lifeMax, Math.random()), fade: E.fade, tint: n % 2 ? (heavy ? B.wound.tint : N.rose) : N.gold });
       }
       if (!this.quick) for (let n = 0, m = scaled(D.n * k * (heavy ? B.wound.dust : 1)); n < m; n++)
         this.dust.add({ art: "rl_smoke", x: at, y: y - D.up * Math.random(), vx: side * D.v * (0.3 + Math.random()), vy: -D.up * 2 * Math.random(), g: -D.up, drag: D.drag, size: lerp(D.size, D.sizeMax, Math.random()) * k, life: D.life, fade: D.fade, grow: D.grow, alpha: D.a, tint: D.tint }); // not-look: not one like another
     }
+  }
+  /** nothing has come: as the symbols spring up again, `wait` s from now, a soft light runs up the reels, one after another */
+  breeze(wait: number): void {
+    this.airT = -wait;
+    this.aired = 0;
+  }
+  private airT = 0;
+  private aired: number = REELS;
+  private breath(dt: number): void {
+    const S = L.reel.shrug;
+    if (this.aired === REELS) return;
+    this.airT += dt;
+    // a spin that has begun meanwhile has its own light
+    if (this.h.reels[this.aired].speed > 0) return void (this.aired = REELS);
+    if (this.airT >= this.aired * S.reel) this.flare(this.bars[this.aired++], S.light);
+  }
+  /** the last blow of a quick spin: all the reels answer it together, each in its own light */
+  private chord(): void {
+    const Q = B.chord;
+    for (let c = 0; c < REELS; c++) {
+      this.flash(c, Q.k, L.jewel[this.h.reels[c].row(Q.row).id]);
+      this.flare(this.bars[c], Q.k);
+      this.flare(this.feet[c], Q.k);
+      this.lamps[c] = 1;
+    }
+    for (let e = 0; e < EDGES.length; e++) this.flare(this.rails[e], Q.k);
   }
   /** The field gives by `y` units and comes back; the greater of two blows is seen. */
   shake(y: number, s: number): void {
@@ -253,6 +356,8 @@ export class SpinFx {
     if (!o.cell) o.sure = more;
     o.lit *= 1 - o.out;
     o.cell = cell;
+    o.flush.tint = L.jewel[cell.id];
+    o.col = EDGES.findIndex((x) => x > cell.x) - 1;
     o.y = y;
     o.t = -wait;
     o.more = more;
@@ -263,6 +368,11 @@ export class SpinFx {
   pass(cell: Cell): void {
     for (let i = 0; i < this.hopes.length; i++) if (this.hopes[i].cell === cell) this.hopes[i].held = false;
   }
+  /** the wait is over: they stand in their places again, at once */
+  release(): void {
+    this.push = 0;
+    for (const o of this.hopes) if (o.cell && o.col < REELS - 1) o.cell.x = reelsLook.cols[o.col];
+  }
   private quit(o: Hope): void {
     if (o.cell && o.t !== OFF) {
       o.cell.pivot.y = 0;
@@ -271,7 +381,7 @@ export class SpinFx {
     o.t = OFF;
     o.lit = o.out = 0;
     o.cell = null;
-    o.dark.visible = o.halo.visible = o.rays.visible = o.glint.visible = false;
+    o.dark.visible = o.halo.visible = o.rays.visible = o.glint.visible = o.flush.visible = false;
   }
 
   // ---- every frame ----
@@ -285,6 +395,7 @@ export class SpinFx {
     this.lit(dt);
     this.rush(dt);
     this.hoped(dt, beat);
+    this.breath(dt);
     this.dust.step(dt * 1000); // not-look: it counts in ms
     this.sag = 0;
     if (this.joltT !== OFF) {
@@ -297,40 +408,33 @@ export class SpinFx {
   }
   private pressed(dt: number): void {
     if (this.pressT !== OFF) {
-      const t = (this.pressT += dt), C = P.core, S = P.star, R = P.ring, u = clamp01(t / C.s), s = clamp01(t / S.s), r = clamp01(t / R.s);
-      this.core.scale.set(C.k * (0.6 + 0.4 * outCubic(u))); // not-look: it swells from its middle
+      const before = this.pressT, t = (this.pressT += dt), C = P.core, S = P.star, R = P.ring, u = clamp01(t / C.s), s = clamp01(t / S.s);
+      if (t >= 0 && before < 0) {
+        for (const o of this.air.children) o.visible = true;
+        fly(this.h.sparks, P.streaks, this.gemX, this.gemY, this.quick ? P.n / 2 : P.n);
+        burst(this.h.sparks, this.gemX, this.gemY, P.sparks);
+      }
+      this.core.scale.set(C.k * (0.5 + 0.5 * outCubic(u))); // not-look: it swells from its middle
       this.core.alpha = C.a * (1 - u) ** 2;
       this.star.scale.set(lerp(S.from, S.k, outCubic(s)));
       this.star.rotation = S.turn * s;
-      this.star.alpha = S.a * (1 - s * s);
-      this.ring.scale.set(lerp(R.from, R.to, outCubic(r)));
-      this.ring.alpha = R.a * (1 - r) ** 2;
-      if (u >= 1 && s >= 1 && r >= 1) {
+      this.star.alpha = S.a * (1 - s) ** 1.5; // not-look: quick at first
+      let on = u < 1 || s < 1;
+      for (let i = 0; i < this.rings.length; i++) {
+        const o = this.rings[i], q = clamp01((t - i * R.lag) / R.s);
+        o.scale.set(lerp(R.from, R.to, outCubic(q)));
+        o.alpha = q > 0 ? R.a * (1 - q) ** 2 : 0;
+        on ||= q < 1;
+      }
+      if (!on) {
         this.pressT = OFF;
-        this.core.visible = this.star.visible = this.ring.visible = false;
+        for (const o of this.air.children) o.visible = false;
       }
     }
-    const T = P.bolt, S = this.flight();
-    for (let i = 0; i < this.bolts.length; i++) {
-      const b = this.bolts[i];
-      if (b.t === OFF) continue;
-      b.t += dt;
-      const u = (b.t - i * this.gap) / S;
-      b.head.visible = b.tail.visible = u > 0 && u < 1;
-      if (u >= 1) {
-        b.t = OFF;
-        this.kick(i);
-        continue;
-      }
-      if (u <= 0) continue;
-      const q = u * u * (3 - 2 * u), w = 1 - q, x1 = reelsLook.cols[i], y1 = this.foot + L.foot[i], cx = (this.gemX + x1) / 2, cy = Math.min(this.gemY, y1) - T.bow;
-      const x = w * w * this.gemX + 2 * w * q * cx + q * q * x1, y = w * w * this.gemY + 2 * w * q * cy + q * q * y1;
-      b.head.position.set(x, y);
-      b.head.scale.set(T.head * (0.6 + 0.4 * bell(u))); // not-look: fullest on its way
-      b.tail.position.set(x, y);
-      b.tail.rotation = Math.atan2(w * (cy - this.gemY) + q * (y1 - cy), w * (cx - this.gemX) + q * (x1 - cx));
-      b.tail.scale.set(T.tail[0] * smooth(0, 0.3, u), T.tail[1]); // not-look: it grows out of the stone
-    }
+    if (this.goT === OFF) return;
+    this.goT += dt;
+    while (this.gone < REELS && this.goT >= this.flight() + this.gone * this.gap) this.kick(this.gone++);
+    if (this.gone === REELS) this.goT = OFF;
   }
   private lit(dt: number): void {
     const W = B.wash, F = B.line, S = B.star, R = L.rail;
@@ -343,6 +447,7 @@ export class SpinFx {
         s.alpha = Math.min(1, W.a * w.k) * clamp01(w.t / W.inS) * (1 - clamp01(u)) ** 1.6; // not-look: quick at first
         if (u >= 1) this.out(w);
       }
+      this.flashed(this.sheets[i], this.bars[i], dt);
       if (f.t === OFF) continue;
       f.t += dt;
       const u = clamp01(f.t / F.s), v = clamp01(f.t / S.s), wide = lerp(0.35, 1, outCubic(u * 1.6)); // not-look: from the middle to the sides
@@ -369,13 +474,28 @@ export class SpinFx {
     for (let i = 0; i < REELS; i++) {
       if (this.lamps[i] <= 0) continue;
       this.lamps[i] -= dt / B.lamps.s;
-      const a = B.lamps.a * clamp01(this.lamps[i]) ** 2, b = this.h.bulbs, arch = (b.length - 4 * REELS) / REELS; // not-look: four lamps of the console a reel
+      const a = B.lamps.a * clamp01(this.lamps[i]) ** 2, b = this.h.bulbs, arch = ARCHED / REELS, own = (b.length - ARCHED) / REELS;
       for (let n = 0; n < arch; n++) b[arch * i + n].alpha = Math.max(b[arch * i + n].alpha, a);
-      for (let n = 0; n < 4; n++) { // not-look: as above
-        const l = b[arch * REELS + 4 * i + n];
+      for (let n = 0; n < own; n++) {
+        const l = b[ARCHED + own * i + n];
         l.alpha = Math.max(l.alpha, a);
       }
     }
+  }
+  /** a whole reel in light, the bar that runs up it */
+  private flashed(sheet: Light, bar: Light, dt: number): void {
+    const S = B.sheet, U = B.bar;
+    if (sheet.t !== OFF) {
+      sheet.box[0].alpha = S.a * sheet.k * (1 - outQuad(sheet.t / S.s));
+      sheet.t += dt;
+      if (sheet.t > S.s) this.out(sheet);
+    }
+    if (bar.t === OFF) return;
+    bar.t += dt;
+    const u = clamp01((bar.t - U.late) / U.s), s = bar.box[0];
+    s.y = lerp(this.foot, this.top - U.h, 1 - 2 ** (-7 * u)); // not-look: quick at first, it slows at the arch
+    s.alpha = U.a * bar.k * (1 - u ** 3);
+    if (u >= 1) this.out(bar);
   }
   private out(l: Light): void {
     l.t = OFF;
@@ -391,14 +511,25 @@ export class SpinFx {
     const side = Math.random() < 0.5 ? -1 : 1;
     this.h.sparks.add({ art: "rl_glow", x: C.x + side * lerp(E.x[0], E.x[1], Math.random()), y: C.y - E.y, vx: side * E.v * Math.random(), vy: -E.up * (0.4 + Math.random()), g: 0, size: lerp(E.size, E.sizeMax, Math.random()), life: E.life, fade: E.fade, sway: E.sway, tint: N.gold }); // frame-ok: an ember is born // not-look: they differ
   }
+  /** one after another they run up the columns, against the stream, as quickly as the reels are driven. `v`: how fast the drum beside it runs */
+  private climb(i: number, v: number): void {
+    const s = this.climbers[i], k = smooth(C.from, C.to, v), u = mod(this.climbed - i * C.lag, 1) / C.way;
+    s.visible = k > 0 && u < 1;
+    if (!s.visible) return;
+    s.y = lerp(this.foot + C.h / 2, this.top - C.h / 2, u);
+    s.alpha = C.a * k;
+  }
   /** the lines of speed: as strong as the reel is quick, they fall past the symbols */
   private rush(dt: number): void {
     if (this.gilt > 1 && this.h.reels[REELS - 1].speed > U.from) this.glow(dt);
     const low = this.foot + L.foot[0] + U.h;
+    this.climbed += dt / (this.quick ? C.quick : lerp(rushLook.climb[0], rushLook.climb[1], this.pace));
     for (let i = 0; i < REELS; i++) {
-      const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i];
-      dusk.visible = k > 0;
-      dusk.alpha = L.dusk.a * k;
+      const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i], own = i === REELS - 1 ? 1 - this.lone : 1;
+      this.climb(i + 1, v);
+      if (!i) this.climb(0, v);
+      dusk.alpha = L.dusk.a * smooth(L.dusk.from, L.dusk.to, v) * own * (1 - rushLook.smear.dusk * this.pace);
+      dusk.visible = dusk.alpha > 0;
       for (let n = 0; n < all.length; n++) {
         const d = all[n];
         if (d.s.visible !== k > 0) d.s.visible = k > 0;
@@ -408,6 +539,8 @@ export class SpinFx {
           d.v = 1 + U.vary * Math.random();
           d.y = first ? lerp(this.top, low, Math.random()) : this.top - U.up * Math.random();
           d.s.x = lerp(EDGES[i] + U.edge, EDGES[i + 1] - U.edge, Math.random());
+          // rose at rest, gold and amber as the watch drives them
+          d.s.tint = n % 2 ? (this.heat > U.gilt ? N.ember : N.rose) : N.gold;
         }
         d.y += v * U.v * d.v * dt * 3; // not-look: three to a CSS px
         d.s.y = d.y;
@@ -434,18 +567,29 @@ export class SpinFx {
       o.sure = approach(o.sure, o.more, H.rate, dt);
       const on = clamp01(3 * o.lit) * clamp01(1 - o.out), a = on * lerp(H.pair, 1, o.sure), k = 1 + H.breath * beat, grow = outCubic(o.lit); // not-look: it opens three times as long as it lights up
       o.dark.visible = o.halo.visible = o.rays.visible = true;
-      const wide = EDGES[1] * H.box.k, tall = this.cell * H.box.k, open = lerp(H.box.from, 1, grow);
-      o.dark.setSize(wide * open, tall * open);
-      o.dark.position.set(c.x, o.y);
+      const back = o.held && o.col < REELS - 1 ? outQuad(Math.min(1, this.push)) : 0, less = 1 - L.tense.push.k * back;
+      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back;
+      const wide = EDGES[1] * H.box.k * less, tall = this.cell * H.box.k * less, open = lerp(H.box.from, 1, grow);
+      // in the first row it begins under the counter: its two upper leaves are seen whole
+      const cap = Math.max(0, LID - (o.y - (tall * open) / 2));
+      o.dark.setSize(wide * open, tall * open - cap);
+      o.dark.position.set(c.x, o.y + cap / 2);
       o.dark.alpha = on * H.box.a;
       o.halo.position.set(c.x, o.y);
       o.rays.position.set(c.x, o.y);
       o.halo.setSize(wide * H.ember.kx * grow * k, tall * H.ember.ky * grow * k);
-      o.rays.scale.set(H.rays * grow * k);
+      o.rays.scale.set(H.rays * grow * k * less);
       o.rays.rotation = this.clock * H.turn + i;
       // it burns lower and higher with the heart of the wait
       o.halo.alpha = a * lerp(H.low, H.high, this.fuel);
       o.rays.alpha = a * H.rayA;
+      const F = H.flush, lit = back > 0 ? beat * lerp(F.a[0], F.a[1], Math.min(1, this.push)) : 0;
+      o.flush.visible = lit > 0;
+      if (lit > 0) {
+        o.flush.position.set(c.x, o.y);
+        o.flush.scale.set(F.k * less);
+        o.flush.alpha = lit;
+      }
       const g = o.t / H.glint.s;
       o.glint.visible = g < 1;
       if (g < 1) {
@@ -455,12 +599,13 @@ export class SpinFx {
       }
       // it is pressed by the blow, leaps, lands soft
       const t = o.t - J.at, u = clamp01(t / J.s), up = bell(u), press = u > J.down ? bell((u - J.down) / (1 - J.down)) : 0; // not-look: it gives a little as it comes down
-      if (t < 0 || (u >= 1 && (!o.held || beat <= 0))) {
+      if (t < 0 || (u >= 1 && (!o.held || (beat <= 0 && !back)))) {
         if (u >= 1) c.pivot.y = 0;
         continue;
       }
-      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0);
-      c.pivot.y = (J.up + J.upMore * o.more) * up;
+      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0) - (1 - less) - (1 - H.box.sym) * back;
+      // under the arch there is no room over it: it leaps at the player and down, the counter never cuts it
+      c.pivot.y = Math.min((J.up + J.upMore * o.more) * up, Math.max(-J.down1 * up, o.y - c.half * big - LID));
       c.scale.set(big + J.squash * press * 0.5, big - J.squash * press * 0.5);
     }
   }

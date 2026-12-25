@@ -9,36 +9,38 @@ const light = (a: number) => `rgba(96,132,255,${a})`;
 export const home = {
   /** the drums (reelsField.ts) */
   theme: {
-    dusk: 0x646297, dim: 0x74709e, grand: { dusk: 0x4c4c88, dim: 0x666294 }, bar: 0xd8cdea, crest: 0xe2d6ea,
+    /** one cloth, in play and at rest: the rays are only in the winning places */ play: undefined, light: "rl_dr_light",
+    dusk: 0x545290, dim: 0x74709e, grand: { dusk: 0x44447e, dim: 0x666294 }, bar: 0xffffff,
     run: [[0, shade(0.8)], [0.2, shade(0.5)], [0.5, shade(0.2)], [0.8, shade(0.5)], [1, shade(0.8)]],
     round: [[0, shade(0.9)], [0.09, shade(0.6)], [0.18, shade(0.26)], [0.3, shade(0.04)], [0.37, light(0.04)], [0.46, light(0.1)], [0.55, light(0.04)], [0.64, shade(0.04)], [0.8, shade(0.24)], [0.92, shade(0.56)], [1, shade(0.88)]],
     shade: [[0, shade(0.72)], [0.03, shade(0.34)], [0.08, shade(0.08)], [0.2, shade(0)], [0.84, shade(0)], [0.92, shade(0.22)], [1, shade(0.7)]],
-    /** on the dark cloth a symbol throws no shadow: a soft blue light stands round it, so that the teal, the green and the violet ones are clear of it */
-    cast: { tint: 0xa8a8ff, a: 0.42, dx: 0, dy: 0 },
-    haze: { tints: [0x6f8cff, 0xb294ff, 0x6f8cff], a: 0.12 }, mote: { tint: 0xffdc9a, a: 0.6 },
+    /** the shadow and the light round it are painted as they are to be seen (tools/make-symbols.py) */
+    cast: { tint: 0xffffff, a: 1, dx: 0, dy: 0 },
+    haze: { tints: [0x6a4cff, 0x8a5cf0, 0x8a5cf0, 0x6a4cff], a: 0.3 }, mote: { tint: 0xffdc9a, a: 0.6 },
   },
+  revue: {},
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
-    stage: { back: 0x02061a, footColor: 0x2a1284 },
-    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
+    stage: { back: 0x02061a, footColor: 0x1a0c14 },
+    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, emerald: { tint: 0x8c1c40 } },
     console: {
-      flash: { tint: 0x8c1c40 }, lamps: { rim: "#2b1580", off: "#1b0f5c" }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
+      flash: { tint: 0x96220f }, asleep: 0xb4aed0,
     },
-    win: { dusk: 0x060a30 },
-    tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
-    pill: { shadow: "rgba(4,2,26,.55)", groove: "#1d0b5a" },
+    /** The chest is the main screen's own (tools/make-chest.py): one pixel of its picture is 1.574 units, so it is as wide as the honey one and stands half as high again */
+    size: { rl_sc_box: [661, 183], rl_sc_heap: [535, 236], rl_sc_front: [661, 315], rl_sc_lid: [661, 296], rl_sc_open: [611, 408] },
     sale: {
+      chest: { mid: 0.82, side: 0.58, midY: 26, sideY: -4, hit: [-340, -600, 680, 610], fore: { in: 20, y: 24 }, footTint: 0x02040f, shade: { 0: 7.4, 1: 0.95, 2: 4 }, foot: { 1: 2.6, 2: 0.95, 3: 12 } },
+      parts: { box: -267, heap: -233, lid: -296, lidK: 1, lining: -420, lock: -227, lockK: 0.44, glowY: -400, glow: 6 },
+      look: { k: 2.1, y: -884, glow: 0.5 }, take: { rest: -480, glow: 0.4 },
       beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },
       bought: { tint: 0x7c62ff, halo: { tint: 0x6a58ff }, flash: { tint: 0xd8ccff } },
     },
   },
   top: { honey: { tint: 0xd8d0ff } },
-  tally: { dark: { tint: 0x040828 }, glow: { a: [0.22, 0.46] }, rays: { a: [0.16, 0.42] } },
+  tally: { dark: { tint: 0x040828 } },
   win: {
     /** gold is a thread on violet light; a ruby that glows stays ruby */ colors: { warm: 0xffc86a, rose: 0xff6a86, amber: 0xff5a74 },
-    line: { rays: { 0: ["122,92,255", "255,176,44", "255,226,140"] }, fall: { heart: 0.055 } },
-    dusk: { veil: 0x040828 }, jump: { shadow: { tint: 0x02041c } },
-    frame: { panel: { stops: [[0, "rgba(88,52,212,1)"], [0.35, "rgba(58,32,164,1)"], [0.7, "rgba(26,16,98,1)"], [1, "rgba(9,7,50,1)"]] } },
+    jump: { shadow: { tint: 0x02041c } },
   },
   spin: {
     colors: { emerald: 0xff6a8e, mint: 0xffd0da, night: 0x060a34 },
@@ -49,36 +51,26 @@ export const home = {
     },
   },
   video: {
-    /** the light behind the film is violet; what is warm is the rim and the line that runs in it */ colors: { gold: 0x9a8cff, ember: 0x6a58ff, glass: 0x24107a, lilac: 0xb9b0ff }, back: { a: 0.42, beams: { a: 0.32 } },
+    /** the light behind the film is violet; what is warm is the rim and the line that runs in it */ colors: { gold: 0x9a8cff, ember: 0xff3e6c, glass: 0x24107a, lilac: 0xb9b0ff }, back: { a: 0.75, beams: { a: 0.6 } },
     blow: { flash: { a: 0.36 }, hoop: { a: 0.5 } }, veil: { color: 0x060a34 },
     edge: { stops: [[0, "rgba(224,29,76,0)"], [0.45, "rgba(224,29,76,.07)"], [1, "rgba(224,29,76,.42)"]] },
-    gate: { flood: { a: 0.24 }, shade: { stops: [[0, "rgba(6,6,44,0)"], [0.6, "rgba(6,6,44,.18)"], [1, "rgba(6,6,44,.6)"]] } },
+    gate: { flood: { a: 0.24 }, shade: { stops: [[0, "rgba(16,8,70,0)"], [0.6, "rgba(16,8,70,.1)"], [1, "rgba(10,6,56,.34)"]] } },
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
-    velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },
-    light: {
-      warm: { tint: 0x060a3a }, rays: { 0: { tint: 0x7062e4, a: [0.32, 0.26, 0.3] }, 1: { tint: 0x5450dc, a: [0.1, 0.14, 0.2] }, 2: { tint: 0xa494ff, a: [0, 0.03, 0.08] } },
-      /** behind the gold letters it stays deep violet, in a blow too */ heart: { tint: 0xa08cff, a: [0.1, 0.1, 0.12] }, glow: { tint: 0x3c30a8, a: [0.26, 0.22, 0.26] },
-    },
-    wheel: { tints: [0x2c2280, 0x32268a, 0x3a2a90] },
     /** `hot`: the light of its blow; it covers what is behind it, so it is the violet as it is seen on the navy at a third of its strength */
-    title: { halo: { tint: 0x0c0644, hot: 0x33268c } }, pulse: { ring: { tint: 0x8a78ff, a: [0.25, 0.5] } },
-    blow: { flash: { a: [0.34, 0.3, 0.3], tint: 0x4a34c0, over: 0.1 }, burst: { tint: 0x8270f0, a: 0.3 }, hoop: { tint: 0x9a88ff, a: 0.5 } },
-    fire: { tints: [0xffd97a, 0x8fdcff, 0xff94bc], flashTint: 0xc0b2ff, flashA: 0.45 },
-    coins: { back: { tint: 0xb0a4d4 } },
+    title: { halo: { tint: 0x0c0644, hot: 0x33268c } },
   },
   gears: {
     colors: { deep: 0x060a3a },
-    gear: { rim: { dark: 0x6a58c4, ink: 0x080426 }, light: { dark: 0x8680bc, deep: 0x3c3a88 }, halo: { tints: [0x7466ff, 0xcfc4ff], a: 0.5 } },
+    gear: { rim: { dark: 0x6a58c4, ink: 0x080426 }, light: { dark: 0x8680bc, deep: 0x3c3a88 }, halo: { tints: [0xff9a3c, 0xffc46a], a: 0.5 } },
     hall: {
-      tint: 0xb0b4e4, rays: { tint: 0x8a80ff }, glow: { tint: 0x4a58e4, a: 0.3 },
-      hem: { dark: [[0, "rgba(2,3,24,.75)"], [0.4, "rgba(2,3,24,.35)"], [1, "rgba(2,3,24,0)"]] },
+      pool: { tint: 0x0a0644 }, rays: { tint: 0x8a80ff }, glow: { tint: 0x7a50ff },
     },
-    /** behind the gears it is less seen through and darker: the number in it keeps its gold */ ring: { tint: 0x8c86cc, behind: { a: 0.38, lights: 0.32 }, count: { tint: 0xfff2d8, rest: 0.7 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] }, seats: { tint: 0x2a2088 } },
+    /** behind the gears it is only a shadow on the velvet */ ring: { tint: 0xb2a6e4, behind: { a: 0.32, tint: 0xccbac0, lights: 0.3 }, plate: { tint: 0x0a0644, a: 0.24 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#4a34d6"], [0.4, "#2a1c98"], [0.8, "#0e0a50"], [1, "#04041e"]] } },
     start: { gem: { tint: 0x8c1c40 } },
-    take: { apart: { dim: 0xb4acdc } },
+    take: { apart: { dim: 0xb4a6dc } },
     last: { burst: { tint: 0xb294ff, a: 0.24 }, glow: { a: 0.2 }, train: { shade: { tint: 0x0a0644 } }, shade: { tint: 0x0a0644 }, tint: 0xb4acff },
     hand: { shadow: { color: 0x050424 } },
   },
@@ -87,27 +79,23 @@ export const home = {
     born: { dusk: { tint: 0x04082e }, fan: { shade: { tint: 0x0a0644 } } },
     ramp: { tint: 0x8076ff }, slit: { tint: 0xb4b0ff },
     stage: {
-      dust: { tint: 0xb4b2ec, a: 0.4 }, light: { tint: 0x524af0 }, rays: { tint: 0x8a84ff }, pool: { tint: 0x5668ff }, mist: { tint: 0x9ab0ff }, embers: { tint: 0xffc862 },
+      dust: { tint: 0xb4b2ec, a: 0.4 }, light: { tint: 0x524af0 }, rays: { tint: 0x8a84ff, a: 0.22 }, pool: { tint: 0x5668ff }, mist: { tint: 0x9ab0ff }, embers: { tint: 0xffc862 },
     },
-    hall: { fan: { tint: 0xdcdaf2, dusk: 0x6058a8 }, dusk: 0x8a88c8 },
-    price: { dull: 0xaaa2da }, lack: { goal: { dull: 0x5c549c } }, film: 0xffffff,
+    hall: { fan: { tints: { 0: 0xa29cb4 }, dusk: 0x8a84a8 }, dusk: 0xb0b4d8 },
+    chest: {
+      leak: { y: -306, ky: 0.9, a: 0.75 }, peep: { y: -520 },
+      /** now and then one glint on the smooth gold and its stones */
+      twinkle: { every: 1.2, at: [[-214, -427], [213, -427], [-2, -420], [-150, -575], [150, -575], [-300, -300], [300, -300], [-285, -60], [285, -60], [0, -227]] },
+    },
+    price: { dull: 0xded2ff }, lack: { goal: { dull: 0x6a62ac } }, film: 0xffffff,
     joy: { column: { tint: 0xbcb2ff }, rays: { tint: 0x9288ff } },
   },
   wind: {
-    veil: { color: 0x090a46 }, pool: { color: 0x070838 }, gale: { tints: [0x9db6ff, 0xc2aaff, 0xfff3d2] }, rays: { tint: 0x6c62ff, back: 0xd8d0ff },
-    words: { ink: { stroke: "violet14", under: "ink5" } },
+    veil: { color: 0x090a46 }, pool: { color: 0x070838 },
   },
-  /** the fires: indigo and violet, blue at the tips, a warm white heart; the lamps on the frame stay warm */
-  windFire: [
-    ["mix(vec3(0.85, 0.36, 0.05), vec3(0.84, 0.3, 0.04),", "mix(vec3(0.2, 0.2, 0.9), vec3(0.28, 0.16, 0.92),"],
-    ["mix(vec3(1.0, 0.68, 0.24), vec3(1.0, 0.63, 0.2),", "mix(vec3(0.5, 0.42, 1.0), vec3(0.62, 0.38, 1.0),"],
-    ["vec3(1.0, 0.9, 0.68), core", "vec3(1.0, 0.93, 0.84), core"],
-    ["vec3(1.0, 0.8, 0.42), ember", "vec3(0.7, 0.86, 1.0), ember"],
-  ],
-  /** indigo flames; the line along the frame's inner edge is lilac, not white; the lamps burn a third lower */
+  /** indigo flames; the line along the frame's inner edge is lilac, not white; the lamps on the gold lead */
   tenseFire: [
     ["vec3(1.0, 0.36, 0.05) *", "vec3(0.3, 0.14, 1.0) *"], ["vec3(0.12, 0.42, 0.06) *", "vec3(0.12, 0.16, 0.0) *"], ["vec3(0.1, 0.3, 0.6) *", "vec3(0.1, 0.1, 0.0) *"],
-    ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.7, 0.5, 0.21) * glow"],
+    ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.9, 0.64, 0.27) * glow"],
   ],
-  works: { shade: { color: 0x050424 }, lamps: { off: 0x2a2070 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
 } as const;

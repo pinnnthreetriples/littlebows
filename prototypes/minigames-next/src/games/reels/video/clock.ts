@@ -11,7 +11,8 @@ import type { Pose } from "./pose";
 const C = videoLook.clock, HIGH = reelsLook.digit.h;
 
 export class Clock extends Container {
-  private readonly glow: Sprite;
+  /** its light: it lies under the window's word, with the other lights (the show puts it there) */
+  readonly glow: Sprite;
   /** the same painted figures as in WIN over it */
   private readonly digit = new Digits("rl_dw", 1);
   private shown = 0;
@@ -19,7 +20,7 @@ export class Clock extends Container {
     super({ label: "clock" });
     this.glow = middle(whiteLight(), 0, 0, C.glow);
     this.glow.blendMode = "add";
-    this.addChild(this.glow, spr("rl_fm_timer"), this.digit);
+    this.addChild(spr("rl_fm_timer"), this.digit);
     this.eventMode = "none";
   }
   number(n: number): void {
@@ -44,5 +45,7 @@ export class Clock extends Container {
     this.position.set(p.px, p.py);
     this.rotation = p.rz;
     this.scale.set(C.k * k * p.ps * Math.abs(Math.cos(p.ry)), C.k * k * p.ps);
+    this.glow.position.copyFrom(this.position);
+    this.glow.scale.set(C.glow * this.scale.x, C.glow * this.scale.y);
   }
 }
