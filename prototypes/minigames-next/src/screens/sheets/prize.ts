@@ -8,7 +8,6 @@ import { Container, Sprite } from "pixi.js";
 import { aheadAtRest, drawAhead, type Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
 import { probeHook } from "../../core/probe";
-import { layout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
@@ -180,7 +179,7 @@ function nowOf(kind: PrizeKind): Now | null {
   const g = giftOf(kind);
   return g && { state: g.state, left: g.state === "save" ? g.goal - giftsSpent() : 0, count: g.count };
 }
-const keyOf = (n: Now): string => `${n.state}:${n.left}:${n.count}:${layout().width}x${layout().height}`;
+const keyOf = (n: Now): string => `${n.state}:${n.left}:${n.count}:${Sheet.screen()}`;
 const opts = (kind: PrizeKind) => ({ title: tk(kind === "super" ? "home.superPrize" : "home.fullAccess"), tone: "legend", home: true, dim: K.layout.dim.light }) as const;
 
 /** Both windows in small steps, put at the end of the queue `q` (the home runs them while it rests): what is made and still true stays. */

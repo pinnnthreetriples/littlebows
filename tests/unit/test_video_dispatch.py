@@ -1,16 +1,31 @@
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import func, select, update
 
+from shop_bot.db import session as db_session
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.repos.uow import Uow
 from shop_bot.services import video_delivery, video_dispatch
 from shop_bot.services.lifetime import utc_now
 from tests.unit.video_delivery_fakes import FlakySession, bot_with
+from tests.write_turns import queued_writers
+
+IN_SQLITE = 100  # customers served while the workers wait for each other in SQLite, as in the bot
 
 
-async def test_thousand_customers_are_drained_without_loss_or_duplicate(filedb, monkeypatch):
+@pytest.fixture
+def writers(monkeypatch):
+    """The connections of `filedb`, asked for before it: eight workers write at once."""
+    connection = queued_writers()
+    monkeypatch.setattr(db_session, "_Connection", connection)
+    return connection
+
+
+async def test_thousand_customers_are_drained_without_loss_or_duplicate(
+    writers, filedb, monkeypatch, caplog
+):
     start = utc_now()
     clock = [start]
     monkeypatch.setattr(video_delivery, "utc_now", lambda: clock[0])
@@ -48,12 +63,14 @@ async def test_thousand_customers_are_drained_without_loss_or_duplicate(filedb, 
     session = FlakySession()
     bot = bot_with(session)
     for tick in range(1200):
+        writers.queued = tick >= IN_SQLITE
         clock[0] = start + timedelta(seconds=tick * 0.05)
         before = len(session.attempted)
         await video_dispatch.dispatch(bot, filedb, workers=8)
         assert len(session.attempted) - before <= 1
         if len(session.attempted) == 1000:
             break
+    assert not caplog.records  # no worker gave up waiting for its turn to write
     assert len(session.attempted) == 1000
     assert {method.chat_id for method in session.attempted} == set(range(1, 1001))
     async with filedb() as db:

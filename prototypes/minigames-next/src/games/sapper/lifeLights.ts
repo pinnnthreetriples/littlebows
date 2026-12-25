@@ -4,6 +4,7 @@
 // its jump all the lights are on. A hat the player picks has both lamps on it, the rest of the room a little darker. Its numbers: design/parts/sapperLife.ts `lights`.
 import { Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
+import type { Rect } from "../../core/layout";
 import { fly, scaled } from "../../fx/particles";
 import { approach, bell, clamp01, D2R, keyed, lerp, smooth, TAU } from "../../fx/curves";
 import { glow, spotPool } from "../../fx/textures";
@@ -259,11 +260,9 @@ export class LightsLife extends Life {
   constructor(stage: LifeStage) {
     super(stage);
     const M = L.motes;
-    // over the room and under the hats, past the stage's edges on every screen
+    // over the room and under the hats (`cover`)
     this.veil.anchor.set(0.5);
     this.veil.tint = palette[L.veil.color];
-    this.veil.position.set(STAGE.w / 2, STAGE.h / 2);
-    this.veil.setSize(STAGE.w * L.veil.size, STAGE.h * L.veil.size);
     // the life may wait long for its first frame (under «КАК ИГРАТЬ»): until the room goes dark there is no veil
     this.veil.visible = false;
     this.back.addChildAt(this.veil, 0);
@@ -276,6 +275,11 @@ export class LightsLife extends Life {
     }
     for (const s of this.spots) this.front.addChildAt(s.beam, 0);
     this.front.addChild(this.flight.wand);
+  }
+  /** the window in the stage's px: the veil goes past all its edges (the stage is as narrow as a phone in a wide one too) */
+  cover(r: Rect): void {
+    this.veil.position.set(r.x + r.w / 2, r.y + r.h / 2);
+    this.veil.setSize(r.w * L.veil.size, r.h * L.veil.size);
   }
   protected override get busy(): boolean {
     return this.intro >= 0 || this.flight.up || !!this.picked;

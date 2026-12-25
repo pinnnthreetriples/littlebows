@@ -167,9 +167,10 @@ export function on(event: string, fn: (...a: unknown[]) => void): () => void {
   return () => void safe(() => tg.offEvent(event, fn));
 }
 
-export function insets(): { safe: Insets; content: Insets } {
-  const z = { top: 0, bottom: 0, left: 0, right: 0 };
-  return { safe: { ...z, ...(tg?.safeAreaInset ?? {}) }, content: { ...z, ...(tg?.contentSafeAreaInset ?? {}) } };
+/** What the phone (a notch, the home bar) and over it Telegram's own buttons cover at each side of the page. */
+export function insets(): Insets {
+  const a = tg?.safeAreaInset, b = tg?.contentSafeAreaInset, sum = (k: keyof Insets): number => (a?.[k] ?? 0) + (b?.[k] ?? 0);
+  return { top: sum("top"), bottom: sum("bottom"), left: sum("left"), right: sum("right") };
 }
 
 /** A Telegram invoice: "paid", "pending", "cancelled", "failed", or "unsupported" (no openInvoice, or it threw). */

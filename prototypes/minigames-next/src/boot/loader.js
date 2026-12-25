@@ -1,10 +1,12 @@
-// The loading screen's script, written into index.html as it is (tools/boot-page.ts puts its numbers in place of __BOOT__).
+// The loading screen's script, written into index.html as it is (tools/boot-page.ts puts its numbers in place of __BOOT__,
+// and src/boot/place.js in place of __PLACE__).
 // Plain old JavaScript: it runs before everything else and on every phone the game runs on. The game drives it through
 // window.lbBoot (src/ui/dom/down.ts): step(name, share of the step), done(where the home's foyer is), lost() and found()
 // (the connection is gone, and back: the lights go out under the «no connection» screen). The light: the portal's bulbs come on
 // one pair after another and the dark layer over the stage thins with them (design/boot-css.ts); it only ever grows.
 (function () {
   var D = __BOOT__;
+  __PLACE__;
   var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic");
   var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
   var leaving = false; // done() was called: the scene is fading out and will be removed
@@ -29,10 +31,9 @@
     im.src = D.art + D.pics[im.dataset.p][sharp || (!lite && D.soft.indexOf(im.dataset.p) < 0) ? 1 : 0];
   });
 
-  // The place of ui/pixi/backdrop.ts (Backdrop.place, the foyer). The home hangs the scene on its wheel, whose place comes out
-  // of the whole layout (the window, Telegram's insets, the words' widths): this script cannot know it. So it keeps where the
-  // home had the scene the last time in a window of this size, and hangs it there: the two are then one picture and nothing
-  // moves at the end. A window the game has not been opened in gets the usual place of such a window, and slides once.
+  // The scene hangs where the home will hang it (place.js, the same sums). What this script cannot know (Telegram's insets, the words'
+  // widths) moves the home by a few pixels more: so it keeps where the home had the scene the last time in a window of this size, and
+  // hangs it there: the two are then one picture and nothing moves at the end. In a window not opened in yet it slides once, a little.
   // One record, of this build's look (D.v: another build may lay the home out differently). What is kept is trusted only as far
   // as it can be right: whole numbers of this window, the picture's own width, no farther than D.far from the usual place.
   function record() {
@@ -55,13 +56,11 @@
   var size = function () { return { w: root.clientWidth || innerWidth, h: root.clientHeight || innerHeight }; };
   function toCome(k) {
     var n = size();
-    if (!grows || n.w > n.h || n.w < screen.width * D.sheetW || (k && k.w === n.w && k.h === n.h)) return n;
+    if (!grows || standsSplit(D, n.w, n.h) || n.w < screen.width * D.sheetW || (k && k.w === n.w && k.h === n.h)) return n;
     return k && k.w >= n.w && k.h >= n.h ? { w: k.w, h: k.h } : { w: Math.max(n.w, screen.width), h: Math.max(n.h, screen.height) };
   }
   function lay() {
-    var r = record(), n = toCome(r), w = n.w, h = n.h, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
-    var F = D.focusY, cy = h * (w > h ? F.landscape : h < w * F.squatBelow ? F.squat : !grows ? F.portrait : h < w * F.whole.shortBelow ? F.whole.short : F.whole.tall), y = Math.max(h - bot, Math.min(top, cy));
-    var usual = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s }, k = kept(r, w, h, usual);
+    var r = record(), n = toCome(r), usual = scenePlace(D, n.w, n.h, grows ? D.wholeTop : 0), k = kept(r, n.w, n.h, usual);
     box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
     pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
