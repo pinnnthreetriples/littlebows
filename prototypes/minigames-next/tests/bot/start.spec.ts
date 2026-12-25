@@ -220,7 +220,7 @@ const opening = async (page: Page): Promise<Place[]> => {
 const spread = (p: Place[], k: keyof Place) => Math.max(...p.map((o) => o[k])) - Math.min(...p.map((o) => o[k]));
 
 test("a phone's window grows to the whole screen under the loading screen: its scene covers it all the time and does not grow", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 47, content: 46 } });
   await mockServer(page);
   await phoneThatGrows(page);
@@ -271,7 +271,7 @@ test("once the game is up the last of the light comes in its time: every bulb li
 });
 
 test("the light behind the wheel never burns before the wheel stands over it", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await page.addInitScript(() => {
     const seen: { wheel: number; aura: number }[] = ((window as unknown as { __entrance: unknown }).__entrance = []);
     const look = (): void => {
