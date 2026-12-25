@@ -7,7 +7,6 @@ import { ease, palette, rgba } from "../../design/tokens";
 import { D2R, TAU, outCubic } from "../../fx/curves";
 import { glow, vignette } from "../../fx/textures";
 import { atlasPiece } from "./atlas";
-import { plate } from "./frames";
 import { pic } from "./kit";
 
 const S = peekLook.sheet, F = peekLook.film;
@@ -43,8 +42,8 @@ function stripTex(w: number, h: number, pitch: number): Texture[] {
 /** a side of the window's gold rim: its picture, its middle from the window's, its size */
 interface Side { t: Texture; x: number; y: number; w: number; h: number }
 /** The rim (a gradient over it, a fine dark line inside), painted once per size (kept: a new piece of the shared atlas for
- *  every window opened filled its pages, which are never given back). In four sides: painted whole it is a square with nothing
- *  in it, too big for what is left free on the pages, and each window took a page more (5 MiB of the graphics card). */
+ *  every window opened filled its pages, which are never given back). In four corners and four thin sides: painted whole it is a
+ *  square with nothing in it, too big for what is left free on the pages, and each window took a page more (5 MiB of the graphics card). */
 const rims = new Map<string, Side[]>();
 function rimTex(s: number, rim: number): Side[] {
   const key = `${s.toFixed(2)}:${rim.toFixed(2)}`;
@@ -65,10 +64,13 @@ function rimTex(s: number, rim: number): Side[] {
     c.strokeStyle = rgba(F.rimIn, 1);
     c.stroke();
   };
-  // the upper and the lower side have the round corners; the other two go `lap` px under them, so that no seam shows
-  const lap = 2, high = Math.ceil(s * F.rK + rim), wide = Math.ceil(rim * (1 + F.inner)) + 1, long = s - 2 * (high - lap);
+  // the sides go `lap` px under the corners, so that no seam shows
+  const lap = 2, c = Math.ceil(s * F.rK + rim), wide = Math.ceil(rim * (1 + F.inner)) + 1, from = c - lap, long = s - 2 * from, far = s - c;
   const side = (x: number, y: number, w: number, h: number): Side => ({ t: atlasPiece(w, h, (c) => (c.translate(-x, -y), whole(c))), x: x + w / 2 - s / 2, y: y + h / 2 - s / 2, w, h });
-  const t = [side(0, high - lap, wide, long), side(s - wide, high - lap, wide, long), side(0, 0, s, high), side(0, s - high, s, high)];
+  const t = [
+    side(0, from, wide, long), side(s - wide, from, wide, long), side(from, 0, long, wide), side(from, s - wide, long, wide),
+    side(0, 0, c, c), side(far, 0, c, c), side(0, far, c, c), side(far, far, c, c),
+  ];
   rims.set(key, t);
   return t;
 }
@@ -110,7 +112,7 @@ export class PeekFilm extends Container {
 
   constructor(readonly size: number, private shown: Piece | null) {
     super({ label: "peek" });
-    const s = size, { rim, strips: holes, w: sw, h: inner } = filmParts(s);
+    const s = size, { rim, strips: holes, edge, w: sw, h: inner } = filmParts(s);
     this.inH = inner;
     this.halo.anchor.set(0.5);
     this.halo.blendMode = "add";
@@ -118,8 +120,12 @@ export class PeekFilm extends Container {
     this.hk = (s * F.halo.k) / this.halo.texture.width;
     this.halo.scale.set(this.hk);
     this.halo.alpha = F.halo.alpha;
-    const back = plate(s, s, { fill: F.fill, alpha: F.fillAlpha, r: s * F.rK });
-    back.position.set(-s / 2, -s / 2);
+    // a stretched white pixel: its straight corners lie under the rim's round ones (a painted square of one colour took a twentieth of a page)
+    const back = new Sprite(Texture.WHITE);
+    back.anchor.set(0.5);
+    back.setSize(s - 2 * edge * F.under);
+    back.tint = palette[F.fill];
+    back.alpha = F.fillAlpha;
     this.clipW = inner - 2 * sw;
     this.pic.anchor.set(0.5);
     this.pic.width = this.clipW;
@@ -149,7 +155,7 @@ export class PeekFilm extends Container {
     this.glint.position.set(s * F.glint.at.x, s * F.glint.at.y);
     this.glintK = this.glint.scale.x;
     this.inner.addChild(this.pic, vig, this.flick, this.left, this.right);
-    // the rim on top of the film's edge: the plate draws both, the film sits inside its rim
+    // the rim on top of the film's edge: the film sits inside it
     const sides = rim.map((q) => {
       const side = new Sprite(q.t);
       side.anchor.set(0.5);

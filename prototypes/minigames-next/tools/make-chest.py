@@ -1,6 +1,6 @@
 # The chest of the discount's stage («Барабаны») in the look of the home: python3 tools/make-chest.py   (numpy, Pillow)
 # It is the main screen's own chest (art/ch_*.png): its smooth bright gold and red enamel stay as they are, over the enamel goes a dark harlequin, on
-# the shield a gear with a star. Five pictures that are laid over each other (games/reels/chest.ts), so that what is in the chest stands IN it:
+# the shield a gear with a star. Five pictures that are laid over each other (games/sale/chest.ts), so that what is in the chest stands IN it:
 #   rl_sc_box    the back of the box and its inside          rl_sc_front  its front wall, over all that is in it
 #   rl_sc_lid    the lid shut                                rl_sc_open   the lid open: the satin inside in the same gold
 #   rl_sc_heap   the stars that lie in it                    rl_sc_lock   the gear with a star on the shield, it turns

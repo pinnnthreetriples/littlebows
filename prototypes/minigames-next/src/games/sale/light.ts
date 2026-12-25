@@ -4,9 +4,9 @@ import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
-import type { Curtain } from "./curtain";
-import { middle, spr } from "./parts";
-import { shock } from "./win/ring";
+import type { Curtain } from "../reels/curtain";
+import { middle, spr } from "../reels/parts";
+import { shock } from "../reels/win/ring";
 
 const L = prizeLook, N = L.colors, STAGE = reelsLook.stage.w, OFF = Infinity, RING = L.stage.ring, COL = L.joy.column;
 

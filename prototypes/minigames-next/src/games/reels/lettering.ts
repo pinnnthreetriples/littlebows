@@ -1,12 +1,9 @@
 // Words and numbers in the gold lettering of the scene (art/rl_abc.png, design/parts/reelsAbc.ts): all the letters of a line are one small mesh over one
 // picture, written in place, so a sum that runs is no new picture and no new object. The word and the number beside it are the same letters.
-import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
+import { Mesh, MeshGeometry } from "pixi.js";
 import { abcLook } from "../../design/parts/reelsAbc";
-import { ease } from "../../design/tokens";
-import type { Acts } from "./acts";
 import { long } from "./digits";
 import { part } from "./parts";
-import { type Held, ticket } from "./till";
 
 const A = abcLook, G = A.glyphs, CORNERS = 8, SIDES = [0, 1, 2, 0, 2, 3], TEN = 10; // not-look: numbers of one quad's four corners; its two triangles
 const DIGITS = Array.from({ length: TEN }, (_, i) => G[String(i)]);
@@ -79,41 +76,5 @@ export class Lettering extends Mesh<MeshGeometry> {
     const g = this.geometry;
     super.destroy();
     g.destroy(true);
-  }
-}
-
-/** words, a number of attempts after them, and the app's ticket or what is said after the number: their middle at 0 */
-export class Tries extends Container implements Held {
-  /** it is what leaps: the line itself has the size that fits its room */
-  readonly body = new Container();
-  private readonly letters: Lettering;
-  /** its ticket, if it has one */
-  readonly mark: Sprite | null;
-  /** units */
-  wide = 0;
-  /** `tails`: what may be said after the number, in place of the ticket */
-  constructor(words: string, private readonly k: number, private readonly room: number, tails: readonly string[] = []) {
-    super({ label: "tries" });
-    this.letters = new Lettering(words.length + A.ticket.digits + Math.max(0, ...tails.map((t) => t.length)));
-    this.letters.text(words);
-    this.mark = tails.length ? null : ticket(A.ticket.px, 0, A.ticket.k / k);
-    this.body.addChild(this.letters);
-    if (this.mark) this.body.addChild(this.mark);
-    this.addChild(this.body);
-  }
-  /** its ticket leaps: from so much bigger back to its size */
-  leap(acts: Acts, k: number, duration: number): void {
-    const own = A.ticket.k / this.k;
-    if (this.mark) acts.fromTo(this.mark.scale, { x: own * k, y: own * k }, { x: own, y: own, duration, ease: ease.popStrong, overwrite: true });
-  }
-  set(v: number, tail = ""): void {
-    const T = A.ticket;
-    this.letters.number(v, tail);
-    // the clear air round the ticket in its picture is not its width
-    const ticket = this.mark ? T.gap + (T.wide * T.k) / this.k : 0, all = this.letters.wide + ticket, k = Math.min(this.k, this.room / all);
-    this.letters.x = -ticket / 2;
-    this.mark?.position.set((all - ticket + T.gap) / 2, T.y);
-    this.scale.set(k);
-    this.wide = all * k;
   }
 }

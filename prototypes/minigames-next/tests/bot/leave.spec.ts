@@ -134,10 +134,11 @@ test("the sale's chests, the tries spent on another device: the closed shop does
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
-  await expect.poll(() => has(page, "ЗАБРАТЬ ВСЕ 3"), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => has(page, "ВЗЯТЬ ВСЕ"), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(3000);
   await page.route("**/api/state", (r) => json(r, state(0)));
-  await tapText(page, /^ЗАБРАТЬ ВСЕ 3$/);
+  await tapText(page, /^ВЗЯТЬ ВСЕ$/);
+  await tapText(page, /^КУПИТЬ ПОПЫТКИ$/);
   await closeShop(page);
   expect(w.count("/api/play/sale")).toBe(1);
   expect(await has(page, "ПОПЫТКИ")).toBe(false);

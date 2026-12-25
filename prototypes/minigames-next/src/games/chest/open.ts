@@ -14,27 +14,34 @@ import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
-import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
+import { chestsOf, last, leaveDeck, saleOf } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
 import { chestAhead, openChest, type ChestEnd } from "./scene";
-import { openSale } from "./sale";
 import { openTrio } from "./trio";
 
 const stageOf = ({ zone }: Layout): { w: number; h: number } => ({ w: zone.w, h: zone.h });
 
 /** each waiting window holds the chest's pictures under a name of its own (the next window may come before the last is gone) */
 let waits = 0;
+/** the discount's page is open, or on its way: its pictures are its own */
+let selling = false;
 /** While the window of a won video waits for its tap (games/wheel/win.ts): the chest's pictures come (asked for by the tap, they came
  *  after it, under the shade), and what is left to make of them before it opens is returned, a piece a step. `free` is called when
  *  the window is gone: pictures of a chest nobody opened leave the graphics card (7.4 MiB stood there for a minute, 2026-12-22);
  *  an opened chest owns them by then, and they stay. */
 export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
+  const sale = saleOf(last(), p);
+  if (sale) {
+    const { saleDeck, dropSaleDeck } = await import("./saleDeck");
+    await saleDeck(sale);
+    return { steps: [], free: () => void (selling || dropSaleDeck()) };
+  }
   const owner = `chestAhead${++waits}`;
   await acquire("chest", owner, undefined, true);
   const { w, h } = stageOf(L);
-  return { steps: chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h), free: () => release("chest", owner, true) };
+  return { steps: chestsOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h), free: () => release("chest", owner, true) };
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), inside the safe zone; a night
@@ -44,6 +51,9 @@ export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; f
 export async function openDeck(root: Container, L: Layout, p: Prize, covered: () => void = () => undefined, from: DeckFrom = "wheel"): Promise<boolean> {
   setDeckFrom(from);
   const known = roomKnown();
+  // a «Скидка» sector's chests have a page of their own, the one of the reels (games/sale/)
+  const sale = saleOf(last(), p), page = sale && import("./saleDeck");
+  if (sale) selling = true;
   let entered = false;
   let end: ChestEnd | null = null;
   let stopFit: (() => void) | null = null;
@@ -64,7 +74,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   shade.width = L.width;
   shade.height = L.height;
   const host = new Container({ label: "chestHost" });
-  host.position.set(L.zone.x, L.zone.y);
+  if (!sale) host.position.set(L.zone.x, L.zone.y);
   root.addChild(shade, host);
   // Once the shade covers the screen, what lies under it is not drawn (nobody sees it); it is drawn again before the
   // shade goes, or the way into the room begins. `uncovered`: a shade whose tween ends after that hides nothing.
@@ -96,31 +106,36 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   pushOverlay("modal", "deck", onBack);
   try {
     // the chest draws with the win pictures too (after a reload they are not loaded yet)
-    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
+    const pictures = page ? page.then((m) => m.saleDeck(sale)) : Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
     if (!(await Promise.race([pictures.then(() => true), left.then(() => false)]))) {
       // left before the chests came: nobody saw them, so they wait, a discount's too (no «skip» is sent)
       leaveDeck();
       return false;
     }
-    // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), a «Скидка» sector as three
-    // ruby ones at the discount (sale.ts), else the deck's chest
-    const size = stageOf(L), trio = chestsOf(last(), p), sale = saleOf(last(), p);
+    // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), else the deck's chest
+    const size = stageOf(L), trio = chestsOf(last(), p);
     // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window
     // dragged on a computer, a phone turned) gets it scaled to fit and centred, the shade over all of it
     stopFit = onLayout((l) => {
       shade.width = l.width;
       shade.height = l.height;
+      if (sale) return; // its page fits itself
       const { x, y, s } = stageIn(l.zone, size.w, size.h);
       host.scale.set(s);
       host.position.set(x, y);
     });
     made = true;
-    if (sale) saleSeen();
-    end = sale
-      ? { result: await openSale(host, sale, size, left), dispose: () => undefined }
-      : trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
+    if (sale) {
+      // the velvet that closes the page opens on the game itself
+      await (await (await page!).saleDeck(sale)).open(host, () => {
+        uncover();
+        shade.visible = false;
+      });
+      return false;
+    }
+    end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
     const r = end.result;
-    if (!r && !sale) leaveDeck(); // left undecided (a discount's chests go when they are left)
+    if (!r) leaveDeck(); // left undecided
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
     // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
     // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
@@ -146,6 +161,10 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     end?.dispose();
     host.destroy({ children: true, context: true });
     shade.destroy();
+    if (page) {
+      selling = false;
+      void page.then((m) => m.dropSaleDeck());
+    }
     release("chest", "chest");
     release("win", "chest");
     setDeckFrom("wheel");
