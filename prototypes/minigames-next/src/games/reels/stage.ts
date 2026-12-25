@@ -476,6 +476,7 @@ export class Stage {
   }
   /** the arch over its place and the console under it: they draw apart a little, and clap shut */
   private close(): void {
+    if (this.leaving >= 0) return; // he goes already: they part
     const E = R.entry, t = this.landing - E.clap.at, u = clamp01(t / E.clap.s), k = u < E.clap.hit ? 1 - (u / E.clap.hit) ** 3 : (1 - outBack((u - E.clap.hit) / (1 - E.clap.hit), 1)) * E.clap.back; // not-look: faster and faster to the blow
     this.raised = k;
     this.lowered = k;
@@ -505,7 +506,8 @@ export class Stage {
     this.close();
     if (this.landing >= Math.max(D.at + (ROWS - 1) * D.lag + D.fallS + D.s, E.clap.at + E.clap.s)) {
       this.landing = Infinity;
-      this.shaft.visible = this.pit.visible = false;
+      // he may be on his way out already
+      this.shaft.visible = this.pit.visible = this.leaving >= 0;
       this.bowing = 0;
     }
   }

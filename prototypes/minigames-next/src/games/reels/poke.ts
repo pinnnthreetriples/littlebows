@@ -19,7 +19,8 @@ export function pokes(stage: Stage, calm: () => boolean): Container {
     till[c] = now + HOP.s * 1000;
     haptic("tap");
     stage.life.act(one, false);
-    reels[c].take(HOP, 0, 1, c < reels.length / 2 ? 1 : -1, 1 << row);
+    // its reel may still take a loss, or call: that is not cut short
+    if (!reels[c].plays) reels[c].take(HOP, 0, 1, c < reels.length / 2 ? 1 : -1, 1 << row);
   });
   return zone;
 }
