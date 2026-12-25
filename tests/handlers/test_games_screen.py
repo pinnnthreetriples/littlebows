@@ -17,7 +17,7 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 URL = "https://games.test"
 GAME = f"{URL}/next/"
 PLAY, WITHDRAW, TRIES = "▶️ Играть", "💸 Вывести", "🎟 Купить попытки"
-NOT_OPEN = "Окно вывода откроется при первом входе в секретную комнату с ключом"
+NOT_OPEN = "Войди в секретную комнату, чтобы открыть вывод звёзд"
 PROFILE = (
     "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>{stars}</b><br>🔑 Ключи — <b>{keys}</b></p>"
     f"<blockquote>{NOT_OPEN}</blockquote>"

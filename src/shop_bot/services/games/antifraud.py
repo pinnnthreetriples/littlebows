@@ -10,7 +10,8 @@ from datetime import datetime
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.games.tries import price
+from shop_bot.services.i18n import BASE, current, mark, t
 from shop_bot.services.stars_pool import HOLD
 
 DEPOSIT_KEY = "withdraw_require_deposit"
@@ -22,6 +23,9 @@ DEPOSIT_REQUIRED = mark(
     "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту."
 )
 WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
+# Instead of the two above, in Russian only (the owner, 2026-12-25): the other languages go on counting
+# stars, so it has no translation and is not marked for one.
+TRIES_LEFT = "Тебе осталось сыграть {count} {word}."
 
 
 class DepositRequired(Notice):
@@ -79,13 +83,34 @@ async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     return need_deposit, wager_left
 
 
+async def tries_left(uow: Uow, need_deposit: bool, wager_left: int) -> int:
+    """The same in tries, as the game's window counts it: a missing deposit alone is one try."""
+    _, stars = await price(uow)
+    return max(int(need_deposit), -(-wager_left // max(stars, 1)))  # rounded up
+
+
+def tries_word(n: int) -> str:
+    """The Russian plural of «купленную попытку»."""
+    if n % 100 in range(11, 15) or n % 10 in (0, 5, 6, 7, 8, 9):
+        return "купленных попыток"
+    return "купленную попытку" if n % 10 == 1 else "купленные попытки"
+
+
+def still_asked(need_deposit: bool, wager_left: int, tries: int) -> tuple[str, dict[str, object]]:
+    """The message about what is missing, in the current language, and its values."""
+    if current() == BASE:
+        return TRIES_LEFT, {"count": tries, "word": tries_word(tries)}
+    return (DEPOSIT_REQUIRED, {}) if need_deposit else (WAGER_REQUIRED, {"need": wager_left})
+
+
 async def check_eligible(uow: Uow, user_id: int, amount: int) -> None:
     """Enforces deposit and wagering requirements before allowing a withdrawal."""
     need_deposit, wager_left = await eligibility(uow, user_id, amount)
-    if need_deposit:
-        raise DepositRequired(t(DEPOSIT_REQUIRED))
-    if wager_left > 0:
-        raise WagerRequired(t(WAGER_REQUIRED, need=wager_left))
+    if not need_deposit and wager_left == 0:
+        return
+    tries = await tries_left(uow, need_deposit, wager_left)
+    template, values = still_asked(need_deposit, wager_left, tries)
+    raise (DepositRequired if need_deposit else WagerRequired)(t(template, **values))
 
 
 async def wait_until(uow: Uow, user_ids: Collection[int], now: datetime) -> dict[int, datetime]:
