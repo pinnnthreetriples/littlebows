@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from aiogram.fsm.storage.memory import MemoryStorage
 from alembic import command
+from alembic.script import ScriptDirectory
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
@@ -36,6 +37,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 def migrations_once(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """Each migration runs once per test process: an empty file starts from a migrated copy."""
     with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ScriptDirectory, "from_config", migration_cache.scripts_once())
         patch.setattr(
             command, "upgrade", migration_cache.cached(tmp_path_factory.mktemp("alembic"))
         )
