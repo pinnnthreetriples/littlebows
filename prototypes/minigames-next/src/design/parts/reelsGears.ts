@@ -20,7 +20,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
   out: [0, 0.08, 0.16, 0.34, 0.42, 0.5, 0.7, 0.78],
   /** how a gear flies (gearRun.ts), units, s, rad: thrown out of the dial, straight on over the stage, off its four edges */
   flight: {
-    /** out of the dial: how fast, how small at first, how long till it has its size and is whole, how far past it */ out: { v: 2900, k: 0.24, s: 0.2, over: 2.2 },
+    /** out of the dial: how fast, how small at first, how long till it has its size and is whole, how far past it; it is so much lit from the first (none stands dark before the number) */ out: { near: 0.88, v: 2900, k: 0.24, s: 0.2, over: 2.2 },
     /** which way each is thrown, shares of a turn: one after another to opposite sides; no way runs along an edge: at least so much of it across */ ways: [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875], slant: 0.42,
     /** how fast the heaviest and the lightest go by themselves, which radius that is */ v: [840, 1100] as Pair, weigh: [88, 142] as Pair,
     /** an edge gives it another speed (a share of its own) and turns its way a little: one after another */ laws: [{ k: 1, turn: 0.1 }, { k: 1.16, turn: -0.16 }, { k: 0.88, turn: 0.2 }, { k: 1.08, turn: -0.08 }, { k: 0.95, turn: 0.14 }, { k: 1.12, turn: -0.2 }, { k: 0.92, turn: 0.05 }],
@@ -35,7 +35,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** the time is over: they stand still till the shutter slams; nobody has caught any: a step back, then off the screen, one after another (how far, how long); else they fall apart: a hop, down */
     hold: 0.17, fleeS: 0.36, fleeLag: 0.014, flee: 2700, back: 60, dropS: 0.4, dropLag: 0.012, dropWide: 190, melt: 0.4, hop: 620, fall: 6400,
     /** how far a gear has come apart: as it leaves the dial; it snaps shut (`shut`) and its joints spring; as it falls in this share of its way; a blow: its joints give a little, how quickly, how soon they close */
-    open: { first: 0.5, shut: 0.1, spring: 0.1, springS: 0.1, springHz: 40, springDamp: 16, burst: 0.7, jolt: 0.4, quick: 34, calm: 7.5 },
+    open: { first: 0.24, shut: 0.1, spring: 0.1, springS: 0.1, springHz: 40, springDamp: 16, burst: 0.7, jolt: 0.4, quick: 34, calm: 7.5 },
   },
   /** an edge a gear has met (gears/edge.ts): the dent of light along it: how many are kept, how long, its glow (how wide at first and at last, how high) and its white-hot line; the sparks that fly back; two gears that click: their spark; the lamps answer a blow on the arch or the console */
   dent: { n: 12, s: 0.32, tint: 0xff9a3c, glow: { wide: [2.6, 6.4] as Pair, high: 2.9, a: 1 }, line: { wide: [1.8, 5] as Pair, high: 0.8 }, /** so far in from the edge: a half of it would be off the screen */ inset: 10, spark: { n: 5, fan: 1.25, v: [500, 1500] as Pair, g: 1400, drag: 2.4, size: [70, 190] as Pair, life: [0.18, 0.36] as Pair, fade: 5 }, click: 3, lamps: 0.32 },
@@ -119,7 +119,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     chance: [{ art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 0.94, grow: [1, 1], low: true, cuts: [0.127, 0.2308, 0.3196, 0.4362, 0.525, 0.6488, 0.7373, 0.8193, 0.9124] }] as readonly LetterWord[],
     all: [{ art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 1, grow: [1, 1], low: true, cuts: [0.0788, 0.1617, 0.2509, 0.3506, 0.4288, 0.5132, 0.5958, 0.6999, 0.7918, 0.8701, 0.9673] }] as readonly LetterWord[],
     /** when the first ones are thrown, when they are blown away; the slam of both: its light, how hard it is; a letter's own blow */
-    at: 0.14, y: 0.5, flash: 0.8, hoop: 3.6, streaks: 34, shake: 20, /** its light is behind the letters */ behind: 1.7, letter: { flash: 0.34, streaks: 3, shake: 4 }, /** the dial's quarters fly in behind them */ leaveAt: 1.18, ringAt: 1.2,
+    at: 0.02, y: 0.5, flash: 0.8, hoop: 3.6, streaks: 34, shake: 20, /** its light is behind the letters */ behind: 1.7, letter: { flash: 0.34, streaks: 3, shake: 4 }, /** the dial's quarters fly in behind them */ leaveAt: 1.18, ringAt: 1.2,
     /** the emerald's light flies up to the dial */ beam: 0.2,
   },
   /** the words letter by letter (gears/letters.ts), units, s, rad */
@@ -192,6 +192,6 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** «Лови шестерёнки»: nobody has caught any so long after the burst: it shows how; how quickly it follows its gear */
     late: 0.7, again: 0.75, /** not so late in the game */ until: 2, small: 0.72, follow: 22, turn: 0.52 },
   /** nobody caught any: they run off the screen, the words are thrown after them, hang and lean back into the dark */
-  sigh: { at: 0.46, stay: 0.94, outS: 0.5, /** they run after it: the words crouch back and dash off the edge, the second one after the first (shares of `outS`), units */ flee: { lag: 0.24, crouch: 0.36, back: 70, far: 1500, press: 0.14, long: 0.3 }, y: 0.47, streaks: 8, shake: 7, drop: 16, 
-    /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.72, s: 0.6, from: -120, to: 1090, y: -262, arch: 46, k: 1, spin: 9, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },
+  sigh: { at: 0.35, stay: 0.94, outS: 0.5, /** they run after it: the words crouch back and dash off the edge, the second one after the first (shares of `outS`), units */ flee: { lag: 0.24, crouch: 0.36, back: 70, far: 1500, press: 0.14, long: 0.3 }, y: 0.47, streaks: 8, shake: 7, drop: 16, 
+    /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.61, s: 0.6, from: -120, to: 1090, y: -262, arch: 46, k: 1, spin: 9, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },
 } as const, home.gears);
