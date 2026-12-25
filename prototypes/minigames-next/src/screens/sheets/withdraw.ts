@@ -244,7 +244,7 @@ function withdrawOn(s: Sheet, o: Opts): Laid {
     const below: Container[] = [b];
     // the terms: a quiet underlined link under the button (not on the result, nor while it waits for the owner)
     if (mode !== "done" && mode !== "wait") {
-      const link = new Words(`_${tk("wd.terms")}_`, openTerms), at = y + W.link.top, box = link.layout(cw);
+      const link = new Words(`_${tk("wd.terms")}_`, openTerms), at = y + (fold || bw < C.w ? W.link.low : W.link.top), box = link.layout(cw);
       link.position.set(cx, at);
       s.content.addChild(link);
       below.push(link);

@@ -76,8 +76,9 @@ export const withdrawLook = {
     /** a low screen (the lines taller than the screen allows): the button `btnH` tall, the result's star `hero` its size; `refusal`: a refusal of one line, with its gap */
     fold: { btnH: 60, hero: 0.5, refusal: 50 },
     cta: { ...cta.main, top: -4, bottom: -8 },
-    /** the link to the terms under the button */
-    link: { top: space[2], bottom: space[1] },
+    /** the link to the terms under the button; `low`: under a smaller button (a low or a narrow screen), whose art ends nearer
+     *  to its tap zone (the two zones stay apart) */
+    link: { top: space[2], low: space[4], bottom: space[1] },
     /** the line under the buttons (the last day's window) */
     after: { top: space[1] },
     /** the result: the star in its light, rising in */
