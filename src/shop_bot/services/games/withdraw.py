@@ -33,7 +33,7 @@ from shop_bot.services.i18n import mark, t
 DAYS_KEY, MIN_KEY = "withdraw_days", "withdraw_min"
 DAYS_MAX = 365
 MIN_MAX = 100_000  # as the stars of one wheel sector
-NOT_READY = mark("Вывод пока недоступен: окно ещё не закончилось.")
+NOT_READY = mark("Вывод ещё не открыт.")
 BELOW_MIN = mark("Для вывода нужно не меньше {count} звёзд.")
 TAKEN = mark("Этот запрос уже использован.")
 
