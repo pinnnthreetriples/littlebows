@@ -52,12 +52,16 @@ CHEST_OUTCOMES = ("one", "all", "sell", "late")
 class NewbieChest(Base):
     """The three closed chests a newbie gets instead of the scenario's one video
     (services/games/chests.py). The play's order holds the three videos while the newbie chooses;
-    chest n is the order's n-th video. `price` is what «open all» costs, as it was at the play.
+    chest n is the order's n-th video. `price_tries` is what the two others cost, as it was at the
+    play (None: chests from before the prices in tries).
     `outcome`: None while waiting; «one» (a chest opened for free, `chest` is which), «all» (all
-    three for `paid` game stars), «sell» (no video, one key), «late» (time ran out: the first).
+    three for `paid_tries` tries, `paid_bought` of them bought ones), «sell» (no video, one key),
+    «late» (time ran out: the first).
     With the video preview on, «one» keeps the two other videos in an order of their own,
     `rest_order_id`, for «Забрать оба» (services/games/chest_rest.py): `rest` «held» while offered,
-    «taken» (bought for `price` more stars, added to `paid`) or «gone» (back to the archive)."""
+    «taken» (bought for `price_tries`) or «gone» (back to the archive). `price` and
+    `paid` are game stars, for the chests before the prices in tries; since then `paid` is 0 and
+    `price` is read by nothing (games/video_price.py `in_stars`)."""
 
     __tablename__ = "newbie_chests"
 
@@ -67,10 +71,13 @@ class NewbieChest(Base):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
-    price: Mapped[int] = mapped_column(Integer)
+    price: Mapped[int] = mapped_column(Integer, default=0)
+    price_tries: Mapped[int | None] = mapped_column(Integer, default=None)
     outcome: Mapped[str | None] = mapped_column(String(8), default=None)
     chest: Mapped[int | None] = mapped_column(Integer, default=None)
     paid: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    paid_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    paid_bought: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     settled_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
     rest_order_id: Mapped[int | None] = mapped_column(

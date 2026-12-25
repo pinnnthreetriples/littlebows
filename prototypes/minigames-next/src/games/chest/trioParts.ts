@@ -64,11 +64,11 @@ export function chests(lay: TrioLayout, tap: (i: number) => void, pressable: (c:
 
 const PK = L.pocket, KEY = L.line;
 
-/** what a choice gives or costs, as a line of its own: the price «120» with the star (the common Price) or «+1» and the key.
+/** what a choice gives or costs, as a line of its own: the price «6» with the ticket (the common Price; videos are paid with tries) or «+1» and the key.
  *  Origin: its middle; `w` its width */
 export interface Line { node: Container; w: number }
 export function priceLine(value: number): Line {
-  const p = new Price(num(value));
+  const p = new Price(num(value), "numS", { tries: true });
   return { node: p, w: p.textWidth };
 }
 function keyLine(): Line {
@@ -113,7 +113,7 @@ function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => vo
 }
 
 /** the blurred preview's offer after one chest (variant «щёлка», games/chest/peek.ts): «ЗАБРАТЬ ВСЕ» for the price of
- *  «ОТКРЫТЬ ВСЕ» (the three for the same stars as now: the free one is in it) above, «К КОЛЕСУ» below */
+ *  «ОТКРЫТЬ ВСЕ» (the three for the same tries as now: the free one is in it) above, «К КОЛЕСУ» below */
 export function offer(lay: TrioLayout, cost: number, onTake: () => void, onWheel: () => void): Buttons {
   const bar = new Container({ label: "trioOffer" });
   const take = pocketButton(tk("trio.takeBoth"), lay.all, false, priceLine(cost), onTake, tk("trio.all.short"));

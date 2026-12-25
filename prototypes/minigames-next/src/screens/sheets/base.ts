@@ -3,6 +3,7 @@
 // sheet at a time; Back, Escape, the cross and a tap on the dim close it.
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Graphics, type TextureSource } from "pixi.js";
+import { drawAhead, type Step } from "../../core/ahead";
 import { app } from "../../core/app";
 import { acquire, release, warm } from "../../core/assets";
 import { keepDrawn, onFrame, stir } from "../../core/loop";
@@ -18,6 +19,7 @@ import { DigitClock } from "../../ui/pixi/clock";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable, sharpPic, sourcesOf } from "../../ui/pixi/kit";
+import { notice } from "../../ui/notice";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { keyframesInto } from "./parts";
 
@@ -36,6 +38,18 @@ export function stopTree(c: Container): void {
   gsap.killTweensOf(c);
   gsap.killTweensOf(c.scale);
   for (const k of c.children) stopTree(k as Container);
+}
+
+/** The last steps of a sheet made ahead (sheets/spare.ts), its lines on it: its frame's pieces are made, it is drawn once where nobody sees it,
+ *  its pictures go to the graphics card. */
+export function aheadOf(dry: Sheet): Step[] {
+  const stand = new Container({ label: "sheetStand" });
+  return [
+    ...dry.frameSteps(),
+    () => drawAhead(dry.content, stand),
+    () => warm(dry.frameSources()),
+    () => stand.destroy(),
+  ];
 }
 
 export interface SheetOpts {
@@ -103,7 +117,7 @@ export class Sheet {
     return f.narrow ? Math.min(w, f.bw - LY.border * 2) : w;
   }
 
-  private constructor(o: SheetOpts, private id: string) {
+  private constructor(o: SheetOpts, private id: string, private turn = seq) {
     const l = layout(), f = Sheet.fit();
     this.narrow = f.narrow;
     this.bw = f.bw;
@@ -121,14 +135,21 @@ export class Sheet {
   /** Loads what the sheet draws, then builds it (the caller fills `content` and calls `present`). */
   static async open(o: SheetOpts): Promise<Sheet> {
     current?.close();
-    const id = `sheet-${++seq}`;
+    const turn = ++seq, id = `sheet-${turn}`;
     await Promise.all(["win", ...(o.bundles ?? [])].map((b) => acquire(b, id, undefined, true)));
-    return new Sheet(o, id);
+    return new Sheet(o, id, turn);
   }
 
-  /** A sheet that is never shown, to draw its lines ahead of time (the pieces they are made of stay made). */
+  /** A sheet that is not shown, to draw its lines ahead of time: the pieces they are made of stay made, or `wake` opens it as it is. */
   static dry(o: SheetOpts): Sheet {
     return new Sheet(o, "dry");
+  }
+  /** A dry sheet becomes the one that opens now: what `open` does, with nothing to build (the caller calls `present`). */
+  async wake(): Promise<void> {
+    current?.close();
+    this.turn = ++seq;
+    this.id = `sheet-${this.turn}`;
+    await Promise.all(this.bundles.map((b) => acquire(b, this.id, undefined, true)));
   }
   /** The sheet's frame pieces drawn ahead of the sheet: the panel's gold border and the cross (pictures drawn once at their size
    *  by smooth(), kept: the sheet finds them made, and its opening draws and sends nothing of them). */
@@ -232,7 +253,8 @@ export class Sheet {
     this.errBelow = below;
   }
 
-  /** Says the server's refusal inside the sheet, in red (the panel grows); `null` takes it away. */
+  /** Says the server's refusal inside the sheet, in red (the panel grows); `null` takes it away. A panel with no room to grow on this
+   *  screen (its ribbon and cross would go over the top) leaves the words to the plate over it. */
   showError(text: string | null): void {
     if (this.closed) return;
     const E = K.err;
@@ -245,6 +267,11 @@ export class Sheet {
       const w = this.inner - E.margin * 2;
       const line = label(text, "row", { align: "center", wrap: w - E.padX * 2 });
       const h = line.height + E.padY * 2;
+      if (this.h && this.h - this.errShift + h + this.gap > this.maxH) {
+        line.destroy({ children: true });
+        notice("alert", text);
+        return this.showError(null);
+      }
       const box = new Container({ label: "sheetError" });
       box.addChild(plate(w, h, { r: E.radius, fill: E.fill, alpha: E.fillAlpha, rim: E.rim, rimAlpha: E.rimAlpha, rimW: E.rimW }));
       line.position.set(w / 2, h / 2 - line.drop);
@@ -307,6 +334,8 @@ export class Sheet {
 
   /** The panel is `h` tall: puts everything in place and plays the entrance. `rows` rise in one after another. */
   present(h: number, rows: Container[] = []): void {
+    // another sheet was asked for while this one's pictures were on their way (quick taps, a slow network): only the last one shows
+    if (this.turn !== seq) return this.skip();
     current = this;
     h += this.errShift; // a refusal said before the panel came up
     this.h = h;
@@ -464,6 +493,15 @@ export class Sheet {
   private holds(n: Container): boolean {
     for (let p = n.parent; p; p = p.parent) if (p === this.root) return true;
     return false;
+  }
+
+  /** a sheet that never came up: taken apart as a closed one is */
+  private skip(): void {
+    this.closed = true;
+    this.box.addChild(this.content, this.ribbon, this.cross);
+    this.root.addChild(this.dim, this.box);
+    stopTree(this.root);
+    this.dispose();
   }
 
   private dispose(): void {

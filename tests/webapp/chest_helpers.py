@@ -15,6 +15,8 @@ from tests.unit.starter_fakes import STARTER, setup
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import play
 
+TWO = 6  # the tries two videos cost (services/games/video_price.py)
+
 
 async def newbie(maker: async_sessionmaker, gifts: int = 3) -> tuple[int, int]:
     """«Сценарий В» (+1, +1, video) alone, the wheel gives one video or one try, and `gifts`
@@ -45,9 +47,15 @@ async def to_the_video(web: TestClient, maker: async_sessionmaker, gifts: int = 
 
 
 async def pick(
-    web: TestClient, play_id: int, action: str, chest: int | None = None, user_id: int = PLAYER
+    web: TestClient,
+    play_id: int,
+    action: str,
+    chest: int | None = None,
+    user_id: int = PLAYER,
+    price: int | None = TWO,
 ) -> ClientResponse:
-    body = {"play_id": play_id, "action": action, "chest": chest}
+    """`price`: what the page shows for the two other videos."""
+    body = {"play_id": play_id, "action": action, "chest": chest, "price": price}
     return await web.post("/api/play/chest", headers=auth(user_id), json=body)
 
 

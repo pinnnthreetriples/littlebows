@@ -67,6 +67,11 @@ async def test_the_state_tells_the_keys_the_stars_and_the_wheel(
         ]
     }
     assert body["spin_price"] == body["tries"]["price_stars"] == 25
+    assert body["topup"] is None  # closed: the stars are only won and taken out
+    async with sessionmaker() as session:
+        await Uow(session).settings.set("game_topup_enabled", "1")
+        await session.commit()
+    body = await (await web.get("/api/state", headers=auth())).json()
     assert body["topup"] == {"packs": [50, 100, 250, 500], "min": 10, "max": 10_000}
 
 

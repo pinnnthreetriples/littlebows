@@ -6,6 +6,7 @@ from shop_bot.db.models.gifts import GameGift
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import StarMove
 from shop_bot.repos.stats import refunded
+from shop_bot.repos.wallet import PAID_WITH_STARS
 
 
 class GiftRepo:
@@ -24,12 +25,12 @@ class GiftRepo:
         return gift
 
     async def spent(self, user_id: int) -> int:
-        """The stars the player's plays cost: the plays paid from the wallet, and the bought tries
-        already played, each at what it was bought for, the oldest first. Won tries are free: no
-        more tries count than were bought."""
+        """The stars the player's plays cost: the plays and the tries paid from the wallet, and the
+        tries bought with money and already played, each at what it was bought for, the oldest
+        first. Won tries are free: no more tries count than were bought."""
         moves = await self.session.execute(
-            select(func.coalesce(func.sum(-StarMove.amount), 0), func.count(StarMove.id)).where(
-                StarMove.user_id == user_id, StarMove.kind == "spin"
+            select(func.coalesce(func.sum(-StarMove.amount), 0), PAID_WITH_STARS).where(
+                StarMove.user_id == user_id, StarMove.kind.in_(("spin", "tries"))
             )
         )
         stars, paid_with_stars = moves.one()

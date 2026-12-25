@@ -123,6 +123,6 @@ test("the bot's «Вывести» (?open=withdraw): the sheet in the window's s
   await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
   await home(page);
   await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
-  await expect.poll(() => shows(page, /^14 ДНЕЙ$/), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^14 ИЗ 21 ДНЯ$/), { timeout: 15_000 }).toBe(true);
   expect(w.count("/api/withdraw/seen")).toBe(0);
 });

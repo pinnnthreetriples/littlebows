@@ -6,7 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
-import { demo } from "./demo";
+import { DEMO, demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
 import { allFrames, homeAtRest } from "./tg";
@@ -145,6 +145,38 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   const alone = await draws(page);
   await markAtOpening(page);
   await tapLabel(page, card);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN, FRAMES);
+  return { open, over: (await draws(page)) - alone };
+}
+
+/** One of the wallet's two windows, the first thing a player taps on the home: made while the home rests (screens/atRest.ts). `later`: other
+ *  numbers, which the page reads once the window was made for the first ones. */
+async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" | "withdraw", over: Parameters<typeof stateBody>[0] = {}, later?: typeof over): Promise<Cost> {
+  await install(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody(over));
+  await openGame(page);
+  await home(page);
+  // and the rest of what the home makes ahead: a step of it in the frame before the tap would count as this window's
+  const made = () => page.evaluate((w) => {
+    const hook = (n: string) => (window as unknown as { __probe: { hook(n: string): { made?: boolean; left?: number } | undefined } }).__probe.hook(n);
+    return hook(w)?.made === true && hook("ahead")?.left === 0;
+  }, name);
+  await expect.poll(made, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+  if (later) {
+    await page.route("**/api/state", (r) => json(r, stateBody(later)));
+    // the player is back on the page: it reads the wallet (not twice within 3 s, services/game/sync.ts `onReturn`)
+    await page.waitForTimeout(3100);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect.poll(made, { timeout: 10_000, intervals: [30], message: "the numbers have changed" }).toBe(false);
+    await expect.poll(made, { timeout: 60_000, message: "the window is made ahead for the new ones" }).toBe(true);
+  }
+  await settle(page);
+  if (CPU) await slowCpu(page, CPU);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapLabel(page, chip);
   await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
   const open = await take(page, SPAN, FRAMES);
   return { open, over: (await draws(page)) - alone };
@@ -376,6 +408,24 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   "prize-super": (page) => prize(page, "superPrize"),
   "prize-full": (page) => prize(page, "fullAccess"),
+  shop: (page) => wallet(page, "triesChip", "shop"),
+  withdraw: (page) => wallet(page, "starsChip", "withdraw", { stars: 40, withdraw: withdrawBody({ state: "run", left: 12 * 86400, min: 500 }) }),
+  // a win, or the window's first day: other sums, other lines
+  "withdraw-later": (page) => wallet(page, "starsChip", "withdraw", { stars: 40 }, { stars: 165, withdraw: withdrawBody({ state: "run", left: 21 * 86400, min: 500 }) }),
+  "sapper-shop": async (page) => {
+    await sapper(page);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("shop")?.made === true), { timeout: 60_000, message: "the shop is made ahead" }).toBe(true);
+    await tapText(page, /^САПЁР$/);
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
+    await play(page);
+    await madeAhead(page);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapLabel(page, "triesChip");
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    return { open, over: (await draws(page)) - alone };
+  },
   "streak-gift": streakGift,
   "economy-set": async (page) => {
     await install(page);
@@ -454,7 +504,7 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
 });
 
 // The big win's own sheet is held back: the reels run until it comes, and only then stop on what they give.
-test("«Барабаны»: a rare show that comes before its pictures waits for them", async ({ page }) => {
+test("«Барабаны»: a rare show that comes before its pictures waits for them", DEMO, async ({ page }) => {
   let release = (): void => undefined;
   const held = new Promise<void>((done) => (release = done));
   await page.route(/assets\/reels\/grand-[^/]*\.webp$/, async (r) => {
@@ -475,7 +525,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
 
 // He goes while the reels still run: what the spin brought is not lost with it, it comes by itself when he is back.
 for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
-  test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, async ({ page }) => {
+  test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, DEMO, async ({ page }) => {
     await reelsScene(page, first);
     await tapLabel(page, "gem");
     await tapLabel(page, "back");
@@ -486,7 +536,7 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   });
 
 // Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
-test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", async ({ page }) => {
+test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 0);
   await tapLabel(page, "fast");
   await mark(page);
@@ -517,7 +567,7 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
 });
 
 // «Тапай, заводи»: tapped to the top, the storm, the dive into the stone. All of it is made with the scene.
-test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", async ({ page }) => {
+test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 4);
   await mark(page);
   const from = Date.now();
@@ -579,7 +629,7 @@ test("a gift whose window waits: its pictures leave the card with the home, come
 });
 
 for (const o of OPENINGS) {
-  test(`opening within its budget: ${o.id}`, async ({ page }) => {
+  test(`opening within its budget: ${o.id}`, o.id.startsWith("reels-") ? DEMO : {}, async ({ page }) => {
     const { open, over } = await DRIVERS[o.id](page);
     const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, the picture stood ${open.stoodMs} ms`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));

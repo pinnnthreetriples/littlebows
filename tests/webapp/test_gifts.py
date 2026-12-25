@@ -72,7 +72,7 @@ async def test_a_play_for_stars_moves_the_counter_and_nothing_else_does(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     game, tier = await open_game(sessionmaker)
-    await give(sessionmaker, stars=100)
+    await give(sessionmaker, stars=100, out=0)
     assert (await play(web, game, tier)).status == 200  # the day's free one
     assert (await _gifts(web))["spent"] == 0
     paid = await play(web, game, tier, "gift-req-0002", pay="stars")
