@@ -331,7 +331,7 @@ export const SCREENS: Screen[] = [
   }),
   at("chest", "trio", "trio=1", toTrio),
   at("chest", "trio-one", "trio=1", async (page, lang) => { await toTrio(page, lang); await click(page, (await hook(page, "trio"))!.chests[1]); await trioDone(page, lang, "trio.doneOne"); }),
-  at("chest", "trio-all", "trio=1&bal=500", async (page, lang) => { await toTrio(page, lang); await tapWord(page, lang, "trio.all"); await trioDone(page, lang, "trio.doneAll"); }),
+  at("chest", "trio-all", "trio=1&tr=10", async (page, lang) => { await toTrio(page, lang); await tapWord(page, lang, "trio.all"); await trioDone(page, lang, "trio.doneAll"); }),
   at("chest", "trio-sold", "trio=1&keys=0", async (page, lang) => { await toTrio(page, lang); await tapWord(page, lang, "trio.sell"); await trioDone(page, lang, "trio.doneKey"); }),
   at("chest", "sale", "show=2", toSale),
   at("chest", "sale-ask", "show=2", async (page, lang) => { await toSale(page, lang); await click(page, (await hook(page, "sale"))!.cross); await shows(page, lang, "sale.stay"); }),
@@ -353,15 +353,15 @@ export const SCREENS: Screen[] = [
   at("sapper", "sapper-almost", "sapper=win&tr=0&free=0&bal=3", async (page, lang) => {
     await toSapper(page, lang);
     await click(page, (await hook(page, "sapper"))!.hats[4]);
-    await shows(page, lang, "almost.noStars");
+    await shows(page, lang, "almost.noTries");
   }),
 
   at("pages", "shop", "bal=15&disc=50", async (page, lang) => { await tapPart(page, "triesChip"); await shows(page, lang, "shop.title"); }),
   at("pages", "offer", "bal=15&disc=50", async (page, lang) => { await tapPart(page, "offer"); await shows(page, lang, "offer.title"); }),
   at("pages", "profile", "bal=15&disc=50", toProfile),
   at("pages", "profile-lower", "bal=15&disc=50", async (page, lang) => { await toProfile(page, lang); await toEnd(page); }),
-  at("pages", "topup", "bal=15&disc=50", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); }),
-  at("pages", "topup-own", "bal=15&disc=50", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); await tapWord(page, lang, "topup.own"); await still(page, 2500); }),
+  at("pages", "topup", "bal=15&disc=50&topup", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); }),
+  at("pages", "topup-own", "bal=15&disc=50&topup", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); await tapWord(page, lang, "topup.own"); await still(page, 2500); }),
   ...([["none", "wd=none"], ["run", "wd=run&wdleft=14"], ["ready", "wd=ready"]] as const).map(([id, wd]) =>
     at("pages", `withdraw-${id}`, `${wd}&play=0&out=600`, async (page, lang) => { await probe(page, "go", "profile"); await tapWord(page, lang, "stars.out"); await shows(page, lang, "wd.title", true); })),
   // on a low window the terms are a page of their own (on a tall one they stand on the first: withdraw-run once more)
@@ -372,7 +372,7 @@ export const SCREENS: Screen[] = [
     if ((await texts(page)).some(isWord(lang, "wd.terms"))) await tapWord(page, lang, "wd.terms");
     await still(page, 2500);
   }),
-  ...([[3, "almost.noStars"], [22, "almost.title"]] as const).map(([bal, title]) =>
+  ...([[3, "almost.noTries"], [22, "almost.title"]] as const).map(([bal, title]) =>
     at("pages", `almost-${bal}`, `tr=0&free=0&bal=${bal}`, async (page, lang) => { await tapPart(page, "wheel"); await shows(page, lang, title); })),
   at("pages", "streak", "streak=3", (page, lang) => shows(page, lang, "streak.take")),
   at("pages", "streak-coupon", "streak=4", (page, lang) => shows(page, lang, "streak.take")),

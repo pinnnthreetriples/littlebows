@@ -82,7 +82,10 @@ export const sheetsLook = {
   /** the window «чем платишь» inside the pay sheet: two equal rows (the coin or the star, the word), `gap` between them,
    *  `top` over them (the ribbon's stars hang there), `bottom` under them; the picture stands `pad` from the row's end, the word `gap` after it */
   payChoice: {
-    row: { h: 62, gap: 12, icon: 40, pad: 16, wordGap: 8, slack: 10, eps: 0.01, press: 0.97 },
+    /** `sumGap`: from the word to what the way takes, at the row's end */
+    row: { h: 62, gap: 12, icon: 40, pad: 16, wordGap: 8, slack: 10, sumGap: 8, sum: "num", eps: 0.01, press: 0.97 },
+    /** the same where a word would have to shrink beside its sum */
+    tight: { icon: 32, pad: 9, wordGap: 6, slack: 0, sum: "numS" },
     top: 34, bottom: 8,
     /** the rows come in one after another */
     in: { rise: 14, step: 0.06, duration: time.medium3 },

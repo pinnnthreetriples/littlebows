@@ -8,7 +8,7 @@ import { backHome, home, installTelegram, json, mockServer, openGame, playBody, 
 
 const S = peekLook.sheet;
 const PIECES = [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`);
-const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840, peeks: PIECES } });
+const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840, peeks: PIECES } });
 type Hook = { chests: { x: number; y: number }[]; outcome: string | null };
 const hook = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio") as Hook | undefined);
 const has = async (page: Page, word: string) => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ").toUpperCase() === word);
@@ -32,7 +32,7 @@ test("a chest tapped before its pieces have come waits for them: its preview and
   await page.route("**/api/play/chest", (r) => {
     onTheWay ||= asked;
     tapped();
-    return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, rest: "held" });
+    return json(r, { outcome: "one", chest: 0, keys: 0, tries: 3, rest: "held" });
   });
   await openGame(page);
   await home(page);
@@ -57,7 +57,7 @@ test("Back on the offer of the two others is its «no»: they go back, and the c
   await mockServer(page);
   await page.route("**/api/plays/last", (r) => json(r, CHESTS));
   await page.route("**/next/peek/**", (r) => r.fulfill({ status: 200, contentType: "image/webp", body: sheet }));
-  await page.route("**/api/play/chest", (r) => json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, rest: "held" }));
+  await page.route("**/api/play/chest", (r) => json(r, { outcome: "one", chest: 0, keys: 0, tries: 3, rest: "held" }));
   await openGame(page);
   await home(page);
   await expect.poll(async () => !!(await hook(page)), { timeout: 40_000 }).toBe(true);

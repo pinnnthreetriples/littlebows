@@ -1,6 +1,6 @@
 // Light pictures drawn once by code (glows, rings, ray fans, light bands). Small and stretched on screen:
 // glows are soft, so a low-resolution texture costs little fill and looks the same (SPEC §4).
-import { Rectangle, Texture } from "pixi.js";
+import { Rectangle, Texture, type TextureSource } from "pixi.js";
 import { rgba, type ColorName } from "../design/tokens";
 import { fxLook } from "../design/parts/fx";
 import { spotlightLook } from "../design/parts/spotlight";
@@ -112,6 +112,11 @@ export function rays(key: string, color: ColorName, alpha: number, on: number = 
     c.fillStyle = g;
     c.fillRect(-r, -r, size, size);
   });
+}
+/** The picture of such a fan if it is made already: a scene keeps it on the graphics card while it takes the others off. */
+export function madeRays(key: string): TextureSource[] {
+  const t = cache.get("rays:" + key);
+  return t ? [t.source] : [];
 }
 
 /** A band `w` wide that fades in from both ends (alpha 0 for `inset`, then up to 1 over `len`): the ticker's soft edges,

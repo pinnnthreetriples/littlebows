@@ -1,6 +1,6 @@
 // The price in a buying button's pocket on the sale's screen (games/chest/sale.ts; owner 2026-12-21: «старая цена исчезала и на
 // ней появлялась новая»): one price at a time. The full price stands, a line strikes it, it dims and hops, then sinks away
-// shrinking while the discounted price slams in on its place, its star spinning in. The pocket is as wide as the wider of
+// shrinking while the discounted price slams in on its place, its ticket spinning in (videos are paid with tries). The pocket is as wide as the wider of
 // the two, so nothing moves around it. Look and timing: design/parts/sale.ts motion.strike; the line is the coupon
 // window's (ui/pixi/strike.ts).
 import { Container, type Sprite } from "pixi.js";
@@ -24,8 +24,8 @@ export class SwapPrice implements Line {
   private played = false;
 
   constructor(full: number, unit: number) {
-    this.old = new Price(num(full));
-    this.now = new Price(num(unit), "numS", { live: true });
+    this.old = new Price(num(full), "numS", { tries: true });
+    this.now = new Price(num(unit), "numS", { live: true, tries: true });
     this.bar = strikeBar(this.old.textWidth);
     this.old.addChild(this.bar);
     this.w = Math.max(this.old.textWidth, this.now.textWidth);

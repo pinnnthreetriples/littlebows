@@ -21,7 +21,7 @@ const REST = JSON.parse(
 ) as Omit<EditorState, "pool">;
 
 const MONEY = JSON.parse(
-  '{"days":7,"money":{"bought":18400,"payers":61,"new_payers":22,"repeat_payers":34,"spent":31260,"chests":1840,"won":14980,"return":0.479,"taken":2600,"cash_out":0.141,"waiting":700,"held":9120,"held_out":4310},"paid":{"plays":1563,"players":88,"hit":0.452,"video":47,"tries":412,"discount":248,"empty":856},"free":{"plays":2210,"players":640,"hit":0.71,"video":20,"tries":1180,"discount":370,"empty":640},"room":{"spins":118,"stars":14980,"average":126.9},"discounts":{"won":618,"used":41},"gifts":{"stars":5200,"tries":240,"keys":38,"coupons":96,"used":11},"sale":{"given":402,"sold":57,"videos":118,"stars":4290}}',
+  '{"days":7,"money":{"bought":18400,"payers":61,"new_payers":22,"repeat_payers":34,"spent":31260,"chest_tries":184,"won":14980,"return":0.479,"taken":2600,"cash_out":0.141,"waiting":700,"held":9120,"held_out":4310},"paid":{"plays":1563,"players":88,"hit":0.452,"video":47,"tries":412,"discount":248,"empty":856},"free":{"plays":2210,"players":640,"hit":0.71,"video":20,"tries":1180,"discount":370,"empty":640},"room":{"spins":118,"stars":14980,"average":126.9},"discounts":{"won":618,"used":41},"gifts":{"stars":5200,"tries":240,"keys":38,"coupons":96,"used":11},"sale":{"given":402,"sold":57,"videos":118,"tries":236}}',
 ) as EconomyReport;
 
 const refuse = (message: string): never => {

@@ -5,7 +5,7 @@
 import { expect, type BrowserContext, type Page, type Request, type Route } from "@playwright/test";
 import { less } from "../e2e/fast";
 import type { TextReport } from "../e2e/helpers";
-import type { ServerGifts } from "../../src/services/api";
+import type { ServerGifts, ServerPack } from "../../src/services/api";
 
 export type InvoiceOutcome = "paid" | "pending" | "failed" | "cancelled";
 export interface TgOptions {
@@ -289,9 +289,19 @@ const HATS = [{ ...sector(0, 3, 1, 0.3) }, { ...sector(1, 0, 0, 0.3), tries: 2 }
 // a copy for every state: a test puts prizes of its own into it, and the next test of the same worker used to get them
 const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [structuredClone(TIER)] });
 
+/** The packs of tries as the server counts them (services/games/tries.py PACKS): `was_stars` is what as many single ones cost. */
+const pack = (count: number, stars: number) => ({ count, cents: stars * 2, stars, was_stars: count * 25, wallet_stars: stars });
+const PACKS: ServerPack[] = [pack(1, 25), pack(5, 115), pack(10, 220), pack(25, 525), pack(50, 1000), pack(100, 1800)];
+/** The top-up of stars, closed on the server by default (its setting `game_topup_enabled`): the tests of it open it. */
+export const TOPUP = { packs: [50, 100, 250, 500], min: 10, max: 10_000 };
+/** Too few tries for the videos of the chests (webapp/api_room.py `_unpaid`). */
+export const NO_TRIES = { error: "no_tries", message: "Не хватает попыток." };
+/** The shop «ПОПЫТКИ» sells by a tap on a pack: this one is the words of the pack of ten. */
+export const TEN = /^×\s?10$/;
+
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
- * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number } } = {}) {
+ * wheel; not the owner. */
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: ServerPack[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number }; topup?: typeof TOPUP | null } = {}) {
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
@@ -304,14 +314,14 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
   if (over.wheel === "empty") games[0].tiers = [];
   return {
     games,
-    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }], methods: ["stars"] },
+    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? PACKS, methods: ["stars"] },
     keys: over.keys ?? 1,
     stars: wallet.play + wallet.out,
     wallet,
     won_total: 0,
     room: { prizes: [100, 0, 5, 20, 2, 30, 10, 50].map((stars, i) => ({ id: i + 1, stars })) },
     spin_price: 25,
-    topup: { packs: [50, 100, 250, 500], min: 10, max: 10_000 },
+    topup: over.topup ?? null,
     reminder: { on: true, enabled: true },
     wins_feed: [] as unknown[],
     offer: over.offer ?? null,
