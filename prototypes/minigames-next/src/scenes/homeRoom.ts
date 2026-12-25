@@ -78,8 +78,9 @@ export class HomeRoom {
     if (this.night) this.night.layout(f);
     else {
       this.edgeTab.side = f.rtl ? -1 : 1;
-      this.edgeTab.edge = f.edge;
-      this.edgeTab.y = f.wy;
+      this.edgeTab.edge = f.tab.x;
+      this.edgeTab.past = f.tab.past;
+      this.edgeTab.y = f.tab.y;
     }
   }
 

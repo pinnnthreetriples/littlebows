@@ -20,8 +20,8 @@ import { haptic } from "../../core/telegram";
 import { Sheen } from "../../ui/pixi/sheen";
 import { sheenLook } from "../../design/parts/sheen";
 import { hintPlate } from "../../ui/pixi/hintPlate";
-import type { Sticker } from "../../ui/pixi/sticker";
 import { pic } from "../../ui/pixi/kit";
+import type { Sticker } from "../../ui/pixi/sticker";
 import { K0, RS } from "./geometry";
 import { TrailLine } from "./trailLine";
 import type { WheelState } from "./view";
@@ -280,7 +280,7 @@ function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[],
   });
 }
 
-/** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */
+/** The tap hint: the hand at its origin, the plate over it (`place`). */
 export class TapHint extends Container {
   private light = new Sheen();
   /** the plate with the word: it beats with each poke of the hand */
@@ -297,13 +297,11 @@ export class TapHint extends Container {
   private turbo = false;
   constructor() {
     super({ label: "tapHint" });
-    const T = P.tap, Wd = T.word;
     this.eventMode = "none";
     this.visible = false;
     this.alpha = 0;
     const w = this.plate;
     this.word = hintPlate(w, tr("wheel.tapHint"), this.light);
-    w.y = Wd.y;
     for (const r of this.rings) {
       r.anchor.set(0.5);
       r.blendMode = "add";
@@ -311,12 +309,13 @@ export class TapHint extends Container {
     }
     this.addChild(w, ...this.rings, this.hand.c);
   }
-  /** Its size on a stage drawn at the scale `s`: on a small one the plate grows up from its lower edge, so its words stay legible and the
-   *  hand under it is where it was. */
-  fit(s: number): void {
-    this.scale.set(s);
-    this.plateK = legibleScale(s, this.word.style.size) / s;
-    this.plate.y = P.tap.word.y - ((this.plateK - 1) * uiLook.hint.h) / 2;
+  /** Where the finger presses, the scale `k` it is all drawn at, and the plate's place from the finger in its units. On a small stage the
+   *  plate grows up from its lower edge, so its words stay legible and the hand under it is where it was. */
+  place({ x, y, k, word = P.tap.word }: { x: number; y: number; k: number; word?: { x: number; y: number } }): void {
+    this.position.set(x, y);
+    this.scale.set(k);
+    this.plateK = legibleScale(k, this.word.style.size) / k;
+    this.plate.position.set(word.x, word.y - ((this.plateK - 1) * uiLook.hint.h) / 2);
   }
   /** the spin's start: the quiet time counts from the press (old spin.js) */
   start(t: number): void {

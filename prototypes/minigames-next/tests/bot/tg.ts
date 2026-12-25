@@ -98,6 +98,8 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     setBackgroundColor: fn("setBackgroundColor"),
     setBottomBarColor: fn("setBottomBarColor"),
     disableVerticalSwipes: fn("disableVerticalSwipes"),
+    lockOrientation: fn("lockOrientation"),
+    unlockOrientation: fn("unlockOrientation"),
     enableClosingConfirmation: fn("enableClosingConfirmation"),
     onEvent: fn("onEvent"),
     offEvent: fn("offEvent"),
@@ -320,6 +322,7 @@ export function stateBody(over: { /** «Барабаны» are open to the playe
   if (over.wheel === "empty") games[0].tiers = [];
   return {
     games,
+    free_available: over.free ?? true, free_resets_in: 39954,
     tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? PACKS, methods: ["stars"] },
     keys: over.keys ?? 1,
     stars: wallet.play + wallet.out,

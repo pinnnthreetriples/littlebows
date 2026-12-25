@@ -12,6 +12,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import deliver
 from shop_bot.services.games.tries import KEY, PACKS, quote, terms, terms_for
 from shop_bot.services.payables import own_price, price_of
+from shop_bot.services.price_text import price_head
 from shop_bot.services.purchases import KINDS
 from tests.unit.promo_fakes import add_user, make_code
 
@@ -110,8 +111,11 @@ async def _with_code(uow: Uow, percent: int) -> str:
 @pytest.mark.parametrize(
     ("percent", "count", "stars", "used"),
     [
-        (50, 5, 63, True),  # of the full 125, not of the pack's 115
-        (50, 100, 1250, True),
+        (20, 5, 100, True),  # of the full 125, not of the pack's 115
+        (50, 1, 18, True),  # no code takes off more than the biggest pack does: 28 %
+        (50, 5, 90, True),
+        (50, 100, 1800, False),
+        (99, 50, 900, True),
         (
             25,
             100,
@@ -132,6 +136,14 @@ async def test_a_code_and_the_packs_own_percent_do_not_add_up(
     assert (price.stars, price.discount.code) == (stars, code if used else None)
     pack = next(p for p in (await terms_for(uow, USER, 50, 25))["packs"] if p["count"] == count)
     assert pack["stars"] == price.stars and pack["wallet_stars"] == own_price(payable).stars
+
+
+async def test_the_payment_screen_names_the_percent_that_is_really_taken_off(uow: Uow) -> None:
+    """A code of 50 % on ten tries: 28 % of 250 stars, and the screen says 28 %, not 50 %."""
+    await _with_code(uow, 50)
+    payable = await quote(uow, 10)
+    text, _ = price_head(payable, await price_of(uow, USER, payable))
+    assert "250 180" in text and "TRY50: −28%" in text
 
 
 async def test_a_code_for_videos_only_does_not_touch_tries(uow: Uow) -> None:

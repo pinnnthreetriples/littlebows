@@ -50,7 +50,7 @@ def _side_json(look: Outlook, spin: Average, source: str) -> dict[str, Any]:
 
 def verdict_json(verdict: table.Verdict) -> dict[str, Any]:
     """`sides`: what a try of each kind gives on average and how often it wins anything; `most`: with
-    every gear caught, which is what the limit is for. None: won tries would never end."""
+    all the gears in every spin, which is what the limit is for. None: won tries would never end."""
     look = verdict.look
     return {
         "sides": look

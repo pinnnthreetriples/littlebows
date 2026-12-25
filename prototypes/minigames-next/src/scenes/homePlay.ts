@@ -2,7 +2,7 @@
 // a sale's chests), the gift of the day, and what the player chose: the shop, the next spin. Broken off in the middle, the deck waits on
 // the server and comes back by itself.
 import gsap from "gsap";
-import { Container, Rectangle } from "pixi.js";
+import { Container, type Rectangle } from "pixi.js";
 import { acquire } from "../core/assets";
 import type { Layout } from "../core/layout";
 import { navBusy, popOverlay, pushOverlay } from "../core/nav";
@@ -23,13 +23,18 @@ import type { WinInfo } from "../games/wheel/win";
 import { giftAhead, openAlmost, openTelegramOnly } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { applyWin, breakOff, deckLeft, deckWaits, getOffer, getSectors, getWallet, heldGame, leaveDeck, nextSpin, owedOfSapper, owedWheel, playLost, prizeOfPlay, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, takeOwed, telegramOnly, type SpinResult } from "../services/game";
+import { applyWin, breakOff, deckLeft, deckWaits, getOffer, getSectors, getWallet, heldGame, leaveDeck, nextSpin, owedOfSapper, owedWheel, playLost, prizeOfPlay, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, takeOwed, telegramOnly, wheelClosed, type SpinResult } from "../services/game";
+import { t as tr } from "../services/i18n";
 import { markIntroDone } from "../services/intro";
 import { toChat } from "../services/session";
-import { noticeError } from "../ui/notice";
+import { notice, noticeError } from "../ui/notice";
+import type { HomeFit } from "./homeFit";
 import type { HomeGifts } from "./homeGifts";
 import type { HomeNow } from "./homeNow";
 import type { HomeTurbo } from "./homeTurbo";
+
+/** The wheel is closed: a tap on it is told why, and starts nothing. */
+export const saysClosed = (): void => notice("soon", tr("down.emptyText"));
 
 /** What a play uses of the home. */
 export interface PlayHost {
@@ -46,9 +51,11 @@ export interface PlayHost {
   hud: Container;
   gameBack: Container;
   layout(): Layout;
-  /** where the game's stage stands in the window now */
-  fit(): { x: number; y: number; s: number };
-  enterGame(): Promise<void>;
+  /** the whole window, and where the game's parts stand in it now */
+  window: Rectangle;
+  fit(): HomeFit;
+  /** `won`: for something he has won there already; it lets him in with the wheel closed too */
+  enterGame(won?: boolean): Promise<void>;
   openShop(): void;
   /** into «Сапёр», where an outcome or chests of its own open */
   openSapper(): Promise<void>;
@@ -79,6 +86,12 @@ export class HomePlay {
     if (this.now.resuming) return; // won chests are on their way: they open by themselves
     // chests of «Сапёр» open in its own scene
     if (this.now.mode === "home" && heldGame() === "mines") return void this.host.openSapper();
+    // a closed wheel is gone to only for chests that still wait there
+    if (wheelClosed()) {
+      if (!(await deckWaits())) return saysClosed();
+      await this.host.enterGame(true);
+      return void (await this.openLeft());
+    }
     const broke = nextSpin() === "none" && !telegramOnly();
     await this.host.enterGame();
     if (await this.openLeft()) return;
@@ -119,6 +132,10 @@ export class HomePlay {
       if (this.host.grab().release()) this.host.grab().settle();
       return;
     }
+    if (wheelClosed()) {
+      if (this.host.grab().release()) this.host.grab().settle();
+      return saysClosed();
+    }
     this.now.busy = true;
     // the press answers at once, however long the server takes (a throw has moved the wheel already)
     if (flick) sfx("swing", soundLook.wheel.thrown);
@@ -131,7 +148,7 @@ export class HomePlay {
       const r = await askSpin();
       made = r.play?.play_id;
       if (r.play) gameStarted("wheel", r.paid);
-      void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.host.fit().s, "wheelGame")).catch(() => undefined);
+      void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.host.fit().stage.s, "wheelGame")).catch(() => undefined);
       const gift = streakGift();
       if (gift) void giftAhead(gift);
       // whoever has spun does not need the tutorial
@@ -143,13 +160,10 @@ export class HomePlay {
       // идёт прокрутка»); the window has its own cross, and Telegram's Back still closes it
       gsap.to([this.host.hud, this.host.gameBack], { alpha: 0, ...playLook.hud });
       this.host.gameBack.eventMode = "none";
-      const gs = this.host.fit().s;
       this.host.root.eventMode = "static";
-      this.host.root.hitArea = new Rectangle(0, 0, this.host.layout().width, this.host.layout().height);
+      this.host.root.hitArea = this.host.window;
       const sp = startSpin(this.wheel, this.host.late.turbo, this.host.late.tapHint, this.host.fx, this.host.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.host.page.y }),
-        burst: () => ({ x: this.host.fit().x + H.comp.stageMidX * gs, y: this.host.fit().y + H.comp.turboBurstY * gs }),
-        width: () => this.host.layout().width,
         ui: this.host.gameUI,
       }, r.index, flick);
       this.spinCtl = sp;
@@ -252,7 +266,7 @@ export class HomePlay {
   }
   /** A spin of a page that is gone (closed in the middle of it): its window on the wheel, then what follows a spin. */
   private async showOwed(): Promise<void> {
-    await this.host.enterGame();
+    await this.host.enterGame(true);
     if (this.now.busy || this.now.mode !== "game" || overlayOpen(["wheelGame"])) return;
     // taken only now: it stays owed until here
     const o = takeOwed();
@@ -273,7 +287,7 @@ export class HomePlay {
     }
   }
   private async resumeDeckNow(p: Prize): Promise<void> {
-    await this.host.enterGame();
+    await this.host.enterGame(true);
     gsap.to(this.wheel.root, { alpha: H.timing.dimAlpha, duration: H.timing.fade });
     this.host.gameUI.alpha = 0;
     await this.openDeck(p).catch((e) => this.deckFailed(e));
@@ -341,7 +355,7 @@ export class HomePlay {
   async showWin(index: number, r?: SpinResult): Promise<void> {
     const p = r?.prize ?? getSectors()[index].prize;
     // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
-    const s = this.host.fit(), at = this.wheel.prizeAt(index), wr = this.wheel.root;
+    const s = this.host.fit().stage, at = this.wheel.prizeAt(index), wr = this.wheel.root;
     const from = { x: (wr.x + at.x * wr.scale.x - s.x) / s.s, y: (wr.y + this.host.page.y + at.y * wr.scale.y - s.y) / s.s, s: (at.k * wr.scale.x) / s.s, rot: at.rot, rig: true };
     // the window's code (a piece of its own, fetched once the home is up) and its pictures, together
     const [{ WinWindow }] = await Promise.all([import("../games/wheel/win"), acquire("win", "wheelGame")]);
@@ -392,7 +406,7 @@ export class HomePlay {
 
   /** The owner's list of screens: the wheel stands on the prize (or on its first sector, when it has no such prize) and its window opens. */
   async stagedWin(prize: Prize): Promise<void> {
-    await this.host.enterGame();
+    await this.host.enterGame(true);
     const index = Math.max(0, getSectors().findIndex((s) => samePrize(s.prize, prize)));
     await this.windowOn({ index, prize, play: null, paid: false, wallet: getWallet() });
   }

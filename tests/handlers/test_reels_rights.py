@@ -86,7 +86,7 @@ async def test_another_admin_reads_and_the_main_one_changes(helper: Chatter, dp,
     assert "🐴 Лошадь ×3 → 5 ⭐ · 13% / куп. 13%" in shown and "📊 Статистика" in shown
     assert not [b for b in shown if b[0] in "✅⛔➕⚙🏦🎟"]
     await helper.press("🐴 Лошадь ×3")
-    assert "Купленные билеты: вес 13000" in helper.text() and len(helper.buttons()) == 2
+    assert "Купленные попытки: вес 13000" in helper.text() and len(helper.buttons()) == 2
     await helper.press("⬅️ К барабанам")
     await helper.press("📊 Статистика")
     assert "Барабаны за 7 дней" in helper.text() and "главный" not in "".join(helper.alerts())

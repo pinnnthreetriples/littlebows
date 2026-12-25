@@ -4,8 +4,9 @@ A try is worth the stars it wins and the keys its videos are sold for, so the pr
 the wheel of the secret room move it as much as the reels' own prizes do. A bought try may give
 back MAX_RTP of what was paid for it at most, in the pack with the biggest discount too (tries.py):
 LIMITS says how much of a single try's price that is. A free or won one may give MAX_FREE of that
-price: a guard against a slip of the hand. Both are counted with every gear always caught, while the
-gears are on, and without the limits and the fund, which only lower them.
+price: a guard against a slip of the hand. Both are counted with all the gears in every spin, while
+the gears are on (economics.py), and without the limits and the fund: a prize they hold back comes
+out empty, or small when the spin has all its gears.
 
 Every editor that moves any of it (reels/editor.py, games/editor.py, room_editor.py) first calls
 `hold`: two edits at once, each fine by itself, would else pass together."""
@@ -28,7 +29,7 @@ PRICE = "game_try_price_stars"
 MAX_FREE = 0.25
 LIMITS = {BOUGHT: cheapest(MAX_RTP), FREE: MAX_FREE}  # of a single try's price
 BIG_PACK = (
-    f"в самом большом наборе билет дешевле на {BEST_OFF}%, и там это уже {MAX_RTP * 100:.0f}%"
+    f"в самом большом наборе попытка дешевле на {BEST_OFF}%, и там это уже {MAX_RTP * 100:.0f}%"
 )
 SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
 # What a star is taken to be worth, in cents, where a dollar price is told beside the stars': by the
@@ -36,12 +37,13 @@ SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
 STAR_CENTS = int(DEFAULTS["game_try_price_cents"]) / int(DEFAULTS[PRICE])
 CHECKED = (PRICE, SWITCH, gears.SWITCH, fund.BIG_STARS)  # what the editors' checks read
 GENEROUS = {
-    BOUGHT: "Нельзя: в «Барабанах» купленный билет стал бы возвращать {share:.1f}% своей цены{gears}, "
-    f"а можно не больше {{limit:.0f}}%: {BIG_PACK}. Сначала уменьшите там призы или выключите игру.",
-    FREE: "Нельзя: в «Барабанах» бесплатный билет стал бы приносить {share:.1f}% цены билета{gears}, "
-    "а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
+    BOUGHT: "Нельзя: в «Барабанах» купленная попытка стала бы возвращать {share:.1f}% своей "
+    f"цены{{gears}}, а можно не больше {{limit:.0f}}%: {BIG_PACK}. Сначала уменьшите там призы или "
+    "выключите игру.",
+    FREE: "Нельзя: в «Барабанах» бесплатная попытка стала бы приносить {share:.1f}% цены "
+    "попытки{gears}, а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
 }
-ALL_CAUGHT = " (если всегда ловить все шестерёнки)"
+ALL_CAUGHT = " (если все шестерёнки есть в каждом прокруте)"
 
 
 @dataclass(frozen=True)

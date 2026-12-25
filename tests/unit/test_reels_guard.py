@@ -1,4 +1,4 @@
-"""What a try of «Барабаны» may be worth at most, with every gear always caught, through every door
+"""What a try of «Барабаны» may be worth at most, with all the gears in every spin, through every door
 that moves it (services/games/reels/terms.py), and what the gears need of the table (rules.py)."""
 
 import asyncio
@@ -16,8 +16,8 @@ from shop_bot.services.games.room_editor import save_room_wheel
 from tests.reels_setup import no_prizes
 from tests.webapp.contract_shapes import GAME
 
-FREE_OVER = "[Бб]есплатный.* 25%"
-BOUGHT_OVER = "купленный.* 61%"
+FREE_OVER = "[Бб]есплатная.* 25%"
+BOUGHT_OVER = "купленная.* 61%"
 PRICE = 25
 
 
@@ -27,10 +27,10 @@ def row(kind: str, amount: int, symbol: str | None, weight: int, paid: int) -> R
 
 def table() -> list[ReelPrize]:
     """A free try wins a video in a fifth of the spins, a bought one in a tenth. With a key worth 5
-    stars and a try of 25 they give 4% and, with the gears, 4.6%."""
+    stars and a try of 25 they give 4% and 2.8%, the bought one with the gears 6%."""
     return [
-        row("empty", 0, None, 700, 810),
-        row("coupon", 20, "s7", 100, 50),
+        row("empty", 0, None, 700, 720),
+        row("coupon", 20, "s7", 100, 140),
         row("videos", 1, "s8", 200, 100),
         row("stars", 5, "s1", 0, 40),
     ]
@@ -126,16 +126,18 @@ def generous() -> list[ReelPrize]:
 
 
 async def test_the_return_counts_every_gear_as_caught(uow: Uow) -> None:
-    """5 stars of 9 are 55.6%; the gears add a quarter of the empty half, 1.25 stars: 69.4%."""
+    """5 stars of 9 are 55.6%; the gears add the empty half, 5 stars more: 111.1%."""
     await _shop(uow, *generous())
-    with pytest.raises(Notice, match=r"69\.4% своей цены \(если всегда ловить все шестерёнки\)"):
+    with pytest.raises(
+        Notice, match=r"111\.1% своей цены \(если все шестерёнки есть в каждом прокруте\)"
+    ):
         await games_editor.set_try_price(uow, stars=9)
     await editor.set_gears(uow, False)
     await games_editor.set_try_price(uow, stars=9)
     with pytest.raises(Notice, match=BOUGHT_OVER):
         await editor.set_gears(uow, True)
     assert await uow.settings.get(gears.SWITCH) == "0"
-    await games_editor.set_try_price(uow, stars=11)  # 56.8% with them
+    await games_editor.set_try_price(uow, stars=17)  # 58.8% with them
     await editor.set_gears(uow, True)
     assert await uow.settings.get(gears.SWITCH) == "1"
 
@@ -150,8 +152,8 @@ async def test_the_gears_may_be_switched_in_a_game_that_is_off(uow: Uow) -> None
 @pytest.mark.parametrize(
     ("kind", "change", "why"),
     [
-        ("empty", {"weight": 160}, "не реже 35% .билеты даром.*34.8%"),
-        ("empty", {"paid_weight": 100}, "не реже 35% .купленные билеты.*34.5%"),
+        ("empty", {"weight": 160}, "не реже 35% .попытки даром.*34.8%"),
+        ("empty", {"paid_weight": 150}, "не реже 35% .купленные попытки.*34.9%"),
         ("coupon", {"weight": 0}, "нужен купон"),
     ],
 )

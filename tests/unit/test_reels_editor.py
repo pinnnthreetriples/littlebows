@@ -104,14 +104,14 @@ async def test_videos_are_counted_at_the_rooms_average(uow: Uow) -> None:
 
 
 @pytest.mark.parametrize(
-    ("weight", "paid_weight", "whose"), [(0, 1, "купленные"), (1, 0, "билеты даром")]
+    ("weight", "paid_weight", "whose"), [(0, 1, "купленные"), (1, 0, "попытки даром")]
 )
 async def test_tries_that_never_end_are_refused(
     uow: Uow, weight: int, paid_weight: int, whose: str
 ) -> None:
     await empty(uow, weight=1, paid_weight=1)
     action = editor.add_prize(uow, "tries", 2, "s3", weight=weight, paid_weight=paid_weight)
-    await refused(uow, rf"1\.00 билета \({whose}", action)
+    await refused(uow, rf"1\.00 попытки \({whose}", action)
 
 
 async def test_a_table_already_too_generous_may_only_come_down(uow: Uow) -> None:

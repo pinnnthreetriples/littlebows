@@ -1,4 +1,4 @@
-// Parts the sheets share (old funnel kit.js small() / bar() / put() / rigHTML(), the lamp button, the star mark, the glint).
+// Parts the sheets share (old funnel kit.js small() / bar() / put() / rigHTML(), the lamp button, the star mark).
 import gsap from "gsap";
 import { Container, Sprite, Texture, type TextureSource } from "pixi.js";
 import type { ArtName } from "../../design/art";
@@ -12,6 +12,7 @@ import { capsule, jelly, Stripes } from "../../ui/pixi/frames";
 import { Sheen } from "../../ui/pixi/sheen";
 import { sheenLook } from "../../design/parts/sheen";
 import { screenHit } from "../../ui/pixi/hit";
+import { glintMark, type Live } from "../../ui/pixi/glint";
 import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { num } from "../../services/i18n";
@@ -24,60 +25,9 @@ import { canvasSource } from "../../ui/pixi/canvasSource";
 
 const K = sheetsLook;
 
-/** Linear keyframes: frames are [at, ...values] sorted by `at`; returns the values at u (0..1). */
-export function keyframes(u: number, frames: readonly (readonly number[])[]): number[] {
-  for (let i = 1; i < frames.length; i++) {
-    const a = frames[i - 1], b = frames[i];
-    if (u <= b[0]) {
-      const k = b[0] === a[0] ? 1 : (u - a[0]) / (b[0] - a[0]);
-      return b.slice(1).map((v, j) => a[j + 1] + (v - a[j + 1]) * k);
-    }
-  }
-  return frames[frames.length - 1].slice(1) as number[];
-}
-
-/** `keyframes` for a frame's own code: the values go into `out` (kept by the caller), nothing is made. */
-export function keyframesInto(out: number[], u: number, frames: readonly (readonly number[])[]): void {
-  for (let i = 1; i < frames.length; i++) {
-    const a = frames[i - 1], b = frames[i];
-    if (u <= b[0]) {
-      const k = b[0] === a[0] ? 1 : (u - a[0]) / (b[0] - a[0]);
-      for (let j = 1; j < b.length; j++) out[j - 1] = a[j] + (b[j] - a[j]) * k;
-      return;
-    }
-  }
-  const last = frames[frames.length - 1];
-  for (let j = 1; j < last.length; j++) out[j - 1] = last[j];
-}
-
 /** A line of plain text of a sheet, wrapped to `w`; origin: middle of the first line's block. */
 export function note(value: string, w: number): Label {
   return label(value, "text", { align: "center", wrap: w });
-}
-
-/** A node that moves by the clock. */
-export interface Live extends Container {
-  tick(t: number): void;
-}
-
-/** a glint's size, turn and light at a moment (written every frame, never made anew) */
-const GLINT = [1, 0, 0];
-/** A twinkling glint (old star-glint), `lag` seconds into its cycle. */
-export function glintMark(size: number, lag = 0): Live {
-  const c = new Container() as Live;
-  const s = pic("fx_glint", size);
-  s.blendMode = "add";
-  c.addChild(s);
-  const base = size / s.texture.width;
-  c.tick = (t) => {
-    const G = K.glint;
-    const u = ((((t + lag) % G.period) + G.period) % G.period) / G.period;
-    keyframesInto(GLINT, u, G.frames);
-    s.scale.set(base * GLINT[0]);
-    s.rotation = GLINT[1] * D2R;
-    s.alpha = GLINT[2];
-  };
-  return c;
 }
 
 /** A prize rig drawn small and alive (old rigHTML), centred on its origin. */

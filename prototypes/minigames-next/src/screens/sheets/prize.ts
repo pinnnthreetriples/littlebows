@@ -25,7 +25,8 @@ import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet, stopTree } from "./base";
 import { tk } from "./flows";
-import { glintMark, richLine } from "./parts";
+import { richLine } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 import { openTelegramOnly } from "./telegramOnly";
 
 const K = sheetsLook, Y = sheetsLateLook.prize, B = K.layout.border;

@@ -1,5 +1,5 @@
 // The loading screen's script, written into index.html as it is (tools/boot-page.ts puts its numbers in place of __BOOT__,
-// and src/boot/place.js in place of __PLACE__).
+// src/boot/place.js in place of __PLACE__ and src/boot/turn.js in place of __TURN__).
 // Plain old JavaScript: it runs before everything else and on every phone the game runs on. The game drives it through
 // window.lbBoot (src/ui/dom/down.ts): step(name, share of the step), done(where the home's foyer is), lost() and found()
 // (the connection is gone, and back: the lights go out under the «no connection» screen). The light: the portal's bulbs come on
@@ -7,6 +7,7 @@
 (function () {
   var D = __BOOT__;
   __PLACE__;
+  __TURN__;
   var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic");
   var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
   var leaving = false; // done() was called: the scene is fading out and will be removed
@@ -46,6 +47,12 @@
     if (!k || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
     return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
   }
+  // the player's language, by its two letters
+  function tongue() {
+    var c = q.get("lang") || "";
+    try { c = c || JSON.parse(new URLSearchParams(hash.get("tgWebAppData")).get("user")).language_code; } catch (e) { /* not in Telegram */ }
+    return (c || navigator.language || "ru").toLowerCase().slice(0, 2);
+  }
   // On a phone Telegram shows the page in its sheet first, then gives it the whole screen (index.html asks for it): the window
   // grows under this screen. Hung for the sheet, the scene stood small over a dark strip and was blown up at the end of the
   // loading (owner's recording 2026-12-23). So it is hung for the whole screen from the start and the window only uncovers it:
@@ -60,10 +67,13 @@
     return k && k.w >= n.w && k.h >= n.h ? { w: k.w, h: k.h } : { w: Math.max(n.w, screen.width), h: Math.max(n.h, screen.height) };
   }
   function lay() {
-    var r = record(), n = toCome(r), usual = scenePlace(D, n.w, n.h, grows ? D.wholeTop : 0), k = kept(r, n.w, n.h, usual);
+    var r = record(), n = toCome(r), usual = scenePlace(D, n.w, n.h, grows ? D.wholeTop : 0, tongue() === "ar"), k = kept(r, n.w, n.h, usual);
     box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
     pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
+  // the game's words in the player's language (tools/boot-page.ts `SAY`)
+  var c = tongue(), say = D.say[c] || D.say[c === "be" || c === "kk" ? "ru" : "en"];
+  standUp(document.getElementById("lb-turn"), say[3]);
   lay();
   var grown = new ResizeObserver(lay);
   grown.observe(root);
@@ -77,10 +87,6 @@
     root.classList.toggle("lost", on);
   }
   function stuck() {
-    var c = q.get("lang") || "";
-    try { c = c || JSON.parse(new URLSearchParams(hash.get("tgWebAppData")).get("user")).language_code; } catch (e) { /* not in Telegram */ }
-    c = (c || navigator.language || "ru").toLowerCase().slice(0, 2);
-    var say = D.say[c] || D.say[c === "be" || c === "kk" ? "ru" : "en"];
     [].forEach.call(words.children, function (el, i) { el.textContent = say[i]; });
     if (c === "ar") words.dir = "rtl";
     stopped(true);

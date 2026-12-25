@@ -33,13 +33,15 @@ def test_the_return_counts_videos_as_keys_and_plays_won_tries_out() -> None:
     assert returned(average(table(), BOUGHT), 5.0, 25) == pytest.approx(3 / 0.9 / 25)
 
 
-def test_with_every_gear_caught_one_empty_spin_of_four_is_a_small_prize() -> None:
-    """The small prizes share it by their own weights: 10 stars here, and the try when bought."""
+def test_with_every_gear_caught_no_spin_is_empty() -> None:
+    """Rounds earned by one kind of tries may all be used on the other, so each kind is judged as if
+    every spin used one. The small prizes share the empty spins by their own weights: 10 stars here,
+    and the try when bought."""
     free = average(table(), "free", gears=True)
-    assert free.chances == pytest.approx((0.525, 0.375, 0.1, 0.0))  # 0.7 / 4 = 0.175 moved
-    assert (free.stars, free.videos, free.tries) == pytest.approx((3.75, 0.2, 0.0))
+    assert free.chances == pytest.approx((0.0, 0.9, 0.1, 0.0))
+    assert (free.hit, free.stars, free.videos, free.tries) == pytest.approx((1.0, 9.0, 0.2, 0.0))
     bought = average(table(), BOUGHT, gears=True)
-    assert bought.chances == pytest.approx((0.45, 0.3, 0.1, 0.15))  # 0.6 / 4 = 0.15, as 2 to 1
+    assert bought.chances == pytest.approx((0.0, 0.6, 0.1, 0.3))  # 0.6 moved, as 2 to 1
     assert sum(bought.chances) == pytest.approx(1.0)
     nothing_small = [prize("empty", 0), prize("stars", 11), prize("videos", 1)]
     assert average(nothing_small, "free", gears=True) == average(nothing_small, "free")

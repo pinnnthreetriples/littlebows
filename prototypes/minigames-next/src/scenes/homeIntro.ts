@@ -3,6 +3,7 @@ import gsap from "gsap";
 import type { Container } from "pixi.js";
 import { RO } from "../games/wheel/geometry";
 import type { WheelView } from "../games/wheel/view";
+import { wheelClosed } from "../services/game";
 import { introWanted } from "../services/intro";
 import type { Spot } from "../ui/intro/lit";
 import type { HomeNow } from "./homeNow";
@@ -12,11 +13,12 @@ import type { Ticket } from "./homeTicket";
 export class HomeIntro {
   introTried = false;
 
-  constructor(private now: HomeNow, private root: Container, private wheel: WheelView, private badge: Ticket, private room: HomeRoom) {}
+  /** `apart`: the ticket stands away from the wheel, in the panel at its side */
+  constructor(private now: HomeNow, private root: Container, private wheel: WheelView, private badge: Ticket, private apart: () => boolean, private room: HomeRoom) {}
 
   /** Opens the tutorial for a newcomer who has not seen it, once the home's entrance has played. */
   async maybeIntro(): Promise<void> {
-    if (this.introTried) return;
+    if (this.introTried || wheelClosed()) return; // it teaches the wheel: it waits for one that turns
     this.introTried = true;
     if (!(await introWanted().catch(() => false))) return;
     // the tutorial's code is a piece of its own: only a newcomer downloads it, while the home's entrance plays
@@ -51,10 +53,13 @@ export class HomeIntro {
     this.now.intro.open();
   }
 
-  /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled) */
+  /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled); a ticket in the panel
+   *  is left in the shade: the card stands there */
   private wheelSpot(lit: typeof import("../ui/intro/lit"), padRim: number, padTicket: number): Spot {
-    const c = this.wheel.root.getGlobalPosition(), a = this.badge.badgeBody.getBounds(), g = this.badge.badgeTag.getBounds();
+    const c = this.wheel.root.getGlobalPosition(), rim = lit.ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim);
+    if (this.apart()) return [rim];
+    const a = this.badge.badgeBody.getBounds(), g = this.badge.badgeTag.getBounds();
     const x = Math.min(a.x, g.x), y = Math.min(a.y, g.y), b = { x, y, width: Math.max(a.x + a.width, g.x + g.width) - x, height: Math.max(a.y + a.height, g.y + g.height) - y };
-    return [lit.ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), lit.box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
+    return [rim, lit.box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
   }
 }

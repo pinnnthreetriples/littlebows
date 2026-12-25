@@ -14,8 +14,9 @@ Each of the 8 gears adds 5 percent points to the chance of a prize, all 8 make i
 ever replace an empty spin: the ordinary draw goes first, and the prize they add is one of the
 table's own small ones, by the weights of the same try, open to this player.
 
-The count comes from the page and nobody can check the taps, so everything is judged as if all were
-always caught (economics.py). A round offered before the owner switched the gears off is kept."""
+The count comes from the page and nobody can check the taps, and a round earned by one kind of tries
+may go with the other, so a try is judged as if its spin always had all the gears (economics.py). A
+round offered before the owner switched the gears off is kept."""
 
 import random
 from collections.abc import Sequence
@@ -29,7 +30,7 @@ from shop_bot.services.i18n import mark, t
 
 SWITCH = "reels_gears_enabled"
 ALL, STEP = 8, 5  # the gears of a round; the percent points each adds (all of them: a sure prize)
-EVERY = 4  # the spins from one offer to the next; economics.py takes it that each round is used
+EVERY = 4  # the spins from one offer to the next
 SMALL_STARS = 10
 GONE = mark("Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.")
 

@@ -83,6 +83,11 @@ export class Pedestal {
     });
   }
 
+  /** The foot is under the window's edge: the heaps at it, cut in half, looked like litter there. They and what flies out of them are not drawn. */
+  set cut(on: boolean) {
+    for (const h of this.heaps) for (const c of [h.box, h.coin, ...h.glints]) c.renderable = !on;
+  }
+
   /** `t` seconds, `tickT` the wheel's last tick, `z` the camera move (0 out … 1 in). */
   update(t: number, tickT: number, z: number): void {
     const ped = this.ped.v;

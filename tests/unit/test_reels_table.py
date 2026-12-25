@@ -2,20 +2,16 @@
 «Пусто» as the rest, the same rules as the bot's screens, all of it or nothing, and a dry run that
 says what the save would do."""
 
-import asyncio
 from collections.abc import Mapping
 
 import pytest
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import editor, table
 from shop_bot.services.games.reels.economics import FREE
 from shop_bot.services.games.reels.terms import LIMITS, SWITCH
-from shop_bot.services.seed_reels import PRIZES
 from tests.reels_setup import no_prizes, prize
 
 GEARS = "reels_gears_enabled"
@@ -100,9 +96,18 @@ REFUSED: list[Change] = [
     ({("stars", 5): (-1, 0)}, {}, "от 0 до 100%"),
     ({("stars", 5): (0, 100_001)}, {}, "от 0 до 100%"),
     ({("stars", 5): (99_000, 0)}, {}, "больше 100%"),
-    ({("stars", 100): (30_000, 1_200)}, {}, "[Бб]есплатный.* 25%"),
-    ({("stars", 100): (0, 30_000)}, {}, "купленный.* 61%"),
-    ({("coupon", 20): (0, 10_000)}, {}, "нужен купон с шансом"),
+    ({("stars", 100): (30_000, 1_200)}, {}, "[Бб]есплатная.* 25%"),
+    ({("stars", 100): (0, 30_000)}, {}, "купленная.* 61%"),
+    (
+        {
+            ("coupon", 20): (0, 10_000),
+            ("tries", 1): (0, 9_000),
+            ("stars", 15): (0, 8_000),
+            ("stars", 25): (0, 4_000),
+        },
+        {},
+        "нужен купон с шансом",
+    ),
     ({("discount", 25): (30_000, 0)}, {}, "не реже 35%"),
     ({("tries", 3): (34_000, 0)}, {}, "никогда не кончатся"),
     ({}, {BIG: 100_001}, "от 0 до 100000"),
@@ -126,15 +131,26 @@ async def test_a_refusal_writes_nothing_and_the_dry_run_says_the_same(
     assert await _all(uow) == before
 
 
+async def _lean(uow: Uow) -> None:
+    """So little for free tries that the gears would keep the limit without the coupon too."""
+    for kind, amount in (("tries", 1), ("stars", 15), ("stars", 25)):
+        one = await uow.reels.prizes.get(await _id(uow, kind, amount))
+        assert one is not None
+        one.weight = 0
+    await uow.commit()
+
+
 async def test_the_bot_refuses_with_the_same_words(uow: Uow) -> None:
     """One set of rules behind both doors."""
+    await _lean(uow)
     await editor.set_switch(uow, True)
     wins, coupon = await _wins(uow), await _id(uow, "coupon", 20)
     one = await uow.reels.prizes.get(coupon)
     assert one is not None
     with pytest.raises(Notice) as bots:
         await editor.edit_prize(uow, one, weight=0)
-    assert (await table.judge(uow, wins | {coupon: (0, 1)}, {})).refusal == str(bots.value)
+    pages = await table.judge(uow, wins | {coupon: (0, wins[coupon][1])}, {})
+    assert "купон" in str(bots.value) and pages.refusal == str(bots.value)
 
 
 @pytest.mark.parametrize("change", ["a prize less", "a prize of another", "the empty one too"])
@@ -167,7 +183,7 @@ async def test_without_the_empty_prize_the_wins_must_take_all(uow: Uow) -> None:
 async def test_only_the_end_is_judged_not_the_way_to_it(uow: Uow) -> None:
     """One prize made more frequent and the others rare: the first half alone would be refused."""
     await editor.set_switch(uow, True)
-    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 7_500)}
+    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 5_500)}
     assert "61%" in ((await table.judge(uow, alone, {})).refusal or "")
     both = alone | {await _id(uow, "stars", stars): (0, 0) for stars in (15, 25, 30, 50)}
     assert (await table.judge(uow, both, {})).refusal is None
@@ -192,9 +208,10 @@ async def test_a_too_generous_table_may_come_down_but_not_be_turned_on(uow: Uow)
 
 async def test_the_gears_and_the_table_change_together(uow: Uow) -> None:
     """The coupon the gears need may go in the very change that turns them off, not without it."""
+    await _lean(uow)
     await editor.set_switch(uow, True)
     wins, coupon = await _wins(uow), await _id(uow, "coupon", 20)
-    none = wins | {coupon: (0, 0)}
+    none = wins | {coupon: (0, wins[coupon][1])}
     with pytest.raises(Notice, match="купон"):
         await _save(uow, none, {})
     await _save(uow, none, {GEARS: 0, WEEK: 0})
@@ -249,51 +266,3 @@ async def test_a_dollar_price_too_low_is_told_and_not_refused(uow: Uow) -> None:
     assert verdict.refusal is None and verdict.look is not None
     # 25 stars at 2 cents are 50 cents: a try for 10 gives back 5 times the share in stars
     assert verdict.dollars == pytest.approx((verdict.look.most[BOUGHT] or 0) * 5)
-
-
-async def _page(
-    maker: async_sessionmaker, both_read: asyncio.Barrier, stars: int, free: int
-) -> str | None:
-    """One owner's page: it read the table, then, once the other has too, saves its change of it."""
-    async with maker() as session:
-        uow = Uow(session)
-        wins, seen = await _wins(uow), await _seen(uow, {})
-        key = await _id(uow, "stars", stars)
-        await both_read.wait()
-        try:
-            await table.save_table(uow, wins | {key: (free, wins[key][1])}, {}, seen)
-        except Notice as refused:
-            return str(refused)
-        await uow.commit()
-        return None
-
-
-async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker) -> None:
-    """Each is within the limit by itself; the second meets the chances the first has written, which
-    are not those it was drawn from."""
-    async with filedb() as session:
-        uow = Uow(session)
-        await no_prizes(uow)
-        for kind, amount, symbol, length, rows, weight, paid in PRIZES:
-            uow.add(
-                ReelPrize(
-                    kind=kind,
-                    amount=amount,
-                    symbol=symbol,
-                    length=length,
-                    rows=rows,
-                    weight=weight,
-                    paid_weight=paid,
-                )
-            )
-        await uow.settings.set(SWITCH, "1")
-        await uow.commit()
-    both = asyncio.Barrier(2)
-    said = await asyncio.gather(_page(filedb, both, 50, 4_000), _page(filedb, both, 100, 2_000))
-    async with filedb() as session:
-        uow = Uow(session)
-        look = await editor.outlook(uow, await uow.reels.prizes.all())
-        assert (look.most[FREE] or 1) <= 0.25
-        for n in (0, 1):
-            assert sum(pair[n] for pair in (await _weights(uow)).values()) == table.UNITS
-    assert said.count(None) == 1 and table.OTHER_CHANCES in said

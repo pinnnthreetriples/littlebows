@@ -1,17 +1,22 @@
-// THE TICKET on the wheel's rim: the home's main button. «КРУТИТЬ» big on it, what a spin costs on the small tag at its corner; once in
+// THE TICKET, the home's main button: on the wheel's rim, or in the panel beside it. «КРУТИТЬ» big on it, what a spin costs on the small tag at its corner; once in
 // a while it hops (scenes/homeHop.ts).
-import { Container, type Sprite } from "pixi.js";
+import { Container, Rectangle, type Sprite } from "pixi.js";
 import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
+import { palette } from "../design/tokens";
 import { D2R, lerp } from "../fx/curves";
+import { wheelClosed, type Wallet } from "../services/game";
 import { t as tr } from "../services/i18n";
 import type { jelly } from "../ui/pixi/frames";
-import { pic } from "../ui/pixi/kit";
+import { pic, pressable } from "../ui/pixi/kit";
 import { Sheen } from "../ui/pixi/sheen";
-import { Sticker } from "../ui/pixi/sticker";
+import { measure, sizeIn, Sticker } from "../ui/pixi/sticker";
 import type { TicketWords } from "./homeFit";
 import { hopAt } from "./homeHop";
+
+/** the tag's capsule round words `text` px wide */
+const tagWidth = (text: number): number => Math.max(H.badge.tag.minW, Math.ceil(text) + uiLook.tag.pad * 2);
 
 export class Ticket extends Container {
   badgeText!: Sticker;
@@ -20,6 +25,8 @@ export class Ticket extends Container {
   readonly badgeInner = new Container();
   /** the ticket as the second slide's swap moves it (the hop turns `badgeInner` inside it; the badge's own tweens are the game's) */
   readonly badgeBox = new Container({ label: "ticketBox" });
+  /** what a finger presses when the ticket is a button of its own (`button`) */
+  readonly face = new Container({ label: "ticket" });
   /** the ticket's picture (the tutorial lights it) */
   badgeBody!: Sprite;
   readonly badgeTag = new Container({ label: "badgeTag" });
@@ -44,13 +51,26 @@ export class Ticket extends Container {
     const star = pic("tk_star", H.badge.starSize);
     this.star = star;
     star.position.set(H.hero.badgeStar.x, H.hero.badgeStar.y);
+    if (wheelClosed()) {
+      const SN = H.gameCard.soon;
+      body.tint = star.tint = palette[SN.tint];
+      this.badgeText.alpha = SN.nameAlpha;
+    }
     const inner = new Container();
     inner.addChild(body, this.badgeText, this.badgeTag, this.badgeSheen, star);
     inner.pivot.set(H.badge.bodyW * (H.badge.pivotX - 0.5), H.badge.bodyH * (H.badge.pivotY - 0.5));
     inner.position.copyFrom(inner.pivot);
     this.badgeInner = inner;
     this.badgeBox.addChild(inner);
-    this.addChild(this.badgeBox);
+    this.face.addChild(this.badgeBox);
+    this.addChild(this.face);
+  }
+
+  /** a tap on the ticket (while the home lets it take one: `face.eventMode`) */
+  button(go: () => void): void {
+    pressable(this.face, go);
+    this.face.hitArea = new Rectangle(-H.badge.bodyW / 2, -H.badge.bodyH / 2, H.badge.bodyW, H.badge.bodyH);
+    this.face.eventMode = "none";
   }
 
   anim(t: number): void {
@@ -70,8 +90,7 @@ export class Ticket extends Container {
 
   /** the tag is as wide as its words; true when that changed its width */
   layoutTag(): boolean {
-    const TG = H.badge.tag;
-    const w = Math.max(TG.minW, Math.ceil(this.badgeTagText.textWidth) + uiLook.tag.pad * 2);
+    const w = tagWidth(this.badgeTagText.textWidth);
     const grew = w !== this.tagW;
     this.tagW = w;
     this.badgeTagBg.resize(w, uiLook.tag.h);
@@ -80,7 +99,7 @@ export class Ticket extends Container {
     this.shapeTicket();
     return grew;
   }
-  /** the safe zone's right edge, once the home is laid out */
+  /** the right edge of the ticket's part of the window, once the home is laid out */
   private end = 0;
   /** a long tag («НЕТ ПОПЫТОК») on a narrow screen steps left of the ticket's middle, so that it ends before the edge `end` */
   keepTag(end: number): void {
@@ -90,6 +109,16 @@ export class Ticket extends Container {
   }
   ticketWords(): TicketWords {
     return { word: this.badgeText.style.size, tagWord: this.badgeTagText.style.size, tagW: this.tagW };
+  }
+  /** the smallest letters and the widest tag of all the words the ticket may ever say (scenes/home.ts `syncNumbers`): counted by them it
+   *  keeps its size and its place when the free spin is gone or the tries run out */
+  everWords({ price, tries }: Pick<Wallet, "price" | "tries">): TicketWords {
+    const words = ["wheel.spin", "win.buy", "win.open.short"] as const, B = H.badge;
+    const tags = [tr("home.free"), tr("home.noTries"), tr("home.prizeWaits"), tr("home.forPrice", { price }), tr("home.triesTag", { n: Math.max(B.tag.tries, tries) })];
+    return {
+      word: Math.min(...words.map((k) => sizeIn(tr(k), "btn", B.textFit))), tagWord: this.badgeTagText.style.size,
+      tagW: Math.max(this.tagW, ...tags.map((t) => tagWidth(measure(t, "btnS")))),
+    };
   }
   /** the light's shape: the ticket with its tag as it stands now */
   shapeTicket(): void {

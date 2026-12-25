@@ -16,14 +16,13 @@ import { stopTweens } from "../../core/tweens";
 import type { RibbonTone } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, grid, palette, time, touch, z } from "../../design/tokens";
-import { D2R } from "../../fx/curves";
+import { D2R, keyframesInto } from "../../fx/curves";
 import { DigitClock } from "../../ui/pixi/clock";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable, sharpPic, sourcesOf } from "../../ui/pixi/kit";
 import { notice } from "../../ui/notice";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { keyframesInto } from "./parts";
 
 const K = sheetsLook, LY = K.layout, M = K.motion;
 let host: Container | null = null;

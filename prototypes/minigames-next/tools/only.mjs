@@ -1,11 +1,12 @@
 // `node tools/only.mjs <package>…`, before `npm ci`: leaves in package.json and in the lock the packages named and what they need,
 // with the lock's own versions and checksums. The page tests on CI need two of the game's packages (66 MB); all of them are 544 MB,
-// and six machines waited for them. For a machine that is thrown away: it rewrites both files.
+// and six machines waited for them. `--without <package>…` leaves all the others. For a machine that is thrown away: it rewrites both files.
 import { readFileSync, writeFileSync } from "node:fs";
 
-const names = process.argv.slice(2);
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 const own = read("package.json");
+const without = process.argv[2] === "--without", named = process.argv.slice(without ? 3 : 2);
+const names = without ? Object.keys({ ...own.dependencies, ...own.devDependencies }).filter((name) => !named.includes(name)) : named;
 const lock = read("package-lock.json");
 const all = lock.packages;
 
@@ -29,10 +30,8 @@ function keep(path) {
   }
 }
 
-for (const name of names) {
-  if (!all[`node_modules/${name}`]) throw new Error(`${name} is not in package-lock.json`);
-  keep(`node_modules/${name}`);
-}
+for (const name of named) if (!all[`node_modules/${name}`]) throw new Error(`${name} is not in package-lock.json`);
+for (const name of names) keep(`node_modules/${name}`);
 for (const root of [own, all[""]]) {
   for (const list of ["dependencies", "devDependencies"]) {
     root[list] = Object.fromEntries(Object.entries(root[list]).filter(([name]) => names.includes(name)));

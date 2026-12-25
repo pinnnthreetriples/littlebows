@@ -7,7 +7,7 @@ import { homeLook as H } from "../design/parts/home";
 const SC = H.more.scroll;
 
 export interface ScrollHost {
-  /** the home itself is on the screen and free */
+  /** nothing stands over the home and nothing goes on in it */
   can(): boolean;
   /** a horizontal swipe has taken the finger (the second slide's) */
   claimed(): boolean;
@@ -17,10 +17,20 @@ export class PageScroll {
   /** where, how fast it glides (px/s), how far it can go */
   y = 0;
   v = 0;
-  max = 0;
+  private max = 0;
   dragging = false;
 
   constructor(private page: Container, private host: ScrollHost) {}
+
+  /** The page as it is laid out now goes `max` px: it stands at the same share of its way as before, so the turned phone shows the same part
+   *  of it, the end at the end. */
+  reach(max: number): void {
+    this.y = this.max ? (this.y / this.max) * max : 0;
+    this.max = max;
+  }
+  toEnd(): void {
+    this.y = this.max;
+  }
 
   stepScroll(dt: number): void {
     const S = this;
@@ -50,7 +60,7 @@ export class PageScroll {
     };
     const onMove = (e: PointerEvent) => {
       if (!down || e.pointerId !== down.id) return;
-      // a horizontal swipe on the hero is the slide's: this finger does not scroll
+      // a horizontal swipe is the slide's: this finger does not scroll
       if (this.host.claimed()) {
         down = null;
         return;
