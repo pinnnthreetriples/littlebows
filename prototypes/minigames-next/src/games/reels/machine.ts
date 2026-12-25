@@ -5,6 +5,7 @@ import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
 import { quakeLook } from "../../design/parts/reelsQuake";
+import { seamsLook } from "../../design/parts/reelsSeams";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
@@ -306,7 +307,8 @@ export class Machine {
     this.skip?.();
     this.again = was;
   }
-  private next(): void {
+  /** `greeted`: the reels have just greeted him after a prize's own scene */
+  private next(greeted = false): void {
     const { acts } = this, { wind } = this.stage, out = this.tries < 1 && (this.auto || this.again || this.left > 0);
     if (this.tries < 1) this.setAuto(false);
     if (this.auto && !this.left) this.left = this.total = this.chosen();
@@ -331,7 +333,7 @@ export class Machine {
       if (this.h.free()) void this.spin();
       else acts.call(F.rest, go);
     };
-    acts.call(at ? 0 : this.quick ? F.nextQuick : wind.wound ? R.wind.rowPause : F.next, go);
+    acts.call(at ? 0 : greeted ? seamsLook.next : this.quick ? F.nextQuick : wind.wound ? R.wind.rowPause : F.next, go);
   }
   /** more tickets are wanted: the plus beside them calls for attention */
   private wanting(): void {
@@ -480,7 +482,7 @@ export class Machine {
       await this.gears();
     }
     this.busy = this.stands = false;
-    this.next();
+    this.next(show.video || !!show.sale);
   }
 
   // ---- three alike, and the fourth reel still runs ----

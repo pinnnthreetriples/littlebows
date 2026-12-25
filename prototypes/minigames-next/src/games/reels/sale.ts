@@ -8,6 +8,7 @@ import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
 import { layout } from "../../core/viewport";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { seamsLook } from "../../design/parts/reelsSeams";
 import { marqueeLook as M } from "../../design/parts/reelsMarquee";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
@@ -947,7 +948,9 @@ export class Sale {
     this.h.arch(false);
     this.fare.away();
     this.h.hidden();
-    const away = this.draw(0, V.awayS, ease.out);
+    void this.draw(0, V.awayS, ease.out);
+    // the emerald is his as soon as the reels are clear: what is left of the velvet swings out by itself
+    const away = acts.wait(seamsLook.freeS);
     await (empty ?? this.unhook());
     this.crown.visible = this.crownLights.visible = false;
     this.on = false;

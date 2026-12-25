@@ -29,6 +29,7 @@ import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
 import { hoist } from "./hoist";
+import { greet } from "./greet";
 import { Life } from "./life";
 import { Marquee } from "./marquee";
 import { WinShow } from "./win/show";
@@ -528,7 +529,10 @@ export class Stage {
     this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.film.visible || this.sale.on || this.gears.on || this.coupon.blown);
     // the reels rest while the discount's scenery, or the velvet of the gears or of the video, stands before them
     const covered = this.sale.covers || this.gears.covers || this.film.covers;
-    if (covered !== this.hidden) this.field.visible = !(this.hidden = covered);
+    if (covered !== this.hidden) {
+      this.field.visible = !(this.hidden = covered);
+      if (!covered) greet(this.reels, this.film.visible ? "film" : this.gears.on ? "gears" : "sale");
+    }
     if (this.eyed && !covered) this.eye();
     if (!this.spot || this.tense.on) return;
     this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);
