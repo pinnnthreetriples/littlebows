@@ -92,7 +92,7 @@ export class Watch {
       this.hot.push(g);
     }
     const [g0, g1, g2] = this.gears, S = L.stem, neck = part("rl_wa_neck"), f = neck.frame;
-    const stem = new Sprite({ texture: new Texture({ source: neck.source, frame: new Rectangle(f.x + S.cut[0] * f.width, f.y + S.cut[1] * f.height, S.cut[2] * f.width, S.cut[3] * f.height) }), anchor: { x: 0.5, y: 1 }, x: L.neck.x, y: S.y });
+    const stem = new Sprite({ texture: new Texture({ source: neck.source, frame: new Rectangle(f.x + S.cut[0] * f.width, f.y + S.cut[1] * f.height, S.cut[2] * f.width, S.cut[3] * f.height) }), anchor: { x: 0.5, y: 1 }, x: L.neck.x, y: S.y }); // not-look: it is held by the middle of its foot
     stem.setSize(S.w, S.h);
     this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.bow, this.rim, stem, this.crown, spr("rl_wa_neck", L.neck.x, L.neck.y), this.hands.body);
     for (let i = 0; i < STONES; i++) this.glints.push(spr("rl_twinkle"));
