@@ -1,6 +1,7 @@
 // The painted frame of a winning place with its velvet, the light that stands round it and the comets that run round it: as one goes by a ruby, the ruby
 // flashes. All of it turns over with the symbol like one card. And the ring of a blow.
-import { Container, Mesh, MeshGeometry, NineSliceSprite, type Sprite, type Texture } from "pixi.js";
+import { Mesh, MeshGeometry, NineSliceSprite, type Sprite, type Texture } from "pixi.js";
+import { Fold } from "../../../core/fold";
 import { reelsLook } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
 import { clamp01, lerp, outBack } from "../../../fx/curves";
@@ -93,7 +94,7 @@ export class Ring {
   /** the light it throws on the field, under everything */
   readonly halo = middle(light("card"));
   /** the lights on its gold: over the frame, under the symbols */
-  readonly lights = new Container({ label: "ringLights" });
+  readonly lights = new Fold({ label: "ringLights" });
   private readonly comets = new Comets();
   /** a flash on each ruby, a star on the two that flash now */
   private readonly rubies: Sprite[] = [];

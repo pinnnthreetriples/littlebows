@@ -1,8 +1,9 @@
 // What a symbol leaves behind when it has become a prize and flown away: for a moment its own shape hangs in the empty place as star dust,
 // a faint light of its picture under it, and rises apart. Made once, a function of the time since it went.
 // It is laid over the dark cell, not added to it: added light among the symbols would cost two more draw calls.
-import { Container, type Sprite } from "pixi.js";
+import type { Sprite } from "pixi.js";
 import { tex } from "../../../core/assets";
+import { Fold } from "../../../core/fold";
 import type { ArtName } from "../../../design/art";
 import { reelsDust } from "../../../design/parts/reelsParts";
 import { winLook } from "../../../design/parts/reelsWin";
@@ -13,7 +14,7 @@ import type { Cell } from "../reel";
 
 const T = winLook.trace, MOST = reelsDust.seven.length / 2;
 
-export class Trace extends Container {
+export class Trace extends Fold {
   private readonly ghost = spr("rl_lit_seven");
   private readonly dust: Sprite[] = [];
   private points: readonly number[] = reelsDust.seven;
