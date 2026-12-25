@@ -129,6 +129,12 @@ async function play(page: Page): Promise<void> {
   await settle(page);
 }
 
+/** What the home makes ahead is made, the wallet's two windows too, and nothing is left of it: the rest is made 1.8 s after the last touch
+ *  (core/ahead.ts), under a window opened meanwhile, and counted as the window's own (CI 2026-12-25: 46 draw calls in a frame for 29). */
+const allAhead = (page: Page) => expect.poll(() => page.evaluate(() => {
+  const hook = (n: string) => (window as unknown as { __probe: { hook(n: string): { made?: boolean; left?: number } | undefined } }).__probe.hook(n);
+  return hook("shop")?.made === true && hook("withdraw")?.made === true && hook("ahead")?.left === 0;
+}), { timeout: 60_000, message: "all the home makes ahead is made" }).toBe(true);
 /** The home's card is tapped once its window is made: the page is scrolled down to the cards first. */
 async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cost> {
   await install(page);
@@ -138,6 +144,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   await openGame(page);
   // the windows are made ahead, and nothing else is made while this one opens
   await homeAtRest(page);
+  await allAhead(page);
   if (CPU) await slowCpu(page, CPU);
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 2000);
