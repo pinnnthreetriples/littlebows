@@ -2,10 +2,10 @@
 // events and words, names nobody and sends them on). Only in the bot's build, only in Telegram (not on a site session,
 // not in the demo), and only when the server takes them (/api/state `events`): until it says so they wait here (a few),
 // and a «no» drops them. They go in batches: every FLUSH_MS, when the page hides, when a batch is full. Nothing runs per
-// frame, except the frame look of a sampled session (perf_summary) for one spin.
+// frame, except the frame look of a sampled session (perf_summary) on its first visit to every screen.
 import type { Application, Container, FederatedPointerEvent } from "pixi.js";
 import { tg, inClient } from "../core/telegram";
-import { watchFrames } from "../core/telemetry";
+import { watchFrames, type FrameLook } from "../core/telemetry";
 import { current } from "../core/quality";
 import { DEMO, apiUrl } from "./api";
 import { renewed } from "./reload";
@@ -51,11 +51,29 @@ export function muteEvents(on: boolean): void {
   queue.length = 0;
 }
 /** the page started over by itself for a new build (services/reload.ts): not an opening of the player's, who stays on the home */
-const OPENING = new Set(["page_open", "assets_ready", "game_ready"]);
+const OPENING = new Set(["page_open", "assets_ready", "game_ready", "game_shown"]);
 let here = renewed ? "home" : "boot";
 const begun: Partial<Record<Game, number>> = {};
-let frames: (() => { p95: number; frames: number }) | null = null;
-let framesDone = !sampled;
+/** the screen whose frames a sampled session looks at now, and the ones it has told of: each once, the wheel by its first spin */
+let look: { scene: string; stop: () => FrameLook } | null = null;
+const told = new Set<string>();
+/** a shorter look tells nothing of a screen (a scene passed through), ms. Not a count of frames: that dropped the slowest phones (CI 2026-12-25) */
+const LOOK_MIN_MS = 500;
+function lookAt(scene: string): void {
+  lookEnds(false);
+  const stop = sampled && !told.has(scene) ? watchFrames() : null;
+  if (stop) look = { scene, stop };
+}
+function lookEnds(tell = true): void {
+  if (!look) return;
+  const { scene, stop } = look, f = stop();
+  look = null;
+  if (!tell || f.ms < LOOK_MIN_MS) return;
+  told.add(scene);
+  const fps = f.p95 > 0 ? 1000 / f.p95 : 0;
+  const bucket = fps < 20 ? "lt20" : fps < 30 ? "20_30" : fps < 45 ? "30_45" : fps < 55 ? "45_55" : "55_up";
+  track("perf_summary", { scene, quality: current(), fps_p95: bucket, frames: f.frames, over_18: f.over18, over_50: f.over50 });
+}
 
 export const ms = (): number => Math.round(performance.now());
 export const platform = (): string => (PLATFORMS.has(tg?.platform ?? "") ? tg!.platform : "unknown");
@@ -76,8 +94,13 @@ export function setEventsTaken(on: boolean): void {
     return;
   }
   setInterval(flush, FLUSH_MS);
-  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
-  addEventListener("pagehide", flush);
+  const leaves = (): void => {
+    // (not a spin's: it goes on when he is back)
+    if (look?.scene !== "wheel") lookEnds();
+    flush();
+  };
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && leaves());
+  addEventListener("pagehide", leaves);
   // a lost drawing context came back (core/app.ts): the one that is never back is sent by gpuGone
   addEventListener("lb:contextrestored", () => track("webgl_context_lost", { scene: here, restored: true }));
   flush();
@@ -104,6 +127,9 @@ export function sceneViewed(scene: string): void {
   if (!SCENES.has(scene) || scene === here) return;
   track("scene_view", { scene, from: here });
   here = scene;
+  // the wheel is looked at while it spins (gameStarted)
+  lookEnds(look?.scene !== "wheel");
+  if (scene !== "wheel") lookAt(scene);
 }
 
 /** The drawing context is gone for good: the page starts over, this goes first. */
@@ -118,10 +144,7 @@ export function gameStarted(game: Game, paid: boolean): void {
   gameLeft(game);
   begun[game] = performance.now();
   track("game_start", { game, paid });
-  if (game === "wheel" && !framesDone) {
-    framesDone = true;
-    frames = watchFrames();
-  }
+  if (game === "wheel") lookAt(game);
 }
 
 export function gameEnded(game: Game, prize: string): void {
@@ -129,13 +152,21 @@ export function gameEnded(game: Game, prize: string): void {
   if (at === undefined) return;
   delete begun[game];
   track("game_finish", { game, ms: took(at), prize });
-  if (game === "wheel" && frames) {
-    const f = frames();
-    frames = null;
-    const fps = f.p95 > 0 ? 1000 / f.p95 : 0;
-    const bucket = fps < 20 ? "lt20" : fps < 30 ? "20_30" : fps < 45 ? "30_45" : fps < 55 ? "45_55" : "55_up";
-    if (f.frames) track("perf_summary", { scene: "wheel", quality: current(), fps_p95: bucket, frames: f.frames });
+  if (look?.scene === game && game === "wheel") lookEnds();
+}
+
+const OPENED = "lbOpened";
+/** The loading screen has left: this long the player waited in all (`game_ready` comes before its ending). `first`: this phone had not opened
+ *  the game before, so nothing of it was kept. */
+export function gameShown(): void {
+  let first = false;
+  try {
+    first = localStorage.getItem(OPENED) === null;
+    localStorage.setItem(OPENED, "1");
+  } catch {
+    // a browser without a store: not known to be the first
   }
+  track("game_shown", { ms: ms(), first, quality: current(), platform: platform() });
 }
 
 const shortAt: Record<string, number> = {};
@@ -154,10 +185,7 @@ export function gameLeft(game: Game): void {
   delete begun[game];
   track("game_abort", { game, ms: took(at) });
   // the frames of a spin that never landed are not its summary
-  if (game === "wheel" && frames) {
-    frames();
-    frames = null;
-  }
+  if (look?.scene === "wheel" && game === "wheel") lookEnds(false);
 }
 
 const inert = new Map<Container, (x: number, y: number) => boolean>();
