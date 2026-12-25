@@ -1,6 +1,5 @@
 // The boards of «Барабаны» (games/reels/states/board.ts): what the machine says when a prize waits, its pictures are on their way, the prizes are
 // over. The app's own gold-framed panel and green button, in the main screen's px (`reelsLook.sale.px` units each).
-import { time } from "../tokens";
 
 export const statesLook = {
   board: {
@@ -14,10 +13,8 @@ export const statesLook = {
     light: { at: 2.6, next: 1.2 },
     /** shares of the field: where its middle stands when what is won lies in the lower half, in the upper one, or nowhere */
     at: { up: 0.27, down: 0.73, mid: 0.5 },
-    in: { k: 0.72, s: time.long2, fadeS: time.short4 },
-    out: { k: 0.9, s: time.short4 },
   },
-  /** a board that has just come hears no finger that was drumming on the reels, s */
+  /** how it moves: reelsBoard.ts. A board that has just come hears no finger that was drumming on the reels, s */
   deafS: 0.45,
   /** how long the words on the withdrawal's days stand by themselves, s */
   windowS: 9,
