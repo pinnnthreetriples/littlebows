@@ -128,7 +128,7 @@ async def test_a_buyer_sees_the_tries_on_the_account_under_the_packs(
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.users.touch(USER_ID, None, "Игрок", None)
-        await uow.users.add_tries(USER_ID, 3, bonus=False)
+        await uow.users.add_tries(USER_ID, 3, bonus=False, kind="buy")
         await uow.commit()
     async with direct(
         sessionmaker, config.model_copy(update={"webapp_url": ""}), bot, USER_ID

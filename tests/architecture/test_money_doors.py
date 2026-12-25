@@ -12,6 +12,7 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "shop_bot"
 INSTEAD = {
     "User": "uow.wallet.change / add_keys / take_key, uow.users.add_tries / take_try / take_tries",
     "StarMove": "uow.wallet.change: it writes the balance and its ledger row together",
+    "TryKeyMove": "the doors of the keys and tries (see User): they write the row themselves",
     "Invoice": "checkout.open_invoice to make one, uow.invoices.claim to move its status",
     "StarsPayment": "stars_paid.save to record one, uow.stars_payments.claim to settle it",
     "PromoCode": "uow.promos.issue for a personal code, uow.promos.consume / release for its uses",
@@ -29,6 +30,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "User.bonus_tries": {"repos/users.py": "the door", "services/web_guests.py": MERGE},
     "User.*": {"repos/users.py": "the door: one of the two columns of tries"},
     "StarMove.amount": {"repos/wallet.py": "the door"},
+    "TryKeyMove.amount": {"repos/try_key_moves.py": "the door"},
     "Invoice.status": {
         "repos/invoices.py": "the door",
         "services/checkout.py": "a free purchase is made paid",
@@ -103,6 +105,8 @@ def test_money_is_written_only_by_its_doors() -> None:
         ("update(User).values({column: column + 1})", "User.*"),
         ("row = StarsPayment(id=1)\nrow.status = 'new'\ninvoice = 1", "StarsPayment.status"),
         ("StarMove(user_id=1, amount=5)", "StarMove.amount"),
+        ("TryKeyMove(user_id=1, amount=5)", "TryKeyMove.amount"),
+        ("update(TryKeyMove).values(amount=5)", "TryKeyMove.amount"),
         ("shop.PromoCode(percent=50)", "PromoCode.percent"),
     ],
 )

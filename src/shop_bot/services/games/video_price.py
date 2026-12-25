@@ -39,12 +39,12 @@ def less(tries: int, percent: int) -> int:
     return max(1, tries * (100 - percent) // 100)
 
 
-async def pay(uow: Uow, user_id: int, cost: int, shown: int | None) -> int:
-    """Takes `cost` tries, the won ones first; how many of them were bought ones. The caller holds
-    the player's writer lock and commits."""
+async def pay(uow: Uow, user_id: int, play_id: int, cost: int, shown: int | None) -> int:
+    """Takes `cost` tries for videos of the play's chests, the won ones first; how many of them were
+    bought ones. The caller holds the player's writer lock and commits."""
     if shown != cost:
         raise PriceMoved(t(CHANGED))
-    bought = await uow.users.take_tries(user_id, cost)
+    bought = await uow.users.take_tries(user_id, cost, kind="video", ref=play_id)
     if bought is None:
         raise NoTries(t(TOO_FEW))
     return bought
