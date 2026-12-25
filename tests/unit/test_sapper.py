@@ -110,7 +110,7 @@ async def test_a_prize_the_limits_took_away_is_not_teased(uow: Uow) -> None:
         assert 2 not in result.params["reveal"]
 
 
-@pytest.mark.parametrize("order", list(permutations(("wheel", KIND, "dice"), 2)))
+@pytest.mark.parametrize("order", list(permutations(("wheel", KIND), 2)))
 async def test_no_order_of_games_gives_a_second_free_try(uow: Uow, order: tuple[str, str]) -> None:
     await _setup(uow)
     ids = await _ids(uow)

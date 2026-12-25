@@ -1,6 +1,6 @@
 // Words ride their carrier as one piece: while a tile bobs, a ticket hops or a plate pulses, the letters move by exactly what the
 // carrier moves, frame after frame. Pixi's per-letter rounding made them step in whole device pixels (and out of turn with each
-// other) while the carrier glided (owner 2026-12-15, the «КОСТИ» and «САПЁР» tiles). Real time (not the fast clock): the frames
+// other) while the carrier glided (owner 2026-12-15, the tiles of the games). Real time (not the fast clock): the frames
 // are the thing under test. Each word is looked at on every frame for a few seconds: `drawn` (where its first letter is drawn)
 // minus `ideal` (where its carrier puts it) may not change by more than 0.05 px between two frames, while the carrier itself
 // moves by fractions of a pixel.

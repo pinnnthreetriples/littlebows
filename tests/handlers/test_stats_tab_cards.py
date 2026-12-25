@@ -79,7 +79,7 @@ async def test_the_games_card_is_the_list_s_numbers(
     tiles = _tiles(card)
     assert card.badge == "ИГРЫ"
     assert (tiles["Игр"], tiles["Бесплатные"], tiles["За попытки"]) == ("5", "2", "3")
-    assert _rank(card) == {"Колесо удачи": "3", "Кости": "1", "Сапёр": "1"}
+    assert _rank(card) == {"Колесо удачи": "3", "Сапёр": "2"}
     await pick_game(admin, "🎮 Игра", "Колесо удачи")
     assert _tiles(drawn[-1])["Игр"] == "3" and drawn[-1].ranks == ()
 

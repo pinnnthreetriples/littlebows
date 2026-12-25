@@ -79,7 +79,7 @@ async def test_the_editor_lists_every_game_and_the_one_pool_with_its_chances(
 ) -> None:
     await _fill_archive(sessionmaker)
     body = await _editor(web)
-    assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
+    assert [g["kind"] for g in body["games"]] == ["wheel", "mines"]
     assert set(body["games"][0]) == {"id", "kind", "title", "enabled", "week_plays", "week_videos"}
     wheel = body["pool"]  # every game's prizes
     assert [p["videos"] for p in wheel["prizes"]] == list(WHEEL)

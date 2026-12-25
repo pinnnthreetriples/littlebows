@@ -29,7 +29,7 @@ async def sector_index(uow: Uow, play: GamePlay) -> int | None:
     """The sector (state's sectors[].index) of what a play of the wheel or of «Сапёр» won: the
     drawn prize's while it still gives the same (a discount whose chests could not be made gave
     its coupon, yet the wheel stopped on its sector), else the one that gives what the play did.
-    None for the dice, and when the owner has since edited that prize away."""
+    None for «Барабаны», and when the owner has since edited that prize away."""
     game = await uow.games.game(play.game_id)
     if game is None or game.kind not in SECTOR_GAMES or play.tier_id is None:
         return None

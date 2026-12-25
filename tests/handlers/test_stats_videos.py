@@ -72,7 +72,7 @@ async def test_a_line_is_the_sign_the_videos_the_name_and_the_time_with_no_dots_
     assert line_count(admin) == 5
     # The sign of the source, the videos, 👤 the name, 🕐 the time: spaces only.
     assert f"💵 {nums(ids['buy'])} 👤 @buyer 🕐 " in text
-    assert f"🎮 {nums(ids['prize'])} 👤 Игрок 🕐 " in text and "Кости" not in text
+    assert f"🎮 {nums(ids['prize'])} 👤 Игрок 🕐 " in text and "Сапёр" not in text
     assert f"🎁 {nums(ids['gift'])} 👤 @gifted 🕐 " in text
     assert "🧾 " in text and " 👤 — 🕐 " in text  # a manual order; a user with no name
     assert f"❔ {nums(ids['gone'])} 👤 @buyer 🕐 " in text  # the order is gone: no reason known
