@@ -19,7 +19,7 @@ export const digitsLook = {
   /** the light of a blow on a digit: how quickly it goes out */
   hot: { tint: 0xfff0c8, damp: 9 },
   /** the last turn, from the last place to the first: how much later each next one, how long one takes, how hard it presses itself as it locks */
-  lock: { lag: 0.075, s: 0.24, /** a new first place (999 to 1000) sets off so long before the last of the others begins to turn: it rams them as that one comes round, no row of noughts ever stands */ ram: 0.06, squash: 0.14, hot: 0.75 },
+  lock: { lag: 0.075, s: 0.24, /** a new first place (999 to 1000): the others go over in one wave, `wave` after one another, and it rams them so long after the last of them has begun to turn: neither 900 nor a row of noughts is ever read */ wave: 0.032, ram: 0.1, squash: 0.14, hot: 0.75 },
   /** the light that runs over the row: how wide, how it leans, how bright, how long a run takes */
   sheen: { w: 120, lean: 90, a: 0.62, s: 0.62 },
   /** the star after them: how big, how much room it takes, how deep its side is and of what colour, as the digits' own, how it swings, its turn at a blow */

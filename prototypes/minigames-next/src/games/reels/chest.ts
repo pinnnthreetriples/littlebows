@@ -55,6 +55,8 @@ export class Chest extends Container {
   private t = Math.random() * Math.PI * 2;
   open = false;
   looks = false;
+  /** its lid has just fallen shut */
+  private fell = false;
   /** where it stands on the stage */
   home: Place = { x: 0, y: 0, k: 1 };
   /** `front`: it stands before the others and throws a shadow on them */
@@ -180,10 +182,16 @@ export class Chest extends Container {
       A.fromTo(this.scale, { x: k * L.wideK, y: k * L.flatK }, { x: k, y: k, duration: L.inS, ease: ease.spring, overwrite: true });
       this.leap(side, 0);
     } else {
-      A.to(this, { lift: 0, duration: L.s, ease: ease.in, overwrite: "auto" });
-      A.to(this.glow, { alpha: 0, duration: L.s, overwrite: true });
+      A.to(this, { lift: 0, duration: L.shutS, ease: ease.in, overwrite: "auto", onComplete: () => this.shuts() });
+      A.to(this.glow, { alpha: 0, duration: L.shutS, overwrite: true });
       this.sink(L.from);
     }
+  }
+  /** the lid strikes the box: it gives and springs */
+  private shuts(): void {
+    const { k } = this.home;
+    this.fell = true;
+    this.acts.fromTo(this.scale, { x: k * L.wideK, y: k * L.flatK }, { x: k, y: k, duration: L.inS, ease: ease.spring, overwrite: true });
   }
   /** its video hangs `units` higher, over what stands beside it, `out` farther aside, so much smaller */
   raise(units: number, out: number, less: number): void {
@@ -338,11 +346,12 @@ export class Chest extends Container {
   /** What it has done in this frame: 0, KNOCK, OPENED or SLAM. */
   step(dt: number): number {
     this.t += dt;
-    let did = 0;
+    let did = this.fell ? SLAM : 0;
+    this.fell = false;
     if (this.peeping < Infinity) did = this.leapt(dt);
     else if (this.idle) {
       this.raised = true;
-      if (this.thump(dt)) did = KNOCK;
+      if (this.thump(dt) && !did) did = KNOCK;
     } else if (this.raised) this.still();
     this.swing(dt);
     return did;

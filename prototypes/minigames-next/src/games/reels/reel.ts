@@ -1,20 +1,23 @@
 // One reel: a drum with a strip of symbols on six pooled cells, the cloth between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
 // up that throws it past its speed, an even run on smeared pictures woven into one stream, a brake, a blow and the spring it hangs on): a
 // slow frame lands further along the same way, never late, and the speed never jumps but at the blow. The last reel of a wait creeps to its place instead
-// (`creep`) and steps out to the player meanwhile (`near`). What stands still gives a hop at a neighbour's blow, a shrug when nothing has come (`hop`, `shrug`).
+// (`creep`) and steps out to the player meanwhile (`near`). What stands still gives a hop at a neighbour's blow, takes it lightly when nothing has come (`hop`, `take`).
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
+import { endingsLook, type Manner } from "../../design/parts/reelsEndings";
 import { fieldLook } from "../../design/parts/reelsField";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { bell, clamp01, grey, hump, lerp, outQuad, smooth, TAU } from "../../fx/curves";
+import { bell, clamp01, grey, lerp, outQuad, smooth, TAU } from "../../fx/curves";
+import { pose, posture } from "./endings";
 import { type Drum, seen, turned } from "./field";
+import { onBeat } from "./pace";
 import { part, spr } from "./parts";
 import type { Rig } from "./rig";
 import { theme } from "./theme";
 
-const SMEAR = rushLook.smear, FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
+const SMEAR = rushLook.smear, FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2, WHOLE = (1 << ROWS) - 1;
 /** the counter's lower edge: no symbol of the top row goes under it */
 export const LID = reelsLook.arch.counter.y + spinLook.hope.box.lid;
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)], back = (n: number): number => (n + RING) % RING;
@@ -173,25 +176,33 @@ export class Reel {
   private hit = 1;
   private long = 1;
   private pow = 1;
+  /** how much quicker it runs to its brake, to be there on the beat */
+  private trim = 1;
   private from = 0;
   private v0 = 0;
   /** how long it hangs still at the end of the wait; how much quicker its time goes on that last way */
   private held = 0;
   private rate = 1;
-  /** how far the blow has pressed its symbols on their feet now, cells */
-  private give = 0;
+  /** how far the blow has pressed each of its symbols on its foot now, cells */
+  private readonly give = new Float32Array(CELLS);
   /** it steps out to the player: how much bigger it is seen, the height that stays where it is; its right side stays too */
   private near = 1;
   private nearY = 0;
   private nearX = 0;
-  /** s since a neighbour struck, since it has begun to shrug: what stands on it moves a little and comes back; how high the hop is */
+  /** s since a neighbour struck, since it has begun to take a loss in its manner: what stands on it moves a little and comes back; how high the hop is */
   private hopT = Infinity;
   private hopK = 0;
   /** one row later than the one over it by so much; how long a hop is */
   private hopLag = 0;
   private hopS: number = M.hop.s;
   private hopBig = 0;
-  private shrugT = Infinity;
+  private takeT = Infinity;
+  /** that manner, how much of its time it takes, which way it is mirrored, which rows do it (a bit each) */
+  private how: Manner = endingsLook.manners.shrug;
+  private takeK = 1;
+  private flip = 1;
+  private rows = WHOLE;
+  private readonly at = posture();
   /** the quick mode: it is let go sooner */
   brisk = false;
   /** how lit its smears are: a tint (stage.ts) */
@@ -262,7 +273,7 @@ export class Reel {
     for (let i = 0; i < CELLS; i++) {
       const c = this.cells[i];
       const v = ROWS / 2 - i + f + 0.5;
-      c.y = lerp(this.nearY, this.top + (ROWS / 2 + seen(v) + this.give) * this.cell, k);
+      c.y = lerp(this.nearY, this.top + (ROWS / 2 + seen(v) + this.give[i]) * this.cell, k);
       c.x = lerp(this.side, this.x, k) + this.nearX;
       c.bend(v, k);
       c.visible = f !== 0 || (i > 0 && i <= ROWS);
@@ -289,37 +300,60 @@ export class Reel {
     this.hopS = s;
     this.hopBig = big;
   }
+  /** the reel `i`, to the right of it, has struck */
+  feel(i: number): void {
+    const H = M.hop, far = i - this.no;
+    this.hop(far * H.lag[i], H.up[i] * H.far ** (far - 1));
+  }
   /** how far what stands in the top row may leap: over it is the counter */
   private get room(): number {
     return Math.max(0, this.rest(0) - this.row(0).half - LID);
   }
-  /** nothing has come: what stands here shrugs its shoulders, one row after another, `wait` s from now */
-  shrug(wait: number): void {
-    if (this.phase === "still" || this.phase === "ring") this.shrugT = -wait;
+  /** Nothing has come: what stands here takes it in this manner, one row after another, `wait` s from now. `k`: how much of its time it takes, `rows`: which of them. In how many s it begins: a blow of its own rings out first. */
+  take(how: Manner, wait: number, k = 1, flip = 1, rows = WHOLE): number {
+    if (this.phase !== "still" && this.phase !== "ring") return wait;
+    const from = Math.max(wait, this.phase === "ring" ? this.rings - this.t : 0);
+    this.how = how;
+    this.takeT = -from / k;
+    this.takeK = k;
+    this.flip = flip;
+    this.rows = rows;
+    return from;
   }
-  /** Every frame, whether it turns or not: the hop and the shrug of what stands. Nobody's place is lost: a spin that starts takes them off. */
+  /** Every frame, whether it turns or not: the hop of what stands, and how it takes a loss. Nobody's place is lost: a spin that starts takes them off. */
   stir(dt: number): void {
-    const H = M.hop, S = M.shrug;
-    if (this.hopT >= this.hopS + ROWS * this.hopLag && this.shrugT >= S.s + ROWS * S.lag) return;
+    const H = M.hop, S = this.how, slow = Math.abs(S.lag), takes = this.takeT < S.s + ROWS * slow;
+    if (this.hopT >= this.hopS + ROWS * this.hopLag && !takes) return;
     this.hopT += dt;
-    this.shrugT += dt;
+    this.takeT += dt / this.takeK;
     // it still rings after its own blow: its turn comes
     if (this.phase === "ring") return;
     if (this.phase !== "still") {
-      if (this.shrugT > 0) for (let i = 0; i < CELLS; i++) {
-        this.cells[i].mute(0xffffff); // not-look: no tint
-        this.cells[i].rotation = 0;
+      if (this.takeT > 0) {
+        for (let i = 0; i < CELLS; i++) {
+          this.cells[i].mute(0xffffff); // not-look: no tint
+          this.cells[i].rotation = 0;
+        }
+        // it waits for its turn to start as it stood
+        if (this.phase === "wait") {
+          this.press(0);
+          this.draw();
+        }
       }
-      return void (this.hopT = this.shrugT = Infinity);
+      return void (this.hopT = this.takeT = Infinity);
     }
+    const p = this.at;
     for (let r = 0; r < ROWS; r++) {
-      const c = this.row(r), w = clamp01((this.shrugT - r * S.lag) / S.s), q = hump(w / S.down), jump = bell((w - S.down) / (1 - S.down)), u = clamp01((this.hopT - r * this.hopLag) / this.hopS), top = bell(u), up = Math.min(this.hopK * top, r ? Infinity : this.room), big = 1 + this.hopBig * top, press = u > H.down ? bell((u - H.down) / (1 - H.down)) : 0;
+      const c = this.row(r), w = this.rows & (1 << r) ? clamp01((this.takeT - slow * (S.lag < 0 ? ROWS - 1 - r : r)) / S.s) : 0, u = clamp01((this.hopT - r * this.hopLag) / this.hopS), top = bell(u), up = Math.min(this.hopK * top, r ? Infinity : this.room), big = 1 + this.hopBig * top, press = u > H.down ? H.squash * bell((u - H.down) / (1 - H.down)) : 0;
       if (c.away) continue;
-      // it drops its shoulders and leans, now to one side, now to the other, and springs up again past its place
-      c.y = this.rest(r) - up + S.y * q - Math.min(S.up * jump, r ? Infinity : this.room);
-      c.rotation = (r + this.no) % 2 ? S.turn * Math.sin(TAU * w) * (1 - w) : -S.turn * Math.sin(TAU * w) * (1 - w);
-      if (this.shrugT < Infinity) c.mute(grey(1 - S.dim * q));
-      c.scale.set(big + S.x * (q - jump) + H.squash * press, big - S.x * (q - jump) - H.squash * press);
+      pose(S, w, this.no, r, this.flip, p);
+      c.y = this.rest(r) - up + Math.max(p.y, r ? -Infinity : -this.room);
+      if (takes) {
+        c.x = this.x + p.x;
+        c.mute(grey(p.lit));
+      }
+      c.rotation = p.turn;
+      c.scale.set((big + press) * p.kx, (big - press) * p.ky);
     }
   }
   /** what it will stand on (the column from the top); it runs until it is told */
@@ -331,6 +365,7 @@ export class Reel {
     this.target = null;
     this.wait = wait;
     this.end = -1;
+    this.trim = 1;
     this.t = this.ramp = this.vel = this.drive = 0;
     this.phase = "wait";
   }
@@ -343,19 +378,12 @@ export class Reel {
         if (t < this.wait) return;
         this.from = this.pos;
         this.phase = "pull";
-        return;
-      case "pull": {
-        this.t += dt;
-        // drawn back like a spring, it trembles, and is let go
-        const P = this.brisk ? M.quick : M, u = clamp01(this.t / P.pullS), held = Math.max(0, this.t - P.pullS);
-        this.pos = this.from - P.pull * outQuad(u) - M.shiver * clamp01(held / M.holdS) * Math.sin(held * M.shiverHz);
-        this.press(M.crouch * outQuad(u));
-        if (held >= P.holdS && u >= 1) {
-          this.phase = "run";
-          this.t = 0;
-        }
+        // its turn comes between two frames: the four follow each other evenly, and the first one stirs in the frame of the press
+        this.pull(t - this.wait);
         break;
-      }
+      case "pull":
+        this.pull(this.t + dt);
+        break;
       case "run":
         this.run(dt, t, v, brake, creep);
         break;
@@ -382,23 +410,38 @@ export class Reel {
     this.haze = Math.max(this.phase === "run" ? smooth(SMEAR.ramp[0], SMEAR.ramp[1], this.ramp) : smooth(S.from, S.to, this.phase === "creep" ? this.even : this.vel), this.haze - dt / M.smear.outS);
     this.draw();
   }
+  /** drawn back like a spring for `t` s, it trembles, and is let go */
+  private pull(t: number): void {
+    const P = this.brisk ? M.quick : M, u = clamp01(t / P.pullS), held = Math.max(0, t - P.pullS);
+    this.t = t;
+    this.pos = this.from - P.pull * outQuad(u) - M.shiver * clamp01(held / M.holdS) * Math.sin(held * M.shiverHz);
+    this.press(M.crouch * outQuad(u));
+    if (t < P.pullS + P.holdS) return;
+    this.phase = "run";
+    this.t = t - P.pullS - P.holdS;
+  }
   /** the blow, `late` s ago */
   private struck(late: number): void {
     this.phase = "ring";
     this.t = late;
+    this.haze = Math.min(this.haze, M.smear.blow);
     this.pos = this.end;
     this.on.hit();
     this.ring();
   }
   /** it hangs on a spring after the blow, its symbols flattened and drawn out in turn */
   private ring(): void {
-    const S = M.spring, D = M.dent, t = this.t, left = 1 - clamp01(t / this.rings), k = Math.min(D.most, this.hit / D.at) * Math.exp(-t * D.damp) * Math.cos(t * D.w) * left * Math.min(1, t * 60);
+    const S = M.spring, D = M.dent, t = this.t, left = 1 - clamp01(t / this.rings), hard = Math.min(D.most, this.hit / D.at) * left;
     this.pos = this.end + (this.hit / S.w) * Math.exp(-t * S.damp) * Math.sin(t * S.w) * left;
-    this.give = D.foot * D.y * k;
-    for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + D.x * k, ONE.y - D.y * k);
+    // from the foot up: the lowest first, the weight of the others comes down on it
+    for (let i = 0; i < CELLS; i++) {
+      const q = Math.max(0, t - D.lag * Math.max(0, i - 1)), k = hard * D.rows[i] * Math.exp(-q * D.damp) * Math.cos(q * D.w) * Math.min(1, q * 60);
+      this.give[i] = D.foot * D.y * k;
+      this.cells[i].scale.set(ONE.x + D.x * k, ONE.y - D.y * k);
+    }
     if (t < this.rings) return;
     this.phase = "still";
-    this.give = 0;
+    this.give.fill(0);
     this.press(0);
     // the numbers of the cells start over, the picture stays
     const k0 = this.end - (this.end % RING);
@@ -418,15 +461,18 @@ export class Reel {
     this.drive = to * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((up - this.t) * M.calm));
     const now = paced(this.drive);
     this.press(M.crouch * (1 - this.ramp));
-    this.pos += now * dt;
+    this.pos += now * this.trim * dt;
     this.vel = now;
     if (creep && this.target && this.ramp >= 1 && t >= brake + M.brakeS - creep * (1 + M.creep.hold)) return this.lead(now, creep);
     const way = (now * (1 + this.strike) * M.brakeS) / 2;
     if (this.end < 0) {
       this.more(Math.floor(this.pos) + CELLS);
       // it only holds its breath: the way to its place is not counted from this speed
-      if (driven < M.idle || creep || !this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
-      this.goal(Math.ceil(this.pos) + ROWS + 1);
+      if (driven < M.idle || creep || !this.target || this.ramp < 1 || t < brake - Math.min(M.soon, Math.max(0, R.ahead - way) / v)) return;
+      // the place it comes to on the beat, or the first one out of sight if it is told too late
+      const left = Math.max(0, brake - t) * v, n = Math.max(Math.ceil(this.pos) + ROWS + 1, Math.round(this.pos + way + left));
+      this.trim = onBeat(n - way - this.pos, left);
+      this.goal(n);
     }
     if (this.pos < this.end - way) return;
     this.phase = "brake";

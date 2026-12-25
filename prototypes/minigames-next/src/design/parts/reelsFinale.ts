@@ -32,6 +32,7 @@ export const finaleLook = {
    *  light (`ember`), in it the theatre, small and wound up; it unwinds as it comes nearer (`out`), swings past its place and is slammed into it (`land`): there all that was wound bursts (`s`). From .. to: when. */
   swallow: {
     s: 2.58, take: 0.08, breath: 0.08, open: [0.08, 0.42] as Pair, pull: [0.1, 1.3] as Pair, pow: 2.5, /** how it grows as it drinks; a tap makes it greater still; how it throbs */ grow: 0.13, tap: 0.03, throb: { k: 0.022, hz: 9 },
+    /** the watch hangs from behind the arch: from when, how long and how far up its chain comes out as the arch is torn away */ chain: { at: 0.33, s: 0.28, up: 420 },
     gulp: { at: 1.1, s: 0.24, k: 0.17, quake: 13, y: 9, shakeS: 0.16 }, /** from when, how long; how far it draws itself together, till which share; so many times its size it is past the edges of the screen; how soon its hands are gone down */
     dive: { at: 1.26, s: 0.42, back: 0.13, till: 0.36, to: 4.4, pow: 2.4, hands: 0.72, spin: 5 },
     /** the tunnel: how fast its rings run in, strips a s; how much it is wound into a spiral, rad a strip; how soon it is lit past the edge of the clockwork */ run: [0.5, 3.2] as Pair, wind: 1.1, lit: 0.12,

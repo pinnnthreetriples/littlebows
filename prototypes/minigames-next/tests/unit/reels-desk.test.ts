@@ -72,6 +72,24 @@ describe("the console's moving parts", () => {
     expect(most).toBe(LAMPS / 2);
     expect(least).toBeLessThan(most);
   });
+  it("lights the lamps round the ruby one after another as the row is made longer, puts them out as it is made shorter", () => {
+    const m = made(), lit = (): number => m.lamps.filter((v) => v > 0.6).length;
+    live(m, "rest", 2);
+    const before = lit();
+    m.ripple(1);
+    live(m, "rest", 0.2);
+    expect(lit()).toBeGreaterThan(before);
+    expect(lit()).toBeLessThan(LAMPS);
+    live(m, "rest", 0.3);
+    expect(lit()).toBe(LAMPS);
+    m.ripple(-1);
+    live(m, "rest", 0.2);
+    expect(lit()).toBeLessThan(LAMPS);
+    live(m, "rest", 0.3);
+    expect(lit()).toBe(0);
+    live(m, "rest", 2);
+    expect(lit()).toBe(before);
+  });
   it("lights a lamp round the ruby with each tap of the watch, and shows what is left of a row", () => {
     const m = made(), lit = (): number => m.lamps.filter((v) => v > 0.8).length;
     m.wound = 5;
