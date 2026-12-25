@@ -561,8 +561,9 @@ export async function spinOnce(page: Page, asked: () => boolean): Promise<void> 
   for (let i = 0; i < 8 && !asked(); i++) {
     await settle(page);
     const hub = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { wheel: { x: number; y: number } } | undefined } }).__probe.hook("spinShow")?.wheel);
-    if (hub) await page.mouse.click(hub.x, hub.y);
-    await expect.poll(asked, { timeout: 2_000 }).toBe(true).catch(() => undefined);
+    // the play asked for by the last tap may have come only now: another tap after its answer is a second spin
+    if (hub && !asked()) await page.mouse.click(hub.x, hub.y);
+    await expect.poll(asked, { timeout: 4_000 }).toBe(true).catch(() => undefined);
   }
   expect(asked(), "the spin button asked the server for a play").toBe(true);
 }
