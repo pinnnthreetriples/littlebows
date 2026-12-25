@@ -35,7 +35,7 @@ import { beam, type Cut } from "./cut";
 import { Lack } from "./lack";
 import { burst, part, spr } from "./parts";
 import { Price } from "./price";
-import { Hall } from "./saleHall";
+import type { Hall } from "./saleHall";
 import { SaleLight } from "./saleLight";
 import { Reveal } from "./saleReveal";
 import { SaleSign } from "./saleSign";
@@ -51,6 +51,7 @@ type Asked = "price" | "hint" | "sure" | "wait";
 type Line = Asked | "bought" | "all";
 
 export interface SaleHost {
+  /** made before it, in a frame of its own */ hall: Hall;
   acts: Acts; sparks: Emitter; coins: Emitter;
   shake: (y: number, s: number) => void; /** a blow the whole theatre feels, units */ quake: (a: number) => void; camera: (k: number, x: number, y: number) => void;
   /** the lamps blaze, how much */
@@ -80,7 +81,7 @@ export class Sale {
   /** the lights of the sign's lamps and of the podium's: they run with the arch's */
   bulbs: readonly Sprite[] = [];
   private readonly show = new Container({ label: "stage" });
-  private readonly hall = new Hall();
+  private readonly hall: Hall;
   private readonly glows = new Container({ label: "glows" });
   /** the mist over the floor: where each cloud is on its way, 0..1 */
   private readonly mist: { s: Sprite; d: number; y: number }[] = [];
@@ -165,6 +166,7 @@ export class Sale {
   /** «КУПЛЕНО» stands, or is on its way */
   sold = false;
   constructor(private readonly h: SaleHost) {
+    this.hall = h.hall;
     this.reveal = new Reveal(h);
     this.sign = new SaleSign(h.acts, h.sparks);
     this.glows.eventMode = "none";
