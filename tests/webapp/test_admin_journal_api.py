@@ -1,7 +1,6 @@
 """What an admin changes in the Mini App's editor goes into the same journal as what is changed in
 the bot (services/admin_journal.py); a refused request and a player leave nothing there."""
 
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,19 +12,17 @@ from shop_bot.repos.uow import Uow
 from tests.handlers.harness import TEST_TOKEN
 from tests.journal_rows import journal
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
-from tests.webapp.samples_helpers import add_sample
 
 HELPER = 9002
 API = "/api/admin"
 
 
 @pytest.fixture
-def config(tmp_path: Path) -> Settings:
+def config() -> Settings:
     return Settings(
         bot_token=TEST_TOKEN,
         webapp_url="https://games.test",
         admin_ids=(ADMIN, HELPER),
-        samples_dir=tmp_path / "samples",
     )
 
 
@@ -112,17 +109,6 @@ async def test_scenarios(web: TestClient, sessionmaker: async_sessionmaker) -> N
         ("scenario_add", "«Г»"),
         ("scenario_edit", "«Г»"),
         ("scenario_delete", "«Г»"),
-    ]
-
-
-async def test_samples(web: TestClient, sessionmaker: async_sessionmaker, config: Settings) -> None:
-    sample = await add_sample(sessionmaker, config.samples_dir, "Один")
-    for _ in range(2):
-        await _call(web, "PATCH", f"/samples/{sample}", {"visible": False})
-    await _call(web, "DELETE", f"/samples/{sample}")
-    assert await journal(sessionmaker) == [
-        (HELPER, "sample_edit", "«Один»", "виден", "скрыт"),
-        (HELPER, "sample_delete", "«Один»", "", ""),
     ]
 
 

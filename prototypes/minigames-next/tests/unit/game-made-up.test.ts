@@ -337,7 +337,7 @@ describe("the start", () => {
     expect(await wants("?open=withdraw")).toEqual([true, false]);
     game.withdrawOpened();
     expect(game.wantsWithdraw()).toBe(false);
-    expect(await wants("?p=samples&edit=1")).toEqual([false, false]);
+    expect(await wants("?p=samples&edit=1"), "the owner's old links too").toEqual([false, true]);
     expect(await wants("?p=samples")).toEqual([false, true]);
     expect(await wants("?open=video")).toEqual([false, true]);
     game.freeVideoOpened();

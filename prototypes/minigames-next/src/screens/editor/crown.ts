@@ -14,10 +14,6 @@ import { pic, pressable } from "../../ui/pixi/kit";
 import { tk } from "./kit";
 
 const C = editorLook.px.crown;
-/** what the crown does; its part of the screen: a page over the canvas (the previews) takes the taps itself */
-let tap = (): void => undefined;
-export const tapCrown = (): void => tap();
-export const onCrown = (x: number, y: number): boolean => !!crown?.visible && x < C.shown && Math.abs(y - crown.y) <= C.h / 2;
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** the scene on the screen has nothing going on (a wheel that turns is seen to its end) */
@@ -61,8 +57,7 @@ export function wearCrown(open: () => unknown): void {
   glass.position.set(-(C.w - C.shown), -C.h / 2);
   sign.position.set(C.signX, 0);
   c.addChild(glass, sign);
-  tap = () => void leaveTo(open);
-  pressable(c, tap, { hit: { x: 0, y: -C.h / 2, w: C.shown, h: C.h } });
+  pressable(c, () => void leaveTo(open), { hit: { x: 0, y: -C.h / 2, w: C.shown, h: C.h } });
   const place = (): void => {
     const l = layout();
     c.position.set(0, Math.round(l.safe.top + (l.height - l.safe.top - l.safe.bottom) * C.at));

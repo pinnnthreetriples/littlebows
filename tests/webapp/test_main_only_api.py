@@ -41,10 +41,6 @@ FOR_ALL = {
     ("POST", "/api/admin/prizes/{prize_id}/move"),
     ("PUT", "/api/admin/payout"),  # the paid wheel's return: chances, not a payout
     ("PUT", "/api/admin/set"),  # chances and limits, no price (test_economy_set.py)
-    ("POST", "/api/admin/samples/wait"),
-    ("PATCH", "/api/admin/samples/{sample_id}"),
-    ("POST", "/api/admin/samples/{sample_id}/move"),
-    ("DELETE", "/api/admin/samples/{sample_id}"),
     ("POST", "/api/admin/peeks/{link_id}/cut"),
     ("POST", "/api/admin/peeks/{link_id}/action"),
     ("POST", "/api/admin/scenarios"),

@@ -10,7 +10,7 @@ from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient
 
 from shop_bot.services import admins
-from shop_bot.webapp import next_game, owner_js, samples_api, signed
+from shop_bot.webapp import next_game, owner_js, signed
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import ADMIN, PLAYER, auth
 
@@ -106,7 +106,7 @@ async def test_a_key_changed_by_hand_or_of_an_admin_no_more_gets_nothing(
         f"{PLAYER}.{until}.{seal}",
         f"{ADMIN}.{int(until) + 3600}.{seal}",  # a longer life
         f"{ADMIN}.{player[1]}.{player[2]}",  # the seal of a player's key
-        signed.sign(samples_api.PURPOSE, TEST_TOKEN, ADMIN, 600),  # a preview's address
+        signed.sign(b"another", TEST_TOKEN, ADMIN, 600),  # the key of something else
         owner_js.sign("2:other", ADMIN),
     )
     url = f"{HOME}owner/{_name()}"

@@ -17,7 +17,6 @@ from shop_bot.webapp import (
     admin_practice,
     admin_reels,
     admin_room,
-    admin_samples,
     admin_scenarios,
     admin_set,
     api,
@@ -32,7 +31,6 @@ from shop_bot.webapp import (
     owner_js,
     peek_files,
     photo,
-    samples_api,
     static_files,
     tunnel,
 )
@@ -84,8 +82,6 @@ def build_app(
     admin_practice.add_routes(app)
     admin_scenarios.add_routes(app)
     admin_set.add_routes(app)
-    samples_api.add_routes(app)
-    admin_samples.add_routes(app)
     owner_js.add_routes(app)
     photo.add_routes(app)
     peek_files.add_routes(app)
