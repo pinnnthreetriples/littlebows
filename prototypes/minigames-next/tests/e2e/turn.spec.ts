@@ -235,11 +235,14 @@ for (const [first, then] of [[UP, ON_SIDE], [ON_SIDE, UP]] as const)
     await expect.poll(async () => (await marks(page, ["top"])).top!.a, { intervals: [20], message: "they begin to leave" }).toBeLessThan(1);
     expect((await marks(page, ["offer"])).offer!.a, "and are still there").toBeGreaterThan(0.3);
     await turnTo(page, then);
+    // the ticket is set by the next frame of the game, on a busy machine half a second later
+    const ticket = then === ON_SIDE ? 1 : 0;
+    await expect.poll(async () => (await marks(page, ["ticketBadge"])).ticketBadge!.a, { timeout: 10_000, message: "the ticket" }).toBe(ticket);
     for (let i = 0; i < 4; i++) {
       await page.waitForTimeout(300);
       const now = await marks(page, [...LEAVE, "ticketBadge"]);
       expect(LEAVE.filter((l) => now[l]!.a > 0.01), `look ${i}`).toEqual([]);
-      expect(now.ticketBadge!.a, `the ticket, look ${i}`).toBe(then === ON_SIDE ? 1 : 0);
+      expect(now.ticketBadge!.a, `the ticket, look ${i}`).toBe(ticket);
     }
     expect((await show(page)).busy, "still on the way").toBe(true);
     await slow(page, 1);
