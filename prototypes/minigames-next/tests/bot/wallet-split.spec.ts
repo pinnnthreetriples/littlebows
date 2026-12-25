@@ -43,7 +43,7 @@ test("a spin for stars takes the ones to play with: the won ones are not touched
   await noTries(page, { play: 40, out: 600 });
   await spinOnce(page, () => w.count("/api/play") > 0);
   expect(w.of("/api/play")[0].body).toMatchObject({ pay: "stars", price: PRICE });
-  await has(page, /^НЕ ПОВЕЗЛО$/, 60_000); // the whole turn of the wheel: about 20 s where the drawing is slow (CI)
+  await has(page, /^Не повезло$/, 60_000); // the whole turn of the wheel: about 20 s where the drawing is slow (CI)
   await backHome(page);
   await go(page, "profile");
   await split(page, 15, 600);
@@ -53,7 +53,7 @@ test("won stars buy no spin, however many: the window of tries comes and nothing
   const w = watch(page);
   await noTries(page, { play: 10, out: 600 });
   await page.mouse.click(195, 376);
-  await has(page, /^ОПЛАТИТЬ$/); // the title is on the home's ticket too
+  await has(page, /^Оплатить$/); // the title is on the home's ticket too
   expect(w.count("/api/play")).toBe(0);
 });
 
@@ -69,9 +69,9 @@ test("a withdrawal takes the won stars, the ones to play with stay", async ({ pa
   await go(page, "profile");
   await split(page, 40, 600);
   await tapText(page, /^к выводу$/i);
-  await has(page, /^ВЫВЕСТИ 600/);
+  await has(page, /^Вывести 600/);
   await settle(page);
-  await tapText(page, /^ВЫВЕСТИ 600/);
+  await tapText(page, /^Вывести 600/);
   await has(page, /^ЗАЯВКА ПРИНЯТА$/);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   await expect.poll(async () => (await shown(page)).includes("ЗАЯВКА ПРИНЯТА"), { timeout: 15_000 }).toBe(false);

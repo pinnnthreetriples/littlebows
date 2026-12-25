@@ -33,7 +33,7 @@ export class StarLine extends Container {
     const parts = v.split("★"), size = letterSize(this.role, this.o.shown) * L.star, gap = size * L.gap;
     while (this.words.length < parts.length) this.words.push(this.addChild(label("", this.role, { shown: this.o.shown })));
     while (this.stars.length < parts.length - 1) {
-      const s = pic("fx_star", size);
+      const s = pic("rb_star", size);
       s.y = L.dy;
       this.stars.push(this.addChild(s));
     }

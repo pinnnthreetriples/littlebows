@@ -9,7 +9,7 @@ import { profileLook } from "../../design/parts/profile";
 import { lineOf } from "../../design/type-set";
 import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
-import { label, pic, pressable } from "../../ui/pixi/kit";
+import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { StarLine } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 
@@ -63,7 +63,7 @@ const bob = (c: Container, base: number, period: number, dy: number, delay = 0):
 // The avatar in the frame of the game's round buttons (as on the home; the photo or the initial on its glass), the name and
 // the @username under it. The stars stand in their own block under it (profile/stars.ts).
 export interface PlayerCard extends Part {
-  name: Sticker;
+  name: Label;
   setName(n: string, handle?: string): void;
   /** the player's Telegram photo on the avatar's glass (none: the initial stays) */
   setPhoto(img: ImageBitmap | null): void;
@@ -78,7 +78,7 @@ export function playerCard(): PlayerCard {
   const letter = new Sticker({ text: "?", role: "big" });
   const photo = new Container({ label: "photo" });
   av.addChild(frame, letter, photo);
-  const name = new Sticker({ text: " ", role: "name" });
+  const name = label(" ", "name", { align: "center" });
   const handle = label(" ", "line", { align: "center" });
   root.addChild(av, name, handle);
   return {
@@ -179,7 +179,7 @@ const KIND_ART: Record<string, ArtName> = {
 export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, after: ArtName | null = "rb_star"): Part & { h: number } {
   const R = L.hist.row, amtX = w - (after ? R.amt.right : R.amt.starX - R.amt.star / 2);
   const root = new Container({ label: "row" }), anims: Anim[] = [];
-  const am = label(amount, plus ? "sumIn" : "sumOut", { align: "right" });
+  const am = label(amount, plus ? "good" : "text", { align: "right" });
   // a title too long to stand before the sum (a narrow screen) goes on under itself, and its row is that much taller
   const room = amtX - am.textWidth - R.title.gap - R.title.x;
   let tt = label(title, "row"), more = 0;

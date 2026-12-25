@@ -36,7 +36,7 @@ test("pointercancel during a deck swipe: the drag ends without a decision, later
   expect((await texts(page)).some((t) => /^1\s*\/\s*3$/.test(t.text))).toBe(true);
 });
 
-for (const name of ["КОСТИ", "САПЁР"]) {
+for (const name of ["Кости", "САПЁР"]) {
   test(`the «${name}» tile says the game is coming soon and stays in the new game`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page);
@@ -58,10 +58,10 @@ for (const side of ["free", "spent", "off"] as const) {
     await openGame(page);
     await home(page);
     // the tiles come in after the top of the home: between the two the page holds still with no tile on it (CI 2026-12-22)
-    await expect.poll(async () => (await texts(page)).filter((t) => ["КОСТИ", "САПЁР"].includes(t.text)).length, { timeout: 15_000, message: "both tiles are on the stage" }).toBe(2);
+    await expect.poll(async () => (await texts(page)).filter((t) => ["Кости", "Сапёр"].includes(t.text)).length, { timeout: 15_000, message: "both tiles are on the stage" }).toBe(2);
     await settle(page);
     const all = await texts(page);
-    for (const name of ["КОСТИ", "САПЁР"]) {
+    for (const name of ["Кости", "Сапёр"]) {
       const title = all.find((t) => t.text === name);
       expect(title, `the ${name} tile`).toBeTruthy();
       // the tile: its column, from ~110 px above its title down to just below it

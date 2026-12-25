@@ -139,7 +139,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     };
 
     const kinds = new Container({ label: "kinds" });
-    const seg = segments(X.boxEnd, E.seg.kindH, KINDS.map((x) => ({ id: x, text: tk(LABEL[x]) })), k, (x) => tap(() => void commit(p.id, patchFor(x, PRIZE_KINDS[x].def)))(), E.row.h);
+    const seg = segments(X.boxEnd, E.seg.kindH, KINDS.map((x) => ({ id: x, text: tk(LABEL[x]) })), k, (x) => tap(() => void commit(p.id, patchFor(x, PRIZE_KINDS[x].def)))(), E.row.h, false);
     seg.root.y = (E.row.h - seg.h) / 2;
     const q = helpMark(hint === id("Kind"), help(id("Kind")).tap, E.row.h);
     q.position.set(X.help, E.row.h / 2);

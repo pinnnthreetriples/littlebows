@@ -9,7 +9,7 @@ export async function openReels(page: Page): Promise<void> {
   await openGame(page);
   await home(page);
   await openEditor(page);
-  await tapText(page, /^БАРАБАНЫ$/);
+  await tapText(page, /^Барабаны$/);
   await sees(page, /^ПРИЗЫ И ШАНСЫ, %$/);
   await settle(page);
 }

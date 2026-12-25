@@ -23,10 +23,9 @@ import { ApiError, isUndecided, type Sale, type SaleAction } from "../../service
 import { chooseSale, recount, triesCome, triesToPay } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
-import { pressable } from "../../ui/pixi/kit";
+import { label, pressable, type Label } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { Sticker } from "../../ui/pixi/sticker";
 import { killDeep, sayShort, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
@@ -121,7 +120,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     const settle = () => void (entrance?.progress(1).kill(), (entrance = null));
 
     // ---- the state: the server's last word, the open chests, the bar on the screen ----
-    let state: Sale = { ...sale, taken: [], bought: 0 }, shown: Bar | null = start, result: Sticker | null = null;
+    let state: Sale = { ...sale, taken: [], bought: 0 }, shown: Bar | null = start, result: Label | null = null;
     let busy = false, waiting = false, closed = false, asking = false, armed = false;
     const looked = new Set<number>(), opened = new Set<number>();
     // until a chest is bought they only wait (loops and tweens; an opening chest moves by its own clock)
@@ -238,7 +237,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
 
     /** the line of the outcome under the chests */
     function say(text: string, tl: gsap.core.Timeline, at: number): void {
-      const res = result ?? new Sticker({ text, role: "hot", fit: W - 2 * L.side });
+      const res = result ?? label(text, "hot", { align: "center", fit: W - 2 * L.side });
       if (!result) {
         res.position.set(cx, lay.resultY);
         res.alpha = 0;

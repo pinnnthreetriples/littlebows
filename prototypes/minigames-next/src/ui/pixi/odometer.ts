@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import { stopTweens } from "../../core/tweens";
 import { stakingLook } from "../../design/parts/staking";
+import { uiLook } from "../../design/parts/ui";
 import { ease } from "../../design/tokens";
 import { typeSet, type TextRole } from "../../design/type-set";
 import { clockCells } from "./clock";
@@ -26,7 +27,9 @@ export class Odometer extends Container {
     super({ label: "odometer" });
   }
   private widthOf(ch: string, role: TextRole): number {
-    return DIGIT.test(ch) ? clockCells(role).digit : measure(ch, role);
+    if (DIGIT.test(ch)) return clockCells(role).digit;
+    const D = uiLook.sticker.dressed;
+    return measure(ch, role) + Math.max(D.minSw, typeSet[role].size * D.sw);
   }
   /** `whole` and `fraction` (with its separator, e.g. ",3481"); `roll`: changed digits roll over */
   show(whole: string, fraction: string, roll = true): void {

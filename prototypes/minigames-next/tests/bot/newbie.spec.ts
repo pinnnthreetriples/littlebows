@@ -286,7 +286,7 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message
       else if (at.from) at.to ??= performance.now();
     }).observe(document.body, { childList: true, characterData: true, subtree: true });
   });
-  await tapText(page, /^КОСТИ$/);
+  await tapText(page, /^Кости$/);
   await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it drops from noticeLook.in.y over it), with the tiles at that moment
   await page.waitForTimeout(900);

@@ -38,7 +38,7 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
   await open(page, `q=high&disc=50&${query}`);
   const start = await page.evaluate(() => location.pathname);
   if (!/show=/.test(query)) {
-    await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/СКИДКА/);
+    await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/Скидка/);
     await stands(page, 1);
   }
   await walk(page);
@@ -58,7 +58,7 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
   // the home is what shows: its offer card and no screen over the canvas
   expect(await page.evaluate(() => [...document.querySelectorAll(".dm-screen")].filter((e) => !(e as HTMLElement).hidden).length)).toBe(0);
   // (the home's entrance lays its parts in one by one: wait for it to finish)
-  await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/СКИДКА/);
+  await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/Скидка/);
 }
 
 test("tries chip → «ПОПЫТКИ» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 367, 37)));
@@ -90,9 +90,9 @@ test("a win window → back to the home", ({ page }) => path(page, "keys=0&show=
 test("the deck (chest opened from a win) → back to the home", ({ page }) =>
   path(page, "keys=0&show=4", async (p) => {
     // the window's button comes at the end of its entrance (slow in the software-drawn test browser)
-    await expect.poll(async () => (await texts(p)).some((t) => t.text === "ОТКРЫТЬ СУНДУК"), { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => (await texts(p)).some((t) => t.text === "Открыть сундук"), { timeout: 30_000 }).toBe(true);
     await p.waitForTimeout(1000);
-    await tapText(p, /^ОТКРЫТЬ СУНДУК$/, 14000);
+    await tapText(p, /^Открыть сундук$/, 14000);
   }));
 
 test("home & profile use no active stencil masks, profile backdrop sleeps when hidden, rapid trips never drift", async ({ page }) => {

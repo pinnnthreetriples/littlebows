@@ -164,7 +164,7 @@ test("a play the server has not answered: the page waits until the player has it
   const before = g.w.count("/api/play");
   await spinOnce(page, () => g.w.count("/api/play") > before);
   expect(new Set(g.w.of("/api/play").map((h) => h.body!.request_id)).size, "one play however often it was sent").toBe(1);
-  await expect.poll(() => shows(page, /^НЕ ПОВЕЗЛО$/), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^Не повезло$/), { timeout: 60_000 }).toBe(true);
   await g.stays("the win window");
   await rest(page);
   await g.startsOver("the play is over");
@@ -200,7 +200,7 @@ test("an open deck: the page waits until it is closed", async ({ page }) => {
   await page.route("**/api/plays/last", (r) => json(r, held ? playBody() : null));
   g.deploy(); // known from the start: the home asks nothing while a deck is open
   await g.start();
-  await expect.poll(() => shows(page, /^ПРОДАТЬ$/), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^Продать$/), { timeout: 40_000 }).toBe(true);
   await g.stays("the deck", MINUTE);
   await g.stays("the deck, later");
   held = false;

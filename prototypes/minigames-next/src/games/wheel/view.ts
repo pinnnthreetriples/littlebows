@@ -11,12 +11,14 @@ import { fonts } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { current as quality } from "../../core/quality";
 import { halo as haloTex, sheen as sheenTex, tensionBeam } from "../../fx/textures";
-import { approach, clamp01, mod, outBack, smooth } from "../../fx/curves";
+import { approach, mod, outBack, smooth } from "../../fx/curves";
 import { bakeDrawn, bakeParts, blit, Painter, type Part } from "../../ui/pixi/painter";
 import { drawRig, rigBox, starsFor } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
 import { wheelLook } from "../../design/parts/wheel";
+import { uiLook } from "../../design/parts/ui";
+import { typeSet } from "../../design/type-set";
 import { Pedestal } from "./pedestal";
 const LK = wheelLook.draw;
 /** the night wheel of the secret room: the same wheel (cells, numbers, prizes, light, motion) in its own rim, lamps,
@@ -843,72 +845,90 @@ const numberTurn = (alpha: number): number => {
   return a * Math.cos(a / 2) ** 2 - a;
 };
 
-/** The gold number of a sector (old wheel/labels.js recipe): unit small, digits big, fitted to the sector's width. */
+/** The gold number of a sector: shares the game's gold lettering recipe (typeSet.num + uiLook.sticker) with no horizontal squashing. */
 function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: Geo) {
-  const font = (f: number) => `${LK.numberPiece.k1} ${f}px ${fonts.display}, ${fonts.arabic}, sans-serif`;
+  const T = typeSet.num, S = uiLook.sticker, D = S.dressed, G = S.glyph, NP = LK.numberPiece;
+  const font = (f: number) => `${T.weight} ${f}px ${fonts.display}, ${fonts.arabic}, sans-serif`;
   const cv = document.createElement("canvas").getContext("2d")!;
-  const unitK = l.unit === "%" ? LK.numberPiece.k3 : LK.numberPiece.k2;
+  const isPct = l.unit === "%";
+  const unitK = isPct ? G.percentScale : G.timesScale;
+  const unitLift = isPct ? G.percentLift : G.timesLift;
+  const unitGap = isPct ? G.pctGap : G.timesGap;
   const widthAt = (f: number) => {
     cv.font = font(f);
     const a = cv.measureText(l.main).width;
+    if (!l.unit) return a;
     cv.font = font(f * unitK);
-    return a + (l.unit ? cv.measureText(l.unit).width + f * LK.numberPiece.k4 : 0);
+    return a + cv.measureText(l.unit).width + f * unitGap;
   };
-  const room = (f: number) => (2 * ((g.numR - f * LK.numberPiece.k6 - NUM_POP * f * LK.numberPiece.k5) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
-  let F = LK.numberPiece.k8 * Math.max(1, Math.min(LK.numberPiece.k7, g.wide));
-  // smaller step by step until it fits. A size the page has not drawn yet is slow to measure, so the first width foretells the
-  // others (letters grow evenly) up to the step before the last; from there on every width is a measured one
+  const room = (f: number) => (2 * ((g.numR - f * NP.inset - NUM_POP * f * NP.inset) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
+  let F = NP.baseSize * Math.max(1, Math.min(NP.wideMax, g.wide));
+  // smaller step by step until it fits without horizontal squashing
   const w0 = widthAt(F) / F;
   let i = 0;
-  for (let next = F * LK.for.k1; i + 1 < LK.for.k3 && w0 * next * LK.for.k2 > room(next); i++) next = (F = next) * LK.for.k1;
+  for (let next = F * NP.step; i + 1 < NP.maxSteps && w0 * next > room(next); i++) next = (F = next) * NP.step;
   let wOf = widthAt(F);
-  for (; i < LK.for.k3 && wOf * LK.for.k2 > room(F); i++) wOf = widthAt((F *= LK.for.k1));
-  const sx = clamp01(Math.max(LK.for.k4, Math.min(1, room(F) / wOf)));
-  const pad = F * LK.for.k5;
-  const w = wOf * sx + pad * 2, h = F * LK.for.k6 + pad;
+  for (; i < NP.maxSteps && wOf > room(F); i++) wOf = widthAt((F *= NP.step));
+  const sw = Math.max(D.minSw / wheelLook.geometry.k0, F * D.sw);
+  const depth = Math.max(1, Math.round(F * D.depth));
+  const pad = F * NP.pad;
+  const w = wOf + pad * 2, h = F * NP.height + pad;
   return {
     w, h,
     draw(c: CanvasRenderingContext2D) {
-      const cap = LK.for.k7 * F;
+      const cap = S.fillTop * F;
       const base = h / 2 + cap / 2;
       c.translate(pad, 0);
-      c.scale(sx, 1);
-      const runs: [string, number][] = l.unit ? (l.unitFirst ? [[l.unit, F * unitK], [l.main, F]] : [[l.main, F], [l.unit, F * unitK]]) : [[l.main, F]];
-      const layer = (fn: (txt: string, x: number, f: number) => void) => {
+      const runs: [string, number, number][] = l.unit
+        ? l.unitFirst
+          ? [[l.unit, F * unitK, -unitLift * F], [l.main, F, 0]]
+          : [[l.main, F, 0], [l.unit, F * unitK, -unitLift * F]]
+        : [[l.main, F, 0]];
+      const layer = (fn: (txt: string, x: number, y: number, f: number) => void, dy = 0) => {
         let x = 0;
-        for (const [txt, f] of runs) {
+        for (const [txt, f, uy] of runs) {
           c.font = font(f);
-          fn(txt, x, f);
-          x += c.measureText(txt).width + F * LK.for.k8;
+          fn(txt, x, base + uy + dy, f);
+          x += c.measureText(txt).width + F * unitGap;
         }
       };
       c.lineJoin = "round";
       c.save();
-      c.shadowColor = rgba("ink5", LK.for.k9);
-      // shadow blur and offset ignore the canvas scale (old labels.js: 8 * DPR, 5 * DPR)
       const k = c.getTransform().d;
-      c.shadowBlur = LK.for.k10 * k;
-      c.shadowOffsetY = LK.for.k11 * k;
-      c.strokeStyle = hex("violet16");
-      c.lineWidth = (LK.for.k13 * F) / LK.for.k12;
-      layer((s, x) => c.strokeText(s, x, base));
-      c.restore();
-      c.strokeStyle = hex("orange7");
-      c.lineWidth = (LK.for.k15 * F) / LK.for.k14;
-      layer((s, x) => c.strokeText(s, x, base + LK.for.k16));
-      const gr = c.createLinearGradient(0, base - cap, 0, base);
-      gr.addColorStop(0, hex("yellow2"));
-      gr.addColorStop(0.5, hex("gold5"));
-      gr.addColorStop(1, hex("gold9"));
+      c.strokeStyle = hex(T.under);
+      c.fillStyle = hex(T.under);
+      c.shadowColor = rgba("ink6", D.shadow.alpha);
+      c.shadowBlur = F * D.shadow.blurK * k;
+      c.shadowOffsetY = F * D.shadow.dyK * k;
+      layer((s, x, y, f) => {
+        c.lineWidth = (f / F) * sw;
+        c.strokeText(s, x, y);
+      }, depth);
+      c.shadowColor = "transparent";
+      for (let d = depth; d >= 1; d--) {
+        layer((s, x, y, f) => {
+          c.lineWidth = (f / F) * sw;
+          c.strokeText(s, x, y);
+          c.fillText(s, x, y);
+        }, d);
+      }
+      c.strokeStyle = hex(T.stroke);
+      layer((s, x, y, f) => {
+        c.lineWidth = (f / F) * sw;
+        c.strokeText(s, x, y);
+      });
+      const gr = c.createLinearGradient(0, base - F * S.fillTop, 0, base + F * S.fillBottom);
+      T.fill.forEach((col, idx) => gr.addColorStop(idx / (T.fill.length - 1), hex(col)));
       c.fillStyle = gr;
-      layer((s, x) => c.fillText(s, x, base));
-      const hl = c.createLinearGradient(0, base - cap, 0, base - cap * LK.for.k17);
-      hl.addColorStop(0, rgba("white", LK.for.k18));
-      hl.addColorStop(1, rgba("white", 0));
-      c.save();
-      c.globalCompositeOperation = "source-atop";
-      c.fillStyle = hl;
-      layer((s, x) => c.fillText(s, x, base));
+      layer((s, x, y) => c.fillText(s, x, y));
+      const gl = D.gloss;
+      if (gl.alpha > 0) {
+        const hl = c.createLinearGradient(0, base - F * S.fillTop, 0, base - F * gl.bottom);
+        hl.addColorStop(0, rgba("white", gl.alpha));
+        hl.addColorStop(1, rgba("white", 0));
+        c.fillStyle = hl;
+        layer((s, x, y) => c.fillText(s, x, y));
+      }
       c.restore();
     },
   };

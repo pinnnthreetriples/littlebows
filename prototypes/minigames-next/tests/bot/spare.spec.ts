@@ -86,9 +86,9 @@ test("the withdrawal made ahead: the bar fills up on the screen, the button take
   await returns(page);
   await ready(page, "withdraw");
   await page.mouse.click(STARS, TOP);
-  await comes(page, /^ВЫВЕСТИ 600/);
+  await comes(page, /^Вывести 600/);
   await settle(page);
-  await tapText(page, /^ВЫВЕСТИ 600/);
+  await tapText(page, /^Вывести 600/);
   await comes(page, /^ЗАЯВКА ПРИНЯТА$/);
   expect(w.count("/api/withdraw")).toBe(1);
   expect(errs).toEqual([]);

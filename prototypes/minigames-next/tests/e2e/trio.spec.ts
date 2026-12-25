@@ -7,7 +7,7 @@ import { open, settle, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 
 const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
-const MAIN = ["ВЫБЕРИ СУНДУК", "ОТКРЫТЬ ВСЕ", "ПРОДАТЬ"];
+const MAIN = ["ВЫБЕРИ СУНДУК", "Открыть все", "ПРОДАТЬ"];
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
 type Box = { x: number; y: number; w: number; h: number };
 type Box2 = { x: number; y: number; w: number; h: number };
@@ -56,7 +56,7 @@ for (const lang of LANGS)
       expect(Math.min(bt.sell.h, bt.all.h), "a button under 44 px").toBeGreaterThanOrEqual(44);
       const wide = Math.max(...(await hook(page))!.boxes.map((c) => c.y + c.h));
       expect(Math.min(bt.sell.y - bt.sell.h / 2, bt.all.y - bt.all.h / 2), "the buttons on the chests").toBeGreaterThanOrEqual(wide);
-      const words = t.filter((x) => ["ПРОДАТЬ", "ОТКРЫТЬ ВСЕ"].includes(norm(x.text)));
+      const words = t.filter((x) => ["ПРОДАТЬ", "Открыть все"].includes(norm(x.text)));
       const badges = t.filter((x) => /^\d+$/.test(x.text.trim()) || x.text.trim() === "+1");
       expect(badges.length, "the price and the reward").toBe(2);
       const hit = (a: { box: Box }, b: { box: Box }) => Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x) > 0 && Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y) > 0;
@@ -94,7 +94,7 @@ test.describe("the three ways", () => {
 
   test("«open all» with enough tries opens the three", async ({ page }) => {
     const errors = await toTrio(page, "&tr=10");
-    await tapWord(page, "ОТКРЫТЬ ВСЕ");
+    await tapWord(page, "Открыть все");
     await page.waitForTimeout(2600);
     await told(page, "ВСЕ ТВОИ");
     const hk = (await hook(page))!;
@@ -107,7 +107,7 @@ test.describe("the three ways", () => {
 
   test("«open all» with too few tries opens the shop of tries", async ({ page }) => {
     const errors = await toTrio(page, "&tr=2");
-    await tapWord(page, "ОТКРЫТЬ ВСЕ");
+    await tapWord(page, "Открыть все");
     await expect.poll(async () => (await texts(page)).some((t) => norm(t.text) === "ПОПЫТКИ" && !t.off), { timeout: 20_000, message: "the shop of tries" }).toBe(true);
     expect((await hook(page))?.outcome).toBe(null);
     await shot(page, "5-need-tries");
@@ -142,7 +142,7 @@ test.describe("a choice right after the screen comes", () => {
       const t = (await texts(page)).map((x) => norm(x.text));
       expect(t.filter((x) => /БЕСПЛАТНО|НАЖМИ/.test(x)), "the hint").toEqual([]);
       expect(t.filter((x) => /^\d+$/.test(x)), "the price").toEqual([]);
-      expect(t.filter((x) => x === "ПРОДАТЬ" || x === "ОТКРЫТЬ ВСЕ"), "the two buttons").toEqual([]);
+      expect(t.filter((x) => x === "ПРОДАТЬ" || x === "Открыть все"), "the two buttons").toEqual([]);
       // «+1» is the big one beside the key after a sale, never the small one on a button
       expect(t.filter((x) => x === "+1").length, "the reward").toBe(action === "sell" ? 1 : 0);
     });

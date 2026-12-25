@@ -14,11 +14,11 @@ async function start(page: Page): Promise<ReturnType<typeof watch>> {
 async function enter(page: Page): Promise<void> {
   await openGame(page);
   await home(page);
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(async () => !!(await state(page)), { timeout: 20_000 }).toBe(true);
   // «КАК ИГРАТЬ» opens on every entry (owner 2026-12-21): its «ИГРАТЬ» gives the field back
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "КАК ИГРАТЬ"), { timeout: 20_000 }).toBe(true);
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Играть$/);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
   // a hat takes a tap only once the way in is over (scenes/sapper.ts `can`: no scene change under way); it plays on the
   // frames, and a runner whose drawing lags (CI's software GL right after the start) holds it for seconds
@@ -46,8 +46,8 @@ test("a won game: one request, the hats in the server's order, the window with t
   for (const i of [8, 3, 0]) expect((await open(page, i)).win).toBe(false);
   expect((await open(page, 4)).win).toBe(true);
   expect(w.of("/api/play").map((h) => ({ ...h.body, request_id: !!h.body?.request_id }))).toEqual([{ game_id: 3, tier_id: 3, request_id: true, deck: true }]);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "+3 ВИДЕО"), { timeout: 10_000 }).toBe(true);
-  await tapText(page, /^ОТКРЫТЬ/);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "+3 видео"), { timeout: 10_000 }).toBe(true);
+  await tapText(page, /^Открыть/);
   await expect.poll(async () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth()), { timeout: 20_000 }).toBeGreaterThan(2);
   expect(errs).toEqual([]);
 });
@@ -59,7 +59,7 @@ test("the bomb: the window «не повезло», the server learns it was sho
   expect((await open(page, 4)).win).toBe(false);
   expect((await open(page, 5)).win).toBe(true);
   await expect.poll(() => w.count("/api/play/shown")).toBe(1);
-  await tapText(page, /^ИГРАТЬ ЕЩЁ$/);
+  await tapText(page, /^Играть ещё$/);
   await expect.poll(async () => (await state(page))!.hats.every((h) => h.state === "closed"), { timeout: 10_000 }).toBe(true);
   expect(w.count("/api/play"), "the next game is asked for at its first hat").toBe(1);
 });
@@ -98,7 +98,7 @@ test("left after the first hat: the same round goes on, nothing is paid again", 
   await expect.poll(async () => await state(page), { timeout: 10_000 }).toBeUndefined();
   await page.waitForTimeout(2500); // measures that nothing opens at the home by itself: a fixed wait on purpose
   expect(await depth(page)).toBe(1);
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(async () => !!(await state(page)), { timeout: 20_000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 20_000 }).toBe(false);
   await page.waitForTimeout(1500);
@@ -118,8 +118,8 @@ for (const wait of [0, 50, 150, 300]) {
     await start(page);
     await openGame(page);
     await home(page);
-    await tapText(page, /^САПЁР$/);
-    await tapText(page, /^ИГРАТЬ$/);
+    await tapText(page, /^Сапёр$/);
+    await tapText(page, /^Играть$/);
     const help = await page.evaluate(() => {
       interface N { label?: string; children?: N[]; getBounds(): { x: number; y: number; width: number; height: number } }
       const find = (n: N): N | null => (n.label === "help" ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
@@ -132,7 +132,7 @@ for (const wait of [0, 50, 150, 300]) {
     await page.waitForTimeout(1500);
     const seen = (await texts(page)).filter((t) => !t.off).map((t) => t.text);
     expect(seen, "the window is open").toContain("КАК ИГРАТЬ");
-    expect(seen, "its button").toContain("ИГРАТЬ");
+    expect(seen, "its button").toContain("Играть");
     expect(seen.length, `its lines: ${seen.join(" | ")}`).toBeGreaterThan(8);
   });
 }

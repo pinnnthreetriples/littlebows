@@ -58,7 +58,7 @@ test("the page gone in the middle of a bomb round: «Не повезло» at hi
   expect([await depth(page), !!(await sapper(page))]).toEqual([1, false]);
   await into(page);
   await winUp(page);
-  await expect.poll(sees(page, /^НЕ ПОВЕЗЛО$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Не повезло$/), LONG).toBe(true);
   await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
   await fresh(page);
   await silent(page);
@@ -132,7 +132,7 @@ test("the wheel's chests wait and /api/plays/last fails at the tap: they open, n
   await backHome(page);
   s.down = true;
   await page.mouse.click(195, 376);
-  await takeChest(page, /^К КОЛЕСУ$/);
+  await takeChest(page, /^К колесу$/);
   expect(s.posts(1)).toBe(1);
   expect(s.errs).toEqual([]);
 });
@@ -178,10 +178,10 @@ for (const prize of ["sale", "tries"] as const)
       await tapText(page, OPEN_CHESTS, 60_000);
       await closeSale(page);
     } else {
-      await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(true);
+      await expect.poll(sees(page, /^Крутить ещё$/), LONG).toBe(true);
       await page.waitForTimeout(800); // the window stands
       await back(page);
-      await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(false);
+      await expect.poll(sees(page, /^Крутить ещё$/), LONG).toBe(false);
     }
     await backHome(page);
     await silent(page);

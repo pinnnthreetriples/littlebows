@@ -65,7 +65,7 @@ test("the pay window says how many stars each way takes, and crypto names no sum
   };
   expect(beside(MINE)).toEqual(["220"]);
   expect(beside(STARS)).toEqual(["220"]);
-  expect(beside(/^КРИПТО$/)).toEqual([]);
+  expect(beside(/^Крипто$/)).toEqual([]);
 });
 
 /** the answers one asking waits for */
@@ -130,7 +130,7 @@ test("a withdrawal that asks for a purchase: its shop takes money only, the play
   await openGame(page);
   await home(page);
   await tapText(page, /^5 600$/);
-  await tapText(page, /^КУПИТЬ ПОПЫТКИ$/);
+  await tapText(page, /^Купить попытки$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count(BUY)).toBe(1);
   expect(w.of(BUY)[0].body).toMatchObject({ count: 10, method: "stars" });

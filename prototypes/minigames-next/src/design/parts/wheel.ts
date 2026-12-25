@@ -343,34 +343,15 @@ export const wheelLook = {
       k35: 22, // this.lv[k] = approach(this.lv[k], to, 22, dts);
     },
     numberPiece: {
-      k1: 900, // const font = (f: number) => `900 ${f}px ${fonts.display}, ${fonts.arabic
-      k2: 0.64, // const unitK = l.unit === "%" ? 0.62 : 0.64;
-      k3: 0.62, // const unitK = l.unit === "%" ? 0.62 : 0.64;
-      k4: 0.04, // return a + (l.unit ? cv.measureText(l.unit).width + f * 0.04 : 0);
-      k5: 0.52, // const room = (f: number) => (2 * ((g.numR - f * 0.52 - NUM_POP * f * 0.5
-      k6: 0.52, // const room = (f: number) => (2 * ((g.numR - f * 0.52 - NUM_POP * f * 0.5
-      k7: 1.2, // let F = 54 * Math.max(1, Math.min(1.2, g.wide));
-      k8: 54, // let F = 54 * Math.max(1, Math.min(1.2, g.wide));
-    },
-    for: {
-      k1: 0.97, // for (let i = 0; i < 12 && widthAt(F) * 0.86 > room(F); i++) F *= 0.97;
-      k2: 0.86, // for (let i = 0; i < 12 && widthAt(F) * 0.86 > room(F); i++) F *= 0.97;
-      k3: 12, // for (let i = 0; i < 12 && widthAt(F) * 0.86 > room(F); i++) F *= 0.97;
-      k4: 0.86, // const sx = clamp01(Math.max(0.86, Math.min(1, room(F) / wOf)));
-      k5: 0.3, // const pad = F * 0.3;
-      k6: 1.25, // const w = wOf * sx + pad * 2, h = F * 1.25 + pad;
-      k7: 0.76, // const cap = 0.76 * F;
-      k8: 0.04, // x += c.measureText(txt).width + F * 0.04;
-      k9: 0.7, // c.shadowColor = rgba("ink5", 0.7);
-      k10: 8, // c.shadowBlur = 8;
-      k11: 5, // c.shadowOffsetY = 5;
-      k12: 54, // c.lineWidth = (12 * F) / 54;
-      k13: 12, // c.lineWidth = (12 * F) / 54;
-      k14: 54, // c.lineWidth = (5 * F) / 54;
-      k15: 5, // c.lineWidth = (5 * F) / 54;
-      k16: 1.5, // layer((s, x) => c.strokeText(s, x, base + 1.5));
-      k17: 0.45, // const hl = c.createLinearGradient(0, base - cap, 0, base - cap * 0.45);
-      k18: 0.7, // hl.addColorStop(0, rgba("white", 0.7));
+      /** sector number layout: base size in wheel units, max wide-sector boost, radial inset, shrink step, max shrink
+       *  passes (no horizontal squashing), cell padding and box height (gold recipe comes from typeSet.num + uiLook.sticker) */
+      baseSize: 54,
+      wideMax: 1.2,
+      inset: 0.52,
+      step: 0.96,
+      maxSteps: 24,
+      pad: 0.3,
+      height: 1.25,
     },
   },
   geoMath: {

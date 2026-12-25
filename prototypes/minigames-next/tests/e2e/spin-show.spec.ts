@@ -59,9 +59,9 @@ test("the turbo's bar rises after the camera is in; full, it bursts and stays aw
   const later = await frames(page, 4000);
   expect(later.filter(([, visible]) => visible), "the bar stays away").toEqual([]);
   // the win window, then the next spin: the bar is there again once the camera is in
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /ЕЩЁ/.test(t.text)), null, { timeout: 60_000 });
+  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /ещё/i.test(t.text)), null, { timeout: 60_000 });
   await page.waitForTimeout(1500);
-  const again = (await texts(page)).find((t) => /ЕЩЁ/.test(t.text))!;
+  const again = (await texts(page)).find((t) => /ещё/i.test(t.text))!;
   await page.mouse.click(again.x + again.w / 2, again.y + again.h / 2);
   await expect.poll(async () => (await show(page)).meterVisible && (await show(page)).meterAlive, { timeout: 30_000 }).toBe(true);
   expect((await show(page)).camSettled).toBe(true);
@@ -72,13 +72,13 @@ test("no hint hand over the win window or the chest", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "q=low&keys=0&show=4");
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ СУНДУК"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "Открыть сундук"), null, { timeout: 30_000 });
   // over the window the hands stay away, however long it stands (the hint's first quiet time is 1.4 s)
   for (let i = 0; i < 6; i++) {
     await page.waitForTimeout(1200);
     expect((await show(page)).hands, "no hand over the win window").toBe(false);
   }
-  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
+  const b = (await texts(page)).find((t) => t.text === "Открыть сундук")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   await throughChest(page);
   for (let i = 0; i < 6; i++) {

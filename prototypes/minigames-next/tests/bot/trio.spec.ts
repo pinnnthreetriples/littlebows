@@ -18,7 +18,7 @@ async function toTrio(page: Page): Promise<ReturnType<typeof watch>> {
   await openGame(page);
   await home(page);
   await expect.poll(async () => !!(await hook(page)), { timeout: 40_000 }).toBe(true);
-  await expect.poll(() => has(page, "ОТКРЫТЬ ВСЕ"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => has(page, "Открыть все"), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(1500);
   return w;
 }
@@ -38,7 +38,7 @@ test("a tap on a chest sends its number; the page opens the chest the server nam
 test("«open all» refused for too few tries: their shop, no retry by itself", async ({ page }) => {
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   const w = await toTrio(page);
-  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toUpperCase() === "ОТКРЫТЬ ВСЕ")!;
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toUpperCase() === "Открыть все")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   await expect.poll(() => w.count("/api/play/chest"), { timeout: 15_000 }).toBe(1);
   expect(w.of("/api/play/chest")[0].body).toEqual({ play_id: 41, action: "all", chest: null, price: 6 });
@@ -54,10 +54,10 @@ test("«open all» refused for too few tries: their shop, no retry by itself", a
 const NEWBIE = { percent: 50, left: 86_400, scope: "video", video_stars: 80, videos_url: "" };
 // the plate as #202 draws it: the title and its line (the line may come in pieces: joined)
 const plate = async (page: Page) => {
-  const all = (await texts(page)).filter((t) => /СКИДКА|покупк/.test(t.text) && !t.off).map((t) => t.text);
+  const all = (await texts(page)).filter((t) => /Скидка|покупк/.test(t.text) && !t.off).map((t) => t.text);
   return all.length > 1 ? [all[0], all.slice(1).join(" ")] : all;
 };
-for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], ["sell", "ПРОДАТЬ"]] as const)
+for (const [action, word] of [["one", null], ["all", "Открыть все"], ["sell", "ПРОДАТЬ"]] as const)
   test(`«${action}»: the newbie's discount plate is on the home right after the choice`, async ({ page }) => {
     const keys = action === "sell" ? 1 : 0;
     await page.route("**/api/play/chest", (r) => json(r, { outcome: action, chest: action === "one" ? 1 : null, keys, tries: 3, offer: NEWBIE }));
@@ -78,5 +78,5 @@ for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], [
     await backHome(page);
     await home(page);
     // the home comes back with its camera keys: the plate shows once that return has played (slow on CI)
-    await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["СКИДКА −50%"]);
+    await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["Скидка −50%"]);
   });

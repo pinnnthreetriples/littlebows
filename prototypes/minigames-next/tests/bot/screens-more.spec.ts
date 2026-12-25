@@ -16,7 +16,7 @@ test("screens: how to pay, one's own amount, one chest bought of three, «Сап
   await list(page);
 
   await open(page, /^Чем оплатить$/);
-  await sees(page, /^КРИПТО$/, "the two ways to pay");
+  await sees(page, /^Крипто$/, "the two ways to pay");
   await list(page);
 
   await open(page, /^Своя сумма$/);
@@ -25,13 +25,13 @@ test("screens: how to pay, one's own amount, one chest bought of three, «Сап
   await list(page);
 
   await open(page, /^Со скидкой: один куплен$/);
-  await sees(page, /^ЗАБРАТЬ ЕЩЁ 2$/, "the two chests left");
-  await tapText(page, /^ЗАБРАТЬ ЕЩЁ 2$/);
-  await expect.poll(() => shows(page, /^ЗАБРАТЬ ЕЩЁ 2$/), LONG).toBe(false);
+  await sees(page, /^Забрать ещё 2$/, "the two chests left");
+  await tapText(page, /^Забрать ещё 2$/);
+  await expect.poll(() => shows(page, /^Забрать ещё 2$/), LONG).toBe(false);
   await list(page);
 
   await open(page, /^Без попыток$/);
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Играть$/);
   await expect.poll(async () => {
     const h = await hat(page);
     if (!(await shows(page, /НЕТ ПОПЫТОК/i))) await page.mouse.click(h.x, h.y);
@@ -68,14 +68,14 @@ test("screens: the made-up sums follow the owner's prices and limits", async ({ 
   await start(page, { lbPractice: "1" }, state);
   await list(page);
   await open(page, /^Крутить за звёзды$/);
-  await sees(page, /^КРУТИТЬ$/, "he can pay for a spin");
+  await sees(page, /^Крутить$/, "he can pay for a spin");
   await sees(page, /^150$/, "his stars are enough for one");
   await list(page);
   await open(page, /^Осталось 5 дней$/);
-  await sees(page, /^ОСТАЛОСЬ$/, "two thirds of the owner's own days");
+  await sees(page, /^Осталось$/, "two thirds of the owner's own days");
   await list(page);
   await open(page, /^Можно вывести$/);
-  await sees(page, /^ВЫВЕСТИ$/);
+  await sees(page, /^Вывести(?:\s|$)/);
   // (the window's parts come in one after another: the sum a moment after the button)
   await sees(page, /^6.?000$/, "not less than the least withdrawal");
 });

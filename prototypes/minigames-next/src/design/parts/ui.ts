@@ -56,14 +56,21 @@ export const uiLook = {
     hot: { glowAlpha: 0.95, blur: 9, stroke: 0.6 },
     /** the soft shadow of lettering drawn by hand (design/type-set.ts `hand`) */
     shadow: { alpha: 0.6, blur: 5, dy: 3 },
-    /** gold lettering: outline and depth as shares of the letters' size, and its tight shadow */
-    dressed: { sw: 0.105, depth: 0.09, shadow: { alpha: 0.55, blur: 1.5, dy: 1.5 } },
+    /** gold lettering: outline (with min width for 14-16 px contrast), 3D bronze side, top gloss and proportional drop shadow */
+    dressed: { sw: 0.082, minSw: 1.9, depth: 0.075, gloss: { bottom: 0.44, alpha: 0.2 }, shadow: { alpha: 0.62, blurK: 0.11, dyK: 0.075 } },
+    /** optical adjustments for signs in display lettering: smaller lifted «%»/«×», centred «−»/«:», breathing room */
+    glyph: {
+      percentScale: 0.76, percentLift: 0.09, pctGap: 0.03,
+      timesScale: 0.76, timesLift: 0.08, timesGap: 0.03,
+      minusLift: 0.04, signGap: 0.07,
+      colonLift: 0.08,
+    },
     /** the fill gradient runs from this far above the baseline to this far below (shares of the size) */
     fillTop: 0.78, fillBottom: 0.04,
     /** cell padding on top of the outline and depth; cell height and baseline as shares of the size */
     padExtra: 7, heightK: 1.32, baselineK: 1.02,
-    /** where the middle of the letters sits relative to the baseline (share of the size) */
-    midK: 0.38,
+    /** where the middle of the letters sits relative to the baseline (share of the size): capitals vs mixed case */
+    midK: 0.38, midLowerK: 0.34,
     /** below this alpha a glowing twin is hidden */
     minHot: 0.01,
   },

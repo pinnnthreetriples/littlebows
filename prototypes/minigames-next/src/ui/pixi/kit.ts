@@ -114,7 +114,7 @@ export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
 /** `shown`: the scale its part is drawn at on the screen; the letters grow back to legible.px under 1, and their page is
  *  drawn at the size they have on the screen (the label's own scale undoes it): a page drawn for a 390 px stage and
  *  shown on a stage 0.92 or 1.03 times that was stretched, every letter soft (owner 2026-12-20: «текст размытый») */
-type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: number };
+type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: number; fit?: number };
 
 // One letter page per family+weight+size for every label in the game (letters drawn white, coloured by tint), so
 // labels of any colour batch together with the art. The letters are drawn at the size they are shown, at the screen's
@@ -230,6 +230,24 @@ export class Label extends Container {
     this.main.text = shown;
     if (this.under) this.under.text = shown;
     if (this.opts.wrap && this.opts.align === "center") this.balance(this.opts.wrap);
+    if (this.opts.fit) this.applyFit();
+    this.corner = null;
+  }
+  setFit(fit: number): void {
+    if (fit === this.opts.fit) return;
+    this.opts = { ...this.opts, fit };
+    if (this.main) this.applyFit();
+  }
+  /** keeps single-line plain text inside `fit` without allocating another bitmap-font page */
+  private applyFit(): void {
+    const undo = 1 / this.bake; // not-look: undoes the page's scale
+    this.main.scale.set(undo);
+    if (this.under) this.under.scale.set(undo);
+    const fit = this.opts.fit;
+    if (!fit || this.main.width <= fit) return;
+    const k = Math.max(legible.squeeze, fit / this.main.width);
+    this.main.scale.set(undo * k);
+    if (this.under) this.under.scale.set(undo * k);
     this.corner = null;
   }
   /** Centred lines of about one length: the narrowest column that keeps their number, so no word is left alone under them. */

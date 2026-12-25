@@ -71,7 +71,7 @@ for (const [w, h] of SIZES)
       await readable(page, `hat ${i}`);
     }
     expect((await tap(page, 6)).win).toBe(true);
-    await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ"); // a small window has the short word
+    await press(page, "Открыть сундук", "Открыть"); // a small window has the short word
     await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.deck, null, { timeout: 30_000 });
     await page.waitForTimeout(1500);
     await probe(page, "back");
@@ -87,19 +87,19 @@ test("the deck won here: its way out is «К САПЁРУ», and it comes back t
   await enter(page);
   for (const i of [4, 0, 8, 2]) await tap(page, i);
   expect((await tap(page, 6)).win).toBe(true);
-  await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ");
+  await press(page, "Открыть сундук", "Открыть");
   await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.deck, null, { timeout: 30_000 });
   const words = async () => (await texts(page)).map((t) => t.text.replace(/\s+/g, " "));
   // a newbie's deck is three chests (games/chest/trio.ts): the free one is opened, its way out is then the only button
   type Trio = { chests: { x: number; y: number }[] };
   await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
-  await expect.poll(async () => (await words()).includes("ОТКРЫТЬ ВСЕ"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => (await words()).includes("Открыть все"), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(1500);
   const c = (await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio") as Trio)).chests[1];
   await page.mouse.click(c.x, c.y);
-  await expect.poll(async () => (await words()).includes("К САПЁРУ"), { timeout: 30_000 }).toBe(true);
-  expect(await words()).not.toContain("К КОЛЕСУ");
-  await press(page, "К САПЁРУ");
+  await expect.poll(async () => (await words()).includes("К сапёру"), { timeout: 30_000 }).toBe(true);
+  expect(await words()).not.toContain("К колесу");
+  await press(page, "К сапёру");
   await page.waitForFunction(() => ((s) => !!s && !s.deck)((window as unknown as Win).__probe.hook("sapper")), null, { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
@@ -132,7 +132,7 @@ test("the bomb ends the game, the next one starts at once", async ({ page }) => 
   const s = await tap(page, 5);
   expect(s.win).toBe(true);
   // the stars pay for the next game: the window says its price
-  await press(page, "ЕЩЁ ЗА 25");
+  await press(page, "Ещё за 25");
   await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
   await readable(page, "after the window");
   await lit(page, "after the bomb");
@@ -258,7 +258,7 @@ for (const [w, h] of [[320, 480], [390, 844], [844, 390]] as const)
     await shown(page, "КАК ИГРАТЬ");
     await readable(page, "the rules");
     expect((await state(page))!.coach).toBeNull();
-    await press(page, "ИГРАТЬ");
+    await press(page, "Играть");
     await step(page, 1);
     await page.waitForTimeout(900); // the card has come
     await readable(page, "the hat's step");
@@ -272,7 +272,7 @@ for (const [w, h] of [[320, 480], [390, 844], [844, 390]] as const)
     await page.mouse.click(h0.x, h0.y);
     await page.waitForTimeout(600);
     expect((await state(page))!.hats[0].state).toBe("closed");
-    await press(page, "ПОНЯТНО");
+    await press(page, "Понятно");
     await step(page, 0);
     expect(await page.evaluate(() => localStorage.getItem("lbSapperIntro.done"))).toBe("1");
     expect((await tap(page, 0)).hats[0].state).toBe("open");
@@ -296,7 +296,7 @@ test("the rules on every entry, the lesson only once", async ({ page }) => {
   for (let n = 0; n < 2; n++) {
     await enter(page);
     await shown(page, "КАК ИГРАТЬ");
-    await press(page, "ИГРАТЬ");
+    await press(page, "Играть");
     await page.waitForFunction(() => !(window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "КАК ИГРАТЬ"), null, { timeout: 10_000 });
     expect((await state(page))!.coach).toBeNull();
     await probe(page, "back");
@@ -427,7 +427,7 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844]] as const)
     await page.mouse.click(help.x + help.w / 2, help.y + help.h / 2);
     await shown(page, "КАК ИГРАТЬ");
     await readable(page, `the rules ${w}`);
-    await press(page, "ИГРАТЬ");
+    await press(page, "Играть");
     await page.waitForFunction(() => !(window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "КАК ИГРАТЬ"), null, { timeout: 10_000 });
     expect((await tap(page, 0)).hats[0].state).toBe("open");
     expect(errors).toEqual([]);

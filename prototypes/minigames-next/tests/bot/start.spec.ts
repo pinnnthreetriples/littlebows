@@ -87,7 +87,7 @@ for (const wheel of ["none", "empty"] as const) {
     await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
     await expect(downShown(page)).toContainText(EMPTY);
     await expect(downShown(page)).not.toContainText(NET_CHECK);
-    await expect(downShown(page).getByRole("button", { name: "РЕДАКТОР" }), "a player is not offered the editor").toBeHidden();
+    await expect(downShown(page).getByRole("button", { name: "Редактор" }), "a player is not offered the editor").toBeHidden();
     const asked = w.count("/api/state");
     // measures that nothing happens: a fixed wait on purpose (the old screen retried every 5 s)
     await page.waitForTimeout(7_000);

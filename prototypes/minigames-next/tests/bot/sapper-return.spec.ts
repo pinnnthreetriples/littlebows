@@ -122,7 +122,7 @@ test("a bomb round left after one hat goes on to the bomb, and the next game is 
   await into(page);
   await open(page, 5);
   await winUp(page);
-  await expect.poll(sees(page, /^НЕ ПОВЕЗЛО$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Не повезло$/), LONG).toBe(true);
   await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
   await fresh(page);
   expect(s.posts(3)).toBe(1);
@@ -180,7 +180,7 @@ for (const [prize, gap] of [["video", 60], ["video", 250], ["sale", 60], ["tries
       if (spins) await spinWheel(page, s);
       else {
         await page.mouse.click(195, 376);
-        await expect.poll(() => hub(page).then((at) => !!at && sees(page, /^КОСТИ$/)().then((tile) => !tile)), LONG).toBe(true);
+        await expect.poll(() => hub(page).then((at) => !!at && sees(page, /^Кости$/)().then((tile) => !tile)), LONG).toBe(true);
       }
       expect([s.posts(3), s.posts(1)]).toEqual([2, spins ? 1 : 0]);
       expect(await toasts(page)).toEqual([]);

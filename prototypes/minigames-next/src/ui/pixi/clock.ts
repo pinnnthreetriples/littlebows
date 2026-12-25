@@ -14,7 +14,9 @@ const WIDE = [..."023456789"];
 
 /** The widths of a digit's cell and a colon's cell for a clock set in a role (at its size or at `size`). */
 export function clockCells(role: TextRole, size: number = typeSet[role].size): { digit: number; colon: number } {
-  return { digit: WIDE.reduce((a, d) => a + measure(d, role, size), 0) / WIDE.length, colon: measure(":", role, size) + size * uiLook.sticker.dressed.sw };
+  const D = uiLook.sticker.dressed;
+  const sw = Math.max(D.minSw, size * D.sw);
+  return { digit: WIDE.reduce((a, d) => a + measure(d, role, size), 0) / WIDE.length, colon: measure(":", role, size) + sw };
 }
 
 export class DigitClock extends Container {
@@ -48,7 +50,7 @@ export class DigitClock extends Container {
     now.forEach((ch, i) => {
       const w = ch === ":" ? this.widths.colon : this.widths.digit;
       if (ch !== was[i]) this.cells[i].text = ch;
-      this.cells[i].position.set(x + w / 2, 0);
+      this.cells[i].position.set(x + w / 2, ch === ":" ? -this.size * uiLook.sticker.glyph.colonLift : 0);
       x += w;
     });
   }
