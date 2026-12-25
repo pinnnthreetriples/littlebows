@@ -31,4 +31,21 @@ export const statesLook = {
   prizes: { row: 40, icon: 34, gap: 12, foot: 14, head: 14 },
   /** the pictures of the rules' lines: three alike, their size and step; how they bob, px, s */
   rules: { alike: { size: 30, step: 18, bob: 2.5, period: 2.2, lag: 0.18 }, gear: { size: 50, turnS: 9 }, video: { size: 48, bob: 3, period: 2.6 } },
+  /** how that window moves (screens/sheets/reelsRulesMoves.ts), s and px: the first line sets off `at`, each next one `step` later (as every sheet's
+   *  lines do); `frameS`: no frame counts for more; `fall`: it pulls up a little before it drops, in the time of every sheet */
+  moves: {
+    at: 0.2, step: 0.08, frameS: 0.05, fall: "back.in(0.7)",
+    /** a word is a plate that flaps over: the first one so long after the picture, the next ones each `lag` later */
+    flap: { s: 0.2, over: 2.2, after: 0.05, lag: 0.014 },
+    /** a picture on its drum: from so far above; it strikes at `lands` of its way and is flattened for a moment */
+    roll: { s: 0.24, over: 1.9, lag: 0.07, from: 20, lands: 0.45, squash: 0.16, squashS: 0.16 },
+    wind: { s: 0.42, over: 2, turn: 3.6 },
+    rise: { s: 0.34, over: 2.6, wide: 2, foot: 22 },
+    /** all is said: the button hops */
+    hop: { at: 0.72, s: 0.22, up: 6 },
+    /** the page turns: the panel goes `over` its height as it stops, the ribbon flips to its other word */
+    turn: { s: 0.24, over: 9, overS: 0.2, lands: 0.55, flipS: 0.3, flipOver: 2.2, endS: 0.8 },
+    /** the prizes, one under another; the words after their picture */
+    rows: { at: 0.04, step: 0.03, words: 0.05 },
+  },
 } as const;
