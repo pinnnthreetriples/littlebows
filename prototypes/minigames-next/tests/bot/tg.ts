@@ -459,11 +459,12 @@ export async function backHome(page: Page, timeout = 30_000): Promise<void> {
 export async function home(page: Page): Promise<void> {
   // waited for in the page: one that starts over just then is no error, and a question asked from here would fail on the way
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
-  // the home's parts come in once the loading screen is off the page
-  await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
+  // the home's parts come in once the loading screen is off the page. As long a wait as the one above: on a starved machine both this
+  // and the first texts took over 15 seconds (CI 2026-12-25, twice in a morning), and a second try took 16 and 22 for the whole test
+  await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 60_000 });
   // its first texts are there: a home whose parts have not come in yet has none, and «no texts, nothing moves» would
   // pass for a home that holds still (CI 2026-12-21: the tiles were looked for on the bare background)
-  await expect.poll(async () => (await texts(page)).length, { timeout: 15_000, message: "the home's texts are on the stage" }).toBeGreaterThan(0);
+  await expect.poll(async () => (await texts(page)).length, { timeout: 60_000, message: "the home's texts are on the stage" }).toBeGreaterThan(0);
   // and so are the others: the counters come first and the wheel, the tiles and the cards after them, and on a slow machine
   // the counters alone held still long enough for `settle` (CI 2026-12-23: «0 ПОПЫТОК» was looked for before the wheel).
   // The light behind the wheel comes last but for the cards, which are on their way by then; another scene has no such hook
