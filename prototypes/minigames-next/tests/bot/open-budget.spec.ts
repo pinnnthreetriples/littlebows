@@ -112,6 +112,24 @@ async function nearRoom(page: Page, first: boolean, opens = false): Promise<void
   await homeAtRest(page);
   if (CPU) await slowCpu(page, CPU);
 }
+/** The show with this `label` is not taken for shown (its `resting`) until the function given back is called: what the scene goes on
+ *  making after it is no part of the show, though a slow machine draws its FRAMES longer than the show lasts. */
+async function notAtRest(page: Page, label: string): Promise<() => Promise<void>> {
+  await page.evaluate((label) => {
+    const w = window as unknown as { __probe: Probe; __over(): void };
+    let over = false, rests = false;
+    w.__over = () => void (over = true);
+    const find = (n: Node): Node | undefined => (n.label === label ? n : (n.children ?? []).map(find).find(Boolean));
+    const look = (): void => {
+      const show = find(w.__probe.stage());
+      if (!show) return void requestAnimationFrame(look);
+      if (!("resting" in show)) throw new Error(`the show «${label}» has no «resting»`);
+      Object.defineProperty(show, "resting", { configurable: true, get: () => over && rests, set: (v: boolean) => (rests = v) });
+    };
+    requestAnimationFrame(look);
+  }, label);
+  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
+}
 const roomMade = (page: Page) => expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: Probe }).__probe.hook("roomSpinShow") as { made?: boolean } | undefined)?.made === true), { timeout: 60_000, message: "the room's making ahead is over" }).toBe(true);
 /** in the room, all of it made, nothing open */
 async function inRoom(page: Page): Promise<void> {
@@ -180,6 +198,29 @@ async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" 
   await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
   const open = await take(page, SPAN, FRAMES);
   return { open, over: (await draws(page)) - alone };
+}
+
+/** What the game puts off for longer than SPAN is no part of a way in, though a slow machine draws its FRAMES longer than that: from here
+ *  on such timers ring only once the function given back is called. A shorter one rings in its time, and what it does is counted. */
+async function putOff(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate((span) => {
+    const w = window as unknown as { setTimeout: unknown; clearTimeout: unknown; __over(): void };
+    const set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window), late = new Map<number, () => void>();
+    let over = false;
+    w.setTimeout = (f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]): number => {
+      if (ms <= span) return set(f, ms, ...a);
+      const id = set(() => void (over ? f(...a) : late.set(id, () => f(...a))), ms);
+      return id;
+    };
+    w.clearTimeout = (id?: number) => (late.delete(id!), clear(id));
+    w.__over = () => {
+      over = true;
+      w.setTimeout = set;
+      w.clearTimeout = clear;
+      late.forEach((ring) => ring());
+    };
+  }, SPAN);
+  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 
 interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; coupon: boolean }
@@ -323,10 +364,13 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the scene covers the home whole, so its draw calls are counted alone, not over the home's
   "reels-entry": async (page) => {
     await reelsHome(page, 0);
+    // the rare shows' pictures go to the card 1.8 s after the way in began (scenes/reels.ts LATER)
+    const over = await putOff(page);
     await markAtOpening(page, 1, "", "reels");
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
+    await over();
     await reelsReady(page);
     return { open, over: await draws(page) };
   },
@@ -362,10 +406,12 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "room-window": async (page) => {
     await nearRoom(page, false, true);
     await markAtOpening(page, 0, "windowOpened");
+    const over = await notAtRest(page, "windowOpened");
     await go(page, "room");
     await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
     // its show up to the button (then the room goes on making «?», a step a frame)
     const open = await take(page, SPAN * 2, FRAMES);
+    await over();
     const withIt = await draws(page);
     await tapText(page, /^ПОЕХАЛИ$/);
     await expect.poll(has(page, "ПОЕХАЛИ"), { timeout: 15_000 }).toBe(false);

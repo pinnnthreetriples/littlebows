@@ -93,7 +93,7 @@ for (const wheel of ["none", "empty"] as const) {
     await page.waitForTimeout(7_000);
     expect(w.count("/api/state"), "no retry timer for an empty wheel").toBe(asked);
     await downShown(page).locator("button").first().click();
-    await expect.poll(() => w.count("/api/state"), { timeout: 5_000 }).toBe(asked + 1);
+    await expect.poll(() => w.count("/api/state")).toBe(asked + 1);
   });
 }
 
@@ -311,13 +311,13 @@ test("a slow start (the pictures take long): the loading screen at once, the lig
     look();
   });
   await openGame(page);
-  await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready"), { timeout: 5_000 }).toBe(true);
+  await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready")).toBe(true);
   const boot = page.locator("#lb-boot");
   await expect(boot).toBeVisible();
   expect((await boot.innerText()).trim(), "no words, no step's code").toBe("");
   // the light is the room's: the dark over the stage thins as the game loads (never to nothing before the game is up)
   const dark = () => page.evaluate(() => (window as unknown as { __dark: number[] }).__dark);
-  await expect.poll(async () => (await dark()).at(-1)! < (await dark())[0], { timeout: 5_000 }).toBe(true);
+  await expect.poll(async () => (await dark()).at(-1)! < (await dark())[0]).toBe(true);
   expect((await dark()).at(-1), "not all the light before the pictures are here").toBeGreaterThan(0);
   expect(await isReady(page)).toBe(false);
   // the light is the loading itself: the share of the way is on the screen, and it never reads «done» before the game is up

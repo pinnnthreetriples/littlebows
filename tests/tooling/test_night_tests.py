@@ -36,7 +36,7 @@ def test_an_edited_file_runs_whole_and_alone() -> None:
     assert files(chosen) == {"sapper": 36}
 
 
-def test_many_edited_files_share_four_machines_and_none_is_left_out() -> None:
+def test_many_edited_files_share_two_machines_and_none_is_left_out() -> None:
     chosen = night_tests.for_change(TESTS, [f"{E2E}{name}.spec.ts" for name in SIZES])
     assert len(chosen) == len(set(chosen)) == night_tests.MOST
     got = files(chosen)
@@ -73,7 +73,7 @@ def test_a_part_of_a_file_has_every_screen_and_every_size() -> None:
 )
 def test_what_all_tests_share_runs_a_few_of_them_all(path: str) -> None:
     chosen = night_tests.for_change(TESTS, [path])
-    assert len(chosen) == night_tests.DAY
+    assert len(chosen) == night_tests.FEW
     assert {"lengths", "sapper", "withdraw"} <= set(files(chosen))
     both = night_tests.for_change(TESTS, [path, f"{E2E}nav.spec.ts"])
     assert files(both)["nav"] >= 12
@@ -85,7 +85,7 @@ def test_a_night_runs_every_test(tmp_path: Path, capsys: pytest.CaptureFixture[s
         ["Listing tests:", *(f"  {test}" for test in TESTS), "Total: 233 tests in 5 files"]
     )
     assert run(tmp_path, printed) == TESTS
-    assert capsys.readouterr().out == "machines=[1, 2, 3, 4, 5, 6, 7]\n"
+    assert capsys.readouterr().out == "machines=[1, 2, 3]\n"
 
 
 def test_a_pull_request_reads_the_list_git_prints(
@@ -93,7 +93,7 @@ def test_a_pull_request_reads_the_list_git_prints(
 ) -> None:
     printed = "\n".join(TESTS)
     assert len(run(tmp_path, printed, "--changed", changed=f"{E2E}sapper.spec.ts\0")) == 36
-    assert capsys.readouterr().out == "machines=[1, 2, 3]\n"
+    assert capsys.readouterr().out == "machines=[1, 2]\n"
     # an edited spec the night leaves out: no machine at all
     assert run(tmp_path, printed, "--changed", changed=f"{E2E}pay-shots.spec.ts\0") == []
     assert capsys.readouterr().out == "machines=[]\n"
