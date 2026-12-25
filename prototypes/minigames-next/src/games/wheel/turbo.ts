@@ -14,7 +14,7 @@
 // the salute has (`place`).
 import gsap from "gsap";
 import { Container, Graphics, Sprite } from "pixi.js";
-import { tex, warm, cool as coolGpu } from "../../core/assets";
+import { tex, warm, warmSpread, cool as coolGpu } from "../../core/assets";
 import { settings } from "../../core/quality";
 import { palette } from "../../design/tokens";
 import { turboLook } from "../../design/parts/turbo";
@@ -243,8 +243,10 @@ export class TurboFx {
   luck(show = true): void {
     this.ctx.add(() => {
       this.free?.kill();
+      const turn = ++this.rising;
+      // (the camera starts in this very frame, and the bar comes 2 s later)
+      if (!show) return void warmSpread(this.gpu(), () => turn === this.rising);
       warm(this.gpu());
-      if (!show) return;
       this.wordLoop?.kill();
       this.wordLoop = null;
       this.bar.say(tr("wheel.luck"));
@@ -261,8 +263,11 @@ export class TurboFx {
   private gpu() {
     return [tex(SA.cannon.art).source, this.corona.texture.source, ...this.bar.wordSources, ...[this.wordText.gpuSource].filter((s) => s !== null)];
   }
+  /** the pictures going up one a frame now: a newer word about them (all at once, or off) ends it */
+  private rising = 0;
   private freeLater(): void {
     this.free?.kill();
+    this.rising++;
     this.free = gsap.delayedCall(SA.cool.freeAfter, () => {
       if (this.on || this.meter.visible) return;
       coolGpu(this.gpu());
@@ -277,6 +282,7 @@ export class TurboFx {
       if (on) {
         // the turbo may come: its pictures go up now, while the player only taps (not in the frame of ТУРБО!)
         this.free?.kill();
+        this.rising++;
         warm(this.gpu());
         this.bar.setOff(false);
         this.bar.reset();

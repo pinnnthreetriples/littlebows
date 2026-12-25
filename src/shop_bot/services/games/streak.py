@@ -1,7 +1,7 @@
 """The daily streak of the free game: a player who uses a free try on consecutive shop days gets a
 gift every day, a round of seven (`ROUND`), then the same round again:
 
-- 1st, 2nd and 6th: stars to play with (never to take out);
+- 1st, 2nd and 6th: stars, to be taken out like the won ones (owner 2026-12-25);
 - 3rd and 5th: a bonus try (`users.bonus_tries`);
 - 4th: a coupon, a percent off regular videos for 24 hours (game_discount.py);
 - 7th: a key of the secret room.

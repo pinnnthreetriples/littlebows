@@ -338,6 +338,10 @@ export class Sheet {
 
   /** The panel stands `dy` over its place (the phone's keyboard covers its bottom); 0 brings it back. */
   lift(dy: number): void {
+    this.over = null;
+    this.raise(dy);
+  }
+  private raise(dy: number): void {
     if (this.closed || dy === this.lifted) return;
     this.lifted = dy;
     gsap.to(this.box, { y: this.restY - dy, duration: M.lift.duration, ease: ease.out, overwrite: true });
@@ -345,7 +349,13 @@ export class Sheet {
 
   /** Lifts the panel just so its line at `y` (the panel's own px) stays over `bottom` (a screen y: the keyboard's top). */
   keepOver(y: number, bottom: number): void {
-    this.lift(Math.max(0, Math.round(this.restY + y + M.lift.room - bottom)));
+    this.over = { y, bottom };
+    this.raise(this.overBy());
+  }
+  /** what `keepOver` asked for: worked out again when the window changes under it (a keyboard may make the whole window shorter) */
+  private over: { y: number; bottom: number } | null = null;
+  private overBy(): number {
+    return this.over ? Math.max(0, Math.round(this.restY + this.over.y + M.lift.room - this.over.bottom)) : this.lifted;
   }
 
   /** The panel is `h` tall: puts everything in place and plays the entrance. `rows` rise in one after another. */
@@ -493,8 +503,15 @@ export class Sheet {
     const l = layout();
     this.dim.clear().rect(0, 0, l.width, l.height).fill(palette.ink6);
     this.box.x = l.zone.x + (l.zone.w - this.bw) / 2;
+    const was = this.restY;
     this.restY = l.zone.y + l.zone.h - LY.bottom - this.h;
-    if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
+    if (this.closed) return;
+    // still on its way (the window grew as the sheet rose): the old way ends where the old window did
+    if (this.restY !== was) {
+      gsap.killTweensOf(this.box);
+      this.lifted = this.overBy();
+    }
+    if (!gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
   }
 
   close(): void {

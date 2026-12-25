@@ -3,6 +3,7 @@
 // that blow and fall back with it. Here is the order of it, what a blow does round itself (the room's light, lightning, a wave through the neighbours, the
 // lamps, the quake, the eye) and the layers it is drawn in: the room and the light under the winners, the winners, the light over them. Built once with the reels.
 import { Container } from "pixi.js";
+import { Fold } from "../../../core/fold";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook, type Sym } from "../../../design/parts/reels";
@@ -49,12 +50,12 @@ export interface WinHost {
 
 export class WinShow {
   /** the room's light and what each card throws, on the drums under all the symbols */
-  readonly ground = new Container({ label: "winGround" });
+  readonly ground = new Fold({ label: "winGround" });
   /** the velvet of the winning places; the ribbons and the lightning on it; the winners; the light over them */
-  readonly dark = new Container({ label: "winDark" });
+  readonly dark = new Fold({ label: "winDark" });
   private readonly room = new Room();
-  readonly under = new Container({ label: "winLightUnder" });
-  readonly mid = new Container({ label: "winners" });
+  readonly under = new Fold({ label: "winLightUnder" });
+  readonly mid = new Fold({ label: "winners" });
   readonly over = new Container({ label: "winLightOver" });
   /** the bolts from ball to ball */
   private readonly bolts = new Forks(true);
@@ -111,10 +112,7 @@ export class WinShow {
     this.cells = h.reels.flatMap((r) => r.cells);
     this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(V.line.paler[i]));
     this.traces = Array.from({ length: R.cols.length }, () => new Trace());
-    for (const c of [this.ground, this.dark, this.under, this.mid, this.over]) {
-      c.eventMode = "none";
-      c.visible = false;
-    }
+    for (const c of [this.ground, this.dark, this.under, this.mid, this.over]) c.eventMode = "none";
   }
   /** The winners, a line's a step (all of them in one frame took 35 ms of it on a slow phone), then all of it is laid in its order. */
   *cast(): Generator<void, void> {
@@ -128,6 +126,7 @@ export class WinShow {
     this.under.addChild(...this.lines, this.forks);
     this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.ring.lights), ...this.traces, ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
     this.over.addChild(this.room.wave, ...this.actors.map((a) => a.over), this.bolts, ...this.lines.map((l) => l.head));
+    this.end();
   }
   /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
   begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number, quick = false): number {

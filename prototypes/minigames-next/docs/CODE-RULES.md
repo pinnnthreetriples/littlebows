@@ -26,6 +26,8 @@ code and how to prove it works.
 - **Upload no textures.** Canvas baking and `CanvasSource.update` happen once and are cached, never in a frame.
 - Rest is cheap: the loop draws 30 fps when nothing moves (`setIdle`/`quietFor` in `core/loop.ts`) and nothing while
   hidden. Don't keep a scene at 60 fps without a reason.
+- **Hidden is not free.** Pixi walks everything under a container that has moved, hidden children too. A big layer that is
+  mostly hidden and stands on something that shakes or zooms is a `Fold` (`src/core/fold.ts`): off the tree while hidden.
 
 ## Drawing
 - **Masks:** avoid stencil masks (`x.mask = graphics`) on anything drawn often. Each one breaks the batch and adds a

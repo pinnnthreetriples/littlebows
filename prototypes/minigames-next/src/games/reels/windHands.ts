@@ -3,7 +3,7 @@
 import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
 import { watchLook as L } from "../../design/parts/reelsWatch";
 import { approach, clamp01, lerp, outBack, smooth, TAU } from "../../fx/curves";
-import { part, spr } from "./parts";
+import { blink, part, spr } from "./parts";
 import { climbed, pace } from "./windPace";
 
 const H = L.hands, D = L.disc, B = L.blur, W = L.sweep;
@@ -73,11 +73,11 @@ export class Hands {
   private readonly hourHand = spr("rl_wa_hour");
   private readonly ghosts: Sprite[] = [];
   private readonly sweep = new Sweep();
-  private readonly discs = [spr("rl_wa_disc"), spr("rl_wa_disc")] as const;
+  private readonly discs = [blink("rl_wa_disc"), blink("rl_wa_disc")] as const;
 
   constructor() {
     const P = L.parts;
-    for (let i = 0; i < B.ghosts; i++) this.ghosts.push(spr("rl_wa_minute"));
+    for (let i = 0; i < B.ghosts; i++) this.ghosts.push(blink("rl_wa_minute"));
     for (const g of [...this.ghosts, this.minuteHand]) g.anchor.y = P.minute;
     this.hourHand.anchor.y = P.hour;
     this.body.addChild(this.hourHand, ...this.ghosts, this.minuteHand, spr("rl_wa_hub"));

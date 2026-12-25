@@ -31,13 +31,12 @@ export class HomeDoor extends Container {
   private lockParts: Sprite[] = [];
   private lockFlash = new Sprite(glowTex());
   private isLocked = false;
-  /** big: the pictures for a door shown large (the first-key scene); the home's own door is small */
-  constructor(big = false) {
+  /** Needs the portal's pictures (the way in shows the same door) */
+  constructor() {
     super({ label: "door" });
     const D = roomLook.door;
     const L = D.layout;
     const P = portalLook.door, O = P.opening;
-    const name = (n: "dr2_frame" | "dr2_leaf" | "dr2_lock_ring" | "dr2_lock_star") => tex(big ? n : (`${n}_s` as const));
     const k = L.frame.w / P.frame.w;
     this.art.scale.set(k);
     // the night through the doorway (baked with its arched top), under the two leaves
@@ -62,7 +61,7 @@ export class HomeDoor extends Container {
     this.sky = sky;
     const ov = P.leafOver;
     for (const side of [0, 1]) {
-      const lf = new Sprite(name("dr2_leaf"));
+      const lf = new Sprite(tex("dr2_leaf"));
       lf.anchor.set(0, 0);
       lf.width = O.cx - O.x0 + ov;
       lf.height = O.bottom - O.top + ov * 2;
@@ -77,15 +76,15 @@ export class HomeDoor extends Container {
     this.seam.position.set(O.cx, (O.top + O.bottom) / 2);
     this.seam.width = L.seam.w / k;
     this.seam.height = O.bottom - O.top;
-    const frame = new Sprite(name("dr2_frame"));
+    const frame = new Sprite(tex("dr2_frame"));
     frame.width = P.frame.w;
     frame.height = P.frame.h;
     this.holeHalo.anchor.set(0.5);
     this.holeHalo.width = this.holeHalo.height = L.hole.halo / k;
     this.holeHalo.blendMode = "add";
     skipWhenClear(this.holeHalo);
-    const ring = new Sprite(name("dr2_lock_ring"));
-    const star = new Sprite(name("dr2_lock_star"));
+    const ring = new Sprite(tex("dr2_lock_ring"));
+    const star = new Sprite(tex("dr2_lock_star"));
     for (const [s, w] of [[ring, P.lock.ring], [star, P.lock.star]] as const) {
       s.anchor.set(0.5);
       s.width = s.height = w;
@@ -99,6 +98,8 @@ export class HomeDoor extends Container {
     this.lockFlash.alpha = 0;
     skipWhenClear(this.lockFlash);
     this.hole.addChild(this.holeHalo, ring, star, this.lockFlash);
+    // every stone first, then every glow: one by one they changed the blend mode 30 times. The same picture while no glow reaches
+    // another stone (8 px to spare in P.rubies, 130 in P.lockRubies)
     // the lock's own four rubies glow like the frame's
     for (const [fx0, fy0] of P.lockRubies) {
       const g = new Sprite(glowTex());
@@ -107,14 +108,15 @@ export class HomeDoor extends Container {
       g.tint = palette[P.rubyRest.tint];
       g.width = g.height = P.rubyRest.size * P.lockRuby;
       g.position.set(fx0 * P.lock.ring, fy0 * P.lock.ring);
-      const on = new Sprite(tex(big ? "dr2_ruby_on" : "dr2_ruby_on_s"));
+      const on = new Sprite(tex("dr2_ruby_on"));
       on.anchor.set(0.5);
       on.width = on.height = P.lockRubyOn;
       on.position.copyFrom(g.position);
       this.rubyGlows.push(g);
       this.rubyOns.push(on);
-      this.hole.addChild(on, g);
+      this.hole.addChild(on);
     }
+    this.hole.addChild(...this.rubyGlows);
     this.hole.position.set(P.lock.x, P.lock.y);
     this.art.addChild(this.seam, this.hole, frame);
     // every ruby glows from inside
@@ -126,15 +128,16 @@ export class HomeDoor extends Container {
       g.width = g.height = P.rubyRest.size;
       g.position.set(x, y);
       const crown = this.rubyGlows.length - P.lockRubies.length === (P.rubies.length - 1) >> 1;
-      const on = new Sprite(tex(crown ? (big ? "dr2_crown_on" : "dr2_crown_on_s") : big ? "dr2_ruby_on" : "dr2_ruby_on_s"));
+      const on = new Sprite(tex(crown ? "dr2_crown_on" : "dr2_ruby_on"));
       on.anchor.set(0.5);
       on.width = crown ? P.crownOn.w : P.rubyOn;
       on.height = crown ? P.crownOn.h : P.rubyOn;
       on.position.set(x, y);
       this.rubyGlows.push(g);
       this.rubyOns.push(on);
-      this.art.addChild(on, g);
+      this.art.addChild(on);
     }
+    this.art.addChild(...this.rubyGlows.slice(P.lockRubies.length));
     // glints on the frame's rubies
     for (let j = 0; j < D.idle.twinkle.n; j++) {
       const g = new Sprite(tex("fx_glint"));

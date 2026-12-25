@@ -124,8 +124,9 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     let state: Sale = { ...sale, taken: [], bought: 0 }, shown: Bar | null = start, result: Sticker | null = null;
     let busy = false, waiting = false, closed = false, asking = false, armed = false;
     const looked = new Set<number>(), opened = new Set<number>();
-    // until a chest is bought they only wait (loops and tweens; an opening chest moves by its own clock)
-    const stopWaiting = setWaiting(() => opened.size === 0 && fx.count === 0);
+    // they only wait for a tap (loops and tweens), but for a chest that opens: it moves by its own clock
+    const settled = (c: (typeof row)[number]): boolean => c.rig.settled;
+    const stopWaiting = setWaiting(() => fx.count === 0 && row.every(settled));
 
     // Back asks as the cross does: the screen keeps its own entry on the overlays while it can ask
     const arm = () => void (armed || ((armed = true), pushOverlay("modal", "sale", () => ((armed = false), ask()))));

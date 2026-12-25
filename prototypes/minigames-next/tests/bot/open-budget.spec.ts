@@ -10,6 +10,7 @@ import { DEMO, demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
 import { tapBoard } from "./reelsPage";
+import { sent, watchSent } from "./reelsSent";
 import { allFrames, homeAtRest } from "./tg";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, withdrawBody } from "./tg";
 
@@ -573,7 +574,8 @@ test("«КАК ИГРАТЬ» is drawn all the time it is on the screen", async 
 test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made or sent under it", async ({ page }) => {
   let come!: () => void;
   const net = new Promise<void>((r) => (come = r));
-  await page.route(/\/assets\/win\//, async (r) => {
+  // (the shop's too: the home fetches them right behind, and they came under the window, CI 2026-12-25)
+  await page.route(/\/assets\/(win|shop)\//, async (r) => {
     await net;
     await r.continue();
   });
@@ -624,8 +626,10 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   });
 
 // Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
+// The pictures of a rare show come with the spin that brings it (reelsSent.ts): once the reels stand nothing is sent, in none of the shows, to its end.
 test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 0);
+  await watchSent(page);
   await tapLabel(page, "fast");
   await mark(page);
   const from = Date.now();
@@ -655,7 +659,9 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   console.log(`${line}; frames ${all.frames}, longest work ${all.jsMax} ms, over 16.7 ms ${all.jsOver16}, long tasks ${all.longMs} ms`);
   expect(all.frames, "frames were drawn").toBeGreaterThan(100);
   expect.soft(all.canvases, `${line}\ncanvases made while it is played`).toBe(0);
-  expect.soft(all.uploads, `${line}\npictures sent while it is played`).toBe(0);
+  const { standing, crowd } = await sent(page);
+  expect.soft(standing, `${line}\npictures sent while the reels stand or a show is on`).toEqual([]);
+  expect.soft(crowd, `${line}\npictures sent in one frame of the running reels`).toBeLessThanOrEqual(1);
   expect.soft(all.drawsMax, `${line}\ndraw calls of a frame`).toBeLessThanOrEqual(8);
 });
 

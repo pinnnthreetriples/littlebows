@@ -9,7 +9,7 @@ import { layout } from "../../core/viewport";
 import { prizeOf, samePrize, type Prize } from "../../design/catalog";
 import { editorLook } from "../../design/parts/editor";
 import { stage, type HomeStage } from "../../scenes/stage";
-import { alwaysNewcomer, getRoom, getSectors, getWallet, inPractice, methods, pretending, setAlwaysNewcomer, setPractice, setPretend, type Pretend } from "../../services/game";
+import { alwaysNewcomer, getRoom, getSectors, getWallet, inPractice, methods, pretending, setAlwaysNewcomer, setPractice, setPretend, topupClosed, type Pretend } from "../../services/game";
 import { reloadNow } from "../../services/reload";
 import { sapperEnds } from "../../services/sapper";
 import { daysLeft, DECK_VIDEOS, NEXT_WEEK, SALE_PERCENT, SPARE, WEEK, WHO, wonInRoom } from "../../services/shots";
@@ -145,9 +145,12 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
       shot("win.shop", "editor.shShop", home(WHO.empty, () => openShop())),
       // with one way to pay the game asks nothing
       ...(methods().length > 1 ? [shot("win.pay", "editor.shPayWays", home(WHO.empty, () => openShop({ ways: true })))] : []),
-      shot("win.topup", "editor.shTopup", home(WHO.empty, () => openTopup())),
-      shot("win.own", "editor.shOwnSum", home(WHO.empty, () => openTopup(0, true))),
-      shot("win.need", "editor.shNeed", home(WHO.empty, () => openTopup(getWallet().price))),
+      // stars are won and taken out, not sold (owner 2026-12-24, again 2026-12-25): shown only while the bot's switch sells them
+      ...(topupClosed() ? [] : [
+        shot("win.topup", "editor.shTopup", home(WHO.empty, () => openTopup())),
+        shot("win.own", "editor.shOwnSum", home(WHO.empty, () => openTopup(0, true))),
+        shot("win.need", "editor.shNeed", home(WHO.empty, () => openTopup(getWallet().price))),
+      ]),
       shot("win.almost", "editor.shAlmost", home(WHO.empty, () => openAlmost(getWallet().price))),
       shot("win.key", "editor.shNoKey", home(WHO.tries, () => openNoKey())),
       shot("win.lure", "editor.shLure", home(WHO.tries, toWheel(openRoomLure))),

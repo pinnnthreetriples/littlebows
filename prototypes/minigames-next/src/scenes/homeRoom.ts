@@ -3,7 +3,7 @@
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { app } from "../core/app";
-import { acquire } from "../core/assets";
+import { acquire, behind } from "../core/assets";
 import type { Layout } from "../core/layout";
 import { go, navBusy, ready } from "../core/nav";
 import { slideLook } from "../design/parts/slide";
@@ -51,6 +51,8 @@ export class HomeRoom {
   fromRoom = false;
   /** skip the post-load build delay when the player tapped the tab before NightSlide was ready */
   private nightUrgent = false;
+  /** its pictures leave the line of what nobody waits for (core/assets.ts `behind`) */
+  private nightNow: () => void = () => undefined;
   private nightBuildWake: (() => void) | null = null;
   private slideFrame: SlideFrame | null = null;
   private nightStop: (() => void) | null = null;
@@ -113,6 +115,7 @@ export class HomeRoom {
     this.nightDue = true;
     if (urgent) {
       this.nightUrgent = true;
+      this.nightNow();
       this.nightBuildWake?.();
     }
     if (this.night) {
@@ -122,7 +125,13 @@ export class HomeRoom {
     }
     if (this.nightLoading) return this.nightLoad ?? Promise.resolve(null);
     this.nightLoading = true;
-    this.nightLoad = Promise.all([acquire("room", "home", undefined, true), acquire("night", "home"), acquire("portal", "home")]).then(async () => {
+    const line = async (): Promise<void> => {
+      await behind("night", "room", "portal");
+      // the line stood while the player went into a game: these go to the graphics card on the home, not under his «КАК ИГРАТЬ»
+      while (!this.now.here() || navBusy()) await new Promise<void>((r) => void gsap.delayedCall(slideLook.swipe.build, r));
+    };
+    const turn = urgent ? Promise.resolve() : Promise.race([line(), new Promise<void>((r) => (this.nightNow = r))]);
+    this.nightLoad = turn.then(() => Promise.all([acquire("room", "home", undefined, true), acquire("night", "home"), acquire("portal", "home")])).then(async () => {
       markFound();
       // built a moment after the home, not on its first frames: the wheel's pictures are baked then (skipped on an explicit tap); and never
       // under another scene: a player quick to enter «Сапёр» had it built under its «КАК ИГРАТЬ» (CI 2026-12-23)

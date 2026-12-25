@@ -67,23 +67,32 @@ describe("the two accounts of stars", () => {
 describe("the gift of days in a row", () => {
   const gift = (kind: string, amount: number, over = {}) => ({ streak_days: 3, streak_gift: { kind, amount }, ...over });
 
-  it("its stars wait for the window, then are topped-up ones, and the state is read again", async () => {
+  it("its stars wait for the window, then can be taken out like the won ones, and the state is read again", async () => {
     await play(gift("stars", 10, { stars_balance: 85 }));
     expect(accounts(), "the gift is not in the numbers yet").toEqual([5, 70, 75]);
-    server.state = { stars: 85, wallet: { play: 15, out: 70 } };
+    server.state = { stars: 85, wallet: { play: 5, out: 80 } };
     await game.refresh();
     expect(accounts(), "nor after a read of the state").toEqual([5, 70, 75]);
     server.sent.length = 0;
     game.streakLanded();
-    expect(accounts()).toEqual([15, 70, 85]);
+    expect(accounts()).toEqual([5, 80, 85]);
     expect(server.sent.map((x) => x.path)).toEqual(["/api/state"]);
     game.streakLanded();
-    expect(accounts(), "it lands once").toEqual([15, 70, 85]);
+    expect(accounts(), "it lands once").toEqual([5, 80, 85]);
   });
 
-  it("given by another game it can be used at once", async () => {
+  it("given by another game it is in the numbers at once", async () => {
     await play(gift("stars", 10, { stars_balance: 85 }), 2);
-    expect(accounts()).toEqual([15, 70, 85]);
+    expect(accounts()).toEqual([5, 80, 85]);
+  });
+
+  it("taken out while it flies to the counter, it is not counted once more", async () => {
+    await play(gift("stars", 10, { stars_balance: 85 }));
+    server.answers["/api/withdraw"] = [{ body: { amount: 80, stars_balance: 5, withdraw: WITHDRAW } }];
+    expect(await game.withdraw()).toBe(80);
+    server.state = { stars: 5, wallet: { play: 5, out: 0 } };
+    game.streakLanded();
+    await vi.waitFor(() => expect(accounts()).toEqual([5, 0, 5]));
   });
 
   it("its key and its try wait too", async () => {

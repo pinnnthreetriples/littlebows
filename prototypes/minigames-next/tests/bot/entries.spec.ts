@@ -1,7 +1,7 @@
 // Every way into the Mini App: the old address, the old «Пробники» address (now the game with its window), the web version's session, the
 // editor (its file comes by a signed address). The game's own start is in start.spec.ts.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, homeAtRest, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, TOPUP, home, homeAtRest, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
 import { adminServer, openEditor, openSamples, shows } from "./owner";
 import { open as scrollAndTap } from "./ownerList";
 
@@ -161,6 +161,7 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await openEditor(page);
   await tapText(page, /^КОМНАТА$/);
   await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/)).toBe(true);
+  expect(await shows(page, /^ПАКЕТЫ ЗВЁЗД$/), "no stars are sold: nothing to set").toBe(false);
   const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT");
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 400);
@@ -228,7 +229,7 @@ test("«НАБОР ЦЕЛИКОМ»: a text is read, only what changes is listed
   await field.fill(JSON.stringify(SET, null, 2));
   await expect(sheet.getByRole("alert")).toBeHidden();
   const list = [...[[0, 5, 40], [5, 15, 30], [10, 25, 20], [50, 60, 10]].flatMap(([was, to, chance], i) => [`Сектор ${i + 1}, звёзд${was} → ${to}`, `Сектор ${i + 1}, шанс, %${chance} → 25`]),
-    "Порог пополнений, звёзд200 → 210", "1 видео: шанс, %30 → 31", "Пусто: шанс, %20 → 19", "Насколько чаще, %180 → 200", "Видео игроку в неделю3 → 4"];
+    "Порог покупок, звёзд200 → 210", "1 видео: шанс, %30 → 31", "Пусто: шанс, %20 → 19", "Насколько чаще, %180 → 200", "Видео игроку в неделю3 → 4"];
   await expect(rows).toHaveText(list);
   await sheet.getByRole("button", { name: "ОТМЕНА" }).click();
   await expect(sheet).toHaveCount(0);
@@ -281,7 +282,7 @@ const WHY = /^Цены меняет только главный админ\.$/, 
 for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (an old one)", {}]] as const) {
   test(`the editor, prices: the main admin changes them, the server ${server}`, async ({ page }) => {
     const w = watch(page);
-    await adminServer(page, undefined, who);
+    await adminServer(page, stateBody({ admin: true, topup: TOPUP }), who); // the packs of stars are there while they are sold
     await openGame(page);
     await home(page);
     await openEditor(page);
@@ -316,7 +317,7 @@ for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (
 test("the editor, prices, gifts and withdrawal: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
   const errs = errors(page);
   const w = watch(page);
-  const { room } = await adminServer(page, undefined, { main_admin: false });
+  const { room } = await adminServer(page, stateBody({ admin: true, topup: TOPUP }), { main_admin: false });
   await openGame(page);
   await home(page);
   await openEditor(page);

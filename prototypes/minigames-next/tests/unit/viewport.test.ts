@@ -11,28 +11,32 @@ async function page(size = { w: 844, h: 390 }) {
   const css = sides(), vars = new Map<string, string>(), events = new Map<string, () => void>(), asksToTurn = { hidden: true };
   const WebApp = { platform: "ios", version: "8.0", initData: "user=1", safeAreaInset: sides(), contentSafeAreaInset: sides(), onEvent: (e: string, f: () => void) => void events.set(e, f) };
   vi.stubGlobal("window", { Telegram: { WebApp } });
-  vi.stubGlobal("innerWidth", size.w);
-  vi.stubGlobal("innerHeight", size.h);
+  // the page's own box (`size`) and what says that it has changed; the phone's own word of the window is never asked
+  const box = { style: {}, get clientWidth() { return size.w; }, get clientHeight() { return size.h; } };
+  let grown = (): void => undefined;
+  vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { grown = f; } observe(): void {} });
+  vi.stubGlobal("innerWidth", 1);
+  vi.stubGlobal("innerHeight", 1);
   vi.stubGlobal("addEventListener", (e: string, f: () => void) => void events.set(e, f));
   vi.stubGlobal("requestAnimationFrame", (f: () => void) => (f(), 1));
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
   vi.stubGlobal("getComputedStyle", () => ({ paddingTop: `${css.top}px`, paddingRight: `${css.right}px`, paddingBottom: `${css.bottom}px`, paddingLeft: `${css.left}px` }));
   vi.stubGlobal("document", {
-    getElementById: () => asksToTurn, createElement: () => ({ style: {} }), body: { appendChild: () => undefined },
+    getElementById: () => asksToTurn, createElement: () => box, body: { appendChild: () => undefined },
     documentElement: { style: { setProperty: (k: string, v: string) => void vars.set(k, v) } },
   });
   const m = await import("../../src/core/viewport");
   m.initViewport();
   const told: Sides[] = [];
   m.onLayout((l) => void told.push(l.safe));
+  const resize = (w: number, h: number): void => (Object.assign(size, { w, h }), grown());
   /** the device is turned; on its side it is asked to stand (src/boot/turn.js) */
   const turn = (w: number, h: number): void => {
-    vi.stubGlobal("innerWidth", w);
-    vi.stubGlobal("innerHeight", h);
     asksToTurn.hidden = w <= h;
+    resize(w, h);
     events.get("resize")!();
   };
-  return { css, WebApp, vars, told, turn, layout: m.layout, say: (e: string) => events.get(e)!() };
+  return { css, WebApp, vars, told, turn, resize, layout: m.layout, say: (e: string) => events.get(e)!() };
 }
 
 describe("the safe zone", () => {
@@ -69,6 +73,36 @@ describe("the safe zone", () => {
     p.say("resize");
     p.say("safeAreaChanged");
     expect(p.told).toHaveLength(1);
+  });
+});
+
+describe("the size", () => {
+  beforeEach(() => void (vi.resetModules(), vi.unstubAllGlobals()));
+
+  it("is the page's own box, however old Telegram's stable height is, and follows it with no word from the phone", async () => {
+    const p = await page({ w: 390, h: 712 });
+    Object.assign(p.WebApp, { viewportStableHeight: 712 });
+    p.resize(390, 844);
+    expect([p.layout().width, p.layout().height]).toEqual([390, 844]);
+    p.resize(390, 712);
+    expect(p.layout().height).toBe(712);
+  });
+
+  it("a box of nothing (the page is hidden) leaves the last size", async () => {
+    const p = await page({ w: 390, h: 844 });
+    p.resize(0, 0);
+    expect([p.layout().width, p.layout().height]).toEqual([390, 844]);
+  });
+
+  it("the keyboard is up: the size stays; a small visual viewport with no field in use is no keyboard", async () => {
+    const p = await page({ w: 390, h: 712 });
+    Object.assign(window, { visualViewport: { height: 400 } });
+    Object.assign(document, { activeElement: { matches: () => true } });
+    p.resize(390, 844);
+    expect(p.layout().height).toBe(712);
+    Object.assign(document, { activeElement: null });
+    p.resize(390, 844);
+    expect(p.layout().height).toBe(844);
   });
 });
 

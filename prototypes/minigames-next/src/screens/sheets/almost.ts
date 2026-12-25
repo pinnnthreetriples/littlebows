@@ -1,5 +1,5 @@
 // «НЕТ ПОПЫТОК» / «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened when no try is left and the stars to play with
-// (bought or given: the won ones are only to be taken out) do not cover a spin. «ПОЧТИ ХВАТАЕТ» only when they cover at least `near` of
+// (old ones: the won and the given ones are only to be taken out) do not cover a spin. «ПОЧТИ ХВАТАЕТ» only when they cover at least `near` of
 // the cheapest buy, else an honest «НЕТ ПОПЫТОК» (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). What is on it and how it looks: almostLead.ts (owner
 // 2026-12-18). The pack of five wears «ВЫГОДНО» only when a try in it costs less than one alone.
 // A tap buys what the card says for the price it says (owner 2026-12-24: «5 попыток» for 125 opened an invoice of 250 and gave stars);
@@ -21,7 +21,7 @@ const K = sheetsLook, A = sheetsLateLook.almost;
 /** what the sheet is about: the buys, what the player has, how far from the cheapest he is */
 function planOf(need: number): { need: number; have: number; buys: Buy[]; short: boolean; near: boolean } {
   const wallet = getWallet();
-  const have = wallet.play; // the won stars are only to be taken out
+  const have = wallet.play; // the won and the given ones are only to be taken out
   // the packs' own prices: the player's discount is in them, as in the invoice
   const pack = (n: number): number => packs().find((p) => p.count === n)?.stars ?? n * (need > 0 ? need : wallet.price);
   const one = DEMO ? A.demoTry1 : pack(1), five = DEMO ? A.demoTry5 : pack(K.bigPack);

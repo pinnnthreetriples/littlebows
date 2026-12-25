@@ -13,29 +13,29 @@ const READY = "ready" as const;
 
 export const WHO = {
   newcomer: { tries: 1, free: true, newcomer: true },
-  tries: { tries: 5, play: 40 },
+  tries: { tries: 5, out: 40 },
   paid: { get play() { return Math.max(120, getWallet().price); } },
   empty: {},
-  discount: { tries: 2, play: 40, offer: 50 },
-  key: { tries: 2, play: 40, keys: 1, withdraw: RUN },
+  discount: { tries: 2, out: 40, offer: 50 },
+  key: { tries: 2, out: 40, keys: 1, withdraw: RUN },
   firstKey: { tries: 2, keys: 1, newcomer: true },
-  rich: { get tries() { return Math.max(10, 2 * (chestsOf(null, prizeOf({ videos: 1 }))?.price ?? 0)); }, play: 40 },
-  roomEmpty: { tries: 2, play: 40, out: 60, withdraw: RUN },
-  roomOpens: { tries: 2, play: 40, keys: 1 },
-  giftSave: { tries: 2, play: 40, gifts: "save" },
-  giftReady: { tries: 2, play: 40, gifts: "ready" },
-  giftTaken: { tries: 2, play: 40, gifts: "taken" },
-  wdNone: { tries: 2, play: 40 },
-  wdRun: { tries: 2, play: 40, out: 180, withdraw: RUN },
-  wdLast: { tries: 2, play: 40, out: 180, withdraw: { state: "run", left: 0.4 } },
-  wdReady: { tries: 2, play: 40, get out() { return enough(); }, withdraw: { state: READY } },
-  wdShort: { tries: 2, play: 40, withdraw: { state: READY } },
-  wdDeposit: { tries: 2, play: 40, get out() { return enough(); }, withdraw: { state: READY, needDeposit: true } },
-  wdWager: { tries: 2, play: 40, get out() { return enough(); }, withdraw: { state: READY, wagerLeft: 150 } },
+  rich: { get tries() { return Math.max(10, 2 * (chestsOf(null, prizeOf({ videos: 1 }))?.price ?? 0)); }, out: 40 },
+  roomEmpty: { tries: 2, out: 60, withdraw: RUN },
+  roomOpens: { tries: 2, out: 40, keys: 1 },
+  giftSave: { tries: 2, out: 40, gifts: "save" },
+  giftReady: { tries: 2, out: 40, gifts: "ready" },
+  giftTaken: { tries: 2, out: 40, gifts: "taken" },
+  wdNone: { tries: 2, out: 40 },
+  wdRun: { tries: 2, out: 180, withdraw: RUN },
+  wdLast: { tries: 2, out: 180, withdraw: { state: "run", left: 0.4 } },
+  wdReady: { tries: 2, get out() { return enough(); }, withdraw: { state: READY } },
+  wdShort: { tries: 2, out: 40, withdraw: { state: READY } },
+  wdDeposit: { tries: 2, get out() { return enough(); }, withdraw: { state: READY, needDeposit: true } },
+  wdWager: { tries: 2, get out() { return enough(); }, withdraw: { state: READY, wagerLeft: 150 } },
 } as const satisfies Record<string, Pretend>;
 
 /** a player who has just won `stars` in the room */
-export const wonInRoom = (stars: number): Pretend => ({ tries: 2, play: 40, out: stars, withdraw: RUN });
+export const wonInRoom = (stars: number): Pretend => ({ tries: 2, out: stars, withdraw: RUN });
 
 /** the prizes shown when the wheel has none of their kind now */
 export const SPARE = [{ videos: 1 }, { videos: 5 }, { videos: 10 }, { tries: 1 }, { tries: 3 }, { discount: 50 }, { discount: 25, coupon: true }, {}] as const;

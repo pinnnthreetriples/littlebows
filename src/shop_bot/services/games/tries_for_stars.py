@@ -1,6 +1,6 @@
-"""A pack of tries bought with the game's stars (owner 2026-12-24: the days in a row give stars, and
-the player buys himself tries with them). Only the stars to play with pay: the won ones are to be
-taken out (repos/wallet.py PLAY_KINDS).
+"""A pack of tries bought with the game's stars. Only the stars to play with pay, old ones, once bought or
+given for that, while a player has some left: the won ones and the gifts of now are to be taken out
+(repos/wallet.py PLAY_KINDS).
 
 It costs the pack's own price (tries.py `wallet_stars`): the player's discount or promo code is for
 a purchase with money, and there is no invoice here to use it up. The tries are bought ones, as a
