@@ -2,7 +2,7 @@
   "screens": {
     "main": "Scegli una sezione nel menu qui sotto.",
     "welcome": "Qui c'è un archivio chiuso di video privati. Alla Ruota della fortuna puoi vincere un video gratis: il tuo primo tentativo è già tuo.",
-    "games": "🎡 Ruota della fortuna\n\nOgni giorno un tentativo gratis; i premi sono video dall'archivio. Presto: dadi e campo minato.",
+    "games": "🎡 Ruota della fortuna\n\nOgni giorno un tentativo gratis; i premi sono video dall'archivio. Presto: campo minato.",
     "game_soon": "🛠 Manutenzione in corso\n\nTorniamo presto. I tuoi tentativi restano salvati.",
     "videos": "Scegli quale video vuoi.",
     "videos_regular": "🎬 Acquista video\n\nNel nostro archivio ci sono oltre 5000 video unici.\n\nAcquistati questo mese: {bought}\nDisponibili: {stock}\nConsegna: subito dopo il pagamento riuscito\n\nScegli la quantità:",
@@ -165,7 +165,6 @@
     "Попыток в любой игре зоны удачи: {count}": "Tentativi per qualsiasi gioco della zona fortuna: {count}",
     "Видео уже в чате с ботом": "I video sono già nella chat con il bot",
     "Колесо удачи": "Ruota della fortuna",
-    "Кости": "Dadi",
     "Сапёр": "Campo minato",
     "Призы": "Premi",
     "Это доступно только администраторам.": "Solo per gli amministratori.",

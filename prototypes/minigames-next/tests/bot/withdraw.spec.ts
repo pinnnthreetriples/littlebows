@@ -104,7 +104,7 @@ test("the room tells the server it was opened; «ОКНО ОТКРЫТО» only 
   expect(w.count("/api/room/enter")).toBe(1);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   // the way home (through the portal) has ended
-  await expect.poll(() => shows(page, /^КОСТИ$/), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^САПЁР$/), { timeout: 20_000 }).toBe(true);
   await settle(page);
   await go(page, "room");
   await expect.poll(() => w.count("/api/room/enter"), { timeout: 10_000 }).toBe(2);

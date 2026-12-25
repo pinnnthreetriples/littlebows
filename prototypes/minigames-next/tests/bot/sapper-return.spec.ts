@@ -180,7 +180,7 @@ for (const [prize, gap] of [["video", 60], ["video", 250], ["sale", 60], ["tries
       if (spins) await spinWheel(page, s);
       else {
         await page.mouse.click(195, 376);
-        await expect.poll(() => hub(page).then((at) => !!at && sees(page, /^КОСТИ$/)().then((tile) => !tile)), LONG).toBe(true);
+        await expect.poll(() => hub(page).then((at) => !!at && sees(page, /^САПЁР$/)().then((tile) => !tile)), LONG).toBe(true);
       }
       expect([s.posts(3), s.posts(1)]).toEqual([2, spins ? 1 : 0]);
       expect(await toasts(page)).toEqual([]);

@@ -1,10 +1,8 @@
-"""The draw and the animation parameters. Pure functions: the randomness is passed in, and in
-production it is `secrets.SystemRandom()`. The server decides the prize; the animation only
-shows it."""
+"""The draw. Pure functions: the randomness is passed in, and in production it is
+`secrets.SystemRandom()`. The server decides the prize; the game only shows it."""
 
 import random
 from collections.abc import Sequence
-from typing import Any
 
 from shop_bot.db.models.games import GamePrize
 
@@ -43,28 +41,7 @@ def price_ranks(prices: dict[int, int]) -> dict[int, int]:
     return {key: rank for rank, key in enumerate(ordered)}
 
 
-def dice_pair(rank: int, n_ranks: int, rng: random.Random) -> tuple[int, int]:
-    """Two dice whose sum grows with the rank: the cheapest 2-6, the most expensive 11-12."""
-    low = 2 + round(_share(rank, n_ranks) * 9)
-    total = rng.randint(low, min(12, low + 4))
-    first = rng.randint(max(1, total - 6), min(6, total - 1))
-    return first, total - first
-
-
 def gems(rank: int, n_ranks: int) -> int:
     """The rarity of a prize, 0 to 3, rising with the rank in four price buckets (the gems the
     mines field once showed, hence the name)."""
     return min(GEM_BUCKETS - 1, int(_share(rank, n_ranks) * GEM_BUCKETS))
-
-
-def animation(
-    kind: str, rank: int, n_ranks: int, rng: random.Random, index: int = 0
-) -> dict[str, Any]:
-    """JSON parameters of the animation («Сапёр» has its own, sapper.py). `rank` is the prize's place by value (videos) among the
-    tier's `n_ranks` prizes (0 the cheapest); `index` is its place in the tier's list (the
-    wheel stops on that segment)."""
-    if kind == "wheel":
-        return {"segment": index}
-    if kind == "dice":
-        return {"dice": list(dice_pair(rank, n_ranks, rng))}
-    raise ValueError(f"unknown game kind {kind!r}")

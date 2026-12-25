@@ -26,7 +26,7 @@ async def game_ids(maker: async_sessionmaker) -> dict[str, int]:
 async def seed_plays(maker: async_sessionmaker) -> dict[str, int]:
     """Five plays today (two free, three on tries) and one free play three days ago."""
     games = await game_ids(maker)
-    wheel, dice, mines = games["Колесо удачи"], games["Кости"], games["Сапёр"]
+    wheel, mines = games["Колесо удачи"], games["Сапёр"]
     async with maker() as s:
         add_user(s, 1, "p1")
         add_user(s, 2, None, "Игрок два")
@@ -36,7 +36,7 @@ async def seed_plays(maker: async_sessionmaker) -> dict[str, int]:
         await s.flush()
         won = await add_order(s, 2, "game", await add_links(s, 2), ago(minutes=4))
         await add_play(s, 1, ago(minutes=5), game_id=wheel)
-        await add_play(s, 2, ago(minutes=4), game_id=dice, videos=2, order=won)
+        await add_play(s, 2, ago(minutes=4), game_id=mines, videos=2, order=won)
         await add_play(s, 1, ago(minutes=3), game_id=wheel, free=False, tries=1)
         await add_play(s, 3, ago(minutes=2), game_id=mines, free=False, videos=1, prize_id=999)
         await add_play(
@@ -94,7 +94,7 @@ async def test_a_line_is_the_kind_the_game_the_prize_the_name_and_the_time(
     await open_games(admin)
     text = admin.text()
     assert "🆓 Колесо удачи ❌ 👤 @p1 🕐 " in text
-    assert "🆓 Кости 🎬 2 👤 Игрок два 🕐 " in text
+    assert "🆓 Сапёр 🎬 2 👤 Игрок два 🕐 " in text
     assert "🎟 Колесо удачи 🍀 1 👤 @p1 🕐 " in text
     assert "🎟 Сапёр 🎬 1 👤 — 🕐 " in text  # the prize and the user's row are gone
     assert "🎟 Колесо удачи 🎬 3 👤 @p1 🕐 " in text
