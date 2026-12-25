@@ -97,7 +97,7 @@ async def test_the_chest_of_a_missing_play_is_gone(uow: Uow) -> None:
     uow.add(User(id=USER))
     await uow.commit()
     with pytest.raises(Notice, match=re.escape(t(GONE_NOW))):
-        await choose(uow, USER, 999_999, "rest", NOW)
+        await choose(uow, USER, 999_999, "rest", 6, NOW)
 
 
 async def test_a_deck_settled_meanwhile_is_left_alone(uow: Uow) -> None:

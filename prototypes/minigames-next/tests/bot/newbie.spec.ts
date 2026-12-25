@@ -99,13 +99,13 @@ test("door: a newbie's door stands locked; a tap says how to get a key; the foun
 // «almost» only when the stars cover 80 % of the cheapest offer (design/parts/sheets.ts `near`): 15 of 25 is still «not enough»
 // the stars are on the top bar, not on the sheet (owner 2026-12-18: no «У тебя», no «Нужно», no «выгодно», no video)
 for (const [name, stars, title, far] of [
-  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, true],
-  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, true],
+  ["0 stars", 0, /^НЕТ ПОПЫТОК$/, true],
+  ["15 of 25 stars", 15, /^НЕТ ПОПЫТОК$/, true],
   ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, false],
 ] as const)
   test(`«not enough» with ${name}: an honest title, a struck price only for a cheaper pack`, async ({ page }) => {
     await installTelegram(page);
-    await mockServer(page, stateBody({ tries: 0, stars, free: false }));
+    await mockServer(page, stateBody({ tries: 0, wallet: { play: stars, out: 0 }, free: false, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }] }));
     const w = watch(page);
     await openGame(page);
     await home(page);
@@ -113,6 +113,8 @@ for (const [name, stars, title, far] of [
     await page.mouse.click(195, 376);
     await seen(page, title);
     expect(w.count("/api/play"), "no play is asked").toBe(0);
+    // the last line of the far one: the home, still leaving, says «НЕТ ПОПЫТОК» too
+    if (far) await seen(page, /^Бесплатная попытка через$/);
     await settle(page);
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
@@ -145,8 +147,8 @@ test("the pack of five's price comes with five single tries' price struck out wh
   await openGame(page);
   await home(page);
   await page.mouse.click(195, 376);
-  // five tries alone: 125 ★, struck out; the pack: 100 ★
-  await seen(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/);
+  // five tries alone: 125 ★, struck out; the pack: 100 ★. The window's last line, not its title: the home says «НЕТ ПОПЫТОК» too
+  await seen(page, /^Бесплатная попытка через$/);
   await settle(page);
   const all = await words(page);
   expect(all, all.join(" | ")).toContain("125");
@@ -247,7 +249,7 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   expect(asked.find((q) => q.includes("before"))).toBe("?before=c2%7Cx%20y");
 });
 
-test("top counters: the stars top up, the tickets buy tries", async ({ page }) => {
+test("top counters: the stars tell of the withdrawal, the tickets buy tries", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ stars: 30, tries: 2, free: true }));
   await openGame(page);
@@ -255,7 +257,7 @@ test("top counters: the stars top up, the tickets buy tries", async ({ page }) =
   // the chips of the top row (the cards below the fold say «30» too)
   const top = async (re: RegExp) => (await texts(page)).filter((t) => re.test(t.text) && !t.off).sort((a, b) => a.y - b.y)[0];
   await tap(page, await top(/^30$/));
-  await seen(page, /^ПОПОЛНИТЬ$/);
+  await seen(page, /^ВЫВОД ЗВЁЗД$/);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   await expect.poll(() => depth(page), { timeout: 10_000 }).toBe(1);
   await settle(page);

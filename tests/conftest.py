@@ -17,6 +17,7 @@ from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import day_visits, throttle, translate
 from shop_bot.services.games import wins_feed
+from shop_bot.services.games.wallet import TOPUP_KEY
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner as repeat_runner
 from tests import db_template, migration_cache, one_dialect
@@ -56,6 +57,12 @@ def statements_once() -> Iterator[None]:
 def fresh_screens() -> None:
     """Each test starts with no remembered screens: chat ids repeat between tests."""
     SLOTS.bind(MemoryStorage(), 0)
+
+
+@pytest.fixture
+def topup_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game stars are sold: closed as shipped (services/games/wallet.py), its code stays."""
+    monkeypatch.setitem(settings.DEFAULTS, TOPUP_KEY, "1")
 
 
 @pytest.fixture(autouse=True)

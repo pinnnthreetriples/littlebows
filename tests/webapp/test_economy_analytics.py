@@ -90,7 +90,7 @@ async def test_a_star_move_is_sent_only_once_committed(
     async with sessionmaker() as session:
         await add_user(Uow(session), PLAYER)
         await Uow(session).commit()
-    await give(sessionmaker, stars=30)
+    await give(sessionmaker, stars=30, out=0)
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.wallet.change(PLAYER, -10, "spin") is not None
@@ -108,7 +108,8 @@ async def test_the_chests_say_what_the_newbie_chose(
     body = await to_the_video(web, sessionmaker)
     for _ in range(2):  # a repeat changes nothing
         assert (await pick(web, body["play_id"], "sell")).status == 200
-    assert _of(analytics_events, "chests_choice") == [{"outcome": "sell", "kept": 0, "sold": 1}]
+    said = {"outcome": "sell", "kept": 0, "sold": 1, "paid_tries": 0}
+    assert _of(analytics_events, "chests_choice") == [said]
     assert _of(analytics_events, "deck_choice") == []
 
 
