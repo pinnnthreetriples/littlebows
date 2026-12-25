@@ -151,7 +151,7 @@ test("the owner's file fails when the owner opens it: one reload via /next/, the
     await page.waitForTimeout(1000);
     const before = chunkAsked;
     await page.mouse.click(353, 41);
-    await expect.poll(() => chunkAsked, { timeout: 5_000, message: "the gear asked for the editor's chunk" }).toBeGreaterThan(before);
+    await expect.poll(() => chunkAsked, { message: "the gear asked for the editor's chunk" }).toBeGreaterThan(before);
   };
   await failsTwice(page, openEditor);
 });

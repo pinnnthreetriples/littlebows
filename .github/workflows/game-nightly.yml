@@ -112,8 +112,10 @@ jobs:
       - run: npm run e2e:night -- --test-list="$RUNNER_TEMP/part.txt"
         env:
           PW_SOFT: "1"
-          # one browser at a time: two software-drawn games on the runner starve each other and miss taps
-          PW_WORKERS: "1"
+          # Three browsers on the machine's four cores: 50 tests of all the files took 2.5 times less than with one, and all passed
+          # with two of the cores kept busy too (2026-12-24). No limit on the frames, unlike tests/bot: it saved nothing here, and
+          # a scene shown too early for 50 ms was no longer caught.
+          PW_WORKERS: "3"
           # The tests' fast clock (tests/e2e/fast.ts), 2 times here and not 8: a frame longer than 250 ms of the game's time moves
           # its animations by 33 ms only (gsap's lag smoothing, core/loop.ts), and a scene then never ends.
           PW_FAST: "2"

@@ -59,7 +59,7 @@ async def turnover(uow: Uow, plays: int) -> int:
 
 
 async def _reels_json(uow: Uow, span: Span) -> dict[str, Any]:
-    groups, worth = await money_of(uow, span)
+    groups, worth, _all = await money_of(uow, span)
     paid = sum(group.spins for group in groups if group.source == BOUGHT)
     spent = await turnover(uow, paid)
     return {

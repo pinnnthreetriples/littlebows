@@ -51,6 +51,19 @@ export async function sapperIntroWanted(): Promise<boolean> {
   return !(await sapper.done());
 }
 
+const reels = introFlag(backing, undefined, { local: "lbReelsIntro.done", cloud: "lbReelsIntro" });
+/** «КАК ИГРАТЬ» of «Барабаны» has opened by itself */
+export const markReelsIntroDone = (): void => mark(reels);
+/** It opens by itself on the player's first entry: once for every player (device and Telegram account); the demo only with `&reelsIntro=1` (and
+ *  `&reelsIntro=auto` as the bot would). */
+export async function reelsIntroWanted(): Promise<boolean> {
+  if (pretending()) return asNewcomer();
+  const d = dev("reelsIntro");
+  if (d === "1") return true;
+  if (DEMO && d !== "auto") return false;
+  return !(await reels.done());
+}
+
 /** the secret room's «?» has opened by itself */
 export const markRoomIntroDone = (): void => mark(room);
 /** The secret room's «?» opens by itself on the player's first entry (owner 2026-12-22): once for every player (device and Telegram

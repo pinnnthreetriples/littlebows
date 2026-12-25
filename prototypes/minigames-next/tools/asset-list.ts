@@ -1,15 +1,15 @@
 // The list of the game's pictures (asset-list.json, written by tools/build-assets.mjs beside public/, not in it) goes into
 // the script itself as the module "virtual:lb-assets": the phone no longer waits for one more request before it may ask
 // for a picture.
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 
 const ID = "virtual:lb-assets";
 /** Bundles of a scene the start knows nothing of: their list is a piece of its own ("virtual:lb-assets-lazy", core/assets.ts `lazyBundles`),
- *  and the bot's build, which does not open the scene yet, has neither the list nor the pictures (vite.config.ts). */
+ *  so that it adds nothing to the start of those who never open it. */
 const LAZY_ID = "virtual:lb-assets-lazy";
-export const LAZY = ["reels", "reelsTile"];
+const LAZY = ["reels", "reelsTile"];
 const FILE = path.resolve(import.meta.dirname, "../asset-list.json");
 
 export interface AssetList { bundles: { name: string; assets: { alias: string | string[]; src: string | string[] }[] }[] }
@@ -47,21 +47,15 @@ export function bundleFiles(list: AssetList, names: string[]): [string, string][
   });
 }
 
-/** `bot`: the bot's build, whose folder leaves the lazy bundles' pictures out. */
-export function assetListPlugin(bot = false): Plugin {
-  let out = "";
+export function assetListPlugin(): Plugin {
   return {
     name: "lb-asset-list",
-    configResolved: (c) => void (out = path.resolve(c.root, c.build.outDir)),
     resolveId: (id) => (id === ID || id === LAZY_ID ? "\0" + id : null),
     load(id) {
       if (id !== "\0" + ID && id !== "\0" + LAZY_ID) return null;
       this.addWatchFile(FILE);
       const lazy = id.endsWith(LAZY_ID);
       return `export default ${JSON.stringify({ bundles: assetList().bundles.filter((b) => LAZY.includes(b.name) === lazy) })};`;
-    },
-    closeBundle() {
-      if (bot) for (const b of LAZY) rmSync(path.join(out, "assets", b), { recursive: true, force: true });
     },
   };
 }

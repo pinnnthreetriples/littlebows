@@ -17,16 +17,17 @@ GET  /api/reels       -> {open, prizes[]: kind, amount, symbol (s1 to s8), lengt
                       one; null while the gears are off or the reels closed
                       last: the request_id of his latest spin, closed or not (null: none), by which a
                       page whose answer was lost knows whether that spin was made}
-POST /api/reels/spin  {request_id, pay: "stars" | null, price: the stars the page showed (with `pay`),
-                      round, caught (0 to 8): the round of gears this spin uses, both or neither}
+POST /api/reels/spin  {request_id, round, caught (0 to 8): the round of gears this spin uses, both or
+                      neither}: a spin takes a try, never the game's stars
                       -> the body of /api/play (view.play_json) with `reels`: grid (4 rows of 4
                       symbols, top to bottom), lines[]: path (the row on each reel) and n (3 or 4
                       reels from the first; grid.py), kind (empty, stars, videos, tries, discount, coupon),
-                      amount, paid (a bought try), ticket (free, bonus, bought), cost (stars paid for it),
+                      amount, paid (a bought try), ticket (free, bonus, bought), cost (its share of the
+                      stars paid for the pack; 0: a try nobody paid for with money),
                       gears: offered (after this spin), used (caught in the round it used, or null),
                       added (they brought the prize), next (`gears_next` as it is now, in every answer
                       with a spin). Won stars add `withdraw` and `opened_now`, as a spin of
-                      the secret room does (withdraw.py).
+                      the secret room does (withdraw.py); a repeat says `opened_now` as the first did.
                       The page adds them up into one `reels_visit` (events.py). `sector` is null and
                       `product_name` says nothing of won stars. One request is one spin: ten in a row
                       are ten requests, each with its own id, and a repeated id answers the same spin
@@ -72,7 +73,7 @@ from shop_bot.webapp.keys import CONFIG, IS_ADMIN, UOW, USER_ID
 from shop_bot.webapp.refusals import SPIN, refusal
 
 logger = logging.getLogger(__name__)
-PAGE_TELLS = ("no_tries", "no_stars")  # the page itself sends `short_open` for these
+PAGE_TELLS = ("no_tries",)  # the page itself sends `short_open` for it
 SPIN_PAUSE = 0.5  # seconds between spins: a run of them comes faster than plays of the wheel
 
 
@@ -133,12 +134,9 @@ def _catch(body: dict[str, Any]) -> gears.Catch | None:
 async def post_spin(request: web.Request) -> web.Response:
     await _game_open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
-    request_id, pay, catch = body.get("request_id"), body.get("pay"), _catch(body)
-    price = _int(body.get("price"), nullable=True)
+    request_id, catch = body.get("request_id"), _catch(body)
     if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
         raise Notice(t(BAD_REQUEST))
-    if pay not in (None, "stars") or (pay == "stars" and price is None):
-        raise Notice(t(BAD_REQUEST))  # stars are never taken at a price the page did not show
     if not await _is_replay(uow, user_id, request_id):  # a replay is answered, never throttled
         try:
             cooldown("web_reels", user_id, SPIN_PAUSE)
@@ -152,8 +150,6 @@ async def post_spin(request: web.Request) -> web.Response:
             request_id,
             now,
             tz=request.app[CONFIG].tz,
-            pay=pay,
-            price=price,
             admin=request[IS_ADMIN],
             catch=catch,
         )

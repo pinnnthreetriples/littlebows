@@ -27,8 +27,12 @@ PRICES = "Цены меняет только главный админ."
 DISCOUNT = "Скидку больше 50% даёт только главный админ."
 TERMS = "Подарки и условия вывода меняет только главный админ."
 ROOM, SETTINGS = "/api/admin/room", "/api/admin/settings"
-# Every change of the editor: a new one is in neither set until somebody decides whose it is.
+# Every change of the editor: a new one is in no set until somebody decides whose it is.
 WITH_PRICES = {("PATCH", SETTINGS), ("PUT", ROOM)}
+MAIN_ONLY = {  # the whole of it (test_admin_reels.py); the second only judges a draft
+    ("PUT", "/api/admin/reels"),
+    ("POST", "/api/admin/reels/check"),
+}
 FOR_ALL = {
     ("POST", "/api/admin/prizes"),
     ("PATCH", "/api/admin/games/{game_id}"),
@@ -239,4 +243,6 @@ def test_every_change_of_the_editor_is_in_one_list(
         for route in routes
         if route.resource is not None and route.method not in ("GET", "HEAD")
     }
-    assert {c for c in changes if c[1].startswith("/api/admin/")} == WITH_PRICES | FOR_ALL
+    assert {
+        c for c in changes if c[1].startswith("/api/admin/")
+    } == WITH_PRICES | MAIN_ONLY | FOR_ALL

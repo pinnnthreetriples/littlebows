@@ -30,8 +30,8 @@ const RUNGS = SIDE + ARCH / 2;
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: RUNGS }, (_, n) =>
   n < SIDE ? [ARCH + SIDE - 1 - n, ARCH + SIDE + n] : [n - SIDE, ARCH - 1 - (n - SIDE)]);
 
-/** the spins since the clockwork came by itself: they are counted on from one visit to the next */
-let turns = 0;
+/** the spins since the clockwork came by itself: they are counted on from one visit to the next; one that it left to the gears is counted too */
+let turns = 0, gave = 0;
 
 export interface WindHost {
   acts: Acts; desk: Desk; reels: readonly Reel[]; sparks: Emitter; coins: Emitter; bulbs: readonly Sprite[];
@@ -207,8 +207,8 @@ export class Wind {
   }
 
   // ---- a spin ----
-  /** `next`: it is a later spin of a row */
-  start(quick: boolean, next: boolean): Promise<void> {
+  /** `next`: it is a later spin of a row; `gears`: they may jump out after it */
+  start(quick: boolean, next: boolean, gears: boolean): Promise<void> {
     this.later = next || this.h.rowGoes();
     if (!next && !this.wound) this.level = this.seen = 0;
     this.on = true;
@@ -226,8 +226,11 @@ export class Wind {
     this.stops.start(quick ? W.quickGap : wound ? W.woundGap : W.gap, !quick && !wound);
     this.aimed = false;
     // it comes by itself again and again, whatever he did the last time; where there is nothing to wind it waits for the next spin
-    this.calls = ++turns >= W.every && !quick && !wound;
-    if (this.calls) turns = 0;
+    const due = ++turns >= W.every && !quick && !wound;
+    // one spin has one scene of its own: the gears go first, and the clockwork comes in the next one
+    this.calls = due && !gears;
+    if (this.calls) [turns, gave] = [gave, 0];
+    else if (due) gave = 1;
     this.brake = quick ? W.quickFirst : wound ? W.woundFirst : this.calls ? W.first : this.later ? W.plain : W.ready;
     this.zone.eventMode = "static";
     return new Promise((done) => (this.done = done));
