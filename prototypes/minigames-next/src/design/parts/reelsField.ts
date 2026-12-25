@@ -106,7 +106,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
   },
   /** the light of the arch's lamps in the air over each drum: where it hangs, how wide and how far down it goes (a share of the drum), how it swings and breathes; `lamps`: how much of it
    *  comes from the two lamps over it */
-  haze: { x: [150, 440, 730, 1020], y: 316, k: [1.75, 1.75, 1.75, 1.75], tall: 0.56, lean: [0.07, 0.03, -0.03, -0.07], sway: 0.035, hz: 0.42, breath: 0.18, breathHz: 0.75, lamps: 0.6, rate: 3 },
+  haze: { x: [150, 440, 730, 1020], /** the painted beam begins with nothing there, under the arch */ y: 336, k: [1.75, 1.75, 1.75, 1.75], tall: 0.56, lean: [0.07, 0.03, -0.03, -0.07], sway: 0.035, hz: 0.42, breath: 0.18, breathHz: 0.75, lamps: 0.6, rate: 3 },
   /** the dust in that light: how long a mote falls, how far it drifts */
   mote: {
     n: 34, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.18, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03,
