@@ -1,0 +1,1 @@
+import{Ft as e,Kc as t,Rn as n,Xt as r,Zt as i}from"./main-IVIG-ofc.js";import{i as a}from"./rulesLines-C1wZoTcr.js";var o=n.starsChip.h;function s(n){let s=new t({label:`help`}),c=i(`cx_base`,o);return c.label=`helpRound`,s.addChild(c,new e({text:`?`,role:`btn`,zoom:o/a.rules.help.sign})),r(s,n,{hit:{x:-o/2,y:-o/2,w:o,h:o}}),s}export{s as n,o as t};

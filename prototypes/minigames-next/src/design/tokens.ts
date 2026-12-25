@@ -79,7 +79,7 @@ export const touch = { min: 48, gap: 8, pressScale: 0.96, tone: { away: 0.8, pic
  *  (design/type-set.ts `btn`) and has the same room on the glass (uiLook.lampButton.frame.word). */
 export const cta = { wide: { w: 300 }, main: { w: 250 }, compact: { w: 200 } } as const;
 
-/** Type roles of the DOM pages («🎞 Пробники» with the owner's tools, «no connection») as CSS variables: size/line in CSS px,
+/** Type roles of the DOM pages («no connection», the owner's tools) as CSS variables: size/line in CSS px,
  *  family slot, weight. Everything drawn in Pixi takes its lettering from design/type-set.ts instead. */
 export const type = {
   winHuge: { size: 56, line: 60, family: "display", weight: 900 },

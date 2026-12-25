@@ -21,7 +21,7 @@ from shop_bot.handlers.admin import reels as reels_panel
 from shop_bot.handlers.admin import settings as settings_panel
 from shop_bot.repos import video_channel_sources
 from shop_bot.repos.settings_list import ID_FOLLOWS, KNOWN, SECRETS, known
-from shop_bot.services import backup, checkout, looks, main_only, newbie_pings, sample_intake
+from shop_bot.services import backup, checkout, looks, main_only, newbie_pings
 from shop_bot.services import seed_data as seeds
 from shop_bot.services.admin_journal_words import HIDDEN, SETTINGS, SILENT
 from shop_bot.services.games import gifts, limits
@@ -79,7 +79,6 @@ RUNTIME: dict[tuple[str, str], Iterable[str]] = {
     ("services.looks", "key_of(FALLBACK[look])"): [*STYLES, *ICONS],
     ("services.looks", "text_key(look)"): TEXTS,
     ("services.newbie_pings", "switch_key(kind.key)"): PINGS,
-    ("services.sample_intake", "_key(user_id)"): [sample_intake._key(0)],  # noqa: SLF001 - its name
     ("services.seed", "key"): [seeds.DAY_VISITS_SINCE, seeds.NEWBIE_PINGS_SINCE],
 }
 # Hidden in the journal though a copy of the database keeps them: why.

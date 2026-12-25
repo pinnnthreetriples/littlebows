@@ -50,11 +50,6 @@ function queryWithout(...names: string[]): string {
   return search ? `?${search}` : "";
 }
 
-/** From a page of its own (`?p=…`: services/samples.ts) into the game: the same address without the page's own query. */
-export function toGame(): void {
-  location.replace((BOT ? "/next/" : location.pathname) + queryWithout("p", "edit") + location.hash);
-}
-
 // ---- a new build of the game (scenes/homeUpdate.ts) ----
 /** the build this tab has started over for */
 const BUILD = "lbBuild";

@@ -31,7 +31,6 @@ from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.reels_all import Reels
 from shop_bot.repos.repeat import RepeatRepo
 from shop_bot.repos.sale import SaleRepo
-from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
@@ -92,7 +91,6 @@ class Uow:
         self.gifts = GiftRepo(session)
         self.game_streak = GameStreakRepo(session)
         self.scenarios = ScenarioRepo(session)
-        self.samples = SampleRepo(session)
         self.videos = VideoRepo(session)
         self.video_starter = VideoStarterRepo(session)
         self.video_channels = VideoChannelsRepo(session)
