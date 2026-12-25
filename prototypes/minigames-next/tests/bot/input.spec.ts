@@ -36,13 +36,13 @@ test("pointercancel during a deck swipe: the drag ends without a decision, later
   expect((await texts(page)).some((t) => /^1\s*\/\s*3$/.test(t.text))).toBe(true);
 });
 
-test("the «САПЁР» tile says the game is coming soon and stays in the new game", async ({ page }) => {
+test("the «Сапёр» tile says the game is coming soon and stays in the new game", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
   await home(page);
   const before = page.url();
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
   await page.waitForTimeout(1500);
   expect(page.url(), "no jump to another page").toBe(before);
@@ -56,10 +56,10 @@ for (const side of ["free", "spent", "off"] as const) {
     await openGame(page);
     await home(page);
     // the tile comes in after the top of the home: between the two the page holds still with no tile on it (CI 2026-12-22)
-    await expect.poll(async () => (await texts(page)).filter((t) => t.text === "САПЁР").length, { timeout: 15_000, message: "the tile is on the stage" }).toBe(1);
+    await expect.poll(async () => (await texts(page)).filter((t) => t.text === "Сапёр").length, { timeout: 15_000, message: "the tile is on the stage" }).toBe(1);
     await settle(page);
     const all = await texts(page);
-    const title = all.find((t) => t.text === "САПЁР")!;
+    const title = all.find((t) => t.text === "Сапёр")!;
     // the tile: the whole row, from ~110 px above its title down to just below it
     const inTile = all.filter((t) => t.y > title.y - 110 && t.y < title.y + 60 && t !== title).map((t) => t.text);
     expect(inTile.filter((s) => /^БЕСПЛАТНО$|^\d{1,2}:\d\d(:\d\d)?$/.test(s)), "badge or timer").toEqual([]);

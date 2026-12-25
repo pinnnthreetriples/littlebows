@@ -165,7 +165,7 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await seen(page, /^\+3 ПОПЫТКИ$/, 60_000);
+  await seen(page, /^\+3 попытки$/i, 60_000);
   // the balance comes in after the prize: on a slow machine everything held still for a moment between the two
   await seen(page, /^Теперь\sпопыток:?$/);
   await settle(page);
@@ -186,7 +186,7 @@ for (const [stars, want] of [[120, /^В\sмагазине\s—\s120\s★$/], [0,
     await openGame(page);
     await home(page);
     await spinOnce(page, () => w.count("/api/play") > 0);
-    await seen(page, /^ОТКРЫТЬ\sСУНДУК$/, 60_000);
+    await seen(page, /^Открыть\sсундук$/i, 60_000);
     await settle(page);
     if (stars) await shot(page, "win-video");
     const all = await words(page);
@@ -237,6 +237,7 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   await settle(page);
   await shot(page, "profile");
   expect((await words(page)).some((t) => /Пока пусто/.test(t)), "not «empty» with rows").toBe(false);
+  expect((await words(page)).some((t) => /Music \(excerpts\)/i.test(t)), "no music credits card in profile").toBe(false);
   // «ПОКАЗАТЬ ЕЩЁ» past the first page asks the server with its cursor, URL-encoded
   for (let i = 0; i < 4 && !asked.some((q) => q.includes("before")); i++) {
     const more = await find(page, /^ПОКАЗАТЬ ЕЩЁ$/);
@@ -286,7 +287,7 @@ test("«САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and k
       else if (at.from) at.to ??= performance.now();
     }).observe(document.body, { childList: true, characterData: true, subtree: true });
   });
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it drops from noticeLook.in.y over it), with the tiles at that moment
   await page.waitForTimeout(900);

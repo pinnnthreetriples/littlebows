@@ -564,8 +564,8 @@ export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise
 export async function spinOnce(page: Page, asked: () => boolean): Promise<void> {
   // the home has no title ribbon any more: the wheel itself (the middle of a 390 × 844 screen, as tests/e2e/nav.spec.ts) enters the game
   await page.mouse.click(195, 376);
-  // wait for the home to go (its «САПЁР» tile is gone)
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "САПЁР"), { timeout: 15_000 }).toBe(false);
+  // wait for the home to go (its «Сапёр» tile is gone)
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Сапёр"), { timeout: 15_000 }).toBe(false);
   for (let i = 0; i < 8 && !asked(); i++) {
     await settle(page);
     const hub = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { wheel: { x: number; y: number } } | undefined } }).__probe.hook("spinShow")?.wheel);

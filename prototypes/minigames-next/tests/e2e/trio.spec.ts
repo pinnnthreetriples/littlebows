@@ -142,7 +142,7 @@ test.describe("a choice right after the screen comes", () => {
       const t = (await texts(page)).map((x) => norm(x.text));
       expect(t.filter((x) => /БЕСПЛАТНО|НАЖМИ/.test(x)), "the hint").toEqual([]);
       expect(t.filter((x) => /^\d+$/.test(x)), "the price").toEqual([]);
-      expect(t.filter((x) => x === "ПРОДАТЬ" || x === "ОТКРЫТЬ ВСЕ"), "the two buttons").toEqual([]);
+      expect(t.filter((x) => x === "ПРОДАТЬ" || x === "Открыть все"), "the two buttons").toEqual([]);
       // «+1» is the big one beside the key after a sale, never the small one on a button
       expect(t.filter((x) => x === "+1").length, "the reward").toBe(action === "sell" ? 1 : 0);
     });

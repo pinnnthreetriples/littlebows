@@ -27,10 +27,10 @@ export const CARD_W: number = C.size.w, CARD_H: number = C.size.h;
 
 /** a tag: the sell one on the violet capsule, the keep one on the blue pill; icon + word, tilted towards its corner */
 function tag(kind: SwipeKind, icon: ArtName, text: string, face: number): Container {
-  const T = C.tag, c = new Container({ label: "tag" + kind });
+  const T = C.tag, c = new Container({ label: "tag" + kind }), left = kind === "s";
   // the card is drawn at `face`: on a short window the word grows back to legible.px
-  const word = new Sticker({ text, role: "btn", shown: face, fit: T.fit, anchor: 0 });
-  const w = T.padL + T.icon + T.gap + word.textWidth + T.padR, left = kind === "s";
+  const word = new Sticker({ text, role: left ? "num" : "btnS", shown: face, fit: T.fit, anchor: 0 });
+  const w = T.padL + T.icon + T.gap + word.textWidth + T.padR;
   const bg = left ? capsule(w, T.h) : new Frame("bt_pill", w, T.h, T.h / 2);
   const ic = pic(icon, T.icon);
   ic.position.set(T.padL + T.icon / 2, T.h / 2);

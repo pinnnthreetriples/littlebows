@@ -27,7 +27,7 @@ test("the wheel is off, the reels are open: the home stands, the ruby says why a
   await tapRuby(page);
   await expect.poll(() => toasts(page), { timeout: 30_000, message: "he is told why" }).toEqual([WHY]);
   await settle(page);
-  expect(await words(page), "he is still at home").toContain("БАРАБАНЫ");
+  expect(await words(page), "he is still at home").toContain("Барабаны");
   expect(w.count("/api/play"), "no play was asked").toBe(0);
   await tapLabel(page, "avatar");
   await expect.poll(() => page.evaluate(() => {

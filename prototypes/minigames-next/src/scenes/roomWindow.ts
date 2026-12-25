@@ -194,8 +194,8 @@ export class WindowOpened extends Container {
   }
 
   private makeWords(): void {
-    this.day = new Sticker({ text: t("wd.day", { n: this.o.days }), role: "head", zoom: O.day.zoom, fit: O.day.fit });
-    this.date = new Sticker({ text: t("wd.from", { date: dayMonth(new Date(Date.now() + this.o.days * DAY * 1000)) }), role: "head", zoom: O.date.zoom, fit: O.box.w });
+    this.day = new Sticker({ text: t("wd.day", { n: this.o.days }), role: "btn", fit: O.day.fit });
+    this.date = new Sticker({ text: t("wd.from", { date: dayMonth(new Date(Date.now() + this.o.days * DAY * 1000)) }), role: "btn", fit: O.box.w });
     this.day.y = O.day.y;
   }
 

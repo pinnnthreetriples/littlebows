@@ -123,7 +123,7 @@ export const back = (page: Page) => page.evaluate(() => (window as unknown as Pr
 export const sees = (page: Page, re: RegExp) => async () => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
 export const idle = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as Probe).__probe.busy()), LONG).toBe(false);
 export const hats = async (page: Page) => (await sapper(page))!.hats.map((h) => h.state);
-export const OPEN_CHESTS = /^ОТКРЫТЬ( СУНДУК[ИА]?)?$/;
+export const OPEN_CHESTS = /^Открыть( сундук[иа]?)?$/i;
 
 /** which nests under the field hold a prize */
 export const nests = (page: Page) => page.evaluate(() => {
@@ -151,10 +151,10 @@ async function hatsStill(page: Page): Promise<void> {
 }
 /** From the home into «Сапёр». `rules`: nothing waits, so «КАК ИГРАТЬ» opens first. */
 export async function into(page: Page, rules = false): Promise<void> {
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(async () => !!(await sapper(page)), LONG).toBe(true);
   if (rules) {
-    await tapText(page, /^ИГРАТЬ$/, 40_000);
+    await tapText(page, /^Играть$/, 40_000);
     await expect.poll(sees(page, /^КАК ИГРАТЬ$/), LONG).toBe(false);
   }
   await hatsStill(page);
@@ -179,7 +179,7 @@ export async function chooseChest(page: Page): Promise<void> {
   }, { ...LONG, intervals: [400] }).toBe("one");
 }
 /** one chest is taken, and their way out leads back */
-export async function takeChest(page: Page, out: RegExp = /^К САПЁРУ$/): Promise<void> {
+export async function takeChest(page: Page, out: RegExp = /^К сапёру$/): Promise<void> {
   await chooseChest(page);
   await tapText(page, out, 40_000);
   await expect.poll(async () => !!(await trio(page)), LONG).toBe(false);
@@ -189,6 +189,6 @@ export async function closeSale(page: Page): Promise<void> {
   await expect.poll(async () => (await sale(page))?.answers, LONG).toBe(true);
   const c = (await sale(page))!.cross;
   await page.mouse.click(c.x, c.y);
-  await tapText(page, /^ЗАКРЫТЬ$/);
+  await tapText(page, /^Закрыть$/i);
   await expect.poll(async () => !!(await sale(page)), LONG).toBe(false);
 }

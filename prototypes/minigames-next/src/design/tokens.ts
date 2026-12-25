@@ -4,6 +4,7 @@
 // and ease names. A look value written anywhere else fails tests/unit/design-guard.test.ts (run by npm run build).
 
 import { toBrand } from "./brand";
+import { typeSet, type TextRole } from "./type-set";
 
 /** Palette as drawn, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css; a step
  *  nothing uses any more is taken out (2026-12-17), so a family may skip numbers.
@@ -79,20 +80,23 @@ export const touch = { min: 48, gap: 8, pressScale: 0.96, slop: 8, tone: { away:
  *  (design/type-set.ts `btn`) and has the same room on the glass (uiLook.lampButton.frame.word). */
 export const cta = { wide: { w: 300 }, main: { w: 250 }, compact: { w: 200 } } as const;
 
-/** Type roles of the DOM pages («no connection», the owner's tools) as CSS variables: size/line in CSS px,
- *  family slot, weight. Everything drawn in Pixi takes its lettering from design/type-set.ts instead. */
+/** Type roles of the DOM pages («no connection», the owner's tools) derived straight from
+ *  design/type-set.ts so Pixi and DOM share one scale, one set of weights and one tracking rule. */
+const domRole = (r: TextRole, line: number) => ({
+  size: typeSet[r].size, line, family: typeSet[r].face, weight: typeSet[r].weight, track: typeSet[r].track,
+});
 export const type = {
-  winHuge: { size: 56, line: 60, family: "display", weight: 900 },
-  ribbon: { size: 32, line: 36, family: "display", weight: 900 },
-  screenTitle: { size: 26, line: 32, family: "display", weight: 900 },
-  sheetTitle: { size: 22, line: 28, family: "display", weight: 800 },
-  button: { size: 18, line: 22, family: "display", weight: 800 },
-  balance: { size: 20, line: 24, family: "display", weight: 800 },
-  label: { size: 16, line: 20, family: "display", weight: 800 },
-  body: { size: 16, line: 24, family: "text", weight: 600 },
-  bodyStrong: { size: 16, line: 24, family: "text", weight: 800 },
-  caption: { size: 14, line: 20, family: "text", weight: 700 },
-  small: { size: 12, line: 16, family: "text", weight: 700 },
+  winHuge: domRole("win", 52),
+  ribbon: domRole("big", 34),
+  screenTitle: domRole("big", 34),
+  sheetTitle: domRole("btn", 26),
+  button: domRole("btn", 24),
+  balance: domRole("num", 24),
+  label: domRole("head", 20),
+  body: domRole("name", 22),
+  bodyStrong: domRole("name", 22),
+  caption: domRole("text", 20),
+  small: domRole("line", 16),
 } as const;
 export type TypeRole = keyof typeof type;
 /** The smallest text anywhere: the one place of the minimum (legible.px and the sticker's minSize read it). */

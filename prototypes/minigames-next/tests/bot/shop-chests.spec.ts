@@ -37,9 +37,9 @@ async function server(page: Page, play: number) {
 }
 const buyOwn = async (page: Page, n: number) => {
   await tapText(page, pack(n));
-  await comes(page, /^МОИ ЗВЁЗДЫ$/);
+  await comes(page, /^Мои звёзды$/);
   await settle(page);
-  await tapText(page, /^МОИ ЗВЁЗДЫ$/);
+  await tapText(page, /^Мои звёзды$/);
 };
 
 /** the three chests of a win, waiting for the choice; `answer`: what the server says to «ОТКРЫТЬ ВСЕ» */
@@ -55,9 +55,9 @@ async function win(page: Page, play: number, answer?: () => { body: unknown; sta
   });
   await openGame(page);
   await home(page);
-  await comes(page, /^ОТКРЫТЬ ВСЕ$/);
+  await comes(page, /^Открыть все$/);
   await page.waitForTimeout(1500);
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   return { w, state, outcome: async () => (await probe<{ outcome: string | null }>(page, "trio"))?.outcome ?? null };
 }
 
@@ -83,7 +83,7 @@ test("«ОТКРЫТЬ ВСЕ», a pack too small is bought: it says how many ar
   await page.waitForTimeout(1500);
   expect(w.count("/api/play/chest"), "nothing is asked for again").toBe(1);
   expect(await outcome()).toBeNull();
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await expect.poll(() => w.count("/api/play/chest"), { timeout: 10_000 }).toBe(2);
 });
 
@@ -93,7 +93,7 @@ test("«ОТКРЫТЬ ВСЕ», the owner has changed the price: it is said, an
   await comes(page, /Цена изменилась/);
   expect(await outcome()).toBeNull();
   changed = false;
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await expect.poll(outcome, { timeout: 20_000 }).toBe("all");
   expect(w.count("/api/play/chest")).toBe(2);
 });
@@ -116,14 +116,14 @@ async function sale(page: Page, play: number, tries = 1, answer?: () => { body: 
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
+  await tapText(page, /^Открыть сундуки$/, 60_000);
   await tapText(page, /^ВЗЯТЬ ВСЕ$/, 60_000);
   return { w, state, bought: async () => (await probe<{ bought: number }>(page, "sale"))?.bought };
 }
 
 test("the chests of a discount, five tries short: the pack of 5 is marked, and paid with the player's own stars the three are bought", async ({ page }) => {
   const { w, state, bought } = await sale(page, 230);
-  await tapText(page, /^КУПИТЬ ПОПЫТКИ$/);
+  await tapText(page, /^Купить попытки$/);
   await comes(page, pack(100));
   await settle(page);
   expect(await marked(page)).toEqual(["×5"]);

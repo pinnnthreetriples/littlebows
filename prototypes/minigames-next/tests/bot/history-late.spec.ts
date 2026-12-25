@@ -7,7 +7,7 @@ test.use({ locale: "ru-RU" });
 const LONG = { timeout: 30_000 };
 const find = async (page: Page, re: RegExp) => (await texts(page)).find((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
 const sees = (page: Page, re: RegExp, what: string) => expect.poll(async () => !!(await find(page, re)), { ...LONG, message: what }).toBe(true);
-const MORE = /^ПОКАЗАТЬ ЕЩЁ$/, PAY = /^ОПЛАТИТЬ$/;
+const MORE = /^ПОКАЗАТЬ ЕЩЁ$/, PAY = /^Оплатить$/;
 
 test("a payment comes while more rows of the history are still to come in: the game goes on", async ({ page }) => {
   const hold = await holdable(page), broken = errors(page), w = watch(page), state = stateBody({ stars: 30, topup: TOPUP });

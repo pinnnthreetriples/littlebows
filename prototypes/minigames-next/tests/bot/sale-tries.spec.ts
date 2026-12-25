@@ -52,11 +52,11 @@ async function toSale(page: Page, invoice: InvoiceOutcome, method: "stars" | "cr
   await openGame(page);
   await home(page);
   await spinOnce(page, () => s.w.count("/api/play") > 0);
-  await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
+  await tapText(page, /^Открыть сундуки$/, 60_000);
   await saleOpen(page);
   return s;
 }
-const ALL = /^ВЗЯТЬ ВСЕ$/, TOPUP = /^КУПИТЬ ПОПЫТКИ$/;
+const ALL = /^ВЗЯТЬ ВСЕ$/, TOPUP = /^Купить попытки$/;
 const shopOpen = async (page: Page) => (await texts(page)).some((t) => t.text === "ПОПЫТКИ");
 /** Too few tries for all three: the page says how many are missing (it asks the server nothing), and a pack is paid for */
 async function toPay(page: Page): Promise<void> {
@@ -258,8 +258,8 @@ test("the sale won in «Сапёр»: paid, the three are bought with no second 
   await page.route("**/api/play", (r) => json(r, playBody({ game_id: 3, tier_id: 3, sector: 2, params: { reveal: [2, 2, 2], bomb: false }, videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", tries: 1, sale: SALE })));
   await openGame(page);
   await home(page);
-  await tapText(page, /^САПЁР$/);
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Сапёр$/);
+  await tapText(page, /^Играть$/);
   type Hats = { busy: boolean; win: boolean; hats: { x: number; y: number; state: string }[] };
   const field = () => hook<Hats>(page, "sapper");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 20_000 }).toBe(false);
@@ -269,7 +269,7 @@ test("the sale won in «Сапёр»: paid, the three are bought with no second 
     await page.mouse.click(h.x, h.y);
     await expect.poll(async () => ((f) => f.hats[i].state === "open" && (!f.busy || f.win))((await field())!), { timeout: 20_000 }).toBe(true);
   }
-  await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 30_000);
+  await tapText(page, /^Открыть сундуки$/, 30_000);
   await saleOpen(page);
   await toPay(page);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
@@ -291,11 +291,11 @@ async function toRest(page: Page, invoice: InvoiceOutcome) {
   });
   await openGame(page);
   await home(page);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "ОТКРЫТЬ ВСЕ"), { timeout: 40_000 }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Открыть все"), { timeout: 40_000 }).toBe(true);
   await page.waitForTimeout(1500);
   const first = (await hook<{ chests: { x: number; y: number }[] }>(page, "trio"))!.chests[0];
   await page.mouse.click(first.x, first.y);
-  await tapText(page, /^ЗАБРАТЬ ВСЕ$/, 30_000);
+  await tapText(page, /^Забрать все$/, 30_000);
   return { w, at, asked: () => w.of("/api/play/chest").map((h) => h.body?.action) };
 }
 
@@ -333,7 +333,7 @@ test("the newbie's two others: an earlier payment comes after the next shop was 
   const s = await toRest(page, "failed");
   s.at.hold = true;
   await tapText(page, TEN);
-  await earlierPayment(page, s, /^ЗАБРАТЬ ВСЕ$/);
+  await earlierPayment(page, s, /^Забрать все$/);
   expect(s.asked()).toEqual(["one", "rest", "rest"]);
 });
 
@@ -352,9 +352,9 @@ async function toAll(page: Page, stateStatus: number) {
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
   await openGame(page);
   await home(page);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "ОТКРЫТЬ ВСЕ"), { timeout: 40_000 }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Открыть все"), { timeout: 40_000 }).toBe(true);
   await page.route("**/api/state", (r) => json(r, stateBody({ tries: 10 }), stateStatus));
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
   return w;
 }
@@ -388,9 +388,9 @@ async function toAllWaiting(page: Page) {
   await openGame(page);
   await home(page);
   const shows = async (word: string) => (await texts(page)).some((t) => t.text === word);
-  await expect.poll(() => shows("ОТКРЫТЬ ВСЕ"), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => shows("Открыть все"), { timeout: 40_000 }).toBe(true);
   await page.waitForTimeout(1500);
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await expect.poll(() => shows("ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
@@ -400,7 +400,7 @@ async function toAllWaiting(page: Page) {
 
 test("«ОТКРЫТЬ ВСЕ»: tapped again while the paid tries are on their way: no second shop, the three are bought once", async ({ page }) => {
   const s = await toAllWaiting(page);
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await page.waitForTimeout(1500);
   expect(await s.shows("ПОПЫТКИ"), "no second shop").toBe(false);
   expect(s.asked()).toEqual(["all"]);

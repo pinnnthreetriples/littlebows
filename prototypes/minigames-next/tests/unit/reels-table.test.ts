@@ -97,7 +97,7 @@ describe("in words", () => {
     expect([21, 22, 25, 111].map((n) => said(n).match(/стоит (.+) или/)![1])).toEqual(["21 звезду", "22 звезды", "25 звёзд", "111 звёзд"]);
   });
   it("a setting: 0 has a word of its own where it means «no limit»", () => {
-    expect([settingText("reels_week_stars_cap", 0), settingText("reels_big_stars", 0), settingText("reels_fund_pct", 0), settingText("reels_enabled", true)]).toEqual(["без лимита", "нет крупных", "0", "ВКЛ"]);
+    expect([settingText("reels_week_stars_cap", 0), settingText("reels_big_stars", 0), settingText("reels_fund_pct", 0), settingText("reels_enabled", true)]).toEqual(["без лимита", "нет крупных", "0", "Вкл"]);
     expect([...NUMBERS, ...SWITCHES].filter((k) => !((SETTING_NAMES[k]) in owner))).toEqual([]);
   });
 });
@@ -119,7 +119,7 @@ describe("«было → станет»", () => {
     expect(reelChanges(NOW, d)).toEqual([
       { tab: "ШАНСЫ ДАРОМ, %", lines: [{ name: "5 звёзд", was: "20", next: "21" }, { name: "Пусто", was: "70", next: "69" }] },
       { tab: "ШАНСЫ КУПЛЕННОЙ, %", lines: [{ name: "2 видео", was: "5", next: "5,001" }, { name: "Пусто", was: "60", next: "59,999" }] },
-      { tab: "ЛИМИТЫ", lines: [{ name: "Барабаны для игроков", was: "ВЫКЛ", next: "ВКЛ" }, { name: "Видео игроку за 7 дней", was: "3", next: "без лимита" }] },
+      { tab: "ЛИМИТЫ", lines: [{ name: "Барабаны для игроков", was: "Выкл", next: "Вкл" }, { name: "Видео игроку за 7 дней", was: "3", next: "без лимита" }] },
     ]);
   });
   it("one chance for another leaves «Пусто» alone", () => {

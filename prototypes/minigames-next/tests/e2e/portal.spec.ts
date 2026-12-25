@@ -206,9 +206,9 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=0&show=4&secret&cards=2");
   const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
-  await expect.poll(() => has("^ОТКРЫТЬ СУНДУК$"), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => has("^Открыть сундук$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
-  const open1 = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
+  const open1 = (await texts(page)).find((t) => t.text === "Открыть сундук")!;
   await page.mouse.click(open1.x + open1.w / 2, open1.y + open1.h / 2);
   await expect.poll(() => has("^1 / \\d+$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
@@ -220,9 +220,9 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
     await page.mouse.up();
     await page.waitForTimeout(500);
   }
-  await expect.poll(() => has("^В КОМНАТУ$"), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has("^В комнату$"), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
-  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В КОМНАТУ")!;
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В комнату")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the blue is on the screen, the door and its leaves are not
   await expect.poll(() => find(page, "portal"), { timeout: 20_000 }).not.toBeNull();
@@ -239,9 +239,9 @@ test("the first sale's «В КОМНАТУ»: the key comes together over the ni
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=0&show=4&first&cards=2");
   const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
-  await expect.poll(() => has("^ОТКРЫТЬ СУНДУК$"), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => has("^Открыть сундук$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
-  const open1 = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
+  const open1 = (await texts(page)).find((t) => t.text === "Открыть сундук")!;
   await page.mouse.click(open1.x + open1.w / 2, open1.y + open1.h / 2);
   await expect.poll(() => has("^1 / \\d+$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
@@ -253,14 +253,14 @@ test("the first sale's «В КОМНАТУ»: the key comes together over the ni
     await page.mouse.up();
     await page.waitForTimeout(500);
   }
-  await expect.poll(() => has("^В КОМНАТУ$"), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has("^В комнату$"), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
-  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В КОМНАТУ")!;
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В комнату")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the key (in its four parts) is up, the room's name with it; the summary under the night is taken down
   await expect.poll(() => find(page, "portalKey"), { timeout: 20_000 }).not.toBeNull();
-  await expect.poll(() => has("^СЕКРЕТНАЯ КОМНАТА$"), { timeout: 10_000 }).toBe(true);
-  await expect.poll(() => has("^К КОЛЕСУ$"), { timeout: 10_000 }).toBe(false);
+  await expect.poll(() => has("^Секретная комната$"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => has("^К колесу$"), { timeout: 10_000 }).toBe(false);
   if (process.env.FILM) await page.screenshot({ path: `${process.env.FILM}/first-key.png` });
   // the same door as the home's rises, and the way leads into the room
   await expect.poll(() => find(page, "portalDoor"), { timeout: 20_000 }).not.toBeNull();

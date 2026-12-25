@@ -200,7 +200,7 @@ test("an open deck: the page waits until it is closed", async ({ page }) => {
   await page.route("**/api/plays/last", (r) => json(r, held ? playBody() : null));
   g.deploy(); // known from the start: the home asks nothing while a deck is open
   await g.start();
-  await expect.poll(() => shows(page, /^ПРОДАТЬ$/), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^Продать$/i), { timeout: 40_000 }).toBe(true);
   await g.stays("the deck", MINUTE);
   await g.stays("the deck, later");
   held = false;

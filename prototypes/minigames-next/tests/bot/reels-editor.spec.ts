@@ -51,7 +51,7 @@ test("a chance is typed in percents: «Пусто» is what is left, the server 
   await bring(page, /^СОХРАНИТЬ$/);
   await tapText(page, /^СОХРАНИТЬ$/);
   const sheet = page.getByRole("dialog"), rows = sheet.locator(".ed-change");
-  await expect(rows, "only what the owner changed").toHaveText(["100 звёзд5 → 5,125", "Пусто50 → 49,875", "Барабаны для игроковВЫКЛ → ВКЛ"]);
+  await expect(rows, "only what the owner changed").toHaveText(["100 звёзд5 → 5,125", "Пусто50 → 49,875", "Барабаны для игроковВыкл → Вкл"]);
   expect(puts()).toEqual([]);
   await sheet.getByRole("button", { name: "СОХРАНИТЬ" }).click();
   await expect(sheet).toHaveCount(0);

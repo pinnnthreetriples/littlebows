@@ -111,8 +111,8 @@ export const sapperLook = {
     /** the finger's place: the whole cell; a hat taken already shakes its head, not oftener than this */
     again: 0.14,
   },
-  /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number (`letters`: how much bigger than a tag's) */
-  prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 8, minW: 40, letters: 1.14 } },
+  /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number (uses `numS`) */
+  prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 8, minW: 40 } },
   /** the nests under the field: one for every hat a play may open */
   nests: { n: 5, y: 781, step: 66, size: 58, hole: { r: 18, color: "ink6", alpha: 0.82 }, icon: 34, up: 5, ring: 66, plate: { y: 24 } },
 

@@ -25,9 +25,6 @@ How it goes on without a seam (the owner, 2026-12-25: the music must never vanis
 - Under a show the music steps back (`music.under`), to half at the least, and no step is quicker than `music.move`. No silence before a blow.
 - The page left and come back to: all the sound goes and comes softly (`sleep`, `wake`).
 
-The licence asks for these names where players can find them: the last card of the profile (`src/screens/profile/sound.ts`). A tune taken
-out or put in changes that line too.
-
 ## Effects
 
 Made from BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into one file (`effects`). The

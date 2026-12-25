@@ -25,7 +25,7 @@ const px = (v: number): number => Math.round(v * textRes) / textRes;
 function plateOf(p: Prize, shown: number, z: number): Body | null {
   const l = sectorLabel(p);
   if (!l) return null;
-  const word = new Sticker({ text: l.unitFirst ? l.unit + l.main : l.main + l.unit, role: "btnS", shown: Math.min(1, shown), bake: z, zoom: P.plate.letters });
+  const word = new Sticker({ text: l.unitFirst ? l.unit + l.main : l.main + l.unit, role: "numS", shown: Math.min(1, shown), bake: z });
   // the game's capsule drawn whole at its size: cut as a frame, the middle of so short a one is a few px stretched into a soft band;
   // whole device pixels, and set on them while it stands: its thin gold rim is not smeared over two
   const h = px(P.plate.h * z), w = px(Math.max(P.plate.minW * z, (word.textWidth + P.plate.pad * 2) * z)), cap = new Sprite(smooth("button2", w, h));
