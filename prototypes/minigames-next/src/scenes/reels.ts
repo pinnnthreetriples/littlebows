@@ -72,6 +72,9 @@ class Reels implements Scene {
   private arrowX = 0;
   private arrowY = 0;
   private built = false;
+  /** the theatre is as wide as the screen; what of the page's colour over and under it is drawn: nothing where the arch and the console hide it */
+  private narrow = false;
+  private readonly seen = [true, true];
   /** the home under the game has given the GPU back */
   private alone = false;
   private s = 1;
@@ -146,6 +149,7 @@ class Reels implements Scene {
     this.built = true;
     this.alone = this.kept = false;
     this.acts = new Acts();
+    this.seen.fill(true);
     this.ground = Array.from({ length: 4 }, () => { // not-look: four sides
       const s = new Sprite(Texture.WHITE);
       s.tint = S.back;
@@ -279,6 +283,7 @@ class Reels implements Scene {
   }
   private place(l: Layout): void {
     const { x, y, h } = this.fit(l), BK = topLook.back, one = (S.w * this.s) / BK.of;
+    this.narrow = x <= 0;
     this.machine.stage.quake.seat(x, y, this.s);
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
@@ -344,9 +349,15 @@ class Reels implements Scene {
 
   // ---- every frame ----
   private quiet = (): boolean => this.machine.quiet && quietFor(0);
+  private show(i: number, on: boolean): void {
+    if (this.seen[i] !== on) this.ground[i].visible = this.seen[i] = on;
+  }
   private frame = (dt: number): void => {
+    const { stage } = this.machine;
     this.machine.step(dt);
     this.still();
+    this.show(0, !this.narrow || !stage.roofed);
+    this.show(1, !this.narrow || !stage.floored);
     if (this.asked && top()?.id !== ID) {
       this.asked = false;
       this.deaf = performance.now() + DEAF;

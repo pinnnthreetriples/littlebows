@@ -238,6 +238,13 @@ export class Stage {
   steps(): (() => void)[] {
     return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps()];
   }
+  /** the arch with its cloth, the console: each is in its place, nothing behind it is seen (a blow's own give is met by the drums, which go on under the console) */
+  get roofed(): boolean {
+    return Math.abs(this.up) < 0.001 && this.archBody.visible && this.archBody.alpha === 1; // not-look: no crack, all of it
+  }
+  get floored(): boolean {
+    return Math.abs(this.drop) < 0.001 && this.down === 0 && this.low.visible; // not-look: as above
+  }
   /** where the reels stand from edge to edge and nothing behind them is seen: from the arch's foot to the console, units */
   get solid(): { from: number; to: number } {
     return { from: R.top, to: this.deskY };
