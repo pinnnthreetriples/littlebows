@@ -11,7 +11,7 @@ import { plate } from "../../ui/pixi/frames";
 import { D2R, TAU } from "../../fx/curves";
 import { glow, haloNight, rays } from "../../fx/textures";
 import { uiLook } from "../../design/parts/ui";
-import { glintMark } from "../../screens/sheets/parts";
+import { glintMark } from "../../ui/pixi/glint";
 import { num } from "../../services/i18n";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";

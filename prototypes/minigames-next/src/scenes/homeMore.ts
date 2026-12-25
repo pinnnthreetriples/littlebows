@@ -11,7 +11,7 @@ import { capsule, jelly, panel, Stripes } from "../ui/pixi/frames";
 import { pic, pressable } from "../ui/pixi/kit";
 import { sameSize, Sticker } from "../ui/pixi/sticker";
 import { lerp } from "../fx/curves";
-import { glintMark } from "../screens/sheets/parts";
+import { glintMark } from "../ui/pixi/glint";
 
 const M = homeLook.more;
 const TAU = Math.PI * 2;
@@ -110,7 +110,7 @@ class Card extends Container {
     const coin = this.spr("st_coin", S.coin.w, 0.5, 0.5, S.coin.x + S.coin.w / 2, S.coin.y + S.coin.w / 2);
     const star = this.spr("rb_star", S.star.w, 0.5, 0.5, S.star.x + S.star.w / 2, S.star.y);
     const crown = this.spr("ch_crown", S.crown.w, 0.5, 0.5, S.crown.x + S.crown.w / 2, S.crown.y);
-    // the little star that wanders: the game's one glint (screens/sheets/parts.ts glintMark)
+    // the little star that wanders: the game's one glint (ui/pixi/glint.ts)
     const gl = glintMark(S.glint.size);
     gl.position.set(S.glint.x + S.glint.size / 2, S.glint.y + S.glint.size / 2);
     this.icon.addChild(gl);
