@@ -212,11 +212,12 @@ export class Machine {
     this.mark();
   }
   private setPack(d: 1 | -1): void {
-    if (this.busy || this.left) return;
+    if (this.busy || this.left) return this.stage.desk.jam(0);
     const was = this.chosen();
     let n = this.pack + d;
     while (R.packs[n] !== undefined && this.chosen(n) === was) n += d;
     if (R.packs[n] === undefined) {
+      this.stage.desk.jam(d);
       // a longer row there would be, but for the tickets
       if (d > 0 && R.packs[this.pack + d]) this.wanting();
       return;

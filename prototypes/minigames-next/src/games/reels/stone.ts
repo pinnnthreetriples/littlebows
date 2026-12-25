@@ -80,9 +80,9 @@ export class Ruby {
     }
     this.count.end();
   }
-  /** the reels start: it flares */
-  go(): void {
-    this.energy = 1;
+  /** the reels start: it flares; `k`: less than that */
+  go(k = 1): void {
+    this.energy = Math.max(this.energy, k);
   }
   /** `dusk`: how dark the console is under what stands over the reels */
   step(dt: number, dusk: number): void {

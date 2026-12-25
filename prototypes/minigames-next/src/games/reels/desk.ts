@@ -13,6 +13,7 @@ import type { Acts } from "./acts";
 import { DeskRig } from "./deskRig";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { type ButtonName, Knobs, pressing } from "./knobs";
+import { DrumStop } from "./nay";
 import { bake, middle, round, spr } from "./parts";
 import { type Mode, Ruby } from "./stone";
 
@@ -82,6 +83,7 @@ export class Desk extends Container {
   readonly flash: Sprite;
   private readonly knobs: Knobs;
   readonly icons: Record<"star" | "ticket", Sprite>;
+  private readonly stop = new DrumStop();
   private readonly dirty: Record<NumName, boolean> = { stars: true, bet: true, tickets: true };
   constructor(private readonly acts: Acts, on: { /** true: it wound the reels and was felt so */ touch: () => boolean; press: () => void; button: (b: ButtonName) => void }) {
     super({ label: "desk" });
@@ -200,7 +202,11 @@ export class Desk extends Container {
         this.dirty[k] = true;
       }
       if (this.grown[k] < 1) this.swell(k, dt);
-      this.shaded(k, r.moving, dt);
+      this.shaded(k, r.moving || (k === "bet" && this.stop.on), dt);
+    }
+    if (this.stop.on) {
+      this.stop.step(dt);
+      this.dirty.bet = true;
     }
     // a light that is out is not drawn: the ruby's own is as wide as the console
     this.flash.visible = this.flash.alpha > 0;
@@ -244,7 +250,7 @@ export class Desk extends Container {
   }
   /** Each digit takes the room of its own width: a «1» is half a «0», and in equal places they would stand pressed together or torn apart. */
   private drum(name: NumName, dt: number): void {
-    const N = D.drums[name], G = D.group, Q = L.digit, v = this.rolls[name].v, len = Math.min(N.n, long(Math.ceil(v - L.drum.least))), W = this.wide[name], T = Q.wide, o = this.at, out = this.digits[name], near = W[0] ? 1 - Math.exp(-dt / D.follow) : 1;
+    const N = D.drums[name], G = D.group, Q = L.digit, v = this.rolls[name].v + (name === "bet" ? this.stop.off : 0), len = Math.min(N.n, long(Math.ceil(v - L.drum.least))), W = this.wide[name], T = Q.wide, o = this.at, out = this.digits[name], near = W[0] ? 1 - Math.exp(-dt / D.follow) : 1;
     // the bet is so many times: «×» before it
     const wide = name === "stars" && len >= G.from ? G.thousand : 0, bet = name === "bet", times = bet ? T[TIMES] * Q.times + D.gap + G.times.after : 0, most = bet && len > 1 ? N.digit * G.times.two : N.digit;
     let sum = times + D.gap * (len - 1) + wide * Math.floor((len - 1) / THREE);
@@ -328,6 +334,11 @@ export class Desk extends Container {
   /** a button that can do nothing now is dull and does not move under the finger */
   able(name: ButtonName, on: boolean): void {
     this.knobs.able(name, on);
+  }
+  /** The row cannot be changed: its number strikes the stop of its drum (`end`: 1 the upper one, -1 the lower); 0: the reels run: the ruby, which has them, flares. */
+  jam(end: 1 | -1 | 0): void {
+    if (end) this.stop.hit(end);
+    else this.ruby.go(L.nay.ruby);
   }
   toggle(name: "fast" | "auto", on: boolean): void {
     this.moves.nudge(REELS - 2, REELS - 1, on ? M.train.button : -M.train.button);
