@@ -230,24 +230,17 @@ export class Label extends Container {
     this.main.text = shown;
     if (this.under) this.under.text = shown;
     if (this.opts.wrap && this.opts.align === "center") this.balance(this.opts.wrap);
-    if (this.opts.fit) this.applyFit();
+    if (this.opts.fit) this.setFit(this.opts.fit);
     this.corner = null;
   }
   setFit(fit: number): void {
-    if (fit === this.opts.fit) return;
-    this.opts = { ...this.opts, fit };
-    if (this.main) this.applyFit();
-  }
-  /** keeps single-line plain text inside `fit` without allocating another bitmap-font page */
-  private applyFit(): void {
-    const undo = 1 / this.bake; // not-look: undoes the page's scale
-    this.main.scale.set(undo);
-    if (this.under) this.under.scale.set(undo);
-    const fit = this.opts.fit;
-    if (!fit || this.main.width <= fit) return;
-    const k = Math.max(legible.squeeze, fit / this.main.width);
-    this.main.scale.set(undo * k);
-    if (this.under) this.under.scale.set(undo * k);
+    this.opts.fit = fit;
+    if (!this.main) return;
+    const u = 1 / this.bake; // not-look: undoes the page's scale
+    this.main.scale.set(u);
+    const k = fit && this.main.width > fit ? Math.max(legible.squeeze, fit / this.main.width) : 1;
+    this.main.scale.set(u * k);
+    this.under?.scale.set(u * k);
     this.corner = null;
   }
   /** Centred lines of about one length: the narrowest column that keeps their number, so no word is left alone under them. */

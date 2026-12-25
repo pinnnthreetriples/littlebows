@@ -271,11 +271,11 @@ for (const [w, h] of SIZES)
         await quiet();
       }
     }
-    await expect.poll(() => has(page, /^В комнату$/), { timeout: 60_000 }).toBe(true);
+    await expect.poll(() => has(page, /^В комнату$/i), { timeout: 60_000 }).toBe(true);
     await page.waitForTimeout(1500);
     const s = (await hook<SummaryHook>(page, "summary"))!;
     const all = await texts(page);
-    const buttons = all.filter((x) => /^(К колесу|В комнату)$/.test(x.text)).map((x): [string, Rect] => [x.text, box(x)]);
+    const buttons = all.filter((x) => /^(К колесу|В комнату)$/i.test(x.text)).map((x): [string, Rect] => [x.text, box(x)]);
     const key = s.medals.find((m) => m.name === "nt_key")!;
     expect(key, "the key's medal").toBeTruthy();
     // everything sold, nothing kept: no «0 videos» medal, the key's medal stands alone
@@ -314,10 +314,10 @@ test("before the room is found a sale shows a key: the nest counts, the summary'
   for (let i = 0; i < 3; i++) {
     await nextCard(page, 3 - i);
     await page.waitForTimeout(600);
-    await tap(page, /^Продать$/);
+    await tap(page, /^Продать$/i);
     await page.waitForTimeout(700);
   }
-  await expect.poll(() => has(page, /^В комнату$/), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has(page, /^В комнату$/i), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["nt_key"]);
@@ -338,7 +338,7 @@ test("sold and kept: one line under the podium tells of both, no line of each me
     await tap(page, side);
     await page.waitForTimeout(700);
   }
-  await expect.poll(() => has(page, /^В комнату$/), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has(page, /^В комнату$/i), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["nt_key", "ic_video"]);

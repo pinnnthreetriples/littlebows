@@ -49,22 +49,21 @@ export const isRtlText = (s: string): boolean => RTL_RE.test(s);
 const DPR = () => Math.min(2, Math.max(1, devicePixelRatio || 1)) * S.dprBoost;
 const FAMILY = `${fonts.display}, ${fonts.arabic}, sans-serif`;
 const TEXT_FAMILY = `${fonts.text}, ${fonts.arabic}, sans-serif`;
-const SPACE_RE = /[ \u00A0]/;
-const GLYPH_RE = /[\u2212+\u00D7%:]/;
-const DIGIT_RE = /\d/;
+const SPACE_RE = /[ \u00A0]/, GLYPH_RE = /[\u2212+\u00D7%:]/, DIGIT_RE = /\d/;
+const hasGlyph = (t: string): boolean => t.length > 1 && GLYPH_RE.test(t);
 /** the words as a role writes them: in capitals where it has only capitals (by the language's own rule: Turkish «i» → «İ») */
 export const inCase = (text: string, caps: boolean): string => (caps ? text.toLocaleUpperCase(currentLang()) : text);
 
 interface GlyphAdj { scale: number; dy: number; gapBefore: number; gapAfter: number }
+const PLAIN_GLYPH: GlyphAdj = { scale: 1, dy: 0, gapBefore: 0, gapAfter: 0 };
 /** Optical adjustments for «−», «+», «×», «%» and «:» in display lettering (design/parts/ui.ts `sticker.glyph`). */
 function glyphOf(ch: string, prev: string, next: string, size: number): GlyphAdj {
-  const G = S.glyph;
-  if (ch === "%") return { scale: G.percentScale, dy: -G.percentLift * size, gapBefore: DIGIT_RE.test(prev) ? G.pctGap * size : 0, gapAfter: 0 };
-  if (ch === "\u00D7") return { scale: G.timesScale, dy: -G.timesLift * size, gapBefore: DIGIT_RE.test(prev) ? G.timesGap * size : 0, gapAfter: DIGIT_RE.test(next) ? G.timesGap * size : 0 };
-  if (ch === "\u2212") return { scale: 1, dy: -G.minusLift * size, gapBefore: 0, gapAfter: DIGIT_RE.test(next) ? G.signGap * size : 0 };
-  if (ch === "+") return { scale: 1, dy: 0, gapBefore: 0, gapAfter: DIGIT_RE.test(next) ? G.signGap * size : 0 };
-  if (ch === ":") return { scale: 1, dy: -G.colonLift * size, gapBefore: 0, gapAfter: 0 };
-  return { scale: 1, dy: 0, gapBefore: 0, gapAfter: 0 };
+  const G = S.glyph, p = DIGIT_RE.test(prev) ? size : 0, n = DIGIT_RE.test(next) ? size : 0;
+  return ch === "%" ? { scale: G.percentScale, dy: -G.percentLift * size, gapBefore: G.pctGap * p, gapAfter: 0 }
+    : ch === "\u00D7" ? { scale: G.timesScale, dy: -G.timesLift * size, gapBefore: G.timesGap * p, gapAfter: G.timesGap * n }
+    : ch === "\u2212" || ch === "+" ? { scale: 1, dy: ch === "+" ? 0 : -G.minusLift * size, gapBefore: 0, gapAfter: G.signGap * n }
+    : ch === ":" ? { scale: 1, dy: -G.colonLift * size, gapBefore: 0, gapAfter: 0 }
+    : PLAIN_GLYPH;
 }
 
 /** a role of the set (design/type-set.ts) as it is drawn: at its size after fitting, its outline and side in px */
@@ -148,12 +147,12 @@ function measureLine(text: string, size: number, track: number, face: Face): Lin
   const rtl = isRtlText(text);
   if (rtl) return { out: [{ str: text, x: 0, scale: 1, dy: 0 }], width: c.measureText(text).width + Math.max(0, [...text].length - 1) * track };
   const chars = [...text];
-  const hasGlyph = chars.length > 1 && GLYPH_RE.test(text);
-  if (!SPACE_RE.test(text) && !hasGlyph) return { out: [{ str: text, x: 0, scale: 1, dy: 0 }], width: c.measureText(text).width + Math.max(0, chars.length - 1) * track };
+  const glyph = hasGlyph(text);
+  if (!SPACE_RE.test(text) && !glyph) return { out: [{ str: text, x: 0, scale: 1, dy: 0 }], width: c.measureText(text).width + Math.max(0, chars.length - 1) * track };
   const gap = Math.max(c.measureText(" ").width, S.wordGap * size);
   const out: Run[] = [];
   let x = 0;
-  if (hasGlyph) {
+  if (glyph) {
     for (let i = 0; i < chars.length; i++) {
       const ch = chars[i];
       if (SPACE_RE.test(ch)) {
@@ -203,8 +202,7 @@ function fits(text: string, full: number, L: TextLook, fit: number, shown: numbe
 
 /** fills or strokes the line word by word (or per adjusted glyph) */
 function put(c: CanvasRenderingContext2D, fn: "fillText" | "strokeText", text: string, s: StickerStyle, x: number, y: number, rtl: boolean): void {
-  const multiGlyph = [...text].length > 1 && GLYPH_RE.test(text);
-  if (rtl || (!SPACE_RE.test(text) && !multiGlyph)) return c[fn](text, x, y);
+  if (rtl || (!SPACE_RE.test(text) && !hasGlyph(text))) return c[fn](text, x, y);
   const baseW = c.lineWidth;
   for (const r of runs(text, s.size, s.track, s).out) {
     if (r.scale !== 1) {
@@ -217,6 +215,13 @@ function put(c: CanvasRenderingContext2D, fn: "fillText" | "strokeText", text: s
       c.lineWidth = baseW;
     }
   }
+}
+
+/** Paints dressed lettering onto an arbitrary 2D canvas using a role of the set (shared by Sticker and wheel numbers). */
+export function paintRole(c: CanvasRenderingContext2D, text: string, role: TextRole, size: number, x: number, by: number, minSw: number = S.dressed.minSw): void {
+  const s = dress(typeSet[role], size);
+  if (s.sw) s.sw = Math.max(minSw, size * S.dressed.sw);
+  paint(c, text, s, x, by, false, isRtlText(text));
 }
 
 function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: number, by: number, hot: boolean, rtl: boolean): void {
@@ -443,24 +448,18 @@ export class Sticker extends Container {
     let first = true;
     const orig = b === 1 ? undefined : (w: number) => new Rectangle(0, 0, w, h);
     const hots: Sprite[] = [];
+    let adv = 0;
     for (let i = 0; i < cells.length; i++) {
-      const w = widths[i];
+      const w = widths[i], cw = split ? width(cells[i], s.size * adj[i].scale, 0, s) : 0;
+      if (split) adv += adj[i].gapBefore;
       if (cells[i].trim()) {
         const t = new Texture({ source: src, frame: new Rectangle(ox + cx * b, oy, w * b, h * b), orig: orig?.(w) });
         this.textures.push(t);
         const sp = new Sprite({ texture: t });
         const ax = split ? 0.5 : anchor;
         sp.anchor.set(ax, 0.5);
-        if (split) {
-          let adv = 0;
-          for (let j = 0; j < i; j++) {
-            adv += adj[j].gapBefore + width(cells[j], s.size * adj[j].scale, 0, s) + adj[j].gapAfter + s.track;
-          }
-          adv += adj[i].gapBefore;
-          sp.x = -total * anchor + adv + width(cells[i], s.size * adj[i].scale, 0, s) / 2;
-        }
         // the letters' edge stands on the origin, not their picture's, which has room for the outline (anchor 0 or 1)
-        else sp.x = (ax - 0.5) * 2 * pad;
+        sp.x = split ? -total * anchor + adv + cw / 2 : (ax - 0.5) * 2 * pad;
         sp.x = grid(sp.x - ax * w) + ax * w;
         sp.y = yMid;
         if (first) this.corner = { x: sp.x - ax * w, y: sp.y - h / 2 };
@@ -478,6 +477,7 @@ export class Sticker extends Container {
           hots.push(hs);
         }
       }
+      if (split) adv += cw + adj[i].gapAfter + s.track;
       cx += w;
     }
     for (const hs of hots) this.face.addChild(hs);

@@ -85,7 +85,7 @@ for (const gap of [60, 250])
       await page.mouse.click(195, 376);
     }
     await tapText(page, /^Продать$/i, 40_000);
-    await tapText(page, /^К колесу$/, 40_000);
+    await tapText(page, /^К колесу$/i, 40_000);
     await backHome(page);
     await home(page);
     // the tiles come back after the wheel has gone small: `home` sees texts that stand still before that
@@ -174,7 +174,7 @@ test("Back on the deck's summary after the choice was taken: nothing waits on th
   at.played = true;
   await start(page);
   await tapText(page, /^Продать$/i, 60_000);
-  await expect.poll(sees(page, /^К колесу$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^К колесу$/i), LONG).toBe(true);
   await back(page);
   await expect.poll(() => depth(page)).toBe(2);
   await backHome(page);

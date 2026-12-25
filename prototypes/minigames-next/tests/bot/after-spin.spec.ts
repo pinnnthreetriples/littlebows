@@ -59,7 +59,7 @@ test("the window, the chest, the gift of the day, its try in the counter: one af
   await follow(page);
   await tapText(page, /^Открыть( сундук)?$/i, 60_000);
   await tapText(page, /^Продать$/i, 40_000);
-  await tapText(page, /^К колесу$/, 40_000);
+  await tapText(page, /^К колесу$/i, 40_000);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
   // read under the window that stands: between two windows the counter can be alone for less than a frame, and `follow` misses it
   const top = async () => (await texts(page)).filter((t) => !t.off && t.y < 60 && /^\d+$/.test(t.text)).map((t) => t.text);

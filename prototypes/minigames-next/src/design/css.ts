@@ -2,7 +2,6 @@
 // these variables (var(--c-gold5), var(--sp-4), var(--t-medium2) …), so they follow every edit in tokens.ts.
 import { faces, stack } from "./fonts";
 import { ease, grid, palette, radius, role, space, time, touch, type, z, hex } from "./tokens";
-import { typeSet } from "./type-set";
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()).replace(/(\d+)/g, "$1");
 /** GSAP ease names → CSS cubic-bezier approximations, so DOM moves like the canvas. */
@@ -67,7 +66,7 @@ export function installCss(): void {
 /** Waits for every face so that the first Pixi Text is drawn with the right font (canvas text does not re-render). */
 export async function loadFonts(sample = "АаЯяAaZz0123456789عربي"): Promise<void> {
   const fams = [...new Set(faces.map((f) => f.family))];
-  const weights = [...new Set(Object.values(typeSet).map((r) => r.weight))];
+  const weights = [...new Set(Object.values(type).map((r) => r.weight))];
   await Promise.all(
     fams.flatMap((f) => weights.map((w) => document.fonts.load(`${w} 16px ${f}`, sample).catch(() => []))),
   );
