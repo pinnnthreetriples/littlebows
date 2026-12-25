@@ -1,7 +1,7 @@
 // The film window of a blurred preview (look: design/parts/peek.ts `film`), the ONE look of a preview in the whole game: the deck's card, the chests of the
 // wheel and «Сапёр», the chests of «Барабаны» and its window «ВИДЕО!» (which turns in space and takes only the painted parts, `filmParts`). What is shown in it
 // comes from games/chest/peek.ts.
-import { Container, Sprite, type Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { peekLook } from "../../design/parts/peek";
 import { ease, palette, rgba } from "../../design/tokens";
 import { D2R, TAU, outCubic } from "../../fx/curves";
@@ -17,36 +17,40 @@ export interface Piece { frames: Texture[]; jumps: Uint8Array; duration: number 
 /** how wide the picture between the strips is, a share of its height */
 export const FILM_CROP = 1 - (2 * F.stripK) / (1 - 2 * F.rimK);
 
-// ---- the film's perforation: a strip of dark film with its holes, painted into the atlas once per size in `phases`
-// steps of a hole (the film runs by showing the next one; a texture swap, no tiling: it draws in the one batch) ----
+// ---- the film's perforation: a strip of dark film with its holes, painted into the atlas once per size, one hole longer than
+// it is seen; its `phases` steps of a hole are windows into it (the film runs by showing the next one: it draws in the one batch) ----
 const strips = new Map<string, Texture[]>();
 function stripTex(w: number, h: number, pitch: number): Texture[] {
   const key = `${Math.round(w)}:${Math.round(h)}:${Math.round(pitch)}`;
   let t = strips.get(key);
   if (t) return t;
-  t = Array.from({ length: F.phases }, (_, k) => atlasPiece(w, h, (c) => {
+  const long = atlasPiece(w, h + pitch, (c) => {
     c.fillStyle = rgba(F.strip, 1);
-    c.fillRect(0, 0, w, h);
-    const hw = w * F.holeW, hh = pitch * F.holeH, off = (k / F.phases) * pitch;
+    c.fillRect(0, 0, w, h + pitch);
+    const hw = w * F.holeW, hh = pitch * F.holeH;
     c.fillStyle = rgba(F.hole, F.holeAlpha);
-    for (let y = off - pitch; y < h; y += pitch) {
+    for (let y = 0; y < h + pitch; y += pitch) {
       c.beginPath();
       c.roundRect((w - hw) / 2, y + (pitch - hh) / 2, hw, hh, hw * F.holeR);
       c.fill();
     }
-  }));
+  }), { x, y } = long.frame;
+  t = Array.from({ length: F.phases }, (_, k) => new Texture({ source: long.source, frame: new Rectangle(x, y + pitch * (1 - k / F.phases), w, h) }));
   strips.set(key, t);
   return t;
 }
 
-/** the window's gold rim (a gradient over it, a fine dark line inside), painted once per size (kept: a new piece of the
- *  shared atlas for every window opened filled its pages, which are never given back) */
-const rims = new Map<string, Texture>();
-function rimTex(s: number, rim: number): Texture {
+/** a side of the window's gold rim: its picture, its middle from the window's, its size */
+interface Side { t: Texture; x: number; y: number; w: number; h: number }
+/** The rim (a gradient over it, a fine dark line inside), painted once per size (kept: a new piece of the shared atlas for
+ *  every window opened filled its pages, which are never given back). In four sides: painted whole it is a square with nothing
+ *  in it, too big for what is left free on the pages, and each window took a page more (5 MiB of the graphics card). */
+const rims = new Map<string, Side[]>();
+function rimTex(s: number, rim: number): Side[] {
   const key = `${s.toFixed(2)}:${rim.toFixed(2)}`;
   const had = rims.get(key);
   if (had) return had;
-  const t = atlasPiece(s, s, (c) => {
+  const whole = (c: CanvasRenderingContext2D): void => {
     const r = s * F.rK, e = rim / 2, g = c.createLinearGradient(0, 0, s, s);
     for (const [at, col] of F.rim) g.addColorStop(at, rgba(col, 1));
     c.beginPath();
@@ -60,13 +64,17 @@ function rimTex(s: number, rim: number): Texture {
     c.lineWidth = w;
     c.strokeStyle = rgba(F.rimIn, 1);
     c.stroke();
-  });
+  };
+  // the upper and the lower side have the round corners; the other two go `lap` px under them, so that no seam shows
+  const lap = 2, high = Math.ceil(s * F.rK + rim), wide = Math.ceil(rim * (1 + F.inner)) + 1, long = s - 2 * (high - lap);
+  const side = (x: number, y: number, w: number, h: number): Side => ({ t: atlasPiece(w, h, (c) => (c.translate(-x, -y), whole(c))), x: x + w / 2 - s / 2, y: y + h / 2 - s / 2, w, h });
+  const t = [side(0, high - lap, wide, long), side(s - wide, high - lap, wide, long), side(0, 0, s, high), side(0, s - high, s, high)];
   rims.set(key, t);
   return t;
 }
 
 /** The painted parts of a window `s` px square: its rim, the strip in `phases` steps of a hole; how thick the rim is, how big the strip */
-export function filmParts(s: number): { rim: Texture; strips: Texture[]; edge: number; w: number; h: number } {
+export function filmParts(s: number): { rim: Side[]; strips: Texture[]; edge: number; w: number; h: number } {
   const edge = Math.max(F.rimMin, s * F.rimK), w = s * F.stripK, h = s - 2 * edge;
   return { rim: rimTex(s, edge), strips: stripTex(w, h, s * F.pitchK), edge, w, h };
 }
@@ -142,9 +150,14 @@ export class PeekFilm extends Container {
     this.glintK = this.glint.scale.x;
     this.inner.addChild(this.pic, vig, this.flick, this.left, this.right);
     // the rim on top of the film's edge: the plate draws both, the film sits inside its rim
-    const rimOnly = new Sprite(rim);
-    rimOnly.position.set(-s / 2, -s / 2);
-    this.addChild(this.halo, back, this.inner, rimOnly, this.play, this.glint);
+    const sides = rim.map((q) => {
+      const side = new Sprite(q.t);
+      side.anchor.set(0.5);
+      side.setSize(q.w, q.h);
+      side.position.set(q.x, q.y);
+      return side;
+    });
+    this.addChild(this.halo, back, this.inner, ...sides, this.play, this.glint);
     this.frame(0);
   }
 

@@ -72,7 +72,7 @@ export class Window extends Container {
   private readonly film = filmParts(G.size / G.px);
   /** the film's two strips, the rim over them, the ▶ on its corner */
   private readonly strips = [-1, 1].map((d) => new Slab(this.film.strips[0], this.film.w * G.px, this.film.h * G.px, (d * (this.film.h - this.film.w) * G.px) / 2));
-  private readonly rim = new Slab(this.film.rim, G.size, G.size);
+  private readonly rim = this.film.rim.map((q) => new Slab(q.t, q.w * G.px, q.h * G.px, q.x * G.px, q.y * G.px));
   private readonly play: Slab;
   /** the pictures that have gone by: the strips run with them */
   run = 0;
@@ -86,7 +86,7 @@ export class Window extends Container {
     this.stamps = { [-1]: spr("rl_fm_video"), 1: spr("rl_fm_key") } as Record<-1 | 1, Sprite>;
     const p = part("pc_play"), w = G.size * F.play.k;
     this.play = new Slab(p, w, (w * p.orig.height) / p.orig.width, G.size * F.play.at.x, G.size * F.play.at.y);
-    this.addChild(...this.lamp, this.dark, this.glint, this.flood, ...this.strips, this.rim, this.play, this.stamps[-1], this.stamps[1], echo, this.light);
+    this.addChild(...this.lamp, this.dark, this.glint, this.flood, ...this.strips, ...this.rim, this.play, this.stamps[-1], this.stamps[1], echo, this.light);
     this.eventMode = "none";
   }
   /** the lamp behind the pictures: `heat` 0 calm .. 1 the last moment, `beat` 0..1 */
@@ -103,8 +103,8 @@ export class Window extends Container {
   /** `a`: its strength; `glint`: how far the glint has crossed the glass, 0..1; `heat`, `beat`: how the last seconds burn in it */
   lay(p: Pose, a: number, glint = 0, heat = 0, beat = 0): void {
     this.shine(p, a, heat, beat);
-    this.dark.alpha = this.rim.alpha = this.play.alpha = a;
-    this.dark.visible = this.rim.visible = this.play.visible = this.echo.visible = a > 0;
+    this.dark.alpha = this.play.alpha = a;
+    this.dark.visible = this.play.visible = this.echo.visible = a > 0;
     const holes = this.film.strips[filmPhase(this.run)];
     for (const s of this.strips) {
       s.alpha = a;
@@ -112,11 +112,15 @@ export class Window extends Container {
       if (s.texture !== holes) s.texture = holes;
       s.lay(p);
     }
+    for (const s of this.rim) {
+      s.alpha = a;
+      s.visible = a > 0;
+      s.lay(p);
+    }
     this.play.lay(p);
     this.glint.visible = a > 0 && glint > 0 && glint < 1;
     this.dark.lay(p);
     this.flood.lay(p);
-    this.rim.lay(p);
     if (!this.glint.visible) return;
     this.glint.alpha = G.glint.a * bell(glint);
     this.glint.lay(p, lerp(-1, 1, smooth(0, 1, glint)) * (T.open - G.glint.w), G.glint.lean);
