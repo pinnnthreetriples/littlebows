@@ -269,7 +269,7 @@ test("top counters: the stars tell of the withdrawal, the tickets buy tries", as
 });
 
 test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and keeps off the tile", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
