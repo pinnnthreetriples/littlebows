@@ -21,6 +21,11 @@ if [ "$ci" != "success" ]; then
   echo "CI for $sha is '$ci'. Only main with green CI is deployed." >&2
   exit 1
 fi
+# A pull request of the game brings its sources alone, the build the bot serves has one of its own.
+if [ "$(git show "$sha:src/shop_bot/webapp/next.source")" != "$(bash "$(dirname "$0")/game_source.sh" "$sha")" ]; then
+  echo "The game in $sha is newer than its build. Run scripts/build_game.sh, merge its pull request, deploy again." >&2
+  exit 1
+fi
 live=$(ssh_ "cat $APP/DEPLOYED 2>/dev/null || true")
 if [ "$live" = "$sha" ]; then
   echo "$sha is already live."
