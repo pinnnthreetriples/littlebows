@@ -178,6 +178,7 @@ const de: Messages = {
   "down.offText": "Wir sind bald zurück. Deine Drehungen bleiben erhalten.",
   "down.editor": "EDITOR",
   "down.auth": "Öffne die Spiele über den Bot",
+  "down.turn": "Dreh den Bildschirm ins Hochformat",
   "down.boot": "Das Spiel wurde nicht geladen",
   "sheet.close": "Schließen",
   "hist.emptyTitle": "Noch leer",

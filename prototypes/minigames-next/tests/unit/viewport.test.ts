@@ -8,7 +8,7 @@ const sides = (o: Partial<Sides> = {}): Sides => ({ top: 0, right: 0, bottom: 0,
 
 /** a page in Telegram: `css` is what env(safe-area-inset-*) gives */
 async function page(size = { w: 844, h: 390 }) {
-  const css = sides(), vars = new Map<string, string>(), events = new Map<string, () => void>();
+  const css = sides(), vars = new Map<string, string>(), events = new Map<string, () => void>(), asksToTurn = { hidden: true };
   const WebApp = { platform: "ios", version: "8.0", initData: "user=1", safeAreaInset: sides(), contentSafeAreaInset: sides(), onEvent: (e: string, f: () => void) => void events.set(e, f) };
   vi.stubGlobal("window", { Telegram: { WebApp } });
   vi.stubGlobal("innerWidth", size.w);
@@ -18,14 +18,21 @@ async function page(size = { w: 844, h: 390 }) {
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
   vi.stubGlobal("getComputedStyle", () => ({ paddingTop: `${css.top}px`, paddingRight: `${css.right}px`, paddingBottom: `${css.bottom}px`, paddingLeft: `${css.left}px` }));
   vi.stubGlobal("document", {
-    createElement: () => ({ style: {} }), body: { appendChild: () => undefined },
+    getElementById: () => asksToTurn, createElement: () => ({ style: {} }), body: { appendChild: () => undefined },
     documentElement: { style: { setProperty: (k: string, v: string) => void vars.set(k, v) } },
   });
   const m = await import("../../src/core/viewport");
   m.initViewport();
   const told: Sides[] = [];
   m.onLayout((l) => void told.push(l.safe));
-  return { css, WebApp, vars, told, layout: m.layout, say: (e: string) => events.get(e)!() };
+  /** the device is turned; on its side it is asked to stand (src/boot/turn.js) */
+  const turn = (w: number, h: number): void => {
+    vi.stubGlobal("innerWidth", w);
+    vi.stubGlobal("innerHeight", h);
+    asksToTurn.hidden = w <= h;
+    events.get("resize")!();
+  };
+  return { css, WebApp, vars, told, turn, layout: m.layout, say: (e: string) => events.get(e)!() };
 }
 
 describe("the safe zone", () => {
@@ -62,5 +69,17 @@ describe("the safe zone", () => {
     p.say("resize");
     p.say("safeAreaChanged");
     expect(p.told).toHaveLength(1);
+  });
+});
+
+describe("a phone laid on its side under the screen that asks to turn it", () => {
+  beforeEach(() => void (vi.resetModules(), vi.unstubAllGlobals()));
+
+  it("keeps its upright layout: nobody lays out again, there and back", async () => {
+    const p = await page({ w: 390, h: 844 });
+    p.turn(844, 390);
+    p.turn(390, 844);
+    expect(p.told).toEqual([]);
+    expect(p.layout()).toMatchObject({ width: 390, height: 844, arrange: "stack" });
   });
 });

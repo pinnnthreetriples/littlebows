@@ -21,7 +21,6 @@ interface WebApp {
   setBackgroundColor?(c: string): void;
   setBottomBarColor?(c: string): void;
   disableVerticalSwipes?(): void;
-  lockOrientation?(): void;
   enableClosingConfirmation?(): void;
   onEvent(e: string, f: (...a: unknown[]) => void): void;
   offEvent(e: string, f: (...a: unknown[]) => void): void;
@@ -93,21 +92,7 @@ export function boot(bg: string): void {
   if (!tg) return;
   safe(() => tg.expand());
   if (at("7.7")) safe(() => tg.disableVerticalSwipes?.());
-  if (at("8.0")) lockUpright(tg);
   colors(bg);
-}
-
-/** The game is laid out for an upright phone only. lockOrientation (8.0) holds the mode the phone is in at the call,
- * it cannot turn the page: so it is called only while the page is upright. A game opened on a phone lying on its side
- * is locked at its first turn upright, never held on its side. */
-function lockUpright(t: WebApp): void {
-  const lock = () => {
-    if (innerWidth > innerHeight) return;
-    removeEventListener("resize", lock);
-    safe(() => t.lockOrientation?.());
-  };
-  addEventListener("resize", lock);
-  lock();
 }
 
 /** Tells Telegram the page is ready: its own loader gives way to the game. Called once the first scene is up (or the
