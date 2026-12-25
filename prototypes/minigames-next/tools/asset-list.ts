@@ -1,7 +1,8 @@
 // The list of the game's pictures (asset-list.json, written by tools/build-assets.mjs beside public/, not in it) goes into
 // the script itself as the module "virtual:lb-assets": the phone no longer waits for one more request before it may ask
 // for a picture.
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { Plugin } from "vite";
 
@@ -60,8 +61,9 @@ export function assetListPlugin(bot = false): Plugin {
       const lazy = id.endsWith(LAZY_ID);
       return `export default ${JSON.stringify({ bundles: assetList().bundles.filter((b) => LAZY.includes(b.name) === lazy) })};`;
     },
-    closeBundle() {
-      if (bot) for (const b of LAZY) rmSync(path.join(out, "assets", b), { recursive: true, force: true });
+    async closeBundle() {
+      // (not rmSync: on Windows Node 24 leaves a folder whose path has Russian letters, without a word)
+      if (bot) for (const b of LAZY) await rm(path.join(out, "assets", b), { recursive: true, force: true });
     },
   };
 }
