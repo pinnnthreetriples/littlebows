@@ -142,7 +142,7 @@ export class WindFx {
     });
     this.watch = new Watch(h.sparks);
     this.salvo = new Salvo(h.coins, h.sparks, this.watch);
-    this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, glare: [this.under, this.rush, this.pool], burst: () => this.broke() });
+    this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, coins: h.coins, shake: h.shake, quake: h.quake, glare: [this.under, this.rush, this.pool], burst: () => this.broke() });
     this.veil.tint = L.veil.color;
     this.pool.tint = L.pool.color;
     this.flash.tint = L.colors.warm;
@@ -290,7 +290,8 @@ export class WindFx {
     this.hand.hide();
     this.punch = 0;
     this.shine(L.calm.tap);
-    const stage = (W.stages as readonly number[]).includes(Math.round(level * W.full));
+    // the last one is as great as a change of gear
+    const now = Math.round(level * W.full), stage = now === W.full || (W.stages as readonly number[]).includes(now);
     this.rush.push(this.pace, stage);
     this.works.push(stage, level);
     this.eyeV += stage ? C.stage : C.tap * lerp(0.6, 1.4, level); // not-look: the harder the more it is wound

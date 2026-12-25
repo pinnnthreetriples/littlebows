@@ -15,16 +15,16 @@ export const worksLook = {
   /** how wide it stands from the middle of the watch: hidden behind it, after the first tap, after the last; how it leaps past that at a tap (its spring) and how much farther */
   edge: { hid: 330, from: 424, to: 900, bend: 0.85, stiff: 420, damp: 15, tap: 6.4, stage: 11, /** it draws itself together before it is let go */ breath: 0.86 },
   /** rad a s it turns, by the pace of the hands; what a tap throws on, how soon that is lost; most of a turn that a frame smears */
-  turn: { v: [0.16, 3.6] as Pair, bend: 1.6, tap: 2.6, stage: 6, lose: 5, /** as the clock strikes it is wound back, so fast; as it is a tunnel it turns so much slower: its rings run in then */ back: 1.6, deep: 0.45, smear: 0.1, /** and how long the shutter stands open, shares of a frame */ shutter: 0.5 },
+  turn: { v: [0.16, 3.6] as Pair, bend: 1.6, tap: [2, 4.6] as Pair, stage: 6, lose: 5, /** as the clock strikes it is wound back, so fast; as it is a tunnel it turns so much slower: its rings run in then */ back: 1.6, deep: 0.45, smear: 0.1, /** and how long the shutter stands open, shares of a frame */ shutter: 0.5 },
   /** A tap sends a wave through it, out from behind the watch: from where, how fast (units a s), how strong [the first tap, the last one], a stage; how wide it is, how far it lifts the metal towards the eye (units),
    *  how much red, green and blue its crest adds (gold stays gold), how dark the trough that runs before it */
   wave: { from: 300, v: 2500, a: [0.6, 1] as Pair, stage: 1.35, wide: 62, lift: 46, light: [1.05, 0.72, 0.3], dark: 0.5 },
-  /** and each ring it passes jumps so far on (rad), one after another, and rings */
-  kick: { by: 0.17, stiff: 900, damp: 22 },
+  /** and each ring it passes jumps so far on (rad; the first tap, the last one), one after another, and rings */
+  kick: { by: [0.14, 0.27] as Pair, stiff: 900, damp: 22 },
   /** gold is thrown out from behind the watch at a tap: broad rays over the rings; how far they reach at rest and with all the light, units; how bright */
-  rays: { reach: [60, 330] as Pair, a: 0.85 }, /** and near the top the gold glows into ruby: from how lit on, how much of it */ blush: { from: 0.86, k: 0.5 },
+  rays: { reach: [60, 330] as Pair, a: 0.85, /** the quad is never smaller than so much, or they are cut off square while the clockwork is small; where they begin to go out before its edge */ room: 600, out: 0.6 }, /** and near the top the gold glows into ruby: from how lit on, how much of it */ blush: { from: 0.86, k: 0.5 },
   /** how lit it is, unwound and wound; the light of a tap and how soon it is gone */
-  lit: { a: [0.62, 1] as Pair, breath: 0.62, rate: 8, tap: 0.95, stage: 1.35, out: 6.5 },
+  lit: { a: [0.62, 1] as Pair, breath: 0.62, rate: 8, /** the first one, the last one */ tap: [0.8, 1.25] as Pair, /** a stage: so much more */ stage: 0.35, /** as the watch has struck its place */ show: 1.35, out: 6.5 },
   /** the quad, for its glow and shadow, past its edge */
   room: 1.3,
 } as const;
@@ -120,6 +120,6 @@ void main() {
   float red = smoothstep(${f(W.blush.from)}, 1.0, uLit.x);
   c.rgb = mix(c.rgb, c.rgb * vec3(1.22, 0.62, 0.66) + vec3(0.1, 0.0, 0.03) * c.a, red * ${f(W.blush.k)});
   c.rgb *= mix(0.22, 1.0, smoothstep(${f(W.edge.hid + 25)}, ${f(W.edge.hid + 120)}, r));
-  c.rgb += mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.36, 0.2), red) * pow(spoke, 3.0) * exp(-(r - ${f(W.edge.hid)}) / reach) * min(uLit.y, 1.2) * ${f(W.rays.a)};
+  c.rgb += mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.36, 0.2), red) * pow(spoke, 3.0) * exp(-(r - ${f(W.edge.hid)}) / reach) * min(uLit.y, 1.6) * ${f(W.rays.a)} * (1.0 - smoothstep(${f(W.rays.out)}, 1.0, r / max(E * ${f(W.room)}, ${f(W.rays.room)})));
   finalColor = uCut > 0.5 ? vec4(0.0, 0.0, 0.0, c.a) : c;
 }`;

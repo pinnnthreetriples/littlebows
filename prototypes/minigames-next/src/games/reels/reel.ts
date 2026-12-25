@@ -468,7 +468,7 @@ export class Reel {
     if (this.end < 0) {
       this.more(Math.floor(this.pos) + CELLS);
       // it only holds its breath: the way to its place is not counted from this speed
-      if (driven < M.idle || creep || !this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
+      if (driven < M.idle || creep || !this.target || this.ramp < 1 || t < brake - Math.min(M.soon, Math.max(0, R.ahead - way) / v)) return;
       // the place it comes to on the beat, or the first one out of sight if it is told too late
       const left = Math.max(0, brake - t) * v, n = Math.max(Math.ceil(this.pos) + ROWS + 1, Math.round(this.pos + way + left));
       this.trim = onBeat(n - way - this.pos, left);
