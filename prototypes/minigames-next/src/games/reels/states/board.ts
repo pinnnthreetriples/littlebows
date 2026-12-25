@@ -9,7 +9,7 @@ import { type Blow, boardLook } from "../../../design/parts/reelsBoard";
 import { statesLook } from "../../../design/parts/reelsStates";
 import { words } from "../../../i18n/reels/ru";
 import { type Frame, panel } from "../../../ui/pixi/frames";
-import { LampButton } from "../../../ui/pixi/lampButton";
+import { lampBakes, LampButton, violetGlassSteps } from "../../../ui/pixi/lampButton";
 import { Sheen } from "../../../ui/pixi/sheen";
 import { Sticker } from "../../../ui/pixi/sticker";
 import { BoardMoves, type Manner, type Parts } from "./boardMoves";
@@ -58,38 +58,52 @@ export class Board extends Container {
   steps(shown: number): Step[] {
     const names = Object.keys(words.boards) as Face[];
     return [
+      // (who comes in before the home has rested finds the violet glass not yet made: 200 ms in one frame of a slow phone)
+      ...violetGlassSteps(),
       ...[B.low, B.tall].map((h) => () => {
         const f = panel(B.w, h, B.border);
         f.position.set(-B.w / 2, -h / 2);
         this.frames.push(f);
         this.body.addChildAt(f, 0);
       }),
-      ...names.map((name) => () => this.make(name, shown)),
+      ...names.flatMap((name) => this.make(name, shown)),
     ];
   }
-  private make(name: Face, shown: number): void {
-    const { title, line, btns } = words.boards[name], fit = B.w - 2 * B.padX, top = -(btns.length ? B.tall : B.low) / 2, two = btns.length > 1;
-    const node = new Container({ label: name }), head = new Sticker({ text: title, role: "btn", fit, shown, letters: true }), under = new Sticker({ text: line, role: "text", fit, shown });
-    head.y = top + B.title;
-    under.y = top + B.line;
-    const lamps = btns.map((text, i) => {
-      const lamp = new LampButton(text, two ? B.btn.half : B.btn.w, { small: two, violet: i > 0, shown, at: B.light.at + i * B.light.next, onTap: () => this.answer(i ? "other" : "main") });
-      lamp.label = i ? "boardOther" : "boardMain";
-      return lamp;
-    });
-    const at = lamps.map((_, i) => ({ x: two ? (i ? B.btn.side : -B.btn.side) : 0, y: -top - B.btn.up }));
-    const seats = lamps.map((lamp, i) => {
-      const seat = new Container({ label: "seat", position: at[i] });
-      seat.addChild(lamp);
-      return seat;
-    });
-    node.addChild(head, under, ...seats);
+  /** a face: each of its lines, each picture of its buttons and each button is a step */
+  private make(name: Face, shown: number): Step[] {
+    const { title, line, btns } = words.boards[name], fit = B.w - 2 * B.padX, top = -(btns.length ? B.tall : B.low) / 2, two = btns.length > 1, w = two ? B.btn.half : B.btn.w;
+    const node = new Container({ label: name }), lamps: LampButton[] = [];
+    let head!: Sticker, under!: Sticker;
     node.visible = false;
-    this.body.addChildAt(node, this.body.getChildIndex(this.over));
-    const shine = lamps.flatMap((l) => l.children.filter((c) => c.blendMode === "add")), lows = lamps.map((l) => l.children[0]);
-    this.under.attach(...lows);
-    for (const run of [false, true]) this.over.attach(...shine.filter((c) => !lows.includes(c) && c instanceof Sheen === run));
-    this.faces[name] = { node, title: head, line: under, lineY: under.y, lamps, seats, at, tall: btns.length > 0, manner: manner(name) };
+    return [
+      () => {
+        head = new Sticker({ text: title, role: "btn", fit, shown, letters: true });
+        head.y = top + B.title;
+      },
+      () => {
+        under = new Sticker({ text: line, role: "text", fit, shown });
+        under.y = top + B.line;
+      },
+      ...btns.flatMap((text, i) => [...lampBakes(w, i > 0), () => {
+        const lamp = new LampButton(text, w, { small: two, violet: i > 0, shown, at: B.light.at + i * B.light.next, onTap: () => this.answer(i ? "other" : "main") });
+        lamp.label = i ? "boardOther" : "boardMain";
+        lamps.push(lamp);
+      }]),
+      () => {
+        const at = lamps.map((_, i) => ({ x: two ? (i ? B.btn.side : -B.btn.side) : 0, y: -top - B.btn.up }));
+        const seats = lamps.map((lamp, i) => {
+          const seat = new Container({ label: "seat", position: at[i] });
+          seat.addChild(lamp);
+          return seat;
+        });
+        node.addChild(head, under, ...seats);
+        this.body.addChildAt(node, this.body.getChildIndex(this.over));
+        const shine = lamps.flatMap((l) => l.children.filter((c) => c.blendMode === "add")), lows = lamps.map((l) => l.children[0]);
+        this.under.attach(...lows);
+        for (const run of [false, true]) this.over.attach(...shine.filter((c) => !lows.includes(c) && c instanceof Sheen === run));
+        this.faces[name] = { node, title: head, line: under, lineY: under.y, lamps, seats, at, tall: btns.length > 0, manner: manner(name) };
+      },
+    ];
   }
   /** The words with a number in them, before the board is asked for. */
   write(face: Face, part: "title" | "line", text: string): void {
