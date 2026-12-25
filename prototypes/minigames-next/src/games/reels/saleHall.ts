@@ -1,5 +1,5 @@
 // The hall of the discount's stage (sale.ts): the home screen's dark-blue cloth in the light from above, a floor, side curtains tied back with rubies, swags
-// with golden fringe in the upper corners, and behind the chests a great fan of cards (fan.ts): it opens card by card as the velvet parts, feels every chest that falls and every purchase as a wave through its blades.
+// with golden fringe in the upper corners, and behind the chests a great fan of cards (saleFan.ts): it opens card by card as the velvet parts, feels every chest that falls and every purchase as a wave through its blades.
 // The fan steps back into the shade once it stands, so that the chests are the brightest: behind each lies a warm light that leaps up as it lands.
 // The cloth ripples, the curtains swing after the velvet and after the blows, their tassels after them. The lights lie last: with the wheel of light of a purchase they are one draw call.
 import { Container, Sprite, Texture } from "pixi.js";
@@ -9,9 +9,9 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { topLook } from "../../design/parts/reelsTop";
 import { clamp01, flash, mixTint, outBack, smooth } from "../../fx/curves";
 import { Cloth } from "./cloth";
-import { spr } from "../reels/parts";
-import { Fan } from "./fan";
-import { pillared, Wings } from "../reels/wings";
+import { spr } from "./parts";
+import { Fan } from "./saleFan";
+import { pillared, Wings } from "./wings";
 
 const C = reelsLook.sale, G = prizeLook.stage, H = prizeLook.hall, F = H.fan, D = H.drape, W = H.warm, STAGE = reelsLook.stage.w, MID = STAGE / 2;
 

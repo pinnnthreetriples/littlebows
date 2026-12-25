@@ -1,5 +1,5 @@
 // The discount's stage of «Барабаны», what it is built of: the sign on two ropes, the capsule under it, the podium's lamps, the cloth round it. The pictures are made by
-// tools/make-marquee.py (its numbers are the same as here) and tools/make-discount.py; the code is games/sale/: sign.ts, bulbs.ts, hall.ts.
+// tools/make-marquee.py (its numbers are the same as here) and tools/make-discount.py; the code is games/reels/saleSign.ts, bulbs.ts, saleHall.ts.
 type At = readonly (readonly [number, number, number])[];
 
 /** how big each picture stands, units */

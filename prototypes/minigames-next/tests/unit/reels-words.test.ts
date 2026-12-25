@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { chestsLine, triesForm } from "../../src/i18n/reels/ru";
-import { t } from "../../src/services/i18n";
+import { chestsLine, lacksWord, triesForm } from "../../src/i18n/reels/ru";
 
 describe("«НЕ ХВАТАЕТ N …»", () => {
   it("ends as the number asks", () => {
-    for (const n of [1, 21, 101]) expect(t("trio.needTries", { n })).toBe(`Не хватает ${n}\u00a0попытки`);
-    for (const n of [2, 3, 5, 9, 11, 12, 20, 22, 111]) expect(t("trio.needTries", { n })).toBe(`Не хватает ${n}\u00a0попыток`);
+    for (const n of [1, 21, 101]) expect(lacksWord(n)).toBe("ПОПЫТКИ");
+    for (const n of [2, 3, 5, 9, 11, 12, 20, 22, 111]) expect(lacksWord(n)).toBe("ПОПЫТОК");
   });
 });
 

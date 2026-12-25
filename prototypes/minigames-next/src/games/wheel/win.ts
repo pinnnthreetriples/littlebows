@@ -250,7 +250,7 @@ export class WinWindow {
     } else if (p.kind === "stars") {
       lines.push(add(totalRow(this.info, this.stage), W.layout.lineH));
     } else if (isSale(p)) {
-      // the chests of a «Скидка» sector wait (games/chest/saleDeck.ts): the button opens them
+      // the chests of a «Скидка» sector wait (games/chest/sale.ts): the button opens them
       lines.push(add(this.pill(tr("win.saleWait")), W.layout.pillH));
     } else if (p.kind === "discount") {
       // the coupon's window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ

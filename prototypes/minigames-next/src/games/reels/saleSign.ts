@@ -11,11 +11,11 @@ import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { mixTint, springStep } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
-import { t as tr } from "../../services/i18n";
-import type { Acts } from "../reels/acts";
+import { words } from "../../i18n/reels/ru";
+import type { Acts } from "./acts";
 import { Bulbs } from "./bulbs";
-import { part, spr } from "../reels/parts";
-import { GoldLine } from "./line";
+import { Lettering } from "./lettering";
+import { part, spr } from "./parts";
 
 const C = M.cap, H = M.hang, MID = reelsLook.stage.w / 2, DIGITS = 2;
 /** what the capsule says */
@@ -46,20 +46,20 @@ export class SaleSign {
   readonly body = new Container({ label: "sign" });
   readonly lights = new Container({ label: "signLights" });
   private lamps!: Bulbs;
-  private readonly title: GoldLine;
+  private readonly title = new Lettering(words.sale.length);
   private readonly sum = new Container({ label: "percent" });
   private readonly digits: Sprite[] = [];
   /** the word and the percent; the word of a purchase and its stars */
   private readonly offer = new Container({ label: "offer" });
   private readonly sold = new Container({ label: "sold" });
-  private readonly soldWord: GoldLine;
+  private readonly soldWord = new Lettering(words.boughtSign.length);
   private readonly row: Sprite[] = [];
   private readonly stars: Sprite[] = [];
   private readonly scrolls: Sprite[] = [];
   private readonly tassels: Sprite[] = [];
   private gem!: Sprite;
   private readonly cap = new Container({ label: "capsule" });
-  private readonly lines = {} as Record<Said, GoldLine>;
+  private readonly lines = {} as Record<Said, Lettering>;
   private said: Said = "only";
   private readonly late = { tassel: [new Late(M.late.tassel, -1), new Late(M.late.tassel, 1)], gem: new Late(M.late.gem, 1), cap: new Late(M.late.cap, 1) };
   /** the ropes give and swing: units, rad, and how fast */
@@ -76,10 +76,7 @@ export class SaleSign {
   private charred = 0;
   private t = 0;
   private glint = 0;
-  /** `onScreen`: px of the screen a unit is */
-  constructor(private readonly acts: Acts, private readonly sparks: Emitter, private readonly onScreen: number) {
-    this.title = new GoldLine(tr("sale.word"), M.title.k, M.title.room, onScreen);
-    this.soldWord = new GoldLine(tr("sale.sold"), M.sold.k, M.sold.room, onScreen);
+  constructor(private readonly acts: Acts, private readonly sparks: Emitter) {
     this.body.pivot.y = this.lights.pivot.y = -M.over;
   }
   get bulbs(): readonly Sprite[] {
@@ -116,6 +113,8 @@ export class SaleSign {
   }
   private wording(): void {
     const { title, offer, sold, soldWord, sum } = this, S = M.sold, T = M.title;
+    title.text(words.sale);
+    title.scale.set(Math.min(T.k, T.room / title.wide));
     title.y = T.y;
     for (let i = 0; i <= DIGITS; i++) {
       const s = spr("rl_tag_pct");
@@ -124,6 +123,8 @@ export class SaleSign {
     }
     sum.y = M.sum.y;
     offer.addChild(title, sum);
+    soldWord.text(words.boughtSign);
+    soldWord.scale.set(Math.min(S.k, S.room / soldWord.wide));
     soldWord.y = S.y;
     S.stars.k.forEach((k, i) => this.row.push(spr("rl_sc_star", (i - 1) * S.stars.dx, S.stars.y, k)));
     sold.addChild(...this.row, soldWord);
@@ -131,8 +132,11 @@ export class SaleSign {
   }
   private capsule(): void {
     this.cap.addChild(spr("rl_sc_cap", 0, C.dy));
-    for (const [name, s] of [["only", tr("sale.only")], ["bought", tr("sale.inChat")], ["all", tr("sale.inChatAll", { n: reelsLook.sale.n })]] as const) {
-      this.cap.addChild((this.lines[name] = new GoldLine(s, C.k, C.room, this.onScreen)));
+    for (const [name, s] of [["only", words.only], ["bought", words.bought], ["all", words.boughtAll]] as const) {
+      const line = (this.lines[name] = new Lettering(s.length));
+      line.text(s.toUpperCase());
+      line.scale.set(Math.min(C.k, C.room / line.wide));
+      this.cap.addChild(line);
     }
     this.body.addChild(this.cap);
     this.tell("only");

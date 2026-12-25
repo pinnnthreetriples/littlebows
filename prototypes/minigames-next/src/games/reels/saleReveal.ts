@@ -1,5 +1,5 @@
 // A won discount: the three small fans wind into one place and strike together, a great fan of cards leaps out of the blow in a burst of light and opens
-// blade by blade (fan.ts), «−25 %» is hammered before it in gold, sign by sign, with no plate under it. They stand there while the velvet closes
+// blade by blade (saleFan.ts), «−25 %» is hammered before it in gold, sign by sign, with no plate under it. They stand there while the velvet closes
 // behind them, then the fan shuts and the sum flies up into the sign over the arch. Every value is a function of the time since the fans set off.
 import { Container, Rectangle, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
@@ -8,9 +8,9 @@ import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { bell, clamp01, hump, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
-import { burst, part, spr } from "../reels/parts";
-import { Fan } from "./fan";
-import type { WinShow } from "../reels/win/show";
+import { burst, part, spr } from "./parts";
+import { Fan } from "./saleFan";
+import type { WinShow } from "./win/show";
 import { winLook } from "../../design/parts/reelsWin";
 
 const L = prizeLook, U = L.unite, B = L.born, S = B.sum, F = B.fan, R = L.rise, N = L.colors, STAGE = reelsLook.stage.w, MOST = 4, TAGS = reelsLook.cols.length;

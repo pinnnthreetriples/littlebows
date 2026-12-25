@@ -6,9 +6,9 @@ import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
 import { bell, clamp01, lerp, outBack, outCubic } from "../../fx/curves";
-import type { Acts } from "../reels/acts";
+import type { Acts } from "./acts";
 import { PeekFilm, type Piece } from "../../ui/pixi/peekFilm";
-import { spr, stockPiece } from "../reels/parts";
+import { spr, stockPiece } from "./parts";
 
 const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take, B = C.bought, G = C.gone;
 export interface At { x: number; y: number }

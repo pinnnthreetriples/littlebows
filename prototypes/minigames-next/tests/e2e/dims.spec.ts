@@ -101,11 +101,11 @@ for (const [i, name] of NAMES.entries())
     }
     // a discount's chests ask before it burns: Back alone does not close them
     if (SALE.includes(i)) {
-      await press(page, "ОТКРЫТЬ СУНДУКИ", "ОТКРЫТЬ");
-      await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): { answers: boolean } | undefined } }).__probe.hook("sale")?.answers, null, { timeout: 60_000 });
+      await press(page, "Открыть сундуки", "Открыть");
+      await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("sale"), null, { timeout: 30_000 });
       await page.waitForTimeout(2500);
       await probe(page, "back");
-      await press(page, "ЗАКРЫТЬ");
+      await press(page, "Закрыть");
       await page.waitForTimeout(2500);
     }
     await home(page, d);

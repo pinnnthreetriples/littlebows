@@ -1,10 +1,10 @@
-// The great fan of cards of a won discount (reveal.ts): it leaps out of the blow shut, opens from the middle outwards card by card (a blade), each clicks into its
+// The great fan of cards of a won discount (saleReveal.ts): it leaps out of the blow shut, opens from the middle outwards card by card (a blade), each clicks into its
 // place. The blades are springs tied to their neighbours, so a sign that strikes before it sends a wave through them; a light runs from edge to edge: at
 // rest a blade is dimmed, the light only lifts it to its own colours, so it stays under what lies over it. Then it shuts behind the sum. Built once.
 import { Container, type Sprite } from "pixi.js";
 import { clamp01, lerp, mixTint, outBack, outQuad, smooth } from "../../fx/curves";
 import { prizeLook } from "../../design/parts/reelsPrize";
-import { spr } from "../reels/parts";
+import { spr } from "./parts";
 
 const CARDS = prizeLook.cards;
 type Pull = readonly [number, number, number];

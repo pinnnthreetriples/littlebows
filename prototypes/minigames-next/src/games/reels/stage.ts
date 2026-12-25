@@ -40,13 +40,12 @@ import { bake, down, middle } from "./parts";
 import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
-import { words as reelsWords } from "../../i18n/reels/ru";
-import { Sale } from "../sale/page";
-import { Hall } from "../sale/hall";
+import { Sale } from "./sale";
+import { Hall } from "./saleHall";
 import { Board } from "./states/board";
 import { feels } from "./states/boardMoves";
 import { Sky } from "./sky";
-import { ticketBakes } from "../sale/till";
+import { ticketBakes } from "./till";
 import { Walled, walls } from "./walled";
 import { Wind } from "./wind";
 import { Rush } from "./windRush";
@@ -72,7 +71,7 @@ export interface StageHost {
   /** a won coupon */
   coupon: Pick<CouponHost, "blown" | "sealed" | "goes" | "taken">;
   /** nobody chose: it goes up in smoke */
-  gone: () => void; topup: (need: number) => Promise<boolean>; buy: (chests: readonly number[], price: number) => Promise<Purchase>; taken: () => readonly number[]; balance: () => number;
+  gone: () => void; topup: (need: number) => Promise<void>; buy: (chests: readonly number[], price: number) => Promise<Purchase>; taken: () => readonly number[]; balance: () => number;
 }
 
 /** a flat rectangle: one white pixel stretched */
@@ -234,7 +233,7 @@ export class Stage {
     }
     const hall = new Hall();
     yield;
-    this.sale = new Sale({ hall, exit: () => reelsWords.alone, acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: on.buy, taken: on.taken, topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
+    this.sale = new Sale({ hall, acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: on.buy, taken: on.taken, topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
     yield;
     this.coupon = new Coupon({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, camera: (k, x, y) => this.nearer(k, x, y), ...on.coupon });
     yield;

@@ -421,7 +421,7 @@ describe("a discount whose chests have not stood", () => {
     ["they stand", () => Promise.resolve(game.saleSeen())],
     ["its choice is answered", () => {
       server.answers["/api/play/sale"] = [{ body: { ...sale, state: "done" } }];
-      return game.chooseSale("skip");
+      return game.chooseSale("skip", null);
     }],
   ] as const)("is told no more once %s", async (_, stand) => {
     answer(won);
