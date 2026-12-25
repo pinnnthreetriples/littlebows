@@ -28,8 +28,6 @@ SHORT = {"bought": "купл.", "free": "беспл.", "bonus": "выигр."}
 SHUT = {"cap": "лимит игрока", "fund": "мало запаса", "archive": "мало видео в архиве"}
 REFUSALS = {
     "no_tries": "нет билетов",
-    "no_stars": "не хватило звёзд",
-    "price_changed": "сменилась цена",
     "nothing_to_win": "нечего выиграть",
     "reels_off": "барабаны закрыты",
     "gears_gone": "шестерёнки уже использованы",
@@ -118,14 +116,14 @@ def _players(r: Report) -> list[str]:
 
 
 def _gifts(r: Report) -> list[str]:
-    given, used, stars = r.chests
+    given, used, tries = r.chests
     coupons, coupons_used = r.coupons
     v = r.videos
     return [
         "Видео и скидки",
         f"Видео: забрали {v.kept}, продали {v.sold}, сгорело {v.burned}, "
         f"ушло в чат без выбора {v.late}.",
-        f"Скидка с сундуками: {given}, купили по ней {used}, на {stars} ⭐.",
+        f"Скидка с сундуками: {given}, купили по ней {used}, отдали билетов: {tries}.",
         f"Купоны: {coupons}, использовали {coupons_used}.",
     ]
 

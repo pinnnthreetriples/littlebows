@@ -11,7 +11,9 @@ from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.reels import KIND, ReelConfig, ReelRefusal, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import User
+from shop_bot.repos.list_rows import SpinRow, Who
 from shop_bot.repos.sale import DONE
+from shop_bot.repos.span import others
 
 
 def pool_plays() -> ColumnElement[bool]:
@@ -94,11 +96,42 @@ class ReelRepo:
         stmt = (
             select(User.first_name, ReelSpin.amount, ReelSpin.play_id, ReelSpin.created_at)
             .join(User, User.id == ReelSpin.user_id)
-            .where(ReelSpin.created_at >= since, ReelSpin.kind == "stars")
+            .where(
+                ReelSpin.created_at >= since, ReelSpin.kind == "stars", ReelSpin.admin.is_(False)
+            )
             .order_by(ReelSpin.created_at.desc(), ReelSpin.play_id.desc())
             .limit(limit)
         )
         return [(str(n), int(s), int(i), at) for n, s, i, at in await self.session.execute(stmt)]
+
+    async def latest(
+        self, before: int | None, limit: int, without: frozenset[int]
+    ) -> list[SpinRow]:
+        """The latest spins, the newest first; only those older than the spin `before`."""
+        used = case((ReelSpin.round_of.is_not(None), ReelSpin.gears))
+        stmt = (
+            select(
+                ReelSpin.play_id,
+                ReelSpin.created_at,
+                ReelSpin.user_id,
+                User.username,
+                User.first_name,
+                ReelSpin.source,
+                ReelSpin.kind,
+                ReelSpin.amount,
+                ReelSpin.cost,
+                used,
+                ReelSpin.added,
+            )
+            .join(User, User.id == ReelSpin.user_id)
+            .where(ReelSpin.admin.is_(False), *others(ReelSpin.user_id, without))
+            .order_by(ReelSpin.play_id.desc())
+            .limit(limit)
+        )
+        if before is not None:
+            stmt = stmt.where(ReelSpin.play_id < before)
+        rows = (await self.session.execute(stmt)).all()
+        return [SpinRow(row[0], row[1], Who(*row[2:5]), *row[5:]) for row in rows]
 
     async def money(self, source: str) -> tuple[int, int]:
         """(stars really paid for the tries of this `source`, stars they won). An admin's spins are
@@ -110,6 +143,17 @@ class ReelRepo:
             *mine, ReelSpin.kind == "stars"
         )
         return int(await self.session.scalar(paid) or 0), int(await self.session.scalar(won) or 0)
+
+    async def give_back(self, user_id: int, stars: int) -> None:
+        """`stars` the player paid for his tries went back to him: his latest bought spins cost so
+        much less, and the fund of the big prizes loses it."""
+        paid = select(ReelSpin).where(ReelSpin.user_id == user_id, ReelSpin.cost > 0)
+        for spun in await self.session.scalars(paid.order_by(ReelSpin.play_id.desc())):
+            if stars <= 0:
+                break
+            back = min(spun.cost, stars)
+            spun.cost -= back
+            stars -= back
 
     async def won(
         self,

@@ -7,6 +7,7 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
 import { bell, clamp01, lerp, outBack, outCubic } from "../../fx/curves";
 import type { Acts } from "./acts";
+import type { Piece } from "../chest/peek";
 import { Peek } from "./cuts";
 import { spr } from "./parts";
 
@@ -103,6 +104,10 @@ export class Chest extends Container {
     this.eventMode = "static";
     this.cursor = "pointer";
     this.shut();
+  }
+  /** what its video shows: its own moments, or nothing of its own */
+  load(piece: Piece | null): void {
+    this.peek.load(piece);
   }
   /** how far the lid is turned back: 0 shut, 1 open */
   get lift(): number {

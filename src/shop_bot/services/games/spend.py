@@ -19,8 +19,8 @@ NO_STARS = mark("Не хватает звёзд.")
 
 
 class NoStars(Notice):
-    """The player chose to pay for the play with the game stars and has too few: the Mini App
-    offers to top up (it gets error "no_stars")."""
+    """The player chose to pay for the play with the game stars and has too few (the Mini App
+    gets error "no_stars")."""
 
 
 PRICE_CHANGED = mark("Цена попытки изменилась. Проверь новую цену и нажми ещё раз.")

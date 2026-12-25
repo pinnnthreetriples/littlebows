@@ -17,7 +17,8 @@ def url(webapp_url: str) -> str:
 
 
 def opened(is_admin: bool, switch: str) -> bool:
-    """`is_open` with the switch's setting already read (view.state reads it with the others)."""
+    """Is it open to this person: the whole game, or a game in it with a switch of its own
+    («Барабаны»)? `switch` is the setting, already read."""
     return is_admin or switch == "1"
 
 
@@ -26,7 +27,8 @@ async def is_open(uow: Uow, is_admin: bool) -> bool:
 
 
 async def wheel_on(uow: Uow) -> bool:
-    """The game is the wheel only: while the wheel itself is off there is nothing to open."""
+    """The page starts at the wheel, and the other games are entered from it: while the wheel itself
+    is off nothing is opened, «Сапёр» and «Барабаны» neither."""
     wheel = await uow.games.game_by_kind("wheel")
     return wheel is not None and wheel.enabled
 

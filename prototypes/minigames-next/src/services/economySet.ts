@@ -78,8 +78,10 @@ function said(a?: Cell, b?: Cell): { was: string; next: string } {
 }
 
 export interface Change { name: string; was: string; next: string }
+/** the changes under one name */
+export interface ChangeGroup { tab: string; lines: Change[] }
 /** What `next` changes, by tabs: only the numbers that become others; «нет» for one that is not there on that side (a sector more or less). */
-export function changes(now: EconomySet, next: EconomySet): { tab: string; lines: Change[] }[] {
+export function changes(now: EconomySet, next: EconomySet): ChangeGroup[] {
   const after = named(next);
   return [...named(now)].map(([tab, was]) => {
     const to = after.get(tab)!, names = [...new Set([...was.keys(), ...to.keys()])];

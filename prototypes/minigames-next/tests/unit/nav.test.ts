@@ -109,6 +109,26 @@ describe("the shared scene change", () => {
   });
 });
 
+describe("a way that breaks off", () => {
+  it("still ends in its scene: seen, alone and hearing taps; who asked is told", async () => {
+    const home = make("home"), room = make("room");
+    nav.register(home);
+    nav.register(room);
+    await play(nav.root("home"));
+    const why = new Error("no pictures");
+    const way: Show = async (_, to) => {
+      if (to) to.alpha = 0;
+      throw why;
+    };
+    await expect(nav.go("room", undefined, way)).rejects.toBe(why);
+    expect(drawn()).toEqual(["room"]);
+    expect(room.root.interactiveChildren).toBe(true);
+    await play(nav.go("home"));
+    expect(drawn()).toEqual(["home"]);
+    expect(home.root.interactiveChildren).toBe(true);
+  });
+});
+
 describe("Back while a scene changes", () => {
   it("is taken once the change is done, not lost", async () => {
     nav.register(make("home"));
