@@ -27,8 +27,9 @@ const TEXT: Record<DownKind, [Key, Key | null]> = {
 
 interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; c: HTMLElement; b: HTMLButtonElement; ed: HTMLButtonElement; onRetry: () => void }
 let screen: Screen | null = null;
-const DP = shellLook.downPage;
-const LOOK = `display:grid;place-content:center;gap:${DP.gap}px;text-align:center;padding:${DP.pad}px;background:radial-gradient(circle at ${DP.glowAt[0]}% ${DP.glowAt[1]}%,var(--c-violet9),var(--c-violet14) ${DP.glowEnd}%)`;
+const DP = shellLook.downPage, SIDES = ["top", "right", "bottom", "left"];
+/** (`safe`: in a window too low for it the page scrolls from its title down; an old WebView without the word just centres) */
+const LOOK = `display:grid;place-content:center;place-content:safe center;gap:${DP.gap}px;text-align:center;padding:${SIDES.map((s) => `max(${DP.pad}px,var(--safe-${s},env(safe-area-inset-${s})))`).join(" ")};background:radial-gradient(circle at ${DP.glowAt[0]}% ${DP.glowAt[1]}%,var(--c-violet9),var(--c-violet14) ${DP.glowEnd}%)`;
 const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);color:var(--c-gold5)";
 /** a short code of where the start is (or failed), small under the text: a player can read it out to us */
 const CODE = `margin:0;font:${DP.code.size}px/${DP.code.line} ui-monospace,monospace;opacity:${DP.code.alpha}`;

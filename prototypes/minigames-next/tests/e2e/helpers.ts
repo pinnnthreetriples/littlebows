@@ -4,7 +4,8 @@ import { expect, type Page } from "@playwright/test";
  * phone turned on its side. */
 export const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
 
-export interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean; over: number; box: { x: number; y: number; w: number; h: number }; layer: number }
+export interface Box { x: number; y: number; w: number; h: number }
+export interface TextReport extends Box { text: string; squeeze: number; px: number; off: boolean; over: number; box: Box; layer: number; order: number; scrolled: boolean; seen: Box }
 
 /** Opens the game in demo mode and waits for the first scene. */
 export async function open(page: Page, query: string): Promise<string[]> {
