@@ -36,6 +36,8 @@ export const reelsPays = (): number => (here() ? reelsWallet().tries : triesToPa
 
 /** What the pictures give, for the rules; none while the server has not said. */
 export const reelsPrizes = (): readonly ReelsPrize[] => (DEMO ? demo.PRIZES : server.prizes());
+/** The rules are opened: the owner may have changed the table while the player stands before the reels. */
+export const reelsPrizesAnew = (): void => void (here() || server.list().catch(() => undefined));
 
 // ---- a spin ----
 /** One spin: a try is spent. A spin whose answer was lost is asked again as it was. Throws ApiError (ReelsRefusal). */
