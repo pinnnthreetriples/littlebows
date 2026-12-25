@@ -376,7 +376,7 @@ export class Sheet {
     this.cross.addChild(base, this.flip);
     this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
     const half = LY.close.size / 2;
-    pressable(this.cross, () => this.dismiss(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size }, tone: touch.tone.away });
+    pressable(this.cross, () => this.dismiss(), { surface: "close", hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size }, tone: touch.tone.away });
     screenHit(this.cross, { x: -half, y: -half, w: LY.close.size, h: LY.close.size });
     this.body = panel(this.bw, h, LY.border);
     inside.addChild(this.body, this.content, this.ribbon, this.cross);

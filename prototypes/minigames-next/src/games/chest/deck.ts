@@ -17,7 +17,7 @@ import { release, type SwipeKind } from "./swipe";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import type { Step } from "../../core/ahead";
-import { cue } from "../../core/sound";
+import { cue, sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { settings } from "../../core/quality";
 import { probeHook } from "../../core/probe";
@@ -400,6 +400,7 @@ export class Deck {
     gsap.killTweensOf(c.scale);
     this.lean(c, 0);
     c.tags[kind].alpha = 1;
+    sfx(kind === "s" ? "card0" : "card1");
     haptic("press");
     this.choice[kind].flash();
     this.setCount(true);

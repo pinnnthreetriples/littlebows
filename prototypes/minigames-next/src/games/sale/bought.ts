@@ -2,7 +2,7 @@
 // clapper in a burst of light: its arm snaps, how many it stands for strikes on it, and while it is there it claps again and again; the capsule
 // under the podium counts down the attempts that are left. Built ahead with the stage, its clock is one timeline.
 import { Container, type Sprite } from "pixi.js";
-import { accent } from "../../core/sound";
+import { accent, award } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
@@ -146,6 +146,7 @@ export class Bought extends Container {
     await acts.wait(Bought.meets(n));
     this.write(n);
     this.visible = this.rays.visible = true;
+    award(0, 1);
     accent("light");
     haptic("big");
     burst(sparks, x, y, B.bangs);

@@ -4,7 +4,7 @@
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import type { Rect } from "../../core/layout";
-import { cue, hurryShow, musicUnder } from "../../core/sound";
+import { accent, cue, hurryShow, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
 import { ease } from "../../design/tokens";
@@ -158,6 +158,7 @@ export class Board {
     this.hasty = false;
     h.state = "busy";
     const tl = this.timeline();
+    accent("felt");
     h.press(tl);
     this.wand.touch(tl, 0, h);
     cue(tl, "wand", L.wand.contact, L.sound.wand);
@@ -197,6 +198,7 @@ export class Board {
     const tl = this.timeline(), F = L.flip, opened = this.spare.pop()!;
     if (o.bomb) return this.blow(tl, h, opened, o.nest);
     if (hush) {
+      accent("draw");
       musicUnder("bed");
       this.hush(tl, 0, h);
     }

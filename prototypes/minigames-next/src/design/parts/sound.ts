@@ -13,17 +13,18 @@ export const soundLook = {
   /** a file that did not come is asked for again after this, then after twice as long, and so on, ms */
   again: 2000,
   /** how much higher or lower (a share) a sound that comes again and again is each time */
-  vary: { tooth: 0.035, brake: 0.025, clutch: 0.035, frame: 0.025, tap: 0.03, press: 0.03, tap0: 0.04, tap1: 0.04, tap2: 0.04, stop: 0.02, slam: 0.02, hat: 0.04, gone: 0.04 },
+  vary: { tongue1: 0.035, tooth: 0.035, brake: 0.025, clutch: 0.035, frame: 0.025, tap: 0.03, press: 0.03, tap0: 0.04, tap1: 0.04, tap2: 0.04, stop: 0.02, slam: 0.02, hat: 0.04, gone: 0.04 },
   /** a sound stopped before its end goes out over this */
   out: 0.12,
   /** sounds at once at most */
   voices: 16,
   /** Leave room for a stop, award or error when pegs and counters are dense. */
   reserve: 3,
-  detail: ["count", "tongue0", "tongue1", "tongue2", "tooth", "facet", "tap0", "tap1", "tap2"],
+  detail: ["count", "tongue0", "tongue1", "tongue2", "tongue3", "tongue4", "tooth", "facet", "tap0", "tap1", "tap2"],
   retryMax: 30000,
   /** Effect, gain, rate, minimum spacing in ms. Keep surface motion behind button attacks. */
   accents: {
+    felt: ["card0", 0.48, 0.86, 85], draw: ["tap0", 0.53, 0.78, 180],
     lift: ["tap1", 0.36, 1.12, 120], fall: ["tap0", 0.27, 0.88, 120],
     page: ["tap2", 0.3, 1.22, 90], back: ["tap2", 0.3, 0.92, 90],
     wood: ["tooth", 0.65, 0.85, 60], clasp: ["brake", 0.68, 1, 85],
@@ -69,7 +70,7 @@ export const soundLook = {
     /** the speed (rad/s) taken as full */
     full: 26,
     /** a click for each peg that meets the pointer: quieter the faster they come; looked for this far ahead of what is heard */
-    peg: { slow: 0.85, fast: 0.35, ahead: 0.07, sweep: 0.5, jump: 12 },
+    peg: { slow: 0.98, fast: 0.28, ahead: 0.07, sweep: 0.5, jump: 12 },
     /** thrown by the finger: it flies up at once, its blow so much later */
     thrown: 0.12,
     /** the wheel runs out, slower than `below` (rad/s): every next click is heavier and a little lower, down to these at the stop */

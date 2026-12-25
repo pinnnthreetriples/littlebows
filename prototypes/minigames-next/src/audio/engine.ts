@@ -11,6 +11,8 @@ import { on as tgOn } from "../core/telegram";
 import { grade, type Prize } from "../design/catalog";
 import { winLook } from "../design/parts/win";
 import { soundLook as K } from "../design/parts/sound";
+import { studio } from "../design/parts/studio";
+import { awards, Mix, rank, type Award, type Bed } from "./mix";
 import places from "./places.json";
 import { makeSpin, type SpinSound, type SpinState } from "./wheel";
 import effectsOgg from "./files/effects.ogg?url";
@@ -30,7 +32,7 @@ import carnivaleIntrigueM4a from "./files/carnivale-intrigue.m4a?url";
 
 /** the same sound as Opus and, for what cannot decode it (iPhones before iOS 18.4), as AAC */
 type File = readonly [ogg: string, m4a: string];
-export type Sfx = Exclude<keyof typeof places, "wind" | "roll">;
+export type Sfx = Exclude<keyof typeof places, Bed>;
 export type MusicUnder = keyof typeof K.music.under;
 const EFFECTS: File = [effectsOgg, effectsM4a];
 interface Track { file: File; trim?: number; held?: boolean }
@@ -74,6 +76,9 @@ interface Tune extends Recording { src: AudioBufferSourceNode; gain: GainNode; e
 export class Engine {
   private ctx: AudioContext | null = null;
   private effects!: GainNode;
+  private mix!: Mix;
+  private flourish: Voice | null = null;
+  private lastAward = -Infinity;
   private music!: GainNode;
   /** everything, right before the phone: it goes and comes softly as the page is left and come back to */
   private whole!: GainNode;
@@ -180,8 +185,10 @@ export class Engine {
     this.doors = { effects: c.createGain(), music: c.createGain() };
     for (const part of ["effects", "music"] as const) {
       this.doors[part].gain.value = this.on[part] ? 1 : 0;
-      this[part].connect(this.doors[part]).connect(limit);
+      this.doors[part].connect(limit);
     }
+    this.effects.connect(this.doors.effects);
+    this.mix = new Mix(c, this.effects, this.music, this.doors.music);
     void this.readTune();
     setInterval(() => {
       this.turnTunes();
@@ -237,6 +244,7 @@ export class Engine {
     if (!b || c?.state !== "running") this.early = { name, level, rate, side, at: performance.now() };
     if (!c || !b || c.state !== "running" || this.voices >= K.voices) return null;
     if (this.voices >= K.voices - K.reserve && (K.detail as readonly string[]).includes(name)) return null;
+    name = this.mix.variation(name);
     // the same sound over and over: never quite the same
     const vary = (K.vary as Partial<Record<Sfx, number>>)[name];
     if (vary) rate *= 1 + (Math.random() * 2 - 1) * vary;
@@ -253,16 +261,18 @@ export class Engine {
     gain.gain.setValueAtTime(level, end - K.boundary);
     gain.gain.linearRampToValueAtTime(0, end);
     src.connect(gain);
+    const channel = this.mix.output(name);
     if (side && c.createStereoPanner) {
       const p = c.createStereoPanner();
       p.pan.value = side;
-      gain.connect(p).connect(this.effects);
-    } else gain.connect(this.effects);
+      gain.connect(p).connect(channel);
+    } else gain.connect(channel);
     const v: Voice = { when, src, gain, hitAt, name, level, rate, side };
     this.voices++;
     if (hitIn - this.latency > K.head) this.ahead.add(v);
     src.onended = () => {
       this.voices--;
+      if (this.flourish === v) this.flourish = null;
       if (this.showing === v) this.showing = null;
       this.ahead.delete(v);
     };
@@ -278,6 +288,26 @@ export class Engine {
     v.gain.gain.cancelScheduledValues(c.currentTime);
     v.gain.gain.setTargetAtTime(0, c.currentTime, K.out / 4);
     v.src.stop(c.currentTime + K.out * 2);
+  }
+  /** Invoked by the visible reveal, never by the preloaded result or a loss. */
+  award(stars: number, rarity: Award, videos: number, quick: boolean): void {
+    const c = this.ctx, A = studio.award;
+    if (!this.on.music || !this.on.effects || !this.sounds || c?.state !== "running" || document.hidden || this.sleeping) return;
+    const tier = rank(stars, rarity, videos);
+    if (quick && c.currentTime - this.lastAward < A.repeat) return;
+    const name = awards[quick && tier < 3 ? 0 : tier];
+    this.clearAward();
+    const voice = this.play(name, this.latency + A.lead[tier], quick ? A.quick : 1);
+    if (!voice) return;
+    this.flourish = voice;
+    this.lastAward = c.currentTime;
+    this.mix.focus(c.currentTime, places[name][1]);
+  }
+  clearAward(): void {
+    if (!this.flourish) return;
+    this.fade(this.flourish);
+    this.flourish = null;
+    this.mix.focus(this.ctx!.currentTime);
   }
   /** the bigger the prize, the longer and louder */
   win(p: Prize, wait: number): void {
@@ -302,10 +332,12 @@ export class Engine {
       this.fade(v);
       const near = this.play(v.name, (left + this.latency) / speed, v.level, v.rate, v.side);
       if (v === this.showing) this.showing = near;
+      if (v === this.flourish) this.flourish = near;
     }
   }
   /** `again`: the next spin is on its way, the music must not come up for a moment before it */
   endShow(again: boolean): void {
+    this.clearAward();
     if (this.showing) this.fade(this.showing);
     this.showing = null;
     // a blow still to come has nothing left on the screen to fall on; what has struck rings out
@@ -314,16 +346,40 @@ export class Engine {
   }
 
   spin(S: SpinState, n: number, ahead: (s: number) => number): SpinSound {
+    this.clearAward();
     return makeSpin(this, S, n, ahead);
   }
+  /** One controller for five layers. Different rates and lengths keep their beats from locking. */
+  reels(): Wind {
+    const air = this.wind("roll"), paper = this.wind("ribbon"), axle = this.wind("axle");
+    const gear = this.wind("gear"), motor = this.wind("motor"), R = studio.reels;
+    return {
+      set: (level, rate, bright) => {
+        const rush = Math.min(1, rate / R.paperRate);
+        air.set(level * R.air * rush, rate, bright, 0);
+        paper.set(level * R.ribbon * rush, rate * R.paperRate, Math.min(bright * 2, R.wide), 0);
+        axle.set(level * R.axle, rate * R.caseRate, Math.min(bright, R.low), 0);
+        gear.set(level * R.gear, rate * R.metalRate, Math.min(bright, R.edge), 0);
+        motor.set(level * R.motor, R.bearingRate + rate * R.spinUp, R.low, 0);
+      },
+      stop: () => {
+        air.stop();
+        paper.stop();
+        axle.stop();
+        gear.stop();
+        motor.stop();
+      },
+    };
+  }
   /** The wheel moves around the head. The drums already have their own stereo image. */
-  wind(bed: "wind" | "roll" = "wind"): Wind {
+  wind(bed: Bed = "wind"): Wind {
     const c = this.ctx;
     if (!c) return { set: () => {}, stop: () => {} };
     const W = K.wheel.wind, gain = c.createGain(), low = c.createBiquadFilter(), pan = bed === "wind" ? c.createPanner() : null;
     low.type = "lowpass";
     gain.gain.value = 0;
     gain.connect(low);
+    const channel = this.mix.output(bed);
     if (pan) {
       pan.panningModel = "HRTF";
       pan.distanceModel = "linear";
@@ -333,13 +389,16 @@ export class Engine {
       dip.frequency.value = W.dip.hz;
       dip.Q.value = W.dip.q;
       dip.gain.value = W.dip.db;
-      low.connect(dip).connect(pan).connect(this.effects);
-    } else low.connect(this.effects);
+      low.connect(dip).connect(pan).connect(channel);
+    } else if ((bed === "gear" || bed === "ribbon") && c.createStereoPanner) {
+      const side = c.createStereoPanner();
+      side.pan.value = bed === "gear" ? studio.reels.side : -studio.reels.side;
+      low.connect(side).connect(channel);
+    } else low.connect(channel);
     let src: AudioBufferSourceNode | null = null, speed = 1;
     const loop = {
       retune: () => {
-        src?.stop();
-        if (!this.sounds) return;
+        if (src || !this.on.effects || !this.sounds) return;
         const [at, len] = places[bed];
         src = c.createBufferSource();
         src.buffer = this.sounds;
@@ -395,6 +454,7 @@ export class Engine {
   }
   /** One of the player's switches. The music off: no tune is fetched or held. */
   turn(part: Part, on: boolean): void {
+    if (!on) this.clearAward();
     this.on[part] = on;
     if (!on && part === "music") this.next = null;
     if (!on && part === "effects") this.early = null;
@@ -402,7 +462,11 @@ export class Engine {
     if (!c) return;
     this.doors[part].gain.setTargetAtTime(on ? 1 : 0, c.currentTime, on ? K.edge : K.out);
     if (part === "effects") {
-      if (!on) for (const v of this.ahead) if (v.hitAt > c.currentTime) this.fade(v);
+      if (on) {
+        for (const w of this.winds) w.retune();
+      } else {
+        for (const v of this.ahead) if (v.hitAt > c.currentTime) this.fade(v);
+      }
       return;
     }
     if (on) return this.turnTunes();

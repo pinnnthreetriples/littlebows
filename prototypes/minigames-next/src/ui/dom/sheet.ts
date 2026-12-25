@@ -2,6 +2,7 @@
 // down, Escape or Telegram's Back (registered in the navigation history). One sheet at a time.
 import { shellLook } from "../../design/parts/shell";
 import { popOverlay, pushOverlay } from "../../core/nav";
+import { studio } from "../../design/parts/studio";
 import { accent, sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { t as tr, type Key } from "../../services/i18n";
@@ -167,7 +168,11 @@ export function openSheet(o: SheetOptions): SheetHandle {
   accent("lift");
   // Wait for a click so scrolling the sheet over a control stays silent.
   sheet.addEventListener("click", (e) => {
-    if (e.target instanceof Element && e.target.closest("button:enabled")) sfx("tap");
+    const b = e.target instanceof Element && e.target.closest("button:enabled");
+    if (!b) return;
+    const kind = b === x ? "close" : b.classList.contains("gold") ? "gold" : b.classList.contains("violet") ? "violet" : "green";
+    const [name, gain, pitch] = studio.surfaces[kind];
+    sfx(name, 0, gain, pitch);
   }, true);
   haptic("press");
   current = handle;

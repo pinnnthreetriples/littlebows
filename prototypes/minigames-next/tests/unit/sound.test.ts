@@ -1,5 +1,6 @@
 // The wheel's clicks: one for each peg, at the moment it meets the pointer, however uneven the frames are.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rank } from "../../src/audio/mix";
 import places from "../../src/audio/places.json";
 import type { Engine } from "../../src/audio/engine";
 import { makeSpin, meets, pegAt } from "../../src/audio/wheel";
@@ -97,6 +98,7 @@ describe("on a sound card", () => {
     class Card {
       state = "running"; outputLatency = LATENCY; baseLatency = 0;
       get currentTime() { return card.t; }
+      createBiquadFilter = () => ({ ...node(), frequency: param() });
       createGain = node; createDynamicsCompressor = node; createWaveShaper = node;
       createBufferSource() {
         const s = { ...node(), playbackRate: param(), started: 0, stopped: null as number | null, offset: undefined as number | undefined, start(at: number, offset?: number) { s.started = at; s.offset = offset; }, stop(at: number) { s.stopped = at; } };
@@ -119,6 +121,57 @@ describe("on a sound card", () => {
     return { e, card };
   }
   afterEach(() => vi.unstubAllGlobals());
+
+  it("starts muted reels only on demand and releases all five layers", async () => {
+    const { e, card } = await engine();
+    e.turn("effects", false);
+    const n = card.srcs.length, reels = e.reels();
+    reels.set(1, 1, 3000, 0);
+    expect(card.srcs).toHaveLength(n);
+    e.turn("effects", true);
+    e.turn("effects", true);
+    expect(card.srcs).toHaveLength(n + 5);
+    reels.stop();
+    expect(card.srcs.slice(n).every(s => s.stopped !== null)).toBe(true);
+  });
+
+  it("reserves long musical tails for the largest prizes", () => {
+    expect([1, 9, 10, 49, 50, 99, 100, 499, 500].map(n => rank(n, 0))).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4]);
+    expect(rank(0, 2)).toBe(2);
+    expect(rank(0, 2, 10)).toBe(4);
+  });
+
+  it.each(["music", "effects"] as const)("the %s switch also cancels a hurried fanfare", async part => {
+    const { e, card } = await engine();
+    e.award(50, 0, 0, false);
+    expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award2[0] - 0.05);
+    e.hurry(2);
+    const near = card.srcs.at(-1)!;
+    expect(near.stopped).toBeNull();
+    e.turn(part, false);
+    expect(near.stopped).not.toBeNull();
+    const n = card.srcs.length;
+    e.award(500, 0, 0, false);
+    expect(card.srcs).toHaveLength(n);
+  });
+
+  it("keeps rapid rewards short and avoids consecutive identical taps across 20 simulated minutes", async () => {
+    const { e, card } = await engine();
+    let last = "";
+    for (let round = 0; round < 240; round++) {
+      const n = card.srcs.length;
+      const tap = e.play("soft0")!;
+      expect(tap.name).not.toBe(last);
+      last = tap.name;
+      e.award(50, 0, 0, true);
+      card.t += 0.5;
+      e.award(50, 0, 0, true);
+      expect(card.srcs).toHaveLength(n + 2);
+      expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award0[0] - 0.05);
+      card.t += 4.5;
+      for (const source of card.srcs.slice(n)) (source as unknown as { onended(): void }).onended();
+    }
+  });
 
   it("closed: the blows still to come are not heard, what has struck and the tap that closed it ring out", async () => {
     const { e, card } = await engine();

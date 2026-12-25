@@ -27,10 +27,10 @@ How it goes on without a seam (the owner, 2026-12-25: the music must never vanis
 
 ## Effects
 
-Made from BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into one file (`effects`). The
+The effects combine original foley and musical cues with BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into one file (`effects`). The
 BOOM licence allows sounds inside a game and forbids handing them out as sounds: never commit the packs' own files or a sound on its own.
 
-`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --music <folder of the tunes>` makes every file again
+`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <folder of the tunes>` makes every file again
 (`--only effects`: the effects alone); each sound's recipe (which take, from where, how loud, in how many layers) is in it.
 
 The effects bus runs at 0.82 before the shared limiter. Encoded bursts can overshoot full scale on decode.
@@ -59,10 +59,30 @@ Use the normal `pressable` tap on standard buttons. A sale chest has its own woo
 
 ## Reels
 
-The four shafts share one stereo loop. The teeth are staggered in the mix, so their rhythm stays even when the phone misses a frame.
-The loop follows the actual speed in cells per second. It recedes as each shaft locks and fades at the last impact or on exit.
+The four shafts share five layers (air, ribbon, axle, gear and motor). Each layer runs at its own rate. The gear and ribbon sit on opposite sides of the stereo field.
+The mix follows the actual speed in cells per second. It recedes as each shaft locks and fades at the last impact or on exit.
 The last slow symbols and the pulse come from the picture itself. A hand stop plays one common impact for the grouped shafts.
 
-- Edit the recordings and timings in `REELS` and `cylinders` in `tools/build-sound.py`. Both original packs are required to rebuild effects.
+- Edit the recordings and timings in `REELS`, `cylinders` and `studio_cuts` in `tools/build-sound.py`. Both original packs are required to rebuild effects.
 - Set gain, pitch, stereo position and repeat limits in `src/design/parts/reelsSound.ts`. The invisible rehearsal uses `silently` and must never consume an audible cue.
 - Listen with music off first, then with the normal soundtrack. Check a full wind, a hand stop, an automatic row, a win skipped during the count, and leaving during a spin.
+
+
+## Studio sources and mix
+
+Keep the ten original WAV takes together outside git. The effects-only command is
+`python tools/build-sound.py --packs <packs> --studio <takes> --music . --only effects` with NumPy and FFmpeg installed.
+The recordings are pawl, latch, reel, glass and paper. The musical cues are tiny, gift, large, grand and jackpot.
+The builder writes both codecs and a shared timing index. At 48 kHz the stereo bank occupies about 29 MiB decoded.
+
+`src/audio/mix.ts` routes every sample to UI, mechanics, ambience, rewards, cinema or stingers.
+Music retains its scene fader. Four separate gain nodes dip music, mechanics, ambience and reward impacts under a stinger.
+Adjust the depth, recovery, surfaces and prize thresholds in `src/design/parts/studio.ts`.
+Both profile switches must be on to hear a musical reward. Ordinary win impacts still play with music off.
+Call `award` once at the visible reveal. For stars the thresholds are 10, 50, 100 and 500.
+Other prizes use their rarity, with ten or more videos taking the top tier.
+Quick spins shorten the lower tiers and suppress repeats inside 1.35 seconds.
+
+Run `npm test` for the mock audio clock, release of reel layers, accelerated reveals, profile switches and repeated taps.
+For a listening pass, compare the same spin in stereo and mono, including the last two latches and the prize attack.
+Check both codecs, a skipped result and a return to the lobby before the decay finishes.

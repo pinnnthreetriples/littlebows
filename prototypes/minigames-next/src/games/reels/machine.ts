@@ -1,7 +1,7 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
 import { lock } from "../../core/quality";
-import { musicUnder, sfx } from "../../core/sound";
+import { award, musicUnder, sfx } from "../../core/sound";
 import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
@@ -883,6 +883,7 @@ export class Machine {
     this.measure(stage.win.middle);
     for (const l of show.lines) for (let c = 0; c < l.n; c++) this.won.add(stage.reels[c].row(l.path[c]));
     this.fade(1, this.bright ? winLook.dusk.s : W.duskS);
+    award(show.stars, show.tries || show.video || show.videos ? 1 : 0, show.videos ?? 0, this.quick || this.rowGoes());
     haptic(show.stars >= F.big ? "big" : "win");
   }
   /** how far every cell is from the heart of the win */

@@ -1,5 +1,6 @@
 // The sound as the game sees it. The part that plays (src/audio/engine.ts) comes once the home rests; until then, and wherever the
 // browser has no Web Audio, every call here does nothing.
+import type { Award } from "../audio/mix";
 import type { Engine, MusicUnder, Sfx } from "../audio/engine";
 import type { Prize } from "../design/catalog";
 import { soundLook } from "../design/parts/sound";
@@ -47,7 +48,11 @@ export function accent(name: Accent, pitch = 1, pan = 0): void {
   sfx(sample, 0, level, pitch * rate, pan);
 }
 
-export const reelBed = () => engine?.wind("roll");
+export const award = (stars = 0, rarity: Award = 0, videos = 0, quick = false): void => engine?.award(stars, rarity, videos, quick);
+export const reelBed = () => {
+  engine?.clearAward();
+  return engine?.reels();
+};
 /** Puts `name` on a show's timeline: its blow is heard as the show comes to `at`. It is asked for ahead, by its own rise and the phone's
  *  delay; a show made faster by the player keeps it on the picture. */
 export function cue(tl: gsap.core.Timeline, name: Sfx, at: number, level = 1, rate = 1): void {

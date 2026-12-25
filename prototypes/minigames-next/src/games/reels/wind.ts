@@ -3,6 +3,7 @@
 import { Container, type Sprite } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { sfx } from "../../core/sound";
+import { reelMix } from "../../design/parts/reelsSound";
 import { accent, ReelSound } from "./sound";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
@@ -341,7 +342,7 @@ export class Wind {
   private stage(i: number): void {
     const { acts } = this.h, S = W.streak;
     this.seen = i + 1;
-    sfx(i ? "stage2" : "stage1");
+    sfx(i ? "stage2" : "stage1", 0, reelMix.stage);
     haptic("big");
     this.h.quake(BLOW.stage);
     this.flash = W.flash.s;
@@ -369,7 +370,7 @@ export class Wind {
       if (row) this.wound = true;
       this.v = W.peak;
       this.fx.strike();
-      sfx("turbo");
+      sfx("turbo", 0, reelMix.turbo);
       this.flash = W.flash.s;
     });
     // the screen is in the watch by then: all of the theatre answers the blow it comes back with

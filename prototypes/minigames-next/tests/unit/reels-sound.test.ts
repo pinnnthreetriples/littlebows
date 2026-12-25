@@ -31,7 +31,7 @@ describe("reel effects", () => {
     expect(held[0]).toBeLessThan(normal[0]);
     expect(held[2]).toBeLessThan(normal[2]);
     reelsLook.cols.forEach((_, i) => sound.strike(i, null));
-    expect(play.mock.calls.map(([name]) => name)).toEqual(["clutch", "brake", "brake", "brake", "frame"]);
+    expect(play.mock.calls.map(([name]) => name)).toEqual(["clutch", "brake", "latch0", "brake", "latch2", "brake", "latch0", "frame", "latch2"]);
     sound.stop();
     expect(bed.stop).toHaveBeenCalledTimes(1);
   });
@@ -43,7 +43,7 @@ describe("reel effects", () => {
     sound.strike(1, false);
     sound.strike(2, false);
     sound.strike(3, true);
-    expect(play.mock.calls.map(([name]) => name)).toEqual(["clutch", "brake", "frame"]);
+    expect(play.mock.calls.map(([name]) => name)).toEqual(["clutch", "brake", "latch0", "frame", "latch2"]);
     sound.start(false, false);
     sound.stop();
     expect(bed.stop).toHaveBeenCalledTimes(2);
