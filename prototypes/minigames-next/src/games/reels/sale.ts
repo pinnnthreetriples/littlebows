@@ -219,6 +219,7 @@ export class Sale {
         c.on("pointerup", () => c.press(false));
         c.on("pointerupoutside", () => c.press(false));
         c.on("pointertap", () => this.look(i));
+        c.load(this.pieces[i] ?? null);
         this.chests[i] = c;
         this.show.addChild(c);
       }),
@@ -245,8 +246,10 @@ export class Sale {
   }
   /** some of the chests have a piece of their video to look at; without any the hint speaks of the price */
   private peeks = true;
-  /** The pieces of the chests' videos (null: none). They may come while the chests stand already. */
+  private pieces: readonly (Piece | null)[] = [];
+  /** The pieces of the chests' videos (null: none). They may come while the chests stand already, and before they are made. */
   load(pieces: readonly (Piece | null)[]): void {
+    this.pieces = pieces;
     this.chests.forEach((c, i) => c.load(pieces[i] ?? null));
     this.peeks = pieces.some((p) => p);
     if (this.on && (this.tips.hint.visible || this.tips.price.visible)) this.say();
