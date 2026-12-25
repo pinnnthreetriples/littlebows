@@ -9,8 +9,9 @@ import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { DEMO, demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
+import { tapBoard } from "./reelsPage";
 import { allFrames, homeAtRest } from "./tg";
-import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
+import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 test.beforeEach(({ context }) => allFrames(context));
@@ -66,29 +67,6 @@ const markAtOpening = (page: Page, by = 1, label = "", scene = "") => page.evalu
 /** What the scene makes ahead is made (scenes/sapper.ts `report`). */
 const madeAhead = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")?.made === true), { timeout: 60_000, message: "the scene's making ahead is over" }).toBe(true);
 const opened = (page: Page) => page.evaluate(() => !!(window as unknown as { __opened?: boolean }).__opened);
-/** Taps the middle of the container with this label (a button without words) once it holds still: on a slow machine a button still
- *  sliding in had left the place it was tapped at. */
-async function tapLabel(page: Page, label: string, timeout = 20_000): Promise<void> {
-  type At = { x: number; y: number } | null;
-  let at: At = null;
-  const still = stillness(page, async () => (at = await page.evaluate((label): At => {
-    const find = (n: Node): Node | null => (n.label === label ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
-    const b = find((window as unknown as { __probe: Probe }).__probe.stage())?.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
-    return b ? { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 } : null;
-  }, label)), (a, b) => !!a && !!b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2);
-  // what was seen goes to the log of a failure: CI's own trace cannot be opened everywhere
-  const seen: string[] = [], from = Date.now();
-  const look = async (): Promise<boolean> => {
-    const ok = await still(), p = at as At;
-    seen.push(`${Date.now() - from} ms, frame ${await frame(page)}: ${p ? `${p.x.toFixed(1)}, ${p.y.toFixed(1)}` : "none"}`);
-    return ok;
-  };
-  await expect.poll(look, { timeout, intervals: [150], message: `the button «${label}» on the stage, holding still` }).toBe(true).catch((e: unknown) => {
-    console.log(`«${label}» was looked for ${seen.length} times, the last of them:\n${seen.slice(-12).join("\n")}`);
-    throw e;
-  });
-  await page.mouse.click(at!.x, at!.y);
-}
 async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}, wait = homeAtRest): Promise<void> {
   await install(page);
   await installTelegram(page);
@@ -111,6 +89,24 @@ async function nearRoom(page: Page, first: boolean, opens = false): Promise<void
   // the player goes in by the door: the home has made its night by then (it draws pictures of its own), and sent the win's pictures
   await homeAtRest(page);
   if (CPU) await slowCpu(page, CPU);
+}
+/** The show with this `label` is not taken for shown (its `resting`) until the function given back is called: what the scene goes on
+ *  making after it is no part of the show, though a slow machine draws its FRAMES longer than the show lasts. */
+async function notAtRest(page: Page, label: string): Promise<() => Promise<void>> {
+  await page.evaluate((label) => {
+    const w = window as unknown as { __probe: Probe; __over(): void };
+    let over = false, rests = false;
+    w.__over = () => void (over = true);
+    const find = (n: Node): Node | undefined => (n.label === label ? n : (n.children ?? []).map(find).find(Boolean));
+    const look = (): void => {
+      const show = find(w.__probe.stage());
+      if (!show) return void requestAnimationFrame(look);
+      if (!("resting" in show)) throw new Error(`the show «${label}» has no «resting»`);
+      Object.defineProperty(show, "resting", { configurable: true, get: () => over && rests, set: (v: boolean) => (rests = v) });
+    };
+    requestAnimationFrame(look);
+  }, label);
+  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 const roomMade = (page: Page) => expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: Probe }).__probe.hook("roomSpinShow") as { made?: boolean } | undefined)?.made === true), { timeout: 60_000, message: "the room's making ahead is over" }).toBe(true);
 /** in the room, all of it made, nothing open */
@@ -136,8 +132,10 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   const item = { count: 0, state: "save" as const, url: null };
   await mockServer(page, stateBody({ gifts: { spent: 640, items: [{ ...item, kind: "super", goal: 1000, count: 50 }, { ...item, kind: "full", goal: 3000 }] } }));
   await openGame(page);
-  // the windows are made ahead, and nothing else is made while this one opens
+  // the windows are made ahead, and nothing else is made while this one opens: what the home still had to make it made two seconds
+  // later, under the window, and that frame's draw calls were counted as the window's
   await homeAtRest(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("ahead")?.left), { timeout: 60_000, message: "what the home still has to make ahead" }).toBe(0);
   if (CPU) await slowCpu(page, CPU);
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 2000);
@@ -182,7 +180,30 @@ async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" 
   return { open, over: (await draws(page)) - alone };
 }
 
-interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; coupon: boolean }
+/** What the game puts off for longer than SPAN is no part of a way in, though a slow machine draws its FRAMES longer than that: from here
+ *  on such timers ring only once the function given back is called. A shorter one rings in its time, and what it does is counted. */
+async function putOff(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate((span) => {
+    const w = window as unknown as { setTimeout: unknown; clearTimeout: unknown; __over(): void };
+    const set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window), late = new Map<number, () => void>();
+    let over = false;
+    w.setTimeout = (f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]): number => {
+      if (ms <= span) return set(f, ms, ...a);
+      const id = set(() => void (over ? f(...a) : late.set(id, () => f(...a))), ms);
+      return id;
+    };
+    w.clearTimeout = (id?: number) => (late.delete(id!), clear(id));
+    w.__over = () => {
+      over = true;
+      w.setTimeout = set;
+      w.clearTimeout = clear;
+      late.forEach((ring) => ring());
+    };
+  }, SPAN);
+  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
+}
+
+interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
@@ -198,6 +219,7 @@ async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
 async function reelsReady(page: Page): Promise<void> {
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
   await expect.poll(async () => (await reels(page))!.made, { timeout: 60_000, message: "the pictures of the rare shows have come" }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the rules are made ahead" }).toBe(true);
   await settle(page);
 }
 async function reelsScene(page: Page, first: number, more = ""): Promise<void> {
@@ -206,7 +228,7 @@ async function reelsScene(page: Page, first: number, more = ""): Promise<void> {
   await reelsReady(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
-async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film" | "coupon", spans: number): Promise<Cost> {
+async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film" | "board" | "coupon", spans: number): Promise<Cost> {
   // the gears come by themselves after every fourth spin alone
   await reelsScene(page, first, flag === "catch" ? "&catch" : "");
   const alone = await draws(page);
@@ -272,6 +294,26 @@ async function streakGift(page: Page): Promise<Cost> {
   return { open, over: withIt - (await draws(page)) };
 }
 
+/** a sheet of the owner's editor: its tab, what is done there first, the button it opens by */
+async function editorSheet(page: Page, tab: RegExp, button: RegExp, before?: () => Promise<void>): Promise<Cost> {
+  await install(page);
+  await adminServer(page);
+  await openGame(page);
+  await homeAtRest(page);
+  await openEditor(page);
+  await tapText(page, tab);
+  await before?.();
+  await expect.poll(() => shows(page, button), { timeout: 15_000 }).toBe(true);
+  await settle(page);
+  if (CPU) await slowCpu(page, CPU);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapText(page, button);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN, FRAMES);
+  return { open, over: (await draws(page)) - alone };
+}
+
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -323,10 +365,13 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the scene covers the home whole, so its draw calls are counted alone, not over the home's
   "reels-entry": async (page) => {
     await reelsHome(page, 0);
+    // the rare shows' pictures go to the card 1.8 s after the way in began (scenes/reels.ts LATER)
+    const over = await putOff(page);
     await markAtOpening(page, 1, "", "reels");
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
+    await over();
     await reelsReady(page);
     return { open, over: await draws(page) };
   },
@@ -357,15 +402,55 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the way in, the choice nobody makes, the smoke
   "reels-film": (page) => reelsShow(page, 1, "film", 14),
   "reels-big": (page) => reelsShow(page, 5, "big", 4),
+  // the results of the demo behind its usual ones: five videos at once
+  "reels-board": (page) => reelsShow(page, 10, "board", 2),
+  "reels-rules-entry": async (page) => {
+    await reelsHome(page, 0, "&reelsIntro=1");
+    await markAtOpening(page, 2);
+    await tapLabel(page, "reels_sq");
+    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    await settle(page);
+    const withIt = await draws(page);
+    await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
+    await settle(page);
+    return { open, over: withIt - (await draws(page)) };
+  },
+  "reels-rules-help": async (page) => {
+    await reelsScene(page, 0);
+    await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapLabel(page, "help");
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    return { open, over: (await draws(page)) - alone };
+  },
+  "reels-rules-page": async (page) => {
+    await reelsScene(page, 0);
+    await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+    await tapLabel(page, "help");
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(true);
+    await settle(page);
+    const alone = await draws(page);
+    await markAtOpening(page, 0, "prizesPage");
+    await tapText(page, /^ДАЛЬШЕ$/);
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    return { open, over: (await draws(page)) - alone };
+  },
   // the pieces, the coupon, its flight to the way back
   "reels-coupon": (page) => reelsShow(page, 8, "coupon", 10),
   "room-window": async (page) => {
     await nearRoom(page, false, true);
     await markAtOpening(page, 0, "windowOpened");
+    const over = await notAtRest(page, "windowOpened");
     await go(page, "room");
     await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
     // its show up to the button (then the room goes on making «?», a step a frame)
     const open = await take(page, SPAN * 2, FRAMES);
+    await over();
     const withIt = await draws(page);
     await tapText(page, /^ПОЕХАЛИ$/);
     await expect.poll(has(page, "ПОЕХАЛИ"), { timeout: 15_000 }).toBe(false);
@@ -427,23 +512,20 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     return { open, over: (await draws(page)) - alone };
   },
   "streak-gift": streakGift,
-  "economy-set": async (page) => {
-    await install(page);
-    await adminServer(page);
-    await openGame(page);
-    await homeAtRest(page);
-    await openEditor(page);
-    await tapText(page, /^НАСТРОЙКИ$/);
-    await expect.poll(() => shows(page, /^ВСТАВИТЬ НАБОР$/), { timeout: 15_000 }).toBe(true);
+  "economy-set": (page) => editorSheet(page, /^НАСТРОЙКИ$/, /^ВСТАВИТЬ НАБОР$/),
+  "reels-save": (page) => editorSheet(page, /^БАРАБАНЫ$/, /^СОХРАНИТЬ$/, async () => {
+    await tapText(page, /^ЛИМИТЫ$/);
+    await expect.poll(() => shows(page, /^Барабаны для игроков$/), { timeout: 15_000 }).toBe(true);
     await settle(page);
-    if (CPU) await slowCpu(page, CPU);
-    const alone = await draws(page);
-    await markAtOpening(page);
-    await tapText(page, /^ВСТАВИТЬ НАБОР$/);
-    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
-    return { open, over: (await draws(page)) - alone };
-  },
+    const line = (await texts(page)).find((t) => t.text === "Барабаны для игроков")!;
+    // the switch at the end of the line: something to save, once the server has judged it (CI 2026-12-24: «СОХРАНИТЬ» was pressed while off)
+    const judged = page.waitForResponse((r) => r.url().endsWith("/reels/check"));
+    await page.mouse.click(300, line.y + line.h / 2);
+    await judged;
+    await settle(page);
+    await page.mouse.move(195, 420);
+    await page.mouse.wheel(0, 5000);
+  }),
   "peek-studio": async (page) => {
     await install(page);
     await adminServer(page);
@@ -523,7 +605,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
   expect((await reels(page))!.made).toBe(true);
 });
 
-// He goes while the reels still run: what the spin brought is not lost with it, it comes by itself when he is back.
+// He goes while the reels still run: what the spin brought is not lost with it, it waits for a tap when he is back.
 for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, DEMO, async ({ page }) => {
     await reelsScene(page, first);
@@ -532,7 +614,9 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
     await expect.poll(async () => !(await reels(page)) && (await quiet(page)), { timeout: 60_000, message: "the home is back" }).toBe(true);
     await settle(page);
     await tapLabel(page, "reels_sq");
-    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came without a press" }).toBe(true);
+    await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it calls without a press" }).toBe(flag === "film" ? "video" : "sale");
+    await tapBoard(page);
+    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came at a tap" }).toBe(true);
   });
 
 // Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
@@ -542,7 +626,12 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await mark(page);
   const from = Date.now();
   await tapLabel(page, "auto");
+  // nobody may be there: the row ends, the video waits for a tap; then he starts the next row
+  await expect.poll(async () => (await reels(page))!.board, { timeout: 60_000, message: "the video calls" }).toBe("video");
+  await tapBoard(page);
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.quiet, { timeout: 60_000, message: "it is smoke, nothing spins on" }).toBe(true);
+  await tapLabel(page, "auto");
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
   // its stage stands: the cross asks, asked again by Back it stays; then it is closed
   await page.waitForTimeout(4000);

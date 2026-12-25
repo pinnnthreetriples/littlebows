@@ -83,8 +83,9 @@ async def test_a_spin_whose_answer_was_lost_is_answered_after_the_closing(
         await session.commit()
     before = await _count(sessionmaker)
     status, again = await spin(web, "reel-0001")
-    fresh = {"opened_now": False, "tries": first["tries"] + 10}
-    assert status == 200 and again == _without_gears(first) | fresh
+    assert status == 200
+    assert again == _without_gears(first) | {"tries": first["tries"] + 10}
+    assert again["opened_now"] is True  # his first stars: he is told so now
     assert (await spin(web, "reel-0001", user_id=ADMIN))[0] == 400  # not his
     assert (await spin(web, "reel-0002"))[1]["error"] == "reels_off"
     assert await _count(sessionmaker) == before

@@ -2,13 +2,13 @@
 
 A try is worth the stars it wins and the keys its videos are sold for, so the price of a try and
 the wheel of the secret room move it as much as the reels' own prizes do. A bought try may give
-back MAX_RTP of its price at most, a free or won one MAX_FREE of it: a guard against a slip of the
-hand. Both are counted with every gear always caught, while the gears are on, and without the
-limits and the fund, which only lower them.
+back MAX_RTP of what was paid for it at most, in the pack with the biggest discount too (tries.py):
+LIMITS says how much of a single try's price that is. A free or won one may give MAX_FREE of that
+price: a guard against a slip of the hand. Both are counted with every gear always caught, while the
+gears are on, and without the limits and the fund, which only lower them.
 
 Every editor that moves any of it (reels/editor.py, games/editor.py, room_editor.py) first calls
-`hold`: two edits at once, each fine by itself, would else pass together. Apart from the reels'
-editor, which imports the spin and with it the other two."""
+`hold`: two edits at once, each fine by itself, would else pass together."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -21,18 +21,23 @@ from shop_bot.services.games.economics import MAX_RTP, room_average
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import fund, gears
 from shop_bot.services.games.reels.economics import FREE, average, returned
+from shop_bot.services.games.tries import BEST_OFF, cheapest
 
 SWITCH = "reels_enabled"
 PRICE = "game_try_price_stars"
 MAX_FREE = 0.25
-LIMITS = {BOUGHT: MAX_RTP, FREE: MAX_FREE}
+LIMITS = {BOUGHT: cheapest(MAX_RTP), FREE: MAX_FREE}  # of a single try's price
+BIG_PACK = (
+    f"в самом большом наборе билет дешевле на {BEST_OFF}%, и там это уже {MAX_RTP * 100:.0f}%"
+)
+SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
 # What a star is taken to be worth, in cents, where a dollar price is told beside the stars': by the
 # two prices a try starts with, 50 cents or 25 stars.
 STAR_CENTS = int(DEFAULTS["game_try_price_cents"]) / int(DEFAULTS[PRICE])
 CHECKED = (PRICE, SWITCH, gears.SWITCH, fund.BIG_STARS)  # what the editors' checks read
 GENEROUS = {
     BOUGHT: "Нельзя: в «Барабанах» купленный билет стал бы возвращать {share:.1f}% своей цены{gears}, "
-    "а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
+    f"а можно не больше {{limit:.0f}}%: {BIG_PACK}. Сначала уменьшите там призы или выключите игру.",
     FREE: "Нельзя: в «Барабанах» бесплатный билет стал бы приносить {share:.1f}% цены билета{gears}, "
     "а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
 }
@@ -51,11 +56,15 @@ class Terms:
         return returned(spin, self.key_stars, self.price)
 
 
-def dollar_share(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:
-    """What a try bought for `cents` gives back at most, of that price, by STAR_CENTS; None: won
-    tries never end. Only to warn: the limits go by the price in stars."""
+def cheap_dollars(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:
+    """What a try bought for `cents` gives back at most, of that price, by STAR_CENTS, when it is
+    over the limit; else None (also when won tries never end). Only to warn: the limits go by the
+    price in stars. A pack takes the same percent off both prices, so the limit is the same."""
     share = terms.share(prizes, BOUGHT)
-    return None if share is None else share * terms.price * STAR_CENTS / max(cents, 1)
+    if share is None:
+        return None
+    back = share * terms.price * STAR_CENTS / max(cents, 1)
+    return back if back > LIMITS[BOUGHT] else None
 
 
 async def terms_now(uow: Uow) -> Terms:
@@ -79,12 +88,12 @@ def check_shares(
     refusals: Mapping[str, str] = GENEROUS,
 ) -> None:
     """Refuses a change that takes a try over its limit; one that brings it down passes, though it
-    may still be over. Tries that never end are not judged here (reels/editor.py)."""
+    may still be over. Tries that never end are not judged here (rules.py)."""
     for source, limit in LIMITS.items():
         before, after = (terms.share(prizes, source) for terms, prizes in (was, now))
         if before is None or after is None:
             continue
-        if after > limit + 1e-9 and after > before + 1e-9:
+        if after > limit + SLACK and after > before + SLACK:
             told = ALL_CAUGHT if now[0].gears else ""
             raise Notice(refusals[source].format(share=after * 100, limit=limit * 100, gears=told))
 

@@ -16,6 +16,7 @@ from tests.webapp.conftest import ADMIN, PLAYER, auth
 
 # what only the owner's code may name: the hidden limits, the weights of bought tries, the scenarios
 SECRETS = ("week_video_cap", "day_bonus_cap", "week_video_budget", "paid_weight", "scenarios")
+SECRETS += ("reels_fund_pct", "reels_big_stars")
 HOME = next_game.PAGE
 IMPORTS = re.compile(r"""\bfrom\s*["']([^"']+)["']""")
 
