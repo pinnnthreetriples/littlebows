@@ -66,6 +66,8 @@ class Reels implements Scene {
   private ground!: Sprite[];
   /** the way back, in the theatre too (it shares a batch with what flies there), and where it stands on the screen: no blow moves it */
   private arrow!: ReturnType<typeof backArrow>;
+  /** what keeps it there: its own scale is the press of the finger */
+  private perch!: Container;
   /** the light on it as a won coupon flies in (in the arrow's own batch: the clockwork of the next spin may be on already) */
   private glint!: Sprite;
   private glintK = 1;
@@ -171,7 +173,9 @@ class Reels implements Scene {
       arrow: (on) => {
         this.kept = !on;
         this.arrow.interactiveChildren = on;
-        this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
+        const k = on ? 1 : reelsLook.flow.arrowK; // not-look: its own size
+        this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, ease: on ? ease.out : ease.in, overwrite: true });
+        this.acts.to(this.arrow.scale, { x: k, y: k, duration: reelsLook.flow.arrowS * (on ? 2 : 1), ease: on ? ease.popStrong : ease.out, overwrite: true });
       },
       home: () => this.taken(),
     });
@@ -181,7 +185,8 @@ class Reels implements Scene {
     this.glint.visible = false;
     this.arrow.addChild(this.glint);
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
-    this.machine.stage.root.addChild(this.arrow);
+    (this.perch = new Container({ label: "perch" })).addChild(this.arrow);
+    this.machine.stage.root.addChild(this.perch);
     this.root.addChild(this.machine.stage.root);
   }
   /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
@@ -311,8 +316,8 @@ class Reels implements Scene {
   /** the arrow keeps its place and its size on the screen while the theatre shakes */
   private still(): void {
     const { x, y, scale } = this.machine.stage.root;
-    this.arrow.scale.set(1 / scale.x); // not-look: its own size
-    this.arrow.position.set((this.arrowX - x) / scale.x, (this.arrowY - y) / scale.x);
+    this.perch.scale.set(1 / scale.x); // not-look: its own size
+    this.perch.position.set((this.arrowX - x) / scale.x, (this.arrowY - y) / scale.x);
   }
 
   // ---- what the machine asks for ----

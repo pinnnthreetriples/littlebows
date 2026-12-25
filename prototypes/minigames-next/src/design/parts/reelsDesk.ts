@@ -36,6 +36,12 @@ export const deskLook = {
   punch: { k: 0.2, s: 0.32, glow: 0.5, wide: 3.4, high: 1.7, tint: 0xffc66a },
   /** the plus turns over once at a tap */
   plus: { turn: -Math.PI / 2, s: 0.34, ease: ease.popStrong, k: 1.3 },
+  /** the minus is drawn wide and springs back */
+  minus: { x: 1.34, y: 0.62 },
+  /** A tap on a button that can do nothing now: it shakes its head as the ruby does, its sign more than its glass. `stop`: the number of the row is at its end: its drum goes `by` more than it takes to be seen
+   *  (digits), strikes and is thrown back, `hops` times lower and lower. `ruby`: the reels run: the ruby, which has them, flares so much. `rate`: how soon a button goes dull and comes alive, a s; alive again its sign
+   *  hops, the plus after the minus */
+  nay: { x: 22, glass: 0.45, s: 0.38, waves: 2.5, stop: { by: 0.27, up: 0.06, s: 0.42, hops: 2 }, ruby: 0.6, rate: 13, back: { k: 1.32, upS: 0.08, s: 0.42, lag: 0.08 } },
   /** off a key is calm violet glass with a gold sign; on its glass burns and the sign stands dark in the light */
   face: { sign: { off: 0xffffff, on: 0x5a1a7c }, rate: 14 },
   /** a plate goes down with the button on it: how far, how deep; the plate of the row leans to the side that is pressed, rad */

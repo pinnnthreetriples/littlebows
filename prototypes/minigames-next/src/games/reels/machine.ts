@@ -16,6 +16,7 @@ import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
 import type { Cell } from "./reel";
+import { pokes } from "./poke";
 import { Stage } from "./stage";
 import { theme } from "./theme";
 import { Visit } from "./visit";
@@ -148,6 +149,7 @@ export class Machine {
         return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
+    this.stage.field.addChild(pokes(this.stage, () => !this.busy && !this.left && this.stage.landed && this.dark === 0));
     const w = h.wallet();
     this.stars = w.stars;
     this.tries = this.told = w.tries;
@@ -212,11 +214,12 @@ export class Machine {
     this.mark();
   }
   private setPack(d: 1 | -1): void {
-    if (this.busy || this.left) return;
+    if (this.busy || this.left) return this.stage.desk.jam(0);
     const was = this.chosen();
     let n = this.pack + d;
     while (R.packs[n] !== undefined && this.chosen(n) === was) n += d;
     if (R.packs[n] === undefined) {
+      this.stage.desk.jam(d);
       // a longer row there would be, but for the tickets
       if (d > 0 && R.packs[this.pack + d]) this.wanting();
       return;

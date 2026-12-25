@@ -22,7 +22,7 @@ export const movesLook = {
     hz: { rest: 0.32, run: 2.4, wait: 1.2, win: 1.5, loss: 0.2, wind: 1.6, storm: 3.2, none: 0.2 } satisfies By<number>, waves: 2,
     turn: { rest: 0, run: 1.5, wait: 0, win: 0.5, loss: 0, wind: 0.35, storm: 4, none: 0 } satisfies By<number>, inner: -0.62, home: 5, follow: 3.5,
     spring: { stiff: 300, damp: 15 }, /** pressed shut under the finger; let go they burst open one after another */ held: -0.85, burst: 9, lag: 0.012,
-    /** a blow, a beat, a tap: how hard they are thrown open, a s; a blow reaches only so much of the ring */ blow: 6.5, beat: 4, tap: [4, 8], reach: 1.1,
+    /** a blow, a beat, a tap: how hard they are thrown open, a s; a blow reaches only so much of the ring */ blow: 6.5, beat: 4, tap: [4, 8], reach: 1.1, /** the row is changed: petal after petal winks, once round the ring */ ripple: { v: -13 },
     /** after a loss those at the top fold, those at the foot hang */ droop: 0.5,
     /** how long a petal is when shut, as it is painted, when wide open; how far it moves out; how dark it is shut */ long: [0.62, 1, 1.17], out: [-10, 0, 12], shut: 0x9c7a86,
   },
@@ -56,7 +56,7 @@ export const movesLook = {
   lamps: {
     low: { rest: 0.5, run: 0.22, wait: 0.03, win: 0.25, loss: 0.05, wind: 0.08, storm: 0.3, none: 0.12 } satisfies By<number>, hz: { rest: 0.22, run: 1.5, wait: 0, win: 2.6, loss: 0, wind: 0, storm: 5, none: 0 } satisfies By<number>,
     /** after a loss the lamps of the arch die down too: how far, how soon, how soon they come back */ arch: { low: 0.3, rate: 5, back: 9 },
-    many: { rest: 1, run: 2, wait: 1, win: 1, loss: 1, wind: 1, storm: 3, none: 1 } satisfies By<number>, tail: 3, rate: 16, die: 2.4, /** a spin of the row that is over */ gone: 0.06,
+    many: { rest: 1, run: 2, wait: 1, win: 1, loss: 1, wind: 1, storm: 3, none: 1 } satisfies By<number>, tail: 3, rate: 16, die: 2.4, /** a spin of the row that is over */ gone: 0.06, /** the row is changed: so long once round, so long it stays so */ chose: { s: 0.34, stay: 0.22 },
   },
   /** The small rubies and the stars of the enamel: how bright they are and how far that goes up and down, how fast; `apart`: how far each is behind the one before it, of a round. A blow lights the ones of its reel */
   gems: {
