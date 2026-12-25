@@ -28,7 +28,7 @@ const depth = (page: Page) => page.evaluate(() => (window as unknown as Win).__p
  *  win window opens (it puts itself on the Back stack), with the home's depth */
 async function spin(page: Page): Promise<number> {
   const home = await depth(page);
-  const t = (await texts(page)).find((x) => x.text === "КРУТИТЬ")!;
+  const t = (await texts(page)).find((x) => x.text === "Крутить")!;
   await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
   await expect.poll(() => depth(page), { timeout: 10_000 }).toBe(home + 1);
   await page.waitForTimeout(2000);
@@ -95,14 +95,14 @@ for (const [i, name] of NAMES.entries())
     await page.waitForTimeout(2500);
     // a video is taken through the chest and its deck, as a player does; the rest are closed
     if (VIDEO.includes(i)) {
-      await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ");
+      await press(page, "Открыть сундук", "Открыть");
       if (i !== 0) await throughChest(page);
       await page.waitForTimeout(2500);
     }
     // a discount's chests ask before it burns: Back alone does not close them
     if (SALE.includes(i)) {
       await press(page, "ОТКРЫТЬ СУНДУКИ", "ОТКРЫТЬ");
-      await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("sale"), null, { timeout: 30_000 });
+      await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): { answers: boolean } | undefined } }).__probe.hook("sale")?.answers, null, { timeout: 60_000 });
       await page.waitForTimeout(2500);
       await probe(page, "back");
       await press(page, "ЗАКРЫТЬ");

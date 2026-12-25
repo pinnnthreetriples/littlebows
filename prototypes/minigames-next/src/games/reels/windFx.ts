@@ -11,11 +11,12 @@ import { gearsLook } from "../../design/parts/reelsGears";
 import { windLook } from "../../design/parts/reelsWind";
 import { watchLook } from "../../design/parts/reelsWatch";
 import { approach, clamp01, lerp, outCubic, smooth, TAU } from "../../fx/curves";
+import { Flickers } from "../../fx/flicker";
 import { type Emitter, fly } from "../../fx/particles";
 import type { Desk } from "./desk";
 import { Blows } from "./gears/blow";
 import { Hand } from "./gears/hand";
-import { middle, spr } from "./parts";
+import { blink, middle, spr } from "./parts";
 import { Finale } from "./windFinale";
 import { Rush } from "./windRush";
 import { Salvo } from "./windSalvo";
@@ -76,7 +77,7 @@ export class WindFx {
   private readonly flash = spr("rl_glow");
   /** the light behind the clockwork */
   readonly under = new Container({ label: "windUnder" });
-  private readonly rays = [spr("rl_bw_rays"), spr("rl_bw_rays")] as const;
+  private readonly rays = [blink("rl_bw_rays"), blink("rl_bw_rays")] as const;
   private readonly flyers: Flyer[] = [];
   private readonly pops: Pop[] = [];
   private readonly runs: Sprite[];
@@ -161,38 +162,38 @@ export class WindFx {
     this.rays[0].tint = L.rays.tint;
     this.rays[1].tint = L.rays.back;
     this.runs = L.run.x.map((x) => {
-      const r = spr("rl_fm_streak", x);
+      const r = blink("rl_fm_streak", x);
       r.anchor.x = gearsLook.gear.tail.ax;
       r.rotation = -Math.PI / 2;
       return r;
     });
-    const { under } = this, glows = new Container({ label: "windGlows" });
-    under.addChild(...this.rays, ...this.runs);
+    const { under } = this, beams = new Flickers({ label: "windBeams" }), glows = new Flickers({ label: "windGlows" });
+    beams.addChild(...this.rays, ...this.runs);
     for (let i = 0; i < L.fly.n; i++) {
-      const trail = spr("rl_fm_streak"), head = spr("rl_vd_burst");
+      const trail = blink("rl_fm_streak"), head = blink("rl_vd_burst");
       trail.anchor.x = gearsLook.gear.tail.ax;
       trail.tint = L.colors.warm;
       glows.addChild(trail, head);
       this.flyers.push({ head, trail, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, t: OFF, s: 1, k: 1, long: 1, wide: 1 });
     }
     for (let i = 0; i < L.pop.n; i++) {
-      const glow = spr("rl_glow"), star = spr("rl_vd_burst");
+      const glow = blink("rl_glow"), star = blink("rl_vd_burst");
       glow.tint = L.colors.gold;
       glows.addChild(glow, star);
       this.pops.push({ glow, star, t: OFF });
     }
-    for (const s of [...under.children, ...glows.children]) {
+    for (const s of [...beams.children, ...glows.children]) {
       s.blendMode = "add";
       s.visible = false;
     }
     this.flash.blendMode = "add";
-    under.addChild(this.finale.trails);
+    under.addChild(beams, this.finale.trails);
     // whatever is light and is not the clockwork's own lies behind it: its parts are to be seen as they fly
     h.over.addChild(this.veil, this.pool, this.flash, under, this.rush, this.works, this.watch.body, this.finale.body);
     h.lights.addChild(glows, this.watch.lights, this.finale.lights, this.blows);
     texts.addChild(this.hand);
     // no violet in the light of the old clock
-    for (const b of this.blows.children) (b.children[1] as Sprite).tint = L.colors.warm;
+    this.blows.tone(L.colors.warm);
   }
   place(top: number, tall: number): void {
     const S = L.seat, fit = Math.min(S.most, Math.max(S.least, tall / S.tall)), rest = tall - S.foot * fit, desk = top + tall - DESK.over;

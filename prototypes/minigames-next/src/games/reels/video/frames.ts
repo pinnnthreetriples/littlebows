@@ -4,7 +4,7 @@ import type { Texture } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { peekLook } from "../../../design/parts/peek";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import type { Piece } from "../../chest/peek";
+import type { Piece } from "../../../ui/pixi/peekFilm";
 import { clamp01, smooth } from "../../../fx/curves";
 import { part } from "../parts";
 

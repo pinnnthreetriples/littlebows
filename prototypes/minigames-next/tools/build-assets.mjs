@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { art, LATER_SHEETS, reelsArt, starArt, SOURCE_DIR } from "../src/design/art.ts";
 import { brandPixel } from "../src/design/brand.ts";
 import { reelsSkin } from "../src/design/reelsSkin.ts";
+import { packTight } from "./pack-tight.mjs";
 
 register("./glob-hook.mjs", import.meta.url);
 const { AssetPack } = await import("@assetpack/core");
@@ -71,6 +72,8 @@ for (const [name, def] of Object.entries({ ...art, ...reelsArt, ...starArt })) {
 }
 console.log(`prepared ${n} pictures`);
 
+// effort 6: the encoder tries harder (slower build), the same quality in fewer bytes
+const WEBP = { quality: 90, alphaQuality: 95, effort: 6 };
 const ap = new AssetPack({
   entry: raw,
   output: out,
@@ -78,8 +81,7 @@ const ap = new AssetPack({
   logLevel: "warn",
   pipes: pixiPipes({
     resolutions: { high: 2, default: 1 },
-    // effort 6: the encoder tries harder (slower build), the same quality in fewer bytes
-    compression: { webp: { quality: 90, alphaQuality: 95, effort: 6 }, png: false, jpg: false, avif: false },
+    compression: { webp: WEBP, png: false, jpg: false, avif: false },
     texturePacker: {
       texturePacker: { nameStyle: "short", removeFileExtension: true, padding: 2, allowRotation: false, allowTrim: false },
       resolutionOptions: { maximumTextureSize: 2048 },
@@ -89,6 +91,11 @@ const ap = new AssetPack({
   }),
 });
 await ap.run();
+
+// the sheets that stood loosest, packed closer: 78 MiB of decoded pixels became 55 (tools/pack-tight.mjs). The night wheel's glass has a page
+// of its own: only the wheel's painting needs it
+const TIGHT = [["core", "core"], ["wheel", "wheel"], ["night", "night", /^nw_sector_/], ["night", "stars8"], ["room", "room"], ["portal", "portal"]];
+await Promise.all(TIGHT.map(([bundle, sheet, apart]) => packTight(path.join(out, bundle), sheet, apart, WEBP)));
 
 // keep only what a phone loads: the manifest's files, the atlas pages they name (and their multi-packs);
 // the PNG/JPG twins that AssetPack leaves beside the WebP go to trash/

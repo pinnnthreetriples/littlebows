@@ -1,11 +1,12 @@
 // The coins of a big win: a fountain out of the hat, handfuls out of the lower corners, a rain from above. A coin turns in space (eight painted pictures of a half turn, the
 // other half is the same: it has a star on both sides), takes the light as it turns, and jumps off the console's edge. A pool made once; a frame only moves it.
-import { Container, Sprite, type Texture } from "pixi.js";
+import type { Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { bell, clamp01, D2R, lerp, mixTint, mod, TAU } from "../../../fx/curves";
+import { Flickers } from "../../../fx/flicker";
 import { scaled } from "../../../fx/particles";
-import { part } from "../parts";
+import { blink, part } from "../parts";
 import { rnd } from "./flying";
 
 const C = bigLook.coins, W = reelsLook.stage.w, HALF = Math.PI / 2;
@@ -24,8 +25,8 @@ class Coin {
 
 export class Coins {
   /** what flies behind the title and the plate; what flies before them, but behind the arch and the console: it falls behind the console's crest and hides no number on it */
-  readonly back = new Container({ label: "bigCoinsBack" });
-  readonly front = new Container({ label: "bigCoins" });
+  readonly back = new Flickers({ label: "bigCoinsBack" });
+  readonly front = new Flickers({ label: "bigCoins" });
   private readonly all: Coin[] = [];
   private readonly faces: Texture[] = C.faces.map((n) => part(n));
   private readonly star = part("rb_star");
@@ -52,8 +53,7 @@ export class Coins {
   constructor() {
     this.back.eventMode = this.front.eventMode = "none";
     for (let i = 0; i < C.most; i++) {
-      const s = new Sprite(this.faces[0]), behind = i % 5 > 1; // not-look: three of five, the fountain is there
-      s.anchor.set(0.5);
+      const s = blink(this.faces[0]), behind = i % 5 > 1; // not-look: three of five, the fountain is there
       s.visible = false;
       (behind ? this.back : this.front).addChild(s);
       this.all.push(new Coin(s, behind));

@@ -37,7 +37,7 @@ async function toTrio(page: Page, tries = 2, peeks?: string[]) {
   await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840, peeks } })));
   await openGame(page);
   await home(page);
-  await expect.poll(() => has(page, "ОТКРЫТЬ ВСЕ"), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => has(page, "Открыть все"), { timeout: 40_000 }).toBe(true);
   await page.waitForTimeout(1500);
   return w;
 }
@@ -65,7 +65,7 @@ test("the newbie's chests: Back before «ОТКРЫТЬ ВСЕ» is refused, and
   const answer = late();
   const w = await toTrio(page);
   await page.route("**/api/play/chest", async (r) => (await answer.sent, json(r, NO_TRIES, 400)));
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await expect.poll(() => w.count("/api/play/chest")).toBe(1);
   await back(page);
   await trioGone(page);
@@ -88,7 +88,7 @@ for (const [name, body, status] of [["taken", { outcome: "one", chest: 0, keys: 
       return json(r, body, status);
     });
     await tapChest(page);
-    await tapText(page, /^ЗАБРАТЬ ВСЕ$/, 30_000);
+    await tapText(page, /^Забрать все$/, 30_000);
     await expect.poll(() => w.of("/api/play/chest").map((h) => h.body?.action)).toEqual(["one", "rest"]);
     await back(page);
     await trioGone(page);
@@ -112,7 +112,7 @@ test("the newbie's chests, the tries spent on another device: the closed shop do
   const w = await toTrio(page, 10);
   await page.route("**/api/state", (r) => json(r, stateBody({ tries: 0 })));
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await closeShop(page);
   expect(w.count("/api/play/chest")).toBe(1);
   expect(await has(page, "ПОПЫТКИ")).toBe(false);
@@ -133,11 +133,12 @@ test("the sale's chests, the tries spent on another device: the closed shop does
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
-  await expect.poll(() => has(page, "ЗАБРАТЬ ВСЕ 3"), { timeout: 30_000 }).toBe(true);
+  await tapText(page, /^Открыть сундуки$/, 60_000);
+  await expect.poll(() => has(page, "ВЗЯТЬ ВСЕ"), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(3000);
   await page.route("**/api/state", (r) => json(r, state(0)));
-  await tapText(page, /^ЗАБРАТЬ ВСЕ 3$/);
+  await tapText(page, /^ВЗЯТЬ ВСЕ$/);
+  await tapText(page, /^Купить попытки$/);
   await closeShop(page);
   expect(w.count("/api/play/sale")).toBe(1);
   expect(await has(page, "ПОПЫТКИ")).toBe(false);
@@ -167,7 +168,7 @@ test("the room: Back waits for the spin to end; its window closes with Back, and
   await expect.poll(() => depth(page)).toBe(2);
   // the wheel settles back, then the room lets go
   await expect.poll(async () => (await back(page), depth(page)), { timeout: 10_000 }).toBe(1);
-  await expect.poll(() => has(page, "КОСТИ"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => has(page, "Сапёр"), { timeout: 20_000 }).toBe(true);
   await quiet(page);
   expect(await depth(page), "nothing of the room is left over the home").toBe(1);
 });
@@ -198,7 +199,7 @@ test("the room: a second tap on the arrow, while the way home covers the screen,
   }), at);
   await page.mouse.click(at.x, at.y);
   await taps; // it ends only after one at least; some fifty here, but a machine busy with the other games had time for two (CI 2026-12-25)
-  await expect.poll(() => has(page, "КОСТИ"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => has(page, "Сапёр"), { timeout: 20_000 }).toBe(true);
   await quiet(page);
   expect(await depth(page), "he is at home").toBe(1);
   // and the home answers again
@@ -214,7 +215,7 @@ test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out onc
   await page.route("**/api/withdraw", async (r) => (await answer.sent, json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() })));
   await openGame(page);
   await home(page);
-  await tapText(page, /^ВЫВЕСТИ 600/, 30_000);
+  await tapText(page, /^Вывести 600/, 30_000);
   await expect.poll(() => w.count("/api/withdraw")).toBe(1);
   await back(page);
   await page.waitForTimeout(1000);
@@ -230,7 +231,7 @@ test("a purchase refused after the shop was closed: no error", async ({ page }) 
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { error: "notice", message: "Попробуйте позже." }, 400)));
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await back(page);
@@ -244,7 +245,7 @@ test("the shop closed before its invoice came: no invoice opens over the chests"
   const w = await toTrio(page), answer = late();
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, id: BILL, method: "stars" })));
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await back(page);
@@ -276,7 +277,7 @@ test("the shop, paid, falls in full light, not greyed out", async ({ page }) => 
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
   // every light the sheet's lines are given, and the one they go with. Not frame by frame: a busy machine draws none while the server
   // answers, nor any of a fall this short

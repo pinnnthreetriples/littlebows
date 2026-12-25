@@ -3,17 +3,17 @@
 import { Container } from "pixi.js";
 import { uiLook } from "../../design/parts/ui";
 import { capsule, type Frame } from "./frames";
-import { Sticker } from "./sticker";
+import { label, type Label } from "./kit";
 
 const B = uiLook.bubble;
 
 export class Tip extends Container {
   private cap: Frame | null = null;
-  private line: Sticker;
+  private line: Label;
   /** `maxW`: the widest the capsule may be (a narrow window: its words shrink) */
   constructor(text: string, maxW: number = B.maxW) {
     super({ label: "tip" });
-    this.line = new Sticker({ text, role: "text", fit: maxW - 2 * B.tip.padX });
+    this.line = label(text, "text", { align: "center", fit: maxW - 2 * B.tip.padX });
     this.set(text);
   }
   set(text: string): void {
@@ -22,7 +22,7 @@ export class Tip extends Container {
     this.cap?.destroy({ children: true });
     this.cap = capsule(w, B.tip.h);
     this.cap.position.set(-w / 2, 0);
-    this.line.position.set(0, B.tip.h / 2);
+    this.line.position.set(0, B.tip.h / 2 - this.line.drop);
     this.removeChildren();
     this.addChild(this.cap, this.line);
   }

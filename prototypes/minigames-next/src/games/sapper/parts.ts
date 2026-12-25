@@ -4,6 +4,7 @@
 import { Container, Sprite, type Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { D2R } from "../../fx/curves";
+import { skipWhenClear } from "../../ui/pixi/clear";
 import type { ArtName } from "../../design/art";
 import { ease as curve } from "../../design/tokens";
 import type { Track } from "../../design/parts/sapper";
@@ -102,13 +103,14 @@ export class Part extends Sprite implements Movable {
   }
 }
 
-/** A light added to what is under it: a soft picture `w` × `h`, dark until a motion lights it. */
+/** A light added to what is under it: a soft picture `w` × `h`, dark until a motion lights it, and not drawn while it is dark (36 of
+ *  them on the standing field, each between two plain pictures: 48 of its 55 draw calls). */
 export function light(t: Texture, w: number, h: number, tint?: number): Part {
   const p = new Part(t, 0, 0, w, h);
   p.blendMode = "add";
   p.alpha = 0;
   if (tint !== undefined) p.tint = tint;
-  return p;
+  return skipWhenClear(p);
 }
 /** `light` of a picture of the atlas. */
 export const glint = (art: ArtName, size: number): Part => light(tex(art), size, size);

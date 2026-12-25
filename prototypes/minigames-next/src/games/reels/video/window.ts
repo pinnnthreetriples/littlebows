@@ -1,15 +1,17 @@
-// The window: the ruby frame of the videos over the chests, the lamp that shines through its pictures, a shade and a glint on its glass, the colour of the choice that floods it,
+// The window: the film window of every preview (ui/pixi/peekFilm.ts: its strips, rim and ▶), turned in space, the lamp that shines through its pictures, a shade and a glint on its glass, the colour of the choice that floods it,
 // the clapper or the key on it. The time is a line of light round it (rimLight.ts).
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
+import { peekLook } from "../../../design/parts/peek";
 import { videoLook } from "../../../design/parts/reelsVideo";
 import { bell, clamp01, lerp, mixTint, outCubic, smooth } from "../../../fx/curves";
+import { filmParts, filmPhase } from "../../../ui/pixi/peekFilm";
 import { bake, part, spr } from "../parts";
 import { light } from "../win/lights";
 import type { Pose } from "./pose";
 import { RimLight } from "./rimLight";
 import type { Strip } from "./strip";
 
-const G = videoLook.gate, S = G.stamp, N = videoLook.colors, T = videoLook.strip, LAMP = G.lamp;
+const F = peekLook.film, G = videoLook.gate, S = G.stamp, N = videoLook.colors, T = videoLook.strip, LAMP = G.lamp;
 
 /** a flat picture that turns with the window */
 class Slab extends Mesh<MeshGeometry> {
@@ -67,7 +69,13 @@ export class Window extends Container {
   private readonly dark = new Slab(round("rl:fmShade", G.shade), 2 * T.open, 2 * T.open);
   private readonly glint = new Slab(band(), G.glint.w, 2 * T.open);
   private readonly flood = new Slab(round("rl:fmFlood", G.flood), 2 * T.open, 2 * T.open);
-  private readonly rim = new Slab(part("rl_fm_frame"), G.art.w, G.art.h, G.art.x, G.art.y);
+  private readonly film = filmParts(G.size / G.px);
+  /** the film's two strips, the rim over them, the ▶ on its corner */
+  private readonly strips = [-1, 1].map((d) => new Slab(this.film.strips[0], this.film.w * G.px, this.film.h * G.px, (d * (this.film.h - this.film.w) * G.px) / 2));
+  private readonly rim = this.film.rim.map((q) => new Slab(q.t, q.w * G.px, q.h * G.px, q.x * G.px, q.y * G.px));
+  private readonly play: Slab;
+  /** the pictures that have gone by: the strips run with them */
+  run = 0;
   readonly light = new RimLight();
   private readonly stamps: Record<-1 | 1, Sprite>;
   /** how dark the pictures are, 0..1: so much of the lamp they need */
@@ -76,7 +84,9 @@ export class Window extends Container {
   constructor(private readonly echo: Strip) {
     super({ label: "window" });
     this.stamps = { [-1]: spr("rl_fm_video"), 1: spr("rl_fm_key") } as Record<-1 | 1, Sprite>;
-    this.addChild(...this.lamp, this.dark, this.glint, this.flood, this.stamps[-1], this.stamps[1], this.rim, echo, this.light);
+    const p = part("pc_play"), w = G.size * F.play.k;
+    this.play = new Slab(p, w, (w * p.orig.height) / p.orig.width, G.size * F.play.at.x, G.size * F.play.at.y);
+    this.addChild(...this.lamp, this.dark, this.glint, this.flood, ...this.strips, ...this.rim, this.play, this.stamps[-1], this.stamps[1], echo, this.light);
     this.eventMode = "none";
   }
   /** the lamp behind the pictures: `heat` 0 calm .. 1 the last moment, `beat` 0..1 */
@@ -93,12 +103,24 @@ export class Window extends Container {
   /** `a`: its strength; `glint`: how far the glint has crossed the glass, 0..1; `heat`, `beat`: how the last seconds burn in it */
   lay(p: Pose, a: number, glint = 0, heat = 0, beat = 0): void {
     this.shine(p, a, heat, beat);
-    this.dark.alpha = this.rim.alpha = a;
-    this.dark.visible = this.rim.visible = this.echo.visible = a > 0;
+    this.dark.alpha = this.play.alpha = a;
+    this.dark.visible = this.play.visible = this.echo.visible = a > 0;
+    const holes = this.film.strips[filmPhase(this.run)];
+    for (const s of this.strips) {
+      s.alpha = a;
+      s.visible = a > 0;
+      if (s.texture !== holes) s.texture = holes;
+      s.lay(p);
+    }
+    for (const s of this.rim) {
+      s.alpha = a;
+      s.visible = a > 0;
+      s.lay(p);
+    }
+    this.play.lay(p);
     this.glint.visible = a > 0 && glint > 0 && glint < 1;
     this.dark.lay(p);
     this.flood.lay(p);
-    this.rim.lay(p);
     if (!this.glint.visible) return;
     this.glint.alpha = G.glint.a * bell(glint);
     this.glint.lay(p, lerp(-1, 1, smooth(0, 1, glint)) * (T.open - G.glint.w), G.glint.lean);

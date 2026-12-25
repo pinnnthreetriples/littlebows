@@ -1,9 +1,9 @@
 // «СВОЯ СУММА» in «ПОПОЛНИТЬ» (owner 2026-12-19): the number typed with the keyboard is the amount the bot is asked for;
 // it stays in the bounds; left empty, the pack picked before is paid. No real payment: the invoice link is a fake one.
 import { test, expect, type Page } from "@playwright/test";
-import { BILL, INVOICE_URL, TOPUP, home, installTelegram, json, mockServer, openGame, stateBody, tapText, texts, watch } from "./tg";
+import { BILL, INVOICE_URL, TOPUP, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, watch } from "./tg";
 
-const PAY = /^ОПЛАТИТЬ$/;
+const PAY = /^Оплатить$/;
 
 async function openTopup(page: Page): Promise<ReturnType<typeof watch>> {
   const w = watch(page);
@@ -56,4 +56,19 @@ test("left empty, the pack picked before is paid", async ({ page }) => {
   await tapText(page, /^250$/);
   await typed(page, "");
   expect(await asked(page, w)).toBe(250);
+});
+
+test("a keyboard that makes the whole window shorter: the sheet stands right over it, its button and its title in sight", async ({ page }) => {
+  await openTopup(page);
+  await tapText(page, /^СВОЯ СУММА$/);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("INPUT");
+  const at = async (re: RegExp) => (await texts(page)).filter((t) => re.test(t.text.replace(/\s+/g, " "))).sort((a, b) => b.order - a.order)[0].seen;
+  const usual = (await at(PAY)).y;
+  await page.setViewportSize({ width: 390, height: 544 });
+  await expect.poll(async () => { const b = await at(PAY); return b.y + b.h; }, { message: "the button is over the keyboard" }).toBeLessThanOrEqual(544);
+  await settle(page);
+  expect((await at(/^ПОПОЛНИТЬ$/)).y, "the title is on the screen").toBeGreaterThanOrEqual(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => Math.abs((await at(PAY)).y - usual), { message: "back in its place" }).toBeLessThanOrEqual(2);
 });

@@ -12,11 +12,12 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable, Coroutine
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from aiogram import Bot
+from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.exceptions import TelegramAPIError, TelegramUnauthorizedError
 from aiogram.utils.token import TokenValidationError
@@ -34,6 +35,8 @@ POOL = "stars_bot_pool"  # JSON: the spare bots that take over in turn (services
 SINCE = "stars_bot_since"  # when the current bot began taking stars: its count starts there
 # Added to the last invoice's end: a payment started in its last minute still reaches the old bot.
 HANDOVER = timedelta(minutes=10)
+HANDLERS_SECONDS = 20  # a stopped bot's updates already being handled are waited for this long
+GIVE_UP_SECONDS = HANDLERS_SECONDS + 5  # and those that ignore their cancellation this long
 
 Poller = Callable[[Bot], Coroutine[Any, Any, None]]
 Maker = Callable[[str], Bot]
@@ -45,6 +48,33 @@ def real_bot(token: str) -> Bot:
 
 def bot_id(token: str) -> int:
     return int(token.partition(":")[0])
+
+
+async def listen(dp: Dispatcher, bot: Bot) -> None:
+    """Polls until cancelled. aiogram confirms an update to Telegram while its handler still runs, so
+    a payment dropped then is never sent again. Cancelling `start_polling` waits for no handler and
+    leaves its reader running, so it is asked to stop instead: it takes no more updates, gives the
+    handlers HANDLERS_SECONDS, then closes the bot's session."""
+    polling = asyncio.create_task(
+        dp.start_polling(bot, handle_signals=False, tasks_shutdown_timeout=HANDLERS_SECONDS)
+    )
+    try:
+        await asyncio.shield(polling)
+    except asyncio.CancelledError:
+        # `stop_polling` raises when the polling has just ended by itself: nothing to stop then
+        stopped = asyncio.gather(dp.stop_polling(), polling, return_exceptions=True)
+        await _outlast(stopped, GIVE_UP_SECONDS)
+        polling.cancel()
+        raise
+
+
+async def _outlast(stopped: asyncio.Future, seconds: float) -> None:
+    """Waits for `stopped`, at most `seconds`; being cancelled once more does not cut it short."""
+    loop = asyncio.get_running_loop()
+    until = loop.time() + seconds
+    while not stopped.done() and (left := until - loop.time()) > 0:
+        with suppress(asyncio.CancelledError):
+            await asyncio.wait({stopped}, timeout=left)
 
 
 @dataclass
@@ -113,16 +143,18 @@ class StarsBot:
     async def attach(self, bot: Bot | None, keep_previous: timedelta = timedelta(0)) -> None:
         """Makes `bot` the Stars bot at once. The previous one stops listening after
         `keep_previous` (its open invoices can still be paid until then); the same bot under a
-        new token is replaced right away, two listeners of one bot would fight over its updates."""
+        new token is replaced right away, two listeners of one bot would fight over its updates.
+        The new listener waits for the old one to finish, not the caller: that may be a payment's
+        handler, one of those the old listener waits for."""
         previous = self._current
         self.bot = bot
         self._current = None
         if bot is not None:
-            await _stop(self._retired.pop(bot.id, None))  # it returns: one listener is enough
+            old = self._retired.get(bot.id)  # it returns: one listener is enough
             if previous is not None and previous.bot_id == bot.id:
-                await _stop(previous)
-                previous = None
-            self._current = self._start(bot)
+                self._retire(previous, timedelta(0))
+                old, previous = previous, None
+            self._current = self._start(bot, after=old)
         if previous is not None:
             self._retire(previous, keep_previous)
 
@@ -132,10 +164,10 @@ class StarsBot:
         if listener is not None:
             self._retire(listener, keep)
 
-    def _start(self, bot: Bot) -> _Listener | None:
+    def _start(self, bot: Bot, after: _Listener | None = None) -> _Listener | None:
         if self._poll is None:
             return None
-        return _Listener(bot.id, asyncio.create_task(self._poll(bot)))
+        return _Listener(bot.id, asyncio.create_task(_poll_after(after, self._poll, bot)))
 
     def _retire(self, listener: _Listener, keep: timedelta) -> None:
         listener.timer = asyncio.create_task(_stop_after(listener, keep))
@@ -149,6 +181,11 @@ class StarsBot:
     async def close(self) -> None:
         listeners = [self._current, *self._retired.values()]
         await asyncio.gather(*(_stop(listener) for listener in listeners))
+
+
+async def _poll_after(old: _Listener | None, poll: Poller, bot: Bot) -> None:
+    await _stop(old)
+    await poll(bot)
 
 
 async def _stop_after(listener: _Listener, keep: timedelta) -> None:

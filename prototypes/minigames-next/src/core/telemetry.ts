@@ -3,7 +3,7 @@
 // panel is shown, and window.__tele exists only for the bot build's own checks (globalThis.__lbProbe set before load);
 // nothing is ever sent anywhere.
 import { Container, type Application, type Renderer, type WebGLRenderer } from "pixi.js";
-import { setProbe } from "./loop";
+import { fullPace, setProbe } from "./loop";
 import { shellLook } from "../design/parts/shell";
 import { hex, rgba, z } from "../design/tokens";
 
@@ -146,32 +146,37 @@ function measureTextures(r: Renderer): void {
   texBytes = b;
 }
 
-/** A short look at the frames for the analytics (services/events.ts, a sampled session's first spin): only the gaps
- *  between frames, into the same buffer; its stop gives their 95th percentile (ms) and count. Null while the full
- *  measuring runs (the panel, the checks): it owns the frames then. */
-export function watchFrames(): (() => { p95: number; frames: number }) | null {
+/** What a look at the frames saw: how many, how long they took together (ms), the 95th percentile of the gaps (ms, of the last N), and how many gaps were longer than a frame
+ *  of 60 a second (18.5 ms) and long enough to be seen as a stop (50 ms) */
+export interface FrameLook { p95: number; frames: number; ms: number; over18: number; over50: number }
+/** A look at the frames for the analytics (services/events.ts, a sampled session): only the gaps between frames, and only at the full pace (a
+ *  resting screen is drawn 30 times a second on purpose). Its numbers are its own: a change of the scene clears the panel's. Null while the
+ *  full measuring runs (the panel, the checks): it owns the frames then. */
+export function watchFrames(): (() => FrameLook) | null {
   if (measuring) return null;
-  reset();
-  let last = 0;
+  const gaps = new Float32Array(N);
+  let last = 0, frames = 0, ms = 0, over18 = 0, over50 = 0;
   setProbe({
     frameStart(now) {
-      if (last) {
-        frameGap[head] = now - last;
-        head = (head + 1) % N;
-        if (filled < N) filled++;
+      const gap = now - last;
+      if (last && fullPace()) {
+        gaps[frames++ % N] = gap;
+        ms += gap;
+        if (gap > LATE_MS) over18++;
+        if (gap > STOP_MS) over50++;
       }
       last = now;
     },
     frameEnd() {},
   });
   return () => {
-    if (measuring) return { p95: 0, frames: 0 };
+    if (measuring) return { p95: 0, frames: 0, ms: 0, over18: 0, over50: 0 };
     setProbe(null);
-    const out = { p95: pct(frameGap, filled, 95), frames: filled };
-    reset();
-    return out;
+    return { p95: pct(gaps, Math.min(frames, N), 95), frames, ms, over18, over50 };
   };
 }
+const LATE_MS = 18.5;
+const STOP_MS = 50;
 
 let measuring = false;
 let panel: HTMLDivElement | null = null;

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import Game, GamePrize
-from shop_bot.db.models.reels import KIND as REELS
+from shop_bot.repos.games import POOL_KINDS
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_journal, auto_translate
 from shop_bot.services.errors import Notice
@@ -78,7 +78,7 @@ async def min_sectors(uow: Uow) -> int:
 
 async def game_of(uow: Uow, game_id: int) -> Game:
     game = await uow.games.game(game_id)
-    if game is None or game.kind == REELS:  # not of the pool this editor edits
+    if game is None or game.kind not in POOL_KINDS:  # not of the pool this editor edits
         raise Notice("Игра не найдена.")
     return game
 

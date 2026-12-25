@@ -27,7 +27,7 @@ const follow = (page: Page) => page.evaluate(() => {
     const all = w.__probe.texts().filter((t) => !t.off).map((t) => ({ ...t, text: t.text.replace(/\s+/g, " ") }));
     const has = (re: RegExp) => all.some((t) => re.test(t.text));
     const tries = all.filter((t) => t.y < 60 && /^\d+$/.test(t.text)).map((t) => t.text);
-    const now = has(/^ДНИ ПОДРЯД$/) ? "the gift" : has(/^ПРОДАТЬ$/) || w.__probe.hook("summary") ? "the chest" : has(/^(ОТКРЫТЬ( СУНДУК)?|КРУТИТЬ ЕЩЁ|СКОЛЬКО ВИДЕО\?)$/) ? "the window" : tries.length === 2 ? `tries ${tries[1]}` : "";
+    const now = has(/^ДНИ ПОДРЯД$/) ? "the gift" : has(/^Продать$/i) || w.__probe.hook("summary") ? "the chest" : has(/^(Открыть( сундук)?|Крутить ещё|Сколько видео\?)$/i) ? "the window" : tries.length === 2 ? `tries ${tries[1]}` : "";
     if (now && w.__order.at(-1) !== now) w.__order.push(now);
   }, 40);
 });
@@ -57,16 +57,16 @@ test("the window, the chest, the gift of the day, its try in the counter: one af
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await follow(page);
-  await tapText(page, /^ОТКРЫТЬ( СУНДУК)?$/, 60_000);
-  await tapText(page, /^ПРОДАТЬ$/, 40_000);
-  await tapText(page, /^К КОЛЕСУ$/, 40_000);
+  await tapText(page, /^Открыть( сундук)?$/i, 60_000);
+  await tapText(page, /^Продать$/i, 40_000);
+  await tapText(page, /^К колесу$/i, 40_000);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
   // read under the window that stands: between two windows the counter can be alone for less than a frame, and `follow` misses it
   const top = async () => (await texts(page)).filter((t) => !t.off && t.y < 60 && /^\d+$/.test(t.text)).map((t) => t.text);
   await expect.poll(async () => (await top()).length, LONG).toBe(2);
   await settle(page);
   expect((await top())[1], "the tries in the counter before the gift is taken").toBe("0");
-  await tapText(page, /^ЗАБРАТЬ$/);
+  await tapText(page, /^Забрать$/);
   await expect.poll(async () => (await order(page)).at(-1), LONG).toBe("tries 2");
   // the tries of the gift are not in the counter before its window has given them (the old numbers flash by between the windows)
   expect((await order(page)).filter((x) => x !== "tries 0" && x !== "tries 1")).toEqual(["the window", "the chest", "the gift", "tries 2"]);
@@ -85,14 +85,14 @@ test("«КРУТИТЬ ЕЩЁ»: the next spin waits for the gift of the day, th
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await tapText(page, /^КРУТИТЬ ЕЩЁ$/, 60_000);
+  await tapText(page, /^Крутить ещё$/, 60_000);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
   await page.waitForTimeout(1500);
   expect(w.count("/api/play"), "no spin under the gift's window").toBe(1);
-  await tapText(page, /^ЗАБРАТЬ$/);
+  await tapText(page, /^Забрать$/);
   await expect.poll(spins(w), LONG).toBe(2);
   expect(new Set(w.of("/api/play").map((h) => h.body?.request_id)).size, "a play of its own").toBe(2);
-  await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Крутить ещё$/), LONG).toBe(true);
   expect(w.count("/api/play"), "and no third").toBe(2);
 });
 
@@ -106,13 +106,13 @@ test("a coupon's «КУПИТЬ»: the gift of the day first, the shop after it"
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(sees(page, /^КУПИТЬ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Купить$/i), LONG).toBe(true);
   await page.waitForTimeout(1500);
-  await tapText(page, /^КУПИТЬ$/);
+  await tapText(page, /^Купить$/i);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
   const left = async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close").map((c) => c[0]);
   expect(await left(), "the game is not closed under the gift's window").toEqual([]);
-  await tapText(page, /^ЗАБРАТЬ$/);
+  await tapText(page, /^Забрать$/);
   await expect.poll(left, LONG).toEqual(["openTelegramLink", "close"]);
 });
 
@@ -133,17 +133,18 @@ test("a discount's window closed unopened opens its chests, and they ask before 
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(sees(page, /^ОТКРЫТЬ СУНДУКИ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Открыть сундуки$/), LONG).toBe(true);
   await page.waitForTimeout(1500);
   await back(page);
   await expect.poll(() => page.evaluate(() => !!(window as unknown as Page_).__probe.hook("sale")), LONG).toBe(true);
   await page.waitForTimeout(2500);
   expect(w.count("/api/play/sale"), "nothing is given up yet").toBe(0);
-  const asking = () => page.evaluate(() => (window as unknown as Page_).__probe.hook("sale") as { asking: boolean; buttons: { x: number; y: number; word: string }[] } | undefined);
+  const asking = () => page.evaluate(() => (window as unknown as Page_).__probe.hook("sale") as { answers: boolean; asking: boolean; buttons: { name: string; x: number; y: number }[] } | undefined);
+  await expect.poll(async () => (await asking())?.answers, LONG).toBe(true);
   await back(page);
   await expect.poll(async () => (await asking())?.asking, LONG).toBe(true);
   await page.waitForTimeout(1500);
-  const close = (await asking())!.buttons[0];
+  const close = (await asking())!.buttons.find((b) => b.name === "closeSale")!;
   await page.mouse.click(close.x, close.y);
   await expect.poll(() => w.of("/api/play/sale").map((h) => h.body?.action), LONG).toEqual(["skip"]);
   await page.waitForTimeout(2500);
@@ -179,15 +180,15 @@ for (const [times, what] of [[1, "it opens by itself a moment later"], [9, "it i
     await spinOnce(page, () => w.count("/api/play") > 0);
     // the server holds the video until its card is decided
     await page.route("**/api/plays/last", (r) => json(r, play));
-    await expect.poll(sees(page, /^ОТКРЫТЬ( СУНДУК)?$/), LONG).toBe(true);
+    await expect.poll(sees(page, /^Открыть( сундук)?$/i), LONG).toBe(true);
     await page.waitForTimeout(1500);
     const [state0, last0] = [w.count("/api/state"), w.count("/api/plays/last")];
-    await tapText(page, /^ОТКРЫТЬ( СУНДУК)?$/);
+    await tapText(page, /^Открыть( сундук)?$/i);
     await expect.poll(async () => (await toasts(page)).length, LONG).toBeGreaterThan(0);
     await expect.poll(() => w.count("/api/state"), LONG).toBeGreaterThan(state0);
     await expect.poll(() => w.count("/api/plays/last"), LONG).toBeGreaterThan(last0);
     await expect.poll(() => chests(page), LONG).toBe(2);
-    if (times === 1) return void (await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true));
+    if (times === 1) return void (await expect.poll(sees(page, /^Продать$/i), LONG).toBe(true));
     // measures that a chest that never opens is not tried again and again: a fixed wait on purpose
     await page.waitForTimeout(6000);
     expect(await chests(page)).toBe(2);
@@ -205,7 +206,7 @@ test("the answer to the spin was lost but the server has played it: the video's 
   await spinOnce(page, () => w.count("/api/play") > 0);
   await page.route("**/api/plays/last", (r) => json(r, playBody(VIDEO)));
   await expect.poll(async () => (await toasts(page)).join(" | "), LONG).toMatch(/Нет связи/);
-  await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Продать$/i), LONG).toBe(true);
 });
 
 test("Back while the wheel turns: the player stays with his spin, gets its window, and Back closes that alone", async ({ page }) => {
@@ -221,17 +222,17 @@ test("Back while the wheel turns: the player stays with his spin, gets its windo
     await page.waitForTimeout(400);
     expect(await depth(page), "still in the wheel's game").toBe(2);
   }
-  await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Крутить ещё$/), LONG).toBe(true);
   await page.waitForTimeout(1500);
   await back(page);
-  await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(false);
+  await expect.poll(sees(page, /^Крутить ещё$/), LONG).toBe(false);
   expect(await depth(page)).toBe(2);
   // the wheel comes back to its place; the next Back is the way home
   await expect.poll(async () => {
     if ((await depth(page)) === 2) await back(page);
     return depth(page);
   }, { ...LONG, intervals: [700] }).toBe(1);
-  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Сапёр$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(1);
 });
 
@@ -249,7 +250,7 @@ test("a tap on the ruby while the camera still comes in: the wheel spins once it
       cv.dispatchEvent(new PointerEvent(type, { clientX: at.x, clientY: at.y, buttons, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
   });
   await expect.poll(spins(w), LONG).toBe(1);
-  await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Крутить ещё$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(1);
 });
 
@@ -280,11 +281,11 @@ test("a second tap on the ruby while the server has not answered the first: it i
     if ((await depth(page)) === 2) await back(page);
     return depth(page);
   }, { ...LONG, intervals: [700] }).toBe(1);
-  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Сапёр$/), LONG).toBe(true);
   await home(page);
   await page.mouse.click(195, 376);
   await expect.poll(() => depth(page), LONG).toBe(2);
-  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(false);
+  await expect.poll(sees(page, /^Сапёр$/), LONG).toBe(false);
   await settle(page);
   // measures that nothing starts by itself once the camera stands: a fixed wait on purpose
   await page.waitForTimeout(3000);

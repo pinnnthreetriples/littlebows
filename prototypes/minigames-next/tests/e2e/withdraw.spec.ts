@@ -43,6 +43,8 @@ async function tap(page: Page, text: string): Promise<void> {
   }
   await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
 }
+/** the terms: a link under the button, laid out word by word (a tap on its first word) */
+const openTerms = (page: Page, lang: Lang): Promise<void> => tap(page, MESSAGES[lang]["wd.terms"].split(" ")[0]);
 async function toProfile(page: Page, query: string, lang: Lang): Promise<string[]> {
   const errors = await open(page, `q=high&intro=0&lang=${lang}&${query}`);
   await probe(page, "go", "profile");
@@ -81,13 +83,12 @@ for (const lang of LANGS)
           bad.push(...faults("sheet done", await shown(page)));
           continue;
         }
-        // a low screen: the terms wait on the second page
-        const more = on.find((t) => flat(t.text) === flat(MESSAGES[lang]["wd.terms"]));
-        if (more) {
-          await page.mouse.click(more.x + more.w / 2, more.y + more.h / 2);
-          await waitFor(page, msg(lang, "wd.term4"));
-          bad.push(...faults(`terms ${name}`, await shown(page)));
-        }
+        // the terms on the second page, and «НАЗАД» to the lines
+        await openTerms(page, lang);
+        await waitFor(page, msg(lang, "wd.term4"));
+        bad.push(...faults(`terms ${name}`, await shown(page)));
+        await tap(page, MESSAGES[lang]["page.back"]);
+        await waitFor(page, msg(lang, key, { d: 21 }));
       }
       expect(bad).toEqual([]);
     });
@@ -139,10 +140,10 @@ test.describe("the flows", () => {
     await waitFor(page, MESSAGES.ru["wd.need"]);
     const t = await shown(page);
     expect(t.some((x) => flat(x.text).startsWith(flat(MESSAGES.ru["wd.go.short"]))), "a «ВЫВЕСТИ» button").toBe(false);
-    expect(t.some((x) => flat(x.text) === flat(MESSAGES.ru["wd.play"])), "«ИГРАТЬ ДАЛЬШЕ»").toBe(true);
+    expect(t.some((x) => flat(x.text) === flat(MESSAGES.ru["wd.ok"])), "«ПОНЯТНО»").toBe(true);
   });
 
-  test("«правилах Telegram» in the terms opens Telegram's rules on the 21 days", async ({ page }) => {
+  test("«правилам Telegram» in the terms opens Telegram's rules on the 21 days", async ({ page }) => {
     await page.addInitScript(() => {
       (window as unknown as { __opened: string[] }).__opened = [];
       window.open = (u?: string | URL) => ((window as unknown as { __opened: string[] }).__opened.push(String(u)), null);
@@ -150,9 +151,8 @@ test.describe("the flows", () => {
     const errors = await toProfile(page, "wd=run&wdleft=14&play=0&out=600", "ru");
     await tap(page, MESSAGES.ru["stars.out"]);
     await waitFor(page, MESSAGES.ru["wd.left"]);
-    // a low screen keeps the terms on their own page
-    if ((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.terms"]))) await tap(page, MESSAGES.ru["wd.terms"]);
-    await tap(page, "правилах");
+    await openTerms(page, "ru");
+    await tap(page, "правилам");
     expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(["https://telegram.org/tos/content-creator-rewards#4-1-balance"]);
     expect(errors).toEqual([]);
   });
@@ -162,7 +162,8 @@ test.describe("the flows", () => {
     await waitFor(page, msg("ru", "wd.festive", { n: 21 }));
     expect((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.always"])), "the line under the buttons").toBe(true);
     await shot(page, "home-day21");
-    await tap(page, MESSAGES.ru["wd.play"]);
+    // not now: Back closes it, the stars stay
+    await probe(page, "back");
     await expect.poll(async () => new Set((await texts(page)).map((t) => t.layer)).size, { timeout: 30_000 }).toBe(1);
     await probe(page, "go", "profile");
     await waitFor(page, MESSAGES.ru["stars.out"]);

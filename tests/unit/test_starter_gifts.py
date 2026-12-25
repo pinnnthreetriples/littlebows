@@ -58,7 +58,7 @@ async def test_two_purchased_and_three_won_finish_the_five_starter_videos(sessio
 async def test_all_games_and_admin_gifts_continue_the_same_cursor(sessionmaker):
     await setup(sessionmaker)
     given = []
-    for kind in ("wheel", "dice", "mines"):
+    for kind in ("wheel", "mines"):
         game_id, _, _ = await game(sessionmaker, kind=kind)
         _, links = await award(sessionmaker, game_id, kind)
         given += links
@@ -68,7 +68,7 @@ async def test_all_games_and_admin_gifts_continue_the_same_cursor(sessionmaker):
         given += order.content.splitlines()
         await uow.commit()
     given += await buy(sessionmaker)
-    assert given == STARTER[:5]
+    assert given == STARTER[:4]
 
 
 async def test_starter_only_stock_is_playable_then_exhaustion_preserves_the_try(sessionmaker):

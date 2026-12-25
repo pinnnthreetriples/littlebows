@@ -5,7 +5,8 @@ import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { gearsLook, type LetterWord } from "../../../design/parts/reelsGears";
 import { bell, clamp01, inQuad, lerp, outQuad, smooth, springStep } from "../../../fx/curves";
-import { middle, part, spr } from "../parts";
+import { Flickers } from "../../../fx/flicker";
+import { blink, part, spr } from "../parts";
 
 const L = gearsLook.letters, D = L.dive, H = bigLook.title.halo, HOT = bigLook.title.hotTint, HALF = 0.5;
 
@@ -31,7 +32,7 @@ export class Letters {
   /** behind them (their night); the letters; their light, for the layer of the lights */
   readonly under = new Container({ label: "lettersUnder" });
   readonly body = new Container({ label: "letters" });
-  readonly shine = new Container({ label: "lettersShine" });
+  readonly shine = new Flickers({ label: "lettersShine" });
   private readonly parts = [this.under, this.body, this.shine];
   private readonly all: Letter[] = [];
   private readonly halos: Sprite[] = [];
@@ -65,7 +66,7 @@ export class Letters {
     this.halos.push(halo);
     cut(w).forEach((t, i) => {
       this.cuts.push(t);
-      const s = middle(t), hot = middle(t), far = Math.min(i, n - 1 - i);
+      const s = blink(t), hot = blink(t), far = Math.min(i, n - 1 - i);
       hot.blendMode = "add";
       hot.tint = HOT;
       // from both ends to the middle, one from the left, one from the right
@@ -173,10 +174,10 @@ export class Letters {
   private move(o: Letter, dt: number): void {
     const { s, hot } = o, u = (this.t - o.at) / L.s;
     s.visible = u > 0;
-    hot.visible = false;
-    if (!s.visible) return;
     if (u >= 1 && !o.in) this.land(o);
     if (u < 1) {
+      hot.visible = false;
+      if (!s.visible) return;
       this.fly(o, s, u);
       s.alpha = clamp01(u / L.seen);
       return;

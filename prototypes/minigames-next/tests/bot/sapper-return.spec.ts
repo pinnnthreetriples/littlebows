@@ -17,10 +17,10 @@ async function spinWheel(page: Page, s: Server): Promise<void> {
     if (at) await page.mouse.click(at.x, at.y);
     return false;
   }, { ...LONG, intervals: [700] }).toBe(true);
-  await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$|^ЕЩЁ ЗА/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Крутить ещё$|^ЕЩЁ ЗА/i), LONG).toBe(true);
   await page.waitForTimeout(300); // the window takes its Back once it stands
   await back(page);
-  await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$|^ЕЩЁ ЗА/), LONG).toBe(false);
+  await expect.poll(sees(page, /^Крутить ещё$|^ЕЩЁ ЗА/i), LONG).toBe(false);
   await leave(page);
   await home(page); // the wheel's game is still going down: a tile takes no tap until the home stands
 }
@@ -104,7 +104,7 @@ test("the tries a round won are not in the counters before its window", async ({
   await into(page);
   for (const i of [8, 3]) await open(page, i);
   await winUp(page);
-  await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+  await tapText(page, /^Играть ещё$/i, 40_000);
   await fresh(page);
   await leave(page);
   await expect.poll(() => counters(page), LONG).toEqual([100, 4]);
@@ -123,7 +123,7 @@ test("a bomb round left after one hat goes on to the bomb, and the next game is 
   await open(page, 5);
   await winUp(page);
   await expect.poll(sees(page, /^НЕ ПОВЕЗЛО$/), LONG).toBe(true);
-  await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+  await tapText(page, /^Играть ещё$/i, 40_000);
   await fresh(page);
   expect(s.posts(3)).toBe(1);
   await open(page, 4);
@@ -138,7 +138,7 @@ test("the coupon's «КУПИТЬ» opens the bot on the count", async ({ page }
   await into(page, true);
   for (const i of [4, 5, 3]) await open(page, i);
   await winUp(page);
-  await tapText(page, /^КУПИТЬ$/, 40_000);
+  await tapText(page, /^Купить$/i, 40_000);
   await expect.poll(async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink").map((c) => c[1]), LONG)
     .toEqual([expect.stringMatching(new RegExp(`^${SHOP.replace(/[?]/g, "\\?")}_\\d+$`))]);
   expect(s.posts(3)).toBe(1);
@@ -171,8 +171,9 @@ for (const [prize, gap] of [["video", 60], ["video", 250], ["sale", 60], ["tries
         }
         await takeChest(page);
       } else if (prize === "sale") {
-        if (await sale(page)) await closeSale(page);
-        else throw new Error("a discount's chests are not given up unseen");
+        // (its page is made whole before it shows: on a slow machine longer than the wait above)
+        await expect.poll(async () => !!(await sale(page)), { ...LONG, message: "a discount's chests are not given up unseen" }).toBe(true);
+        await closeSale(page);
       }
       await fresh(page);
       await open(page, 4); // a new game
@@ -180,7 +181,7 @@ for (const [prize, gap] of [["video", 60], ["video", 250], ["sale", 60], ["tries
       if (spins) await spinWheel(page, s);
       else {
         await page.mouse.click(195, 376);
-        await expect.poll(() => hub(page).then((at) => !!at && sees(page, /^КОСТИ$/)().then((tile) => !tile)), LONG).toBe(true);
+        await expect.poll(() => hub(page).then((at) => !!at && sees(page, /^Сапёр$/)().then((tile) => !tile)), LONG).toBe(true);
       }
       expect([s.posts(3), s.posts(1)]).toEqual([2, spins ? 1 : 0]);
       expect(await toasts(page)).toEqual([]);
@@ -206,7 +207,7 @@ for (const after of [100, 1500])
       if ((await hats(page))[3] === "closed") await tap(page, 3);
       await winUp(page);
     }
-    await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+    await tapText(page, /^Играть ещё$/i, 40_000);
     await fresh(page);
     expect(s.posts(3)).toBe(1);
     expect(s.errs).toEqual([]);
@@ -249,7 +250,7 @@ test("chests left undecided: the home does not drag him, a tap on the wheel lead
   await leave(page);
   await page.waitForTimeout(2000); // measures that nothing opens by itself
   expect([!!(await sapper(page)), !!(await trio(page)), await depth(page)]).toEqual([false, false, 1]);
-  expect([await sees(page, /^ПРИЗ ЖДЁТ$/)(), await sees(page, /^ОТКРЫТЬ$/)()]).toEqual([true, true]);
+  expect([await sees(page, /^ПРИЗ ЖДЁТ$/)(), await sees(page, /^Открыть$/i)()]).toEqual([true, true]);
   await page.mouse.click(195, 376);
   await takeChest(page);
   expect(await sapper(page)).toBeTruthy();

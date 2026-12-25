@@ -115,10 +115,11 @@ def test_the_day_and_the_time_to_the_next_free_try() -> None:
 
 async def test_another_game_gives_no_second_free_try(uow: Uow) -> None:
     wheel, _ = await _setup(uow, links=10)
-    dice = await uow.games.game_by_kind("dice")
-    assert dice is not None
+    mines = await uow.games.game_by_kind("mines")
+    assert mines is not None
+    await sapper_on(uow)
     assert (await play(uow, USER, wheel, "w", NOW, _rng(), tz=UTC)).free
-    for n, game_id in enumerate((dice.id, wheel)):
+    for n, game_id in enumerate((mines.id, wheel)):
         with pytest.raises(NoTries):
             await play(uow, USER, game_id, f"again-{n}", NOW, _rng(), tz=UTC)
     assert await _tries(uow) == 0
@@ -163,8 +164,9 @@ async def test_a_paid_play_that_cannot_give_its_prize_keeps_the_try(uow: Uow) ->
 
 async def test_the_next_game_gives_videos_the_player_has_not_had(uow: Uow) -> None:
     game_id, _ = await _setup(uow, links=3, tries=1)
-    other = await uow.games.game_by_kind("dice")
+    other = await uow.games.game_by_kind("mines")
     assert other is not None
+    await sapper_on(uow)
     tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)
@@ -200,12 +202,13 @@ async def test_a_pool_with_nothing_to_win_is_sold_out(uow: Uow) -> None:
 
 async def test_a_tier_other_than_the_pool_or_a_disabled_pool_is_unavailable(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow)
-    dice = await uow.games.game_by_kind("dice")
-    assert dice is not None
-    own = await uow.games.add_tier(dice.id, "Старый")  # like the old tiers of dice and mines
+    mines = await uow.games.game_by_kind("mines")
+    assert mines is not None
+    await sapper_on(uow)
+    own = await uow.games.add_tier(mines.id, "Старый")  # like the old tiers of the mines
     await uow.games.add_prize(own.id, 2)
     with pytest.raises(Notice, match="недоступна"):
-        await play(uow, USER, dice.id, "r1", NOW, _rng(), tz=UTC, tier_id=own.id)
+        await play(uow, USER, mines.id, "r1", NOW, _rng(), tz=UTC, tier_id=own.id)
     await uow.games.update_tier(tier_id, enabled=False)
     with pytest.raises(Notice, match="недоступна"):
         await play(uow, USER, game_id, "r2", NOW, _rng(), tz=UTC, tier_id=tier_id)

@@ -19,12 +19,12 @@ const css = `
 .dm-card{border-radius:var(--r-xl);padding:var(--sp-4);display:grid;gap:var(--sp-2);
   background:linear-gradient(rgb(var(--rgb-violet7) / ${C.cardFillTop}),rgb(var(--rgb-violet14) / ${C.cardFillBottom}));
   box-shadow:${ring("var(--c-gold5)")},inset 0 0 0 ${px(C.cardRing2)} rgb(var(--rgb-ink6) / ${C.cardRingAlpha}),0 ${px(C.cardDrop[0])} ${px(C.cardDrop[1])} rgb(var(--rgb-ink6) / ${C.cardDropAlpha})}
-.dm-h{margin:0;font:var(--fw-label) var(--fs-label)/var(--lh-label) var(--ff-display);color:var(--c-gold5);text-align:start;overflow-wrap:anywhere}
+.dm-h{margin:0;font:var(--fw-label) var(--fs-label)/var(--lh-label) var(--ff-display);letter-spacing:var(--ls-label);color:var(--c-gold5);text-align:start;overflow-wrap:anywhere}
 .dm-cap{margin:0;font:var(--fw-caption) var(--fs-caption)/var(--lh-caption) var(--ff-text);color:var(--c-violet2);overflow-wrap:anywhere}
 .dm-note{margin:0;text-align:center;font:var(--fw-caption) var(--fs-caption)/var(--lh-caption) var(--ff-text);color:var(--c-violet2)}
 .dm-num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 .dm-btn{appearance:none;border:0;cursor:pointer;min-block-size:var(--tap);min-inline-size:var(--tap);padding:var(--sp-2) ${C.btnPadX};
-  border-radius:var(--r-pill);color:var(--c-white);font:var(--fw-button) var(--fs-label)/var(--lh-label) var(--ff-display);text-align:center;
+  border-radius:var(--r-pill);color:var(--c-white);font:var(--fw-button) var(--fs-label)/var(--lh-label) var(--ff-display);letter-spacing:var(--ls-label);text-align:center;
   overflow-wrap:anywhere;display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);
   background:linear-gradient(var(--c-green3),var(--c-green6) ${C.btnGreenMid}%,var(--c-green8));color:var(--c-green11);
   box-shadow:${ring("var(--c-gold3)")},inset 0 ${px(C.btnGloss[0])} ${px(C.btnGloss[1])} rgb(var(--rgb-white) / ${C.btnGlossAlpha}),inset 0 -${px(C.btnShade[0])} ${px(C.btnShade[1])} rgb(var(--rgb-green11) / ${C.btnShadeAlpha}),${drop(C.btnDrop)};
@@ -57,7 +57,7 @@ const css = `
 .dm-sheet.drag{transition:none}
 .dm-head{flex:none;display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3) 0 ${C.headPadStart};cursor:grab;touch-action:none;position:relative}
 .dm-head::before{content:"";position:absolute;inset-block-start:var(--sp-2);inset-inline:0;margin-inline:auto;inline-size:${px(C.grab.w)};block-size:${px(C.grab.h)};border-radius:${px(C.grab.h / 2)};background:rgb(var(--rgb-white) / ${C.grabAlpha})}
-.dm-head h2{flex:1;margin:var(--sp-4) 0 0;font:var(--fw-sheet-title) var(--fs-sheet-title)/var(--lh-sheet-title) var(--ff-display);color:var(--c-gold5);text-align:start;overflow-wrap:anywhere}
+.dm-head h2{flex:1;margin:var(--sp-4) 0 0;font:var(--fw-sheet-title) var(--fs-sheet-title)/var(--lh-sheet-title) var(--ff-display);letter-spacing:var(--ls-sheet-title);color:var(--c-gold5);text-align:start;overflow-wrap:anywhere}
 .dm-head .dm-icon{margin-block-start:var(--sp-2)}
 .dm-body{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:var(--sp-3) ${C.bodyPadX} calc(var(--safe-bottom,0px) + ${C.bodyPadBottom});display:grid;gap:var(--sp-3)}
 .dm-err{margin:0;padding:var(--sp-2) var(--sp-3);border-radius:var(--r-md);background:rgb(var(--rgb-red8) / ${C.errAlpha});text-align:center;font:var(--fw-body-strong) var(--fs-caption)/var(--lh-caption) var(--ff-text)}
@@ -66,7 +66,7 @@ const css = `
 .dm-bar i{display:block;block-size:100%;inline-size:100%;transform-origin:left center;transform:scaleX(var(--p,0));border-radius:inherit;
   background:linear-gradient(var(--c-gold4),var(--c-gold9));transition:transform var(--t-xlong3) var(--e-out)}
 [dir=rtl] .dm-bar i{transform-origin:right center}
-.dm-tag{font:var(--fw-win-huge) var(--fs-ribbon)/var(--lh-ribbon) var(--ff-display);color:var(--c-gold5);text-shadow:0 ${px(C.tagDrop)} 0 var(--c-violet13)}
+.dm-tag{font:var(--fw-win-huge) var(--fs-ribbon)/var(--lh-ribbon) var(--ff-display);letter-spacing:var(--ls-ribbon);color:var(--c-gold5);text-shadow:0 ${px(C.tagDrop)} 0 var(--c-violet13)}
 `;
 
 let done = false;

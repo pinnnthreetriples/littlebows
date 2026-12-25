@@ -313,10 +313,7 @@ def sale():
     lining(m.was("rl_sc_open"))
     for name in ("rl_sc_box", "rl_sc_lid"):
         shadowed(name, m.was(name))
-    # the little frame over a chest is the win's: violet; the lock's star, where the honey left crumbs of its stones, is night to its edge
-    a = m.was("rl_sc_card")
-    put(a, violet(a), ramp(on(lum(a) * 2.4 + 0.08), ENAMEL))
-    save(a, "rl_sc_card")
+    # the lock's star, where the honey left crumbs of its stones, is night to its edge
     a = m.was("rl_sc_lock")
     y, x = grid(a)
     r, g, b = rgb(a)
@@ -468,7 +465,7 @@ def frames():
 
 
 def film():
-    for name in ("rl_video", "rl_fm_clap_body", "rl_fm_frame", "rl_fm_timer", "rl_fm_keep"):
+    for name in ("rl_video", "rl_fm_clap_body", "rl_fm_timer", "rl_fm_keep"):
         a = was(name)
         put(a, violet(a), ramp(on(lum(a) * 2.1 + 0.02), ENAMEL))
         save(a, name)

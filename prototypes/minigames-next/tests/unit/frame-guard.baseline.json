@@ -3,9 +3,6 @@
   "fx/tunnel.ts:tick#1": {
    "closure": 1
   },
-  "games/chest/peek.ts:update#1": {
-   "closure": 1
-  },
   "games/chest/rig.ts:update#1": {
    "closure": 1
   },

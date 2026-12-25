@@ -38,8 +38,8 @@ const DEMO_ROOM = [100, 0, 5, 20];
 
 /** the demo player's numbers, as the address asks for them */
 export function demoNumbers(): void {
-  // &play= and &out= the two accounts; &bal= alone is all `play`
-  const play = Number(dev("play") ?? dev("bal") ?? 15), out = Number(dev("out") ?? 0);
+  // the stars are to be taken out (&out=); &play= (or &bal=): those left to play with, which only an old player has
+  const play = Number(dev("play") ?? dev("bal") ?? 0), out = Number(dev("out") ?? (play > 0 || dev("bal") !== null ? 0 : 15));
   setWallet({
     tries: Number(dev("tr") ?? 2), stars: play + out, play, out, keys: Number(dev("keys") ?? 0), won: 340,
     free: dev("free") !== "0", price: 25,

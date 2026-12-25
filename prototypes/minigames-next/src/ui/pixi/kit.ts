@@ -40,13 +40,19 @@ const snaps = new Set<Snap>();
 let snapsHooked = false;
 const SN = uiLook.snap;
 
+/** neither it nor anything it stands in is hidden (it has a parent at all) */
+function shown(c: Container): boolean {
+  if (!c.parent) return false;
+  for (let p: Container | null = c; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
 function stepSnaps(dt: number): void {
   const res = app.renderer.resolution;
   // frozen clock (a keyframe): no time passes, the offset jumps
   const slide = dt > 0 ? (SN.glide * dt) / 1000 : Infinity;
   for (const e of snaps) {
     // a word in a hidden branch (a covered scene, a closed sheet) is not drawn: no transform to read for it
-    if (!e.owner.visible || !e.owner.parent?.visible) continue;
+    if (!shown(e.owner)) continue;
     const m = e.owner.worldTransform;
     const moved = Math.abs(m.tx - e.tx) > SN.eps || Math.abs(m.ty - e.ty) > SN.eps || Math.abs(m.a - e.a) > SN.eps || Math.abs(m.d - e.d) > SN.eps;
     e.tx = m.tx; e.ty = m.ty; e.a = m.a; e.d = m.d;
@@ -108,7 +114,7 @@ export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
 /** `shown`: the scale its part is drawn at on the screen; the letters grow back to legible.px under 1, and their page is
  *  drawn at the size they have on the screen (the label's own scale undoes it): a page drawn for a 390 px stage and
  *  shown on a stage 0.92 or 1.03 times that was stretched, every letter soft (owner 2026-12-20: «текст размытый») */
-type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: number };
+type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: number; fit?: number };
 
 // One letter page per family+weight+size for every label in the game (letters drawn white, coloured by tint), so
 // labels of any colour batch together with the art. The letters are drawn at the size they are shown, at the screen's
@@ -224,6 +230,17 @@ export class Label extends Container {
     this.main.text = shown;
     if (this.under) this.under.text = shown;
     if (this.opts.wrap && this.opts.align === "center") this.balance(this.opts.wrap);
+    if (this.opts.fit) this.setFit(this.opts.fit);
+    this.corner = null;
+  }
+  setFit(fit: number): void {
+    this.opts.fit = fit;
+    if (!this.main) return;
+    const u = 1 / this.bake; // not-look: undoes the page's scale
+    this.main.scale.set(u);
+    const k = fit && this.main.width > fit ? Math.max(legible.squeeze, fit / this.main.width) : 1;
+    this.main.scale.set(u * k);
+    this.under?.scale.set(u * k);
     this.corner = null;
   }
   /** Centred lines of about one length: the narrowest column that keeps their number, so no word is left alone under them. */

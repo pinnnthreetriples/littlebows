@@ -13,12 +13,13 @@ import type { ArtName } from "../../design/art";
 import { capsule, Frame, panel } from "../../ui/pixi/frames";
 import { Painter } from "../../ui/pixi/painter";
 import { pic } from "../../ui/pixi/kit";
+import { skipWhenClear } from "../../ui/pixi/clear";
 import { Sticker } from "../../ui/pixi/sticker";
 import { drawRig } from "../wheel/rigs";
 import { D2R } from "../../fx/curves";
 import { tk } from "./common";
 import type { SwipeKind } from "./swipe";
-import { PeekFilm, type Piece } from "./peek";
+import { PeekFilm, type Piece } from "../../ui/pixi/peekFilm";
 
 const C = deckLook.card;
 
@@ -26,10 +27,10 @@ export const CARD_W: number = C.size.w, CARD_H: number = C.size.h;
 
 /** a tag: the sell one on the violet capsule, the keep one on the blue pill; icon + word, tilted towards its corner */
 function tag(kind: SwipeKind, icon: ArtName, text: string, face: number): Container {
-  const T = C.tag, c = new Container({ label: "tag" + kind });
+  const T = C.tag, c = new Container({ label: "tag" + kind }), left = kind === "s";
   // the card is drawn at `face`: on a short window the word grows back to legible.px
-  const word = new Sticker({ text, role: "btn", shown: face, fit: T.fit, anchor: 0 });
-  const w = T.padL + T.icon + T.gap + word.textWidth + T.padR, left = kind === "s";
+  const word = new Sticker({ text, role: left ? "num" : "btnS", shown: face, fit: T.fit, anchor: 0 });
+  const w = T.padL + T.icon + T.gap + word.textWidth + T.padR;
   const bg = left ? capsule(w, T.h) : new Frame("bt_pill", w, T.h, T.h / 2);
   const ic = pic(icon, T.icon);
   ic.position.set(T.padL + T.icon / 2, T.h / 2);
@@ -78,6 +79,7 @@ export class VideoCard extends Container {
     this.wash.height = CARD_H * C.tint.k;
     this.wash.alpha = 0;
     this.tags = { s: tag("s", "nt_key", "+1", face), g: tag("g", "ic_video", tk("deck.tagChat"), face) };
+    for (const c of [this.wash, this.tags.s, this.tags.g]) skipWhenClear(c);
     this.face.addChild(this.normal, this.add);
     this.face.y = C.clapper.y;
     this.normal.y = this.add.y = -C.clapper.y;

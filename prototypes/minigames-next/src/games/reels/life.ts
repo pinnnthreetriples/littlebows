@@ -15,7 +15,7 @@ import type { Desk } from "./desk";
 import { type Drum, seen } from "./field";
 import { Glint } from "./glint";
 import type { Marquee } from "./marquee";
-import { middle, part, spr } from "./parts";
+import { blink, middle, part, spr } from "./parts";
 import type { Cell, Reel } from "./reel";
 import type { Counter } from "./counter";
 import type { Lamps } from "./lamps";
@@ -98,7 +98,7 @@ export class Life {
     });
     this.air.addChild(...this.beams, ...this.motes.map((m) => m.s));
     this.stars = Array.from({ length: T.n }, () => {
-      const s = spr("rl_twinkle");
+      const s = blink("rl_twinkle");
       s.tint = T.tint;
       s.visible = false;
       return { s, t: 0, size: 1, turn: 0 };

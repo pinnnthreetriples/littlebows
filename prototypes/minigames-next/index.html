@@ -24,30 +24,43 @@
     <div id="app"></div>
     <div id="ui"></div>
     <!--boot-->
-    <!-- after the loading screen: the phone draws it while this script is still on its way -->
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- after the loading screen: the phone draws it while this script is still on its way. Not a plain script tag (nor its name in
+         angle brackets here: the server's CSP finds the inline scripts by it, webapp/static_files.py): that one held the
+         whole page, and where telegram.org does not answer (blocked, slowed down) the game never opened. The game waits for
+         window.__lbTelegram, and not for long (core/telegram.ts `arrived`) -->
     <script>
-      // the loading screen is up: Telegram's own one gives way to it at once (the window grows first). Its bars take the page's
-      // colour before that, not when the game's script arrives: else the first frames stand between a white header and a
-      // white bottom bar (owner's recording 2026-12-20). Each only on a client that knows it.
-      try {
-        var tg = window.Telegram.WebApp, bg = "__PAGE_BG__";
-        tg.expand();
-        // on a phone the game takes the whole screen (8.0): Telegram's panel goes, only its buttons float over the game, and what
-        // they cover comes as the safe areas (core/viewport.ts). Asked here, so the panel is gone while the loading screen
-        // stands. A computer keeps its window. A refusal is an event, the game then stays as it is.
-        if (["android", "android_x", "ios"].indexOf(tg.platform) >= 0 && tg.isVersionAtLeast("8.0") && !tg.isFullscreen) {
-          try { tg.requestFullscreen(); } catch (e) { /* stays in the sheet */ }
-        }
-        // the same versions as core/telegram.ts: a hex header from 6.9, the background from 6.1, the bottom bar from 7.10
-        // (an older client throws on a hex header or logs an unknown method)
-        [["setHeaderColor", "6.9"], ["setBackgroundColor", "6.1"], ["setBottomBarColor", "7.10"]].forEach(function (c) {
-          try { if (tg.isVersionAtLeast(c[1])) tg[c[0]](bg); } catch (e) { /* older Telegram */ }
-        });
-        // now it can ask Telegram to hold the screen upright (src/boot/turn.js)
-        lbTurn();
-        tg.ready();
-      } catch (e) { /* not in Telegram */ }
+      window.__lbTelegram = new Promise(function (come) {
+        var s = document.createElement("script");
+        s.src = "https://telegram.org/js/telegram-web-app.js";
+        s.setAttribute("fetchpriority", "high");
+        s.onerror = come;
+        s.onload = function () { hello(); come(); };
+        document.body.appendChild(s);
+      });
+      function hello() {
+        // the loading screen is up: Telegram's own one gives way to it at once (the window grows first). Its bars take the page's
+        // colour before that, not when the game's script arrives: else the first frames stand between a white header and a
+        // white bottom bar (owner's recording 2026-12-20). Each only on a client that knows it.
+        try {
+          var tg = window.Telegram.WebApp, bg = "__PAGE_BG__";
+          tg.expand();
+          // on a phone the game takes the whole screen (8.0): Telegram's panel goes, only its buttons float over the game, and what
+          // they cover comes as the safe areas (core/viewport.ts). Asked here, so the panel is gone while the loading screen
+          // stands. A computer keeps its window. A refusal is an event, the game then stays as it is. Not when the game has
+          // started without Telegram already (__lbAlone): it would not know what the buttons cover.
+          if (!window.__lbAlone && ["android", "android_x", "ios"].indexOf(tg.platform) >= 0 && tg.isVersionAtLeast("8.0") && !tg.isFullscreen) {
+            try { tg.requestFullscreen(); } catch (e) { /* stays in the sheet */ }
+          }
+          // the same versions as core/telegram.ts: a hex header from 6.9, the background from 6.1, the bottom bar from 7.10
+          // (an older client throws on a hex header or logs an unknown method)
+          [["setHeaderColor", "6.9"], ["setBackgroundColor", "6.1"], ["setBottomBarColor", "7.10"]].forEach(function (c) {
+            try { if (tg.isVersionAtLeast(c[1])) tg[c[0]](bg); } catch (e) { /* older Telegram */ }
+          });
+          // now it can ask Telegram to hold the screen upright (src/boot/turn.js)
+          lbTurn();
+          tg.ready();
+        } catch (e) { /* not in Telegram */ }
+      }
     </script>
     <script type="module" src="./src/main.ts"></script>
   </body>

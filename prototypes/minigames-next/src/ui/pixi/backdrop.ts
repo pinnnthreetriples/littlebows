@@ -5,7 +5,7 @@
 // loop forever as functions of time (no timers to restart) and move a little against each other: with the camera
 // (setCamera) and the scroll (setScroll). The same on every quality level (owner 2026-12-22): the twinkle is a number per
 // bulb, the motes are three small pictures in the bulbs' own batch.
-import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture, type TextureSource } from "pixi.js";
 import { tex } from "../../core/assets";
 import { onFrame } from "../../core/loop";
 import { clamp01, smooth } from "../../fx/curves";
@@ -65,6 +65,11 @@ export class Backdrop extends Container {
   private lit = 1;
   /** how much of what lies round the wheel shows (its glow and shadow, the spotlights), 0 … 1: none until the wheel is there */
   aura = 1;
+
+  /** the big pictures behind the curtain (not on the card while the curtain is closed) */
+  get hall(): TextureSource[] {
+    return [this.far.texture.source, this.frame.texture.source];
+  }
 
   /** `bare`: behind a game of its own, without the wheel's shadow and glow */
   constructor(o: { bare?: boolean } = {}) {

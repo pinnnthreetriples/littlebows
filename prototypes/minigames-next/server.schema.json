@@ -333,7 +333,7 @@
               "type": "null"
             }
           ],
-          "description": "The place in the tier's `sectors` of what was won; null: the dice, or a prize edited away since."
+          "description": "The place in the tier's `sectors` of what was won; null: «Барабаны», or a prize edited away since."
         },
         "stars_balance": {
           "type": "integer"
@@ -468,15 +468,8 @@
       "description": "How the game shows the prize drawn: each kind of game has its own.",
       "properties": {
         "segment": {
-          "description": "Only the wheel (services/games/roll.py): the prize's place in the tier's `prizes`.",
+          "description": "Only the wheel (services/games/play.py): the prize's place in the tier's `prizes`.",
           "type": "integer"
-        },
-        "dice": {
-          "description": "Only the dice (services/games/roll.py): the two of them.",
-          "items": {
-            "type": "integer"
-          },
-          "type": "array"
         },
         "reveal": {
           "description": "Only «Сапёр» (services/games/sapper.py): the sectors the hats show, in order (the last of a bomb\nis its «Пусто»).",
@@ -1705,7 +1698,7 @@
           "type": "integer"
         },
         "available": {
-          "description": "The stars that can be taken out now: all the won ones (`ServerWallet.out`) when ready.",
+          "description": "The stars that can be taken out now: all the won and given ones (`ServerWallet.out`) when ready.",
           "type": "integer"
         },
         "ask": {
@@ -1768,7 +1761,7 @@
     },
     "Withdrawn": {
       "additionalProperties": false,
-      "description": "POST /api/withdraw: all the won stars are taken out, the topped-up ones stay; a repeat answers the\nsame.",
+      "description": "POST /api/withdraw: all the won and given stars are taken out, the ones to play with stay; a repeat answers the\nsame.",
       "properties": {
         "amount": {
           "type": "integer"

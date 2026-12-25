@@ -17,7 +17,7 @@ import { getRoom, getSectors } from "./wheel";
 export function demoGift(kind: string, n: number): void {
   if (!DEMO && !pretending()) return;
   if (kind === "try") setCounts({ tries: wallet.tries + n });
-  else if (kind === "stars") gain(n, "play");
+  else if (kind === "stars") gain(n, "out");
   else if (kind === "key") setCounts({ keys: wallet.keys + n });
   else if (kind === "coupon") setOffer(better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() }));
   emit();
@@ -143,17 +143,17 @@ export function saleHere(prize: Prize): Sale {
   return fakeSale;
 }
 /** the server's rule (services/games/sale.py) for the demo and the practice: any chest still offered, in any order */
-export function fakeChoice(action: SaleAction, chest: number | null): Sale {
+export function fakeChoice(action: SaleAction, chests: readonly number[]): Sale {
   const s: Omit<Sale, "taken"> & Partial<Pick<Sale, "taken">> = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
   const count = s.count ?? 3, taken = s.taken ?? [], open = s.state !== "done";
   const left = Array.from({ length: count }, (_, i) => i).filter((i) => !taken.includes(i));
-  const one = action === "one" && open && chest !== null && left.includes(chest);
-  const bought = one ? [chest] : (action === "all" && s.state === "held") || (action === "rest" && s.state === "rest") ? left : [];
+  const some = action === "some" && open && chests.length > 0 && chests.every((c) => left.includes(c));
+  const bought = some ? [...chests] : (action === "all" && s.state === "held") || (action === "rest" && s.state === "rest") ? left : [];
   const n = bought.length;
   if (n && !spinsForNothing()) payTries(s.unit * n);
   const now = [...taken, ...bought].sort((a, b) => a - b);
   const state = action === "skip" || now.length === count ? "done" : n ? "rest" : s.state;
-  const next: Sale = { ...s, bought: s.bought + n, taken: now, chest: one ? chest : s.chest, state, tries: triesToPay() };
+  const next: Sale = { ...s, bought: s.bought + n, taken: now, chest: some ? chests[chests.length - 1] : s.chest, state, tries: triesToPay() };
   fakeSale = next.state === "done" ? null : next;
   emit();
   return next;

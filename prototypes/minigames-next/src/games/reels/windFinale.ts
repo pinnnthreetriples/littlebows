@@ -2,13 +2,15 @@
 // after it: through the dial, down the clockwork as down a tunnel. At its end the theatre comes back, unwinds and is slammed into its place, and there all of the watch bursts: numerals, hands, gears, rubies and
 // cards scatter over the reels and bounce off their edges, time all but stands, and then all of it is drawn down into the four reels, a share into each, and each reel strikes home as its share falls in. Everything is made in the constructor; every piece is moved by `step` alone.
 import { Container, type Sprite } from "pixi.js";
+import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { finaleLook as L } from "../../design/parts/reelsFinale";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { watchLook } from "../../design/parts/reelsWatch";
 import { approach, bell, clamp01, inCubic, lerp, outBack, outCubic, outQuad, ring, smooth, TAU } from "../../fx/curves";
+import { Flickers } from "../../fx/flicker";
 import { type Emitter, fly, scaled } from "../../fx/particles";
-import { spr } from "./parts";
+import { blink } from "./parts";
 import { Hole } from "./windHole";
 import { type Body, scatter } from "./windScatter";
 import type { Watch } from "./windWatch";
@@ -39,9 +41,9 @@ interface Dent { s: Sprite; t: number; up: boolean }
 
 export class Finale {
   /** under the watch and its words, over the reels; what shines; what shines behind the pieces (WindFx puts it under them) */
-  readonly body = new Container({ label: "windFinale" });
-  readonly lights = new Container({ label: "windFinaleLights" });
-  readonly trails = new Container({ label: "windFinaleTrails" });
+  readonly body = new Flickers({ label: "windFinale" });
+  readonly lights = new Flickers({ label: "windFinaleLights" });
+  readonly trails = new Flickers({ label: "windFinaleTrails" });
   /** the dial that swallows the screen */
   readonly hole: Hole;
   /** s: since the last tap, since time was let go, since it burst */
@@ -85,7 +87,7 @@ export class Finale {
     const many = TWELVE + Math.min(P.things.length, scaled(P.things.length));
     for (let i = 0; i < many; i++) {
       const numeral = i < TWELVE, o = numeral ? null : P.things[i - TWELVE], art = o ? o.art : P.numerals[i], k = o ? o.k : P.numeralK;
-      const s = spr(art), trail = this.tail(numeral ? T.gold : T.amber);
+      const s = blink(art), trail = this.tail(numeral ? T.gold : T.amber);
       this.body.addChild(s);
       this.all.push({ s, trail, k, w: o ? o.w : (i % 4) / 12, far: o?.far ? far++ : -1, r: Math.min(s.texture.width, s.texture.height) * k * F.r, x: 0, y: 0, vx: 0, vy: 0, rot: 0, spin: 0, nx: 0, ny: 0, blow: 0, hit: 1, reel: 0, n: 0, x0: 0, y0: 0, rot0: 0 }); // not-look: no numeral flies like its neighbour
       if (i % H.shine.every === 0) this.shines.push(this.light("rl_twinkle", T.pale, this.lights));
@@ -95,8 +97,8 @@ export class Finale {
     this.bursts = SHARE.map((c) => this.light("rl_vd_burst", c === T.royal ? T.pale : c, this.lights));
     this.fresh();
   }
-  private light(name: Parameters<typeof spr>[0], tint: number, to: Container): Sprite {
-    const s = spr(name);
+  private light(name: ArtName, tint: number, to: Container): Sprite {
+    const s = blink(name);
     s.tint = tint;
     s.blendMode = "add";
     to.addChild(s);

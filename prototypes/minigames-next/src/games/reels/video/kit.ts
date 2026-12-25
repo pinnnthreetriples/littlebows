@@ -299,7 +299,7 @@ export class Kit {
     for (let i = 0; i < Y.rows; i++) {
       const y = lerp(this.top, this.floor, (i + 0.5) / Y.rows); // not-look: the middle of each part
       // the window hangs before the seam: no dust on its glass
-      if (Math.abs(y - this.mid.y) > (V.gate.art.h / 2) * this.k) burst(this.h.sparks, W / 2, y, Y.dust);
+      if (Math.abs(y - this.mid.y) > (V.gate.size / 2) * this.k) burst(this.h.sparks, W / 2, y, Y.dust);
     }
   }
 

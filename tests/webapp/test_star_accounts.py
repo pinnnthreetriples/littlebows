@@ -102,3 +102,18 @@ async def test_bought_stars_do_not_reach_the_minimum(
 async def _wager_once(sessionmaker: async_sessionmaker) -> None:
     """These tests are of the withdrawal, not of its wagering gate (test_withdraw_antifraud)."""
     await wager_once(sessionmaker)
+
+
+async def test_a_gift_for_days_in_a_row_is_taken_out_with_the_won_stars(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=MIN - 10, out=MIN - 10)
+    await deposit(sessionmaker, stars=50, wager=MIN)
+    await window(sessionmaker, DAYS + 1)
+    assert (await state(web))["available"] == 0
+    assert await _change(sessionmaker, 10, "streak")
+    assert (await state(web))["available"] == MIN
+    resp = await take(web)
+    assert resp.status == 200 and (await resp.json())["amount"] == MIN
+    assert await _accounts(sessionmaker) == (0, 0)

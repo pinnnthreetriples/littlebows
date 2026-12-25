@@ -1,6 +1,6 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
-import { prizeLook } from "../../design/parts/reelsPrize";
+import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
@@ -11,7 +11,7 @@ import { statesLook } from "../../design/parts/reelsStates";
 import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
-import { bell, clamp01, flash, lerp, mixTint, smooth } from "../../fx/curves";
+import { bell, clamp01, lerp, mixTint, smooth } from "../../fx/curves";
 import { asks, type Fated, type Purchase, type ReelsLine, type ReelsPlay, type SaleTerms } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
@@ -66,8 +66,8 @@ export interface MachineHost {
   /** `pressed`: a press on the emerald opens it, and may not be the last one; `need`: how many tries what he wanted costs */ shop: (pressed?: boolean, need?: number) => Promise<void>; /** the shop of the stars */ topup: () => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
-  /** the pictures of the rare shows: nothing if they are here, else when they will be */
-  scenery: () => Promise<void> | null;
+  /** the pictures of the rare shows: nothing if they are here, else when they will be; `show`: when those it needs are on the graphics card too (nothing: it needs none) */
+  scenery: (show?: ReelsPlay) => Promise<void> | null;
   /** the discount's stage came up or went */
   staged: (on: boolean) => void;
   /** the way back is not offered while the discount comes and stands */
@@ -85,7 +85,21 @@ export class Machine {
   private left = 0;
   private quick = false;
   private auto = false;
-  busy = false;
+  private runs = false;
+  private unlock: (() => void) | null = null;
+  /** from the press until the last of what it brought has been shown: the picture does not change its sharpness meanwhile (core/quality.ts) */
+  get busy(): boolean {
+    return this.runs;
+  }
+  set busy(on: boolean) {
+    this.runs = on;
+    if (on) this.unlock ??= lock(true);
+    else this.loose();
+  }
+  private loose(): void {
+    this.unlock?.();
+    this.unlock = null;
+  }
   /** what is counted for the owner */
   private readonly visit = new Visit();
   private skip: (() => void) | null = null;
@@ -128,6 +142,8 @@ export class Machine {
   /** how far each cell is from the heart of the win, 0..1: the dark goes in to it from the edges, the light comes back out of it */
   private readonly far = new Float32Array(R.cols.length * 8); // not-look: room for the cells of every reel
   private readonly tense = { on: false, tick: 0 };
+  /** the pictures of what comes are on their way to the graphics card */
+  private late: Promise<void> | null = null;
   /** what this spin gives, as soon as it is known */
   private shown: ReelsPlay | null = null;
   private pace: number = B.calm;
@@ -161,7 +177,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, taken: () => h.sale(0).taken, topup: (need) => h.shop(true, need), balance: h.pays, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, taken: () => h.sale(0).taken, topup: (need) => h.shop(true, need).then(() => false), balance: h.pays, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
         h.saleClosed();
         this.clear();
         // its buttons wait until the discount has gone: a finger that still drums on «ГОТОВО» would open the shop, whose plus rises under it
@@ -432,6 +448,8 @@ export class Machine {
     this.ahead(show);
     this.h.seen();
     while (!this.stage.landed) await this.acts.wait(F.rest);
+    this.late = this.h.scenery(show);
+    if (!this.h.scenery()) await this.onCard();
     await this.give(show);
   }
   /** he goes before he has seen what the spin brought; its stars are paid, the rest waits for him */
@@ -476,8 +494,8 @@ export class Machine {
         this.ahead(show);
       }
       // on a slow net the rare show's pictures may still be on their way: the reels run until they are here
-      const late = asks(show) || show.coupon || show.catch || show.stars >= F.big ? this.h.scenery() : null;
-      if (late) await Promise.race([late, this.acts.wait(F.patience)]);
+      this.late = this.h.scenery(show);
+      if (this.late) await Promise.race([this.late, this.acts.wait(F.patience)]);
     } catch (e) {
       wrong = e;
     }
@@ -589,11 +607,17 @@ export class Machine {
       this.mark();
       while (h.scenery()) await acts.wait(F.clear.look);
     }
+    await this.onCard();
     const tap = board.open(face, rows);
     this.mark();
     await tap;
     this.mark();
     return !asks(show) || !h.over();
+  }
+  /** before a board opens, not under it: the pictures of what comes are on the graphics card (he may be gone by then: `acts` waits for ever) */
+  private async onCard(): Promise<void> {
+    await this.late;
+    await this.acts.wait(0);
   }
   /** the reels in the dusk under a board, what has won in the light */
   private under(show: ReelsPlay): void {
@@ -1295,6 +1319,7 @@ export class Machine {
   /** the player has gone from the reels */
   quit(): void {
     this.dead = true;
+    this.loose();
     if (this.owed) this.h.paid((kept.stars = this.owed));
     this.h.seen();
     if (this.unseen) this.h.missed(this.unseen);
@@ -1385,7 +1410,7 @@ export class Machine {
     this.clock += dt * this.pace;
     this.stage.marquee.step(dt * this.pace);
     this.blaze = Math.max(this.stage.counter.burns ? spinLook.charged.lamps : 0, this.blaze - dt * winLook.lamps.fade);
-    const b = this.stage.bulbs, d = this.stage.sale.bulbs;
+    const b = this.stage.bulbs;
     this.sigh += dt;
     // a win that stands lights them all, and light runs through them; in the breath of its trick they are out
     const { win, marquee } = this.stage, more = this.blaze + winLook.room.lamps * win.glory, W = winLook.lamps.wink, wink = (this.wink += dt) / W.s, low = (1 - win.hush) * (wink < W.n ? 1 - W.dark * bell(wink % 1) : 1);
@@ -1396,7 +1421,7 @@ export class Machine {
     // the arch's word burns with a win alone; at rest and after a loss it is only gold
     this.glad = Math.max(0, this.glad - dt / R.arch.sign.gladS);
     this.stage.arch.burn(dt, this.stage.big.visible ? 1 : clamp01(Math.max(win.glory * R.arch.sign.glory, this.glad)) * low);
-    if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = prizeLook.stage.bulbs * Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
+    this.stage.sale.shine(this.clock, this.blaze);
   }
   /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */
   private sighs(i: number): number {

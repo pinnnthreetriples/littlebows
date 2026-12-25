@@ -37,10 +37,10 @@ async function server(page: Page, play = VIDEO, state = stateBody({ tries: 1 }))
 }
 
 /** The chest's pictures do not come until `open` is called: a slow network. */
-async function slowChest(page: Page): Promise<() => void> {
+async function slowChest(page: Page, bundle: "chest" | "sale" = "chest"): Promise<() => void> {
   let open!: () => void;
   const gate = new Promise<void>((r) => (open = r));
-  await page.route("**/assets/chest/**", async (r) => (await gate, r.fallback()));
+  await page.route(`**/assets/${bundle}/**`, async (r) => (await gate, r.fallback()));
   return open;
 }
 /** Runs in the page: Telegram's Back is pressed the moment the chests' screen is in the history, once. The game shows the button again at each
@@ -70,7 +70,7 @@ for (const gap of [60, 250])
     await openGame(page);
     await home(page);
     await spinOnce(page, () => w.count("/api/play") > 0);
-    await expect.poll(sees(page, /^ОТКРЫТЬ( СУНДУК)?$/), LONG).toBe(true);
+    await expect.poll(sees(page, /^Открыть( сундук)?$/i), LONG).toBe(true);
     await page.waitForTimeout(800);
     await page.evaluate((ms) => new Promise<void>((done) => {
       const p = (window as unknown as Probe).__probe;
@@ -79,17 +79,17 @@ for (const gap of [60, 250])
     }), gap);
     // measures that nothing goes on leaving: a fixed wait on purpose
     await page.waitForTimeout(3000);
-    if (!(await sees(page, /^ПРОДАТЬ$/)())) {
+    if (!(await sees(page, /^Продать$/i)())) {
       await backHome(page);
       await home(page);
       await page.mouse.click(195, 376);
     }
-    await tapText(page, /^ПРОДАТЬ$/, 40_000);
-    await tapText(page, /^К КОЛЕСУ$/, 40_000);
+    await tapText(page, /^Продать$/i, 40_000);
+    await tapText(page, /^К колесу$/i, 40_000);
     await backHome(page);
     await home(page);
     // the tiles come back after the wheel has gone small: `home` sees texts that stand still before that
-    await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
+    await expect.poll(sees(page, /^Сапёр$/), LONG).toBe(true);
     expect(w.count("/api/play")).toBe(1);
     expect(errs).toEqual([]);
   });
@@ -117,7 +117,7 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await home(page);
   await expect.poll(sees(page, /^ПРИЗ ЖДЁТ$/), { ...LONG, message: "the home says the prize waits" }).toBe(true);
   await page.mouse.click(195, 376);
-  await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Продать$/i), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(0);
   expect(errs).toEqual([]);
 });
@@ -130,11 +130,11 @@ test("a discount's chests left before they came are not given up", async ({ page
   const errs = errors(page);
   await openGame(page);
   await home(page);
-  const arrive = await slowChest(page);
+  const arrive = await slowChest(page, "sale");
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(sees(page, /^ОТКРЫТЬ СУНДУКИ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Открыть сундуки$/), LONG).toBe(true);
   await page.evaluate(backAtOnce);
-  await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
+  await tapText(page, /^Открыть сундуки$/, 60_000);
   await backed(page);
   await page.waitForTimeout(1500);
   await leave(page);
@@ -173,15 +173,15 @@ test("Back on the deck's summary after the choice was taken: nothing waits on th
   const { w, at } = await server(page), errs = errors(page);
   at.played = true;
   await start(page);
-  await tapText(page, /^ПРОДАТЬ$/, 60_000);
-  await expect.poll(sees(page, /^К КОЛЕСУ$/), LONG).toBe(true);
+  await tapText(page, /^Продать$/i, 60_000);
+  await expect.poll(sees(page, /^К колесу$/i), LONG).toBe(true);
   await back(page);
   await expect.poll(() => depth(page)).toBe(2);
   await backHome(page);
   await home(page);
   await page.waitForTimeout(3000);
   expect(await sees(page, /^ПРИЗ ЖДЁТ$/)()).toBe(false);
-  expect(await sees(page, /^ПРОДАТЬ$/)()).toBe(false);
+  expect(await sees(page, /^Продать$/i)()).toBe(false);
   expect(w.count("/api/play/choose")).toBe(1);
   expect(errs).toEqual([]);
 });

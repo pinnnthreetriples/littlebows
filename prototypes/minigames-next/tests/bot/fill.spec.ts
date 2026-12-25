@@ -40,7 +40,7 @@ test("no pixel filled for nothing: home by day and by night, the wheel game, the
   await settle(page);
   // the wheel itself (the middle of a 390 × 844 screen) enters the game, as tg.ts spinOnce
   await page.mouse.click(195, 376);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КОСТИ"), { timeout: 15_000 }).toBe(false);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Сапёр"), { timeout: 15_000 }).toBe(false);
   await settle(page);
   await check(page, "wheel");
   await go(page, "profile");

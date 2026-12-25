@@ -23,8 +23,8 @@ export function nextSpin(): "try" | "stars" | "none" {
   if (wallet.play >= wallet.price) return "stars";
   return "none";
 }
-/** The next spin will cost stars, those of a gift on their way counted: the button must say so. Chests left undecided open first, for nothing. */
-export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" && !tryComing() && wallet.play + hidden.stars >= wallet.price;
+/** The next spin will cost stars: the button must say so. Chests left undecided open first, for nothing. */
+export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" && !tryComing() && wallet.play >= wallet.price;
 
 /** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws

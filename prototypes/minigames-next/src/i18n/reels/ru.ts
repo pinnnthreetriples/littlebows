@@ -11,36 +11,11 @@ export const words = {
   sell: "НА КЛЮЧ",
   // as the wheel says it of a video that was kept: «Видео придёт в чат» (trio.toChat)
   toChat: "ПРИДЁТ В ЧАТ",
-  sale: "СКИДКА",
-  only: "ТОЛЬКО СЕЙЧАС",
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
   coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",
-  // the main screen's own words for the same (sale.hint, sale.ask)
-  hint: "Нажми на сундук — посмотри видео",
-  sure: "Скидка сгорит — точно закрыть?",
-  boughtSign: "КУПЛЕНО",
-  /** the attempts that are left, as they are paid */
-  balance: "ОСТАЛОСЬ",
-  bought: "Видео в чате",
-  boughtAll: "3 видео в чате",
-  takeAll: "ВЗЯТЬ ВСЕ",
-  takeBoth: "ВЗЯТЬ ОБА",
-  takeOne: "ВЗЯТЬ ЭТОТ",
-  takeSome: "ВЗЯТЬ ЭТИ",
-  more: "ЕЩЁ ДВА",
-  last: "ЕЩЁ ОДИН",
-  // «НЕ ХВАТАЕТ 1 ПОПЫТКИ», «НЕ ХВАТАЕТ 3 ПОПЫТОК»: how the word ends, `lacksWord`
-  lacks: "НЕ ХВАТАЕТ",
-  lacksOf: ["ПОПЫТКИ", "ПОПЫТОК"],
-  wait: "Скидка подождёт",
-  topup: "КУПИТЬ ПОПЫТКИ",
-  back: "ГОТОВО",
+  /** the way out of the discount (games/sale/): its other words are the whole game's, sale.* */
   alone: "К БАРАБАНАМ",
-  stay: "ОСТАТЬСЯ",
-  close: "ЗАКРЫТЬ",
-  /** the hint over chests whose videos have no piece to look at */
-  hintPrice: "Выбери сундук — увидишь цену",
   // ---- what the machine says for itself (games/reels/states/board.ts): real text, never painted. `btns`: the green one, the violet one ----
   boards: {
     video: { title: "ТЕБЯ ЖДЁТ ВИДЕО", line: "На выбор будет 6 секунд", btns: ["ОТКРЫТЬ"] },
@@ -54,14 +29,13 @@ export const words = {
   },
   /** «КАК ИГРАТЬ» (screens/sheets/reelsRules.ts); the lines with a number in them: `rulesText` */
   rules: {
-    title: "КАК ИГРАТЬ", next: "ДАЛЬШЕ", go: "ИГРАТЬ", prizes: "ПРИЗЫ",
+    title: "КАК ИГРАТЬ", next: "Дальше", go: "Играть", prizes: "ПРИЗЫ",
     alike: "Три или четыре *одинаковые картинки* подряд от первого барабана — *приз*",
     paid: "Самые крупные призы выпадают только с купленных попыток",
   },
   /** short messages over the reels and over the home */
   notes: {
     saleOver: "Скидка закончилась",
-    saleChanged: "Часть сундуков уже куплена, выбери из оставшихся",
     soldElsewhere: "Видео уже отдано за ключ",
     burnedElsewhere: "Время вышло, видео сгорело",
     slow: "Связь слабая, попытка не пропадёт",
@@ -93,8 +67,6 @@ const GIVES: Readonly<Record<string, (n: number) => string>> = {
 };
 /** «3 в ряд: 5 ★, 4 в ряд: 25 ★» */
 export const prizeLine = (all: readonly Given[]): string => all.map((p) => `${p.rows > 1 ? "две линии" : `${p.length} в ряд`}: ${GIVES[p.kind]?.(p.amount) ?? "приз"}`).join(", ");
-/** «не хватает» asks for the genitive: 1, 21, 101 of them are «попытки», all the others (2, 5, 11) «попыток» */
-export const lacksWord = (n: number): string => words.lacksOf[n % 10 === 1 && n % 100 !== 11 ? 0 : 1]; // not-look: the rule of the last two digits
 /** «+1 попытка», «+3 попытки», «+5 попыток»: which of the three words stands with a won number: 0 with 1, 21; 1 with 2 to 4, 22; 2 with 5 to 20, 11, 25 */
 export function triesForm(n: number): 0 | 1 | 2 {
   const one = n % 10, two = n % 100; // not-look: the rule of the last two digits

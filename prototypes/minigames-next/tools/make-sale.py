@@ -1,6 +1,6 @@
 # The discount's stage of «Барабаны» in white enamel, silk and pale old gold: python3 tools/make-sale.py [name ...]   (numpy, Pillow, scipy, opencv)
 # It reads the violet and ruby pictures as they were at the commit WAS, so it can be run again. What it makes, all in art/:
-#   rl_sc_box, rl_sc_lid, rl_sc_open, rl_sc_lock, rl_sc_card, rl_sl_tube, rl_cut: the same things, recoloured;
+#   rl_sc_box, rl_sc_lid, rl_sc_open, rl_sc_lock, rl_sl_tube, rl_cut: the same things, recoloured;
 #   rl_sc_btn, rl_sc_btns (dark glass with embers under it), rl_sc_btnd (cognac glass); rl_velvet: the curtain, honey; rl_sc_video: the clapper of a purchase; rl_sl_cross;
 # The sign, the podium and the hall are made by make-marquee.py and make-discount.py.
 import io
@@ -157,12 +157,6 @@ def chest():
     put(a, violet(a), night(a, 2.4))
     stones(a)
     save(a, "rl_sc_lock")
-
-    a = was("rl_sc_card")
-    v = violet(a)
-    put(a, v, enamel(a, v, 0.8, 8, 4))
-    stones(a)
-    save(a, "rl_sc_card")
 
 
 # ---- the window of what is missing, the clapper ----

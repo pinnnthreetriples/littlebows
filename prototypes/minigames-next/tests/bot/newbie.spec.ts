@@ -165,7 +165,7 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await seen(page, /^\+3 ПОПЫТКИ$/, 60_000);
+  await seen(page, /^\+3 попытки$/i, 60_000);
   // the balance comes in after the prize: on a slow machine everything held still for a moment between the two
   await seen(page, /^Теперь\sпопыток:?$/);
   await settle(page);
@@ -186,7 +186,7 @@ for (const [stars, want] of [[120, /^В\sмагазине\s—\s120\s★$/], [0,
     await openGame(page);
     await home(page);
     await spinOnce(page, () => w.count("/api/play") > 0);
-    await seen(page, /^ОТКРЫТЬ\sСУНДУК$/, 60_000);
+    await seen(page, /^Открыть\sсундук$/i, 60_000);
     await settle(page);
     if (stars) await shot(page, "win-video");
     const all = await words(page);
@@ -268,14 +268,14 @@ test("top counters: the stars tell of the withdrawal, the tickets buy tries", as
   await seen(page, /^ПОПЫТКИ$/);
 });
 
-test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and keeps off the tile", async ({ page }) => {
+test("«САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and keeps off the tile", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
   // none of the message's frames may be a long one in which the home makes its night
   await homeAtRest(page);
   // the home's parts come in one by one: its first text can be on the stage before the tiles (CI 2026-12-21: none yet, 4 s in)
-  await expect.poll(async () => (await words(page)).filter((t) => t === "СКОРО").length, { timeout: 15_000, message: "a «СКОРО» on each tile" }).toBe(2);
+  await expect.poll(async () => (await words(page)).filter((t) => t === "СКОРО").length, { timeout: 15_000, message: "a «СКОРО» on the tile" }).toBe(1);
   // its time is taken in the page: polled from here it came out up to a poll's step (1 s) and a slow machine's answer longer than the
   // message really stood. Not by the frames either: one that took a second made it that much shorter (CI 2026-12-25). The words for a
   // screen reader come and go in the same calls as the message (ui/noticeShow.ts)
@@ -286,7 +286,7 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message
       else if (at.from) at.to ??= performance.now();
     }).observe(document.body, { childList: true, characterData: true, subtree: true });
   });
-  await tapText(page, /^КОСТИ$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it drops from noticeLook.in.y over it), with the tiles at that moment
   await page.waitForTimeout(900);

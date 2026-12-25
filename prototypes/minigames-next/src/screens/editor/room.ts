@@ -5,6 +5,7 @@
 import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { admin, GIFT_VIDEOS_MAX, NEW_SECTOR, ROOM_PATH, setsPrices, wording, type RoomState } from "../../services/admin";
+import { topupClosed } from "../../services/game";
 import { notice } from "../../ui/notice";
 import { label } from "../../ui/pixi/kit";
 import { askNumber, askSure } from "./ask";
@@ -163,8 +164,8 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
       page.number(c, rw, { id: "topDeposit", title: tk("editor.topDeposit"), sheet: tk("editor.topDepositShort"), hint: tk("editor.hintTopDeposit"), value: d.top_deposit, min: 0, max: L.stars_max, mid: true, set: (n) => ((d.top_deposit = n), render()) });
       page.number(c, rw, { id: "freeCap", title: tk("editor.freeCap"), sheet: tk("editor.freeCapShort"), hint: tk("editor.hintFreeCap"), value: d.free_cap, min: 0, max: L.stars_max, mid: true, set: (n) => ((d.free_cap = n), render()) });
     });
-    // the hint tells how to change them
-    page.group(col, tk("editor.roomPacks"), main ? packs : packsRead, { hint: main ? tk("editor.hintPacks") : undefined });
+    // the packs only while stars are sold (owner 2026-12-25); the hint tells how to change them
+    if (!topupClosed()) page.group(col, tk("editor.roomPacks"), main ? packs : packsRead, { hint: main ? tk("editor.hintPacks") : undefined });
     page.group(col, tk("editor.roomWithdraw"), (c, rw) => {
       if (!main) {
         c.put(infoRow(rw, tk("editor.withdrawDays"), String(d.withdraw_days)));

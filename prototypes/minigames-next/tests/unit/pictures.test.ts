@@ -19,6 +19,11 @@ it("the build has its pictures", () => {
   expect([...sizes.keys()].filter((f) => !pictures.includes(f)), "lists of sprites without a picture").toEqual([]);
 });
 
+// Six pictures nobody drew pushed it onto a second, almost empty sheet: 13 MiB of the phone's memory (found 2026-12-24).
+it("the secret room's pictures lie on one sheet", () => {
+  expect(pictures.filter((f) => /^room[\\/]room.*@2x\.webp$/.test(f))).toHaveLength(1);
+});
+
 it.each(pictures)("%s is whole", async (f) => {
   const { data, info } = await sharp(join(ASSETS, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   if (sizes.has(f)) expect([info.width, info.height], "the size its sprites are cut from").toEqual(sizes.get(f));
