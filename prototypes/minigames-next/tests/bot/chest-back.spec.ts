@@ -112,7 +112,7 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await home(page).catch(() => undefined);
   await backHome(page);
   await home(page);
-  expect(await sees(page, /^ПРИЗ ЖДЁТ$/)(), "the home says the prize waits").toBe(true);
+  await expect.poll(sees(page, /^ПРИЗ ЖДЁТ$/), { ...LONG, message: "the home says the prize waits" }).toBe(true);
   await page.mouse.click(195, 376);
   await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(0);

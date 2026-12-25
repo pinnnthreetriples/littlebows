@@ -34,7 +34,7 @@ const SHORT_GAP_MS = 3000;
 /** Telegram's platforms the server knows; another is sent as "unknown" */
 const PLATFORMS = new Set(["android", "ios", "tdesktop", "macos", "weba", "webk", "web", "unigram"]);
 /** the scenes the server knows (webapp/events.py SCENE); another one is not sent */
-const SCENES = new Set(["home", "wheel", "profile", "staking", "room", "sapper", "samples"]);
+const SCENES = new Set(["home", "wheel", "profile", "staking", "room", "sapper", "samples", "reels"]);
 
 const able = BOT && !DEMO && inClient();
 // the bot build's own checks pick the sample (they set the flag before the page loads)

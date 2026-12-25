@@ -56,6 +56,8 @@ test("the previews: the owner edits, moves, hides, deletes and adds them; «edit
   await expect(page.locator(".dm-sheet")).toHaveCount(0);
   await page.locator(".sm-item").first().getByRole("button", { name: "Ниже" }).click();
   await expect.poll(() => w.of("/api/admin/samples/1/move").map((h) => h.body)).toEqual([{ direction: "down" }]);
+  // the list is made anew with the answer (its arrows rest until then): a press between the two is lost with the old button
+  await expect(page.locator(".sm-item").first().getByRole("button", { name: "Ниже" })).toBeEnabled();
   await page.getByRole("button", { name: "+ ПРОБНИК" }).click();
   await expect(page.locator(".dm-sheet.on")).toContainText("ПРИШЛИ ВИДЕО БОТУ");
   expect(w.of("/api/admin/samples/wait").map((h) => h.body)).toEqual([{ kind: "new" }]);
