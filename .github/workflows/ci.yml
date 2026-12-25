@@ -14,7 +14,8 @@ concurrency:
 
 # git waits for a server that went silent for as long as the job may last: on 2026-12-25 one checkout stood for ten
 # minutes, the job was cancelled and main was left without a green check. With these two git gives up after 30 seconds
-# under 1000 bytes a second, and actions/checkout asks again (it tries three times).
+# under 1000 bytes a second, and actions/checkout asks again (it tries three times; with sparse-checkout only for the list of
+# the files, the few files themselves come in one try).
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 30
@@ -35,9 +36,11 @@ jobs:
       game: ${{ steps.parts.outputs.game }}
       build: ${{ steps.parts.outputs.build }}
     steps:
+      # Every check waits for this job. It needs the names and hashes of the files and two scripts, not 440 MB of the files themselves.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
+          sparse-checkout: scripts
       - id: parts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -214,21 +217,62 @@ jobs:
     if: (needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven') || needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # On main and for the bot's own copy the pictures are always made anew.
+      FRESH: ${{ github.event_name == 'push' || needs.changes.outputs.build == 'true' }}
     defaults:
       run:
         working-directory: prototypes/minigames-next
     steps:
+      # The six machines of `game-bot` wait for this job, so it takes only what it uses: no films of the game (150 MB), and its
+      # source pictures (170 MB) only to make the game's anew.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts
+            prototypes/minigames-next/src
+            prototypes/minigames-next/tests
+            prototypes/minigames-next/tools
+            ${{ needs.changes.outputs.build == 'true' && 'src/shop_bot/webapp/next' || 'scripts' }}
+      # Four changes of the game out of five leave its pictures as they are. An earlier run's are taken when all they are made
+      # of is the same, the packer and its packages too (scripts/game_pictures.sh); that run was green to the end (the last step).
+      - id: made-of
+        run: |
+          hash=$(bash ../../scripts/game_pictures.sh HEAD)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - id: pictures
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            prototypes/minigames-next/public/assets
+            prototypes/minigames-next/asset-list.json
+          key: game-pictures-${{ runner.os }}-${{ steps.made-of.outputs.hash }}
+          lookup-only: ${{ env.FRESH }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # the exact Node the committed build was made with: the comparison below is byte for byte
           node-version-file: prototypes/minigames-next/.nvmrc
           cache: npm
           cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - if: env.FRESH == 'false' && steps.pictures.outputs.cache-hit == 'true'
+        run: node tools/only.mjs --without @assetpack/core @sentry/cli
       - run: npm ci --no-audit --no-fund
-      - run: node tools/build-assets.mjs
-      - run: npm run build:bot
-      - run: npx vitest run
+      - name: The game's pictures, when there are none to take
+        if: env.FRESH == 'true' || steps.pictures.outputs.cache-hit != 'true'
+        run: |
+          art() { git -C ../.. sparse-checkout add prototypes/minigames-next/art; }
+          art || art || art
+          node tools/build-assets.mjs
+      # Side by side; the test of the built pictures needs the build, so it comes after.
+      - name: The build and the unit tests
+        run: |
+          npx vitest run --exclude tests/unit/pictures.test.ts > unit.txt 2>&1 & unit=$!
+          failed=0
+          npm run build:bot || failed=1
+          wait "$unit" || failed=1
+          cat unit.txt
+          [ "$failed" = 0 ]
+          npx vitest run tests/unit/pictures.test.ts
       # Every file byte for byte, the atlases too (tools/build-assets.mjs packs them the same on
       # Windows and Linux). The .br/.gz copies are unpacked and compared with their file instead (zlib may pack differently elsewhere).
       # On main a build of other sources is no failure: the next change of the game is already there, and the deploy waits for its build.
@@ -254,6 +298,23 @@ jobs:
           path: prototypes/minigames-next/dist-bot
           retention-days: 3
           overwrite: true
+      # for the demo on the first machine of `game-bot`
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-pictures
+          path: |
+            prototypes/minigames-next/public/assets
+            prototypes/minigames-next/asset-list.json
+          retention-days: 3
+          overwrite: true
+      # The last step: pictures of a run that failed anywhere above are not kept.
+      - if: steps.pictures.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            prototypes/minigames-next/public/assets
+            prototypes/minigames-next/asset-list.json
+          key: ${{ steps.pictures.outputs.cache-primary-key }}
 
   # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server mocked
   # per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot). Every test runs,
@@ -273,25 +334,27 @@ jobs:
     steps:
       # Every machine gets ready anew, so it takes only what its tests use: without the game's films (150 MB), and two packages with
       # what they need instead of all (66 MB instead of 544). A test that needs more fails here with the name of the file. The first
-      # machine also takes the game's pictures and all the packages: it builds the demo, for the tests marked with it (tests/bot/deal.ts).
+      # machine also takes the packages of the game itself: it builds the demo, for the tests marked with it (tests/bot/deal.ts).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             prototypes/minigames-next/src
             prototypes/minigames-next/tests
             prototypes/minigames-next/tools
-            prototypes/minigames-next/${{ matrix.shard == 1 && 'art' || 'src' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
-          cache: ${{ matrix.shard == 1 && 'npm' || '' }}
-          cache-dependency-path: prototypes/minigames-next/package-lock.json
-      - if: matrix.shard > 1
-        run: node tools/only.mjs @playwright/test sharp
+      - run: node tools/only.mjs ${{ matrix.shard == 1 && '--without @assetpack/core @sentry/cli' || '@playwright/test sharp' }}
       - run: npm ci --no-audit --no-fund
+      # The demo is of the same pictures as the build.
+      - if: matrix.shard == 1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: game-pictures
+          path: prototypes/minigames-next
       - name: The demo, for the scenes the bot's build has not got yet (tests/bot/demo.ts)
         if: matrix.shard == 1
-        run: node tools/build-assets.mjs && npx vite build --outDir dist-reels
+        run: npx vite build --outDir dist-reels
       # The build of the job `game`, not built again on every machine.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
