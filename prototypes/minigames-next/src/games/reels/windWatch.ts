@@ -67,6 +67,8 @@ export class Watch {
   private wide = 0;
   private struck = false;
   private early = 0;
+  /** in this frame it has run down by a click */
+  slips = false;
   /** how far it is wound, as its spring shows it; the rim lights up under a tap; the wheel's swing */
   private wind = 0;
   private tapT = OFF;
@@ -216,8 +218,13 @@ export class Watch {
     hands.step(dt, leaves ? "down" : mood, heat);
     this.pace = hands.climb;
     // the finale rules them in its storm
+    const lit = this.burn;
     if (mood !== "storm") this.burn = Math.floor((leaves ? Math.min(heat, 1 - this.out / L.downS) : heat) * ALL + 0.05); // not-look: the rounding of a share
-    // it turns back as it runs down
+    // it turns back as it runs down, and with every click it has lost it gives a start
+    if ((this.slips = !leaves && mood === "wind" && this.burn < lit)) {
+      this.press.v += L.slip.v;
+      this.ear.v += L.slip.ear;
+    }
     this.rim.step(dt, leaves ? 0 : heat * ALL, mood === "storm");
     this.works(dt, heat);
     this.numerals(dt);

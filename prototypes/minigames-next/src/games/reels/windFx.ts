@@ -275,7 +275,7 @@ export class WindFx {
     // it holds its breath: nothing moves it
     if (this.mood === "breath") return;
     this.watch.hit(h);
-    this.words.hop(poke < 0 ? lerp(L.words.hop[0], L.words.hop[1], h) : L.words.poke, h, x - this.x);
+    this.words.hop(poke < 0 ? lerp(L.words.hop[0], L.words.hop[1], h) : L.words.poke, h, x);
   }
   /** a tap that counts: the console's stone is punched; a light runs from the finger to each lamp of the dial it has earned (`level`: how far it is wound now) */
   wound(level: number): void {
@@ -416,6 +416,8 @@ export class WindFx {
     this.heat = approach(this.heat, storm ? L.heat.storm : drive, L.heat.rate, dt);
     if (this.heat < 0.004) this.heat = 0; // not-look: as good as out
     if (this.watch.step(dt, this.mood, Math.min(1, level))) this.struck();
+    // what calls for more taps starts up with it
+    if (this.watch.slips) this.words.hop(L.words.slip, 0, this.x);
     this.landed = dove && !this.watch.on && this.leaving;
     if (this.finale.step(dt, this.level, this.flow)) this.landed = true;
     if (this.landed) this.home();
