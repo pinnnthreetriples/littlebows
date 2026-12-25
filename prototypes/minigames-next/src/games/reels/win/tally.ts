@@ -12,6 +12,7 @@ import { Roll } from "../digits";
 import { Numerals } from "../numerals";
 import { triesForm } from "../../../i18n/reels/ru";
 import { blink, middle, part, spr } from "../parts";
+import { cut } from "../walled";
 import { light } from "./lights";
 import { deep } from "./room";
 
@@ -335,7 +336,7 @@ export class Tally {
     const { row, hotRow } = this, a = H.shake * hang;
     row.position.set(x + a * Math.sin(this.t * H.hz[0]), y + a * Math.sin(this.t * H.hz[1]));
     row.scale.set(k * (1 + ring * 0.6), k * (1 - ring)); // not-look: it widens less than it flattens
-    row.alpha = clamp01((this.t - T.open.wait) / T.open.inS);
+    row.alpha = clamp01((this.t - T.open.wait) / T.open.inS) * cut(row.x, (this.long * k) / 2); // not-look: half its width
     hotRow.position.copyFrom(row.position);
     hotRow.scale.copyFrom(row.scale);
   }

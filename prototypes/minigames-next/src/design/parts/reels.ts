@@ -262,7 +262,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
     /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone; how quickly the window comes after the finger, a s */
     swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.62, tap: 24, caughtS: 0.34, follow: 34 },
-    hand: { /** the glove, turned so that it points up from below; its finger tip in the picture */ k: 0.86, ax: 0.012, ay: 0.985, turn: 2.2, /** its wrist swings clear of the medals as it leads left, right, rad */ swing: [-0.12, 0.5], /** on the frame's lower bar, units of the window */ y: 392, reach: 105, go: 0.4, stay: 0.16, home: 0.26, wait: 0.4, lead: 0.8, fadeS: 0.15 },
+    hand: { /** the glove, turned so that it points up from below; its finger tip in the picture */ k: 0.86, ax: 0.012, ay: 0.985, turn: 2.2, /** its wrist swings clear of the medals as it leads left, right, rad */ swing: [-0.12, 0.5], /** on the frame's lower bar, units of the window */ y: 392, reach: 105, go: 0.4, stay: 0.16, home: 0.26, wait: 0.24, lead: 0.8, fadeS: 0.15 },
   },
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {
@@ -314,7 +314,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15, /** another one in the same place: it is struck, s */ struck: { x: 1.05, y: 0.8 }, struckS: 0.5 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
-    enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks */ hook: 0.34, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
+    enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks while the velvet begins to part: before the first chest falls behind it */ hook: 0.08, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
     /** the sign is not empty while the velvet closes: its words burn, then it flies off as the velvet shuts */ burn: { goS: 0.24, waitS: 0.42, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const, home.reels);

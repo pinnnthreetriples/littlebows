@@ -37,6 +37,7 @@ import { SaleLight } from "./saleLight";
 import { Reveal } from "./saleReveal";
 import { SaleSign } from "./saleSign";
 import { Fare, Till } from "./till";
+import { pillared } from "./wings";
 import type { WinShow } from "./win/show";
 
 const C = reelsLook.sale, E = C.enter, Z = prizeLook, G = Z.stage, K = Z.chest, N = C.now, STAGE = reelsLook.stage.w, MID = STAGE / 2, TEN = 10, ALL = [0, 1, 2];
@@ -328,7 +329,8 @@ export class Sale {
   /** `top`: the arch's foot; `bottom`: the stage's; `foot`, `over`: what the screen has under it and over it */
   place(top: number, bottom: number, foot: number, over: number): void {
     const low = bottom + foot + C.low, tall = bottom - top, f = tall / C.tallAt, k = Math.min(C.most, f * C.give + 1 - C.give);
-    this.curtain.fit(-over, low);
+    const l = layout(), wide = l.width * (over + bottom + foot) / l.height;
+    this.curtain.fit(-over, low, pillared(wide));
     this.reveal.place(top, bottom);
     this.air.place(-over, low, bottom + foot);
     this.area.height = STAGE + low;
@@ -337,8 +339,7 @@ export class Sale {
     sign.place(M.lower * more, k, over + M.tall * k + M.lower * more);
     this.top = top;
     this.tall = base - top;
-    const l = layout();
-    this.hall.place(-over, base, low, k, l.width * (over + bottom + foot) / l.height);
+    this.hall.place(-over, base, low, k, wide);
     this.low = bottom + foot;
     for (const { s, d } of this.beams) {
       s.position.set(MID + d * C.beam.x, -over - C.beam.up);

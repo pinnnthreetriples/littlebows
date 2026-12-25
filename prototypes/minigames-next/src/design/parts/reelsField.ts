@@ -75,7 +75,7 @@ export const fieldLook = {
   },
   /** The two great columns at the sides of a screen wider than the theatre by `from` units: how much larger than the columns of the drums, their capital and base; the arch springs from
    *  their capitals, so far over its foot, an ornament stands on each (`foot`: where it stands on its picture); their stones, units under the arch's foot (0) or the console's upper edge (1) */
-  posts: { from: 24, k: 1.8, cap: 1.5, top: 124, crown: 0.8, foot: 0.86, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
+  posts: { from: 24, /** half of a column's width: what flies ends there (games/reels/walled.ts) */ half: 36, k: 1.8, cap: 1.5, top: 124, crown: 0.8, foot: 0.86, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [288, 0.8], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.92], heart: [280, 0.92], jester: [270, 0.93] },

@@ -799,7 +799,7 @@ export class Machine {
     quake.hit(tallyLook.crown.first);
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
     if (!this.quick) tally.crown(word);
-    win.crown(stage.deskY, this.quick ? 0 : tallyLook.crown.strike, !i || this.quick);
+    win.crown(stage.deskY, this.quick ? 0 : tallyLook.crown.strike, !i || this.quick, word);
     if (i) lamps.run(tallyLook.crown.strike + tallyLook.crown.lamps);
     await this.hold(brief ? F.glance : G.sum.stand[i] * row);
     await this.worded();

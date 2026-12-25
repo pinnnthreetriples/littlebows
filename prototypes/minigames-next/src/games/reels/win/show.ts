@@ -206,6 +206,12 @@ export class WinShow {
   /** The reels have another height, `posts`: columns stand beside them. The winners that stood on them stand up again where their places are now. */
   place(size: number, posts: boolean): void {
     this.edge = posts ? J.in.post : 0;
+    // there the wave of the room and the beam's head go behind the pillars and the cloth beside them, as all of the field does
+    const { wave } = this.room, to = posts ? this.h.field : this.over;
+    if (wave.parent !== to) {
+      to.addChildAt(wave, posts ? to.children.length : 0);
+      to.addChild(...this.lines.map((l) => l.head));
+    }
     const { kept, spent } = this;
     if (!kept || kept[3] === size) return;
     kept[3] = size;
@@ -440,8 +446,9 @@ export class WinShow {
     this.h.lamps(G.lamps);
     this.h.quake(G.quake[1]);
   }
-  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge; `plain`: the word strikes alone, no fountain, and nobody leaps */
-  crown(y: number, s: number, plain = false): void {
+  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge; `plain`: the word strikes alone, no fountain, and nobody leaps; `over`: where it stands, the winners under it step back */
+  crown(y: number, s: number, plain = false, over = Infinity): void {
+    for (let i = 0; i < this.live; i++) if (Math.abs(this.actors[i].y - over) < this.tall / 2) this.actors[i].under(); // not-look: its row
     this.word = s;
     this.plain = plain;
     this.desk = y;
