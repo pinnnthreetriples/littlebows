@@ -7,9 +7,8 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
 import { bell, clamp01, lerp, outBack, outCubic } from "../../fx/curves";
 import type { Acts } from "./acts";
-import type { Piece } from "../chest/peek";
-import { Peek } from "./cuts";
-import { spr } from "./parts";
+import { PeekFilm, type Piece } from "../../ui/pixi/peekFilm";
+import { spr, stockPiece } from "./parts";
 
 const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take, B = C.bought, G = C.gone;
 export interface At { x: number; y: number }
@@ -34,8 +33,7 @@ export class Chest extends Container {
   private readonly arm: Sprite;
   private readonly lock: Sprite;
   private readonly card = new Container();
-  private readonly peek = new Peek(L.screenW, L.screenH);
-  private readonly frame = spr("rl_sc_card");
+  private readonly peek = new PeekFilm(L.film.size / L.film.px, stockPiece());
   private readonly cast: Sprite | null = null;
   private readonly dark: number = 0;
   private turned = 0;
@@ -90,8 +88,9 @@ export class Chest extends Container {
     this.lock = spr("rl_sc_lock", 0, P.lock, P.lockK);
     this.leak = spr("rl_glow", 0, Q.leak.y);
     this.leak.scale.set(Q.leak.kx, Q.leak.ky);
-    this.peek.tint = prizeLook.film;
-    this.card.addChild(this.peek, this.frame);
+    // laid over, not added: another blend mode over each of the three cost two draw calls a chest
+    this.peek.halo.blendMode = "normal";
+    this.card.addChild(this.peek);
     this.body.addChild(this.lining, foot(spr("rl_sc_box"), P.box), this.glow, this.heap, this.film, foot(spr("rl_sc_front"), 0), this.leak, this.lid, this.lock);
     if (front) {
       const [w, h, at, a] = C.chest.cast, cast = spr("rl_shade", 0, at);
@@ -109,7 +108,8 @@ export class Chest extends Container {
   }
   /** what its video shows: its own moments, or nothing of its own */
   load(piece: Piece | null): void {
-    this.peek.load(piece);
+    this.peek.piece = piece ?? stockPiece();
+    this.peek.start();
   }
   /** how far the lid is turned back: 0 shut, 1 open */
   get lift(): number {
@@ -139,7 +139,6 @@ export class Chest extends Container {
     this.still();
     this.lock.scale.set(P.lockK);
     this.film.visible = this.card.visible = false;
-    this.peek.stop();
   }
   /** the clapper is in the chest again, or its lid is wanted for something else */
   private hush(): void {
@@ -200,7 +199,7 @@ export class Chest extends Container {
   /** the lid flies back, the video leaps out */
   private leap(side: number, wait: number): void {
     const A = this.acts, c = this.card, at = wait + L.lag;
-    this.peek.play();
+    this.peek.start();
     A.to(this, { lift: 1, duration: L.s, delay: wait, ease: ease.pop, overwrite: "auto" });
     A.to(this.glow, { alpha: L.glow, duration: L.s, delay: wait, overwrite: true });
     c.visible = true;
@@ -212,10 +211,7 @@ export class Chest extends Container {
   private sink(y: number): void {
     const c = this.card, k = L.k * K.k0;
     this.acts.to(c.scale, { x: k, y: k, duration: K.awayS, ease: ease.in, overwrite: true });
-    this.acts.to(c, { y, alpha: 0, rotation: 0, duration: K.awayS, ease: ease.in, overwrite: true, onComplete: () => {
-      c.visible = false;
-      this.peek.stop();
-    } });
+    this.acts.to(c, { y, alpha: 0, rotation: 0, duration: K.awayS, ease: ease.in, overwrite: true, onComplete: () => void (c.visible = false) });
   }
   /** bought, `wait` s from now */
   take(side: number, wait: number): void {
@@ -241,7 +237,6 @@ export class Chest extends Container {
       .add(() => {
         c.visible = false;
         c.x = 0;
-        this.peek.stop();
       });
   }
   /** It has given all it had: its lid slams, it flies into the blow at `to` (the stage's units) and is there after `whole` s; its video is in the air by itself. */
@@ -353,15 +348,14 @@ export class Chest extends Container {
       this.raised = true;
       if (this.thump(dt) && !did) did = KNOCK;
     } else if (this.raised) this.still();
-    this.swing(dt);
+    this.swing();
     return did;
   }
-  private swing(dt: number): void {
+  private swing(): void {
     if (!this.card.visible) return;
-    this.peek.step(dt);
+    this.peek.update(this.t);
     // (a pivot moves the other way and grows with the video: from the chest it comes straight to that height)
     this.card.pivot.set(-this.out / L.k, L.bob * Math.sin(this.t * L.bobW) + this.high / L.k);
-    this.peek.scale.set(this.less);
-    this.frame.scale.set(this.less);
+    this.peek.scale.set(L.film.px * this.less);
   }
 }

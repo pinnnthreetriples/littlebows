@@ -371,7 +371,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sc_back: big("rl_sc_back.png", "reels", 714), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_vbody: a("rl_sc_vbody.png", "reels", 200, STAGED), rl_sc_varm: a("rl_sc_varm.png", "reels", 200, STAGED), // the big clapper of the bought videos and its arm (tools/make-discount.py)
   // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold; the cut through the old price
-  rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 126, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED), rl_sc_card: a("rl_sc_card.png", "reels", 130, STAGED),
+  rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 126, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED),
   // the cards of the great fan of a discount (tools/make-symbols.py), the board of the price
   rl_cf_star: a("rl_cf_star.png", "reels", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 242, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 378, STAGED), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "reels", 420, STAGED),
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
@@ -389,7 +389,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_watch: a("rl_sh_watch.png", "reels", 50, DRUMS), rl_lit_watch: a("rl_lit_watch.png", "reels", 106, DRUMS),
   rl_sh_heart: a("rl_sh_heart.png", "reels", 50, DRUMS), rl_lit_heart: a("rl_lit_heart.png", "reels", 106, DRUMS),
   rl_sh_jester: a("rl_sh_jester.png", "reels", 50, DRUMS), rl_lit_jester: a("rl_lit_jester.png", "reels", 105, DRUMS),
-  rl_fm_frame: a("rl_fm_frame.png", "reels", 290, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
+  rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
   // «ВИДЕО!», «ТВОЁ ВИДЕО!», «ТВОЙ КЛЮЧ!», «НЕ УСПЕЛ!» (tools/make-words.py)
   rl_vw_0: a("rl_vw_0.png", "reels", 362, FILMED), rl_vw_1: a("rl_vw_1.png", "reels", 353, FILMED), rl_vw_2: a("rl_vw_2.png", "reels", 342, FILMED), rl_vw_3: a("rl_vw_3.png", "reels", 284, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
