@@ -5,8 +5,6 @@ import { cta, ease, legible, space, time } from "../tokens";
 import { typeSet } from "../type-set";
 
 export const withdrawLook = {
-  /** the last day's sheet on the home: while the home is busy (the tutorial, a spin, a deck, the chests) it looks again every `retry` s */
-  ask: { retry: time.xlong4, giftLooks: 6 },
   /** «ОКНО ОТКРЫТО» (scenes/roomWindow.ts): the room's first moment of a new window, made of one thing, a jewelled medallion that
    *  counts the window's days. Places are px of a box `box` big round the screen's middle (smaller screens draw it smaller); `at` are
    *  seconds from its start:

@@ -75,8 +75,6 @@ export const profileLook = {
     /** «Музыка» and «Звуки»: one line of two halves, a word at the start of each and its switch at its end (the page's margin from the
      *  card's edge and from its middle, the word at least `gap` off its switch) */
     sound: { border: 14, h: 64, gap: space[1] },
-    /** whose music it is (its licence asks for it): the last card of the page, `side` and `pad` from its edges to its small words */
-    credits: { border: 14, side: space[5], pad: space[4], alpha: 0.75 },
     hist: {
       border: 16, padB: 16,
       title: { y: 29 },

@@ -26,12 +26,12 @@ import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { type PlayerCard, gearButton, emptyState, historyRow, playerCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { starsBlock, type StarsBlock } from "./profile/stars";
-import { musicCredits, soundBlock, type SoundBlock } from "./profile/sound";
+import { soundBlock, type SoundBlock } from "./profile/sound";
 import { openStars, openTelegramOnly } from "./sheets";
 import { openWithdraw } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { screenHit } from "../ui/pixi/hit";
-import { pressable, type Label } from "../ui/pixi/kit";
+import { pressable } from "../ui/pixi/kit";
 import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { openEditor } from "../services/owner";
@@ -116,11 +116,9 @@ class Profile implements Scene {
   private tiles: Tile[] = [];
   private tileCards: Card[] = [];
   private cards: Card[] = [];
-  /** «Музыка» and «Звуки», and whose music it is at the page's end */
+  /** «Музыка» and «Звуки» */
   private sound!: SoundBlock;
   private soundCard!: Card;
-  private by!: Card;
-  private credits: Label | null = null;
   private histCard!: Card;
   private stakeAt = 0;
   private histTitle!: Sticker;
@@ -222,8 +220,7 @@ class Profile implements Scene {
     screenHit(this.retryBtn, { x: 0, y: 0, w: this.retryBtn.w, h: this.retryBtn.h }, { y: Mo.gap / 2 });
     this.retryBtn.visible = false;
     this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn, this.retryBtn);
-    this.by = card(0, L.sound.h, L.credits.border);
-    this.cards.push(this.histCard, this.by);
+    this.cards.push(this.histCard);
     this.col.addChild(this.head, ...this.cards.map((c) => c.wrap));
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page);
@@ -260,12 +257,6 @@ class Profile implements Scene {
     });
     this.soundCard.frame.resize(cw, L.sound.h);
     this.sound.setW(cw, l.margin);
-    if (was !== cw) {
-      this.credits?.destroy({ children: true });
-      this.by.inner.addChild((this.credits = musicCredits(cw)));
-      this.credits.position.set(cw / 2, L.credits.pad + this.credits.height / 2);
-      this.by.frame.resize(cw, this.credits.height + 2 * L.credits.pad);
-    }
     this.placeCards();
     this.histTitle.setFit(cw);
     this.histTitle.x = cw / 2;
@@ -315,8 +306,7 @@ class Profile implements Scene {
     }
     this.histCard.frame.resize(this.cw, H.list.y + body + H.padB);
     if (this.emptyPart) this.emptyPart.root.x = 0;
-    this.by.wrap.y = this.histY + H.list.y + body + H.padB + L.gap;
-    this.contentH = this.by.wrap.y + (this.credits?.height ?? 0) + 2 * L.credits.pad + L.bottomPad + (this.L?.safe.bottom ?? 0) + (this.L?.safe.top ?? 0);
+    this.contentH = this.histY + H.list.y + body + H.padB + L.bottomPad + (this.L?.safe.bottom ?? 0) + (this.L?.safe.top ?? 0);
   }
 
   private get maxScroll(): number {
