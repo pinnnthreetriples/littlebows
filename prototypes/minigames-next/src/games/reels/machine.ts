@@ -817,6 +817,7 @@ export class Machine {
   }
   /** The tickets go home: the sum goes up into the counter, they fall into the console one after another, and its number goes on by each. The next spin waits for the last of them: a press only hurries them. */
   private async home(n: number): Promise<void> {
+    if (this.dead) return this.acts.wait(0); // the scene went in the very frame this was waited for: it never goes on
     const { stage } = this, { tickets, tally, counter, win, pocket } = stage;
     tickets.landed = (got, last) => this.took(got, last);
     this.skip = () => {
@@ -890,6 +891,7 @@ export class Machine {
   }
   /** the sum that stands on the field goes up into the counter and is his; the counter has it for `rest` s */
   private async bank(stars: number, rest: number): Promise<void> {
+    if (this.dead) return this.acts.wait(0); // as in `home`
     const { stage } = this, { tally, win, counter } = stage;
     // the next spin is asked for, or it is on the way up: nobody waits for it; no spin comes to sweep it away before the gears
     if (!this.again || this.tries < 1 || this.shown?.catch) {
