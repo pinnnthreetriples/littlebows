@@ -6,7 +6,7 @@
 import "pixi.js/unsafe-eval";
 import { installCss, loadFonts } from "./design/css";
 import { hex, role } from "./design/tokens";
-import { boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./core/telegram";
+import { arrived, boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./core/telegram";
 import { initViewport, setRtl } from "./core/viewport";
 import { current, initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp, onGpuGone } from "./core/app";
@@ -23,13 +23,13 @@ import { inPractice, isOwner, load, serverLang, wasOwner } from "./services/game
 import { openEditor, showCrown } from "./services/owner";
 import { reloadNow } from "./services/reload";
 import { session } from "./services/session";
-import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, startBroke, untilUp } from "./ui/dom/down";
+import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, startBroke, untilBootGone, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { bringTile } from "./scenes/homeGames";
 import { fetchTurbo } from "./games/wheel/turboPiece";
 import { startReports } from "./services/errors";
-import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
+import { gameShown, gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
 
 const BOT = import.meta.env.MODE === "bot";
 /** Letters every language's first screen uses; Arabic's own face (Cairo) is fetched only when Arabic is shown. */
@@ -41,6 +41,7 @@ async function main(): Promise<void> {
   addEventListener("vite:preloadError", (e) => lostPiece((e as Event & { payload?: unknown }).payload));
   // the owner's switch turned off (404), or the sign-in gone (401): the game says so and stops
   setFatalHandler(fatal);
+  await arrived();
   tgBoot(hex(role.pageBg));
   bootStep("lang");
   await bootNap();
@@ -147,6 +148,7 @@ async function main(): Promise<void> {
   tgReady();
   performance.mark("lb-ready");
   track("game_ready", { load_ms: ms(), quality: current(), platform: platform() });
+  void untilBootGone().then(gameShown);
 }
 
 main().catch((e) => {

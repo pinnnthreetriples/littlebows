@@ -1,14 +1,17 @@
-// ViewportService: the size of the game, its safe areas, Telegram's stable height and the keyboard. Keeps the last
-// valid geometry (a 0×0 or a keyboard-squashed size never reaches the layout) and tells listeners after the change.
+// ViewportService: the size of the game, its safe areas and the keyboard. The size is the page's own box, the one the browser draws
+// into, never what the phone says of it: on an iPhone innerHeight and Telegram's stable height can still name the sheet after it has
+// grown to the whole screen, and the game ended over an empty strip. Keeps the last valid geometry (a
+// 0×0 or a keyboard-squashed size never reaches the layout) and tells listeners after the change.
 import { computeLayout, type Insets, type Layout } from "./layout";
 import { shellLook } from "../design/parts/shell";
-import { insets as tgInsets, on as tgOn, tg } from "./telegram";
+import { insets as tgInsets, on as tgOn } from "./telegram";
 
 type Listener = (l: Layout) => void;
 const listeners = new Set<Listener>();
 let current: Layout;
 let rtl = false;
 let keyboard = false;
+/** lies over the whole page (position: fixed; inset: 0), as #app does */
 let probe: HTMLDivElement;
 
 function cssSafe(): Insets {
@@ -17,22 +20,17 @@ function cssSafe(): Insets {
   return { top: n(s.paddingTop), right: n(s.paddingRight), bottom: n(s.paddingBottom), left: n(s.paddingLeft) };
 }
 
-/** Telegram shows the game in a sheet that slides up (Android, iOS), not in a window of its own (desktop, web). */
-const sheet = (): boolean => !!tg && shellLook.viewport.sheets.includes(tg.platform);
+/** The keyboard comes only for a field: with none in use a small visual viewport is one that has not heard of the new window yet. */
+const typing = (): boolean => !!document.activeElement?.matches("input, textarea");
 
 /** The device lies on its side and the screen that asks to turn it covers the game (src/boot/turn.js). */
 const lying = (): boolean => document.getElementById("lb-turn")?.hidden === false;
 
 function measure(): Layout | null {
   const vv = window.visualViewport;
-  let width = Math.round(vv?.width ?? innerWidth);
-  // Telegram's stable height ignores the moment of an expanding sheet; the keyboard shrinks only the visual viewport
-  const stable = tg?.viewportStableHeight;
-  let height = Math.round(innerHeight);
-  // only where Telegram opens the game as a sheet (the phones). In a desktop window the stable height lags behind a drag of
-  // the window's edge: the layout then jumped between the old height and the new one (owner's recording 2026-12-20)
-  if (sheet() && stable && stable > 100 && Math.abs(stable - height) < shellLook.viewport.stableDrift) height = Math.round(stable);
-  keyboard = !!vv && vv.height < height * shellLook.viewport.keyboardRatio;
+  let width = probe.clientWidth, height = probe.clientHeight;
+  // the keyboard shrinks only the visual viewport
+  keyboard = !!vv && typing() && vv.height < height * shellLook.viewport.keyboardRatio;
   // opened lying: laid out as it will stand
   if (lying()) [width, height] = [height, width];
   if (width < shellLook.viewport.minSize || height < shellLook.viewport.minSize) return null;
@@ -73,11 +71,13 @@ export function initViewport(): Layout {
     // one measurement after the browser settled; not a render loop
     raf = requestAnimationFrame(update);
   };
+  // the box itself says when it changes, whether the phone tells of it or not
+  new ResizeObserver(later).observe(probe, { box: "border-box" }); // its padding is the safe insets
+  // (a phone turned from its one side to the other: the same size, the notch across)
   addEventListener("resize", later);
   window.visualViewport?.addEventListener("resize", later);
-  tgOn("viewportChanged", (e) => {
-    if ((e as { isStateStable?: boolean } | undefined)?.isStateStable !== false) later();
-  });
+  // (some phones name the new way only after the window has its new size: the screen that asks to turn goes then, src/boot/turn.js)
+  globalThis.screen?.orientation?.addEventListener?.("change", later);
   tgOn("safeAreaChanged", later);
   tgOn("contentSafeAreaChanged", later);
   return current;

@@ -4,7 +4,7 @@
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { type BigWord, bigLook } from "../../../design/parts/reelsBig";
 import { bell, clamp01, keyed, lerp, mod, outBack, smooth, TAU } from "../../../fx/curves";
-import { part, spr } from "../parts";
+import { blink, part, spr } from "../parts";
 
 const T = bigLook.title, S = T.sheen, X = T.shards, H = T.veil, Z = T.blaze, N = T.nudge, V = T.wave, R = T.rush, SWALLOW = bigLook.swallow;
 
@@ -223,7 +223,7 @@ export class Word {
       s.anchor.set(o.ax, o.ay);
       return s;
     });
-    this.ghosts = Array.from({ length: T.ghosts.n }, () => spr(name));
+    this.ghosts = Array.from({ length: T.ghosts.n }, () => blink(name));
     for (const g of this.ghosts) g.tint = T.ghosts.tint;
     this.bands = [new Sheen(t, S.w), new Sheen(t, S.w * S.soft)];
     this.shards = new Shards(t, look.cut[0], look.cut[1]);

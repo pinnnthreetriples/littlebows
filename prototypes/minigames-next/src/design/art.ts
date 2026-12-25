@@ -18,6 +18,8 @@ const ACTS = { sheet: "acts" };
 const DESK = { sheet: "desk" };
 /** the discount's page (games/sale/) is a bundle of its own: every game opens it. What the reels show beside it too: they load the bundle with theirs */
 const STAGE = { sheet: "stage" };
+/** the gold letters and the film's own pictures: the page and every rare show of the reels want them, a plain spin never, so they are not on the card with STAGE all the visit */
+const LETTERS = { sheet: "letters" };
 /** its stage, a sheet of its own, so that the reels stay on one page */
 const STAGED = { sheet: "sale" };
 /** its velvet, as big as the stage: alone, or it takes a second page as big as the whole of the discount */
@@ -31,8 +33,18 @@ const GRAND = { sheet: "grand" };
 /** the three shows of a big win: the hat, the curtain, the light they stand in, the cards, the horses, the largest letters */
 const SHOW = { sheet: "show" };
 /** the sheets of «Барабаны» that no first spin waits for: they come when the reels already stand (core/later.ts) */
-export const SALE_SHEETS = [STAGED.sheet, CLOTH.sheet] as const;
+export const SALE_SHEETS = [STAGED.sheet, CLOTH.sheet, LETTERS.sheet] as const;
 export const LATER_SHEETS = [...SALE_SHEETS, FILMED.sheet, GRAND.sheet, SHOW.sheet] as const;
+/** What each rare show is drawn with besides the sheets any spin needs, by what the spin's answer calls it: it lies on the graphics card for that show alone (scenes/reels.ts `raise`).
+ *  tests/bot/reels-memory.spec.ts plays them all: a picture that is missing here is sent in the middle of the show */
+export const SHOW_ART = {
+  video: [FILMED.sheet, CLOTH.sheet, GRAND.sheet, LETTERS.sheet],
+  videos: [FILMED.sheet, LETTERS.sheet],
+  sale: [STAGED.sheet, CLOTH.sheet, GRAND.sheet, LETTERS.sheet, "rl_sc_back", "rl_sc_floor"],
+  big: [GRAND.sheet, SHOW.sheet, CLOTH.sheet, LETTERS.sheet],
+  catch: [GRAND.sheet, CLOTH.sheet, LETTERS.sheet],
+  coupon: [STAGED.sheet, GRAND.sheet, LETTERS.sheet],
+} as const;
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -247,15 +259,7 @@ export const art = {
   key_head: a("key_head.webp", "room", 400),
   key_stem: a("key_stem.webp", "room", 400),
   key_ruby: a("key_ruby.webp", "room", 400),
-  // the small door on the home (the same pictures as the portal's, small)
-  // (the door stands on its own slide now, as wide as the screen: its pictures are that big)
-  dr2_frame_s: a("dr2_frame.webp", "room", 340),
-  dr2_leaf_s: a("dr2_leaf.webp", "room", 300),
-  dr2_lock_ring_s: a("dr2_lock_ring.webp", "room", 90),
-  dr2_lock_star_s: a("dr2_lock_star.webp", "room", 80),
-  dr2_ruby_on_s: a("dr2_ruby_on.webp", "room", 24),
-  dr2_crown_on_s: a("dr2_crown_on.webp", "room", 48),
-  // ---- portal: the way into the secret room and back (fx/portal.ts); fetched on the home, put on the GPU at the tap ----
+  // ---- portal: the way into the secret room and back (fx/portal.ts) and the door of the home's night slide; fetched on the home, put on the GPU at the tap ----
   dr2_frame: a("dr2_frame.webp", "portal", 380),
   dr2_leaf: a("dr2_leaf.webp", "portal", 330),
   dr2_leaf_side: a("dr2_leaf_side.webp", "portal", 330),
@@ -362,8 +366,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_p_jester_bell_left: a("rl_p_jester_bell_left.png", "reels", 33, ACTS), rl_p_jester_bell_right: a("rl_p_jester_bell_right.png", "reels", 33, ACTS), rl_p_jester_bell_top: a("rl_p_jester_bell_top.png", "reels", 31, ACTS),
   rl_gear_g: a("rl_gear_g.png", "reels", 44), rl_gear_c: a("rl_gear_c.png", "reels", 19),
   rl_velvet: a("rl_velvet.png", "sale", 600, CLOTH), rl_smoke: a("rl_smoke.png", "sale", 110, STAGE),
-  rl_frag0: a("rl_frag0.png", "sale", 148, STAGE), rl_frag1: a("rl_frag1.png", "sale", 148, STAGE), rl_frag2: a("rl_frag2.png", "sale", 148, STAGE),
-  rl_frag3: a("rl_frag3.png", "sale", 148, STAGE), rl_frag4: a("rl_frag4.png", "sale", 148, STAGE),
+  rl_frag0: a("rl_frag0.png", "sale", 148, LETTERS), rl_frag1: a("rl_frag1.png", "sale", 148, LETTERS), rl_frag2: a("rl_frag2.png", "sale", 148, LETTERS),
+  rl_frag3: a("rl_frag3.png", "sale", 148, LETTERS), rl_frag4: a("rl_frag4.png", "sale", 148, LETTERS),
   // the chest of a discount, layer by layer (tools/make-chest.py)
   rl_sc_box: a("rl_sc_box.png", "sale", 210, STAGED), rl_sc_heap: a("rl_sc_heap.png", "sale", 170, STAGED), rl_sc_front: a("rl_sc_front.png", "sale", 210, STAGED), rl_sc_lid: a("rl_sc_lid.png", "sale", 210, STAGED), rl_sc_open: a("rl_sc_open.png", "sale", 194, STAGED), rl_sc_lock: a("rl_sc_lock.png", "sale", 58, STAGED),
   // the discount's stage: the sign with its crest and capsule, the podium, the curtains, swags and tie-backs (tools/make-marquee.py)
@@ -376,7 +380,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold; the cut through the old price
   rl_video: a("rl_video.png", "sale", 130, STAGE), rl_tag: a("rl_tag.png", "sale", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "sale", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "sale", 126, STAGED), rl_cut: a("rl_cut.png", "sale", 90, STAGED),
   // the cards of the great fan of a discount (tools/make-symbols.py), the board of the price
-  rl_cf_star: a("rl_cf_star.png", "sale", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "sale", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "sale", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "sale", 242, STAGED), rl_sl_x: a("rl_sl_x.png", "sale", 104, STAGED), rl_abc: a("rl_abc.png", "sale", 378, STAGE), rl_sl_tube: a("rl_sl_tube.png", "sale", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "sale", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "sale", 420, STAGED),
+  rl_cf_star: a("rl_cf_star.png", "sale", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "sale", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "sale", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "sale", 242, STAGED), rl_sl_x: a("rl_sl_x.png", "sale", 104, STAGED), rl_abc: a("rl_abc.png", "sale", 378, LETTERS), rl_sl_tube: a("rl_sl_tube.png", "sale", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "sale", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "sale", 420, STAGED),
   rl_tag_d0: a("rl_tag_d0.png", "sale", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "sale", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "sale", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "sale", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "sale", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "sale", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "sale", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "sale", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "sale", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "sale", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own

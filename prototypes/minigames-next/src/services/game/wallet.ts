@@ -2,12 +2,12 @@
 // and the owner's practice change it through these functions.
 import type { ServerState } from "../api";
 
-/** The player's stars on two accounts (owner 2026-12-19, the casino's rule): `play` — topped up and free; it plays but is
- * never staked or taken out; `out` — won in the games, the staking's income and a stake come back; it plays, stakes and
+/** The player's stars on two accounts (owner 2026-12-19, the casino's rule): `play` — topped up, or given by the older
+ * rule; it plays but is never staked or taken out; `out` — won in the games, given for days in a row, the staking's income and a stake come back; it plays, stakes and
  * is taken out by the withdrawal's window. `stars` is their sum. A bet takes from `play` first, then from `out`; a stake
  * from `out` alone. */
 export interface Wallet { tries: number; stars: number; play: number; out: number; keys: number; won: number; free: boolean; price: number }
-/** the account stars go to: `play` (top-ups, free stars) or `out` (wins, the staking's income, a stake's body) */
+/** the account stars go to: `play` (top-ups) or `out` (wins, gifts, the staking's income, a stake's body) */
 export type Account = "play" | "out";
 type Listener = (w: Wallet) => void;
 
@@ -50,8 +50,8 @@ export function setTotal(total: number, to: Account): void {
 /** The two accounts as the server will send them; until it does (`/api/state` without `wallet`), the whole balance is `out`:
  * today's server lets the whole balance be taken out. */
 function accountsOf(s: ServerState): void {
-  wallet.play = Math.max(0, (s.wallet?.play ?? 0) - (s.wallet ? hidden.stars : 0));
-  wallet.out = s.wallet?.out ?? Math.max(0, (s.stars ?? 0) - hidden.stars);
+  wallet.play = s.wallet?.play ?? 0;
+  wallet.out = Math.max(0, (s.wallet?.out ?? s.stars ?? 0) - hidden.stars);
   // spent meanwhile on another device: there is no more to tell of than is left
   untold.stars = Math.min(untold.stars, wallet.out);
   wallet.out -= untold.stars;

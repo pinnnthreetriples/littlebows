@@ -191,6 +191,8 @@ export function nextDue(real: number, due: number, screenMs: number, gap: number
 
 function tick(): void {
   if (!app || lost) return;
+  // a tween begun meanwhile (new numbers from the server) wakes GSAP's clock: back to sleep, only wake() ends it
+  if (sleeping) return void gsap.ticker.sleep();
   const real = performance.now();
   if (rafAt) screenMs += (Math.min(Math.max(real - rafAt, 4), 50) - screenMs) * 0.1;
   rafAt = real;

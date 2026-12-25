@@ -17,7 +17,7 @@ import { getRoom, getSectors } from "./wheel";
 export function demoGift(kind: string, n: number): void {
   if (!DEMO && !pretending()) return;
   if (kind === "try") setCounts({ tries: wallet.tries + n });
-  else if (kind === "stars") gain(n, "play");
+  else if (kind === "stars") gain(n, "out");
   else if (kind === "key") setCounts({ keys: wallet.keys + n });
   else if (kind === "coupon") setOffer(better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() }));
   emit();

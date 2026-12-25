@@ -5,7 +5,7 @@ import { drawAll, runAhead, type Step } from "../../core/ahead";
 import { acquire, addLazyBundles, drop, warm } from "../../core/assets";
 import { dropLater, fetchLater, putLater, sizeLater } from "../../core/later";
 import type { Layout } from "../../core/layout";
-import { nextFrame, onFrame } from "../../core/loop";
+import { nextFrame, onFrame, setWaiting } from "../../core/loop";
 import { probeHook } from "../../core/probe";
 import { SALE_SHEETS } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
@@ -103,7 +103,8 @@ export class SaleStand {
   }
   /** Resolves with how many chests are his once the velvet has gone. */
   async open(percent: number, terms: SaleTerms): Promise<number> {
-    this.stop = onFrame((ms) => this.step(ms));
+    const run = onFrame((ms) => this.step(ms)), rest = setWaiting(() => this.page.answers && !this.sparks.count && !this.coins.count);
+    this.stop = () => (run(), rest());
     probeHook("sale", () => this.page.report());
     return this.page.open(percent, terms);
   }

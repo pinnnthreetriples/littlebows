@@ -1,31 +1,39 @@
 // The blows of «Лови шестерёнки» and «Завод»: a painted burst, a hoop that runs out, a soft light under them. A few of them made ahead and used
 // in turn, and the handfuls that fly out of a blow: lights with tails, small gears, screws.
-import { Container, type Sprite } from "pixi.js";
+import type { Sprite } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
 import { clamp01, lerp, outCubic, TAU } from "../../../fx/curves";
+import { Flickers } from "../../../fx/flicker";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
-import { spr } from "../parts";
+import { blink } from "../parts";
 
 const B = gearsLook.blow, S = gearsLook.small, V = gearsLook.screw, W = reelsLook.stage.w;
-interface One { box: Container; burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number; quick: number; soft: number }
+interface One { burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number; quick: number; soft: number }
 
-export class Blows extends Container {
+export class Blows extends Flickers {
   private readonly all: One[] = [];
   private at = 0;
   constructor(n: number = B.n) {
     super({ label: "blows" });
     for (let i = 0; i < n; i++) {
-      const o: One = { box: new Container(), burst: spr("rl_vd_burst"), hoop: spr("rl_bw_hoop"), glow: spr("rl_glow"), t: -1, k: 1, wide: 1, quick: 2, soft: 1 };
+      const o: One = { burst: blink("rl_vd_burst"), hoop: blink("rl_bw_hoop"), glow: blink("rl_glow"), t: -1, k: 1, wide: 1, quick: 2, soft: 1 };
       o.glow.tint = gearsLook.colors.gold;
       o.hoop.tint = gearsLook.colors.warm;
       for (const s of [o.glow, o.burst, o.hoop]) s.blendMode = "add";
-      o.box.addChild(o.glow, o.burst, o.hoop);
-      o.box.visible = false;
+      this.out(o);
       this.all.push(o);
-      this.addChild(o.box);
+      this.addChild(o.glow, o.burst, o.hoop);
     }
+  }
+  /** the colour of the bursts */
+  tone(tint: number): void {
+    for (const o of this.all) o.burst.tint = tint;
+  }
+  private out(o: One): void {
+    o.t = -1;
+    o.glow.visible = o.burst.visible = o.hoop.visible = false;
   }
   /** `k`: how big the burst; `wide`: how far the hoop runs (0: none); `quick`: how soon its light is out; `soft`: how much of the light under it */
   hit(x: number, y: number, k: number, wide: number, quick = 2, soft = 1): void {
@@ -35,8 +43,8 @@ export class Blows extends Container {
     o.wide = wide;
     o.quick = quick;
     o.soft = soft;
-    o.box.position.set(x, y);
-    o.box.visible = true;
+    for (const s of [o.glow, o.burst, o.hoop]) s.position.set(x, y);
+    o.glow.visible = o.burst.visible = true;
     this.draw(o);
   }
   /** one of them still burns */
@@ -45,10 +53,7 @@ export class Blows extends Container {
     return false;
   }
   clear(): void {
-    for (const o of this.all) {
-      o.t = -1;
-      o.box.visible = false;
-    }
+    for (const o of this.all) this.out(o);
   }
   step(dt: number): void {
     for (let i = 0; i < this.all.length; i++) {
@@ -56,9 +61,7 @@ export class Blows extends Container {
       if (o.t < 0) continue;
       o.t += dt;
       this.draw(o);
-      if (o.t < B.s) continue;
-      o.t = -1;
-      o.box.visible = false;
+      if (o.t >= B.s) this.out(o);
     }
   }
   private draw(o: One): void {
