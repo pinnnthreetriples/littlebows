@@ -4,13 +4,14 @@
 // The cloth ripples, the curtains swing after the velvet and after the blows, their tassels after them. The lights lie last: with the wheel of light of a purchase they are one draw call.
 import { Container, Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
-import { fieldLook } from "../../design/parts/reelsField";
 import { marqueeLook as M } from "../../design/parts/reelsMarquee";
 import { prizeLook } from "../../design/parts/reelsPrize";
+import { topLook } from "../../design/parts/reelsTop";
 import { clamp01, flash, mixTint, outBack, smooth } from "../../fx/curves";
 import { Cloth } from "./cloth";
 import { spr } from "./parts";
 import { Fan } from "./saleFan";
+import { pillared, Wings } from "./wings";
 
 const C = reelsLook.sale, G = prizeLook.stage, H = prizeLook.hall, F = H.fan, D = H.drape, W = H.warm, STAGE = reelsLook.stage.w, MID = STAGE / 2;
 
@@ -33,6 +34,8 @@ export class Hall {
   /** The dark beside the stage: a wide screen would show the fan's ends there. It lies over the hall and its lights, with the podium's pictures (one draw call). */
   readonly wings = new Container({ label: "wings" });
   private readonly darks: Sprite[] = [];
+  /** beside the pillars of a wide screen the theatre's own cloth hangs over that dark, in the light it has while the sign stands there (sky.ts) */
+  private readonly cloth = new Wings();
   /** where the screen is wider than the stage, its sides sink into that dark */
   private readonly edges = [spr("rl_shade"), spr("rl_shade", STAGE)];
   readonly light = spr("rl_glow");
@@ -78,8 +81,8 @@ export class Hall {
       this.darks.push(s);
       this.wings.addChild(s);
     }
-    // over that dark: on a wide screen they hide where the cloth ends
-    this.wings.addChild(...this.swags);
+    this.cloth.tint = topLook.honey.tint;
+    this.wings.addChild(this.cloth, ...this.swags);
     this.light.tint = G.light.tint;
     this.pool.tint = G.pool.tint;
     this.rays.tint = G.rays.tint;
@@ -116,7 +119,8 @@ export class Hall {
     this.knotY = tall * Q.knot;
     this.inward = (Q.off - Q.spare) / tall;
     // beside the pillars of a wide screen all of it stands farther in, the swags hang over the pillars' heads
-    const beside = wide > STAGE + fieldLook.posts.from;
+    const beside = pillared(wide);
+    this.cloth.place(top, low, wide);
     this.inset = beside ? Q.beside : 0;
     for (let i = 0; i < 2; i++) {
       const d = i ? -1 : 1, side = i * STAGE;
@@ -130,6 +134,7 @@ export class Hall {
       this.swags[i].scale.set(d * S.k * k, S.k * k);
     }
     for (const s of this.darks) {
+      s.visible = !beside;
       s.y = top;
       s.setSize(H.wing, low - top);
     }

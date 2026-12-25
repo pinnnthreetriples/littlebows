@@ -4,6 +4,7 @@ import { Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
 import { reelsLook, type Burst } from "../../design/parts/reels";
+import { Flicker } from "../../fx/flicker";
 import type { Emitter } from "../../fx/particles";
 import { scaled } from "../../fx/particles";
 import { atlasPiece } from "../../ui/pixi/atlas";
@@ -32,13 +33,15 @@ export function dropParts(): void {
   parts.clear();
 }
 
-export function middle(t: Texture, x = 0, y = 0, k = 1): Sprite {
-  const s = new Sprite(t);
+function put(s: Sprite, x: number, y: number, k: number): Sprite {
   s.anchor.set(0.5);
   s.position.set(x, y);
   s.scale.set(k);
   return s;
 }
+export const middle = (t: Texture, x = 0, y = 0, k = 1): Sprite => put(new Sprite(t), x, y, k);
+/** the same for what comes and goes all the time (fx/flicker.ts) */
+export const blink = (t: Texture | ArtName, x = 0, y = 0, k = 1): Sprite => put(new Flicker(typeof t === "string" ? part(t) : t), x, y, k);
 export const spr = (name: ArtName, x = 0, y = 0, k = 1): Sprite => middle(part(name), x, y, k);
 
 /** A piece w×h units drawn once; `inset` units are left off its edges in the picture (a strip that is stretched must not take in its clear edge). */

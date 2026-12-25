@@ -176,7 +176,7 @@ export function run(o: Runner, dt: number, at: Field, rush = 1): boolean {
   } else o.vx = to;
   o.spin += (Math.sign(o.spin) * F.spin.rest - o.spin) * Math.min(1, F.spin.calm * dt);
   const u = clamp01(o.age / F.out.s);
-  o.near = outQuad(u);
+  o.near = lerp(F.out.near, 1, outQuad(u));
   o.k = lerp(F.out.k, 1, outBack(u, F.out.over));
   o.open = clamp01(J.first * (1 - outCubic(u)) + J.spring * ring(o.age - F.out.s, J.springHz, J.springDamp) + J.jolt * o.loose);
   return go(o, dt, at);

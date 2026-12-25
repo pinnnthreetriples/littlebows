@@ -32,6 +32,8 @@ export class Works extends Mesh<MeshGeometry, Shader> {
   private edgeV = 0;
   private more = 0;
   private flash = 0;
+  /** how far a ring jumps on as the last wave passes it */
+  private by: number = K.by[0];
   private deep = 1;
   private open = false;
   /** how the paint is laid: 1: only its shape, to be cut out of the picture of the screen */
@@ -78,8 +80,9 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     this.open = true;
     this.wave(stage ? W.stage : lerp(W.a[0], W.a[1], level));
     this.edgeV += (stage ? E.stage : E.tap) * E.stiff;
-    this.more += stage ? T.stage : T.tap;
-    this.flash = Math.max(this.flash, stage ? I.stage : I.tap);
+    this.more += stage ? T.stage : lerp(T.tap[0], T.tap[1], level);
+    this.flash = Math.max(this.flash, lerp(I.tap[0], I.tap[1], level) + (stage ? I.stage : 0));
+    this.by = lerp(K.by[0], K.by[1], level);
   }
   private wave(a: number): void {
     this.waves[this.next * 2] = W.from;
@@ -95,7 +98,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
       const now = (waves[n * 2] = was + W.v * dt);
       for (let i = 0; i < RINGS; i++) {
         const r = this.edge * Math.exp(-MIDDLE[i] * worksLen);
-        if (r > was && r <= now) to[i] += Math.sign(L.speed[i]) * K.by * a;
+        if (r > was && r <= now) to[i] += Math.sign(L.speed[i]) * this.by * a;
       }
       if (now > this.edge * L.room) waves[n * 2 + 1] = 0;
     }
@@ -110,7 +113,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     this.open = true;
     this.wave(W.stage);
     this.edgeV += E.tap * E.stiff;
-    this.flash = I.stage;
+    this.flash = I.show;
   }
   /** it is not drawn into the picture that is taken now but cut out of it, with its shadow */
   cut(on: boolean): void {
@@ -138,7 +141,8 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     const to = on && this.open ? lerp(E.from, E.to, clamp01(level) ** E.bend) * (still ? E.breath : 1) : E.hid;
     this.edgeV += ((to - this.edge) * E.stiff - this.edgeV * E.damp) * h;
     this.edge = Math.max(E.hid, this.edge + this.edgeV * h);
-    this.ripple(dt * flow, h);
+    // the last wave goes through all of it while the clock strikes: ring after ring jumps against its stop
+    this.ripple(dt, h);
     this.more = approach(this.more, 0, T.lose, dt);
     this.flash = approach(this.flash, 0, I.out, dt);
     this.visible = this.edge > E.hid + 1 && at.visible; // not-look: all of it is behind the watch
@@ -156,7 +160,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     this.scale.set(on ? size : Math.min(size, at.scale.x));
     // (as it was in the last frame: the eye comes nearer by a hair in one)
     this.seen(Math.max(this.worldTransform.a, size / 4), app.screen.height); // not-look: it has not been drawn yet
-    const p = this.geometry.positions, R = this.edge * L.room;
+    const p = this.geometry.positions, R = Math.max(this.edge * L.room, L.rays.room);
     for (let i = 0; i < CORNERS.length; i++) p[i] = CORNERS[i] * R;
     this.geometry.getBuffer("aPosition").update();
   }

@@ -206,6 +206,12 @@ export class WinShow {
   /** The reels have another height, `posts`: columns stand beside them. The winners that stood on them stand up again where their places are now. */
   place(size: number, posts: boolean): void {
     this.edge = posts ? J.in.post : 0;
+    // there the wave of the room and the beam's head go behind the pillars and the cloth beside them, as all of the field does
+    const { wave } = this.room, to = posts ? this.h.field : this.over;
+    if (wave.parent !== to) {
+      to.addChildAt(wave, posts ? to.children.length : 0);
+      to.addChild(...this.lines.map((l) => l.head));
+    }
     const { kept, spent } = this;
     if (!kept || kept[3] === size) return;
     kept[3] = size;
@@ -345,7 +351,7 @@ export class WinShow {
     let n = 0;
     const quick = !this.again && (this.kept?.[4] ?? false);
     for (const a of this.actors) if (a.on) a.leave(slow ? Q.wait + (quick ? 0 : Q.lag * n++) : -1, quick ? Q.quick : Q.s);
-    if (was || !slow) this.room.sink(slow ? V.room.sinkS : V.room.outS);
+    if (was || !slow) this.room.sink(slow ? (quick ? V.room.quickS : V.room.sinkS) : V.room.outS);
     this.calm();
   }
   /** where each prize stands now; how many there are */
@@ -358,7 +364,7 @@ export class WinShow {
   hand(): void {
     this.going = false;
     for (const l of this.lines) l.fade();
-    this.room.sink(V.room.sinkS);
+    this.room.sink(V.room.handS);
     let n = 0;
     for (const a of this.actors) {
       if (!a.on || !a.cell) continue;
@@ -440,11 +446,17 @@ export class WinShow {
     this.h.lamps(G.lamps);
     this.h.quake(G.quake[1]);
   }
-  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge; `plain`: the word strikes alone, no fountain, and nobody leaps */
-  crown(y: number, s: number, plain = false): void {
+  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge; `plain`: the word strikes alone, no fountain, and nobody leaps; `over`: where it stands, the winners under it step back */
+  crown(y: number, s: number, plain = false, over = Infinity): void {
+    for (let i = 0; i < this.live; i++) if (Math.abs(this.actors[i].y - over) < this.tall / 2) this.actors[i].under(); // not-look: its row
     this.word = s;
     this.plain = plain;
     this.desk = y;
+  }
+  /** a finger is in a hurry and the word has not struck yet: it does so many times sooner; how many s from now, 0: it has struck */
+  hasten(k: number): number {
+    if (this.word === Infinity) return 0;
+    return (this.word /= k);
   }
   /** the word has struck, and that is the blow of the win: the coins shoot up, then all of them leap together, and slam */
   private crowns(): void {

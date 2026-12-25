@@ -15,7 +15,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** The velvet: its net (points across and down a tile, tiles on the height); the share of the picture that is the braid and how wide it is hung;
    *  the picture's repeated rows; the links of the chain it hangs by: [pull, drag]; the ripple of the folds; how the halves strike */
   curtain: {
-    over: 22, net: [26, 8], tiles: 2, braid: 0.118, braidW: 68, wrap: 0.0034, half: 0.96,
+    over: 22, /** on a wide screen it is not seen at the pillar until so much of its braid is out: no thin line over the capital */ least: 46, net: [26, 8], tiles: 2, braid: 0.118, braidW: 68, wrap: 0.0034, half: 0.96,
     links: [[210, 15], [120, 9.5], [80, 7]] as P2, bounce: 0.34, press: 3, pressMost: 0.3,
     folds: 21, slant: 3.2, hz: 5.5, waveMost: 40, wave: 13, waveTop: 0.18, idle: 4, edge: 0.55, scallop: 14, lift: 30, liftMost: 90, tick: 0.008, most: 0.05, gone: 0.004,
     shade: { a: 0.75, w: 240, h: 1.5 }, dusk: { tint: 0x1c0a02, a: 0.95, w: 1.7, h: [760, 520] },
@@ -141,7 +141,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** its picture; its biggest place on the screen, px; how wide it is without the clear air; `turns`: how often it turns over as the blow throws it in, `fly`: from how high; then it rocks */
     ticket: { k: 0.196, px: 47, wide: 43.4, y: 0.6, back: 0x8f9fd0, outS: 0.1, inS: 0.62, turns: 1.5, fly: 13, rock: 0.045, hz: 2.6 },
     /** the blade: s through the price, how far to each side of it, aslant */ blade: { s: 0.1, reach: 1.25, rise: 0.3, turn: -0.29, long: 0.34, h: 0.42, goS: 0.12, tint: 0xfff4e0 },
-    jolt: 0.22, asideAt: 0.3, asideS: 0.26, hop: 9, tilt: 0.3, restS: 0.4, nowAt: 0.46, slamS: 0.12, from: 2.3, great: 1.34, greatS: 0.16, nowS: 0.26, wide: 1.2, flat: 0.78, streaks: 14, cutStreaks: 9, backS: 0.3,
+    jolt: 0.22, asideAt: 0.26, asideS: 0.22, hop: 9, tilt: 0.3, restS: 0.4, /** the old one comes down aside as the new one strikes */ nowAt: 0.36, slamS: 0.12, from: 2.3, great: 1.34, greatS: 0.16, nowS: 0.26, wide: 1.2, flat: 0.78, streaks: 14, cutStreaks: 9, backS: 0.3,
     /** the light of the blow, of a new count: units, how it grows and goes */ glow: { size: 620, grow: 0.9, life: 0.34, fade: 4.2, alpha: 0.95 }, spark: { size: 380, grow: 0.7, life: 0.24, fade: 5, alpha: 0.6 },
     /** other chests are taken: the figures snap in from so flat, the ticket turns, sparks */ short: { wide: 1.24, flat: 0.2, s: 0.3, lag: 0.05, flipS: 0.4, sparks: 6 },
     pulse: { first: 3, every: 1.7, s: 0.42, k: 0.07 } },
@@ -149,7 +149,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  said over it as it sets off. How wide it all is; where the line and the tube stand; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
    *  the tube, a s); the ticket at its head, the dull one that waits at the end; when more have come: the wait for the sheet to go, the run, the stand */
   lack: {
-    wide: 600, line: { y: -26, k: 0.47, room: 590, from: 1.2, s: 0.3 }, tube: { y: 27, k: 0.72, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
+    wide: 880, line: { y: -25, k: 0.47, room: 850, /** it grows as the capsule does */ from: 0.55, s: 0.3 }, tube: { y: 33, k: 1, from: 0.7, s: 0.3 }, fill: [22, 738], foldS: 0.1, runAt: 0.07, runS: [0.24, 0.42],
     knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.4, px: 30, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.36, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },

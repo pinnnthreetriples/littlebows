@@ -75,7 +75,7 @@ export const fieldLook = {
   },
   /** The two great columns at the sides of a screen wider than the theatre by `from` units: how much larger than the columns of the drums, their capital and base; the arch springs from
    *  their capitals, so far over its foot, an ornament stands on each (`foot`: where it stands on its picture); their stones, units under the arch's foot (0) or the console's upper edge (1) */
-  posts: { from: 24, k: 1.8, cap: 1.5, top: 124, crown: 0.8, foot: 0.86, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
+  posts: { from: 24, /** half of a column's width: what flies ends there (games/reels/walled.ts) */ half: 36, k: 1.8, cap: 1.5, top: 124, crown: 0.8, foot: 0.86, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [288, 0.8], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.92], heart: [280, 0.92], jester: [270, 0.93] },
@@ -93,7 +93,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
     /** how bright a colour is to the eye; the glow round the band's sharp heart */
     eye: [0.42, 0.42, 0.16], soft: 0.35 },
   /** the symbols stir (each its own way: reelsRigs.ts): the first so soon, then one after another, three at the most at once; one that leaps so high throws no shadow */
-  act: { most: 3, first: 0.6, /** after a spin that brought nothing one takes it lightly so soon */ solo: 0.16, /** the reels are back after a prize's own scene: so soon one of them is alive */ back: 0.35, gapMin: 0.45, gapMax: 0.8, lift: 90 },
+  act: { most: 3, /** in an act of several there may be so many */ rigs: 5, first: 0.6, /** after a spin that brought nothing one takes it lightly so soon */ solo: 0.16, /** the reels are back after a prize's own scene: so soon one of them is alive */ back: 0.35, gapMin: 0.45, gapMax: 0.8, lift: 90 },
   /** small stars of light on the gems: how often, how long, how big; on the arch and the console (units of the stage; of the console's drawing) */
   star: {
     n: 7, every: 0.3, s: 0.85, sizeMin: 0.7, sizeMax: 1.35, turn: 0.7, a: 0.95, crest: 0.22, /** of those on the columns' stones and not on the bars */ joint: 0.5, arch: 0.22, tint: 0xfff0c8,
@@ -106,7 +106,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
   },
   /** the light of the arch's lamps in the air over each drum: where it hangs, how wide and how far down it goes (a share of the drum), how it swings and breathes; `lamps`: how much of it
    *  comes from the two lamps over it */
-  haze: { x: [150, 440, 730, 1020], y: 316, k: [1.75, 1.75, 1.75, 1.75], tall: 0.56, lean: [0.07, 0.03, -0.03, -0.07], sway: 0.035, hz: 0.42, breath: 0.18, breathHz: 0.75, lamps: 0.6, rate: 3 },
+  haze: { x: [150, 440, 730, 1020], /** the painted beam begins with nothing there, under the arch */ y: 336, k: [1.75, 1.75, 1.75, 1.75], tall: 0.56, lean: [0.07, 0.03, -0.03, -0.07], sway: 0.035, hz: 0.42, breath: 0.18, breathHz: 0.75, lamps: 0.6, rate: 3 },
   /** the dust in that light: how long a mote falls, how far it drifts */
   mote: {
     n: 34, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.18, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03,

@@ -100,8 +100,8 @@ export class Light {
     this.over.addChild(...this.rims, this.veil);
     this.hide();
   }
-  /** `half`: half the field's height; `wide`: half the screen's width */
-  place(half: number, wide: number): void {
+  /** `half`: half the field's height; `wide`: half its width; `room`: half the screen's, the flash falls on all of it */
+  place(half: number, wide: number, room: number): void {
     this.half = half;
     this.wide = wide;
     this.edge.setSize(Math.max(W, wide * 2) * Q.wide, 2 * half * Q.tall);
@@ -115,7 +115,7 @@ export class Light {
     this.floor.setSize(L.floor.w, L.floor.h);
     this.floor.y = half + L.floor.y;
     this.sheet.setSize(2 * wide * V.size[0], 2 * half * V.size[1]);
-    this.veil.setSize(2 * wide, 4 * half); // not-look: over the arch and the console too
+    this.veil.setSize(2 * room, 4 * half); // not-look: over the arch and the console too
   }
   private wide = W / 2;
   size(fit: number, stretch: number): void {
