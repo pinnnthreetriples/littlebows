@@ -112,10 +112,9 @@ test.describe("the flows", () => {
     const errors = await toProfile(page, "wd=ready&play=0&out=600", "ru");
     await tap(page, MESSAGES.ru["wd.title"]);
     const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }).replace("★", "")); // its star is the drawn one
-    // a double tap (a finger's, a few frames apart): one withdrawal
-    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
-    await page.waitForTimeout(120);
-    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
+    // a double tap: one withdrawal, and its result stays. (With no wait of the test's own between the taps: on the night's slow
+    // machine 0.12 s came out as up to 1.7 s of the game's time, a tap of its own that rightly presses the result's button.)
+    await page.mouse.dblclick(go.x + go.w / 2, go.y + go.h / 2);
     await waitFor(page, MESSAGES.ru["wd.done"]);
     // the number counts up to it
     await expect.poll(async () => (await shown(page)).map((t) => flat(t.text)), { timeout: 30_000, message: "the sum taken out" }).toContain("600");
