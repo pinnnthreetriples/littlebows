@@ -87,6 +87,17 @@ def ink(ch, size):
     return _box(ch)[0] * size, _box(ch)[1] * size
 
 
+def tail(text, size):
+    """how far the lowest letter («Д», «Щ», a comma) hangs under the line, units: its side and shadow want so much more room there"""
+    return max(0.0, *(_box(ch)[3] for ch in text if ch != " ")) * size
+
+
+def level(im, box, add):
+    """what of the painted `im` is kept, top and bottom: `add` px were given to the tails, and as many stay clear over the letters, so that these stand where they stood without them"""
+    more = max(0, box[3] - (im.height - round(add)))
+    return box[1] - more, box[3]
+
+
 def outline(size):
     """how far the outline goes out of a letter, how deep its side is, units"""
     return RULE["dressed"]["sw"] * size / 2, RULE["dressed"]["depth"] * size

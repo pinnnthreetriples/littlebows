@@ -69,7 +69,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the stone it dives into: pressed in, thrown out, at rest (s); `weak`: not wound to the top */ dive: { press: { down: 0.8, up: 1.2, inS: 0.06, outS: 0.08, backS: 0.13 }, turn: Math.PI * 2 / 3, weak: { burst: 1, hoop: 2.2, streaks: 14, quick: 2.4, soft: 0.5 } },
 
   /** the words, always under the clockwork (from its middle, in its own units): how they are popped */
-  words: { from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: [0.07, 0.15] as Pair, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, /** what calls for the first tap beats like a heart */ beg: 0.035, outS: 0.07, small: 0.15, ring: 0.05,
+  words: { from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: [0.07, 0.15] as Pair, /** as the glove pokes */ poke: 0.09, /** as the watch runs down by a click */ slip: 0.08, hopS: 0.16, breath: 0.012, hz: 2.2, /** what calls for the first tap beats like a heart */ beg: 0.035, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: its letters are thrown in from the edges as the watch bursts (gears/letters.ts), stand till they have been read, and go into the stone one after another: that lets the reels go. What a letter that
      *  strikes throws out of its place, all of them as they slam, one that is in the stone; the last one of those has the blow of `dive.weak` */
     peak: {

@@ -74,11 +74,11 @@ export class Hole {
   get on(): boolean {
     return this.root.visible;
   }
-  /** The screen is taken as it is, without `mid`, `hands` and `top`: they come up between the quads and over them; without `glare`: what only shines. Of one parent the lower ones first. */
-  take(mid: readonly Container[], hands: Container, top: Container, glare: readonly Container[]): void {
+  /** The screen is taken as it is, without `mid`, `hands` and `tops`: they come up between the quads and over them; without `glare`: what only shines. Of one parent the lower ones first. */
+  take(mid: readonly Container[], hands: Container, tops: readonly Container[], glare: readonly Container[]): void {
     const { homes } = this;
     for (const c of mid) homes.push({ c, parent: c.parent!, at: c.parent!.getChildIndex(c) });
-    for (const c of [top, hands]) homes.push({ c, parent: c.parent!, at: c.parent!.getChildIndex(c) });
+    for (const c of [...tops, hands]) homes.push({ c, parent: c.parent!, at: c.parent!.getChildIndex(c) });
     for (const { c } of homes) c.renderable = false;
     this.works.cut(true);
     this.shoot(glare);
@@ -86,7 +86,7 @@ export class Hole {
     for (const { c } of homes) c.renderable = true;
     this.seat.addChild(...mid);
     this.hold.addChild(hands);
-    this.over.addChild(top);
+    this.over.addChild(...tops);
     this.pull.fill(0);
     this.run.fill(0);
     this.way.fill(0);

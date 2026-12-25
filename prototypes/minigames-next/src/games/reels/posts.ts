@@ -5,6 +5,7 @@ import { fieldLook } from "../../design/parts/reelsField";
 import { reelsLook } from "../../design/parts/reels";
 import { Links } from "./columns";
 import { part, spr } from "./parts";
+import { pillared } from "./wings";
 
 const P = fieldLook.posts, W = reelsLook.stage.w, SIDES = [0, W];
 
@@ -24,7 +25,7 @@ export class Posts extends Container {
   }
   /** down to `low`, the screen's foot; `arch`: its foot, `desk`: where the console begins */
   place(low: number, arch: number, desk: number, wide: number): void {
-    if (!(this.visible = wide > W + P.from)) return;
+    if (!(this.visible = pillared(wide))) return;
     const { links } = this, long = part("rl_col").height * P.k, cap = this.caps[0].height / 2, foot = this.feet[0].height / 2;
     const at = [arch, desk], from = arch - P.top + cap, to = low - foot, n = Math.ceil((to - from) / long), h = (to - from) / n;
     links.begin();

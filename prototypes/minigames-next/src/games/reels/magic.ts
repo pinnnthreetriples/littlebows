@@ -6,7 +6,7 @@ import { reelsLook } from "../../design/parts/reels";
 import { magicLook as L } from "../../design/parts/reelsMagic";
 import { bell, clamp01, grey, lerp, smooth, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
-import { middle, spr, whiteLight } from "./parts";
+import { blink, middle, spr, whiteLight } from "./parts";
 import { Ribbon, Way } from "./ribbon";
 
 const C = L.cards, S = L.stars, OFF = -1, ARCH = reelsLook.arch.bulbs;
@@ -28,9 +28,9 @@ export class Magic {
   private t: number = OFF;
   private mode: typeof L.full | typeof L.brief | typeof L.tease = L.full;
   constructor(private readonly bulbs: readonly Sprite[]) {
-    this.cards = Array.from({ length: C.n }, (_, i) => ({ s: spr(i % 2 ? "rl_cd_back" : "rl_cd_star"), lag: C.lag[0] + i * C.lag[1], side: (i % 2 ? 1 : -1) * lerp(C.side[0], C.side[1], ((i * 2) % C.n) / C.n), flip: 1, roll: 1, k: 1, phase: 0 }));
+    this.cards = Array.from({ length: C.n }, (_, i) => ({ s: blink(i % 2 ? "rl_cd_back" : "rl_cd_star"), lag: C.lag[0] + i * C.lag[1], side: (i % 2 ? 1 : -1) * lerp(C.side[0], C.side[1], ((i * 2) % C.n) / C.n), flip: 1, roll: 1, k: 1, phase: 0 }));
     this.stars = Array.from({ length: scaled(S.n) }, (_, i) => {
-      const s = spr(i % 2 ? "rl_glow" : "rl_twinkle");
+      const s = blink(i % 2 ? "rl_glow" : "rl_twinkle");
       s.tint = S.tints[i % S.tints.length];
       s.blendMode = "normal";
       return { s, at: 0, life: 1, side: 0, vx: 0, vy: 0, size: 1, turn: 0 };

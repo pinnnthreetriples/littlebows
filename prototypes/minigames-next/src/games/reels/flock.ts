@@ -1,13 +1,14 @@
 // What was won in flight: stars and coins that pour out of the winning symbols into the arch's counter while it counts, then the stars from
 // the counter to the wallet, volley after volley down the gap between the first two reels, each a blow on the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
-import { Container, type Sprite, Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
 import { reelsLook } from "../../design/parts/reels";
+import { seamsLook } from "../../design/parts/reelsSeams";
 import { winLook } from "../../design/parts/reelsWin";
 import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import { smooth as small } from "../../ui/pixi/smooth";
-import { burst, middle, spr } from "./parts";
+import { blink, burst, middle } from "./parts";
 import { light } from "./win/lights";
 
 const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter, D = reelsLook.console;
@@ -42,8 +43,9 @@ export class Flock extends Container {
   constructor(private readonly sparks: Emitter) {
     super({ label: "flock" });
     this.eventMode = this.tails.eventMode = "none";
+    this.visible = this.tails.visible = false;
     for (let i = 0; i < winLook.flock.pool; i++) {
-      const s = middle(Texture.EMPTY), tail = spr("rl_fm_streak");
+      const s = blink(this.star), tail = blink("rl_fm_streak");
       tail.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
       tail.blendMode = "add";
       s.visible = tail.visible = false;
@@ -75,12 +77,14 @@ export class Flock extends Container {
   fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number, quick = false): void {
     this.first?.();
     this.first = first;
+    this.swift = 1;
     let row: (typeof H.by)[number] = H.by[0];
     for (const b of H.by) if (stars >= b[0]) row = b;
-    const [, volleys, each, size, coins, gap] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1;
+    const [, volleys, each, size, coins, gap] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1, [slow, brisk] = H.hasten;
     this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
-      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && m > 0 && i % coins === coins - 1);
+      // quicker and quicker: a pause is so much of `gap`, all of them together as long as before
+      const v = Math.floor(i / each), m = i % each, late = v * gap * (last > 1 ? lerp(slow, (slow + brisk) / 2, (v - 1) / (last - 1)) : 1), o = this.take("home", -(late + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && m > 0 && i % coins === coins - 1);
       if (!o) break;
       // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle, each behind it is smaller
       const side = m ? (((m * H.scatter) % 1) * 2 - 1) * H.wide : 0; // not-look: to both sides
@@ -113,6 +117,11 @@ export class Flock extends Container {
     for (const o of this.items) if (o.kind === "home") s = Math.max(s, this.homeS - o.t);
     return s;
   }
+  private swift = 1;
+  /** those on their way home are hurried */
+  hasten(): void {
+    this.swift = seamsLook.stars;
+  }
   /** the counter is hurried: what has not left stays, what flies comes sooner */
   rush(): void {
     this.fast = P.fast;
@@ -126,7 +135,7 @@ export class Flock extends Container {
       if (o.kind === "none") continue;
       this.busy = true;
       const was = o.t;
-      o.t += dt * (o.kind === "pour" ? this.fast : 1);
+      o.t += dt * (o.kind === "pour" ? this.fast : this.swift);
       if (o.t < 0) continue;
       if (was < 0 && o.kind === "pour") this.leave(o);
       this.move(o);

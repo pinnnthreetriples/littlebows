@@ -8,7 +8,7 @@ import { winLook } from "../../design/parts/reelsWin";
 import { revueLook } from "../../design/parts/reelsRevue";
 import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, TAU } from "../../fx/curves";
 import { Digits, digitAt, long, Roll } from "./digits";
-import { bake, middle, spr } from "./parts";
+import { bake, blink, middle, spr } from "./parts";
 import { shock } from "./win/ring";
 
 const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10, QUIET = 3, OFF = -Infinity; // not-look: frames; it is not
@@ -65,8 +65,8 @@ export class Counter extends Container {
   private readonly glow = spr("rl_glow", C.x, C.y);
   private readonly burst = spr("rl_vd_burst", C.x, C.y);
   private readonly hoop = middle(shock(), C.x, C.y);
-  private readonly edge = middle(edge(), E.x, E.y);
-  private readonly runner = spr("rl_fm_streak");
+  private readonly edge = blink(edge(), E.x, E.y);
+  private readonly runner = blink("rl_fm_streak");
   /** how warm it is, 0..1, and how warm it is to be; s since a star's knock, since the last blow */
   private warm = 0;
   private heat = 0;

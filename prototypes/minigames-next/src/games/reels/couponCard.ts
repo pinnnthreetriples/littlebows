@@ -4,7 +4,7 @@ import { Container, Mesh, MeshGeometry, Rectangle, Sprite, Texture } from "pixi.
 import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { couponLook } from "../../design/parts/reelsCoupon";
-import { clamp01, lerp, mixTint, smooth } from "../../fx/curves";
+import { bell, clamp01, lerp, mixTint, smooth } from "../../fx/curves";
 import { part, spr } from "./parts";
 
 const L = couponLook, S = L.sum, Z = L.seal, G = L.gleam, F = L.fold, { w: W, h: H } = L, MOST = 4, SIX = 6; // not-look: signs; two triangles
@@ -171,6 +171,7 @@ export class Card extends Container {
   /** the lights that live on it, `t` s since all of it is there; `on`: none of them once it goes */
   live(t: number, on: boolean): void {
     const R = L.rim, r = t - R.first, u = r > 0 ? (r % R.every) / R.s : 2, g = t - G.first, v = g > 0 ? (g % G.every) / G.s : 2;
+    if (on && g > 0) this.beat(g % G.every);
     this.gleam.visible = on && v < 1;
     if (this.gleam.visible) this.gleam.run(v);
     for (let i = 0; i < 2; i++) {
@@ -180,6 +181,15 @@ export class Card extends Container {
       this.along(s, (u + i) / 2);
       s.alpha = R.a * Math.sin(Math.PI * u);
     }
+  }
+  /** `t` s since the sheet of light has set off: each sign leaps as it passes, then the seal */
+  private beat(t: number): void {
+    const Q = L.beat, w = Q.seal, z = 1 + w.k * bell((t - w.at) / w.s);
+    for (let i = 0; i < this.used; i++) {
+      const at = 0.5 + this.at[i] / W, k = 1 + Q.k * bell((t / G.s - at) / Q.wide + 0.5); // not-look: the middle of the leap is as the light is over it
+      for (const of of this.signs) of[i].scale.set(of[i].scale.x * k, of[i].scale.y * k);
+    }
+    this.seal.scale.set(this.seal.scale.x * z, this.seal.scale.y * z);
   }
   /** a place on the rim: `u` of the way round it, 0..1, from its left upper corner */
   private along(s: Sprite, u: number): void {
