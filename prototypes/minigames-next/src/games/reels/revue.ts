@@ -1,12 +1,13 @@
 // What the theatre itself does while nobody plays, an act now and then, one after another: a wave runs through the symbols; a white glove leans out from under the arch, snaps its
 // fingers and a symbol whirls; the counter's drums go round; the ruby beats twice and its light runs up to the crown;
-// it lets its ribbon fly round the theatre. The acts of the single symbols are life.ts's.
+// it lets its ribbon fly round the theatre. Between them, as the wait gets longer, the symbols call (calls.ts); those that stir one by one are life.ts's.
 // Each act is a function of the time since it began; `stop` puts everything back at once: a spin never waits for it.
 import { Container, type Sprite } from "pixi.js";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { revueLook as L } from "../../design/parts/reelsRevue";
 import { bell, clamp01, grey, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
+import type { Calls } from "./calls";
 import type { Counter } from "./counter";
 import { awayAt, drawnAt, reachOf } from "./glove";
 import type { Lamps } from "./lamps";
@@ -18,7 +19,7 @@ import type { Cell, Reel } from "./reel";
 const G = L.glove, W = G.whirl, ROWS = 4, OFF = -1;
 const ACTS = ["heart", "wave", "glove", "drums", "magic"] as const;
 export interface RevueHost {
-  reels: readonly Reel[]; counter: Counter; magic: Magic; lamps: Lamps; marquee: Marquee; sparks: Emitter;
+  reels: readonly Reel[]; calls: Calls; counter: Counter; magic: Magic; lamps: Lamps; marquee: Marquee; sparks: Emitter;
   /** a blow the theatre feels; a star at a place */
   quake: (units: number) => void; /** a ring runs out of the ruby */ ring: () => void; /** sparks out of the ruby */ gem: (n: number) => void; star: (x: number, y: number, k: number) => void;
 }
@@ -34,7 +35,11 @@ export class Revue {
   private next = 0;
   private rest = 0;
   private wait: number = L.first;
-  private act: (typeof ACTS)[number] | "" = "";
+  private act: (typeof ACTS)[number] | "call" | "" = "";
+  /** the act now on is the symbols' own; when the ruby answers it, when it is over */
+  private called = true;
+  private answer = 0;
+  private over = 0;
   private t: number = OFF;
   private snapped = false;
   private beats = 0;
@@ -53,9 +58,9 @@ export class Revue {
   place(top: number): void {
     this.top = top;
   }
-  /** an act is on, or what flew out of it still flies: the picture is not at rest */
+  /** an act is on, or what flew out of it still flies: the picture is not at rest; the symbols' own act keeps to the pace of the rest */
   get on(): boolean {
-    return this.t !== OFF;
+    return this.t !== OFF && !this.called;
   }
   /** it acts now: the symbols watch */
   get acts(): boolean {
@@ -69,6 +74,7 @@ export class Revue {
   stop(): void {
     this.rest = 0;
     this.wait = L.first;
+    this.called = true;
     this.end();
     this.t = OFF;
   }
@@ -98,25 +104,33 @@ export class Revue {
     this.t += dt;
     const { act, t } = this;
     if (!act) {
-      if (t > L.tail) this.t = OFF;
+      if (this.called || t > L.tail) this.t = OFF;
       return;
     }
     if (act === "glove") this.wave(t);
     else if (act === "drums") this.h.counter.whirl(t, dt);
     else if (act === "heart") this.beat(t);
     else if (act === "magic") this.home(t);
-    if (t < L[act].over) return;
+    else if (act === "call") this.reply(t);
+    if (t < (act === "call" ? this.over : L[act].over)) return;
     this.end();
     this.t = 0;
   }
   private begin(): void {
     const { h } = this;
-    this.act = ACTS[this.next++ % ACTS.length];
+    this.called = !this.called;
+    this.act = this.called ? "call" : ACTS[this.next++ % ACTS.length];
     this.t = 0;
     this.rest = 0;
-    this.wait = L.every;
+    this.wait = this.called ? L.every : L.calls.after;
     this.snapped = false;
     this.beats = 0;
+    if (this.act === "call") {
+      const { beat, over } = h.calls.begin();
+      this.answer = beat;
+      this.over = Math.max(over, beat + L.calls.rest);
+      return;
+    }
     this.side = -this.side;
     if (this.act === "wave") {
       const V = L.wave;
@@ -128,6 +142,15 @@ export class Revue {
       this.glove.texture = this.held;
       this.glove.visible = true;
     }
+  }
+  /** the ruby answers the symbols: one beat, a ring runs out of it */
+  private reply(t: number): void {
+    const d = (t - this.answer) / L.calls.soft;
+    this.thump = L.calls.beat * Math.exp(-d * d);
+    if (this.beats || d < 0) return;
+    this.beats = 1;
+    this.h.ring();
+    this.h.quake(L.calls.thump);
   }
   /** the ribbon sets out with a beat of the ruby and comes home with a harder one */
   private comes = 0;
