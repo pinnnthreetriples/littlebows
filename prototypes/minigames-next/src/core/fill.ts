@@ -2,13 +2,14 @@
 // phone's GPU pays per pixel it blends, so the number that matters for heat is the sum of what every drawn quad,
 // shape and mesh covers on the screen, in screens: 1.0 is one full screen, 4.0 is the screen filled four times over.
 // Counted on the CPU from the scene, the way Pixi 8 draws it:
-//   - a sprite draws its texture's frame (a trimmed one only the trimmed part), a shape its triangles (the ones Pixi
-//     built for the GPU), a mesh its own triangles, a text or a sliced sprite its box;
+//   - a sprite draws its texture at its own size, however small it lies in its sheet (a trimmed one only the trimmed
+//     part), a shape its triangles (the ones Pixi built for the GPU), a mesh its own triangles, a text or a sliced
+//     sprite its box;
 //   - Pixi skips only what is invisible, not renderable or culled: a leaf at alpha 0 is still drawn (it is counted, and
 //     reported apart as `hidden`: pixels the GPU fills for nothing);
 //   - what lies off the screen is clipped by its bounds (the GPU fills nothing there).
 // Probe only: nothing here runs in a frame of the game.
-import { Matrix, type Container, type Graphics, type Mesh, type Sprite } from "pixi.js";
+import { Matrix, type Container, type Geometry, type Graphics, type Mesh, type Sprite } from "pixi.js";
 import { app } from "./app";
 
 export interface FillItem {
@@ -52,8 +53,8 @@ function localArea(c: Container): number | null {
   const id = (c as { renderPipeId?: string }).renderPipeId;
   switch (id) {
     case "sprite": {
-      const f = (c as Sprite).texture.frame;
-      return f.width * f.height;
+      const { trim, orig } = (c as Sprite).texture, d = trim ?? orig;
+      return d.width * d.height;
     }
     case "graphics": {
       const g = c as Graphics;
@@ -64,9 +65,10 @@ function localArea(c: Container): number | null {
       return b.width * b.height;
     }
     case "mesh": {
-      const geo = (c as Mesh).geometry;
-      const pos = geo.positions, idx = geo.indices;
-      if ((geo as { topology?: string }).topology === "triangle-strip") {
+      // a plain geometry (the reels' glint) has no `positions` of its own
+      const geo = (c as Mesh<Geometry>).geometry;
+      const pos = geo.attributes.aPosition.buffer.data as Float32Array, idx = geo.indexBuffer?.data;
+      if (geo.topology === "triangle-strip") {
         let a = 0;
         const n = idx?.length ?? pos.length / 2;
         for (let k = 0; k + 2 < n; k++) a += tri(pos, idx ? [idx[k], idx[k + 1], idx[k + 2]] : [k, k + 1, k + 2], 3); // not-look: one triangle of a strip
