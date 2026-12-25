@@ -211,6 +211,36 @@ def write(x: np.ndarray, name: str) -> None:
     ff(*src, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-fflags", "+bitexact", str(OUT / f"{name}.m4a"), data=raw)
 
 
+# Four reels: a latch, a pawl, a felt-lined brake and the weight of the whole frame.
+REELS = {
+    "clutch": [(UI, "UIClick_CLICK-Chunky Monkey", 322, 12, 180, -17), (UI, "UIClick_CLICK-Shutter Pop", 258, 12, 250, -21, 32), (WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 610, 14, 360, -22, 48)],
+    "tooth": [(UI, "UIClick_CLICK-Woody", 117, 9, 85, -22), (UI, "UIMisc_MATCH-Tiny Tick", 292, 8, 80, -27, 11)],
+    "brake": [(UI, "UIClick_CLICK-Woody", 1732, 12, 155, -17), (UI, "UIMisc_MATCH-Align", 5275, 12, 140, -21, 16)],
+    "frame": [(UI, "UIMisc_MATCH-Building Blocks", 2715, 14, 225, -16), (UI, "UIClick_CLICK-Shutter Pop", 1543, 12, 185, -21, 26), (WISP, "MAGMisc_IMPACT NEUTRAL-Hidden Path", 4415, 16, 330, -19)],
+    "facet": [(UI, "UIMisc_MATCH-Crystal Drop", 103, 12, 345, -21), (UI, "UIMisc_MATCH-Pair Ping", 118, 10, 235, -24, 28)],
+    "line": [(UI, "UIMisc_MATCH-Heads or Tails", 248, 14, 490, -17), (WISP, "MAGSpel_CAST LIGHT-Enchanto", 12960, 14, 640, -18), (UI, "UIMisc_MATCH-Crystal Drop", 2698, 12, 430, -22, 84)],
+}
+
+
+def cylinders(packs: Path) -> np.ndarray:
+    """A stereo revolution bed. Staggered teeth over air, with a different accent on each shaft."""
+    x = loop(packs, (*WIND[:3], 1.6, -29))
+    # Keep the colour and stereo phase of the air, but spread its one loud gust
+    # around the loop. At full speed a repeated gust would mark every second.
+    spectrum = np.fft.rfft(x, axis=0)
+    phase = np.random.default_rng(25).uniform(-np.pi, np.pi, (len(spectrum) - 2, 1))
+    spectrum[1:-1] *= np.exp(1j * phase)
+    x = np.fft.irfft(spectrum, len(x), axis=0)
+    for j, hit in enumerate((117, 1732, 3172, 4567)):
+        tick, _ = cut(packs, (UI, "UIClick_CLICK-Woody", hit, 5, 58, -29))
+        tick *= [1 - j / 5, 0.4 + j / 5]
+        for i in range(40):
+            a = round(SR * (i * 0.04 + j * 0.009))
+            idx = (a + np.arange(len(tick))) % len(x)
+            x[idx] += tick * (1 if i % 5 == j else 0.52)
+    return x * 10 ** ((-23 - heard(x)) / 20)
+
+
 def pack(packs: Path) -> dict:
     """One file of all the effects, and where each of its sounds stands in it: [from s, length s, its hit s after its start]."""
     out, at, places = [np.zeros((int(FIRST * SR), 2))], FIRST, {}
@@ -232,6 +262,11 @@ def pack(packs: Path) -> dict:
     put("wind", np.vstack([w[-pad:], w, w[:pad]]), 0)
     s = places["wind"]
     places["wind"] = [round(s[0] + 0.1, 4), round(len(w) / SR, 4), 0]
+    for key, cuts in REELS.items():
+        put(key, *effect(packs, cuts, {"frame": -21, "line": -17}.get(key)))
+    roll = cylinders(packs)
+    put("roll", np.vstack([roll[-pad:], roll, roll[:pad]]), 0)
+    places["roll"] = [round(places["roll"][0] + pad / SR, 4), round(len(roll) / SR, 4), 0]
     write(np.vstack(out), "effects")
     return places
 

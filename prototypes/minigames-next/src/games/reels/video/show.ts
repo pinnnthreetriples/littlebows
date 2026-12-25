@@ -4,6 +4,7 @@
 // «ТВОЁ ВИДЕО!», or a key, that flies up into the counter in a feast of coins, or trembles and goes up in smoke: «НЕ УСПЕЛ!». The velvet opens on what stood behind it.
 // All of it is a function of time, and every part begins where the one before it stood: no value jumps.
 import { Container, type Sprite } from "pixi.js";
+import { accent } from "../sound";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import type { Burst } from "../../../design/parts/reels";
@@ -367,6 +368,7 @@ export class Show extends Container {
   private rush(t: number): void {
     const left = 1 - clamp01(t / R.s), speed = this.speed(left), run = R.frames * (1 - Math.pow(left, R.pow)), whole = Math.floor(run);
     if (whole !== this.passed && speed < R.feel) {
+      accent("tick");
       haptic("tick");
       this.kit.h.lamps(R.tick.lamps);
     }
@@ -444,6 +446,7 @@ export class Show extends Container {
       this.knocks++;
       kit.h.quake(K.quake);
       kit.h.lamps(K.lamps);
+      accent("film");
       haptic("press");
     }
     for (let i = 0; i < this.counts.length; i++) {
@@ -459,6 +462,7 @@ export class Show extends Container {
       kit.wave(s.x, s.y, E.hoop);
       kit.h.quake(E.quake[i]);
       kit.h.lamps(E.lamps[i]);
+      accent(i ? "lock" : "boom");
       haptic(i ? "press" : "big");
     }
   }
@@ -528,6 +532,7 @@ export class Show extends Container {
       kit.h.quake(Q.quake);
       kit.h.lamps(F.lamps);
       kit.feast(false, x0, y0, many);
+      accent("coins");
       haptic("win");
     }
     for (let i = 0; i < F.laps; i++) if (this.at(Q.at + i * F.lapS)) kit.h.run();
@@ -608,6 +613,7 @@ export class Show extends Container {
     this.lost.blow(away);
     if (this.at(X.at + W.at)) {
       kit.h.quake(W.quake);
+      accent("vanish");
       haptic("error");
     }
     if (this.at(X.at + W.at + W.stayS)) {

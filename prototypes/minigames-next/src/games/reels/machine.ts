@@ -1,6 +1,8 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
 import { lock } from "../../core/quality";
+import { musicUnder, sfx } from "../../core/sound";
+import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
@@ -283,6 +285,7 @@ export class Machine {
     this.stage.wind.meant();
     this.stage.win.together();
     if (this.asleep && b === "auto") return this.stage.desk.refuse();
+    accent(b === "minus" || (b === "fast" && this.quick) || (b === "auto" && this.auto) ? "off" : "switch");
     if (b === "minus") this.setPack(-1);
     else if (b === "plusB") this.setPack(1);
     else if (b === "plusS") this.h.topup();
@@ -405,6 +408,7 @@ export class Machine {
   private broke(): void {
     this.endRow();
     this.wanting();
+    sfx("deny");
     haptic("error");
     this.stage.desk.refuse();
     // The stone shows a ticket with a plus: that is what a press on it gives. A finger that drums on would buy in the window that opens
@@ -685,6 +689,7 @@ export class Machine {
     this.won.clear();
     this.fade(statesLook.dusk, F.offS);
     this.mark();
+    sfx("deny");
     haptic("error");
     void board.open(this.h.chance() ? "saved" : "over").then((a) => a && this.h.away());
   }
@@ -716,10 +721,13 @@ export class Machine {
   /** The reel `i` has struck: what may still make a line lights up and leaps, the last one ends the wait. */
   private struck(i: number): void {
     const { reels, spin } = this.stage, show = this.shown, last = R.cols.length - 1;
+    const { wind } = this.stage;
+    wind.sound.strike(i, wind.stops.common(i));
     // light, light, light, then heavier; the heaviest is for a line that is whole
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
     this.stage.desk.moves.struck(i, this.stage.wind.brisk ? 0.6 : 1); // not-look: the quick mode strikes more softly
     if (i === last) {
+      musicUnder("rest");
       this.stage.lamps.chasing = false;
       this.stage.counter.burns = 0;
       this.relax();
@@ -734,6 +742,7 @@ export class Machine {
         if (!this.waited && !this.h.scenery()) this.stage.gears.summon(true);
       }
       if (show && !show.lines.length && !show.catch) {
+        if (!wind.brisk && !this.rowGoes()) accent("miss");
         this.stage.desk.moves.lose();
         this.sigh = -endingsLook.sigh;
         this.stage.endings.begin(show.grid, this.stage.wind.brisk, !this.rowGoes());
@@ -778,6 +787,8 @@ export class Machine {
     this.fade(L.others, L.dimS);
     // the glove keeps clear of what stands beside the last reel
     const [first] = this.waits;
+    musicUnder("still");
+    accent("breath");
     tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick, reels[last].rest(first.path[last]), first.path[last - 1] < reels.length / 2, first.path.map((r, c) => reels[c].rest(r)), spinLook.jewel[reels[0].row(first.path[0]).id]);
     this.stage.lamps.chasing = false;
     this.acts.call(quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
@@ -806,6 +817,7 @@ export class Machine {
     const T = this.tense, n = this.stage.reels[R.cols.length - 1].gone;
     if (!T.on || n === T.tick) return;
     T.tick = n;
+    accent("wait");
     haptic("tick");
   }
 
@@ -970,6 +982,7 @@ export class Machine {
     if (hasty) tally.hurry();
     else flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n, y), () => tally.tap(), tally.at, T.pour);
     await whole;
+    accent("land");
     haptic("big");
     win.lights(tally.at.x, y, lerp(L.streaks[0], L.streaks[1], k), tally.half);
     win.coins(tally.at.x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
@@ -1002,6 +1015,7 @@ export class Machine {
     // a tap while the sum is struck in: it is only seen, and goes home
     let brief = false;
     this.skip = () => (brief = true);
+    accent("boom");
     haptic("big");
     quake.hit(C.quake[i] * (this.quick ? quakeLook.quick : 1));
     win.lights(MID, y, C.streaks[i], 0);
@@ -1013,6 +1027,7 @@ export class Machine {
     if (this.quick) tally.crown(word, G.ram.s);
     await strikes;
     tickets.ram();
+    accent("land");
     haptic("big");
     win.lights(MID, y, lerp(tallyLook.last.streaks[0], tallyLook.last.streaks[1], G.sum.share[i]), tally.half);
     quake.hit(tallyLook.crown.first);
@@ -1045,6 +1060,7 @@ export class Machine {
     stage.coins.hurry(winLook.air.go);
     const down = tickets.fly(pocket.x, pocket.y), up = tally.fly(this.quick).then(() => {
       counter.say(["+", ...String(n)]);
+      accent("catch");
       haptic("land");
       this.cheer(win.strength);
       stage.coins.hurry(winLook.air.last);
@@ -1064,6 +1080,7 @@ export class Machine {
     desk.take();
     quake.hit(H.quake[last ? 1 : 0]);
     if (last) lamps.flare(1);
+    accent(last ? "catch" : "tick");
     haptic(last ? "spinStart" : "tick");
     this.mark();
   }
@@ -1095,6 +1112,7 @@ export class Machine {
     const late = tally.pop(stars, x, y, win.hue, win.ring);
     this.skip = () => void (this.again = true);
     await this.acts.wait(late);
+    accent("gleam");
     haptic("land");
     win.lights(x, y, P.streaks, tally.half);
     // a sum that found no free row is no small one: it strikes as hard as when it has run up
@@ -1121,6 +1139,7 @@ export class Machine {
     // also what the sum left there as it was struck: a press must not end in it once all is over
     this.skip = null;
     counter.set(stars);
+    accent("catch");
     haptic("land");
     this.pay(stars, R.arch.counter);
     this.cheer(win.strength);
@@ -1209,6 +1228,7 @@ export class Machine {
       lamps.flare(1);
       if ((this.shown?.stars ?? 0) >= F.big) this.wink = 0;
     }
+    accent(last ? "coins" : "tick");
     haptic(last ? "spinStart" : "tick");
     sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
@@ -1319,6 +1339,8 @@ export class Machine {
   /** the player has gone from the reels */
   quit(): void {
     this.dead = true;
+    this.stage.wind.sound.stop();
+    musicUnder("rest");
     this.loose();
     if (this.owed) this.h.paid((kept.stars = this.owed));
     this.h.seen();

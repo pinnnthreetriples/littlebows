@@ -13,7 +13,7 @@ export const soundLook = {
   /** a file that did not come is asked for again after this, then after twice as long, and so on, ms */
   again: 2000,
   /** how much higher or lower (a share) a sound that comes again and again is each time */
-  vary: { tap: 0.03, press: 0.03, tap0: 0.04, tap1: 0.04, tap2: 0.04, stop: 0.02, slam: 0.02, hat: 0.04, gone: 0.04 },
+  vary: { tooth: 0.035, brake: 0.025, clutch: 0.035, frame: 0.025, tap: 0.03, press: 0.03, tap0: 0.04, tap1: 0.04, tap2: 0.04, stop: 0.02, slam: 0.02, hat: 0.04, gone: 0.04 },
   /** a sound stopped before its end goes out over this */
   out: 0.12,
   /** sounds at once at most */

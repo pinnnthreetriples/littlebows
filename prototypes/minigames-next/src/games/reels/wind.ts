@@ -2,6 +2,8 @@
 // alight, the gear's clicks. The prize is known before the reels start; nothing here reads or changes it.
 import { Container, type Sprite } from "pixi.js";
 import type { Step } from "../../core/ahead";
+import { sfx } from "../../core/sound";
+import { accent, ReelSound } from "./sound";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { finaleLook } from "../../design/parts/reelsFinale";
@@ -52,6 +54,7 @@ export interface WindHost extends Clockwork {
 }
 
 export class Wind {
+  readonly sound = new ReelSound();
   /** the reels turn */
   on = false;
   /** the row is wound: its next spins are quicker */
@@ -217,6 +220,7 @@ export class Wind {
     this.later = next || this.h.rowGoes();
     if (!next && !this.wound) this.level = this.seen = 0;
     this.on = true;
+    this.sound.start(quick, next);
     this.quick = quick;
     this.gauge = !quick;
     this.t = this.taps = this.beat = this.stopped = 0;
@@ -330,13 +334,14 @@ export class Wind {
     if (stage >= 0 && this.seen <= stage) {
       this.stage(stage);
       this.fx.lamps(pair[0], pair[1]);
-    }
+    } else if (now < W.full) this.sound.tap(now);
     if (now === W.full) this.top();
     return true;
   }
   private stage(i: number): void {
     const { acts } = this.h, S = W.streak;
     this.seen = i + 1;
+    sfx(i ? "stage2" : "stage1");
     haptic("big");
     this.h.quake(BLOW.stage);
     this.flash = W.flash.s;
@@ -355,6 +360,7 @@ export class Wind {
     this.stops.beat(W.fullGap);
     this.gear -= TOOTH * H.back;
     this.fx.breath();
+    accent("breath");
     acts.to(desk.gem.scale, { x: H.press, y: H.press, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.to(desk.arrow.scale, { x: H.press * DESK.arrow.k, y: H.press * DESK.arrow.k, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.call(H.backS, () => {
@@ -363,6 +369,7 @@ export class Wind {
       if (row) this.wound = true;
       this.v = W.peak;
       this.fx.strike();
+      sfx("turbo");
       this.flash = W.flash.s;
     });
     // the screen is in the watch by then: all of the theatre answers the blow it comes back with
@@ -434,6 +441,7 @@ export class Wind {
     if (this.full) for (let i = 0; i < reels.length; i++) this.fx.due(i, i < stops.hits ? 0 : stops.at(i, this.brake) - (i === last ? stops.tense : 0) + spinLook.reel.brakeS - this.t);
     const held = stops.tense > 0 && stops.hits === last, creep = stops.tense ? (this.quick || stops.thrown ? CREEP.quick : CREEP.s) : 0;
     this.lastV = held ? approach(this.lastV, W.tense.v, W.tense.rate, dt) : this.v;
+    this.sound.turn(this.lastV, (ALL - stops.hits) / ALL, held, this.back);
     let still = true;
     for (let i = 0; i < reels.length; i++) {
       const end = i === last;
@@ -495,6 +503,7 @@ export class Wind {
   }
   private over(): void {
     this.on = false;
+    this.sound.stop();
     this.drum.rest(this.clock);
     if (!this.h.rowGoes()) this.reset();
     else if (this.wound && !this.quick) this.level = Math.max(0, Math.floor(this.level) - 1);

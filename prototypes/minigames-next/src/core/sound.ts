@@ -35,7 +35,8 @@ export async function fetchSound(): Promise<void> {
   engine?.at(place);
 }
 /** Plays `name` so that its blow is heard `hitIn` seconds from now. `rate`: higher and shorter over 1. */
-export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1): void => void engine?.play(name, hitIn, level, rate);
+export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0): void => void engine?.play(name, hitIn, level, rate, side);
+export const reelBed = () => engine?.wind("roll");
 /** Puts `name` on a show's timeline: its blow is heard as the show comes to `at`. It is asked for ahead, by its own rise and the phone's
  *  delay; a show made faster by the player keeps it on the picture. */
 export function cue(tl: gsap.core.Timeline, name: Sfx, at: number, level = 1, rate = 1): void {

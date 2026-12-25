@@ -50,3 +50,13 @@ BOOM licence allows sounds inside a game and forbids handing them out as sounds:
 ## What the player can turn off
 
 «Музыка» and «Звуки» in the profile, each on its own, kept on the phone (`lbMusicOff`, `lbSoundOff`).
+
+## Reels
+
+The four shafts share one stereo loop. The teeth are staggered in the mix, so their rhythm stays even when the phone misses a frame.
+The loop follows the actual speed in cells per second. It recedes as each shaft locks and fades at the last impact or on exit.
+The last slow symbols and the pulse come from the picture itself. A hand stop plays one common impact for the grouped shafts.
+
+- Edit the recordings and timings in `REELS` and `cylinders` in `tools/build-sound.py`. Both original packs are required to rebuild effects.
+- Set gain, pitch, stereo position and repeat limits in `src/design/parts/reelsSound.ts`. The invisible rehearsal uses `silently` and must never consume an audible cue.
+- Listen with music off first, then with the normal soundtrack. Check a full wind, a hand stop, an automatic row, a win skipped during the count, and leaving during a spin.

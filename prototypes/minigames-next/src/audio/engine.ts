@@ -30,7 +30,7 @@ import carnivaleIntrigueM4a from "./files/carnivale-intrigue.m4a?url";
 
 /** the same sound as Opus and, for what cannot decode it (iPhones before iOS 18.4), as AAC */
 type File = readonly [ogg: string, m4a: string];
-export type Sfx = Exclude<keyof typeof places, "wind">;
+export type Sfx = Exclude<keyof typeof places, "wind" | "roll">;
 export type MusicUnder = keyof typeof K.music.under;
 const EFFECTS: File = [effectsOgg, effectsM4a];
 const TUNES: readonly File[] = [
@@ -298,30 +298,34 @@ export class Engine {
   spin(S: SpinState, n: number, ahead: (s: number) => number): SpinSound {
     return makeSpin(this, S, n, ahead);
   }
-  /** The wheel's wind: a loop that flies round the head. */
-  wind(): Wind {
+  /** The wheel moves around the head. The drums already have their own stereo image. */
+  wind(bed: "wind" | "roll" = "wind"): Wind {
     const c = this.ctx;
     if (!c) return { set: () => {}, stop: () => {} };
-    const W = K.wheel.wind, gain = c.createGain(), low = c.createBiquadFilter(), pan = c.createPanner();
+    const W = K.wheel.wind, gain = c.createGain(), low = c.createBiquadFilter(), pan = bed === "wind" ? c.createPanner() : null;
     low.type = "lowpass";
-    pan.panningModel = "HRTF";
-    pan.distanceModel = "linear";
-    pan.rolloffFactor = 0;
     gain.gain.value = 0;
-    const dip = c.createBiquadFilter();
-    dip.type = "peaking";
-    dip.frequency.value = W.dip.hz;
-    dip.Q.value = W.dip.q;
-    dip.gain.value = W.dip.db;
-    gain.connect(low).connect(dip).connect(pan).connect(this.effects);
-    let src: AudioBufferSourceNode | null = null;
+    gain.connect(low);
+    if (pan) {
+      pan.panningModel = "HRTF";
+      pan.distanceModel = "linear";
+      pan.rolloffFactor = 0;
+      const dip = c.createBiquadFilter();
+      dip.type = "peaking";
+      dip.frequency.value = W.dip.hz;
+      dip.Q.value = W.dip.q;
+      dip.gain.value = W.dip.db;
+      low.connect(dip).connect(pan).connect(this.effects);
+    } else low.connect(this.effects);
+    let src: AudioBufferSourceNode | null = null, speed = 1;
     const loop = {
       retune: () => {
         src?.stop();
         if (!this.sounds) return;
-        const [at, len] = places.wind;
+        const [at, len] = places[bed];
         src = c.createBufferSource();
         src.buffer = this.sounds;
+        src.playbackRate.value = speed;
         src.loop = true;
         src.loopStart = this.zero + at;
         src.loopEnd = this.zero + at + len;
@@ -333,10 +337,13 @@ export class Engine {
     this.winds.add(loop);
     return {
       set: (level, rate, bright, turn) => {
-        const t = c.currentTime, x = Math.sin(turn) * W.radius, z = -Math.cos(turn) * W.radius;
+        const t = c.currentTime;
+        speed = rate;
         gain.gain.setTargetAtTime(level, t, W.follow);
         low.frequency.setTargetAtTime(bright, t, W.follow);
         src?.playbackRate.setTargetAtTime(rate, t, W.follow);
+        if (!pan) return;
+        const x = Math.sin(turn) * W.radius, z = -Math.cos(turn) * W.radius;
         if (pan.positionX) {
           pan.positionX.setTargetAtTime(x, t, W.follow);
           pan.positionY.setTargetAtTime(W.ear, t, W.follow);
@@ -347,7 +354,7 @@ export class Engine {
         this.winds.delete(loop);
         gain.gain.setTargetAtTime(0, c.currentTime, W.end / 4);
         src?.stop(c.currentTime + W.end * 2);
-        if (src) src.onended = () => pan.disconnect();
+        if (src && pan) src.onended = () => pan.disconnect();
       },
     };
   }

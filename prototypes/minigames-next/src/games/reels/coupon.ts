@@ -2,6 +2,7 @@
 // the seal slams down, two capsules slide out from behind it (what it is for, how long it lives). It stands to be read, is folded with a snap and flies to the way back: it waits on the main
 // screen. Nothing is pressed and nothing is bought here. Every value is a function of the time since something happened; made once with the reels.
 import { Container, type Sprite } from "pixi.js";
+import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { couponLook } from "../../design/parts/reelsCoupon";
@@ -139,6 +140,7 @@ export class Coupon {
     p.t = p.way = 0;
     p.x = p.lx = x;
     p.y = p.ly = y;
+    accent("tick");
     haptic("tick");
     fly(this.h.sparks, SPARK, x, y, T.streaks);
     this.throwBits(x, y, T.bits, 0);
@@ -241,6 +243,7 @@ export class Coupon {
     for (const p of this.pieces) p.s.visible = false;
     this.b = this.was = 0;
     this.card.visible = this.caps.visible = true;
+    accent("paper");
     haptic("big");
     fly(h.sparks, SPARK, x, y, B.streaks);
     this.throwBits(x, y, L.paper.n, L.paper.wide * this.k);
@@ -264,6 +267,7 @@ export class Coupon {
     for (let i = 0; i < this.card.used; i++) {
       if (!this.passed(S.at + i * S.lag + S.s)) continue;
       const last = i === this.card.used - 1, at = this.card.signX(i);
+      accent(last ? "seal" : "lock");
       haptic(last ? "land" : "tick");
       this.vy += S.kick;
       this.va += (at / L.w) * S.lean;
@@ -272,6 +276,7 @@ export class Coupon {
     }
     if (this.passed(this.sealAt)) {
       const G = Z.glow, x = this.x + Z.x * k, sy = y + Z.y * k;
+      accent("land");
       haptic("big");
       this.vy += Z.kick;
       this.va += Z.lean;
@@ -294,6 +299,7 @@ export class Coupon {
     this.caps.kick(L.beat.swing);
   }
   private clack(y: number, w: number): void {
+    accent("tick");
     haptic("tick");
     this.vy += C.clack.v;
     this.caps.kick(C.life.throws);
@@ -304,6 +310,7 @@ export class Coupon {
     this.lx = this.x;
     this.ly = this.y;
     this.way = 0;
+    accent("throw");
     haptic("press");
     this.h.goes();
   }
@@ -332,6 +339,7 @@ export class Coupon {
   }
   /** it is shut: dust out of the fold */
   private snap(): void {
+    accent("seal");
     haptic("land");
     fly(this.h.sparks, SPARK, this.x, this.y + (L.h / 4) * this.k, F.dust);
     this.h.quake(F.quake);
@@ -355,6 +363,7 @@ export class Coupon {
   }
   private land(): void {
     const { h, toX: x, toY: y } = this, G = Y.glow;
+    accent("reveal");
     haptic("win");
     fly(h.sparks, SPARK, x, y, Y.streaks);
     h.sparks.add({ art: "rl_glow", x, y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, tint: B.hoop });

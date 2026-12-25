@@ -2,6 +2,7 @@
 // seconds without a choice and it is gone. The show draws everything; here are the finger, the time and the hint's hand.
 import { Container, type FederatedPointerEvent, Rectangle, Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
+import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { videoLook } from "../../design/parts/reelsVideo";
@@ -116,6 +117,7 @@ export class Film extends Container {
     this.second(V.think);
     this.scene.begin(cells, this.pieces[this.turn++ % this.pieces.length] ?? null);
     this.h.desk(V.desk);
+    accent("film");
     haptic("press");
     return new Promise((done) => (this.done = done));
   }
@@ -224,6 +226,7 @@ export class Film extends Container {
     if (c === this.caught) return;
     this.caught = c;
     this.catchT = 0;
+    accent(c ? "lock" : "tick");
     haptic(c ? "press" : "tick");
   }
   private second(n: number): void {
@@ -240,6 +243,7 @@ export class Film extends Container {
     this.kit.pressed = 0;
     this.unlearn();
     this.h.acts.to(this, { shift: this.shift, duration: 0, overwrite: true });
+    accent(f === "gone" ? "vanish" : "seal");
     haptic(f === "gone" ? "press" : "win");
     this.scene.leave(f);
   }
