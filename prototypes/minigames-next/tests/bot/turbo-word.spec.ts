@@ -46,7 +46,7 @@ async function plaque(page: Page): Promise<Seen[]> {
 }
 
 test("in full screen the turbo's plaque stands below Telegram's buttons, whole", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 59, content: 46 } });
   const seen = await plaque(page);
   // (the pictures' boxes: a wing's clear corner may reach a few px higher than the wing in the bounce)
@@ -56,7 +56,7 @@ test("in full screen the turbo's plaque stands below Telegram's buttons, whole",
 });
 
 test("in a window with nothing over it the turbo's plaque keeps its place over the wheel's crown", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await installTelegram(page);
   const seen = await plaque(page);
   // 0.075 of the screen's 844 px

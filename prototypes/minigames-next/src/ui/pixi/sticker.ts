@@ -208,6 +208,8 @@ export class Sticker extends Container {
   light: Container | null = null;
   textWidth = 0;
   textHeight = 0;
+  /** where the middle of every letter stands */
+  lettersY = 0;
   private source: CanvasSource | null = null;
   /** its own canvas (`own`), null in the shared atlas */
   get gpuSource(): CanvasSource | null {
@@ -333,7 +335,7 @@ export class Sticker extends Container {
     // every letter's top-left corner on a whole device pixel of the sticker's own space: the sticker as a whole is then
     // set on the screen grid by `keepSharp`, and all its letters are on it
     const grid = (v: number) => Math.round(v * textRes * b) / (textRes * b);
-    const yMid = grid(s.size * S.midK - by) + h / 2;
+    const yMid = (this.lettersY = grid(s.size * S.midK - by) + h / 2);
     let first = true;
     const orig = b === 1 ? undefined : (w: number) => new Rectangle(0, 0, w, h);
     const hots: Sprite[] = [];
