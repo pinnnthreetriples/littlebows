@@ -2,7 +2,7 @@
 // admin_samples.py, admin_scenarios.py and services/games/admin_view.py answer.
 import { expect, type Page } from "@playwright/test";
 import { reelsServer, type ReelsMock } from "./reelsServer";
-import { go, HASH, QUERY, installTelegram, isReady, json, mockServer, settle, stateBody, texts } from "./tg";
+import { go, HASH, QUERY, installTelegram, isReady, json, mockServer, settle, stateBody, tapLabel, texts } from "./tg";
 
 const file = (id: number, name: string) => `/media/samples/signed/${id}/${name}`;
 export const SAMPLES = [
@@ -43,12 +43,11 @@ const ROOM = {
 
 /** The editor is drawn on the canvas: its texts are read through the probe. */
 export const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text));
-/** from the home: the profile, its gear (it has no text: its place, 37 px from the screen's end), the editor with its tabs */
+/** from the home: the profile, its gear (it comes once the server has said who this is: a tap by the clock came before it), the editor
+ *  with its tabs */
 export async function openEditor(page: Page): Promise<void> {
   await go(page, "profile");
-  await settle(page);
-  await page.waitForTimeout(1000);
-  await page.mouse.click(page.viewportSize()!.width - 37, 41);
+  await tapLabel(page, "gear");
   await expect.poll(() => shows(page, /^НАСТРОЙКИ$/), { timeout: 30_000, message: "the editor's tabs" }).toBe(true);
   await settle(page);
 }
