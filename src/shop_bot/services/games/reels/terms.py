@@ -4,8 +4,8 @@ A try is worth the stars it wins and the keys its videos are sold for, so the pr
 the wheel of the secret room move it as much as the reels' own prizes do. A bought try may give
 back MAX_RTP of what was paid for it at most, in the pack with the biggest discount too (tries.py):
 LIMITS says how much of a single try's price that is. A free or won one may give MAX_FREE of that
-price: a guard against a slip of the hand. Both are counted with every gear always caught, while the
-gears are on, and without the limits and the fund, which only lower them.
+price: a guard against a slip of the hand. Both are counted with all the gears in every spin, while
+the gears are on (economics.py), and without the limits and the fund, which only lower them.
 
 Every editor that moves any of it (reels/editor.py, games/editor.py, room_editor.py) first calls
 `hold`: two edits at once, each fine by itself, would else pass together."""

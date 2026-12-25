@@ -136,8 +136,8 @@ async def test_nobody_waits_while_the_answer_of_a_save_is_counted(
 async def test_of_two_saves_at_once_one_is_told_of_the_other(web: TestClient) -> None:
     shown = await _send(web, "GET", PATH)
     bodies = [draft_of(shown), draft_of(shown, **{PCT: 30})]
-    for body, stars in zip(bodies, (50, 100), strict=True):
-        row_of(body, shown, "stars", stars)["free"] = 1_500
+    for body, stars, free in zip(bodies, (50, 100), (1_500, 400), strict=True):
+        row_of(body, shown, "stars", stars)["free"] = free
     answers = await asyncio.gather(
         *(
             web.request("PUT", PATH, json=put_of(shown, body), headers=auth(ADMIN))

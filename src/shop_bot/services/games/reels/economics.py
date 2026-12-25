@@ -7,9 +7,10 @@ spin wins (stars, videos) grows by 1 / (1 − tries); with `tries` ≥ 1 the cha
 is worth what a key of the secret room wins on average (economics.room_average); a discount and a
 coupon pay nothing out and count as 0.
 
-`gears`: as if the player caught every gear of every round (gears.py) and used each at once. One spin
-of gears.EVERY then never ends with nothing: the empty prize gives that part of its chance to the
-small ones. A round goes with whatever try comes next, so each source is taken to use its share."""
+`gears`: as if every spin used a round (gears.py) with all of its gears caught, so none ends with
+nothing: the empty prize gives its whole chance to the small ones. A round comes once in gears.EVERY
+spins, but of whatever tries: the rounds free spins have earned may all go with bought ones, or the
+other way round, so each source is judged as if it got them all."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.services.games.economics import MAX_RTP
 from shop_bot.services.games.reels.draw import EMPTY, weight_of
-from shop_bot.services.games.reels.gears import EVERY, small
+from shop_bot.services.games.reels.gears import small
 
 __all__ = ["FREE", "MAX_RTP", "Average", "average", "returned"]
 FREE = "free"  # the source that stands for the day's free try and the won ones
@@ -36,7 +37,7 @@ def _geared(prizes: Sequence[ReelPrize], chances: Sequence[float]) -> list[float
     added = [chance if small(prize) else 0.0 for prize, chance in zip(prizes, chances, strict=True)]
     if not any(added):
         return list(chances)  # nothing for them to add
-    lost = [c / EVERY if p.kind == EMPTY else 0.0 for p, c in zip(prizes, chances, strict=True)]
+    lost = [c if p.kind == EMPTY else 0.0 for p, c in zip(prizes, chances, strict=True)]
     more = sum(lost) / sum(added)
     return [c - less + a * more for c, less, a in zip(chances, lost, added, strict=True)]
 

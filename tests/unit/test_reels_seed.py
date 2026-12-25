@@ -19,15 +19,18 @@ async def test_a_new_shop_has_them_and_the_game_is_closed(uow: Uow) -> None:
 
 
 async def test_the_editor_would_take_every_one(uow: Uow) -> None:
+    """The coupon, worth nothing, goes in before the stars: until then the gears, which take a small
+    prize for every empty spin, would have nothing but stars and tries to give."""
     await no_prizes(uow)
-    for kind, amount, symbol, length, rows, weight, paid_weight in PRIZES:
+    order = sorted(PRIZES, key=lambda row: ("empty", "coupon", row[0]).index(row[0]))
+    for kind, amount, symbol, length, rows, weight, paid_weight in order:
         await editor.add_prize(uow, kind, amount, symbol, length, rows, weight, paid_weight)
 
 
 async def test_what_a_try_gives_back(uow: Uow) -> None:
     look = await editor.outlook(uow, await uow.reels.prizes.all())
     assert look.plain == pytest.approx({BOUGHT: 0.4309, FREE: 0.1337}, abs=1e-4)
-    assert look.geared == pytest.approx({BOUGHT: 0.4569, FREE: 0.1533}, abs=1e-4)
+    assert look.geared == pytest.approx({BOUGHT: 0.5475, FREE: 0.2248}, abs=1e-4)
     assert look.bought.stars == pytest.approx(8.15)
     assert look.bought.tries == pytest.approx(0.12)
     assert look.bought.videos == pytest.approx(0.011)
