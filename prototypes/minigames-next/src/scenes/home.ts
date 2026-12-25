@@ -48,7 +48,7 @@ import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
 import { Avatar } from "./homeAvatar";
-import { buildGames, layoutGames, type HomeAnim } from "./homeGames";
+import { buildGames, layoutGames, REELS, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
@@ -203,8 +203,11 @@ class Home implements Scene {
     this.sheens.push(this.tick.tickSheen);
     this.buildHero();
     this.buildOffer();
-    // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
-    buildGames(this.games, this.uiGlow, this.homeAnims, () => void this.openSapper(), () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines");
+    buildGames(this.games, this.uiGlow, this.homeAnims, {
+      free: () => this.now.mode === "home" && !this.now.busy && !navBusy(), sapper: () => this.openSapper(), reels: () => this.openReels(),
+      // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
+      waits: () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines",
+    });
     this.buildGame();
     this.room = new HomeRoom({
       now: this.now,
@@ -342,12 +345,20 @@ class Home implements Scene {
     if (this.L && changed && this.now.mode === "home" && !this.now.busy) this.layoutAll(this.L);
   }
 
-  /** «Сапёр» is a scene of its own, fetched at the first tap. */
-  private async openSapper(): Promise<void> {
+  /** «Сапёр» is a scene of its own, fetched at the first tap; «Барабаны» too. */
+  private openSapper(): Promise<void> {
+    return this.openGame(async () => (await import("./sapper")).goSapper());
+  }
+  private openReels(): Promise<void> {
+    return this.openGame(async () => {
+      if (REELS) await (await import("./reels")).goReels();
+    });
+  }
+  private async openGame(into: () => Promise<void>): Promise<void> {
     if (this.now.busy || this.now.mode !== "home" || navBusy()) return;
     this.now.busy = true;
     try {
-      await (await import("./sapper")).goSapper();
+      await into();
     } catch (e) {
       console.error(e);
       noticeError(e);
