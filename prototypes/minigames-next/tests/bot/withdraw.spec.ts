@@ -22,8 +22,7 @@ async function profile(page: Page, withdraw: Record<string, unknown>, stars = 60
   await openGame(page);
   await home(page);
   await go(page, "profile");
-  // the way to the withdrawal: the chip «К ВЫВОДУ» (its tag says «ВЫВЕСТИ» only when the stars can be taken out)
-  await press(page, /^к выводу$/i);
+  await press(page, /^ВЫВОД ЗВЁЗД$/);
   return w;
 }
 
@@ -60,7 +59,7 @@ test("a refusal: the server's words in the sheet, nothing taken out", async ({ p
 
 test("the window runs: days left from the server, no «ВЫВЕСТИ 600 ★»", async ({ page }) => {
   await profile(page, withdrawBody({ state: "run", left: 14 * 86400 }));
-  await expect.poll(() => shows(page, /^14 ДНЕЙ$/), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^14 ИЗ 21 ДНЯ$/), { timeout: 15_000 }).toBe(true);
   expect(await shows(page, /^ВЫВЕСТИ 600/)).toBe(false);
 });
 
