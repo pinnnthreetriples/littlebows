@@ -2,6 +2,7 @@
 // blade by blade (fan.ts), «−25 %» is hammered before it in gold, sign by sign, with no plate under it. They stand there while the velvet closes
 // behind them, then the fan shuts and the sum flies up into the sign over the arch. Every value is a function of the time since the fans set off.
 import { Container, Rectangle, type Sprite } from "pixi.js";
+import { accent } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
@@ -249,6 +250,7 @@ export class Reveal {
   private blow(): void {
     const { h, x, y } = this;
     this.blown = true;
+    accent("light");
     haptic("big");
     fly(h.sparks, winLook.streak, x, y, B.streaks);
     h.lamps(1);
@@ -330,6 +332,7 @@ export class Reveal {
   /** a blade has clicked into its place: a spark flies off its stone */
   private click(i: number): void {
     const a = this.fan.at(i), r = F.tip * F.k;
+    accent("blade");
     haptic("tick");
     fly(this.h.sparks, winLook.streak, this.x + Math.sin(a) * r, this.y + S.y + F.y - Math.cos(a) * r, F.sparks);
   }
@@ -350,6 +353,7 @@ export class Reveal {
       if (!i && u > 0) s.scale.set(left);
       if (q < 1 || v - S.s >= this.t - this.was) continue;
       const last = i === this.used - 1;
+      accent(last ? "settle" : "tally");
       haptic(last ? "land" : "tick");
       this.fan.strike(Math.atan2(this.at[i], F.tip), F.strike.turn, F.strike.long, F.strike.wide); // the blades over it bend away and spring back
       fly(h.sparks, winLook.streak, x + this.at[i] * k, row.y, last ? S.last : S.streaks);
@@ -405,6 +409,7 @@ export class Reveal {
     fly(h.sparks, winLook.streak, to.x, to.y, H.streaks);
     h.sparks.add({ art: "rl_glow", x: to.x, y: to.y, vx: 0, vy: 0, g: 0, size: H.glow.size, grow: H.glow.grow, life: H.glow.life, fade: H.glow.fade, tint: N.gold });
     h.lamps(1);
+    accent("collect");
     haptic("win");
     this.stop();
   }

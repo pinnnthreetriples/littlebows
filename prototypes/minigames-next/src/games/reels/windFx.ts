@@ -3,6 +3,7 @@
 // `step` moves it: no tween and no new sprite for a touch of the page.
 import { Container, type Sprite, Texture } from "pixi.js";
 import type { Step } from "../../core/ahead";
+import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { finaleLook } from "../../design/parts/reelsFinale";
@@ -124,11 +125,13 @@ export class WindFx {
     const Z = L.words.peak;
     this.words = new WindWords(texts, {
       letter: (x, y) => {
+        accent("tick");
         haptic("tick");
         fly(h.sparks, L.streak, x, y, Z.letter.streaks);
       },
       slam: (x, y) => {
         const S = Z.slam;
+        accent("land");
         haptic("big");
         this.blows.hit(x, y, S.burst, S.hoop, S.quick, S.soft);
         fly(h.sparks, L.streak, x, y, S.streaks);
@@ -138,12 +141,14 @@ export class WindFx {
       },
       stone: (last) => {
         if (last) return this.splash();
+        accent("lock");
         haptic("tick");
         this.punch = 0;
         fly(h.sparks, L.streak, this.gemX, this.gemY, Z.stone.streaks);
       },
       board: (x, y, k) => {
         const S = L.sign.land;
+        accent("tick");
         haptic("tick");
         fly(h.sparks, L.streak, x, y, Math.round(S.streaks * k));
         h.shake(S.y * k, S.s);
@@ -387,6 +392,7 @@ export class WindFx {
     this.eyeV += C.blow;
     fly(this.h.sparks, L.streak, this.x, this.y, B.streaks);
     fly(this.h.coins, finaleLook.chips, this.x, this.y, finaleLook.chips.n);
+    accent("gear");
     haptic("big");
   }
   /** the reel `i` strikes in `s` s: its share of what flies falls in by then */
@@ -466,6 +472,7 @@ export class WindFx {
   }
   /** it is in the stone, with a small splash; wound to the top: what flew falls into the reels, the light runs up them */
   private home(): void {
+    accent(this.full ? "boom" : "catch");
     haptic(this.full ? "big" : "tapHard");
     // what the climax has scattered goes into the reels, not into the stone
     if (this.full) return this.race(2);

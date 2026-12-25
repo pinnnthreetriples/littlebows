@@ -10,6 +10,7 @@ import { lineOf, typeSet, type PlainRole, type TextLook } from "../../design/typ
 import { pixiFamilies } from "../../design/fonts";
 import { currentLang } from "../../services/i18n";
 import { tex } from "../../core/assets";
+import { studio } from "../../design/parts/studio";
 import { sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { onCancel, onDrag } from "../../core/pointer";
@@ -312,13 +313,15 @@ function onScroll(c: Container): boolean {
 /** Makes a container a button: hit area at least 48×48, press scale and haptic, tap → fn. A finger that drags over it does not tap it.
  *  Its sound comes under the finger, with the haptic (on a page that scrolls, at the lift). `sound`, `tone`: which and how high (0: `fn`
  *  has its own). */
-export function pressable(c: Container, fn: () => void, { scale = touch.pressScale, hit, tone = 1, sound = "tap" }: { scale?: number; tone?: number; sound?: Sfx; hit?: { x: number; y: number; w: number; h: number } } = {}): void {
+export function pressable(c: Container, fn: () => void, { scale = touch.pressScale, hit, surface, tone, sound }: { surface?: keyof typeof studio.surfaces; scale?: number; tone?: number; sound?: Sfx; hit?: { x: number; y: number; w: number; h: number } } = {}): void {
   c.eventMode = "static";
   c.cursor = "pointer";
   if (hit) {
     const w = Math.max(touch.min, hit.w), h = Math.max(touch.min, hit.h);
     c.hitArea = { contains: (x: number, y: number) => x >= hit.x - (w - hit.w) / 2 && x <= hit.x + hit.w + (w - hit.w) / 2 && y >= hit.y - (h - hit.h) / 2 && y <= hit.y + hit.h + (h - hit.h) / 2 };
   }
+  const material = surface && !sound ? studio.surfaces[surface] : null;
+  const sample = sound ?? material?.[0] ?? "tap", rate = tone ?? material?.[2] ?? 1, level = material?.[1] ?? 1;
   const base = { x: c.scale.x, y: c.scale.y };
   let down = false, dragged = false;
   c.on("pointerdown", (e) => {
@@ -330,7 +333,7 @@ export function pressable(c: Container, fn: () => void, { scale = touch.pressSca
       up();
     });
     haptic("press");
-    if (tone && !onScroll(c)) sfx(sound, 0, 1, tone);
+    if (rate && !onScroll(c)) sfx(sample, 0, level, rate);
     gsap.to(c.scale, { x: base.x * scale, y: base.y * scale, duration: time.pressDown, ease: ease.out, overwrite: true });
   });
   const up = () => {
@@ -342,7 +345,7 @@ export function pressable(c: Container, fn: () => void, { scale = touch.pressSca
   c.on("pointerupoutside", up);
   c.on("pointertap", () => {
     if (dragged) return;
-    if (tone && onScroll(c)) sfx(sound, 0, 1, tone);
+    if (rate && onScroll(c)) sfx(sample, 0, level, rate);
     fn();
   });
 }

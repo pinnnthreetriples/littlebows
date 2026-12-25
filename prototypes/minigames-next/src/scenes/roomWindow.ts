@@ -9,7 +9,7 @@ import gsap from "gsap";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { drawAhead, type Step } from "../core/ahead";
 import type { Layout } from "../core/layout";
-import { cue, musicUnder, sfx } from "../core/sound";
+import { award, cue, musicUnder, sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { stopTweens } from "../core/tweens";
 import { sheetsLook } from "../design/parts/sheets";
@@ -321,6 +321,7 @@ export class WindowOpened extends Container {
       for (const c of this.count) c.visible = false;
       this.num.alpha = 1;
       this.whole = true;
+      award(0, 1);
       haptic("win");
       this.sparks(W.sparks, W.power, W.from, L.r);
       this.shineAgain();

@@ -1,5 +1,6 @@
 // The wheel's clicks: one for each peg, at the moment it meets the pointer, however uneven the frames are.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rank } from "../../src/audio/mix";
 import places from "../../src/audio/places.json";
 import type { Engine } from "../../src/audio/engine";
 import { makeSpin, meets, pegAt } from "../../src/audio/wheel";
@@ -91,15 +92,16 @@ describe("the wheel's clicks", () => {
 describe("on a sound card", () => {
   /** an engine on a card that only writes down what was started and stopped */
   async function engine() {
-    const card = { t: 1, look: () => {}, srcs: [] as { started: number; stopped: number | null; buffer?: { duration: number } }[] };
+    const card = { t: 1, look: () => {}, srcs: [] as { started: number; offset?: number; stopped: number | null; buffer?: { duration: number } }[] };
     const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, setValueCurveAtTime() {} });
     const node = () => ({ gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: <T>(to: T): T => to });
     class Card {
       state = "running"; outputLatency = LATENCY; baseLatency = 0;
       get currentTime() { return card.t; }
+      createBiquadFilter = () => ({ ...node(), frequency: param() });
       createGain = node; createDynamicsCompressor = node; createWaveShaper = node;
       createBufferSource() {
-        const s = { ...node(), playbackRate: param(), started: 0, stopped: null as number | null, start(at: number) { s.started = at; }, stop(at: number) { s.stopped = at; } };
+        const s = { ...node(), playbackRate: param(), started: 0, stopped: null as number | null, offset: undefined as number | undefined, start(at: number, offset?: number) { s.started = at; s.offset = offset; }, stop(at: number) { s.stopped = at; } };
         card.srcs.push(s);
         return s;
       }
@@ -120,6 +122,57 @@ describe("on a sound card", () => {
   }
   afterEach(() => vi.unstubAllGlobals());
 
+  it("starts muted reels only on demand and releases all five layers", async () => {
+    const { e, card } = await engine();
+    e.turn("effects", false);
+    const n = card.srcs.length, reels = e.reels();
+    reels.set(1, 1, 3000, 0);
+    expect(card.srcs).toHaveLength(n);
+    e.turn("effects", true);
+    e.turn("effects", true);
+    expect(card.srcs).toHaveLength(n + 5);
+    reels.stop();
+    expect(card.srcs.slice(n).every(s => s.stopped !== null)).toBe(true);
+  });
+
+  it("reserves long musical tails for the largest prizes", () => {
+    expect([1, 9, 10, 49, 50, 99, 100, 499, 500].map(n => rank(n, 0))).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4]);
+    expect(rank(0, 2)).toBe(2);
+    expect(rank(0, 2, 10)).toBe(4);
+  });
+
+  it.each(["music", "effects"] as const)("the %s switch also cancels a hurried fanfare", async part => {
+    const { e, card } = await engine();
+    e.award(50, 0, 0, false);
+    expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award2[0] - 0.05);
+    e.hurry(2);
+    const near = card.srcs.at(-1)!;
+    expect(near.stopped).toBeNull();
+    e.turn(part, false);
+    expect(near.stopped).not.toBeNull();
+    const n = card.srcs.length;
+    e.award(500, 0, 0, false);
+    expect(card.srcs).toHaveLength(n);
+  });
+
+  it("keeps rapid rewards short and avoids consecutive identical taps across 20 simulated minutes", async () => {
+    const { e, card } = await engine();
+    let last = "";
+    for (let round = 0; round < 240; round++) {
+      const n = card.srcs.length;
+      const tap = e.play("soft0")!;
+      expect(tap.name).not.toBe(last);
+      last = tap.name;
+      e.award(50, 0, 0, true);
+      card.t += 0.5;
+      e.award(50, 0, 0, true);
+      expect(card.srcs).toHaveLength(n + 2);
+      expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award0[0] - 0.05);
+      card.t += 4.5;
+      for (const source of card.srcs.slice(n)) (source as unknown as { onended(): void }).onended();
+    }
+  });
+
   it("closed: the blows still to come are not heard, what has struck and the tap that closed it ring out", async () => {
     const { e, card } = await engine();
     const struck = e.play("take", 0.2)!, coming = e.play("crown", 0.6)!;
@@ -138,9 +191,55 @@ describe("on a sound card", () => {
     expect(card.srcs.length).toBe(n + 1);
     expect(card.srcs[n - 1].stopped).not.toBeNull();
   });
+  it("a cancelled attack scheduled just ahead cannot bleed through a fade", async () => {
+    const { e, card } = await engine();
+    const v = e.play("tap", e.latency + 0.06)!;
+    expect(v.when).toBeGreaterThan(card.t);
+    e.endShow(false);
+    expect(card.srcs[card.srcs.length - 1].stopped).toBe(card.t);
+  });
+  it("pegs cannot crowd out a stop, a payout and an error", async () => {
+    const { e } = await engine();
+    for (let n = 0; n < soundLook.voices; n++) e.play("tongue0");
+    expect(e.play("count")).toBeNull();
+    expect(e.play("stop")).not.toBeNull();
+    expect(e.play("crown")).not.toBeNull();
+    expect(e.play("deny")).not.toBeNull();
+    expect(e.play("win1")).toBeNull();
+  });
+  it("speed changes the pre-roll but never the phone's latency", async () => {
+    const { e } = await engine();
+    expect(e.lead("reveal", 2)).toBeCloseTo(places.reveal[2] / 2 + soundLook.latency.most + soundLook.limiter.looks);
+  });
+  it("a stalled download reuses the current recording exactly once at the planned join", async () => {
+    const { e, card } = await engine(), M = soundLook.music;
+    const first = card.srcs.find((s) => s.started === 1 && s.offset === undefined)!;
+    const due = first.started + first.buffer!.duration - M.over;
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const n = card.srcs.length;
+    card.t = due - M.fallback / 2;
+    card.look();
+    card.look();
+    expect(card.srcs).toHaveLength(n + 1);
+    expect(card.srcs[n].buffer).toBe(first.buffer);
+    expect(card.srcs[n].started).toBeCloseTo(due);
+    e.turn("music", false);
+    expect(first.stopped).not.toBeNull();
+    expect(card.srcs[n].stopped).not.toBeNull();
+    card.t += 60;
+    card.look();
+    expect(card.srcs).toHaveLength(n + 1);
+  });
+  it("a muted effects bus cannot enqueue a tap for later", async () => {
+    const { e } = await engine();
+    e.turn("effects", false);
+    expect(e.play("tap")).toBeNull();
+    e.turn("effects", true);
+    expect(e.play("tap")).not.toBeNull();
+  });
   it("the next tune is given to the phone ahead and comes in as the one before comes to its rest; that one is not cut", async () => {
     const { card } = await engine(), M = soundLook.music, seconds = 60;
-    const tunes = () => card.srcs.filter((s) => s.buffer?.duration === seconds && s.started);
+    const tunes = () => card.srcs.filter((s) => s.buffer?.duration === seconds && s.started && s.offset === undefined);
     const first = await vi.waitFor(() => {
       card.look();
       return tunes().find((s) => s.started === 1)!;

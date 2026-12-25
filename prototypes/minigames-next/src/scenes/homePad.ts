@@ -2,6 +2,7 @@
 // practice; the swipe hint waits for the first of them.
 import { Container } from "pixi.js";
 import { onCancel } from "../core/pointer";
+import { accent } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { homeLook as H } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
@@ -81,6 +82,7 @@ export class HomePad {
     const i = this.wheel.sectorAt(at);
     if (i === null) return;
     this.wheel.pick = pickSector("wheel", i) ?? -1;
+    accent(this.wheel.pick < 0 ? "back" : "sparkle");
     haptic("tick");
   }
 

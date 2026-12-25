@@ -1,6 +1,6 @@
 // The profile's two switches, «Музыка» and «Звуки».
 import { Container } from "pixi.js";
-import { sfx, soundOn, turnSound, type Part } from "../../core/sound";
+import { accent, soundOn, turnSound, type Part } from "../../core/sound";
 import { profileLook } from "../../design/parts/profile";
 import { uiLook } from "../../design/parts/ui";
 import { t as tr } from "../../services/i18n";
@@ -23,10 +23,11 @@ export function soundBlock(free: () => boolean): SoundBlock {
     pressable(node, () => {
       if (!free()) return;
       const on = !soundOn(part);
+      if (!on) accent("wood");
       turnSound(part, on);
       sw.turn(on);
-      if (on && part === "effects") sfx("tap");
-    });
+      if (on) accent("clasp");
+    }, { tone: 0 });
     node.y = S.h / 2;
     root.addChild(node);
     return { part, node, word, sw };

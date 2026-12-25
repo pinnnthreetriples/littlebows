@@ -4,6 +4,7 @@
 // lamps, the quake, the eye) and the layers it is drawn in: the room and the light under the winners, the winners, the light over them. Built once with the reels.
 import { Container } from "pixi.js";
 import { Fold } from "../../../core/fold";
+import { accent } from "../sound";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook, type Sym } from "../../../design/parts/reels";
@@ -403,6 +404,7 @@ export class WinShow {
     h.pass(a.cell!);
     // struck all at once: what a blow does round itself is left to the one of them all
     if (this.hasty) return;
+    accent("flash");
     haptic("tick");
     this.shoot(x, y, S.hit * power);
     this.forks.strike(x, y, lerp(0.7, 1, power), V.hues[a.id].light); // not-look: the smallest win's share
@@ -411,6 +413,7 @@ export class WinShow {
   }
   private blow(): void {
     const { h, power, tier, grand } = this;
+    accent(power < V.power.heavy ? "line" : "heavy");
     haptic(power < V.power.heavy ? "spinStart" : "big");
     this.struckAll = true;
     for (let i = 0; i < this.live; i++) {
@@ -440,6 +443,7 @@ export class WinShow {
     if (this.slammed || at < this.slam) return;
     this.held = false;
     this.slammed = true;
+    accent("boom");
     haptic("big");
     for (let i = 0; i < this.many; i++) {
       this.lines[i].dim(false);
@@ -467,6 +471,7 @@ export class WinShow {
   private crowns(): void {
     const Q = V.leap;
     this.word = Infinity;
+    accent("gleam");
     haptic("big");
     if (!this.plain) this.fountain(this.desk);
     this.room.ring();
@@ -486,6 +491,7 @@ export class WinShow {
     this.leapt += dt;
     if (this.leapt < Q.s) return;
     this.leapt = Infinity;
+    accent("land");
     haptic("big");
     for (let i = 0; i < this.live; i++) this.shoot(this.actors[i].x, this.actors[i].y, Q.sparks);
     for (let i = 0; i < this.many; i++) this.lines[i].swell();
@@ -534,6 +540,7 @@ export class WinShow {
   }
   /** it has turned over into what was won */
   private born(a: Actor): void {
+    accent("tick");
     haptic("tick");
     this.shoot(a.x, a.y, V.prize.streaks);
     this.glint(a.x, a.y);

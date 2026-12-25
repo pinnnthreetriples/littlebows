@@ -1,5 +1,7 @@
 // A finger on a symbol of the resting reels: it hops and does its small move, as in a line that calls (calls.ts). Nothing is started or changed by it.
 import { Container } from "pixi.js";
+import { sfx } from "../../core/sound";
+import { reelMix } from "../../design/parts/reelsSound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
@@ -17,6 +19,7 @@ export function pokes(stage: Stage, calm: () => boolean): Container {
     // a reel has one hop at a time: the next would cut the last one short
     if (!one || now < till[c]) return;
     till[c] = now + HOP.s * 1000;
+    sfx("facet", 0, reelMix.cues.flash[1], reelMix.stop.rate[c], reelMix.stop.side[c]);
     haptic("tap");
     stage.life.act(one, false);
     // its reel may still take a loss, or call: that is not cut short

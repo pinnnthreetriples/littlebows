@@ -2,6 +2,7 @@
 // clapper in a burst of light: its arm snaps, how many it stands for strikes on it, and while it is there it claps again and again; the capsule
 // under the podium counts down the attempts that are left. Built ahead with the stage, its clock is one timeline.
 import { Container, type Sprite } from "pixi.js";
+import { accent, award } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
@@ -117,6 +118,7 @@ export class Bought extends Container {
     acts.fromTo(purse.body.scale, { x: P.wide, y: 0 }, { ...ONE, duration: P.inS, delay: P.foldS, ease: ease.popStrong, overwrite: true });
     for (let i = 1; i <= tickets; i++) acts.call(at + (i - 1) * every, () => {
       const last = i === tickets, [k, mark] = last ? P.pop : P.tick, duration = last ? P.popS : P.tickS;
+      accent(last ? "clasp" : "tally");
       haptic(last ? "land" : "tick");
       purse.set(had - Math.round((price * i) / tickets));
       acts.fromTo(purse.body.scale, { x: k, y: k }, { ...ONE, duration, ease: ease.popStrong, overwrite: true });
@@ -137,12 +139,15 @@ export class Bought extends Container {
     acts.fromTo(flash, { alpha: 0 }, { alpha: 1, duration: merge, delay: soon, ease: ease.out, overwrite: true });
     acts.fromTo(flash.scale, { x: C.from, y: C.from }, { x: C.k, y: C.k, duration: up - soon + M.at + last, delay: soon, ease: ease.in, overwrite: true });
     for (let i = 0; i < n - 1; i++) acts.call(up + M.at + merge + i * U.lag, () => {
+      accent("sparkle");
       haptic("tick");
       fly(sparks, winLook.streak, x, y, C.streaks);
     });
     await acts.wait(Bought.meets(n));
     this.write(n);
     this.visible = this.rays.visible = true;
+    award(0, 1);
+    accent("light");
     haptic("big");
     burst(sparks, x, y, B.bangs);
     fly(sparks, winLook.streak, x, y, Y.meet.streaks);
@@ -170,6 +175,7 @@ export class Bought extends Container {
       .fromTo(count.scale, { x: k * C.from, y: k * C.from }, { x: k, y: k, duration: C.inS, ease: ease.inStrong })
       .add(() => {
         const x = prize.x + (this.body.x + C.x) * prize.scale.x, y = prize.y + C.y * prize.scale.y;
+        accent("settle");
         haptic("big");
         fly(sparks, winLook.streak, x, y, Y.slam.streaks);
         burst(sparks, x, y, reelsLook.sale.bangs);

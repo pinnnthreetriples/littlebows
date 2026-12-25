@@ -3,6 +3,7 @@
 // one flies apart, its light goes into the counter and its stone into the dial (gears/ring.ts). A fuse on the dial and the lamps are the clock, the last second is hotter; then the sum stands in light and goes into the emerald, or great
 // words say that they got away. All of it is built ahead (gears/).
 import { Container, type FederatedPointerEvent, type Sprite } from "pixi.js";
+import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
@@ -253,6 +254,7 @@ export class Catch {
       this.blows.hit(snap.at.x, snap.at.y, K.flash, K.hoop);
       throwLights(h.sparks, snap.at.x, snap.at.y, K.streaks);
       h.quake(K.quake);
+      accent("gear");
       haptic("spinStart");
     }
     if (t >= K.snap) this.cloth(dt, 0, 0);
@@ -269,6 +271,7 @@ export class Catch {
     this.hall.seam((x, y) => throwBits(h.sparks, x, y, J.n, J.size)); // frame-ok: once, as they meet
     h.quake(K.meet.quake);
     h.blaze(K.meet.lamps);
+    accent("paper");
     haptic("land");
   }
   /** the ways out of the dial are dealt out anew */
@@ -313,6 +316,7 @@ export class Catch {
     if (this.phase === "end" && this.t < Q.end) return;
     this.hasty = true;
     this.blows.hit(x, y, T.miss.flash, 0);
+    accent("tick");
     haptic("tick");
   }
   private get hurried(): boolean {
@@ -328,6 +332,7 @@ export class Catch {
       shove(o.run, x, y, T.miss.shove);
       jolt(o.run, T.miss.jolt * clamp01(1 - Math.hypot(o.run.x - x, o.run.y - y) / T.miss.far));
     }
+    accent("lock");
     haptic("press");
   }
   /** it bursts under the finger, in the same frame; its light leaves at once and the wheel goes out white in the blow */
@@ -362,6 +367,7 @@ export class Catch {
     if (o.nth >= M.from) this.blows.hit(W / 2, this.eyeY, 0, M.hoop + M.more * (o.nth - M.from), 2, 0); // not-look: only its hoop
     if (o.nth >= M.quakeFrom || this.hot > 0) this.h.quake(M.quake + M.step * Math.max(0, o.nth - M.quakeFrom, M.late * this.hot));
     this.punch = Math.max(this.punch, 0.4 + u / 2); // not-look: a share of the camera's punch
+    accent("catch");
     haptic("big");
     // the last stone flies to its place first
     if (this.caught === C.n) this.full = this.t;
@@ -382,6 +388,7 @@ export class Catch {
     this.h.shake(S.shake, 0.45); // not-look: as long as its hoop
     this.h.blaze(1);
     this.h.gem();
+    accent("scatter");
     haptic("big");
   }
   /** the time is over, or all of them are caught */
@@ -416,6 +423,7 @@ export class Catch {
     this.h.turn(M.turn);
     this.h.gem();
     this.h.blaze(1);
+    accent("gleam");
     haptic("win");
   }
   /** the next spin has taken it: the number on the arch is struck as the light of the start comes to it */
@@ -425,6 +433,7 @@ export class Catch {
     throwLights(h.sparks, x, y, B.streaks);
     h.punch();
     h.blaze(1);
+    accent("seal");
     haptic("land");
   }
   private finish(): void {
@@ -479,6 +488,7 @@ export class Catch {
     this.blows.hit(W / 2 + x, at, M.flash, 0);
     throwLights(h.sparks, W / 2 + x, at, M.streaks);
     h.shake(M.shake, 0.12); // not-look: till the next one
+    accent("throw");
     haptic("tick");
   }
   /** all of them are in */
@@ -490,6 +500,7 @@ export class Catch {
     h.shake(P.shake, 0.4); // not-look: as long as it rings
     h.blaze(1);
     this.punch = 1;
+    accent("land");
     haptic("big");
   }
   private get titleY(): number {
@@ -534,6 +545,7 @@ export class Catch {
     for (let q = 0; q < 4; q++) throwLights(sparks, W / 2 + L.ring.seats.r * (q % 2 ? 1 : -1), this.eyeY + L.ring.seats.r * (q > 1 ? 1 : -1), E.streaks / 4); // not-look: at the four joints
     throwScrews(coins, W / 2, this.eyeY, T.miss.screws);
     this.h.shake(E.shake, 0.3); // not-look: as long as it rings
+    accent("lock");
     haptic("land");
   }
   /** the shutter has slammed: the time is over */
@@ -544,6 +556,7 @@ export class Catch {
     this.h.shake(E.shake, 0.35); // not-look: as long as it rings
     this.h.blaze(1);
     this.punch = 1;
+    accent("boom");
     haptic("big");
   }
   /** the emerald grows bright, `u` 0 to 1; its light flies up to the dial, `up` 0 to 1 */
@@ -571,6 +584,7 @@ export class Catch {
       this.h.blaze(H.blow.lamps);
       this.ring.beat();
       this.hall.beat();
+      accent("gear");
       haptic("press");
     }
     this.h.turn((dt * S.turn * (1 + hot)) / 2);
@@ -580,6 +594,7 @@ export class Catch {
       o.where = "out";
       setOff(o.run, i, (o.cog.own * this.size * G.d) / 2, this.deal, this.ground);
       this.field.addChildAt(o.cog.box, 0);
+      accent("tick");
       haptic("tick");
     }
     this.show(dt);
@@ -712,6 +727,7 @@ export class Catch {
     if (seat === C.n - 1) this.eighth();
     this.h.quake(N.quake);
     this.h.blaze(1);
+    accent("land");
     haptic("big");
   }
   /** the light behind a stone on its way, which has gone so far in this frame */
@@ -762,6 +778,7 @@ export class Catch {
     this.blows.hit(C.fly.x, C.fly.y, F.flash * k, F.flash * k * 2);
     throwLights(h.sparks, C.fly.x, C.fly.y, F.streaks * k);
     h.blaze(k);
+    accent("tick");
     haptic("tick");
   }
 }
