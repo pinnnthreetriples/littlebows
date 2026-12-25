@@ -357,6 +357,9 @@ export class Tally {
   /** what it stands in the light of; `a`: how much of it is left as it leaves */
   private behind(k: number, x: number, y: number, share: number, hit: number, a: number): void {
     const { dark, glow, rays } = this, on = a * clamp01(this.t / T.open.s), soon = a * clamp01(this.t / T.open.inS), w = this.long * k, h = HIGH * k, G = T.glow, beat = 1 + G.pulse * (share * Math.sin(this.t * G.hz) + hit);
+    // on its way up it has left its light: that is not drawn as nothing over half the screen
+    this.back.visible = a > 0;
+    if (!this.back.visible) return;
     dark.position.set(x, y);
     glow.position.set(x, y);
     rays.position.set(x, y);

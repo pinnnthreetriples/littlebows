@@ -369,6 +369,7 @@ export class Coupon {
     core.scale.set(U.core.k * w * w * (1 + 0.15 * Math.sin(t * U.core.hz))); // not-look: it trembles a little
     core.alpha = U.core.a * w;
     this.dusk.alpha = N.dusk.a * (on ? 1 : smooth(0, 1, w)) * leaves;
+    this.dusk.visible = this.dusk.alpha > 0;
     this.dusk.position.set(x, cy);
     this.dusk.scale.set(N.dusk.kx, N.dusk.ky);
     this.glow.visible = this.rays.visible = this.star.visible = on && leaves > 0;

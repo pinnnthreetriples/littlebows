@@ -279,6 +279,7 @@ export class Watch {
     this.glow.alpha = lerp(L.window.a[0], L.window.a[1], pace) + hit * L.window.tap;
     this.stones();
     sheen.alpha = lerp(S.a[0], S.a[1], pace);
+    sheen.visible = sheen.alpha > 0.002; // not-look: under half a step of a colour, and it is as wide as the dial
     sheen.rotation = hands.angle + S.lag;
     for (let i = 0; i < 2; i++) {
       rims[i].rotation = hands.run * R.slow * TAU + i * Math.PI;
