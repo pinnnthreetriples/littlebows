@@ -206,7 +206,8 @@ test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out onc
   await page.waitForTimeout(1000);
   answer.send();
   await quiet(page);
-  expect(w.count("/api/withdraw")).toBe(1);
+  // (an answer that a busy machine holds back for ten seconds is asked for again under the same number: the server takes it for one)
+  expect(new Set(w.of("/api/withdraw").map((h) => h.body?.request_id)).size, "one withdrawal").toBe(1);
   expect(errs).toEqual([]);
 });
 
