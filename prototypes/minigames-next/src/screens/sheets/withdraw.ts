@@ -11,6 +11,7 @@ import { Container, Sprite } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { back, top } from "../../core/nav";
 import { probeHook } from "../../core/probe";
+import { sfx } from "../../core/sound";
 import { haptic, openStarsRules } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { withdrawLook } from "../../design/parts/withdraw";
@@ -341,6 +342,7 @@ function withdrawOn(s: Sheet, o: Opts): Laid {
     if (s.isClosed) return; // closed before the answer: no lines to lay out
     doneAt = performance.now();
     haptic("win");
+    sfx("money");
     rebuild();
   };
   /** «ВЫВЕСТИ»: one request at a time; the result, or the server's refusal in the sheet. The answer lost: the server may have taken

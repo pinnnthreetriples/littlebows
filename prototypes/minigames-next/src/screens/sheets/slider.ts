@@ -2,8 +2,10 @@
 // the values named under the track. The finger drags the star anywhere on the slider's height (a tap jumps there); the
 // value snaps to its steps, each new step a light tick of the phone.
 import { Container, type FederatedPointerEvent, Rectangle, Sprite } from "pixi.js";
+import { sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
+import { soundLook } from "../../design/parts/sound";
 import { stakingLook } from "../../design/parts/staking";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
@@ -76,6 +78,8 @@ export class Slider extends Container {
     this.bar.fillTo(this.knob.x);
   }
 
+  /** when it ticked last, ms */
+  private said = 0;
   private pick(e: FederatedPointerEvent): void {
     const { min, max, step } = this.range, x = this.toLocal(e.global).x;
     const k = Math.min(1, Math.max(0, (x - this.x0) / (this.x1 - this.x0))), at = min + k * (max - min);
@@ -85,6 +89,11 @@ export class Slider extends Container {
     this.value = v;
     this.show();
     haptic("tick");
+    // (a quick finger passes many days: not every one is heard)
+    if (e.timeStamp - this.said > soundLook.win.tick.every * 1000) {
+      this.said = e.timeStamp;
+      sfx("count");
+    }
     this.onChange?.(v);
   }
 

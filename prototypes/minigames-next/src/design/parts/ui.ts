@@ -1,6 +1,6 @@
 // Shared Pixi pieces: frames, text kit, ribbon, sticker, painter, lamp button (design system; every
 // value of their look lives here).
-import { minTextSize, space } from "../tokens";
+import { minTextSize, space, time } from "../tokens";
 
 export const uiLook = {
   /** a wallet chip (ui/pixi/chip.ts): the room after its number, and its widest (past that the number gets smaller) */
@@ -156,6 +156,13 @@ export const uiLook = {
   },
   /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
   back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },
+  /** a switch (ui/pixi/toggle.ts): the track and its knob; green when on; the knob goes over in `slide` s */
+  toggle: {
+    w: 48, h: 28, knob: 20, slide: time.medium1,
+    on: { fill: "green8", alpha: 1, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
+    off: { fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
+    knobOn: { fill: "white", alpha: 1 }, knobOff: { fill: "violet4", alpha: 1 },
+  },
   ribbon: {
     /** the star's sway: amplitude (rad), speed */
     starSway: 0.16,

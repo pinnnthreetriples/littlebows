@@ -6,6 +6,7 @@ import gsap from "gsap";
 import type { WheelState } from "./view";
 import { onFrame } from "../../core/loop";
 import { lock } from "../../core/quality";
+import { spinSound } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { clamp01, mod, sprung, sprungPeak, sprungRest } from "../../fx/curves";
 import { spinLook } from "../../design/parts/spin";
@@ -76,12 +77,16 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
     let lastSec = 0;
     let prevTheta = S.theta;
     let turbo = false, sinceTap: number = LK.runSpin.k1, spinT = 0;
+    /** where the wheel will stand `s` seconds from now, by the phase it is in: the clicks are put on the pegs by it (audio/wheel.ts) */
+    let ahead: (s: number) => number = () => S.theta;
+    const sound = spinSound(S, n, (s) => ahead(s));
     S.boost = S.energy = S.stage = S.heat = S.shake = S.punch = S.lunge = 0;
     gsap.killTweensOf(S, "hubIn");
     S.hubIn = 0;
     tapFn = () => {
       if (phase !== "cruise") return false;
       sinceTap = 0;
+      const stage0 = S.stage, turbo0 = turbo;
       const max = TURBO.boostMax * (turbo ? P.tap.turboMax : 1);
       S.boost = Math.min(max, S.boost + TURBO.boost * P.tap.boostShare);
       // tapping keeps the wheel in cruise a little longer (at most until 9.5 s into the spin)
@@ -101,6 +106,7 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
       gsap.to(S, { punch: 0, ...P.tap.punchOut, overwrite: "auto" });
       S.flashAll = 1;
       haptic("tap");
+      sound.tap(S.stage === stage0 ? 0 : S.stage, turbo && !turbo0 ? P.fire.hitAt : undefined);
       hooks.onTap?.(S.stage);
       return true;
     };
@@ -144,10 +150,17 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
         const want = clamp01(1 - Math.abs(S.omega) / P.frame.tenseSlow);
         S.tense += (want - S.tense) * Math.min(1, d * (want > S.tense ? P.frame.tenseUp : P.frame.tenseDown));
       }
+      sound.step(d);
     });
     // launch: wind back a little, the camera starts to come in
-    if (flick) gsap.to(S, { theta: S.theta + flick * P.launch.flickTurn, ...P.launch.flickTime, onComplete: cruise });
-    else gsap.to(S, { theta: S.theta - P.launch.windBack, ...P.launch.windBackTime, onComplete: cruise });
+    const start = S.theta, turn = flick ? flick * P.launch.flickTurn : -P.launch.windBack, T = flick ? P.launch.flickTime : P.launch.windBackTime;
+    const go = gsap.to(S, { theta: start + turn, ...T, onComplete: cruise }), goEase = gsap.parseEase(T.ease);
+    const cruiseFrom = flick ? Math.min(BASE, flick) : P.cruiseStart.from;
+    ahead = (s) => {
+      const t = go.time() + s;
+      return start + turn * goEase(Math.min(1, t / T.duration)) + cruiseFrom * Math.max(0, t - T.duration);
+    };
+    sound.launch(sprungPeak(P.camera.spring));
     lunge();
 
     /** the camera: draws back with the wheel's wind-back, moves in smoothly, overshoots a little and settles (spinLook.camera) */
@@ -174,9 +187,10 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
 
     function cruise(): void {
       phase = "cruise";
+      ahead = (s) => S.theta + (v.vel + S.boost) * s;
       hooks.onPhase?.("cruise");
       S.flashAll = 1;
-      gsap.fromTo(v, { vel: flick ? Math.min(BASE, flick) : P.cruiseStart.from }, { vel: BASE, duration: P.cruiseStart.duration, ease: P.cruiseStart.ease });
+      gsap.fromTo(v, { vel: cruiseFrom }, { vel: BASE, duration: P.cruiseStart.duration, ease: P.cruiseStart.ease });
     }
 
     function decay(): void {
@@ -201,28 +215,41 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
       const dur = ((target - S.theta) * SLOPE) / v.vel;
       const from = S.theta;
       const o = { u: 0 };
-      gsap.to(o, {
+      const roll = gsap.to(o, {
         u: 1, duration: dur, ease: P.decay.ease,
         onUpdate: () => {
           S.theta = from + (target - from) * decayEase(o.u);
         },
         onComplete: () => {
-          if (kind === "plain") gsap.delayedCall(P.decay.landDelay, land);
+          if (kind === "plain") stands(P.decay.landDelay);
           else {
             hooks.onPhase?.("near");
             S.tremble = kind === "back" ? P.decay.tremble.back : P.decay.tremble.over;
-            gsap.delayedCall(P.decay.nearHold, () => {
+            const end = kind === "back" ? I * step + P.decay.end.back * step : I * step + P.decay.end.over * step;
+            const move = kind === "back" ? P.decay.endMove.back : P.decay.endMove.over, moveEase = gsap.parseEase(move.ease);
+            // (a tween, not a delayed call: it tells how long it has stood)
+            const hold = gsap.to({}, { duration: P.decay.nearHold, onComplete: () => {
               S.tremble = 0;
-              const end = kind === "back" ? I * step + P.decay.end.back * step : I * step + P.decay.end.over * step;
-              gsap.to(S, { theta: end, ...(kind === "back" ? P.decay.endMove.back : P.decay.endMove.over), onComplete: () => void gsap.delayedCall(P.decay.landAfterNear, land) });
-            });
+              const last = gsap.to(S, { theta: end, ...move, onComplete: () => stands(P.decay.landAfterNear) });
+              ahead = (s) => target + (end - target) * moveEase(Math.min(1, (last.time() + s) / move.duration));
+            } });
+            ahead = (s) => target + (end - target) * moveEase(clamp01((hold.time() + s - P.decay.nearHold) / move.duration));
           }
         },
       });
+      ahead = (s) => from + (target - from) * decayEase((roll.time() + s) / dur);
+      const move = kind === "back" ? P.decay.endMove.back : P.decay.endMove.over;
+      sound.slowing(dur + (kind === "plain" ? P.decay.landDelay : P.decay.nearHold + move.duration + P.decay.landAfterNear), kind === "plain" ? 0 : dur);
+    }
+    /** it turns no more: in `lightIn` s its prize lights up */
+    function stands(lightIn: number): void {
+      sound.stands(lightIn);
+      gsap.delayedCall(lightIn, land);
     }
 
     function land(): void {
       stop();
+      sound.land();
       S.omega = 0;
       S.blur = 0;
       S.spinning = false;

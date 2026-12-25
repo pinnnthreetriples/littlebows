@@ -3,6 +3,7 @@
 // under its DOM button) the page of the previews. tests/unit/back-button.test.ts keeps it the only one.
 import { Container } from "pixi.js";
 import { uiLook } from "../../design/parts/ui";
+import { touch } from "../../design/tokens";
 import { pressable, sharpPic } from "./kit";
 
 export type BackArrow = Container & { arrow: Container };
@@ -16,6 +17,6 @@ export function backArrow(onTap?: () => void): BackArrow {
   arrow.addChild(sharpPic("bt_back", B.size));
   c.addChild(arrow);
   c.arrow = arrow;
-  if (onTap) pressable(c, onTap, { hit: { ...B.hit } });
+  if (onTap) pressable(c, onTap, { hit: { ...B.hit }, tone: touch.tone.away }); // (every way back sounds the same: core/nav.ts `back`)
   return c;
 }
