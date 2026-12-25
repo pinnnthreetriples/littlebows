@@ -132,7 +132,7 @@ async def _pay(uow: Uow, sale: SaleChest, videos: int, shown: int | None) -> Non
     _, unit = await _prices(uow, sale)
     cost = unit * videos
     asked = None if shown is None else shown * videos
-    sale.paid_bought += await video_price.pay(uow, sale.user_id, cost, asked)
+    sale.paid_bought += await video_price.pay(uow, sale.user_id, sale.play_id, cost, asked)
     sale.paid_tries += cost
     sale.bought += videos
 

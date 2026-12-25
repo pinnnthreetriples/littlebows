@@ -9,7 +9,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.uow import Uow
@@ -133,8 +133,8 @@ async def test_refund_claws_back_game_tries_and_bans_on_shortfall(
     await _pay(sessionmaker, inv_id, "ch-tries", 125)
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.users.take_try(OWNER, "bought")
-        await uow.users.take_try(OWNER, "bought")
+        await uow.users.take_try(OWNER, "bought", kind="play")
+        await uow.users.take_try(OWNER, "bought", kind="play")
         await uow.commit()
     report = await _refund(sessionmaker, inv_id, "ch-tries", 125)
     assert len(report) == 1
@@ -142,7 +142,14 @@ async def test_refund_claws_back_game_tries_and_bans_on_shortfall(
     assert "Аккаунт заблокирован" in report[0]
     async with sessionmaker() as session:
         user = await session.get(User, OWNER)
+        moves = list(await session.scalars(select(TryKeyMove).order_by(TryKeyMove.id)))
     assert user is not None and user.game_tries == 0 and user.banned
+    assert [(m.what, m.kind, m.amount, m.ref) for m in moves] == [
+        ("bought", "buy", 5, inv_id),
+        ("bought", "play", -1, None),
+        ("bought", "play", -1, None),
+        ("bought", "refund", -3, inv_id),
+    ]
 
 
 async def test_the_report_warns_of_a_withdrawal_that_waits(

@@ -136,7 +136,7 @@ async def test_a_request_of_another_user_or_game_is_refused(uow: Uow) -> None:
     await run(uow, "a")
     with pytest.raises(Notice):
         await run(uow, "a", user_id=USER + 1)
-    await uow.users.add_tries(USER, 1, bonus=True)
+    await uow.users.add_tries(USER, 1, bonus=True, kind="admin")
     await uow.commit()
     await _wheel(uow, "w")
     with pytest.raises(Notice):
@@ -162,7 +162,7 @@ async def test_a_failing_giver_rolls_everything_back(
     uow: Uow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def broken(win: givers.Win) -> None:
-        await win.uow.users.add_tries(win.user.id, 3, bonus=True)
+        await win.uow.users.add_tries(win.user.id, 3, bonus=True, kind="prize")
         raise RuntimeError("broken")
 
     monkeypatch.setitem(givers.GIVERS, "stars", givers.Giver(broken))
@@ -178,7 +178,7 @@ async def test_a_failing_giver_rolls_everything_back(
 
 async def test_a_new_kind_needs_only_a_giver(uow: Uow, monkeypatch: pytest.MonkeyPatch) -> None:
     async def keys(win: givers.Win) -> None:
-        await win.uow.wallet.add_keys(win.user.id, win.amount)
+        await win.uow.wallet.add_keys(win.user.id, win.amount, kind="prize")
 
     monkeypatch.setitem(givers.GIVERS, "keys", givers.Giver(keys))
     await setup(uow, prize("keys", 4))
@@ -254,7 +254,7 @@ async def test_a_bought_try_won_again_costs_nothing(uow: Uow) -> None:
     await uow.commit()
     await run(uow, "free")  # wins a won try
     await run(uow, "bonus")  # and that one another
-    await uow.users.take_try(USER, "bonus")
+    await uow.users.take_try(USER, "bonus", kind="play")
     await uow.commit()
     await run(uow, "bought")  # wins the bought try again
     assert (await run(uow, "again")).source == "bought"
@@ -268,7 +268,7 @@ async def test_the_costs_never_add_up_to_more_than_was_paid(uow: Uow) -> None:
     uow.add(pack(2, 21))
     await uow.commit()
     await run(uow, "free")
-    await uow.users.take_try(USER, "bonus")
+    await uow.users.take_try(USER, "bonus", kind="play")
     await uow.commit()
     sources = [(await run(uow, request_id)).source for request_id in "abc"]
     assert sources == ["bought"] * 3

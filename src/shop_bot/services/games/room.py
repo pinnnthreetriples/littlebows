@@ -89,7 +89,8 @@ async def spin(
             if known.user_id != user_id:
                 raise Notice(t(SPIN_TAKEN))
             return await _body(uow, known)
-        if not await uow.wallet.take_key(user_id):
+        key = await uow.wallet.take_key(user_id, kind="room")
+        if key is None:
             raise NoKeys(t(NO_KEYS))
         sectors = await wheel(uow)
         weights = await open_weights(uow, user_id, sectors)
@@ -97,6 +98,7 @@ async def spin(
         made = await uow.wallet.add_spin(
             RoomSpin(user_id=user_id, request_id=request_id, prize_id=prize_id, stars=stars)
         )
+        key.ref = made.id
         if stars > 0:
             await uow.wallet.change(user_id, stars, "win", made.id)
         user = await uow.users.get(user_id)
