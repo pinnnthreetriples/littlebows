@@ -8,7 +8,7 @@ import { grade, JACKPOT, raysArt, rigOf, rigScale, toneOf, type Prize, type Rig 
 import { grid, palette, rgba, touch } from "../../design/tokens";
 import { homeLook } from "../../design/parts/home";
 import type { Sfx } from "../../audio/engine";
-import { cue, endShow, hurryShow, musicUnder, prizeLevel, sfx, showSound, winSound } from "../../core/sound";
+import { award, cue, endShow, hurryShow, musicUnder, prizeLevel, sfx, showSound, winSound } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { flare as flareTex, glow } from "../../fx/textures";
 import { acquire, tex, warm } from "../../core/assets";
@@ -477,6 +477,7 @@ export class WinWindow {
       tl.to(A, { charge: tier === 3 ? K.charge.jackpot : 0, duration: K.charge.duration }, L);
       tl.fromTo(A, { flash: G.flash }, { flash: 0, duration: K.flash.base + tier * K.flash.perTier, ease: K.flash.ease, immediateRender: false }, L);
       tl.call(() => {
+        award(p.kind === "stars" ? p.n : 0, p.rarity, p.kind === "video" ? p.n : 0);
         haptic("win");
         this.callT = this.t0;
         fountain(this.back, CX, this.hy + Lay.fountainDy, G.coins, tier ? K.coinsK.tier : K.coinsK.plain);

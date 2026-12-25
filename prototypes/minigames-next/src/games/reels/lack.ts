@@ -1,6 +1,7 @@
 // Too few attempts for the chosen chests: in the price's capsule a tube fills with gold as far as the player's attempts go, a ticket at its head, stops short with a
 // knock; how many are missing is said over it. When more come it runs on, to its end if they are enough now. Built ahead with the stage of the discount.
 import { Container, Mesh, MeshGeometry } from "pixi.js";
+import { accent } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
@@ -119,6 +120,7 @@ export class Lack extends Container implements Held {
       return false;
     }
     const { x, y } = this.at(O.x * L.tube.k, this.tube.y);
+    accent("collect");
     haptic("win");
     this.goal.tint = winLook.colors.white;
     fly(sparks, winLook.streak, x, y, B.streaks);
@@ -129,6 +131,7 @@ export class Lack extends Container implements Held {
   /** the gold stops short */
   private knock(): void {
     const p = this.at(this.head.x * L.tube.k, this.tube.y);
+    accent("knock");
     haptic("land");
     this.stopped = 0;
     fly(this.h.sparks, winLook.streak, p.x, p.y, L.streaks);

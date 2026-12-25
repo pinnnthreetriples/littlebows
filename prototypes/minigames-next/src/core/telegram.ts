@@ -121,6 +121,7 @@ export function colors(bg: string): void {
 }
 
 let still = false;
+export const rehearsing = (): boolean => still;
 /** What `fn` does is not felt in the hand (a scene that is played ahead of time where nobody sees it). */
 export function silently(fn: () => void): void {
   still = true;

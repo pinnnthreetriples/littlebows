@@ -7,7 +7,7 @@
 // Every look value: design/parts/slide.ts.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
-import { sfx } from "../core/sound";
+import { accent, sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { stopTweens } from "../core/tweens";
 import { ease, palette, touch } from "../design/tokens";
@@ -419,6 +419,7 @@ export class NightSlide {
     this.settledAt = slide;
     const f = this.f;
     if (!f) return;
+    accent(slide ? "page" : "back");
     haptic("tick");
     const y = f.wy + this.host.pageY();
     sparks(this.host.fx, f.cx, y, S.arrive.sparks, S.arrive.power);

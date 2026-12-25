@@ -38,7 +38,7 @@ abstract class WalletChip extends Container {
       this.onResize?.();
     };
     this.hitArea = this.zone = new Rectangle(0, 0, chip.w, S.h);
-    if (tap) pressable(this, tap);
+    if (tap) pressable(this, tap, { surface: label === "triesChip" ? "paper" : "gold" });
   }
   get w(): number {
     return this.chip.w;

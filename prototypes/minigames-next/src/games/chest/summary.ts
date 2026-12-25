@@ -6,7 +6,7 @@
 // appears.
 import gsap from "gsap";
 import { Container, type Sprite } from "pixi.js";
-import { cue } from "../../core/sound";
+import { accent, cue, sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { ease, time } from "../../design/tokens";
 import { summaryLook } from "../../design/parts/summary";
@@ -177,6 +177,8 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
 
     /** `refused`: the server did not take the choice (no keys came): back to the wheel only */
     function exits(refused = false): void {
+      if (refused) sfx("deny");
+      else if (nSold) accent("coin");
       haptic(refused ? "error" : "win");
       if (nSold === 0 || refused) {
         button(tk(backWords().full), L.exit.w, env.h - L.exit.y, () => env.run(() => done()), false);

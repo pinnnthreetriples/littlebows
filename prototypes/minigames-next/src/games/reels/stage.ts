@@ -2,6 +2,7 @@
 // The pictures lie on one or two pages, so what stands under the lights is a draw call or two and the lights another. Placed once a layout.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { ease } from "../../design/tokens";
+import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook, type Sym } from "../../design/parts/reels";
 import { archLook } from "../../design/parts/reelsArch";
@@ -172,7 +173,7 @@ export class Stage {
     const { acts, start, on } = this;
     this.counter = new Counter();
     yield;
-    this.tally = new Tally(() => haptic("tick"));
+    this.tally = new Tally(() => { accent("tick"); haptic("tick"); });
     yield;
     this.arch = new ArchRig(this.counter);
     yield;
@@ -240,9 +241,11 @@ export class Stage {
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     yield;
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => {
+      accent("pulse");
       haptic("press");
       this.desk.moves.beat();
     }, snapped: () => {
+      accent("snap");
       haptic("press");
       this.lamps.flare(1);
     } });
@@ -500,6 +503,7 @@ export class Stage {
     }
     if (!this.clapped && this.landing >= E.clap.at + E.clap.s * E.clap.hit) {
       this.clapped = true;
+      if (!this.wind.on) accent("gear");
       this.quake.hit(Q.at.clap);
       this.arch.moves.clap();
       this.lamps.flare(E.clap.flare);

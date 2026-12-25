@@ -15,19 +15,28 @@ All under [Creative Commons: By Attribution 4.0](https://creativecommons.org/lic
 
 How it goes on without a seam (the owner, 2026-12-25: the music must never vanish for a moment, and every change must be smooth):
 
-- One tune does not fade over another: two waltzes in two keys are a muddle. Each excerpt ends where the tune itself comes to a rest, and the next
-  one comes in under its last chord (`TUNES` in `tools/build-sound.py`, `music.over` in `src/design/parts/sound.ts`), given to the phone ahead.
+- Let the last chord decay under the next entrance. Schedule the new source 2.25 s before the old one ends. Its exponential rise reaches
+  95% after 1.1 s. Dampen the outgoing tail after 0.85 s, or 0.38 s for Carnivale, which holds its level longer.
+- The shipped Magic Escape Room excerpt measures -15 LUFS integrated. The other five are near -20 LUFS.
+  The playback trim in `music.magicGain` offsets that difference. Check both formats with FFmpeg `ebur128=peak=true` after replacing any files.
+- Prefetch 18 s before the transition and normally schedule it 3 s ahead. If the next recording is missing 1.1 s before the join,
+  repeat from the current buffer. A failed file moves to the end of the queue. Release the outgoing buffer when its source ends.
 - A tune's own quiet passages are lifted (`RIDE`): on a phone, under the game's sounds, 10 dB down is no music at all.
 - Under a show the music steps back (`music.under`), to half at the least, and no step is quicker than `music.move`. No silence before a blow.
 - The page left and come back to: all the sound goes and comes softly (`sleep`, `wake`).
 
 ## Effects
 
-Made from BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into one file (`effects`). The
+The effects combine original foley and musical cues with BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into one file (`effects`). The
 BOOM licence allows sounds inside a game and forbids handing them out as sounds: never commit the packs' own files or a sound on its own.
 
-`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --music <folder of the tunes>` makes every file again
+`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <folder of the tunes>` makes every file again
 (`--only effects`: the effects alone); each sound's recipe (which take, from where, how loud, in how many layers) is in it.
+
+The effects bus runs at 0.82 before the shared limiter. Encoded bursts can overshoot full scale on decode.
+Keep three of the sixteen voices available when the active sounds are mostly pegs, taps and counters.
+For interface motion and the sale use `accent` in `core/sound.ts`. Adjust gain, rate and minimum interval in `soundLook.accents`.
+Use the normal `pressable` tap on standard buttons. A sale chest has its own wood sound, a receipt sounds only on confirmation.
 
 ## How a sound is put on a moment
 
@@ -36,7 +45,7 @@ BOOM licence allows sounds inside a game and forbids handing them out as sounds:
 - Something that has just happened (a tap): `sfx(name)`. A sound for that has its blow in its first 20 ms (`tests/unit/sound.test.ts`).
 - A finger is answered as it comes DOWN (`pressable`, the ruby, the dimmed background), with the haptic: at the lift it is 100 ms late. Only on a page
   that scrolls the lift alone tells a press from a scroll, and the sound waits for it.
-- The first tune is read right after the effects, before any touch: read at the touch, it began 3 s after it.
+- The first tune is read after the effects, or at first touch if that comes sooner: read at the touch, it began 3 s after it.
 - The wheel's clicks follow the wheel's own timetable (`src/audio/wheel.ts`), not the frames.
 - Buttons need nothing: `pressable` plays `tap` itself (`tone`: its height; 0 when the button has a sound of its own).
 - The music: `musicUnder(what)` for a moment of a show, which then has to end with `musicUnder("rest")` or `endShow()`, on the way of a failure
@@ -47,3 +56,33 @@ BOOM licence allows sounds inside a game and forbids handing them out as sounds:
 ## What the player can turn off
 
 «Музыка» and «Звуки» in the profile, each on its own, kept on the phone (`lbMusicOff`, `lbSoundOff`).
+
+## Reels
+
+The four shafts share five layers (air, ribbon, axle, gear and motor). Each layer runs at its own rate. The gear and ribbon sit on opposite sides of the stereo field.
+The mix follows the actual speed in cells per second. It recedes as each shaft locks and fades at the last impact or on exit.
+The last slow symbols and the pulse come from the picture itself. A hand stop plays one common impact for the grouped shafts.
+
+- Edit the recordings and timings in `REELS`, `cylinders` and `studio_cuts` in `tools/build-sound.py`. Both original packs are required to rebuild effects.
+- Set gain, pitch, stereo position and repeat limits in `src/design/parts/reelsSound.ts`. The invisible rehearsal uses `silently` and must never consume an audible cue.
+- Listen with music off first, then with the normal soundtrack. Check a full wind, a hand stop, an automatic row, a win skipped during the count, and leaving during a spin.
+
+
+## Studio sources and mix
+
+Keep the ten original WAV takes together outside git. The effects-only command is
+`python tools/build-sound.py --packs <packs> --studio <takes> --music . --only effects` with NumPy and FFmpeg installed.
+The recordings are pawl, latch, reel, glass and paper. The musical cues are tiny, gift, large, grand and jackpot.
+The builder writes both codecs and a shared timing index. At 48 kHz the stereo bank occupies about 29 MiB decoded.
+
+`src/audio/mix.ts` routes every sample to UI, mechanics, ambience, rewards, cinema or stingers.
+Music retains its scene fader. Four separate gain nodes dip music, mechanics, ambience and reward impacts under a stinger.
+Adjust the depth, recovery, surfaces and prize thresholds in `src/design/parts/studio.ts`.
+Both profile switches must be on to hear a musical reward. Ordinary win impacts still play with music off.
+Call `award` once at the visible reveal. For stars the thresholds are 10, 50, 100 and 500.
+Other prizes use their rarity, with ten or more videos taking the top tier.
+Quick spins shorten the lower tiers and suppress repeats inside 1.35 seconds.
+
+Run `npm test` for the mock audio clock, release of reel layers, accelerated reveals, profile switches and repeated taps.
+For a listening pass, compare the same spin in stereo and mono, including the last two latches and the prize attack.
+Check both codecs, a skipped result and a return to the lobby before the decay finishes.

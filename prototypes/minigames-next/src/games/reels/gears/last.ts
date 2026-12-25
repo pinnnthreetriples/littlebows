@@ -3,6 +3,7 @@
 // good for. All eight: «+40 %» trembles and leaps to «100 %» with a crown. Then all of it is drawn into the emerald, which flashes: the next spin has
 // it. Nobody caught any: the gears have run off the screen, great words are thrown after them, hang and lean back into the dark.
 import { Container, type Sprite } from "pixi.js";
+import { accent } from "../sound";
 import { haptic } from "../../../core/telegram";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
@@ -218,6 +219,7 @@ export class Last {
     h.blows.hit(at, high, A.flash * this.power, A.hoop);
     throwLights(h.sparks, at, high, A.streaks);
     if (last) return this.strike();
+    accent("lock");
     haptic("land");
     h.shake((gearsLook.start.shake / 3) * this.power, 0.2); // not-look: a lesser blow
   }
@@ -225,6 +227,7 @@ export class Last {
     const { h } = this;
     this.struck = true;
     this.beat = 0;
+    accent("boom");
     haptic("big");
     this.blow(L.bits, 0);
     h.shake(gearsLook.start.shake, 0.4); // not-look: as long as its own rings
@@ -247,6 +250,7 @@ export class Last {
     if (left > 0 && i > this.ran) {
       this.ran = i;
       this.sum.write(J.run[i], true);
+      accent("tick");
       haptic("tick");
     }
     // the lamps hold their breath
@@ -274,6 +278,7 @@ export class Last {
     this.power = 1;
     this.sum.write(FULL, false);
     this.beat = 0;
+    accent("throw");
     haptic("big");
     this.blaze = 1;
     this.blow(L.bits, L.blow.hoop);
@@ -340,6 +345,7 @@ export class Last {
   /** a letter of the words has struck */
   private landing(x: number, y: number): void {
     throwLights(this.h.sparks, this.x + x * this.fit, this.y + (B.y + y) * this.fit, 2); // not-look: a letter's own
+    accent("gear");
     haptic("tick");
   }
   /** all of them are in */
@@ -347,6 +353,7 @@ export class Last {
     const { h, x } = this, y = this.y + B.y * this.fit;
     for (let side = -1; side < 2; side += 2) throwLights(h.sparks, x + side * L.blow.side, y, L.streaks / 4);
     h.shake(gearsLook.start.shake / 2, 0.25); // not-look: a lesser blow
+    accent("land");
     haptic("land");
   }
   /** the words under the sum, the line under them, the crown */
@@ -374,6 +381,7 @@ export class Last {
     this.h.lamps(1);
     throwFounts(this.h.coins, this.gemY - L.fount.up, true);
     this.train.dip();
+    accent("gleam");
     haptic("land");
     const high = this.y + (this.train.top + X.y) * this.fit;
     this.h.blows.hit(this.x, high, 1, 2);
@@ -408,6 +416,7 @@ export class Last {
     const { h } = this;
     throwLights(h.sparks, this.x, this.y + y, Y.streaks);
     h.shake(Y.shake * (i + 1), 0.3); // not-look: the second is the harder
+    accent(i ? "vanish" : "lock");
     haptic(i ? "error" : "land");
   }
   private sigh(dt: number): void {

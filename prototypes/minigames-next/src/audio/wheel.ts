@@ -2,12 +2,13 @@
 // The clicks follow the wheel's own timetable, not the frames: every frame asks where the wheel WILL be (`ahead`) and gives the clicks
 // of the next moments their exact times, so they stay even on a slow phone and are heard as the peg meets the pointer.
 import { soundLook as K } from "../design/parts/sound";
+import { studio } from "../design/parts/studio";
 import { wheelLook } from "../design/parts/wheel";
 import { clamp01, lerp } from "../fx/curves";
 import type { Engine, Sfx } from "./engine";
 
 const W = K.wheel;
-const PEGS: Sfx[] = ["tongue0", "tongue1", "tongue2"];
+const PEGS: Sfx[] = ["tongue0", "tongue1", "tongue2", "tongue3", "tongue4"];
 const TAPS: Sfx[] = ["tap0", "tap1", "tap2"];
 const HALVINGS = 10;
 /** the pointer's tremble on a border, s */
@@ -48,7 +49,7 @@ export function meets(ahead: (s: number) => number, edge: number, span: number):
 
 export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) => number): SpinSound {
   const pegStep = (Math.PI * 2) / n;
-  const wind = E.wind();
+  const wind = E.wind(), axle = E.wind("axle"), bearing = studio.wheel;
   let passed = pegAt(S.theta, pegStep), clicks = 0, taps = 0, turn = 0, hot = false, last = false, hushed = false, lightLeft = 0, was = 1;
   /** how far the wind steps back for a blow (0: not at all), and how long it stays so and the plain taps are silent: the turbo's */
   let back = 0, held = 0, nearLeft = 0;
@@ -86,6 +87,7 @@ export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) 
       if (held > 0) held -= dt;
       else back *= Math.exp(-dt / D.back.over);
       turn += dt * Math.PI * 2 * (hot ? D.turbo : lerp(D.turns[0], D.turns[1], e));
+      axle.set(bearing.axle * k * (1 - back), bearing.low + k * bearing.lift, bearing.dark + k * bearing.open, 0);
       wind.set(D.level * (1 - back) * k ** D.power * (1 + D.near * Math.cos(turn)), lerp(D.rate[0], D.rate[1], (k + e) / 2), D.bright[0] * (D.bright[1] / D.bright[0]) ** ((k + e) / 2), turn);
     },
     launch(peak) {
@@ -117,7 +119,13 @@ export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) 
         E.play(TAPS[s], 0, lerp(T.level[0], T.level[1], e) * (hot ? T.hot : 1), lerp(T.rate[0], T.rate[1], e), taps++ % 2 ? T.side : -T.side);
       }
     },
-    stands: (lightIn) => void E.play("stop", lightIn),
-    land: () => wind.stop(),
+    stands: (lightIn) => {
+      E.play("latch0", lightIn, bearing.final);
+      E.play("stop", lightIn, bearing.return);
+    },
+    land: () => {
+      wind.stop();
+      axle.stop();
+    },
   };
 }

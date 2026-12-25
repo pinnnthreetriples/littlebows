@@ -168,8 +168,8 @@ export class LampButton extends Container {
   }
 
   /** the button catches taps over its box, grown to the touch minimum on the screen (a scaled-down scene shrinks it) */
-  private tap(onTap: () => void, { tone, sound }: LampOpts, hit: { x: number; y: number; w: number; h: number }): void {
-    pressable(this, onTap, { scale: L.pressScale, hit, tone, sound });
+  private tap(onTap: () => void, { tone, sound, violet, choice }: LampOpts, hit: { x: number; y: number; w: number; h: number }): void {
+    pressable(this, onTap, { scale: L.pressScale, hit, tone, sound, surface: choice?.glass ?? (violet ? "violet" : "green") });
     screenHit(this, hit);
   }
 
