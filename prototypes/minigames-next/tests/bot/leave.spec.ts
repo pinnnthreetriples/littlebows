@@ -237,12 +237,15 @@ test("the shop, paid, falls in full light, not greyed out", async ({ page }) => 
   await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
   // the light of the sheet's lines, frame by frame, until they are gone
   await page.evaluate(() => {
-    type Node = { label?: string; alpha: number; destroyed: boolean; children?: Node[] };
+    type Node = { label?: string; alpha: number; destroyed: boolean; children?: Node[]; destroy(...a: unknown[]): void };
     const w = window as unknown as { __probe: { stage(): Node }; __light: number[] };
     const find = (c: Node): Node | undefined => (c.label === "sheetContent" ? c : c.children?.map(find).find(Boolean));
     const content = find(w.__probe.stage())!;
     w.__light = [];
     const look = (): void => void (content.destroyed || (w.__light.push(content.alpha), requestAnimationFrame(look)));
+    // and as they go: a busy machine draws no frame of a fall this short
+    const go = content.destroy;
+    content.destroy = (...a) => (w.__light.push(content.alpha), go.apply(content, a));
     look();
   });
   await tapText(page, TEN);
