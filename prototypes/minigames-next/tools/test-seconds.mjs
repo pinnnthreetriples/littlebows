@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const REPO = "repos/pinnnthreetriples/littlebows";
 const gh = (path) => execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 1 << 28 });
-// «  ✓  12 [long] › tests/bot/pay.spec.ts:154:3 › the title (15.2s)»
-const LINE = /✓\s+\d+ (?:\[\w+\] › )?tests\/bot\/(\S+?):\d+:\d+ › (.*) \(([\d.]+)(ms|s|m)\)\s*$/gm;
+// «  ✓  12 [long] › tests/bot/pay.spec.ts:154:3 › the title @demo (15.2s)», the mark is not part of the name
+const LINE = /✓\s+\d+ (?:\[\w+\] › )?tests\/bot\/(\S+?):\d+:\d+ › (.*?)(?: @\w+)* \(([\d.]+)(ms|s|m)\)\s*$/gm;
 const UNIT = { ms: 0.001, s: 1, m: 60 };
 
 const took = new Map();
