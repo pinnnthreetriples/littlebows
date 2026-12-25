@@ -10,13 +10,14 @@ import { SIDE, WIDE } from "../windows";
 import { bootLook } from "../../src/design/parts/boot";
 
 interface Box { x: number; y: number; w: number }
-const ready = (page: Page) => page.waitForFunction(() => document.documentElement.classList.contains("ready") || !!document.body.dataset.error, null, { timeout: 60_000 });
-/** the scene's place on the loading screen and on the home and the slide set between them, read when the game says it is up (all at
- *  once: a moment later the screen is off the page) */
-const places = (page: Page) => page.evaluate(() => {
+/** The scene's place on the loading screen and on the home and the slide set between them, read in the page in the frame the game is up:
+ *  the screen fades in a third of a second, less than two trips to a busy page take. */
+const places = (page: Page) => page.waitForFunction(() => {
+  if (document.body.dataset.error) throw new Error(document.body.dataset.error);
+  if (!document.documentElement.classList.contains("ready")) return null;
   const w = window as unknown as { lbBoot: { box(): Box }; __probe: { hook(n: string): Box } };
   return { boot: w.lbBoot.box(), home: w.__probe.hook("foyer"), slide: document.querySelector<HTMLElement>("#lb-boot .pic")!.style.transform };
-});
+}, null, { timeout: 60_000 }).then((h) => h.jsonValue() as Promise<{ boot: Box; home: Box; slide: string }>);
 const off = (a: Box, b: Box) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w));
 const mark = (page: Page, name: string) => page.evaluate((n) => performance.getEntriesByName(n)[0]?.startTime ?? -1, name);
 /** how far the first opening in a window may slide (px): the counted place is close, not exact */
@@ -27,12 +28,10 @@ for (const [w, h] of ALL.values())
   test(`the loading screen's scene is the home's ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("index.html?demo&q=low");
-    await ready(page);
     const first = await places(page);
     expect(off(first.boot, first.home), "the first opening in this window slides a little at most").toBeLessThanOrEqual(FIRST);
     await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
     await page.reload();
-    await ready(page);
     const again = await places(page);
     expect(off(again.boot, again.home), "the second opening: one place, nothing moves").toBeLessThanOrEqual(bootLook.keep.near);
     expect(again.slide, "no slide is set").toBe("");

@@ -166,10 +166,13 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await seen(page, /^\+3 ПОПЫТКИ$/, 60_000);
+  // the balance comes in after the prize's name: a busy page stands still between the two for long enough to look settled
+  const balance = /^Теперь\sпопыток:?$/;
+  await seen(page, balance);
   await settle(page);
   await shot(page, "win-tries");
   const all = await texts(page);
-  const label = all.find((t) => /^Теперь\sпопыток:?$/.test(t.text) && !t.off);
+  const label = all.find((t) => balance.test(t.text) && !t.off);
   expect(label, "«Теперь попыток:»").toBeTruthy();
   const n = all.filter((t) => /^\d+$/.test(t.text) && !t.off && Math.abs(t.y + t.h / 2 - (label!.y + label!.h / 2)) < 16);
   expect(n.map((t) => t.text), "the number on the «Теперь попыток» row").toEqual(["3"]);
