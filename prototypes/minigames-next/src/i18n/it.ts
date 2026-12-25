@@ -201,7 +201,7 @@ const it: Messages = {
   "sheets.starsBtn": "Paga",
   "sheets.viaCrypto": "Con cripto",
   "sheets.viaStars": "Con le stelle",
-  "sheets.viaMine": "LE MIE STELLE",
+  "sheets.viaMine": "Le mie stelle",
   "sheets.payWith": "Pagamento",
   "sheets.keyHot1": "Vendi un video",
   "sheets.keyRest": "dal forziere\u00A0— per ognuno ricevi una",

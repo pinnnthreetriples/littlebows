@@ -36,7 +36,7 @@ test("pointercancel during a deck swipe: the drag ends without a decision, later
   expect((await texts(page)).some((t) => /^1\s*\/\s*3$/.test(t.text))).toBe(true);
 });
 
-for (const name of ["Кости", "САПЁР"]) {
+for (const name of ["Кости", "Сапёр"]) {
   test(`the «${name}» tile says the game is coming soon and stays in the new game`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page);

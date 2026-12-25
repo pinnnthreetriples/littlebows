@@ -201,7 +201,7 @@ const nl: Messages = {
   "sheets.starsBtn": "Betaal",
   "sheets.viaCrypto": "Met crypto",
   "sheets.viaStars": "Met sterren",
-  "sheets.viaMine": "MIJN STERREN",
+  "sheets.viaMine": "Mijn sterren",
   "sheets.payWith": "Betalen",
   "sheets.keyHot1": "Verkoop een video",
   "sheets.keyRest": "uit de kist\u00A0— voor elke krijg je een",

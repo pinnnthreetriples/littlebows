@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { RETRY_DELAYS_MS } from "../../src/services/retry";
 import { errors, home, homeAtRest, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, watch, withdrawBody } from "./tg";
 
-const BUY = "/api/tries/buy", MINE = /^МОИ ЗВЁЗДЫ$/, STARS = /^ЗВЁЗДАМИ$/, ONE = /^×\s?1$/, TEN = /^×\s?10$/, HUNDRED = /^×\s?100$/;
+const BUY = "/api/tries/buy", MINE = /^Мои звёзды$/i, STARS = /^Звёздами$/i, ONE = /^×\s?1$/, TEN = /^×\s?10$/, HUNDRED = /^×\s?100$/;
 const seen = async (page: Page, re: RegExp) => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ").trim()));
 const comes = (page: Page, re: RegExp) => expect.poll(() => seen(page, re), { timeout: 20_000, message: `${re} on the screen` }).toBe(true);
 

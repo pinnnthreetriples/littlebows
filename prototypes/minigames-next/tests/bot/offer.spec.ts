@@ -110,7 +110,7 @@ test("a coupon won with the newbie's bigger discount in hand: the window shows t
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   const shown = async () => (await texts(page)).filter((t) => !t.off).map((t) => t.text);
-  await expect.poll(shown, { timeout: 40_000 }).toEqual(expect.arrayContaining(["ЦЕНЫ С ТВОЕЙ −50%", "240", "120"]));
+  await expect.poll(shown, { timeout: 40_000 }).toEqual(expect.arrayContaining(["Цены с твоей −50%", "240", "120"]));
   await tapText(page, /^10$/);
   await expect.poll(shown, PLATE).toEqual(expect.arrayContaining(["800", "400"]));
 });

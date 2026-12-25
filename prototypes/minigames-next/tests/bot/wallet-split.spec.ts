@@ -43,7 +43,7 @@ test("a spin for stars takes the ones to play with: the won ones are not touched
   await noTries(page, { play: 40, out: 600 });
   await spinOnce(page, () => w.count("/api/play") > 0);
   expect(w.of("/api/play")[0].body).toMatchObject({ pay: "stars", price: PRICE });
-  await has(page, /^Не повезло$/, 60_000); // the whole turn of the wheel: about 20 s where the drawing is slow (CI)
+  await has(page, /^НЕ ПОВЕЗЛО$/, 60_000); // the whole turn of the wheel: about 20 s where the drawing is slow (CI)
   await backHome(page);
   await go(page, "profile");
   await split(page, 15, 600);
@@ -53,7 +53,7 @@ test("won stars buy no spin, however many: the window of tries comes and nothing
   const w = watch(page);
   await noTries(page, { play: 10, out: 600 });
   await page.mouse.click(195, 376);
-  await has(page, /^Оплатить$/); // the title is on the home's ticket too
+  await has(page, /^Оплатить$/i); // the title is on the home's ticket too
   expect(w.count("/api/play")).toBe(0);
 });
 

@@ -27,7 +27,7 @@ const follow = (page: Page) => page.evaluate(() => {
     const all = w.__probe.texts().filter((t) => !t.off).map((t) => ({ ...t, text: t.text.replace(/\s+/g, " ") }));
     const has = (re: RegExp) => all.some((t) => re.test(t.text));
     const tries = all.filter((t) => t.y < 60 && /^\d+$/.test(t.text)).map((t) => t.text);
-    const now = has(/^ДНИ ПОДРЯД$/) ? "the gift" : has(/^Продать$/) || w.__probe.hook("summary") ? "the chest" : has(/^(ОТКРЫТЬ( СУНДУК)?|КРУТИТЬ ЕЩЁ|СКОЛЬКО ВИДЕО\?)$/) ? "the window" : tries.length === 2 ? `tries ${tries[1]}` : "";
+    const now = has(/^ДНИ ПОДРЯД$/) ? "the gift" : has(/^Продать$/i) || w.__probe.hook("summary") ? "the chest" : has(/^(Открыть( сундук)?|Крутить ещё|Сколько видео\?)$/i) ? "the window" : tries.length === 2 ? `tries ${tries[1]}` : "";
     if (now && w.__order.at(-1) !== now) w.__order.push(now);
   }, 40);
 });
@@ -57,8 +57,8 @@ test("the window, the chest, the gift of the day, its try in the counter: one af
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await follow(page);
-  await tapText(page, /^ОТКРЫТЬ( СУНДУК)?$/, 60_000);
-  await tapText(page, /^Продать$/, 40_000);
+  await tapText(page, /^Открыть( сундук)?$/i, 60_000);
+  await tapText(page, /^Продать$/i, 40_000);
   await tapText(page, /^К колесу$/, 40_000);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
   // read under the window that stands: between two windows the counter can be alone for less than a frame, and `follow` misses it
@@ -106,9 +106,9 @@ test("a coupon's «КУПИТЬ»: the gift of the day first, the shop after it"
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(sees(page, /^КУПИТЬ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Купить$/i), LONG).toBe(true);
   await page.waitForTimeout(1500);
-  await tapText(page, /^КУПИТЬ$/);
+  await tapText(page, /^Купить$/i);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
   const left = async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close").map((c) => c[0]);
   expect(await left(), "the game is not closed under the gift's window").toEqual([]);
@@ -179,15 +179,15 @@ for (const [times, what] of [[1, "it opens by itself a moment later"], [9, "it i
     await spinOnce(page, () => w.count("/api/play") > 0);
     // the server holds the video until its card is decided
     await page.route("**/api/plays/last", (r) => json(r, play));
-    await expect.poll(sees(page, /^ОТКРЫТЬ( СУНДУК)?$/), LONG).toBe(true);
+    await expect.poll(sees(page, /^Открыть( сундук)?$/i), LONG).toBe(true);
     await page.waitForTimeout(1500);
     const [state0, last0] = [w.count("/api/state"), w.count("/api/plays/last")];
-    await tapText(page, /^ОТКРЫТЬ( СУНДУК)?$/);
+    await tapText(page, /^Открыть( сундук)?$/i);
     await expect.poll(async () => (await toasts(page)).length, LONG).toBeGreaterThan(0);
     await expect.poll(() => w.count("/api/state"), LONG).toBeGreaterThan(state0);
     await expect.poll(() => w.count("/api/plays/last"), LONG).toBeGreaterThan(last0);
     await expect.poll(() => chests(page), LONG).toBe(2);
-    if (times === 1) return void (await expect.poll(sees(page, /^Продать$/), LONG).toBe(true));
+    if (times === 1) return void (await expect.poll(sees(page, /^Продать$/i), LONG).toBe(true));
     // measures that a chest that never opens is not tried again and again: a fixed wait on purpose
     await page.waitForTimeout(6000);
     expect(await chests(page)).toBe(2);
@@ -205,7 +205,7 @@ test("the answer to the spin was lost but the server has played it: the video's 
   await spinOnce(page, () => w.count("/api/play") > 0);
   await page.route("**/api/plays/last", (r) => json(r, playBody(VIDEO)));
   await expect.poll(async () => (await toasts(page)).join(" | "), LONG).toMatch(/Нет связи/);
-  await expect.poll(sees(page, /^Продать$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Продать$/i), LONG).toBe(true);
 });
 
 test("Back while the wheel turns: the player stays with his spin, gets its window, and Back closes that alone", async ({ page }) => {

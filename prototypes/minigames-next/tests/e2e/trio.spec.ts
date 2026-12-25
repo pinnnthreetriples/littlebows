@@ -7,7 +7,7 @@ import { open, settle, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 
 const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
-const MAIN = ["ВЫБЕРИ СУНДУК", "Открыть все", "ПРОДАТЬ"];
+const MAIN = ["ВЫБЕРИ СУНДУК", "ОТКРЫТЬ ВСЕ", "ПРОДАТЬ"];
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
 type Box = { x: number; y: number; w: number; h: number };
 type Box2 = { x: number; y: number; w: number; h: number };
@@ -56,7 +56,7 @@ for (const lang of LANGS)
       expect(Math.min(bt.sell.h, bt.all.h), "a button under 44 px").toBeGreaterThanOrEqual(44);
       const wide = Math.max(...(await hook(page))!.boxes.map((c) => c.y + c.h));
       expect(Math.min(bt.sell.y - bt.sell.h / 2, bt.all.y - bt.all.h / 2), "the buttons on the chests").toBeGreaterThanOrEqual(wide);
-      const words = t.filter((x) => ["ПРОДАТЬ", "Открыть все"].includes(norm(x.text)));
+      const words = t.filter((x) => ["ПРОДАТЬ", "ОТКРЫТЬ ВСЕ"].includes(norm(x.text)));
       const badges = t.filter((x) => /^\d+$/.test(x.text.trim()) || x.text.trim() === "+1");
       expect(badges.length, "the price and the reward").toBe(2);
       const hit = (a: { box: Box }, b: { box: Box }) => Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x) > 0 && Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y) > 0;

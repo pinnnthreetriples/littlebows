@@ -70,7 +70,7 @@ for (const gap of [60, 250])
     await openGame(page);
     await home(page);
     await spinOnce(page, () => w.count("/api/play") > 0);
-    await expect.poll(sees(page, /^ОТКРЫТЬ( СУНДУК)?$/), LONG).toBe(true);
+    await expect.poll(sees(page, /^Открыть( сундук)?$/i), LONG).toBe(true);
     await page.waitForTimeout(800);
     await page.evaluate((ms) => new Promise<void>((done) => {
       const p = (window as unknown as Probe).__probe;
@@ -79,12 +79,12 @@ for (const gap of [60, 250])
     }), gap);
     // measures that nothing goes on leaving: a fixed wait on purpose
     await page.waitForTimeout(3000);
-    if (!(await sees(page, /^Продать$/)())) {
+    if (!(await sees(page, /^Продать$/i)())) {
       await backHome(page);
       await home(page);
       await page.mouse.click(195, 376);
     }
-    await tapText(page, /^Продать$/, 40_000);
+    await tapText(page, /^Продать$/i, 40_000);
     await tapText(page, /^К колесу$/, 40_000);
     await backHome(page);
     await home(page);
@@ -117,7 +117,7 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await home(page);
   await expect.poll(sees(page, /^ПРИЗ ЖДЁТ$/), { ...LONG, message: "the home says the prize waits" }).toBe(true);
   await page.mouse.click(195, 376);
-  await expect.poll(sees(page, /^Продать$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^Продать$/i), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(0);
   expect(errs).toEqual([]);
 });
@@ -173,7 +173,7 @@ test("Back on the deck's summary after the choice was taken: nothing waits on th
   const { w, at } = await server(page), errs = errors(page);
   at.played = true;
   await start(page);
-  await tapText(page, /^Продать$/, 60_000);
+  await tapText(page, /^Продать$/i, 60_000);
   await expect.poll(sees(page, /^К колесу$/), LONG).toBe(true);
   await back(page);
   await expect.poll(() => depth(page)).toBe(2);
@@ -181,7 +181,7 @@ test("Back on the deck's summary after the choice was taken: nothing waits on th
   await home(page);
   await page.waitForTimeout(3000);
   expect(await sees(page, /^ПРИЗ ЖДЁТ$/)()).toBe(false);
-  expect(await sees(page, /^Продать$/)()).toBe(false);
+  expect(await sees(page, /^Продать$/i)()).toBe(false);
   expect(w.count("/api/play/choose")).toBe(1);
   expect(errs).toEqual([]);
 });

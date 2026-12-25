@@ -201,7 +201,7 @@ const uk: Messages = {
   "sheets.starsBtn": "Оплатити",
   "sheets.viaCrypto": "Крипто",
   "sheets.viaStars": "Зірками",
-  "sheets.viaMine": "МОЇ ЗІРКИ",
+  "sheets.viaMine": "Мої зірки",
   "sheets.payWith": "Оплата",
   "sheets.keyHot1": "Продай відео",
   "sheets.keyRest": "зі\u00A0скрині\u00A0— за кожне отримаєш",

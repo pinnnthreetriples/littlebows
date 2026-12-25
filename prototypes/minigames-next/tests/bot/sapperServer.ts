@@ -123,7 +123,7 @@ export const back = (page: Page) => page.evaluate(() => (window as unknown as Pr
 export const sees = (page: Page, re: RegExp) => async () => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
 export const idle = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as Probe).__probe.busy()), LONG).toBe(false);
 export const hats = async (page: Page) => (await sapper(page))!.hats.map((h) => h.state);
-export const OPEN_CHESTS = /^ОТКРЫТЬ( СУНДУК[ИА]?)?$/;
+export const OPEN_CHESTS = /^Открыть( сундук[иа]?)?$/i;
 
 /** which nests under the field hold a prize */
 export const nests = (page: Page) => page.evaluate(() => {
@@ -189,6 +189,6 @@ export async function closeSale(page: Page): Promise<void> {
   await expect.poll(async () => (await sale(page))?.tags.every((t) => t.shown), LONG).toBe(true);
   const c = (await sale(page))!.cross;
   await page.mouse.click(c.x, c.y);
-  await tapText(page, /^ЗАКРЫТЬ$/);
+  await tapText(page, /^Закрыть$/i);
   await expect.poll(async () => !!(await sale(page)), LONG).toBe(false);
 }

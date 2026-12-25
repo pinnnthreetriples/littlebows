@@ -22,8 +22,8 @@ async function deafPhone(page: Page): Promise<void> {
 const strip = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.clientHeight - document.getElementById("stage")!.getBoundingClientRect().bottom);
 const filled = (page: Page, where: string) => expect.poll(() => strip(page), { message: `no empty strip under ${where}` }).toBe(0);
 /** the middle of the lowest «КРУТИТЬ» (the sheet's own; the home's stands under it) */
-const button = async (page: Page): Promise<number> => Math.max(...(await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "КРУТИТЬ" && !t.off).map((t) => t.y + t.h / 2));
-const shown = (page: Page) => expect.poll(async () => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ") === "ВЫИГРАЙ ВИДЕО"), { timeout: 60_000 }).toBe(true);
+const button = async (page: Page): Promise<number> => Math.max(...(await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "Крутить" && !t.off).map((t) => t.y + t.h / 2));
+const shown = (page: Page) => expect.poll(async () => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ") === "Выиграй видео"), { timeout: 60_000 }).toBe(true);
 
 test("the window grows and the phone's numbers do not: the home and the profile fill it, and shrink with it", async ({ page }) => {
   await deafPhone(page);
@@ -40,7 +40,7 @@ test("the window grows and the phone's numbers do not: the home and the profile 
 /** The game's animations all but stand still, from the frame «ВЫИГРАЙ ВИДЕО» comes into: the sheet is on its way up. */
 const haltRising = (page: Page) => page.waitForFunction(() => {
   const w = window as unknown as { __probe?: { texts(): { text: string }[] }; __gsap: Gsap };
-  if (!w.__probe?.texts().some((t) => t.text.replace(/\s+/g, " ") === "ВЫИГРАЙ ВИДЕО")) return false;
+  if (!w.__probe?.texts().some((t) => t.text.replace(/\s+/g, " ") === "Выиграй видео")) return false;
   w.__gsap.globalTimeline.timeScale(0.001);
   return true;
 }, null, { timeout: 60_000 });

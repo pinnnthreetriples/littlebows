@@ -221,7 +221,7 @@ export const ru = {
   "sheets.starsBtn": "Оплатить",
   "sheets.viaCrypto": "Крипто",
   "sheets.viaStars": "Звёздами",
-  "sheets.viaMine": "МОИ ЗВЁЗДЫ",
+  "sheets.viaMine": "Мои звёзды",
   "sheets.payWith": "Оплата",
   "sheets.keyHot1": "Продай видео",
   "sheets.keyRest": "из\u00A0сундука\u00A0— за\u00A0каждое получишь",

@@ -60,9 +60,9 @@ async function check(page: import("@playwright/test").Page, query: string, ms: n
 }
 
 test("the «БАРАБАНЫ» and «САПЁР» tiles carry their words and tags smoothly", async ({ page }) => {
-  const frames = await check(page, "q=high", 4200, [["Барабаны", 0], ["САПЁР", 0], ["СКОРО", 0]], 0.2);
+  const frames = await check(page, "q=high", 4200, [["Барабаны", 0], ["Сапёр", 0], ["СКОРО", 0]], 0.2);
   // and the words stay put on the tile: (first letter - tile frame top) is constant to 0.05 px
-  for (const [text, tile] of [["Барабаны", "reels_sq"], ["САПЁР", "mines_sq"]] as const) {
+  for (const [text, tile] of [["Барабаны", "reels_sq"], ["Сапёр", "mines_sq"]] as const) {
     const d = frames.map((f) => (f.words.find((w) => w.text === text)?.drawn.y ?? NaN) - f.tiles[tile]);
     expect(Math.max(...d) - Math.min(...d), `${text} on its tile`).toBeLessThanOrEqual(0.05);
   }
@@ -70,10 +70,10 @@ test("the «БАРАБАНЫ» and «САПЁР» tiles carry their words and ta
 
 test("the «КРУТИТЬ» ticket keeps its word through the hop", async ({ page }) => {
   // the ticket hops once in 3.6 s: a window longer than that
-  await check(page, "q=high", 4200, [["КРУТИТЬ", 0]], 0.5);
+  await check(page, "q=high", 4200, [["Крутить", 0]], 0.5);
 });
 
 test("the discount plate keeps its words (they stand: no step at all)", async ({ page }) => {
   // the plate's words do not move in the idle loop (its tag and its percent pulse): the check is that nothing steps
-  await check(page, "q=high&disc=50", 4200, [["СКИДКА −50%", 0]], 0);
+  await check(page, "q=high&disc=50", 4200, [["Скидка −50%", 0]], 0);
 });

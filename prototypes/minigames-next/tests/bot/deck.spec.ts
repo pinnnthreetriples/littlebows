@@ -142,9 +142,9 @@ test("the gift of the day waits while the deck leads on into the room, and opens
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(sees(/^ОТКРЫТЬ( СУНДУК)?$/), { timeout: 60_000, message: "the win window" }).toBe(true);
-  await tapText(page, /^ОТКРЫТЬ( СУНДУК)?$/);
-  await tapText(page, /^Продать$/, 40_000);
+  await expect.poll(sees(/^Открыть( сундук)?$/i), { timeout: 60_000, message: "the win window" }).toBe(true);
+  await tapText(page, /^Открыть( сундук)?$/i);
+  await tapText(page, /^Продать$/i, 40_000);
   await tapText(page, /^В комнату$/, 40_000);
   await expect.poll(() => w.count("/api/room/enter"), { timeout: 40_000, message: "the room" }).toBeGreaterThan(0);
   // measures that nothing opens over the room: a fixed wait on purpose

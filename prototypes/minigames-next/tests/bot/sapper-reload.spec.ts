@@ -36,7 +36,7 @@ for (const prize of ["video", "tries", "sale"] as const)
     }
     await winUp(page);
     expect((await hats(page)).every((h) => h === "closed"), "the field is new").toBe(true);
-    if (prize === "tries") await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+    if (prize === "tries") await tapText(page, /^Играть ещё$/i, 40_000);
     else {
       await tapText(page, OPEN_CHESTS, 40_000);
       if (prize === "video") await takeChest(page);
@@ -58,8 +58,8 @@ test("the page gone in the middle of a bomb round: «Не повезло» at hi
   expect([await depth(page), !!(await sapper(page))]).toEqual([1, false]);
   await into(page);
   await winUp(page);
-  await expect.poll(sees(page, /^Не повезло$/), LONG).toBe(true);
-  await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+  await expect.poll(sees(page, /^НЕ ПОВЕЗЛО$/), LONG).toBe(true);
+  await tapText(page, /^Играть ещё$/i, 40_000);
   await fresh(page);
   await silent(page);
   expect(s.posts(3)).toBe(0);
@@ -82,7 +82,7 @@ test("Back while the window's pictures are on their way: nothing is counted as s
   expect([s.w.count("/api/play/shown"), await stored(page)]).toEqual([0, '{"3":41}']);
   await into(page);
   await winUp(page);
-  await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+  await tapText(page, /^Играть ещё$/i, 40_000);
   await fresh(page);
   expect(await stored(page)).toBe("{}");
   expect(s.errs).toEqual([]);
@@ -113,7 +113,7 @@ test("the outcome learnt only in the scene (no answer at the start): it is shown
   await page.waitForTimeout(3100); // a look is not repeated within 3 s of the last
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await winUp(page);
-  await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+  await tapText(page, /^Играть ещё$/i, 40_000);
   await fresh(page);
   expect(s.posts(3)).toBe(0);
   expect(s.errs).toEqual([]);
@@ -152,7 +152,7 @@ test("the win window's pictures fail: the page starts over, and the round's wind
   await again;
   away = false;
   await winUp(page);
-  await tapText(page, /^ИГРАТЬ ЕЩЁ$/, 40_000);
+  await tapText(page, /^Играть ещё$/i, 40_000);
   await fresh(page);
   expect(s.posts(3)).toBe(0);
   // the failed loads themselves are logged

@@ -107,7 +107,7 @@ test("left after the first hat: the same round goes on, nothing is paid again", 
   for (const i of [8, 3]) expect((await open(page, i)).win).toBe(false);
   expect((await open(page, 0)).win).toBe(true);
   expect(w.count("/api/play")).toBe(1);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "+3 ВИДЕО"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "+3 видео"), { timeout: 10_000 }).toBe(true);
   expect(errs).toEqual([]);
 });
 

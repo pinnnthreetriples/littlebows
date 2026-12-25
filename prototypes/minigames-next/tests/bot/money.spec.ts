@@ -33,7 +33,7 @@ test("«НЕТ ПОПЫТОК»: the invoice is for the tries and the price on t
   await sees(page, /^НЕТ ПОПЫТОК$/);
   await settle(page);
   await sees(page, /^125$/, "the pack's price");
-  await tapText(page, /^Оплатить$/);
+  await tapText(page, /^Оплатить$/i);
   await expect.poll(() => w.count("/api/tries/buy"), LONG).toBe(1);
   expect(w.of("/api/tries/buy")[0].body).toMatchObject({ count: 5, price: 125, method: "stars" });
   expect(w.count("/api/wallet/topup"), "no stars are sold in its place").toBe(0);
@@ -50,7 +50,7 @@ test("«НЕТ ПОПЫТОК»: the price went up meanwhile: nothing is billed,
     state.tries.packs = PACKS(30, 150);
     return json(r, { error: "price_changed", message: "Цена попытки изменилась. Проверь новую цену и нажми ещё раз." }, 409);
   });
-  await tapText(page, /^Оплатить$/);
+  await tapText(page, /^Оплатить$/i);
   await sees(page, /^150$/, "the new price");
   await sees(page, /Цена попытки изменилась/, "why");
   expect(w.count("/api/tries/buy")).toBe(1);
@@ -68,11 +68,11 @@ test("«СВОЯ СУММА»: a press that itself raised the typed number to th
   await tapText(page, /^СВОЯ СУММА$/);
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("INPUT");
   await page.keyboard.type("5");
-  await tapText(page, /^Оплатить$/);
+  await tapText(page, /^Оплатить$/i);
   await sees(page, /^10$/, "the least amount");
   await page.waitForTimeout(1000);
   expect(w.count("/api/wallet/topup"), "a sum the player has not seen").toBe(0);
-  await tapText(page, /^Оплатить$/);
+  await tapText(page, /^Оплатить$/i);
   await expect.poll(() => w.count("/api/wallet/topup"), LONG).toBe(1);
   expect(w.of("/api/wallet/topup")[0].body?.stars).toBe(10);
 });

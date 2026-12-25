@@ -53,7 +53,7 @@ class Card extends Container {
   // as the header's and its star
   private left = new Container({ label: "saved" });
   private leftNum = new Sticker({ text: "0", role: "numS", anchor: 0 });
-  private leftStar = pic("rb_star", M.bar.left.star);
+  private leftStar = pic("fx_star", M.bar.left.star);
   private p = 0;
   /** where the fill ends while the stars are being saved: just before their number */
   private track = 0;
@@ -79,7 +79,7 @@ class Card extends Container {
     const sup = kind === "super";
     this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: tr(sup ? "home.superPrize.short" : "home.fullAccess.short"), role: "head", anchor: 0 });
     this.value = new Sticker({ text: "0", role: "numS", anchor: 1 });
-    this.valueStar = pic("rb_star", M.head.starPic);
+    this.valueStar = pic("fx_star", M.head.starPic);
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");
     this.shine = jelly(10, M.bar.fill, sup ? "gold" : "green");
     this.shine.blendMode = "add";

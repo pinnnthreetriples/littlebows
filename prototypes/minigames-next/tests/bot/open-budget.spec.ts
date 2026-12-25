@@ -518,7 +518,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   "streak-gift": streakGift,
   "economy-set": (page) => editorSheet(page, /^НАСТРОЙКИ$/, /^ВСТАВИТЬ НАБОР$/),
-  "reels-save": (page) => editorSheet(page, /^Барабаны$/, /^СОХРАНИТЬ$/, async () => {
+  "reels-save": (page) => editorSheet(page, /^БАРАБАНЫ$/, /^СОХРАНИТЬ$/, async () => {
     await tapText(page, /^ЛИМИТЫ$/);
     await expect.poll(() => shows(page, /^Барабаны для игроков$/), { timeout: 15_000 }).toBe(true);
     await settle(page);
@@ -720,7 +720,7 @@ test("a gift whose window waits: its pictures leave the card with the home, come
   await go(page, "profile");
   await pictures(false, "over another screen");
   await back();
-  await expect.poll(has(page, "ЗАБРАТЬ"), { timeout: 60_000, message: "the gift's window" }).toBe(true);
+  await expect.poll(has(page, "Забрать"), { timeout: 60_000, message: "the gift's window" }).toBe(true);
   expect(await onCard(page, "streak"), "the gifts' pictures on the card in their window").toBe(true);
   await back();
   await pictures(false, "once the window is closed");

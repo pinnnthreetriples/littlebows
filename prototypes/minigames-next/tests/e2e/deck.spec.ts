@@ -264,7 +264,7 @@ for (const [w, h] of SIZES)
     for (let i = 0; i < 3; i++) {
       await nextCard(page, 3 - i);
       await page.waitForTimeout(600);
-      await tap(page, /^Продать$/);
+      await tap(page, /^Продать$/i);
       await page.waitForTimeout(700);
       if (i === 0) {
         await page.waitForTimeout(3500);
@@ -295,7 +295,7 @@ test("no sale: the summary has no key medal, the line says the videos come to th
   for (let i = 0; i < 3; i++) {
     await nextCard(page, 3 - i);
     await page.waitForTimeout(600);
-    await tap(page, /^Оставить$/);
+    await tap(page, /^Оставить$/i);
     await page.waitForTimeout(700);
   }
   await expect.poll(() => has(page, /^К колесу$/), { timeout: 60_000 }).toBe(true);
@@ -332,7 +332,7 @@ test("before the room is found a sale shows a key: the nest counts, the summary'
 // of its own beside «Ключи откроют…» was one line too many)
 test("sold and kept: one line under the podium tells of both, no line of each medal's own", async ({ page }) => {
   await deckAt(page, 390, 844, 3);
-  for (const [i, side] of [/^Продать$/, /^Оставить$/, /^Продать$/].entries()) {
+  for (const [i, side] of [/^Продать$/i, /^Оставить$/i, /^Продать$/i].entries()) {
     await nextCard(page, 3 - i);
     await page.waitForTimeout(600);
     await tap(page, side);

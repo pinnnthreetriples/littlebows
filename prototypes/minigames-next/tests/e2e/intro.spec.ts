@@ -49,9 +49,9 @@ const flag = (page: Page) => page.evaluate(() => localStorage.getItem("lbIntro.d
 test("the steps in order; «ПОНЯТНО» closes it on the home (not the wheel) and sets the flag", async ({ page }) => {
   const errors = await open(page, "lang=ru&intro=1&keys=0");
   await waitText(page, /^ДОБРО ПОЖАЛОВАТЬ$/);
-  expect(await has(page, /^ВЫИГРЫВАЙ ВИДЕО/)).toBe(true);
-  // the big line breaks by the window's width: «ЗВЁЗДЫ» ends one of its lines
-  expect(await has(page, /ЗВЁЗДЫ$/)).toBe(true);
+  expect(await has(page, /^Выигрывай видео/)).toBe(true);
+  // the big line breaks by the window's width: «звёзды» ends one of its lines
+  expect(await has(page, /звёзды$/)).toBe(true);
   // the welcome is the list of four points, and has no «skip» link (owner 2026-12-17)
   for (const n of ["1.", "2.", "3.", "4."]) expect(await has(page, new RegExp(`^${n.replace(".", "\\.")}$`)), n).toBe(true);
   expect(await has(page, /^Пропустить$/)).toBe(false);

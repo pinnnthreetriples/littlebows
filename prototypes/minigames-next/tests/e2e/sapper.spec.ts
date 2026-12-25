@@ -338,7 +338,7 @@ for (const [w, h] of [[320, 568], [390, 844]] as const)
     expect((await state(page))!.living, "under the rules it waits").toBe(false);
     // the veil of its opening hid the whole room under the rules (the owner's phone, 2026-12-24)
     expect(await lights(page), "nothing of its own light over the room before «ИГРАТЬ»").toBe(0);
-    await press(page, "ИГРАТЬ");
+    await press(page, "Играть");
     // every hat takes part by itself
     const most = Array<number>(9).fill(0);
     await expect.poll(async () => ((await away(page)).forEach((v, i) => (most[i] = Math.max(most[i], v))), Math.min(...most)), { timeout: 60_000, intervals: [30] }).toBeGreaterThan(4);

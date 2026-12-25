@@ -157,7 +157,7 @@ test("«ЗАБРАТЬ ЕЩЁ 2» after one chest with too few tries: paid, the 
 test("closed while the tries are on their way: nothing is bought, the chests go back", async ({ page }) => {
   const s = await toWaiting(page);
   await cross(page);
-  await tapText(page, /^ЗАКРЫТЬ$/);
+  await tapText(page, /^Закрыть$/i);
   await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 10_000 }).toBe(false);
   await release(page, s);
   await page.waitForTimeout(1500);
@@ -170,7 +170,7 @@ test("the tries come while «точно закрыть?» is asked: nothing is b
   await expect.poll(async () => (await hook<SaleHook>(page, "sale"))?.asking).toBe(true);
   await release(page, s);
   expect(asked(s.w)).toEqual([["all", null]]);
-  await tapText(page, /^ОСТАТЬСЯ$/);
+  await tapText(page, /^Остаться$/i);
   await tapText(page, /^Забрать все 3$/);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
   expect(asked(s.w)).toEqual([["all", null], ["all", null]]);
@@ -179,7 +179,7 @@ test("the tries come while «точно закрыть?» is asked: nothing is b
 test("«ОСТАТЬСЯ» before the tries come: they come, and the three are bought by themselves", async ({ page }) => {
   const s = await toWaiting(page);
   await cross(page);
-  await tapText(page, /^ОСТАТЬСЯ$/);
+  await tapText(page, /^Остаться$/i);
   await release(page, s);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
   expect(asked(s.w)).toEqual([["all", null], ["all", null]]);

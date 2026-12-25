@@ -165,7 +165,7 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await seen(page, /^\+3 ПОПЫТКИ$/, 60_000);
+  await seen(page, /^\+3 попытки$/i, 60_000);
   // the balance comes in after the prize: on a slow machine everything held still for a moment between the two
   await seen(page, /^Теперь\sпопыток:?$/);
   await settle(page);
@@ -186,7 +186,7 @@ for (const [stars, want] of [[120, /^В\sмагазине\s—\s120\s★$/], [0,
     await openGame(page);
     await home(page);
     await spinOnce(page, () => w.count("/api/play") > 0);
-    await seen(page, /^ОТКРЫТЬ\sСУНДУК$/, 60_000);
+    await seen(page, /^Открыть\sсундук$/i, 60_000);
     await settle(page);
     if (stars) await shot(page, "win-video");
     const all = await words(page);

@@ -201,7 +201,7 @@ const tr: Messages = {
   "sheets.starsBtn": "Öde",
   "sheets.viaCrypto": "Kripto ile",
   "sheets.viaStars": "Yıldızla",
-  "sheets.viaMine": "YILDIZLARIM",
+  "sheets.viaMine": "Yıldızlarım",
   "sheets.payWith": "Ödeme",
   "sheets.keyHot1": "Bir video sat",
   "sheets.keyRest": "sandıktan\u00A0— her biri sana bir",

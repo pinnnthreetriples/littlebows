@@ -145,7 +145,7 @@ test("an unfinished chest comes back over the game: the ticket in the panel goes
   for (const n of [1, 2]) {
     await expect.poll(async () => !!(await word(new RegExp(`^${n} / 2$`))), { timeout: 60_000, message: `card ${n}` }).toBe(true);
     await cardUp(page);
-    await press(/^Оставить$/);
+    await press(/^Оставить$/i);
   }
   await expect.poll(async () => !!(await word(/^К колесу$/)), { timeout: 60_000 }).toBe(true);
   await slow(page, 0.1);
