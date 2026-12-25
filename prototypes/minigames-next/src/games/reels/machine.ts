@@ -16,6 +16,7 @@ import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
 import type { Cell } from "./reel";
+import { pokes } from "./poke";
 import { Stage } from "./stage";
 import { theme } from "./theme";
 import { Visit } from "./visit";
@@ -148,6 +149,7 @@ export class Machine {
         return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
+    this.stage.field.addChild(pokes(this.stage, () => this.quiet && this.stage.landed && this.dark === 0));
     const w = h.wallet();
     this.stars = w.stars;
     this.tries = this.told = w.tries;
