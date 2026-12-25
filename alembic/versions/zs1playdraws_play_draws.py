@@ -10,8 +10,8 @@ place (the table is not rebuilt). The downgrade drops what this added.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "zr1playdraws"
-down_revision = "zq1giftstarsout"
+revision = "zs1playdraws"
+down_revision = "zr1linked"
 branch_labels = None
 depends_on = None
 

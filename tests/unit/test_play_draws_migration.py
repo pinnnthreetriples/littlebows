@@ -1,4 +1,4 @@
-"""zr1playdraws only adds: the plays and the spins made before stay as they were, up and down."""
+"""zs1playdraws only adds: the plays and the spins made before stay as they were, up and down."""
 
 import asyncio
 import sqlite3
@@ -11,7 +11,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from tests.unit.test_migrations import _migrate
 
-BEFORE, THIS = "zq1giftstarsout", "zr1playdraws"
+BEFORE, THIS = "zr1linked", "zs1playdraws"
 OLD = "SELECT id, user_id, request_id, prize_id, stars, created_at FROM room_spins"
 
 
