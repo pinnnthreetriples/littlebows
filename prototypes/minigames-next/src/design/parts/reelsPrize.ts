@@ -1,4 +1,4 @@
-// The look of a won discount in «Барабаны» (games/reels/saleReveal.ts, sale.ts, saleLight.ts, curtain.ts, chest.ts): three fans gather into
+// The look of a won discount in «Барабаны» (games/sale/: reveal.ts, page.ts, light.ts, chest.ts; games/reels/curtain.ts): three fans gather into
 // a great one that opens blade by blade, «−25 %» is struck before it, the velvet closes behind them, the fan shuts and the sum flies up into the sign; then the stage of chests: how they land, knock and
 // glitter, how the price is cut, what a purchase looks like. Units of the stage 1170 wide, times in s, turns in rad.
 import { skinned } from "../reelsSkin";
@@ -9,7 +9,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** Lights over honey cloth: there is blue in them, or red and green burn out first and the light turns lemon. */
   colors: { gold: 0xffd6a4, warm: 0xffe8cc, amber: 0xffc896, cream: 0xfff4e8 },
 
-  /** the cards of a great fan (saleFan.ts), from its middle one outwards, over and over */
+  /** the cards of a great fan (games/sale/fan.ts), from its middle one outwards, over and over */
   cards: ["rl_cf_star", "rl_cf_back", "rl_cf_moon", "rl_cf_back", "rl_cf_gear", "rl_cf_back"],
 
   /** The velvet: its net (points across and down a tile, tiles on the height); the share of the picture that is the braid and how wide it is hung;
@@ -45,7 +45,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     flash: { a: 0.24, s: 0.24, from: 3, k: 17 }, flare: { from: 0.5, k: 4.4, s: 0.42, turn: 0.7, /** its heart is white already: all of it would burn out to a yellow disc */ a: 0.5 }, burst: { /** how much bigger it is in the blow, how quickly that goes, a s */ pop: 0.3, popOut: 5.5, from: 0.5, k: 2.35, inS: 0.26, turn: 0.55, breath: 0.07, hz: 6.2, a: 0.42 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.28 }, /** the reels go down behind it */ dusk: { tint: 0x1a0903, a: 0.82, kx: 15, ky: 13, inS: 0.18 },
     hoops: [[0, 0.5, 4.8, 0.6], [0.1, 0.4, 3.3, 0.6], [0.93, 0.9, 4.3, 0.5]] as readonly (readonly [number, number, number, number])[], hoopA: 0.85, hoopTurn: 0.5,
     streaks: 26, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
-    /** The great fan (saleFan.ts): its blades; the pivot in a blade's picture (a share), under the middle of the sum (units); how far the outermost stand, rad;
+    /** The great fan (games/sale/fan.ts): its blades; the pivot in a blade's picture (a share), under the middle of the sum (units); how far the outermost stand, rad;
      *  shut it leaps out of the blow (from, s, over), then opens from the middle outwards: when, how much later each next pair, how long one takes, how far it
      *  goes over; edge on it is so narrow and so short */
     fan: {
@@ -95,7 +95,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     mist: { n: 5, size: 5.2, more: 2.4, y: 250, high: 260, v: 34, a: 0.06, tint: 0xfff0dc, breath: 0.5 },
     embers: { every: 0.32, size: 26, more: 34, v: 210, up: 420, life: 2.6, fade: 1.5, sway: 40, tint: 0xffd49a }, beams: { a: 0.16, w: 5.2 },
   },
-  /** The hall (saleHall.ts): behind the chests the great fan of cards opens as the velvet parts: its numbers are the ones of born.fan, its pivot is `y` over the
+  /** The hall (games/sale/hall.ts): behind the chests the great fan of cards opens as the velvet parts: its numbers are the ones of born.fan, its pivot is `y` over the
    *  chests' feet. The two silk drapes at the sides swing after the velvet and after every blow: [pull, drag], how far at most; the wind of the velvet,
    *  a blow, their own breath */
   hall: {
@@ -157,8 +157,6 @@ export const prizeLook = /* @__PURE__ */ skinned({
   asks: { dark: 0.5, s: 0.22 },
   /** the payment takes longer: the button goes dim, s after the tap */
   button: { wait: 0.25 },
-  /** the blurred pieces of the videos on the stage are in its warm light */
-  film: 0xffd2a4,
   /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
   joy: {
     /** the light the videos fly into */

@@ -117,7 +117,7 @@ export interface Sapper { busy: boolean; win: boolean; quiet: boolean; hats: { x
 const hook = <T>(page: Page, name: string) => page.evaluate((n) => (window as unknown as Partial<Probe>).__probe?.hook(n), name) as Promise<T | undefined>;
 export const sapper = (page: Page) => hook<Sapper>(page, "sapper");
 export const trio = (page: Page) => hook<{ chests: { x: number; y: number }[]; outcome: string | null }>(page, "trio");
-export const sale = (page: Page) => hook<{ cross: { x: number; y: number }; tags: { shown: boolean }[]; asking: boolean }>(page, "sale");
+export const sale = (page: Page) => hook<{ cross: { x: number; y: number }; answers: boolean; asking: boolean }>(page, "sale");
 export const depth = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.depth());
 export const back = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.back());
 export const sees = (page: Page, re: RegExp) => async () => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
@@ -184,9 +184,9 @@ export async function takeChest(page: Page, out: RegExp = /^К сапёру$/): 
   await tapText(page, out, 40_000);
   await expect.poll(async () => !!(await trio(page)), LONG).toBe(false);
 }
-/** a sale's chests stand with their prices; its cross, then «ЗАКРЫТЬ» */
+/** a sale's chests stand and answer; its cross, then «ЗАКРЫТЬ» */
 export async function closeSale(page: Page): Promise<void> {
-  await expect.poll(async () => (await sale(page))?.tags.every((t) => t.shown), LONG).toBe(true);
+  await expect.poll(async () => (await sale(page))?.answers, LONG).toBe(true);
   const c = (await sale(page))!.cross;
   await page.mouse.click(c.x, c.y);
   await tapText(page, /^Закрыть$/i);

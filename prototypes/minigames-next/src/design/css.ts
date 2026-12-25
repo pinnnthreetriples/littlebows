@@ -3,7 +3,7 @@
 import { faces, stack } from "./fonts";
 import { ease, grid, palette, radius, role, space, time, touch, type, z, hex } from "./tokens";
 
-const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()).replace(/(\d+)/g, "$1");
+const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
 /** GSAP ease names → CSS cubic-bezier approximations, so DOM moves like the canvas. */
 export const cssEase: Record<keyof typeof ease, string> = {
   out: "cubic-bezier(.25,.46,.45,.94)",

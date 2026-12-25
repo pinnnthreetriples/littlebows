@@ -8,7 +8,7 @@ import { videoLook } from "../../design/parts/reelsVideo";
 import { ease } from "../../design/tokens";
 import { clamp01, hump, lerp, smooth } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
-import type { Piece } from "../chest/peek";
+import type { Piece } from "../../ui/pixi/peekFilm";
 import type { Acts } from "./acts";
 import { spr, tapRing, whiteLight } from "./parts";
 import type { Cell } from "./reel";

@@ -47,9 +47,9 @@ function soften(m: Manifest): void {
       if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
     }
 }
-/** «Барабаны» do not wait for the sheets of their rare shows */
+/** «Барабаны» do not wait for the sheets of their rare shows; the discount is one of them */
 const later = (b: Manifest["bundles"][number]): void => {
-  if (b.name === "reels") markLater(b.assets, LATER_SHEETS);
+  if (b.name === "reels" || b.name === "sale") markLater(b.assets, LATER_SHEETS);
 };
 /** The bundles the start knows nothing of (tools/asset-list.ts LAZY) join the list. */
 export async function addLazyBundles(): Promise<void> {

@@ -1,6 +1,5 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
-import { prizeLook } from "../../design/parts/reelsPrize";
 import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
@@ -12,7 +11,7 @@ import { statesLook } from "../../design/parts/reelsStates";
 import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
-import { bell, clamp01, flash, lerp, mixTint, smooth } from "../../fx/curves";
+import { bell, clamp01, lerp, mixTint, smooth } from "../../fx/curves";
 import { asks, type Fated, type Purchase, type ReelsLine, type ReelsPlay, type SaleTerms } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
@@ -178,7 +177,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, taken: () => h.sale(0).taken, topup: (need) => h.shop(true, need), balance: h.pays, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, taken: () => h.sale(0).taken, topup: (need) => h.shop(true, need).then(() => false), balance: h.pays, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
         h.saleClosed();
         this.clear();
         // its buttons wait until the discount has gone: a finger that still drums on «ГОТОВО» would open the shop, whose plus rises under it
@@ -1411,7 +1410,7 @@ export class Machine {
     this.clock += dt * this.pace;
     this.stage.marquee.step(dt * this.pace);
     this.blaze = Math.max(this.stage.counter.burns ? spinLook.charged.lamps : 0, this.blaze - dt * winLook.lamps.fade);
-    const b = this.stage.bulbs, d = this.stage.sale.bulbs;
+    const b = this.stage.bulbs;
     this.sigh += dt;
     // a win that stands lights them all, and light runs through them; in the breath of its trick they are out
     const { win, marquee } = this.stage, more = this.blaze + winLook.room.lamps * win.glory, W = winLook.lamps.wink, wink = (this.wink += dt) / W.s, low = (1 - win.hush) * (wink < W.n ? 1 - W.dark * bell(wink % 1) : 1);
@@ -1422,7 +1421,7 @@ export class Machine {
     // the arch's word burns with a win alone; at rest and after a loss it is only gold
     this.glad = Math.max(0, this.glad - dt / R.arch.sign.gladS);
     this.stage.arch.burn(dt, this.stage.big.visible ? 1 : clamp01(Math.max(win.glory * R.arch.sign.glory, this.glad)) * low);
-    if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = prizeLook.stage.bulbs * Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
+    this.stage.sale.shine(this.clock, this.blaze);
   }
   /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */
   private sighs(i: number): number {

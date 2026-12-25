@@ -2,7 +2,7 @@
   "screens": {
     "main": "Wähle unten im Menü einen Bereich.",
     "welcome": "Hier ist ein geschlossenes Archiv privater Videos. Am Glücksrad kannst du ein Video gratis gewinnen – dein erster Versuch gehört schon dir.",
-    "games": "🎡 Glücksrad\n\nJeden Tag ein kostenloser Versuch, die Preise sind Videos aus dem Archiv. Würfel und Minesweeper kommen bald.",
+    "games": "🎡 Glücksrad\n\nJeden Tag ein kostenloser Versuch, die Preise sind Videos aus dem Archiv. Minesweeper kommt bald.",
     "game_soon": "🛠 Wartungsarbeiten\n\nWir sind bald zurück. Deine Versuche bleiben erhalten.",
     "videos": "Wählen Sie, welches Video Sie möchten.",
     "videos_regular": "🎬 Videos kaufen\n\nIn unserem Archiv sind über 5000 einzigartige Videos.\n\nDiesen Monat gekauft: {bought}\nVerfügbar: {stock}\nLieferung: sofort nach erfolgreicher Zahlung\n\nWählen Sie die Anzahl:",

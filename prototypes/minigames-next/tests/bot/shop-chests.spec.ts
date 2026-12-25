@@ -99,12 +99,12 @@ test("«ОТКРЫТЬ ВСЕ», the owner has changed the price: it is said, an
 });
 
 /** the chests of a «Скидка» sector; `answer`: what the server says to a purchase */
-async function sale(page: Page, play: number, answer?: () => { body: unknown; status: number } | null) {
+async function sale(page: Page, play: number, tries = 1, answer?: () => { body: unknown; status: number } | null) {
   const { w, state } = await server(page, play);
-  state.tries.balance = 2; // one is spent by the play
+  state.tries.balance = tries + 1; // one is spent by the play
   await page.route("**/api/play", (r) => {
-    state.tries.balance = 1;
-    return json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", tries: 1, sale: SALE }));
+    state.tries.balance = tries;
+    return json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", tries, sale: SALE }));
   });
   await page.route("**/api/play/sale", (r) => {
     const said = answer?.();
@@ -117,28 +117,29 @@ async function sale(page: Page, play: number, answer?: () => { body: unknown; st
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await tapText(page, /^Открыть сундуки$/, 60_000);
-  await tapText(page, /^Забрать все 3$/, 60_000);
+  await tapText(page, /^ВЗЯТЬ ВСЕ$/, 60_000);
   return { w, state, bought: async () => (await probe<{ bought: number }>(page, "sale"))?.bought };
 }
 
 test("the chests of a discount, five tries short: the pack of 5 is marked, and paid with the player's own stars the three are bought", async ({ page }) => {
   const { w, state, bought } = await sale(page, 230);
+  await tapText(page, /^КУПИТЬ ПОПЫТКИ$/);
   await comes(page, pack(100));
   await settle(page);
   expect(await marked(page)).toEqual(["×5"]);
   await buyOwn(page, 5);
   await expect.poll(bought, { timeout: 20_000 }).toBe(3);
-  expect(w.count("/api/play/sale")).toBe(2);
+  expect(w.count("/api/play/sale")).toBe(1);
   expect(state.tries.balance).toBe(0);
 });
 
 test("the chests of a discount, the owner has changed the price: it is said, and the discount still stands", async ({ page }) => {
   let changed = true;
-  const { w, bought } = await sale(page, 0, () => (changed ? { body: CHANGED, status: 409 } : { body: { ...SALE, state: "done", bought: 3, taken: [0, 1, 2], tries: 0 }, status: 200 }));
+  const { w, bought } = await sale(page, 0, 3 * UNIT, () => (changed ? { body: CHANGED, status: 409 } : { body: { ...SALE, state: "done", bought: 3, taken: [0, 1, 2], tries: 0 }, status: 200 }));
   await comes(page, /Цена изменилась/);
   expect(await bought()).toBe(0);
   changed = false;
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^ВЗЯТЬ ВСЕ$/);
   await expect.poll(bought, { timeout: 20_000 }).toBe(3);
   expect(w.count("/api/play/sale")).toBe(2);
 });

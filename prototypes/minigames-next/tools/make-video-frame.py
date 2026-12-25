@@ -1,6 +1,5 @@
-# The little window of a won video in «Барабаны» (games/reels/video/): python3 tools/make-video-frame.py   (numpy, Pillow)
-# rl_fm_frame (art/home/): the frame the videos have over the chests (rl_sc_card), put together anew round a square: its four rubies, its scrolls, its enamel, where the
-# line of the time runs. rl_frag0..4 (art/home/): what the window shows until the server sends the video's own moments: moments of a theatre in blurred light.
+# What stands in and by the window of a won video in «Барабаны» (games/reels/video/): python3 tools/make-video-frame.py   (numpy, Pillow)
+# rl_frag0..4 (art/home/): what the window shows until the server sends the video's own moments: moments of a theatre in blurred light.
 # rl_fm_keep: the medal of «ЗАБРАТЬ», its enamel emerald, the clapper on it as it was (art/rl_fm_keep.png). rl_fm_timer: the round the number stands in. Its gold is the medals' own (rl_fm_keep): every point of a rim takes the colour the medal's ring has where it faces the
 # same way. The sizes are design/parts/reelsVideo.ts `gate` and `clock`, one pixel a unit (the round two).
 import pathlib
@@ -11,7 +10,6 @@ from PIL import Image, ImageDraw, ImageFilter
 ART = pathlib.Path(__file__).resolve().parent.parent / "art"
 MEDAL = np.asarray(Image.open(ART / "rl_fm_keep.png").convert("RGBA"), float)[..., :3]
 MID, OUT, RING = 239.5, 236.0, 31.0  # the medal: its middle, its ring's outer radius and width, px
-SIDE, OPEN = (880, 960), 360  # the frame's picture; how far from its middle the opening goes
 ROUND, ROUND_RIM = 472, 44
 
 
@@ -48,36 +46,6 @@ def mix(a, b, k):
 
 def save(rgb, alpha, name):
     Image.fromarray(np.uint8(np.clip(np.dstack([rgb, alpha * 255]), 0, 255))).save(ART / name, optimize=True)
-
-
-def frame():
-    """nine pieces of the chests' frame: the corners and the scrolls as they are, what is between them drawn out"""
-    card = Image.open(ART / "home/rl_sc_card.png").convert("RGBA")
-    a = np.asarray(card)[..., 3]
-    row, col = a[250] > 128, a[:, 150] > 128
-    # where its bars end round the opening
-    x0, x1 = np.flatnonzero(~row[20:])[0] + 20, len(row) - 20 - np.flatnonzero(~row[::-1][20:])[0]
-    y0, y1 = np.flatnonzero(~col[60:])[0] + 60, len(col) - 60 - np.flatnonzero(~col[::-1][60:])[0]
-    out, (cx, cy), n, m = Image.new("RGBA", SIDE), (SIDE[0] // 2, SIDE[1] // 2), 124, 124
-    w, h = card.size
-    left, top, right, low = cx - OPEN - x0, cy - OPEN - y0, cx + OPEN + (w - x1), cy + OPEN + (h - y1)
-
-    def put(box, x, y, wide=None, high=None):
-        p = card.crop(box)
-        out.alpha_composite(p.resize((wide or p.width, high or p.height), Image.LANCZOS), (int(x), int(y)))
-
-    # the bars, the corners over them, the scrolls
-    put((108, 0, 172, y0), left + n - 20, top, right - left - 2 * n + 40)
-    put((108, y1, 172, h), left + n - 20, cy + OPEN, right - left - 2 * n + 40)
-    put((0, m, x0, h - m), left, top + m, None, low - top - 2 * m)
-    put((x1, m, w, h - m), cx + OPEN, top + m, None, low - top - 2 * m)
-    for x, ax in ((0, left), (w - n, right - n)):
-        for y, ay in ((0, top), (h - m, low - m)):
-            put((x, y, x + n, y + m), ax, ay)
-    put((178, 0, w - 178, y0), cx - w / 2 + 178, top)
-    put((178, y1, w - 178, h), cx - w / 2 + 178, cy + OPEN)
-    out.save(ART / "home/rl_fm_frame.png", optimize=True)
-    print("rl_fm_frame", out.size, "opening", x0, x1, y0, y1, "ruby", (left + 47 - cx, top + 73 - cy))
 
 
 # a moment: its light (middle, edge), who stands in it (picture, height, x, y as shares), the colours of the lights out of focus
@@ -154,7 +122,6 @@ def medal():
 
 
 if __name__ == "__main__":
-    frame()
     medal()
     timer()
     for i in range(len(MOMENTS)):

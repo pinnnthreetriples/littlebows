@@ -139,12 +139,7 @@ export const wheelLook = {
     gem: { y: 21, dayY: 2 },
   },
   draw: {
-    if: {
-      k1: 200, // t = atlasPiece(96, 200, (c) => blit(c, name, 0, 0, 96, 200));
-      k2: 96, // t = atlasPiece(96, 200, (c) => blit(c, name, 0, 0, 96, 200));
-      k3: 200, // t = atlasPiece(96, 200, (c) => blit(c, name, 0, 0, 96, 200));
-      k4: 96, // t = atlasPiece(96, 200, (c) => blit(c, name, 0, 0, 96, 200));
-    },
+    if: { w: 96, h: 200 },
     freshState: {
       k1: 9, // theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0
     },
@@ -153,38 +148,28 @@ export const wheelLook = {
       k3: 1.3, // const res = Q[quality()].artRes === 2 ? 1.3 : quality() === "lite" ? 0.8
       k4: 0.04, // c.globalAlpha = 0.04;
       k5: 0.012, // c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - 0.012, -Math.PI / 2 + g.
-      k6: 0.012, // c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - 0.012, -Math.PI / 2 + g.
       k9: 34, // const rh = RO + 34;
       k10: 0.875, // this.rim.texture = bakeCanvas(rh * 2, res * 0.875, (c) => {
       k11: 84, // const shade = c.createRadialGradient(0, 0, RO - 84, 0, 0, RO + 16);
       k12: 0.4, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
       k13: 0.72, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
-      k14: 0.72, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
       k15: 48, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
       k16: 0.3, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
       k17: 62, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
-      k18: 84, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
-      k19: 84, // shade.addColorStop((r - RO + 84) / 100, rgba("ink5", al));
-      k20: 84, // c.arc(0, 0, RO - 84, 0, Math.PI * 2, true);
       /** the outer shade ring reaches this far beyond the rim (wheel units) */
       shadeReach: 16,
       /** its two bright stops sit this far inside and outside the rim */
       shadeRimHalf: 2,
       k21: 6, // for (let m = 0; m < 6; m++) {
       k22: 0.002, // c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + 
-      k23: 6, // c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + 
-      k24: 0.002, // c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + 
-      k25: 6, // c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + 
       k26: 30, // c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + 
       k27: 1500, // blit(c, "rim", -250, -RO, 500, 500 * (362 / 1500));
       k28: 362, // blit(c, "rim", -250, -RO, 500, 500 * (362 / 1500));
       k29: 500, // blit(c, "rim", -250, -RO, 500, 500 * (362 / 1500));
-      k30: 500, // blit(c, "rim", -250, -RO, 500, 500 * (362 / 1500));
       k31: 250, // blit(c, "rim", -250, -RO, 500, 500 * (362 / 1500));
       k32: 78, // blit(c, "bulb_off", RB * Math.sin(a) - 39, -RB * Math.cos(a) - 39, 78, 7
-      k33: 78, // blit(c, "bulb_off", RB * Math.sin(a) - 39, -RB * Math.cos(a) - 39, 78, 7
       k34: 39, // blit(c, "bulb_off", RB * Math.sin(a) - 39, -RB * Math.cos(a) - 39, 78, 7
-      k35: 39, // blit(c, "bulb_off", RB * Math.sin(a) - 39, -RB * Math.cos(a) - 39, 78, 7
+
     },
     update: {
       /** the longest step of the frame's physics (s) */
@@ -193,7 +178,6 @@ export const wheelLook = {
       k2: 0.95, // const hubA = 1 - smooth(0.55, 0.95, S.z);
       k3: 0.55, // const hubA = 1 - smooth(0.55, 0.95, S.z);
       k4: 9, // const beat = Math.exp(-Math.max(0, t - S.tickT) * 9);
-      k5: 2.4, // const fast = Math.abs(S.omega) > 2.4;
       k6: 0.03, // if (fast) S.ptr = -Math.min(0.5, 0.2 + Math.abs(S.omega) * 0.03) * Math.
       k7: 0.2, // if (fast) S.ptr = -Math.min(0.5, 0.2 + Math.abs(S.omega) * 0.03) * Math.
       k8: 14, // this.opts.onTick?.(Math.min(1, Math.abs(S.omega) / 14));
@@ -201,108 +185,57 @@ export const wheelLook = {
       k10: 0.035, // if (S.tremble > 0) S.ptr = S.tremble + 0.035 * Math.sin(t * 75);
       k11: 40, // if (S.spinning && Math.abs(S.omega) < 2.4 && u < 0.14) S.ptr += ((u / 0.
       k12: 0.46, // if (S.spinning && Math.abs(S.omega) < 2.4 && u < 0.14) S.ptr += ((u / 0.
-      k13: 0.14, // if (S.spinning && Math.abs(S.omega) < 2.4 && u < 0.14) S.ptr += ((u / 0.
       k14: 0.14, // if (S.spinning && Math.abs(S.omega) < 2.4 && u < 0.14) S.ptr += ((u / 0.
       k15: 2.4, // if (S.spinning && Math.abs(S.omega) < 2.4 && u < 0.14) S.ptr += ((u / 0.
       k16: 8, // const soft = Math.abs(S.omega) > 2.4 ? 17 : 8;
       k17: 17, // const soft = Math.abs(S.omega) > 2.4 ? 17 : 8;
-      k18: 2.4, // const soft = Math.abs(S.omega) > 2.4 ? 17 : 8;
       k19: 300, // S.ptrV += (-300 * S.ptr - soft * S.ptrV) * dts;
       k20: 5, // S.ptrV = -5;
-      k21: 5, // this.twitchAt = t + 5 + Math.random() * 2;
       k22: 0.012, // const gf = S.blur / 0.012, n = Math.min(this.ghosts.length, Math.ceil(gf
       k23: 2.2, // const gsp = 0.0084 * 2.2 * (Math.sign(S.omega) || 1);
       k24: 0.0084, // const gsp = 0.0084 * 2.2 * (Math.sign(S.omega) || 1);
       k25: 0.45, // s.alpha = Math.min(1, gf - i) * (0.45 / (i + 1));
       k28: 99, // let tau = 99;
       k30: 12, // let l = idle ? 0.3 * Math.exp(-tau * 2.2) * Math.min(1, 12 * tau) : 0;
-      k31: 2.2, // let l = idle ? 0.3 * Math.exp(-tau * 2.2) * Math.min(1, 12 * tau) : 0;
       k32: 0.3, // let l = idle ? 0.3 * Math.exp(-tau * 2.2) * Math.min(1, 12 * tau) : 0;
-      k33: 0.45, // if (S.win === i) l += S.glow * 0.45;
       k34: 0.01, // if (S.tense > 0.01 && i === under) {
-      k35: 0.3, // l += 0.3 * S.tense * smooth(1, 0, d);
       k36: 0.005, // this.sectorLight[i].visible = l > 0.005;
       k37: 1.6, // const u = mod(t * (0.3 + i * 0.011) + i * 0.283, 1.6);
       k38: 0.283, // const u = mod(t * (0.3 + i * 0.011) + i * 0.283, 1.6);
       k39: 0.011, // const u = mod(t * (0.3 + i * 0.011) + i * 0.283, 1.6);
-      k40: 0.3, // const u = mod(t * (0.3 + i * 0.011) + i * 0.283, 1.6);
       k41: 262, // const r = 110 + u * 262;
       k42: 110, // const r = 110 + u * 262;
       k43: 0.42, // sh.alpha = Math.sin(Math.PI * u) * 0.42;
-      k44: 99, // this.callTau[i] = idle ? tau : S.win === i ? t - S.winT : 99;
       k46: 0.16, // const tn = tau - 0.16;
       k47: 0.22, // const nn = tn < 0 ? 0 : tn < 0.22 ? outBack(tn / 0.22) : Math.exp(-5 * (
-      k48: 5, // const nn = tn < 0 ? 0 : tn < 0.22 ? outBack(tn / 0.22) : Math.exp(-5 * (
-      k49: 0.22, // const nn = tn < 0 ? 0 : tn < 0.22 ? outBack(tn / 0.22) : Math.exp(-5 * (
-      k50: 0.22, // const nn = tn < 0 ? 0 : tn < 0.22 ? outBack(tn / 0.22) : Math.exp(-5 * (
-      k51: 9, // const pop = (tau < 9 ? nn : 0) * NUM_POP + won;
       k52: 0.12, // P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? 0.12 : 
-      k53: 0.12, // P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? 0.12 : 
       k55: 0.7, // drawRig(P, rigOf(p), tau, 1, t + i * 0.7);
-      k56: 0.01, // this.halo.visible = far && hubA > 0.01;
-      k57: 0.01, // if (far && hubA > 0.01) {
-      k58: 0.12, // const k = (1 - 0.12 * (1 - hubA)) * HUBK;
-      k59: 2.2, // const br = Math.sin(t * 2.2);
-      k69: 0.03, // the whole hub beats on a tick: 1 + 0.02 * breath + 0.03 * beat
       k70: 0.02, // the whole hub breathes: 1 + 0.02 * sin(t * k59)
-      k71: 0.45, // C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);
       k72: 3.5, // C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);
       k73: 0.1, // C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);
-      k74: 0.1, // C.glowOn(0.1 + 0.1 * Math.sin(t * 3.5) + 0.45 * beat);
       k75: 1.5, // const lv = Math.pow(Math.max(0, Math.sin(t * 1.5 + an * 2)), 10);
-      k76: 0.3, // C.put(H.stud, sx, sy, an, 1 + 0.3 * lv);
-      k77: 0.03, // if (lv > 0.03) {
-      k78: 0.3, // C.put(H.stud, sx, sy, an, 1 + 0.3 * lv);
-      k79: 2.4, // C.translate(0, POINTER_Y + (S.mode === "idle" ? 2.2 * Math.sin(t * 2.4) 
-      k80: 2.2, // C.translate(0, POINTER_Y + (S.mode === "idle" ? 2.2 * Math.sin(t * 2.4) 
       k81: 0.9, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
-      k82: 0.12, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
-      k83: 0.12, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
       k84: 1.7, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
       k85: 0.07, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
-      k86: 5, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
-      k87: 2.4, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
       k88: 0.8, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
       k89: 36, // C.put(H.crown, 0, -36 - 0.8 * (0.5 + 0.5 * Math.sin(t * 2.4 + 1)) - 5 * 
       k90: 18, // C.put(H.frame, 0, -18, 0, 1, 1, 0.5, 0);
-      k91: 0.1, // const lag = S.ptr * 0.45 + 0.05 * Math.sin(t * 2.1), ps = 1 + 0.03 * Mat
-      k92: 0.03, // const lag = S.ptr * 0.45 + 0.05 * Math.sin(t * 2.1), ps = 1 + 0.03 * Mat
       k93: 2.1, // const lag = S.ptr * 0.45 + 0.05 * Math.sin(t * 2.1), ps = 1 + 0.03 * Mat
       k94: 0.05, // const lag = S.ptr * 0.45 + 0.05 * Math.sin(t * 2.1), ps = 1 + 0.03 * Mat
-      k95: 0.45, // const lag = S.ptr * 0.45 + 0.05 * Math.sin(t * 2.1), ps = 1 + 0.03 * Mat
-      k96: 0.22, // C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, 0.22);
       k97: 0.08, // C.glowOn(0.08 + 0.5 * pb);
-      k98: 0.22, // C.put(H.pruby, 0, 2, lag, ps, ps, 0.5, 0.22);
-      k99: 0.12, // C.put(H.mount, 0, -18, -S.ptr * 0.12, 1);
-      k100: 18, // C.put(H.mount, 0, -18, -S.ptr * 0.12, 1);
-      k101: 0.01, // b.visible = lampsVisible && this.lv[k] > 0.01;
-      k102: 12, // if (far && hubA > 0.01) glint(-28 * HUBK, -30 * HUBK, 60 * Math.pow(Math
       k103: 1.3, // if (far && hubA > 0.01) glint(-28 * HUBK, -30 * HUBK, 60 * Math.pow(Math
       k104: 30, // if (far && hubA > 0.01) glint(-28 * HUBK, -30 * HUBK, 60 * Math.pow(Math
       k105: 28, // if (far && hubA > 0.01) glint(-28 * HUBK, -30 * HUBK, 60 * Math.pow(Math
-      k106: 0.01, // if (far && hubA > 0.01) glint(-28 * HUBK, -30 * HUBK, 60 * Math.pow(Math
       k107: 1.9, // glint(-14, py + 14, 54 * Math.pow(Math.max(0, Math.sin(t * 1.9)), 10));
       k108: 54, // glint(-14, py + 14, 54 * Math.pow(Math.max(0, Math.sin(t * 1.9)), 10));
-      k109: 14, // glint(-14, py + 14, 54 * Math.pow(Math.max(0, Math.sin(t * 1.9)), 10));
-      k110: 14, // glint(-14, py + 14, 54 * Math.pow(Math.max(0, Math.sin(t * 1.9)), 10));
-      k111: 1.9, // glint(16, py + 44, 30 * Math.pow(Math.max(0, Math.sin(t * 1.9 + 2)), 10)
-      k112: 30, // glint(16, py + 44, 30 * Math.pow(Math.max(0, Math.sin(t * 1.9 + 2)), 10)
       k113: 44, // glint(16, py + 44, 30 * Math.pow(Math.max(0, Math.sin(t * 1.9 + 2)), 10)
       k114: 0.975, // const farA = 1 - smooth(0.8, 0.975, S.z);
-      k115: 0.8, // const farA = 1 - smooth(0.8, 0.975, S.z);
       k116: 1.4, // glint(-24, py - 28, 90 * Math.pow(Math.max(0, Math.sin(t * 1.4 + 1)), 10
       k117: 90, // glint(-24, py - 28, 90 * Math.pow(Math.max(0, Math.sin(t * 1.4 + 1)), 10
-      k118: 28, // glint(-24, py - 28, 90 * Math.pow(Math.max(0, Math.sin(t * 1.4 + 1)), 10
       k119: 24, // glint(-24, py - 28, 90 * Math.pow(Math.max(0, Math.sin(t * 1.4 + 1)), 10
       k120: 3.1, // glint(437 * Math.sin(an), -437 * Math.cos(an), sz * (0.55 + 0.45 * Math.
-      k121: 0.45, // glint(437 * Math.sin(an), -437 * Math.cos(an), sz * (0.55 + 0.45 * Math.
-      k122: 0.55, // glint(437 * Math.sin(an), -437 * Math.cos(an), sz * (0.55 + 0.45 * Math.
       k123: 437, // glint(437 * Math.sin(an), -437 * Math.cos(an), sz * (0.55 + 0.45 * Math.
-      k124: 437, // glint(437 * Math.sin(an), -437 * Math.cos(an), sz * (0.55 + 0.45 * Math.
-      k125: 1.5, // const lv = Math.pow(Math.max(0, Math.sin(t * 1.5 + an * 2)), 10);
       k126: 70, // if (lv > 0.03) glint(RB * Math.sin(an), -RB * Math.cos(an), 70 * lv);
-      k127: 0.03, // if (lv > 0.03) glint(RB * Math.sin(an), -RB * Math.cos(an), 70 * lv);
-      k128: 0.03, // this.tbeam.visible = S.tense > 0.03;
       k129: 64, // private callTau = new Float32Array(64);
     },
     lampLevels: {
@@ -314,15 +247,11 @@ export const wheelLook = {
       k6: 0.3, // const near = Math.min(k, 29 - k) <= 1 ? 0.3 + 0.7 * Math.exp(-(t - S.tic
       k7: 29, // const near = Math.min(k, 29 - k) <= 1 ? 0.3 + 0.7 * Math.exp(-(t - S.tic
       k8: 2.0944, // to = (0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.cos(k * 2.0944 + S.chase), 3
-      k9: 0.7, // to = (0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.cos(k * 2.0944 + S.chase), 3
-      k10: 0.3, // to = (0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.cos(k * 2.0944 + S.chase), 3
       k11: 3.2, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
       k12: 0.8, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
       k13: 0.2, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
       k14: 0.42, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
       k15: 12, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
-      k16: 0.8, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
-      k17: 0.2, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
       k18: 1.3, // to = w < 1.3 ? 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.cos(12 * w - 0.42 *
       k19: 6, // to = 0.12 + 0.88 * Math.pow(0.5 + 0.5 * Math.cos(21 * t - 0.628 * k), 6)
       k20: 0.628, // to = 0.12 + 0.88 * Math.pow(0.5 + 0.5 * Math.cos(21 * t - 0.628 * k), 6)
@@ -332,14 +261,7 @@ export const wheelLook = {
       k24: 8.5, // const head = t * 8.5;
       k25: 30, // const d1 = mod(head - k, 30), d2 = mod(head + 15 - k, 30);
       k26: 15, // const d1 = mod(head - k, 30), d2 = mod(head + 15 - k, 30);
-      k27: 30, // const d1 = mod(head - k, 30), d2 = mod(head + 15 - k, 30);
-      k28: 3.2, // to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1
-      k29: 0.8, // to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1
-      k30: 3.2, // to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1
-      k31: 0.42, // to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1
-      k32: 1.3, // to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1
       k33: 0.1, // to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1
-      k34: 0.2, // to = Math.min(1, 0.2 + 0.1 * Math.sin(1.3 * t + 0.42 * k) + Math.exp(-d1
       k35: 22, // this.lv[k] = approach(this.lv[k], to, 22, dts);
     },
     numberPiece: {

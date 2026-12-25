@@ -19,7 +19,7 @@ import { drawRig } from "../wheel/rigs";
 import { D2R } from "../../fx/curves";
 import { tk } from "./common";
 import type { SwipeKind } from "./swipe";
-import { PeekFilm, type Piece } from "./peek";
+import { PeekFilm, type Piece } from "../../ui/pixi/peekFilm";
 
 const C = deckLook.card;
 
