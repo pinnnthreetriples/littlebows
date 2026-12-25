@@ -41,7 +41,7 @@ async function start(page: Page, state = stateBody({ tries: 0, stars: 0 })): Pro
 }
 
 test("the window, the chest, the gift of the day, its try in the counter: one after another, and nothing spins by itself", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   test.slow();
   // the gift is two tries, so that its number is not taken for the day's free try: that one stands in the counter as «1» until the
   // answer of the play is read, and on a slow machine `follow` is there before it
