@@ -163,7 +163,7 @@ export class Stage {
       // the console it strikes gives under it, the later the reel the deeper
       if (k) (this.given = 0), (this.giveK = k * spinLook.blow.give);
       // what stands beside it hops, the nearest first
-      for (let c = 0; c < i; c++) this.reels[c].hop((i - c) * spinLook.reel.hop.lag, spinLook.reel.hop.up);
+      for (let c = 0; c < i; c++) this.reels[c].feel(i);
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
@@ -533,7 +533,7 @@ export class Stage {
     this.arch.step(dt, now, this.wind.pace, this.wind.stops.hits, 1 - this.darkened * archLook.dusk);
     this.sky.step(dt);
     this.field.y = this.spin.sag;
-    this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.film.visible || this.sale.on || this.gears.on || this.coupon.blown);
+    this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.film.visible || this.sale.on || this.gears.on || this.coupon.blown, this.tense.on ? this.tense.gone : -1);
     // the reels rest while the discount's scenery, or the velvet of the gears or of the video, stands before them
     const covered = this.sale.covers || this.gears.covers || this.film.covers;
     if (covered !== this.hidden) {

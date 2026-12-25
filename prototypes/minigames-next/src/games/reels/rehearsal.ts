@@ -54,7 +54,7 @@ class Hall {
     this.reels = R.cols.map((x, i) => new Reel(x, SYMBOLS.slice(0, COLS), this.cells, this.field.drums[i], { hit: () => {
       this.spin.blow(i);
       this.eye.blow(i, 1);
-      for (let c = 0; c < i; c++) this.reels[c].hop((i - c) * spinLook.reel.hop.lag, spinLook.reel.hop.up);
+      for (let c = 0; c < i; c++) this.reels[c].feel(i);
       this.hits++;
     }, stand: nothing }));
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });

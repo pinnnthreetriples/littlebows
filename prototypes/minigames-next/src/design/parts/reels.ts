@@ -92,7 +92,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the drum: how far a cell turns it, rad; where it is out of sight; how much a symbol turned away narrows */
     drum: { turn: 0.42, edge: 1.35, narrow: 0.3 },
     /** the result is written into the strip this many cells above the picture */
-    ahead: 5.5,
+    ahead: 7.5,
   },
   /** «Завод»: taps on the turning reels wind the theatre up. A tap clicks the gear, lights the next pair of the 24 lamps (from the emerald out
    *  along the console, then up the arch to the ruby) and speeds the reels; the twelfth is «ПОЛНЫЙ ЗАВОД!». The result does not depend on it. */
