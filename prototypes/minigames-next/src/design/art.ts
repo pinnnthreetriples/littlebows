@@ -24,12 +24,22 @@ const CLOTH = { sheet: "cloth" };
 const FILMED = { sheet: "film" };
 /** «Лови шестерёнки» and «Завод»: the jewelled gears, the clock's ring, the signs, the glove */
 const GEARS = { sheet: "gears" };
-/** the big win of «Барабаны»: its titles, numbers, plate, coin and light on a sheet of their own */
+/** the big win of «Барабаны»: its titles, numbers, plate, coin and light on a sheet of their own, with the gold letters: the other rare shows need these two (the letters on the discount's sheet took all of it to the graphics card for a video) */
 const GRAND = { sheet: "grand" };
 /** the three shows of a big win: the hat, the curtain, the light they stand in, the cards, the horses, the largest letters */
 const SHOW = { sheet: "show" };
 /** the sheets of «Барабаны» that no first spin waits for: they come when the reels already stand (core/later.ts) */
 export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, FILMED.sheet, GRAND.sheet, SHOW.sheet] as const;
+/** What each rare show is drawn with besides the sheets any spin needs, by what the spin's answer calls it: it lies on the graphics card for that show alone (scenes/reels.ts `raise`).
+ *  tests/bot/reels-memory.spec.ts plays them all: a picture that is missing here is sent in the middle of the show */
+export const SHOW_ART = {
+  video: [FILMED.sheet, CLOTH.sheet, GRAND.sheet],
+  videos: [FILMED.sheet],
+  sale: [STAGED.sheet, CLOTH.sheet, GRAND.sheet, FILMED.sheet, "rl_sc_back", "rl_sc_floor"],
+  big: [GRAND.sheet, SHOW.sheet, CLOTH.sheet],
+  catch: [GRAND.sheet, CLOTH.sheet],
+  coupon: [STAGED.sheet, GRAND.sheet],
+} as const;
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -365,7 +375,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold; the cut through the old price
   rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 126, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED), rl_sc_card: a("rl_sc_card.png", "reels", 130, STAGED),
   // the cards of the great fan of a discount (tools/make-symbols.py), the board of the price
-  rl_cf_star: a("rl_cf_star.png", "reels", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 242, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 378, STAGED), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "reels", 420, STAGED),
+  rl_cf_star: a("rl_cf_star.png", "reels", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 242, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 378, GRAND), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "reels", 420, STAGED),
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own

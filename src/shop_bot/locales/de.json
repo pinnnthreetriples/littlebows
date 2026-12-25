@@ -247,7 +247,7 @@
     "До вывода не хватает {count} ★": "Bis zur Auszahlung fehlen {count} ★",
     "Окно вывода — целое число дней от 1 до {max}.": "Das Auszahlungsfenster ist eine ganze Zahl von Tagen von 1 bis {max}.",
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "Das Auszahlungsminimum ist eine ganze Zahl von Sternen von 1 bis {max}.",
-    "Порог пополнений и потолок без пополнения — целые числа звёзд от 0 до {max}.": "Die Aufladeschwelle und die Obergrenze ohne Aufladung sind ganze Zahlen von Sternen von 0 bis {max}.",
+    "Порог покупок и потолок без покупок — целые числа звёзд от 0 до {max}.": "Die Kaufschwelle und die Obergrenze ohne Käufe sind ganze Zahlen von Sternen von 0 bis {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Die Auszahlung ist noch nicht möglich: das Fenster ist noch nicht vorbei.",
     "Для вывода нужно не меньше {count} звёзд.": "Für die Auszahlung braucht man mindestens {count} Sterne.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} T. sind vergangen.\n\n",

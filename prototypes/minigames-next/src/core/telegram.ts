@@ -10,7 +10,6 @@ interface WebApp {
   platform: string;
   colorScheme?: string;
   viewportHeight?: number;
-  viewportStableHeight?: number;
   isExpanded?: boolean;
   safeAreaInset?: Insets;
   contentSafeAreaInset?: Insets;
