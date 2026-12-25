@@ -15,6 +15,7 @@ import { quakeLook } from "../../design/parts/reelsQuake";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, clamp01, lerp, mixTint, outBack } from "../../fx/curves";
+import type { Purchase } from "../../services/reels";
 import type { Acts } from "./acts";
 import { ArchRig } from "./archRig";
 import { Big } from "./big/show";
@@ -39,6 +40,7 @@ import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
+import { Board } from "./states/board";
 import { Sky } from "./sky";
 import { Walled, walls } from "./walled";
 import { Wind } from "./wind";
@@ -62,7 +64,7 @@ export interface StageHost {
   /** a won coupon */
   coupon: Pick<CouponHost, "blown" | "sealed" | "goes" | "taken">;
   /** nobody chose: it goes up in smoke */
-  gone: () => void; topup: (need: number) => void; buy: (price: number) => Promise<boolean>; balance: () => number;
+  gone: () => void; topup: (need: number) => Promise<void>; buy: (chests: readonly number[], price: number) => Promise<Purchase>; taken: () => readonly number[]; balance: () => number;
 }
 
 /** a flat rectangle: one white pixel stretched */
@@ -95,6 +97,8 @@ export class Stage {
   readonly gears: Catch;
   readonly coupon: Coupon;
   readonly flock: Flock;
+  /** what the machine says for itself: a prize waits, the prizes are over */
+  readonly board: Board;
   /** the sum of a good win as it grows on the field */
   readonly tally = new Tally(() => haptic("tick"));
   /** the attempts of a win: out of the watches, beside their sum, into the console */
@@ -185,7 +189,7 @@ export class Stage {
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, over, lights, quake: (a) => this.quake.hit(a),
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
-    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
+    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: on.buy, taken: on.taken, topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
     this.coupon = new Coupon({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, camera: (k, x, y) => this.nearer(k, x, y), ...on.coupon });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => {
@@ -201,6 +205,7 @@ export class Stage {
     this.shaft.visible = this.pit.visible = false;
     this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
+    this.board = new Board(acts);
     this.big = new Big({
       sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = this.sky.wings.tint = tint),
       field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
@@ -220,7 +225,7 @@ export class Stage {
       },
     });
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on || this.coupon.on });
+    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => !!this.board.says || this.film.visible || this.big.visible || this.sale.on || this.gears.on || this.coupon.on });
     this.endings = new Endings({ reels: this.reels, act: (c) => void this.life.act(c, false), solo: () => this.life.shrugOff(), breeze: (at) => this.spin.breeze(at), thud: (k) => this.quake.hit(k), call: (at) => {
       this.pulse(at);
       this.life.toll(at);
@@ -230,13 +235,13 @@ export class Stage {
     lights.addChildAt(this.sky.dust, 0);
     lights.addChildAt(this.sale.runs, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps()];
+    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), ...this.board.steps(this.sale.onScreen)];
   }
   /** the arch with its cloth, the console: each is in its place, nothing behind it is seen (a blow's own give is met by the drums, which go on under the console) */
   get roofed(): boolean {
@@ -278,6 +283,7 @@ export class Stage {
     this.big.place(top, this.deskY + C.over, wide);
     this.gears.place(top, this.deskY, h);
     this.film.place(this.deskY + F.floor);
+    this.board.place(top, this.deskY);
     this.spin.place(top, this.deskY);
     this.tense.place(top, this.deskY, low, this.posts.visible);
     this.win.place(this.cell, this.posts.visible);

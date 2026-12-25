@@ -6,14 +6,14 @@ import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { couponLook } from "../../design/parts/reelsCoupon";
 import { winLook } from "../../design/parts/reelsWin";
-import { bell, clamp01, hump, inQuad, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
+import { bell, clamp01, hump, inQuad, lerp, outBack, outCubic, smooth, springStep, TAU } from "../../fx/curves";
 import { type Emitter, fly, scaled } from "../../fx/particles";
 import { Caps } from "./couponCaps";
 import { Card } from "./couponCard";
 import { spr } from "./parts";
 
 const L = couponLook, P = L.pieces, T = L.thrown, U = L.wind, B = L.blow, S = L.sum, Z = L.seal, H = L.hang, C = L.caps, Q = L.stand, F = L.fold, Y = L.fly, N = L.behind, SPARK = winLook.streak, MID = reelsLook.stage.w / 2;
-const OFF = -1, NEVER = Infinity, SOFT = 1 / 40; // not-look: the longest step of a spring, s
+const OFF = -1, NEVER = Infinity;
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
 export interface CouponHost {
@@ -307,7 +307,7 @@ export class Coupon {
   }
   /** where it hangs, how it is folded and how far it has flown */
   private hang(real: number): void {
-    const { card, b, out, t } = this, d = Math.min(real, SOFT);
+    const { card, b, out, t } = this, d = springStep(real);
     this.vy += (-this.dy * H.y[0] - this.vy * H.y[1]) * d;
     this.dy = Math.max(-H.most, Math.min(H.most, this.dy + this.vy * d));
     this.va += (-this.a * H.a[0] - this.va * H.a[1]) * d;

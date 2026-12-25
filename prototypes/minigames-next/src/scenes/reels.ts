@@ -9,6 +9,7 @@ import type { Layout } from "../core/layout";
 import { nextFrame, onFrame, quietFor, setIdle } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
 import { probeHook } from "../core/probe";
+import { on as tgOn } from "../core/telegram";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS } from "../design/art";
 import { ease, time } from "../design/tokens";
@@ -17,19 +18,29 @@ import { couponLook } from "../design/parts/reelsCoupon";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { uiLook } from "../design/parts/ui";
-import { demoPeek, dropPieces, loadPiece } from "../games/chest/peek";
+import { demoPeek, dropPieces, loadPiece, piecesOf } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
+import { statesLook } from "../design/parts/reelsStates";
 import { lightAhead } from "../games/reels/win/lights";
-import { Machine } from "../games/reels/machine";
+import { Machine, type Note } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
 import { rehearsal } from "../games/reels/rehearsal";
-import { openShop, openTopup } from "../screens/sheets";
+import { daysWord, triesWord, words } from "../i18n/reels/ru";
+import { openShop, openStars } from "../screens/sheets";
+import { dropReelsRules, openReelsRules, reelsRulesAhead, reelsRulesSources } from "../screens/sheets/reelsRules";
+import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
-import { demoTry, getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSeen, reelsSold, reelsWaits, reelsWant } from "../services/reels";
-import { noticeError } from "../ui/notice";
+import { shortOpened } from "../services/events";
+import { getWallet, getWithdraw, onWallet, triesCome } from "../services/game";
+import { REELS_START, reelsBuyChests, reelsCaught, reelsChance, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPays, reelsPlay, reelsReturn, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
+import { num, t } from "../services/i18n";
+import { reloadOnce } from "../services/reload";
+import { reach } from "../ui/dom/down";
+import { notice, noticeError } from "../ui/notice";
+import { markIntroDone, markReelsIntroDone, reelsIntroWanted } from "../services/intro";
 import { backArrow } from "../ui/pixi/back";
+import { helpButton } from "../ui/pixi/help";
 import { pic } from "../ui/pixi/kit";
 
 const ID = "reels", S = reelsLook.stage, STAGED = "reelsSale";
@@ -43,19 +54,14 @@ const SLICE = 6; // not-look: a share of the 16.7 ms frame
 const REHEARSE = 2; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
 const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
+/** the rules' window is made once nothing has moved for so long, ms */
+const RULES_REST = 2000; // not-look: longer than the way in
 /** the page's colour reaches so far over the screen's edge, units: it shakes with the theatre */
 const BLEED = 90; // not-look: more than the strongest blow moves it
 /** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
 const DEAF = 600; // not-look: longer than the pause that opens it
-
-/** What a video of the discount costs without it, in attempts (the owner's price; the server will say its own), and the demo's purchase: they are taken out of its
- *  wallet; false: there are too few. */
-const VIDEO = 3;
-async function inTries(price: number): Promise<boolean> {
-  if (getWallet().tries < price) return false;
-  for (let i = 0; i < price; i++) demoTry();
-  return true;
-}
+/** when the page last started over for the pictures of a prize */
+const LOST = "lbReelsLost";
 
 class Reels implements Scene {
   id = ID;
@@ -66,8 +72,11 @@ class Reels implements Scene {
   private ground!: Sprite[];
   /** the way back, in the theatre too (it shares a batch with what flies there), and where it stands on the screen: no blow moves it */
   private arrow!: ReturnType<typeof backArrow>;
-  /** what keeps it there: its own scale is the press of the finger */
-  private perch!: Container;
+  /** «?», at the other end of the top */
+  private help!: Container;
+  private helpX = 0;
+  /** what keeps the two there: their own scale is the press of the finger */
+  private readonly perches: Container[] = [];
   /** the light on it as a won coupon flies in (in the arrow's own batch: the clockwork of the next spin may be on already) */
   private glint!: Sprite;
   private glintK = 1;
@@ -87,18 +96,25 @@ class Reels implements Scene {
   private hurry: (() => void) | null = null;
   /** s the screen has been drawn: they come after `LATER.rest` */
   private rested = 0;
+  /** a prize waits for them */
+  private wanted = false;
   /** a press on the emerald has asked for the tickets' window; until when no finger is heard once it stands (`DEAF`) */
   private asked = false;
   private deaf = 0;
   /** a prize waits for the finger: neither the arrow nor Telegram's Back leads away from it */
   private kept = false;
+  /** «КАК ИГРАТЬ» in small steps: they run while the reels rest; `rulesDue`: it opens by itself on the first entry, before any prize that
+   *  waits (null: it is not known yet, or it is open) */
+  private played = false;
+  private rulesQ: Step[] = [];
+  private rulesDue: boolean | null = false;
   private scenery: Promise<void> = Promise.resolve();
   /** what is left of the rehearsal */
-  private played: Step[] = [];
+  private ahead: Step[] = [];
 
   async prepare(): Promise<void> {
     await addLazyBundles();
-    await acquire("reels", ID, undefined, true);
+    await acquire("reels", ID, undefined, true, true);
     this.tearDown();
     sizeLater(LATER_SHEETS);
     this.fit(layout());
@@ -108,11 +124,11 @@ class Reels implements Scene {
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
     const { made, played } = rehearsal(), more = [...this.machine.stage.steps(), ...made];
-    this.played = played;
+    this.ahead = played;
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
-    const { wind, spin, tense, magic, win, tally, tickets, life, root } = this.machine.stage;
-    await this.warm([wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine]);
+    const { wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
+    await this.warm([wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board]);
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
     drawAhead(root, stand);
@@ -123,27 +139,48 @@ class Reels implements Scene {
   /** The pictures of the big win, the video, the discount and the gears come once the reels stand: the way in does not wait for them.
    *  A spin that needs them runs its reels until they are here (`Machine`). */
   private async bring(): Promise<void> {
+    this.wanted = false;
     const { machine } = this, gone = (): boolean => !this.built || this.machine !== machine;
     this.rested = 0;
     const rest = new Promise<void>((done) => (this.hurry = done));
-    while (!(await fetchLater(LATER_SHEETS).then(() => true, () => false))) {
+    for (let lost = 0; !(await fetchLater(LATER_SHEETS).then(() => true, () => false)); ) {
+      if (machine.stage.board.says === "coming" && ++lost >= statesLook.lost.times) void this.startOver();
       await new Promise((done) => setTimeout(done, LATER.again * 1000));
       if (gone()) return;
     }
     await rest;
+    // not under a window, unless a prize waits for them
+    const clear = async (): Promise<void> => {
+      while (!gone() && !this.wanted && (this.rulesDue !== false || top()?.id !== ID)) await nextFrame();
+    };
     for (const name of LATER_SHEETS) {
       await nextFrame();
+      await clear();
       if (gone()) return;
       warm([putLater(name)]);
     }
     const { sale, film, big, gears, coupon } = machine.stage;
-    await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], gone);
+    await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], gone, clear);
     if (!gone()) this.made = true;
   }
   /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts): a little in every frame once the way in is over, under his first spin too: a quick player's first win finds it done. */
   private async rehearse(): Promise<void> {
-    const { machine, played } = this;
-    while (this.built && this.machine === machine && (navBusy() || !runAhead(played, REHEARSE))) await nextFrame();
+    const { machine, ahead } = this;
+    while (this.built && this.machine === machine && (navBusy() || !runAhead(ahead, REHEARSE))) await nextFrame();
+  }
+  /** A prize waits for pictures that this page cannot get any more: with the page it comes again, the server keeps it. */
+  private async startOver(): Promise<void> {
+    const { machine } = this;
+    try {
+      const last = Number(sessionStorage.getItem(LOST)), now = Date.now();
+      if (now - last < statesLook.lost.gapMs) return;
+      await reach();
+      // while the page was asked for, they may have come, or he has gone
+      if (!this.built || this.machine !== machine || machine.stage.board.says !== "coming") return;
+      if (reloadOnce()) sessionStorage.setItem(LOST, String(now));
+    } catch {
+      /* no connection, or the storage is off: they are asked for again */
+    }
   }
   private build(): void {
     /** `?late=6` in the demo: every answer comes so many seconds later */
@@ -158,11 +195,13 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: () => VIDEO, buy: inTries,
-      wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
-      shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
+      acts: this.acts, start: REELS_START, play: () => this.play(late), paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, gearsNext: reelsGearsNext, sale: reelsSale, buy: reelsBuyChests, saleClosed: reelsSaleClosed,
+      wallet: reelsWallet, pays: reelsPays, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), peeks: (show) => this.pieces(show),
+      days: () => daysWord(getWithdraw().days), withdraw: () => void openWithdraw(), away: () => back(), failed: (e) => this.failed(e),
+      shop: async (pressed, need) => void (await (pressed ? this.shop(need) : openShop())), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
       scenery: () => {
         this.hurry?.();
+        this.wanted = true;
         return this.made ? null : this.scenery;
       },
       staged: (on) => {
@@ -173,9 +212,11 @@ class Reels implements Scene {
       arrow: (on) => {
         this.kept = !on;
         this.arrow.interactiveChildren = on;
-        const k = on ? 1 : reelsLook.flow.arrowK; // not-look: its own size
-        this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, ease: on ? ease.out : ease.in, overwrite: true });
-        this.acts.to(this.arrow.scale, { x: k, y: k, duration: reelsLook.flow.arrowS * (on ? 2 : 1), ease: on ? ease.popStrong : ease.out, overwrite: true });
+        // the discount's cross stands where the «?» was: unseen, it must not take the tap
+        this.help.eventMode = on ? "static" : "none";
+        const k = on ? 1 : reelsLook.flow.arrowK, both = [this.arrow, this.help]; // not-look: its own size
+        this.acts.to(both, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, ease: on ? ease.out : ease.in, overwrite: true });
+        this.acts.to(both.map((b) => b.scale), { x: k, y: k, duration: reelsLook.flow.arrowS * (on ? 2 : 1), ease: on ? ease.popStrong : ease.out, overwrite: true });
       },
       home: () => this.taken(),
     });
@@ -185,14 +226,22 @@ class Reels implements Scene {
     this.glint.visible = false;
     this.arrow.addChild(this.glint);
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
-    (this.perch = new Container({ label: "perch" })).addChild(this.arrow);
-    this.machine.stage.root.addChild(this.perch);
+    this.help = helpButton(() => void (!this.machine.busy && this.free() && openReelsRules()));
+    this.perches.length = 0;
+    for (const b of [this.arrow, this.help]) {
+      const perch = new Container({ label: "perch" });
+      perch.addChild(b);
+      this.perches.push(perch);
+    }
+    this.machine.stage.root.addChild(...this.perches);
     this.root.addChild(this.machine.stage.root);
   }
   /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
-  private async warm(all: Container[], gone = (): boolean => false): Promise<void> {
+  private async warm(all: Container[], gone = (): boolean => false, clear?: () => Promise<void>): Promise<void> {
     const stand = new Container();
     for (const c of all) {
+      await clear?.();
+      if (gone()) break;
       const p = c.parent!, at = p.getChildIndex(c);
       const hid: Container[] = [];
       const show = (n: Container): void => {
@@ -230,12 +279,39 @@ class Reels implements Scene {
       addEventListener("lbVideo", want);
       this.stops.push(() => removeEventListener("lbVideo", want));
     }
+    const returned = (): void => void this.returned();
+    document.addEventListener("visibilitychange", returned);
+    this.stops.push(() => document.removeEventListener("visibilitychange", returned), tgOn("activated", returned));
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
     this.machine.stage.arrive(time.sceneOut);
+    void this.teach();
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
     void this.rehearse();
+  }
+  /** nothing stands over the reels, and the page is before him */
+  private free(): boolean {
+    return !document.hidden && !navBusy() && top()?.id === ID;
+  }
+  /** The first entry: how it is played, before anything else happens; who presses the emerald first has it at the next one. */
+  private async teach(): Promise<void> {
+    const { machine } = this;
+    reelsRulesAhead(this.rulesQ);
+    this.rulesDue = null;
+    const wanted = await reelsIntroWanted();
+    if (this.machine === machine && this.rulesDue === null) this.rulesDue = wanted;
+  }
+  private rules(): void {
+    if (this.machine.busy) this.rulesDue = false;
+    // nothing is made under a window, nor while the way in still moves: once the reels rest, or as soon as they stand if the window is due
+    else if (this.rulesQ.length) {
+      if (top()?.id === ID && this.machine.stage.landed && (this.rulesDue || (this.machine.quiet && quietFor(RULES_REST)))) runAhead(this.rulesQ);
+    }
+    else if (this.rulesDue && this.free() && this.machine.stage.landed) {
+      this.rulesDue = null; // it is open: neither again nor anything else until it is closed
+      void openReelsRules(markReelsIntroDone).finally(() => (this.rulesDue = false)); // frame-ok: once
+    }
   }
   holdsBack(): boolean {
     return this.kept;
@@ -268,11 +344,15 @@ class Reels implements Scene {
   private tearDown(): void {
     if (!this.built) return;
     this.built = false;
-    this.played = [];
+    this.ahead = [];
     popOverlay(STAGED);
     this.machine.quit();
+    reelsLeft();
     this.acts.kill();
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
+    this.rulesQ.length = 0;
+    this.rulesDue = false;
+    dropReelsRules();
     dropParts();
     dropPieces();
     this.made = false;
@@ -304,6 +384,7 @@ class Reels implements Scene {
     });
     const side = Math.max(BK.x * one, uiLook.back.size / 2 + BK.air);
     this.arrowX = l.rtl ? l.width - side : side;
+    this.helpX = l.width - this.arrowX;
     this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
     this.still();
     this.machine.stage.coupon.seat((this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
@@ -316,8 +397,10 @@ class Reels implements Scene {
   /** the arrow keeps its place and its size on the screen while the theatre shakes */
   private still(): void {
     const { x, y, scale } = this.machine.stage.root;
-    this.perch.scale.set(1 / scale.x); // not-look: its own size
-    this.perch.position.set((this.arrowX - x) / scale.x, (this.arrowY - y) / scale.x);
+    this.perches.forEach((p, i) => {
+      p.scale.set(1 / scale.x); // not-look: its own size
+      p.position.set(((i ? this.helpX : this.arrowX) - x) / scale.x, (this.arrowY - y) / scale.x);
+    });
   }
 
   // ---- what the machine asks for ----
@@ -333,15 +416,75 @@ class Reels implements Scene {
         .fromTo(glint, { rotation: 0 }, { rotation: T.turnS * Math.PI, duration: G.s }, i * G.lag);
     }
   }
-  private async shop(): Promise<void> {
+  private async play(late: number): Promise<ReelsPlay> {
+    if (late) await new Promise((done) => setTimeout(done, late * 1000));
+    const show = await reelsPlay();
+    // whoever has played does not need the home's tutorial
+    if (!this.played) markIntroDone();
+    this.played = true;
+    return show;
+  }
+  /** `need`: the tickets of the chests he was buying; none: he came for a spin. */
+  private async shop(need = 0): Promise<void> {
     this.asked = true;
-    await openShop();
+    shortOpened("tries", Math.max(1, need - reelsPays()));
+    const went = await openShop(need ? { need } : {});
     this.asked = false;
+    // a paid pack is on its way: nothing else is bought meanwhile
+    if (need && (went === "stars" || went === "wallet")) await triesCome(need);
+  }
+  /** The film is over at once; the server says a moment later what has come of it. */
+  private async chosen(f: Fate): Promise<Fated> {
+    const came = await reelsFate(f);
+    // another device was quicker, or the server's time ended before this page's
+    if (came === "late" || (f !== "keep" && came === "kept")) this.note("late");
+    else if (f !== "sell" && came === "sold") notice("alert", words.notes.soldElsewhere);
+    else if (f !== "gone" && came === "burned") notice("alert", words.notes.burnedElsewhere);
+    return came;
+  }
+  private note(n: Note): void {
+    if (n === "late") notice("alert", t("reels.late"));
+    else notice(n === "saleOver" ? "alert" : n === "slow" ? "net" : "done", words.notes[n]);
+  }
+  /** He has gone before the reels stood: the home tells what they brought. What waits for his choice waits there. */
+  private missed({ stars, tries, coupon }: ReelsPlay): void {
+    const N = words.notes;
+    if (stars) notice("stars", N.stars.replace("{n}", num(stars)));
+    else if (tries) notice("tries", N.tries.replace("{n}", triesWord(tries)));
+    else if (coupon) notice("done", N.coupon.replace("{n}", String(coupon)));
+  }
+  /** The blurred pieces of what was won, while the reels still run: into the film, or a piece into each chest. The ones before them go. */
+  private peeked = 0;
+  private async pieces(show: ReelsPlay): Promise<void> {
+    const { film, sale } = this.machine.stage, { machine } = this;
+    if (!show.peeks || (!show.video && !show.sale)) return;
+    if (show.video) film.load([]);
+    else sale.load([]);
+    dropPieces();
+    const mine = ++this.peeked, got = await piecesOf(show.peeks);
+    if (!this.built || this.machine !== machine || mine !== this.peeked) return;
+    warm(got.flatMap((p) => (p ? [p.frames[0].source] : [])));
+    if (show.sale) sale.load(got);
+    else if (!film.visible) film.load(got.filter((p) => p !== null));
   }
   private failed(e: unknown): void {
     if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
+    if (e instanceof ApiError && e.code === "reels_off") return this.closed();
+    if (e instanceof ApiError && e.code === "nothing_to_win") return this.machine.sleep();
     console.error(e);
     noticeError(e);
+  }
+  /** The app is before the player again: the numbers and what waits for him are read, and whether the reels are still open to him. */
+  private async returned(): Promise<void> {
+    if (document.hidden) return;
+    this.machine.wake();
+    if ((await reelsReturn(() => this.machine.busy)) === "off") this.closed();
+  }
+  /** The reels were closed meanwhile: he is told so, and stands on the home again. */
+  private closed(): void {
+    if (!this.built || top()?.id !== ID || navBusy()) return;
+    notice("alert", t("reels.closed"));
+    back();
   }
   /** Telegram's Back closes the discount's stage, or asks first: until it has gone it stays the thing Back speaks to */
   private staged(): void {
@@ -362,6 +505,7 @@ class Reels implements Scene {
     // counted in frames, not by the clock: a phone that draws few of them is still on its way in
     if (this.rested < LATER.rest && (this.rested += dt / 1000) >= LATER.rest) this.hurry?.();
     this.machine.step(dt);
+    this.rules();
     this.still();
     this.show(0, !this.narrow || !stage.roofed);
     this.show(1, !this.narrow || !stage.floored);
@@ -369,16 +513,18 @@ class Reels implements Scene {
       this.asked = false;
       this.deaf = performance.now() + DEAF;
     }
-    if (this.alone || navBusy()) return;
+    // (once the rules are made: what they draw stays on the graphics card, or their first opening would send it there again)
+    // (who plays at once does not keep the home there for it)
+    if (this.alone || navBusy() || (this.rulesQ.length && !this.machine.busy)) return;
     this.alone = true;
-    park(this.root); // frame-ok: once, in the first frame after the way in
+    park(this.root, { sources: reelsRulesSources() }); // frame-ok: once, in the first frame after the way in
   };
   /** for the checks (tests/) */
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, answers: stage.sale.answers, bought: stage.sale.sold, film: stage.film.visible, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
-      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, wallet: getWallet().stars,
+      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, answers: stage.sale.answers, bought: stage.sale.sold, film: stage.film.visible, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
+      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars,
     };
   }
 }

@@ -71,9 +71,11 @@ export class Film extends Container {
     this.on("pointerupoutside", this.lift);
     this.visible = false;
   }
-  /** The videos' moments, before the first show: they are drawn once with everything else (the scene's `warm`). */
+  /** The videos' moments, before the show: none, the reels' own pictures. */
   load(pieces: readonly Piece[]): void {
     this.pieces = pieces;
+    this.turn = 0;
+    for (const c of this.stand.removeChildren()) c.destroy();
     for (const p of pieces) {
       weigh(p);
       this.stand.addChild(new Sprite(p.frames[0]));

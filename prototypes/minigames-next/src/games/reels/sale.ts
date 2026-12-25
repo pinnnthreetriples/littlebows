@@ -14,10 +14,12 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease, legible } from "../../design/tokens";
 import { typeSet } from "../../design/type-set";
-import { lerp, mixTint } from "../../fx/curves";
+import { lerp, mixTint, springStep } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
-import { noticeError } from "../../ui/notice";
+import { t } from "../../services/i18n";
+import type { Purchase, SaleTerms } from "../../services/reels";
+import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
 import { LampButton, violetGlassSteps } from "../../ui/pixi/lampButton";
@@ -26,6 +28,7 @@ import { sameSize } from "../../ui/pixi/sticker";
 import type { Acts } from "./acts";
 import { Bought } from "./bought";
 import { Bulbs } from "./bulbs";
+import type { Piece } from "../chest/peek";
 import { Chest, KNOCK, OPENED, type Place, SLAM } from "./chest";
 import { Curtain } from "./curtain";
 import { beam, type Cut } from "./cut";
@@ -44,7 +47,7 @@ const C = reelsLook.sale, E = C.enter, Z = prizeLook, G = Z.stage, K = Z.chest, 
 type BtnName = keyof typeof C.btns;
 const BTNS = Object.keys(C.btns) as BtnName[];
 /** the lines of the plate under the sign; the ones of a purchase stand on the sign's capsule */
-type Asked = "hint" | "sure" | "wait";
+type Asked = "price" | "hint" | "sure" | "wait";
 type Line = Asked | "bought" | "all";
 
 export interface SaleHost {
@@ -52,11 +55,13 @@ export interface SaleHost {
   shake: (y: number, s: number) => void; /** a blow the whole theatre feels, units */ quake: (a: number) => void; camera: (k: number, x: number, y: number) => void;
   /** the lamps blaze, how much */
   lamps: (k: number) => void;
-  /** the player goes for stars: so many are needed for what was chosen */
-  topup: (need: number) => void;
-  /** pays for `n` videos; false: not enough stars */
-  buy: (n: number, price: number) => Promise<boolean>;
-  /** the stars the player has */
+  /** the player goes for tries: so many are needed for what was chosen */
+  /** done once the shop is closed and what was paid there has come */ topup: (need: number) => Promise<void>;
+  /** pays for these chests, all or none; «short»: not enough tries, «gone»: the offer is over */
+  buy: (chests: readonly number[], price: number) => Promise<Purchase>;
+  /** the chests that are bought by the server's word */
+  taken: () => readonly number[];
+  /** the tries the player has */
   balance: () => number;
   /** the arch loses its word and counter, or has them back */
   arch: (bare: boolean) => void;
@@ -217,7 +222,7 @@ export class Sale {
         this.chests[i] = c;
         this.show.addChild(c);
       }),
-      text("hint", words.hint), text("sure", words.sure), text("wait", words.wait),
+      text("hint", words.hint), text("price", words.hintPrice), text("sure", words.sure), text("wait", words.wait),
       () => {
         this.now.addChild(this.plate);
         this.show.addChild(this.bought, this.fare, this.now);
@@ -228,7 +233,7 @@ export class Sale {
       () => this.button("both", words.takeBoth, () => void this.buy()),
       () => this.button("one", words.takeOne, () => void this.buy()),
       () => this.button("some", words.takeSome, () => void this.buy()),
-      () => this.button("topup", words.topup, () => this.fill()),
+      () => this.button("topup", words.topup, () => void this.fill()),
       () => this.button("more", words.more, () => this.again()),
       () => this.button("last", words.last, () => this.again()),
       () => this.button("back", words.back, () => void this.leave(false)),
@@ -238,8 +243,16 @@ export class Sale {
       () => sameSize(BTNS.filter((n) => C.btns[n].small).map((n) => this.faces[n].word)),
     ];
   }
+  /** some of the chests have a piece of their video to look at; without any the hint speaks of the price */
+  private peeks = true;
+  /** The pieces of the chests' videos (null: none). They may come while the chests stand already. */
+  load(pieces: readonly (Piece | null)[]): void {
+    this.chests.forEach((c, i) => c.load(pieces[i] ?? null));
+    this.peeks = pieces.some((p) => p);
+    if (this.on && (this.tips.hint.visible || this.tips.price.visible)) this.say();
+  }
   /** how big one px of the main screen's things is on the screen here: their letters are drawn for that */
-  private get onScreen(): number {
+  get onScreen(): number {
     const { width, height, safe } = layout();
     return (C.px * Math.min(width, (height - safe.top - safe.bottom) * reelsLook.stage.ratio)) / STAGE;
   }
@@ -433,16 +446,17 @@ export class Sale {
     const { till, podium: p } = this;
     return { x: p.x + (till.x + x) * p.scale.x, y: p.y + (till.y + y) * p.scale.y };
   }
-  /** Opens at `percent` off `full` attempts a video. Resolves with how many were bought once the curtain has gone. */
-  async open(percent: number, full: number): Promise<number> {
+  /** Opens at `percent` off, a video costs `full` attempts without it and `unit` with it; `taken`: chests bought before he left it. Resolves with how many
+   *  were bought once the curtain has gone. */
+  async open(percent: number, { full, unit, taken }: SaleTerms): Promise<number> {
     const { acts } = this.h, V = C.curtain, began = this.t0;
     this.full = full;
-    this.unit = Math.max(1, Math.floor((full * (100 - percent)) / 100)); // not-look: a whole number of attempts, at least one
+    this.unit = unit;
     this.busy = this.on = true;
     if (!this.coming) this.depart();
     this.reveal.cover();
     this.asking = this.lacks = false;
-    this.got.fill(false);
+    this.got.forEach((_, i) => (this.got[i] = taken.includes(i)));
     this.sign.write(percent);
     this.knows = false;
     this.plate.scale.copyFrom(ONE);
@@ -458,7 +472,7 @@ export class Sale {
     this.now.alpha = this.cross.alpha = 0;
     this.say();
     this.total();
-    for (const c of this.chests) c.shut();
+    this.chests.forEach((c, i) => (this.got[i] ? c.spent() : c.shut()));
     this.seats(0);
     this.arrange([]);
     for (const c of this.chests) c.alpha = 0;
@@ -592,7 +606,7 @@ export class Sale {
     }
   }
   /** A line of words: on the plate under the sign; after a purchase on the sign's capsule. With none the hint, till a chest was tapped */
-  private say(line: Line | null = this.knows ? null : "hint"): void {
+  private say(line: Line | null = this.knows ? null : this.peeks ? "hint" : "price"): void {
     for (const [k, w] of Object.entries(this.tips)) w.visible = k === line;
     const said = line === "bought" || line === "all" ? line : "only";
     if (this.root.visible) this.sign.retell(said);
@@ -673,7 +687,7 @@ export class Sale {
     // who takes a chest stays, and needs no hint
     this.knows = true;
     if (this.asking) this.stay();
-    else if (this.tips.hint.visible) this.speak();
+    else if (this.tips.hint.visible || this.tips.price.visible) this.speak();
     haptic("tick");
     const c = this.chests[i], before = this.lacks ? 0 : this.wanted.length;
     if (this.lacks) this.rest();
@@ -702,11 +716,11 @@ export class Sale {
     if (this.busy || this.asking || !want.length) return;
     this.busy = true;
     const price = this.unit * want.length, had = this.h.balance();
-    let paid = false;
+    let paid: Purchase = "short";
     // a slow payment: the button goes dim, so it shows that it was taken
     const slow = had >= price ? this.h.acts.call(Z.button.wait, () => this.off(true)) : null;
     try {
-      if (slow) paid = await this.h.buy(want.length, price);
+      if (slow) paid = await this.h.buy(want, price);
     } catch (e) {
       return this.refused(e);
     } finally {
@@ -714,7 +728,9 @@ export class Sale {
     }
     // the player has gone meanwhile
     if (this.root.destroyed) return;
-    if (!paid) return void this.short(price);
+    if (paid === "short") return void this.short(price);
+    if (paid === "gone") return this.expired();
+    if (paid === "changed") return this.changed();
     this.sold = true;
     haptic("win");
     // the button strikes too
@@ -783,13 +799,35 @@ export class Sale {
   private off(on: boolean): void {
     for (const n of BTNS) if (this.btns[n].visible) this.faces[n].setOff(on);
   }
+  /** Another device has bought some of these: nothing was bought here, he chooses among the others. */
+  private changed(): void {
+    notice("alert", words.notes.saleChanged);
+    this.rechoose();
+  }
   /** The payment did not go through: it is said, nothing is bought, the button is back. */
   private refused(e: unknown): void {
     noticeError(e);
-    if (this.root.destroyed) return;
+    if (!this.root.destroyed) this.rechoose();
+  }
+  private rechoose(): void {
     haptic("error");
     this.busy = false;
+    // bought before, on another device or by a purchase whose answer was lost: these chests are his
+    const his = this.h.taken().filter((i) => !this.got[i]);
+    for (const i of his) {
+      this.got[i] = true;
+      this.chests[i].spent();
+    }
+    if (!this.left) return void this.leave(false);
+    if (his.length) this.recount();
     this.offer();
+  }
+  /** The offer is over: nothing was bought, and it burns as if he had closed it. */
+  private expired(): void {
+    notice("alert", t("trio.restGone"));
+    haptic("error");
+    this.busy = false;
+    void this.leave(true);
   }
   /** Too few stars for it: nothing is bought. The chests knock in vain, the light goes down, the price folds away and the window shows how far the stars go. */
   private async short(price: number): Promise<void> {
@@ -814,9 +852,16 @@ export class Sale {
     this.next.knock = K.first;
     void this.funds();
   }
-  private fill(): void {
-    if (!this.busy) this.h.topup(this.unit * this.wanted.length);
+  private async fill(): Promise<void> {
+    if (this.busy || this.filling) return;
+    // paid tries may be on their way for a while: a second pack is not sold meanwhile, the cross still works
+    this.filling = true;
+    this.faces.topup.setOff(true);
+    await this.h.topup(this.unit * this.wanted.length);
+    this.filling = false;
+    if (!this.root.destroyed) this.faces.topup.setOff(false);
   }
+  private filling = false;
   /** The wallet has changed: when it is enough now, the tube fills and the price is back. Nothing is bought by itself. */
   async funds(): Promise<void> {
     const had = this.h.balance();
@@ -1039,8 +1084,8 @@ export class Sale {
     this.h.sparks.add({ art: "rl_glow", x: a * STAGE, y: this.low, vx: (b - 0.5) * E.v, vy: -E.up * (0.5 + b), g: 0, size: E.size + E.more * a * b, life: E.life * (0.6 + 0.4 * b), fade: E.fade, sway: E.sway, tint: E.tint }); // not-look: they differ
   }
   /** the podium and all on it give under a blow and swing back */
-  private give(dt: number): void {
-    const { dip } = this, D = G.dip;
+  private give(real: number): void {
+    const { dip } = this, D = G.dip, dt = springStep(real);
     dip.v += (-dip.y * D.hz * D.hz - dip.v * D.damp) * dt;
     dip.y = Math.max(-D.most, Math.min(D.most, dip.y + dip.v * dt));
     dip.w += (-dip.a * D.hz * D.hz - dip.w * D.damp) * dt;
