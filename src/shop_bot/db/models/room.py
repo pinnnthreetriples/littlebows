@@ -6,7 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from shop_bot.db.base import Base
 
 MOVE_KINDS = (
-    *("topup", "spin", "win", "reelwin", "chests", "withdraw", "wd_back", "refund"),
+    *("topup", "spin", "tries", "win", "reelwin", "chests", "withdraw", "wd_back", "refund"),
     "streak",
 )
 
@@ -41,23 +41,29 @@ class RoomSector(Base):
 class StarMove(Base):
     """The ledger of `users.game_stars`: every change of the balance has exactly one row, written
     in the same transaction. `kind`: «topup» (bought with Telegram Stars; ref = the invoice),
-    «spin» (paid for a play, negative; ref = the play), «win» (won on the room's wheel; ref = the
-    room spin), «reelwin» (won in «Барабаны»; ref = the play), «chests» (the
-    newbie's «open all», negative; ref = the play, games/chests.py), «withdraw» (all the stars that
-    can be taken out, negative; no ref: the payout is found by its player and time,
-    services/games/withdraw.py), «streak» (a gift for days in a row, to play with only; ref = the
-    play, services/games/streak.py). «win», «reelwin» and «withdraw» are moves of the stars
+    «spin» (paid for a play, negative; ref = the play), «tries» (paid for a pack of tries, negative;
+    ref = how many tries, games/tries_for_stars.py), «win» (won on the room's wheel; ref = the
+    room spin), «reelwin» (won in «Барабаны»; ref = the play), «chests» (the newbie's «open all»,
+    negative; ref = the play, games/chests.py), «withdraw» (all the stars that can be taken out,
+    negative; no ref: the payout is found by its player and time, services/games/withdraw.py),
+    «streak» (a gift for days in a row, to play with only; ref = the play,
+    services/games/streak.py). «win», «reelwin» and «withdraw» are moves of the stars
     that can be taken out (`users.game_stars_out`) alone; «topup» adds stars to play with; a
     spend takes those first (repos/wallet.py)."""
 
     __tablename__ = "star_moves"
-    __table_args__ = (Index("ix_star_moves_user_id_id", "user_id", "id"),)
+    __table_args__ = (
+        Index("ix_star_moves_user_id_id", "user_id", "id"),
+        Index("uq_star_moves_request_id", "request_id", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     amount: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(8))
     ref: Mapped[int | None] = mapped_column(Integer)
+    # The page's request the move answers («tries»): the same one again takes nothing more.
+    request_id: Mapped[str | None] = mapped_column(String(64), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

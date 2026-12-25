@@ -92,8 +92,8 @@ test.describe("the three ways", () => {
     expect(errors).toEqual([]);
   });
 
-  test("«open all» with enough stars opens the three", async ({ page }) => {
-    const errors = await toTrio(page, "&bal=500");
+  test("«open all» with enough tries opens the three", async ({ page }) => {
+    const errors = await toTrio(page, "&tr=10");
     await tapWord(page, "ОТКРЫТЬ ВСЕ");
     await page.waitForTimeout(2600);
     await told(page, "ВСЕ ТВОИ");
@@ -105,12 +105,12 @@ test.describe("the three ways", () => {
     expect(errors).toEqual([]);
   });
 
-  test("«open all» with too few stars opens the top-up sheet", async ({ page }) => {
-    const errors = await toTrio(page, "&bal=15");
+  test("«open all» with too few tries opens the shop of tries", async ({ page }) => {
+    const errors = await toTrio(page, "&tr=2");
     await tapWord(page, "ОТКРЫТЬ ВСЕ");
-    await page.waitForTimeout(1200);
+    await expect.poll(async () => (await texts(page)).some((t) => norm(t.text) === "ПОПЫТКИ" && !t.off), { timeout: 20_000, message: "the shop of tries" }).toBe(true);
     expect((await hook(page))?.outcome).toBe(null);
-    await shot(page, "5-need-stars");
+    await shot(page, "5-need-tries");
     expect(errors).toEqual([]);
   });
 
@@ -129,7 +129,7 @@ test.describe("the three ways", () => {
 // over the outcome): the entrance tween raised the hint and the buttons again after the reveal had faded them.
 test.describe("a choice right after the screen comes", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  for (const [action, bal] of [["sell", ""], ["all", "&bal=500"], ["one", ""]] as const)
+  for (const [action, bal] of [["sell", ""], ["all", "&tr=10"], ["one", ""]] as const)
     test(`${action}: no hint, price or reward is left over the outcome`, async ({ page }) => {
       await open(page, `q=high&trio=1${action === "sell" ? "&keys=0" : ""}${bal}`);
       await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"));

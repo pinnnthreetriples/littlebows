@@ -46,13 +46,24 @@ async def test_the_owner_sets_the_return_and_the_hit_rate(
     assert [p["weight"] for p in pool["prizes"]] == [60, 5, 25, 10]  # what the players see stays
 
 
+async def test_the_highest_return_offered_is_one_the_biggest_pack_can_bear(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """Its tries cost 28 % less, so 85 % of what they cost is 61 % of a single try's price."""
+    await _wheel(sessionmaker)
+    pool = (await _send(web, "GET", "/api/admin/editor", None))["pool"]
+    assert pool["payout"]["ranges"]["rtp"] == [10, 61]
+    assert "Отдача" in await _error(web, "PUT", PAYOUT, {"rtp": 62, "hit": 45})
+    await _send(web, "PUT", PAYOUT, {"rtp": 61, "hit": 45})
+
+
 async def test_a_wrong_or_unreachable_payout_changes_nothing(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _wheel(sessionmaker)
     assert "Отдача" in await _error(web, "PUT", PAYOUT, {"rtp": 99, "hit": 45})
     assert "Выигрышных" in await _error(web, "PUT", PAYOUT, {"rtp": 50, "hit": 100})
-    assert "от " in await _error(web, "PUT", PAYOUT, {"rtp": 80, "hit": 5})
+    assert "эти призы дают отдачу от" in await _error(web, "PUT", PAYOUT, {"rtp": 60, "hit": 5})
     await _error(web, "PUT", PAYOUT, {"rtp": 50})  # both numbers, or nothing
     pool = (await _send(web, "GET", "/api/admin/editor", None))["pool"]
     assert [p["paid_weight"] for p in pool["prizes"]] == [60, 5, 25, 10]

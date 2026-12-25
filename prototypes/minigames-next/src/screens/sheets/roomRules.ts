@@ -6,7 +6,7 @@ import { drawAhead, type Step } from "../../core/ahead";
 import { roomLook } from "../../design/parts/room";
 import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
-import { getWithdraw } from "../../services/game";
+import { getWithdraw, topupClosed } from "../../services/game";
 import { num } from "../../services/i18n";
 import { pic, warmWord } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
@@ -73,7 +73,7 @@ const stand = new Container({ label: "roomRulesStand" });
 /** the second page's lines */
 function pageTexts(): string[] {
   const w = getWithdraw();
-  return [tk("room.rules.wait", { d: w.days }), tk("room.rules.out", { min: num(w.min) }), tk("wd.term5"), tk("room.rules.bought"), tk("room.rules.check"), tk("room.rules.again")];
+  return [tk("room.rules.wait", { d: w.days }), tk("room.rules.out", { min: num(w.min) }), tk("wd.term5"), ...(topupClosed() ? [] : [tk("room.rules.bought")]), tk("room.rules.check"), tk("room.rules.again")];
 }
 /** a piece of the second page is made, drawn once unseen and taken apart: its letters and pictures stay made */
 const once = (make: () => Container): Step => () => {

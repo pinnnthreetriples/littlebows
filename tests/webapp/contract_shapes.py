@@ -166,7 +166,7 @@ ALWAYS = frozenset(
     """
     ServerPrize.coupon ServerPrize.chance ServerSector.coupon ServerSector.chance
     TelegramOnly.support_url
-    ServerState.games.free_resets_in ServerState.tries.price_stars ServerState.wallet
+    ServerState.games.free_resets_in ServerState.tries.price_stars ServerPack.was_stars ServerPack.wallet_stars ServerState.wallet
     ServerState.spin_price ServerState.topup.min ServerState.topup.max ServerState.admin
     ServerState.lang ServerState.name ServerState.wins_feed ServerState.withdraw
     ServerState.gifts ServerState.settled ServerState.reports ServerState.events
@@ -194,7 +194,7 @@ SOMETIMES = frozenset(
         "ChestAnswer.offer",  # not after «rest» and «skip» (api_room.py)
         "Sale.count",  # only with the play, not in the answers to the player's choice (sale.py)
         "Sale.peeks",  # the same
-        "Sale.stars_balance",  # the other way round: only in those answers
+        "Sale.tries",  # the other way round: only in those answers
         "Bill.id",  # not when a promo code took the whole price off (api_pay.py)
         "HistoryItem.gift",  # only a gift of the streak (history.py)
         "ServerStreakGift.left",  # only a coupon burns (streak.py)

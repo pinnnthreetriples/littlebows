@@ -10,17 +10,17 @@ const SRC = join(__dirname, "../../src");
 /** as it was on 2026-12-21: this list only loses lines */
 const FROZEN = new Set([
   "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts", "screens/samples.ts",
-  "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts", "screens/sheets/shop.ts",
+  "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts",
   "screens/sheets/stake.ts", "screens/sheets/stakeIntro.ts", "screens/sheets/telegramOnly.ts", "screens/sheets/topup.ts",
-  "screens/sheets/topupOwn.ts", "screens/sheets/withdraw.ts", "screens/sheets/payChoice.ts",
+  "screens/sheets/topupOwn.ts", "screens/sheets/payChoice.ts",
 ]);
 
-/** the files that open something: a sheet (`Sheet.open(`) or a scene (`implements Scene`) */
+/** the files that open something: a sheet (`Sheet.open(`, or one kept ready: `new Spare`) or a scene (`implements Scene`) */
 function openers(): string[] {
   const out: string[] = [];
   for (const dir of ["scenes", "screens", "screens/sheets"])
     for (const f of readdirSync(join(SRC, dir)))
-      if (f.endsWith(".ts") && /\bSheet\.open\(|\bimplements Scene\b/.test(readFileSync(join(SRC, dir, f), "utf8"))) out.push(`${dir}/${f}`);
+      if (f.endsWith(".ts") && /\bSheet\.open\(|\bnew Spare\b|\bimplements Scene\b/.test(readFileSync(join(SRC, dir, f), "utf8"))) out.push(`${dir}/${f}`);
   return out.sort();
 }
 

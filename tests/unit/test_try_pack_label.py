@@ -7,8 +7,8 @@ from shop_bot.services.i18n import using
 
 PACKS = [
     ({"count": 1, "stars": 25, "cents": 50}, "1 попытка — 25 ⭐ ($0.50)"),
-    ({"count": 5, "stars": 125, "cents": 250}, "5 попыток — 125 ⭐ ($2.50)"),
-    ({"count": 10, "stars": 250, "cents": 500}, "10 попыток — 250 ⭐ ($5)"),
+    ({"count": 5, "stars": 115, "cents": 230}, "5 попыток — 115 ⭐ ($2.30) · −8%"),
+    ({"count": 10, "stars": 220, "cents": 440}, "10 попыток — 220 ⭐ ($4.40) · −12%"),
 ]
 
 
@@ -21,7 +21,7 @@ def test_other_languages_have_their_own_forms() -> None:
     one, five, _ = (pack for pack, _ in PACKS)
     with using("en"):
         assert pack_label(one) == "1 try — 25 ⭐ ($0.50)"
-        assert pack_label(five) == "5 tries — 125 ⭐ ($2.50)"
+        assert pack_label(five) == "5 tries — 115 ⭐ ($2.30) · −8%"
     with using("uk"):
         assert pack_label(one) == "1 спроба — 25 ⭐ ($0.50)"
-        assert pack_label(five) == "5 спроб — 125 ⭐ ($2.50)"
+        assert pack_label(five) == "5 спроб — 115 ⭐ ($2.30) · −8%"

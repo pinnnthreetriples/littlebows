@@ -35,8 +35,8 @@ test("screens: how to pay, one's own amount, one chest bought of three, «Сап
   await tapText(page, /^ИГРАТЬ$/);
   await expect.poll(async () => {
     const h = await hat(page);
-    if (!(await shows(page, /НЕ ХВАТАЕТ/i))) await page.mouse.click(h.x, h.y);
-    return shows(page, /НЕ ХВАТАЕТ/i);
+    if (!(await shows(page, /НЕТ ПОПЫТОК/i))) await page.mouse.click(h.x, h.y);
+    return shows(page, /НЕТ ПОПЫТОК/i);
   }, { ...LONG, intervals: [1500] }).toBe(true);
   await list(page);
   expect(changes(w), "no request that changes anything").toEqual([]);

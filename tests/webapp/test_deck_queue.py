@@ -110,7 +110,7 @@ async def test_a_bought_chest_leaves_while_the_two_others_are_still_offered(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     play_id = await _offered(web, sessionmaker)
-    await give(sessionmaker, stars=300)
+    await give(sessionmaker, tries=(0, 9))
     assert (await (await _act(web, play_id, "one", 0)).json())["state"] == "rest"
     async with sessionmaker() as session:
         bought = select(Order.id).where(Order.user_id == PLAYER, Order.status == "delivered")

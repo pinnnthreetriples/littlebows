@@ -20,7 +20,7 @@ import { LampButton } from "../../ui/pixi/lampButton";
 import { ease, touch } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { payTap } from "./payChoice";
+import { payTap, type PayMethod } from "./payChoice";
 import { check, note, smallButton, type SmallButton } from "./parts";
 import { ownField, type Cell } from "./topupOwn";
 
@@ -30,7 +30,7 @@ const K = sheetsLook, U = sheetsLateLook.topup, B = K.layout.border;
  *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). Answers how the player went to pay; null: the
  *  sheet was closed without it. `typing`: the owner's list of screens opens it on one's own amount. */
 export async function openTopup(need = 0, typing = false): Promise<"stars" | "cryptobot" | null> {
-  let went: "stars" | "cryptobot" | null = null;
+  let went: PayMethod | null = null;
   const list = topupPacks(), miss = need && Math.max(1, need - getWallet().stars);
   const s = await Sheet.open({ title: tk("topup.title"), tone: "epic" });
   const cx = s.bw / 2, cw = s.inner;

@@ -27,7 +27,7 @@ import { Sticker } from "../ui/pixi/sticker";
 import { type PlayerCard, gearButton, emptyState, historyRow, playerCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { starsBlock, type StarsBlock } from "./profile/stars";
 import { musicCredits, soundBlock, type SoundBlock } from "./profile/sound";
-import { openTelegramOnly, openTopup } from "./sheets";
+import { openStars, openTelegramOnly } from "./sheets";
 import { openWithdraw } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { screenHit } from "../ui/pixi/hit";
@@ -46,14 +46,16 @@ export function profileScene(): Scene {
   return new Profile();
 }
 
-/** What a row of the ledger says: stars topped up, spent on a spin or on the newbie's chests, won in the room (the old kinds), and the wheel's
+/** What a row of the ledger says: stars topped up, spent on a spin, on tries or on the newbie's chests, won in the room (the old kinds), and the wheel's
  * wins (the new game's kinds): videos, tries, keys, a discount, each with its own unit after the amount (a percent
  * has none). An unknown kind reads as a win of stars, as before. */
 const ROWS = {
   topup: { title: "hist.topup", unit: "rb_star" },
   spin: { title: "hist.spin", unit: "rb_star" },
+  tries: { title: "hist.boughtTries", unit: "rb_star" },
   win: { title: "hist.win", unit: "rb_star" },
   chests: { title: "hist.chests", unit: "rb_star" },
+  chest_tries: { title: "hist.chests", unit: "ic_ticket" },
   streak: { title: "hist.streak", unit: "rb_star" },
   won_video: { title: "hist.wonVideo", unit: "ic_video" },
   won_tries: { title: "hist.wonTries", unit: "ic_ticket" },
@@ -186,7 +188,7 @@ class Profile implements Scene {
     this.cards.push(pc);
     const tap = (f: () => void) => () => !this.moved && f();
     this.stars = starsBlock({
-      topup: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openTopup())),
+      main: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openStars())),
       withdraw: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openWithdraw())),
       staking: tap(() => void go("staking")),
     }, stakingOn());

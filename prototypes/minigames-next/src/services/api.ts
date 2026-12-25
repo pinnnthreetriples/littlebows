@@ -155,9 +155,11 @@ export const requestId = (): string =>
 export interface ServerPrize { id: number; videos: number; tries: number; discount: number; coupon?: boolean; name: string; price_cents: number; chance?: number; rarity: number }
 export interface ServerSector extends Omit<ServerPrize, "id"> { index: number; prize_ids: number[] }
 export interface TelegramOnly { url: string; support_url?: string }
+/** A pack of tries: `was_stars` is what as many single tries cost (an older bot sends none). */
+export interface ServerPack { count: number; cents: number; stars: number; was_stars?: number; /** the price in the game's own stars */ wallet_stars?: number }
 export interface ServerState {
   games: { id: number; kind: string; free_available: boolean; free_resets_in?: number; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
-  tries: { balance: number; price_stars?: number; packs: { count: number; cents: number; stars: number }[]; methods: string[] };
+  tries: { balance: number; price_stars?: number; packs: ServerPack[]; methods: string[] };
   keys: number; stars: number; won_total: number;
   telegram_only?: TelegramOnly;
   /** The two accounts (owner 2026-12-19; an older server does not send them): `play` — topped up and free stars (they
@@ -167,7 +169,8 @@ export interface ServerState {
   wallet?: { play: number; out: number };
   room: { prizes: { id: number; stars: number }[] };
   spin_price?: number;
-  topup: { packs: number[]; min?: number; max?: number };
+  /** what the top-up of stars sells; null: it is closed (the bot's setting `game_topup_enabled`), the stars are only won and taken out */
+  topup: { packs: number[]; min?: number; max?: number } | null;
   /** the editor's switch: the player is the owner */
   admin?: boolean;
   /** the player's language in the bot */
@@ -239,19 +242,20 @@ export interface Play {
   offer: ServerOffer | null;
 }
 /** `peeks`: the addresses of the blurred pieces of the videos the three chests hold, in order, "" for a video without one;
- * none while the owner's switch «Предпоказ видео» is off (games/chest/peek.ts) */
+ * none while the owner's switch «Предпоказ видео» is off (games/chest/peek.ts). `price`: the tries the two others of the three
+ * cost, the first one is free (services/games/video_price.py) */
 export interface Chests { count: number; price: number; left: number; peeks?: string[] }
-/** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
+/** the newbie's choice: «one» (a chest for free), «all» (the three: one free, two for tries), «sell» (a key), «late» (time ran out) */
 /** `rest`: «ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once bought,
  * "gone" once declined or over; null: not offered */
-export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null; rest?: "held" | "taken" | "gone" | null }
-/** The three chests of a «Скидка» sector (services/games/sale.py `answer`): `percent` off the shop's `price` of a video in
- * stars makes `unit`. `state`: "held" while all three are offered, "rest" after one was bought (the other two are), "done"
+export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; tries: number; offer?: ServerOffer | null; rest?: "held" | "taken" | "gone" | null }
+/** The three chests of a «Скидка» sector (services/games/sale.py `answer`): `percent` off the `price` of a video in
+ * tries makes `unit`. `state`: "held" while all three are offered, "rest" after one was bought (the other two are), "done"
  * once over; `chest` the one bought, `bought` how many. `peeks` (only with the play): the pieces in the chests' order. */
 export interface Sale {
   percent: number; price: number; unit: number; state: "held" | "rest" | "done"; chest: number | null; bought: number;
   /** the chests bought so far (any one, in any order); `peeks[n]` is chest n's piece ("" once bought) */
-  taken?: number[]; count?: number; peeks?: string[]; stars_balance?: number;
+  taken?: number[]; count?: number; peeks?: string[]; tries?: number;
 }
 export type SaleAction = "one" | "all" | "rest" | "skip";
 /** `withdraw`, `opened_now`: as /api/room/enter answers them (the spin starts the window when the entry's own request was lost) */

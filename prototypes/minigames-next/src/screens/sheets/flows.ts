@@ -79,20 +79,21 @@ export async function pay(url: string, bill: Bill, what: Bought): Promise<boolea
 }
 
 /** Buys `n` tries for `price` stars (what the sheet says: the server refuses when they cost more now) by `method` on an open sheet, which
- *  closes once the player has paid (CryptoBot: once its invoice is opened). Answers a refusal's words, which stand in the sheet. */
-export async function runTries(n: number, sheet: Sheet, method: PayMethod, price: number): Promise<string | null> {
+ *  closes once the player has paid (CryptoBot: once its invoice is opened). `went`: the player went to pay; `no`: a refusal's words, which
+ *  stand in the sheet. */
+export async function runTries(n: number, sheet: Sheet, method: PayMethod, price: number): Promise<{ went: boolean; no?: string }> {
   sheet.busy(true);
   try {
     const r = await buyTries(n, method, price);
-    if (r.url && sheet.isClosed) return null; // closed before the answer: no invoice comes over another screen
+    if (r.url && sheet.isClosed) return { went: false }; // closed before the answer: no invoice comes over another screen
     if (!r.url) paid(n);
     else if (method === "cryptobot") payCrypto(r.url, r, n);
-    else if (!(await pay(r.url, r, n))) return null;
+    else if (!(await pay(r.url, r, n))) return { went: false };
     sheet.close();
-    return null;
+    return { went: true };
   } catch (e) {
     refuse(e, sheet);
-    return msg(e);
+    return { went: false, no: msg(e) };
   } finally {
     sheet.busy(false);
   }

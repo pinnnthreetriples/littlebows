@@ -1,7 +1,9 @@
 // Shared bits of the chest scene: the one text helper, the environment every part gets, small helpers.
 import type gsap from "gsap";
 import type { Container } from "pixi.js";
+import { triesToPay } from "../../services/game";
 import { t as tr, type Key } from "../../services/i18n";
+import { notice } from "../../ui/notice";
 import { chestLook } from "../../design/parts/chest";
 import type { ArtName } from "../../design/art";
 import type { Emitter } from "../../fx/particles";
@@ -21,6 +23,13 @@ export const tk = (k: string, v?: Record<string, string | number>): string => {
     return (FALLBACK[k] ?? k).replace(/\{(\w+)\}/g, (_, n: string) => String(v?.[n] ?? ""));
   }
 };
+
+/** A purchase made for the chests that brought fewer tries than they cost says how many more they ask for (`had`: the tries before it;
+ *  none came yet: the payment's own plate says it). */
+export function sayShort(need: number, had: number): void {
+  const n = triesToPay();
+  if (n > had && n < need) notice("tries", tk("trio.needTries", { n: need - n }));
+}
 
 export const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 
