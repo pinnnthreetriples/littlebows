@@ -9,10 +9,8 @@ export const shellLook = {
   viewport: {
     /** geometry used when nothing can be measured yet */
     fallback: { width: 390, height: 844 },
-    /** smaller than this = not measurable; the stable height counts only within stableDrift of the real one */
-    minSize: 200, stableDrift: 200,
-    /** Telegram's platforms that open the game as a sheet over the chat: only there its stable height is taken */
-    sheets: ["android", "android_x", "ios"] as readonly string[],
+    /** smaller than this = not measurable */
+    minSize: 200,
     /** the keyboard is up when the visual viewport is below this share of the height */
     keyboardRatio: 0.75,
   },

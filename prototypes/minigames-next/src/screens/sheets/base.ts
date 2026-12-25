@@ -494,8 +494,12 @@ export class Sheet {
     const l = layout();
     this.dim.clear().rect(0, 0, l.width, l.height).fill(palette.ink6);
     this.box.x = l.zone.x + (l.zone.w - this.bw) / 2;
+    const was = this.restY;
     this.restY = l.zone.y + l.zone.h - LY.bottom - this.h;
-    if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
+    if (this.closed) return;
+    // still on its way (the window grew as the sheet rose): the old way ends where the old window did
+    if (this.restY !== was) gsap.killTweensOf(this.box);
+    if (!gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
   }
 
   close(): void {
