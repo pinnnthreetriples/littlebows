@@ -4,6 +4,7 @@
 // It lays itself out for the screen it is given and shrinks to fit (never under its own minimum scale).
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import type { Arrange, Rect } from "../../core/layout";
 import { openStarsRules } from "../../core/telegram";
 import { introLook } from "../../design/parts/intro";
 import { uiLook } from "../../design/parts/ui";
@@ -89,10 +90,9 @@ export class Welcome extends Container {
     gsap.killTweensOf([this.lamp, this.arrow, this.arrow.scale, this.button]);
   }
 
-  /** Lays the window out for a `W` × `H` screen, between `top` and `bottom`, `m` from the sides; scales and centres it. */
-  fit(W: number, top: number, bottom: number, m: number): void {
-    const availW = W - m * 2, availH = bottom - top;
-    const wide = availW > availH * V.wide;
+  /** Lays the window out in `room` (in two columns on a split screen), scales and centres it. */
+  fit(room: Rect, arrange: Arrange): void {
+    const { w: availW, h: availH } = room, wide = arrange === "split";
     const comp = this.comp;
     // the greeting and the big line are main words: they never show under `mainPx` on the screen, so they grow past their share
     // when the window shrinks it (a narrow screen crops its cloth, never its words)
@@ -115,7 +115,7 @@ export class Welcome extends Container {
     }
     comp.scale.set(s);
     // the composition is symmetric about x = 0 and runs from y = 0 to its bottom edge: its middle lands on the free room's
-    comp.position.set(W / 2, top + (availH - this.bottom * s) / 2);
+    comp.position.set(room.x + availW / 2, room.y + (availH - this.bottom * s) / 2);
   }
 
   /** the one line of the big words, broken into lines of at most `w` */

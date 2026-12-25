@@ -78,7 +78,7 @@ export class HomeRoom {
     if (this.night) this.night.layout(f);
     else {
       this.edgeTab.side = f.rtl ? -1 : 1;
-      this.edgeTab.edge = f.rtl ? 0 : f.W;
+      this.edgeTab.edge = f.edge;
       this.edgeTab.y = f.wy;
     }
   }
@@ -152,11 +152,7 @@ export class HomeRoom {
 
   /** the visible part of the edge tab on screen before NightSlide takes it over */
   tabSpots(): { x: number; y: number; w: number; h: number }[] {
-    const f = this.slideFrame, t = this.edgeTab;
-    if (!f || !t.visible) return [];
-    const b = t.body(), edge = t.edge;
-    const x = Math.max(0, Math.min(b.x, edge)), r = Math.min(f.W, Math.max(b.right, edge));
-    return [{ x, y: b.y, w: Math.max(0, r - x), h: b.height }];
+    return this.slideFrame && this.edgeTab.visible ? [this.edgeTab.inSight()] : [];
   }
 
   /** The way into the room, the tap on the door with a key: the

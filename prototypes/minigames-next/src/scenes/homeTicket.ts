@@ -83,16 +83,16 @@ export class Ticket extends Container {
     this.tagW = w;
     this.badgeTagBg.resize(w, uiLook.tag.h);
     this.badgeTagBg.position.set(-w / 2, -uiLook.tag.h / 2);
-    if (this.windowW) this.keepTag(this.windowW);
+    if (this.end) this.keepTag(this.end);
     this.shapeTicket();
     return grew;
   }
-  /** the window's width, once the home is laid out */
-  private windowW = 0;
-  /** a long tag («НЕТ ПОПЫТОК») on a narrow screen steps left of the ticket's middle, so that it ends inside the window */
-  keepTag(windowW: number): void {
-    this.windowW = windowW;
-    const TG = H.badge.tag, s = this.scale.x, over = this.x + (TG.x + (this.tagW / 2) * this.badgeTag.scale.x) * s - (windowW - TG.edge);
+  /** the safe zone's right edge, once the home is laid out */
+  private end = 0;
+  /** a long tag («НЕТ ПОПЫТОК») on a narrow screen steps left of the ticket's middle, so that it ends before the edge `end` */
+  keepTag(end: number): void {
+    this.end = end;
+    const TG = H.badge.tag, s = this.scale.x, over = this.x + (TG.x + (this.tagW / 2) * this.badgeTag.scale.x) * s - (end - TG.edge);
     this.badgeTag.x = TG.x - Math.max(0, over) / s;
   }
   ticketWords(): TicketWords {

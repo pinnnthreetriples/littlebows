@@ -345,14 +345,14 @@ export function stateBody(over: { /** «Барабаны» are open to the playe
   };
 }
 
-/** POST /api/play (a wheel play with the deck): 3 videos on sector 2, held for the deck's choice; no price in stars. Another count of
- *  videos stands on its own sector (SECTORS), as the server says it: on one that shows something else the game takes the wheel for an
- *  edited one, and the resting home starts the page over within 45 s, in the middle of a test on a slow machine (CI 2026-12-25). */
+/** POST /api/play (a wheel play with the deck): 3 videos on sector 2, held for the deck's choice; no price in stars. Fewer or more
+ * videos (`over`) stand on the sector that shows them: another prize than its sector's reads as a wheel the owner has edited since, and
+ * the quiet home starts the page over for it at its next look, 45 s after the start: a slow machine lost the page in the middle of a test. */
 export function playBody(over: Record<string, unknown> = {}) {
-  const sector = Number(over.videos || 3) - 1;
+  const shows = SECTORS.findIndex((x) => x.videos === over.videos), at = shows < 0 ? 2 : shows;
   return {
-    play_id: 41, prize_id: 3, order_id: 17, game_id: 1, tier_id: 1, videos: 3, won_tries: 0, discount: 0, coupon: false,
-    product_name: "3 видео", price_cents: 300, price_stars: 0, free: true, tries: 2, rarity: 1, params: { segment: sector }, sector,
+    play_id: 41, prize_id: at + 1, order_id: 17, game_id: 1, tier_id: 1, videos: 3, won_tries: 0, discount: 0, coupon: false,
+    product_name: "3 видео", price_cents: 300, price_stars: 0, free: true, tries: 2, rarity: 1, params: { segment: at }, sector: at,
     streak_bonus: 0, streak_days: 0, streak_gift: null, stars_balance: 30, keys: 1, gifts_spent: 0, held: true,
     cards: [1, 2, 3].map((id) => ({ id, name: `Видео №${id}`, peek: null })), offer: null,
     ...over,

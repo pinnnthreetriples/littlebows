@@ -7,14 +7,10 @@
 export const bootLook = {
   /** the two pictures' size (art/bg_curtain.jpg, art/bg_portal.png) */
   pic: { w: 922, h: 1652 },
-  /** the wheel's middle on the home, as a share of the height: where the scene is hung in a window the game has not been
-   *  opened in yet (after that the loading screen hangs it where the home had it: `keep`). A tall window (a phone), one
-   *  lower than `squatBelow` heights per width (a desktop pane, a tablet: the home's wheel stands higher there), one lying
-   *  on its side. Measured on the home 2026-12-20: 0.397 / 0.32–0.33 / 0.46; tests/e2e/boot-handoff.spec.ts keeps them
-   *  honest when the home's layout changes (a first opening may slide only a little) */
-  /*  whole: a phone where Telegram gives the game the whole screen: its buttons push the home down a little (measured
-   *  2026-12-23 on 13 phones: 0.401–0.413; on a short one, under `shortBelow` heights per width, 0.42–0.44) */
-  focusY: { portrait: 0.4, squat: 0.33, squatBelow: 1.7, landscape: 0.46, whole: { tall: 0.408, short: 0.44, shortBelow: 1.9 } },
+  /** a phone where Telegram gives the game the whole screen: its buttons and the clock's strip cover 66–105 px of the top, by the phone.
+   *  The scene of a window not opened in yet is hung for this much of it (src/boot/place.js), so a first opening slides under 18 px on
+   *  any of them (tests/unit/boot-place.test.ts); after that it hangs where the home had it: `keep` */
+  wholeTop: 80,
   /** where the home had the scene the last time, kept by the loading screen under this name for the same window size;
    *  the two places closer than `near` px are one place (no slide at the end); a kept place farther than `far` px from
    *  the usual one of the window is not believed */
