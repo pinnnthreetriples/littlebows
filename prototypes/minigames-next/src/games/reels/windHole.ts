@@ -2,7 +2,9 @@
 // it is drawn; the watch and what flies into it stand between its two quads. As we fly through the clockwork the page is taken again, as it is now: that picture unwinds at the end of the tunnel, and as it lies
 // in its place the live page takes over.
 import { Container, GlProgram, Mesh, MeshGeometry, RenderTexture, Shader, UniformGroup } from "pixi.js";
+import { drawAhead, type Step } from "../../core/ahead";
 import { app } from "../../core/app";
+import { warm } from "../../core/assets";
 import { holeLook as L, holePaint, holeVertex } from "../../design/parts/reelsHole";
 import type { Works } from "./windWorks";
 
@@ -56,20 +58,27 @@ export class Hole {
   }
   /** the page has its size: the picture's room on the graphics card is taken and the paint is made now, not in the frame the screen goes in */
   place(): void {
-    const { width, height } = app.screen, { back, root } = this;
+    const { width, height } = app.screen;
     if (this.picture.width !== width || this.picture.height !== height) this.picture.resize(width, height);
     this.at[2] = width / height;
-    if (this.on) return;
-    const { works } = this, under = works.parent, at = under?.getChildIndex(works) ?? 0, seen = works.visible, stand = new Container(), speck = RenderTexture.create({ width: 1, height: 1 }); // not-look: the paint may not read what it is laid on
-    app.renderer.render({ container: stand, target: this.picture });
-    works.visible = true;
-    stand.addChild(works, back);
-    app.renderer.render({ container: stand, target: speck });
-    root.addChildAt(back, 0);
-    under?.addChildAt(works, at);
-    works.visible = seen;
-    stand.destroy();
-    speck.destroy(true);
+    if (this.painted && !this.on) for (const step of this.steps()) step();
+  }
+  /** That room and the two paints, each a step: as the theatre is made they come one by one (all in one frame it stood for 60 ms on a slow phone). */
+  steps(): Step[] {
+    const stand = new Container();
+    return [() => app.renderer.render({ container: stand, target: this.picture }), () => warm([this.works.rings.source]), () => this.paint(this.works, stand), () => {
+      this.paint(this.back, stand);
+      stand.destroy();
+      this.painted = true;
+    }];
+  }
+  private painted = false;
+  private paint(c: Container, stand: Container): void {
+    const under = c.parent, at = under?.getChildIndex(c) ?? 0, seen = c.visible;
+    c.visible = true;
+    drawAhead(c, stand);
+    under?.addChildAt(c, at);
+    c.visible = seen;
   }
   get on(): boolean {
     return this.root.visible;

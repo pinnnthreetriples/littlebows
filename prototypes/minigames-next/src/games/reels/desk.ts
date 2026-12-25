@@ -30,7 +30,7 @@ const bed = (r: number, rim: number, line: string, color: string): Texture => ba
 });
 /** the star at the size it stands here: from its big picture at once its edge is all steps */
 let small: Texture | null = null;
-const star = (): Texture => {
+export const star = (): Texture => {
   if (small) return small;
   const w = reelsLook.size.rl_star![0], px = (w * D.icons.star.k * D.k) / reelsLook.stage.bake, t = smooth("rl_star", px, px);
   return (small = new Texture({ source: t.source, frame: t.frame, orig: new Rectangle(0, 0, w, w) }));
@@ -51,7 +51,7 @@ const lid = (): Texture => {
 };
 
 /** the light of each lamp on the arch, from left to right */
-const garland = (): Sprite[] => [1, -1].flatMap((side) => (side > 0 ? D.bulbs : [...D.bulbs].reverse()).map(([x, y]) => {
+export const garland = (): Sprite[] => [1, -1].flatMap((side) => (side > 0 ? D.bulbs : [...D.bulbs].reverse()).map(([x, y]) => {
   const b = spr("rl_glow", D.gem.x + side * (x - D.gem.x), y + D.baseY, D.bulb);
   b.tint = D.bulbTint;
   return b;
@@ -60,7 +60,6 @@ const garland = (): Sprite[] => [1, -1].flatMap((side) => (side > 0 ? D.bulbs : 
 export class Desk extends Container {
   /** the console's lights, in its own units: the scene lays them over everything */
   readonly lights = new Container({ label: "deskLights" });
-  readonly bulbs: readonly Sprite[] = garland();
   /** the plate of each number: what stands on it is in the console's units */
   private readonly plates = { stars: this.plate("stars"), bet: this.plate("bet"), tickets: this.plate("tickets") } satisfies Record<NumName, Container>;
   private readonly digits = { stars: this.drums("stars"), bet: this.drums("bet"), tickets: this.drums("tickets") } satisfies Record<NumName, Digits>;
@@ -74,7 +73,6 @@ export class Desk extends Container {
   /** the shade over the edges of each drum while it turns */
   private readonly shades = { stars: this.lids("stars"), bet: this.lids("bet"), tickets: this.lids("tickets") } satisfies Record<NumName, Sprite[]>;
   readonly ruby = new Ruby();
-  private readonly rig = new DeskRig(this.bulbs);
   /** what all that moves on the console answers to */
   readonly moves = this.rig.moves;
   readonly gem: Container = this.ruby.gem;
@@ -85,12 +83,12 @@ export class Desk extends Container {
   readonly icons: Record<"star" | "ticket", Sprite>;
   private readonly stop = new DrumStop();
   private readonly dirty: Record<NumName, boolean> = { stars: true, bet: true, tickets: true };
-  constructor(private readonly acts: Acts, on: { /** true: it wound the reels and was felt so */ touch: () => boolean; press: () => void; button: (b: ButtonName) => void }) {
+  constructor(private readonly acts: Acts, on: { /** true: it wound the reels and was felt so */ touch: () => boolean; press: () => void; button: (b: ButtonName) => void }, /** made before it, in a frame of their own */ readonly bulbs: readonly Sprite[], private readonly rig: DeskRig) {
     super({ label: "desk" });
     this.scale.set(D.k);
     this.lights.scale.set(D.k);
     this.lights.eventMode = "none";
-    const base = spr("rl_base"), { ruby, plates, rig } = this, { star: S, ticket: T } = D.icons;
+    const base = spr("rl_base"), { ruby, plates } = this, { star: S, ticket: T } = D.icons;
     base.anchor.set(0);
     base.y = D.baseY;
     this.icons = { star: middle(star(), S.x, S.y, S.k), ticket: spr("rl_ticket", T.x, T.y, T.k) };

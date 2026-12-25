@@ -18,7 +18,7 @@ import { couponLook } from "../design/parts/reelsCoupon";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { uiLook } from "../design/parts/ui";
-import { demoPeek, dropPieces, loadPiece, piecesOf } from "../games/chest/peek";
+import { demoPeek, dropPieces, loadPiece, type Piece, piecesOf } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { ember } from "../games/reels/ember";
 import { Film } from "../games/reels/film";
@@ -41,6 +41,7 @@ import { reloadOnce } from "../services/reload";
 import { reach } from "../ui/dom/down";
 import { notice, noticeError } from "../ui/notice";
 import { markIntroDone, markReelsIntroDone, reelsIntroWanted } from "../services/intro";
+import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
 import { helpButton } from "../ui/pixi/help";
 import { pic } from "../ui/pixi/kit";
@@ -50,9 +51,12 @@ const ID = "reels", S = reelsLook.stage, STAGED = "reelsSale";
 const PIECES = 3;
 /** the demo's piece that is not shown here: a figure in brown light, the reels are all gold and purple */
 const DULL = 1;
-/** what one frame of the making gives to it, ms: `least`, and what the home under it has left of `frame` */
-const SLICE = { least: 6, frame: 12 }; // not-look: shares of the 16.7 ms frame
-const slice = (): number => Math.min(SLICE.frame, Math.max(SLICE.least, SLICE.frame - (performance.now() - Number(document.timeline?.currentTime ?? 0))));
+/** what one frame of the making gives to it, ms: `least`, and what the home under it has left of `frame`; one that is late already gives a part of the next one's time too: a step a frame made the way in longer */
+const SLICE = { least: 6, frame: 12, late: { least: 14, frame: 34 } }; // not-look: shares of one 16.7 ms frame and of two
+const slice = (): number => {
+  const gone = performance.now() - Number(document.timeline?.currentTime ?? 0), { least, frame } = gone + SLICE.least > SLICE.frame + SLICE.least / 2 ? SLICE.late : SLICE; // not-look: half of the least is still there
+  return Math.max(least, frame - gone);
+};
 /** what a frame of the resting reels gives to the making of the rare shows, ms */
 const SHOWS = 4; // not-look: a share of the 16.7 ms frame
 /** what a frame gives to the rehearsal, ms */
@@ -63,6 +67,8 @@ const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
 const RULES_REST = 2000; // not-look: longer than the way in
 /** the page's colour reaches so far over the screen's edge, units: it shakes with the theatre */
 const BLEED = 90; // not-look: more than the strongest blow moves it
+/** the pages of small pictures the theatre was still drawing into: one of letters, one of art */
+const PAGES = 2; // not-look: ui/pixi/atlas.ts
 /** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
 const DEAF = 600; // not-look: longer than the pause that opens it
 /** when the page last started over for the pictures of a prize */
@@ -132,26 +138,27 @@ class Reels implements Scene {
     let here = false;
     const come = addLazyBundles().then(() => acquire("reels", ID, undefined, true, true)).finally(() => (here = true));
     come.catch(() => undefined);
-    for (; !here; await nextFrame()) runAhead(ahead, slice());
+    // (a frame that sends a picture to the graphics card is long without it)
+    for (; !here; await nextFrame()) runAhead(ahead, SLICE.least);
     await come;
     sizeLater(LATER_SHEETS);
     this.fit(layout());
     // the window's moments: until the server sends the video's own piece, the reels' own pictures, as the players see them; `&peek`: the drawn ones of the demo (never in the bot's build)
     const pieces = import.meta.env.MODE !== "bot" && demoPeek() ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
-    const parts = this.build();
+    const parts = this.build(pieces);
     const part = (): void => void (parts.next().done || ahead.push(part));
     ahead.push(part);
     while (!runAhead(ahead, slice())) await nextFrame();
-    this.machine.stage.film.load(pieces);
-    this.place(layout());
     const { from, to } = this.machine.stage.solid;
     const { made, first, more } = rehearsal(to - from);
     this.first = first;
     this.more = more;
-    made.unshift(...this.machine.stage.words());
+    made.unshift(...this.machine.stage.words(), ...this.machine.stage.first());
     while (!runAhead(made, slice())) await nextFrame();
-    const { wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
-    await this.warm([wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
+    const { falling, wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
+    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
+    // a small picture that is in none of these (a digit of the price, the edge of a card) may be the first on its page: the page goes now, not in the middle of a show
+    warm(openPages(PAGES));
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
     drawAhead(root, stand);
@@ -203,6 +210,7 @@ class Reels implements Scene {
     const { sale, film, big, gears, coupon } = machine.stage;
     await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
     if (gone()) return;
+    warm(openPages(PAGES)); // as in `prepare`
     this.due = false;
     this.made = true;
   }
@@ -219,9 +227,9 @@ class Reels implements Scene {
   /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts), a little a frame once the way in is over. What his first win needs is played under his first spin too, the rest only as the reels rest. */
   private async rehearse(): Promise<void> {
     const { machine, first, more } = this;
-    while (this.built && this.machine === machine && first.length + more.length) {
-      if (!navBusy() && !this.turn && !this.ruling && (first.length || this.calm)) runAhead(first.length ? first : more, REHEARSE);
-      await nextFrame();
+    // (the frame that takes the home off the graphics card is full without it)
+    for (let alone = this.alone; this.built && this.machine === machine && first.length + more.length; alone = this.alone, await nextFrame()) {
+      if (alone === this.alone && !navBusy() && !this.turn && !this.ruling && (first.length || this.calm)) runAhead(first.length ? first : more, REHEARSE);
     }
   }
   /** A prize waits for pictures that this page cannot get any more: with the page it comes again, the server keeps it. */
@@ -238,8 +246,8 @@ class Reels implements Scene {
       /* no connection, or the storage is off: they are asked for again */
     }
   }
-  /** The theatre, a part at a time (`Machine.parts`). */
-  private *build(): Generator<void, void> {
+  /** The theatre, a part at a time (`Machine.parts`), then each thing takes its place. */
+  private *build(pieces: Piece[]): Generator<void, void> {
     /** `?late=6` in the demo: every answer comes so many seconds later */
     const late = Number(dev("late"));
     this.alone = this.kept = false;
@@ -294,6 +302,9 @@ class Reels implements Scene {
     this.machine.stage.root.addChild(...this.perches);
     this.root.addChild(this.machine.stage.root);
     this.built = true;
+    this.machine.stage.film.load(pieces);
+    yield;
+    yield* this.seating(layout());
   }
   /** What the theatre can show is drawn once where nobody sees it, `ms` of it a frame: its pictures and letters are on the graphics card. */
   private async warm(all: Container[], turn = (): Promise<unknown> => nextFrame().then(() => true), ms = (): number => 0): Promise<void> {
@@ -429,11 +440,14 @@ class Reels implements Scene {
     return { x: (l.width - S.w * this.s) / 2, y: top, h };
   }
   private place(l: Layout): void {
+    for (const _ of this.seating(l));
+  }
+  private *seating(l: Layout): Generator<void, void> {
     this.seated = l;
     const { x, y, h } = this.fit(l), BK = topLook.back, one = (S.w * this.s) / BK.of;
     this.narrow = x <= 0;
     this.machine.stage.quake.seat(x, y, this.s);
-    this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
+    yield* this.machine.stage.seating(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
     const { from, to } = this.machine.stage.solid, left = -x / this.s, over = y / this.s, wide = l.width / this.s, foot = (l.height - y) / this.s;
     this.ground.forEach((g, i) => {
@@ -559,7 +573,7 @@ class Reels implements Scene {
   }
 
   // ---- every frame ----
-  private quiet = (): boolean => this.machine.quiet && quietFor(0);
+  private quiet = (): boolean => this.machine.quiet && !this.machine.stage.board.moving && quietFor(0);
   private show(i: number, on: boolean): void {
     if (this.seen[i] !== on) this.ground[i].visible = this.seen[i] = on;
   }
@@ -580,7 +594,7 @@ class Reels implements Scene {
     // (who plays at once does not keep the home there for it)
     if (this.alone || navBusy() || (this.rulesQ.length && !this.machine.busy)) return;
     this.alone = true;
-    park(this.root, { sources: reelsRulesSources() }); // frame-ok: once, in the first frame after the way in
+    park(this.root, { sources: [...openPages(PAGES), ...reelsRulesSources()] }); // frame-ok: once, in the first frame after the way in
   };
   /** for the checks (tests/) */
   private report(): Record<string, unknown> {
