@@ -71,7 +71,7 @@ describe("a spin", () => {
   it("the daily gift that comes with it waits for the home, once, and is in the numbers", async () => {
     server.answers[SPIN] = [{ body: reelsSpin({}, { streak_days: 3, streak_gift: { kind: "stars", amount: 7 }, stars_balance: 107 }) }];
     await reels.reelsPlay();
-    expect(numbers()).toMatchObject({ stars: 107, play: 37 });
+    expect(numbers()).toMatchObject({ stars: 107, play: 30, out: 77 });
     expect(game.takeStreakGift()).toMatchObject({ days: 3, kind: "stars", n: 7 });
     server.usual[LIST] = reelsList({ waits: [reelsVideos(1, { streak_days: 3, streak_gift: { kind: "stars", amount: 7 } })] });
     await reels.reelsEnter();

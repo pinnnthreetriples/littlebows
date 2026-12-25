@@ -51,8 +51,8 @@ class StarMove(Base):
     room spin), «reelwin» (won in «Барабаны»; ref = the play), «chests» (the newbie's «open all»,
     negative; ref = the play, games/chests.py), «withdraw» (all the stars that can be taken out,
     negative; no ref: the payout is found by its player and time, services/games/withdraw.py),
-    «streak» (a gift for days in a row, to play with only; ref = the play,
-    services/games/streak.py). «win», «reelwin» and «withdraw» are moves of the stars
+    «streak» (a gift for days in a row; ref = the play,
+    services/games/streak.py). «win», «reelwin», «streak» and «withdraw» are moves of the stars
     that can be taken out (`users.game_stars_out`) alone; «topup» adds stars to play with; a
     spend takes those first (repos/wallet.py)."""
 
