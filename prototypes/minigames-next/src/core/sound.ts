@@ -1,0 +1,66 @@
+// The sound as the game sees it. The part that plays (src/audio/engine.ts) comes once the home rests; until then, and wherever the
+// browser has no Web Audio, every call here does nothing.
+import type { Engine, MusicUnder, Sfx } from "../audio/engine";
+import type { Prize } from "../design/catalog";
+import { soundLook } from "../design/parts/sound";
+import type { SpinSound, SpinState } from "../audio/wheel";
+
+let engine: Engine | null = null;
+let place: MusicUnder = "rest";
+
+/** The player's two switches (screens/profile/sound.ts), kept on the phone. */
+export type Part = "music" | "effects";
+const OFF = { music: "lbMusicOff", effects: "lbSoundOff" } as const;
+export function soundOn(part: Part): boolean {
+  try {
+    return localStorage.getItem(OFF[part]) !== "1";
+  } catch {
+    return true;
+  }
+}
+export function turnSound(part: Part, on: boolean): void {
+  try {
+    if (on) localStorage.removeItem(OFF[part]);
+    else localStorage.setItem(OFF[part], "1");
+  } catch {
+    // a phone that keeps nothing: it holds until the game is closed
+  }
+  engine?.turn(part, on);
+}
+
+export async function fetchSound(): Promise<void> {
+  if (engine) return;
+  const { startEngine } = await import("../audio/engine");
+  engine ??= startEngine();
+  engine?.at(place);
+}
+/** Plays `name` so that its blow is heard `hitIn` seconds from now. `rate`: higher and shorter over 1. */
+export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1): void => void engine?.play(name, hitIn, level, rate);
+/** Puts `name` on a show's timeline: its blow is heard as the show comes to `at`. It is asked for ahead, by its own rise and the phone's
+ *  delay; a show made faster by the player keeps it on the picture. */
+export function cue(tl: gsap.core.Timeline, name: Sfx, at: number, level = 1, rate = 1): void {
+  const from = Math.max(0, at - (engine?.lead(name) ?? 0) / rate);
+  tl.call(() => {
+    let speed = 1;
+    for (let t: gsap.core.Timeline | null = tl; t; t = t.parent as gsap.core.Timeline | null) speed *= t.timeScale();
+    // (by the show's own clock: after a long frame it is past `from` already)
+    sfx(name, (at - tl.time()) / speed, level, rate);
+  }, [], from);
+}
+/** How loud a prize of a rank is told: the big wins of stars are all of one rank, so their own size tells them apart. */
+export const prizeLevel = (p: Prize, tier: number): number =>
+  tier === 3 && p.kind === "stars" ? soundLook.win.stars.find(([least]) => p.n >= least)![1] : 1;
+/** A won prize's rise; its blow falls on the burst of the window that opens `wait` s from now. */
+export const winSound = (p: Prize, wait = 0): void => engine?.win(p, wait);
+/** A long sound of a show: `hurryShow` when the player skips the show, `endShow` when it is closed (`again`: a spin comes next). */
+export const showSound = (name: Sfx, hitIn: number): void => engine?.show(name, hitIn);
+export const hurryShow = (speed: number): void => engine?.hurry(speed);
+export const endShow = (again = false): void => engine?.endShow(again);
+/** How loud the music stays under what happens now ("rest": nothing does; `wait`: that many seconds from now, unless something else comes
+ *  first), and in the place the player has come to (core/nav.ts): a show that plays meanwhile keeps its own. */
+export const musicUnder = (what: MusicUnder, wait = 0): void => engine?.under(what, wait);
+export const musicAt = (where: MusicUnder): void => engine?.at((place = where));
+
+const SILENT: SpinSound = { step: () => {}, launch: () => {}, slowing: () => {}, stands: () => {}, tap: () => {}, land: () => {} };
+/** The sound of one spin (games/wheel/spin.ts). */
+export const spinSound = (S: SpinState, n: number, ahead: (s: number) => number): SpinSound => engine?.spin(S, n, ahead) ?? SILENT;

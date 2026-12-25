@@ -6,11 +6,13 @@ import { Container, Rectangle } from "pixi.js";
 import { acquire } from "../core/assets";
 import type { Layout } from "../core/layout";
 import { navBusy, popOverlay, pushOverlay } from "../core/nav";
+import { endShow, sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { type Prize, samePrize } from "../design/catalog";
 import { homeLook as H } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
+import { soundLook } from "../design/parts/sound";
 import { ease } from "../design/tokens";
 import type { Emitter } from "../fx/particles";
 import { type Grab, overlayOpen } from "../games/wheel/play";
@@ -96,8 +98,16 @@ export class HomePlay {
     return !!h;
   }
 
-  /** `flick`: the speed of a throw when the finger started the spin */
-  async spin(flick = 0): Promise<void> {
+  /** The finger is on the ruby: heard at once, if its lift is going to spin (`spin`, `pressed`), be it once the camera has come in. */
+  press(): boolean {
+    const N = this.now;
+    if ((N.busy && !N.entering) || this.wheel.S.spinning || N.win || N.resuming || N.chestOpen || telegramOnly() || deckLeft()) return false;
+    sfx("press");
+    return true;
+  }
+
+  /** `flick`: the speed of a throw when the finger started the spin; `pressed`: its press has been heard already */
+  async spin(flick = 0, pressed = false): Promise<void> {
     if (this.now.busy || this.wheel.S.spinning || this.now.win) return;
     if (telegramOnly()) {
       if (this.host.grab().release()) this.host.grab().settle();
@@ -110,6 +120,9 @@ export class HomePlay {
       return;
     }
     this.now.busy = true;
+    // the press answers at once, however long the server takes (a throw has moved the wheel already)
+    if (flick) sfx("swing", soundLook.wheel.thrown);
+    else if (!pressed) sfx("press");
     let failed = false, made: number | undefined, missed: Promise<unknown> | undefined;
     try {
       await this.host.late.turboReady();
@@ -148,11 +161,13 @@ export class HomePlay {
     } catch (e) {
       failed = true;
       gameLeft("wheel"); // a play the server took that did not reach its prize
+      endShow();
       if (made !== undefined) breakOff(made); // its window never came
       if (this.host.grab().release()) this.host.grab().settle();
       this.host.late.turboMade?.show(false);
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
         haptic("error");
+        sfx("deny");
         // no try left and the stars do not cover a spin → «almost enough» with what is missing (old wheel/wallet.js);
         // the server out of step with the wallet (it says no tries, the wallet still shows one) → the pack shop. The numbers are read
         // first (they were spent on another device), and chests that wait open instead: nothing is sold over them
@@ -198,7 +213,7 @@ export class HomePlay {
     }
     if (this.againNext) {
       this.againNext = false;
-      void this.spin();
+      void this.spin(0, true);
     }
   }
 
@@ -371,7 +386,7 @@ export class HomePlay {
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
     if (act === "again" || (DEMO && dev("auto") !== null && dev("auto") !== "room")) {
       if (this.now.busy) this.againNext = true;
-      else void this.spin();
+      else void this.spin(0, true);
     }
   }
 

@@ -13,7 +13,6 @@ export const PAYOUT_PATH = "/api/admin/payout";
 export const GAMES_PATH = "/api/admin/games";
 export const SETTINGS_PATH = "/api/admin/settings";
 export const SCENARIOS_PATH = "/api/admin/scenarios";
-export const SAMPLES_PATH = "/api/admin/samples";
 export const PEEKS_PATH = "/api/admin/peeks";
 export const ECONOMY_PATH = "/api/admin/economy";
 export const SET_PATH = "/api/admin/set";

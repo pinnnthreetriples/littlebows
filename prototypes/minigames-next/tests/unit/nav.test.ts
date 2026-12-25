@@ -25,6 +25,8 @@ vi.mock("../../src/core/app", async () => {
 });
 vi.mock("../../src/core/telemetry", () => ({ setScene: () => undefined }));
 vi.mock("../../src/core/telegram", () => ({ backButton: () => undefined, haptic: () => undefined }));
+const music = vi.hoisted(() => [] as string[]);
+vi.mock("../../src/core/sound", () => ({ sfx: () => undefined, musicAt: (w: string) => void music.push(`at ${w}`), endShow: () => void music.push("show over") }));
 vi.mock("../../src/core/loop", () => ({ nextFrame: () => Promise.resolve(), setRenderPaused: () => undefined }));
 vi.mock("../../src/core/assets", () => ({ upload: () => Promise.resolve() }));
 vi.mock("../../src/core/viewport", () => ({ layout: () => ({ width: 390, height: 844 }) }));
@@ -244,5 +246,23 @@ describe("a way in asked while a scene changes", () => {
     await going;
     await play(flush());
     expect(nav.activeScene()?.id).toBe("profile");
+  });
+});
+
+describe("the music", () => {
+  it("is quieter in a room, and a show does not outlast its scene", async () => {
+    const room = { ...make("softRoom"), softMusic: true };
+    nav.register(make("musicHome"));
+    nav.register(room);
+    const start = nav.root("musicHome");
+    await play(start);
+    music.length = 0;
+    await play(nav.go("softRoom"));
+    expect(music).toEqual(["at room", "show over"]);
+    music.length = 0;
+    nav.back();
+    await play(flush());
+    await play(new Promise<void>((r) => gsap.delayedCall(1.5, r)));
+    expect(music).toEqual(["at rest", "show over"]);
   });
 });

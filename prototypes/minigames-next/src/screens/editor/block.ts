@@ -1,24 +1,5 @@
-// The on/off choice and the text field of the owner's tools of «🎞 Пробники» (screens/editor/samples.ts). Their look is in
-// ui/dom/editorStyles.ts.
-import { el, tk } from "../../ui/dom/parts";
-import { segmented, type Segmented } from "./fields";
-
-type Side = "on" | "off";
-export interface Switch {
-  el: HTMLElement;
-  set(on: boolean): void;
-}
-export function onOff(o: { aria: string; value: boolean; onChange(on: boolean): void }): Switch {
-  const side = (on: boolean): Side => (on ? "on" : "off");
-  const s: Segmented<Side> = segmented<Side>({
-    aria: o.aria,
-    value: side(o.value),
-    options: [{ id: "on", label: tk("editor.on") }, { id: "off", label: tk("editor.off") }],
-    onChange: (v) => o.onChange(v === "on"),
-  });
-  s.el.classList.add("ed-two");
-  return { el: s.el, set: (on) => s.set(side(on)) };
-}
+// The text field of the owner's «НАБОР ЦЕЛИКОМ» (screens/editor/set.ts). Its look is in ui/dom/editorStyles.ts.
+import { el } from "../../ui/dom/parts";
 
 export interface TextField {
   el: HTMLElement;

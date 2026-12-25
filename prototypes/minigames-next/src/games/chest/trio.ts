@@ -9,6 +9,7 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import { onFrame, setWaiting } from "../../core/loop";
 import { probeHook } from "../../core/probe";
+import { cue } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
@@ -163,8 +164,8 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     }
 
     const fits = (c: Chest, x: number) => fitsOpen(c, x, W);
-    const open = (i: number, at: number, tl: gsap.core.Timeline, grow: number): void =>
-      burstOpen(row[i], at, tl, grow, fx, () => swayOf(sways, i)?.kill());
+    const open = (i: number, nth: number, tl: gsap.core.Timeline, grow: number): void =>
+      burstOpen(row[i], nth, nth * O.each, tl, grow, fx, () => swayOf(sways, i)?.kill());
 
     function dim(i: number, tl: gsap.core.Timeline, sink = 0): void {
       const c = row[i];
@@ -198,7 +199,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         // drawn together first: three open heaps side by side keep inside the grid
         const k = Math.min(O.allK, (W - 2 * L.side) / (lay.rowW * O.openW));
         row.forEach((c, i) => tl.to(c.slot, { x: cx + (lay.at[i].x - cx) * k, duration: time.medium3, ease: ease.out }, 0));
-        [1, 0, 2].forEach((i, n) => open(i, n * O.each, tl, k));
+        [1, 0, 2].forEach((i, n) => open(i, n, tl, k));
         [1, 0, 2].forEach((i, n) => peek?.ownShow(tl, i, burst(n * O.each), PK.own / 2));
       } else if (sold) {
         row.forEach((_, i) => dim(i, tl, M.sell.sink));
@@ -308,6 +309,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       ticks.push(tick);
       tl.fromTo(key.scale, { x: M.sell.keyFrom, y: M.sell.keyFrom }, { ...M.unit, duration: time.long2, ease: ease.popStrong }, O.fade);
       tl.to(key, { alpha: 1, duration: time.medium1 }, O.fade);
+      cue(tl, "take", O.fade + time.medium3);
       tl.add(() => run(() => {
         plus.alpha = 1;
         slam(plus);

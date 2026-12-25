@@ -21,7 +21,7 @@ LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
 KEYS = "/w/api/anim"
 PHOTO = "/api/photo"
-MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web chat picture
+MEDIA = ("/w/file/",)  # signed addresses that expire: a web chat picture
 # A video's blurred piece (peek_files.py): may be taken away by the owner, so kept a day at most.
 PIECES = "/next/peek/"
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL)

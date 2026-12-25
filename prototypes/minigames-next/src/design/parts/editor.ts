@@ -1,5 +1,4 @@
-// The owner's editor (screens/editor.ts, a Pixi screen opened from the profile's gear): its grid, its parts and their motion, and the
-// few numbers of the CSS that the tools of «🎞 Пробники» still use. Colours, spaces and radii are the design system's (design/tokens.ts).
+// The owner's editor (screens/editor.ts, a Pixi screen opened from the profile's gear): its grid, its parts and their motion. Colours, spaces and radii are the design system's (design/tokens.ts).
 import { radius, space } from "../tokens";
 
 export const editorLook = {
@@ -43,13 +42,6 @@ export const editorLook = {
     hint: { headW: 64, lineGap: space[1], bottom: space[2], plate: { r: radius.md, fill: "ink5", alpha: 0.85, rim: "gold5", rimAlpha: 0.35, rimW: 1 } },
     /** a value's box: a number in gold, or a name in plain letters in the wide one */
     value: { w: 64, mid: 96, wide: 160, h: 32, pad: space[2], plate: { r: radius.sm, fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 } },
-    /** a switch: the track and its knob; green when on */
-    toggle: {
-      w: 48, h: 28, knob: 20,
-      on: { fill: "green8", alpha: 1, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
-      off: { fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
-      knobOn: { fill: "white", alpha: 1 }, knobOff: { fill: "violet4", alpha: 1 },
-    },
     /** the secret room's sectors, a table: the number, the stars' and the weight's boxes (`gap` apart, from `x`), the chance, the cross */
     sector: { x: 32, headH: 24 },
     /** «БАРАБАНЫ»: two columns `col` wide at the end of a line, for the free and the bought ticket, their names over them. A prize takes two
@@ -112,15 +104,12 @@ export const editorLook = {
     /** the field a name is typed in (the phone's own keyboard): it stands exactly over the value's box */
     entry: { rim: 1.5 },
   },
-  /** the numbers inside the CSS of the owner's tools of «🎞 Пробники» and of «НАБОР ЦЕЛИКОМ» (ui/dom/editorStyles.ts) */
+  /** the numbers inside the CSS of «НАБОР ЦЕЛИКОМ» (ui/dom/editorStyles.ts) */
   css: {
     fieldFillAlpha: 0.55,
     fieldRingAlpha: 0.6,
     fieldRing: 2,
-    segFillAlpha: 0.55,
-    segOnMid: 55,
     flowMin: 140,
-    busyOpacity: 0.6,
     /** «НАБОР ЦЕЛИКОМ»: the lines of its field, and how much of the screen's height its list takes before it scrolls */
     setLines: 4,
     listMaxH: 38,

@@ -13,7 +13,6 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, Chatter
 from tests.handlers.test_games_screen import _only_wheel
 from tests.handlers.test_video_chooser_skip import _sales
 from tests.handlers.test_video_menu import _menu, _stock
-from tests.webapp.samples_helpers import add_sample
 
 URL = "https://games.test"
 GAME_WINDOW = f"{URL}/next/?open=video"
@@ -26,7 +25,6 @@ def config(tmp_path: Path) -> Settings:
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
         webapp_url=URL,
-        samples_dir=tmp_path / "samples",
     )
 
 
@@ -48,7 +46,6 @@ async def _catalog(client: Chatter, maker: async_sessionmaker) -> None:
 async def test_with_the_game_closed_a_player_sees_no_button(
     client: Chatter, sessionmaker: async_sessionmaker, config: Settings
 ) -> None:
-    await add_sample(sessionmaker, config.samples_dir, "clip")
     await _catalog(client, sessionmaker)
     assert LABEL not in _labels(client)
 

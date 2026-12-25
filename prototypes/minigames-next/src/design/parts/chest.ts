@@ -57,6 +57,8 @@ export const chestLook = {
     beamsBurst: { size: 1350, duration: 1.6, alpha: 0.35, turn: 140 },
     liteBurstK: 1.7, liteBurstAlpha: 0.6,
     fountainBurst: { n: 18, k: 1.15 }, sparksBurst: { n: 14, k: 1.6 }, landFountain: { n: 16, k: 1 },
+    /** how loud the padlock goes and the counter lands */
+    lockSound: 0.7, counterSound: 0.55,
     counterSettleFrom: { x: 1.18, y: 1.18 },
     dealCounter: { dy: 26, scale: 0.6 },
     dealChest: { squash: { x: 1.08, y: 0.9 }, squashDelay: 0.1, outDelay: 0.28, rot: 7, outY: 30, outScale: 0.7 },

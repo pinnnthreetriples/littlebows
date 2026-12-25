@@ -9,12 +9,13 @@ import { acquire, release, warm } from "../../core/assets";
 import { keepDrawn, onFrame, stir } from "../../core/loop";
 import { overDom } from "../../core/overDom";
 import { popOverlay, pushOverlay } from "../../core/nav";
+import { sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
 import { stopTweens } from "../../core/tweens";
 import type { RibbonTone } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
-import { ease, grid, palette, time, z } from "../../design/tokens";
+import { ease, grid, palette, time, touch, z } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { DigitClock } from "../../ui/pixi/clock";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
@@ -272,6 +273,7 @@ export class Sheet {
    *  screen (its ribbon and cross would go over the top) leaves the words to the plate over it. */
   showError(text: string | null): void {
     if (this.closed) return;
+    if (text) sfx("deny");
     const E = K.err;
     if (this.errBox) {
       this.errBox.destroy({ children: true, context: true });
@@ -365,12 +367,13 @@ export class Sheet {
     this.cross.addChild(base, this.flip);
     this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
     const half = LY.close.size / 2;
-    pressable(this.cross, () => this.dismiss(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
+    pressable(this.cross, () => this.dismiss(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size }, tone: touch.tone.away });
     screenHit(this.cross, { x: -half, y: -half, w: LY.close.size, h: LY.close.size });
     this.body = panel(this.bw, h, LY.border);
     inside.addChild(this.body, this.content, this.ribbon, this.cross);
     this.box.hitArea = this.solid(h);
     this.dim.eventMode = "static";
+    this.dim.on("pointerdown", () => sfx("tap", 0, 1, touch.tone.away));
     this.dim.on("pointertap", () => this.dismiss());
     this.root.addChild(this.dim, this.box);
     this.layoutAll();
