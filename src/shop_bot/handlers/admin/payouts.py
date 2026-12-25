@@ -3,9 +3,10 @@ for them to be sent, who got them, and which were rejected. Only the main admin 
 (services/main_only.py). The owner's message about a withdrawal
 offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban, after a
 second question). One stopped by a refund of the player's payment has «Уже отправил» instead of the
-first: for stars that had left before the refund came."""
+first: for stars that had left before the refund came. Returned stars start no withdrawal window: the
+owner's rule is that the player's next entry into the secret room with a key does."""
 
-from datetime import UTC, datetime
+from datetime import UTC
 
 from shop_bot.db.models.room import Payout
 from shop_bot.db.models.shop import User
@@ -15,7 +16,6 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import admin_journal, admins
 from shop_bot.services.games.pay_out import HELD, SECTION, notify_handled, request, warnings
-from shop_bot.services.games.withdraw import begin
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
@@ -80,30 +80,18 @@ async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
     return panel(f"💸 Выплаты звёзд\n{heading}\n\n{body}", rows)
 
 
-async def _reopen(ctx: Ctx, user_id: int, now: datetime) -> None:
-    """The stars of a refused withdrawal are back, but its window was cleared with it. A player
-    without a key could not start another one and would never take them out: one starts now."""
-    user = await ctx.uow.users.get(user_id)
-    if user is not None:
-        await ctx.uow.refresh(user)
-        begin(user, now)
-
-
 async def _note(ctx: Ctx, action: str, payout: Payout) -> None:
     person = await admin_journal.person(ctx.uow, payout.user_id)
     admin_journal.note(ctx.uow, ctx.user_id, action, f"{person}, {payout.amount} ⭐")
 
 
 async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
-    now = utc_now()
-    payout = await ctx.uow.wallet.reject_payout(payout_id, now, refund=not ban)
+    payout = await ctx.uow.wallet.reject_payout(payout_id, utc_now(), refund=not ban)
     if payout is None:
         return HANDLED
     banned = ban and not await admins.is_admin(ctx.uow, ctx.config, payout.user_id)
     if banned:
         await ctx.uow.users.set_banned(payout.user_id, True)
-    if not ban:
-        await _reopen(ctx, payout.user_id, now)
     await _note(ctx, "payout_ban" if banned else "payout_lost" if ban else "payout_back", payout)
     await ctx.uow.commit()
     if not ban:

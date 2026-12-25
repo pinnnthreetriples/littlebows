@@ -3,6 +3,7 @@
 // to its prize in the nest (show.ts); `finish` the three of a kind; `fresh` sets the field for a new game.
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import type { Rect } from "../../core/layout";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
 import { ease } from "../../design/tokens";
@@ -115,6 +116,10 @@ export class Board {
     this.free = free;
     if (!free) this.alive.hush();
     else if (!this.opening) this.alive.go();
+  }
+  /** the window in the field's px */
+  cover(r: Rect): void {
+    this.alive.cover(r);
   }
   step(dt: number): void {
     this.alive.step(dt / 1000);
