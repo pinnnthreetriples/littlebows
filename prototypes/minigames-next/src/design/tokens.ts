@@ -157,15 +157,15 @@ export const budget = {
 } as const;
 
 /** Quality levels: what each may spend. Never touches readability, sizes, mechanic timings or results.
- *  `ghosts`: the wheel's motion-blur copies at full speed; `soft`: big soft pictures (velvet, sky, rays) loaded at 1x
+ *  `ghosts`: the wheel's motion-blur copies at full speed; `rays`: big fans of light, hoops of a blow that lie over one another in «Барабаны»; `soft`: big soft pictures (velvet, sky, rays) loaded at 1x
  *  while the rest of the art stays at 2x (the gold, the prizes, the buttons, the letters stay sharp). */
 export const quality = {
-  ultra: { resolution: 2, particles: 1, artRes: 2, lampsLit: 1, ghosts: 3, soft: [] as readonly string[] },
-  high: { resolution: 2, particles: 0.7, artRes: 2, lampsLit: 1, ghosts: 3, soft: [] as readonly string[] },
+  ultra: { resolution: 2, particles: 1, artRes: 2, lampsLit: 1, ghosts: 3, rays: 3, soft: [] as readonly string[] },
+  high: { resolution: 2, particles: 0.7, artRes: 2, lampsLit: 1, ghosts: 3, rays: 3, soft: [] as readonly string[] },
   // Low is a 4 GB phone's level (Telegram's LOW and AVERAGE classes, a 720p Realme C51): the stage and the art as sharp as
   // High (1x art on its 2x screen smeared every gold edge, 2026-12-20); it saves on effects and on the big soft pictures
-  low: { resolution: 2, particles: 0.35, artRes: 2, lampsLit: 1, ghosts: 1, soft: ["bg_far", "bg_frame", "bg_curtain", "nb_bg", "winrays", "rays_common", "rays_rare", "rays_epic"] as readonly string[] },
-  lite: { resolution: 1, particles: 0.25, artRes: 1, lampsLit: 1, ghosts: 1, soft: [] as readonly string[] },
+  low: { resolution: 2, particles: 0.35, artRes: 2, lampsLit: 1, ghosts: 1, rays: 2, soft: ["bg_far", "bg_frame", "bg_curtain", "nb_bg", "winrays", "rays_common", "rays_rare", "rays_epic"] as readonly string[] },
+  lite: { resolution: 1, particles: 0.25, artRes: 1, lampsLit: 1, ghosts: 1, rays: 2, soft: [] as readonly string[] },
 } as const;
 export type Quality = keyof typeof quality;
 
@@ -175,6 +175,10 @@ export const haptics = {
   spinStart: { kind: "impact", style: "medium" },
   tick: { kind: "selection" },
   tap: { kind: "impact", style: "light" },
+  /** «Тапай, заводи»: the taps grow under the finger; a small part clacks into its place */
+  tapHard: { kind: "impact", style: "medium" },
+  tapTop: { kind: "impact", style: "rigid" },
+  clack: { kind: "selection" },
   big: { kind: "impact", style: "heavy" },
   land: { kind: "impact", style: "heavy" },
   win: { kind: "notification", style: "success" },

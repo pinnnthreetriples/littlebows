@@ -2,7 +2,7 @@
 // plain plate painted by code (plate). A frame grows in width and height; its corners keep the size the design gives
 // (border = h/2 for a capsule).
 import { Container, Mesh, MeshGeometry, NineSliceSprite, Sprite, Texture } from "pixi.js";
-import { art, type ArtName } from "../../design/art";
+import { artDef, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
 import { uiLook } from "../../design/parts/ui";
 import { rgba, type ColorName } from "../../design/tokens";
@@ -18,10 +18,10 @@ export class Frame extends Container {
   /** `skin`: another texture cut as `name` is (the violet glass is the green one repainted) */
   constructor(name: ArtName, w: number, h: number, border: number, skin?: Texture) {
     super({ label: name });
-    const def = art[name] as { slice?: number[]; srcW?: number };
+    const def = artDef(name);
     const t = skin ?? tex(name);
-    const ratio = t.width / (def.srcW ?? t.width);
-    const sl = (def.slice ?? [0, 0, 0, 0]).map((v) => v * ratio);
+    const ratio = t.width / (def?.srcW ?? t.width);
+    const sl = (def?.slice ?? [0, 0, 0, 0]).map((v) => v * ratio);
     this.bw = border;
     const k = sl[0] > 0 ? border / sl[0] : 1;
     if (k < 1) {

@@ -12,7 +12,7 @@ export { demoKeys } from "./game/demo";
 export { takeGift } from "./game/gifts";
 export { history, playerPhoto } from "./game/history";
 export { freeVideoOpened, wantsFreeVideo, wantsWithdraw, withdrawOpened } from "./game/links";
-export { demoGift } from "./game/madeUp";
+export { demoGift, demoPay, demoTry } from "./game/madeUp";
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { applyWin, askPlay, breakOff, nextSpin, playLost, roomSpin, roomSpinLost, spin, spinForStars } from "./game/play";
