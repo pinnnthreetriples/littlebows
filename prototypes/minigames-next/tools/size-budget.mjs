@@ -4,6 +4,7 @@
 //  - js: the entry, every script it imports statically and every one index.html preloads (the renderer), transitively;
 //  - pictures: the bundles the start waits for (main.ts: core, wheel, home), at their sharpest (@2x, the High level),
 //    each with its atlas JSON. The fonts are not counted: fixed files of @fontsource, not changed by our code.
+// And what the pictures take once they are unpacked: `sheets`, every page of every sheet at its sharpest, 4 bytes a pixel, empty places too.
 // A budget is the size measured when it was set plus a small margin (below). Raise it only on purpose, in its own
 // commit that says what grew and why; never to let a change through unnoticed.
 import fs from "node:fs";
@@ -13,7 +14,8 @@ import { fileURLToPath } from "node:url";
 // KiB, as the bot sends them (brotli). Measured 2026-12-20 on main 27fe0246: main 238.9, js 282.9; the pictures 2026-12-23, once the
 // turbo's left the start (a bundle of their own): 2059.5.
 // Margin: about 3 % for the scripts (one small feature), about 2 % for the pictures (one more picture is a decision).
-export const BUDGET = { main: 246, js: 291, pictures: 2100 };
+// `sheets` in MiB: 195.2 on 2026-12-25, once the loose ones were packed closer (tools/pack-tight.mjs; 239.9 before), and about 2 %.
+export const BUDGET = { main: 246, js: 291, pictures: 2100, sheets: 199 };
 /** the bundles main.ts loads before the home (acquire before `root("home")`) */
 export const START_BUNDLES = ["core", "wheel", "home"];
 
@@ -48,11 +50,17 @@ export function measure(dir) {
     const has2x = new Set(files.filter((f) => f.includes("@2x")).map(key));
     for (const f of files) if (f.includes("@2x") || !has2x.has(key(f))) pictures += sent(path.join(assets, bundle, f));
   }
+  let sheets = 0;
+  for (const f of fs.readdirSync(assets, { recursive: true }).filter((f) => f.endsWith("@2x.webp.json"))) {
+    const { w, h } = JSON.parse(fs.readFileSync(path.join(assets, f), "utf8")).meta.size;
+    sheets += (w * h * 4) / 1024;
+  }
   const kib = (n) => Math.round((n / 1024) * 10) / 10;
   return {
     main: kib(sent(path.join(assets, entry))),
     js: kib(js.reduce((s, f) => s + sent(path.join(assets, f)), 0)),
     pictures: kib(pictures),
+    sheets: kib(sheets), // MiB (it is summed in KiB)
     scripts: js.sort(),
   };
 }
@@ -61,7 +69,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const dir = path.resolve(process.argv[2] ?? "dist-bot");
   const got = measure(dir);
   let over = false;
-  console.log("before the home is ready (KiB, as sent):");
+  console.log("before the home is ready (KiB, as sent), and all the sheets unpacked (MiB):");
   for (const key of Object.keys(BUDGET)) {
     const bad = got[key] > BUDGET[key];
     over ||= bad;

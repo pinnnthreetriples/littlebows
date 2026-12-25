@@ -2,7 +2,7 @@
 // memory and what it gives back, and that a still field is not drawn again and again.
 import { test, expect, type Page } from "./fast";
 import { clashes, open, probe, rested, settle, SIZES, texts } from "./helpers";
-import { legible } from "../../src/design/tokens";
+import { budget, legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
 interface State { coach: { step: number; card: string; waits: boolean } | null; shade: number; light: number; busy: boolean; playing: boolean; still: boolean; quiet: boolean; living: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
@@ -171,7 +171,7 @@ test("left in the middle of a won game: the round waits, its hat open, and goes 
 // the home stays built under the game; what it alone draws leaves the GPU while the hats are on it
 // Low draws High's sharp art since 2026-12-20 (design/tokens.ts quality.low: a 4 GB phone, its soft pictures at 1x): its
 // budget is High's. Lite, the 2 GB phones' level, keeps the strict one.
-const LIMIT: Record<string, number> = { ultra: 86, high: 86, low: 86, lite: 32 };
+const LIMIT: Record<string, number> = budget.textureMiB;
 for (const q of ["ultra", "high", "low", "lite"])
   test(`memory ${q}: within the level's budget, and given back`, async ({ page }) => {
     test.setTimeout(360_000);
@@ -385,11 +385,11 @@ test("the living field: a window over it stops it, a bomb and a new game, left i
   await page.mouse.click(help.x, help.y);
   await shown(page, "КАК ИГРАТЬ");
   await expect.poll(async () => [(await state(page))!.living, Math.max(...(await away(page)))], { timeout: 20_000 }).toEqual([false, 0]);
-  await press(page, "ИГРАТЬ");
+  await press(page, "Играть");
   await flying(page);
   await tap(page, 1);
   expect((await tap(page, 5)).win).toBe(true);
-  await press(page, "ИГРАТЬ ЕЩЁ", "ЕЩЁ");
+  await press(page, "Играть ещё", "Ещё");
   await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
   expect((await state(page))!.hats.every((x) => x.state === "closed")).toBe(true);
   await flying(page);

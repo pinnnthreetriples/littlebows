@@ -18,6 +18,30 @@ const S = uiLook.sticker;
 // labels that keep their text live in the shared atlas (one batch with the art); a label whose text keeps changing
 // (timers, count-ups) gets its own small canvas after a few changes, so the atlas does not fill with old values
 const shared = new Map<string, Texture>();
+/** Words too wide for a page of the atlas (a win's number on a sharp screen is 1370 px), each with a canvas of its own, kept while somebody
+ *  holds them: drawn ahead they were thrown away, and drawn again in the frame that shows them. `uses`: the stickers that show one now. */
+const wide = new Map<string, { src: CanvasSource; uses: number }>();
+let held = 0;
+const dropWide = (): void => {
+  if (held) return;
+  for (const [key, w] of wide) if (!w.uses) {
+    w.src.destroy();
+    wide.delete(key);
+  }
+};
+/** From now on the wide words drawn are kept, till the answer is called (the last one of those who hold them) */
+export function holdWide(): () => void {
+  held++;
+  let mine = true;
+  return () => {
+    if (!mine) return;
+    mine = false;
+    held--;
+    dropWide();
+  };
+}
+/** the pictures of the words kept now (to put them on the graphics card ahead) */
+export const wideSources = (): CanvasSource[] => [...wide.values()].map((w) => w.src);
 const LIVE_AFTER = 2;
 
 const RTL_RE = /[֐-ࣿיִ-ﻼ]/;
@@ -271,6 +295,8 @@ export class Sticker extends Container {
   /** where the middle of every letter stands */
   lettersY = 0;
   private source: CanvasSource | null = null;
+  /** the kept picture it shows (`holdWide`), not its own to destroy */
+  private kept: { uses: number } | null = null;
   /** its own canvas (`own`), null in the shared atlas */
   get gpuSource(): CanvasSource | null {
     return this.source;
@@ -388,14 +414,24 @@ export class Sticker extends Container {
       ox = piece.frame.x;
       oy = piece.frame.y;
     } else {
-      const dpr = DPR();
-      const cv = document.createElement("canvas");
-      cv.width = Math.max(1, Math.ceil(W * b * dpr));
-      cv.height = Math.ceil(h * b * rows * dpr);
-      const c = cv.getContext("2d")!;
-      c.scale(dpr, dpr);
-      draw(c);
-      src = this.source = canvasSource(cv, dpr);
+      const dpr = DPR(), keep = held > 0 && !this.opts.own && !atlasFits(W * b, h * b * rows, res), id = `${key}|${dpr}`;
+      let had = keep ? wide.get(id) : undefined;
+      if (had) src = had.src;
+      else {
+        const cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.ceil(W * b * dpr));
+        cv.height = Math.ceil(h * b * rows * dpr);
+        const c = cv.getContext("2d")!;
+        c.scale(dpr, dpr);
+        draw(c);
+        src = canvasSource(cv, dpr);
+        if (keep) wide.set(id, (had = { src, uses: 0 }));
+        else this.source = src;
+      }
+      if (had) {
+        had.uses++;
+        this.kept = had;
+      }
     }
     let cx = 0;
     const total = width(text, s.size, s.track, s);
@@ -477,6 +513,11 @@ export class Sticker extends Container {
     for (const t of this.textures) t.destroy(false);
     this.source?.destroy();
     this.source = null;
+    if (this.kept) {
+      this.kept.uses--;
+      this.kept = null;
+      dropWide();
+    }
     this.textures = [];
     this.parts = [];
     this.hots = [];

@@ -104,7 +104,7 @@ const ar: Messages = {
   "room.rules.spin": "أدر العجلة أو اضغط على *الياقوتة*. هنا نجوم فقط و*لا يوجد أي قطاع فارغ*.",
   "room.rules.stars": "اجمع *النجوم*، و*بعد {d}\u00A0{d, plural, one {يوم} two {يومين} few {أيام} many {يومًا} other {يوم}}* من أول دخول *اسحبها* إلى Telegram.",
   "room.rules.wait": "أول دخول لك بمفتاح يبدأ العد: {d}\u00A0{d, plural, zero {يوم} one {يوم} two {يومان} few {أيام} many {يومًا} other {يوم}} حسب _قواعد Telegram_.",
-  "room.rules.out": "بعدها اسحب ما ربحته، ابتداءً من {min}\u00A0★.",
+  "room.rules.out": "بعدها اسحب نجومك، ابتداءً من {min}\u00A0★.",
   "room.rules.bought": "النجوم المشتراة للعب فقط.",
   "room.rules.check": "نراجع الطلب ثم تصل النجوم إلى Telegram.",
   "room.rules.again": "بعد السحب يبدأ العد من جديد عند دخولك التالي.",

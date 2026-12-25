@@ -104,14 +104,14 @@ async def test_the_coupon_is_a_discount_for_a_day(uow: Uow) -> None:
     assert await uow.discounts.won_totals() == {}
 
 
-async def test_the_stars_are_to_play_with_only_and_come_once(uow: Uow) -> None:
+async def test_the_stars_can_be_taken_out_and_come_once(uow: Uow) -> None:
     first = await _gift_on(uow, 6)
     game = await uow.games.play_by_id(first.play_id)
     assert game is not None
     again = await play(uow, USER, game.game_id, "today", NOW, _rng(), tz=UTC)
     user = await uow.users.get(USER)
     assert again.replayed and again.gift == first.gift
-    assert user is not None and (user.game_stars, user.game_stars_out) == (25, 0)
+    assert user is not None and (user.game_stars, user.game_stars_out) == (25, 25)
     [move] = await uow.wallet.history(USER, None, 5)
     assert (move.kind, move.amount, move.ref) == ("streak", 25, first.play_id)
 

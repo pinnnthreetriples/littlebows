@@ -1,5 +1,5 @@
-// The two accounts of the stars (services/games/wallet.py): given (or once bought) ones are only to play with, won ones only to be
-// taken out. A play takes the first alone, a withdrawal the won ones alone. The answers of the actions tell the sum only
+// The two accounts of the stars (services/games/wallet.py): once bought (or given by the older rule) ones are only to play with, won and
+// given ones only to be taken out. A play takes the first alone, a withdrawal the won ones alone. The answers of the actions tell the sum only
 // (`stars_balance`), so the page splits it by the same rule: the state is not answered again after the action, and what
 // the profile shows is the page's own split.
 import { test, expect, type Page } from "@playwright/test";

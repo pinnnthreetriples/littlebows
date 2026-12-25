@@ -27,7 +27,7 @@ async function leave(page: Page): Promise<void> {
   await page.mouse.wheel(0, -9000);
   await settle(page);
   await tapText(page, /^КОЛЕСО$/);
-  await sees(page, /^ПРИЗЫ КОЛЕСА$/);
+  await sees(page, /^Призы колеса$/);
   await settle(page);
 }
 async function openSheet(page: Page) {
@@ -85,7 +85,7 @@ test("a prize added in the bot makes the changes too much: the page says both, w
   await take(page);
   await leave(page);
   reels.prizes.push({ ...reels.prizes[1], id: 6, amount: 7, free: 30_000, bought: 0 });
-  await tapText(page, /^Барабаны$/);
+  await tapText(page, /^БАРАБАНЫ$/);
   await bring(page, OTHER);
   await bring(page, /^Нельзя: шансы призов вместе больше 100%\.$/);
 });
@@ -114,11 +114,11 @@ test("a limit changed elsewhere while «было → станет» stands open 
   await limit(page, /^Звёзд игроку за 7 дней$/, "150");
   await take(page);
   const { sheet, rows, yes } = await openSheet(page);
-  await expect(rows).toHaveText(["Барабаны для игроковВЫКЛ → ВКЛ", "Звёзд игроку за 7 дней100 → 150"]);
+  await expect(rows).toHaveText(["Барабаны для игроковВыкл → Вкл", "Звёзд игроку за 7 дней100 → 150"]);
   reels.settings.reels_week_stars_cap = 50; // in the bot
   await yes.click();
   await expect(sheet.getByText(LIMITED)).toBeVisible();
-  await expect(rows, "from what is there now").toHaveText(["Барабаны для игроковВЫКЛ → ВКЛ", "Звёзд игроку за 7 дней50 → 150"]);
+  await expect(rows, "from what is there now").toHaveText(["Барабаны для игроковВыкл → Вкл", "Звёзд игроку за 7 дней50 → 150"]);
   expect(reels.settings).toMatchObject({ reels_enabled: false, reels_week_stars_cap: 50 });
   await yes.click();
   await expect(sheet).toHaveCount(0);
@@ -167,7 +167,7 @@ test("the keys of a prize that was removed in the bot meanwhile change nothing",
   await leave(page);
   reels.prizes.splice(4, 1);
   const slow = await held(page, PATH, "GET");
-  await tapText(page, /^Барабаны$/);
+  await tapText(page, /^БАРАБАНЫ$/);
   await expect.poll(slow.came).toBe(true);
   await chance(page, /^5 видео$/, "free", "0");
   slow.go();
@@ -190,7 +190,7 @@ test("back without a network: «ПОВТОРИТЬ» reads the table again", asy
   await leave(page);
   const off = (r: Route) => r.abort();
   await page.route(`**${PATH}`, off);
-  await tapText(page, /^Барабаны$/);
+  await tapText(page, /^БАРАБАНЫ$/);
   await bring(page, /^Нет связи\. Попробуй ещё раз$/);
   await page.unroute(`**${PATH}`, off);
   await tapText(page, /^ПОВТОРИТЬ$/);
@@ -209,7 +209,7 @@ test("ПРОКРУТЫ is read again each time it is shown, the old figures stay
   await leave(page);
   spins.made = 25;
   const slow = await held(page, `${PATH}/spins`, "GET"), report = await held(page, `${PATH}/report?*`, "GET");
-  await tapText(page, /^Барабаны$/);
+  await tapText(page, /^БАРАБАНЫ$/);
   await expect.poll(() => slow.came() && report.came(), { message: "both are asked for" }).toBe(true);
   // nothing is answered yet; on a slow machine the tab is drawn some frames after it has asked
   await expect.poll(players, { message: "what was here is still here" }).toBe(23);

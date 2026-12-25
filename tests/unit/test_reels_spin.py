@@ -151,7 +151,7 @@ async def test_the_streak_is_given_for_the_free_spin(uow: Uow) -> None:
     spins = [await run(uow, str(n), now=NOW + timedelta(days=n)) for n in range(4)]
     assert [made.streak for made in spins] == [0, 0, 1, 0]
     user = await player(uow)
-    assert (user.bonus_tries, user.game_stars, user.game_stars_out) == (1, 10 + 15, 0)
+    assert (user.bonus_tries, user.game_stars, user.game_stars_out) == (1, 10 + 15, 10 + 15)
     plays = [await uow.games.play_by_id(made.play_id) for made in spins]
     assert [play.streak_gift for play in plays if play] == ["stars", "stars", "try", "coupon"]
     codes = await uow.discounts.won_codes(USER, NOW.replace(tzinfo=None) + timedelta(days=3))

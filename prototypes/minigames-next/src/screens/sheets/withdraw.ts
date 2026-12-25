@@ -398,6 +398,8 @@ function withdrawOn(s: Sheet, o: Opts): Laid {
     const { rows, h } = laid ?? layNow();
     s.present(h, rows);
     for (const grow of grows) grow();
+    // the numbers of now: stars won or given since the last look at the server ask for more play too (`wagerLeft`)
+    void refresh().catch(() => undefined);
     return s.done;
   };
   return { s, lay: layNow, show };

@@ -10,10 +10,10 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.stats import refunded
 from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 
-# Moves of the stars that can be taken out, alone: a win (the room's or «Барабаны»'s) or a
-# refunded withdrawal adds to them, a withdrawal takes from them and never from the stars to play
-# with.
-OUT_KINDS = frozenset({"win", "reelwin", "withdraw", "wd_back"})
+# Moves of the stars that can be taken out, alone: a win (the room's or «Барабаны»'s), a gift for
+# days in a row (owner 2026-12-25: every star the games give can be taken out) or a refunded
+# withdrawal adds to them, a withdrawal takes from them and never from the stars to play with.
+OUT_KINDS = frozenset({"win", "reelwin", "streak", "withdraw", "wd_back"})
 # Spent from the stars to play with alone (owner 2026-12-24: the won ones are only to be taken out).
 PLAY_KINDS = frozenset({"spin", "tries"})
 

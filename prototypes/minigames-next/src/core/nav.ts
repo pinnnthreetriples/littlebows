@@ -150,12 +150,12 @@ export function popOverlay(id: string): void {
   syncBack();
 }
 
-/** Builds a scene and puts it on the GPU ahead of its transition (a transition that must not wait for it). */
+/** Builds a scene and puts it on the GPU, a picture a frame, ahead of its transition (a transition that must not wait for it). */
 export async function ready(id: string, params?: unknown): Promise<void> {
   const s = scenes.get(id);
   if (!s) return;
   await s.prepare?.(params);
-  if (s.root) await upload(s.root).catch(() => undefined);
+  if (s.root) await upload(s.root, true).catch(() => undefined);
 }
 
 /** The cover a scene change passes through: one sprite of the page's colour over the scenes, on screen only while a scene

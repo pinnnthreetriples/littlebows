@@ -13,6 +13,7 @@ import type { ArtName } from "../../design/art";
 import { capsule, Frame, panel } from "../../ui/pixi/frames";
 import { Painter } from "../../ui/pixi/painter";
 import { pic } from "../../ui/pixi/kit";
+import { skipWhenClear } from "../../ui/pixi/clear";
 import { Sticker } from "../../ui/pixi/sticker";
 import { drawRig } from "../wheel/rigs";
 import { D2R } from "../../fx/curves";
@@ -78,6 +79,7 @@ export class VideoCard extends Container {
     this.wash.height = CARD_H * C.tint.k;
     this.wash.alpha = 0;
     this.tags = { s: tag("s", "nt_key", "+1", face), g: tag("g", "ic_video", tk("deck.tagChat"), face) };
+    for (const c of [this.wash, this.tags.s, this.tags.g]) skipWhenClear(c);
     this.face.addChild(this.normal, this.add);
     this.face.y = C.clapper.y;
     this.normal.y = this.add.y = -C.clapper.y;

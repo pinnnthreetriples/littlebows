@@ -1705,7 +1705,7 @@
           "type": "integer"
         },
         "available": {
-          "description": "The stars that can be taken out now: all the won ones (`ServerWallet.out`) when ready.",
+          "description": "The stars that can be taken out now: all the won and given ones (`ServerWallet.out`) when ready.",
           "type": "integer"
         },
         "ask": {
@@ -1768,7 +1768,7 @@
     },
     "Withdrawn": {
       "additionalProperties": false,
-      "description": "POST /api/withdraw: all the won stars are taken out, the topped-up ones stay; a repeat answers the\nsame.",
+      "description": "POST /api/withdraw: all the won and given stars are taken out, the ones to play with stay; a repeat answers the\nsame.",
       "properties": {
         "amount": {
           "type": "integer"

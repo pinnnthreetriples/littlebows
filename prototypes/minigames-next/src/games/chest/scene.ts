@@ -419,6 +419,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   }
 
   // ---- the player's choices, then the summary ----
+  const stopResting = setWaiting(() => deck.still && fx.count === 0);
   const dealt = await Promise.race([deck.finished.then(() => true), leave.then(() => false)]);
   const result = dealt ? await summary(env, deck, (fn) => void tickers.push(fn), leave) : null;
 
@@ -427,6 +428,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const dispose = (): void => {
     if (gone) return;
     gone = true;
+    stopResting();
     off();
     tl.kill();
     ctx.kill();

@@ -94,7 +94,7 @@ test.describe("the three ways", () => {
 
   test("«open all» with enough tries opens the three", async ({ page }) => {
     const errors = await toTrio(page, "&tr=10");
-    await tapWord(page, "Открыть все");
+    await tapWord(page, "ОТКРЫТЬ ВСЕ");
     await page.waitForTimeout(2600);
     await told(page, "ВСЕ ТВОИ");
     const hk = (await hook(page))!;
@@ -107,7 +107,7 @@ test.describe("the three ways", () => {
 
   test("«open all» with too few tries opens the shop of tries", async ({ page }) => {
     const errors = await toTrio(page, "&tr=2");
-    await tapWord(page, "Открыть все");
+    await tapWord(page, "ОТКРЫТЬ ВСЕ");
     await expect.poll(async () => (await texts(page)).some((t) => norm(t.text) === "ПОПЫТКИ" && !t.off), { timeout: 20_000, message: "the shop of tries" }).toBe(true);
     expect((await hook(page))?.outcome).toBe(null);
     await shot(page, "5-need-tries");
