@@ -13,7 +13,7 @@ from shop_bot.db.models.room import Payout, StarMove
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.repos.stats import refunded
+from shop_bot.repos.stats import PAID_AT, refunded
 from shop_bot.repos.wallet import PAID_WITH_STARS
 
 
@@ -122,7 +122,7 @@ class AntifraudRepo:
             Invoice.discount_pct < 100,
             ~refunded(),
         )
-        packs = (await self.session.execute(stmt.order_by(Invoice.id))).all()
+        packs = (await self.session.execute(stmt.order_by(PAID_AT, Invoice.id))).all()
         return tuple((stars, tries, off) for stars, tries, off in packs)
 
     async def topups_since(

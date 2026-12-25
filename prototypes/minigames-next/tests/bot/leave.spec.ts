@@ -13,6 +13,14 @@ const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.depth());
 const has = async (page: Page, word: string) => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ") === word && !t.off);
 
+/** the middle of the arrow that leads back, on the screen that stands */
+const arrow = (page: Page) => page.evaluate(() => {
+  interface Node { label?: string; children?: Node[]; visible: boolean; getBounds(): Spot & { width: number; height: number } }
+  const find = (n: Node): Node | null => (!n.visible ? null : n.label === "back" ? n : (n.children ?? []).reduce<Node | null>((got, c) => got ?? find(c), null));
+  const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())!.getBounds();
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+});
+
 /** An answer kept back until `send`: the test leaves the screen before it. */
 function late() {
   let send!: () => void;
@@ -164,6 +172,26 @@ test("the room: Back waits for the spin to end; its window closes with Back, and
   expect(await depth(page), "nothing of the room is left over the home").toBe(1);
 });
 
+test("the room: a second tap on the arrow, while the way home covers the screen, does not reach the home's profile under it", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page, stateBody({ keys: 2 }));
+  await openGame(page);
+  await home(page);
+  await go(page, "room");
+  await page.waitForTimeout(2500);
+  const at = await arrow(page);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => depth(page), { intervals: [50] }).toBe(1);
+  // the home is put in at once, unseen: these fall on it
+  for (let i = 0; i < 6; i++) await page.mouse.click(at.x, at.y, { delay: 20 });
+  await expect.poll(() => has(page, "КОСТИ"), { timeout: 20_000 }).toBe(true);
+  await quiet(page);
+  expect(await depth(page), "he is at home").toBe(1);
+  // and the home answers again
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => depth(page), { timeout: 10_000, message: "the profile" }).toBe(2);
+});
+
 test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out once, no error", async ({ page }) => {
   const errs = errors(page), w = watch(page), answer = late();
   await installTelegram(page);
@@ -235,18 +263,19 @@ test("the shop, paid, falls in full light, not greyed out", async ({ page }) => 
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
   await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
-  // the light of the sheet's lines, frame by frame, until they are gone
+  // every light the sheet's lines are given, and the one they go with. Not frame by frame: a busy machine draws none while the server
+  // answers, nor any of a fall this short
   await page.evaluate(() => {
-    type Node = { label?: string; alpha: number; destroyed: boolean; children?: Node[]; destroy(...a: unknown[]): void };
+    type Node = { label?: string; alpha: number; children?: Node[]; destroy(...a: unknown[]): void };
     const w = window as unknown as { __probe: { stage(): Node }; __light: number[] };
     const find = (c: Node): Node | undefined => (c.label === "sheetContent" ? c : c.children?.map(find).find(Boolean));
-    const content = find(w.__probe.stage())!;
-    w.__light = [];
-    const look = (): void => void (content.destroyed || (w.__light.push(content.alpha), requestAnimationFrame(look)));
-    // and as they go: a busy machine draws no frame of a fall this short
+    const content = find(w.__probe.stage())!, light: number[] = (w.__light = [content.alpha]);
+    let proto = content as object;
+    while (!Object.hasOwn(proto, "alpha")) proto = Object.getPrototypeOf(proto) as object;
+    const { get, set } = Object.getOwnPropertyDescriptor(proto, "alpha")!;
+    Object.defineProperty(content, "alpha", { configurable: true, get, set: (a: number) => (light.push(a), set!.call(content, a)) });
     const go = content.destroy;
-    content.destroy = (...a) => (w.__light.push(content.alpha), go.apply(content, a));
-    look();
+    content.destroy = (...a) => (light.push(content.alpha), go.apply(content, a));
   });
   await tapText(page, TEN);
   await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
