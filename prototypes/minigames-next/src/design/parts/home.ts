@@ -129,7 +129,7 @@ export const homeLook = {
     homeK: 0.4327, /** split: both columns together at most */ colMaxSplit: 860, colMax: 398, sideMax: 380, sideShare: 0.46,
     bottomInset: 14, /** split: the gap between the wheel's zone and the right column */ splitGap: 16, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, splitCardMin: 84, splitCardMax: 150, shortH: 600, cardMinShort: 76,
-    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
+    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 6, nameLift: 26,
     /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it
      *  covered the dots of «Ё») */
     lowH: 90, soonLow: 1, nameLow: 3,
