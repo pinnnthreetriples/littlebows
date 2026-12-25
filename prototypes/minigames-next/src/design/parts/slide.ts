@@ -5,7 +5,7 @@
 import { time } from "../tokens";
 
 export const slideLook = {
-  /** the swipe on the hero: the first `decide` px of a touch say horizontal (|dx| over `ratio` × |dy|) or vertical (the page
+  /** the swipe (it starts on the hero, with a panel beside the wheel anywhere): the first `decide` px of a touch say horizontal (|dx| over `ratio` × |dy|) or vertical (the page
    *  scrolls); past the ends the slide gives by `rubber`; a flick quicker than `flick` slides a second (p/s) switches whatever
    *  the place; the night is built `build` s after the home, and warmed (put on the GPU, drawn at `warm` alpha) from the
    *  touch on, so the first frame of the move does not stall */
@@ -14,9 +14,9 @@ export const slideLook = {
    *  slightest give) that starts from the finger's own speed, so a flick and a slow drag both end in one move; `eps` of p
    *  and `still` p/s are «at rest»; a frame longer than `step` s is cut in steps, and counts as `longest` s at most */
   snap: { stiffness: 210, damping: 25, eps: 0.002, still: 0.03, step: 0.008, longest: 0.064, vMax: 9 },
-  /** the EDGE TAB (owner 2026-12-19, the way to the door, on the day slide only: the door fills its slide's width, the way
-   *  back is the swipe): a capsule sticking out of the screen's edge at the wheel's
-   *  middle, `visible` px of it in sight (the rest behind the edge), `w` × `h` in all; it gives a `nudge` px hop outward for
+  /** the EDGE TAB (owner 2026-12-19, the way to the door, on the day slide only: the way back is the swipe): a capsule sticking out
+   *  of the screen's edge at the wheel's middle, with a panel beside the wheel at its ticket's, `visible` px of it in sight (the rest
+   *  behind the edge), `w` × `h` in all; it gives a `nudge` px hop outward for
    *  `len` of every `period` s; its light breathes. It slides out by p = `outAt`.
    *  Stands at the screen's edge at any width (owner 2026-12-19: it vanished on wide screens). The key over the chevron. */
   tab: {
@@ -31,7 +31,12 @@ export const slideLook = {
   },
   /** the wheel and the door on the turntable: at rest the neighbour is `rest` of its size and as bright as `dim`; the wheel
    *  rolls as it moves (its rim turns by the way it has travelled over the rim's radius) */
-  turn: { rest: 0.9, dim: 0.78, dimEase: [0, 1], fade: 0.06 },
+  turn: {
+    rest: 0.9, dim: 0.78, dimEase: [0, 1],
+    /** the door comes in between these shares of the way; with a panel at its side it waits nearer (`near` of the way), and comes in
+     *  between the wheel that has left and the cards */
+    fade: [0, 0.06], beside: { near: 0.5, fade: [0.4, 0.7] },
+  },
   /** the night's sky (the room's own picture, nb_bg), laid as the room lays it: `row` is the share of the picture's height
    *  that stands at the wheel's heart, `perWheel` its scale for the wheel's (measured on the room), `cover` the overscan.
    *  It comes in with depth, not with a wipe: it dissolves in over `fade` of p while it drifts `shift` of the screen's

@@ -19,7 +19,8 @@ import { Stopwatch } from "../../ui/pixi/stopwatch";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note, roundRays, taggedLamp } from "./parts";
+import { note, roundRays, taggedLamp } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 
 const K = sheetsLook, O = sheetsLateLook.offer, B = K.layout.border;
 

@@ -1,6 +1,6 @@
 // The night slide's small parts. The KEY TAG hangs on the door under its lock: a key and how many the player has (with none:
 // 0/1, what is missing); the key that flies to the lock leaves from it. The EDGE TAB on the day slide is the way to the
-// door: a capsule sticking out of the screen's edge at the wheel's middle with a chevron pointing out.
+// door: a capsule sticking out of the screen's edge (at the wheel's middle, beside a panel at its ticket's) with a chevron pointing out.
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { palette, hex } from "../design/tokens";
 import { slideLook } from "../design/parts/slide";
@@ -77,8 +77,8 @@ function chevronTex(): ReturnType<typeof atlasPiece> {
   }));
 }
 
-/** The edge tab to the door: `side` 1 at the right edge, -1 at the left. Its origin is the screen's edge point at the wheel's
- *  middle; the capsule lies half behind the edge: a key on night-blue glass. */
+/** The edge tab to the door: `side` 1 at the right edge, -1 at the left. Its origin is a point of the safe zone's edge, at the height the
+ *  layout gives it; the capsule lies half behind that edge, on to the screen's own (`past`): a key on night-blue glass. */
 export class EdgeTab extends Container {
   private light = new Sprite(glowTex());
   private cap: ReturnType<typeof capsule>;
@@ -114,7 +114,7 @@ export class EdgeTab extends Container {
     const v = this.v;
     this.at = side;
     this.light.position.set(side * -v / 2, 0);
-    this.cap.position.set(side > 0 ? -v : -(T.w - v), -T.h / 2);
+    this.cap.position.set(side > 0 ? -v : v - T.w - this.under, -T.h / 2);
     this.icon.position.set(side * -T.icon.x, 0);
     this.chev.scale.x = side;
     this.chev.position.set(side * -T.pointer.x, 0);
@@ -129,8 +129,16 @@ export class EdgeTab extends Container {
     this.light.alpha = T.glow.alpha * (lit ? T.glow.lit : 1) * k * (1 - T.glow.breath + T.glow.breath * (0.5 + 0.5 * Math.sin((t / T.glow.period) * TAU)));
     this.visible = k > 0;
   }
-  /** the x of the edge it sticks out of: the safe zone's (what is past it lies under the notch) */
+  /** the x of the edge it sticks out of: the safe zone's */
   edge = 0;
+  /** how much of the screen is past that edge, under the notch: the capsule goes on to the screen's own edge */
+  set past(px: number) {
+    if (px === this.under) return;
+    this.under = px;
+    this.cap.resize(T.w + px, T.h);
+    this.side = this.at;
+  }
+  private under = 0;
   /** the capsule on the screen (the checks read it) */
   body(): Rectangle {
     return this.cap.getBounds().rectangle;

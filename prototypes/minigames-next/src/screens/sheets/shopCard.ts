@@ -16,7 +16,8 @@ import { Price } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { strikeBar } from "../../ui/pixi/strike";
 import { tk } from "./flows";
-import { glintMark, pill, PriceTag, type Live } from "./parts";
+import { pill, PriceTag } from "./parts";
+import { glintMark, type Live } from "../../ui/pixi/glint";
 import { packArt } from "./shopArt";
 
 const SH = sheetsLateLook.shop, C = SH.card, H = SH.hero;

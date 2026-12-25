@@ -20,9 +20,12 @@ function cssSafe(): Insets {
 /** Telegram shows the game in a sheet that slides up (Android, iOS), not in a window of its own (desktop, web). */
 const sheet = (): boolean => !!tg && shellLook.viewport.sheets.includes(tg.platform);
 
+/** The device lies on its side and the screen that asks to turn it covers the game (src/boot/turn.js). */
+const lying = (): boolean => document.getElementById("lb-turn")?.hidden === false;
+
 function measure(): Layout | null {
   const vv = window.visualViewport;
-  const width = Math.round(vv?.width ?? innerWidth);
+  let width = Math.round(vv?.width ?? innerWidth);
   // Telegram's stable height ignores the moment of an expanding sheet; the keyboard shrinks only the visual viewport
   const stable = tg?.viewportStableHeight;
   let height = Math.round(innerHeight);
@@ -30,6 +33,8 @@ function measure(): Layout | null {
   // the window's edge: the layout then jumped between the old height and the new one (owner's recording 2026-12-20)
   if (sheet() && stable && stable > 100 && Math.abs(stable - height) < shellLook.viewport.stableDrift) height = Math.round(stable);
   keyboard = !!vv && vv.height < height * shellLook.viewport.keyboardRatio;
+  // opened lying: laid out as it will stand
+  if (lying()) [width, height] = [height, width];
   if (width < shellLook.viewport.minSize || height < shellLook.viewport.minSize) return null;
   const css = cssSafe(), t = tgInsets();
   const safe: Insets = { top: Math.max(css.top, t.top), right: Math.max(css.right, t.right), bottom: Math.max(css.bottom, t.bottom), left: Math.max(css.left, t.left) };
@@ -38,8 +43,9 @@ function measure(): Layout | null {
 
 function update(): void {
   const m = measure();
-  // the keyboard is up: the game keeps its geometry, only DOM inputs move (they sit in the visual viewport)
-  if (m && !keyboard) apply(m);
+  // the keyboard is up: the game keeps its geometry, only DOM inputs move (they sit in the visual viewport); it keeps the upright one
+  // while the device lies, so what is open in it waits as it was
+  if (m && !keyboard && !lying()) apply(m);
 }
 const SIDES = ["top", "right", "bottom", "left"] as const;
 /** A change of any side of the safe zone counts: a phone turned from its one side to the other keeps its size, and only the notch goes
