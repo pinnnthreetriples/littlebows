@@ -3,19 +3,19 @@
 // (`stars_balance`), so the page splits it by the same rule: the state is not answered again after the action, and what
 // the profile shows is the page's own split.
 import { test, expect, type Page } from "@playwright/test";
-import { backHome, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch, withdrawBody } from "./tg";
+import { TOPUP, backHome, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch, withdrawBody } from "./tg";
 
 const PRICE = 25;
 const shown = async (page: Page) => (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
 const has = (page: Page, re: RegExp, timeout = 20_000) => expect.poll(async () => (await shown(page)).some((t) => re.test(t)), { timeout, message: `a text ${re} on the stage` }).toBe(true);
 
-/** The profile's card of the stars: the sum, the line of the stars only to play with (none: no line), the chip «К выводу». */
+/** The profile's card of the stars: the sum, the line of the stars only to play with (none: no line), and no
+ *  chip «К выводу» with the same number again (owner 2026-12-25). */
 async function split(page: Page, play: number, out: number): Promise<void> {
-  await has(page, /^к выводу$/i);
   await has(page, new RegExp(`^${play + out}$`));
-  await has(page, new RegExp(`^${out}$`));
   if (play) await has(page, new RegExp(`^на покупку попыток: ${play}\\b`));
   else expect((await shown(page)).filter((t) => /^на покупку попыток/.test(t))).toEqual([]);
+  expect((await shown(page)).filter((t) => /^к выводу$/i.test(t))).toEqual([]);
 }
 const noMoreState = (page: Page) => page.route("**/api/state", (r) => r.abort("internetdisconnected"));
 
@@ -68,7 +68,7 @@ test("a withdrawal takes the won stars, the ones to play with stay", async ({ pa
   await home(page);
   await go(page, "profile");
   await split(page, 40, 600);
-  await tapText(page, /^к выводу$/i);
+  await tapText(page, /^ВЫВОД ЗВЁЗД$/);
   await has(page, /^ВЫВЕСТИ 600/);
   await settle(page);
   await tapText(page, /^ВЫВЕСТИ 600/);
@@ -76,4 +76,17 @@ test("a withdrawal takes the won stars, the ones to play with stay", async ({ pa
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   await expect.poll(async () => (await shown(page)).includes("ЗАЯВКА ПРИНЯТА"), { timeout: 15_000 }).toBe(false);
   await split(page, 40, 0);
+});
+
+test("while the top-up is open the button sells stars: the chip «К выводу» says how many can be taken out and leads there", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page, stateBody({ topup: TOPUP, wallet: { play: 40, out: 600 } }));
+  await openGame(page);
+  await home(page);
+  await go(page, "profile");
+  await has(page, /^ПОПОЛНИТЬ$/);
+  await has(page, /^640$/);
+  await has(page, /^600$/);
+  await tapText(page, /^к выводу$/i);
+  await has(page, /^ВЫВОД ЗВЁЗД$/);
 });
