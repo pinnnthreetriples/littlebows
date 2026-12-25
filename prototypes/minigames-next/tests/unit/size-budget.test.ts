@@ -40,4 +40,12 @@ describe("size budget", () => {
   it("counts the start's pictures at 2x, each picture once", () => {
     expect(measure(dir).pictures).toBe(START_BUNDLES.length * 3);
   });
+
+  it("counts what every sheet takes unpacked, at its sharpest", () => {
+    const sheet = (file: string, w: number, h: number) => fs.writeFileSync(path.join(dir, "assets", file), JSON.stringify({ meta: { size: { w, h } } }));
+    sheet("room/room-0-dddddddddd@2x.webp.json", 1024, 512);
+    sheet("room/room-1-eeeeeeeeee@2x.webp.json", 512, 512);
+    sheet("room/room-0-ffffffffff.webp.json", 512, 256); // the 1x one is another phone's
+    expect(measure(dir).sheets).toBe(3);
+  });
 });
