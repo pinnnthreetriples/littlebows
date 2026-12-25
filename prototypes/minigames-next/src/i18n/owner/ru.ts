@@ -433,7 +433,7 @@ export const ru = {
   "editor.moneyDiscounts": "КУПОНЫ С КОЛЕСА",
   "editor.moneySale": "СУНДУКИ СО СКИДКОЙ",
   "editor.moneyGifts": "ПОДАРКИ ЗА ДНИ ПОДРЯД",
-  "editor.moneyGiftStars": "Звёзды (только для игры)",
+  "editor.moneyGiftStars": "Звёзды",
   "editor.moneyGiftTries": "Попытки",
   "editor.moneyGiftKeys": "Ключи",
   "editor.moneyGiftCoupons": "Купоны",

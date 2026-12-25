@@ -84,7 +84,7 @@ async def _send(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | None)
 
 
 async def _allowed(uow: Uow, user_id: int) -> bool:
-    """The game would let the player take all the won stars out now (withdraw.py)."""
+    """The game would let the player take all the stars of `game_stars_out` out now (withdraw.py)."""
     user = await uow.users.get(user_id)
     if user is None:
         return False

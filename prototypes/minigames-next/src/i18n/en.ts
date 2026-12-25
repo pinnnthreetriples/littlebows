@@ -104,7 +104,7 @@ const en: Messages = {
   "room.rules.spin": "Swipe the wheel or tap the *sapphire*. Only stars here, *not a single empty sector*.",
   "room.rules.stars": "Collect the *stars*, and *{d}\u00A0{d, plural, one {day} other {days}}* after your first entry *withdraw* them to Telegram.",
   "room.rules.wait": "Your first entry with a key starts the countdown: {d}\u00A0{d, plural, one {day} other {days}} under _Telegram’s rules_.",
-  "room.rules.out": "Then withdraw what you won, from {min}\u00A0★.",
+  "room.rules.out": "Then withdraw your stars, from {min}\u00A0★.",
   "room.rules.bought": "Bought stars are only for playing.",
   "room.rules.check": "We check the request, and the stars arrive in Telegram.",
   "room.rules.again": "After a withdrawal the countdown starts again at your next entry.",

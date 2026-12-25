@@ -104,7 +104,7 @@ const pl: Messages = {
   "room.rules.spin": "Zakręć kołem lub dotknij *szafiru*. Są tu tylko gwiazdki i *ani jednego pustego pola*.",
   "room.rules.stars": "Zbieraj *gwiazdki*, a *{d}\u00A0{d, plural, one {dzień} few {dni} many {dni} other {dnia}}* po pierwszym wejściu *wypłać* je do Telegrama.",
   "room.rules.wait": "Pierwsze wejście z kluczem uruchamia odliczanie: {d}\u00A0{d, plural, one {dzień} few {dni} many {dni} other {dnia}} według _zasad Telegrama_.",
-  "room.rules.out": "Potem wypłacaj wygrane, od {min}\u00A0★.",
+  "room.rules.out": "Potem wypłacaj gwiazdki, od {min}\u00A0★.",
   "room.rules.bought": "Kupione gwiazdki służą tylko do gry.",
   "room.rules.check": "Sprawdzimy wniosek i gwiazdki trafią do Telegrama.",
   "room.rules.again": "Po wypłacie odliczanie zacznie się od nowa przy następnym wejściu.",

@@ -17,7 +17,7 @@ export function keepStreak(res: Play, hide: boolean): void {
   if (!g || seen(res)) return; // an answer sent again after its gift was shown: the numbers have it
   presentStreak(res, g);
   if (hide) setHidden({ tries: g.kind === "try" ? g.amount : 0, stars: g.kind === "stars" ? g.amount : 0, keys: g.kind === "key" ? g.amount : 0 });
-  else if (g.kind === "stars") gain(g.amount, "play"); // to play with only: the total after it must not take them for won ones
+  else if (g.kind === "stars") gain(g.amount, "out"); // taken out like the won ones (owner 2026-12-25)
 }
 /** the last play whose gift had its window: after a reload it is not shown again */
 const SHOWN = "lbStreakShown";
@@ -62,8 +62,8 @@ export function streakCoupon(): void {
 export function streakLanded(): void {
   const tries = hidden.tries;
   setCounts({ keys: wallet.keys + hidden.keys });
-  gain(hidden.stars, "play");
-  // stars spent while these were on their way: which of them went, only the server knows
+  gain(hidden.stars, "out");
+  // a withdrawal while these were on their way took them too: only the server knows
   if (hidden.stars && !DEMO) void refresh().catch(() => undefined);
   setHidden(NOTHING);
   // a try on its way is a real play's: counted again from the server's balance

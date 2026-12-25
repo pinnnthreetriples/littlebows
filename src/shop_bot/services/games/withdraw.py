@@ -5,8 +5,8 @@ A window starts at the player's first entry into the secret room with a key, or 
 in «Барабаны», whose players may never have a key (`users.withdraw_started_at`), and runs `withdraw_days`
 days; the server alone counts the time. States: «none» (no window: neither happened yet, or the stars
 were already taken out), «run» (the days go by), «ready» (they are over).
-The stars that can be taken out (`users.game_stars_out`: what was won; bought stars are only to play
-with) are all taken out at once, if they are at least `withdraw_min`; that clears the window, and a new
+The stars that can be taken out (`users.game_stars_out`: what was won or given; bought stars are only to
+play with) are all taken out at once, if they are at least `withdraw_min`; that clears the window, and a new
 one starts at the next entry with a key or star win in «Барабаны». The stars are then sent by `pay_out`
 (pay_out.py).
 
