@@ -1,7 +1,7 @@
 // The history is drawn again while the rows of «ПОКАЗАТЬ ЕЩЁ» still rise one after another: the rows that have not begun to rise go
 // with their tweens. A tween left on a destroyed row threw on every frame, and the whole game stood still (2026-12-24, src/core/tweens.ts).
 import { test, expect, type Page } from "@playwright/test";
-import { BILL, INVOICE_URL, errors, go, holdable, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, watch } from "./tg";
+import { BILL, INVOICE_URL, errors, go, holdable, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, TOPUP, watch } from "./tg";
 
 test.use({ locale: "ru-RU" });
 const LONG = { timeout: 30_000 };
@@ -10,7 +10,7 @@ const sees = (page: Page, re: RegExp, what: string) => expect.poll(async () => !
 const MORE = /^ПОКАЗАТЬ ЕЩЁ$/, PAY = /^ОПЛАТИТЬ$/;
 
 test("a payment comes while more rows of the history are still to come in: the game goes on", async ({ page }) => {
-  const hold = await holdable(page), broken = errors(page), w = watch(page), state = stateBody({ stars: 30 });
+  const hold = await holdable(page), broken = errors(page), w = watch(page), state = stateBody({ stars: 30, topup: TOPUP });
   await installTelegram(page, { invoice: "paid" });
   await mockServer(page, state);
   // two pages of rows, both there at once
