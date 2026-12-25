@@ -7,7 +7,7 @@ export const quakeLook = {
   /** the console stands on the screen's edge: no blow and no eye pushes it farther under it than this, units: its lowest row of buttons is never cut; the harder, the nearer to that. Under it there is so much more of its foot */
   foot: { room: 26, more: 60 },
   /** a blow from so strong on holds the picture still first, s */
-  stop: { from: 26, s: 0.066 },
+  stop: { from: 26, s: 0.066, /** the last blow of the quick mode: two frames */ brief: 0.03 },
   /** how strong each blow is: the four reels, the last one after the wait, all the winners at once, the titles of the three big wins, the crown, the sum in the counter */
   /** the quick mode, a spin of a row: so much of it */
   quick: 0.6,

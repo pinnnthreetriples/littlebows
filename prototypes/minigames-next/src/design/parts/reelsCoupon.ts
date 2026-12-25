@@ -35,6 +35,8 @@ export const couponLook = {
   /** a light that runs along the gold rim, over and over; the glitter of the gold; the sheet of light that crosses the whole of it */
   rim: { first: 0.15, every: 1.15, s: 0.95, k: 2.1, a: 0.95, in: 17, tint: 0xfff0d0, glints: { every: 0.16, at: [[-470, -212], [470, -212], [-470, 212], [452, 190], [-344, -60], [-250, -226], [180, -226], [80, 226], [-330, 226], [310, -226]] as readonly (readonly [number, number])[] } },
   gleam: { first: 0.3, every: 1.3, s: 0.62, half: 150, lean: 0.45, strips: 7, a: 0.072, tint: 0xffe2c8 },
+  /** While it stands it is alive: as that sheet of light crosses it each sign leaps as the light passes it, then the seal, and the whole gives. How far, for how long (a share of the way across), when the seal's turn is (s after the light has set off), how it gives */
+  beat: { k: 0.17, wide: 0.42, seal: { at: 0.5, s: 0.26, k: 0.16 }, kick: 130, lean: 0.55, swing: 0.4 },
   /** The capsules: the first slides down from behind the coupon, the second from behind the first. The picture's ends, which are not stretched; how wide each is, its middle under the coupon's, how big
    *  its picture stands; when after the seal's blow, s, over; the second one swings on: [pull, drag], how far a blow throws it */
   caps: {
@@ -45,7 +47,7 @@ export const couponLook = {
   },
   /** It stands so long once all of it is there; a tap hurries what comes (so much quicker), then ends the stand, but not before it has been seen for `least`; the quick mode is so much quicker and
    *  stands so long */
-  stand: { s: 2.5, least: 0.5, hurry: 2.6, quick: 1.75, quickS: 1.35 },
+  stand: { s: 2.35, least: 0.5, hurry: 2.6, quick: 1.75, quickS: 1.35 },
   /** The capsules slip back; it crouches, its upper half is folded down with a snap; then it draws back and flies in an arc to the way back, smaller and smaller, its light after it */
   fold: { at: 0.09, s: 0.15, snapS: 0.13, squash: 0.12, shade: 0x8a7ab4, dust: 12, up: 34, quake: 6 },
   fly: { crouch: 0.12, back: 46, s: 0.42, pow: 1.75, arc: 210, end: 0.085, turn: -0.5, stretch: 0.12, tail: { ax: 1, long: 3, wide: 7, a: 0.6 }, step: 46, streaks: 14, glow: { size: 620, grow: 0.9, life: 0.4, fade: 3.4 } },

@@ -2,7 +2,7 @@
 // for the whole scene. What goes in or comes out lies between its picture and its lip: the same picture cut along the near edge of its mouth.
 import { Container } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { clamp01, inCubic, inQuad, keyed, lerp, mixTint, outBack } from "../../../fx/curves";
+import { bell, clamp01, inCubic, inQuad, keyed, lerp, mixTint, outBack, outQuad } from "../../../fx/curves";
 import { Cut } from "../cut";
 import { middle, part, spr, whiteLight } from "../parts";
 
@@ -38,7 +38,7 @@ export class Hat {
     this.pumped = Infinity;
     for (const l of this.lips) l.visible = false;
     this.since = H.over / H.w; // not-look: long since
-    this.hot = this.called = 0;
+    this.hot = this.called = this.strain = 0;
   }
   /** `y`: its middle where it stands, the show's units */
   place(y: number): void {
@@ -51,13 +51,19 @@ export class Hat {
   /** it is struck from above, or by what bursts out of it: pressed and rings; below 0: it is drawn out first */
   press(k: number): void {
     this.hard = k;
-    this.since = 0;
+    this.since = this.strain = 0;
   }
   /** it gathers itself and throws: `k` how hard */
   pump(k: number): void {
     this.pumped = 0;
     this.pumps = k;
   }
+  /** Before it bursts: `s` s are left. What has gone in fills it, then it crouches and trembles harder and harder: the burst comes out of that crouch. */
+  load(s: number): void {
+    const L = H.load, down = clamp01(1 - s / L.s);
+    this.strain = L.down * outQuad(down) + L.shake * down * Math.sin(this.clock * L.hz) - L.full * bell(1 - (s - L.s) / L.fill);
+  }
+  private strain = 0;
   /** its mouth blazes */
   blaze(k: number): void {
     this.hot = Math.max(this.hot, k);
@@ -72,7 +78,7 @@ export class Hat {
     this.pumped += dt;
     this.clock += dt;
     this.hot = Math.max(burn, this.hot * Math.exp(-dt * H.damp / 2));
-    const e = Math.exp(-this.since * H.damp), p = -this.pumps * keyed(H.pump, this.pumped) + this.hard * e * Math.cos(this.since * H.w) + H.thump * beat + (burn > 0 ? H.tremble * Math.sin(this.clock * H.hz) : 0), tall = body.texture.height * H.k;
+    const e = Math.exp(-this.since * H.damp), p = -this.pumps * keyed(H.pump, this.pumped) + this.hard * e * Math.cos(this.since * H.w) + this.strain + H.thump * beat + (burn > 0 ? H.tremble * Math.sin(this.clock * H.hz) : 0), tall = body.texture.height * H.k;
     const drop = inQuad(clamp01(fall)), k = H.k, sy = 1 - p, sx = 1 + p * 0.7; // not-look: it keeps its volume
     // its foot stands still while it is pressed
     body.position.set(0, lerp(H.from, this.y, drop) + (tall * (1 - sy)) / 2 + (1 - outBack(up)) * tall * 1.3); // not-look: a little more than its height

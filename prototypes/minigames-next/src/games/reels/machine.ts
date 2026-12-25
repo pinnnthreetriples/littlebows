@@ -3,7 +3,9 @@
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
+import { endingsLook } from "../../design/parts/reelsEndings";
 import { quakeLook } from "../../design/parts/reelsQuake";
+import { seamsLook } from "../../design/parts/reelsSeams";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { statesLook } from "../../design/parts/reelsStates";
 import { ticketsLook } from "../../design/parts/reelsTickets";
@@ -15,6 +17,7 @@ import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
 import type { Cell } from "./reel";
+import { pokes } from "./poke";
 import { Stage } from "./stage";
 import type { Face } from "./states/board";
 import { chestsLine, words } from "../../i18n/reels/ru";
@@ -23,7 +26,7 @@ import { Visit } from "./visit";
 import { onward } from "./wish";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
-const LOSSES = 4, SURE = 100; // not-look: per cent
+const SURE = 100; // not-look: per cent
 
 /** What the player chose, what his last spin stands on and the stars it brought if he did not wait for them: it is all there when he comes back to
  *  the reels. `opened`: won stars have begun the days until the withdrawal, and he was not told of it yet. (The chance the gears gave for the next spin is the host's: it outlives the page.) */
@@ -119,7 +122,7 @@ export class Machine {
   private bright = false;
   /** when the counter may begin, s after the beam has set off; 0: it has not */
   private laid = 0;
-  /** it sets off in this frame */
+  /** it sets off in the next frame */
   private sets = false;
   private ground = 0;
   /** how far each cell is from the heart of the win, 0..1: the dark goes in to it from the edges, the light comes back out of it */
@@ -176,6 +179,7 @@ export class Machine {
         return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
+    this.stage.field.addChild(pokes(this.stage, () => !this.busy && !this.left && this.stage.landed && this.dark === 0));
     const w = h.wallet();
     this.stars = w.stars;
     this.tries = this.told = w.tries;
@@ -241,11 +245,12 @@ export class Machine {
     this.mark();
   }
   private setPack(d: 1 | -1): void {
-    if (this.busy || this.left) return;
+    if (this.busy || this.left) return this.stage.desk.jam(0);
     const was = this.chosen();
     let n = this.pack + d;
     while (R.packs[n] !== undefined && this.chosen(n) === was) n += d;
     if (R.packs[n] === undefined) {
+      this.stage.desk.jam(d);
       // a longer row there would be, but for the tickets
       if (d > 0 && R.packs[this.pack + d]) this.wanting();
       return;
@@ -281,6 +286,8 @@ export class Machine {
     const { wind, sale, film, gears, board, desk } = this.stage;
     if (this.asleep) return desk.refuse();
     if (board.calls) return board.press();
+    // the velvet opens on the reels after a video: the press is for the next spin
+    if (film.visible && film.hastens()) return this.rowGoes() ? this.endRow() : void (this.again = true);
     if (sale.on || film.visible || gears.on || board.says === "many") return;
     if (wind.on) return void (this.rowGoes() && !wind.slipped && this.endRow());
     if (wind.drumming) return;
@@ -339,7 +346,8 @@ export class Machine {
     this.skip?.();
     this.again = was;
   }
-  private next(): void {
+  /** `greeted`: the reels have just greeted him after a prize's own scene */
+  private next(greeted = false): void {
     const { acts } = this, { wind } = this.stage, out = this.tries < 1 && (this.auto || this.again || this.left > 0);
     if (this.tries < 1) this.setAuto(false);
     if (this.auto && !this.left) this.left = this.total = this.chosen();
@@ -364,7 +372,7 @@ export class Machine {
       if (this.h.free()) void this.spin();
       else acts.call(F.rest, go);
     };
-    acts.call(at ? 0 : this.quick ? F.nextQuick : wind.wound ? R.wind.rowPause : F.next, go);
+    acts.call(at ? 0 : greeted ? seamsLook.next : this.quick ? F.nextQuick : wind.wound ? R.wind.rowPause : F.next, go);
   }
   /** more tickets are wanted: the plus beside them calls for attention */
   private wanting(): void {
@@ -542,7 +550,7 @@ export class Machine {
       await this.gears();
     }
     this.busy = this.stands = this.waited = false;
-    this.next();
+    this.next(show.video || !!show.sale);
   }
 
   // ---- what the machine says for itself (states/board.ts) ----
@@ -688,15 +696,14 @@ export class Machine {
       if (show?.catch && !show.lines.length && this.h.free()) {
         const S = spinLook.reel.shrug;
         this.sigh = -S.at;
-        this.stage.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
+        this.stage.reels.forEach((r, i) => r.take(endingsLook.manners.shrug, S.at + i * S.reel));
         // not over a board that waits for his tap: they come after it
         if (!this.waited && !this.h.scenery()) this.stage.gears.summon(true);
       }
       if (show && !show.lines.length && !show.catch) {
         this.stage.desk.moves.lose();
-        // in the quick mode the lamps alone sigh
-        if (this.stage.wind.brisk) this.sigh = 0;
-        else this.breath();
+        this.sigh = -endingsLook.sigh;
+        this.stage.endings.begin(show.grid, this.stage.wind.brisk, !this.rowGoes());
       }
       return;
     }
@@ -943,6 +950,7 @@ export class Machine {
       stage.lamps.run(T.crown.strike + T.crown.lamps);
     }
     await this.hold((crowned ? T.crown.stand : lerp(T.stand[0], T.stand[1], k)) * row);
+    await this.worded();
     await this.bank(stars, T.hold * row);
   }
   /** Attempts are won: each watch throws its ticket, they clap together into the ones that are his, their sum is struck in beside them with its word, and one after another they strike the console. */
@@ -967,20 +975,32 @@ export class Machine {
     win.coins(MID, y, C.gears[i], 0);
     this.blaze = Math.max(this.blaze, C.lamps);
     await this.acts.wait(G.ram.after[i] / pace);
-    await tally.tries(n, at, G.sum.share[i], win.hue, win.ring, G.ram.room[i]);
+    const strikes = tally.tries(n, at, G.sum.share[i], win.hue, win.ring, G.ram.room[i]), word = at - tallyLook.crown.y;
+    // the quick mode has time for one blow: the word strikes with the number
+    if (this.quick) tally.crown(word, G.ram.s);
+    await strikes;
     tickets.ram();
     haptic("big");
     win.lights(MID, y, lerp(tallyLook.last.streaks[0], tallyLook.last.streaks[1], G.sum.share[i]), tally.half);
     quake.hit(tallyLook.crown.first);
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
-    tally.crown(at - tallyLook.crown.y);
-    win.crown(stage.deskY, tallyLook.crown.strike, !i || this.quick);
+    if (!this.quick) tally.crown(word);
+    win.crown(stage.deskY, this.quick ? 0 : tallyLook.crown.strike, !i || this.quick, word);
     if (i) lamps.run(tallyLook.crown.strike + tallyLook.crown.lamps);
     await this.hold(brief ? F.glance : G.sum.stand[i] * row);
+    await this.worded();
     await this.home(n);
+  }
+  /** A finger was quicker than the word over the sum: it strikes at once and is seen, a blow never comes of nothing. */
+  private async worded(): Promise<void> {
+    const s = this.stage.win.hasten(tallyLook.crown.hasty);
+    if (!s) return;
+    this.stage.tally.hasten();
+    await this.acts.wait(s + F.glance);
   }
   /** The tickets go home: the sum goes up into the counter, they fall into the console one after another, and its number goes on by each. The next spin waits for the last of them: a press only hurries them. */
   private async home(n: number): Promise<void> {
+    if (this.dead) return this.acts.wait(0); // the scene went in the very frame this was waited for: it never goes on
     const { stage } = this, { tickets, tally, counter, win, pocket } = stage;
     tickets.landed = (got, last) => this.took(got, last);
     this.skip = () => {
@@ -1023,7 +1043,7 @@ export class Machine {
       low = Math.max(low, l.path[c]);
     }
     const over = high >= last - low, mid = over ? (reel.rest(0) + reel.rest(Math.max(0, high - 1))) / 2 : (reel.rest(low + 1) + reel.rest(last)) / 2; // not-look: halfway
-    return Math.min(stage.deskY - S.down * k, Math.max(reel.rest(0) - stage.cell / 2 + S.up * k, mid + S.low * k));
+    return Math.min(stage.deskY - S.down * k, Math.max(reel.rest(0) - stage.cell / 2 + S.up * k, stage.tally.asks(winLook.jump.in.cap + S.clear * k), mid + S.low * k));
   }
   /** Where the word of a good win stands: over the sum where that is free, else in a free row of its own over the winners, else over their feet. */
   private wordAt(show: ReelsPlay, y: number): number {
@@ -1038,7 +1058,10 @@ export class Machine {
   private async pop(show: ReelsPlay, free: number): Promise<void> {
     const { stage } = this, { stars } = show, { tally, win, counter } = stage, P = tallyLook.small, small = stars < tallyLook.from, row = this.quick ? P.quick[small ? 0 : 1] : this.rowGoes() ? tallyLook.row : 1, x = free && !small ? MID : win.middle.x, y = free || win.middle.y + P.dy;
     counter.say([]);
-    tally.pop(stars, x, y, win.hue, win.ring);
+    // its blow comes with its last place, not before it is there
+    const late = tally.pop(stars, x, y, win.hue, win.ring);
+    this.skip = () => void (this.again = true);
+    await this.acts.wait(late);
     haptic("land");
     win.lights(x, y, P.streaks, tally.half);
     // a sum that found no free row is no small one: it strikes as hard as when it has run up
@@ -1046,17 +1069,18 @@ export class Machine {
     if (!small) win.coins(x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
     stage.quake.hit((small ? P.quake : lerp(L.quake[0], L.quake[1], k)) * (this.quick ? quakeLook.quick : 1));
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
-    await this.hold(P.stand[small ? 0 : 1] * row);
+    await this.hold(Math.max(P.least, P.stand[small ? 0 : 1] * row - late));
     await this.bank(stars, P.hold * row);
   }
   /** the sum that stands on the field goes up into the counter and is his; the counter has it for `rest` s */
   private async bank(stars: number, rest: number): Promise<void> {
+    if (this.dead) return this.acts.wait(0); // as in `home`
     const { stage } = this, { tally, win, counter } = stage;
-    // the next spin is asked for, or it is on the way up: nobody waits for it
-    if (!this.again || this.tries < 1) {
+    // the next spin is asked for, or it is on the way up: nobody waits for it; no spin comes to sweep it away before the gears
+    if (!this.again || this.tries < 1 || this.shown?.catch) {
       this.skip = () => {
         this.again = true;
-        tally.stop();
+        if (!this.shown?.catch) tally.stop();
       };
       stage.coins.hurry(winLook.air.go);
       await tally.fly();
@@ -1130,12 +1154,16 @@ export class Machine {
   private async savour(): Promise<void> {
     const { flock } = this.stage;
     if (!this.flying && flock.left <= 0 && !this.shown?.tries) return;
-    // the last of them has struck
+    // the last of them has struck; a tap brings them home quicker
+    this.skip = () => flock.hasten();
     while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
+    this.skip = null;
     if (this.rowGoes()) return this.acts.wait(F.savour.s);
     // its echo has the stage: the win goes out by itself, it is not swept away; nothing of it falls through the next scene
     this.afterglow();
     this.stage.coins.hurry(winLook.air.go);
+    // the glove is called as that light goes: it does not wait for the finger to rest, the gears do
+    if (this.h.free()) this.stage.gears.summon(true);
     await this.acts.wait(this.quick ? F.savour.quick : F.savour.gears);
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
@@ -1289,20 +1317,6 @@ export class Machine {
     if (!this.rowGoes()) this.stage.life.back();
   }
 
-  /** nothing has come: the lamps breathe out, the emerald answers; nobody waits for it */
-  private breath(): void {
-    const { stage } = this, how = this.losses++ % LOSSES;
-    // by turns: the wave, a symbol that takes it lightly (not in a row: the next spin would cut it short), the wave, the ruby alone
-    if (how === 1 && !this.rowGoes()) return stage.life.shrugOff();
-    // «again?»: the ring runs out of the ruby with its beat; in a row nothing calls for a press
-    if (!this.rowGoes()) stage.life.toll(how === LOSSES - 1 ? spinLook.reel.shrug.at : spinLook.sigh.again.at);
-    if (how === LOSSES - 1) return stage.pulse(spinLook.reel.shrug.at);
-    this.sigh = -spinLook.reel.shrug.at;
-    stage.shrug();
-    stage.desk.breathe(spinLook.reel.shrug.at + 2 * spinLook.sigh.way); // not-look: down the arch, along the console
-  }
-  private losses = 0;
-
   /** s what this spin gives has been waited for */
   private asking = Infinity;
   /** he was told of it */
@@ -1322,13 +1336,18 @@ export class Machine {
 
   // ---- every frame ----
   step(ms: number): void {
-    const s = this.stage, dt = s.quake.step(Math.min(ms, 100) / 1000);
+    const s = this.stage;
+    // the beam sets off in the frame after the blow: the blow alone fills its own
+    if (this.sets && this.shown) {
+      this.lay(this.shown);
+      if (this.early) s.win.hurry();
+    }
+    const dt = s.quake.step(Math.min(ms, 100) / 1000);
     this.acts.hold(s.quake.holds);
     if (s.quake.holds) return;
     this.patience(dt);
     this.lamps(dt);
     s.wind.step(dt);
-    if (this.sets && this.shown) this.lay(this.shown);
     s.counter.step(dt);
     s.win.step(dt);
     s.step(dt);
