@@ -36,7 +36,7 @@ function preloadRenderer(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: "./",
   resolve: { preserveSymlinks: true },
-  plugins: [preloadRenderer(), assetListPlugin(), bootPage(), ...(mode === "bot" ? [ownerChunk()] : [])],
+  plugins: [preloadRenderer(), assetListPlugin(mode === "bot"), bootPage(), ...(mode === "bot" ? [ownerChunk()] : [])],
   build: {
     target: ["chrome79", "safari14"],
     // the bot build: maps for Sentry, named by no script (no sourceMappingURL); tools/maps.mjs takes them out of dist-bot

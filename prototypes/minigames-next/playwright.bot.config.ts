@@ -4,6 +4,7 @@
 import { defineConfig } from "@playwright/test";
 // @ts-expect-error a plain .mjs module shared with the film scripts
 import { GL_ARGS } from "./tools/gl.mjs";
+import { lasting } from "./tests/bot/deal";
 
 const GL: string[] = GL_ARGS;
 const PORT = Number(process.env.BOT_PORT) || 5185;
@@ -16,6 +17,13 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   workers: Number(process.env.PW_WORKERS) || 2,
   reporter: [["list"], ["./tests/bot/deal.ts"]],
+  // The same tests in three lists, one after another: in the order of the files a long test came last, and a machine waited for it alone
+  // for up to 38 seconds. Each test is in one list, a new one in the last.
+  projects: [
+    { name: "minutes", grep: lasting(60) },
+    { name: "long", grep: lasting(20, 60) },
+    { name: "rest", grepInvert: lasting(20) },
+  ],
   webServer: {
     command: "node tests/bot/serve.mjs",
     url: `http://127.0.0.1:${PORT}/`,

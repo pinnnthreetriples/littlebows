@@ -42,12 +42,12 @@ import { camera } from "../games/wheel/spin";
 import { tickFast } from "../games/wheel/round";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest } from "../core/ahead";
-import { openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openStars, openTelegramOnly } from "../screens/sheets";
 import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
 import { Avatar } from "./homeAvatar";
-import { buildGames, layoutGames, type HomeAnim } from "./homeGames";
+import { buildGames, layoutGames, REELS, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
@@ -198,8 +198,11 @@ class Home implements Scene {
     this.sheens.push(this.tick.tickSheen);
     this.buildHero();
     this.buildOffer();
-    // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
-    buildGames(this.games, this.uiGlow, this.homeAnims, () => void this.openSapper(), () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines");
+    buildGames(this.games, this.uiGlow, this.homeAnims, {
+      free: () => this.now.mode === "home" && !this.now.busy && !navBusy(), sapper: () => this.openSapper(), reels: () => this.openReels(),
+      // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
+      waits: () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines",
+    });
     this.buildGame();
     this.room = new HomeRoom({
       now: this.now,
@@ -295,10 +298,10 @@ class Home implements Scene {
   private buildTop(): void {
     const av = new Avatar();
     this.homeAnims.push({ el: av, fn: (t) => av.anim(t) });
-    // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the star balance tops the stars up
-    // (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
+    // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the stars open their withdrawal (how
+    // many are missing, when its window opens: owner 2026-12-24); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
     // of tries, as the tickets did, and nothing led to the stars)
-    const wallet = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
+    const wallet = new WalletRow({ stars: () => this.openStars(), tries: () => this.openShop() });
     this.wallet = wallet;
     this.homeAnims.push({ el: wallet, fn: (t) => wallet.live(t) });
     this.uiGlow.attach(wallet.stars.sheen, wallet.tries.sheen);
@@ -337,12 +340,20 @@ class Home implements Scene {
     if (this.L && changed && this.now.mode === "home" && !this.now.busy) this.layoutAll(this.L);
   }
 
-  /** «Сапёр» is a scene of its own, fetched at the first tap. */
-  private async openSapper(): Promise<void> {
+  /** «Сапёр» is a scene of its own, fetched at the first tap; «Барабаны» too. */
+  private openSapper(): Promise<void> {
+    return this.openGame(async () => (await import("./sapper")).goSapper());
+  }
+  private openReels(): Promise<void> {
+    return this.openGame(async () => {
+      if (REELS) await (await import("./reels")).goReels();
+    });
+  }
+  private async openGame(into: () => Promise<void>): Promise<void> {
     if (this.now.busy || this.now.mode !== "home" || navBusy()) return;
     this.now.busy = true;
     try {
-      await (await import("./sapper")).goSapper();
+      await into();
     } catch (e) {
       console.error(e);
       noticeError(e);
@@ -354,7 +365,7 @@ class Home implements Scene {
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
     // wallet capsules (top right)
-    const row = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
+    const row = new WalletRow({ stars: () => this.openStars(), tries: () => this.openShop() });
     this.gameWallet = row;
     this.hud.addChild(row);
     this.gameAnims.push((t) => row.live(t));
@@ -894,9 +905,9 @@ class Home implements Scene {
     this.now.busy = false;
   }
 
-  private openTopup(): void {
+  private openStars(): void {
     if (telegramOnly()) void openTelegramOnly("wallet");
-    else void openTopup();
+    else void openStars();
   }
 
   private openShop(): void {

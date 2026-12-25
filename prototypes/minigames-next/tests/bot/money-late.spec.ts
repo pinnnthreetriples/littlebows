@@ -2,7 +2,7 @@
 // it still works; chests left undecided come before anything new is paid for; and a play whose answer was lost shows its prize.
 import { test, expect, type Page } from "@playwright/test";
 import { noticeLook } from "../../src/design/parts/notice";
-import { BILL, HASH, INVOICE_URL, QUERY, downShown, entries, go, holdable, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, settle, spinOnce, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
+import { BILL, HASH, INVOICE_URL, NO_TRIES, QUERY, TOPUP, downShown, entries, go, holdable, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, settle, spinOnce, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
 
 test.use({ locale: "ru-RU" });
 const LONG = { timeout: 30_000 };
@@ -37,7 +37,7 @@ async function wheelWaits(page: Page, stars: RegExp): Promise<void> {
 
 /** «ПОПОЛНИТЬ» of the profile, paid; the server has not heard of it yet */
 async function topUp(page: Page) {
-  const w = watch(page), state = stateBody({ stars: 30 });
+  const w = watch(page), state = stateBody({ stars: 30, topup: TOPUP });
   let id = BILL;
   await installTelegram(page, { invoice: "paid" });
   await mockServer(page, state);
@@ -88,13 +88,14 @@ test("a message comes just as the one before it is to go: the game goes on", asy
   await expect.poll(() => said(page), LONG).toMatch(/Оплачено/);
   // no frame from here: the first message's time runs out (a timer) and its way out has not begun when the second one takes its place
   const life = noticeLook.life * 1000;
-  await hold(life + 2500);
+  await hold(LONG.timeout + life);
   await page.waitForTimeout(life);
   await page.evaluate(() => void (window as unknown as { __toasts: string[] }).__toasts.push("—"));
   state.settled = [BILL + 1, BILL];
   await wake(page);
   await expect.poll(() => said(page), LONG).toMatch(/—.*Оплачено/);
   expect(await hold.on(), "the second message came before the first one's way out").toBe(true);
+  await hold(0);
   await tapText(page, /^ПОПОЛНИТЬ$/);
   await sees(page, PAY, "the window opens: the game's clock goes on");
   expect(errors).toEqual([]);
@@ -108,7 +109,7 @@ test("the lose window: a payment that comes while it stands is counted in it", a
     return json(r, playBody({ videos: 0, held: false, cards: undefined, won_tries: 0, tries: 0, product_name: "Пусто", order_id: null, free: false, stars_balance: 30 }));
   });
   // (no free spin of the day: it counts as a try)
-  Object.assign(state, stateBody({ tries: 1, stars: 30, free: false }));
+  Object.assign(state, stateBody({ tries: 1, stars: 30, free: false, topup: TOPUP }));
   await wake(page);
   await back(page);
   await home(page);
@@ -124,7 +125,7 @@ test("the lose window: a payment that came during the spin is counted in it", as
   test.slow();
   const { w, state } = await topUp(page);
   await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, held: false, cards: undefined, won_tries: 0, tries: 0, product_name: "Пусто", order_id: null, free: false, stars_balance: 30 })));
-  Object.assign(state, stateBody({ tries: 1, stars: 30, free: false }));
+  Object.assign(state, stateBody({ tries: 1, stars: 30, free: false, topup: TOPUP }));
   await wake(page);
   await back(page);
   await home(page);
@@ -145,35 +146,38 @@ test("the same sum bought again before the first is credited: the server is told
   expect(w.of("/api/wallet/topup").map((h) => h.body?.paid)).toEqual([undefined, [BILL]]);
 });
 
-test("the chests: a top-up smaller than what is missing came, nothing says it is late, and the button works", async ({ page }) => {
+test("the chests: fewer tries than are missing were bought and came, nothing says it is late, and the button works", async ({ page }) => {
   test.slow();
   const w = watch(page), state = stateBody({ tries: 1, stars: 0, free: false });
   await installTelegram(page, { invoice: "paid" });
   await mockServer(page, state);
-  await page.route("**/api/play", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, tries: 0, free: false, stars_balance: 0, chests: { count: 3, price: 180, left: 840 } })));
-  await page.route("**/api/play/chest", (r) => json(r, { error: "no_stars", message: "Не хватает звёзд. Пополните счёт." }, 400));
-  await page.route("**/api/wallet/topup", (r) => {
-    Object.assign(state, { stars: 50, wallet: { play: 50, out: 0 }, settled: [BILL] });
-    return json(r, { url: INVOICE_URL, id: BILL });
+  await page.route("**/api/play", (r) => {
+    state.tries.balance = 0;
+    return json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, tries: 0, free: false, stars_balance: 0, chests: { count: 3, price: 6, left: 840 } }));
+  });
+  await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
+  await page.route("**/api/tries/buy", (r) => {
+    state.tries.balance = 1;
+    state.settled = [BILL];
+    return json(r, { url: INVOICE_URL, id: BILL, method: "stars" });
   });
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await tapText(page, /^ОТКРЫТЬ СУНДУК/, 60_000);
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/, 60_000);
-  await sees(page, PAY);
+  await sees(page, /^ПОПЫТКИ$/);
   await settle(page);
-  await tapText(page, /^50$/);
-  await tapText(page, PAY);
+  await tapText(page, /^×\s?1$/);
   await expect.poll(() => said(page), LONG).toMatch(/Оплачено/);
   await page.waitForTimeout(17_000);
   expect(await said(page)).not.toMatch(/задержал/i);
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
-  await sees(page, PAY, "the top-up again");
+  await sees(page, /^ПОПЫТКИ$/, "the shop again");
 });
 
-test("«НЕ ХВАТАЕТ ЗВЁЗД» with a new price: the refusal stands over the button, and the button pays", async ({ page }) => {
-  const w = watch(page), packs = (five: number) => [{ count: 1, cents: 50, stars: five / 5 }, { count: 5, cents: 250, stars: five }], state = stateBody({ tries: 0, stars: 10, free: false, packs: packs(125) });
+test("«НЕТ ПОПЫТОК» with a new price: the refusal stands over the button, and the button pays", async ({ page }) => {
+  const w = watch(page), packs = (five: number) => [{ count: 1, cents: 50, stars: five / 5, was_stars: five / 5 }, { count: 5, cents: 250, stars: five, was_stars: five }], state = stateBody({ tries: 0, stars: 10, free: false, packs: packs(125) });
   await installTelegram(page, { invoice: "paid" });
   await mockServer(page, state);
   let asks = 0;
@@ -186,7 +190,7 @@ test("«НЕ ХВАТАЕТ ЗВЁЗД» with a new price: the refusal stands ov
   await home(page);
   await settle(page);
   await page.mouse.click(195, 330);
-  await sees(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/);
+  await sees(page, /^НЕТ ПОПЫТОК$/);
   await settle(page);
   await tapText(page, PAY);
   await sees(page, /Цена попытки изменилась/);
@@ -267,7 +271,7 @@ test("chests left with Back: the next tap on the wheel opens them again and pays
   const w = watch(page), state = stateBody({ tries: 1, stars: 50, free: false });
   await installTelegram(page);
   await mockServer(page, state);
-  const won = playBody({ videos: 1, product_name: "1 видео", cards: undefined, tries: 0, free: false, stars_balance: 50, chests: { count: 3, price: 120, left: 840 } });
+  const won = playBody({ videos: 1, product_name: "1 видео", cards: undefined, tries: 0, free: false, stars_balance: 50, chests: { count: 3, price: 6, left: 840 } });
   await page.route("**/api/play", (r) => ((state.tries.balance = 0), json(r, won)));
   const held = await withoutLooks(page);
   await openGame(page);
@@ -286,7 +290,7 @@ test("chests left with Back: the next tap on the wheel opens them again and pays
   await page.mouse.click(hub.x, hub.y);
   await sees(page, /^ОТКРЫТЬ ВСЕ$/, "the same chests");
   expect(w.count("/api/play"), "no new spin").toBe(1);
-  expect(await shows(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/), "nothing is sold over them").toBe(false);
+  expect(await shows(page, /^НЕТ ПОПЫТОК$/), "nothing is sold over them").toBe(false);
   await settle(page);
   await back(page);
   await expect.poll(() => shows(page, /^ОТКРЫТЬ ВСЕ$/), LONG).toBe(false);
@@ -320,7 +324,7 @@ test("the wheel: the answer of the last spin was lost and nothing is left; a tap
   await expect.poll(() => w.count("/api/play"), LONG).toBe(4);
   expect(new Set(w.of("/api/play").map((h) => h.body?.request_id)).size, "one spin").toBe(1);
   await expect.poll(() => shows(page, /ПОПЫТ/), { timeout: 60_000, message: "the window of its prize" }).toBe(true);
-  expect(await shows(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/)).toBe(false);
+  expect(await shows(page, /^НЕТ ПОПЫТОК$/)).toBe(false);
 });
 
 test("a lost answer that won a deck, with a gift of the days waiting: the deck comes, and the gift's window does not stand over it", async ({ page }) => {

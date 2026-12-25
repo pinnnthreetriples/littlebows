@@ -3,7 +3,7 @@
 // build here, so every page that started over is an old one still: the cache on the way that must not make a loop.
 // Time is the browser's fake clock: the home's look at the server (every 45 s) comes in a jump of it.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, BILL, INVOICE_URL, QUERY, backHome, entries, go, home, installTelegram, json, mockServer, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { HASH, BILL, INVOICE_URL, QUERY, TEN, backHome, entries, go, home, installTelegram, json, mockServer, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 const NEXT = "main-NEXT.js";
 /** past the page's first minute */
@@ -177,7 +177,7 @@ test("a payment made in the chat: the page waits until its tries have come", asy
   await g.start();
   g.deploy();
   await page.mouse.click(367, 37);
-  await tapText(page, /^ОПЛАТИТЬ$/);
+  await tapText(page, TEN);
   await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "openTelegramLink"), { timeout: 10_000 }).toBe(true);
   await rest(page);
   // the wallet is watched for a while first (8 reads, 2 s apart): the wait for the payment outlasts it

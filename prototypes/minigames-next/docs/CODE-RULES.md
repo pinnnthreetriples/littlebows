@@ -52,6 +52,8 @@ window or screen is not done until both know about it.
    frame, `aheadAtRest` on a resting screen, `drawAhead` for the first drawing). The worked example is
    `src/screens/sheets/sapperRules.ts`: its letters (`warmWord`), its frame and button (`frameSteps`, `lampBakes`), its
    lines, their first drawing and their sending are separate steps; the window is kept between openings (`s.keep`).
+   A window opened from the home is kept ready whole by `Spare` (`src/screens/sheets/spare.ts`; the shop of tries, the withdrawal):
+   it makes the sheet with its lines while the home rests, gives it to the tap and makes the next one when the words change.
    What every sheet shares (its frame, its button at each of the three widths) is made by `src/screens/atRest.ts` while the
    home rests; a win window is made while the wheel turns (`winDuring`), the chest while the win window waits (`openAhead`).
 2. **What it draws stays on the graphics card.** `park` unloads what the screen does not draw: name the window's
