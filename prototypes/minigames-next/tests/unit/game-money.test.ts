@@ -424,6 +424,19 @@ describe("a win", () => {
     expect(bodies("/api/play/shown")).toEqual([{ order_id: 4, play_id: 7 }]);
   });
 
+  it("of «Сапёр» tells the hats in the order they opened, held videos too, and never those of another play", async () => {
+    server.answers["/api/play"] = [{ body: playBody({ order_id: 4, held: true }) }, { body: playBody({ play_id: 8, order_id: 5 }) }];
+    const round = await game.spin();
+    const [video] = game.getSectors().map((s) => s.prize);
+    game.putRound({ reveal: [video, video, video], bomb: false, result: round });
+    for (const hat of [4, 8, 4, 1]) game.hatOpened(hat);
+    game.applyWin(round);
+    const other = await game.spin();
+    game.applyWin(other);
+    expect(bodies("/api/play/shown")).toEqual([{ play_id: 7, hats: "481" }, { order_id: 5, play_id: 8 }]);
+    game.dropRound();
+  });
+
   it("leaves the tries of a state read since the play: those bought meanwhile are in it", async () => {
     server.answers["/api/play"] = [{ body: playBody({ won_tries: 2, tries: 2, order_id: 4 }) }];
     const spun = await game.spin();
