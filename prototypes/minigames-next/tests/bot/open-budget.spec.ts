@@ -12,7 +12,7 @@ import { openStudio, peekServer } from "./peekServer";
 import { tapBoard } from "./reelsPage";
 import { sent, watchSent } from "./reelsSent";
 import { allFrames, homeAtRest } from "./tg";
-import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, watch, withdrawBody } from "./tg";
+import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** Drawn for real, with the real pictures: a window in each scene (the home's own are in the other tests with `allFrames`). In the rest
@@ -319,24 +319,6 @@ async function editorSheet(page: Page, tab: RegExp, button: RegExp, before?: () 
   return { open, over: (await draws(page)) - alone };
 }
 
-/** The wheel has just brought a discount: its window waits for the tap that opens the page, all of which is made. */
-async function deckSale(page: Page): Promise<void> {
-  await install(page);
-  await installTelegram(page);
-  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
-  const state = structuredClone(stateBody({ tries: 10 })), w = watch(page);
-  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
-  await mockServer(page, state);
-  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", tries: 10, sale })));
-  await openGame(page);
-  await homeAtRest(page);
-  if (CPU) await slowCpu(page, CPU);
-  await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(has(page, "Открыть сундуки"), { timeout: 60_000 }).toBe(true);
-  // its pictures and the page itself are made while the window waits for this tap
-  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __probe: Probe }).__probe.hook("saleReady")), { timeout: 60_000 }).toBe(true);
-  await settle(page);
-}
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -405,32 +387,6 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await tapLabel(page, "gem");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, 3 * SPAN, FRAMES);
-    return { open, over: (await draws(page)) - alone };
-  },
-  // the same page over the wheel: it covers the game whole, so its draw calls are counted alone
-  "deck-sale": async (page) => {
-    await deckSale(page);
-    await markAtOpening(page, 1, "", "sale");
-    await tapText(page, /^Открыть сундуки$/);
-    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
-    const open = await take(page, 3 * SPAN, FRAMES);
-    return { open, over: await draws(page) };
-  },
-  // the page's question to who closes it untouched
-  "sale-ask": async (page) => {
-    await deckSale(page);
-    await tapText(page, /^Открыть сундуки$/);
-    const stands = () => page.evaluate(() => {
-      const s = (window as unknown as { __probe: { hook(n: string): { answers: boolean; stands: boolean[] } | undefined } }).__probe.hook("sale");
-      return !!s?.answers && s.stands.every(Boolean);
-    });
-    await expect.poll(stands, { timeout: 60_000, message: "the page answers, its chests stand" }).toBe(true);
-    await page.waitForTimeout(1500);
-    const alone = await draws(page);
-    await markAtOpening(page, 1, "", "sale.asking");
-    await tapLabel(page, "close");
-    await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
   "reels-bought": async (page) => {

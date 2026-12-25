@@ -13,7 +13,7 @@ import secrets
 import time
 from dataclasses import dataclass
 
-from shop_bot.webapp.auth import InitDataError
+from shop_bot.webapp.auth import BadSignature, InitDataError
 
 WEB = "web"
 SESSION_SECONDS = 7 * 24 * 3600
@@ -50,7 +50,7 @@ def verify(bot_token: str, token: str, now: float | None = None) -> Claims:
     if not token.isascii():  # no genuine token; compare_digest and encode raise on such text
         raise InitDataError("bad characters")
     if not body or not hmac.compare_digest(sent, _sign(bot_token, body)):
-        raise InitDataError("bad signature")
+        raise BadSignature("bad signature")
     parts = body.split(".")
     if len(parts) != 5 or parts[0] != WEB:
         raise InitDataError("wrong token")

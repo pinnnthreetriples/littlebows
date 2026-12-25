@@ -1,7 +1,7 @@
 """What only the main admin does (owner, 2026-12-23): the payouts, the prices, the ways to pay, the
-copy of the database, a discount over 50%, the odds of «Барабаны» and its switches, and what was
-theirs before: the admins, the bots for stars, the cloud account, the premium offers. Since
-2026-12-24 also the games' gifts and the withdrawal's terms.
+copy of the database, a discount over 50%, the odds of «Барабаны» and its switches, the answer about
+linked accounts, and what was theirs before: the admins, the bots for stars, the cloud account, the
+premium offers. Since 2026-12-24 also the games' gifts and the withdrawal's terms.
 
 This table is the one place that decides. The dispatcher of the sections (handlers/admin/menu.py)
 and the one of the typed answers (handlers/admin/common.py) ask it before a handler runs, so an old
@@ -19,6 +19,7 @@ from shop_bot.services.errors import Notice
 
 logger = logging.getLogger(__name__)
 PAYOUTS = "Выплатами звёзд занимается только главный админ."
+LINKED = "Что делать со связанными аккаунтами, решает только главный админ."
 PRICES = "Цены меняет только главный админ."
 TERMS = "Подарки и условия вывода меняет только главный админ."
 PAYMENT = "Способы оплаты меняет только главный админ."
@@ -36,6 +37,7 @@ DISCOUNT_FOR_ALL = 50  # the percent any admin may give with a promo code or a p
 # A section of the panel -> the refusal of all of it, or of these actions only.
 SECTIONS: dict[str, str | dict[str, str]] = {
     "payouts": PAYOUTS,
+    "linked": LINKED,
     "backup": BACKUP,
     "starspool": STARS_POOL,
     "cloud": CLOUD,

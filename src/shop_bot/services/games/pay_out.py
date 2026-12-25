@@ -25,6 +25,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_alerts
 from shop_bot.services.fulfil import ANNOUNCE_WINDOW
 from shop_bot.services.games.antifraud import build_dossier, format_dossier, wait_until
+from shop_bot.services.games.linked import linked_block
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import SendFailed, Unreachable, send_screen
@@ -141,6 +142,7 @@ async def request(uow: Uow, payout: Payout, tz: ZoneInfo) -> tuple[str, Rows]:
         for warning in (await warnings(uow, [payout], tz)).values():
             text += f"\n{warning}"
         text += f"\n\n{format_dossier(await build_dossier(uow, payout.user_id))}"
+        text += await linked_block(uow, payout.user_id)
     except Exception as error:
         logger.exception("Failed to build antifraud dossier for payout %s: %s", payout.id, error)
     return text, _request_buttons(payout)

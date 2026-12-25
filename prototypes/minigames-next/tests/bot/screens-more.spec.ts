@@ -25,9 +25,9 @@ test("screens: how to pay, one's own amount, one chest bought of three, «Сап
   await list(page);
 
   await open(page, /^Со скидкой: один куплен$/);
-  await sees(page, /^ВЗЯТЬ ОБА$/, "the two chests left");
-  await tapText(page, /^ВЗЯТЬ ОБА$/);
-  await expect.poll(() => shows(page, /^ВЗЯТЬ ОБА$/), LONG).toBe(false);
+  await sees(page, /^Забрать ещё 2$/, "the two chests left");
+  await tapText(page, /^Забрать ещё 2$/);
+  await expect.poll(() => shows(page, /^Забрать ещё 2$/), LONG).toBe(false);
   await list(page);
 
   await open(page, /^Без попыток$/);

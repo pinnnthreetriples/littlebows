@@ -37,10 +37,10 @@ async function server(page: Page, play = VIDEO, state = stateBody({ tries: 1 }))
 }
 
 /** The chest's pictures do not come until `open` is called: a slow network. */
-async function slowChest(page: Page, bundle: "chest" | "sale" = "chest"): Promise<() => void> {
+async function slowChest(page: Page): Promise<() => void> {
   let open!: () => void;
   const gate = new Promise<void>((r) => (open = r));
-  await page.route(`**/assets/${bundle}/**`, async (r) => (await gate, r.fallback()));
+  await page.route("**/assets/chest/**", async (r) => (await gate, r.fallback()));
   return open;
 }
 /** Runs in the page: Telegram's Back is pressed the moment the chests' screen is in the history, once. The game shows the button again at each
@@ -130,7 +130,7 @@ test("a discount's chests left before they came are not given up", async ({ page
   const errs = errors(page);
   await openGame(page);
   await home(page);
-  const arrive = await slowChest(page, "sale");
+  const arrive = await slowChest(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await expect.poll(sees(page, /^Открыть сундуки$/), LONG).toBe(true);
   await page.evaluate(backAtOnce);

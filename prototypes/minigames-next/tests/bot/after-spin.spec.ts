@@ -139,12 +139,11 @@ test("a discount's window closed unopened opens its chests, and they ask before 
   await expect.poll(() => page.evaluate(() => !!(window as unknown as Page_).__probe.hook("sale")), LONG).toBe(true);
   await page.waitForTimeout(2500);
   expect(w.count("/api/play/sale"), "nothing is given up yet").toBe(0);
-  const asking = () => page.evaluate(() => (window as unknown as Page_).__probe.hook("sale") as { answers: boolean; asking: boolean; buttons: { name: string; x: number; y: number }[] } | undefined);
-  await expect.poll(async () => (await asking())?.answers, LONG).toBe(true);
+  const asking = () => page.evaluate(() => (window as unknown as Page_).__probe.hook("sale") as { asking: boolean; buttons: { x: number; y: number; word: string }[] } | undefined);
   await back(page);
   await expect.poll(async () => (await asking())?.asking, LONG).toBe(true);
   await page.waitForTimeout(1500);
-  const close = (await asking())!.buttons.find((b) => b.name === "closeSale")!;
+  const close = (await asking())!.buttons[0];
   await page.mouse.click(close.x, close.y);
   await expect.poll(() => w.of("/api/play/sale").map((h) => h.body?.action), LONG).toEqual(["skip"]);
   await page.waitForTimeout(2500);

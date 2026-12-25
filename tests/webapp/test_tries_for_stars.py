@@ -12,7 +12,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.uow import Uow
-from shop_bot.services import throttle
+from shop_bot.services import suspicion, throttle
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, user_row
@@ -100,6 +100,7 @@ async def test_a_request_is_its_players_own_and_has_a_name(
     assert (await buy(1, 25, "the-same-req-1"))[0] == 200
     status, body = await buy(1, 25, "the-same-req-1", PLAYER + 1)
     assert (status, body["message"]) == (400, "Этот запрос уже использован.")
+    assert suspicion._seen[(suspicion.FOREIGN, PLAYER + 1)].count == 1  # the admins are told
     for bad in ("", "short", 12345678, "x" * 65):
         assert (await buy(1, 25, bad))[0] == 400
     assert (await _accounts(sessionmaker))[2] == 475

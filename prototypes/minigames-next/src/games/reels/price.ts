@@ -8,9 +8,9 @@ import { ease } from "../../design/tokens";
 import { bell } from "../../fx/curves";
 import { measure, Sticker } from "../../ui/pixi/sticker";
 import { strikeBar } from "../../ui/pixi/strike";
-import type { Acts } from "../reels/acts";
-import { long } from "../reels/digits";
-import { spr } from "../reels/parts";
+import type { Acts } from "./acts";
+import { long } from "./digits";
+import { spr } from "./parts";
 import { type Held, ticket } from "./till";
 
 const Q = prizeLook.price, K = Q.ticket, B = Q.blade, PX = reelsLook.sale.px, TEN = 10, TURN = 2 * Math.PI;

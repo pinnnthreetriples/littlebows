@@ -1,11 +1,10 @@
-// The great fan of cards of a won discount (reveal.ts): it leaps out of the blow shut, opens from the middle outwards card by card (a blade), each clicks into its
+// The great fan of cards of a won discount (saleReveal.ts): it leaps out of the blow shut, opens from the middle outwards card by card (a blade), each clicks into its
 // place. The blades are springs tied to their neighbours, so a sign that strikes before it sends a wave through them; a light runs from edge to edge: at
 // rest a blade is dimmed, the light only lifts it to its own colours, so it stays under what lies over it. Then it shuts behind the sum. Built once.
 import { Container, type Sprite } from "pixi.js";
 import { clamp01, lerp, mixTint, outBack, outQuad, smooth } from "../../fx/curves";
-import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
-import { spr } from "../reels/parts";
+import { spr } from "./parts";
 
 const CARDS = prizeLook.cards;
 type Pull = readonly [number, number, number];
@@ -57,10 +56,6 @@ export class Fan {
     }
     // the middle one lies over the others
     for (let d = Math.ceil(MID); d >= 0; d--) for (const i of d ? [MID - d, MID + d] : [MID]) this.body.addChild(this.blades[i]);
-  }
-  /** how high its middle blade reaches */
-  get tall(): number {
-    return reelsLook.size[CARDS[0]]![1] * this.F.pivot;
   }
   start(): void {
     for (const a of [this.turn, this.turnV, this.long, this.longV, this.open]) a.fill(0);
