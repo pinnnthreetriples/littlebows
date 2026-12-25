@@ -8,19 +8,20 @@ export const sheetsLateLook = {
     cta: { ...cta.wide, top: -6, bottom: -6 },
     /** gap: from the note to the packs: the chosen one is lifted, its tick stands over its corner */
     note: { gap: 16 },
-    cols: 3, gap: 8,
+    /** the packs lie one under another, each a wide row: three narrow columns looked stretched, and on a 320 px screen the price was wider than its card */
+    gap: 9,
     pack: {
-      border: 14, h: 129,
-      /** parts, measured from the panel's top: ticket stack centre, count, price pill */
-      stackY: 35, countY: 77, priceY: 107,
+      border: 14, h: 62,
+      /** parts in the row: the ticket stack's middle from the left; the count stands in the middle of what the fullest stack and the widest price leave; the price pill's right edge from the right */
+      stackX: 46, count: { left: 82, right: 106 }, priceRight: 14,
       /** tickets in the stack: for up to `one` tries 1, up to `few` 3, else 5 */
       tickets: { one: 1, few: 5, counts: [1, 3, 5] },
-      stack: { w: 56, spread: 6, rise: 1.2, turn: 9, bob: 3, bobTurn: 4, bobPeriod: time.loop5 },
-      /** the dark plate under the price (uiLook.tag); on a narrow card its sides come in to `pillPad` */
-      pillAlpha: 0.8, pillPad: 6,
+      stack: { w: 44, spread: 5, rise: 0.8, turn: 6, bob: 2, bobTurn: 4, bobPeriod: time.loop5 },
+      /** the dark plate under the price (uiLook.tag) */
+      pillAlpha: 0.8,
       /** the chosen one: lift, the green jelly inset, the glow behind; the glass opens from `from` of its size in `inT`
        *  and the card it left clears in `outT`; the hop and the settling take `duration` */
-      on: { lift: 5, jelly: 7, border: 24, glowAlpha: 0.85, glowK: 1.5, from: 0.86, inT: time.short3, outT: time.short3, duration: time.medium3 },
+      on: { lift: 3, jelly: 7, border: 24, glowAlpha: 0.6, glowW: 1.2, glowH: 2, from: 0.86, inT: time.short3, outT: time.short3, duration: time.medium3 },
       ok: { size: 26, right: 7, top: 5, duration: time.medium2 },
       /** the tickets hop: from this size (inside the card: at 1.3 they went over its frame), turn, time */
       pick: { from: 1.14, turn: -6, duration: time.medium4 },

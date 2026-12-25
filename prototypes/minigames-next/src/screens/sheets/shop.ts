@@ -27,7 +27,7 @@ import { check, note } from "./parts";
 const K = sheetsLook, SH = sheetsLateLook.shop, P = SH.pack, B = K.layout.border;
 type Pack = { count: number; stars: number; cents: number };
 
-/** One pack: the drawn panel, a stack of tickets, the count and the price pill; chosen = lifted, green, with a tick. */
+/** One pack, a wide row: the drawn panel, a stack of tickets, the count and the price pill; chosen = lifted, green, with a tick. */
 class PackCard extends Container {
   private lift = new Container();
   private jel: Frame;
@@ -46,8 +46,8 @@ class PackCard extends Container {
     this.halo.blendMode = "add";
     this.halo.tint = palette.gold4;
     this.halo.alpha = 0;
-    this.halo.width = w * P.on.glowK;
-    this.halo.height = h * P.on.glowK;
+    this.halo.width = w * P.on.glowW;
+    this.halo.height = h * P.on.glowH;
     this.halo.position.set(w / 2, h / 2);
     const frame = panel(w, h, P.border);
     this.jel = new Frame("bt_glass", w - P.on.jelly * 2, h - P.on.jelly * 2, P.on.border);
@@ -65,10 +65,10 @@ class PackCard extends Container {
       this.stackIn.addChild(tkt);
     }
     this.stack.addChild(this.stackIn);
-    this.stack.position.set(w / 2, P.stackY);
+    this.stack.position.set(P.stackX, h / 2);
     const n = new Sticker({ text: tk("home.triesBadge", { n: num(pack.count) }), role: "num" });
-    n.position.set(w / 2, P.countY);
-    this.tag.position.set(w / 2, P.priceY);
+    n.position.set((P.count.left + w - P.count.right) / 2, h / 2);
+    this.tag.position.set(w - P.priceRight, h / 2);
     this.tag.addChild(this.pill());
     this.ok = check(P.ok.size);
     this.ok.position.set(w - P.ok.right, P.ok.top);
@@ -87,13 +87,11 @@ class PackCard extends Container {
     for (const old of this.tag.removeChildren()) old.destroy({ children: true });
     this.tag.addChild(this.pill());
   }
-  /** no wider than the card's inside: on a 320 px phone a pill of three digits covered its gold frame */
   private pill(): Container {
-    const { h } = uiLook.tag, c = new Container(), price = new Price(num(this.pack.stars)), room = this.w - P.border;
-    price.scale.set(Math.min(1, (room - P.pillPad * 2) / price.textWidth));
-    const tw = price.textWidth * price.scale.x, pw = Math.min(room, tw + uiLook.tag.pad * 2);
+    const { h, pad } = uiLook.tag, c = new Container(), price = new Price(num(this.pack.stars)), pw = pad * 2 + price.textWidth;
     const bg = plate(pw, h, { fill: "ink5", alpha: P.pillAlpha });
-    bg.position.set(-pw / 2, -h / 2);
+    bg.position.set(-pw, -h / 2);
+    price.x = -pw / 2;
     c.addChild(bg, price);
     return c;
   }
@@ -137,7 +135,7 @@ class PackCard extends Container {
   }
   tick(t: number): void {
     const w = this.picked ? 0.5 - 0.5 * Math.cos((t / P.stack.bobPeriod) * Math.PI * 2) : 0;
-    this.stack.y = P.stackY - P.stack.bob * w;
+    this.stack.y = P.h / 2 - P.stack.bob * w;
     this.stack.rotation = -P.stack.bobTurn * w * D2R;
   }
 }
@@ -157,10 +155,9 @@ export async function openShop(ways = false): Promise<void> {
   s.content.addChild(nt);
   y += nt.height + Math.max(s.gap, SH.note.gap);
 
-  const colW = (cw - SH.gap * (SH.cols - 1)) / SH.cols;
   const cards = list.map((p, i) => {
-    const c = new PackCard(p, colW);
-    c.position.set(B + (i % SH.cols) * (colW + SH.gap), y + Math.floor(i / SH.cols) * (P.h + SH.gap));
+    const c = new PackCard(p, cw);
+    c.position.set(B, y + i * (P.h + SH.gap));
     c.on("pointerdown", () => {
       haptic("press");
       sfx("tap", 0, 1, touch.tone.pick);
@@ -169,8 +166,7 @@ export async function openShop(ways = false): Promise<void> {
     s.content.addChild(c);
     return c;
   });
-  const rows = Math.ceil(list.length / SH.cols);
-  y += rows * P.h + (rows - 1) * SH.gap + s.gap;
+  y += list.length * (P.h + SH.gap) - SH.gap + s.gap;
 
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   let cta: LampButton | null = null;

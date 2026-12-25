@@ -73,7 +73,8 @@ for (const gap of [60, 250])
     await tapText(page, /^К КОЛЕСУ$/, 40_000);
     await backHome(page);
     await home(page);
-    expect(await sees(page, /^КОСТИ$/)()).toBe(true);
+    // (the camera may still be on its way back from the wheel's game)
+    await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
     expect(w.count("/api/play")).toBe(1);
     expect(errs).toEqual([]);
   });
@@ -98,7 +99,7 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await home(page).catch(() => undefined);
   await backHome(page);
   await home(page);
-  expect(await sees(page, /^ПРИЗ ЖДЁТ$/)(), "the home says the prize waits").toBe(true);
+  await expect.poll(sees(page, /^ПРИЗ ЖДЁТ$/), { ...LONG, message: "the home says the prize waits" }).toBe(true);
   await page.mouse.click(195, 376);
   await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(0);
