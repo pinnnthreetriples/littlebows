@@ -83,6 +83,12 @@ export class Film extends Container {
   get covers(): boolean {
     return this.visible && this.kit.shut;
   }
+  /** a press on the emerald: true once the velvet opens on the reels again, what is left of it is cut short */
+  hastens(): boolean {
+    if (!this.kit.open) return false;
+    this.scene.hurry();
+    return true;
+  }
   /** how far the arch's lamps are out, 0..1 */
   get gloom(): number {
     return this.visible ? this.scene.gloom : 0;

@@ -249,6 +249,8 @@ export class Machine {
   /** The emerald starts the row. While the reels run it ends the row after this spin (a single spin it winds), while a win is shown it hurries it. */
   press(): void {
     const { wind, sale, film, gears } = this.stage;
+    // the velvet opens on the reels after a video: the press is for the next spin
+    if (film.visible && film.hastens()) return this.rowGoes() ? this.endRow() : void (this.again = true);
     if (sale.on || film.visible || gears.on) return;
     if (wind.on) return void (this.rowGoes() && !wind.slipped && this.endRow());
     if (wind.drumming) return;

@@ -167,8 +167,9 @@ export class Show extends Container {
     s.scale.set(big * (1 + press), big * (1 - press));
     s.alpha = Math.min(1, u * 12) * (1 - out * out * out); // not-look: it is whole at once, and to the end of its way out
   }
+  /** a tap: the way to the choice runs quicker, and so does the way home from it */
   hurry(): void {
-    if (this.act === "show") this.hurried = true;
+    if (this.act !== "hold") this.hurried = true;
   }
   /** a medal was pressed before the choice stood: it begins as soon as the pictures have stopped */
   wished = false;
@@ -181,6 +182,7 @@ export class Show extends Container {
   leave(f: Fate): void {
     this.t = this.was = 0;
     this.act = f;
+    this.hurried = false;
     if (f !== "gone") this.kit.pick(f === "keep" ? -1 : 1);
   }
   private at(at: number): boolean {
@@ -189,7 +191,7 @@ export class Show extends Container {
   /** What has come to its end in this frame: the way in ("show"), a way out, or nothing. */
   tick(dt: number): Act {
     const { act } = this, first = this.t === 0;
-    this.pace = lerp(this.pace, act === "show" && this.hurried ? V.quick : 1, 1 - Math.exp(-dt * V.ease));
+    this.pace = lerp(this.pace, act !== "hold" && this.hurried ? V.quick : 1, 1 - Math.exp(-dt * V.ease));
     this.dt = dt * (this.kit.pace = this.pace);
     this.clock += dt;
     this.was = first ? -1 : this.t;
