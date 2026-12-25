@@ -112,6 +112,24 @@ async function nearRoom(page: Page, first: boolean, opens = false): Promise<void
   await homeAtRest(page);
   if (CPU) await slowCpu(page, CPU);
 }
+/** The show with this `label` is not taken for shown (its `resting`) until the function given back is called: what the scene goes on
+ *  making after it is no part of the show, though a slow machine draws its FRAMES longer than the show lasts. */
+async function notAtRest(page: Page, label: string): Promise<() => Promise<void>> {
+  await page.evaluate((label) => {
+    const w = window as unknown as { __probe: Probe; __over(): void };
+    let over = false, rests = false;
+    w.__over = () => void (over = true);
+    const find = (n: Node): Node | undefined => (n.label === label ? n : (n.children ?? []).map(find).find(Boolean));
+    const look = (): void => {
+      const show = find(w.__probe.stage());
+      if (!show) return void requestAnimationFrame(look);
+      if (!("resting" in show)) throw new Error(`the show «${label}» has no «resting»`);
+      Object.defineProperty(show, "resting", { configurable: true, get: () => over && rests, set: (v: boolean) => (rests = v) });
+    };
+    requestAnimationFrame(look);
+  }, label);
+  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
+}
 const roomMade = (page: Page) => expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: Probe }).__probe.hook("roomSpinShow") as { made?: boolean } | undefined)?.made === true), { timeout: 60_000, message: "the room's making ahead is over" }).toBe(true);
 /** in the room, all of it made, nothing open */
 async function inRoom(page: Page): Promise<void> {
@@ -395,10 +413,12 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "room-window": async (page) => {
     await nearRoom(page, false, true);
     await markAtOpening(page, 0, "windowOpened");
+    const over = await notAtRest(page, "windowOpened");
     await go(page, "room");
     await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
     // its show up to the button (then the room goes on making «?», a step a frame)
     const open = await take(page, SPAN * 2, FRAMES);
+    await over();
     const withIt = await draws(page);
     await tapText(page, /^ПОЕХАЛИ$/);
     await expect.poll(has(page, "ПОЕХАЛИ"), { timeout: 15_000 }).toBe(false);
