@@ -27,6 +27,7 @@ import { pageAhead } from "../games/reels/lights";
 import { lightAhead } from "../games/reels/win/lights";
 import { Machine, type Note } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
+import { programsAhead } from "../games/reels/programs";
 import { rehearsal } from "../games/reels/rehearsal";
 import { daysWord, triesWord, words } from "../i18n/reels/ru";
 import { openShop, openStars } from "../screens/sheets";
@@ -133,6 +134,7 @@ class Reels implements Scene {
 
   async prepare(): Promise<void> {
     this.tearDown();
+    void programsAhead();
     // what is painted by code needs none of the pictures: it is made while they are on their way
     const ahead = [...paints(), ...Film.ahead()];
     let here = false;
