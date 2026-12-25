@@ -237,6 +237,7 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   await settle(page);
   await shot(page, "profile");
   expect((await words(page)).some((t) => /Пока пусто/.test(t)), "not «empty» with rows").toBe(false);
+  expect((await words(page)).some((t) => /Music \(excerpts\)/i.test(t)), "no music credits card in profile").toBe(false);
   // «ПОКАЗАТЬ ЕЩЁ» past the first page asks the server with its cursor, URL-encoded
   for (let i = 0; i < 4 && !asked.some((q) => q.includes("before")); i++) {
     const more = await find(page, /^ПОКАЗАТЬ ЕЩЁ$/);
