@@ -41,6 +41,7 @@ import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Board } from "./states/board";
+import { feels } from "./states/boardMoves";
 import { Sky } from "./sky";
 import { Walled, walls } from "./walled";
 import { Wind } from "./wind";
@@ -227,7 +228,7 @@ export class Stage {
     this.shaft.visible = this.pit.visible = false;
     this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
-    this.board = new Board(acts);
+    this.board = new Board(feels(this));
     yield;
     this.big = new Big({
       sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = this.sky.wings.tint = tint),

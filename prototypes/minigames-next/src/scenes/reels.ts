@@ -557,7 +557,7 @@ class Reels implements Scene {
   }
 
   // ---- every frame ----
-  private quiet = (): boolean => this.machine.quiet && quietFor(0);
+  private quiet = (): boolean => this.machine.quiet && !this.machine.stage.board.moving && quietFor(0);
   private show(i: number, on: boolean): void {
     if (this.seen[i] !== on) this.ground[i].visible = this.seen[i] = on;
   }
