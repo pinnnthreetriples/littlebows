@@ -1,5 +1,5 @@
-// The two accounts of the stars (services/games/wallet.py): bought ones are only to play with, won ones can be taken out.
-// A spend takes the bought ones first, a withdrawal the won ones alone. The answers of the actions tell the sum only
+// The two accounts of the stars (services/games/wallet.py): given (or once bought) ones are only to play with, won ones only to be
+// taken out. A play takes the first alone, a withdrawal the won ones alone. The answers of the actions tell the sum only
 // (`stars_balance`), so the page splits it by the same rule: the state is not answered again after the action, and what
 // the profile shows is the page's own split.
 import { test, expect, type Page } from "@playwright/test";
@@ -14,41 +14,50 @@ async function split(page: Page, play: number, out: number): Promise<void> {
   await has(page, /^к выводу$/i);
   await has(page, new RegExp(`^${play + out}$`));
   await has(page, new RegExp(`^${out}$`));
-  if (play) await has(page, new RegExp(`^только для игры: ${play}\\b`));
-  else expect((await shown(page)).filter((t) => /^только для игры/.test(t))).toEqual([]);
+  if (play) await has(page, new RegExp(`^на покупку попыток: ${play}\\b`));
+  else expect((await shown(page)).filter((t) => /^на покупку попыток/.test(t))).toEqual([]);
 }
 const noMoreState = (page: Page) => page.route("**/api/state", (r) => r.abort("internetdisconnected"));
 
-for (const [name, before, after] of [
-  ["enough bought stars: the won ones are not touched", { play: 40, out: 600 }, { play: 15, out: 600 }],
-  ["too few bought stars: the rest comes from the won ones", { play: 10, out: 600 }, { play: 0, out: 585 }],
-] as const)
-  test(`a spin for stars, ${name}`, async ({ page }) => {
-    const w = watch(page);
-    await installTelegram(page);
-    const state = stateBody({ tries: 0, free: false, wallet: before }), tier = state.games[0].tiers[0];
-    // the sector the play stops on (playBody's) is empty: nothing is won, the numbers are the spend's alone
-    state.games[0].tiers = [{ ...tier, sectors: tier.sectors.map((x) => (x.index === 2 ? { ...x, videos: 0 } : x)) }];
-    await mockServer(page, state);
-    await page.route("**/api/play", async (r) => {
-      await noMoreState(page);
-      await json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], product_name: "Пусто", price_cents: 0, free: false, tries: 0, stars_balance: before.play + before.out - PRICE }));
-    });
-    await openGame(page);
-    await home(page);
-    await go(page, "profile");
-    await split(page, before.play, before.out);
-    await backHome(page);
-    await settle(page);
-    await spinOnce(page, () => w.count("/api/play") > 0);
-    expect(w.of("/api/play")[0].body).toMatchObject({ pay: "stars", price: PRICE });
-    await has(page, /^НЕ ПОВЕЗЛО$/, 60_000); // the whole turn of the wheel: about 20 s where the drawing is slow (CI)
-    await backHome(page);
-    await go(page, "profile");
-    await split(page, after.play, after.out);
+/** The game with no try left and nothing to win on the sector the play stops on, the profile's card looked at first. */
+async function noTries(page: Page, wallet: { play: number; out: number }): Promise<void> {
+  await installTelegram(page);
+  const state = stateBody({ tries: 0, free: false, wallet }), tier = state.games[0].tiers[0];
+  // the sector the play stops on (playBody's) is empty: the numbers are the spend's alone
+  state.games[0].tiers = [{ ...tier, sectors: tier.sectors.map((x) => (x.index === 2 ? { ...x, videos: 0 } : x)) }];
+  await mockServer(page, state);
+  await page.route("**/api/play", async (r) => {
+    await noMoreState(page);
+    await json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], product_name: "Пусто", price_cents: 0, free: false, tries: 0, stars_balance: wallet.play + wallet.out - PRICE }));
   });
+  await openGame(page);
+  await home(page);
+  await go(page, "profile");
+  await split(page, wallet.play, wallet.out);
+  await backHome(page);
+  await settle(page);
+}
 
-test("a withdrawal takes the won stars, the bought ones stay to play with", async ({ page }) => {
+test("a spin for stars takes the ones to play with: the won ones are not touched", async ({ page }) => {
+  const w = watch(page);
+  await noTries(page, { play: 40, out: 600 });
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  expect(w.of("/api/play")[0].body).toMatchObject({ pay: "stars", price: PRICE });
+  await has(page, /^НЕ ПОВЕЗЛО$/, 60_000); // the whole turn of the wheel: about 20 s where the drawing is slow (CI)
+  await backHome(page);
+  await go(page, "profile");
+  await split(page, 15, 600);
+});
+
+test("won stars buy no spin, however many: the window of tries comes and nothing is asked", async ({ page }) => {
+  const w = watch(page);
+  await noTries(page, { play: 10, out: 600 });
+  await page.mouse.click(195, 376);
+  await has(page, /^ОПЛАТИТЬ$/); // the title is on the home's ticket too
+  expect(w.count("/api/play")).toBe(0);
+});
+
+test("a withdrawal takes the won stars, the ones to play with stay", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ wallet: { play: 40, out: 600 }, withdraw: withdrawBody({ state: "ready", available: 600 }) }));
   await page.route("**/api/withdraw", async (r) => {

@@ -7,10 +7,10 @@ export type Prize = "video" | "tries" | "sale" | "bomb" | "coupon";
 export const LONG = { timeout: 60_000 };
 export const SHOP = "https://t.me/shop_test_bot?start=videos";
 const OFFER = { percent: 20, left: 86_400, scope: "video", won: true, options: [], tip: null, videos_url: SHOP };
-const SALE = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+const SALE = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
 const NOTHING = { videos: 0, held: false, cards: undefined, order_id: null, product_name: "" };
 const PRIZES: Record<Prize, Record<string, unknown>> = {
-  video: { videos: 1, held: true, cards: undefined, chests: { count: 3, price: 120, left: 840 }, product_name: "1 видео" },
+  video: { videos: 1, held: true, cards: undefined, chests: { count: 3, price: 6, left: 840 }, product_name: "1 видео" },
   tries: { ...NOTHING, won_tries: 2 },
   sale: { ...NOTHING, discount: 20, sale: SALE },
   bomb: { ...NOTHING, product_name: "Пусто" },
@@ -101,12 +101,12 @@ export async function sapperServer(page: Page, over: { sapper?: Prize[]; wheel?:
   const chosen = () => {
     for (const p of s.made) if (p.chests) Object.assign(p, { held: false, chests: undefined });
   };
-  await page.route("**/api/play/chest", (r) => (chosen(), json(r, { outcome: "one", chest: 1, keys: 1, stars_balance: s.stars, rest: null })));
+  await page.route("**/api/play/chest", (r) => (chosen(), json(r, { outcome: "one", chest: 1, keys: 1, tries: s.tries, rest: null })));
   await page.route("**/api/play/sale", (r) => {
     const id = (r.request().postDataJSON() as { play_id: number }).play_id;
     const p = s.made.find((x) => x.play_id === id)!;
     p.sale = { ...SALE, state: "done" };
-    return json(r, { ...p.sale, stars_balance: s.stars });
+    return json(r, { ...p.sale, tries: s.tries });
   });
   return s;
 }

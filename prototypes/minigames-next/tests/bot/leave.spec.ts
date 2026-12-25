@@ -1,10 +1,10 @@
 // The player leaves in the middle: Back while the server still answers, or while the wheel turns. The answer that comes after
 // it acts on nothing that is gone (no sheet over another screen, no error), and the room holds Back until its spin is over, as
-// the wheel does. The chests also believe the server when the stars were spent on another device.
+// the wheel does. The chests also believe the server when the tries were spent on another device.
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
-import { allFrames, BILL, INVOICE_URL, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { allFrames, BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 type Probe = { hook(n: string): unknown; back(): void; depth(): number };
 type Spot = { x: number; y: number };
@@ -12,7 +12,6 @@ const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as u
 const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.back());
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.depth());
 const has = async (page: Page, word: string) => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ") === word && !t.off);
-const NO_STARS = { error: "no_stars", message: "Не хватает звёзд. Пополните счёт." };
 
 /** An answer kept back until `send`: the test leaves the screen before it. */
 function late() {
@@ -23,11 +22,11 @@ function late() {
 /** the late answer has come and its work is done: measures that nothing follows, a fixed wait on purpose */
 const quiet = (page: Page) => page.waitForTimeout(2500);
 
-async function toTrio(page: Page, stars = 30, peeks?: string[]) {
+async function toTrio(page: Page, tries = 2, peeks?: string[]) {
   const w = watch(page);
   await installTelegram(page);
-  await mockServer(page, stateBody({ stars }));
-  await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840, peeks } })));
+  await mockServer(page, stateBody({ tries }));
+  await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840, peeks } })));
   await openGame(page);
   await home(page);
   await expect.poll(() => has(page, "ОТКРЫТЬ ВСЕ"), { timeout: 40_000 }).toBe(true);
@@ -54,29 +53,29 @@ test("the newbie's chests: Back before a chest's answer, and the answer opens no
   expect(errs).toEqual([]);
 });
 
-test("the newbie's chests: Back before «ОТКРЫТЬ ВСЕ» is refused, and no top-up sheet comes over the wheel", async ({ page }) => {
+test("the newbie's chests: Back before «ОТКРЫТЬ ВСЕ» is refused, and no shop comes over the wheel", async ({ page }) => {
   const answer = late();
   const w = await toTrio(page);
-  await page.route("**/api/play/chest", async (r) => (await answer.sent, json(r, NO_STARS, 400)));
+  await page.route("**/api/play/chest", async (r) => (await answer.sent, json(r, NO_TRIES, 400)));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
   await expect.poll(() => w.count("/api/play/chest")).toBe(1);
   await back(page);
   await trioGone(page);
   answer.send();
   await quiet(page);
-  expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+  expect(await has(page, "ПОПЫТКИ")).toBe(false);
 });
 
-for (const [name, body, status] of [["taken", { outcome: "one", chest: 0, keys: 0, stars_balance: 180, rest: "taken" }, 200], ["refused", NO_STARS, 400]] as const)
+for (const [name, body, status] of [["taken", { outcome: "one", chest: 0, keys: 0, stars_balance: 30, tries: 4, rest: "taken" }, 200], ["refused", NO_TRIES, 400]] as const)
   test(`the newbie's two others: Back before «ЗАБРАТЬ ВСЕ» is ${name}, and nothing follows`, async ({ page }) => {
     const S = peekLook.sheet, answer = late(), errs = errors(page);
     const sheet = await sharp({ create: { width: S.cell * S.cols, height: S.cell * Math.ceil(S.frames / S.cols), channels: 3, background: "#777" } }).webp().toBuffer();
     await page.route("**/next/peek/**", (r) => r.fulfill({ status: 200, contentType: "image/webp", body: sheet }));
-    const w = await toTrio(page, 300, [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`));
+    const w = await toTrio(page, 10, [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`));
     await page.route("**/api/play/chest", async (r) => {
       const { action } = r.request().postDataJSON() as { action: string };
-      if (action === "one") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 300, rest: "held" });
-      if (action === "skip") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 300, rest: "gone" });
+      if (action === "one") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, tries: 10, rest: "held" });
+      if (action === "skip") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, tries: 10, rest: "gone" });
       await answer.sent;
       return json(r, body, status);
     });
@@ -87,42 +86,42 @@ for (const [name, body, status] of [["taken", { outcome: "one", chest: 0, keys: 
     await trioGone(page);
     answer.send();
     await quiet(page);
-    expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+    expect(await has(page, "ПОПЫТКИ")).toBe(false);
     expect(await toasts(page)).toEqual([]);
     // the browser's own line about the 400 is not the game's
     expect(errs.filter((e) => !/400/.test(e))).toEqual([]);
   });
 
-/** Closes the top-up sheet and waits: how many times the purchase was asked for by then. */
-async function closeTopup(page: Page): Promise<void> {
-  await expect.poll(() => has(page, "ПОПОЛНИТЬ"), { timeout: 10_000 }).toBe(true);
+/** Closes the shop of tries and waits: how many times the purchase was asked for by then. */
+async function closeShop(page: Page): Promise<void> {
+  await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
   await page.waitForTimeout(800);
   await back(page);
   await quiet(page);
 }
 
-test("the newbie's chests, the stars spent on another device: the closed top-up sheet does not come back", async ({ page }) => {
-  const w = await toTrio(page, 300);
-  await page.route("**/api/state", (r) => json(r, stateBody({ stars: 0 })));
-  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
+test("the newbie's chests, the tries spent on another device: the closed shop does not come back", async ({ page }) => {
+  const w = await toTrio(page, 10);
+  await page.route("**/api/state", (r) => json(r, stateBody({ tries: 0 })));
+  await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
-  await closeTopup(page);
+  await closeShop(page);
   expect(w.count("/api/play/chest")).toBe(1);
-  expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+  expect(await has(page, "ПОПЫТКИ")).toBe(false);
 });
 
-test("the sale's chests, the stars spent on another device: the closed top-up sheet does not come back", async ({ page }) => {
+test("the sale's chests, the tries spent on another device: the closed shop does not come back", async ({ page }) => {
   const w = watch(page);
-  const state = (stars: number) => {
-    const s = stateBody({ stars }), tier = s.games[0].tiers[0];
+  const state = (tries: number) => {
+    const s = stateBody({ tries }), tier = s.games[0].tiers[0];
     s.games[0].tiers = [{ ...tier, sectors: tier.sectors.map((x) => (x.index === 2 ? { ...x, videos: 0, discount: 20 } : x)) }];
     return s;
   };
-  const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
   await installTelegram(page);
-  await mockServer(page, state(300));
-  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", stars_balance: 300, sale })));
-  await page.route("**/api/play/sale", (r) => json(r, NO_STARS, 400));
+  await mockServer(page, state(10));
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", tries: 10, sale })));
+  await page.route("**/api/play/sale", (r) => json(r, NO_TRIES, 400));
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
@@ -131,9 +130,9 @@ test("the sale's chests, the stars spent on another device: the closed top-up sh
   await page.waitForTimeout(3000);
   await page.route("**/api/state", (r) => json(r, state(0)));
   await tapText(page, /^ЗАБРАТЬ ВСЕ 3$/);
-  await closeTopup(page);
+  await closeShop(page);
   expect(w.count("/api/play/sale")).toBe(1);
-  expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+  expect(await has(page, "ПОПЫТКИ")).toBe(false);
 });
 
 test("the room: Back waits for the spin to end; its window closes with Back, and the next Back goes home", async ({ page }) => {
@@ -183,14 +182,14 @@ test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out onc
   expect(errs).toEqual([]);
 });
 
-test("a top-up refused after its sheet was closed: no error", async ({ page }) => {
+test("a purchase refused after the shop was closed: no error", async ({ page }) => {
   const errs = errors(page), w = watch(page), answer = late();
   await toTrio(page);
-  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
-  await page.route("**/api/wallet/topup", async (r) => (await answer.sent, json(r, { error: "notice", message: "Попробуйте позже." }, 400)));
+  await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
+  await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { error: "notice", message: "Попробуйте позже." }, 400)));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
-  await tapText(page, /^ОПЛАТИТЬ$/);
-  await expect.poll(() => w.count("/api/wallet/topup"), { timeout: 10_000 }).toBe(1);
+  await tapText(page, TEN);
+  await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await back(page);
   await page.waitForTimeout(1000);
   answer.send();
@@ -198,29 +197,12 @@ test("a top-up refused after its sheet was closed: no error", async ({ page }) =
   expect(errs).toEqual([]);
 });
 
-test("the top-up sheet closed before its invoice came: no invoice opens over the chests", async ({ page }) => {
+test("the shop closed before its invoice came: no invoice opens over the chests", async ({ page }) => {
   const w = await toTrio(page), answer = late();
-  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
-  await page.route("**/api/wallet/topup", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, id: BILL })));
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
-  await tapText(page, /^ОПЛАТИТЬ$/);
-  await expect.poll(() => w.count("/api/wallet/topup"), { timeout: 10_000 }).toBe(1);
-  await back(page);
-  await page.waitForTimeout(1000);
-  answer.send();
-  await quiet(page);
-  expect((await tgCalls(page)).filter(([name]) => name === "openInvoice")).toEqual([]);
-});
-
-test("the shop of tries closed before its invoice came: no invoice opens over the home", async ({ page }) => {
-  const w = watch(page), answer = late();
-  await installTelegram(page);
-  await mockServer(page);
+  await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, id: BILL, method: "stars" })));
-  await openGame(page);
-  await home(page);
-  await page.mouse.click(367, 37);
-  await tapText(page, /^ОПЛАТИТЬ$/);
+  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await back(page);
   await page.waitForTimeout(1000);
@@ -229,13 +211,30 @@ test("the shop of tries closed before its invoice came: no invoice opens over th
   expect((await tgCalls(page)).filter(([name]) => name === "openInvoice")).toEqual([]);
 });
 
-test("a paid top-up sheet falls in full light, not greyed out", async ({ page }) => {
+test("the shop closed over the home before its invoice came: no invoice opens", async ({ page }) => {
+  const w = watch(page), answer = late();
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, id: BILL, method: "stars" })));
+  await openGame(page);
+  await home(page);
+  await page.mouse.click(367, 37);
+  await tapText(page, TEN);
+  await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
+  await back(page);
+  await page.waitForTimeout(1000);
+  answer.send();
+  await quiet(page);
+  expect((await tgCalls(page)).filter(([name]) => name === "openInvoice")).toEqual([]);
+});
+
+test("the shop, paid, falls in full light, not greyed out", async ({ page }) => {
   allFrames(page.context());
   await toTrio(page);
-  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
-  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL, id: BILL }));
+  await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
+  await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
-  await expect.poll(() => has(page, "ОПЛАТИТЬ"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
   // the light of the sheet's lines, frame by frame, until they are gone
   await page.evaluate(() => {
     type Node = { label?: string; alpha: number; destroyed: boolean; children?: Node[] };
@@ -246,8 +245,8 @@ test("a paid top-up sheet falls in full light, not greyed out", async ({ page })
     const look = (): void => void (content.destroyed || (w.__light.push(content.alpha), requestAnimationFrame(look)));
     look();
   });
-  await tapText(page, /^ОПЛАТИТЬ$/);
-  await expect.poll(() => has(page, "ОПЛАТИТЬ"), { timeout: 10_000 }).toBe(false);
+  await tapText(page, TEN);
+  await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
   const light = await page.evaluate(() => (window as unknown as { __light: number[] }).__light);
   expect(Math.min(...light), "greyed while the server and the invoice answer").toBeLessThan(1);
   expect(light.at(-1)).toBe(1);

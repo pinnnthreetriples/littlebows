@@ -68,8 +68,9 @@ export const uiLook = {
     minHot: 0.01,
   },
   /** words with the drawn star among them, and a price (ui/pixi/starLine.ts): the star as a share of the letters' size, the gap
-   *  beside it as a share of the star (`dot`: before a full stop; `numGap`: after a gold number, whose outline takes some of it), its drop among words */
-  starLine: { star: 1.08, gap: 0.16, dot: 0.04, numGap: 0.24, dy: 0.5 },
+   *  beside it as a share of the star (`dot`: before a full stop; `numGap`: after a gold number, whose outline takes some of it), its drop among words;
+   *  `ticket`: the ticket of a price in tries, as a share of the letters */
+  starLine: { star: 1.08, ticket: 1.35, gap: 0.16, dot: 0.04, numGap: 0.24, dy: 0.5 },
   /** a small plate around a word or a price («СКОРО», «ВЫГОДНО», «2 ПОПЫТКИ», a pack's price): its height and the room from its
    *  end to the first letter, the same on every one of them */
   tag: { h: 26, pad: 11 },

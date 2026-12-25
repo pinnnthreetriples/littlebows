@@ -83,6 +83,7 @@ async def test_a_player_can_neither_read_nor_save_it(web: TestClient) -> None:
     assert (await (await web.get(PATH, headers=auth(ADMIN))).json())["spin_price"] == 25
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_a_save_answers_the_wheel_and_the_players_see_it(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -199,6 +200,7 @@ async def test_a_refusal_speaks_the_owners_language(web: TestClient) -> None:
     )
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_the_edited_packs_can_be_bought_and_below_the_own_amount_only_they(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -248,3 +250,23 @@ async def test_the_gifts_are_saved_together_and_checked(
         assert (await _put(web, _body() | bad)).status == 400
     again = await _put(web, _body())  # a save without them leaves them alone
     assert {key: (await again.json())[key] for key in keys} == good
+
+
+async def test_a_wheel_past_the_new_limit_does_not_stop_the_other_settings(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """A return of 69 % was fine before the big packs. It is judged when the save changes it: the
+    withdrawal's days alone are not refused for it."""
+    await open_game(sessionmaker, prizes=((1, 1), (0, 7)))  # 0.125 keys a play
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.wallet.set_sectors([(138, 1)] * 4)  # 17.25 of 25 stars back
+        await uow.commit()
+    same = {"sectors": [{"stars": 138, "weight": 1}] * 4, "spin_price": 25}
+    days = {"withdraw_days": 14, "withdraw_min": 300}
+    saved = await _put(web, same | days)
+    assert saved.status == 200 and (await saved.json())["withdraw_days"] == 14
+    for change in ({"spin_price": 24}, {"sectors": [{"stars": 137, "weight": 1}] * 4}):
+        refused = await _put(web, same | change)
+        assert refused.status == 400
+        assert "Самый большой набор" in (await refused.json())["message"]

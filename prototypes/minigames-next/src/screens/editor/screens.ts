@@ -180,7 +180,7 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
     { title: "editor.shWindows", shots: [
       shot("win.shop", "editor.shShop", home(WHO.empty, () => openShop())),
       // with one way to pay the game asks nothing
-      ...(methods().length > 1 ? [shot("win.pay", "editor.shPayWays", home(WHO.empty, () => openShop(true)))] : []),
+      ...(methods().length > 1 ? [shot("win.pay", "editor.shPayWays", home(WHO.empty, () => openShop({ ways: true })))] : []),
       shot("win.topup", "editor.shTopup", home(WHO.empty, () => openTopup())),
       shot("win.own", "editor.shOwnSum", home(WHO.empty, () => openTopup(0, true))),
       shot("win.need", "editor.shNeed", home(WHO.empty, () => openTopup(getWallet().price))),

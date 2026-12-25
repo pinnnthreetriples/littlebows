@@ -124,7 +124,7 @@ const noReturnCheck = (page: Page) => page.addInitScript(() => {
 
 /** A sale's window closed with Back: its chests open all the same; closing them asks first, and only then they go back. */
 test("a discount's window closed unopened opens its chests, and they ask before the discount burns", async ({ page }) => {
-  const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
   const state = structuredClone(stateBody());
   for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
   const w = await start(page, state);

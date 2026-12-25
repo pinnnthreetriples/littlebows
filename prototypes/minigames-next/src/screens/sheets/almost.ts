@@ -1,6 +1,6 @@
-// «НЕ ХВАТАЕТ ЗВЁЗД» / «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened when no try is left and the stars do
-// not cover a spin. «ПОЧТИ ХВАТАЕТ» only when the stars cover at least `near` of the cheapest buy, else an honest «НЕ ХВАТАЕТ
-// ЗВЁЗД» (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). What is on it and how it looks: almostLead.ts (owner
+// «НЕТ ПОПЫТОК» / «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened when no try is left and the stars to play with
+// (bought or given: the won ones are only to be taken out) do not cover a spin. «ПОЧТИ ХВАТАЕТ» only when they cover at least `near` of
+// the cheapest buy, else an honest «НЕТ ПОПЫТОК» (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). What is on it and how it looks: almostLead.ts (owner
 // 2026-12-18). The pack of five wears «ВЫГОДНО» only when a try in it costs less than one alone.
 // A tap buys what the card says for the price it says (owner 2026-12-24: «5 попыток» for 125 opened an invoice of 250 and gave stars);
 // one try the stars cover just closes the sheet (the spin is the player's next tap).
@@ -21,7 +21,7 @@ const K = sheetsLook, A = sheetsLateLook.almost;
 /** what the sheet is about: the buys, what the player has, how far from the cheapest he is */
 function planOf(need: number): { need: number; have: number; buys: Buy[]; short: boolean; near: boolean } {
   const wallet = getWallet();
-  const have = wallet.stars;
+  const have = wallet.play; // the won stars are only to be taken out
   // the packs' own prices: the player's discount is in them, as in the invoice
   const pack = (n: number): number => packs().find((p) => p.count === n)?.stars ?? n * (need > 0 ? need : wallet.price);
   const one = DEMO ? A.demoTry1 : pack(1), five = DEMO ? A.demoTry5 : pack(K.bigPack);
@@ -35,7 +35,7 @@ function planOf(need: number): { need: number; have: number; buys: Buy[]; short:
   return { need, have, buys, short, near: have >= cheapest * A.near };
 }
 type Plan = ReturnType<typeof planOf>;
-const titleOf = (p: Plan): string => (!p.short ? tk("almost.enough") : p.near ? tk("almost.title") : tk("almost.noStars"));
+const titleOf = (p: Plan): string => (!p.short ? tk("almost.enough") : p.near ? tk("almost.title") : tk("almost.noTries"));
 
 /** The letters of the free try's lines: the first label of a kind makes the page of its letters (30 ms), too much for a frame of the
  *  field: the scene makes it where nothing moves yet, as it is built. */
@@ -72,8 +72,8 @@ function* build(s: Sheet, plan: Plan): Generator<void, { h: number; rows: Contai
   const rows: Container[] = [];
   const ticks: ((t: number) => void)[] = [];
   const act = async (b: Buy): Promise<void> => {
-    if (b.count === 1 && getWallet().stars >= getWallet().price) return s.close();
-    const no = await runTries(b.count, s, methods().includes("stars") ? "stars" : "cryptobot", b.price);
+    if (b.count === 1 && getWallet().play >= getWallet().price) return s.close();
+    const { no } = await runTries(b.count, s, methods().includes("stars") ? "stars" : "cryptobot", b.price);
     // refused, and the prices are others now: the window comes again with them, the refusal's words in it
     if (no && !s.isClosed && planOf(plan.need).buys.some((n, i) => n.price !== plan.buys[i].price)) void openAlmost(plan.need, no);
   };

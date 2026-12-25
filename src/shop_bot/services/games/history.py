@@ -4,9 +4,10 @@ wallet (wallet.py), the tries bought and what the plays won, newest first, a pag
 An item is {id, kind, amount, at} (`at`: ISO UTC with "Z"). A star move keeps its kind («topup»,
 «spin», «win»; `amount` in stars, negative when spent). A play gives an item per thing it won:
 «won_video» (the videos the player kept: the cards of a deck he sold are not his), «won_key» (the
-keys those sold cards gave), «won_tries» (the tries of the prize) and «won_discount» (the percent). The daily streak's gift
+keys those sold cards gave), «won_tries» (the tries of the prize) and «won_discount» (the percent); one whose chests
+sold videos also gives «chest_tries» (the tries paid for them, negative). The daily streak's gift
 (streak.py) is an item of its own of the same kinds with `gift` true; its stars are a star move («streak»).
-A paid pack of tries is «bought_tries» (`amount`: the tries).
+A paid pack of tries is «bought_tries» (`amount`: the tries); one bought with the game's stars is a star move («tries»).
 `id` is a string unique in the history: "m<move id>", "p<play id>:<kind>" or "i<invoice id>".
 
 `next` is the cursor of the next page, an opaque string the page sends back as `?before=`; null
@@ -49,7 +50,8 @@ def parse_cursor(raw: str | None, bad: str) -> Bounds:
     return moves, plays, invoices
 
 
-def _won(play: GamePlay) -> list[dict[str, Any]]:
+def _won(play: GamePlay, paid: int) -> list[dict[str, Any]]:
+    """`paid`: the tries paid for the videos of the play's chests."""
     kept = play.videos_count if play.deck_sold is None else (play.deck_kept or 0)
     found = [
         ("won_video", kept),
@@ -62,6 +64,8 @@ def _won(play: GamePlay) -> list[dict[str, Any]]:
         for kind, amount in found
         if amount > 0
     ]
+    if paid:
+        items.append({"id": f"p{play.id}:chest_tries", "kind": "chest_tries", "amount": -paid})
     if play.streak_gift in GIFTS:
         kind = GIFTS[play.streak_gift]
         items.append(
@@ -70,13 +74,13 @@ def _won(play: GamePlay) -> list[dict[str, Any]]:
     return items
 
 
-def _items(row: StarMove | GamePlay | Invoice) -> list[dict[str, Any]]:
+def _items(row: StarMove | GamePlay | Invoice, chests: dict[int, int]) -> list[dict[str, Any]]:
     at = iso(row.created_at)
     if isinstance(row, StarMove):
         return [{"id": f"m{row.id}", "kind": row.kind, "amount": row.amount, "at": at}]
     if isinstance(row, Invoice):
         return [{"id": f"i{row.id}", "kind": "bought_tries", "amount": row.item, "at": at}]
-    return [{**won, "at": at} for won in _won(row)]
+    return [{**won, "at": at} for won in _won(row, chests.get(row.id, 0))]
 
 
 async def history_json(uow: Uow, user_id: int, before: Bounds) -> dict[str, Any]:
@@ -93,5 +97,6 @@ async def history_json(uow: Uow, user_id: int, before: Bounds) -> dict[str, Any]
         min((r.id for r in rows if isinstance(r, kind)), default=bound or 0)
         for kind, bound in zip((StarMove, GamePlay, Invoice), before, strict=True)
     ]
-    items = [item for row in rows for item in _items(row)]
+    chests = await uow.chests.paid_tries([r.id for r in rows if isinstance(r, GamePlay)])
+    items = [item for row in rows for item in _items(row, chests)]
     return {"items": items, "next": ".".join(map(str, cursor)) if more else None}
