@@ -24,8 +24,8 @@ export class Air {
   /** how many have opened */
   opened = 0;
   /** rockets and paper that fly behind the words and the number: the show's own two emitters, about its middle */
-  readonly fires = new Emitter(true);
-  readonly papers = new Emitter();
+  readonly fires = new Emitter(true, true);
+  readonly papers = new Emitter(false, true);
   /** `sparks`, `flakes`: the theatre's, before everything */
   constructor(private readonly sparks: Emitter, private readonly flakes: Emitter) {}
   clear(): void {

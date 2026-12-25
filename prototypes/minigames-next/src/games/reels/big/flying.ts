@@ -1,10 +1,11 @@
 // What flies about in a big win besides the coins: cards that turn over in the air, and what goes by right before the eye, a coin or a card out of
 // focus. Pools made once; a frame only moves them.
-import { Container, Sprite, type Texture } from "pixi.js";
+import type { Container, Sprite, Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, lerp, mixTint, TAU } from "../../../fx/curves";
+import { Flickers } from "../../../fx/flicker";
 import { scaled } from "../../../fx/particles";
-import { bake, part } from "../parts";
+import { bake, blink, part } from "../parts";
 
 const K = bigLook.cards, E = K.edge, N = bigLook.close;
 export const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -17,8 +18,7 @@ class Flyer {
 }
 function pool(n: number, t: Texture, to: Container): Flyer[] {
   return Array.from({ length: n }, () => {
-    const s = new Sprite(t);
-    s.anchor.set(0.5);
+    const s = blink(t);
     s.visible = false;
     to.addChild(s);
     return new Flyer(s);
@@ -53,7 +53,7 @@ export class CardFace {
 }
 
 export class Cards {
-  readonly body = new Container({ label: "bigCards" });
+  readonly body = new Flickers({ label: "bigCards" });
   private readonly face = new CardFace();
   private readonly all = pool(K.most, part(K.back), this.body);
   private clock = 0;
@@ -99,7 +99,7 @@ export class Cards {
 }
 
 export class Close {
-  readonly body = new Container({ label: "bigClose" });
+  readonly body = new Flickers({ label: "bigClose" });
   private readonly coin = part("rl_bw_n0");
   private readonly card = part("rl_bw_n1");
   private readonly all = pool(N.most, this.coin, this.body);

@@ -4,7 +4,7 @@ import { Container, NineSliceSprite, type Sprite } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
 import { approach, bell, clamp01, lerp, outBack, TAU } from "../../fx/curves";
 import { Springs } from "./deskMoves";
-import { middle, part, spr } from "./parts";
+import { blink, part, spr } from "./parts";
 import { light } from "./win/lights";
 
 const W = windLook.words, S = windLook.sign, HALF = Math.PI / 2, NEAR = 0.01; // not-look: a light nobody sees
@@ -48,9 +48,9 @@ export class WindSign {
     this.shade.scale.set((S.width * S.shade.wide) / this.shade.texture.width, (high * S.shade.tall) / this.shade.texture.height);
     this.word = spr(`rl_ww_${name}`, 0, O.y);
     this.k = O.k;
-    this.lit = B.bulbs.map(([x, y]) => spr("rl_dk_bulb", x, y, S.bulb));
+    this.lit = B.bulbs.map(([x, y]) => blink("rl_dk_bulb", x, y, S.bulb));
     this.glows = B.bulbs.map(([x, y]) => {
-      const g = middle(light("soft"), x, y, S.glow.k);
+      const g = blink(light("soft"), x, y, S.glow.k);
       g.tint = S.glow.tint;
       return g;
     });

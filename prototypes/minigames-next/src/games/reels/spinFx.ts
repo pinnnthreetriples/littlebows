@@ -8,10 +8,11 @@ import { ONE, reelsLook } from "../../design/parts/reels";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, mod, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
+import { Flickers } from "../../fx/flicker";
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { blit } from "../../ui/pixi/painter";
 import { ember } from "./ember";
-import { light, lightTex } from "./lights";
+import { lightTex } from "./lights";
 import { bake, blink, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
 import { type Cell, LID, type Reel } from "./reel";
 
@@ -110,9 +111,9 @@ interface Drop { s: Sprite; y: number; v: number; far: number }
 
 export class SpinFx {
   /** under the symbols, over them (both drawn as they are), added to the picture over them; with the lamps */
-  readonly behind = new Container({ label: "spinBehind" });
+  readonly behind = new Flickers({ label: "spinBehind" });
   readonly over = new Container({ label: "spinOver" });
-  readonly glare = new Container({ label: "spinGlare" });
+  readonly glare = new Flickers({ label: "spinGlare" });
   readonly air = new Container({ label: "spinAir" });
   readonly dust = new Emitter(false, true);
   private readonly washes: Light[];
@@ -174,37 +175,38 @@ export class SpinFx {
       return s;
     };
     this.dusks = reelsLook.cols.map((_, i) => {
-      const s = middle(duskTex(), EDGES[i]);
+      const s = blink(duskTex(), EDGES[i]);
       s.anchor.set(0);
       s.visible = false;
       return s;
     });
     this.washes = reelsLook.cols.map((_, i) => {
-      const s = gold(middle(washTex(), EDGES[i]), 0xffffff); // not-look: no tint
+      const s = gold(blink(washTex(), EDGES[i]), 0xffffff); // not-look: no tint
       s.anchor.set(0, 1);
       return { box: [s], t: OFF, k: 1 };
     });
-    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(middle(Texture.EMPTY), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), flush: gold(spr("rl_glow"), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
+    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, col: 0, dark: gold(blink(Texture.EMPTY), 0xffffff), halo: gold(blink(ember()), 0xffffff), rays: gold(blink("rl_vd_burst"), 0xffffff), glint: gold(blink(tex("fx_glint")), N.white), flush: gold(blink("rl_glow"), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
-    this.sheets = reelsLook.cols.map((x) => ({ box: [gold(light("sheet", x), B.sheet.tint)], t: OFF, k: 1 }));
-    this.bars = reelsLook.cols.map((x) => ({ box: [gold(light("bar", x), B.bar.tint)], t: OFF, k: 1 }));
-    this.over.addChild(...this.dusks);
+    this.sheets = reelsLook.cols.map((x) => ({ box: [gold(blink(lightTex("sheet"), x), B.sheet.tint)], t: OFF, k: 1 }));
+    this.bars = reelsLook.cols.map((x) => ({ box: [gold(blink(lightTex("bar"), x), B.bar.tint)], t: OFF, k: 1 }));
+    const runs = new Flickers({ label: "spinRuns" });
+    runs.addChild(...this.dusks);
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
-      const s = gold(middle(lineTex()), i % 2 ? N.rose : N.gold);
+      const s = gold(blink(lineTex()), i % 2 ? N.rose : N.gold);
       s.anchor.set(0.5, 1);
-      this.over.addChild(s);
+      runs.addChild(s);
       return { s, y: 0, v: 1, far: i % 2 ? U.a : U.gold };
     }));
     this.climbers = EDGES.map((x, i) => {
       const s = gold(blink(lightTex("comet"), x), C.tints[i]);
       s.setSize(C.w, C.h);
       s.scale.y *= -1;
-      this.over.addChild(s);
+      runs.addChild(s);
       return s;
     });
-    this.over.addChild(this.dust, ...this.sheets.map((l) => l.box[0]), ...this.bars.map((l) => l.box[0]));
-    this.feet = reelsLook.cols.map((x) => ({ box: [gold(spr("rl_glow", x), N.ember), gold(middle(whiteLight(), x), N.white), gold(spr("rl_vd_burst", x), 0xffffff)], t: OFF, k: 1 })); // not-look: no tint
-    this.rails = EDGES.map((x) => ({ box: [gold(spr("rl_glow", x), N.gold), gold(middle(whiteLight(), x), N.white)], t: OFF, k: 1 }));
+    this.over.addChild(runs, this.dust, ...this.sheets.map((l) => l.box[0]), ...this.bars.map((l) => l.box[0]));
+    this.feet = reelsLook.cols.map((x) => ({ box: [gold(blink("rl_glow", x), N.ember), gold(blink(whiteLight(), x), N.white), gold(blink("rl_vd_burst", x), 0xffffff)], t: OFF, k: 1 })); // not-look: no tint
+    this.rails = EDGES.map((x) => ({ box: [gold(blink("rl_glow", x), N.gold), gold(blink(whiteLight(), x), N.white)], t: OFF, k: 1 }));
     this.glare.addChild(...this.feet.flatMap((f) => f.box), ...this.rails.flatMap((r) => r.box), ...this.hopes.map((o) => o.flush), ...this.hopes.map((o) => o.glint));
     for (const s of this.glare.children) s.blendMode = "add";
     this.core.tint = N.emerald;

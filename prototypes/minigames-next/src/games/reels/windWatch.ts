@@ -7,7 +7,7 @@ import type { ArtName } from "../../design/art";
 import { watchLook as L } from "../../design/parts/reelsWatch";
 import { approach, bell, clamp01, inCubic, lerp, outBack, smooth, TAU } from "../../fx/curves";
 import { type Emitter, scaled } from "../../fx/particles";
-import { part, spr } from "./parts";
+import { blink, part, spr } from "./parts";
 import { Chain } from "./windChain";
 import { Hands } from "./windHands";
 import { Rim } from "./windRim";
@@ -86,12 +86,12 @@ export class Watch {
     this.bow.anchor.y = EAR.at;
     this.gears.forEach((g, i) => g.position.set(T.at[i][0], T.at[i][1]));
     for (let i = 0; i < ALL; i++) {
-      const at = this.numeral(i), s = spr(NUMERALS[i], at.x, at.y), f = spr(NUMERALS[i], at.x, at.y);
+      const at = this.numeral(i), s = blink(NUMERALS[i], at.x, at.y), f = blink(NUMERALS[i], at.x, at.y);
       s.visible = false;
       this.lit.push(s);
       this.flashes.push(f);
       if (i < N.hot) continue;
-      const g = spr("rl_glow", at.x, at.y, N.glow);
+      const g = blink("rl_glow", at.x, at.y, N.glow);
       g.tint = N.tint;
       this.hot.push(g);
     }
@@ -99,7 +99,7 @@ export class Watch {
     const stem = new Sprite({ texture: new Texture({ source: neck.source, frame: new Rectangle(f.x + S.cut[0] * f.width, f.y + S.cut[1] * f.height, S.cut[2] * f.width, S.cut[3] * f.height) }), anchor: { x: 0.5, y: 1 }, x: L.neck.x, y: S.y }); // not-look: it is held by the middle of its foot
     stem.setSize(S.w, S.h);
     this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.bow, this.rim, stem, this.crown, spr("rl_wa_neck", L.neck.x, L.neck.y), this.hands.body);
-    for (let i = 0; i < STONES; i++) this.glints.push(spr("rl_twinkle"));
+    for (let i = 0; i < STONES; i++) this.glints.push(blink("rl_twinkle"));
     this.glow.tint = L.window.tint;
     this.sheen.tint = L.sheen.tint;
     this.trail.tint = L.trail.tint;
