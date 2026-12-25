@@ -290,6 +290,7 @@ export class NightSlide {
         // the page already scrolls under this finger, or the move is more up and down than across: not a swipe
         if (this.host.scrolled() || Math.abs(dx) < Math.abs(dy) * W.ratio || !this.can()) {
           this.down = null;
+          this.unwarm(); // onUp no longer knows this finger
           return;
         }
         this.claimed = true;
