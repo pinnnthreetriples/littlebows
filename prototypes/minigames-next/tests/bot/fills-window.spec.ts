@@ -1,6 +1,6 @@
-// The game fills its window whatever the phone says of it. The owner's picture of an iPhone, 2026-12-25: «ВЫИГРАЙ ВИДЕО», opened from
-// «🎞 Пробники», ended 130 px over the bottom of the screen. Telegram had grown the window to the whole screen, and innerHeight and
-// Telegram's stable height still named the old one; nothing told the game later.
+// The game fills its window whenever it grows and whatever the phone says of it. The owner's picture of an iPhone, 2026-12-25: «ВЫИГРАЙ
+// ВИДЕО», opened from «🎞 Пробники», was cut off 130 px over the bottom of the screen: Telegram had grown the window to the whole screen
+// while the renderer was starting, and the picture kept the old size.
 import { expect, test, type Page } from "@playwright/test";
 import { go, HASH, home, homeAtRest, installTelegram, mockServer, openGame, QUERY, settle, texts } from "./tg";
 import { openSamples } from "./owner";
@@ -8,10 +8,13 @@ import { openSamples } from "./owner";
 interface Gsap { globalTimeline: { timeScale(k: number): void } }
 const SHEET = { width: 390, height: 712 }, WHOLE = { width: 390, height: 844 };
 
-/** An iPhone in Telegram's sheet whose own numbers never hear that the window has grown. */
+/** An iPhone in Telegram's sheet that never says that the window has grown: its numbers stay old and no event comes. */
 async function deafPhone(page: Page): Promise<void> {
   await page.setViewportSize(SHEET);
-  await page.addInitScript((h) => Object.defineProperty(window, "innerHeight", { get: () => h }), SHEET.height);
+  await page.addInitScript((h) => {
+    Object.defineProperty(window, "innerHeight", { get: () => h });
+    for (const on of [window, window.visualViewport!]) on.addEventListener("resize", (e) => e.stopImmediatePropagation(), true);
+  }, SHEET.height);
   await installTelegram(page, { platform: "ios" });
   await mockServer(page);
 }
@@ -71,3 +74,23 @@ for (const rising of [true, false])
     await settle(page);
     expect(Math.abs((await button(page)) - usual), "the button is where a phone opened whole has it").toBeLessThanOrEqual(2);
   });
+
+test("the window grows while the renderer starts: the sheet is not cut off", async ({ page }) => {
+  await deafPhone(page);
+  let asked = (): void => undefined, grown = (): void => undefined;
+  const starts = new Promise<void>((r) => (asked = r)), whole = new Promise<void>((r) => (grown = r));
+  await page.route("**/assets/WebGLRenderer-*.js", async (r) => {
+    asked();
+    await whole;
+    await r.continue();
+  });
+  await page.goto(`next/${QUERY}&open=video${HASH}`);
+  await starts;
+  await page.setViewportSize(WHOLE);
+  // the game has heard of it before there is a renderer to tell
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  grown();
+  await home(page);
+  await shown(page);
+  await filled(page, "the sheet");
+});

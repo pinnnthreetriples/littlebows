@@ -1,6 +1,6 @@
 // ViewportService: the size of the game, its safe areas and the keyboard. The size is the page's own box, the one the browser draws
 // into, never what the phone says of it: on an iPhone innerHeight and Telegram's stable height can still name the sheet after it has
-// grown to the whole screen, and the game ended over an empty strip (owner's picture 2026-12-25). Keeps the last valid geometry (a
+// grown to the whole screen, and the game ended over an empty strip. Keeps the last valid geometry (a
 // 0×0 or a keyboard-squashed size never reaches the layout) and tells listeners after the change.
 import { computeLayout, type Insets, type Layout } from "./layout";
 import { shellLook } from "../design/parts/shell";
@@ -72,7 +72,7 @@ export function initViewport(): Layout {
     raf = requestAnimationFrame(update);
   };
   // the box itself says when it changes, whether the phone tells of it or not
-  new ResizeObserver(later).observe(probe);
+  new ResizeObserver(later).observe(probe, { box: "border-box" }); // its padding is the safe insets
   // (a phone turned from its one side to the other: the same size, the notch across)
   addEventListener("resize", later);
   window.visualViewport?.addEventListener("resize", later);
