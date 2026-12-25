@@ -3,6 +3,7 @@
 // paid: they leap out of it one by one, turn in the air and fall into the chests. All of it is made ahead; a frame writes only places and sizes.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
+import { abcLook } from "../../design/parts/reelsAbc";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { clamp01, springStep } from "../../fx/curves";
 import { ATLAS_RES } from "../../ui/pixi/atlas";
@@ -22,6 +23,9 @@ export function ticket(px: number, x: number, k: number): Sprite {
   }
   return middle(t, x, 0, k);
 }
+
+/** its pictures at every size the capsule and what stands in it ask for, one a step */
+export const ticketBakes = (): (() => void)[] => [F.px, prizeLook.price.ticket.px, prizeLook.lack.head.px, abcLook.ticket.px].map((px) => () => void ticket(px, 0, 1)); // not-look: only the picture is wanted
 
 /** what may stand in it, how wide that is, units */
 export interface Held extends Container { readonly wide: number }
