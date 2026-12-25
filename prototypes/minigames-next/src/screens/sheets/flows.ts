@@ -1,4 +1,5 @@
 // What the sheets do with the server (kept from the first sheets): an invoice, the wait for the wallet, the top-up.
+import { sfx } from "../../core/sound";
 import { openInvoice, openLink, tg } from "../../core/telegram";
 import { wording, type Bill } from "../../services/api";
 import { billPaid, buyTries, onWallet, payBegun, settled, topup, watchWallet as watch } from "../../services/game";
@@ -17,7 +18,10 @@ export const refuse = (e: unknown, sheet: Sheet): void => sheet.showError(msg(e)
 export type Bought = "stars" | number;
 const isStars = (what: Bought): what is "stars" => what === "stars";
 /** The plates of a payment: it is here (the numbers show it), it is paid and on its way, it is still to be paid. */
-export const paid = (what: Bought): void => notice(isStars(what) ? "stars" : "tries", tk(isStars(what) ? "topup.paid" : "shop.paid"));
+export const paid = (what: Bought): void => {
+  sfx("money");
+  notice(isStars(what) ? "stars" : "tries", tk(isStars(what) ? "topup.paid" : "shop.paid"));
+};
 const coming = (what: Bought): void => notice("wait", isStars(what) ? tk("topup.coming") : tk("shop.coming", { n: what }));
 const later = (what: Bought): void => notice("wait", tk(isStars(what) ? "topup.cryptoLater" : "shop.cryptoLater"));
 

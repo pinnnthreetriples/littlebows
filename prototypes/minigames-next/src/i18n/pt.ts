@@ -146,6 +146,8 @@ const pt: Messages = {
   "profile.history": "HISTÓRICO",
   "profile.more": "VER MAIS",
   "profile.historyEmpty": "Aqui aparecerão recargas e prêmios",
+  "profile.music": "Música",
+  "profile.sounds": "Sons",
   "hist.topup": "Recarga",
   "hist.spin": "Giro da roleta",
   "hist.win": "Prêmio na sala",

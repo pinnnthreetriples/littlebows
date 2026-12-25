@@ -8,7 +8,9 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { isLoaded } from "../core/assets";
+import { sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
+import { stopTweens } from "../core/tweens";
 import { ease, palette, touch } from "../design/tokens";
 import { slideLook } from "../design/parts/slide";
 import { homeLook as H } from "../design/parts/home";
@@ -433,8 +435,8 @@ export class NightSlide {
     if (seen && awake) this.greet();
   }
 
-  /** sparks and a ring leave the lock: the first key has come, or the player is back from the room */
-  private greet(): void {
+  /** sparks and a ring leave the lock: the first key has come, or the player is back from the room (the home is seen `seenIn` s from now) */
+  private greet(seenIn = 0): void {
     const K = S.wake, at = this.lockAt, r = this.ring;
     sparks(this.host.fx, at.x, at.y + this.host.pageY(), K.sparks, K.power);
     r.position.set(at.x, at.y);
@@ -445,6 +447,7 @@ export class NightSlide {
     gsap.to(r, { width: size, height: size, duration: K.ring.duration, ease: ease.out });
     gsap.to(r, { alpha: 0, duration: K.ring.duration, ease: ease.in });
     haptic("tick");
+    sfx("take", seenIn);
   }
 
   // ---------------------------------------------------------------- the way in
@@ -457,6 +460,7 @@ export class NightSlide {
     gsap.fromTo(this.tag.pivot, { x: S.knock.x }, { x: 0, duration: S.knock.duration, ease: S.knock.ease });
     this.door.knock();
     haptic("error");
+    sfx("lock", 0, S.knock.sound.level, S.knock.sound.rate);
     // a second tap before the sheet stands knocks again, but asks for no second sheet
     if (this.asking) return;
     this.asking = true;
@@ -489,10 +493,11 @@ export class NightSlide {
     this.tag.dimKey(1);
   }
 
-  /** back from the room: the door greets the player */
+  /** back from the room: the door greets the player; it is heard as the tunnel opens half-way onto the home (fx/portal.ts `backHome`) */
   afterRoom(): void {
     this.closeDoor();
-    if (this.f && this.rest === 1) this.greet();
+    const { iris, fly, open } = portalLook.back;
+    if (this.f && this.rest === 1) this.greet(iris.at + iris.duration + fly.duration + open.duration / 2);
   }
 
   /** the way to the night (the edge tab) on the screen: the tutorial's third step lights it */
@@ -517,6 +522,6 @@ export class NightSlide {
   dispose(): void {
     this.stopSpring();
     this.warmCall?.kill();
-    gsap.killTweensOf([this.ring, this.tag.pivot]);
+    stopTweens(this.ring, this.tag.pivot);
   }
 }
