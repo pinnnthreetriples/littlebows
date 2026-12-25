@@ -31,14 +31,8 @@ function measure(): Layout | null {
   if (sheet() && stable && stable > 100 && Math.abs(stable - height) < shellLook.viewport.stableDrift) height = Math.round(stable);
   keyboard = !!vv && vv.height < height * shellLook.viewport.keyboardRatio;
   if (width < shellLook.viewport.minSize || height < shellLook.viewport.minSize) return null;
-  const css = cssSafe();
-  const t = tgInsets();
-  const safe: Insets = {
-    top: Math.max(css.top, t.safe.top + t.content.top),
-    right: Math.max(css.right, t.safe.right),
-    bottom: Math.max(css.bottom, t.safe.bottom),
-    left: Math.max(css.left, t.safe.left),
-  };
+  const css = cssSafe(), t = tgInsets();
+  const safe: Insets = { top: Math.max(css.top, t.top), right: Math.max(css.right, t.right), bottom: Math.max(css.bottom, t.bottom), left: Math.max(css.left, t.left) };
   return computeLayout({ width, height, safe, rtl });
 }
 
@@ -47,19 +41,18 @@ function update(): void {
   // the keyboard is up: the game keeps its geometry, only DOM inputs move (they sit in the visual viewport)
   if (m && !keyboard) apply(m);
 }
+const SIDES = ["top", "right", "bottom", "left"] as const;
+/** A change of any side of the safe zone counts: a phone turned from its one side to the other keeps its size, and only the notch goes
+ *  over; Telegram names its own insets a moment after the new size. */
 function apply(l: Layout): void {
-  const prev = current;
+  const was = current;
+  if (was.width === l.width && was.height === l.height && was.rtl === l.rtl && SIDES.every((k) => was.safe[k] === l.safe[k])) return;
+  tell(l);
+}
+function tell(l: Layout): void {
   current = l;
-  if (prev && prev.width === l.width && prev.height === l.height && prev.rtl === l.rtl &&
-    prev.safe.top === l.safe.top && prev.safe.bottom === l.safe.bottom) return;
   const root = document.documentElement.style;
-  root.setProperty("--vw", `${l.width}px`);
-  root.setProperty("--vh", `${l.height}px`);
-  root.setProperty("--safe-top", `${l.safe.top}px`);
-  root.setProperty("--safe-bottom", `${l.safe.bottom}px`);
-  root.setProperty("--col-x", `${l.column.x}px`);
-  root.setProperty("--col-w", `${l.column.w}px`);
-  document.documentElement.dataset.mode = l.mode;
+  for (const k of SIDES) root.setProperty(`--safe-${k}`, `${l.safe[k]}px`);
   for (const f of listeners) f(l);
 }
 
@@ -67,9 +60,7 @@ export function initViewport(): Layout {
   probe = document.createElement("div");
   probe.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
   document.body.appendChild(probe);
-  current = measure() ?? computeLayout({ ...shellLook.viewport.fallback, safe: { top: 0, right: 0, bottom: 0, left: 0 } });
-  apply({ ...current, width: shellLook.viewport.forceWidth } as Layout);
-  apply(measure() ?? current);
+  tell(measure() ?? computeLayout({ ...shellLook.viewport.fallback, safe: { top: 0, right: 0, bottom: 0, left: 0 } }));
   let raf = 0;
   const later = () => {
     cancelAnimationFrame(raf);

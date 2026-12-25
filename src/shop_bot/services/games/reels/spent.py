@@ -2,24 +2,26 @@
 stars at once, as the wheel may: they buy tries (tries_for_stars.py), which come here like any
 other."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import spend
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.spend import NO_TRIES, NoTries, source_of
-from shop_bot.services.i18n import t
+from shop_bot.services.games.spend import source_of
 
 
 @dataclass(frozen=True)
 class Spent:
-    """The try a spin takes: its source and the day for the day's free try. `before` is what the
-    player had spent in the games before a bought try was taken: what the spin really cost is what
-    it adds to that."""
+    """The try a spin takes: its source, the day for the day's free try and, once taken, the ledger
+    row of the won or bought one. `before` is what the player had spent in the games before a bought
+    try was taken: what the spin really cost is what it adds to that."""
 
     source: str
     free_day: str | None
     before: int = 0
+    paid: StarMove | TryKeyMove | None = None
 
     async def cost(self, uow: Uow, user_id: int) -> int:
         """The stars the spin really cost, once its play is flushed: the play is in the player's
@@ -36,7 +38,6 @@ async def choose(uow: Uow, user: User, day: str) -> Spent:
     return Spent(source, day if free else None, before)
 
 
-async def take(uow: Uow, user: User, spent: Spent) -> None:
+async def take(uow: Uow, user: User, spent: Spent) -> Spent:
     """Takes the try; the free one is taken by the play's `day`."""
-    if spent.free_day is None and await uow.users.take_try(user.id, spent.source) != spent.source:
-        raise NoTries(t(NO_TRIES))
+    return replace(spent, paid=await spend.take(uow, user.id, spent.source, stars=0))

@@ -139,7 +139,7 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
     if drawn is None:
         raise NothingToWin(str(sold_out()))  # nothing is spent yet, and the round stays
     draw = _Draw(drawn, shut, await config_of(uow, prizes))
-    await take(uow, user, spent)
+    spent = await take(uow, user, spent)
     return await _settle(uow, user, game, request, spent, draw, rng)
 
 
@@ -191,6 +191,8 @@ async def _journal(uow: Uow, user: User, game: Game, request: _Request, spent: S
     )
     uow.add(row)
     await uow.flush()
+    if spent.paid is not None:
+        spent.paid.ref = row.id
     if gift is not None:
         await give_streak(uow, row, gift, request.utc)
     return row

@@ -283,10 +283,6 @@ export function label(text: string, role: PlainRole, opts: LabelOpts = {}): Labe
   return new Label(text, role, opts);
 }
 
-/** The scale for a part whose smallest letters are `size` (own units): `scale`, or more if its letters would show under
- *  `legible.px` (the part grows past its share on a small window). */
-export const legibleScale = (scale: number, size: number): number => (size * scale < legible.px ? legible.px / size : scale);
-
 /** Makes a container a button: hit area at least 48×48, press scale and haptic, tap → fn. */
 export function pressable(c: Container, fn: () => void, { scale = touch.pressScale, hit }: { scale?: number; hit?: { x: number; y: number; w: number; h: number } } = {}): void {
   c.eventMode = "static";

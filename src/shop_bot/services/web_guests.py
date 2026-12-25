@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.base import Base
 from shop_bot.db.models.newbie_pings import NewbiePing
+from shop_bot.db.models.room import BONUS
 from shop_bot.db.models.scenarios import NewbieRun
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.web_chat import WebAccess, WebGuest
@@ -190,11 +191,14 @@ async def _move_all(session: AsyncSession, guest_id: int, user_id: int) -> None:
 
 async def _settle_tries(uow: Uow, guest: User, user: User) -> None:
     """The guest's bought tries come along. Won tries and the newbie's scenario only to an account
-    that never played: each guest is a newbie of the games, and guests are easy to make."""
+    that never played: each guest is a newbie of the games, and guests are easy to make.
+    The ledger rows of all of them move (`_move_all`), so what stays behind gets a row too."""
     user.game_tries = (user.game_tries or 0) + (guest.game_tries or 0)
     if await uow.scenarios.has_played(user.id):
         for table in (NewbieRun, NewbiePing):
             await uow.session.execute(delete(table).where(table.user_id == guest.id))
+        if guest.bonus_tries:
+            await uow.wallet.try_key_moves.write(guest.id, BONUS, -guest.bonus_tries, "guest")
         return
     user.bonus_tries = (user.bonus_tries or 0) + (guest.bonus_tries or 0)
 

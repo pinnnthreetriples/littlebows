@@ -30,8 +30,8 @@ export const sapperLife = {
     dance: { period: 0.66, high: 5.5, deg: 3.4, squash: 0.05, col: 0.16, row: 0.23, tide: 5.2, ebb: 0.18, tideRow: 0.3 },
     /** the hats out of the light, and in the dark of the opening */
     lit: { off: 0.86, dark: 0.34, on: 1 },
-    /** the veil over the room in the opening */
-    veil: { color: "night5" as ColorName, alpha: 0.72, up: 9, down: 5, size: 4 },
+    /** the veil over the room in the opening, `size` of the window */
+    veil: { color: "night5" as ColorName, alpha: 0.72, up: 9, down: 5, size: 1.2 },
     spot: {
       /** where the two lamps hang (over the screen's top corners), how far past its aim a beam reaches, how strong it is */
       lamps: [{ x: 4, y: -170 }, { x: 386, y: -170 }], len: 1.16, alpha: 0.62, wide: 0.6,
