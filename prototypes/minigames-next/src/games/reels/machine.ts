@@ -572,14 +572,16 @@ export class Machine {
   /** Nothing that has a clock starts before he is there: a prize that came by itself, a video in a row that goes on by itself and one whose pictures
    *  are still on their way wait for one tap. `face`: null needs none. False: its time was over by the tap. */
   private async called(show: ReelsPlay, face: Face | null): Promise<boolean> {
-    const { board, wind } = this.stage, { acts, h } = this, bare = !!h.scenery();
+    const { board, wind, win } = this.stage, { acts, h } = this, bare = !!h.scenery();
     if (!face || !(this.waited || bare || (this.auto && face === "video"))) return true;
     if (this.auto) this.stopRow();
     await wind.handsOff();
     await this.clearView();
     const rows = show.lines.flatMap((l) => l.path.slice(0, l.n));
+    // they have just stood: the beam strikes every winner first, no board comes over one that still turns
+    if (this.laid) await acts.wait(Math.max(0, F.say - win.since));
+    else this.under(show);
     this.again = false;
-    this.under(show);
     if (bare) {
       void board.open("coming", rows);
       this.mark();

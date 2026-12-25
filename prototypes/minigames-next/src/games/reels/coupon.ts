@@ -167,6 +167,8 @@ export class Coupon {
     this.t += dt;
     if (!this.blown) {
       this.gather(dt);
+      // the pieces have met in this very frame: the coupon stands where they were, not where the last one ended
+      if (this.blown) this.hang(0);
       return this.light(dt);
     }
     this.was = this.b;
