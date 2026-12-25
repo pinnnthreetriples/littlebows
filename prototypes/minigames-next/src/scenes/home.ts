@@ -7,7 +7,7 @@ import gsap from "gsap";
 import { Container, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, navBusy, pushOverlay, popOverlay } from "../core/nav";
-import { onFrame, setIdle } from "../core/loop";
+import { isSleeping, onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
@@ -708,7 +708,7 @@ class Home implements Scene {
     this.play.bringDeck();
     // back from the background: the server's numbers are read again, and a deck left open elsewhere comes back
     const back = () => {
-      if (document.hidden) return;
+      if (document.hidden || isSleeping()) return;
       void onReturn(() => this.now.busy || this.wheel.S.spinning || !!this.now.win || this.now.chestOpen || this.now.resuming).then((yes) => {
         // (never under an open sheet: the next tap on the wheel opens it, or the next look)
         // (chests of «Сапёр» wait for his own way there)
