@@ -289,7 +289,7 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message
     look();
   });
   await tapText(page, /^КОСТИ$/);
-  await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
+  await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it drops from noticeLook.in.y over it), with the tiles at that moment
   await page.waitForTimeout(900);
   const box = (await noticeBox(page))!;
