@@ -33,9 +33,9 @@ uniform vec3 uDeep;
 uniform vec3 uWarm;
 uniform vec3 uHot;
 float hash(vec2 p) {
-  p = fract(p * vec2(0.1031, 0.1030));
-  p += dot(p, p.yx + 33.33);
-  return fract((p.x + p.y) * p.x);
+  vec3 h = fract(p.xyx * 0.1031);
+  h += dot(h, h.yzx + 33.33);
+  return fract((h.x + h.y) * h.z);
 }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -63,17 +63,16 @@ void main() {
 const TONGUES = `${NOISE}
 void main() {
   vec2 q = (vAt - uBox.xy) / uBox.zw;
-  float up = 1.0 - q.y, wide = uBox.z / uBox.w;
-  float sway = (noise(vec2(up * 2.5, uLive.y * 1.3)) - 0.5) * 0.16 * up;
-  vec2 p = vec2((q.x + sway) * wide, up);
-  float n = fbm(vec2(p.x * 4.2, p.y * 1.9 - uLive.y * 1.5)) * 0.72 + noise(vec2(p.x * 9.0, p.y * 3.6 - uLive.y * 2.6)) * 0.28;
-  float side = smoothstep(0.0, 0.26, q.x) * smoothstep(1.0, 0.74, q.x);
-  float foot = smoothstep(0.0, 0.14, up);
-  float v = clamp((n * 1.75 * side - 0.18) * foot - up * (1.55 - uLive.x * 0.75) + uLive.x * 0.16, 0.0, 1.0) * smoothstep(0.0, 0.25, uLive.x) * side;
-  vec3 c = mix(uDeep, uWarm, smoothstep(0.02, 0.32, v));
-  c = mix(c, uHot, smoothstep(0.34, 0.75, v));
-  float a = smoothstep(0.0, 0.2, v);
-  finalColor = vec4(c * a, a) * uWorldColorAlpha * uColor;
+  float up = 1.0 - q.y, wide = uBox.z / uBox.w, t = uLive.y;
+  float x = (q.x + (noise(vec2(up * 3.0, t * 1.1)) - 0.5) * 0.14 * up) * wide;
+  float side = smoothstep(0.0, 0.3, q.x) * smoothstep(1.0, 0.7, q.x);
+  float tall = uLive.x * side * (0.34 + 0.56 * noise(vec2(x * 3.4, t * 0.9)));
+  float n = fbm(vec2(x * 5.0, up * 3.2 - t * 1.9));
+  float v = (1.0 - up / max(tall, 0.001)) + (n - 0.5) * 1.5;
+  float a = smoothstep(0.0, 0.5, v) * smoothstep(0.0, 0.2, up) * smoothstep(0.0, 0.12, tall) * smoothstep(0.98, 0.7, up);
+  vec3 c = mix(uDeep, uWarm, smoothstep(0.1, 0.55, v));
+  c = mix(c, uHot, smoothstep(0.55, 1.15, v));
+  finalColor = vec4(c * a, a * 0.55) * uWorldColorAlpha * uColor;
 }`;
 const QUAD = [0, 1, 2, 0, 2, 3];
 const programs: Partial<Record<"letters" | "tongues", GlProgram>> = {};
@@ -154,6 +153,5 @@ export class Flames extends Fire {
     super("tongues");
     this.put([[-w / 2, -h, w, h, 0, 0, 1, 1]]);
     this.box.set([-w / 2, -h, w, h]);
-    this.blendMode = "add";
   }
 }

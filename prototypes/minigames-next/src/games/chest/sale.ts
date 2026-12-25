@@ -6,6 +6,7 @@
 // What differs from game to game is asked of its shop (saleShop.ts). Stage and moves: the newbie's trio (trioParts.ts, moves.ts); where all stands: saleLayout.ts; the rest: saleParts.ts.
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import { layout, onLayout } from "../../core/viewport";
 import { onFrame, setWaiting } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { probeHook } from "../../core/probe";
@@ -22,13 +23,14 @@ import { notice, noticeError } from "../../ui/notice";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { Sticker } from "../../ui/pixi/sticker";
+import { measure, Sticker } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
 import { SaleAsk } from "./saleAsk";
 import { saleLayout } from "./saleLayout";
-import { backLight, type Bar, buyBar, cross, doneBar, priceTags } from "./saleParts";
+import { SaleBack } from "./saleBack";
+import { type Bar, buyBar, cross, doneBar, priceTags } from "./saleParts";
 import { SwapPrice } from "./salePrice";
 import type { SaleShop } from "./saleShop";
 import { SaleSum } from "./saleSum";
@@ -50,15 +52,19 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     };
     const root = new Container({ label: "sale" }), fx = new Emitter(), embers = new Emitter(true);
     host.addChild(root, fx);
-    const lay = saleLayout(W, H);
+    const off = tk("sale.sum", { n: shop.percent }), lay = saleLayout(W, H, measure(off, "win"));
 
     // ---- the stage, the number and its ribbon, the ruby chests with their prices, the button, the cross ----
-    const { scenery, rays } = stage(lay, cx);
+    const { scenery, rays } = stage(lay, cx), hall = new SaleBack(lay, W, H);
+    for (const c of [scenery.warm, ...scenery.curtains]) c.visible = false;
+    rays.tint = palette[saleLook.back.rays];
+    hall.place(layout());
+    const stopFit = onLayout((l) => hall.place(l));
     const title = new Ribbon(tk("sale.word"), SL.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
     title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
     title.position.set(cx - (L.ribbon.w * lay.rk) / 2 + Ribbon.mid.x * lay.rk, lay.ribbonY + Ribbon.mid.y * lay.rk);
-    const sum = new SaleSum(tk("sale.sum", { n: shop.percent }), SL.sum.zoom, W, BN.flames, embers);
+    const sum = new SaleSum(off, SL.sum.zoom, W, BN.flames, embers);
     sum.position.set(cx, lay.sum.y);
     sum.scale.set(lay.sum.k);
     const row = makeChests(lay, (i) => void look(i), (c, fn, hit) => pressable(c, fn, { hit }));
@@ -72,7 +78,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     const question = new SaleAsk(W, H, shop.percent, embers, stay, () => burn());
     const lamps = new Set<LampButton>(start.lamps);
     // (the lamps' beams under the chests: over them they washed the ruby out)
-    root.addChild(backLight(W, lay), scenery.back, rays, scenery.light, scenery.floor, row[0].slot, row[2].slot, row[1].slot);
+    root.addChild(hall, scenery.back, rays, scenery.light, scenery.floor, row[0].slot, row[2].slot, row[1].slot);
     for (const g of tags) root.addChild(g.node);
     root.addChild(sum, title, start.bar, x.node);
     if (peek) root.addChild(peek.layer);
@@ -84,6 +90,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     const offFrame = onFrame((dt, now) => {
       const t = now / 1000;
       clock += dt / 1000;
+      hall.update(t);
       if (!dark) scenery.update(t);
       for (let i = 0; i < row.length; i++) row[i].rig.update(dt, now + i * M.idleLag * 1000);
       for (const l of lamps) l.update(t);
@@ -101,6 +108,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     let entrance: gsap.core.Timeline | null = run(() => {
       const tl = enter({ scenery, rays, title, row, hint: nothing, bar: start.bar, rk: lay.rk, hintY: 0 }, run, sways);
       const S = SM.sum, k = lay.sum.k;
+      tl.add(hall.enter(), 0);
       tl.fromTo(sum, { alpha: 0 }, { alpha: 1, duration: S.s / 2, ease: ease.out, immediateRender: false }, S.at);
       tl.fromTo(sum.scale, { x: k * S.from, y: k * S.from }, { x: k * UNIT.x, y: k * UNIT.y, duration: S.s, ease: ease.pop, immediateRender: false }, S.at);
       tl.add(() => haptic("press"), S.at + S.s / 2);
@@ -273,14 +281,20 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       disarm();
       asking = true;
       haptic("press");
-      run(() => question.open());
+      run(() => {
+        question.open();
+        gsap.to(sum, { alpha: 0, duration: SM.swap, ease: ease.out, overwrite: "auto" });
+      });
       pushOverlay("modal", "saleAsk", stay);
     }
     function stay(): void {
       if (!asking || closed) return;
       asking = false;
       popOverlay("saleAsk");
-      run(() => question.shut());
+      run(() => {
+        question.shut();
+        gsap.to(sum, { alpha: 1, duration: SM.swap, ease: ease.out, overwrite: "auto" });
+      });
       arm();
     }
 
@@ -297,6 +311,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
         question.shut();
         for (const s of sways) s.kill();
         const cold = [0, 0, 0], tl = gsap.timeline({ onComplete: () => finish(true) }), F = BN.flames, E = BN.embers, C = BN.chests, P = BN.lamps;
+        tl.to(sum, { alpha: 1, duration: BN.at }, 0);
         tl.fromTo(sum, { heat: 0 }, { heat: 1, duration: F.inS, ease: ease.out }, BN.at);
         tl.fromTo(sum, { burnt: 0 }, { burnt: 1, duration: BN.s, ease: BN.ease }, BN.at);
         tl.add(() => void (sum.sparks = E.rate), BN.at);
@@ -307,7 +322,8 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
         if (peek) tl.to(peek.layer, { alpha: 0, duration: BN.tags }, 0);
         peek?.hideChests(tl, 0);
         tl.add(() => retitle(title, tk("sale.burnt"), gsap.timeline(), lay.rk), BN.word - M.retitle.at);
-        tl.to([scenery.light, rays], { alpha: 0, duration: P.s, ease: ease.in }, P.at);
+        tl.to(hall, { lit: 0, duration: P.s, ease: ease.in }, P.at);
+        tl.to([scenery.light, rays, ...scenery.shine], { alpha: 0, duration: P.s, ease: ease.in }, P.at);
         row.forEach((c, i) => {
           tl.to(cold, { [i]: 1, duration: C.s, ease: ease.out, onUpdate: () => void (c.rig.tint = mixTint(palette.white, palette[C.tint], cold[i])) }, C.at + i * C.step);
           tl.to(c.light, { alpha: 0, duration: C.s }, C.at + i * C.step);
@@ -325,6 +341,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       popOverlay("saleAsk");
       disarm();
       offFrame();
+      stopFit();
       stopWaiting();
       probeHook("sale", null);
       x.flip.kill();

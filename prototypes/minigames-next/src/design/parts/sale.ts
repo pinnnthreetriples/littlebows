@@ -4,25 +4,41 @@
 import { ease, time } from "../tokens";
 
 export const saleLook = {
-  /** the dark round the stage and the warm light in it: wine, never the night's blue (owner 2026-12-26) */
-  back: { dark: "ink7", light: "red8", lightAlpha: 0.5, lightW: 2.1, lightH: 1.15 },
+  /** What is behind it all (games/chest/saleBack.ts): an empty theatre at night in wine and gold (owner 2026-12-26: «задний фон полностью переделай»), never the night's blue */
+  back: {
+    dark: "ink7",
+    /** the turning rays behind the chests are dimmer than the trio's: the balconies show through them */
+    rays: "orange7",
+    /** the hall's picture covers the screen, its floor's edge (`floor` of its height) at the podium's foot */
+    hall: { floor: 0.637, under: 4 },
+    /** the light in the middle of the hall breathes: its place and size as shares of the picture's width and height */
+    heart: { x: 0.5, y: 0.47, w: 0.8, h: 0.4, tint: "orange7", alpha: 0.4, sway: 0.18, hz: 0.55 },
+    /** the balconies' lamps (left half, shares of the picture): they flicker, each by itself */
+    lamps: { at: [[0.036, 0.328], [0.13, 0.369], [0.229, 0.403], [0.04, 0.429], [0.132, 0.45], [0.229, 0.469], [0.036, 0.519], [0.128, 0.523], [0.229, 0.535]], size: 34, tint: "orange3", alpha: 0.75, dip: 0.6, hz: [0.5, 1.3] },
+    /** a curtain at each side, down to `foot` px (at u = 1) under the floor's edge: its net, the ripple that runs down it (px), its slow draw inwards */
+    drape: { foot: 46, over: 6, net: [4, 14], ripple: 2.6, lift: 1.2, folds: 7, across: 1.1, hz: 0.23, breath: 0.035, breathHz: 0.11, inS: time.xlong4, from: 0.75 },
+    /** gold dust in the light: how many, where (shares of the screen), how far each drifts, px */
+    dust: { n: 16, x: [0.12, 0.88], y: [0.2, 0.68], drift: [16, 26], size: [3, 7], period: [7, 15], tint: "gold5", alpha: 0.7 },
+  },
   layout: {
     /** Everything keeps its share of a 390 × 844 screen: `u` = the least of the two sides' shares, never under `least`, never over `most` */
     of: { w: 390, h: 800, least: 0.72, most: 1.28 },
     side: 16,
-    /** the great number: its foot-to-head size at u = 1 (`h`, its letters `zoom` × the role's), the middle of it `y` px under the arch's crown (`crown`: where that ends) */
-    sum: { zoom: 1.42, h: 58, crown: 74, gap: 10 },
+    /** the great number: its foot-to-head size at u = 1 (`h`, its letters `zoom` × the role's), it stands under the arch's crown (`crown`: where that ends) by `gap`;
+     *  a high screen has room for more: it grows by up to `grow`, `side` px from the screen's edges at least; as high as
+     *  the spotlights (their glass ends at `lamps.foot`) it keeps to the `room` px between them */
+    sum: { zoom: 1.42, h: 58, crown: 74, gap: 10, grow: 1.42, side: 44, lamps: { foot: 186, room: 204 } },
     /** the ribbon under it: its scale at u = 1, its title's middle `dy` below the number's foot */
     ribbon: { tone: "legend", k: 0.86, minK: 0.6, dy: 33, foot: 50 },
     /** the row: the middle chest `mid` × a side one, `gap` between two as drawn, never bigger than `max`, never smaller than `min` */
     chest: { mid: 1.14, gap: 8, max: 168, min: 64, light: "red5" },
     podium: { wK: 1.1, edge: 6 },
     /** the price button under each chest: under the podium's rim by `gap`; `w` at u = 1, never wider than the chests' step less `between` */
-    tag: { w: 104, h: 48, minH: 46, gap: 10, between: 10 },
+    tag: { w: 104, h: 48, minH: 46, gap: 6, between: 10 },
     /** the great button: `foot` from the screen's bottom (`footLow` on a low one) */
     button: { w: 350, h: 72, minH: 56, foot: 40, footLow: 14, lowAt: 600 },
     /** what is left over is shared: `head` of it over the chests, the rest over the button; more than `most` px at either is given to the top */
-    air: { head: 0.42, most: 76, least: 6 },
+    air: { head: 0.4, most: 124, least: 6 },
     /** the cross at the top right (the win window's): its middle `inset` px in from the right, `top` px down; the base and
      *  the cross pictures' widths, the tap box */
     close: { inset: 12, top: 10, half: 22, base: 44, cross: 20, hit: 52 },
@@ -39,7 +55,7 @@ export const saleLook = {
   /** The discount burns after «Закрыть»: the number from its feet up with tongues round it, the lamps go out and the chests with them, the ribbon says it, the stage goes dark */
   burn: {
     at: 0.12, s: 0.95, ease: "power1.in", flames: { w: 330, h: 230, foot: 26, inS: 0.22, outAt: 0.75, outS: 0.4 },
-    word: 0.42, lamps: { at: 0.45, s: 0.45, dim: 0.1 }, chests: { at: 0.4, step: 0.07, s: 0.45, tint: "red9", sink: 8 }, tags: 0.2, out: { at: 1.4, s: 0.32 },
+    word: 0.42, lamps: { at: 0.45, s: 0.45, tint: "red9" }, chests: { at: 0.4, step: 0.07, s: 0.45, tint: "red9", sink: 8 }, tags: 0.2, out: { at: 1.4, s: 0.32 },
     /** sparks that fly off the burning number: so many a second, from its width; their colours, sizes, speeds and lives */
     embers: { rate: 60, calm: 14, art: "pc_spark", tints: ["gold5", "orange4", "red2"], size: [5, 12], up: [70, 190], side: 46, life: [0.6, 1.3], sway: 26 },
   },

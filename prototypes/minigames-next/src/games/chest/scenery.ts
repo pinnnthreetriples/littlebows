@@ -33,7 +33,11 @@ export class Scenery {
   private pools: Sprite[] = [];
   private podGlow: Sprite;
   private bulbs: { list: Bulb[]; period: number }[] = [];
-  private curtains: Container[] = [];
+  /** the curtains and the warm light behind the card (the discount's page has its own of both: saleBack.ts) */
+  readonly curtains: Container[] = [];
+  readonly warm = new Sprite(glow());
+  /** what shines on the arch and the podium: the lit bulbs, the podium's light */
+  readonly shine: Container[] = [];
   private arch = new Container({ label: "arch" });
 
   /** where the left and the right lamp point */
@@ -46,7 +50,7 @@ export class Scenery {
     this.aims = aims ?? [floor, floor];
     const lit = this.light, bulbOff = new Container(), bulbOn = new Container();
     // the warm light behind the card
-    const g = new Sprite(glow());
+    const g = this.warm;
     g.anchor.set(0.5);
     g.blendMode = "add";
     g.tint = palette[S.glow.tint];
@@ -152,6 +156,7 @@ export class Scenery {
     const pw = pod.width, ph = pod.height, x0 = pod.x - pw / 2, y0 = pod.y - ph / 2;
     for (const [x, y, sz] of S.sockets.podium) podBulbs.push(this.bulb(podOff, podOn, x0 + x * pw, y0 + y * ph, sz * pw, x0 + x * pw));
     this.floor.addChild(this.podGlow, pod, podOff, podOn);
+    this.shine.push(bulbOn, podOn, this.podGlow);
     this.bulbs.push({ list: archBulbs, period: B.arch.period }, { list: podBulbs, period: B.podium.period });
     // the chase runs from the left: each bulb's turn by its place
     const order = (l: Bulb[], step: number, period: number) => [...l].sort((a, b) => a.phase - b.phase).forEach((b, i) => (b.phase = (i * step) % period));

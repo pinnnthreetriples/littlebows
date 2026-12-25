@@ -1,12 +1,11 @@
-// The pieces of the discount's page (games/chest/sale.ts) that the newbie's trio does not have: its wine-red back, the price buttons under the chests, the great button of each moment
+// The pieces of the discount's page (games/chest/sale.ts) that the newbie's trio does not have: the price buttons under the chests, the great button of each moment
 // (their price turns into the discounted one: salePrice.ts) and the cross. Look: design/parts/sale.ts.
 import gsap from "gsap";
-import { Container, Sprite } from "pixi.js";
+import { Container } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
 import { uiLook } from "../../design/parts/ui";
 import { winLook } from "../../design/parts/win";
-import { palette, touch } from "../../design/tokens";
-import { glow } from "../../fx/textures";
+import { touch } from "../../design/tokens";
 import { pill } from "../../screens/sheets/parts";
 import { screenHit } from "../../ui/pixi/hit";
 import { pressable, sharpPic } from "../../ui/pixi/kit";
@@ -20,17 +19,6 @@ const S = saleLook.layout;
 
 /** a great button, shown and hidden as one with what is on it */
 export interface Bar { bar: Container; lamps: LampButton[]; prices?: SwapPrice[] }
-
-/** the warm light behind it all, on the page's own dark (the shade of the deck: open.ts) */
-export function backLight(W: number, lay: SaleLayout): Sprite {
-  const B = saleLook.back, s = new Sprite(glow());
-  s.anchor.set(0.5);
-  s.tint = palette[B.light];
-  s.alpha = B.lightAlpha;
-  s.setSize(W * B.lightW, lay.base * B.lightH);
-  s.position.set(W / 2, lay.at[1].y);
-  return s;
-}
 
 const bar = (label: string, b: LampButton, prices?: SwapPrice[]): Bar => {
   const c = new Container({ label });

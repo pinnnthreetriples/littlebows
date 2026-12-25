@@ -61,9 +61,9 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   };
   setTeleScene("chest");
   musicUnder("room");
-  const shade = new Sprite(Texture.WHITE);
+  const shade = new Sprite(Texture.WHITE), discount = !!saleOf(last(), p);
   // the discount's page is wine-red all round, never the night's blue (owner 2026-12-26)
-  shade.tint = palette[saleOf(last(), p) ? saleLook.back.dark : "night5"];
+  shade.tint = palette[discount ? saleLook.back.dark : "night5"];
   shade.width = L.width;
   shade.height = L.height;
   const host = new Container({ label: "chestHost" });
@@ -99,7 +99,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   pushOverlay("modal", "deck", onBack);
   try {
     // the chest draws with the win pictures too (after a reload they are not loaded yet)
-    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
+    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true), ...(discount ? [acquire("sale", "chest", undefined, true)] : [])]);
     if (!(await Promise.race([pictures.then(() => true), left.then(() => false)]))) {
       // left before the chests came: nobody saw them, so they wait, a discount's too (no «skip» is sent)
       leaveDeck();
@@ -120,7 +120,10 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     made = true;
     if (sale) saleSeen();
     if (sale) {
-      await openSale(host, playShop(sale), size, left);
+      const bought = await openSale(host, playShop(sale), size, left);
+      // the page has gone dark: the game comes back out of it (Back took it away: at once)
+      uncover();
+      if (bought !== null) await gsap.to(shade, { alpha: 0, duration: saleLook.motion.leave });
       return false;
     }
     end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
@@ -153,6 +156,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     shade.destroy();
     release("chest", "chest");
     release("win", "chest");
+    if (discount) release("sale", "chest");
     setDeckFrom("wheel");
     if (!entered) endShow();
   }
