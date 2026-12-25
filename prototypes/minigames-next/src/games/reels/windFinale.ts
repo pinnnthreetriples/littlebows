@@ -22,6 +22,8 @@ const SHARE = [T.gold, T.ruby, T.royal, T.amber] as const;
 
 export interface FinaleHost {
   watch: Watch; works: Works; words: WindWords; sparks: Emitter;
+  /** what the taps have thrown out of the watch: it flies on over the mouth */
+  coins: Emitter;
   shake: (y: number, s: number) => void; quake: (a: number) => void;
   /** what only shines on the reels, and the dark under the watch: they are not taken with the screen */
   glare: readonly Container[];
@@ -239,7 +241,7 @@ export class Finale {
     if (takes) {
       // the dial opens: what the hand has left behind it on the enamel is gone
       watch.hands.gold.visible = this.shot = false;
-      hole.take([this.trails, watch.body, watch.lights, this.lights], watch.hands.body, this.body, this.h.glare);
+      hole.take([this.trails, watch.body, watch.lights, this.lights], watch.hands.body, [this.body, this.h.coins], this.h.glare);
     }
     if (again) {
       this.shot = true;
@@ -255,6 +257,8 @@ export class Finale {
     watch.lights.visible = !dark && dive < V.till;
     watch.hands.body.visible = !gone;
     if (!hole.on) return;
+    const A = G.chain, up = (t - A.at) / A.s;
+    watch.hang(up < 1 ? this.top - A.up * clamp01(up) : -Infinity);
     const { pull, run, way } = hole, E = G.ember, Z = G.flight, O = G.out;
     // its hands go down before us
     hole.aim(this.x, this.y, gone ? this.fit : size, this.fit, watchLook.window.hole, gone ? 0 : 1 - smooth(0, V.hands, dive), V.spin * dive * dive);

@@ -8,6 +8,7 @@ import { watchLook as L } from "../../design/parts/reelsWatch";
 import { approach, bell, clamp01, inCubic, lerp, outBack, smooth, TAU } from "../../fx/curves";
 import { type Emitter, scaled } from "../../fx/particles";
 import { spr } from "./parts";
+import { Chain } from "./windChain";
 import { Hands } from "./windHands";
 import { Rim } from "./windRim";
 
@@ -31,7 +32,7 @@ export class Watch {
   /** how many of its numerals burn; the finale may set it: they are lit and go out one after another */
   burn = 0;
   readonly hands = new Hands();
-  private readonly chain = spr("rl_wa_chain");
+  private readonly chain = new Chain();
   private readonly gears = [spr("rl_wa_gear0"), spr("rl_wa_gear1"), spr("rl_wa_gear2")] as const;
   private readonly spring = spr("rl_wa_spring", T.at[0][0], T.at[0][1]);
   private readonly balance = spr("rl_wa_balance", T.balance.x, T.balance.y);
@@ -66,10 +67,14 @@ export class Watch {
   private wide = 0;
   private struck = false;
   private early = 0;
+  /** in this frame it has run down by a click */
+  slips = false;
   /** how far it is wound, as its spring shows it; the rim lights up under a tap; the wheel's swing */
   private wind = 0;
   private tapT = OFF;
   private tapA = 0;
+  /** how hard the last tap was, for the flares of its stones */
+  private hard = 1;
   private swung = 0;
   /** the first gear: rounds */
   private train = 0;
@@ -79,7 +84,6 @@ export class Watch {
   /** `dust`: where the gold off its hands flies */
   constructor(private readonly dust: Emitter) {
     this.bow.anchor.y = EAR.at;
-    this.chain.anchor.y = L.parts.chain;
     this.gears.forEach((g, i) => g.position.set(T.at[i][0], T.at[i][1]));
     for (let i = 0; i < ALL; i++) {
       const at = this.numeral(i), s = spr(NUMERALS[i], at.x, at.y), f = spr(NUMERALS[i], at.x, at.y);
@@ -150,11 +154,17 @@ export class Watch {
     this.litK.fill(0);
     this.struck = false;
     this.hands.fresh();
+    this.chain.show(Infinity);
     this.show(true);
   }
   /** it goes back into the stone */
   close(): void {
     if (this.on && this.out < 0) this.out = 0;
+  }
+  /** the mouth has it over the arch: of its chain only what is under `line` (of the stage) is seen */
+  hang(line: number): void {
+    const { body, chain } = this;
+    this.chain.show((body.y + chain.y * body.scale.y - line) / (chain.scale.y * body.scale.y));
   }
   /** the finale has taken it apart: it is not there any more */
   gone(): void {
@@ -174,6 +184,7 @@ export class Watch {
     this.hands.hit(Math.min(1, h + 1 / ALL));
     this.tapT = 0;
     this.tapA = L.tap.a;
+    this.hard = lerp(L.tap.hard[0], L.tap.hard[1], h);
     for (let i = 0, n = scaled(lerp(D.tap[0], D.tap[1], h)); i < n; i++) this.shed(h, true);
   }
   /** a tap while it is thrown in */
@@ -207,8 +218,13 @@ export class Watch {
     hands.step(dt, leaves ? "down" : mood, heat);
     this.pace = hands.climb;
     // the finale rules them in its storm
+    const lit = this.burn;
     if (mood !== "storm") this.burn = Math.floor((leaves ? Math.min(heat, 1 - this.out / L.downS) : heat) * ALL + 0.05); // not-look: the rounding of a share
-    // it turns back as it runs down
+    // it turns back as it runs down, and with every click it has lost it gives a start
+    if ((this.slips = !leaves && mood === "wind" && this.burn < lit)) {
+      this.press.v += L.slip.v;
+      this.ear.v += L.slip.ear;
+    }
     this.rim.step(dt, leaves ? 0 : heat * ALL, mood === "storm");
     this.works(dt, heat);
     this.numerals(dt);
@@ -261,10 +277,10 @@ export class Watch {
         g.alpha = k * N.a * (0.75 + 0.25 * Math.sin(this.clock * TAU * N.hz + i)); // not-look: a fire breathes
       }
       if (!s.visible) continue;
-      // it is thrown out of the enamel and answers the hand that passes it
+      // it is thrown out of the enamel and answers the hand that passes it; as it goes dark it sinks back into it
       s.alpha = k;
       const hop = this.tapT < 0 ? 0 : bell(clamp01((this.tapT - (this.burn - 1 - i) * N.hop.lag) / N.hop.s)) * N.hop.k;
-      s.scale.set((1 + L.leap.lit * this.leap.x + hop) * (u < 1 ? lerp(N.from, 1, clamp01(u * (2 - u))) : 1) + N.pass * Math.pow(Math.max(0, Math.cos(hands.angle - ((i + 1) / ALL) * TAU)), 12)); // not-look: only as it is over it
+      s.scale.set((1 + L.leap.lit * this.leap.x + hop) * (on ? (u < 1 ? lerp(N.from, 1, clamp01(u * (2 - u))) : 1) : lerp(N.sinks, 1, k)) + N.pass * Math.pow(Math.max(0, Math.cos(hands.angle - ((i + 1) / ALL) * TAU)), 12)); // not-look: only as it is over it
       if (!f.visible) continue;
       f.alpha = N.bright * (1 - u) * (1 - u);
       f.scale.set(lerp(1, N.flash, u));
@@ -295,14 +311,14 @@ export class Watch {
       g.visible = u < 1;
       if (!g.visible) continue;
       g.position.set(Math.cos(a) * X.r, Math.sin(a) * X.r);
-      g.scale.set(lerp(X.k[0], X.k[1], u));
+      g.scale.set(lerp(X.k[0], X.k[1], u) * this.hard);
       g.rotation = u;
       g.alpha = X.a * (1 - u * u);
     }
     crownStar.visible = w < 1;
     if (!crownStar.visible) return;
     crownStar.y = F.y + C.push * this.down.x;
-    crownStar.scale.set(lerp(F.k[0], F.k[1], w));
+    crownStar.scale.set(lerp(F.k[0], F.k[1], w) * this.hard);
     crownStar.rotation = w;
     crownStar.alpha = F.a * (1 - w) ** 2;
   }

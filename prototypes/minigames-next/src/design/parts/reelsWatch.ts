@@ -26,8 +26,9 @@ export const watchLook = {
    *  and its numerals go out one by one first */
   from: 0.16, inS: 0.24, rise: 1.7, slam: 4, long: 0.2, land: { burst: 0.9, hoop: 4.6, quick: 3, soft: 0.5 }, trail: { long: 1.2, wide: 3.6, a: 1, back: 330, tint: 0xffa838 },
   outS: 0.5, downS: 0.28, away: 0.14, lift: 0.07,
+  /** nobody taps and it runs down by a click: how it starts up, how its bow nods */ slip: { v: 1.7, ear: -3.2 },
   /** a tap presses it straight in, never aside: by so much of its size (unwound, wound); its spring; the light it strikes */
-  press: [0.13, 0.19] as Pair, spring: { stiff: 1700, damp: 17 }, /** and its parts answer one after another: the hands and the burning numerals leap out of the dial as it is pressed in: how hard, their spring; how much of it each takes */ leap: { v: [3.4, 5] as Pair, stiff: 900, damp: 17, hands: 1, lit: 1.3, rim: 0.3 }, /** it runs round the rim, not over the dial: the hand is to be seen */ tap: { a: 1, s: 0.3 },
+  press: [0.13, 0.19] as Pair, spring: { stiff: 1700, damp: 17 }, /** and its parts answer one after another: the hands and the burning numerals leap out of the dial as it is pressed in: how hard, their spring; how much of it each takes */ leap: { v: [3.4, 5] as Pair, stiff: 900, damp: 17, hands: 1, lit: 1.3, rim: 0.3 }, /** it runs round the rim, not over the dial: the hand is to be seen */ tap: { a: 1, s: 0.3, /** its stones flare the greater the more it is wound: at the first tap, at the last */ hard: [0.8, 1.5] as Pair },
   /** One hand leads: the great ruby one. Every tap leaves it faster than it was, and it keeps that speed; the golden trail behind it is as long as it is fast. The hour hand follows it as in any clock, so that
    *  the eye has something to hold on to when the great one is a wheel of light */
   hands: {
@@ -46,7 +47,7 @@ export const watchLook = {
   /** the light on the blue enamel that sweeps after the hands; the gleams that run round the polished rim */
   sheen: { k: 1.16, a: [0.34, 0] as Pair, tint: 0x3f74ff, lag: -0.5 }, rim: { a: [0.35, 1] as Pair, tint: 0xfff0c4, slow: 0.5 },
   /** a numeral that a tap lights: after the light has flown to it, thrown out of the enamel; how soon it goes dark again; it answers the hand that passes; the last ones (from `hot` on) burn */
-  lit: { late: 0.09, s: 0.26, from: 2.9, flash: 2.6, bright: 0.75, /** the tap runs round through those that burn, one after another */ hop: { k: 0.34, s: 0.2, lag: 0.016 }, outS: 0.16, pass: 0.12, hot: 9, glow: 1.5, a: 0.75, tint: 0xff5a24, hz: 5 },
+  lit: { late: 0.09, s: 0.26, from: 2.9, flash: 2.6, bright: 0.75, /** the tap runs round through those that burn, one after another */ hop: { k: 0.34, s: 0.2, lag: 0.016 }, outS: 0.16, /** it sinks back into the enamel as it does, so small */ sinks: 0.72, pass: 0.12, hot: 9, glow: 1.5, a: 0.75, tint: 0xff5a24, hz: 5 },
   /** gold dust off the end of the minute hand, along its turn: a tap; all the time, s between two at rest and at full speed; it is thrown as fast as the hand runs */
   dust: { r: 268, tap: [5, 12] as Pair, every: [0.2, 0.014] as Pair, v: [420, 1500] as Pair, out: 0.42, size: [18, 50] as Pair, streak: [70, 190] as Pair, life: [0.25, 0.6] as Pair, fade: 3, drag: 2.2, g: 520, tints: [0xffc04a, 0xffe2a0, 0xffa030] },
 } as const;
