@@ -574,7 +574,8 @@ test("«КАК ИГРАТЬ» is drawn all the time it is on the screen", async 
 test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made or sent under it", async ({ page }) => {
   let come!: () => void;
   const net = new Promise<void>((r) => (come = r));
-  await page.route(/\/assets\/win\//, async (r) => {
+  // (the shop's too: the home fetches them right behind, and they came under the window, CI 2026-12-25)
+  await page.route(/\/assets\/(win|shop)\//, async (r) => {
     await net;
     await r.continue();
   });
