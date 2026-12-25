@@ -14,7 +14,7 @@ import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openShop } from "../../screens/sheets";
-import { ApiError, isUndecided, type ChestAnswer, type Chests } from "../../services/api";
+import { ApiError, isUndecided, type ChestChoice, type Chests } from "../../services/api";
 import { chooseChests, onWallet, recount, triesCome, triesToPay } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
@@ -92,7 +92,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     run(() => void (entrance = enter({ scenery, rays, title, row, hint, bar: btn.bar, rk: lay.rk, hintY: lay.hintY }, run, sways)));
 
     // ---- the choice ----
-    let busy = false, decided = false, wantAll = false, coming = false, last: ChestAnswer | null = null;
+    let busy = false, decided = false, wantAll = false, coming = false, last: ChestChoice | null = null;
     // until the choice is made the chests only wait (loops and tweens; an opening chest moves by its own clock)
     const stopWaiting = setWaiting(() => !decided && fx.count === 0);
     const offWallet = onWallet(() => {
@@ -175,7 +175,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     const retitle = (text: string, tl: gsap.core.Timeline): void => retitleRibbon(title, text, tl, lay.rk);
 
-    function reveal(r: ChestAnswer): void {
+    function reveal(r: ChestChoice): void {
       const tl = gsap.timeline(), all = r.outcome === "all", sold = r.outcome === "sell";
       // a choice made while the entrance still plays: the entrance ends where it was going (every part at its place) and is
       // gone, or it goes on raising the hint and the buttons that this reveal fades (they stayed over the outcome); what was

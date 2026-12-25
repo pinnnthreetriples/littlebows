@@ -13,7 +13,7 @@ export const packs = () => serverState()?.tries.packs ?? DEMO_PACKS;
  *  opens the withdrawal. The bot's setting `game_topup_enabled` opens it again. */
 export const topupClosed = (): boolean => (DEMO ? dev("topup") === null : !serverState()?.topup);
 export const topupPacks = () => serverState()?.topup?.packs.slice(0, 6) ?? [50, 100, 250, 500];
-/** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
+/** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; none while the game is switched off) */
 export const topupMin = () => serverState()?.topup?.min ?? 10;
 export const topupMax = () => serverState()?.topup?.max ?? 10_000;
 export const methods = () => serverState()?.tries.methods ?? ["stars"];
@@ -37,7 +37,7 @@ export const billPaid = (id: number | undefined): void => void (id !== undefined
 const seenPaid = (): { paid?: number[] } => (paidBills.length ? { paid: paidBills } : {});
 
 /** `price`: what the page shows for them. `method` «wallet»: the game's own stars, the tries come with the answer. */
-export async function buyTries(count: number, method: string, price: number): Promise<Bill> {
+export async function buyTries(count: number, method: string, price: number): Promise<Partial<Bill>> {
   if (DEMO || inPractice()) return triesHere(count, method === "wallet" ? price : 0);
   try {
     const r = await (method === "wallet" ? buyForOwn(count, price) : call<Bill>("/api/tries/buy", { count, method, price, ...seenPaid() }));
@@ -60,7 +60,7 @@ async function buyForOwn(count: number, price: number): Promise<Bill> {
     return ask();
   }
 }
-export async function topup(stars: number, method: string): Promise<Bill> {
+export async function topup(stars: number, method: string): Promise<Partial<Bill>> {
   if (DEMO || inPractice()) return topupHere(stars);
   return call<Bill>("/api/wallet/topup", { stars, method, ...seenPaid() });
 }
