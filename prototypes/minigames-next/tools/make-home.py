@@ -13,7 +13,7 @@ import types
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, find_objects, grey_opening, label
+from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, label
 from scipy.ndimage import distance_transform_edt as edt
 from scipy.ndimage import gaussian_filter as blur
 
@@ -29,8 +29,6 @@ ENAMEL = [(0, "#0a0430"), (0.2, "#1c0b63"), (0.42, "#371a9e"), (0.6, "#4f2bc4"),
 NIGHT = [(0, "#02031a"), (0.35, "#0a0d42"), (0.7, "#1b2478"), (1, "#4458c8")]
 NAVY = [(0, "#01030f"), (0.25, "#071033"), (0.5, "#10205a"), (0.75, "#23408f"), (1, "#6f92e0")]
 RUBY = [(0, "#3c0014"), (0.3, "#9a0830"), (0.63, "#e01d4c"), (0.98, "#ff7f9c"), (1.38, "#fff0f3")]
-BLUE = [(0, "#021a5a"), (0.3, "#0546b4"), (0.55, "#0f86e6"), (0.78, "#35bdff"), (0.92, "#a5ecff"), (1, "#f4feff")]
-GREEN = [(0, "#003c14"), (0.3, "#06752f"), (0.55, "#10ad45"), (0.78, "#3fe070"), (0.92, "#b2ffc4"), (1, "#f4fff6")]
 GLASS_R = 0.862  # how far the glass of a medal goes to its gold rim, a share of its half
 GOLD = [(0, "#4a1c04"), (0.3, "#b9650c"), (0.55, "#f3a81c"), (0.8, "#ffd451"), (1, "#fff4b8")]
 INK = np.array([14, 5, 44.0])  # the dark round a letter and under a thing: indigo, where the honey has brown
@@ -118,18 +116,6 @@ class Read:
 
 
 # ---- how a thing is turned over into the home's enamel ----
-def disc(n):
-    y, x = np.mgrid[-(n // 2):n // 2 + 1, -(n // 2):n // 2 + 1]
-    return x * x + y * y <= (n / 2) ** 2
-
-
-def gold_lines(a, wide, lo=0.07, hi=0.17, dark=0.38):
-    """where the gold is a line, an edge or a scroll no wider than `wide` px; its broad faces are not"""
-    l = lum(a)
-    t = l - grey_opening(l, footprint=disc(wide))
-    return smooth(t, lo, hi) * smooth(l, dark, dark + 0.12)
-
-
 def red(a):
     r, g, b = rgb(a)
     return on((r - g * 1.9 - 18) / 40) * on((b - g * 0.6 + 4) / 16)
@@ -141,16 +127,6 @@ def enamelled(a, keep, near=20, base=0.1, form=0.62, stops=ENAMEL):
     n = blur(l, near)
     k = np.maximum(keep, blur(keep, 0.6) * 0.9)
     put(a, 1 - k, ramp(on(base + form * n + (l - n)), stops))
-
-
-def jelly(d, u, x, stops, deep=26.0):
-    """a candy glass: a light along its top, a glow at its foot, a dark heart; `d`: how far from its edge, px, `u`: 0 at its top, 1 at its foot, `x`: -1..1 across"""
-    v = 0.5 - 0.16 * smooth(d, 0, deep) * (1 - np.abs(u - 0.45)) + 0.2 * smooth(u, 0.55, 1) * np.exp(-((x / 0.9) ** 4))
-    v = v + 0.36 * np.exp(-(((u - 0.17) / 0.075) ** 2)) * smooth(d, deep * 0.16, deep * 0.5) * np.exp(-((x / 0.72) ** 4)) - 0.3 * np.exp(-d / (deep * 0.12))
-    # the two small burnt lights of the home's glass, up on the left and down on the right
-    ring = np.exp(-(((d - deep * 0.42) / (deep * 0.13)) ** 2))
-    v = v + ring * (0.75 * np.exp(-(((x + 0.72) / 0.2) ** 2 + ((u - 0.2) / 0.13) ** 2)) + 0.5 * np.exp(-(((x - 0.74) / 0.16) ** 2 + ((u - 0.84) / 0.09) ** 2)))
-    return ramp(on(v), stops)
 
 
 # ---- the drums, the columns between them, their light (home_theatre.py) ----
@@ -285,154 +261,30 @@ def broken():
     save(a, "rl_pt_band")
 
 
-# ---- the discount: the chests ruby, the stage violet, the hall navy ----
+# ---- the cloth of the shows, the ribbon of a won video, its clapper ----
 SILKY = [(0, "#0a0430"), (0.12, "#1c0b63"), (0.28, "#351a9a"), (0.45, "#4425b6"), (0.65, "#5636cc"), (0.85, "#7d5fee"), (1, "#d6caff")]  # violet enamel where the honey has white silk
 CLARET = [(0, "#2c000e"), (0.12, "#5c0420"), (0.28, "#8a0828"), (0.45, "#ac0e34"), (0.65, "#cc1a42"), (0.85, "#e8385e"), (1, "#ff8ba4")]  # the home's chest
-WALLS = [(0, "#02041a"), (0.2, "#081236"), (0.45, "#14255f"), (0.7, "#2c48a0"), (1, "#8aa6f4")]
 
 
 def sale():
     m = script("make-sale.py", [
-        # the light on the podium's top, the shade round a cross
-        ("np.array([255, 205, 110.0])", "np.array([150, 120, 255.0])"),
-        ("np.array([70, 28, 4.0])", "np.array([10, 4, 40.0])"), ("np.array([92, 40, 6.0])", "np.array([24, 10, 84.0])"),
-        ("np.array([70, 32, 6.0])", "np.array([8, 4, 36.0])"), ("np.array([224, 150, 50.0])", "np.array([140, 110, 255.0])"),
         ("np.array([122, 74, 26.0])", "np.array([6, 48, 120.0])"), ("np.array([240, 214, 158.0])", "np.array([20, 74, 160.0])"), ("np.array([255, 255, 255.0])", "np.array([72, 140, 226.0])"),
-        # the hot heart under the dark glass goes: the buttons are candy (buttons_sale)
         ('FAN = SourceFileLoader("fan", str(ART.parent / "tools/make-fan.py")).load_module()', "FAN = None"),
         ("FINE = FAN.FINE", "FINE = 3"),
-    ], HONEY=RUBY, SILK=SILKY, NIGHT=NIGHT, CLOTH=NAVY, WALL=WALLS, GLASS=ENAMEL)
+    ], HONEY=RUBY, SILK=SILKY, NIGHT=NIGHT, CLOTH=NAVY, GLASS=ENAMEL)
     m.was = lambda name, at="b8c1a6a9": was(name, "b8c1a6a9")
     # its gold work is make-fan.py's
     m.FAN = script("make-fan.py", DARK=INK)
     m.SATIN = [(0, "#02041c"), (0.2, "#081240"), (0.42, "#14286c"), (0.62, "#23409c"), (0.82, "#4468cc"), (1, "#a4bcfa")]
     m.velvet()
-    m.window()
-    m.SILK = CLARET
-    m.chest()
-    lining(m.was("rl_sc_open"))
-    for name in ("rl_sc_box", "rl_sc_lid"):
-        shadowed(name, m.was(name))
-    # the lock's star, where the honey left crumbs of its stones, is night to its edge
-    a = m.was("rl_sc_lock")
-    y, x = grid(a)
-    r, g, b = rgb(a)
-    star = (np.hypot(x - a.shape[1] / 2, y - a.shape[0] * 0.53) < a.shape[1] * 0.2) * on((b - g * 0.62) / 14)
-    put(a, np.maximum(star, violet(a)), ramp(on(lum(a) * 1.7), NIGHT))
-    save(a, "rl_sc_lock")
     # the ribbon is the ticket's blue
     # so dark that the small gold letters stand on it, a light only along its rim
     m.SILK = [(0, "#041444"), (0.4, "#0d347e"), (0.62, "#1446a0"), (0.98, "#1f63c4"), (1, "#3a86e4")]
     m.ribbon()
-    # the close button: the home's violet glass with its white cross
-    m.GLASS, m.SILK = ENAMEL, [(0, "#a48be6"), (0.5, "#e4daff"), (1, "#ffffff")]
-    glass(m)
-    cooled("rl_sc_box", "rl_sc_lid", "rl_sc_open", "rl_sc_btn", "rl_sc_btns", "rl_sc_btnd")
-    thinned()
-    # the chest itself is the main screen's: it goes over the ones painted here
-    subprocess.run([sys.executable, str(HERE / "make-chest.py")], check=True)
-
-
-def lamps_of(a):
-    """the lamps that burn in it: round, with a white heart"""
-    parts, count = label(grey_opening((lum(a) > 0.84) * (a[..., 0] > a[..., 2] + 8) * 1.0, footprint=disc(9)) > 0.5)
-    m = np.zeros(parts.shape, bool)
-    for i, (sy, sx) in enumerate(find_objects(parts), 1):
-        h, w = sy.stop - sy.start, sx.stop - sx.start
-        if 13 <= min(h, w) and max(h, w) < 34 and max(h, w) < 1.5 * min(h, w):
-            m[sy, sx] |= parts[sy, sx] == i
-    return on(8.5 - edt(~m)) if m.any() else np.zeros(parts.shape)
-
-
-def slim(name, wide, stops=ENAMEL, base=0.06, form=0.5, rims=lambda a, x, y: [], lamps=True):
-    """a carved thing goes into enamel, of its gold only the lines are left: the edges and scrolls no wider than `wide` px, the lamps, the rims of the stones;
-    `rims`: (what lies within, how many px round it stay gold)"""
-    a = np.asarray(Image.open(HOME / f"{name}.png").convert("RGBA")).astype(float)
-    r, g, b = rgb(a)
-    y, x = grid(a)
-    l = lum(a)
-    warm = on((r - b * 1.25 - 2) / 10) * on((g * 0.95 - b + 3) / 8)
-    keep = np.maximum(gold_lines(a, wide), lamps_of(a) if lamps else 0)
-    stones = grey_opening((r > 90) * (b > g * 1.1) * (r > b * 1.2) * 1.0, footprint=disc(15)) > 0.5
-    for m, px in [(stones, 7), *rims(a, x, y)]:
-        if m.any():
-            keep = np.maximum(keep, on(px - edt(~m)))
-    k = warm * (1 - np.maximum(keep, blur(keep, 0.6) * 0.9))
-    put(a, k, ramp(on(base + form * blur(l, 14) + (l - blur(l, 14))), stops))
-    save(a, name)
-
-
-def foot(a, px):
-    """the lowest line of a thing, so many px high"""
-    m = a[..., 3] > 128
-    return m & (np.cumsum(m[::-1], 0)[::-1] <= px)
-
-
-SHELL = [(0, "#2c000e"), (0.25, "#6a0422"), (0.5, "#a80e34"), (0.75, "#d8264e"), (0.92, "#ff7f9c"), (1, "#ffe0e8")]
-
-
-def thinned():
-    """the owner found the discount had too much gold: its podium, plate, arch and sign are violet enamel in thin gold lines, the chests ruby in theirs"""
-    def drum(a, x, y):
-        cool = grey_opening((a[..., 2] > a[..., 0] * 1.15) * 1.0, footprint=disc(25)) > 0.5
-        return [(cool & (y < 160), 13), (cool & (y > 235) & (x > 330) & (x < 1020), 13), (foot(a, 13), 1)]
-
-    for name in ("rl_sc_box", "rl_sc_lid", "rl_sc_open"):
-        slim(name, 9, stops=SHELL, base=0.05, lamps=name == "rl_sc_lid")
-
-
-def lining(a):
-    """the open lid's satin: from the light of the old one, drawn soft; its buttons and seams stay"""
-    b = np.asarray(Image.open(HOME / "rl_sc_open.png")).astype(float)
-    v, l = violet(a), 0.35 * a[..., 0] / 255 + 0.35 * a[..., 1] / 255 + 0.3 * a[..., 2] / 255
-    k = binary_fill_holes(binary_closing(v > 0.5, iterations=2))
-    w = np.maximum(blur(k * 1.0, 9), 0.05)
-    near = blur(l * k, 9) / w
-    lo, hi = np.percentile(near[k], [3, 97])
-    form = on((near - lo) / (hi - lo))
-    fine = blur(l, 1.3) - blur(l, 6)
-    t = 0.24 + 0.5 * form + np.clip(fine * 2.2, -0.34, 0.2) - 0.3 * np.exp(-edt(k) / 9)
-    put(b, blur(k * 1.0, 0.7) * np.maximum(v, blur(k * 1.0, 0.7) > 0.9), ramp(on(t), [(0, "#4a041a"), (0.16, "#6e0a2a"), (0.45, "#b3123c"), (0.72, "#cf2e58"), (1, "#e8557a")]))
-    save(b, "rl_sc_open")
-
-
-def shadowed(name, old):
-    """the enamel between the scrolls lies in their shade: crimson dark; only the great faces carry a light"""
-    a = np.asarray(Image.open(HOME / f"{name}.png")).astype(float)
-    r, g, b = rgb(a)
-    v = violet(old)
-    wide = grey_opening(binary_closing(np.pad(blur(v, 0.8) > 0.5, 6), iterations=5)[6:-6, 6:-6] * 1.0, footprint=disc(31))
-    k = v * (1 - on(blur(wide, 3) * 1.6)) * on((b - g * 0.62 + 6) / 14)
-    if name == "rl_sc_box":
-        k = k * (grid(a)[0] >= 104)
-    put(a, k, ramp(on(lum(old) * 2.2), [(0, "#3c0014"), (0.5, "#7a0c2e"), (1, "#a01440")]))
-    save(a, name)
-
-
-def glass(m):
-    """the buttons: green for what buys, blue for what goes on, violet for what goes back"""
-    for name, stops in (("rl_sc_btn", GREEN), ("rl_sc_btns", BLUE), ("rl_sc_btnd", ENAMEL)):
-        a = m.was(name)
-        k = binary_fill_holes(violet(a) > 0.5)
-        v = np.maximum(violet(a), blur(k * 1.0, 0.6) * k)
-        y, x = grid(a)
-        ys, xs = np.where(k.any(1))[0], np.where(k.any(0))[0]
-        d = edt(k)
-        put(a, v, jelly(d, (y - ys[0]) / (ys[-1] - ys[0]), 2 * (x - xs[0]) / (xs[-1] - xs[0]) - 1, stops, 42))
-        if stops is GREEN:
-            # deep behind the gold letters, bright along its rim
-            put(a, v * smooth(d, 10, 46) , ramp((y - ys[0]) / (ys[-1] - ys[0]), [(0, "#0b7a30"), (0.45, "#0a7f32"), (1, "#0f9a40")]))
-        save(a, name)
-    # the clapper of a purchase is the violet one it was made of
+    # the clapper is the violet one it was made of
     a = was("rl_fm_video")
     put(a, violet(a), ramp(on(lum(a) * 1.35 + 0.05), ENAMEL))
-    save(a, "rl_sc_video")
     save(a, "rl_fm_video")
-
-
-def tube():
-    """the glass the discount's time runs in"""
-    inked("rl_sl_tube")
 
 
 def cooled(*names):
@@ -598,7 +450,7 @@ def tile(arch):
     page.convert("RGB").resize((size, size), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=88)
 
 
-PARTS = {"field": field, "sky": sky, "star": star, "gears": gears, "sale": sale, "tube": tube, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays}
+PARTS = {"field": field, "sky": sky, "star": star, "gears": gears, "sale": sale, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

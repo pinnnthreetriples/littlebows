@@ -26,17 +26,7 @@ export const home = {
     console: {
       flash: { tint: 0x96220f }, asleep: 0xb4aed0,
     },
-    /** The chest is the main screen's own (tools/make-chest.py): one pixel of its picture is 1.574 units, so it is as wide as the honey one and stands half as high again */
-    size: { rl_sc_box: [661, 183], rl_sc_heap: [535, 236], rl_sc_front: [661, 315], rl_sc_lid: [661, 296], rl_sc_open: [611, 408] },
-    sale: {
-      chest: { mid: 0.82, side: 0.58, midY: 26, sideY: -4, hit: [-340, -600, 680, 610], fore: { in: 20, y: 24 }, footTint: 0x02040f, shade: { 0: 7.4, 1: 0.95, 2: 4 }, foot: { 1: 2.6, 2: 0.95, 3: 12 } },
-      parts: { box: -267, heap: -233, lid: -296, lidK: 1, lining: -420, lock: -227, lockK: 0.44, glowY: -400, glow: 6 },
-      look: { k: 2.1, y: -884, glow: 0.5 }, take: { rest: -480, glow: 0.4 },
-      beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },
-      bought: { tint: 0x7c62ff, halo: { tint: 0x6a58ff }, flash: { tint: 0xd8ccff } },
-    },
   },
-  top: { honey: { tint: 0xd8d0ff } },
   tally: { dark: { tint: 0x040828 } },
   win: {
     /** gold is a thread on violet light; a ruby that glows stays ruby */ colors: { warm: 0xffc86a, rose: 0xff6a86, amber: 0xff5a74 },
@@ -77,18 +67,6 @@ export const home = {
   prize: {
     curtain: { dusk: { tint: 0x03062a } },
     born: { dusk: { tint: 0x04082e }, fan: { shade: { tint: 0x0a0644 } } },
-    ramp: { tint: 0x8076ff }, slit: { tint: 0xb4b0ff },
-    stage: {
-      dust: { tint: 0xb4b2ec, a: 0.4 }, light: { tint: 0x524af0 }, rays: { tint: 0x8a84ff, a: 0.22 }, pool: { tint: 0x5668ff }, mist: { tint: 0x9ab0ff }, embers: { tint: 0xffc862 },
-    },
-    hall: { fan: { tints: { 0: 0xa29cb4 }, dusk: 0x8a84a8 }, dusk: 0xb0b4d8 },
-    chest: {
-      leak: { y: -306, ky: 0.9, a: 0.75 }, peep: { y: -520 },
-      /** now and then one glint on the smooth gold and its stones */
-      twinkle: { every: 1.2, at: [[-214, -427], [213, -427], [-2, -420], [-150, -575], [150, -575], [-300, -300], [300, -300], [-285, -60], [285, -60], [0, -227]] },
-    },
-    price: { dull: 0xded2ff }, lack: { goal: { dull: 0x6a62ac } },
-    joy: { column: { tint: 0xbcb2ff }, rays: { tint: 0x9288ff } },
   },
   wind: {
     veil: { color: 0x090a46 }, pool: { color: 0x070838 },

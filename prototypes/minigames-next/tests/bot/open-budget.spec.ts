@@ -208,8 +208,12 @@ async function putOff(page: Page): Promise<() => Promise<void>> {
   return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 
-interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
+interface ReelsReport { made: boolean; still: boolean; quiet: boolean; film: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
+/** the red page of the reels' discount, by what it says of itself (games/chest/sale.ts) */
+interface SalePage { asking: boolean; cross: { x: number; y: number }; buttons: { x: number; y: number; word: string }[] }
+const salePage = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): SalePage | undefined } }).__probe.hook("sale"));
+const saleStands = async (page: Page) => !!(await salePage(page));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
   test.setTimeout(300_000);
@@ -383,9 +387,11 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "reels-sale": async (page) => {
     await reelsScene(page, 2);
     const alone = await draws(page);
-    await markAtOpening(page);
+    await markAtOpening(page, 1, "saleOver");
     await tapLabel(page, "gem");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+    // the tags over the reels, then the red page over them
+    await expect.poll(() => saleStands(page), { timeout: 60_000, message: "the page of the discount" }).toBe(true);
     const open = await take(page, 3 * SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
@@ -393,12 +399,11 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await reelsScene(page, 2);
     const alone = await draws(page);
     await tapLabel(page, "gem");
-    await expect.poll(async () => (await reels(page))!.sale, { timeout: 60_000 }).toBe(true);
+    await expect.poll(() => saleStands(page), { timeout: 60_000, message: "the page of the discount" }).toBe(true);
+    // on a slow machine the chests take a while to come in
     await page.waitForTimeout(5000);
-    // on a slow machine the curtain and the chests take longer than that
-    await expect.poll(async () => (await reels(page))!.answers, { timeout: 60_000, message: "the discount's buttons answer" }).toBe(true);
-    await markAtOpening(page, 1, "", "reels.bought");
-    await tapLabel(page, "all", 60_000); // drawn by software its stage gives a few frames a second
+    await markAtOpening(page, 1, "", "sale.bought");
+    await tapText(page, /^Забрать все 3$/, 60_000);
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, 4 * SPAN, FRAMES);
     return { open, over: open.drawsMax - alone };
@@ -622,10 +627,10 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
     await tapLabel(page, "reels_sq");
     await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it calls without a press" }).toBe(flag === "film" ? "video" : "sale");
     await tapBoard(page);
-    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came at a tap" }).toBe(true);
+    await expect.poll(async () => (flag === "film" ? (await reels(page))?.film : saleStands(page)), { timeout: 60_000, message: "it came at a tap" }).toBe(true);
   });
 
-// Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
+// Every result one after another by themselves: a win, a video that goes up in smoke, the discount's page, the gears after the fourth spin, the big win.
 // The pictures of a rare show come with the spin that brings it (reelsSent.ts): once the reels stand nothing is sent, in none of the shows, to its end.
 test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 0);
@@ -640,16 +645,18 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.quiet, { timeout: 60_000, message: "it is smoke, nothing spins on" }).toBe(true);
   await tapLabel(page, "auto");
-  await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
-  // its stage stands: the cross asks, asked again by Back it stays; then it is closed
+  await expect.poll(() => saleStands(page), { timeout: 90_000, message: "the discount opened" }).toBe(true);
+  // its page stands: the cross asks, «Закрыть» gives it up
   await page.waitForTimeout(4000);
-  // on a slow machine the curtain and the chests take longer than that
-  await expect.poll(async () => (await reels(page))!.answers, { timeout: 60_000, message: "the discount's buttons answer" }).toBe(true);
-  for (const button of ["close", "closeSale"]) {
-    await tapLabel(page, button);
-    await page.waitForTimeout(700);
-  }
-  await expect.poll(async () => (await reels(page))!.sale, { timeout: 30_000, message: "the discount closed" }).toBe(false);
+  await expect(async () => {
+    const at = (await salePage(page))!;
+    if (!at.asking) await page.mouse.click(at.cross.x, at.cross.y);
+    await expect.poll(async () => (await salePage(page))?.asking, { timeout: 3000 }).toBe(true);
+  }).toPass({ timeout: 60_000 });
+  await page.waitForTimeout(700);
+  const close = (await salePage(page))!.buttons.find((b) => b.word === "Закрыть")!;
+  await page.mouse.click(close.x, close.y);
+  await expect.poll(() => saleStands(page), { timeout: 60_000, message: "the discount closed" }).toBe(false);
   // fifty stars and the gears, the spin they are for, nothing, a thousand
   await expect.poll(async () => (await reels(page))!.catch, { timeout: 60_000, message: "the gears jumped out" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.big, { timeout: 60_000, message: "the big win" }).toBe(true);

@@ -3,13 +3,27 @@ import { expect, type Page } from "@playwright/test";
 import { reelsList } from "./reels";
 import { home, installTelegram, json, mockServer, openGame, stateBody, tapLabel } from "./tg";
 
-export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; film: boolean; sale: boolean; answers: boolean; stars: number; tickets: number; wallet: number }
+export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; film: boolean; stars: number; tickets: number; wallet: number }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
 /** what the scene says of itself; undefined: it is not there */
 export const reels = (page: Page): Promise<Report | undefined> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("reels"));
 export const until = (page: Page, what: (r: Report) => boolean, message: string): Promise<void> =>
   expect.poll(async () => what((await reels(page))!), { timeout: 60_000, message }).toBe(true);
 
+/** what the red page of a discount says of itself (games/chest/sale.ts); undefined: it is not there */
+export interface Sale { bought: number; tags: { x: number; y: number; shown: boolean }[] }
+export const sale = (page: Page): Promise<Sale | undefined> => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): Sale | undefined } }).__probe.hook("sale"));
+export const saleStands = (page: Page): Promise<void> => expect.poll(async () => !!(await sale(page)), { timeout: 60_000, message: "the page of the discount" }).toBe(true);
+/** The price under the chest buys it. Tapped again until it is sold: the page takes no tap while it comes in. */
+export async function buyChest(page: Page, i: number): Promise<void> {
+  await saleStands(page);
+  const had = (await sale(page))!.bought;
+  await expect(async () => {
+    const s = (await sale(page))!;
+    if (s.bought === had && s.tags[i].shown) await page.mouse.click(s.tags[i].x, s.tags[i].y);
+    await expect.poll(async () => (await sale(page))?.bought, { timeout: 5000 }).toBe(had + 1);
+  }).toPass({ timeout: 60_000 });
+}
 /** The player's numbers as the server has them (`last`: the number of his newest spin), and what waits for him: a test changes both, the state and the list
  *  say the same. */
 export async function server(page: Page, has: { tries: number; stars: number; keys: number; last?: string }, waits: Record<string, unknown>[] = [], first = false): Promise<void> {

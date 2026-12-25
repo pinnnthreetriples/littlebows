@@ -99,9 +99,6 @@ export class Curtain extends Container {
     this.speed.fill(0);
     this.drape();
   }
-  get high(): number {
-    return this.tall;
-  }
   /** how far the halves stand apart in the middle of their height, units */
   get gap(): number {
     return Math.max(0, (1 - this.reach[Math.floor(ROWS / 2)]) * 2 * FULL);
