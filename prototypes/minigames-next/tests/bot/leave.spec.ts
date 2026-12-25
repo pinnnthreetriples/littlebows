@@ -13,6 +13,14 @@ const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.depth());
 const has = async (page: Page, word: string) => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ") === word && !t.off);
 
+/** the middle of the arrow that leads back, on the screen that stands */
+const arrow = (page: Page) => page.evaluate(() => {
+  interface Node { label?: string; children?: Node[]; visible: boolean; getBounds(): Spot & { width: number; height: number } }
+  const find = (n: Node): Node | null => (!n.visible ? null : n.label === "back" ? n : (n.children ?? []).reduce<Node | null>((got, c) => got ?? find(c), null));
+  const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())!.getBounds();
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+});
+
 /** An answer kept back until `send`: the test leaves the screen before it. */
 function late() {
   let send!: () => void;
@@ -162,6 +170,26 @@ test("the room: Back waits for the spin to end; its window closes with Back, and
   await expect.poll(() => has(page, "КОСТИ"), { timeout: 20_000 }).toBe(true);
   await quiet(page);
   expect(await depth(page), "nothing of the room is left over the home").toBe(1);
+});
+
+test("the room: a second tap on the arrow, while the way home covers the screen, does not reach the home's profile under it", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page, stateBody({ keys: 2 }));
+  await openGame(page);
+  await home(page);
+  await go(page, "room");
+  await page.waitForTimeout(2500);
+  const at = await arrow(page);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => depth(page), { intervals: [50] }).toBe(1);
+  // the home is put in at once, unseen: these fall on it
+  for (let i = 0; i < 6; i++) await page.mouse.click(at.x, at.y, { delay: 20 });
+  await expect.poll(() => has(page, "КОСТИ"), { timeout: 20_000 }).toBe(true);
+  await quiet(page);
+  expect(await depth(page), "he is at home").toBe(1);
+  // and the home answers again
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => depth(page), { timeout: 10_000, message: "the profile" }).toBe(2);
 });
 
 test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out once, no error", async ({ page }) => {

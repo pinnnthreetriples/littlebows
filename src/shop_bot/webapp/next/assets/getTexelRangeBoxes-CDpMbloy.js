@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:src/shop_bot/webapp/next/assets/getTexelRangeBoxes-CDpMbloy.js
 import{Vs as e,gl as t,sl as n}from"./main-dmkAU2cO.js";var r={name:`texture-bit`,vertex:{header:`
+========
+import{Ec as e,Qo as t,_c as n}from"./main-ZwynBkdg.js";var r={name:`texture-bit`,vertex:{header:`
+>>>>>>>> fix/double-back-tap:src/shop_bot/webapp/next/assets/getTexelRangeBoxes-DssUxJGv.js
 
         struct TextureUniforms {
             uTextureMatrix:mat3x3<f32>,
