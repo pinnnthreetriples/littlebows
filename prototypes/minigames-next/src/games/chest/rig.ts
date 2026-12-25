@@ -99,6 +99,11 @@ export class ChestRig extends Container {
     this.addChild(this.rays, this.column, this.norm, this.add, this.seam, this.ruby);
   }
 
+  /** closed, or open with its lid, heap, clappers and crown (the last of them) in their places: only its loops move */
+  get settled(): boolean {
+    return !this.s.open || this.s.born > R.open.crown.t;
+  }
+
   update(dtMs: number, nowMs: number): void {
     const s = this.s, t = nowMs / 1000, K = this.k, c = this.paint;
     if (s.open) s.born += dtMs / 1000;

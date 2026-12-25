@@ -540,6 +540,11 @@ export class Deck {
     if (this.choice) for (const k of ["s", "g"] as const) this.choice[k].update(t);
   }
 
+  /** nobody drags, no card turns or flies away, no key is in the air: only the loops of the stage (a deck that is over: of its summary) */
+  get still(): boolean {
+    return !this.flying && !this.drag && (this.ended ? !this.waiting : !this.busy);
+  }
+
   get sold(): number {
     return this.chosen.s;
   }

@@ -19,7 +19,7 @@ import { StarLine } from "../../ui/pixi/starLine";
 import { isRtlText, letterSize, Sticker, warmStickers } from "../../ui/pixi/sticker";
 import { plate } from "../../ui/pixi/frames";
 import { runAhead, type Step } from "../../core/ahead";
-import { onFrame } from "../../core/loop";
+import { onFrame, setWaiting } from "../../core/loop";
 import { layout } from "../../core/viewport";
 import { priceLamp, type LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
@@ -200,6 +200,7 @@ export class WinWindow {
       this.H.s = from.s;
     }
     this.entrance();
+    this.stops.push(setWaiting(this.still));
     if (p.kind === "video" || isSale(p)) void import("../chest/open").then((m) => m.openAhead(layout(), p)).then(({ steps, free }) => {
       if (this.gone) return free();
       this.next = steps;
@@ -596,6 +597,10 @@ export class WinWindow {
   get timeline(): gsap.core.Timeline {
     return this.tl;
   }
+
+  /** The window only waits for a tap: its entrance and its prize's own show are over, the next screen's pieces are made, nothing flies */
+  private still = (): boolean =>
+    !this.done && this.tl.progress() === 1 && !this.next.length && this.back.count === 0 && this.front.count === 0 && (this.miss || this.t0 - this.callT > W.fx.period.hit);
 
   update(dt: number, t: number): void {
     this.t0 = t / 1000;
