@@ -28,7 +28,7 @@
       "description": "POST /api/play/chest: the player's choice of the three chests.",
       "properties": {
         "outcome": {
-          "description": "\"one\" (a chest for free), \"all\" (the three for stars), \"sell\" (a key), \"late\" (time ran out).",
+          "description": "\"one\" (a chest for free), \"all\" (the three: one free, two for\ntries), \"sell\" (a key), \"late\" (time ran out).",
           "enum": [
             "one",
             "all",
@@ -50,7 +50,12 @@
         "keys": {
           "type": "integer"
         },
+        "tries": {
+          "description": "The balance now.",
+          "type": "integer"
+        },
         "stars_balance": {
+          "description": "Read by a page opened before the prices were in tries.",
           "type": "integer"
         },
         "rest": {
@@ -85,6 +90,7 @@
         "outcome",
         "chest",
         "keys",
+        "tries",
         "stars_balance",
         "rest"
       ],
@@ -99,7 +105,7 @@
           "type": "integer"
         },
         "price": {
-          "description": "Of all three, in stars.",
+          "description": "Of the two others, in tries: the first one is free (services/games/video_price.py).",
           "type": "integer"
         },
         "left": {
@@ -730,11 +736,11 @@
       "description": "The three chests of a «Скидка» sector (services/games/sale.py): with the play, and as the answer\nof POST /api/play/sale.",
       "properties": {
         "percent": {
-          "description": "Off the shop's price.",
+          "description": "Off the price of a video.",
           "type": "integer"
         },
         "price": {
-          "description": "The shop's price of a video in stars.",
+          "description": "The price of a video in tries (services/games/video_price.py).",
           "type": "integer"
         },
         "unit": {
@@ -783,8 +789,8 @@
           },
           "type": "array"
         },
-        "stars_balance": {
-          "description": "Only in the answer to the player's choice.",
+        "tries": {
+          "description": "Only in the answer to the player's choice: the balance now.",
           "type": "integer"
         }
       },
@@ -1010,6 +1016,38 @@
       "title": "ServerOfferTip",
       "type": "object"
     },
+    "ServerPack": {
+      "additionalProperties": false,
+      "description": "A pack of tries at what this player is asked for it.",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "cents": {
+          "type": "integer"
+        },
+        "stars": {
+          "type": "integer"
+        },
+        "was_stars": {
+          "description": "What as many single tries cost.",
+          "type": "integer"
+        },
+        "wallet_stars": {
+          "description": "The price in the game's own stars.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "cents",
+        "stars",
+        "was_stars",
+        "wallet_stars"
+      ],
+      "title": "ServerPack",
+      "type": "object"
+    },
     "ServerPrize": {
       "additionalProperties": false,
       "description": "A prize that can be drawn; its other fields are described in PrizeLook.",
@@ -1202,7 +1240,15 @@
           "type": "integer"
         },
         "topup": {
-          "$ref": "#/$defs/ServerTopup"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerTopup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null: the top-up is closed (the bot's setting `game_topup_enabled`), the stars are only won and\ntaken out."
         },
         "withdraw": {
           "$ref": "#/$defs/ServerWithdraw"
@@ -1408,7 +1454,7 @@
         },
         "packs": {
           "items": {
-            "$ref": "#/$defs/ServerTriesPack"
+            "$ref": "#/$defs/ServerPack"
           },
           "type": "array"
         },
@@ -1428,28 +1474,6 @@
         "methods"
       ],
       "title": "ServerTries",
-      "type": "object"
-    },
-    "ServerTriesPack": {
-      "additionalProperties": false,
-      "description": "A pack of tries at what this player is asked for it.",
-      "properties": {
-        "count": {
-          "type": "integer"
-        },
-        "cents": {
-          "type": "integer"
-        },
-        "stars": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "count",
-        "cents",
-        "stars"
-      ],
-      "title": "ServerTriesPack",
       "type": "object"
     },
     "ServerWallet": {

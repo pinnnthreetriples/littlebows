@@ -28,11 +28,19 @@ export interface Bill {
  */
 export interface ChestAnswer {
   /**
-   * "one" (a chest for free), "all" (the three for stars), "sell" (a key), "late" (time ran out).
+   * "one" (a chest for free), "all" (the three: one free, two for
+   * tries), "sell" (a key), "late" (time ran out).
    */
   outcome: "one" | "all" | "sell" | "late";
   chest: number | null;
   keys: number;
+  /**
+   * The balance now.
+   */
+  tries: number;
+  /**
+   * Read by a page opened before the prices were in tries.
+   */
   stars_balance: number;
   /**
    * «ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once
@@ -119,7 +127,7 @@ export interface ServerOfferTip {
 export interface Chests {
   count: number;
   /**
-   * Of all three, in stars.
+   * Of the two others, in tries: the first one is free (services/games/video_price.py).
    */
   price: number;
   /**
@@ -301,11 +309,11 @@ export interface Play {
  */
 export interface Sale {
   /**
-   * Off the shop's price.
+   * Off the price of a video.
    */
   percent: number;
   /**
-   * The shop's price of a video in stars.
+   * The price of a video in tries (services/games/video_price.py).
    */
   price: number;
   /**
@@ -337,9 +345,9 @@ export interface Sale {
    */
   peeks?: string[];
   /**
-   * Only in the answer to the player's choice.
+   * Only in the answer to the player's choice: the balance now.
    */
-  stars_balance?: number;
+  tries?: number;
 }
 /**
  * How the game shows the prize drawn: each kind of game has its own.
@@ -610,6 +618,22 @@ export interface ServerSector {
   prize_ids: number[];
 }
 /**
+ * A pack of tries at what this player is asked for it.
+ */
+export interface ServerPack {
+  count: number;
+  cents: number;
+  stars: number;
+  /**
+   * What as many single tries cost.
+   */
+  was_stars: number;
+  /**
+   * The price in the game's own stars.
+   */
+  wallet_stars: number;
+}
+/**
  * The bot's message that the free try is back.
  */
 export interface ServerReminder {
@@ -657,7 +681,11 @@ export interface ServerState {
    * What a play costs in game stars.
    */
   spin_price: number;
-  topup: ServerTopup;
+  /**
+   * null: the top-up is closed (the bot's setting `game_topup_enabled`), the stars are only won and
+   * taken out.
+   */
+  topup: ServerTopup | null;
   withdraw: ServerWithdraw;
   /**
    * «Барабаны» are open to the player (webapp/api_reels.py).
@@ -719,19 +747,11 @@ export interface ServerTries {
   balance: number;
   price_cents: number;
   price_stars: number;
-  packs: ServerTriesPack[];
+  packs: ServerPack[];
   /**
    * The ways to pay that are on, in the order the page offers them.
    */
   methods: string[];
-}
-/**
- * A pack of tries at what this player is asked for it.
- */
-export interface ServerTriesPack {
-  count: number;
-  cents: number;
-  stars: number;
 }
 /**
  * The two accounts of the player's stars (owner 2026-12-19).

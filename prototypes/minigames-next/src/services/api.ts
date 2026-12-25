@@ -153,5 +153,7 @@ export const requestId = (): string =>
 // ---- shapes ----
 /** What the server answers: described in Python (src/shop_bot/services/games/shapes), the types are made from there. */
 export type * from "./server.gen";
+/** What the page reads of the server's answer: the stars in it are for the pages opened before the prices in tries. */
+export type ChestChoice = Omit<import("./server.gen").ChestAnswer, "stars_balance">;
 /** What the player may ask of a sale's chests (POST /api/play/sale). */
 export type SaleAction = "one" | "all" | "rest" | "skip";

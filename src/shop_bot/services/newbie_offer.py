@@ -1,6 +1,6 @@
 """The newbie's offer, right after the scenario's video (services/games/scenarios.py `finished`):
 the personal discount on regular videos (services/personal_discount.py) and a pack of tries at
-the usual price. It is made once, when the scenario ends and the discount is given; who already
+its price. It is made once, when the scenario ends and the discount is given; who already
 had a discount (or a code of the automatic notifications) gets no offer.
 
 In the chat it is the DB screen «newbie_offer»: the owner's text, the player's name above it and
@@ -29,7 +29,7 @@ from shop_bot.services.screens import compose
 from shop_bot.services.videos import terms
 
 SCREEN = "newbie_offer"
-PACK = 5  # the pack of tries offered, at its usual price
+PACK = 5  # the pack of tries offered, at the price of that pack
 START = "videos"  # t.me/<bot>?start=videos opens the regular videos
 HELLO = mark("🎉 {name}, видео твоё!")
 HELLO_ANON = mark("🎉 Видео твоё!")

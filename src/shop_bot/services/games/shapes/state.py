@@ -73,12 +73,16 @@ class ServerGame(TypedDict):
 
 
 @with_config(STRICT)
-class ServerTriesPack(TypedDict):
+class ServerPack(TypedDict):
     """A pack of tries at what this player is asked for it."""
 
     count: int
     cents: int
     stars: int
+    was_stars: int
+    """What as many single tries cost."""
+    wallet_stars: int
+    """The price in the game's own stars."""
 
 
 @with_config(STRICT)
@@ -87,7 +91,7 @@ class ServerTries(TypedDict):
     """Tries left: won and bought together."""
     price_cents: int
     price_stars: int
-    packs: list[ServerTriesPack]
+    packs: list[ServerPack]
     methods: list[str]
     """The ways to pay that are on, in the order the page offers them."""
 
@@ -173,7 +177,9 @@ class ServerState(TypedDict):
     room: ServerRoom
     spin_price: int
     """What a play costs in game stars."""
-    topup: ServerTopup
+    topup: ServerTopup | None
+    """null: the top-up is closed (the bot's setting `game_topup_enabled`), the stars are only won and
+    taken out."""
     withdraw: ServerWithdraw
     reels: bool
     """«Барабаны» are open to the player (webapp/api_reels.py)."""

@@ -69,7 +69,7 @@ for (const lang of LANGS)
         expect(errors, "page errors").toEqual([]);
         bad.push(...faults(`profile ${name}`, await shown(page)));
         await tap(page, MESSAGES[lang]["stars.out"]);
-        await waitFor(page, MESSAGES[lang][key]);
+        await waitFor(page, msg(lang, key, { d: 21 }));
         const on = await shown(page);
         bad.push(...faults(`sheet ${name}`, on));
         if (name === "ready") {
@@ -102,7 +102,7 @@ test.describe("the flows", () => {
       await toProfile(page, query, "ru");
       await shot(page, `profile-${name}`);
       await tap(page, MESSAGES.ru["stars.out"]);
-      await waitFor(page, MESSAGES.ru[key]);
+      await waitFor(page, msg("ru", key, { d: 21 }));
       await shot(page, `sheet-${name}`);
     }
   });
@@ -125,10 +125,10 @@ test.describe("the flows", () => {
     // the way home has ended before the next one starts
     await page.waitForTimeout(1500);
     await probe(page, "go", "profile");
-    await waitFor(page, MESSAGES.ru["hist.withdraw"]);
+    await waitFor(page, "−600");
     const t = await shown(page);
-    expect(t.filter((x) => flat(x.text) === flat(MESSAGES.ru["hist.withdraw"])).length, "one withdrawal in the history").toBe(1);
-    expect(t.some((x) => flat(x.text) === "−600"), "its sum").toBe(true);
+    // (the button over the history says «ВЫВОД ЗВЁЗД» too: the row is told by its sum)
+    expect(t.filter((x) => flat(x.text) === "−600").length, "one withdrawal in the history").toBe(1);
     await shot(page, "profile-after");
     expect(errors).toEqual([]);
   });
@@ -200,7 +200,7 @@ test.describe("«ОКНО ОТКРЫТО» in the room", () => {
     await probe(page, "go", "profile");
     await tap(page, MESSAGES.ru["stars.out"]);
     await waitFor(page, MESSAGES.ru["wd.left"]);
-    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.days", { n: 21 }))), "21 days left").toBe(true);
+    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.daysOf", { n: 21, d: 21 }))), "21 days left").toBe(true);
     expect(errors).toEqual([]);
   });
 

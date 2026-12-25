@@ -10,7 +10,7 @@ again). Only an archive of fewer than three videos in all gives its one video as
 
 `choose` settles the choice in one transaction, once (a repeat returns the answer given):
 «one» — the chest's video is the player's for free, the two others go back to the archive;
-«all» — the three are the player's for `price` game stars (`newbie_chests_price` at the play);
+«all» — the three are the player's: one for free, the two others for tries (video_price.py);
 «sell» — no video, one key (as a sold card of a deck, deck.py), the three go back to the archive.
 Nobody answered within HOLD_TIMEOUT: the background tick gives the first video (`settle_late`,
 called by deck.py). The scenario ended at the play itself, so its offer follows any outcome.
@@ -25,11 +25,10 @@ from shop_bot.db.models.games import GamePlay, GamePrize
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue, VideoLink
-from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import chest_rest
-from shop_bot.services.games.chest_rest import NO_STARS, NoStars
+from shop_bot.services.games import chest_rest, video_price
+from shop_bot.services.games.chest_rest import COUNT
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.peek import addresses, on
 from shop_bot.services.games.scenarios import VIDEO, Scripted
@@ -39,9 +38,6 @@ from shop_bot.services.video_starter import available, pick_gifts
 from shop_bot.services.video_starter import pick as pick_videos
 from shop_bot.services.videos import order_name
 
-PRICE_KEY = "newbie_chests_price"
-PRICES = (60, 90, 120, 150, 200, 300)  # what the owner picks «open all» to cost, in game stars
-COUNT = 3
 ONE, ALL, SELL, LATE = "one", "all", "sell", "late"
 ACTIONS = (ONE, ALL, SELL)
 KEYS_FOR_SELL = 1  # the chests are one video's worth: one key, as a sold card
@@ -51,7 +47,8 @@ BAD_CHEST = mark("Такого сундука нет.")
 
 
 async def price(uow: Uow) -> int:
-    return int_of(PRICE_KEY, await uow.settings.get(PRICE_KEY))
+    """The tries the two others cost: the first video is free."""
+    return (COUNT - 1) * await video_price.price(uow)
 
 
 async def pick(
@@ -71,22 +68,28 @@ async def pick(
 
 async def hold(uow: Uow, play: GamePlay) -> None:
     """The chests of the play just made (its order holds the three videos)."""
+    tries = await price(uow)
     await uow.chests.add(
         NewbieChest(
             play_id=play.id,
             user_id=play.user_id,
-            price=await price(uow),
+            price=await video_price.in_stars(uow, tries),
+            price_tries=tries,
             created_at=play.created_at,
         )
     )
 
 
 async def chests_json(uow: Uow, chest: NewbieChest, play: GamePlay, now: datetime) -> Chests:
-    """What the page knows of the chests before the choice: how many, the price of all, the
-    seconds left (`now` is UTC); never which videos they hold, only, with the video preview on,
+    """What the page knows of the chests before the choice: how many, the price of the two others
+    in tries, the seconds left (`now` is UTC); never which videos they hold, only, with the video preview on,
     their blurred pieces in the chests' order (`peeks`, "" for a video without one: peek.py)."""
     left = (play.held_at + HOLD_TIMEOUT - now).total_seconds() if play.held_at else 0
-    body: Chests = {"count": COUNT, "price": chest.price, "left": max(0, int(left))}
+    body: Chests = {
+        "count": COUNT,
+        "price": await chest_rest.cost(uow, chest),
+        "left": max(0, int(left)),
+    }
     if await on(uow):
         cards = await uow.deck.cards(play.order_id) if play.order_id else []
         body["peeks"] = await addresses(uow, [link for _, link in cards])
@@ -135,15 +138,22 @@ async def _settle(
     sold = KEYS_FOR_SELL if outcome == SELL else 0
     play.deck_sold, play.deck_kept = sold, len(kept)
     chest.outcome, chest.chest, chest.settled_at = outcome, opened, now
-    props = {"outcome": outcome, "kept": len(kept), "sold": sold}
+    props = {"outcome": outcome, "kept": len(kept), "sold": sold, "paid_tries": chest.paid_tries}
     analytics.on_commit(uow, play.user_id, "chests_choice", props)  # sent once the caller commits
 
 
 async def choose(
-    uow: Uow, user_id: int, play_id: int, action: str, opened: int | None, now: datetime
+    uow: Uow,
+    user_id: int,
+    play_id: int,
+    action: str,
+    opened: int | None,
+    shown: int | None,
+    now: datetime,
 ) -> tuple[dict[str, Any], bool]:
     """Settles the player's choice (`now` is UTC) and commits: the answer and whether this call
-    settled it. A repeat returns the choice already made and changes nothing."""
+    settled it. `shown`: the price of «all» the page shows. A repeat returns the choice already made
+    and changes nothing."""
     try:
         await uow.video_starter.lock(user_id)  # the writer lock first: two taps settle once
         play = await uow.games.play_by_id(play_id)
@@ -154,22 +164,20 @@ async def choose(
         await uow.refresh(play)
         await uow.refresh(user)
         if chest.outcome is not None:
-            return chest_rest.answer(chest, user.game_keys, user.game_stars), False
+            return chest_rest.answer(chest, user), False
         if not waiting(play, now):
             raise Notice(t(TOO_LATE))
         if action == ONE and (opened is None or not 0 <= opened < COUNT):
             raise Notice(t(BAD_CHEST))
         opened = opened if action == ONE else None
         if action == ALL:
-            if await uow.wallet.change(user_id, -chest.price, "chests", play.id) is None:
-                raise NoStars(t(NO_STARS))
-            chest.paid = chest.price
+            await chest_rest.charge(uow, chest, shown)
         if action == SELL:
             await uow.wallet.add_keys(user_id, KEYS_FOR_SELL)
         await _settle(uow, play, chest, action, opened, now)
         await uow.commit()
         await uow.refresh(user)
-        return chest_rest.answer(chest, user.game_keys, user.game_stars), True
+        return chest_rest.answer(chest, user), True
     except BaseException:  # Includes cancellation: never leave a writer lock open.
         await uow.rollback()
         raise

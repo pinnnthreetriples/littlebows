@@ -30,7 +30,6 @@ from shop_bot.services.games.sale import sale_json
 from shop_bot.services.games.shapes.state import PrizeLook
 from shop_bot.services.games.streak import days_of, gift_json
 from shop_bot.services.games.tries import terms_for
-from shop_bot.services.games.wallet import CUSTOM_MAX, CUSTOM_MIN, PACKS_KEY, packs_of
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.games.won import prize_of, sector_index
@@ -54,7 +53,8 @@ SETTINGS = (
     "game_try_price_cents",
     "game_try_price_stars",
     "luck_reminder_enabled",
-    PACKS_KEY,
+    wallet.PACKS_KEY,
+    wallet.TOPUP_KEY,
     *gifts.SETTINGS,
     *sapper.SWITCHES,  # with the new game's
     REELS,
@@ -144,7 +144,7 @@ async def _new_game_json(
         "won_total": await uow.wallet.won_total(user_id),
         "room": await room_json(uow),
         "spin_price": spin_price,
-        "topup": {"packs": packs_of(cfg[PACKS_KEY]), "min": CUSTOM_MIN, "max": CUSTOM_MAX},
+        "topup": wallet.topup_json(cfg),
         "wins_feed": await wins_feed(uow),
         "withdraw": await withdraw_json(uow, user, utc_now()),
         "gifts": await gifts.gifts_json(uow, user_id, cfg),

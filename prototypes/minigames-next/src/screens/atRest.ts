@@ -33,18 +33,20 @@ const plateSteps = (): (() => void)[] => [
   ...PLATES.map((k) => () => new PlateLine(k, "").destroy({ children: true })),
 ];
 
-/** What every sheet is made of: its frame, its button (three widths in the whole game, design/tokens.ts `cta`); and the words of the
- *  withdrawal's, the longest of them */
+/** What every sheet is made of: its frame, its button (three widths in the whole game, design/tokens.ts `cta`); and the two windows of the
+ *  wallet, the first thing a player taps: the shop of tries (its small sheet of pictures stays on the graphics card) and the withdrawal's */
 async function sheetsAhead(): Promise<void> {
-  const [{ Sheet }, w] = await Promise.all([import("./sheets/base"), import("./sheets/withdraw"), acquire("win", "atRest", undefined, true)]);
+  const [{ Sheet }, w, shop] = await Promise.all([import("./sheets/base"), import("./sheets/withdraw"), import("./sheets/shop"),
+    acquire("win", "atRest", undefined, true), acquire("shop", "home", undefined, true)]);
   release("win", "atRest");
   aheadAtRest((q) => {
     q.push(() => {
-      const dry = Sheet.dry({ title: "", tone: "epic" }), inner = dry.inner;
+      const dry = Sheet.dry({ title: "", tone: "epic" });
       q.push(...dry.frameSteps(), () => dry.drop());
       for (const { w } of Object.values(cta)) q.push(...lampBakes(Sheet.ctaW(w)));
       for (const { w } of [cta.main, cta.compact]) q.push(...lampBakes(Sheet.ctaW(w), true).slice(0, 1));
-      q.push(...w.withdrawAhead(inner));
+      shop.shopSpare.keep(q);
+      w.withdrawSpare.keep(q);
     });
   });
 }

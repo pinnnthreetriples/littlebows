@@ -9,7 +9,7 @@ const LOOKS = (process.env.TRIO_LOOKS ?? "x").split(",");
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
 
 async function toTrio(page: Page, look: string): Promise<void> {
-  await open(page, `q=high&lang=ru&trio=1&keys=0&bal=500&trioBtn=${look}`);
+  await open(page, `q=high&lang=ru&trio=1&keys=0&tr=10&trioBtn=${look}`);
   await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
   await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\d+$/.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(2500);

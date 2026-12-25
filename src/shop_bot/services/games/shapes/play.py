@@ -52,7 +52,7 @@ class Chests(TypedDict):
 
     count: int
     price: int
-    """Of all three, in stars."""
+    """Of the two others, in tries: the first one is free (services/games/video_price.py)."""
     left: int
     """The seconds to choose."""
     peeks: NotRequired[list[str]]
@@ -66,9 +66,9 @@ class Sale(TypedDict):
     of POST /api/play/sale."""
 
     percent: int
-    """Off the shop's price."""
+    """Off the price of a video."""
     price: int
-    """The shop's price of a video in stars."""
+    """The price of a video in tries (services/games/video_price.py)."""
     unit: int
     """What a video costs here: `price` with `percent` off."""
     state: Literal["held", "rest", "done"]
@@ -83,8 +83,8 @@ class Sale(TypedDict):
     """Only with the play."""
     peeks: NotRequired[list[str]]
     """Only with the play: the blurred pieces in the chests' order ("" once bought, or without one)."""
-    stars_balance: NotRequired[int]
-    """Only in the answer to the player's choice."""
+    tries: NotRequired[int]
+    """Only in the answer to the player's choice: the balance now."""
 
 
 @with_config(STRICT)
@@ -189,10 +189,14 @@ class ChestAnswer(TypedDict):
     """POST /api/play/chest: the player's choice of the three chests."""
 
     outcome: Literal["one", "all", "sell", "late"]
-    """"one" (a chest for free), "all" (the three for stars), "sell" (a key), "late" (time ran out)."""
+    """"one" (a chest for free), "all" (the three: one free, two for
+    tries), "sell" (a key), "late" (time ran out)."""
     chest: int | None
     keys: int
+    tries: int
+    """The balance now."""
     stars_balance: int
+    """Read by a page opened before the prices were in tries."""
     rest: Literal["held", "taken", "gone"] | None
     """«ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once
     bought, "gone" once declined or over; null: not offered."""

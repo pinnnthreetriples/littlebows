@@ -1,7 +1,7 @@
 // The newbie's three chests («ВЫБЕРИ СУНДУК»): the scenario's video comes as three closed chests on the deck's stage,
 // standing on its podium and swaying one after another. A tap on a chest opens it (the chest's own opening: it frets,
 // the lock flies, it bursts) and its video is the player's for free; the two others fade. «ОТКРЫТЬ ВСЕ» opens the three
-// for the game stars (too few: the top-up sheet, and the purchase goes on once the stars arrive); «ПРОДАТЬ» gives a key
+// for tries (too few: the shop of tries, and the purchase goes on once they arrive); «ПРОДАТЬ» gives a key
 // instead of the video, and the way on leads into the secret room. The ribbon then names the outcome. The page never
 // knows which video a chest holds: the server decides (services/games/chests.py) and the answer is what is shown, even
 // when it is an earlier choice than the tap (a repeat). Places: trioLayout.ts; pieces: trioParts.ts; look: parts/trio.ts.
@@ -13,9 +13,9 @@ import { haptic } from "../../core/telegram";
 import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
-import { openTopup } from "../../screens/sheets";
-import { ApiError, isUndecided, type ChestAnswer, type Chests } from "../../services/api";
-import { chooseChests, getWallet, onWallet, recount, starsCome } from "../../services/game";
+import { openShop } from "../../screens/sheets";
+import { ApiError, isUndecided, type ChestChoice, type Chests } from "../../services/api";
+import { chooseChests, onWallet, recount, triesCome, triesToPay } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
@@ -23,7 +23,7 @@ import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sticker } from "../../ui/pixi/sticker";
-import { killDeep, spray, tk, type Env } from "./common";
+import { killDeep, sayShort, spray, tk, type Env } from "./common";
 import { burstOpen, enter, fitsOpen, retitle as retitleRibbon, swayOf } from "./moves";
 import type { SummaryResult } from "./summary";
 import { trioLayout } from "./trioLayout";
@@ -92,12 +92,12 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     run(() => void (entrance = enter({ scenery, rays, title, row, hint, bar: btn.bar, rk: lay.rk, hintY: lay.hintY }, run, sways)));
 
     // ---- the choice ----
-    let busy = false, decided = false, wantAll = false, coming = false, last: ChestAnswer | null = null;
+    let busy = false, decided = false, wantAll = false, coming = false, last: ChestChoice | null = null;
     // until the choice is made the chests only wait (loops and tweens; an opening chest moves by its own clock)
     const stopWaiting = setWaiting(() => !decided && fx.count === 0);
-    const offWallet = onWallet((w) => {
-      // the stars of a top-up arrived while «open all» waited for them: the purchase goes on
-      if (wantAll && !decided && w.stars >= info.price) void act("all", null);
+    const offWallet = onWallet(() => {
+      // the bought tries arrived while «open all» waited for them: the purchase goes on
+      if (wantAll && !decided && triesToPay() >= info.price) void act("all", null);
     });
     probeHook("trio", () => {
       const box = (c: Container) => {
@@ -121,7 +121,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       try {
         // the pieces are waited for while the server answers (at most a moment more): without them the chest would open
         // with no preview and no «ЗАБРАТЬ ВСЕ»
-        const [r] = await Promise.all([chooseChests(action, chest), peek?.settled()]);
+        const [r] = await Promise.all([chooseChests(action, chest, action === "all" ? info.price : undefined), peek?.settled()]);
         // gone Back before the answer: the choice stands on the server, there is nothing left to show it on
         if (closed) return;
         last = r;
@@ -129,29 +129,31 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         run(() => reveal(r));
       } catch (e) {
         if (closed) return;
-        if (e instanceof ApiError && e.code === "no_stars") {
+        if (e instanceof ApiError && e.code === "no_tries") {
           await recount(info.price);
           if (closed) return;
           // from here `busy` is the next choice's: this one does not let it go below
           wantAll = busy = mine = false;
-          const paid = await openTopup(info.price);
+          const had = triesToPay(), paid = await openShop({ need: info.price });
           if (closed) return;
-          if (paid === "stars") {
-            // the paid stars are on their way: «ОТКРЫТЬ ВСЕ» waits with them (dim, no second payment), the rest can be chosen
+          if (paid === "stars" || paid === "wallet") {
+            // the paid tries are on their way: «ОТКРЫТЬ ВСЕ» waits with them (dim, no second payment), the rest can be chosen
             coming = true;
             btn.all.setOff(true);
-            await starsCome(info.price);
+            await triesCome(info.price);
             coming = false;
             if (closed) return;
             btn.all.setOff(false);
+            sayShort(info.price, had);
           }
           wantAll = paid !== null;
-          if (wantAll && getWallet().stars >= info.price) void act("all", null);
+          if (wantAll && triesToPay() >= info.price) void act("all", null);
           return;
         }
         noticeError(e);
-        // a refusal of the server (the time to choose ran out: the first video went to the chat) ends the screen; a failure of it does not
-        if (!isUndecided(e)) {
+        // a refusal of the server (the time to choose ran out: the first video went to the chat) ends the screen; a failure of it does
+        // not, nor another price: the chests still wait
+        if (!isUndecided(e) && !(e instanceof ApiError && e.code === "price_changed")) {
           decided = true;
           run(() => exits(false));
         }
@@ -173,7 +175,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     const retitle = (text: string, tl: gsap.core.Timeline): void => retitleRibbon(title, text, tl, lay.rk);
 
-    function reveal(r: ChestAnswer): void {
+    function reveal(r: ChestChoice): void {
       const tl = gsap.timeline(), all = r.outcome === "all", sold = r.outcome === "sell";
       // a choice made while the entrance still plays: the entrance ends where it was going (every part at its place) and is
       // gone, or it goes on raising the hint and the buttons that this reveal fades (they stayed over the outcome); what was
@@ -242,27 +244,28 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       taking = true;
       haptic("press");
       try {
-        const r = await chooseChests("rest", null);
+        const r = await chooseChests("rest", null, info.price);
         if (closed) return;
         restState = r.rest ?? "gone";
         if (restState === "taken") run(() => takeShow());
         else run(() => restGone());
       } catch (e) {
         if (closed) return;
-        if (e instanceof ApiError && e.code === "no_stars") {
+        if (e instanceof ApiError && e.code === "no_tries") {
           await recount(info.price);
           if (closed) return;
-          const paid = await openTopup(info.price);
+          const had = triesToPay(), paid = await openShop({ need: info.price });
           if (closed) return;
-          if (paid !== "stars") return void (taking = false);
-          // the paid stars are on their way: a second tap waits with them (the button is dim)
+          if (paid !== "stars" && paid !== "wallet") return void (taking = false);
+          // the paid tries are on their way: a second tap waits with them (the button is dim)
           const pay = offered?.all;
           pay?.setOff(true);
-          const come = await starsCome(info.price);
+          const come = await triesCome(info.price);
           taking = false;
           if (closed) return;
           pay?.setOff(false);
           if (come) void takeRest();
+          else sayShort(info.price, had);
           return;
         }
         taking = false;

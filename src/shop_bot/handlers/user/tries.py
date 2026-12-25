@@ -1,4 +1,4 @@
-"""«🎟 Купить попытки»: the packs (1 / 5 / 10), then the common payment screen
+"""«🎟 Купить попытки»: the packs (services/games/tries.py), then the common payment screen
 (handlers/user/pay.py); and the switch of the «🍀 Бесплатная попытка снова доступна» reminder."""
 
 from shop_bot.handlers.context import Ctx, view
@@ -55,7 +55,7 @@ async def offer_view(ctx: Ctx) -> Rendered:
 
 @view("offer_tries")
 async def offer_tries_view(ctx: Ctx) -> Rendered:
-    """«🎟 5 попыток» of the newbie's offer: the payment screen of that pack, at its usual price."""
+    """«🎟 5 попыток» of the newbie's offer: the payment screen of that pack, at the price of that pack."""
     return await pay_screen(ctx, KEY, PACK)
 
 

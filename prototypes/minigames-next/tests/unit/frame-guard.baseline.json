@@ -48,9 +48,6 @@
   "scenes/room.ts:frame#1": {
    "closure": 2
   },
-  "screens/sheets/shop.ts:tick#2": {
-   "closure": 1
-  },
   "screens/sheets/topupOwn.ts:tick#1": {
    "alloc": 1
   },

@@ -301,8 +301,7 @@ async function openWindow(now: Streak, land: Landing): Promise<boolean> {
   s.content.addChild(...m.rows);
   s.tick((t) => m.tick(t));
   s.present(m.h, m.rows);
-  enter = m.enter();
-  s.loop(enter);
+  if (!s.isClosed) s.loop((enter = m.enter())); // (closed: another sheet took its place before it came up)
   await s.done;
   // closed by the cross: the gift is the player's all the same (the server gave it with the play)
   if (won && !flown) land.landed(gift);
