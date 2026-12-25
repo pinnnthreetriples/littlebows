@@ -44,7 +44,7 @@ for (const name of ["КОСТИ", "САПЁР"]) {
     await home(page);
     const before = page.url();
     await tapText(page, new RegExp(`^${name}$`));
-    await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
+    await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
     await page.waitForTimeout(1500);
     expect(page.url(), "no jump to another page").toBe(before);
   });
