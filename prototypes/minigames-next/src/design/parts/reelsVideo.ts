@@ -21,7 +21,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   gloom: { a: 0.85, out: 26, back: 40 },
   /** the console's half-dark while the video stands: its lamps burn */ desk: 0.35,
   /** the theatre's velvet: its colour under the window's; it shuts in `inS` out of the clap, opens in `outS`; the blow and the dust of its seam as the halves meet, `rows` handfuls */
-  velvet: { tint: 0xb4a8f0, inS: 0.27, /** its hem has come to rest: nothing is seen under it */ sealS: 1.1, outS: 0.42, quake: 10, lamps: 0.6, rows: 7, dust: { n: 3, size: 0.6, v: 420, r: 30 } },
+  velvet: { tint: 0xb4a8f0, /** it hangs down behind the console's low sides, so far under the field's floor; the lights on it too */ under: 90, inS: 0.27, /** its hem has come to rest: nothing is seen under it */ sealS: 1.1, outS: 0.42, quake: 10, lamps: 0.6, rows: 7, dust: { n: 3, size: 0.6, v: 420, r: 30 } },
   /** Two rays from the arch's corners cross on the window before the velvet (they come from over the field's top): they sway, in the last seconds they beat, over the prize they are brighter and swing out */
   spots: { n: 2, up: 70, color: 0xe8dcff, stage: { x: 470, wide: 620, past: 1.5, a: 0.3, prize: 0.42, inS: 0.35, sway: 0.05, hz: 1.1, swing: 0.16 },
     /** its picture: soft at its sides (`soft` layers), bright at its source */ art: { w: 96, h: 192, top: 0.16, soft: 9, stops: [[0, "rgba(255,255,255,.9)"], [0.5, "rgba(255,255,255,.62)"], [0.8, "rgba(255,255,255,.42)"], [1, "rgba(255,255,255,0)"]] as Stops } },
