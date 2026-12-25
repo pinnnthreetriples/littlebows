@@ -76,12 +76,12 @@ async def test_prizes_are_added_shown_and_the_game_is_turned_on(
     await admin.press("⬅️ К барабанам")
     assert "🐴 Лошадь ×3 → 5 ⭐ · 9% / куп. 9%" in admin.buttons()
     assert "Пусто · 91% / куп. 91%" in admin.buttons()
-    assert "Возвращает 1.8% цены попытки (0.4 ⭐), если всегда ловить все" in admin.text()
+    assert "Возвращает 1.8% цены попытки (0.4 ⭐), если все шестерёнки есть" in admin.text()
     assert "можно не больше 61.2%" in admin.text() and "можно не больше 25%" in admin.text()
     await admin.press("✅ Включить")
     assert "нужен купон" in admin.alerts()[-1]  # what the gears need
     await admin.press("⚙️ Шестерёнки: включены")
-    assert "Шестерёнки выключены" in admin.text() and "если всегда ловить" not in admin.text()
+    assert "Шестерёнки выключены" in admin.text() and "если все шестерёнки" not in admin.text()
     await admin.press("✅ Включить")
     assert "Барабаны — ✅ включены" in admin.text()
     empty_prize, small = await _prizes(sessionmaker)
@@ -211,20 +211,20 @@ async def test_a_button_of_a_switch_never_does_the_opposite(
 async def test_a_dollar_price_far_below_the_stars_is_warned_of(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    """A bought try gives 1.15 stars of 25 at most, 4.6%: 2.3 cents by a star of 2 cents."""
+    """A bought try gives 1.5 stars of 25 at most, 6%: 3 cents by a star of 2 cents."""
     async with sessionmaker() as session:
         uow = Uow(session)
         for one in table():
             await uow.reels.prizes.add(one)
         await uow.commit()
-    for cents, warned in ((50, False), (4, False), (2, True)):
+    for cents, warned in ((50, False), (5, False), (2, True)):
         async with sessionmaker() as session:
             uow = Uow(session)
             await uow.settings.set("game_try_price_cents", str(cents))
             await uow.commit()
         await _open(admin)
         assert ("⚠️ В долларах попытка стоит" in admin.text()) is warned
-    assert "$0.02: за такую цену купленная попытка возвращает 115% (звезда — 2 ¢" in admin.text()
+    assert "$0.02: за такую цену купленная попытка возвращает 150% (звезда — 2 ¢" in admin.text()
 
 
 async def test_only_admins_reach_it(client: Chatter, sessionmaker: async_sessionmaker) -> None:

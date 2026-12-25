@@ -38,7 +38,7 @@ BAD_SETTING = "Нужно целое число от {low} до {high}."
 @dataclass(frozen=True)
 class Outlook:
     """What the screens show: what a free or won try and a bought one give on average, and by
-    source the share of the price each gives, without the gears and with all of them always caught
+    source the share of the price each gives, without the gears and with all of them in every spin
     (None: won tries never end)."""
 
     free: Average
@@ -49,7 +49,7 @@ class Outlook:
 
     @property
     def most(self) -> dict[str, float | None]:
-        """What the limits are for: the gears as they are switched, all of them caught."""
+        """What the limits are for: the gears as they are switched, all of them in every spin."""
         return self.geared if self.terms.gears else self.plain
 
 

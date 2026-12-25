@@ -61,7 +61,9 @@ GEARS_ABOUT = (
     f"Они вылетают после каждого {gears.EVERY}-го прокрута. Если в нём выпал крупный приз, видео или "
     "скидка либо попытки кончились — после следующего подходящего. Каждая пойманная добавляет "
     f"{gears.STEP}% к шансу приза следующего прокрута, все {gears.ALL} — приз точно. Добавляют они "
-    f"только небольшие призы из таблицы: до {gears.SMALL_STARS} ⭐, одна попытка или купон."
+    f"только небольшие призы из таблицы: до {gears.SMALL_STARS} ⭐, одна попытка или купон. Предел "
+    "отдачи считается так, будто все шестерёнки пойманы в каждом прокруте: полученные за бесплатные "
+    "попытки можно потратить на купленную."
 )
 
 
@@ -74,12 +76,16 @@ def shown(key: str, value: int) -> str:
 
 
 def _worth(look: editor.Outlook, source: str) -> str:
-    """«43.1% цены попытки (10.8 ⭐), если всегда ловить все шестерёнки — 44.2%; …»: what a try of
-    this `source` gives and how much it may."""
+    """«43.1% цены попытки (10.8 ⭐), если все шестерёнки есть в каждом прокруте — 44.2%; …»: what a try of this
+    `source` gives and how much it may."""
     plain, geared = look.plain[source], look.geared[source]
     if plain is None or geared is None:
         return "не посчитать: выигранные попытки не кончаются"
-    caught = f", если всегда ловить все шестерёнки — {percent(geared)}" if look.terms.gears else ""
+    caught = (
+        f", если все шестерёнки есть в каждом прокруте — {percent(geared)}"
+        if look.terms.gears
+        else ""
+    )
     stars = f"{plain * look.terms.price:.1f} ⭐"
     limit = percent(LIMITS[source])
     return f"{percent(plain)} цены попытки ({stars}){caught}; можно не больше {limit}"
@@ -130,8 +136,8 @@ async def _cheap_dollars(ctx: Ctx, prizes: list[ReelPrize], look: editor.Outlook
         return []
     return [
         f"⚠️ В долларах попытка стоит {usd(cents)}: за такую цену купленная попытка возвращает "
-        f"{percent(share)} (звезда — {terms.STAR_CENTS:g} ¢, как в начальных ценах попытки). "
-        f"Предел {percent(LIMITS[BOUGHT])} считается только по цене в звёздах и без промокодов."
+        f"{percent(share)} (звезда — {terms.STAR_CENTS:g} ¢, как в начальных ценах попытки). Предел "
+        f"{percent(LIMITS[BOUGHT])} считается только по цене в звёздах."
     ]
 
 
@@ -147,8 +153,8 @@ async def list_panel(ctx: Ctx) -> Rendered:
     ]
     if not prizes:
         text.append(
-            "Призов пока нет. Начните с приза «Пусто», потом добавляйте выигрыши: с одними "
-            "выигрышами отдача выйдет слишком большой."
+            "Призов пока нет. Начните с приза «Пусто» и купона, потом добавляйте остальные выигрыши: "
+            "без этих двух отдача выйдет слишком большой."
         )
     state = "включены" if look.terms.gears else "выключены"
     text += ["", *_worth_lines(look), *await _cheap_dollars(ctx, prizes, look)]

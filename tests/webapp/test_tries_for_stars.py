@@ -118,8 +118,8 @@ async def test_the_players_discount_is_not_for_his_own_stars(
         await session.commit()
     state = await (await web.get("/api/state", headers=auth())).json()
     five = next(pack for pack in state["tries"]["packs"] if pack["count"] == 5)
-    assert (five["stars"], five["wallet_stars"]) == (63, 115)
-    assert (await buy(5, 63))[0] == 409
+    assert (five["stars"], five["wallet_stars"]) == (90, 115)
+    assert (await buy(5, 90))[0] == 409
     assert (await buy(5, 115))[0] == 200
     assert (await _accounts(sessionmaker))[2] == 85
     assert (await user_row(sessionmaker)).promo_code == "TRIES"

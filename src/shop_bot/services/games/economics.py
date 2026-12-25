@@ -112,7 +112,7 @@ async def check_live_rtp(
     """Checks RTP against the live pool, room wheel and spin price from the database, then at what a
     try costs in the pack with the biggest discount (tries.py: less is paid for the same prizes),
     then once more for a player's first bought plays (first_paid.py: how many, the boost in
-    percents), which win more. Those are judged at the cheapest pack they can make up whole."""
+    percents), which win more. A promo code sells a small pack at that price too (tries.py)."""
     if only_when_open and not await uow.settings.get_bool(new_game.SWITCH):
         return
     if prizes is None:
@@ -124,8 +124,9 @@ async def check_live_rtp(
     if spin_price is None:
         spin_price = await uow.settings.get_int("game_try_price_stars")
     check_rtp(pool, sectors, spin_price)
+    lowest = cheapest(spin_price)
     try:
-        check_rtp(pool, sectors, cheapest(spin_price))
+        check_rtp(pool, sectors, lowest)
     except Notice as refusal:
         raise Notice(BIG_PACK.format(off=BEST_OFF, why=refusal)) from refusal
     plays, boost = first or await first_paid.now(uow)
@@ -133,6 +134,6 @@ async def check_live_rtp(
         return
     kinder = with_paid(pool, first_paid.weights(pool, [paid_weight(p) for p in pool], boost))
     try:
-        check_rtp(kinder, sectors, cheapest(spin_price, plays))
+        check_rtp(kinder, sectors, lowest)
     except Notice as refusal:
         raise Notice(FIRST_PLAYS.format(why=refusal)) from refusal

@@ -98,7 +98,7 @@ async def test_the_first_plays_keep_within_the_return_limit(web: TestClient) -> 
     assert said.startswith("Щедрые первые купленные попытки. ") and "превышает лимит 85%" in said
     pool = (await _send(web, "GET", "/api/admin/editor"))["pool"]
     assert pool["payout"]["first"]["plays"] == 0  # nothing was written
-    await _send(web, "PUT", PAYOUT, {"first_plays": 10, "first_boost": 110})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 10, "first_boost": 105})
     await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 300})  # off: gives nothing
 
 
@@ -114,21 +114,21 @@ async def test_the_wheel_and_the_room_are_judged_with_the_first_plays(
     web: TestClient, method: str, path: str, body: dict
 ) -> None:
     """Each of these changes is within the limit for the other plays, not for the first ones, which
-    are judged at the price of a try in the pack of five they can make up whole."""
+    are judged at the lowest price a try is sold at too: a promo code gives it in any pack."""
     prizes = (await _send(web, "GET", "/api/admin/editor"))["pool"]["prizes"]
     path = path.format(video=next(p["id"] for p in prizes if p["videos"] == 1))
-    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 190})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 107})
     assert "Щедрые первые купленные попытки" in await _error(web, method, path, body)
-    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 190})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 107})
     await _send(web, method, path, body)
 
 
 async def test_the_return_asked_for_is_judged_with_the_first_plays(web: TestClient) -> None:
     more = {"rtp": 60, "hit": 45}
     await _send(web, "PUT", PAYOUT, {"rtp": 50, "hit": 45})
-    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 270})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 120})
     assert "Щедрые первые купленные попытки" in await _error(web, "PUT", PAYOUT, more)
-    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 270})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 120})
     await _send(web, "PUT", PAYOUT, more)
 
 

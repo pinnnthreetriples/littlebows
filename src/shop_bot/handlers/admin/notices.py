@@ -9,6 +9,7 @@ from shop_bot.db.models.notices import AutoNotice
 from shop_bot.handlers.admin.common import adm, on_input, panel, section
 from shop_bot.handlers.admin.notice_inputs import FIELDS, ask_field
 from shop_bot.handlers.admin.notice_pings import pings_block, switch_ping
+from shop_bot.handlers.admin.promo_text import tries_line
 from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -21,6 +22,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notices import rules
 from shop_bot.services.notices.delivery import deliver
 from shop_bot.services.notices.lines import line_text, set_line
+from shop_bot.services.promo import SCOPES
 from shop_bot.services.render import Rendered, Rows
 
 INTRO = (
@@ -78,7 +80,8 @@ def _promo_text(notice: AutoNotice) -> str:
         "✏️ В тексте уведомления напишите {discount} — бот подставит туда этот размер скидки.",
         _timer_text(notice),
     ]
-    return "\n".join(lines)
+    note = tries_line(notice.promo_value, list(SCOPES))  # its code is for all the goods
+    return "\n".join([*lines, note] if note else lines)
 
 
 async def item_panel(ctx: Ctx, notice: AutoNotice) -> Rendered:
