@@ -36,7 +36,7 @@ export class Drum {
   private wide = 1;
   /** it is on its way down into its place: it ends with its last bar, the cell under that (behind the console as it stands) is not there yet */
   falls = false;
-  private readonly end: Sprite;
+  readonly end: Sprite;
   /** `paper`: the cloth run together, under it: seen only while the cloth is thin */
   constructor(i: number, cloths: Container, bars: Container, private readonly paper: Sprite) {
     const x = R.edges[i], w = R.edges[i + 1] - x;

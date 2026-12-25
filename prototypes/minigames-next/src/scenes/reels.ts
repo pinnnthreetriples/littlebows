@@ -41,6 +41,7 @@ import { reloadOnce } from "../services/reload";
 import { reach } from "../ui/dom/down";
 import { notice, noticeError } from "../ui/notice";
 import { markIntroDone, markReelsIntroDone, reelsIntroWanted } from "../services/intro";
+import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
 import { helpButton } from "../ui/pixi/help";
 import { pic } from "../ui/pixi/kit";
@@ -66,6 +67,8 @@ const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
 const RULES_REST = 2000; // not-look: longer than the way in
 /** the page's colour reaches so far over the screen's edge, units: it shakes with the theatre */
 const BLEED = 90; // not-look: more than the strongest blow moves it
+/** the pages of small pictures the theatre was still drawing into: one of letters, one of art */
+const PAGES = 2; // not-look: ui/pixi/atlas.ts
 /** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
 const DEAF = 600; // not-look: longer than the pause that opens it
 /** when the page last started over for the pictures of a prize */
@@ -152,8 +155,10 @@ class Reels implements Scene {
     this.more = more;
     made.unshift(...this.machine.stage.words(), ...this.machine.stage.first());
     while (!runAhead(made, slice())) await nextFrame();
-    const { wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
-    await this.warm([wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
+    const { falling, wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
+    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
+    // a small picture that is in none of these (a digit of the price, the edge of a card) may be the first on its page: the page goes now, not in the middle of a show
+    warm(openPages(PAGES));
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
     drawAhead(root, stand);
@@ -205,6 +210,7 @@ class Reels implements Scene {
     const { sale, film, big, gears, coupon } = machine.stage;
     await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
     if (gone()) return;
+    warm(openPages(PAGES)); // as in `prepare`
     this.due = false;
     this.made = true;
   }
@@ -586,7 +592,7 @@ class Reels implements Scene {
     // (who plays at once does not keep the home there for it)
     if (this.alone || navBusy() || (this.rulesQ.length && !this.machine.busy)) return;
     this.alone = true;
-    park(this.root, { sources: reelsRulesSources() }); // frame-ok: once, in the first frame after the way in
+    park(this.root, { sources: [...openPages(PAGES), ...reelsRulesSources()] }); // frame-ok: once, in the first frame after the way in
   };
   /** for the checks (tests/) */
   private report(): Record<string, unknown> {

@@ -322,6 +322,11 @@ export class Stage {
   get solid(): { from: number; to: number } {
     return { from: R.top, to: this.deskY };
   }
+  /** What only the way in shows, a moment after it began: what the drums fall through, and the end of one (all have the same picture). Drawn ahead with the rest,
+   *  or the page of small pictures they stand on may go to the graphics card in the middle of their fall. */
+  get falling(): Container[] {
+    return [this.shaft, this.drums.drums[0].end];
+  }
   /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch; `wide`: the screen's width */
   place(h: number, foot: number, over: number, wide: number): void {
     for (const _ of this.seating(h, foot, over, wide));
