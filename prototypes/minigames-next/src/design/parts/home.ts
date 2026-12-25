@@ -313,4 +313,6 @@ export const homeLook = {
     /** the section's entrance: the cards rise a little and fade (after the game cards) */
     enter: { at: 0.8, rise: 40, step: 0.08 },
   },
+  /** a sheet opened by the home once it is free (the last day's withdrawal window, a gift of another game): while busy it looks again every `retry` s */
+  ask: { retry: time.xlong4, giftLooks: 6 },
 } as const;

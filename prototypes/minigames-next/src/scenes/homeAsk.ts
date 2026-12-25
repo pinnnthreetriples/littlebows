@@ -1,6 +1,6 @@
 // THE SHEET THE HOME OPENS BY ITSELF once it is free: the last day of the withdrawal window, or the one the bot asked for.
 import gsap from "gsap";
-import { withdrawLook } from "../design/parts/withdraw";
+import { homeLook } from "../design/parts/home";
 import { openFreeVideo } from "../screens/sheets";
 import { freeVideoOpened, getWithdraw, streakGift, wantsFreeVideo, wantsWithdraw, withdrawOpened, withdrawSeen } from "../services/game";
 import type { HomeNow } from "./homeNow";
@@ -15,7 +15,7 @@ export class HomeAsk {
    *  (?open=withdraw) opens the sheet the same way, in the state the window is in. */
   askWithdraw(): void {
     this.askCall?.kill();
-    this.askCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
+    this.askCall = gsap.delayedCall(homeLook.ask.retry, () => {
       // the last day's sheet (once a window), or the sheet the bot's «Вывести» asked for
       const w = getWithdraw(), ask = w.ask && w.state === "ready";
       if (!this.now.here() || (!ask && !wantsWithdraw() && !wantsFreeVideo())) return;
