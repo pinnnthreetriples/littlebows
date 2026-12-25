@@ -3,7 +3,6 @@
 // rest a blade is dimmed, the light only lifts it to its own colours, so it stays under what lies over it. Then it shuts behind the sum. Built once.
 import { Container, type Sprite } from "pixi.js";
 import { clamp01, lerp, mixTint, outBack, outQuad, smooth } from "../../fx/curves";
-import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { spr } from "../reels/parts";
 
@@ -57,10 +56,6 @@ export class Fan {
     }
     // the middle one lies over the others
     for (let d = Math.ceil(MID); d >= 0; d--) for (const i of d ? [MID - d, MID + d] : [MID]) this.body.addChild(this.blades[i]);
-  }
-  /** how high its middle blade reaches */
-  get tall(): number {
-    return reelsLook.size[CARDS[0]]![1] * this.F.pivot;
   }
   start(): void {
     for (const a of [this.turn, this.turnV, this.long, this.longV, this.open]) a.fill(0);

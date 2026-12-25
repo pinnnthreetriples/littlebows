@@ -15,10 +15,11 @@ import type { Purchase, SaleTerms } from "../../services/reels";
 import { openPages } from "../../ui/pixi/atlas";
 import type { Piece } from "../../ui/pixi/peekFilm";
 import { Acts } from "../reels/acts";
-import { Emitter } from "../../fx/particles";
 import { crossAt, seatOf } from "../reels/fit";
 import { dropParts } from "../reels/parts";
 import { Quake } from "../reels/quake";
+import { walls, Walled } from "../reels/walled";
+import { pillared } from "../reels/wings";
 import { Hall } from "./hall";
 import { Sale } from "./page";
 
@@ -68,8 +69,8 @@ export class SaleStand {
   readonly root = new Container({ label: "sale" });
   readonly page: Sale;
   private readonly acts = new Acts();
-  private readonly sparks = new Emitter(true, true);
-  private readonly coins = new Emitter(false, true);
+  private readonly sparks = new Walled(true, true);
+  private readonly coins = new Walled(false, true);
   private readonly quake = new Quake(this.root, S.w / 2, () => undefined); // not-look: the middle
   private clock = 0;
   private blaze = 0;
@@ -94,7 +95,8 @@ export class SaleStand {
     warm(openPages());
   }
   place(l: Layout): void {
-    const seat = seatOf(l), { x, y, h, s } = seat, tall = h / s, cross = crossAt(l, seat);
+    const seat = seatOf(l), { x, y, h, s } = seat, tall = h / s, wide = l.width / s, cross = crossAt(l, seat);
+    walls(pillared(wide));
     this.quake.seat(x, y, s);
     this.quake.tall = tall;
     this.page.seat(cross.x, cross.y);
@@ -127,6 +129,7 @@ export class SaleStand {
     this.stop?.();
     probeHook("sale", null);
     this.acts.kill();
+    walls(false);
     this.root.destroy({ children: true });
   }
 }

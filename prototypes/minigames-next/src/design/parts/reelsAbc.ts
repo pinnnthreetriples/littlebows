@@ -4,7 +4,7 @@
 export const abcLook = {
   /** the box's height, where the capitals' middle is under its top; the space between words */
   /** the letters' size (tools/make-words.py `alphabet`: capitals 90 units high); how many a line may have */ size: 128.6, most: 40,
-  h: 176, mid: 85, space: 36, /** a number and the word after it */ after: 46, /** the ticket after a number of attempts: how big, its biggest place on the screen, px, the gap before it, how wide its picture is without the clear air, units; how many digits the number may have */ ticket: { k: 0.56, px: 48, gap: 42, wide: 221, y: 0, digits: 6 },
+  h: 176, mid: 85, space: 36, /** a number and the word after it */ after: 46, /** the ticket after a number of attempts: how big, its biggest place on the screen, px, the gap before it, how wide its picture is without the clear air, units; how many digits the number may have */ ticket: { k: 0.42, px: 36, gap: 42, wide: 221, y: 0, digits: 6 },
   glyphs: {
   "А": [0, 0, 146, 119.5],
   "Б": [146, 0, 122, 103.7],

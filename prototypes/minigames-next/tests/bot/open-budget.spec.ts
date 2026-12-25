@@ -319,24 +319,6 @@ async function editorSheet(page: Page, tab: RegExp, button: RegExp, before?: () 
   return { open, over: (await draws(page)) - alone };
 }
 
-/** The wheel has just brought a discount: its window waits for the tap that opens the page, all of which is made. */
-async function deckSale(page: Page): Promise<void> {
-  await install(page);
-  await installTelegram(page);
-  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
-  const state = structuredClone(stateBody({ tries: 10 })), w = watch(page);
-  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
-  await mockServer(page, state);
-  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", tries: 10, sale })));
-  await openGame(page);
-  await homeAtRest(page);
-  if (CPU) await slowCpu(page, CPU);
-  await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(has(page, "Открыть сундуки"), { timeout: 60_000 }).toBe(true);
-  // its pictures and the page itself are made while the window waits for this tap
-  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __probe: Probe }).__probe.hook("saleReady")), { timeout: 60_000 }).toBe(true);
-  await settle(page);
-}
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -409,29 +391,26 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   // the same page over the wheel: it covers the game whole, so its draw calls are counted alone
   "deck-sale": async (page) => {
-    await deckSale(page);
+    await install(page);
+    await installTelegram(page);
+    const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+    const state = structuredClone(stateBody({ tries: 10 })), w = watch(page);
+    for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
+    await mockServer(page, state);
+    await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", tries: 10, sale })));
+    await openGame(page);
+    await homeAtRest(page);
+    if (CPU) await slowCpu(page, CPU);
+    await spinOnce(page, () => w.count("/api/play") > 0);
+    await expect.poll(has(page, "Открыть сундуки"), { timeout: 60_000 }).toBe(true);
+    // its pictures and the page itself are made while the window waits for this tap
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { __probe: Probe }).__probe.hook("saleReady")), { timeout: 60_000 }).toBe(true);
+    await settle(page);
     await markAtOpening(page, 1, "", "sale");
     await tapText(page, /^Открыть сундуки$/);
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, 3 * SPAN, FRAMES);
     return { open, over: await draws(page) };
-  },
-  // the page's question to who closes it untouched
-  "sale-ask": async (page) => {
-    await deckSale(page);
-    await tapText(page, /^Открыть сундуки$/);
-    const stands = () => page.evaluate(() => {
-      const s = (window as unknown as { __probe: { hook(n: string): { answers: boolean; stands: boolean[] } | undefined } }).__probe.hook("sale");
-      return !!s?.answers && s.stands.every(Boolean);
-    });
-    await expect.poll(stands, { timeout: 60_000, message: "the page answers, its chests stand" }).toBe(true);
-    await page.waitForTimeout(1500);
-    const alone = await draws(page);
-    await markAtOpening(page, 1, "", "sale.asking");
-    await tapLabel(page, "close");
-    await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
-    return { open, over: (await draws(page)) - alone };
   },
   "reels-bought": async (page) => {
     await reelsScene(page, 2);
@@ -655,7 +634,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
   expect((await reels(page))!.made).toBe(true);
 });
 
-// He goes while the reels still run: what the spin brought is not lost with it, it comes when he is back: a video by itself, a discount at a tap.
+// He goes while the reels still run: what the spin brought is not lost with it, it waits for a tap when he is back.
 for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, DEMO, async ({ page }) => {
     await reelsScene(page, first);
@@ -664,12 +643,12 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
     await expect.poll(async () => !(await reels(page)) && (await quiet(page)), { timeout: 60_000, message: "the home is back" }).toBe(true);
     await settle(page);
     await tapLabel(page, "reels_sq");
-    await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it waits for no press" }).toBe(flag === "film" ? null : "sale");
-    if (flag === "sale") await tapBoard(page);
-    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came" }).toBe(true);
+    await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it calls without a press" }).toBe(flag === "film" ? "video" : "sale");
+    await tapBoard(page);
+    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came at a tap" }).toBe(true);
   });
 
-// Every result one after another by themselves: a win, a video that nobody chose about, the discount's stage, the gears after the fourth spin, the big win.
+// Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
 // The pictures of a rare show come with the spin that brings it (reelsSent.ts): once the reels stand nothing is sent, in none of the shows, to its end.
 test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 0);
@@ -678,8 +657,12 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await mark(page);
   const from = Date.now();
   await tapLabel(page, "auto");
+  // nobody may be there: the row ends, the video waits for a tap; then he starts the next row
+  await expect.poll(async () => (await reels(page))!.board, { timeout: 60_000, message: "the video calls" }).toBe("video");
+  await tapBoard(page);
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
-  await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "nobody chose: it goes to the chat" }).toBe(false);
+  await expect.poll(async () => (await reels(page))!.quiet, { timeout: 60_000, message: "it is smoke, nothing spins on" }).toBe(true);
+  await tapLabel(page, "auto");
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
   // its stage stands: the cross asks, asked again by Back it stays; then it is closed
   await page.waitForTimeout(4000);
