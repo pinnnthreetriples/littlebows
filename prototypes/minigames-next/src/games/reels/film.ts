@@ -1,5 +1,5 @@
 // A won video: its show (video/), then the choice. Led left (or a tap on the clapper under it) it is taken, led right (the key) sold for a key; six
-// seconds without a choice and it is gone. The show draws everything; here are the finger, the time and the hint's hand.
+// seconds without a choice and it is gone, or kept if he may not have been looking (`show`). The show draws everything; here are the finger, the time and the hint's hand.
 import { Container, type FederatedPointerEvent, Rectangle, Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
@@ -33,6 +33,8 @@ export class Film extends Container {
   private held = false;
   /** the choice is open: the seconds run, the finger counts */
   private open = false;
+  /** what becomes of it without a choice */
+  private late: Fate = "gone";
   /** what a finger asked for before that: it is done as soon as the choice is open */
   private wish: Fate | null = null;
   private from: { x: number; id: number } | null = null;
@@ -99,9 +101,10 @@ export class Film extends Container {
     return [() => void tapRing(), () => void whiteLight()];
   }
 
-  /** The show, then the choice; `cells`: the winning ones; `around`: all that stand on the reels; `floor`: where the console begins. Resolves with what became of the video. */
-  show(cells: readonly Cell[], around: readonly Cell[], floor: number): Promise<Fate> {
+  /** The show, then the choice; `cells`: the winning ones; `around`: all that stand on the reels; `floor`: where the console begins; `mild`: without a choice it is kept. Resolves with what became of the video. */
+  show(cells: readonly Cell[], around: readonly Cell[], floor: number, mild: boolean): Promise<Fate> {
     const { top } = reelsLook, c = this.choice;
+    this.late = mild ? "keep" : "gone";
     this.cells = cells;
     this.area.height = floor - top;
     c.left = V.think;
@@ -216,7 +219,7 @@ export class Film extends Container {
     c.side = led < 0 ? -1 : led > 0 ? 1 : 0;
     c.ding = this.caught ? hump(this.catchT / S.caughtS) : 0;
     this.scene.hold(c);
-    if (c.left <= 0) this.choose(this.caught ? (this.caught < 0 ? "keep" : "sell") : "gone");
+    if (c.left <= 0) this.choose(this.caught ? (this.caught < 0 ? "keep" : "sell") : this.late);
   }
   /** the finger has led it far enough: a click */
   private feel(): void {
