@@ -285,10 +285,12 @@ test("the light behind the wheel never burns before the wheel stands over it", a
   await mockServer(page);
   await openGame(page);
   await home(page);
-  const seen = await page.evaluate(() => (window as unknown as { __entrance: { wheel: number; aura: number }[] }).__entrance);
+  const entrance = () => page.evaluate(() => (window as unknown as { __entrance: { wheel: number; aura: number }[] }).__entrance);
+  // the last frame that looked may be of just before the light came up whole (CI 2026-12-25)
+  await expect.poll(async () => (await entrance()).at(-1), { message: "the home at rest has its light" }).toEqual({ wheel: 1, aura: 1 });
+  const seen = await entrance();
   expect(seen[0], "both wait for the loading screen to go").toEqual({ wheel: 0, aura: 0 });
   expect(seen.filter((s) => s.aura > 0 && s.wheel < 1), "the light with a wheel still growing").toEqual([]);
-  expect(seen[seen.length - 1], "the home at rest has its light").toEqual({ wheel: 1, aura: 1 });
 });
 
 test("a slow start (the pictures take long): the loading screen at once, the light comes up as the game loads, no words on it, then the home", async ({ page }) => {
