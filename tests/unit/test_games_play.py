@@ -12,7 +12,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.daily import day_of, resets_in
-from shop_bot.services.games.play import NoTries, PlayResult, play
+from shop_bot.services.games.play import PlayResult, play
+from shop_bot.services.games.spend import NoTries
 from tests.limits_off import limits_off
 from tests.sapper_on import sapper_on
 from tests.unit.test_games_roll import seeded

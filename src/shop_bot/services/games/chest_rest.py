@@ -73,7 +73,7 @@ async def cost(uow: Uow, chest: NewbieChest) -> int:
 async def charge(uow: Uow, chest: NewbieChest, shown: int | None) -> None:
     """Takes what the two others cost (`shown`: the price the page shows)."""
     tries = await cost(uow, chest)
-    chest.paid_bought += await video_price.pay(uow, chest.user_id, tries, shown)
+    chest.paid_bought += await video_price.pay(uow, chest.user_id, chest.play_id, tries, shown)
     chest.paid_tries += tries
 
 

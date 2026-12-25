@@ -88,7 +88,7 @@ VIDEO_SCREENS: dict[str, dict] = {
     # Videos won in a game (services/games/deliver.py): a prize, not a purchase.
     "game_prize": {
         "title": "Видео: приз из игры",
-        "text": "🎁 Видео твоё — приз колеса удачи. Смотри:",
+        "text": "🎁 Видео твоё — приз из игры. Смотри:",
         "rows": ARCHIVE_HOME,
     },
     "videos_soon": {
