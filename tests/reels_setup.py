@@ -6,6 +6,7 @@ from random import Random
 from sqlalchemy import delete, func, select
 
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.reels import ReelPrize, ReelSpin
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import Order, User
@@ -25,6 +26,20 @@ def prize(kind: str, amount: int = 1, weight: int = 1, paid_weight: int = 1) -> 
     symbol = None if kind == "empty" else "s1"
     return ReelPrize(
         kind=kind, amount=amount, symbol=symbol, weight=weight, paid_weight=paid_weight
+    )
+
+
+def pack(tries: int, stars: int, *, user_id: int = USER, paid_at: datetime | None = NOW) -> Invoice:
+    """A pack of tries the player has paid for; the tries themselves are the test's to give."""
+    return Invoice(
+        user_id=user_id,
+        kind="game_tries",
+        item=tries,
+        method="stars",
+        status="delivered",
+        cents=0,
+        stars=stars,
+        paid_at=paid_at,
     )
 
 
