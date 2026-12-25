@@ -99,7 +99,6 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await home(page).catch(() => undefined);
   await backHome(page);
   await home(page);
-  // the plate comes in after the tiles (CI 2026-12-25)
   await expect.poll(sees(page, /^ПРИЗ ЖДЁТ$/), { ...LONG, message: "the home says the prize waits" }).toBe(true);
   await page.mouse.click(195, 376);
   await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);

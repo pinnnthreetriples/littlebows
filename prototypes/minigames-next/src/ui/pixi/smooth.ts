@@ -5,7 +5,7 @@
 // ends keep their shape (never stretched), the middle takes the rest of the width. Every button part goes through this.
 import { Texture } from "pixi.js";
 import { tex } from "../../core/assets";
-import { art, type ArtName } from "../../design/art";
+import { artDef, type ArtName } from "../../design/art";
 import { rgba, type ColorName } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 import { ATLAS_RES, atlasPiece } from "./atlas";
@@ -59,7 +59,7 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
   // whole device pixels: a piece a fraction of a pixel wide is resampled again on screen
   const res = ATLAS_RES, W = Math.max(1, Math.round(w0 * res)), H = Math.max(1, Math.round(h0 * res)), w = W / res, h = H / res;
   const t = typeof src === "string" ? tex(src) : src;
-  const def = typeof src === "string" ? (art[src] as { slice?: number[]; srcW?: number }) : null;
+  const def = typeof src === "string" ? artDef(src) : null;
   const end = o.end ?? (def?.slice?.[0] ? def.slice[0] / (def.srcW ?? 1) : 0);
   const SH = o.shadow, pad = SH?.pad ?? 0;
   const key = `${typeof src === "string" ? src : `t${t.uid}`}|${w.toFixed(1)}|${h.toFixed(1)}|${end.toFixed(4)}|${SH ? `${SH.color}${SH.alpha}${SH.blur}${SH.dy}${pad}` : ""}`;

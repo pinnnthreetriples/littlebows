@@ -23,6 +23,20 @@ export function demoGift(kind: string, n: number): void {
   emit();
 }
 
+/** Stars paid in the demo for what the server does not sell yet. */
+export function demoPay(n: number): void {
+  if (!DEMO) return;
+  spend(n);
+  emit();
+}
+/** One try of the demo's wallet for a game the server does not have yet («Барабаны»); false: none is left. */
+export function demoTry(): boolean {
+  if (!DEMO || wallet.tries < 1) return false;
+  setCounts({ tries: wallet.tries - 1 });
+  emit();
+  return true;
+}
+
 /** what the play costs (play.ts `nextSpin`) */
 type Mode = "try" | "stars" | "none";
 

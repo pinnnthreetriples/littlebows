@@ -48,7 +48,7 @@ export interface StickerOpts {
   text: string;
   /** what it is in the game (design/type-set.ts): its face, size, colours and outline follow */
   role: TextRole;
-  /** a ribbon's title only: the outline in the cloth's colour */
+  /** the outline and the side in the colour of what it lies on: a ribbon's title, the words of the reels' clockwork */
   ink?: RibbonInk;
   /** shrink the size until the whole text is at most this wide (CSS px) */
   fit?: number;

@@ -30,7 +30,9 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: [...GL, "--enable-precise-memory-info", "--js-flags=--expose-gc"] },
     deviceScaleFactor: 1,
     viewport: { width: 390, height: 844 },
-    // a failed test keeps its trace (CI uploads test-results/ when a shard fails)
-    trace: "retain-on-failure",
+    // a failed test keeps its trace and a picture of its end (CI uploads test-results/ when a shard fails). With PW_FPS the trace is
+    // without a film: the canvas is empty until the last picture is taken (tests/bot/tg.ts `unseen`). For a film run the test without it
+    trace: { mode: "retain-on-failure", screenshots: !process.env.PW_FPS },
+    screenshot: "only-on-failure",
   },
 });
