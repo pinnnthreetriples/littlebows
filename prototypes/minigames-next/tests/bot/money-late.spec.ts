@@ -88,13 +88,14 @@ test("a message comes just as the one before it is to go: the game goes on", asy
   await expect.poll(() => said(page), LONG).toMatch(/Оплачено/);
   // no frame from here: the first message's time runs out (a timer) and its way out has not begun when the second one takes its place
   const life = noticeLook.life * 1000;
-  await hold(life + 2500);
+  await hold(LONG.timeout + life);
   await page.waitForTimeout(life);
   await page.evaluate(() => void (window as unknown as { __toasts: string[] }).__toasts.push("—"));
   state.settled = [BILL + 1, BILL];
   await wake(page);
   await expect.poll(() => said(page), LONG).toMatch(/—.*Оплачено/);
   expect(await hold.on(), "the second message came before the first one's way out").toBe(true);
+  await hold(0);
   await tapText(page, /^ПОПОЛНИТЬ$/);
   await sees(page, PAY, "the window opens: the game's clock goes on");
   expect(errors).toEqual([]);

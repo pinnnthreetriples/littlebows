@@ -195,8 +195,48 @@ function unpainted(): void {
   document.adoptedStyleSheets.push(sheet);
 }
 
+/** Runs in the page before any of its scripts: the calls that draw do not reach the graphics card until a picture is asked for. The game
+ *  does all of its work for every frame (the scene, the layout, the lists of what to draw, the textures, the shaders); only the canvas
+ *  nobody looks at stays empty. Drawing by software, and above all making the machine code for it at every start, was a third of what a
+ *  test costs. A picture drawn once into a texture and kept would be missing then: the game has none (`scrap` of src/core/ahead.ts is
+ *  seen by nobody). */
+function unseen(): void {
+  const gl = (globalThis as { WebGL2RenderingContext?: { prototype: WebGL2RenderingContext } }).WebGL2RenderingContext?.prototype;
+  if (!gl) return;
+  let seen = false;
+  for (const name of ["clear", "drawArrays", "drawArraysInstanced", "drawElements", "drawElementsInstanced", "drawRangeElements"] as const) {
+    const real = gl[name] as (...a: number[]) => void;
+    (gl as unknown as Record<string, unknown>)[name] = function (this: WebGL2RenderingContext, ...a: number[]) {
+      if (seen) real.apply(this, a);
+    };
+  }
+  (window as unknown as Unseen).__draw = () => void (seen = true);
+}
+type Unseen = { __draw?: () => void };
+/** Every picture taken of the pages of this context, the one of a failed test too, is of a game that is drawn: from there on it draws
+ *  all. But for the one Playwright takes of every page as its context closes, and throws away when the test has passed. */
+function drawnForPictures(ctx: BrowserContext): void {
+  const close = ctx.close.bind(ctx);
+  let closing = false;
+  ctx.close = (o) => ((closing = true), close(o));
+  const hook = (page: Page): void => {
+    const take = page.screenshot.bind(page);
+    page.screenshot = async (o) => {
+      if (!closing)
+        await page.evaluate(async () => {
+          (window as unknown as Unseen).__draw?.();
+          // two frames of the game, or a second of a page that has none
+          await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 1000))]);
+        }).catch(() => undefined); // a page that is gone or stuck: the picture is of what there is
+      return take(o);
+    };
+  };
+  ctx.pages().forEach(hook);
+  ctx.on("page", hook);
+}
+
 /** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
- *  need every frame (`allFrames`), the frames over PW_FPS a second and the loading screen's picture. */
+ *  need every frame (`allFrames`), the frames over PW_FPS a second, the loading screen's picture and the game's own. */
 const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
 async function spare(page: Page): Promise<void> {
   const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
@@ -206,6 +246,8 @@ async function spare(page: Page): Promise<void> {
   if (!fps || counted.has(ctx)) return;
   await ctx.addInitScript(fewerFrames, 1000 / fps);
   await ctx.addInitScript(unpainted);
+  await ctx.addInitScript(unseen);
+  drawnForPictures(ctx);
 }
 /** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
  *  short. Called before anything else. */

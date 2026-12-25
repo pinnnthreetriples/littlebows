@@ -3,6 +3,8 @@
 videos a banned player won and has not chosen about wait too, until he is let back; what he bought
 is still sent."""
 
+from functools import cache
+
 from sqlalchemy import and_, or_, select
 from sqlalchemy.sql.selectable import Exists
 
@@ -11,6 +13,7 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 
 
+@cache  # the same condition for every claim: SQLAlchemy takes longer to build it than to run it
 def parked() -> Exists:
     # by `deck_sold` and `held_at`, as in video_chests.py: only the few plays held now are read
     undecided = (
