@@ -1,4 +1,4 @@
-// The great «−25%» of the discount: on the page under the arch, and in the window that asks whether to give it up. It can catch fire (fx/burn.ts): the tongues rise behind it, its
+// The great «−25%» of the discount: on the page's sign, and in the window that asks whether to give it up. It can catch fire (fx/burn.ts): the tongues rise behind it, its
 // letters char from their feet up and are gone, sparks fly off. Look: design/parts/sale.ts.
 import { Container, Sprite } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";

@@ -1,5 +1,5 @@
 // The discount's page (games/chest/sale.ts), the same over the wheel, «Сапёр» and the reels: the red carnival stage of the newbie's chests (design/parts/trio.ts gives its podium, its
-// chests and their moves), the great «−25%» under the arch with its ribbon, three ruby chests, a price button under each and «Забрать все 3». Leaving it asks first (`ask`): the discount
+// chests and their moves), the hanging sign with its ribbon and the great «−25%», three ruby chests, a price button under each and «Забрать все 3». Leaving it asks first (`ask`): the discount
 // burns, and it does (`burn`). Every value that the trio does not give lives here. Sizes in screen px (the band between the notch and the home bar); seconds.
 import { ease, time } from "../tokens";
 
@@ -24,12 +24,18 @@ export const saleLook = {
     /** Everything keeps its share of a 390 × 844 screen: `u` = the least of the two sides' shares, never under `least`, never over `most` */
     of: { w: 390, h: 800, least: 0.72, most: 1.28 },
     side: 16,
-    /** the great number: its foot-to-head size at u = 1 (`h`, its letters `zoom` × the role's), it stands under the arch's crown (`crown`: where that ends) by `gap`;
-     *  a high screen has room for more: it grows by up to `grow`, `side` px from the screen's edges at least; as high as
-     *  the spotlights (their glass ends at `lamps.foot`) it keeps to the `room` px between them */
-    sum: { zoom: 1.42, h: 58, crown: 74, gap: 10, grow: 1.42, side: 44, lamps: { foot: 186, room: 204 } },
-    /** the ribbon under it: its scale at u = 1, its title's middle `dy` below the number's foot */
-    ribbon: { tone: "legend", k: 0.86, minK: 0.6, dy: 33, foot: 50 },
+    /** The sign hung over the chests on two chains (games/chest/saleSign.ts; ChatGPT, owner 2026-12-26: «нужно чтобы было место под ленту а под ней цифра»): one gilded cartouche `w` px
+     *  wide at u = 1, never nearer than `side` to the screen's edges; the crown on its seat, `sink` px into it, `top` px under the screen's top. In shares of its picture: the ribbon's middle,
+     *  the number's middle, its widest and the height of its digits; the chains; the bulbs' sockets (the left half, from the top's middle round to the foot's), a socket's size, how many lights run round, how bright a bulb rests; the stones */
+    sign: {
+      w: 340, side: 12, top: 5, ratio: 0.715, seat: 0.01, crown: { w: 82, ratio: 0.9375, sink: 4 }, chain: { w: 8, x: 0.24, foot: 0.1, lap: 0.975 },
+      ribbon: { y: 0.232, k: 0.97 }, sum: { y: 0.632, w: 0.56, h: 0.29, zoom: 1.42, cap: 58 },
+      bulb: { size: 0.026, period: 2.4, trains: 3, idle: 0.06 },
+      sockets: [[0.4667, 0.1012], [0.4016, 0.1053], [0.3379, 0.1134], [0.2742, 0.1275], [0.2135, 0.1538], [0.1556, 0.1923], [0.1136, 0.251], [0.102, 0.332], [0.1194, 0.415], [0.1252, 0.5], [0.1208, 0.583], [0.1035, 0.666], [0.1252, 0.7348], [0.1758, 0.7814], [0.2337, 0.8138], [0.2945, 0.834], [0.3553, 0.8482], [0.4117, 0.8704]],
+      stones: { list: [{ x: 0.5, y: 0.885, w: 0.24 }, { x: 0.5, y: -0.07, w: 0.2 }], tint: "red5", alpha: 0.6, hz: 0.45 },
+    },
+    /** the ribbon's words keep to the design system's ribbon; `foot`: what the sign leaves under itself */
+    ribbon: { tone: "legend", foot: 8 },
     /** the row: the middle chest `mid` × a side one, `gap` between two as drawn, never bigger than `max`, never smaller than `min` */
     chest: { mid: 1.14, gap: 8, max: 168, min: 64, light: "red5" },
     podium: { wK: 1.1, edge: 6 },
@@ -38,7 +44,7 @@ export const saleLook = {
     /** the great button: `foot` from the screen's bottom (`footLow` on a low one) */
     button: { w: 350, h: 72, minH: 56, foot: 40, footLow: 14, lowAt: 600 },
     /** what is left over is shared: `head` of it over the chests, the rest over the button; more than `most` px at either is given to the top */
-    air: { head: 0.4, most: 124, least: 6 },
+    air: { head: 0.32, most: 90, least: 4 },
     /** the cross at the top right (the win window's): its middle `inset` px in from the right, `top` px down; the base and
      *  the cross pictures' widths, the tap box */
     close: { inset: 12, top: 10, half: 22, base: 44, cross: 20, hit: 52 },
@@ -68,6 +74,8 @@ export const saleLook = {
      *  `focus.lift` px in `focus.inFor` s, and settles back in `focus.outFor` s once its new price is there */
     swap: time.medium3, tagIn: time.medium3, tagStep: time.short2, tagOut: time.medium2, /** the prices while paid tries are on their way: they answer nothing */ tagWait: 0.5, beat: time.medium2,
     focus: { scale: 1.12, lift: -4, inFor: time.medium2, outFor: time.long1, inEase: ease.out, outEase: ease.pop },
+    /** the sign comes down on its chains */
+    sign: { s: time.xlong2, ease: ease.pop },
     /** the great number slams in, breathes, and leaves once nothing is left to buy */
     sum: { at: 0.32, from: 2.1, s: time.long1, breath: 0.022, hz: 2.1, out: time.medium3 },
     /** the cross pops in `crossAt` s into the entrance (it flips as the win window's: winLook.motion.close) */

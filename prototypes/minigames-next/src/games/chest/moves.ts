@@ -57,7 +57,7 @@ export function retitle(title: Ribbon, text: string, tl: gsap.core.Timeline, k: 
 }
 
 /** what comes in, in this order: the stage and its rays, the ribbon (at scale `rk`), the chests, the hint (to `hintY`), the bar */
-export interface Entering { scenery: Scenery; rays: Sprite; title: Ribbon; row: Chest[]; hint: Container; bar: Container; rk: number; hintY: number }
+export interface Entering { scenery: Pick<Scenery, "show">; rays: Sprite; title: Ribbon; row: Chest[]; hint: Container; bar: Container; rk: number; hintY: number }
 
 /** The screen comes in; each chest then sways, pushed into `sways` in the order 0, 2, 1 (`swayOf`). `run` keeps what it
  *  starts in the screen's gsap context. */

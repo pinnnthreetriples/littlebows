@@ -1,4 +1,4 @@
-// The discount's page, one for the wheel, «Сапёр» and the reels: three ruby chests with videos at the won discount, here and now only. The great «−25%» stands under the arch. A tap on a
+// The discount's page, one for the wheel, «Сапёр» and the reels: three ruby chests with videos at the won discount, here and now only. The great «−25%» hangs over them on a sign, under its ribbon. A tap on a
 // chest shows its blurred piece over it (nothing is paid to look); the price button under a chest buys that one (any, in any order: owner 2026-12-21, «"только это" это какое?»), the great
 // button all that are left. Each price shows the full one struck out and the discounted one landing. Too few tries: the shop of tries, and the purchase goes on once they are there. The cross
 // (and Back) asks «Скидка сгорит!» while nothing is bought (saleAsk.ts); closed, the discount burns before his eyes and the chests go back (no timer: the server only keeps them half an hour
@@ -29,12 +29,14 @@ import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
 import { SaleAsk } from "./saleAsk";
 import { saleLayout } from "./saleLayout";
+import { Podium } from "./podium";
 import { SaleBack } from "./saleBack";
 import { type Bar, buyBar, cross, doneBar, priceTags } from "./saleParts";
 import { SwapPrice } from "./salePrice";
 import type { SaleShop } from "./saleShop";
+import { SaleSign } from "./saleSign";
 import { SaleSum } from "./saleSum";
-import { chests as makeChests, stage } from "./trioParts";
+import { chests as makeChests, raysBehind } from "./trioParts";
 import { TrioPeek } from "./trioPeek";
 
 const L = trioLook.layout, M = trioLook.motion, O = M.open, PK = peekLook.trio, SL = saleLook.layout, SM = saleLook.motion, BN = saleLook.burn;
@@ -55,17 +57,16 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     const off = tk("sale.sum", { n: shop.percent }), lay = saleLayout(W, H, measure(off, "win"));
 
     // ---- the stage, the number and its ribbon, the ruby chests with their prices, the button, the cross ----
-    const { scenery, rays } = stage(lay, cx), hall = new SaleBack(lay, W, H);
-    for (const c of [scenery.warm, ...scenery.curtains]) c.visible = false;
+    const hall = new SaleBack(lay, W, H), rays = raysBehind(lay, cx), sign = new SaleSign(cx, lay), podium = new Podium(cx, lay.podium.y, lay.podium.k);
     rays.tint = palette[saleLook.back.rays];
     hall.place(layout());
     const stopFit = onLayout((l) => hall.place(l));
     const title = new Ribbon(tk("sale.word"), SL.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
     title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
-    title.position.set(cx - (L.ribbon.w * lay.rk) / 2 + Ribbon.mid.x * lay.rk, lay.ribbonY + Ribbon.mid.y * lay.rk);
-    const sum = new SaleSum(off, SL.sum.zoom, W, BN.flames, embers);
-    sum.position.set(cx, lay.sum.y);
+    title.position.set((Ribbon.mid.x - L.ribbon.w / 2) * lay.rk, lay.ribbonY - lay.sign.y);
+    const sum = new SaleSum(off, SL.sign.sum.zoom, W, BN.flames, embers);
+    sum.y = lay.sum.y - lay.sign.y;
     sum.scale.set(lay.sum.k);
     const row = makeChests(lay, (i) => void look(i), (c, fn, hit) => pressable(c, fn, { hit }));
     for (const c of row) c.light.tint = palette[SL.chest.light];
@@ -77,10 +78,11 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     const x = run(() => cross(W, () => ask()));
     const question = new SaleAsk(W, H, shop.percent, embers, stay, () => burn());
     const lamps = new Set<LampButton>(start.lamps);
-    // (the lamps' beams under the chests: over them they washed the ruby out)
-    root.addChild(hall, scenery.back, rays, scenery.light, scenery.floor, row[0].slot, row[2].slot, row[1].slot);
+    // the ribbon over the number: its flames rise behind the cloth
+    sign.addChild(sum, title);
+    root.addChild(hall, rays, podium, row[0].slot, row[2].slot, row[1].slot);
     for (const g of tags) root.addChild(g.node);
-    root.addChild(sum, title, start.bar, x.node);
+    root.addChild(sign, start.bar, x.node);
     if (peek) root.addChild(peek.layer);
     root.addChild(question, embers);
     start.bar.alpha = x.node.alpha = sum.alpha = 0;
@@ -91,7 +93,8 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       const t = now / 1000;
       clock += dt / 1000;
       hall.update(t);
-      if (!dark) scenery.update(t);
+      sign.update(t);
+      podium.update(t);
       for (let i = 0; i < row.length; i++) row[i].rig.update(dt, now + i * M.idleLag * 1000);
       for (const l of lamps) l.update(t);
       title.update(t);
@@ -106,7 +109,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
 
     const sways: gsap.core.Tween[] = [], nothing = new Container();
     let entrance: gsap.core.Timeline | null = run(() => {
-      const tl = enter({ scenery, rays, title, row, hint: nothing, bar: start.bar, rk: lay.rk, hintY: 0 }, run, sways);
+      const tl = enter({ scenery: { show: () => void sign.enter() }, rays, title, row, hint: nothing, bar: start.bar, rk: lay.rk, hintY: 0 }, run, sways);
       const S = SM.sum, k = lay.sum.k;
       tl.add(hall.enter(), 0);
       tl.fromTo(sum, { alpha: 0 }, { alpha: 1, duration: S.s / 2, ease: ease.out, immediateRender: false }, S.at);
@@ -241,7 +244,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       result = new Sticker({ text, role: "hot", fit });
       result.position.set(at, lay.resultY);
       result.alpha = 0;
-      root.addChildAt(result, root.getChildIndex(sum));
+      root.addChildAt(result, root.getChildIndex(sign));
       tl.fromTo(result, { alpha: 0, y: lay.resultY + M.hintRise }, { alpha: 1, y: lay.resultY, duration: time.long1, ease: ease.pop, immediateRender: false }, when);
     }
 
@@ -323,7 +326,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
         peek?.hideChests(tl, 0);
         tl.add(() => retitle(title, tk("sale.burnt"), gsap.timeline(), lay.rk), BN.word - M.retitle.at);
         tl.to(hall, { lit: 0, duration: P.s, ease: ease.in }, P.at);
-        tl.to([scenery.light, rays, ...scenery.shine], { alpha: 0, duration: P.s, ease: ease.in }, P.at);
+        tl.to([rays, ...sign.shine, ...podium.shine], { alpha: 0, duration: P.s, ease: ease.in }, P.at);
         row.forEach((c, i) => {
           tl.to(cold, { [i]: 1, duration: C.s, ease: ease.out, onUpdate: () => void (c.rig.tint = mixTint(palette.white, palette[C.tint], cold[i])) }, C.at + i * C.step);
           tl.to(c.light, { alpha: 0, duration: C.s }, C.at + i * C.step);

@@ -14,10 +14,10 @@ import { Frame } from "../../ui/pixi/frames";
 import { skipWhenClear } from "../../ui/pixi/clear";
 import { pic, sourcesOf } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
+import { Bulbs } from "./bulbs";
+import { Podium } from "./podium";
 
 const S = deckLook.stage, B = S.bulbs, U = deckLook.motion.unit;
-
-interface Bulb { on: Sprite; phase: number }
 
 export class Scenery {
   readonly back = new Container({ label: "stageBack" });
@@ -31,13 +31,9 @@ export class Scenery {
   private lamps: { lamp: Sprite; dx: number; dy: number }[] = [];
   /** the pools of light where the beams fall */
   private pools: Sprite[] = [];
-  private podGlow: Sprite;
-  private bulbs: { list: Bulb[]; period: number }[] = [];
-  /** the curtains and the warm light behind the card (the discount's page has its own of both: saleBack.ts) */
-  readonly curtains: Container[] = [];
-  readonly warm = new Sprite(glow());
-  /** what shines on the arch and the podium: the lit bulbs, the podium's light */
-  readonly shine: Container[] = [];
+  private podium: Podium;
+  private bulbs = new Bulbs(B.arch.period);
+  private curtains: Container[] = [];
   private arch = new Container({ label: "arch" });
 
   /** where the left and the right lamp point */
@@ -48,9 +44,9 @@ export class Scenery {
   constructor(cx: number, foc: { x: number; y: number }, s: number, low = Infinity, aims?: { x: number; y: number }[]) {
     const floor = { x: foc.x, y: foc.y + S.podium.dy * s };
     this.aims = aims ?? [floor, floor];
-    const lit = this.light, bulbOff = new Container(), bulbOn = new Container();
+    const lit = this.light;
     // the warm light behind the card
-    const g = this.warm;
+    const g = new Sprite(glow());
     g.anchor.set(0.5);
     g.blendMode = "add";
     g.tint = palette[S.glow.tint];
@@ -104,7 +100,6 @@ export class Scenery {
     }
     // the arch: two mirrored halves meeting in the middle, the crown over the seam, bulbs in its sockets
     const halfH = (S.arch.w * tex("sc_arch").height) / tex("sc_arch").width;
-    const archBulbs: Bulb[] = [];
     for (const side of [-1, 1]) {
       const a = pic("sc_arch", S.arch.w, 1, 0);
       a.scale.x *= -side;
@@ -112,7 +107,7 @@ export class Scenery {
       this.arch.addChild(a);
       for (const [x, y, sz] of S.sockets.arch) {
         const px = cx + side * (1 - x) * S.arch.w;
-        archBulbs.push(this.bulb(bulbOff, bulbOn, px, S.arch.y + y * halfH, sz * S.arch.w, px));
+        this.bulbs.add(px, S.arch.y + y * halfH, sz * S.arch.w, px);
       }
     }
     const crown = pic("sc_crown", S.crown.w, 0.5, 0);
@@ -141,27 +136,10 @@ export class Scenery {
     this.plaque.pivot.set(cx, P.y + P.h / 2);
     this.plaque.position.set(cx, Math.min(P.y, low - P.h) + P.h / 2);
     // the clamps' rails go behind the arch: the lamps hang from it
-    this.back.addChild(g, lit, ...this.curtains, ...mounts, this.arch, ...spots, this.plaque, bulbOff, bulbOn);
-    // the podium, its light and bulbs
-    const pod = pic("sc_podium", S.podium.w * s);
-    pod.position.set(foc.x, foc.y + S.podium.dy * s);
-    this.podGlow = new Sprite(glow());
-    this.podGlow.anchor.set(0.5);
-    this.podGlow.blendMode = "add";
-    this.podGlow.tint = palette.gold3;
-    this.podGlow.width = S.podGlow.w * s;
-    this.podGlow.height = S.podGlow.h * s;
-    this.podGlow.position.set(foc.x, foc.y + S.podGlow.dy * s);
-    const podOff = new Container(), podOn = new Container(), podBulbs: Bulb[] = [];
-    const pw = pod.width, ph = pod.height, x0 = pod.x - pw / 2, y0 = pod.y - ph / 2;
-    for (const [x, y, sz] of S.sockets.podium) podBulbs.push(this.bulb(podOff, podOn, x0 + x * pw, y0 + y * ph, sz * pw, x0 + x * pw));
-    this.floor.addChild(this.podGlow, pod, podOff, podOn);
-    this.shine.push(bulbOn, podOn, this.podGlow);
-    this.bulbs.push({ list: archBulbs, period: B.arch.period }, { list: podBulbs, period: B.podium.period });
-    // the chase runs from the left: each bulb's turn by its place
-    const order = (l: Bulb[], step: number, period: number) => [...l].sort((a, b) => a.phase - b.phase).forEach((b, i) => (b.phase = (i * step) % period));
-    order(archBulbs, B.arch.step, B.arch.period);
-    order(podBulbs, B.podium.step, B.podium.period);
+    this.back.addChild(g, lit, ...this.curtains, ...mounts, this.arch, ...spots, this.plaque, this.bulbs.off, this.bulbs.on);
+    this.bulbs.order(B.arch.step);
+    this.podium = new Podium(foc.x, foc.y + S.podium.dy * s, s);
+    this.floor.addChild(this.podium);
     this.back.alpha = this.floor.alpha = 0;
     // the whole stage waits clear until the deal: not drawn then, its pictures on the GPU from the start all the same
     const sources = new Set<TextureSource>();
@@ -169,19 +147,6 @@ export class Scenery {
     warm([...sources]);
     skipWhenClear(this.back);
     skipWhenClear(this.floor);
-  }
-
-  /** a bulb at (x, y), socket size d; `key` orders the chase */
-  private bulb(off: Container, on: Container, x: number, y: number, d: number, key: number): Bulb {
-    const size = Math.max(B.min, d * B.k);
-    const o = pic("bt_off", size);
-    o.position.set(x, y);
-    off.addChild(o);
-    const l = pic("bt_on", size * B.onK);
-    l.blendMode = "add";
-    l.position.set(x, y);
-    on.addChild(l);
-    return { on: l, phase: key };
   }
 
   /** the counter on the plaque; `bump`: it swings in */
@@ -225,13 +190,7 @@ export class Scenery {
       p.width = d * SL.beam.len * SL.pool.w;
       p.height = d * SL.beam.len * SL.pool.h;
     });
-    const P = S.podGlow;
-    this.podGlow.alpha = P.alpha * (P.low + (1 - P.low) * (0.5 + 0.5 * Math.cos((t / P.period) * TAU * 0.5)));
-    for (const g of this.bulbs) {
-      for (const b of g.list) {
-        const u = (((t - b.phase) % g.period) + g.period) % g.period;
-        b.on.alpha = u < B.flare ? B.idle + (1 - B.idle) * Math.sin((Math.PI * u) / B.flare) : B.idle;
-      }
-    }
+    this.podium.update(t);
+    this.bulbs.update(t);
   }
 }
