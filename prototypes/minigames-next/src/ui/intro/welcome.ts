@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import type { Arrange, Rect } from "../../core/layout";
 import { openStarsRules } from "../../core/telegram";
+import { stopTweens } from "../../core/tweens";
 import { introLook } from "../../design/parts/intro";
 import { uiLook } from "../../design/parts/ui";
 import { panel, type Frame } from "../pixi/frames";
@@ -87,7 +88,7 @@ export class Welcome extends Container {
   /** its motion stops (before it is destroyed) */
   still(): void {
     this.body.still();
-    gsap.killTweensOf([this.lamp, this.arrow, this.arrow.scale, this.button]);
+    stopTweens(this.lamp, this.arrow, this.arrow.scale, this.button);
   }
 
   /** Lays the window out in `room` (in two columns on a split screen), scales and centres it. */

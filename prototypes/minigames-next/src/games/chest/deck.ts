@@ -21,6 +21,7 @@ import { haptic } from "../../core/telegram";
 import { settings } from "../../core/quality";
 import { probeHook } from "../../core/probe";
 import { onCancel } from "../../core/pointer";
+import { stopTweens } from "../../core/tweens";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { sameSize } from "../../ui/pixi/sticker";
@@ -188,7 +189,7 @@ export class Deck {
         c.rotation = M.deal.rot * D2R;
       }
       // the opening's fan (its bob may still run) lets go of the card
-      gsap.killTweensOf([c, c.scale]);
+      stopTweens(c, c.scale);
       c.alpha = 1;
       c.zIndex = M.deal.zBase + n - k;
       const d = (n - 1 - k) * M.deal.gap;

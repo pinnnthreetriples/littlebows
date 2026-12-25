@@ -16,6 +16,7 @@ import { haptic } from "../core/telegram";
 import { probeHook } from "../core/probe";
 import type { Layout } from "../core/layout";
 import type { Show } from "../core/nav";
+import { stopTweens } from "../core/tweens";
 import { palette } from "../design/tokens";
 import { portalLook } from "../design/parts/portal";
 import { Emitter, sparks } from "./particles";
@@ -72,7 +73,7 @@ export function roomSide(room: RoomSide, incoming: boolean): () => void {
   if (incoming) room.ui.alpha = 0;
   return () => {
     portalRoom.heart = portalRoom.arrive = portalRoom.depart = null;
-    gsap.killTweensOf([room.arrive, room.ui]);
+    stopTweens(room.arrive, room.ui);
     room.arrive.k = 1;
     room.ui.alpha = 1;
   };
@@ -297,7 +298,7 @@ class Trip {
   /** everything of the trip goes: its frame callback, its tweens, its pictures' containers (the pictures stay) */
   dispose(): void {
     this.stop();
-    gsap.killTweensOf([this.root, this.dim, this.heart, this.heart.scale, this.tunnel, this.tunnel.base]);
+    stopTweens(this.root, this.dim, this.heart, this.heart.scale, this.tunnel, this.tunnel.base);
     this.tunnel.mask = null;
     this.tunnel.dispose();
     this.root.destroy({ children: true, context: true });
@@ -365,7 +366,7 @@ export class DoorTrip extends Trip {
   }
   override dispose(): void {
     probeHook("portalFrame", null);
-    gsap.killTweensOf([this.hold, this.hold.scale, this.door, this.door.scale, this.key, this.key.scale, this.keyHalo, ...[...this.door.rubies, ...this.door.lockRubies].map((r) => r.scale)]);
+    stopTweens(this.hold, this.hold.scale, this.door, this.door.scale, this.key, this.key.scale, this.keyHalo, ...[...this.door.rubies, ...this.door.lockRubies].map((r) => r.scale));
     super.dispose();
   }
 }

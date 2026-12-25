@@ -7,6 +7,7 @@
 // It lives in the deck's ui layer, above the cards (a dragged card passes under it) and under the flying key.
 import gsap from "gsap";
 import { Container, Sprite, type Point } from "pixi.js";
+import { stopTweens } from "../../core/tweens";
 import { ease, palette, time } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { D2R } from "../../fx/curves";
@@ -166,7 +167,7 @@ export class KeyNest extends Container {
    *  outline stays behind until the capsule is gone */
   dismiss(taken: boolean): void {
     this.wait?.kill();
-    gsap.killTweensOf([this, this.wo]);
+    stopTweens(this, this.wo);
     if (taken) this.lit(false);
     gsap.to(this, { alpha: 0, y: this.y + M.out.dy, duration: M.out.t, ease: ease.in, onComplete: () => void (this.visible = false) });
   }

@@ -17,6 +17,7 @@ import { warm } from "../../core/assets";
 import { onFrame, setWaiting } from "../../core/loop";
 import { settings } from "../../core/quality";
 import { haptic } from "../../core/telegram";
+import { stopTweens } from "../../core/tweens";
 import { D2R } from "../../fx/curves";
 import { Emitter, fountain, sparks } from "../../fx/particles";
 import { beam, glow, rays, ring as ringTex } from "../../fx/textures";
@@ -419,7 +420,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     tl.kill();
     ctx.kill();
     killDeep(host, gsap);
-    gsap.killTweensOf([cam, shake]);
+    stopTweens(cam, shake);
     host.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
     rayTex.destroy(true);
     dropPieces();
