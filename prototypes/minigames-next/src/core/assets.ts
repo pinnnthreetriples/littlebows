@@ -279,6 +279,15 @@ export { spreadUpload };
 export function warm(sources: TextureSource[]): void {
   for (const s of sources) putOnGpu(s);
 }
+/** `warm` under a motion that goes on: one picture a frame, for as long as they are `wanted` */
+export async function warmSpread(sources: TextureSource[], wanted = (): boolean => true): Promise<void> {
+  for (const s of sources) {
+    if (onGpu(s)) continue;
+    await nextFrame();
+    if (!wanted()) return;
+    putOnGpu(s);
+  }
+}
 export function cool(sources: TextureSource[]): void {
   for (const s of sources) if (!s.destroyed) s.unload();
 }

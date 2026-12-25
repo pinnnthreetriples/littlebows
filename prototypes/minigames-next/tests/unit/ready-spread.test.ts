@@ -42,3 +42,12 @@ it("a change of scenes, which waits for them under its cover, still sends them t
   await upload(root);
   expect(card.sent.map((s) => s.frame)).toEqual([0, 0, 0]);
 });
+
+it("the spin's and the hall's pictures go up one a frame, and stop once they are not wanted (a spin that failed)", async () => {
+  const { warmSpread } = await import("../../src/core/assets");
+  const all = [picture(), picture(), picture(), picture()].map((s) => s.texture.source);
+  await warmSpread(all.slice(0, 2));
+  expect(card.sent.map((s) => s.frame)).toEqual([1, 2]);
+  await warmSpread(all, () => card.frame < 4);
+  expect(card.sent.map((s) => s.src)).toEqual(all.slice(0, 3));
+});

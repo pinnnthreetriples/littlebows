@@ -23,7 +23,7 @@ import { settings } from "../../core/quality";
 import { probeHook } from "../../core/probe";
 import { onCancel } from "../../core/pointer";
 import { stopTweens } from "../../core/tweens";
-import { pic } from "../../ui/pixi/kit";
+import { pic, warmWord } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { sameSize } from "../../ui/pixi/sticker";
 import { rnd, spray, tk, type Env } from "./common";
@@ -64,8 +64,12 @@ const choiceButton = (k: Kind, bw: number, onTap?: () => void): LampButton => k 
   ? new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key", short: tk("deck.sell.short") }, onTap })
   : new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video" }, onTap });
 /** the nest, as wide as the buttons' row; its two lines before the first sale say what a sale gives */
-const keyNest = (w: number, sold: number, run: Env["run"]): KeyNest =>
-  new KeyNest(2 * buttonW(w) + L.choice.gutter, sold ? null : { l1: tk("deck.hintSell"), l2: tk("deck.hintRoom") }, sold, run);
+const keyNest = (w: number, sold: number, run: Env["run"]): KeyNest => {
+  // the words the deck says later: a page is sent whole for every new letter, and these came while the first key lands and the summary opens
+  if (!sold) for (const [role, key] of [["name", "deck.firstKey"], ["line", "deck.firstKeyRoom"]] as const) warmWord(role, tk(key));
+  for (const key of ["deck.sumRoom", "deck.sumChat", "deck.sumBoth"] as const) warmWord("text", tk(key));
+  return new KeyNest(2 * buttonW(w) + L.choice.gutter, sold ? null : { l1: tk("deck.hintSell"), l2: tk("deck.hintRoom") }, sold, run);
+};
 /** What a deck on a w × h stage is made of (its letters, its glasses, its frames: drawn once and kept), one piece a step: made while the
  *  win window waits for its tap (core/ahead.ts), the deck finds them. Needs the chest's pictures. */
 export function deckAhead(w: number, h: number): Step[] {
