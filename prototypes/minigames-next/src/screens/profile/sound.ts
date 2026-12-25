@@ -1,4 +1,4 @@
-// The profile's two switches, «Музыка» and «Звуки», and, at the end of the page, whose music it is.
+// The profile's two switches, «Музыка» and «Звуки».
 import { Container } from "pixi.js";
 import { sfx, soundOn, turnSound, type Part } from "../../core/sound";
 import { profileLook } from "../../design/parts/profile";
@@ -10,14 +10,6 @@ import { Toggle } from "../../ui/pixi/toggle";
 
 const S = profileLook.layout.sound, T = uiLook.toggle;
 const WORDS = { music: "profile.music", effects: "profile.sounds" } as const;
-
-/** The names the music's licence asks for (Creative Commons BY 4.0; docs/SOUND.md), the same words in every language. */
-const CREDITS = "Music (excerpts): “The Black Waltz” by Scott Buckley (scottbuckley.com.au); “The Show Must Be Go”, “One-eyed Maestro”, “Magic Escape Room”, “The Snow Queen”, “Carnivale Intrigue” by Kevin MacLeod (incompetech.com). Licence: CC BY 4.0, creativecommons.org/licenses/by/4.0";
-export function musicCredits(w: number): Label {
-  const C = profileLook.layout.credits, c = label(CREDITS, "line", { align: "center", wrap: w - 2 * C.side });
-  c.alpha = C.alpha;
-  return c;
-}
 
 /** `side`: how far the words and the switches keep from the card's edge and its middle */
 export interface SoundBlock { root: Container; setW(w: number, side: number): void; texts(): void }

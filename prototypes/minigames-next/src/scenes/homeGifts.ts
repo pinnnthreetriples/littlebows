@@ -3,7 +3,6 @@
 import gsap from "gsap";
 import type { Container, Point } from "pixi.js";
 import { homeLook as H } from "../design/parts/home";
-import { withdrawLook } from "../design/parts/withdraw";
 import { ease, time } from "../design/tokens";
 import { openGift } from "../screens/sheets";
 import { demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift } from "../services/game";
@@ -75,10 +74,10 @@ export class HomeGifts {
   /** a gift of another game («Сапёр») is shown here, once the home is free */
   askGift(tries = 0): void {
     this.giftCall?.kill();
-    this.giftCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
+    this.giftCall = gsap.delayedCall(H.ask.retry, () => {
       if (!this.host.now.here() || !streakGift()) return;
       // its window is made first, or for so many looks at most
-      if (this.host.now.taken() || (!this.giftMade && tries < withdrawLook.ask.giftLooks)) return this.askGift(tries + 1);
+      if (this.host.now.taken() || (!this.giftMade && tries < H.ask.giftLooks)) return this.askGift(tries + 1);
       void this.showGift();
     });
   }
