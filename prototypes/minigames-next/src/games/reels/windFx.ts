@@ -2,6 +2,7 @@
 // (windWatch.ts), the climax (windFinale.ts), the words (windWords.ts), and what a tap and a stage throw. Everything is made once; a tap only writes where a piece starts and how old it is, and
 // `step` moves it: no tween and no new sprite for a touch of the page.
 import { Container, type Sprite, Texture } from "pixi.js";
+import type { Step } from "../../core/ahead";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { finaleLook } from "../../design/parts/reelsFinale";
@@ -31,7 +32,9 @@ const between = (p: readonly [number, number]): number => lerp(p[0], p[1], Math.
 interface Flyer { head: Sprite; trail: Sprite; x0: number; y0: number; cx: number; cy: number; x1: number; y1: number; t: number; s: number; k: number; long: number; wide: number }
 interface Pop { glow: Sprite; star: Sprite; t: number }
 
-export interface FxHost {
+/** what is made before it, each in a frame of its own */
+export interface Clockwork { watch: Watch; rush: Rush; works: Works }
+export interface FxHost extends Clockwork {
   sparks: Emitter; coins: Emitter; over: Container; lights: Container; desk: Desk; bulbs: readonly Sprite[];
   /** the eye: `k` nearer to a place on the reels; the field gives by `y` units */
   camera: (k: number, x: number, y: number) => void; shake: (y: number, s: number) => void; quake: (a: number) => void;
@@ -42,6 +45,10 @@ export class WindFx {
   /** what swallows the page: over all of it */
   get mouth(): Container {
     return this.finale.hole.root;
+  }
+  /** what its mouth paints, made ahead a step at a time */
+  steps(): Step[] {
+    return this.finale.hole.steps();
   }
   /** how hard the spin is driven now, for the lines of speed on the reels (spinFx.ts) */
   heat = 0;
@@ -57,9 +64,9 @@ export class WindFx {
   private lifts = 1;
   private mood: Mood = "wind";
   private readonly watch: Watch;
+  private readonly rush: Rush;
+  private readonly works: Works;
   private readonly salvo: Salvo;
-  private readonly rush = new Rush();
-  private readonly works = new Works();
   private readonly finale: Finale;
   private readonly hand = new Hand();
   private readonly blows = new Blows();
@@ -112,6 +119,7 @@ export class WindFx {
   private fingerY = 0;
 
   constructor(private readonly h: FxHost, texts: Container) {
+    ({ watch: this.watch, rush: this.rush, works: this.works } = h);
     const Z = L.words.peak;
     this.words = new WindWords(texts, {
       letter: (x, y) => {
@@ -140,7 +148,6 @@ export class WindFx {
         h.shake(S.y * k, S.s);
       },
     });
-    this.watch = new Watch(h.sparks);
     this.salvo = new Salvo(h.coins, h.sparks, this.watch);
     this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, coins: h.coins, shake: h.shake, quake: h.quake, glare: [this.under, this.rush, this.pool], burst: () => this.broke() });
     this.veil.tint = L.veil.color;

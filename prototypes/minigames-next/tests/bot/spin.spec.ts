@@ -80,7 +80,7 @@ test("spin: 400 with the server's message (cooldown) — that message in the toa
 });
 
 test("spin: the win's own sparks leave room for its coins (a trail counted in seconds, not in milliseconds)", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   const w = await ready(page);
   await openGame(page);
   await home(page);

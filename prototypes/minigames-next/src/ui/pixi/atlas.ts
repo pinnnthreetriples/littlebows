@@ -203,8 +203,8 @@ export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingConte
   return new Texture({ source: p.source, frame: new Rectangle(x / res, y / res, W / res, H / res) });
 }
 
-/** The page new pieces go to now: a screen about to draw more keeps it on the GPU. */
-export const openPages = (): CanvasSource[] => pages.slice(-1).map((p) => p.source);
+/** The page new pieces go to now: a screen about to draw more keeps it on the GPU. `n`: so many of the newest (letters and art have pages of their own). */
+export const openPages = (n = 1): CanvasSource[] => pages.slice(-n).map((p) => p.source);
 
 /** How many pages (texture sources) the atlas uses, and their GPU size. */
 export function atlasStats(): { pages: number; mib: number; fill: number; sizes: string[] } {

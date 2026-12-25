@@ -3,7 +3,7 @@
 // in stars, the profile (name, history of the wheel's wins, what «выиграно» counts), the top counters, the «СКОРО»
 // tiles and their short toast, the ticker's soft ends. NEWBIE_SHOTS=<folder> also saves the screens for the report.
 import { test, expect, type Page } from "@playwright/test";
-import { allFrames, go, home, homeAtRest, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
+import { go, home, homeAtRest, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
 import type { TextReport } from "../e2e/helpers";
 
 const SHOTS = process.env.NEWBIE_SHOTS;
@@ -269,26 +269,22 @@ test("top counters: the stars tell of the withdrawal, the tickets buy tries", as
 });
 
 test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and keeps off the tile", async ({ page }) => {
-  allFrames(page.context());
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  // the message's time is taken by the frames: none of them may be a long one in which the home makes its night
+  // none of the message's frames may be a long one in which the home makes its night
   await homeAtRest(page);
   // the home's parts come in one by one: its first text can be on the stage before the tiles (CI 2026-12-21: none yet, 4 s in)
   await expect.poll(async () => (await words(page)).filter((t) => t === "СКОРО").length, { timeout: 15_000, message: "a «СКОРО» on each tile" }).toBe(2);
-  // its time is taken in the page, frame by frame: polled from here it came out up to a poll's step (1 s) and a slow machine's
-  // answer longer than the message really stood
+  // its time is taken in the page: polled from here it came out up to a poll's step (1 s) and a slow machine's answer longer than the
+  // message really stood. Not by the frames either: one that took a second made it that much shorter (CI 2026-12-25). The words for a
+  // screen reader come and go in the same calls as the message (ui/noticeShow.ts)
   await page.evaluate(() => {
-    const w = window as unknown as { __noticeAt: { from?: number; to?: number }; __probe: { hook(n: string): unknown } };
-    w.__noticeAt = {};
-    const look = () => {
-      const on = !!w.__probe.hook("notice"), at = w.__noticeAt;
-      if (on) at.from ??= performance.now();
-      else if (at.from) return void (at.to = performance.now());
-      requestAnimationFrame(look);
-    };
-    look();
+    const at: { from?: number; to?: number } = ((window as unknown as { __noticeAt: unknown }).__noticeAt = {});
+    new MutationObserver(() => {
+      if (document.querySelector("#ui [role=status]")?.textContent) at.from ??= performance.now();
+      else if (at.from) at.to ??= performance.now();
+    }).observe(document.body, { childList: true, characterData: true, subtree: true });
   });
   await tapText(page, /^КОСТИ$/);
   await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");

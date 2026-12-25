@@ -51,6 +51,9 @@ export function aheadOf(dry: Sheet): Step[] {
   ];
 }
 
+/** the panel has just become another height for another page: its pieces, for who moves them; `back`: it is the first page again */
+export interface Turned { back: boolean; from: number; to: number; body: Frame; ribbon: Container; cross: Container }
+
 export interface SheetOpts {
   title: string;
   tone: RibbonTone;
@@ -60,6 +63,8 @@ export interface SheetOpts {
   dim?: number;
   /** picture bundles the sheet needs besides the ribbon's (released when it closes) */
   bundles?: string[];
+  /** how it falls when it closes, if not as every sheet does */
+  fall?: string;
 }
 
 export class Sheet {
@@ -93,6 +98,9 @@ export class Sheet {
   /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) */
   private pageRibbon: Ribbon | null = null;
   private pageId = "";
+  /** told of every turn of the page, in the frame it is made */
+  onTurn: ((t: Turned) => void) | null = null;
+  private fall: string;
   private tone: RibbonTone;
   private restY = 0;
   private lifted = 0;
@@ -134,6 +142,7 @@ export class Sheet {
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
     this.tone = o.tone;
+    this.fall = o.fall ?? ease.in;
   }
 
   /** Loads what the sheet draws, then builds it (the caller fills `content` and calls `present`). */
@@ -415,22 +424,25 @@ export class Sheet {
    * Back (Telegram's, the browser's, Escape, the cross, the dim) and `leavePage` bring the lines back, as they were. */
   page(node: Container, h: number, title: string): void {
     if (this.pageNode || this.closed) return;
+    const from = this.h;
     this.pageNode = node;
     this.pageWas = { h: this.h };
     this.content.visible = false;
     this.box.addChildAt(node, this.box.getChildIndex(this.content) + 1);
     const r = (this.pageRibbon = new Ribbon(title, this.tone));
     r.pivot.copyFrom(this.ribbon.pivot);
-    r.position.copyFrom(this.ribbon.position);
-    r.scale.copyFrom(this.ribbon.scale);
+    // its own place and size: after a quick tap the first ribbon is still on its way to them
+    r.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
+    r.scale.set(this.rk);
     this.ribbon.visible = false;
     this.box.addChildAt(r, this.box.getChildIndex(this.cross));
     this.resize(h);
     pushOverlay("sheet", this.pageId, () => this.leavePage());
+    this.onTurn?.({ back: false, from, to: h, body: this.body!, ribbon: r, cross: this.cross });
   }
 
   leavePage(): void {
-    const node = this.pageNode, was = this.pageWas;
+    const node = this.pageNode, was = this.pageWas, from = this.h;
     if (!node || !was) return;
     this.pageNode = this.pageWas = null;
     popOverlay(this.pageId);
@@ -442,6 +454,7 @@ export class Sheet {
     this.pageRibbon = null;
     this.ribbon.visible = true;
     this.resize(was.h);
+    this.onTurn?.({ back: true, from, to: was.h, body: this.body!, ribbon: this.ribbon, cross: this.cross });
   }
 
   /** The lines were laid out again (the sheet's state changed while it was open): the panel becomes `h` tall. */
@@ -489,7 +502,7 @@ export class Sheet {
     this.root.interactiveChildren = false;
     stir(); // Telegram's Back is no touch of the page: the fall is drawn at the full pace from its first frame
     const tl = gsap.timeline({ onComplete: () => this.dispose() });
-    tl.to(this.box, { y: this.restY + this.h * M.hideK, duration: time.sheetOut, ease: ease.in }, 0);
+    tl.to(this.box, { y: this.restY + this.h * M.hideK, duration: time.sheetOut, ease: this.fall }, 0);
     tl.to(this.dim, { alpha: 0, duration: time.sheetOut }, 0);
   }
 

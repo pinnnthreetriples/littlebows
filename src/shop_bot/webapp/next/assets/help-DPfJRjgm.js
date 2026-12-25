@@ -1,0 +1,1 @@
+import{Ac as e,Ft as t,Pt as n,Sn as r,_t as i}from"./main-BrfORIxi.js";import{i as a}from"./rulesLines-Dxb_OsD_.js";var o=r.starsChip.h;function s(r){let s=new e({label:`help`}),c=t(`cx_base`,o);return c.label=`helpRound`,s.addChild(c,new i({text:`?`,role:`btn`,zoom:o/a.rules.help.sign})),n(s,r,{hit:{x:-o/2,y:-o/2,w:o,h:o}}),s}export{s as n,o as t};
