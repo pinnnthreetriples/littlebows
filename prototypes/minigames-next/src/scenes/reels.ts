@@ -85,6 +85,8 @@ class Reels implements Scene {
   private made = false;
   /** a spin already waits for them */
   private hurry: (() => void) | null = null;
+  /** s the screen has been drawn: they come after `LATER.rest` */
+  private rested = 0;
   /** a press on the emerald has asked for the tickets' window; until when no finger is heard once it stands (`DEAF`) */
   private asked = false;
   private deaf = 0;
@@ -122,10 +124,8 @@ class Reels implements Scene {
    *  A spin that needs them runs its reels until they are here (`Machine`). */
   private async bring(): Promise<void> {
     const { machine } = this, gone = (): boolean => !this.built || this.machine !== machine;
-    const rest = new Promise<void>((done) => {
-      this.hurry = done;
-      setTimeout(done, LATER.rest * 1000);
-    });
+    this.rested = 0;
+    const rest = new Promise<void>((done) => (this.hurry = done));
     while (!(await fetchLater(LATER_SHEETS).then(() => true, () => false))) {
       await new Promise((done) => setTimeout(done, LATER.again * 1000));
       if (gone()) return;
@@ -359,6 +359,8 @@ class Reels implements Scene {
   }
   private frame = (dt: number): void => {
     const { stage } = this.machine;
+    // counted in frames, not by the clock: a phone that draws few of them is still on its way in
+    if (this.rested < LATER.rest && (this.rested += dt / 1000) >= LATER.rest) this.hurry?.();
     this.machine.step(dt);
     this.still();
     this.show(0, !this.narrow || !stage.roofed);
