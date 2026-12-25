@@ -41,12 +41,7 @@ export function violetGlassSteps(): (() => void)[] {
   if (violetTex) return [];
   const g = tex("bt_glass"), r = g.source.resolution;
   const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  // read back at once: in the main memory, not on the graphics card, where the read waited for the card (the win window's
-  // chips bake it in one go when it was not drawn ahead: 7 s in getImageData on CI's software GL, the page frozen)
-  const c = cv.getContext("2d", { willReadFrequently: true })!;
+  let cv: HTMLCanvasElement, c: CanvasRenderingContext2D;
   let img: ImageData | null = null;
   const a = (L.violet.deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), s = L.violet.saturate, b = L.violet.brightness;
   const V = L.violet;
@@ -64,6 +59,14 @@ export function violetGlassSteps(): (() => void)[] {
   };
   const parts = 24 /* not-look: pieces of the picture (8 took 6 ms each on a slow phone: a frame of the field it ran in came late) */, steps: (() => void)[] = [
     () => {
+      // the canvas too is made in a step, not as the steps are listed: «Сапёр» lists them in the moment its «КАК ИГРАТЬ» rises (both
+      // wait for the win's pictures), and a player quicker than the home's rest had the canvas made under the window (2026-12-24)
+      cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      // read back at once: in the main memory, not on the graphics card, where the read waited for the card (the win window's
+      // chips bake it in one go when it was not drawn ahead: 7 s in getImageData on CI's software GL, the page frozen)
+      c = cv.getContext("2d", { willReadFrequently: true })!;
       c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
       img = c.getImageData(0, 0, w, h);
     },

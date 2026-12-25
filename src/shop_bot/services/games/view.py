@@ -1,46 +1,10 @@
 """What the games Mini App shows: the games with their prizes and chances, the player's free tries
 and bought ones, the reminder switch and a play's result.
 
-The body of `state` (the contract of GET /api/state):
-
-    games[]: id, kind, title (in the player's language), free_available (one free try a day for all
-             the games), free_resets_in (seconds to 00:00 shop time),
-             tiers[]: id, level, title, prizes[]: id, videos, tries (how many tries the prize adds,
-             then videos is 0), discount (the percent off regular videos it gives; 0: none), coupon
-             (the discount comes as the 24-hour coupon; false: as three chests at once, sale.py),
-             name (owner's own name in the player's language, else «Пусто» / «N видео» /
-             «🎟 Попытка» / «🎟 Попытки ×N» / «Скидка N%» / «Купон N%»), price_cents (0 for a try),
-             chance (0..1), rarity (0..3)
-             (the drawable prizes; params.segment of a play is an index in this list),
-             sectors[] (new game only): index, videos, tries, discount, coupon, name, price_cents,
-             chance, rarity,
-             prize_ids (the new wheel of up to pool.WHEEL_SECTORS sectors: the prizes that give the
-             same are one sector, its chance their sum; every prize of the tier is in one, an
-             undrawable one with chance 0; name and rarity are the first prize's; a play's
-             `sector` is an index in this list)
-    tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars,
-           was_stars (what as many single tries cost), wallet_stars (the price in the game's stars)
-    reminder: on (the player wants it), enabled (the owner has it on)
-    recent_wins[]: who, product_name (only while the new game is closed: its page has wins_feed)
-    The new game's fields, only while it is open to the player (new_game.is_open):
-    free_available, free_resets_in: as in games[], which is empty when «Барабаны» alone are open
-    keys, stars: the player's keys and game stars; won_total: the stars won so far
-    wallet: play, out (the two accounts of `stars`: bought, only to play with; won, can be taken out)
-    wins_feed[]: who, kind, n (the latest real wins of everybody for the running line on top: who is
-                 the first letter of the name and «***», "" when it has none; kind is videos / tries /
-                 discount (percent) / stars (the room) / keys (a sold deck); wins_feed.py; [] when
-                 there are fewer than 5 in the last 3 days)
-    name: the player's first name as the bot has it ("" when there is none)
-    room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
-    spin_price: what a play costs in game stars (the try's price in Telegram Stars)
-    topup: packs[] (the stars that can be bought, wallet.py; the owner's setting); null: none are sold
-    withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
-    gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]
-    reels: whether «Барабаны» are open to the player (webapp/api_reels.py)
-    reels_preview: they are closed to the players, this admin alone sees them
-    reels_waits: a prize of theirs waits for his answer, closed or not, whatever it is: which of them
-             the page can show it tells by `waits` of GET /api/reels
-    settled[]: the player's last invoices of the game that are paid and given (the page waits for its own)"""
+The bodies are described in shapes/ (state.py ServerState, play.py Play), as they are while the new game
+is open to the player (new_game.is_open). While it is closed the state has no `sectors` in a tier and none
+of the fields `_new_game_json` adds, nor the three `reels…` and the day's free try beside the games, but
+recent_wins[]: who, product_name (the open game has wins_feed)."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -64,6 +28,7 @@ from shop_bot.services.games.reels.view import reels_json, waits
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
+from shop_bot.services.games.shapes.state import PrizeLook
 from shop_bot.services.games.streak import days_of, gift_json
 from shop_bot.services.games.tries import terms_for
 from shop_bot.services.games.wins_feed import wins_feed
@@ -108,7 +73,7 @@ class _Day:
     new_game: bool  # the new game is open to the player: its fields are added
 
 
-def _prize_json(prize: GamePrize, pool: Pool, video_cents: int, chance: float) -> dict[str, Any]:
+def _prize_json(prize: GamePrize, pool: Pool, video_cents: int, chance: float) -> PrizeLook:
     return {
         "videos": prize.videos_count,
         "tries": prize.tries_count,

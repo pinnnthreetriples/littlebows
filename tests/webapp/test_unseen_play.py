@@ -13,6 +13,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from tests.sapper_on import sapper_on
 from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.contract_shapes import check
 from tests.webapp.deck_helpers import play
 
 OTHER = PLAYER + 1
@@ -51,7 +52,10 @@ async def _ask(web: TestClient, play_id: object = None, user: int = PLAYER) -> d
     params = {} if play_id is None else {"play": str(play_id)}
     resp = await web.get("/api/plays/last", params=params, headers=auth(user))
     assert resp.status == 200, await resp.text()
-    return await resp.json()
+    body = await resp.json()
+    if body is not None:
+        check(body, "Play")
+    return body
 
 
 async def _age(maker: async_sessionmaker, play_id: int, minutes: int) -> None:

@@ -17,6 +17,7 @@ from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.webapp import api_reels
 from tests.reels_setup import past, prize, written
 from tests.webapp.conftest import ADMIN, PLAYER, auth
+from tests.webapp.contract_shapes import check
 from tests.webapp.reels_helpers import shop, spin
 
 
@@ -108,12 +109,15 @@ async def test_an_unanswered_prize_waits_while_the_reels_are_closed(
     await _switch(sessionmaker, SWITCH, False)
     state, page = await _get(web, "/api/state"), await _get(web, "/api/reels")
     assert (state["reels"], state["reels_waits"]) == (False, True)
+    check(state, "ServerState")
     assert (page["open"], page["prizes"], page["gears"]) == (False, [], None)
     assert (page["gears_next"], page["last"]) == (None, "reel-0001")
     assert page["waits"] == [_without_gears(won)]
     # a page that knows nothing of the reels still gets the videos, as a held play of any game
     last = await _get(web, "/api/plays/last")
     assert (last["play_id"] if last else None) == (won["play_id"] if kind == "videos" else None)
+    if last is not None:
+        check(last, "Play")
     path, sent = "/api/play/choose", {"play_id": won["play_id"], "sell": []}
     if kind == "discount":
         path, sent = "/api/play/sale", {"play_id": won["play_id"], "action": "skip"}

@@ -14,10 +14,11 @@ from shop_bot.services.games.reels import table
 from shop_bot.webapp.admin_reels import CHANGED
 from tests.reels_setup import past
 from tests.webapp.conftest import ADMIN, PLAYER, auth
-from tests.webapp.contract_shapes import COMMENT, GAME
+from tests.webapp.contract_shapes import GAME
 from tests.webapp.reels_helpers import shop
 from tests.webapp.reels_table_helpers import CHECK, PATH, draft_of
 
+COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 SOURCE = COMMENT.sub("", (GAME / "src" / "services" / "reelsTable.ts").read_text(encoding="utf-8"))
 EDITOR = GAME / "src" / "screens" / "editor"
 

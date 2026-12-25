@@ -32,6 +32,7 @@ from shop_bot.services.games.chest_rest import COUNT
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.peek import addresses, on
 from shop_bot.services.games.scenarios import VIDEO, Scripted
+from shop_bot.services.games.shapes.play import Chests
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.video_starter import available, pick_gifts
 from shop_bot.services.video_starter import pick as pick_videos
@@ -79,14 +80,12 @@ async def hold(uow: Uow, play: GamePlay) -> None:
     )
 
 
-async def chests_json(
-    uow: Uow, chest: NewbieChest, play: GamePlay, now: datetime
-) -> dict[str, Any]:
+async def chests_json(uow: Uow, chest: NewbieChest, play: GamePlay, now: datetime) -> Chests:
     """What the page knows of the chests before the choice: how many, the price of the two others
     in tries, the seconds left (`now` is UTC); never which videos they hold, only, with the video preview on,
     their blurred pieces in the chests' order (`peeks`, "" for a video without one: peek.py)."""
     left = (play.held_at + HOLD_TIMEOUT - now).total_seconds() if play.held_at else 0
-    body: dict[str, Any] = {
+    body: Chests = {
         "count": COUNT,
         "price": await chest_rest.cost(uow, chest),
         "left": max(0, int(left)),

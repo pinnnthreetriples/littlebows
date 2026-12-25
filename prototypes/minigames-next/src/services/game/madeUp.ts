@@ -2,7 +2,7 @@
 // page takes the price and gives the win on its own numbers. Nothing of it may reach the server: this file imports no way to ask it
 // (tests/unit/game-parts.test.ts); practice.ts alone reads its pieces and prices. The functions for real money call it in their first lines.
 import type { Prize } from "../../design/catalog";
-import { ApiError, DEMO, dev, type ChestAnswer, type Chests, type GiftKind, type Sale, type SaleAction, type ServerGift } from "../api";
+import { ApiError, DEMO, dev, type ChestChoice, type Chests, type GiftKind, type Sale, type SaleAction, type ServerGift } from "../api";
 import { t } from "../i18n";
 import { DEMO_CHESTS, DEMO_GIFTS, DEMO_HOURS, demoMoved, demoRefuse } from "./demo";
 import { countSpent, DAY, getWithdraw, giftsNow, setGifts, setWithdraw, tookGift } from "./numbers";
@@ -114,13 +114,13 @@ function chestsHere(action: string, price: number): void {
   emit();
 }
 type ChestAction = "one" | "all" | "sell" | "rest" | "skip";
-export function practiceChoice(action: ChestAction, chest: number | null): ChestAnswer {
+export function practiceChoice(action: ChestAction, chest: number | null): ChestChoice {
   if (pretending()) chestsHere(action, chestsPrice());
   // the owner himself pays nothing: «all» and «rest» open as if the stars were there; the two others wait when there are pieces
   const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && practiceNow().peeks.length ? "held" : null;
   return { outcome: action === "rest" || action === "skip" ? "one" : action, chest, keys: wallet.keys, tries: triesToPay(), rest };
 }
-export function demoChoice(action: ChestAction, chest: number | null): ChestAnswer {
+export function demoChoice(action: ChestAction, chest: number | null): ChestChoice {
   chestsHere(action, DEMO_CHESTS.price);
   sessionStorage.setItem("lbDemoTrioDone", "1");
   // the demo keeps the two others for «ЗАБРАТЬ ВСЕ» when it shows the preview (`&peek`)
@@ -144,7 +144,7 @@ export function saleHere(prize: Prize): Sale {
 }
 /** the server's rule (services/games/sale.py) for the demo and the practice: any chest still offered, in any order */
 export function fakeChoice(action: SaleAction, chest: number | null): Sale {
-  const s = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
+  const s: Omit<Sale, "taken"> & Partial<Pick<Sale, "taken">> = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
   const count = s.count ?? 3, taken = s.taken ?? [], open = s.state !== "done";
   const left = Array.from({ length: count }, (_, i) => i).filter((i) => !taken.includes(i));
   const one = action === "one" && open && chest !== null && left.includes(chest);

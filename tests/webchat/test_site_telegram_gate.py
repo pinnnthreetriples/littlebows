@@ -75,7 +75,7 @@ async def test_state_and_post_gate_for_site_sessions(
     tg_only = state["telegram_only"]
     assert f"?start={PLAY_START}" in tg_only["url"]
     assert tg_only["support_url"].startswith("https://")
-    check(tg_only, "TelegramOnly")
+    check(state, "ServerState")
 
     tg_state = await (await site.get("/api/state", headers=auth(PLAYER))).json()
     assert "telegram_only" not in tg_state
