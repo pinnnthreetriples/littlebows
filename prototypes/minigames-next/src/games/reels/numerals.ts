@@ -6,7 +6,7 @@ import { reelsLook } from "../../design/parts/reels";
 import { digitsLook } from "../../design/parts/reelsDigits";
 import { bell, clamp01, lerp, mixTint, outBack, outCubic, springStep, TAU } from "../../fx/curves";
 import { Sheen } from "./big/title";
-import { middle, part, spr } from "./parts";
+import { blink, part } from "./parts";
 
 const D = digitsLook, R = D.roll, N = D.born, G = D.give, Z = D.star, L = D.lock, Y = D.fly, TEN = 10, QUARTER = Math.PI / 2, WHITE = 0xffffff, FAINT = 0.01; // not-look: no tint; under this it is not seen
 /** what has not happened yet */
@@ -14,10 +14,10 @@ const NEVER = Infinity;
 
 /** one place of the number */
 class Place {
-  readonly bodies = [middle(Texture.EMPTY), middle(Texture.EMPTY)] as const;
-  readonly faces = [middle(Texture.EMPTY), middle(Texture.EMPTY)] as const;
-  readonly smear = spr("rl_bw_sm");
-  readonly hot = middle(Texture.EMPTY);
+  readonly bodies = [blink(Texture.EMPTY), blink(Texture.EMPTY)] as const;
+  readonly faces = [blink(Texture.EMPTY), blink(Texture.EMPTY)] as const;
+  readonly smear = blink("rl_bw_sm");
+  readonly hot = blink(Texture.EMPTY);
   readonly sheen = new Sheen(part("rl_bw_d0"), D.sheen.w, D.sheen.lean);
   /** what it shows, what went before it, what it is to show; -1: nothing */
   digit = -1;
@@ -90,9 +90,9 @@ export class Numerals {
   tail: number = Z.w;
   bare = false;
   constructor(star: ArtName) {
-    this.star = spr(star, 0, 0, Z.k);
-    this.starBack = spr(star, 0, 0, Z.k);
-    this.starHot = spr(star, 0, 0, Z.k);
+    this.star = blink(star, 0, 0, Z.k);
+    this.starBack = blink(star, 0, 0, Z.k);
+    this.starHot = blink(star, 0, 0, Z.k);
     this.starHot.blendMode = "add";
     const { row, glow, places } = this;
     row.addChild(this.starBack);

@@ -1,6 +1,7 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
 import { prizeLook } from "../../design/parts/reelsPrize";
+import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
@@ -85,7 +86,21 @@ export class Machine {
   private left = 0;
   private quick = false;
   private auto = false;
-  busy = false;
+  private runs = false;
+  private unlock: (() => void) | null = null;
+  /** from the press until the last of what it brought has been shown: the picture does not change its sharpness meanwhile (core/quality.ts) */
+  get busy(): boolean {
+    return this.runs;
+  }
+  set busy(on: boolean) {
+    this.runs = on;
+    if (on) this.unlock ??= lock(true);
+    else this.loose();
+  }
+  private loose(): void {
+    this.unlock?.();
+    this.unlock = null;
+  }
   /** what is counted for the owner */
   private readonly visit = new Visit();
   private skip: (() => void) | null = null;
@@ -1305,6 +1320,7 @@ export class Machine {
   /** the player has gone from the reels */
   quit(): void {
     this.dead = true;
+    this.loose();
     if (this.owed) this.h.paid((kept.stars = this.owed));
     this.h.seen();
     if (this.unseen) this.h.missed(this.unseen);

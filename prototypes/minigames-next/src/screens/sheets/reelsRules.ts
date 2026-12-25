@@ -62,19 +62,22 @@ function byPicture(): ReelsPrize[][] {
   for (const p of reelsPrizes()) all.set(p.symbol, [...(all.get(p.symbol) ?? []), p]);
   return [...all.values()].reverse();
 }
-/** all of them under one another; `foot`: some come with bought tickets alone */
+/** some come with bought tickets alone: it is said under the list */
+function footnote(w: number): Container | null {
+  return reelsPrizes().some((p) => p.paid) ? label(words.rules.paid, "text", { align: "center", wrap: w }) : null;
+}
+/** all of them under one another */
 function list(w: number): { node: Container; h: number; rows: Row[] } {
-  const node = new Container({ label: "prizes" }), all = byPicture(), rows: Row[] = [];
+  const node = new Container({ label: "prizes" }), rows: Row[] = [], foot = footnote(w);
   let y = 0;
-  for (const prizes of all) {
+  for (const prizes of byPicture()) {
     const r = row(prizes, w);
     r.node.y = y;
     y += Math.max(P.row, r.node.height);
     node.addChild(r.node);
     rows.push(r);
   }
-  if (all.flat().some((p) => p.paid)) {
-    const foot = label(words.rules.paid, "text", { align: "center", wrap: w });
+  if (foot) {
     foot.position.set(w / 2, y + P.foot + foot.height / 2);
     y += P.foot + foot.height;
     node.addChild(foot);
@@ -84,8 +87,9 @@ function list(w: number): { node: Container; h: number; rows: Row[] } {
 }
 
 const stand = new Container({ label: "reelsRulesStand" });
-const once = (make: () => Container): Step => () => {
+const once = (make: () => Container | null): Step => () => {
   const c = make();
+  if (!c) return;
   drawAhead(c, stand);
   c.destroy({ children: true, context: true });
 };
@@ -101,7 +105,8 @@ const rules = new RulesWindow({
     moves = new RulesMoves(s, lines, cta);
   },
   fall: statesLook.moves.fall,
-  more: (inner) => [once(() => list(inner).node), once(() => new LampButton(words.rules.go, ctaW())), once(() => new Ribbon(prizesWord, "legend"))],
+  // a row a frame: the whole list at once stood the page still for 0.2 s on a slow phone
+  more: (inner) => [...byPicture().map((prizes) => once(() => row(prizes, inner).node)), once(() => footnote(inner)), once(() => new LampButton(words.rules.go, ctaW())), once(() => new Ribbon(prizesWord, "legend"))],
 });
 
 /** the prizes, on the window's second page */
