@@ -15,6 +15,8 @@ from shop_bot.services.games.deck import choose, deliver
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.history import history_json, parse_cursor
 from shop_bot.services.games.room import NoKeys, spin
+from shop_bot.services.games.spend import NoTries
+from shop_bot.services.games.video_price import PriceMoved
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
@@ -59,19 +61,21 @@ async def post_choose(request: web.Request) -> web.Response:
 
 async def post_chest(request: web.Request) -> web.Response:
     """The newbie's choice of the chests: `action` «one» (with `chest` 0..2), «all» or «sell»;
-    after «one», «rest» (buy the two others) or «skip» (chest_rest.py)."""
+    after «one», «rest» (buy the two others) or «skip» (chest_rest.py). `price`: the tries «all» or
+    «rest» costs on the page."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
     opened = _int(body.get("chest"), nullable=True)
     if play_id is None or action not in chests.ACTIONS + chest_rest.ACTIONS:
         raise Notice(t(BAD_REQUEST))
+    shown = _int(body.get("price"), nullable=True)
     try:
         if action in chest_rest.ACTIONS:
-            return await _rest(request, play_id, action)
-        answer, fresh = await chests.choose(uow, user_id, play_id, action, opened, utc_now())
-    except chests.NoStars as notice:  # the page offers to top up and asks again
-        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+            return await _rest(request, play_id, action, shown)
+        answer, fresh = await chests.choose(uow, user_id, play_id, action, opened, shown, utc_now())
+    except (NoTries, PriceMoved) as notice:
+        return _unpaid(notice)
     if fresh:  # the kept videos go to the chat, then the newbie's offer
         _later(
             request,
@@ -81,9 +85,17 @@ async def post_chest(request: web.Request) -> web.Response:
     return web.json_response(answer | {"offer": await _offer(request, play_id)})
 
 
-async def _rest(request: web.Request, play_id: int, action: str) -> web.Response:
+def _unpaid(notice: NoTries | PriceMoved) -> web.Response:
+    """A video the player did not get for his tries: too few (the page opens the shop of tries and
+    asks again), or the page shows another price."""
+    if isinstance(notice, NoTries):
+        return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
+    return web.json_response({"error": "price_changed", "message": str(notice)}, status=409)
+
+
+async def _rest(request: web.Request, play_id: int, action: str, shown: int | None) -> web.Response:
     answer, sent = await chest_rest.choose(
-        request[UOW], request[USER_ID], play_id, action, utc_now()
+        request[UOW], request[USER_ID], play_id, action, shown, utc_now()
     )
     if sent is not None:  # the two bought videos go to the chat
         _later(request, send_prize(request.app[BOT], request.app[MAKER], sent))
@@ -93,8 +105,8 @@ async def _rest(request: web.Request, play_id: int, action: str) -> web.Response
 async def post_sale(request: web.Request) -> web.Response:
     """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «some» (with
     `chests`: one to three of them), «all», then «rest» after either of the first two, or «skip»
-    (the player closed them). Too few stars: error "no_stars", the page offers to top up and asks
-    again."""
+    (the player closed them). `price`: the tries of one video the page shows. Too few tries: error
+    "no_tries", the page opens the shop and asks again."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
@@ -104,9 +116,10 @@ async def post_sale(request: web.Request) -> web.Response:
         raise Notice(t(BAD_REQUEST))
     picked = [n for one in picked if (n := _int(one)) is not None]
     try:
-        answer, sent = await sale.choose(uow, user_id, play_id, action, picked, utc_now())
-    except sale.NoStars as notice:
-        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+        shown = _int(body.get("price"), nullable=True)
+        answer, sent = await sale.choose(uow, user_id, play_id, action, picked, shown, utc_now())
+    except (NoTries, PriceMoved) as notice:
+        return _unpaid(notice)
     if sent is not None:  # the bought videos go to the chat
         _later(request, send_prize(request.app[BOT], request.app[MAKER], sent))
     return web.json_response(answer)

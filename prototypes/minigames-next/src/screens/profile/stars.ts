@@ -1,7 +1,7 @@
 // «ЗВЁЗДЫ» in the profile (owner 2026-12-19, the casino's rule): one card with one hero, one button and two ways on.
 // The hero: the big star in its turning light and the number of stars that can be played; under it, while some of
-// them are only to play with (bought: never taken out), a quiet line with their number; then «ПОПОЛНИТЬ», the card's
-// only button. Then two gold chips of the wallet's look, each with its number, its word under it and, on its top
+// them are only to play with (bought: never taken out), a quiet line with their number; then the card's only button: «ВЫВОД
+// ЗВЁЗД» (how far they are from being taken out), or «ПОПОЛНИТЬ» while the top-up is open. Then two gold chips of the wallet's look, each with its number, its word under it and, on its top
 // edge, a tag of what waits there. The chest of the wins: the stars that can be taken out; the days left while the
 // withdrawal window counts, the clock on its last day, then «ОТЫГРЫШ» while there are stars still to play, a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
 // its income dripping, «+0,412», green once there is a whole star to take. A tap on a chip opens its window, where the
@@ -13,7 +13,7 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { ease, legible, palette } from "../../design/tokens";
 import { BoxedLight } from "../../fx/boxedLight";
 import { glow, rays } from "../../fx/textures";
-import { DAY, getWithdraw, type Wallet } from "../../services/game";
+import { DAY, getWithdraw, topupClosed, type Wallet } from "../../services/game";
 import { num, numParts, t as tr, time } from "../../services/i18n";
 import type { Totals } from "../../services/staking";
 import { ValueChip } from "../../ui/pixi/chip";
@@ -127,7 +127,7 @@ export interface StarsBlock extends Part {
   /** the wallet and the staking (null: staking is off); `roll`: the numbers count to the new values */
   show(w: Wallet, s: Totals | null, roll: boolean): void;
 }
-export interface StarsActions { topup(): void; withdraw(): void; staking(): void }
+export interface StarsActions { main(): void; withdraw(): void; staking(): void }
 
 export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const root = new Container({ label: "stars" }), anims: Anim[] = [];
@@ -161,7 +161,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   play.y = S.play.y;
   play.visible = false;
   root.addChild(hero, total, play);
-  // ---- «ПОПОЛНИТЬ»
+  // ---- the button
   let btn: SmallButton | null = null, btnKey = "";
   // ---- the ways on
   // the chest of the wins: a star looks out of the open box (the box's front is drawn over it)
@@ -195,12 +195,12 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
       halo.fit(x0, y0, x1, y1);
     }
     total.setFit(W - 2 * S.num.side);
-    const bw = Math.min(S.btn.w, iw), bk = `${bw}|${tr("profile.topup")}`;
+    const bw = Math.min(S.btn.w, iw), word = tr(topupClosed() ? "wd.title" : "profile.topup"), bk = `${bw}|${word}`;
     if (bk !== btnKey) {
       btnKey = bk;
       btn?.destroy({ children: true });
-      btn = smallButton(tr("profile.topup"), { kind: "jelly", role: "btnS", h: S.btn.h, w: bw, sheen: true });
-      pressable(btn, on.topup);
+      btn = smallButton(word, { kind: "jelly", role: "btnS", h: S.btn.h, w: bw, sheen: true });
+      pressable(btn, on.main);
       root.addChild(btn);
     }
     btn!.position.set((W - bw) / 2, S.btn.y + down);

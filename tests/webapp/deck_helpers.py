@@ -52,14 +52,20 @@ async def sent(web: TestClient, bot: Bot) -> list[str]:
 
 
 async def give(
-    maker: async_sessionmaker, keys: int = 0, stars: int = 0, out: int | None = None
+    maker: async_sessionmaker,
+    keys: int = 0,
+    stars: int = 0,
+    out: int | None = None,
+    tries: tuple[int, int] = (0, 0),
 ) -> None:
     """Keys and game stars for the player (the user exists); `out` of the stars can be taken out
-    (None: all of them, as won stars)."""
+    (None: all of them, as won stars); `tries`: the won and the bought ones."""
     values = {
         "game_keys": keys,
         "game_stars": stars,
         "game_stars_out": stars if out is None else out,
+        "bonus_tries": tries[0],
+        "game_tries": tries[1],
     }
     async with maker() as session:
         await session.execute(update(User).where(User.id == PLAYER).values(**values))

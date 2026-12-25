@@ -94,17 +94,19 @@ export function starLines(text: string, role: PlainRole, w: number, align = 0.5)
   return box;
 }
 
-/** A price: the number in gold and the star after it. Origin: its middle. `live`: its letters move (stamped, shining). */
+/** A price: the number in gold and after it the star, or the ticket of a price in tries (`tries`). Origin: its middle. `live`: its letters
+ *  move (stamped, shining). */
 export class Price extends Container {
   readonly num: Sticker;
+  /** the star, or the ticket */
   readonly star: Sprite;
   private size: number;
-  constructor(value: string, role: "big" | "num" | "numS" = "numS", o: { shown?: number; live?: boolean } = {}) {
+  constructor(value: string, role: "big" | "num" | "numS" = "numS", o: { shown?: number; live?: boolean; tries?: boolean } = {}) {
     super({ label: "price" });
     this.num = new Sticker({ text: value, role, shown: o.shown, letters: o.live, hot: o.live });
-    this.size = letterSize(role, o.shown) * L.star;
+    this.size = letterSize(role, o.shown) * (o.tries ? L.ticket : L.star);
     // drawn once at its size (kit.ts sharpPic): the big picture shrunk by the GPU came out grainy (owner 2026-12-17)
-    this.star = sharpPic("rb_star", this.size);
+    this.star = sharpPic(o.tries ? "ic_ticket" : "rb_star", this.size);
     this.addChild(this.num, this.star);
     this.text = value;
   }

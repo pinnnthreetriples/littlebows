@@ -10,7 +10,7 @@ from tests.architecture.money_writes import writes
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "shop_bot"
 INSTEAD = {
-    "User": "uow.wallet.change / add_keys / take_key, uow.users.add_tries / take_try",
+    "User": "uow.wallet.change / add_keys / take_key, uow.users.add_tries / take_try / take_tries",
     "StarMove": "uow.wallet.change: it writes the balance and its ledger row together",
     "Invoice": "checkout.open_invoice to make one, uow.invoices.claim to move its status",
     "StarsPayment": "stars_paid.save to record one, uow.stars_payments.claim to settle it",
@@ -26,7 +26,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "User.game_stars_out": {"repos/wallet.py": "the door", "services/web_guests.py": MERGE},
     "User.game_keys": {"repos/wallet.py": "the door", "services/web_guests.py": MERGE},
     "User.game_tries": {"repos/users.py": "the door", "services/web_guests.py": MERGE},
-    "User.bonus_tries": {"services/web_guests.py": MERGE},
+    "User.bonus_tries": {"repos/users.py": "the door", "services/web_guests.py": MERGE},
     "User.*": {"repos/users.py": "the door: one of the two columns of tries"},
     "StarMove.amount": {"repos/wallet.py": "the door"},
     "Invoice.status": {

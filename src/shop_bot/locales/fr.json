@@ -160,7 +160,7 @@
     "Напоминания включены.": "Les rappels sont activés.",
     "Напоминания выключены.": "Les rappels sont désactivés.",
     "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.": "Plus d'essais. Le gratuit se renouvelle à 00:00 heure de Moscou — ou achetez-en d'autres.",
-    "Выбери пакет: 1, 5 или 10 попыток.": "Choisissez un pack : 1, 5 ou 10 essais.",
+    "Выбери пакет попыток из списка.": "Choisissez un pack d'essais dans la liste.",
     "Попытки в играх: {count}": "Essais de jeu : {count}",
     "Попыток в любой игре зоны удачи: {count}": "Essais pour tout jeu de la zone de chance : {count}",
     "Видео уже в чате с ботом": "Les vidéos sont déjà dans votre chat avec le bot",
@@ -210,7 +210,7 @@
     "📨 Отправлено тебе в Telegram": "📨 Envoyé dans Telegram",
     "Это откроется в Telegram. Нажми кнопку ниже: всё, что сделано на сайте, перенесётся туда.": "Ceci s'ouvre dans Telegram. Appuie sur le bouton ci-dessous : tout ce que tu as fait sur le site y sera transféré.",
     "📲 Открыть в Telegram": "📲 Ouvrir dans Telegram",
-    "Не хватает звёзд на попытку. Пополни счёт.": "Pas assez d'étoiles pour un essai. Recharge ton solde.",
+    "Не хватает звёзд.": "Pas assez d'étoiles.",
     "Цена попытки изменилась. Проверь новую цену и нажми ещё раз.": "Le prix d'un essai a changé. Vérifie le nouveau prix et appuie de nouveau.",
     "Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.": "Ces engrenages ne sont plus valables. Ton essai n'a pas été utilisé, continue à tourner.",
     "Нет ключей. Продай выигранное видео — каждое даёт ключ.": "Aucune clé. Vends une vidéo gagnée : chacune rapporte une clé.",
@@ -232,7 +232,6 @@
     "Игровой счёт не найден.": "Le compte de jeu est introuvable.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "Le temps de choix est écoulé : la première vidéo a déjà été envoyée dans le chat.",
     "Такого сундука нет.": "Ce coffre n'existe pas.",
-    "Не хватает звёзд. Пополните счёт.": "Pas assez d'étoiles. Rechargez votre solde.",
     "Предложение больше не действует.": "L'offre n'est plus valable.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} essai — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} essais — {stars} ⭐ ({price})",
@@ -253,7 +252,6 @@
     "Для вывода нужно не меньше {count} звёзд.": "Il faut au moins {count} étoiles pour retirer.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} j. se sont écoulés.\n\n",
     "Играть можно только в Telegram.": "Le jeu n'est disponible que dans Telegram.",
-    "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Il faut au moins une recharge ou un achat d’essais pour retirer.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Joue encore pour {need} ⭐ afin de pouvoir retirer.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Ta demande de retrait de {amount} ⭐ a été refusée — les étoiles ont été recréditées sur ton solde.",
     "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Retrait de {amount} ⭐ approuvé — les étoiles ont été envoyées.",
@@ -261,6 +259,10 @@
     "До подарка осталось потратить звёзд: {count}.": "Étoiles à dépenser avant le cadeau : {count}.",
     "Этот подарок сейчас недоступен.": "Ce cadeau n'est pas disponible pour le moment.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Le cadeau est encore en préparation. Il ne disparaîtra pas, reviens plus tard.",
-    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Cadeaux : objectifs de 0 à {max} étoiles, vidéos de 1 à {videos}."
+    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Cadeaux : objectifs de 0 à {max} étoiles, vidéos de 1 à {videos}.",
+    "Не хватает попыток. Купи ещё, и видео твоё.": "Pas assez d'essais. Achètes-en d'autres et la vidéo est à toi.",
+    "Цена видео изменилась. Закрой игру и открой её снова.": "Le prix de la vidéo a changé. Ferme le jeu et rouvre-le.",
+    "Звёзды больше не продаются: играй и открывай видео за попытки.": "Les étoiles ne sont plus vendues : joue et ouvre des vidéos avec des essais.",
+    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту.": "Pour retirer, il faut avoir acheté des essais au moins une fois."
   }
 }

@@ -19,11 +19,12 @@ import { getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./wh
 /** What the next spin costs: a try, stars, or nothing possible. */
 export function nextSpin(): "try" | "stars" | "none" {
   if (spinsForNothing() || wallet.tries > 0) return "try";
-  if (wallet.stars >= wallet.price) return "stars";
+  // the won ones are only to be taken out (owner 2026-12-24)
+  if (wallet.play >= wallet.price) return "stars";
   return "none";
 }
 /** The next spin will cost stars, those of a gift on their way counted: the button must say so. Chests left undecided open first, for nothing. */
-export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
+export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" && !tryComing() && wallet.play + hidden.stars >= wallet.price;
 
 /** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws

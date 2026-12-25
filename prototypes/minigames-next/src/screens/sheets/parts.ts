@@ -14,7 +14,9 @@ import { sheenLook } from "../../design/parts/sheen";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
+import { num } from "../../services/i18n";
 import { smooth } from "../../ui/pixi/smooth";
+import { Price } from "../../ui/pixi/starLine";
 import { uiLook } from "../../design/parts/ui";
 import { blit, Painter, pixelsOf } from "../../ui/pixi/painter";
 import { measure, Sticker } from "../../ui/pixi/sticker";
@@ -232,7 +234,8 @@ export class Bar extends Container {
     this.set(0);
   }
   private set(p: number): void {
-    const B = K.bar, w = Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p);
+    // (a full one ends at the frame's inner edge)
+    const B = K.bar, w = Math.min(this.w - 2 * B.fillInset, Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p));
     this.fill.resize(w, B.fillH);
     this.flow.fit(B.fillInset, B.fillInset, w, B.fillH);
   }
@@ -333,16 +336,26 @@ export function heroLight(): TextureSource[] {
 /** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the two rows read as a
  * column). Origin: its centre. */
 export interface PayRow extends Container { word: Sticker }
-/** `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size) */
-export function payRow(art: ArtName, word: string, w: number, onTap: () => void, size?: number): PayRow {
-  const R = K.payChoice.row, row = new Container({ label: "payRow" }) as PayRow;
-  const room = w - 2 * R.pad - R.icon - R.wordGap - R.slack;
+/** `sum`: the stars this way takes, at the row's end. `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size); `tight`: the
+ *  narrow row */
+export interface RowOpts { sum?: number | null; size?: number; tight?: boolean }
+export function payRow(art: ArtName, word: string, w: number, onTap: () => void, { sum, size, tight }: RowOpts = {}): PayRow {
+  const R = tight ? { ...K.payChoice.row, ...K.payChoice.tight } : K.payChoice.row, row = new Container({ label: "payRow" }) as PayRow;
+  const price = sum == null ? null : new Price(num(sum), R.sum);
+  const room = w - 2 * R.pad - R.icon - R.wordGap - R.slack - (price ? price.textWidth + R.sumGap : 0);
   const label = new Sticker({ text: word, role: "btn", fit: size ? Math.min(room, measure(word, "btn", size) + R.eps) : room, anchor: 0 });
   row.word = label;
   const icon = pic(art, R.icon);
   icon.position.set(R.pad + R.icon / 2, R.h / 2);
   label.position.set(R.pad + R.icon + R.wordGap, R.h / 2);
   row.addChild(pill(w, R.h, "cap"), icon, label);
+  if (price) {
+    // the word is at its smallest and still too long (a phone 320 wide): the sum gives it the last pixels
+    const k = 1 - label.over / price.textWidth;
+    price.scale.set(k);
+    price.position.set(w - R.pad - (price.textWidth * k) / 2, R.h / 2);
+    row.addChild(price);
+  }
   row.pivot.set(w / 2, R.h / 2);
   pressable(row, onTap, { scale: R.press, hit: { x: 0, y: 0, w, h: R.h } });
   screenHit(row, { x: 0, y: 0, w, h: R.h }, { y: touch.gap / 2 });

@@ -5,19 +5,28 @@ naive UTC, as the database keeps them."""
 
 from dataclasses import dataclass
 
-from sqlalchemy import case, distinct, func, literal, or_, select
+from sqlalchemy import case, distinct, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.payout import PayoutCorrection
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.reels import pool_plays
 from shop_bot.repos.span import Span, others
+from shop_bot.repos.stats import PAID_AT, refunded
 from shop_bot.services.games.policy import BOUGHT
 
 PRIZES = ("video", "tries", "discount", "empty")
+# The packs of tries paid with money (a 100% code's cost nothing) that were given.
+PACKS_PAID = (
+    Invoice.kind == "game_tries",
+    Invoice.status == "delivered",
+    Invoice.stars > 0,
+    ~refunded(),
+)
 
 
 @dataclass(frozen=True)
@@ -34,8 +43,8 @@ class Plays:
 
 @dataclass(frozen=True)
 class Payers:
-    """The players who topped up in the span: all of them, those for whom it was the first
-    top-up ever, and those who had topped up at least twice by the span's end."""
+    """The players who paid in the span (a top-up or a pack of tries): all of them, those for whom it
+    was the first payment ever, and those who had paid at least twice by the span's end."""
 
     all: int = 0
     new: int = 0
@@ -55,14 +64,11 @@ class EconomyRepo:
         )
         return {str(kind): int(total) for kind, total in (await self.session.execute(stmt)).all()}
 
-    async def pool_spent(self, span: Span) -> int:
-        """The stars the pool games' plays cost: the «spin» moves but those of «Барабаны»'s
-        plays (a move that names no play counts)."""
-        reels = select(GamePlay.id).where(~pool_plays())
-        stmt = select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
-            StarMove.kind == "spin",
-            or_(StarMove.ref.is_(None), StarMove.ref.not_in(reels)),
-            *span.bounds(StarMove.created_at, StarMove.user_id),
+    async def tries_sold(self, span: Span) -> int:
+        """The stars the packs of tries were sold for (a CryptoBot one: its price in stars), without
+        the refunded ones."""
+        stmt = select(func.coalesce(func.sum(Invoice.stars), 0)).where(
+            *PACKS_PAID, *span.bounds(PAID_AT, Invoice.user_id)
         )
         return int(await self.session.scalar(stmt) or 0)
 
@@ -163,14 +169,19 @@ class EconomyRepo:
         return int(won), int(spent)
 
     async def payers(self, span: Span) -> Payers:
-        topups = [StarMove.kind == "topup"]
-        if span.until is not None:
-            topups.append(StarMove.created_at < span.until)
-        first, last = func.min(StarMove.created_at), func.max(StarMove.created_at)
+        paid = union_all(
+            select(StarMove.user_id, StarMove.created_at.label("at")).where(
+                StarMove.kind == "topup"
+            ),
+            select(Invoice.user_id, PAID_AT.label("at")).where(*PACKS_PAID),
+        ).subquery()
+        first, last = func.min(paid.c.at), func.max(paid.c.at)
         per_user = select(
-            StarMove.user_id, first.label("first"), last.label("last"), func.count().label("n")
-        ).where(*topups)
-        rows = per_user.group_by(StarMove.user_id).subquery()
+            paid.c.user_id, first.label("first"), last.label("last"), func.count().label("n")
+        )
+        if span.until is not None:
+            per_user = per_user.where(paid.c.at < span.until)
+        rows = per_user.group_by(paid.c.user_id).subquery()
         in_span = span.bounds(rows.c.last, rows.c.user_id)
         new = (
             case((rows.c.first >= span.since, 1), else_=0) if span.since is not None else literal(1)
