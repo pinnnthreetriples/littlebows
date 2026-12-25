@@ -151,13 +151,8 @@ async function hatsStill(page: Page): Promise<void> {
 }
 /** From the home into «Сапёр». `rules`: nothing waits, so «КАК ИГРАТЬ» opens first. */
 export async function into(page: Page, rules = false): Promise<void> {
-  // tapped again while the home is still there, as a player does: its tile already stands in its place for half a second
-  // before the game before it is gone, and takes no tap till then (CI 2026-12-24)
-  await expect.poll(async () => {
-    if (await sapper(page)) return true;
-    if ((await depth(page)) === 1) await tapText(page, /^САПЁР$/);
-    return false;
-  }, { ...LONG, intervals: [1000] }).toBe(true);
+  await tapText(page, /^САПЁР$/);
+  await expect.poll(async () => !!(await sapper(page)), LONG).toBe(true);
   if (rules) {
     await tapText(page, /^ИГРАТЬ$/, 40_000);
     await expect.poll(sees(page, /^КАК ИГРАТЬ$/), LONG).toBe(false);

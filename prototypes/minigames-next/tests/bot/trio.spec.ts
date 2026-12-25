@@ -51,7 +51,7 @@ test("«open all» refused for too few tries: their shop, no retry by itself", a
 
 // the scenario's offer comes with the choice (webapp/api_room.py post_chest): on the way back the home shows its plate
 // at once, though the state (mocked without an offer) is not asked again
-const NEWBIE = { percent: 50, left: 86_400, scope: "video", pack: { count: 5, stars: 250, cents: 500 }, videos_url: "" };
+const NEWBIE = { percent: 50, left: 86_400, scope: "video", video_stars: 80, videos_url: "" };
 // the plate as #202 draws it: the title and its line (the line may come in pieces: joined)
 const plate = async (page: Page) => {
   const all = (await texts(page)).filter((t) => /СКИДКА|покупк/.test(t.text) && !t.off).map((t) => t.text);
