@@ -17,6 +17,7 @@ import { Lamps } from "./lamps";
 import { Magic } from "./magic";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
+import { filmAhead } from "./rehearsalFilm";
 import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
 import { WinShow } from "./win/show";
@@ -155,6 +156,11 @@ class Hall {
     this.dt = dt;
     return [...this.spins([...SYMBOLS, ...SYMBOLS].slice(from, from + COLS)), ...this.wins(n)];
   }
+  /** a won video, on the first line; its steps go to the head of `queue` */
+  film(queue: Step[], dt: number): void {
+    const { acts, sparks, coins, reels } = this;
+    filmAhead(queue, { acts, sparks, coins, reels, floor: R.top + COLS * P.cell, dt });
+  }
   /** it is taken down, a piece a step */
   gone(): Step[] {
     const { win, spin, tense, tally, flock, field } = this;
@@ -163,11 +169,11 @@ class Hall {
   }
 }
 
-/** `made`: the steps that put it together, `played`: what is played in it, in the order in which it is wanted: the wait and a win on one line, then the acts of all the other symbols. */
+/** `made`: the steps that put it together, `played`: what is played in it, in the order in which it is wanted: the wait and a win on one line, a won video, then the acts of all the other symbols. */
 export function rehearsal(): { made: Step[]; played: Step[] } {
   let hall!: Hall;
   const played: Step[] = [], [fine, rough] = P.dt, many = R.win.lines;
   const act = (from: number, n: number, dt: number): Step => () => void played.unshift(...hall.act(from, n, dt).map((s) => () => silently(s)));
-  played.push(act(0, 1, fine), act(1, many, rough), act(1 + many, many, rough), act(1 + 2 * many, 1, rough), () => void played.unshift(...hall.gone()));
+  played.push(act(0, 1, fine), () => hall.film(played, rough), act(1, many, rough), act(1 + many, many, rough), act(1 + 2 * many, 1, rough), () => void played.unshift(...hall.gone()));
   return { made: [() => void (hall = new Hall()), () => hall.more(), () => hall.place()], played };
 }

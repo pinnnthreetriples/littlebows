@@ -322,8 +322,10 @@ export class Show extends Container {
     let up = 0, got = 0, n = 0;
     for (let i = 0; i < this.ghosts.length; i++) {
       const s = this.ghosts[i];
-      s.visible = i < all && i !== MID;
-      if (!s.visible) continue;
+      if (i >= all || i === MID) {
+        s.visible = false;
+        continue;
+      }
       const off = W.at + W.lag * n++, hit = off + W.drawS + W.s, late = t - off, struck = t - hit, go = Math.pow(clamp01((late - W.drawS) / W.s), W.pow), from = this.at0[i], dx = x - from.x, dy = y - from.y, on = go - (smooth(0, W.drawS, late) * (1 - go) * W.r) / (Math.hypot(dx, dy) || 1), bow = W.bow * bell(go);
       up += outBack(clamp01(struck / C.growS), C.over) / (all - 1);
       got += hump(struck / C.gotS);
@@ -500,7 +502,7 @@ export class Show extends Container {
     const halves = turned * 2 + 0.5, gold = smooth(0, Q.goldAt, u), own = t < hit ? 0 : blow;
     this.draw(seen, halves > 1 ? halves % 1 : 0);
     this.window.light.show(pose, lerp(letAt.left, 1, 1 - h), 0, Q.rim * Math.max(gold, own), seen);
-    this.window.choice(pose, side, near, Q.grow * smooth(0, 1, u), seen);
+    this.window.choice(pose, side, near, Q.grow * smooth(0, 1, u), seen, false);
     this.window.dye(mixTint(mixTint(N.glass, N.gold, gold), tint, own), seen * Math.max(lerp(G.flood.a * near, Q.flood, gold), I.flood * own));
     this.uncount(t);
     const x0 = kit.mid.x, y0 = kit.mid.y - Q.lift * kit.k, b = t - Q.at, x1 = kit.mid.x + pose.x * kit.k, y1 = kit.mid.y + pose.y * kit.k;
@@ -583,7 +585,7 @@ export class Show extends Container {
     pose.set(letAt.x * h + this.tremble(amp, 0), letAt.y * h + this.tremble(amp, 1), size, letAt.rx * h, letAt.ry * h, letAt.rz * h + this.tremble(amp, 0) * H.shiverTurn);
     this.draw(1 - out);
     this.window.light.show(pose, 1, 1, 0, 0);
-    this.window.choice(pose, 0, 0, 0);
+    this.window.choice(pose, 0, 0, 0, 1, false);
     this.window.dye(N.lilac, X.paleA * nip * (1 - out));
     this.uncount(t);
     // it goes out before the blow, whose own light takes over
