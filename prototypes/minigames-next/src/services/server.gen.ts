@@ -3,6 +3,7 @@
 
 export type GiftKind = "super" | "full";
 export type GiftState = "save" | "ready" | "taken";
+export type ReelsKind = "empty" | "stars" | "videos" | "tries" | "discount" | "coupon";
 export type WithdrawState = "none" | "run" | "ready";
 
 /**
@@ -217,9 +218,10 @@ export interface HistoryPage {
   next: string | null;
 }
 /**
- * POST /api/play, and GET /api/plays/last (null: there is none to show again, or the
- * play asked for by `?play=<id>` is over, services/games/unseen.py; without the new game's
- * fields once the owner has switched the game off: view.py `play_json`).
+ * POST /api/play, POST /api/reels/spin, the `waits` of GET /api/reels, and GET /api/plays/last
+ * (null: there is none to show again, or the play asked for by `?play=<id>` is over,
+ * services/games/unseen.py; without the new game's fields once the owner has switched the game off:
+ * view.py `play_json`).
  */
 export interface Play {
   play_id: number;
@@ -281,7 +283,15 @@ export interface Play {
   /**
    * Only a spin of «Барабаны» (GET /api/plays/last may return one).
    */
-  reels?: ReelSpinShown;
+  reels?: PlayReels;
+  /**
+   * Only the answer to a spin of «Барабаны» that won stars (webapp/api_reels.py).
+   */
+  withdraw?: ServerWithdraw;
+  /**
+   * The same: these stars started the window of the withdrawal.
+   */
+  opened_now?: boolean;
   /**
    * Only one held video, given as three closed chests instead of the cards.
    */
@@ -387,13 +397,13 @@ export interface PlayCard {
 /**
  * What a spin of «Барабаны» showed (services/games/reels/view.py).
  */
-export interface ReelSpinShown {
+export interface PlayReels {
   /**
    * 4 rows of 4 symbols, top to bottom.
    */
   grid: string[][];
   lines: ReelLine[];
-  kind: "empty" | "stars" | "videos" | "tries" | "discount" | "coupon";
+  kind: ReelsKind;
   amount: number;
   /**
    * By a bought try.
@@ -401,7 +411,7 @@ export interface ReelSpinShown {
   paid: boolean;
   ticket: "free" | "bonus" | "bought";
   /**
-   * The stars paid for it.
+   * Its share of the stars paid for the pack; 0: a try nobody paid for with money.
    */
   cost: number;
   gears: ReelGears;
@@ -440,6 +450,44 @@ export interface ReelGears {
    * themselves (webapp/api_reels.py).
    */
   next: number | null;
+}
+/**
+ * The window of the withdrawal (services/games/withdraw.py).
+ */
+export interface ServerWithdraw {
+  state: WithdrawState;
+  /**
+   * Seconds until it opens; 0 unless "run".
+   */
+  left: number;
+  /**
+   * The owner's setting.
+   */
+  days: number;
+  /**
+   * The owner's setting: the fewest stars that are taken out.
+   */
+  min: number;
+  /**
+   * The stars that can be taken out now: all the won ones (`ServerWallet.out`) when ready.
+   */
+  available: number;
+  /**
+   * The last day's window is still to be shown.
+   */
+  ask: boolean;
+  /**
+   * A top-up is asked of the player first; told from the window's first day (antifraud.py).
+   */
+  need_deposit: boolean;
+  /**
+   * The stars still to be played before; told from the window's first day (antifraud.py).
+   */
+  wager_left: number;
+  /**
+   * The stars asked for and not sent yet.
+   */
+  pending: number;
 }
 /**
  * A gift of the days in a row (services/games/streak.py).
@@ -499,44 +547,6 @@ export interface RoomEntered {
    * This very entry started the window.
    */
   opened_now: boolean;
-}
-/**
- * The window of the withdrawal (services/games/withdraw.py).
- */
-export interface ServerWithdraw {
-  state: WithdrawState;
-  /**
-   * Seconds until it opens; 0 unless "run".
-   */
-  left: number;
-  /**
-   * The owner's setting.
-   */
-  days: number;
-  /**
-   * The owner's setting: the fewest stars that are taken out.
-   */
-  min: number;
-  /**
-   * The stars that can be taken out now: all the won ones (`ServerWallet.out`) when ready.
-   */
-  available: number;
-  /**
-   * The last day's window is still to be shown.
-   */
-  ask: boolean;
-  /**
-   * A top-up is asked of the player first; told from the window's first day (antifraud.py).
-   */
-  need_deposit: boolean;
-  /**
-   * The stars still to be played before; told from the window's first day (antifraud.py).
-   */
-  wager_left: number;
-  /**
-   * The stars asked for and not sent yet.
-   */
-  pending: number;
 }
 /**
  * POST /api/room/spin (services/games/room.py). `withdraw` and `opened_now` are as
@@ -633,6 +643,79 @@ export interface ServerPack {
    * The price in the game's own stars.
    */
   wallet_stars: number;
+}
+/**
+ * GET /api/reels (webapp/api_reels.py). Closed to the player, it tells only `waits`, `choice_seconds`
+ * and `last`.
+ */
+export interface ServerReels {
+  open: boolean;
+  prizes: ServerReelsPrize[];
+  /**
+   * How long a won video waits for the choice on the screen.
+   */
+  choice_seconds: number;
+  /**
+   * The spins whose videos or chests wait for the player's answer, oldest first.
+   */
+  waits: Play[];
+  gears: ServerReelsRound | null;
+  /**
+   * How many spins at least until a round may be offered (1: the next one may bring it); null: the
+   * gears are switched off, or the reels closed.
+   */
+  gears_next: number | null;
+  /**
+   * The request_id of the player's newest spin; null: none yet.
+   */
+  last: string | null;
+}
+/**
+ * What can be won, by which line, and how often (services/games/reels/view.py).
+ */
+export interface ServerReelsPrize {
+  /**
+   * Never "empty": it is left out of the list.
+   */
+  kind: ReelsKind;
+  amount: number;
+  /**
+   * By the server's own name (services/reels/map.ts draws it).
+   */
+  symbol: string;
+  /**
+   * 3 or 4 alike from the first reel.
+   */
+  length: number;
+  /**
+   * On how many lines.
+   */
+  rows: number;
+  /**
+   * The chance with a free or won ticket, 0 to 1.
+   */
+  free: number;
+  /**
+   * The chance with a bought one, 0 to 1.
+   */
+  bought: number;
+}
+/**
+ * A round of «Лови шестерёнки» offered and not used yet (services/games/reels/gears.py).
+ */
+export interface ServerReelsRound {
+  /**
+   * The play it came after.
+   */
+  round: number;
+  /**
+   * The gears in it.
+   */
+  all: number;
+  /**
+   * The percent points each caught one adds.
+   */
+  step: number;
 }
 /**
  * The bot's message that the free try is back.

@@ -244,7 +244,7 @@
     },
     "Play": {
       "additionalProperties": false,
-      "description": "POST /api/play, and GET /api/plays/last (null: there is none to show again, or the\nplay asked for by `?play=<id>` is over, services/games/unseen.py; without the new game's\nfields once the owner has switched the game off: view.py `play_json`).",
+      "description": "POST /api/play, POST /api/reels/spin, the `waits` of GET /api/reels, and GET /api/plays/last\n(null: there is none to show again, or the play asked for by `?play=<id>` is over,\nservices/games/unseen.py; without the new game's fields once the owner has switched the game off:\nview.py `play_json`).",
       "properties": {
         "play_id": {
           "type": "integer"
@@ -358,8 +358,16 @@
           "type": "array"
         },
         "reels": {
-          "$ref": "#/$defs/ReelSpinShown",
+          "$ref": "#/$defs/PlayReels",
           "description": "Only a spin of «Барабаны» (GET /api/plays/last may return one)."
+        },
+        "withdraw": {
+          "$ref": "#/$defs/ServerWithdraw",
+          "description": "Only the answer to a spin of «Барабаны» that won stars (webapp/api_reels.py)."
+        },
+        "opened_now": {
+          "description": "The same: these stars started the window of the withdrawal.",
+          "type": "boolean"
         },
         "chests": {
           "$ref": "#/$defs/Chests",
@@ -485,6 +493,65 @@
       "title": "PlayParams",
       "type": "object"
     },
+    "PlayReels": {
+      "additionalProperties": false,
+      "description": "What a spin of «Барабаны» showed (services/games/reels/view.py).",
+      "properties": {
+        "grid": {
+          "description": "4 rows of 4 symbols, top to bottom.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/ReelLine"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/ReelsKind"
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "paid": {
+          "description": "By a bought try.",
+          "type": "boolean"
+        },
+        "ticket": {
+          "enum": [
+            "free",
+            "bonus",
+            "bought"
+          ],
+          "type": "string"
+        },
+        "cost": {
+          "description": "Its share of the stars paid for the pack; 0: a try nobody paid for with money.",
+          "type": "integer"
+        },
+        "gears": {
+          "$ref": "#/$defs/ReelGears"
+        }
+      },
+      "required": [
+        "grid",
+        "lines",
+        "kind",
+        "amount",
+        "paid",
+        "ticket",
+        "cost",
+        "gears"
+      ],
+      "title": "PlayReels",
+      "type": "object"
+    },
     "PrizeLook": {
       "additionalProperties": false,
       "description": "What a prize and a sector of the wheel have in common.",
@@ -601,72 +668,16 @@
       "title": "ReelLine",
       "type": "object"
     },
-    "ReelSpinShown": {
-      "additionalProperties": false,
-      "description": "What a spin of «Барабаны» showed (services/games/reels/view.py).",
-      "properties": {
-        "grid": {
-          "description": "4 rows of 4 symbols, top to bottom.",
-          "items": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "array"
-        },
-        "lines": {
-          "items": {
-            "$ref": "#/$defs/ReelLine"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "empty",
-            "stars",
-            "videos",
-            "tries",
-            "discount",
-            "coupon"
-          ],
-          "type": "string"
-        },
-        "amount": {
-          "type": "integer"
-        },
-        "paid": {
-          "description": "By a bought try.",
-          "type": "boolean"
-        },
-        "ticket": {
-          "enum": [
-            "free",
-            "bonus",
-            "bought"
-          ],
-          "type": "string"
-        },
-        "cost": {
-          "description": "The stars paid for it.",
-          "type": "integer"
-        },
-        "gears": {
-          "$ref": "#/$defs/ReelGears"
-        }
-      },
-      "required": [
-        "grid",
-        "lines",
-        "kind",
-        "amount",
-        "paid",
-        "ticket",
-        "cost",
-        "gears"
+    "ReelsKind": {
+      "enum": [
+        "empty",
+        "stars",
+        "videos",
+        "tries",
+        "discount",
+        "coupon"
       ],
-      "title": "ReelSpinShown",
-      "type": "object"
+      "type": "string"
     },
     "RoomEntered": {
       "additionalProperties": false,
@@ -1092,6 +1103,144 @@
         "id"
       ],
       "title": "ServerPrize",
+      "type": "object"
+    },
+    "ServerReels": {
+      "additionalProperties": false,
+      "description": "GET /api/reels (webapp/api_reels.py). Closed to the player, it tells only `waits`, `choice_seconds`\nand `last`.",
+      "properties": {
+        "open": {
+          "type": "boolean"
+        },
+        "prizes": {
+          "items": {
+            "$ref": "#/$defs/ServerReelsPrize"
+          },
+          "type": "array"
+        },
+        "choice_seconds": {
+          "description": "How long a won video waits for the choice on the screen.",
+          "type": "integer"
+        },
+        "waits": {
+          "description": "The spins whose videos or chests wait for the player's answer, oldest first.",
+          "items": {
+            "$ref": "#/$defs/Play"
+          },
+          "type": "array"
+        },
+        "gears": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServerReelsRound"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gears_next": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many spins at least until a round may be offered (1: the next one may bring it); null: the\ngears are switched off, or the reels closed."
+        },
+        "last": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The request_id of the player's newest spin; null: none yet."
+        }
+      },
+      "required": [
+        "open",
+        "prizes",
+        "choice_seconds",
+        "waits",
+        "gears",
+        "gears_next",
+        "last"
+      ],
+      "title": "ServerReels",
+      "type": "object"
+    },
+    "ServerReelsPrize": {
+      "additionalProperties": false,
+      "description": "What can be won, by which line, and how often (services/games/reels/view.py).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ReelsKind",
+          "description": "Never \"empty\": it is left out of the list."
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "symbol": {
+          "description": "By the server's own name (services/reels/map.ts draws it).",
+          "type": "string"
+        },
+        "length": {
+          "description": "3 or 4 alike from the first reel.",
+          "type": "integer"
+        },
+        "rows": {
+          "description": "On how many lines.",
+          "type": "integer"
+        },
+        "free": {
+          "description": "The chance with a free or won ticket, 0 to 1.",
+          "type": "number"
+        },
+        "bought": {
+          "description": "The chance with a bought one, 0 to 1.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "amount",
+        "symbol",
+        "length",
+        "rows",
+        "free",
+        "bought"
+      ],
+      "title": "ServerReelsPrize",
+      "type": "object"
+    },
+    "ServerReelsRound": {
+      "additionalProperties": false,
+      "description": "A round of «Лови шестерёнки» offered and not used yet (services/games/reels/gears.py).",
+      "properties": {
+        "round": {
+          "description": "The play it came after.",
+          "type": "integer"
+        },
+        "all": {
+          "description": "The gears in it.",
+          "type": "integer"
+        },
+        "step": {
+          "description": "The percent points each caught one adds.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "round",
+        "all",
+        "step"
+      ],
+      "title": "ServerReelsRound",
       "type": "object"
     },
     "ServerReminder": {

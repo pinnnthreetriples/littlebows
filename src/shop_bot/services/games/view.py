@@ -187,7 +187,7 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     }
     if new_game:
         body |= await _new_game_json(uow, user, user_id, prices[1], cfg)
-        body["reels"] = is_admin or cfg[REELS] == "1"
+        body["reels"] = switch.opened(is_admin, cfg[REELS])
         body["reels_preview"] = is_admin and cfg[REELS] != "1"
         body["reels_waits"] = bool(await waits(uow, user_id, utc_now()))  # closed or not
     else:

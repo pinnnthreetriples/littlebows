@@ -23,9 +23,11 @@ SHARED = (
     ".github/workflows/game-nightly.yml",
     "scripts/night_tests.py",
 )
-NIGHT = 34  # tests on one machine at night: about 12 minutes (measured 2026-12-24, 696 tests in 230 minutes)
-DAY = 12  # and on a pull request, whose author waits: the slowest file, the withdrawal (40 tests of 96 s), takes 16 minutes
-MOST = 4 * DAY  # of the edited files: four machines of the twenty all the pull requests share
+# With three browsers on a machine, 2.5 times faster than one (measured 2026-12-24, 696 tests in 230 minutes with one):
+NIGHT = 80  # tests on one machine at night: about 11 minutes
+DAY = 24  # and on a pull request, whose author waits: the slowest file, the withdrawal (40 tests of 96 s), takes 15 minutes
+MOST = 2 * DAY  # of the edited files: two machines of the twenty all the pull requests share
+FEW = 12  # of all the files, when what they share changes
 
 
 def listed(printed: str) -> list[str]:
@@ -50,7 +52,7 @@ def for_change(tests: list[str], paths: Iterable[str]) -> list[str]:
     for done, file in enumerate(sorted(files.values(), key=len)):
         chosen += share(file, (MOST - len(chosen)) // (len(files) - done))
     if any(not path.endswith(".spec.ts") for path in touched):
-        chosen += share(tests, DAY)
+        chosen += share(tests, FEW)
     return list(dict.fromkeys(chosen))
 
 

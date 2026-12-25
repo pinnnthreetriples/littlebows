@@ -15,7 +15,7 @@ from shop_bot.services.games.reels import fund
 from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.services.games.reels.terms import SWITCH
 from tests import reels_setup
-from tests.reels_setup import NEARLY_SURE, USER, past, player, prize, setup, written
+from tests.reels_setup import NEARLY_SURE, USER, pack, past, player, prize, setup, written
 from tests.stored_setting import stored
 
 OTHER = USER + 1
@@ -159,12 +159,12 @@ async def test_a_bought_try_wins_a_big_prize_the_fund_covers(
 
 
 async def test_a_spin_does_not_count_its_own_price(uow: Uow) -> None:
-    await _shop(uow, game_stars=2000)
-    await uow.settings.set("game_try_price_stars", "1000")
+    await _shop(uow, game_tries=2)
+    uow.add(pack(2, 2000))
     await uow.commit()
     await run(uow, "free")
-    assert (await run(uow, "a", pay="stars")).kind == "empty"
-    assert (await run(uow, "b", pay="stars")).kind == "stars"
+    assert (await run(uow, "a")).kind == "empty"
+    assert (await run(uow, "b")).kind == "stars"
     assert (await fund.big_open(uow)).fund == 500  # 1000 paid in, then 500 out
 
 

@@ -3,13 +3,13 @@
 import { Container, NineSliceSprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { couponLook } from "../../design/parts/reelsCoupon";
-import { clamp01, inQuad, lerp, outBack, ring } from "../../fx/curves";
+import { clamp01, inQuad, lerp, outBack, ring, springStep } from "../../fx/curves";
 import { words } from "../../i18n/reels/ru";
 import { Stopwatch } from "../../ui/pixi/stopwatch";
 import { Lettering } from "./lettering";
 import { part } from "./parts";
 
-const C = couponLook.caps, D = C.watch, HALF = reelsLook.size.rl_sc_cap[1] / 2, SOFT = 1 / 40; // not-look: the longest step of a spring, s
+const C = couponLook.caps, D = C.watch, HALF = reelsLook.size.rl_sc_cap[1] / 2;
 type Look = typeof C.word | typeof C.life;
 
 /** the picture of the capsule as wide as it is asked for: its ends keep their shape */
@@ -62,7 +62,7 @@ export class Caps extends Container {
   }
   /** `t`: s since the seal has struck; `out`: s since they are called back (below 0: they stand) */
   pose(t: number, out: number, dt: number): void {
-    const S = C.life.swing, d = Math.min(dt, SOFT), on = t - C.life.at - C.inS;
+    const S = C.life.swing, d = springStep(dt), on = t - C.life.at - C.inS;
     this.slide(this.life, C.life, t, out);
     // the first one waits until the second is behind it
     this.slide(this.word, C.word, t, out - C.outS / 2);

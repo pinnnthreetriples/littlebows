@@ -6,6 +6,9 @@ from pydantic import with_config
 
 from shop_bot.services.games.shapes import STRICT
 from shop_bot.services.games.shapes.offer import ServerOffer
+from shop_bot.services.games.shapes.room import ServerWithdraw
+
+type ReelsKind = Literal["empty", "stars", "videos", "tries", "discount", "coupon"]
 
 
 @with_config(STRICT)
@@ -113,27 +116,28 @@ class ReelGears(TypedDict):
 
 
 @with_config(STRICT)
-class ReelSpinShown(TypedDict):
+class PlayReels(TypedDict):
     """What a spin of «Барабаны» showed (services/games/reels/view.py)."""
 
     grid: list[list[str]]
     """4 rows of 4 symbols, top to bottom."""
     lines: list[ReelLine]
-    kind: Literal["empty", "stars", "videos", "tries", "discount", "coupon"]
+    kind: ReelsKind
     amount: int
     paid: bool
     """By a bought try."""
     ticket: Literal["free", "bonus", "bought"]
     cost: int
-    """The stars paid for it."""
+    """Its share of the stars paid for the pack; 0: a try nobody paid for with money."""
     gears: ReelGears
 
 
 @with_config(STRICT)
 class Play(TypedDict):
-    """POST /api/play, and GET /api/plays/last (null: there is none to show again, or the
-    play asked for by `?play=<id>` is over, services/games/unseen.py; without the new game's
-    fields once the owner has switched the game off: view.py `play_json`)."""
+    """POST /api/play, POST /api/reels/spin, the `waits` of GET /api/reels, and GET /api/plays/last
+    (null: there is none to show again, or the play asked for by `?play=<id>` is over,
+    services/games/unseen.py; without the new game's fields once the owner has switched the game off:
+    view.py `play_json`)."""
 
     play_id: int
     prize_id: int | None
@@ -169,8 +173,12 @@ class Play(TypedDict):
     """Only while the videos wait for the player's choice (services/games/hold.py)."""
     cards: NotRequired[list[PlayCard]]
     """Only a held deck."""
-    reels: NotRequired[ReelSpinShown]
+    reels: NotRequired[PlayReels]
     """Only a spin of «Барабаны» (GET /api/plays/last may return one)."""
+    withdraw: NotRequired[ServerWithdraw]
+    """Only the answer to a spin of «Барабаны» that won stars (webapp/api_reels.py)."""
+    opened_now: NotRequired[bool]
+    """The same: these stars started the window of the withdrawal."""
     chests: NotRequired[Chests]
     """Only one held video, given as three closed chests instead of the cards."""
     streak_bonus: int

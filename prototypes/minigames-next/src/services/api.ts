@@ -38,11 +38,12 @@ const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
 /** The address of a path of the server (`/api/…`, `/report`). */
 export const apiUrl = (path: string): string => BASE.replace(/\/$/, "") + path;
 
-/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401). The owner's
+/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401), or the player himself was
+ * blocked (403 `blocked`, in the server's words). The owner's
  * editor (/api/admin/) answers these for its own reasons and is left out. */
-export type Fatal = "off" | "auth";
-let onFatal: ((kind: Fatal) => void) | null = null;
-export const setFatalHandler = (fn: (kind: Fatal) => void): void => void (onFatal = fn);
+export type Fatal = "off" | "auth" | "said";
+let onFatal: ((kind: Fatal, e: unknown) => void) | null = null;
+export const setFatalHandler = (fn: (kind: Fatal, e: unknown) => void): void => void (onFatal = fn);
 
 /** What the server was asked to change and has not answered yet, a paid action with its repeats. */
 const writing = new Set<Promise<unknown>>();
@@ -95,7 +96,8 @@ async function ask<T>(path: string, body?: unknown, method?: string): Promise<T>
       const e = new ApiError(said || "network", data?.error ?? (said ? undefined : "network"), r.status);
       e.said = !!said;
       if (r.status === 401) endSession();
-      if (!path.startsWith("/api/admin/") && (r.status === 404 || r.status === 401)) onFatal?.(r.status === 404 ? "off" : "auth");
+      const end: Fatal | null = r.status === 404 ? "off" : r.status === 401 ? "auth" : r.status === 403 && e.code === "blocked" ? "said" : null;
+      if (end && !path.startsWith("/api/admin/")) onFatal?.(end, e);
       throw e;
     }
     return data as T;
@@ -155,5 +157,9 @@ export const requestId = (): string =>
 export type * from "./server.gen";
 /** What the page reads of the server's answer: the stars in it are for the pages opened before the prices in tries. */
 export type ChestChoice = Omit<import("./server.gen").ChestAnswer, "stars_balance">;
-/** What the player may ask of a sale's chests (POST /api/play/sale). */
-export type SaleAction = "one" | "all" | "rest" | "skip";
+/** What the player may ask of a sale's chests (POST /api/play/sale). «some»: several chests at once (`chests`), all of them or none; only
+ *  «Барабаны» ask for it. */
+export type SaleAction = "one" | "all" | "rest" | "skip" | "some";
+/** Why a spin of «Барабаны» was refused, nothing spent (`ApiError.code`): `reels_off` closed to this player, `nothing_to_win` no prize can be
+ *  given now, `too_often` within half a second, `gears_gone` the round of the caught gears is not his to use any more. */
+export type ReelsRefusal = "no_tries" | "no_stars" | "price_changed" | "reels_off" | "nothing_to_win" | "too_often" | "gears_gone";

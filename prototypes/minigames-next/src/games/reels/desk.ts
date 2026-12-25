@@ -164,6 +164,8 @@ export class Desk extends Container {
   /** `s`: how long it runs, if not as long as ever */
   show(name: NumName, v: number, still = false, s: number = D.rollS[name]): void {
     const r = this.rolls[name];
+    // more than its drums can show: the most they can (its first digits are never lost)
+    v = Math.min(v, 10 ** D.drums[name].n - 1);
     if (still) {
       r.set(v);
       this.wide[name].fill(0);
@@ -180,6 +182,9 @@ export class Desk extends Container {
   /** the wallet's number it shows, or runs to */
   get stars(): number {
     return this.rolls.stars.goal;
+  }
+  get tickets(): number {
+    return this.rolls.tickets.goal;
   }
   /** what the theatre does now; `pace`: how fast the reels run, 0..1, `hits`: how many of them stand, `gone`: how much of the wait for the last one is over */
   feel(now: Moment, pace: number, hits: number, gone: number): void {
