@@ -138,7 +138,7 @@ test("the sale's chests, the tries spent on another device: the closed shop does
   await page.waitForTimeout(3000);
   await page.route("**/api/state", (r) => json(r, state(0)));
   await tapText(page, /^ВЗЯТЬ ВСЕ$/);
-  await tapText(page, /^КУПИТЬ ПОПЫТКИ$/);
+  await tapText(page, /^Купить попытки$/);
   await closeShop(page);
   expect(w.count("/api/play/sale")).toBe(1);
   expect(await has(page, "ПОПЫТКИ")).toBe(false);

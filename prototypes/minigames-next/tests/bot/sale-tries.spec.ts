@@ -56,7 +56,7 @@ async function toSale(page: Page, invoice: InvoiceOutcome, method: "stars" | "cr
   await saleOpen(page);
   return s;
 }
-const ALL = /^ВЗЯТЬ ВСЕ$/, TOPUP = /^КУПИТЬ ПОПЫТКИ$/;
+const ALL = /^ВЗЯТЬ ВСЕ$/, TOPUP = /^Купить попытки$/;
 const shopOpen = async (page: Page) => (await texts(page)).some((t) => t.text === "ПОПЫТКИ");
 /** Too few tries for all three: the page says how many are missing (it asks the server nothing), and a pack is paid for */
 async function toPay(page: Page): Promise<void> {

@@ -123,7 +123,7 @@ async function sale(page: Page, play: number, tries = 1, answer?: () => { body: 
 
 test("the chests of a discount, five tries short: the pack of 5 is marked, and paid with the player's own stars the three are bought", async ({ page }) => {
   const { w, state, bought } = await sale(page, 230);
-  await tapText(page, /^КУПИТЬ ПОПЫТКИ$/);
+  await tapText(page, /^Купить попытки$/);
   await comes(page, pack(100));
   await settle(page);
   expect(await marked(page)).toEqual(["×5"]);
