@@ -180,6 +180,9 @@ export class Big extends Container {
     this.position.set(W / 2, (top + bottom) / 2);
     this.over.position.copyFrom(this.position);
     this.near.position.copyFrom(this.position);
+    // what goes by before the eye goes by at a phone's edge; between pillars it is cut by them, not left hanging on them
+    if (pillared(wide)) this.addChildAt(this.close.body, this.getChildIndex(this.spot));
+    else this.near.addChildAt(this.close.body, 0);
     this.hitArea = new Rectangle(-W / 2, -tall / 2, W, tall);
     const ky = (this.ky = Math.min(B.fit.most, tall / B.fit.tall));
     B.tiers.forEach((_, i) => {
