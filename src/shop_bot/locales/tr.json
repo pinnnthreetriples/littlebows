@@ -2,7 +2,7 @@
   "screens": {
     "main": "Aşağıdaki menüden bir bölüm seçin.",
     "welcome": "Burası özel videoların kapalı arşivi. Şans Çarkı'nda bir videoyu ücretsiz kazanabilirsin: ilk hakkın şimdiden senin.",
-    "games": "🎡 Şans Çarkı\n\nHer gün bir ücretsiz hak, ödüller arşivden videolar. Yakında: zar ve mayın tarlası.",
+    "games": "🎡 Şans Çarkı\n\nHer gün bir ücretsiz hak, ödüller arşivden videolar. Yakında: mayın tarlası.",
     "game_soon": "🛠 Bakım çalışması var\n\nYakında döneceğiz. Hakların korunuyor.",
     "videos": "Hangi videoyu istediğinizi seçin.",
     "videos_regular": "🎬 Video satın al\n\nArşivimizde 5000'den fazla benzersiz video var.\n\nBu ay satın alınan: {bought}\nStokta: {stock}\nTeslimat: başarılı ödemeden hemen sonra\n\nAdet seçin:",

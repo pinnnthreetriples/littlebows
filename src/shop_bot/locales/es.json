@@ -2,7 +2,7 @@
   "screens": {
     "main": "Elige una sección en el menú de abajo.",
     "welcome": "Aquí hay un archivo cerrado de vídeos privados. En la Rueda de la suerte puedes ganar un vídeo gratis: tu primer intento ya es tuyo.",
-    "games": "🎡 Rueda de la suerte\n\nCada día, un intento gratis; los premios son vídeos del archivo. Pronto: dados y buscaminas.",
+    "games": "🎡 Rueda de la suerte\n\nCada día, un intento gratis; los premios son vídeos del archivo. Pronto: buscaminas.",
     "game_soon": "🛠 En mantenimiento\n\nVolvemos pronto. Tus intentos se conservan.",
     "videos": "Elige qué vídeo quieres.",
     "videos_regular": "🎬 Comprar vídeos\n\nNuestro archivo tiene más de 5000 vídeos únicos.\n\nComprados este mes: {bought}\nDisponibles: {stock}\nEntrega: justo después de un pago correcto\n\nElige la cantidad:",

@@ -2,7 +2,7 @@
   "screens": {
     "main": "Wybierz dział w menu poniżej.",
     "welcome": "To zamknięte archiwum prywatnych wideo. W Kole fortuny możesz wygrać wideo za darmo: pierwsza próba jest już Twoja.",
-    "games": "🎡 Koło fortuny\n\nCodziennie jedna darmowa próba, a nagrody to wideo z archiwum. Wkrótce: kości i saper.",
+    "games": "🎡 Koło fortuny\n\nCodziennie jedna darmowa próba, a nagrody to wideo z archiwum. Wkrótce: saper.",
     "game_soon": "🛠 Trwają prace techniczne\n\nWkrótce wracamy. Twoje próby zostaną zachowane.",
     "videos": "Wybierz, jakie wideo chcesz.",
     "videos_regular": "🎬 Kup wideo\n\nW naszym archiwum jest ponad 5000 unikalnych filmów.\n\nKupiono w tym miesiącu: {bought}\nDostępne: {stock}\nWydanie: od razu po udanej płatności\n\nWybierz liczbę:",

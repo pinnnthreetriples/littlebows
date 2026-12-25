@@ -2,7 +2,7 @@
   "screens": {
     "main": "Kies hieronder in het menu een onderdeel.",
     "welcome": "Hier is een gesloten archief met privévideo's. Met het Rad van fortuin kun je gratis een video winnen: je eerste poging is al van jou.",
-    "games": "🎡 Rad van fortuin\n\nElke dag één gratis poging; de prijzen zijn video's uit het archief. Binnenkort: dobbelstenen en mijnenveger.",
+    "games": "🎡 Rad van fortuin\n\nElke dag één gratis poging; de prijzen zijn video's uit het archief. Binnenkort: mijnenveger.",
     "game_soon": "🛠 Onderhoud bezig\n\nWe zijn snel terug. Je pogingen blijven bewaard.",
     "videos": "Kies welke video je wilt.",
     "videos_regular": "🎬 Video's kopen\n\nOns archief bevat meer dan 5000 unieke video's.\n\nDeze maand gekocht: {bought}\nOp voorraad: {stock}\nLevering: direct na een geslaagde betaling\n\nKies het aantal:",
