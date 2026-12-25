@@ -289,9 +289,8 @@ async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker
         await uow.settings.set(SWITCH, "1")
         await uow.commit()
     both = asyncio.Barrier(2)
-    said = await asyncio.gather(
-        _page(both, filedb, "stars", 50, 4_000), _page(both, filedb, "stars", 100, 2_000)
-    )
+    saves = ((50, 4_000), (100, 2_000))
+    said = await asyncio.gather(*(_page(both, filedb, "stars", *save) for save in saves))
     async with filedb() as session:
         uow = Uow(session)
         look = await editor.outlook(uow, await uow.reels.prizes.all())
