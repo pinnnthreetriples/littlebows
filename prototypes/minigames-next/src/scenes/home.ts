@@ -16,7 +16,7 @@ import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { fetchAhead, preload } from "../core/assets";
-import { ease, time } from "../design/tokens";
+import { ease, palette, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
 import { halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
@@ -30,7 +30,7 @@ import { PriceTag } from "../ui/pixi/priceTag";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { deckLeft, demoKeys, heldGame, owedOfSapper, owedWheel, playLost, roundHere, spinForStars, streakGift, getOffer, getSectors, getWallet, spinsForNothing, onPractice, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { deckLeft, demoKeys, heldGame, owedOfSapper, owedWheel, playLost, roundHere, spinForStars, streakGift, getOffer, getSectors, getWallet, spinsForNothing, onPractice, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, wheelClosed, type Offer } from "../services/game";
 import { DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
@@ -61,7 +61,7 @@ import { HomeIntro } from "./homeIntro";
 import { HomeNow, type Mode } from "./homeNow";
 import { HomeRoom } from "./homeRoom";
 import { HomePad } from "./homePad";
-import { HomePlay } from "./homePlay";
+import { HomePlay, saysClosed } from "./homePlay";
 import { PageScroll } from "./homeScroll";
 import { HomeTurbo } from "./homeTurbo";
 import { startOver } from "./homeUpdate";
@@ -180,6 +180,8 @@ class Home implements Scene {
     // isolate the wheel's per-frame rig/light visibility toggles from the surrounding home UI batcher & index buffer
     this.wheel.root.isRenderGroup = true;
     this.wheelHolder.addChild(this.wheel.root);
+    // closed, it is dimmed as the card of a game still to come is; the page starts over when it is back (homeUpdate.ts)
+    if (wheelClosed()) this.wheelHolder.tint = palette[H.gameCard.soon.tint];
     this.late = new HomeTurbo(this.wheel, this.root, this.burst, this.gameUI, () => this.stageFit);
     // game background: glow + two ray fans, under the wheel
     this.burstGlow.texture = haloTex();
@@ -236,7 +238,7 @@ class Home implements Scene {
       front: this.front, root: this.root, page: this.page, gameUI: this.gameUI, hud: this.hud, gameBack: this.gameBack,
       layout: () => this.L,
       fit: () => this.stageFit,
-      enterGame: () => this.enterGame(),
+      enterGame: (won) => this.enterGame(won),
       openShop: () => this.openShop(),
       openSapper: () => this.openSapper(),
       grab: () => this.pad.grab,
@@ -483,10 +485,10 @@ class Home implements Scene {
     this.priceTag.text = num(w.price);
     const nx = nextSpin();
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken) and sells, the tag says why
-    const none = !w.free && nx === "none", left = deckLeft();
+    const none = !w.free && nx === "none" && !wheelClosed(), left = deckLeft();
     this.badge.badgeText.text = left ? tr("win.open.short") : none ? tr("win.buy") : tr("wheel.spin");
     // the owner's practice spins for nothing: «БЕСПЛАТНО»
-    const tag = left ? tr("home.prizeWaits") : w.free || spinsForNothing() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.noTries");
+    const tag = left ? tr("home.prizeWaits") : wheelClosed() ? tr("home.soonTag") : w.free || spinsForNothing() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.noTries");
     if (this.badge.badgeTagText.text !== tag) {
       this.badge.badgeTagText.text = tag;
       const grew = this.badge.layoutTag() && !!this.L;
@@ -586,7 +588,7 @@ class Home implements Scene {
     this.gameBack.renderable = !this.late.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
     const covered = this.now.chestOpen || !!this.now.win || overlayOpen(["wheelGame"]);
-    const waiting = !covered && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.pad.grab.held && z < playLook.swipe.zMax;
+    const waiting = !covered && !wheelClosed() && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.pad.grab.held && z < playLook.swipe.zMax;
     if (covered) {
       this.swipeHint.hold(t);
       this.late.tapMade?.hold();
@@ -835,7 +837,9 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ home → game → home
-  async enterGame(): Promise<void> {
+  /** Into the wheel's game; a closed wheel lets in only for what is `won` there already. */
+  async enterGame(won = false): Promise<void> {
+    if (wheelClosed() && !won) return saysClosed();
     if (this.now.mode === "game" || this.now.busy) return;
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.room.night && !this.room.night.atDay) await this.room.night.goTo(0);

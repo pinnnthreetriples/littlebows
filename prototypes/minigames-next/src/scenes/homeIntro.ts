@@ -3,6 +3,7 @@ import gsap from "gsap";
 import type { Container } from "pixi.js";
 import { RO } from "../games/wheel/geometry";
 import type { WheelView } from "../games/wheel/view";
+import { wheelClosed } from "../services/game";
 import { introWanted } from "../services/intro";
 import type { Spot } from "../ui/intro/lit";
 import type { HomeNow } from "./homeNow";
@@ -16,7 +17,7 @@ export class HomeIntro {
 
   /** Opens the tutorial for a newcomer who has not seen it, once the home's entrance has played. */
   async maybeIntro(): Promise<void> {
-    if (this.introTried) return;
+    if (this.introTried || wheelClosed()) return; // it teaches the wheel: it waits for one that turns
     this.introTried = true;
     if (!(await introWanted().catch(() => false))) return;
     // the tutorial's code is a piece of its own: only a newcomer downloads it, while the home's entrance plays

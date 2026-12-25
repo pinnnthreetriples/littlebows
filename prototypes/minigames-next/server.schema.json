@@ -1361,6 +1361,13 @@
           },
           "type": "array"
         },
+        "free_available": {
+          "description": "The day's free try as in `games`, which is empty when «Барабаны» alone are open.",
+          "type": "boolean"
+        },
+        "free_resets_in": {
+          "type": "integer"
+        },
         "tries": {
           "$ref": "#/$defs/ServerTries"
         },
@@ -1470,6 +1477,8 @@
       },
       "required": [
         "games",
+        "free_available",
+        "free_resets_in",
         "tries",
         "reminder",
         "keys",

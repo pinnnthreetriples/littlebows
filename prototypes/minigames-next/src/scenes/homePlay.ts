@@ -23,13 +23,17 @@ import type { WinInfo } from "../games/wheel/win";
 import { giftAhead, openAlmost, openTelegramOnly } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { applyWin, breakOff, deckLeft, deckWaits, getOffer, getSectors, getWallet, heldGame, leaveDeck, nextSpin, owedOfSapper, owedWheel, playLost, prizeOfPlay, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, takeOwed, telegramOnly, type SpinResult } from "../services/game";
+import { applyWin, breakOff, deckLeft, deckWaits, getOffer, getSectors, getWallet, heldGame, leaveDeck, nextSpin, owedOfSapper, owedWheel, playLost, prizeOfPlay, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, takeOwed, telegramOnly, wheelClosed, type SpinResult } from "../services/game";
+import { t as tr } from "../services/i18n";
 import { markIntroDone } from "../services/intro";
 import { toChat } from "../services/session";
-import { noticeError } from "../ui/notice";
+import { notice, noticeError } from "../ui/notice";
 import type { HomeGifts } from "./homeGifts";
 import type { HomeNow } from "./homeNow";
 import type { HomeTurbo } from "./homeTurbo";
+
+/** The wheel is closed: a tap on it is told why, and starts nothing. */
+export const saysClosed = (): void => notice("soon", tr("down.emptyText"));
 
 /** What a play uses of the home. */
 export interface PlayHost {
@@ -48,7 +52,8 @@ export interface PlayHost {
   layout(): Layout;
   /** where the game's stage stands in the window now */
   fit(): { x: number; y: number; s: number };
-  enterGame(): Promise<void>;
+  /** `won`: for something he has won there already; it lets him in with the wheel closed too */
+  enterGame(won?: boolean): Promise<void>;
   openShop(): void;
   /** into «Сапёр», where an outcome or chests of its own open */
   openSapper(): Promise<void>;
@@ -79,6 +84,12 @@ export class HomePlay {
     if (this.now.resuming) return; // won chests are on their way: they open by themselves
     // chests of «Сапёр» open in its own scene
     if (this.now.mode === "home" && heldGame() === "mines") return void this.host.openSapper();
+    // a closed wheel is gone to only for chests that still wait there
+    if (wheelClosed()) {
+      if (!(await deckWaits())) return saysClosed();
+      await this.host.enterGame(true);
+      return void (await this.openLeft());
+    }
     const broke = nextSpin() === "none" && !telegramOnly();
     await this.host.enterGame();
     if (await this.openLeft()) return;
@@ -118,6 +129,10 @@ export class HomePlay {
     if (this.now.resuming || this.now.chestOpen || (deckLeft() && (await this.openLeft()))) {
       if (this.host.grab().release()) this.host.grab().settle();
       return;
+    }
+    if (wheelClosed()) {
+      if (this.host.grab().release()) this.host.grab().settle();
+      return saysClosed();
     }
     this.now.busy = true;
     // the press answers at once, however long the server takes (a throw has moved the wheel already)
@@ -252,7 +267,7 @@ export class HomePlay {
   }
   /** A spin of a page that is gone (closed in the middle of it): its window on the wheel, then what follows a spin. */
   private async showOwed(): Promise<void> {
-    await this.host.enterGame();
+    await this.host.enterGame(true);
     if (this.now.busy || this.now.mode !== "game" || overlayOpen(["wheelGame"])) return;
     // taken only now: it stays owed until here
     const o = takeOwed();
@@ -273,7 +288,7 @@ export class HomePlay {
     }
   }
   private async resumeDeckNow(p: Prize): Promise<void> {
-    await this.host.enterGame();
+    await this.host.enterGame(true);
     gsap.to(this.wheel.root, { alpha: H.timing.dimAlpha, duration: H.timing.fade });
     this.host.gameUI.alpha = 0;
     await this.openDeck(p).catch((e) => this.deckFailed(e));
@@ -392,7 +407,7 @@ export class HomePlay {
 
   /** The owner's list of screens: the wheel stands on the prize (or on its first sector, when it has no such prize) and its window opens. */
   async stagedWin(prize: Prize): Promise<void> {
-    await this.host.enterGame();
+    await this.host.enterGame(true);
     const index = Math.max(0, getSectors().findIndex((s) => samePrize(s.prize, prize)));
     await this.windowOn({ index, prize, play: null, paid: false, wallet: getWallet() });
   }

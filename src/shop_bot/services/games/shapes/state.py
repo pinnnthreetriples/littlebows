@@ -165,6 +165,9 @@ class ServerState(TypedDict):
     `reels…` and `sectors`: the game keeps its fallbacks for them."""
 
     games: list[ServerGame]
+    free_available: bool
+    """The day's free try as in `games`, which is empty when «Барабаны» alone are open."""
+    free_resets_in: int
     tries: ServerTries
     reminder: ServerReminder
     keys: int

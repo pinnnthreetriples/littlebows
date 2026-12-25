@@ -19,3 +19,9 @@ def resets_in(now: datetime) -> int:
     """Seconds until the next free try (the next 00:00), at least 1."""
     midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time())
     return max(1, int((midnight - now).total_seconds()))
+
+
+def free_json(spent: bool, now: datetime) -> dict[str, bool | int]:
+    """The day's free try, one for all the games, as the page reads it: it is here, or `spent`, and
+    the seconds until the next one."""
+    return {"free_available": not spent, "free_resets_in": resets_in(now)}
