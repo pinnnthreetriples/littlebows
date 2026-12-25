@@ -194,6 +194,16 @@ async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
 }
+/** Holds back the big win's own sheet, and with it all the rare shows' pictures (scenes/reels.ts `bring` waits for every one), until it is told to let them come. */
+async function holdRare(page: Page): Promise<() => void> {
+  let release = (): void => undefined;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/assets\/reels\/grand-[^/]*\.webp$/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  return release;
+}
 /** The scene stands, and what comes after the way in (the rare shows' pictures) is there. */
 async function reelsReady(page: Page): Promise<void> {
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
@@ -322,11 +332,14 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   // the scene covers the home whole, so its draw calls are counted alone, not over the home's
   "reels-entry": async (page) => {
+    // the rare shows' pictures are sent 1.8 s after the way in, on purpose: six frames of a busy machine last longer than that
+    const release = await holdRare(page);
     await reelsHome(page, 0);
     await markAtOpening(page, 1, "", "reels");
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
+    release();
     await reelsReady(page);
     return { open, over: await draws(page) };
   },
@@ -505,12 +518,7 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
 
 // The big win's own sheet is held back: the reels run until it comes, and only then stop on what they give.
 test("«Барабаны»: a rare show that comes before its pictures waits for them", DEMO, async ({ page }) => {
-  let release = (): void => undefined;
-  const held = new Promise<void>((done) => (release = done));
-  await page.route(/assets\/reels\/grand-[^/]*\.webp$/, async (r) => {
-    await held;
-    await r.continue();
-  });
+  const release = await holdRare(page);
   await reelsHome(page, 5);
   await tapLabel(page, "reels_sq");
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
