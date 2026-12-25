@@ -7,7 +7,6 @@
 // Every look value: design/parts/slide.ts.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
-import { isLoaded } from "../core/assets";
 import { sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { stopTweens } from "../core/tweens";
@@ -128,8 +127,8 @@ export class NightSlide {
       this.rays.push(r);
       this.back.addChild(r);
     }
-    // the big pictures when the way in's are already decoded (they are put on the GPU only for as long as they show)
-    this.door = new HomeDoor(isLoaded("portal"));
+    // its pictures are the way in's (put on the GPU only for as long as they show): homeRoom.ts has loaded them by now
+    this.door = new HomeDoor();
     this.door.visible = false;
     this.ring.anchor.set(0.5);
     this.ring.blendMode = "add";
@@ -292,6 +291,7 @@ export class NightSlide {
         // the page already scrolls under this finger, or the move is more up and down than across: not a swipe
         if (this.host.scrolled() || Math.abs(dx) < Math.abs(dy) * W.ratio || !this.can()) {
           this.down = null;
+          this.unwarm(); // onUp no longer knows this finger
           return;
         }
         this.claimed = true;

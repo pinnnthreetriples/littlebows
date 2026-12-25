@@ -36,9 +36,9 @@ const PLATFORMS = new Set(["android", "ios", "tdesktop", "macos", "weba", "webk"
 /** the scenes the server knows (webapp/events.py SCENE); another one is not sent */
 const SCENES = new Set(["home", "wheel", "profile", "staking", "room", "sapper", "reels"]);
 
-const able = BOT && !DEMO && inClient();
+const able = (): boolean => BOT && !DEMO && inClient();
 // the bot build's own checks pick the sample (they set the flag before the page loads)
-const sampled = able && ((globalThis as { __lbSample?: unknown }).__lbSample === true || Math.random() < SAMPLE);
+const sampled = BOT && !DEMO && ((globalThis as { __lbSample?: unknown }).__lbSample === true || Math.random() < SAMPLE);
 const queue: { name: string; props: Record<string, Value>; at: number }[] = [];
 let taken: boolean | null = null;
 /** the owner looks at the screens as somebody else (services/game.ts, his practice): nothing of it is a player's, nor is his start
@@ -80,14 +80,14 @@ export const platform = (): string => (PLATFORMS.has(tg?.platform ?? "") ? tg!.p
 const took = (since: number): number => Math.min(MAX_MS, Math.round(performance.now() - since));
 
 export function track(name: string, props: Record<string, Value> = {}): void {
-  if (!able || muted || taken === false || queue.length >= KEEP || (renewed && OPENING.has(name))) return;
+  if (!able() || muted || taken === false || queue.length >= KEEP || (renewed && OPENING.has(name))) return;
   queue.push({ name, props, at: performance.now() });
   if (taken && queue.length >= BATCH) flush();
 }
 
 /** The server's answer (/api/state `events`): the first «yes» starts the sending, a «no» drops what waited. */
 export function setEventsTaken(on: boolean): void {
-  if (!able || taken !== null) return;
+  if (!able() || taken !== null) return;
   taken = on;
   if (!on) {
     queue.length = 0;
@@ -198,7 +198,7 @@ export function inertWhen(c: Container, when: (x: number, y: number) => boolean)
 /** A sampled session: a tap on nothing that answers (where the player expected a button), as % of the screen. Pixi's
  *  boundary reports every pointer event, the ones that hit nothing too (target null or the stage); a drag is not a tap. */
 export function watchTaps(app: Application): void {
-  if (!sampled) return;
+  if (!sampled || !able()) return;
   let armed = false, id = 0, x = 0, y = 0, at = 0, left = DEAD_MAX;
   const d = app.renderer.events.rootBoundary.dispatch;
   d.on("pointerdown", (e: FederatedPointerEvent) => {

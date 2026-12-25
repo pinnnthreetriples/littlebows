@@ -64,6 +64,27 @@ test("the window runs: days left from the server, no «ВЫВЕСТИ 600 ★»"
   expect(await shows(page, /^ВЫВЕСТИ 600/)).toBe(false);
 });
 
+test("the terms under the button: the bought tries left for this player, «НАЗАД» to the window", async ({ page }) => {
+  // 1 000 ★ still to play at 25 ★ a try
+  await profile(page, withdrawBody({ state: "run", left: 14 * 86400, min: 500, need_deposit: true, wager_left: 1000 }), 180);
+  await press(page, /^Условия$/);
+  await expect.poll(() => shows(page, /^Накопи от 500/), { timeout: 15_000 }).toBe(true);
+  // a line with words set apart is laid word by word
+  const words = (await texts(page)).map((t) => t.text).join(" ").replace(/\s+/g, " ");
+  expect(words).toContain("Тебе осталось сыграть 40 купленных попыток");
+  expect(words).not.toMatch(/отыгр/i);
+  await press(page, /^НАЗАД$/);
+  await expect.poll(() => shows(page, /^14 ИЗ 21 ДНЯ$/), { timeout: 15_000 }).toBe(true);
+});
+
+test("the days are over, tries are still to play: said in tries, the button buys them", async ({ page }) => {
+  await profile(page, withdrawBody({ state: "ready", min: 500, wager_left: 60 }));
+  await expect.poll(() => shows(page, /^ОСТАЛОСЬ СЫГРАТЬ$/), { timeout: 15_000 }).toBe(true);
+  expect(await shows(page, /^3$/), "60 ★ are three tries of 25 ★").toBe(true);
+  expect(await shows(page, /^ВЫВЕСТИ/)).toBe(false);
+  expect(await shows(page, /^КУПИТЬ ПОПЫТКИ$/)).toBe(true);
+});
+
 test("the room tells the server it was opened; «ОКНО ОТКРЫТО» only when the window starts now", async ({ page }) => {
   const w = watch(page);
   await installTelegram(page);

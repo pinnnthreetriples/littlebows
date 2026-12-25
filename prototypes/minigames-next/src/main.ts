@@ -6,7 +6,7 @@
 import "pixi.js/unsafe-eval";
 import { installCss, loadFonts } from "./design/css";
 import { hex, role } from "./design/tokens";
-import { boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./core/telegram";
+import { arrived, boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./core/telegram";
 import { initViewport, setRtl } from "./core/viewport";
 import { current, initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp, onGpuGone } from "./core/app";
@@ -41,6 +41,7 @@ async function main(): Promise<void> {
   addEventListener("vite:preloadError", (e) => lostPiece((e as Event & { payload?: unknown }).payload));
   // the owner's switch turned off (404), or the sign-in gone (401): the game says so and stops
   setFatalHandler(fatal);
+  await arrived();
   tgBoot(hex(role.pageBg));
   bootStep("lang");
   await bootNap();

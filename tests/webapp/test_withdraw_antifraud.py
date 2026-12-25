@@ -84,7 +84,7 @@ async def test_default_2x_wager_gate_blocks_until_required_play_volume_is_reache
     assert wd["need_deposit"] is False and wd["wager_left"] == 1200 and wd["available"] == 0
     resp = await take(web, "wager-req-001")
     body = await resp.json()
-    assert resp.status == 400 and body["error"] == "wager_required" and "1200" in body["message"]
+    assert resp.status == 400 and body["error"] == "wager_required" and " 48 " in body["message"]
     async with sessionmaker() as session:
         session.add(StarMove(user_id=PLAYER, amount=-1200, kind="spin", ref=1))
         await session.commit()
@@ -110,7 +110,7 @@ async def test_second_withdrawal_window_requires_additional_wager(
     assert wd["need_deposit"] is False and wd["wager_left"] == 1100 and wd["available"] == 0
     resp = await take(web, "two-wd-0002")
     body = await resp.json()
-    assert resp.status == 400 and body["error"] == "wager_required" and "1100" in body["message"]
+    assert resp.status == 400 and body["error"] == "wager_required" and " 44 " in body["message"]
     # Rejected previous payout must not inflate required wager
     async with sessionmaker() as session:
         session.add(Payout(user_id=PLAYER, amount=999, status="rejected", request_id="two-wd-rej"))
@@ -236,6 +236,7 @@ async def test_the_bots_profile_names_the_same_conditions(
     async with sessionmaker() as session:
         found = await withdrawal(Uow(session), PLAYER)
     assert found is not None and (found.need_deposit, found.wager_left) == (True, 1200)
+    assert found.tries_left == 48
 
 
 async def test_a_withdrawal_does_not_wait_for_the_room(

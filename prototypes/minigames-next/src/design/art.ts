@@ -253,15 +253,7 @@ export const art = {
   key_head: a("key_head.webp", "room", 400),
   key_stem: a("key_stem.webp", "room", 400),
   key_ruby: a("key_ruby.webp", "room", 400),
-  // the small door on the home (the same pictures as the portal's, small)
-  // (the door stands on its own slide now, as wide as the screen: its pictures are that big)
-  dr2_frame_s: a("dr2_frame.webp", "room", 340),
-  dr2_leaf_s: a("dr2_leaf.webp", "room", 300),
-  dr2_lock_ring_s: a("dr2_lock_ring.webp", "room", 90),
-  dr2_lock_star_s: a("dr2_lock_star.webp", "room", 80),
-  dr2_ruby_on_s: a("dr2_ruby_on.webp", "room", 24),
-  dr2_crown_on_s: a("dr2_crown_on.webp", "room", 48),
-  // ---- portal: the way into the secret room and back (fx/portal.ts); fetched on the home, put on the GPU at the tap ----
+  // ---- portal: the way into the secret room and back (fx/portal.ts) and the door of the home's night slide; fetched on the home, put on the GPU at the tap ----
   dr2_frame: a("dr2_frame.webp", "portal", 380),
   dr2_leaf: a("dr2_leaf.webp", "portal", 330),
   dr2_leaf_side: a("dr2_leaf_side.webp", "portal", 330),

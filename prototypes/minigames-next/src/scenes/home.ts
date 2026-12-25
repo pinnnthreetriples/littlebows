@@ -7,7 +7,7 @@ import gsap from "gsap";
 import { Container, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, navBusy, pushOverlay, popOverlay } from "../core/nav";
-import { onFrame, setIdle } from "../core/loop";
+import { isSleeping, nextFrame, onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
@@ -15,7 +15,7 @@ import { cue } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { fetchAhead, preload } from "../core/assets";
+import { fetchAhead, hurry, letGo, parkedIn, preload, warmSpread } from "../core/assets";
 import { ease, palette, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -188,6 +188,8 @@ class Home implements Scene {
     this.more = new MoreCards((kind) => void this.openPrize(kind));
     const sectors = getSectors();
     this.wheel = new WheelView(sectors.map((s) => s.prize), { pedestal: 0, onTick: (sp) => tickFast(sp) && haptic("tick") });
+    // the wheel is painted: nothing in its sheets is drawn by itself (tests/unit/painted-pages.test.ts)
+    letGo("wheel", () => true);
     // isolate the wheel's per-frame rig/light visibility toggles from the surrounding home UI batcher & index buffer
     this.wheel.root.isRenderGroup = true;
     this.wheelHolder.addChild(this.wheel.root);
@@ -404,7 +406,7 @@ class Home implements Scene {
     if (this.now.busy || this.now.mode !== "home" || navBusy()) return;
     this.now.busy = true;
     try {
-      await into();
+      await hurry(into);
     } catch (e) {
       console.error(e);
       noticeError(e);
@@ -554,7 +556,8 @@ class Home implements Scene {
     const cam = Math.abs(want - this.bdCam) < CL.parallax.still ? want : approach(this.bdCam, want, CL.parallax.lag, dt);
     if (cam !== this.bdCam) this.bd.setCamera((this.bdCam = cam));
     if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
-    this.wheel.update(dt, t);
+    // half of a frame's work: not for a wheel nobody sees (the night slide; a deck or a chest that covers the page). A spin goes on
+    if ((this.page.renderable && this.wheel.root.visible) || S.spinning) this.wheel.update(dt, t);
     // home life
     this.heroHalo.alpha = (1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2))) * (nt?.dayShare ?? 1) * this.bd.aura;
     this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : H.life.haloFallback) * 1);
@@ -671,6 +674,12 @@ class Home implements Scene {
       this.room.maybeNight();
     }
     this.bd.sleeping = false;
+    // back over another screen: what the day's side had on the graphics card goes there again while the home rests, a picture a frame
+    const day = parkedIn(this.root), one = (): void => {
+      day.shift()?.();
+      if (day.length) void nextFrame().then(() => aheadAtRest((q) => q.unshift(one)));
+    };
+    if (day.length) aheadAtRest((q) => q.unshift(one));
     this.stops.push(onFrame(this.frame), this.scroll.listenScroll());
     this.stops.push(setIdle(this.quiet));
     this.room.listenNight();
@@ -718,7 +727,7 @@ class Home implements Scene {
     this.play.bringDeck();
     // back from the background: the server's numbers are read again, and a deck left open elsewhere comes back
     const back = () => {
-      if (document.hidden) return;
+      if (document.hidden || isSleeping()) return;
       void onReturn(() => this.now.busy || this.wheel.S.spinning || !!this.now.win || this.now.chestOpen || this.now.resuming).then((yes) => {
         // (never under an open sheet: the next tap on the wheel opens it, or the next look)
         // (chests of «Сапёр» wait for his own way there)
@@ -882,6 +891,9 @@ class Home implements Scene {
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.room.night && !this.room.night.atDay) await this.room.night.goTo(0);
     if ((this.now.mode as Mode) === "game" || this.now.busy) return;
+    // the hall behind the curtain, on the card before the curtain parts (it went up in one frame, in the middle of the camera's move);
+    // not in the frame of the tap: the game's own pictures go up there
+    void nextFrame().then(() => warmSpread(this.bd.hall));
     // the camera never waits for the turbo: while it is not in, the first press makes it (`turboReady`)
     if (turboPiece()) this.late.readyGame();
     this.now.busy = this.now.entering = true;
