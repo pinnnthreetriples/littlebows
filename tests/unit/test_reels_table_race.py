@@ -15,13 +15,15 @@ from tests.reels_setup import no_prizes
 from tests.unit.test_reels_table import _id, _seen, _weights, _wins
 
 
-async def _page(maker: async_sessionmaker, kind: str, amount: int, free: int) -> str | None:
+async def _page(
+    both: asyncio.Barrier, maker: async_sessionmaker, kind: str, amount: int, free: int
+) -> str | None:
     """One owner's page: it read the table, then saves its change of it."""
     async with maker() as session:
         uow = Uow(session)
         wins, seen = await _wins(uow), await _seen(uow, {})
         key = await _id(uow, kind, amount)
-        await asyncio.sleep(0)
+        await both.wait()  # neither saves before the other has read the page
         try:
             await table.save_table(uow, wins | {key: (free, wins[key][1])}, {}, seen)
         except Notice as refused:
@@ -50,7 +52,10 @@ async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker
             )
         await uow.settings.set(SWITCH, "1")
         await uow.commit()
-    said = await asyncio.gather(_page(filedb, "stars", 50, 1_500), _page(filedb, "stars", 100, 400))
+    both = asyncio.Barrier(2)
+    said = await asyncio.gather(
+        _page(both, filedb, "stars", 50, 1_500), _page(both, filedb, "stars", 100, 400)
+    )
     async with filedb() as session:
         uow = Uow(session)
         look = await editor.outlook(uow, await uow.reels.prizes.all())
