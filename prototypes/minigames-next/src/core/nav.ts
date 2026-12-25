@@ -133,10 +133,13 @@ export function pushOverlay(kind: "modal" | "sheet", id: string, close: () => vo
   syncBrowser();
   syncBack();
 }
-/** The overlay closed itself (its own close button): drop it from the history. */
-export function popOverlay(id: string): void {
+function forget(id: string): void {
   const i = stack.map((e) => e.id).lastIndexOf(id);
   if (i >= 0) stack.splice(i, 1);
+}
+/** The overlay closed itself (its own close button): drop it from the history. */
+export function popOverlay(id: string): void {
+  forget(id);
   syncBrowser();
   syncBack();
 }
@@ -204,7 +207,13 @@ async function through(from: Scene, to: Scene): Promise<void> {
 async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<void> {
   const from = active, broken: unknown[] = [];
   if (from?.root && from !== to) from.root.interactiveChildren = false;
-  await to.prepare?.(params);
+  try {
+    await to.prepare?.(params);
+  } catch (why) {
+    // its pictures did not come: he stays where he is, and is heard there
+    if (from?.root) from.root.interactiveChildren = true;
+    throw why;
+  }
   if (to.root && !to.root.parent) {
     // each scene owns its RenderGroup and batcher: fading/scaling a scene updates one GPU uniform instead of rebuilding
     // a shared index/vertex buffer across both scenes during rapid transitions
@@ -290,12 +299,20 @@ export async function go(id: string, params?: unknown, show?: Show): Promise<voi
   }
   if (s === active) return;
   busy = true;
+  const prev = active;
   try {
-    const prev = active;
     stack.push({ kind: "scene", id, close: () => void backTo(prev?.id ?? "home") });
     syncBrowser();
     syncBack();
     await swap(s, params, show);
+  } catch (why) {
+    // It never came in: there is no step back from it. The browser's own entry waits for the next change: what was lost may have
+    // asked the page to start over (ui/dom/down.ts lostPiece), and a step in its history now would call that off
+    if (active === prev) {
+      forget(id);
+      syncBack();
+    }
+    throw why;
   } finally {
     busy = false;
     takePending();

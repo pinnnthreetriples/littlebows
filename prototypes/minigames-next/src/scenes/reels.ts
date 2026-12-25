@@ -217,7 +217,9 @@ class Reels implements Scene {
   /** their pictures are here, not yet on the graphics card; asked for until they come */
   private async sheets(gone: () => boolean): Promise<void> {
     const { board } = this.machine.stage;
-    for (let lost = 0; !(await fetchLater(LATER_SHEETS).then(() => true, () => false)) && !gone(); ) {
+    // asked first if he has gone: nothing is fetched for a scene that was left
+    for (let lost = 0; !gone() && !(await fetchLater(LATER_SHEETS).then(() => true, () => false)); ) {
+      if (gone()) return;
       if (board.says === "coming" && ++lost >= statesLook.lost.times) void this.startOver();
       await new Promise((done) => setTimeout(done, LATER.again * 1000));
     }
