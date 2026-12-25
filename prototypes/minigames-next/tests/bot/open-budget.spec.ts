@@ -14,13 +14,17 @@ import { allFrames, homeAtRest } from "./tg";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
-test.beforeEach(({ context }) => allFrames(context));
+/** Drawn for real, with the real pictures: a window in each scene (the home's own are in the other tests with `allFrames`). In the rest
+ *  the calls are only counted: drawing them by software was a third of what these tests cost. */
+const DRAWN: OpeningId[] = ["sapper-shop", "room-window", "reels-entry"];
+test.beforeEach(({ page }, { title }) => allFrames(page, DRAWN.some((id) => title === opening(id))));
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
 const SPAN = 1500;
 /** and at least this many frames drawn in it, however slow the runner */
 const FRAMES = 6;
 interface Probe { depth(): number; busy(): boolean; textures(): { label: string }[]; hook(n: string): { hats: { x: number; y: number }[]; made: boolean; living: boolean } | undefined; pace(): { fps: number }; stage(): Node }
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
+const opening = (id: OpeningId): string => `opening within its budget: ${id}`;
 type Cost = { open: Opening; over: number };
 /** After the way in the window is watched on, past every pause a scene waits for before it lets its picture stand (0.8 s of «Сапёр»,
  *  1.8 s of core/loop.ts), then as it falls by Telegram's Back (no finger on the page, which would wake the picture). */
@@ -718,7 +722,7 @@ test("a gift whose window waits: its pictures leave the card with the home, come
 });
 
 for (const o of OPENINGS) {
-  test(`opening within its budget: ${o.id}`, o.id.startsWith("reels-") ? DEMO : {}, async ({ page }) => {
+  test(opening(o.id), o.id.startsWith("reels-") ? DEMO : {}, async ({ page }) => {
     const { open, over } = await DRIVERS[o.id](page);
     const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, the picture stood ${open.stoodMs} ms`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
