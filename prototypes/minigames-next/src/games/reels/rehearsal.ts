@@ -71,6 +71,7 @@ class Hall {
       () => void (this.lamps = new Lamps(bulbs)),
       () => void (this.tense = new TenseFx({ reel: reels[LAST], sparks, jolt: nothing, snapped: nothing, beat: nothing })),
       () => void (this.win = new WinShow({ sparks, coins, reels, field: this.cells, camera: nothing, lamps: nothing, quake: nothing, leap: nothing, glare: nothing, pass: (c) => this.spin.pass(c), ticket: nothing, throws: nothing }, this.tally)),
+      () => [...this.win.cast()],
       () => this.place(),
     ];
   }
