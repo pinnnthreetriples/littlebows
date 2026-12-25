@@ -26,6 +26,7 @@ jobs:
     outputs:
       bot: ${{ steps.parts.outputs.bot }}
       game: ${{ steps.parts.outputs.game }}
+      build: ${{ steps.parts.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,11 +198,13 @@ jobs:
           node-version: 22
       - run: npx --yes aislop@0.25.1 ci
 
-  # The new games Mini App: its source builds, its own tests pass, and the build the bot serves
-  # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
+  # The games Mini App: its source builds and its own tests pass; the build goes to the machines of `game-bot`. The server has no
+  # Node, so the build it serves is in git too (src/shop_bot/webapp/next), but not in the pull requests of the game: its files change
+  # their names with every change, and each merge made all the others conflict, build and be checked again. It comes in a
+  # pull request of its own (scripts/build_game.sh), compared here with this build; scripts/deploy.sh refuses a build of other sources.
   game:
     needs: changes
-    if: needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven'
+    if: (needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven') || needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -220,22 +223,36 @@ jobs:
       - run: npm run build:bot
       - run: npx vitest run
       # Every file byte for byte, the atlases too (tools/build-assets.mjs packs them the same on
-      # Windows and Linux): a picture changed without a rebuild turns this red. The .br/.gz copies
-      # are unpacked and compared with their file instead (zlib may pack differently elsewhere).
-      - name: The bot serves this build (rebuild with `npm run build:bot` and copy dist-bot/)
+      # Windows and Linux). The .br/.gz copies are unpacked and compared with their file instead (zlib may pack differently elsewhere).
+      # On main a build of other sources is no failure: the next change of the game is already there, and the deploy waits for its build.
+      - name: The bot serves this build (scripts/build_game.sh makes its pull request)
+        if: needs.changes.outputs.build == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
+          if [ "$(cat ../../src/shop_bot/webapp/next.source)" != "$(bash ../../scripts/game_source.sh HEAD)" ]; then
+            echo "::warning::The build is of other sources. A change of the game brings no build: take main's (git checkout origin/main -- src/shop_bot/webapp/next src/shop_bot/webapp/next.source). If this is the build's own pull request, main has moved: run scripts/build_game.sh again."
+            [ "$EVENT" != pull_request ]
+            exit
+          fi
           diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
           node tools/compress.mjs --check ../../src/shop_bot/webapp/next
       # What a phone downloads before the home is ready (the entry script, the scripts before the home, the start's
       # pictures), brotli as the bot sends it, against budgets set from measured sizes plus a small margin.
       - name: The game stays within its size budget (tools/size-budget.mjs)
         run: node tools/size-budget.mjs dist-bot
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-build
+          path: prototypes/minigames-next/dist-bot
+          retention-days: 3
+          overwrite: true
 
   # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server mocked
   # per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot). Every test runs,
   # split over six machines, eight browsers on each (see PW_WORKERS).
   game-bot:
-    needs: changes
+    needs: [changes, game]
     if: needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -257,7 +274,6 @@ jobs:
             prototypes/minigames-next/tests
             prototypes/minigames-next/tools
             prototypes/minigames-next/${{ matrix.shard == 1 && 'art' || 'src' }}
-            src/shop_bot/webapp/next
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
@@ -269,9 +285,11 @@ jobs:
       - name: The demo, for the scenes the bot's build has not got yet (tests/bot/demo.ts)
         if: matrix.shard == 1
         run: node tools/build-assets.mjs && npx vite build --outDir dist-reels
-      # The build the bot serves, not built again on every machine: the job `game` turns red when
-      # it is not this source's build byte for byte.
-      - run: cp -r ../../src/shop_bot/webapp/next dist-bot
+      # The build of the job `game`, not built again on every machine.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: game-build
+          path: prototypes/minigames-next/dist-bot
       # No --with-deps: the runner has the libraries already, and once apt took 8 minutes to bring fonts the
       # game does not use (it has its own). The browser itself is kept between the runs, without the one that has windows.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

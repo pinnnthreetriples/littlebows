@@ -206,8 +206,9 @@ PW_BASE=http://127.0.0.1:5181/ npx playwright test tests/e2e/<спеки зат�
 ## В боте
 
 Бот отдаёт сборку `npm run build:bot` (режим `bot`: без демо, без страниц lab/fx, папка `dist-bot/`) из
-`src/shop_bot/webapp/next/` по адресу `/next/`. После любой правки игры: `npm run build:bot` и заменить
-`src/shop_bot/webapp/next/` содержимым `dist-bot/` — CI (задача `game`) сравнивает их байт в байт. Страница бота
+`src/shop_bot/webapp/next/` по адресу `/next/`. В PR с правкой игры сборки нет: CI собирает её сам и проверяет.
+Сборка приходит в main отдельным PR перед деплоем (`bash scripts/build_game.sh`), CI (задача `game`) сравнивает её
+со своей байт в байт. Страница бота
 идёт с CSP без `unsafe-eval`, поэтому `src/main.ts` подключает `pixi.js/unsafe-eval`.
 
 - Поворот: на Telegram 8.0 и новее `core/telegram.ts` зовёт `lockOrientation`, но только пока окно стоит прямо; открытое на боку
