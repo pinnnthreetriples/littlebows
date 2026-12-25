@@ -2,12 +2,12 @@
 // it aside: it winds it. The rim (windRim.ts) turns a click on, the crown is driven into the neck, the bow is thrown back, all of it is pressed straight in and leaps out again, one more numeral burns and its hands
 // (windHands.ts) are thrown on and run faster, the movement with them. Wound to the top its hands meet at
 // the twelve and it holds its breath; the rest is the finale's (windFinale.ts).
-import { Container, type Sprite } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { watchLook as L } from "../../design/parts/reelsWatch";
 import { approach, bell, clamp01, inCubic, lerp, outBack, smooth, TAU } from "../../fx/curves";
 import { type Emitter, scaled } from "../../fx/particles";
-import { spr } from "./parts";
+import { part, spr } from "./parts";
 import { Hands } from "./windHands";
 import { Rim } from "./windRim";
 
@@ -91,8 +91,10 @@ export class Watch {
       g.tint = N.tint;
       this.hot.push(g);
     }
-    const [g0, g1, g2] = this.gears;
-    this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.bow, this.rim, this.crown, spr("rl_wa_neck", L.neck.x, L.neck.y), this.hands.body);
+    const [g0, g1, g2] = this.gears, S = L.stem, neck = part("rl_wa_neck"), f = neck.frame;
+    const stem = new Sprite({ texture: new Texture({ source: neck.source, frame: new Rectangle(f.x + S.cut[0] * f.width, f.y + S.cut[1] * f.height, S.cut[2] * f.width, S.cut[3] * f.height) }), anchor: { x: 0.5, y: 1 }, x: L.neck.x, y: S.y });
+    stem.setSize(S.w, S.h);
+    this.body.addChild(this.chain, spr("rl_wa_plate", L.window.x, L.window.y), g0, this.spring, g1, g2, this.balance, spr("rl_wa_dial"), this.hands.gold, ...this.lit, this.bow, this.rim, stem, this.crown, spr("rl_wa_neck", L.neck.x, L.neck.y), this.hands.body);
     for (let i = 0; i < STONES; i++) this.glints.push(spr("rl_twinkle"));
     this.glow.tint = L.window.tint;
     this.sheen.tint = L.sheen.tint;
