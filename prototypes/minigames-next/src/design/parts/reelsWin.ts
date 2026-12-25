@@ -91,8 +91,8 @@ export const winLook = /* @__PURE__ */ skinned({
   /** the painted frame of a winning place; the lights that run round it, each a comet with a tail, and the rubies that flash as one goes by */
   frame: { w: 0.99, h: 0.985, /** over so many winners each has one comet only */ few: 6, from: 1.22, s: 0.26, over: 2.4, inset: 13, /** in px of its drawing: a ruby with its bar, a crest with its bars */ corner: [128, 170],
     comet: { n: 2, points: 26, tail: 0.3, turns: 0.42, w: 44, a: 1, tint: 0xffe6b0, hit: 1.6 }, ruby: { size: 118, a: 0.75, tint: 0xff2038, far: 90, star: 1.05, inset: 27 },
-    /** the velvet in it: white here, each win dyes it; its edge stays navy */
-    panel: { w: 292, h: 443, r: 40, a: 0.98, stops: [[0, "rgba(176,156,232,1)"], [0.3, "rgba(122,96,198,1)"], [0.62, "rgba(58,38,134,1)"], [0.86, "rgba(24,14,72,1)"], [1, "rgba(12,6,46,1)"]] as readonly (readonly [number, string])[] } },
+    /** the velvet in it: white here, each win dyes it; its edge stays navy. `edge`: it ends behind the bars [across, at the top, at the foot]: the crests stand out past them */
+    panel: { w: 292, h: 443, r: 16, edge: [5, 20, 17], a: 0.98, stops: [[0, "rgba(176,156,232,1)"], [0.3, "rgba(122,96,198,1)"], [0.62, "rgba(58,38,134,1)"], [0.86, "rgba(24,14,72,1)"], [1, "rgba(12,6,46,1)"]] as readonly (readonly [number, string])[] } },
   /** it turns over into what was won: when after the blow of all, the next one's lag */
   prize: { at: 0.1, lag: 0.07, s: 0.42, turns: 3, grow: 0.3, edge: 0.04, beat: 0.035, sway: 0.075, hz: 5.2, liveS: 0.6, streaks: 7, art: { video: "rl_video", sale: "rl_tag" }, /** how big it stands: a fan is wider than its frame */ k: { video: 1, sale: 0.86 } },
   /** what a symbol that has become a prize leaves in its place: its shape in star dust, `hold` (a share of `s`) whole, then it rises apart; under it a faint light of its picture */
