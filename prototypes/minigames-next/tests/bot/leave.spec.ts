@@ -178,6 +178,9 @@ test("the room: a second tap on the arrow, while the way home covers the screen,
   await mockServer(page, stateBody({ keys: 2 }));
   await openGame(page);
   await home(page);
+  // the way home covers the screen once the portal is in, and it is taken in on the home alone, before the room's door is there. A player
+  // enters by that door; gone past it, a slow machine came home by the shared change, whose new screen rightly takes a tap (CI 2026-12-26)
+  await expect.poll(async () => (await hook<{ locked: boolean }>(page, "homeSlide"))?.locked, { timeout: 60_000, message: "the room's door" }).toBe(false);
   await go(page, "room");
   await page.waitForTimeout(2500);
   const at = await arrow(page);

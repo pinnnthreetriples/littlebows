@@ -88,9 +88,9 @@ test("a withdrawal whose answer never came: once the server is back the window s
   await openGame(page);
   await home(page);
   await go(page, "profile");
-  await sees(page, /^к выводу$/i);
+  await sees(page, /^ВЫВОД ЗВЁЗД$/);
   await settle(page);
-  await tapText(page, /^к выводу$/i);
+  await tapText(page, /^ВЫВОД ЗВЁЗД$/);
   await sees(page, /^Вывести 600/);
   await settle(page);
   await tapText(page, /^Вывести 600/);

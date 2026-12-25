@@ -9,6 +9,7 @@
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
+import { nextFrame } from "../../core/loop";
 import { back, top } from "../../core/nav";
 import { probeHook } from "../../core/probe";
 import { sfx } from "../../core/sound";
@@ -321,10 +322,12 @@ function withdrawOn(s: Sheet, o: Opts): Laid {
   const taken = (n: number): void => {
     done = n;
     if (s.isClosed) return; // closed before the answer: no lines to lay out
-    doneAt = performance.now();
+    // the lock counts from the frame that shows the result: on a slow phone making it took longer than the lock itself
+    doneAt = Infinity;
     haptic("win");
     sfx("money");
     rebuild();
+    void nextFrame().then(nextFrame).then(() => (doneAt = performance.now()));
   };
   /** «ВЫВЕСТИ»: one request at a time; the result, or the server's refusal in the sheet. The answer lost: the server may have taken
    *  the request all the same, it is asked as soon as it is back */

@@ -213,9 +213,9 @@ test("a withdrawal refused because the stars went elsewhere: the window has the 
   await openGame(page);
   await home(page);
   await go(page, "profile");
-  await sees(page, /^к выводу$/i);
+  await sees(page, /^ВЫВОД ЗВЁЗД$/);
   await settle(page);
-  await tapText(page, /^к выводу$/i);
+  await tapText(page, /^ВЫВОД ЗВЁЗД$/);
   await sees(page, /^Вывести 600/);
   await settle(page);
   await tapText(page, /^Вывести 600/);
@@ -231,13 +231,12 @@ test("a refusal over the tallest window of the withdrawal: its title and cross s
   await openGame(page);
   await home(page);
   await go(page, "profile");
-  await sees(page, /^к выводу$/i);
+  await sees(page, /^ВЫВОД ЗВЁЗД$/);
   await settle(page);
-  await tapText(page, /^к выводу$/i);
-  await sees(page, /^Вывести/i);
+  await tapText(page, /^ВЫВОД ЗВЁЗД$/);
+  await sees(page, /^Вывести/);
   await settle(page);
-  // (the profile under the window has a small «ВЫВЕСТИ» too: the button is the larger one)
-  const cta = (await texts(page)).filter((t) => /^Вывести/i.test(t.text) && !t.off).sort((a, b) => b.px - a.px)[0];
+  const cta = (await texts(page)).find((t) => /^Вывести/.test(t.text) && !t.off)!;
   await page.mouse.click(cta.x + cta.w / 2, cta.y + cta.h / 2);
   await sees(page, /^Не сейчас$/);
   await settle(page);

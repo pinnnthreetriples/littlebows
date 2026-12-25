@@ -363,11 +363,11 @@ export const SCREENS: Screen[] = [
   at("pages", "topup", "bal=15&disc=50&topup", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); }),
   at("pages", "topup-own", "bal=15&disc=50&topup", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); await tapWord(page, lang, "topup.own"); await still(page, 2500); }),
   ...([["none", "wd=none"], ["run", "wd=run&wdleft=14"], ["ready", "wd=ready"]] as const).map(([id, wd]) =>
-    at("pages", `withdraw-${id}`, `${wd}&play=0&out=600`, async (page, lang) => { await probe(page, "go", "profile"); await tapWord(page, lang, "stars.out"); await shows(page, lang, "wd.title", true); })),
+    at("pages", `withdraw-${id}`, `${wd}&play=0&out=600`, async (page, lang) => { await probe(page, "go", "profile"); await tapWord(page, lang, "wd.title"); await shows(page, lang, "wd.title", true); })),
   // the terms are a page of their own, opened by the link under the button (its words are laid one by one: a tap on the first)
   at("pages", "withdraw-terms", "wd=run&wdleft=14&play=0&out=600", async (page, lang) => {
     await probe(page, "go", "profile");
-    await tapWord(page, lang, "stars.out");
+    await tapWord(page, lang, "wd.title");
     await shows(page, lang, "wd.title", true);
     const link = flat(MESSAGES[lang]["wd.terms"]).split(" ")[0].toLowerCase(), at = async () => (await texts(page)).find((t) => t.layer > 0 && flat(t.text).toLowerCase() === link);
     await expect.poll(async () => !!(await at()), { timeout: 30_000, message: `«${link}» under the button` }).toBe(true);
