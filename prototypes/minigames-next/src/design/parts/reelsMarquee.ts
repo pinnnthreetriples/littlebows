@@ -29,7 +29,7 @@ export const marqueeLook = {
   title: { y: 353, k: 0.9, room: 600 },
   /** the percent: in the great sum's figures; between two of them, how much of its box «%» fills */ sum: { y: 521, k: 1, gap: 12, pct: 278, room: 640 },
   /** after a purchase the word stands higher, three stars in a row under it: the middle one is the greatest */
-  sold: { y: 392, k: 1.12, room: 700, stars: { y: 516, dx: 128, k: [1, 1.36, 1], lag: 0.07, s: 0.42, turn: 1.2 } },
+  sold: { y: 392, k: 1.12, room: 700, stars: { y: 516, dx: 192, k: [1, 1.36, 1], lag: 0.07, s: 0.42, turn: 1.2 } },
   /** The capsule is set into the frame's lower edge; its glass lies higher than its picture's middle; `end`: how far its ends are from the middle; it is struck in from so narrow; `turnS`: it
    *  turns over with another line, out and in, s */
   cap: { y: 707, dy: 10, end: 392, k: 0.7, room: 660, inS: 0.32, from: 0.72, turnS: [0.09, 0.34] },

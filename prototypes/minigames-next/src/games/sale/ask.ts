@@ -1,12 +1,13 @@
 // The window over the discount's page that asks before a discount nobody used is given up: the app's gold-framed panel, as the machine's own boards (games/reels/states/board.ts), with the sign's
-// crest on its upper edge; what is lost, and two buttons one under the other: to stay is the green one, the first. Built ahead with the page; its lights lie in layers of its own, over the panel.
-import { Container, RenderLayer, type Sprite } from "pixi.js";
+// crest on its upper edge; what is lost, and two buttons one under the other: to stay is the green one, the first. Built ahead with the page.
+import { Container, type RenderLayer, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { marqueeLook } from "../../design/parts/reelsMarquee";
-import { ease } from "../../design/tokens";
+import { ease, touch } from "../../design/tokens";
 import { t as tr } from "../../services/i18n";
 import { panel } from "../../ui/pixi/frames";
+import { screenHit } from "../../ui/pixi/hit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sheen } from "../../ui/pixi/sheen";
 import { sameSize, Sticker } from "../../ui/pixi/sticker";
@@ -18,12 +19,11 @@ const A = reelsLook.sale.ask, PX = reelsLook.sale.px, B = A.btn;
 export class Ask extends Container {
   /** what leaps in; px of the main screen */
   private readonly body = new Container({ label: "askBody" });
-  private readonly under = new RenderLayer();
-  private readonly over = new RenderLayer();
   private readonly lamps: LampButton[] = [];
   private gem!: Sprite;
   private t = 0;
-  constructor(private readonly acts: Acts, private readonly answer: (stays: boolean) => void) {
+  /** `runs`, `over`: the page's layers for what runs over a button and for its glints: with the page's other lights they cost no draw call of their own */
+  constructor(private readonly acts: Acts, private readonly lights: { runs: RenderLayer; over: RenderLayer }, private readonly answer: (stays: boolean) => void) {
     super({ label: "ask" });
     // a finger beside the buttons goes no farther than the window
     this.eventMode = "static";
@@ -38,7 +38,7 @@ export class Ask extends Container {
         const frame = panel(A.w, A.h, A.border), { crest } = marqueeLook, k = A.crest.k / PX;
         frame.position.set(-A.w / 2, top);
         this.gem = spr("rl_sc_gem", 0, top + A.crest.y + crest.gem.y * k, k);
-        body.addChild(frame, this.under, spr("rl_sc_crest", 0, top + A.crest.y, k), this.gem);
+        body.addChild(frame, spr("rl_sc_crest", 0, top + A.crest.y, k), this.gem);
       },
       () => {
         const title = new Sticker({ text: tr("sale.askTitle"), role: "btn", fit, shown });
@@ -54,21 +54,24 @@ export class Ask extends Container {
         const lamp = new LampButton(tr(stays ? "sale.stay" : "sale.close"), B.w, { h: B.h, tall: true, violet: !stays, shown, at: stays ? 0 : B.next, onTap: () => this.say(stays) });
         lamp.label = stays ? "stay" : "closeSale";
         lamp.y = top + B.y + (stays ? 0 : B.dy);
+        screenHit(lamp, { x: -B.w / 2, y: -B.h / 2, w: B.w, h: B.h }, { y: (B.dy - B.h) / 2 });
         this.lamps.push(lamp);
         body.addChild(lamp);
         const [low, ...rest] = lamp.children.filter((c) => c.blendMode === "add");
-        this.under.attach(low);
-        for (const run of [false, true]) this.over.attach(...rest.filter((c) => c instanceof Sheen === run));
+        // the light under a button would be a draw call of its own between the panel and the button
+        low.renderable = false;
+        for (const c of rest) (c instanceof Sheen ? this.lights.runs : this.lights.over).attach(c);
         if (stays) return;
-        body.addChild(this.over);
         sameSize(this.lamps.map((l) => l.word));
       }),
     ];
   }
-  /** `y`: its middle on the stage; `k`: the stage's size of things */
-  place(x: number, y: number, k: number): void {
-    this.position.set(x, y);
-    this.scale.set(k * PX);
+  /** `top`: its upper edge on the stage at the highest, `mid`: its middle if there is room; `unit`: px of the screen a unit is.
+   *  It does not shrink with the stage on a low screen: its words are read and a finger has to hit one of its buttons */
+  place(x: number, mid: number, top: number, unit: number): void {
+    const own = Math.max(PX, touch.min / (B.dy * unit));
+    this.position.set(x, Math.max(mid, top + (A.h / 2) * own));
+    this.scale.set(own);
   }
   open(): void {
     const { body, acts } = this;

@@ -304,7 +304,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     sign: { at: 0.6, inS: 0.36, upS: 0.36, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, /** the arch goes out under the velvet, s */ archS: 0.6 },
     /** «УЙТИ БЕЗ СКИДКИ?» (games/sale/ask.ts), px of the main screen: the panel; from its top edge the middle of the title and of the line; the buttons one under
      *  the other, to stay is the first: how wide and high, the first one's middle, from one to the next, how much later the light runs over the second one; the sign's crest on the upper edge: its size, units of the sign to a px here, its middle from the edge, how its ruby swings */
-    ask: { w: 316, h: 240, border: 20, padX: 26, title: 51, line: 81, btn: { w: 220, h: 62, y: 131, dy: 60, next: 1.2 }, /** at least so far under the sign, units */ under: 64, crest: { k: 0.66, y: -2, turn: 0.05, hz: 1.7 }, from: 0.84, inS: 0.26, outS: 0.14 },
+    ask: { w: 316, h: 256, border: 20, padX: 26, title: 51, line: 81, btn: { w: 220, h: 62, y: 131, dy: 68, next: 1.2 }, /** at least so far under the sign, units */ under: 64, crest: { k: 0.66, y: -2, turn: 0.05, hz: 1.7 }, from: 0.84, inS: 0.26, outS: 0.14 },
     /** the app's own cross; its touch zone: 44 CSS px on the smallest phone too (320×480) */ cross: { base: 1.2, sign: 0.69, hit: 168, /** on a wide screen it stands no farther than this from the stage, units */ aside: 300 },
     /** The main screen's buttons, in its px: green ones take, violet ones lead away. */
     btns: {

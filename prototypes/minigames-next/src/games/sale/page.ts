@@ -15,9 +15,10 @@ import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { flash, lerp, mixTint, springStep } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
-import { t } from "../../services/i18n";
+import { isRtl, t } from "../../services/i18n";
 import type { Purchase, SaleTerms } from "../../services/reels";
 import { notice, noticeError } from "../../ui/notice";
+import { screenHit } from "../../ui/pixi/hit";
 import { pressable } from "../../ui/pixi/kit";
 import { LampButton, violetGlassSteps } from "../../ui/pixi/lampButton";
 import { Sheen } from "../../ui/pixi/sheen";
@@ -165,7 +166,7 @@ export class Sale {
     this.glows.eventMode = "none";
     this.bought = new Bought(h, (y) => this.press(y), (k) => this.hall.joy(k), () => this.blast(), this.unit1);
     this.lack = new Lack(h, (x, y) => this.inTill(x, y), this.unit1);
-    this.window = new Ask(h.acts, (stays) => (stays ? this.stay() : void this.leave(true)));
+    this.window = new Ask(h.acts, { runs: this.runs, over: this.over }, (stays) => (stays ? this.stay() : void this.leave(true)));
     this.root.addChild(this.hall.body, this.bought.rays, this.hall.wings, this.paper, this.show, this.glows, this.under, this.bar, this.window);
     this.crown.addChild(this.sign.body);
     this.crownLights.addChild(this.over, this.sign.lights);
@@ -287,7 +288,9 @@ export class Sale {
     const X = C.cross;
     this.cross = new Container({ label: "close" });
     this.cross.addChild(spr("cx_base", 0, 0, X.base), spr("cx_x", 0, 0, X.sign));
-    pressable(this.cross, () => this.ask(), { hit: { x: -X.hit / 2, y: -X.hit / 2, w: X.hit, h: X.hit } });
+    pressable(this.cross, () => this.ask());
+    // on a small screen its zone grows into the page: the screen's edges are near
+    screenHit(this.cross, { x: -X.hit / 2, y: -X.hit / 2, w: X.hit, h: X.hit }, { x: isRtl() ? [0, Infinity] : [Infinity, 0], y: [0, Infinity] });
     this.crown.addChild(this.cross);
   }
   private button(name: BtnName, text: string, act: () => void): void {
@@ -309,7 +312,7 @@ export class Sale {
     const B = reelsLook.console.button, A = this.h.acts;
     c.eventMode = "static";
     c.cursor = "pointer";
-    c.hitArea = new Rectangle(-w / 2, -h / 2, w, h);
+    screenHit(c, { x: -w / 2, y: -h / 2, w, h });
     const to = (k: number, duration: number, e: string): void => void A.to(c.scale, { x: k, y: k, duration, ease: e, overwrite: true });
     const up = (): void => {
       if (!c.destroyed) to(1, B.upS, B.up);
@@ -349,7 +352,7 @@ export class Sale {
     sign.place(y0, C.signK * k, over + M.tall * k + y0);
     this.top = top;
     this.tall = base - top;
-    this.hall.place(-over, base, low, k, wide);
+    this.hall.place(-over, base, low, k, wide, sign.foot);
     this.low = bottom + foot;
     for (const { s, d } of this.beams) {
       s.position.set(MID + d * C.beam.x, -over - C.beam.up);
@@ -369,7 +372,7 @@ export class Sale {
     this.bar.position.set(MID, this.barY);
     this.pay.position.set(MID, this.barY - button / 2 - C.pay.gap - (price * k) / 2);
     this.pay.scale.set(C.pay.k * k);
-    this.window.place(MID, Math.max((low - C.low - over) / 2, sign.foot + C.ask.under * k + (C.ask.h * C.px * k) / 2), k); // not-look: the middle of the screen, but under the sign
+    this.window.place(MID, (bottom + foot - over) / 2, sign.foot + C.ask.under * k, this.unit1); // not-look: the middle of the screen, but under the sign
     this.cross.position.copyFrom(this.corner);
   }
 
@@ -433,6 +436,7 @@ export class Sale {
     this.got.forEach((_, i) => (this.got[i] = taken.includes(i)));
     this.sign.write(percent);
     this.window.hide();
+    this.show.interactiveChildren = true;
     this.pay.alpha = 1;
     this.dim(false, 0);
     this.page(false);
@@ -918,6 +922,7 @@ export class Sale {
     this.dim(true);
     this.shade(true);
     this.arrange([]);
+    this.show.interactiveChildren = false;
     this.window.open();
   }
   /** its stage stands and the buttons answer */
@@ -928,6 +933,7 @@ export class Sale {
     // (once he has left, a tap on what is still seen of the page does not bring it back)
     if (!this.asking || this.busy) return;
     this.asking = false;
+    this.show.interactiveChildren = true;
     this.window.close();
     this.dim(false);
     this.shade(false);

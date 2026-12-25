@@ -46,6 +46,8 @@ export class Hall {
   glad = 0;
   private t = 0;
   private k = 1;
+  /** how big the fan is */
+  private fanK = 1;
   /** where the curtains are tied, from their top */
   private knotY = 0;
   /** they may swing in only so far, rad: their outer edges stay out of sight */
@@ -85,8 +87,8 @@ export class Hall {
     for (const s of this.cloths) s.tint = this.back.tint;
   }
   private readonly cloths = [...this.drapes, ...this.ties, ...this.tassels, ...this.swags];
-  /** `top`: the screen's; `base`: the chests' feet; `low`: the foot of all; `k`: the stage's size of things; `wide`: the screen's width */
-  place(top: number, base: number, low: number, k: number, wide: number): void {
+  /** `top`: the screen's; `base`: the chests' feet; `low`: the foot of all; `k`: the stage's size of things; `wide`: the screen's width; `roof`: the sign's foot */
+  place(top: number, base: number, low: number, k: number, wide: number, roof: number): void {
     const edge = base - C.horizon * k, Q = M.drape, S = M.swag, [w, h] = reelsLook.size.rl_sl_drape;
     this.k = k;
     const out = (this.out = Math.max(0, (wide - STAGE) / 2)), all = STAGE + 2 * out; // not-look: one on each side
@@ -110,6 +112,8 @@ export class Hall {
       this.swags[i].scale.set(d * S.k * k, S.k * k);
     }
     this.fan.body.position.set(MID, base - F.y * k);
+    // on a low stage the fan is a little smaller, so that it does not touch the sign
+    this.fanK = Math.min(F.k * k, (base - F.y * k - roof - F.air * k) / this.fan.tall);
     this.light.position.set(MID, base - G.light.y * k);
     this.light.scale.set(G.light.k * k, G.light.ky * k);
     this.rays.position.set(MID, base - G.rays.y * k);
@@ -159,7 +163,7 @@ export class Hall {
     this.t += dt;
     this.since += dt;
     const { t, fan, hang } = this, N = F.born, u = clamp01(this.since / N.s);
-    fan.body.scale.set(F.k * this.k * (N.from + (1 - N.from) * outBack(u)));
+    fan.body.scale.set(this.fanK * (N.from + (1 - N.from) * outBack(u)));
     // it opens in its full light, then steps back behind the chests
     fan.glow = Math.max(this.glad, 1 - smooth(READY + F.calm.at, READY + F.calm.at + F.calm.s, this.since));
     fan.step(this.since, dt, -1);

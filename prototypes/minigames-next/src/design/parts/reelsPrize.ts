@@ -100,7 +100,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  a blow, their own breath */
   hall: {
     fan: {
-      n: 11, pivot: 1.5, y: 40, k: 0.98, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
+      n: 11, pivot: 1.5, y: 40, k: 0.98, /** so far under the sign at least, units */ air: 40, spread: 1.2, /** at rest it stands back in the shade; so long after its last blade it goes there, in so many s; behind a purchase and the open videos all of it is dyed so */
       tints: [0x8f86c8, 0xf4f0ff], calm: { at: 0.3, s: 0.5 }, dusk: 0xaca191, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
       turn: [190, 6.5, 420], long: [320, 10, 300], most: 0.12, click: 0.7,
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.6, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
@@ -146,7 +146,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
    *  said over it as it sets off. How wide it all is; where the line and the tube stand; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
    *  the tube, a s); the ticket at its head, the dull one that waits at the end; when more have come: the wait for the sheet to go, the run, the stand */
   lack: {
-    wide: 783, line: { y: -28, k: 0.46, room: 750, /** it grows as the capsule does */ from: 0.55, s: 0.3 }, tube: { y: 37, k: 1, from: 0.7, s: 0.3 }, fill: [22, 738], foldS: 0.1, runAt: 0.07, runS: [0.24, 0.42],
+    wide: 783, line: { y: -32, k: 0.46, room: 750, /** it grows as the capsule does */ from: 0.55, s: 0.3 }, tube: { y: 31, k: 1, from: 0.7, s: 0.3 }, fill: [22, 738], foldS: 0.1, runAt: 0.07, runS: [0.24, 0.42],
     knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.29, px: 30, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.27, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
