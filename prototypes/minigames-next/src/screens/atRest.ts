@@ -2,7 +2,7 @@
 import { aheadAtRest } from "../core/ahead";
 import { acquire, release } from "../core/assets";
 import { cta } from "../design/tokens";
-import { sapperOpen } from "../services/game";
+import { reelsOpen, sapperOpen } from "../services/game";
 import { lampBakes, violetGlassSteps } from "../ui/pixi/lampButton";
 import { warmLetters } from "../ui/pixi/kit";
 import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";
@@ -22,6 +22,8 @@ export function homeRests(): void {
   prizesAtRest();
   // «Сапёр» shows «КАК ИГРАТЬ» at every entry: its letters and baked pictures are made while the home rests, a step a frame
   const rules = sapperOpen() ? import("./sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined) : undefined;
+  // «Барабаны», where they are open to him: their piece of the page and what they paint by code (scenes/reels.ts), behind the rules
+  if (reelsOpen()) void Promise.all([sheets, rules]).then(() => import("../scenes/reels")).then((m) => m.reelsAtRest(), () => undefined);
   // the plates of the short messages, the last: before the rules they kept a quick player's «КАК ИГРАТЬ» from being made in time (CI 2026-12-22)
   void Promise.all([sheets, rules]).then(() => aheadAtRest((q) => void q.push(...plateSteps(), forgetWays)));
 }
