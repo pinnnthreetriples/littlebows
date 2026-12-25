@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { BILL, INVOICE_URL, TEN, TOPUP, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch, type TgOptions } from "./tg";
 
 /** the top-up's pay button: the word «ОПЛАТИТЬ» (the chosen pack's amount hangs on a tag under it) */
-const PAY = /^ОПЛАТИТЬ$/;
+const PAY = /^Оплатить$/;
 
 /** Opens the game, the profile (through the probe), «ПОПОЛНИТЬ», and taps «ОПЛАТИТЬ». */
 async function topUp(page: Page, invoice: TgOptions["invoice"]): Promise<ReturnType<typeof watch>> {
@@ -26,7 +26,7 @@ const linkedCheck = async (page: Page) => expect.poll(() => linked(page), { time
 const linked = async (page: Page) => (await tgCalls(page)).some((c) => c[0] === "openTelegramLink" && c[1] === INVOICE_URL);
 
 const BOTH = ["stars", "cryptobot"];
-const WORDS = { stars: /^ЗВЁЗДАМИ$/, crypto: /^КРИПТО$/ };
+const WORDS = { stars: /^Звёздами$/, crypto: /^Крипто$/ };
 const shown = async (page: Page) => (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
 const visible = async (page: Page, re: RegExp) => (await shown(page)).some((t) => re.test(t));
 const goProfile = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));

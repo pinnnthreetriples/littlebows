@@ -19,7 +19,7 @@ import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { Sticker, sameSize } from "../../ui/pixi/sticker";
+import { Sticker, inCase, sameSize } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import type { Deck } from "./deck";
 import { backWords } from "./from";
@@ -187,7 +187,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       const a = button(tk(backWords().full), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true, tk(backWords().short));
       const b = button(tk("deck.toRoom"), dw, env.h - L.exit.y, () => env.run(() => done(true)), false, ddx, true, tk("deck.toRoom.short"));
       // one of them too narrow for its words: both say the shorter ones
-      if (a.word.text !== tk(backWords().full) || b.word.text !== tk("deck.toRoom")) {
+      if (a.word.text !== inCase(tk(backWords().full), true) || b.word.text !== inCase(tk("deck.toRoom"), true)) {
         a.word.say(tk(backWords().short));
         b.word.say(tk("deck.toRoom.short"));
       }

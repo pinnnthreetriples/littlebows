@@ -29,7 +29,7 @@ export const words = {
   },
   /** «КАК ИГРАТЬ» (screens/sheets/reelsRules.ts); the lines with a number in them: `rulesText` */
   rules: {
-    title: "КАК ИГРАТЬ", next: "ДАЛЬШЕ", go: "ИГРАТЬ", prizes: "ПРИЗЫ",
+    title: "КАК ИГРАТЬ", next: "Дальше", go: "Играть", prizes: "ПРИЗЫ",
     alike: "Три или четыре *одинаковые картинки* подряд от первого барабана — *приз*",
     paid: "Самые крупные призы выпадают только с купленных попыток",
   },

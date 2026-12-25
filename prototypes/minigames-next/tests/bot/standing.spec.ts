@@ -33,7 +33,7 @@ test("the win window rests at 30 frames a second once its prize has shown itself
   await openGame(page);
   await home(page);
   await spinOnce(page, () => seen.count("/api/play") > 0);
-  await expect.poll(async () => (await texts(page)).some((t) => /^ОТКРЫТЬ/.test(t.text) && !t.off), { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => /^Открыть/i.test(t.text) && !t.off), { timeout: 60_000 }).toBe(true);
   await stands(page, "the win window");
   await touched(page, "the win window");
   await stands(page, "the win window again");

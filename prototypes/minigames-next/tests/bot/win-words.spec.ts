@@ -27,7 +27,7 @@ test("the title and the numbers of a win are drawn once", async ({ page }) => {
   await page.waitForTimeout(2000);
   await page.evaluate(() => (window as unknown as W).__wide.clear());
   await spinOnce(page, () => seen.count("/api/play") > 0);
-  await expect.poll(async () => (await texts(page)).some((t) => /^ОТКРЫТЬ/.test(t.text) && !t.off), { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => /^Открыть/i.test(t.text) && !t.off), { timeout: 60_000 }).toBe(true);
   const drawn = await page.evaluate(() => [...(window as unknown as W).__wide].map(([c, text]) => `${c.width}x${c.height} ${text}`));
   expect(drawn.length, "the window has wide words").toBeGreaterThan(0);
   expect(drawn.filter((d, i) => drawn.indexOf(d) !== i), "drawn a second time").toEqual([]);

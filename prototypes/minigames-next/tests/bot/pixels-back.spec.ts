@@ -23,10 +23,10 @@ test("the wheel's sheets go once it is painted, «Сапёр»'s once he is left
   const wheel = (await closed(page)).length;
   expect(wheel, "the wheel's pages").toBeGreaterThan(0);
   for (const visit of [1, 2]) {
-    await tapText(page, /^САПЁР$/);
+    await tapText(page, /^Сапёр$/);
     await expect.poll(async () => (await texts(page)).some((t) => t.text === "КАК ИГРАТЬ"), { timeout: 20_000 }).toBe(true);
     await page.waitForTimeout(700);
-    await tapText(page, /^ИГРАТЬ$/);
+    await tapText(page, /^Играть$/);
     await page.waitForTimeout(700);
     await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
     await home(page);

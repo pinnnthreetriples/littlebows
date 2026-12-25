@@ -23,9 +23,9 @@ test("«Сапёр» waiting for a tap: the dark lights of its hats are not draw
   await mockServer(page, stateBody({ sapper: true }));
   await openGame(page);
   await home(page);
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await shown(page, "КАК ИГРАТЬ");
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Играть$/);
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__probe.busy()), { timeout: 20_000 }).toBe(false);
   expect(await draws(page)).toBeLessThan(25);
 });

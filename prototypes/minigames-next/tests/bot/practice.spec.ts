@@ -21,7 +21,7 @@ test("practice: the owner picks a sector, the wheel stops on it, and no play, sp
   expect(w.count("/api/admin/practice"), "the pieces and the price are asked for").toBeGreaterThan(0);
   // into the game; a tap on the glass picks the sector under the pointer
   await page.mouse.click(195, 376);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "САПЁР"), { timeout: 15_000 }).toBe(false);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Сапёр"), { timeout: 15_000 }).toBe(false);
   // a tap during the game's entrance is not a pick yet (the wheel is busy coming in): tap again until it takes, as spinOnce
   let s = (await show(page))!;
   for (let i = 0; i < 8 && s.pick < 0; i++) {

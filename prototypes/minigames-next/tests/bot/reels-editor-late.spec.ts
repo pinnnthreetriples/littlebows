@@ -27,7 +27,7 @@ async function leave(page: Page): Promise<void> {
   await page.mouse.wheel(0, -9000);
   await settle(page);
   await tapText(page, /^КОЛЕСО$/);
-  await sees(page, /^ПРИЗЫ КОЛЕСА$/);
+  await sees(page, /^Призы колеса$/);
   await settle(page);
 }
 async function openSheet(page: Page) {
@@ -114,11 +114,11 @@ test("a limit changed elsewhere while «было → станет» stands open 
   await limit(page, /^Звёзд игроку за 7 дней$/, "150");
   await take(page);
   const { sheet, rows, yes } = await openSheet(page);
-  await expect(rows).toHaveText(["Барабаны для игроковВЫКЛ → ВКЛ", "Звёзд игроку за 7 дней100 → 150"]);
+  await expect(rows).toHaveText(["Барабаны для игроковВыкл → Вкл", "Звёзд игроку за 7 дней100 → 150"]);
   reels.settings.reels_week_stars_cap = 50; // in the bot
   await yes.click();
   await expect(sheet.getByText(LIMITED)).toBeVisible();
-  await expect(rows, "from what is there now").toHaveText(["Барабаны для игроковВЫКЛ → ВКЛ", "Звёзд игроку за 7 дней50 → 150"]);
+  await expect(rows, "from what is there now").toHaveText(["Барабаны для игроковВыкл → Вкл", "Звёзд игроку за 7 дней50 → 150"]);
   expect(reels.settings).toMatchObject({ reels_enabled: false, reels_week_stars_cap: 50 });
   await yes.click();
   await expect(sheet).toHaveCount(0);

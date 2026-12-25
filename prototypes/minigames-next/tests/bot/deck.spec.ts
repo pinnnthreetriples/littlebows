@@ -142,10 +142,10 @@ test("the gift of the day waits while the deck leads on into the room, and opens
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await expect.poll(sees(/^ОТКРЫТЬ( СУНДУК)?$/), { timeout: 60_000, message: "the win window" }).toBe(true);
-  await tapText(page, /^ОТКРЫТЬ( СУНДУК)?$/);
-  await tapText(page, /^ПРОДАТЬ$/, 40_000);
-  await tapText(page, /^В КОМНАТУ$/, 40_000);
+  await expect.poll(sees(/^Открыть( сундук)?$/i), { timeout: 60_000, message: "the win window" }).toBe(true);
+  await tapText(page, /^Открыть( сундук)?$/i);
+  await tapText(page, /^Продать$/i, 40_000);
+  await tapText(page, /^В комнату$/i, 40_000);
   await expect.poll(() => w.count("/api/room/enter"), { timeout: 40_000, message: "the room" }).toBeGreaterThan(0);
   // measures that nothing opens over the room: a fixed wait on purpose
   await page.waitForTimeout(6000);
@@ -155,7 +155,7 @@ test("the gift of the day waits while the deck leads on into the room, and opens
   await expect.poll(sees(/^1$/), { timeout: 20_000, message: "the try in the wheel's counter" }).toBe(true);
   await backHome(page);
   await expect.poll(sees(/^ДНИ ПОДРЯД$/), { timeout: 30_000, message: "the gift's window on the home" }).toBe(true);
-  await tapText(page, /^ЗАБРАТЬ$/);
+  await tapText(page, /^Забрать$/);
   await expect.poll(sees(/^ДНИ ПОДРЯД$/), { timeout: 10_000 }).toBe(false);
   await expect.poll(sees(/^1$/), { timeout: 15_000, message: "the try is in its counter" }).toBe(true);
 });

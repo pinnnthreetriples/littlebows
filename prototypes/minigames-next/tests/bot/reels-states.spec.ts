@@ -118,9 +118,9 @@ test("the first entry: how it is played, then the prize that waits; never by its
   await says(page, "КАК ИГРАТЬ");
   await page.waitForTimeout(3000);
   expect((await reels(page))!.board, "the prize waits under it").toBeNull();
-  await tapText(page, /^ДАЛЬШЕ$/);
+  await tapText(page, /^Дальше$/);
   await says(page, "ПРИЗЫ");
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Играть$/);
   await until(page, (r) => r.board === "video", "then the prize calls");
   await backHome(page);
   await enterAgain(page);
@@ -262,8 +262,8 @@ test("the picture of the reels' card does not come: the game starts without it, 
   await page.evaluate(() => ((window as unknown as { __old: boolean }).__old = true));
   await page.waitForTimeout(5000);
   expect(await page.evaluate(() => (window as unknown as { __old?: boolean }).__old), "the same page").toBe(true);
-  await says(page, "САПЁР");
-  expect((await texts(page)).map((t) => t.text)).not.toContain("БАРАБАНЫ");
+  await says(page, "Сапёр");
+  expect((await texts(page)).map((t) => t.text)).not.toContain("Барабаны");
   expect(await tiles(page)).toHaveLength(1);
   await expect(downShown(page)).toBeHidden();
 });
@@ -275,7 +275,7 @@ test("closed to him: nothing of the reels is fetched at the start; opened while 
   await page.route(/assets\/reelsTile\//, (r) => (asked++, r.continue()));
   await openGame(page);
   await home(page);
-  await says(page, "САПЁР");
+  await says(page, "Сапёр");
   const [alone, ...none] = await tiles(page);
   expect(none, "one tile").toEqual([]);
   await page.waitForTimeout(4000);
@@ -284,7 +284,7 @@ test("closed to him: nothing of the reels is fetched at the start; opened while 
   // a return is let go by while the page is busy: he comes back until it is heard
   await expect.poll(async () => {
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    return (await texts(page)).some((t) => t.text === "БАРАБАНЫ");
+    return (await texts(page)).some((t) => t.text === "Барабаны");
   }, { timeout: 60_000, intervals: [3500], message: "the card has come" }).toBe(true);
   // the row is the same: one tile had all of it, now two share it
   await expect.poll(async () => {

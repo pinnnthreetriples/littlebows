@@ -54,7 +54,7 @@ test("«open all» refused for too few tries: their shop, no retry by itself", a
 const NEWBIE = { percent: 50, left: 86_400, scope: "video", video_stars: 80, videos_url: "" };
 // the plate as #202 draws it: the title and its line (the line may come in pieces: joined)
 const plate = async (page: Page) => {
-  const all = (await texts(page)).filter((t) => /СКИДКА|покупк/.test(t.text) && !t.off).map((t) => t.text);
+  const all = (await texts(page)).filter((t) => /Скидка|покупк/.test(t.text) && !t.off).map((t) => t.text);
   return all.length > 1 ? [all[0], all.slice(1).join(" ")] : all;
 };
 for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], ["sell", "ПРОДАТЬ"]] as const)
@@ -78,5 +78,5 @@ for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], [
     await backHome(page);
     await home(page);
     // the home comes back with its camera keys: the plate shows once that return has played (slow on CI)
-    await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["СКИДКА −50%"]);
+    await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["Скидка −50%"]);
   });

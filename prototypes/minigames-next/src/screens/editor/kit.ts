@@ -86,10 +86,15 @@ export function cut(text: string, role: "row" | "line" | "hot", room: number): L
 }
 
 /** A strip of choices, `w` wide (`rowH`: the height of its row, its zone does not go past it; none: free): the chosen one stands on the violet glass, a tap on another picks it. Origin: its top-left. */
-export function segments<K extends string>(w: number, h: number, items: readonly { id: K; text: string }[], value: K, onPick: (id: K) => void, rowH = Infinity): Block {
+export function segments<K extends string>(w: number, h: number, items: readonly { id: K; text: string }[], value: K, onPick: (id: K) => void, rowH = Infinity, caps = true): Block {
   const S = E.seg, root = new Container({ label: "segments" });
   root.addChild(plate(w, h, S.plate));
-  const words = items.map((it) => label(it.text, it.id === value ? "cap" : "line", { align: "center" }));
+  const role = caps ? "cap" : "line";
+  const words = items.map((it) => {
+    const l = label(it.text, role, { align: "center" });
+    if (it.id !== value) l.alpha = S.offAlpha;
+    return l;
+  });
   // of one width while every word has its room; else each as wide as its word, the spare room shared (the words squeezed last)
   const room = w - 2 * S.pad, even = room / items.length, sum = words.reduce((a, l) => a + l.textWidth, 0);
   const fits = words.every((l) => l.textWidth + 2 * S.wordPad <= even);

@@ -31,7 +31,7 @@ test.describe("a phone", () => {
     await page.setViewportSize(UP);
     await expect(asks(page)).toBeHidden();
     await settle(page);
-    const wide = (await texts(page)).filter((t) => t.text === "САПЁР" || t.text === "КРУТИТЬ");
+    const wide = (await texts(page)).filter((t) => t.text === "Сапёр" || t.text === "Крутить");
     expect(wide.length).toBe(2);
     for (const t of wide) expect(t.x, t.text).toBeLessThan(UP.width);
     expect(await holds(page)).toEqual(["unlockOrientation", "lockOrientation"]);
