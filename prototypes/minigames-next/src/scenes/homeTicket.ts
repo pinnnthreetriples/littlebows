@@ -4,7 +4,9 @@ import { Container, type Sprite } from "pixi.js";
 import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
+import { palette } from "../design/tokens";
 import { D2R, lerp } from "../fx/curves";
+import { wheelClosed } from "../services/game";
 import { t as tr } from "../services/i18n";
 import type { jelly } from "../ui/pixi/frames";
 import { pic } from "../ui/pixi/kit";
@@ -44,6 +46,11 @@ export class Ticket extends Container {
     const star = pic("tk_star", H.badge.starSize);
     this.star = star;
     star.position.set(H.hero.badgeStar.x, H.hero.badgeStar.y);
+    if (wheelClosed()) {
+      const SN = H.gameCard.soon;
+      body.tint = star.tint = palette[SN.tint];
+      this.badgeText.alpha = SN.nameAlpha;
+    }
     const inner = new Container();
     inner.addChild(body, this.badgeText, this.badgeTag, this.badgeSheen, star);
     inner.pivot.set(H.badge.bodyW * (H.badge.pivotX - 0.5), H.badge.bodyH * (H.badge.pivotY - 0.5));
