@@ -262,7 +262,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
     /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone; how quickly the window comes after the finger, a s */
     swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.62, tap: 24, caughtS: 0.34, follow: 34 },
-    hand: { /** the glove, turned so that it points up from below; its finger tip in the picture */ k: 0.86, ax: 0.012, ay: 0.985, turn: 2.2, /** its wrist swings clear of the medals as it leads left, right, rad */ swing: [-0.12, 0.5], /** on the frame's lower bar, units of the window */ y: 392, reach: 105, go: 0.4, stay: 0.16, home: 0.26, wait: 0.4, lead: 0.8, fadeS: 0.15 },
+    hand: { /** the glove, turned so that it points up from below; its finger tip in the picture */ k: 0.86, ax: 0.012, ay: 0.985, turn: 2.2, /** its wrist swings clear of the medals as it leads left, right, rad */ swing: [-0.12, 0.5], /** on the frame's lower bar, units of the window */ y: 392, reach: 105, go: 0.4, stay: 0.16, home: 0.26, wait: 0.24, lead: 0.8, fadeS: 0.15 },
   },
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {
