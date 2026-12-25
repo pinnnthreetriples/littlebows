@@ -1,4 +1,4 @@
-"""zn1gameprize: the won video's text names no game, only where the default is untouched; the
+"""zo1gameprize: the won video's text names no game, only where the default is untouched; the
 owner's own text, formatting and translations stay."""
 
 import asyncio
@@ -17,8 +17,8 @@ from shop_bot.services import seed_data
 from shop_bot.services.i18n import catalog
 from tests.unit.test_migrations import _migrate
 
-BEFORE, THIS = "ze1reels", "zn1gameprize"
-MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "zn1gameprize_prize_of_any_game.py"
+BEFORE, THIS = "zn1videotries", "zo1gameprize"
+MIGRATION = ALEMBIC_INI.parent / "alembic" / "versions" / "zo1gameprize_prize_of_any_game.py"
 MANUAL = {"text": "Mein eigener Text", "entities": [], "manual": True}
 SHIPPED = {"text": "Shipped old text", "entities": []}
 TRANSLATIONS = {"en": SHIPPED, "de": MANUAL}

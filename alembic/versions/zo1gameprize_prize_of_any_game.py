@@ -15,8 +15,8 @@ import json
 import sqlalchemy as sa
 from alembic import op
 
-revision = "zn1gameprize"
-down_revision = "ze1reels"
+revision = "zo1gameprize"
+down_revision = "zn1videotries"
 branch_labels = None
 depends_on = None
 

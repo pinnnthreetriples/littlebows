@@ -105,7 +105,7 @@ LATER = {
         "✅ Аккаунт с сайта перенесён в Telegram: покупки, попытки и призы теперь здесь.\n\n"
         "🎬 Видео можно получить бесплатно — жми кнопку ниже."
     ),
-    # zn1gameprize: a video may be won in any game, not only on the wheel.
+    # zo1gameprize: a video may be won in any game, not only on the wheel.
     "game_prize": "🎁 Видео твоё — приз из игры. Смотри:",
 }
 # Shipped no more: the Discord bot's wheel screen and its button went with the Discord bot.
