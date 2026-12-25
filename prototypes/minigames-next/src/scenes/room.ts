@@ -16,7 +16,7 @@ import { stageIn, type Layout } from "../core/layout";
 import { endShow, sfx } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic } from "../core/telegram";
-import { acquire, isLoaded, release, tex, warm } from "../core/assets";
+import { acquire, isLoaded, park, release, tex, warm } from "../core/assets";
 import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
@@ -53,7 +53,8 @@ import { backArrow } from "../ui/pixi/back";
 import { HELP, helpButton } from "../ui/pixi/help";
 import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { dropRoomRules, openRoomRules, roomRulesAhead } from "../screens/sheets/roomRules";
+import { dropRoomRules, openRoomRules, roomRulesAhead, roomRulesSources } from "../screens/sheets/roomRules";
+import { openPages } from "../ui/pixi/atlas";
 import { markRoomIntroDone, roomIntroWanted } from "../services/intro";
 import { noticeError } from "../ui/notice";
 import { onCancel } from "../core/pointer";
@@ -64,6 +65,9 @@ export function roomScene(): Scene {
 }
 
 const R = roomLook.scene;
+
+/** what any screen may show the next moment stays on the graphics card: the windows' frames, a win, the way through the portal, a video's chest */
+const SHARED = ["core", "win", "portal", "turbo", "chest", "shop"];
 
 class Room implements Scene {
   id = "room";
@@ -128,6 +132,8 @@ class Room implements Scene {
   private openReady: WindowOpened | null = null;
   /** «?» in small steps, made the same way; it opens by itself only when they have run */
   private rulesQ: Step[] = [];
+  /** the graphics card is the room's alone: the home's big pictures are off it (core/assets.ts `park`) */
+  private alone = false;
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
@@ -297,6 +303,7 @@ class Room implements Scene {
   };
 
   enter(params?: unknown): void {
+    this.alone = false;
     this.stops.push(onFrame(this.frame));
     this.stops.push(setIdle(this.quiet));
     // the checks: where the sapphire is (its tap radius)
@@ -403,6 +410,11 @@ class Room implements Scene {
       this.helpNow = false;
       markRoomIntroDone();
       void openRoomRules();
+    }
+    // once all is made and the room rests: what it is going to show stays (its windows, the way home, a video's chest, two pages of small pictures)
+    if (!this.alone && !this.rulesQ.length && this.quiet() && !this.opening) {
+      this.alone = true;
+      park(this.root, { bundles: [...SHARED, "room", "night"], sources: [...openPages(2), ...roomRulesSources()] }); // frame-ok: once, in the first quiet frame
     }
     this.opening?.update(t);
     const waiting = !this.opening && !this.openNow && !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
@@ -612,6 +624,9 @@ class Room implements Scene {
 
   leave(): void {
     for (const s of this.stops.splice(1)) s();
+    // the room stays built: its big pictures go off the graphics card till the next way in (core/nav.ts brings them back, `upload`)
+    const over = activeScene()?.root;
+    if (over && over !== this.root) park(over, { bundles: SHARED, sources: openPages(Infinity) }, this.root);
     release("win", "room");
   }
 

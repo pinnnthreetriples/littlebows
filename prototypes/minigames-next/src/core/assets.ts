@@ -230,30 +230,44 @@ export async function upload(root: Container): Promise<void> {
   walk(root);
   for (const src of seen) {
     // what was parked goes back one per frame: the screen before it still stands and must not stop
-    if (parked.has(src)) await nextFrame();
+    if (parked.delete(src)) await nextFrame();
     putOnGpu(src);
   }
-  parked.clear();
+}
+/** What `root` has parked in its hidden parts still (`upload` brings what shows), a picture a step: the home's day behind the night slide
+ *  would go back all at once (4 pictures, 4 Mpx) under the finger that turns to it. */
+export function parkedIn(root: Container): (() => void)[] {
+  const steps: (() => void)[] = [];
+  const walk = (c: Container): void => {
+    const src = (c as { texture?: Texture }).texture?.source;
+    if (src && parked.delete(src)) steps.push(() => putOnGpu(src));
+    for (const k of c.children) walk(k as Container);
+  };
+  walk(root);
+  return steps;
 }
 /** pictures of the screen under the present one, off the GPU until that screen comes back (`upload`) */
 const parked = new Set<TextureSource>();
 /** a big picture's side at one pixel a point: Lite loads and draws the pictures so, a quarter of the pixels the other levels have in the same ones */
 const PARK_SIDE = 256;
 /** A screen that stands over another built one (the game over the home) takes the GPU for itself: the big pictures that
- *  neither it nor `keep` (sources it is going to show, whole bundles by name) needs go off it. Their pixels stay in the memory. */
-export function park(root: Container, keep: { sources?: TextureSource[]; bundles?: string[] } = {}): void {
+ *  neither it nor `keep` (sources it is going to show, whole bundles by name) needs go off it. Their pixels stay in the memory.
+ *  `of`: only what this one draws, a screen that has just closed and stays built. */
+export function park(root: Container, keep: { sources?: TextureSource[]; bundles?: string[] } = {}, of?: Container): void {
   const stay = new Set<TextureSource>(keep.sources);
   for (const b of keep.bundles ?? []) if (loaded.has(b)) for (const s of sourcesOf(Assets.get(bundleAliases(b)) as Record<string, unknown>)) stay.add(s);
-  const walk = (c: Container): void => {
+  const walk = (c: Container, to: Set<TextureSource>): void => {
     const src = (c as { texture?: Texture }).texture?.source;
-    if (src) stay.add(src);
-    for (const k of c.children) walk(k as Container);
+    if (src) to.add(src);
+    for (const k of c.children) walk(k as Container, to);
   };
-  walk(root);
+  walk(root, stay);
+  const theirs = of && new Set<TextureSource>();
+  if (theirs) walk(of, theirs);
   const all = (app.renderer.texture as unknown as { managedTextures?: readonly TextureSource[] }).managedTextures ?? [];
   // a picture without a resource was drawn on the GPU itself: it would not come back
   const big = (PARK_SIDE * Q[currentQuality()].artRes) ** 2;
-  const off = [...all].filter((s) => s && !stay.has(s) && s.resource && s.pixelWidth * s.pixelHeight >= big);
+  const off = [...all].filter((s) => s && !stay.has(s) && (!theirs || theirs.has(s)) && s.resource && s.pixelWidth * s.pixelHeight >= big);
   for (const s of off) {
     parked.add(s);
     s.unload();
