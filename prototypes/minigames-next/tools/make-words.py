@@ -27,8 +27,6 @@ WORDS = {
     "rl_vw_0": (("ВИДЕО!",), 860, 138),
     "rl_vw_1": (("ТВОЁ ВИДЕО!",), 1040, 116),
     "rl_vw_2": (("ТВОЙ КЛЮЧ!",), 1000, 116),
-    # nobody chose
-    "rl_vw_3": (("НЕ УСПЕЛ!",), 980, 128),
     # a good win on the lines
     "rl_w_cool": (("КРУТО!",), 820, 138),
     # won tickets: 1, 2 to 4, 5 and more of them (i18n/reels/ru.ts `triesForm`)
@@ -41,6 +39,8 @@ WORDS = {
 # how high its capitals; a name instead of that: as high as those of that one
 THROWN = {
     "rl_ct_w0": ("ЛОВИ", 800, 168), "rl_ct_w1": ("ШЕСТЕРЁНКИ!", 1070, 104), "rl_ct_w4": ("ШАНС НА ПРИЗ", 1070, 106), "rl_ct_w5": ("ВСЕ 8 ПОЙМАНЫ!", 1070, 96),
+    # nobody chose: it breaks between its letters (video/lost.ts; `bits` in reelsVideo.ts); it has no light of its shape
+    "rl_vw_3": ("НЕ УСПЕЛ!", 980, 128),
     # the climax of «Тапай, заводи» (games/reels/windWords.ts; `cuts` in reelsWind.ts)
     "rl_fw_w0": ("ПОЛНЫЙ", 1070, 158), "rl_fw_w1": ("ЗАВОД!", 1070, "rl_fw_w0"),
 }
@@ -123,7 +123,8 @@ def thrown(name):
     box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
     top, low = L.level(im, box, tail * S)
     put(im.crop((0, top, im.width, low)), name)
-    shape(name)
+    if "_w" in name:
+        shape(name)
 
 
 def shape(name):
