@@ -204,12 +204,11 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
       root.addChild(btn);
     }
     btn!.position.set((W - bw) / 2, S.btn.y + down);
-    // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take: «ВЫВЕСТИ», or
-    // «ОТЫГРЫШ» while the wager is not met
+    // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take: «ВЫВЕСТИ»
+    // (what else is asked is said by the window itself)
     const wd = getWithdraw(), enough = wd.state === "ready" && w.out >= wd.min;
     out.look(cw, wd.state === "run" ? { text: wd.left < DAY ? time(wd.left) : tr("wd.days", { n: Math.ceil(wd.left / DAY) }), go: false }
-      : enough && wd.wagerLeft > 0 ? { text: tr("wd.tag"), go: false }
-      : enough && !wd.needDeposit ? { text: tr("wd.go.short"), go: true } : null);
+      : enough && !wd.needDeposit && wd.wagerLeft <= 0 ? { text: tr("wd.go.short"), go: true } : null);
     out.root.position.set(stake ? S.pad + cw / 2 : W / 2, cy);
     if (!stake) return;
     // the income drips on the chip: calm under a whole star, green once there is one to take
