@@ -15,6 +15,7 @@ const fr: Messages = {
   "feed.stars": "+{n}\u00A0★ dans la salle secrète",
   "feed.keys": "{n, plural, one {#\u00A0clé} other {#\u00A0clés}}",
   "home.offerTitle": "RÉDUC. −{pct}\u00A0%",
+  "home.offerTitle.short": "−{pct}\u00A0%",
   "home.dice": "DÉS",
   "home.mines": "MINES",
   "home.reels": "ROULEAUX",

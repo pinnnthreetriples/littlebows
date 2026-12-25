@@ -30,6 +30,10 @@ export const wheelLook = {
     prize: { size: 160, gap: 6, rim: 10, wide: 0.86, passes: 4 },
     swFrac: 577 / 1100,
   },
+  /** a wheel with a panel beside it (games/wheel/fit.ts). `footLow`: in a low window this much of the stand is over the window's edge, the
+   *  rest goes under it. With the camera in the rim's radius is `nearTall` of the window's height, as far as the game's width lets the
+   *  whole wheel stand between the window's side and the panel */
+  beside: { footLow: 0.3, nearTall: 0.637 },
   view: {
     haloSize: 340,
     haloAlpha: 0.42,

@@ -70,9 +70,9 @@ export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 
 
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as const;
 
-/** Touch: targets at least 48×48, 8 apart. */
-/** `tone`: how high a tap sounds: `away` closes or goes back, `pick` chooses one of several */
-export const touch = { min: 48, gap: 8, pressScale: 0.96, tone: { away: 0.8, pick: 1.15 } } as const;
+/** Touch: targets at least 48×48, 8 apart; a finger that has gone more than `slop` px drags, it does not tap.
+ *  `tone`: how high a tap sounds: `away` closes or goes back, `pick` chooses one of several */
+export const touch = { min: 48, gap: 8, pressScale: 0.96, slop: 8, tone: { away: 0.8, pick: 1.15 } } as const;
 
 /** The lamp button's three standard widths, CSS px (owner 2026-12-14: one scale, no size picked per screen): `wide` for a
  *  purchase, `main` for the one action of a sheet, `compact` for «понятно»-like answers. Its word is one size on all of them

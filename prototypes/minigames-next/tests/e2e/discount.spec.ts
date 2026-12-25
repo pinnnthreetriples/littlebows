@@ -13,6 +13,7 @@
 import { test, expect, type Page } from "./fast";
 import { HASH, QUERY, installTelegram, mockServer, stateBody } from "../bot/tg";
 import { open, probe, settle, SIZES, texts, type TextReport } from "./helpers";
+import { arrangeOf } from "../../src/core/layout";
 import { grid } from "../../src/design/tokens";
 import { homeLook } from "../../src/design/parts/home";
 
@@ -48,6 +49,8 @@ for (const [w, h] of SIZES)
       expect(bad, "parts closer to the plate than comp.gap").toEqual([]);
     });
 
+/** the plate's title: «СКИДКА −50%», in the narrow panel beside the wheel «−50%» alone (its clock and arrow stay, the letters stay large) */
+const titleIn = (w: number, h: number, pct: number) => new RegExp(arrangeOf(w, h) === "split" ? `^(СКИДКА )?−${pct}%$` : `^СКИДКА −${pct}%$`);
 const mid = (b: Box) => b.y + b.h / 2;
 for (const [w, h] of SIZES)
   test(`plate look ${w}x${h}`, async ({ page }) => {
@@ -65,7 +68,9 @@ for (const [w, h] of SIZES)
     const axis = [...[p.tag!, p.pill!, ...(p.chev ? [p.chev] : [])].map(mid), o.title.y];
     expect(Math.max(...axis) - Math.min(...axis), `centres of the tag, the pill, the arrow and the title: ${axis.map((a) => a.toFixed(1))}`).toBeLessThanOrEqual(1);
     const t = await texts(page);
-    expect(find(t, /^СКИДКА/)!.squeeze, "the title squeezed").toBeGreaterThanOrEqual(0.8);
+    const title = find(t, titleIn(w, h, 50));
+    expect(title, "the plate's title").toBeTruthy();
+    expect(title!.squeeze, "the title squeezed").toBeGreaterThanOrEqual(0.8);
     // the clock's pill keeps its width as the digits change
     const before = p.pill!.w;
     await probe(page, "freeze", 33_000 + 1000 * 7);
@@ -106,7 +111,7 @@ for (const [w, h] of SIZES)
         await settle(page);
       }
       const t = await texts(page);
-      expect(find(t, /^СКИДКА −20%$/), "the plate's title").toBeTruthy();
+      expect(find(t, titleIn(w, h, 20)), "the plate's title").toBeTruthy();
       expect(find(t, /покупк/), "no second line").toBeFalsy();
       expect(errors, "page errors").toEqual([]);
     });
@@ -128,6 +133,12 @@ for (const [w, h] of [[320, 480], [390, 844]] as const)
   });
 
 const find = (t: TextReport[], re: RegExp) => t.find((x) => re.test(x.text) && !x.off);
+/** the text once it is there: the home's and the sheet's parts come in one after another, on a busy machine for seconds */
+async function come(page: Page, re: RegExp, what: string): Promise<TextReport> {
+  let t: TextReport | undefined;
+  await expect.poll(async () => !!(t = find(await texts(page), re)), { timeout: 20_000, message: what }).toBe(true);
+  return t!;
+}
 const tapText = async (page: Page, re: RegExp) => {
   let t = find(await texts(page), re);
   if (!t) throw new Error(`no text ${re}`);
@@ -148,8 +159,9 @@ test("the plate shows the player's discount; none, no plate", async ({ page }) =
   expect(await open(page, "q=low")).toEqual([]);
   expect((await texts(page)).filter((x) => /^СКИДКА/.test(x.text)), "no plate by default").toEqual([]);
   await open(page, "q=low&disc=25");
+  await come(page, /^СКИДКА −25%$/, "the plate");
+  await settle(page);
   const t = await texts(page);
-  expect(find(t, /^СКИДКА −25%$/)).toBeTruthy();
   // the title alone (the exact condition is in the «ЛИЧНАЯ СКИДКА» sheet)
   expect(t.filter((x) => /покупк/.test(x.text) && !x.off).map((x) => x.text)).toEqual([]);
   // (the winners ticker's «скидка 50%», its win apart from the name, is another player's win, not the player's own discount)
@@ -163,15 +175,13 @@ for (const pct of [5, 25, 100])
     test(`-${pct}% fits the plate and the sheet's tag ${w}x${h}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       expect(await open(page, `q=low&disc=${pct}`)).toEqual([]);
-      const title = find(await texts(page), new RegExp(`^СКИДКА −${pct}%$`));
-      expect(title, "the plate's title").toBeTruthy();
-      expect(title!.squeeze, "the plate's title squeezed").toBeGreaterThanOrEqual(0.8);
+      const title = await come(page, new RegExp(`^СКИДКА −${pct}%$`), "the plate's title");
+      expect(title.squeeze, "the plate's title squeezed").toBeGreaterThanOrEqual(0.8);
+      await settle(page);
       await tapText(page, /^СКИДКА/);
-      await expect.poll(async () => !!find(await texts(page), /^ЛИЧНАЯ СКИДКА$/), { timeout: 10_000 }).toBe(true);
-      await page.waitForTimeout(1500);
-      const tag = find(await texts(page), new RegExp(`^[\u2212-]${pct}%$`));
-      expect(tag, "the sheet's tag").toBeTruthy();
-      expect(tag!.squeeze, "the sheet's tag squeezed").toBeGreaterThanOrEqual(0.8);
+      await come(page, /^ЛИЧНАЯ СКИДКА$/, "the sheet");
+      const tag = await come(page, new RegExp(`^[\u2212-]${pct}%$`), "the sheet's tag");
+      expect(tag.squeeze, "the sheet's tag squeezed").toBeGreaterThanOrEqual(0.8);
     });
 
 /** into the game, one spin (the demo lands on sector `to`), the win window closed, back home */

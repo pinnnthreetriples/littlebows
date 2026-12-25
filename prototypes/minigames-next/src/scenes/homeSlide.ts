@@ -23,6 +23,7 @@ import { sparks, type Emitter } from "../fx/particles";
 import { haloNight, rays as raysTex, ring as ringTex } from "../fx/textures";
 import type { DoorSpot } from "../fx/portal";
 import type { WheelView } from "../games/wheel/view";
+import type { HomeFit } from "./homeFit";
 import { RO } from "../games/wheel/geometry";
 import { pressable } from "../ui/pixi/kit";
 import { HomeDoor } from "./homeDoor";
@@ -34,18 +35,13 @@ import { skipWhenClear } from "../ui/pixi/clear";
 const S = slideLook;
 
 /** What the home tells the slide about its hero (page coordinates; the sky and the sweep are on the screen). */
-export interface SlideFrame {
+export interface SlideFrame extends Night {
   W: number; H: number;
-  /** the hero's middle, the day wheel's heart, its scale, the hero's width and its top / foot */
-  cx: number; wy: number; s: number; hw: number; top: number; bot: number;
-  /** the hero box's top and scale (the home's own composition) */
-  compTop: number; k: number;
-  split: boolean; rtl: boolean;
-  /** the side of the safe zone the tab to the door sticks out of */
-  edge: number;
-  /** where the ticket stands (the plaque takes its place), and its scale */
-  cta: { x: number; y: number; s: number };
+  /** the hero's middle, its wheel's scale */
+  cx: number; s: number;
+  rtl: boolean;
 }
+type Night = HomeFit["night"];
 
 /** What the slide uses of the home. */
 export interface SlideHost {
@@ -83,7 +79,7 @@ export class NightSlide {
   dayShare = 1;
   /** whether the day backdrop is still seen (the sweep has not covered it) */
   dayBackdrop = true;
-  /** a swipe started on the hero and is horizontal: the page's scroll leaves the touch alone */
+  /** a touch has turned out to be a swipe: the page's scroll leaves the touch alone */
   claimed = false;
 
   private back = new Container({ label: "nightLight" });
@@ -105,7 +101,7 @@ export class NightSlide {
   private lockAt = { x: 0, y: 0 };
   /** the day wheel's last roll (the rim turns by the change) */
   private rollD = 0;
-  /** the touch on the hero, before it is told horizontal or vertical */
+  /** the touch that may become a swipe, before it is told horizontal or vertical */
   private down: { id: number; x: number; y: number; p0: number; samples: { x: number; t: number }[]; decided: boolean } | null = null;
   private warming = false;
   private warmCall: gsap.core.Tween | null = null;
@@ -152,27 +148,26 @@ export class NightSlide {
     this.f = f;
     this.rim = RO * f.s;
     this.sN = (f.s * RO) / (wheelLook.night.rim.outer * wheelLook.night.unit);
-    const sr = S.turn.rest;
-    // from the middle to where the neighbour waits, out of the screen (in a wide window: just out of the hero)
-    this.D = (f.split ? f.hw / 2 : Math.max(f.hw / 2, f.W - f.cx)) + this.rim * sr;
+    this.D = f.travel;
     this.sky.layout({ W: f.W, H: f.H, wy: f.wy, wheelK: this.sN, rtl: f.rtl });
     // the light behind the door
-    this.halo.width = this.halo.height = S.light.halo * f.hw;
-    for (const r of this.rays) r.width = r.height = S.light.rays * f.hw;
+    this.halo.width = this.halo.height = S.light.halo * f.light;
+    for (const r of this.rays) r.width = r.height = S.light.rays * f.light;
     this.tab.side = f.rtl ? -1 : 1;
-    this.tab.edge = f.edge;
-    this.tab.y = f.wy;
+    this.tab.edge = f.tab.x;
+    this.tab.past = f.tab.past;
+    this.tab.y = f.tab.y;
     // a tap anywhere on the door
     const B = this.doorBox(f), L = portalLook.door.frame, w = Math.max(touch.min, (B.tall * L.w) / L.h);
     this.zone.hitArea = new Rectangle(f.cx - w / 2, f.wy - B.up, w, B.tall);
     this.update(0, this.t, this.q);
   }
 
-  /** The door stands from over the wheel's rim down to where the room's wheel's stand would end (the hero's foot at most):
+  /** The door stands from over the wheel's rim down to where the room's wheel's stand would end (`foot` at most):
    *  as tall as the day wheel with its crown and stand. `up` and `down` from the wheel's heart, px. */
   private doorBox(f: SlideFrame): { up: number; down: number; tall: number } {
     const foot = pedestalLook.layout.night.foot * wheelLook.night.unit * this.sN;
-    const up = S.door.top * this.rim, down = Math.min(f.wy + foot, f.bot) - f.wy;
+    const up = S.door.top * this.rim, down = Math.min(f.wy + foot, f.foot) - f.wy;
     return { up, down, tall: up + down };
   }
 
@@ -188,11 +183,17 @@ export class NightSlide {
     const ui = 1 - smooth(0, S.game.fade, q);
     // ---- the turntable: the wheel's and the door's places, sizes, brightness, and the roll of the wheel's rim
     const dayK = lerp(1, S.turn.rest, p), nightK = lerp(S.turn.rest, 1, p);
-    const dayX = f.cx - dir * p * this.D, nightX = f.cx + dir * (1 - p) * this.D;
+    const dayX = f.cx - dir * p * this.D, nightX = f.cx + dir * (1 - p) * f.wait;
     const e = smooth(S.turn.dimEase[0], S.turn.dimEase[1], pc);
     // the rim rolls by the way travelled over its radius; the roll is 0 where the wheel rests (p = 0), so it lands as it stood
     const dayRoll = (dayX - f.cx) / (this.rim * dayK);
-    this.dayState = { x: dayX, k: dayK, grey: lerp(1, S.turn.dim, e), roll: dayRoll - this.rollD, on: pc < 1 - eps };
+    const day = this.dayState;
+    day.x = dayX;
+    day.k = dayK;
+    day.grey = lerp(1, S.turn.dim, e);
+    day.on = pc < 1 - eps;
+    // (a new layout counts the roll anew too: what the wheel has not taken yet stays for it, or it would never stand square again)
+    day.roll += dayRoll - this.rollD;
     this.rollD = dayRoll;
     const nightOn = pc > eps || this.warming;
     // ---- the light behind the door
@@ -222,7 +223,7 @@ export class NightSlide {
     if (!this.entering) {
       door.visible = nightOn;
       // warmed (its pictures go to the GPU) at a whisper, then in over the first of the move
-      door.alpha = pc > eps ? Math.max(S.swipe.warm, smooth(0, S.turn.fade, pc)) : S.swipe.warm;
+      door.alpha = pc > eps ? Math.max(S.swipe.warm, smooth(f.fade[0], f.fade[1], pc)) : S.swipe.warm;
       door.setLocked(!this.awake);
       door.position.set(nightX, doorY);
       door.baseY = doorY;
@@ -231,8 +232,8 @@ export class NightSlide {
     if (door.visible) door.update(t);
     // ---- the key tag under the lock: it pops in where the ticket hopped out
     this.tag.visible = into > eps && ui > eps;
-    this.tag.position.set(nightX, this.lockAt.y + (L.lock.ring / 2) * px + S.keyTag.under * f.cta.s);
-    this.tag.scale.set(f.cta.s * outBack(into));
+    this.tag.position.set(nightX, this.lockAt.y + (L.lock.ring / 2) * px + S.keyTag.under * f.tagK);
+    this.tag.scale.set(f.tagK * outBack(into));
     this.tag.rotation = (1 - into) * -S.swap.spin * D2R * dir;
     this.tag.alpha = clamp01(into * 2);
     this.tag.live(t);
@@ -246,7 +247,7 @@ export class NightSlide {
     this.tab.eventMode = still && this.rest === 0 ? "static" : "none";
   }
 
-  /** what the home's frame reads for the day wheel (it applies them after it has placed it) */
+  /** what the home's frame reads for the day wheel (it applies them after it has placed it); `roll`: what the rim has rolled since it last did */
   dayState = { x: 0, k: 1, grey: 1, roll: 0, on: true };
 
   /** Puts the day wheel where the turntable has it (the home calls this after its own placing of the wheel). */
@@ -257,13 +258,14 @@ export class NightSlide {
     r.tint = grey(d.grey);
     r.visible = d.on;
     wheel.S.theta += d.roll;
+    d.roll = 0;
   }
 
   // ---------------------------------------------------------------- gestures and the snap
-  /** a place in the hero (page coordinates) */
-  private inHero(x: number, y: number): boolean {
-    const f = this.f;
-    return !!f && x >= f.cx - f.hw / 2 && x <= f.cx + f.hw / 2 && y >= f.top && y <= f.bot;
+  /** a place where a swipe may start (page coordinates) */
+  private inReach(x: number, y: number): boolean {
+    const r = this.f?.swipe;
+    return !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   }
 
   private can(): boolean {
@@ -276,7 +278,7 @@ export class NightSlide {
     const onDown = (e: PointerEvent) => {
       if (!this.can()) return;
       const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top - this.host.pageY();
-      if (!this.inHero(x, y)) return;
+      if (!this.inReach(x, y)) return;
       this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, p0: this.p, samples: [{ x: e.clientX, t: performance.now() }], decided: false };
       this.warm();
     };

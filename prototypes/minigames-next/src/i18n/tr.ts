@@ -15,6 +15,7 @@ const tr: Messages = {
   "feed.stars": "gizli odada +{n}\u00A0★",
   "feed.keys": "{n, plural, other {#\u00A0anahtar}}",
   "home.offerTitle": "İNDİRİM −%{pct}",
+  "home.offerTitle.short": "−%{pct}",
   "home.dice": "ZAR",
   "home.mines": "MAYIN",
   "home.reels": "MAKARALAR",

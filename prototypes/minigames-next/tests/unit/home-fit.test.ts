@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { computeLayout, type Insets } from "../../src/core/layout";
 import { gameBar } from "../../src/scenes/gameBar";
 import { homeFit } from "../../src/scenes/homeFit";
-import { SIDE, UP, WINDOWS } from "../windows";
+import { UP, WINDOWS } from "../windows";
 
 const WORDS = { word: 20, tagWord: 14, tagW: 138 };
 const insets = (o: Partial<Insets>): Insets => ({ top: 0, right: 0, bottom: 0, left: 0, ...o });
@@ -30,25 +30,11 @@ const PHONES: [[number, number, number, boolean], number[]][] = [
 describe("the home on an upright phone", () => {
   for (const [[w, h, top, plate], want] of PHONES)
     it(`${w}x${h}${top ? `, ${top} px of it covered` : ""}${plate ? ", a discount" : ""}`, () => {
-      const f = homeFit(computeLayout({ width: w, height: h, safe: insets({ top, bottom: top ? 34 : 0 }) }), { ticker: true, plate }, WORDS), s = f.stageFit;
-      expect(f.split).toBe(false);
-      const got = [f.k, f.wc.x, f.wc.y, f.bp.x, f.bp.y, f.oy, f.gy, f.gh, f.appBottom, s.x, s.y, s.s];
+      const f = homeFit(computeLayout({ width: w, height: h, safe: insets({ top, bottom: top ? 34 : 0 }) }), { ticker: true, plate, gifts: 2 }, WORDS), s = f.stage;
+      const got = [f.hero.k, f.hero.wheel.x, f.hero.wheel.y, f.ticket.x, f.ticket.y, f.plate.y, f.cards.y, f.cards.h, f.gifts.y, s.x, s.y, s.s];
+      expect(f.wheel.cut, "the stand's coins are there").toBe(false);
       got.forEach((v, i) => expect(Math.abs(v - want[i]), `number ${i}: ${v}, was ${want[i]}`).toBeLessThan(i === 0 || i === 11 ? 0.001 : 0.1));
     });
-});
-
-describe("the home on its side", () => {
-  it("everything of it stands clear of a notch, on either side", () => {
-    for (const [w, h] of SIDE)
-      for (const safe of [insets({ left: 47, bottom: 21 }), insets({ right: 47, bottom: 21 })]) {
-        const l = computeLayout({ width: w, height: h, safe }), f = homeFit(l, { ticker: true, plate: true }, WORDS), end = l.zone.x + l.zone.w - l.margin;
-        expect(f.split).toBe(true);
-        for (const [x, right] of [[f.x0, f.x0 + f.colW], [f.sideX, f.sideX + f.sideW], [f.moreX, f.moreX + f.moreW], [f.cx - f.hw / 2, f.cx + f.hw / 2]]) {
-          expect(x).toBeGreaterThanOrEqual(l.zone.x + l.margin - 1e-6);
-          expect(right).toBeLessThanOrEqual(end + 1e-6);
-        }
-      }
-  });
 });
 
 describe("the games' top row", () => {

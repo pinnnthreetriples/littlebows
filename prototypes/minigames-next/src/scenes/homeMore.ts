@@ -3,15 +3,15 @@
 import gsap from "gsap";
 import { Container, Graphics, Sprite } from "pixi.js";
 import { homeLook } from "../design/parts/home";
-import { ease, palette } from "../design/tokens";
+import { ease, legible, palette } from "../design/tokens";
 import type { GiftKind, ServerGift } from "../services/api";
 import { giftOf, giftsSpent } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { capsule, jelly, panel, Stripes } from "../ui/pixi/frames";
 import { pic, pressable } from "../ui/pixi/kit";
-import { Sticker } from "../ui/pixi/sticker";
+import { sameSize, Sticker } from "../ui/pixi/sticker";
 import { lerp } from "../fx/curves";
-import { glintMark } from "../screens/sheets/parts";
+import { glintMark } from "../ui/pixi/glint";
 
 const M = homeLook.more;
 const TAU = Math.PI * 2;
@@ -110,7 +110,7 @@ class Card extends Container {
     const coin = this.spr("st_coin", S.coin.w, 0.5, 0.5, S.coin.x + S.coin.w / 2, S.coin.y + S.coin.w / 2);
     const star = this.spr("rb_star", S.star.w, 0.5, 0.5, S.star.x + S.star.w / 2, S.star.y);
     const crown = this.spr("ch_crown", S.crown.w, 0.5, 0.5, S.crown.x + S.crown.w / 2, S.crown.y);
-    // the little star that wanders: the game's one glint (screens/sheets/parts.ts glintMark)
+    // the little star that wanders: the game's one glint (ui/pixi/glint.ts)
     const gl = glintMark(S.glint.size);
     gl.position.set(S.glint.x + S.glint.size / 2, S.glint.y + S.glint.size / 2);
     this.icon.addChild(gl);
@@ -158,9 +158,17 @@ class Card extends Container {
     };
   }
 
+  /** the name's letters may shrink to this share of their size before its short wording comes (1: they stay as they are) */
+  private least: number = legible.squeeze;
+  /** the name and the number: one size */
+  get words(): Sticker[] {
+    return [this.title, this.value];
+  }
+
   /** `iw` = the card's inner width; sets every position that depends on it */
-  fit(w: number): void {
+  fit(w: number, least: number): void {
     const B = M.layout.border;
+    this.least = least;
     this.iw = w - 2 * B;
     this.frame.resize(w, M.layout.cardH);
     this.body.pivot.set(w / 2, M.layout.cardH / 2);
@@ -180,8 +188,8 @@ class Card extends Container {
   private layoutWords(): void {
     const H = M.head, x0 = H.icon.dx + H.icon.w + H.gap, room = this.iw - x0 - H.gap - H.valueGap - H.starPic;
     // the name and the number are one size; the name never reaches the number on the other side
-    this.value.shrinkTo(null);
-    this.title.setFit(this.gift?.state === "taken" ? room : room - this.value.textWidth);
+    for (const s of this.words) s.shrinkTo(null);
+    this.title.setFit(this.gift?.state === "taken" ? room : room - this.value.textWidth, this.least);
     this.value.shrinkTo(this.title.style.size);
     this.title.position.set(x0, H.h / 2);
     this.value.position.set(this.iw - H.starPic - H.valueGap, H.h / 2);
@@ -265,9 +273,9 @@ class Card extends Container {
     return have - was;
   }
   /** The card is in view: the stars spent meanwhile run into the bar, «+25» stands in the header a moment; at the goal the fill goes on to
-   *  the capsule's end and the word «ЗАБРАТЬ» comes. */
-  arrive(): void {
-    if (!this.next) return;
+   *  the capsule's end and the word «ЗАБРАТЬ» comes. False: nothing has come. */
+  arrive(): boolean {
+    if (!this.next) return false;
     const G = M.bar.grow, D = M.bar.done, P = M.bar.plus, v = this.run;
     this.stopRun();
     this.from = this.shownW;
@@ -286,6 +294,7 @@ class Card extends Container {
     this.tl.fromTo(this.plus.scale, { x: P.from, y: P.from }, { ...M.rest, duration: P.pop, ease: ease.pop }, G.at);
     this.tl.to(this.plus, { alpha: 0, duration: P.fade }, G.at + P.stay);
     this.tl.to(this.value, { alpha: 1, duration: P.fade }, G.at + P.stay);
+    return true;
   }
   private stopRun(): void {
     this.tl?.kill();
@@ -333,18 +342,32 @@ export class MoreCards extends Container {
       if (gift) c.show(gift, spent);
       else c.visible = false;
     }
+    this.even();
     return changed;
   }
-  /** places the cards in a column `w` wide; the height of the whole section (top gap to bottom padding) */
-  layout(w: number): number {
-    let y: number = M.layout.top;
-    for (const c of this.cards) {
-      if (!c.there) continue;
-      c.fit(w);
-      c.y = y;
-      y += M.layout.cardH + M.layout.gap;
-    }
-    return y === M.layout.top ? M.layout.bottom : y - M.layout.gap + M.layout.bottom;
+  private alike = false;
+  /** the names and the numbers of both cards one size, the tightest one's */
+  private even(): void {
+    if (this.alike) sameSize(this.cards.filter((c) => c.there).flatMap((c) => c.words));
+  }
+  /** how many of them are there */
+  get count(): number {
+    return this.cards.filter((c) => c.there).length;
+  }
+  /** Places the cards in `w`, one under another or `cols` side by side (`mirror`: the first one on the right); the height of the whole
+   *  section (top gap to bottom padding). `alike`: the words of both are one size, and a name is said shorter before its letters get
+   *  smaller. */
+  layout(w: number, cols: 1 | 2 = 1, mirror = false, alike = false): number {
+    this.alike = alike;
+    const { top, gap, cardH, bottom } = M.layout, there = this.cards.filter((c) => c.there);
+    if (!there.length) return bottom;
+    const n = Math.min(cols, there.length), cw = (w - (n - 1) * gap) / n;
+    there.forEach((c, i) => {
+      c.fit(cw, alike ? 1 : legible.squeeze);
+      c.position.set((mirror ? n - 1 - (i % n) : i % n) * (cw + gap), top + Math.floor(i / n) * (cardH + gap));
+    });
+    this.even();
+    return top + Math.ceil(there.length / n) * (cardH + gap) - gap + bottom;
   }
   update(t: number, top: number, bottom: number): void {
     for (const c of this.cards) {
@@ -352,7 +375,7 @@ export class MoreCards extends Container {
       const y = this.y + c.y;
       c.visible = y + M.layout.cardH > top - M.scroll.pause && y < bottom + M.scroll.pause;
       if (!c.visible) continue;
-      if (y >= top && y + M.layout.cardH <= bottom) c.arrive();
+      if (y >= top && y + M.layout.cardH <= bottom && c.arrive()) this.even();
       c.update(t);
     }
   }

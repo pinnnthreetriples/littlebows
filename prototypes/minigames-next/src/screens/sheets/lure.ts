@@ -13,7 +13,8 @@ import { panel } from "../../ui/pixi/frames";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note } from "./parts";
+import { note } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 
 const K = sheetsLook, Y = sheetsLateLook.lure, B = K.layout.border;
 const wave = (t: number, period: number): number => 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2);
