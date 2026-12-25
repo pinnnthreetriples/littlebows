@@ -220,7 +220,7 @@ const opening = async (page: Page): Promise<Place[]> => {
 const spread = (p: Place[], k: keyof Place) => Math.max(...p.map((o) => o[k])) - Math.min(...p.map((o) => o[k]));
 
 test("a phone's window grows to the whole screen under the loading screen: its scene covers it all the time and does not grow", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 47, content: 46 } });
   await mockServer(page);
   await phoneThatGrows(page);
@@ -271,7 +271,7 @@ test("once the game is up the last of the light comes in its time: every bulb li
 });
 
 test("the light behind the wheel never burns before the wheel stands over it", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await page.addInitScript(() => {
     const seen: { wheel: number; aura: number }[] = ((window as unknown as { __entrance: unknown }).__entrance = []);
     const look = (): void => {
@@ -285,10 +285,12 @@ test("the light behind the wheel never burns before the wheel stands over it", a
   await mockServer(page);
   await openGame(page);
   await home(page);
-  const seen = await page.evaluate(() => (window as unknown as { __entrance: { wheel: number; aura: number }[] }).__entrance);
+  const entrance = () => page.evaluate(() => (window as unknown as { __entrance: { wheel: number; aura: number }[] }).__entrance);
+  // the last frame that looked may be of just before the light came up whole (CI 2026-12-25)
+  await expect.poll(async () => (await entrance()).at(-1), { message: "the home at rest has its light" }).toEqual({ wheel: 1, aura: 1 });
+  const seen = await entrance();
   expect(seen[0], "both wait for the loading screen to go").toEqual({ wheel: 0, aura: 0 });
   expect(seen.filter((s) => s.aura > 0 && s.wheel < 1), "the light with a wheel still growing").toEqual([]);
-  expect(seen[seen.length - 1], "the home at rest has its light").toEqual({ wheel: 1, aura: 1 });
 });
 
 test("a slow start (the pictures take long): the loading screen at once, the light comes up as the game loads, no words on it, then the home", async ({ page }) => {

@@ -59,7 +59,7 @@ export class WinShow {
   /** the bolts from ball to ball */
   private readonly bolts = new Forks(true);
   readonly lines: WinLine[];
-  private readonly actors: Actor[];
+  private readonly actors: Actor[] = [];
   private readonly forks = new Forks();
   private readonly traces: Trace[];
   private readonly cells: readonly Cell[];
@@ -106,22 +106,28 @@ export class WinShow {
   private wave = 0;
   private waving = false;
   private near = false;
-  /** `sum`: what the room's light goes with */
+  /** `sum`: what the room's light goes with. Nobody plays in it until `cast` is through. */
   constructor(private readonly h: WinHost, private readonly sum: Tally) {
     this.cells = h.reels.flatMap((r) => r.cells);
     this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(V.line.paler[i]));
-    const host = { struck: (a: Actor): void => this.struck(a), beat: (a: Actor): void => this.beat(a), born: (a: Actor): void => this.born(a), gone: (a: Actor): void => this.gone(a) };
-    this.actors = Array.from({ length: R.win.lines * R.cols.length }, () => new Actor(host));
     this.traces = Array.from({ length: R.cols.length }, () => new Trace());
+    for (const c of [this.ground, this.dark, this.under, this.mid, this.over]) {
+      c.eventMode = "none";
+      c.visible = false;
+    }
+  }
+  /** The winners, a line's a step (all of them in one frame took 35 ms of it on a slow phone), then all of it is laid in its order. */
+  *cast(): Generator<void, void> {
+    const host = { struck: (a: Actor): void => this.struck(a), beat: (a: Actor): void => this.beat(a), born: (a: Actor): void => this.born(a), gone: (a: Actor): void => this.gone(a) };
+    for (let i = 0; i < R.win.lines * R.cols.length; i++) {
+      if (i && i % R.cols.length === 0) yield;
+      this.actors.push(new Actor(host));
+    }
     this.ground.addChild(this.room.back, ...this.actors.map((a) => a.ring.halo));
     this.dark.addChild(...this.actors.map((a) => a.ring.back), ...this.actors.map((a) => a.burst));
     this.under.addChild(...this.lines, this.forks);
     this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.ring.lights), ...this.traces, ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
     this.over.addChild(this.room.wave, ...this.actors.map((a) => a.over), this.bolts, ...this.lines.map((l) => l.head));
-    for (const c of [this.ground, this.dark, this.under, this.mid, this.over]) {
-      c.eventMode = "none";
-      c.visible = false;
-    }
   }
   /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
   begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number, quick = false): number {

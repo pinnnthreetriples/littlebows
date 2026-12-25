@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
 import { allFrames, BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
-type Probe = { hook(n: string): unknown; back(): void; depth(): number };
+type Probe = { hook(n: string): unknown; back(): void; depth(): number; busy(): boolean };
 type Spot = { x: number; y: number };
 const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: Probe }).__probe.hook(n), name) as Promise<T | undefined>;
 const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.back());
@@ -180,10 +180,24 @@ test("the room: a second tap on the arrow, while the way home covers the screen,
   await go(page, "room");
   await page.waitForTimeout(2500);
   const at = await arrow(page);
+  // the home is put in at once, unseen: these fall on it. The page itself taps, for as long as the change goes on: six taps of the test
+  // came after it on a busy machine, and the last did open the profile
+  const taps = page.evaluate(({ x, y }) => new Promise<void>((done) => {
+    const probe = (window as unknown as { __probe: Probe }).__probe, cv = document.querySelector("canvas")!;
+    let n = 0;
+    const next = () => {
+      if (n && !probe.busy()) return done();
+      if (probe.busy()) {
+        n++;
+        for (const [type, buttons] of [["pointerdown", 1], ["pointerup", 0]] as const)
+          cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, buttons, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+      }
+      setTimeout(next, 50);
+    };
+    next();
+  }), at);
   await page.mouse.click(at.x, at.y);
-  await expect.poll(() => depth(page), { intervals: [50] }).toBe(1);
-  // the home is put in at once, unseen: these fall on it
-  for (let i = 0; i < 6; i++) await page.mouse.click(at.x, at.y, { delay: 20 });
+  await taps; // it ends only after one at least; some fifty here, but a machine busy with the other games had time for two (CI 2026-12-25)
   await expect.poll(() => has(page, "КОСТИ"), { timeout: 20_000 }).toBe(true);
   await quiet(page);
   expect(await depth(page), "he is at home").toBe(1);
@@ -258,7 +272,7 @@ test("the shop closed over the home before its invoice came: no invoice opens", 
 });
 
 test("the shop, paid, falls in full light, not greyed out", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
