@@ -2,10 +2,14 @@
 
 import time
 
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 
 COOLDOWN_SECONDS = 3.0
+# The Mini App's page hardly ever asks its API too often, so many such requests are told to the admins
+# (services/suspicion.py). Not these: a quick row of spins is sent again by the page itself.
+PAGE_REPEATS = frozenset({"web_reels"})
 TOO_OFTEN = mark("Слишком часто. Подожди пару секунд и нажми ещё раз.")
 
 _last_call: dict[tuple[str, int], float] = {}
@@ -23,6 +27,8 @@ def cooldown(action: str, user_id: int, seconds: float | None = None) -> None:
     now = time.monotonic()
     last = _last_call.get((action, user_id))
     if last is not None and now - last < pause:
+        if action.startswith("web_") and action not in PAGE_REPEATS:
+            suspicion.record(suspicion.TOO_FAST, user_id)
         raise TooOften(t(TOO_OFTEN))
     _last_call[(action, user_id)] = now
 

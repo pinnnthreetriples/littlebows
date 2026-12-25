@@ -17,6 +17,7 @@ from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
 from shop_bot.services.games.deck import settle_expired as settle_decks
 from shop_bot.services.games.deliver import send_left as send_prizes
+from shop_bot.services.games.linked import announce as announce_linked
 from shop_bot.services.games.pay_out import tell_payouts
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.games.sale import expire as expire_sales
@@ -32,6 +33,7 @@ from shop_bot.services.premium_draft import backfill as backfill_drafts
 from shop_bot.services.premium_hold import release_expired
 from shop_bot.services.repeat import start_due as start_repeats
 from shop_bot.services.stars_paid import settle_stars
+from shop_bot.services.suspicion import report as report_suspicious
 from shop_bot.services.video_delivery import alert as alert_deliveries
 from shop_bot.services.video_delivery import run as send_videos
 
@@ -145,6 +147,8 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("expire_sales", lambda uow: expire_sales(uow, utc_now())),
         ("send_reminders", lambda uow: send_reminders(uow, bot, config)),
         ("send_withdraw_notices", lambda uow: send_withdraw_notices(uow, bot, config)),
+        ("announce_linked", lambda uow: announce_linked(uow, bot, config)),
+        ("report_suspicious", lambda uow: report_suspicious(uow, bot, config)),
         ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),
         ("restore_menus", lambda uow: restore_menus(uow, bot, config)),
         ("check_payments", lambda uow: check_payments(uow, bot, config)),

@@ -15,7 +15,7 @@ from shop_bot.db import session as db_session
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services import day_visits, throttle, translate
+from shop_bot.services import day_visits, suspicion, throttle, translate
 from shop_bot.services.games import wins_feed
 from shop_bot.services.games.wallet import TOPUP_KEY
 from shop_bot.services.live_screen import SLOTS
@@ -123,6 +123,7 @@ def no_runs_left() -> None:
 def no_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests press buttons faster than any person; the cooldown has tests of its own."""
     throttle.reset()
+    suspicion.reset()
     monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 0.0)
 
 
