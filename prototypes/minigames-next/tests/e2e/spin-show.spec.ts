@@ -2,8 +2,12 @@
 // fills it bursts and is gone till the next spin; the server is asked once per spin; the light on the rim follows the
 // finger (day and night); no hint hand shows over the chest or the win window. Reads `__probe.hook("spinShow")` of the
 // home and of the room.
-import { test, expect, type Page } from "./fast";
+import { test, expect, type Page } from "@playwright/test";
+import { less } from "./fast";
 import { open, texts, throughChest } from "./helpers";
+
+// The real clock, as in dims.spec.ts: every frame of the spin is looked at, and on the fast one a frame steps over twice as much of it.
+test.beforeEach(({ context }) => less(context));
 
 interface Show { camSettled: boolean; z: number; meterVisible: boolean; meterAlive: boolean; asked: number; hands: boolean; wheel: { x: number; y: number } }
 /** the home's hook, or the room's (`roomSpinShow`): they are two scenes, each with its own */

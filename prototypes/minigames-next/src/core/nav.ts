@@ -208,7 +208,7 @@ async function through(from: Scene, to: Scene): Promise<void> {
 }
 
 async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<void> {
-  const from = active;
+  const from = active, broken: unknown[] = [];
   if (from?.root && from !== to) from.root.interactiveChildren = false;
   await to.prepare?.(params);
   if (to.root && !to.root.parent) {
@@ -238,8 +238,17 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   setScene(to.id);
   shown?.(to.id);
   if (show) {
-    if (to.root) to.root.renderable = true;
-    await show(from?.root ?? null, to.root);
+    // it stands behind the change unseen until this uncovers it: a second tap on the arrow fell through onto the home's profile
+    if (to.root) {
+      to.root.renderable = true;
+      to.root.interactiveChildren = false;
+    }
+    // one that breaks off still ends in its scene: left as it was, it would stay unseen and deaf until a restart
+    await show(from?.root ?? null, to.root).catch((why: unknown) => {
+      broken.push(why);
+      if (to.root) to.root.alpha = 1;
+    });
+    if (to.root) to.root.interactiveChildren = true;
   } else {
     if (from && from !== to) await through(from, to);
     else {
@@ -272,6 +281,7 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   }
   // a DOM screen over everything: the canvas has nothing visible to draw
   setRenderPaused(!!to.dom && !to.root);
+  if (broken.length) throw broken[0];
 }
 
 /** Goes to a scene (pushes it). Asked for while a scene is changing, it goes once that change is done (the latest such

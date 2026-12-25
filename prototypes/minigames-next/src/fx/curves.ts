@@ -29,6 +29,10 @@ export const flash = (phase: number, power: number): number => Math.pow(Math.max
 /** Ease toward a target at a rate per second, frame-rate independent. */
 export const approach = (v: number, to: number, rate: number, dt: number): number => v + (to - v) * Math.min(1, rate * dt);
 
+/** The longest step a spring takes, s: it moves by one step a frame, and a frame of 50 ms and more would throw it farther with each one. */
+const SPRING_STEP = 1 / 40; // not-look: how it is counted
+export const springStep = (dt: number): number => Math.min(dt, SPRING_STEP);
+
 /** A value at `t` through `keys` ([time, value], times rising): eased in and out between two keys, so it stands still at
  *  each key (no jump of the speed anywhere); before the first key the first value, after the last the last. */
 export function keyed(keys: readonly (readonly [number, number])[], t: number): number {

@@ -4,7 +4,7 @@
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { gearsLook, type LetterWord } from "../../../design/parts/reelsGears";
-import { bell, clamp01, inQuad, lerp, outQuad, smooth } from "../../../fx/curves";
+import { bell, clamp01, inQuad, lerp, outQuad, smooth, springStep } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
 
 const L = gearsLook.letters, D = L.dive, H = bigLook.title.halo, HOT = bigLook.title.hotTint, HALF = 0.5;
@@ -206,9 +206,9 @@ export class Letters {
     const k = o.k * lerp(1, L.from.k, left);
     s.scale.set(k, k * o.tall);
   }
-  private spring(o: Letter, dt: number): void {
-    const S = L.spring;
-    o.lit += dt;
+  private spring(o: Letter, real: number): void {
+    const S = L.spring, dt = springStep(real);
+    o.lit += real;
     o.vy += (-S.k * o.oy - S.damp * o.vy) * dt;
     o.vk += (-S.k * o.ok - S.damp * o.vk) * dt;
     o.vr += (-S.k * o.or - S.damp * o.vr) * dt;

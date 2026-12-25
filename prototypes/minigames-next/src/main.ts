@@ -14,7 +14,7 @@ import { fetchSound } from "./core/sound";
 import { panelOnlyFor } from "./core/telemetry";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
-import { acquire, addLazyBundles, initAssets, onBundleLost } from "./core/assets";
+import { acquire, initAssets, onBundleLost } from "./core/assets";
 import { activeScene, go, lazy, navBusy, onSceneShown, register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
@@ -27,6 +27,7 @@ import { session } from "./services/session";
 import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, startBroke, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
+import { bringTile } from "./scenes/homeGames";
 import { fetchTurbo } from "./games/wheel/turboPiece";
 import { startReports } from "./services/errors";
 import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
@@ -40,7 +41,7 @@ async function main(): Promise<void> {
   // a lazy piece of the page that the server no longer has (a deploy since the page opened): start over through /next/
   addEventListener("vite:preloadError", (e) => lostPiece((e as Event & { payload?: unknown }).payload));
   // the owner's switch turned off (404), or the sign-in gone (401): the game says so and stops
-  setFatalHandler((kind) => fatal(kind));
+  setFatalHandler(fatal);
   tgBoot(hex(role.pageBg));
   bootStep("lang");
   await bootNap();
@@ -54,12 +55,10 @@ async function main(): Promise<void> {
   // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
   setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   const bundles = samples ? ["core", "home"] : ["core", "wheel", "home"];
-  const demoTiles = import.meta.env.MODE !== "bot" && DEMO && !samples;
-  if (demoTiles) bundles.push("reelsTile");
   const got: Record<string, number> = Object.fromEntries(bundles.map((b) => [b, 0]));
   let picsStep = false;
   const picsLight = () => picsStep && bootStep("pics", Object.values(got).reduce((a, x) => a + x, 0) / bundles.length);
-  const listed = demoTiles ? initAssets().then(addLazyBundles) : initAssets();
+  const listed = initAssets();
   const pictures = Promise.all(bundles.map((b) => listed.then(() => acquire(b, b === "home" ? "home" : "app", (p) => {
     got[b] = p;
     picsLight();
@@ -80,6 +79,8 @@ async function main(): Promise<void> {
   });
   // the server is asked at once, while the pictures and fonts load
   const loaded = untilUp(samples ? loadSamples : load);
+  // beside the start, which does not wait for it
+  if (!samples) void Promise.all([listed, loaded]).then(() => bringTile(), () => undefined);
   bootStep("gl");
   await bootNap();
   initViewport();
@@ -141,7 +142,7 @@ async function main(): Promise<void> {
   startAdaptive(q);
   panelOnlyFor(wasOwner);
   // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)
-  onBundleLost(lostPiece);
+  onBundleLost(lostPiece); // (a scene that can do without itself asks mildly: a second failure leaves the player on the home)
   onGpuGone(() => {
     gpuGone();
     lostPiece();
