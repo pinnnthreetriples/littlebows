@@ -81,8 +81,8 @@ export class Bought extends Container {
     const U = B.up;
     this.k = k;
     this.row = Math.max(y + U.dy * k, roof + (reelsLook.sale.look.film.size / 2) * U.k * k + U.air * k);
-    for (const c of [this.rays, this.flash, this.hoop]) c.position.set(x, y);
-    this.prize.position.set(x, y);
+    y = Math.max(y, roof + (B.prize.top * B.prize.k + B.prize.air) * k);
+    for (const c of [this.prize, this.rays, this.flash, this.hoop]) c.position.set(x, y);
     // what stands there already is as big as the stage is now
     if (!this.visible) return;
     for (const [c, size] of [[this.prize, B.prize.k * k], [this.rays, k]] as const) this.h.acts.to(c.scale, { x: size, y: size, duration: 0, overwrite: true });
@@ -169,7 +169,7 @@ export class Bought extends Container {
     acts.line({ delay: K.first + K.snapS + C.at }).set(count, { alpha: 1 })
       .fromTo(count.scale, { x: k * C.from, y: k * C.from }, { x: k, y: k, duration: C.inS, ease: ease.inStrong })
       .add(() => {
-        const x = prize.x + C.x * prize.scale.x, y = prize.y + C.y * prize.scale.y;
+        const x = prize.x + (this.body.x + C.x) * prize.scale.x, y = prize.y + C.y * prize.scale.y;
         haptic("big");
         fly(sparks, winLook.streak, x, y, Y.slam.streaks);
         burst(sparks, x, y, reelsLook.sale.bangs);
@@ -181,6 +181,7 @@ export class Bought extends Container {
   /** «×3»; one video needs no number */
   private write(n: number): void {
     this.shade.visible = this.count.visible = n > 1;
+    this.body.x = n > 1 ? -B.prize.aside : 0;
     this.figure.texture = part(`rl_tag_d${n}` as ArtName);
   }
   /** The arm goes up, snaps; all of it gives under the blow. The first time it is up already. */
@@ -190,7 +191,7 @@ export class Bought extends Container {
     body.scale.set(1 + give, 1 - give); // not-look: its own size and what the blow does to it
     if (was < K.snapS && t >= K.snapS) {
       const [x, y] = K.tip, k = prize.scale.x;
-      fly(this.h.sparks, winLook.streak, prize.x + x * k, prize.y + y * k, K.streaks);
+      fly(this.h.sparks, winLook.streak, prize.x + (body.x + x) * k, prize.y + y * k, K.streaks);
       this.press(K.press);
       if (!this.fresh) {
         this.blow(K.power);

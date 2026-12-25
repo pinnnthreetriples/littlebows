@@ -18,7 +18,6 @@ export const words = {
   alone: "К БАРАБАНАМ",
   // ---- what the machine says for itself (games/reels/states/board.ts): real text, never painted. `btns`: the green one, the violet one ----
   boards: {
-    video: { title: "ТЕБЯ ЖДЁТ ВИДЕО", line: "На выбор будет 6 секунд", btns: ["ОТКРЫТЬ"] },
     sale: { title: "ТЕБЯ ЖДЁТ СКИДКА", line: "Три сундука с видео за попытки", btns: ["ОТКРЫТЬ"] },
     gears: { title: "ТЕБЯ ЖДУТ ШЕСТЕРЁНКИ", line: "Поймай их: шанс на приз вырастет", btns: ["ЛОВИТЬ"] },
     coming: { title: "ПРИЗ ЖДЁТ", line: "Картинки грузятся, сейчас покажем", btns: [] },
