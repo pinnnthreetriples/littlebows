@@ -1,13 +1,12 @@
 // The secret room's «?» (owner 2026-12-22): how the room works in three lines, each beside a living picture (the key, the
-// sapphire, the star), then on a second page taking the stars out in short numbered lines (drawn as the terms of
-// withdraw.ts; the days and the least withdrawal are the server's). One button leads through both. Its look: design/parts/room.ts `scene.rules`.
+// sapphire, the star), then on a second page taking the stars out in short numbered lines (the terms of
+// withdraw.ts, words and all; the days and the least withdrawal are the server's). One button leads through both. Its look: design/parts/room.ts `scene.rules`.
 import { Container } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { roomLook } from "../../design/parts/room";
 import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { getWithdraw, topupClosed } from "../../services/game";
-import { num } from "../../services/i18n";
 import { pic, warmWord } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -15,7 +14,7 @@ import { sapperLook } from "../../design/parts/sapper";
 import type { Sheet } from "./base";
 import { tk } from "./flows";
 import { ctaW, RulesWindow, wave, type Icon } from "./rulesLines";
-import { terms } from "./withdraw";
+import { terms, termTexts } from "./withdraw";
 
 const R = roomLook.scene.rules, C = sapperLook.rules.cta, B = sheetsLook.layout.border;
 
@@ -70,11 +69,8 @@ function starIcon(): Icon {
 }
 
 const stand = new Container({ label: "roomRulesStand" });
-/** the second page's lines */
-function pageTexts(): string[] {
-  const w = getWithdraw();
-  return [tk("room.rules.wait", { d: w.days }), tk("room.rules.out", { min: num(w.min) }), tk("wd.term5"), ...(topupClosed() ? [] : [tk("room.rules.bought")]), tk("room.rules.check"), tk("room.rules.again")];
-}
+/** the second page's lines: the withdrawal's own terms, so that both windows say the same */
+const pageTexts = (): string[] => [...termTexts(), ...(topupClosed() ? [] : [tk("room.rules.bought")])];
 /** a piece of the second page is made, drawn once unseen and taken apart: its letters and pictures stay made */
 const once = (make: () => Container): Step => () => {
   const c = make();

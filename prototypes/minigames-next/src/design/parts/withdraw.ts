@@ -56,16 +56,9 @@ export const withdrawLook = {
      *  The heading stands `top` lower than the sheet's first line, clear of the ribbon's tails and stars */
     head: { h: 20, top: space[3] },
     big: { h: 34, gap: space[1] },
-    /** the stars won so far: a heading and «340 / 500 ★» as the state's, the sheets' bar `bar` under them, what is missing `line` under
-     *  it */
+    /** the stars won so far: a heading and «340 / 500 ★» as the state's, the sheets' bar `bar` under them (the days' one too), what is
+     *  missing `line` under it */
     goal: { bar: space[2], line: space[2] },
-    /** the bar of the window's days: the sheets' bar (sheetsLook.bar) filled up to today; thin notches between the days
-     *  (dark on the gold, light on the dark rest), a glint on the fill's end `in` px before it */
-    bar: {
-      top: space[3], h: 20,
-      notch: { w: 2, on: "orange7", onAlpha: 0.55, off: "violet1", offAlpha: 0.16 },
-      glint: { size: 26, in: 2, lag: -0.4 },
-    },
     /** «Вывод откроется 8 января», `top` under the bar (or the big line) */
     date: { top: space[2] },
     /** the stars that can be taken out: the soft gold light behind the number breathes */
@@ -73,17 +66,18 @@ export const withdrawLook = {
     /** the terms: a dark plate (as a row of the history), numbered lines; the number in gold in a column `num` wide */
     terms: {
       top: space[4], pad: space[3], gap: space[2], num: 18,
-      /** on the second page of a low screen: room under the plate before the panel's border */
-      page: space[4],
-      /** where even that is too tall, the plate is set smaller by `step`, its letters never under `legible.px` */
-      low: { step: 0.05, min: legible.px / typeSet.text.size },
+      /** on the second page: from the plate to «НАЗАД» */
+      back: space[2],
+      /** a page too tall for the screen: the plate `top` lower, clear of the ribbon's tails, and set smaller by `step`, its letters
+       *  never under `legible.px` */
+      low: { top: space[3], step: 0.05, min: legible.px / typeSet.text.size },
       plate: { r: 16, fill: "violet13", alpha: 0.6, rim: "gold5", rimAlpha: 0.55, rimW: 1.5 },
     },
-    /** the buttons: the main one (green, «ВЫВЕСТИ 600 ★») and the violet one under it, `gap` apart */
-    /** a low screen (the lines taller than the screen allows): the buttons `btnH` tall (two side by side on a panel wide
-     *  enough for two of `rowMin`; a phone on its side: of `rowLeast`), the result's star `hero` its size; `refusal`: a refusal of one line, with its gap */
-    fold: { btnH: 60, rowMin: 180, rowLeast: 150, hero: 0.5, refusal: 50 },
-    cta: { ...cta.main, top: -4, bottom: -8, gap: space[1] },
+    /** a low screen (the lines taller than the screen allows): the button `btnH` tall, the result's star `hero` its size; `refusal`: a refusal of one line, with its gap */
+    fold: { btnH: 60, hero: 0.5, refusal: 50 },
+    cta: { ...cta.main, top: -4, bottom: -8 },
+    /** the link to the terms under the button */
+    link: { top: space[2], bottom: space[1] },
     /** the line under the buttons (the last day's window) */
     after: { top: space[1] },
     /** the result: the star in its light, rising in */
