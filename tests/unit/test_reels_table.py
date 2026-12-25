@@ -251,13 +251,15 @@ async def test_a_dollar_price_too_low_is_told_and_not_refused(uow: Uow) -> None:
     assert verdict.dollars == pytest.approx((verdict.look.most[BOUGHT] or 0) * 5)
 
 
-async def _page(maker: async_sessionmaker, kind: str, amount: int, free: int) -> str | None:
+async def _page(
+    both: asyncio.Barrier, maker: async_sessionmaker, kind: str, amount: int, free: int
+) -> str | None:
     """One owner's page: it read the table, then saves its change of it."""
     async with maker() as session:
         uow = Uow(session)
         wins, seen = await _wins(uow), await _seen(uow, {})
         key = await _id(uow, kind, amount)
-        await asyncio.sleep(0)
+        await both.wait()  # neither saves before the other has read the page
         try:
             await table.save_table(uow, wins | {key: (free, wins[key][1])}, {}, seen)
         except Notice as refused:
@@ -286,8 +288,9 @@ async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker
             )
         await uow.settings.set(SWITCH, "1")
         await uow.commit()
+    both = asyncio.Barrier(2)
     said = await asyncio.gather(
-        _page(filedb, "stars", 50, 4_000), _page(filedb, "stars", 100, 2_000)
+        _page(both, filedb, "stars", 50, 4_000), _page(both, filedb, "stars", 100, 2_000)
     )
     async with filedb() as session:
         uow = Uow(session)
