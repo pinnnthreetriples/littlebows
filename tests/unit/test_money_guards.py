@@ -25,6 +25,7 @@ OF_THE_BUYER = {
     " VALUES (1, 'video', 1, 'stars', 'delivered', 100, 50)",
     "payouts": "(user_id, amount, request_id) VALUES (1, 50, 'r')",
     "star_moves": "(user_id, amount, kind) VALUES (1, 50, 'topup')",
+    "try_key_moves": "(user_id, what, amount, kind) VALUES (1, 'key', 1, 'deck')",
     "tariff_purchases": "(user_id, tariff_name, url, method, cents, stars)"
     " VALUES (1, 't', 'u', 'stars', 100, 50)",
 }
@@ -116,7 +117,7 @@ async def test_the_code_gets_an_integrity_error(uow: Uow) -> None:
     uow.add(User(id=BUYER, first_name="a", game_tries=1))
     await uow.commit()
     with pytest.raises(IntegrityError, match=BELOW_ZERO):
-        await uow.users.add_tries(BUYER, -2, bonus=False)
+        await uow.users.add_tries(BUYER, -2, bonus=False, kind="admin")
     await uow.rollback()
     user = await uow.users.get(BUYER)
     assert user is not None and user.game_tries == 1

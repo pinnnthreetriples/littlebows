@@ -173,7 +173,7 @@ async def choose(
         if action == ALL:
             await chest_rest.charge(uow, chest, shown)
         if action == SELL:
-            await uow.wallet.add_keys(user_id, KEYS_FOR_SELL)
+            await uow.wallet.add_keys(user_id, KEYS_FOR_SELL, kind="chest", ref=play.id)
         await _settle(uow, play, chest, action, opened, now)
         await uow.commit()
         await uow.refresh(user)

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from shop_bot.db.models.discounts import WonDiscount
-from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import deck
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -59,8 +59,8 @@ async def test_won_tries_follow_the_try_spent(uow: Uow, source: str, column: str
     await setup(uow, prize("tries", 2), game_tries=1 if source == "bought" else 0)
     if source == "bought":
         first = await run(uow, "free")  # the free try wins two won ones
-        await uow.users.take_try(USER, "bonus")
-        await uow.users.take_try(USER, "bonus")
+        await uow.users.take_try(USER, "bonus", kind="play")
+        await uow.users.take_try(USER, "bonus", kind="play")
         await uow.commit()
         assert first.source == "free"
     before = getattr(await player(uow), column)
@@ -70,6 +70,11 @@ async def test_won_tries_follow_the_try_spent(uow: Uow, source: str, column: str
     assert getattr(await player(uow), column) == before - spent + 2
     play = await uow.games.play_by_id(result.play_id)
     assert play is not None and play.tries_count == 2
+    # the ledger tells the spin's try and its prize by the play
+    stmt = select(TryKeyMove).where(TryKeyMove.ref == result.play_id).order_by(TryKeyMove.id)
+    rows = [(move.what, move.amount, move.kind) for move in await uow.session.scalars(stmt)]
+    taken = [("bought", -1, "play")] if source == "bought" else []
+    assert rows == [*taken, ("bought" if source == "bought" else "bonus", 2, "prize")]
 
 
 async def test_a_discount_gives_three_chests(uow: Uow) -> None:

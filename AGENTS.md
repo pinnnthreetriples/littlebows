@@ -48,11 +48,13 @@ enforces this for `handlers/user`; its allowlist of older hardcoded screens only
 
 The only Mini App is the PixiJS game: source `prototypes/minigames-next/` (its own `docs/HANDOFF.md`),
 its build in `src/shop_bot/webapp/next/`, served at `/next/` (`webapp/next_game.py`; `/` and
-`/index.html`, the address of the one before it, lead there too). The server has no Node, so the
-build is committed: after any change of the game run, in that folder,
-`npm ci && node tools/build-assets.mjs && npm run build:bot` and replace `src/shop_bot/webapp/next/`
-with `dist-bot/`. The `game` CI job fails when the two differ. The source is not deployed
-(`.gitattributes`: `export-ignore`).
+`/index.html`, the address of the one before it, lead there too). A pull request of the game brings its
+source alone, never the build: CI builds it and tests that build. The server has no Node, so the build it
+serves is in git too, and comes in a pull request of its own: `bash scripts/build_game.sh` before a deploy,
+when `scripts/deploy.sh` says that main's game is newer than its build. CI compares that build with its own
+byte for byte (`game`), and `src/shop_bot/webapp/next.source` names the sources it was made of. To look at a change in
+the bot itself, build it (`npm ci && node tools/build-assets.mjs && npm run build:bot`) and put `dist-bot/` in place of
+`src/shop_bot/webapp/next/` without committing it. The source is not deployed (`.gitattributes`: `export-ignore`).
 
 What the server answers the game is described once, in Python: `services/games/shapes/` (required: always sent;
 `NotRequired`: only sometimes, its docstring says when). To add a field: the shape, then
@@ -85,7 +87,7 @@ npx --yes aislop@0.25.1 ci
 bash scripts/deploy.sh
 ```
 
-The script refuses anything but `origin/main` with green CI. On the server it backs up the
+The script refuses anything but `origin/main` with green CI and a build of its own sources of the game. On the server it backs up the
 code and `data/bot.db`, syncs the code, runs `uv sync`, restarts `littlebows` and writes the
 commit to `/opt/littlebows/app/DEPLOYED`. If the bot does not come up it puts the old code back.
 

@@ -43,11 +43,11 @@ class Shop:
             self.now += MINUTE
             await self.tick()
 
-    def heard(self, part: str = "приз колеса удачи") -> list[str]:
+    def heard(self, part: str = "приз из игры") -> list[str]:
         return heard(self.telegram, part)
 
 
-def heard(telegram: RecordingSession, part: str = "приз колеса удачи") -> list[str]:
+def heard(telegram: RecordingSession, part: str = "приз из игры") -> list[str]:
     """The messages with `part` the player got."""
     calls = [c for c in telegram.calls if getattr(c, "chat_id", None) == PLAYER]
     found = [as_plain(c).text for c in calls if type(c).__name__.startswith("Send")]

@@ -23,7 +23,8 @@ STUBS = {
     # the last arguments are the command: ssh joins them and gives them to the login shell
     "ssh": 'while [ "$1" != stub-host ]; do shift; done; shift; exec bash -c "$*"',
     "gh": "echo success",
-    "git": 'case "$*" in *archive*) cat "$STUB_ROOT/new.tar";; *rev-parse*) echo newsha;; esac',
+    "git": 'case "$*" in *archive*) cat "$STUB_ROOT/new.tar";; *rev-parse*) echo newsha;; '
+    '*next.source*) cat "$STUB_ROOT/next.source";; esac',
     "chown": "",
     "runuser": "",
     "systemctl": 'echo "$*" >> "$STUB_ROOT/systemctl.log"',
@@ -84,6 +85,8 @@ def server(tmp_path: Path) -> Server:
     if NO_FLOCK:
         _stub(stubs / "flock", "")
     _stub(tmp_path / "deploy_bot_api.sh", "")
+    _stub(tmp_path / "game_source.sh", '[ "$1" = newsha ] && echo sources')
+    (root / "next.source").write_text("sources\n")
     return Server(root)
 
 
@@ -140,6 +143,14 @@ async def test_a_healthy_bot_is_live(server: Server) -> None:
     assert code == 0, out
     assert "Live: newsha" in out and "Stars" not in out
     assert (server.live, server.code, server.restarts()) == ("newsha", "new", 1)
+
+
+async def test_a_game_newer_than_its_build_is_not_deployed(server: Server) -> None:
+    (server.root / "next.source").write_text("older sources\n")
+    code, out = await deploy(server, lambda _: UP)
+    assert code == 1
+    assert "scripts/build_game.sh" in out
+    assert (server.live, server.code, server.restarts()) == ("oldsha", "old", 0)
 
 
 async def test_a_bot_that_takes_its_time_is_waited_for(server: Server) -> None:

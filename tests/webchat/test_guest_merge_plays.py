@@ -16,7 +16,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import web_guests
 from shop_bot.services.games import chests, deck, sale, streak
 from shop_bot.services.games.daily import day_of
-from shop_bot.services.games.play import NoTries, play
+from shop_bot.services.games.play import play
+from shop_bot.services.games.spend import NoTries
 from shop_bot.services.games.view import last_play_json
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.web_guests import Merged
