@@ -44,6 +44,8 @@
         [["setHeaderColor", "6.9"], ["setBackgroundColor", "6.1"], ["setBottomBarColor", "7.10"]].forEach(function (c) {
           try { if (tg.isVersionAtLeast(c[1])) tg[c[0]](bg); } catch (e) { /* older Telegram */ }
         });
+        // now it can ask Telegram to hold the screen upright (src/boot/turn.js)
+        lbTurn();
         tg.ready();
       } catch (e) { /* not in Telegram */ }
     </script>

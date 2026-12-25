@@ -178,6 +178,7 @@ const pl: Messages = {
   "down.offText": "Wkrótce wracamy. Twoje próby zostaną zachowane.",
   "down.editor": "EDYTOR",
   "down.auth": "Otwórz gry z poziomu bota",
+  "down.turn": "Obróć ekran pionowo",
   "down.boot": "Gra się nie załadowała",
   "sheet.close": "Zamknij",
   "hist.emptyTitle": "Na razie pusto",
