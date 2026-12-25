@@ -98,6 +98,8 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     setBackgroundColor: fn("setBackgroundColor"),
     setBottomBarColor: fn("setBottomBarColor"),
     disableVerticalSwipes: fn("disableVerticalSwipes"),
+    lockOrientation: fn("lockOrientation"),
+    unlockOrientation: fn("unlockOrientation"),
     enableClosingConfirmation: fn("enableClosingConfirmation"),
     onEvent: fn("onEvent"),
     offEvent: fn("offEvent"),

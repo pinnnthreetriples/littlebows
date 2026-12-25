@@ -178,6 +178,7 @@ const en: Messages = {
   "down.offText": "Back soon. Your spins are safe.",
   "down.editor": "EDITOR",
   "down.auth": "Open the games from the bot",
+  "down.turn": "Turn your screen upright",
   "down.boot": "The game did not load",
   "sheet.close": "Close",
   "hist.emptyTitle": "Nothing yet",

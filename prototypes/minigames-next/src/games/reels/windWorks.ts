@@ -1,17 +1,17 @@
 // The great clockwork behind the watch of «Тапай, заводи»: rings of cogs, stones and numerals that turn one against the other. It lies hidden behind the watch, every tap throws it farther open and faster round; at the
 // climax the screen falls into it (windHole.ts draws it then, from the same numbers). One quad with a shader; a frame only moves its numbers.
-import { type Container, GlProgram, Mesh, MeshGeometry, Shader, type Texture, UniformGroup } from "pixi.js";
+import { type Container, Mesh, MeshGeometry, Shader, type Texture, UniformGroup } from "pixi.js";
 import { app } from "../../core/app";
 import { worksLen, worksLook as L, worksPaint, worksVertex } from "../../design/parts/reelsWorks";
 import { approach, clamp01, lerp } from "../../fx/curves";
 import { part } from "./parts";
+import { program } from "./programs";
 
 const E = L.edge, T = L.turn, I = L.lit, W = L.wave, K = L.kick, RINGS = L.edges.length, WAVES = 2;
 /** the middle of each ring, strips from the edge of the clockwork */
 const MIDDLE = L.edges.map((at, i) => (at + (L.edges[i + 1] ?? 1)) / 2);
 const CORNERS = [-1, -1, 1, -1, 1, 1, -1, 1] as const;
-let made: GlProgram | null = null;
-const program = (): GlProgram => (made ??= GlProgram.from({ vertex: worksVertex, fragment: worksPaint, name: "windWorks" }));
+const paint = program("windWorks", worksVertex, worksPaint);
 
 export class Works extends Mesh<MeshGeometry, Shader> {
   /** the numbers of its paint, for the mouth that goes on with it */
@@ -45,7 +45,7 @@ export class Works extends Mesh<MeshGeometry, Shader> {
     const side = new UniformGroup({ uCut: { value: 0, type: "f32" } });
     super({
       geometry: new MeshGeometry({ positions: new Float32Array(CORNERS), uvs: new Float32Array(CORNERS.length), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) }), // not-look: two triangles
-      shader: new Shader({ glProgram: program(), resources: { works, side, uRings: rings.source } }),
+      shader: new Shader({ glProgram: paint(), resources: { works, side, uRings: rings.source } }),
       texture: rings, // its paint does not ask for it: who puts a scene's pictures on the graphics card and takes the others off (core/assets.ts) finds it by this
     });
     this.numbers = works;

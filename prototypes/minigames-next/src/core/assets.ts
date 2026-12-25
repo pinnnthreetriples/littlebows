@@ -4,6 +4,7 @@
 import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
+import { Fold } from "./fold";
 import { markLater } from "./later";
 import { nextFrame } from "./loop";
 import { LATER_SHEETS } from "../design/art";
@@ -234,6 +235,8 @@ export async function upload(root: Container): Promise<void> {
     putOnGpu(src);
   }
 }
+/** All that is under `c`, what a hidden layer keeps off the tree too (core/fold.ts) */
+const kidsOf = (c: Container): readonly Container[] => (c instanceof Fold ? c.all : c.children);
 /** What `root` has parked in its hidden parts still (`upload` brings what shows), a picture a step: the home's day behind the night slide
  *  would go back all at once (4 pictures, 4 Mpx) under the finger that turns to it. */
 export function parkedIn(root: Container): (() => void)[] {
@@ -241,7 +244,7 @@ export function parkedIn(root: Container): (() => void)[] {
   const walk = (c: Container): void => {
     const src = (c as { texture?: Texture }).texture?.source;
     if (src && parked.delete(src)) steps.push(() => putOnGpu(src));
-    for (const k of c.children) walk(k as Container);
+    for (const k of kidsOf(c)) walk(k);
   };
   walk(root);
   return steps;
@@ -259,7 +262,7 @@ export function park(root: Container, keep: { sources?: TextureSource[]; bundles
   const walk = (c: Container, to: Set<TextureSource>): void => {
     const src = (c as { texture?: Texture }).texture?.source;
     if (src) to.add(src);
-    for (const k of c.children) walk(k as Container, to);
+    for (const k of kidsOf(c)) walk(k, to);
   };
   walk(root, stay);
   const theirs = of && new Set<TextureSource>();

@@ -9,6 +9,10 @@ type Listener = (q: Quality) => void;
 const listeners = new Set<Listener>();
 let level: Quality = "high";
 let locks = 0;
+/** of these, those under which the frames count (`lock(true)`) */
+let heeded = 0;
+/** the level they have asked for, until nothing decisive runs */
+let due: Quality | null = null;
 let fixed = false;
 
 /** The device's level, chosen once at boot BEFORE any picture is loaded (the pictures' resolution follows it). */
@@ -53,14 +57,17 @@ export function setQuality(q: Quality): void {
   level = q;
   for (const f of listeners) f(q);
 }
-/** A decisive moment (spin landing, win reveal) runs: no switching until unlock(). */
-export function lock(): () => void {
+/** A decisive moment (spin landing, win reveal) runs: no switching until unlock(). `heed`: its frames count all the same and the switch they ask for waits
+ *  for its end: for a game whose every busy frame is such a moment, or a hot phone would never be helped in it. */
+export function lock(heed = false): () => void {
   locks++;
+  if (heed) heeded++;
   let done = false;
   return () => {
     if (!done) {
       done = true;
       locks--;
+      if (heed) heeded--;
     }
   };
 }
@@ -99,7 +106,17 @@ export function startAdaptive(start: Quality): void {
   const ceiling = ORDER.indexOf(start);
   let acc = 0, bad = 0, good = 0, was = false;
   const win: number[] = [];
+  // from the level it stands at now, once nothing decisive runs
+  const step = (by: 1 | -1): void => {
+    const to = ORDER[ORDER.indexOf(level) + by];
+    if (locks > 0) due = to;
+    else setQuality(to);
+  };
   onFrame((dt) => {
+    if (due && !locks) {
+      setQuality(due);
+      due = null;
+    }
     // a frame after an idle one carries the idle interval: counted from the next one on
     const full = fullPace();
     if (!full || !was) {
@@ -114,20 +131,18 @@ export function startAdaptive(start: Quality): void {
     const hot = slow && ORDER.indexOf(level) > ORDER.indexOf("low");
     acc = 0;
     win.length = 0;
-    if (locks > 0 || document.hidden) return;
+    if (locks > heeded || document.hidden) return;
     if (share > 0.1 || hot) {
       good = 0;
       if (++bad >= 2) {
         bad = 0;
-        const i = ORDER.indexOf(level);
-        if (i > 0) setQuality(ORDER[i - 1]);
+        if (ORDER.indexOf(level) > 0) step(-1);
       }
     } else if (share < 0.01 && !slow) {
       bad = 0;
       if (++good >= 10) {
         good = 0;
-        const i = ORDER.indexOf(level);
-        if (i < ceiling) setQuality(ORDER[i + 1]);
+        if (ORDER.indexOf(level) < ceiling) step(1);
       }
     } else {
       bad = 0;

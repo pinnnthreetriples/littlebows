@@ -1,8 +1,9 @@
 // Fire that lives on the edge of a box: tongues that lick away from the edge and climb, a white-hot thread, a crackling bolt round it, streams of
 // light that run up the sides. A ring of four strips (nothing is drawn in the box's empty middle) with a small shader: a frame only moves numbers.
-import { GlProgram, Mesh, MeshGeometry, Shader, UniformGroup } from "pixi.js";
+import { Mesh, MeshGeometry, Shader, UniformGroup } from "pixi.js";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { fireShader } from "../../design/parts/reelsFire";
+import { program } from "./programs";
 
 const F = spinLook.tense.fire;
 const VERT = `
@@ -15,8 +16,7 @@ void main() {
   vAt = aPosition;
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
 }`;
-const program = (): GlProgram => (made ??= GlProgram.from({ vertex: VERT, fragment: fireShader, name: "reelsFire" }));
-let made: GlProgram | null = null;
+const paint = program("reelsFire", VERT, fireShader);
 /** two triangles for each side of the ring between the corners 0..3 (outer) and 4..7 (inner) */
 const RING = [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]; // not-look: the corners' numbers
 
@@ -31,7 +31,7 @@ export class Fire extends Mesh<MeshGeometry, Shader> {
     const fire = new UniformGroup(values);
     super({
       geometry: new MeshGeometry({ positions: new Float32Array(2 * 8), uvs: new Float32Array(2 * 8), indices: new Uint32Array(RING) }), // not-look: eight corners
-      shader: new Shader({ glProgram: program(), resources: { fire } }),
+      shader: new Shader({ glProgram: paint(), resources: { fire } }),
     });
     this.box = fire.uniforms.uBox;
     this.flow = fire.uniforms.uFlow;

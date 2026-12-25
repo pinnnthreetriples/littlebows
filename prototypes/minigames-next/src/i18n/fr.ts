@@ -178,6 +178,7 @@ const fr: Messages = {
   "down.offText": "On revient bientôt. Tes tours sont conservés.",
   "down.editor": "ÉDITEUR",
   "down.auth": "Ouvre les jeux depuis le bot",
+  "down.turn": "Tourne l’écran à la verticale",
   "down.boot": "Le jeu ne s’est pas chargé",
   "sheet.close": "Fermer",
   "hist.emptyTitle": "Rien pour l'instant",

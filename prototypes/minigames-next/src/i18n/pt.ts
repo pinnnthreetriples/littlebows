@@ -178,6 +178,7 @@ const pt: Messages = {
   "down.offText": "Voltamos em breve. Os teus giros ficam guardados.",
   "down.editor": "EDITOR",
   "down.auth": "Abra os jogos pelo bot",
+  "down.turn": "Vire a tela na vertical",
   "down.boot": "O jogo não carregou",
   "sheet.close": "Fechar",
   "hist.emptyTitle": "Nada por aqui ainda",

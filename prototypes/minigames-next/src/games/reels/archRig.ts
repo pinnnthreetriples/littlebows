@@ -10,7 +10,7 @@ import type { Moment } from "../../design/parts/reelsDeskMoves";
 import { approach, clamp01, lerp, mixTint, mod } from "../../fx/curves";
 import { ArchMoves, type Limbs } from "./archMoves";
 import type { Glint } from "./glint";
-import { spr } from "./parts";
+import { blink, spr } from "./parts";
 import { Curve, Strand } from "./strand";
 
 const X = L.x, R = reelsLook.arch, S = L.spark, WIDE = reelsLook.stage.w, NEAR = 0.01, CON = L.con; // not-look: a light nobody sees
@@ -85,7 +85,7 @@ export class ArchRig {
   private readonly red = spr("rl_glow", L.ruby[0], L.ruby[1]);
   private readonly wink = spr("rl_twinkle", L.ruby[0] + S.ruby.star.x, L.ruby[1] + S.ruby.star.y);
   /** what runs over the beads */
-  private readonly runs = Array.from({ length: 2 * P.glints.n }, () => spr("rl_twinkle"));
+  private readonly runs = Array.from({ length: 2 * P.glints.n }, () => blink("rl_twinkle"));
   /** the light of the word as it is slammed */
   private readonly flash = spr("rl_glow", L.word.x, L.board[1]);
   private readonly spot = new Float32Array(2);
@@ -105,7 +105,7 @@ export class ArchRig {
     this.lamps.addChild(...this.lit);
     this.fire.visible = false;
     const spark = (art: ArtName, k: number, tint: number, x = 0, y = 0) => (on: Piece): Spark => {
-      const s = spr(art, on.s.x, on.s.y);
+      const s = blink(art, on.s.x, on.s.y);
       s.tint = tint;
       return { s, k, on, x, y };
     };

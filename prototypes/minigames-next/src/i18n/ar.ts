@@ -178,6 +178,7 @@ const ar: Messages = {
   "down.offText": "سنعود قريبًا. محاولاتك محفوظة.",
   "down.editor": "المحرر",
   "down.auth": "افتح الألعاب من البوت",
+  "down.turn": "أدر الشاشة إلى الوضع العمودي",
   "down.boot": "لم يتم تحميل اللعبة",
   "sheet.close": "إغلاق",
   "hist.emptyTitle": "لا شيء بعد",

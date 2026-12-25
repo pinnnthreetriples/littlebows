@@ -1,17 +1,17 @@
 // The mouth of the watch of «Тапай, заводи»: a picture of the whole screen, taken once as the time stands, goes into the dial (the paint: design/parts/reelsHole.ts). While it does nothing of the page under
 // it is drawn; the watch and what flies into it stand between its two quads. As we fly through the clockwork the page is taken again, as it is now: that picture unwinds at the end of the tunnel, and as it lies
 // in its place the live page takes over.
-import { Container, GlProgram, Mesh, MeshGeometry, RenderTexture, Shader, UniformGroup } from "pixi.js";
+import { Container, Mesh, MeshGeometry, RenderTexture, Shader, UniformGroup } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { app } from "../../core/app";
 import { warm } from "../../core/assets";
 import { holeLook as L, holePaint, holeVertex } from "../../design/parts/reelsHole";
+import { program } from "./programs";
 import type { Works } from "./windWorks";
 
 /** of a quad over the whole screen */
 const CORNERS = [-1, -1, 1, -1, 1, 1, -1, 1] as const;
-let made: GlProgram | null = null;
-const program = (): GlProgram => (made ??= GlProgram.from({ vertex: holeVertex, fragment: holePaint, name: "windHole" }));
+const paint = program("windHole", holeVertex, holePaint);
 interface Home { readonly c: Container; readonly parent: Container; readonly at: number }
 
 export class Hole {
@@ -43,7 +43,7 @@ export class Hole {
     const lay = (front: number): Mesh<MeshGeometry, Shader> => {
       const side = new UniformGroup({ uFront: { value: front, type: "f32" } });
       const geometry = new MeshGeometry({ positions: new Float32Array(CORNERS), uvs: new Float32Array(8), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) }); // not-look: two numbers a corner
-      return new Mesh({ geometry, shader: new Shader({ glProgram: program(), resources: { both, side, works: works.numbers, uScreen: this.picture.source, uRings: works.rings.source } }), label: "windHole" });
+      return new Mesh({ geometry, shader: new Shader({ glProgram: paint(), resources: { both, side, works: works.numbers, uScreen: this.picture.source, uRings: works.rings.source } }), label: "windHole" });
     };
     this.back = lay(0);
     this.front = lay(1);
