@@ -23,13 +23,13 @@ import { inPractice, isOwner, load, serverLang, wasOwner } from "./services/game
 import { openEditor, showCrown } from "./services/owner";
 import { reloadNow } from "./services/reload";
 import { session } from "./services/session";
-import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, startBroke, untilUp } from "./ui/dom/down";
+import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, startBroke, untilBootGone, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { bringTile } from "./scenes/homeGames";
 import { fetchTurbo } from "./games/wheel/turboPiece";
 import { startReports } from "./services/errors";
-import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
+import { gameShown, gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
 
 const BOT = import.meta.env.MODE === "bot";
 /** Letters every language's first screen uses; Arabic's own face (Cairo) is fetched only when Arabic is shown. */
@@ -147,6 +147,7 @@ async function main(): Promise<void> {
   tgReady();
   performance.mark("lb-ready");
   track("game_ready", { load_ms: ms(), quality: current(), platform: platform() });
+  void untilBootGone().then(gameShown);
 }
 
 main().catch((e) => {

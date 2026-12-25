@@ -90,6 +90,8 @@ SCHEMA: dict[str, dict[str, Check]] = {
     "page_open": {"platform": PLATFORM, "quality": QUALITY, "tg_version": tg_version},
     "assets_ready": {"ms": MS, "quality": QUALITY},
     "game_ready": {"load_ms": MS, "quality": QUALITY, "platform": PLATFORM},
+    # the loading screen has left: the whole wait. `first`: the first opening on this phone
+    "game_shown": {"ms": MS, "first": yes_no, "quality": QUALITY, "platform": PLATFORM},
     "scene_view": {"scene": SCENE, "from": SCENE},
     "game_start": {"game": GAME, "paid": yes_no},
     "game_finish": {"game": GAME, "ms": MS, "prize": PRIZE},
@@ -116,6 +118,8 @@ SCHEMA: dict[str, dict[str, Check]] = {
         "quality": QUALITY,
         "fps_p95": one_of("lt20", "20_30", "30_45", "45_55", "55_up"),
         "frames": whole(0, 1_000_000),
+        # of those frames: later than 60 a second allow (18.5 ms), and seen as a stop (50 ms)
+        **dict.fromkeys(("over_18", "over_50"), whole(0, 1_000_000)),
     },
     "dead_tap": {"scene": SCENE, "x": PERCENT, "y": PERCENT},
 }
