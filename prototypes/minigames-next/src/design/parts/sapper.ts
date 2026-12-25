@@ -83,7 +83,8 @@ export const sapperLook = {
     claps: { size: 28, step: 19, at: [[-1, 5, 0.9], [0, -3, 1.15], [1, 5, 0.9]], lift: 3, swing: 16, period: time.loop3, lag: 0.22 },
     bomb: { size: 44, deg: 6, period: time.loop2, flame: { size: 16, lo: 0.8, hi: 1.15, period: 0.16 } },
     cta: { ...cta.main, top: 6, bottom: -8 },
-    /** a screen too low for the window (a phone on its side): the pictures and the gaps shrink by `step`, down to `min` */
+    /** a screen too low for the window (a phone on its side): the pictures and the gaps shrink by `step`, down to `min`; still too low: no
+     *  pictures, if it fits then (screens/sheets/rulesLines.ts) */
     shrink: { min: 0.55, step: 0.05 },
     help: { sign: 36 },
   },

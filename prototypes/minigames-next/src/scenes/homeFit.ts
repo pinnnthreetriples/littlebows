@@ -1,13 +1,11 @@
 // The home's numbers: where every part of it stands in a window and how big it is, counted from the window's layout alone. Nothing here
 // knows the stage: scenes/home.ts (`layoutAll`) puts the parts by these numbers.
-import type { Layout } from "../core/layout";
+import { areas, stageIn, type Layout } from "../core/layout";
 import { homeLook as H } from "../design/parts/home";
-import { playLook } from "../design/parts/play";
 import { uiLook } from "../design/parts/ui";
-import { grid } from "../design/tokens";
+import { grid, legibleScale } from "../design/tokens";
 import { D2R, lerp } from "../fx/curves";
 import { RO } from "../games/wheel/geometry";
-import { legibleScale } from "../ui/pixi/kit";
 import { hopAt } from "./homeHop";
 
 export const HOME_K = H.comp.homeK;
@@ -17,43 +15,42 @@ export interface TicketWords { word: number; tagWord: number; tagW: number }
 
 /** The numbers of a window `l`. `ticker`: there is what to show in it; `plate`: the player has a discount. */
 export function homeFit(l: Layout, has: { ticker: boolean; plate: boolean }, words: TicketWords) {
-  const W = l.width, Hh = l.height;
-  // landscape (a wide, low window): the wheel on the left, the discount and the game cards in a column on the right
-  const land = W > Hh * H.comp.landRatio;
-  const colW = land ? Math.min(W - 2 * l.margin, H.comp.colMaxLand) : Math.min(W - 2 * l.margin, H.comp.colMax);
-  const x0 = (W - colW) / 2;
-  const sideW = land ? Math.min(H.comp.sideMax, colW * H.comp.sideShare) : colW;
-  const sideX = land ? x0 + colW - sideW : x0;
-  const top = l.safe.top + H.comp.topInset;
+  const W = l.width, Hh = l.height, { zone } = l, { bar } = areas(l, { head: H.starsChip.h }), mid = zone.x + zone.w / 2;
+  // split: the wheel on the left, the discount and the game cards in a column on the right
+  const split = l.arrange === "split";
+  const colW = Math.min(bar.w, split ? H.comp.colMaxSplit : H.comp.colMax);
+  const x0 = mid - colW / 2;
+  const sideW = split ? Math.min(H.comp.sideMax, colW * H.comp.sideShare) : colW;
+  const sideX = split ? x0 + colW - sideW : x0;
+  const top = bar.y;
   const bottom = Hh - l.safe.bottom - H.comp.bottomInset - H.comp.bottomExtra;
-  const compact = l.mode === "compact" || l.mode === "landscape";
-  const avS = W < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1;
+  const avS = zone.w < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1;
   // ticker
   const tickY = top + H.starsChip.h + H.comp.gap;
-  const ticker = has.ticker && !compact && !land;
+  const ticker = has.ticker && l.heightClass === "regular" && !split;
   const y = ticker ? tickY + H.tickerBar.h + H.comp.gap : tickY;
-  // bottom: games and offer (landscape: the right column, offer on top, cards filling the rest); no discount, no plate:
+  // bottom: games and offer (split: the right column, offer on top, cards filling the rest); no discount, no plate:
   // the cards take its place
   const plate = has.plate;
   const plateRoom = plate ? H.offerBar.h + H.comp.gap : 0;
   const gw = (sideW - H.comp.cardGap) / 2;
-  const gh = land ? Math.max(H.comp.landCardMin, Math.min(H.comp.landCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
+  const gh = split ? Math.max(H.comp.splitCardMin, Math.min(H.comp.splitCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
   const heroTop = y;
-  const hw = land ? colW - sideW - H.comp.landGap : colW;
-  const cx = land ? x0 + hw / 2 : W / 2;
+  const hw = split ? colW - sideW - H.comp.splitGap : colW;
+  const cx = split ? x0 + hw / 2 : mid;
   let k: number, compTop: number, oy: number, gy: number;
-  if (land) {
+  if (split) {
     gy = Math.min(bottom - gh, y + plateRoom);
     oy = gy - H.comp.cardGap - H.offerBar.h;
-    const hh = Math.max(H.comp.heroMinLand, bottom + H.comp.bottomExtra - heroTop);
+    const hh = Math.max(H.comp.heroMinSplit, bottom + H.comp.bottomExtra - heroTop);
     k = Math.min(hw / H.comp.refW, hh / H.comp.refH);
     compTop = heroTop + (hh - H.comp.refH * k) * H.comp.topShare;
   } else ({ k, compTop, oy, gy } = stack(heroTop, bottom, gh, hw / H.comp.refW, plate, words));
-  const heroBot = land ? bottom + H.comp.bottomExtra : (plate ? oy : gy) - H.comp.gap;
+  const heroBot = split ? bottom + H.comp.bottomExtra : (plate ? oy : gy) - H.comp.gap;
   // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
   // less 34 px)
-  const appBottom = land ? bottom + H.comp.bottomInset : gy + gh;
-  const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
+  const appBottom = split ? bottom + H.comp.bottomInset : gy + gh;
+  const moreW = Math.min(bar.w, H.more.layout.maxW);
   const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
   const wc = comp(H.comp.wheelX, H.comp.wheelY);
   // the rim spans the hero box's whole width (386 px at k = 1: 0.4327 of the wheel units)
@@ -61,13 +58,8 @@ export function homeFit(l: Layout, has: { ticker: boolean; plate: boolean }, wor
   const hc = comp(H.comp.haloX, H.comp.refH * H.comp.haloY);
   const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
   // game stage 390 × 700 fitted in the safe area
-  const availH = Hh - l.safe.top - l.safe.bottom;
-  const s = Math.min(W / H.comp.stageW, availH / H.comp.stageH);
-  const stageFit = { x: (W - H.comp.stageW * s) / 2, y: l.safe.top + (availH - H.comp.stageH * s) / 2, s };
-  const hudAt = { x: W - l.margin - H.starsChip.w, y: l.safe.top + H.comp.topInset };
-  const BK = playLook.back;
-  const backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + H.comp.topInset + H.starsChip.h / 2 };
-  return { W, Hh, land, colW, x0, sideW, sideX, top, avS, ticker, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, wc, hc, bp, homePlace, stageFit, hudAt, backAt };
+  const stageFit = stageIn(zone, H.comp.stageW, H.comp.stageH);
+  return { W, Hh, split, colW, x0, sideW, sideX, top, avS, ticker, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, moreX: mid - moreW / 2, wc, hc, bp, homePlace, stageFit };
 }
 
 /** The edge between lo and hi where `ok` changes, by halving: the least value that is ok (`least`; ok at hi), else the

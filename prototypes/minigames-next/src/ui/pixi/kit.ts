@@ -286,10 +286,6 @@ export function label(text: string, role: PlainRole, opts: LabelOpts = {}): Labe
   return new Label(text, role, opts);
 }
 
-/** The scale for a part whose smallest letters are `size` (own units): `scale`, or more if its letters would show under
- *  `legible.px` (the part grows past its share on a small window). */
-export const legibleScale = (scale: number, size: number): number => (size * scale < legible.px ? legible.px / size : scale);
-
 /** `c` lies on a page the finger scrolls: only the lift tells a press on it from a scroll. */
 function onScroll(c: Container): boolean {
   for (let p: Container | null = c; p; p = p.parent) if (scrolling.has(p)) return true;

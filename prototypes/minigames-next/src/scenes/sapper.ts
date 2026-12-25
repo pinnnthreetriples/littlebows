@@ -6,8 +6,9 @@ import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
 import { runAhead, type Step } from "../core/ahead";
 import { acquire, cool, drop, park, release, warm } from "../core/assets";
-import type { Layout } from "../core/layout";
+import { areas, stageIn, type Layout } from "../core/layout";
 import { onFrame, quietFor, setIdle, setRest } from "../core/loop";
+import { gameBar } from "./gameBar";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene } from "../core/nav";
 import { probeHook } from "../core/probe";
 import { endShow, musicUnder, sfx } from "../core/sound";
@@ -17,7 +18,6 @@ import { layout, onLayout } from "../core/viewport";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { sapperLook } from "../design/parts/sapper";
-import { uiLook } from "../design/parts/ui";
 import { ease, palette } from "../design/tokens";
 import type { Prize } from "../design/catalog";
 import { madeRays, vignette } from "../fx/textures";
@@ -328,9 +328,9 @@ class Sapper implements Scene {
   // ---- the room ----
   /** The stage: all of it fits between the wallet and the bottom, its middle on the screen's. */
   private fit(l: Layout): { x: number; y: number } {
-    const K = L.keep, from = l.safe.top + K.under, room = l.height - l.safe.bottom - K.over - from, tall = K.bottom - K.top;
-    this.s = Math.min(l.width / L.stage.w, room / tall, K.most);
-    return { x: (l.width - L.stage.w * this.s) / 2, y: from + (room - tall * this.s) / 2 - K.top * this.s };
+    const K = L.keep, { zone } = l, from = zone.y + K.under, room = zone.y + zone.h - K.over - from, tall = K.bottom - K.top;
+    this.s = Math.min(zone.w / L.stage.w, room / tall, K.most);
+    return { x: zone.x + (zone.w - L.stage.w * this.s) / 2, y: from + (room - tall * this.s) / 2 - K.top * this.s };
   }
   private place(l: Layout): void {
     this.L = l;
@@ -340,35 +340,30 @@ class Sapper implements Scene {
       c.position.set(x, y);
       c.scale.set(this.s);
     }
-    this.priceTag.position.set(L.price.x, Math.min(L.price.y, (l.safe.top + homeLook.comp.topInset + homeLook.starsChip.h + L.price.under - y) / this.s));
-    this.bd.resize(W, H, W / 2, y + (L.frame.y + L.frame.h * L.room.focusY) * this.s);
+    this.board.cover({ x: -x / this.s, y: -y / this.s, w: W / this.s, h: H / this.s });
+    const { bar } = areas(l, { head: homeLook.starsChip.h });
+    this.priceTag.position.set(L.price.x, Math.min(L.price.y, (bar.y + bar.h + L.price.under - y) / this.s));
+    this.priceTag.fit(this.s, this.s);
+    this.bd.resize(W, H, l.zone.x + l.zone.w / 2, y + (L.frame.y + L.frame.h * L.room.focusY) * this.s);
     this.shade.resize(W, H);
     this.coach?.fit();
-    const BK = playLook.back;
-    this.arrow.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + homeLook.comp.topInset + homeLook.starsChip.h / 2);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
     this.placeWallet();
     const w = this.winFit();
     this.winLayer.position.set(w.x, w.y);
     this.winLayer.scale.set(w.s);
   }
-  /** «?» at the margin across from the arrow (owner 2026-12-21), the wallet beside it, the chips' gap between; on a screen
-   *  too narrow for the three beside the arrow, the wallet ends at the margin and «?» stands under its end */
   private placeWallet(): void {
-    const l = this.L, row = this.wallet, gap = homeLook.walletRow.gap, top = l.safe.top + homeLook.comp.topInset, mid = top + homeLook.starsChip.h / 2;
-    const long = homeLook.starsChip.w - row.start, arrowEnd = uiLook.back.size / 2 + Math.abs(this.arrow.x - (l.rtl ? l.width : 0));
-    // half the chips' gap is enough room by the arrow: a 360 px phone has the three in the row
-    const fits = l.width - arrowEnd - gap / 2 - l.margin - HELP - gap >= long;
-    const room = fits ? HELP + gap : 0, end = l.width - l.margin - HELP / 2;
-    row.fromStart = l.rtl;
-    row.room = l.width - arrowEnd - gap / 2 - l.margin - room;
-    row.position.set(l.rtl ? l.margin + room - row.start : l.width - l.margin - room - homeLook.starsChip.w, top);
-    this.help.position.set(l.rtl ? l.width - end : end, fits ? mid : mid + homeLook.starsChip.h / 2 + gap + HELP / 2);
+    const { back, wallet, help } = gameBar(this.L, this.wallet.start, HELP);
+    this.arrow.position.copyFrom(back);
+    this.wallet.fromStart = this.L.rtl;
+    this.wallet.room = wallet.room;
+    this.wallet.position.copyFrom(wallet);
+    this.help.position.copyFrom(help);
   }
   /** the win window's own stage (390 × 700), as the wheel's */
   private winFit(): { x: number; y: number; s: number } {
-    const l = this.L, availH = l.height - l.safe.top - l.safe.bottom, s = Math.min(l.width / WIN.stageW, availH / WIN.stageH);
-    return { x: (l.width - WIN.stageW * s) / 2, y: l.safe.top + (availH - WIN.stageH * s) / 2, s };
+    return stageIn(this.L.zone, WIN.stageW, WIN.stageH);
   }
   private sync(): void {
     this.stir();

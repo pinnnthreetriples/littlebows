@@ -117,8 +117,13 @@ export class Sheet {
 
   /** the panel's width on the screen as it is now, and whether the screen is a narrow one */
   static fit(): { bw: number; narrow: boolean } {
-    const l = layout(), narrow = l.width < grid.narrowBelow;
-    return { narrow, bw: Math.min(l.width, LY.maxW) - (narrow ? grid.marginNarrow : LY.side) * 2 };
+    const l = layout(), narrow = l.widthClass === "narrow";
+    return { narrow, bw: Math.min(l.zone.w, LY.maxW) - (narrow ? grid.marginNarrow : LY.side) * 2 };
+  }
+  /** the screen a sheet kept between its openings was made for (a part of its key) */
+  static screen(): string {
+    const { width, height, zone } = layout();
+    return `${width}x${height}:${zone.w}x${zone.h}`;
   }
   /** `ctaW` of a sheet opened on the screen as it is now (for a button made ahead of its sheet) */
   static ctaW(w: number): number {
@@ -130,7 +135,7 @@ export class Sheet {
     const l = layout(), f = Sheet.fit();
     this.narrow = f.narrow;
     this.bw = f.bw;
-    this.rk = Math.min(LY.ribbon.scale, (l.width - LY.ribbon.side * 2) / LY.ribbon.w);
+    this.rk = Math.min(LY.ribbon.scale, (l.zone.w - LY.ribbon.side * 2) / LY.ribbon.w);
     const tight = l.height < LY.tight.under;
     this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
     this.top = LY.border + (tight ? LY.tight.padTop : LY.padTop);
@@ -228,7 +233,7 @@ export class Sheet {
   /** the tallest the panel can be on this screen with its ribbon and cross still in view */
   get maxH(): number {
     const l = layout();
-    return l.height - l.safe.bottom - LY.bottom - LY.hang;
+    return l.zone.y + l.zone.h - LY.bottom - LY.hang;
   }
 
   /** the width of what lies inside the panel's border */
@@ -487,8 +492,8 @@ export class Sheet {
   private layoutAll(): void {
     const l = layout();
     this.dim.clear().rect(0, 0, l.width, l.height).fill(palette.ink6);
-    this.box.x = (l.width - this.bw) / 2;
-    this.restY = l.height - l.safe.bottom - LY.bottom - this.h;
+    this.box.x = l.zone.x + (l.zone.w - this.bw) / 2;
+    this.restY = l.zone.y + l.zone.h - LY.bottom - this.h;
     if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
   }
 
