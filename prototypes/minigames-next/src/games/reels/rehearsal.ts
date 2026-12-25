@@ -25,7 +25,7 @@ import { Tally } from "./win/tally";
 
 const R = reelsLook, COLS = R.cols.length, LAST = COLS - 1, MID = R.stage.w / 2;
 /** what is played, s and units: no eye sees it, it only has to pass through every moment of the real one */
-const P = { dt: [0.05, 0.1], cell: 150, press: { k: 0.8, s: 0.1 }, spin: { v: 24, brake: 0.7, creep: 0.6, s: 2.6 }, win: { s: 3.2, sumAt: 0.6, sum: 250, sumS: 0.7, homeAt: 2 }, last: 0.6 }; // not-look: a rehearsal is not seen
+const P = { dt: [0.05, 0.1], press: { k: 0.8, s: 0.1 }, spin: { v: 24, brake: 0.7, creep: 0.6, s: 2.6 }, win: { s: 3.2, sumAt: 0.6, sum: 250, sumS: 0.7, homeAt: 2 }, last: 0.6 }; // not-look: a rehearsal is not seen
 const nothing = (): void => undefined;
 
 class Hall {
@@ -33,9 +33,9 @@ class Hall {
   private readonly coins = new Emitter(false, true);
   private readonly cells = new Container();
   private readonly ground = new Container();
-  private readonly field: Field;
-  private readonly reels: Reel[];
-  private readonly spin: SpinFx;
+  private field!: Field;
+  private readonly reels: Reel[] = [];
+  private spin!: SpinFx;
   private readonly tally = new Tally(nothing);
   private readonly flock = new Flock(this.sparks);
   private readonly gem = new Container();
@@ -50,31 +50,38 @@ class Hall {
   private readonly bulbs = R.arch.bulbs.map(() => new Sprite());
   private hits = 0;
   private dt: number = P.dt[0];
-  constructor() {
-    this.field = new Field(this.ground, new Container(), new Container());
-    this.reels = R.cols.map((x, i) => new Reel(x, SYMBOLS.slice(0, COLS), this.cells, this.field.drums[i], { hit: () => {
-      this.spin.blow(i);
-      this.eye.blow(i, 1);
-      for (let c = 0; c < i; c++) this.reels[c].feel(i);
-      this.hits++;
-    }, stand: nothing }));
-    this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
+  private readonly cell: number;
+  /** `tall`: from the arch to the console, as in the real theatre: what is painted for that height is there already */
+  constructor(tall: number) {
+    this.cell = tall / COLS;
   }
-  more(): void {
-    const { sparks, coins, reels } = this;
-    this.magic = new Magic(this.bulbs);
-    this.lamps = new Lamps(this.bulbs);
-    this.tense = new TenseFx({ reel: reels[LAST], sparks, jolt: nothing, snapped: nothing, beat: nothing });
-    this.win = new WinShow({ sparks, coins, reels, field: this.cells, camera: nothing, lamps: nothing, quake: nothing, leap: nothing, glare: nothing, pass: (c) => this.spin.pass(c), ticket: nothing, throws: nothing }, this.tally);
+  /** it is put together, a piece a step */
+  made(): Step[] {
+    const { sparks, coins, reels, bulbs } = this;
+    return [
+      () => void (this.field = new Field(this.ground, new Container(), new Container())),
+      ...R.cols.map((x, i) => () => void (reels[i] = new Reel(x, SYMBOLS.slice(0, COLS), this.cells, this.field.drums[i], { hit: () => {
+        this.spin.blow(i);
+        this.eye.blow(i, 1);
+        for (let c = 0; c < i; c++) reels[c].feel(i);
+        this.hits++;
+      }, stand: nothing }))),
+      () => void (this.spin = new SpinFx({ reels, sparks, bulbs })),
+      () => void (this.magic = new Magic(bulbs)),
+      () => void (this.lamps = new Lamps(bulbs)),
+      () => void (this.tense = new TenseFx({ reel: reels[LAST], sparks, jolt: nothing, snapped: nothing, beat: nothing })),
+      () => void (this.win = new WinShow({ sparks, coins, reels, field: this.cells, camera: nothing, lamps: nothing, quake: nothing, leap: nothing, glare: nothing, pass: (c) => this.spin.pass(c), ticket: nothing, throws: nothing }, this.tally)),
+      () => this.place(),
+    ];
   }
-  place(): void {
-    const top = R.top, foot = top + COLS * P.cell;
-    this.field.place(top, foot, foot, P.cell);
-    for (const r of this.reels) r.place(top, P.cell);
+  private place(): void {
+    const top = R.top, foot = top + COLS * this.cell;
+    this.field.place(top, foot, foot, this.cell);
+    for (const r of this.reels) r.place(top, this.cell);
     this.spin.place(top, foot);
     this.tense.place(top, foot, foot, false);
-    this.win.place(P.cell, false);
-    this.tally.place(top, P.cell);
+    this.win.place(this.cell, false);
+    this.tally.place(top, this.cell);
     this.magic.place(top, foot, MID, foot);
   }
   /** what a press starts: the ruby is squeezed and bursts, its magic flies, the lamps chase, the eye comes nearer */
@@ -132,7 +139,7 @@ class Hall {
   /** lines of the first `n` rows win; the sum runs up and goes home */
   private wins(n: number): Step[] {
     const W = P.win, { win, reels, tally, flock, dt } = this, y = reels[0].rest(n), frames = Math.round(W.s / dt), when = (s: number): number => Math.round(s / dt);
-    const q: Step[] = [() => void win.begin(Array.from({ length: n }, (_, r) => ({ path: R.cols.map(() => r), n: COLS })), W.sum, "stars", P.cell)];
+    const q: Step[] = [() => void win.begin(Array.from({ length: n }, (_, r) => ({ path: R.cols.map(() => r), n: COLS })), W.sum, "stars", this.cell)];
     for (let i = 0; i < frames; i++) {
       if (i === when(W.sumAt)) q.push(() => {
         void tally.count(W.sum, y, W.sumS, win.share, win.hue, win.ring);
@@ -152,14 +159,15 @@ class Hall {
     return q;
   }
   /** a spin to the symbols from the number `from` on, `n` rows of which win; `dt`: how finely it is played, s */
-  act(from: number, n: number, dt: number): Step[] {
+  act(from: number, n: number, dt: number): { spin: Step[]; win: Step[] } {
     this.dt = dt;
-    return [...this.spins([...SYMBOLS, ...SYMBOLS].slice(from, from + COLS)), ...this.wins(n)];
+    const quiet = (s: Step): Step => () => silently(s);
+    return { spin: this.spins([...SYMBOLS, ...SYMBOLS].slice(from, from + COLS)).map(quiet), win: this.wins(n).map(quiet) };
   }
   /** a won video, on the first line; its steps go to the head of `queue` */
   film(queue: Step[], dt: number): void {
     const { acts, sparks, coins, reels } = this;
-    filmAhead(queue, { acts, sparks, coins, reels, floor: R.top + COLS * P.cell, dt });
+    filmAhead(queue, { acts, sparks, coins, reels, floor: R.top + COLS * this.cell, dt });
   }
   /** it is taken down, a piece a step */
   gone(): Step[] {
@@ -169,11 +177,19 @@ class Hall {
   }
 }
 
-/** `made`: the steps that put it together, `played`: what is played in it, in the order in which it is wanted: the wait and a win on one line, a won video, then the acts of all the other symbols. */
-export function rehearsal(): { made: Step[]; played: Step[] } {
+/** `made`: the hall is put together, before the way in; `first`: a spin and a win on one line, for the one his first spin may bring; `more`: for when the reels rest, a won video, the acts of all the other symbols, and the hall is
+ *  taken down. Each ends before the next begins. */
+export function rehearsal(tall: number): { made: Step[]; first: Step[]; more: Step[] } {
   let hall!: Hall;
-  const played: Step[] = [], [fine, rough] = P.dt, many = R.win.lines;
-  const act = (from: number, n: number, dt: number): Step => () => void played.unshift(...hall.act(from, n, dt).map((s) => () => silently(s)));
-  played.push(act(0, 1, fine), () => hall.film(played, rough), act(1, many, rough), act(1 + many, many, rough), act(1 + 2 * many, 1, rough), () => void played.unshift(...hall.gone()));
-  return { made: [() => void (hall = new Hall()), () => hall.more(), () => hall.place()], played };
+  const made: Step[] = [], first: Step[] = [], more: Step[] = [], [fine, rough] = P.dt, many = R.win.lines;
+  const act = (from: number, n: number): Step => () => {
+    const { spin, win } = hall.act(from, n, rough);
+    more.unshift(...spin, ...win);
+  };
+  made.push(() => void made.unshift(...(hall = new Hall(tall)).made()), () => {
+    const { spin, win } = hall.act(0, 1, fine);
+    first.push(...spin, ...win);
+  });
+  more.push(() => hall.film(more, rough), act(1, many), act(1 + many, many), act(1 + 2 * many, 1), () => void more.unshift(...hall.gone()));
+  return { made, first, more };
 }

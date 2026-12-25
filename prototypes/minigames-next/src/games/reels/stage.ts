@@ -75,6 +75,11 @@ function plain(color: number): Sprite {
   return s;
 }
 
+/** its parts while it is put together (`Stage.parts`); afterwards nobody may put another thing in their place */
+interface Parts {
+  counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; sale: Sale;
+  coupon: Coupon; spin: SpinFx; tense: TenseFx; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; film: Film; life: Life; endings: Endings; board: Board;
+}
 export class Stage {
   /** A group of its own: a blow moves one matrix on the graphics card, not the 3000 objects under it (Pixi walks the hidden ones too: a quarter
    *  of the time of a great win). What it draws shares no batch with what lies outside of it, so the page's colour stands in it too. */
@@ -86,41 +91,41 @@ export class Stage {
   /** everything on the paper: it jumps when a reel lands */
   readonly field = new Container({ label: "field" });
   /** a win on the lines: the beam, the winners in their light */
-  readonly win: WinShow;
-  readonly reels: Reel[];
-  readonly counter = new Counter();
-  readonly desk: Desk;
-  readonly wind: Wind;
-  readonly film: Film;
-  readonly sale: Sale;
-  readonly big: Big;
-  readonly gears: Catch;
-  readonly coupon: Coupon;
-  readonly flock: Flock;
+  readonly win!: WinShow;
+  readonly reels!: Reel[];
+  readonly counter!: Counter;
+  readonly desk!: Desk;
+  readonly wind!: Wind;
+  readonly film!: Film;
+  readonly sale!: Sale;
+  readonly big!: Big;
+  readonly gears!: Catch;
+  readonly coupon!: Coupon;
+  readonly flock!: Flock;
   /** what the machine says for itself: a prize waits, the prizes are over */
-  readonly board: Board;
+  readonly board!: Board;
   /** the sum of a good win as it grows on the field */
   readonly tally = new Tally(() => haptic("tick"));
   /** the attempts of a win: out of the watches, beside their sum, into the console */
-  readonly tickets: Tickets;
+  readonly tickets!: Tickets;
   /** the light and the weight of a spin; the wait for the fourth reel */
-  readonly spin: SpinFx;
-  readonly tense: TenseFx;
+  readonly spin!: SpinFx;
+  readonly tense!: TenseFx;
   /** what the ruby lets out as it is pressed; what the lamps play */
-  readonly magic: Magic;
-  readonly lamps: Lamps;
+  readonly magic!: Magic;
+  readonly lamps!: Lamps;
   /** how much the last reel's paper is kept in the light when the others go dark */
   spot = 0;
   private dusk = 0xffffff; // not-look: no tint
   /** how the theatre lives while nobody spins */
-  readonly life: Life;
+  readonly life!: Life;
   /** what the symbols do when nothing has come */
-  readonly endings: Endings;
+  readonly endings!: Endings;
   readonly sparks = new Walled(true, true);
   readonly coins = new Walled(false, true);
   /** the arch's eight lamps, then the console's sixteen; what they play at rest */
-  readonly bulbs: Sprite[];
-  readonly marquee: Marquee;
+  readonly bulbs!: Sprite[];
+  readonly marquee!: Marquee;
   /** the drums' colour: they go dark round a win */
   set ground(tint: number) {
     this.dusk = tint;
@@ -130,7 +135,7 @@ export class Stage {
   private lastPaper(): void {
     this.drums.last = mixTint(this.dusk, 0xffffff, this.spot); // not-look: no tint
   }
-  readonly drums: Field;
+  readonly drums!: Field;
   /** what is behind the drums until they hang: nothing else is drawn there */
   private readonly shaft = middle(bake("rl:shaft", 8, 256, (c) => { // not-look: a strip to be stretched
     c.fillStyle = down(c, 0, 256, R.entry.shaft); // not-look: all of it
@@ -139,13 +144,13 @@ export class Stage {
   /** the way in: the dark under the drums' feet until the console stands before it */
   private readonly pit = plain(R.entry.pit);
   /** the theatre's dark top behind the arch, up to the screen's edge */
-  private readonly sky: Sky;
+  private sky!: Sky;
   private readonly foot = plain(R.stage.footColor);
   private readonly low = new Container({ label: "low" });
   /** a wide screen's own columns, before the ends of the arch and of the console */
   private readonly posts = new Posts();
   private readonly archBody = new Container({ label: "arch" });
-  readonly arch = new ArchRig(this.counter);
+  readonly arch!: ArchRig;
   /** the console stands (0) or has sunk under the screen (1); how far that is */
   private down = 0;
   private depth = 0;
@@ -154,10 +159,18 @@ export class Stage {
   /** where the console begins (its box) */
   deskY = 0;
 
-  constructor(private readonly acts: Acts, start: readonly (readonly Sym[])[], on: StageHost) {
+  constructor(private readonly acts: Acts, private readonly start: readonly (readonly Sym[])[], private readonly on: StageHost) {}
+  /** It is put together a part at a time (`yield`: the next frame may be drawn), whole when this is over: all at once it stopped the home for half a second on a slow phone. */
+  *parts(this: Stage & Parts): Generator<void, void> {
+    const { acts, start, on } = this;
+    this.counter = new Counter();
+    yield;
+    this.arch = new ArchRig(this.counter);
+    yield;
     const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
     const arch = this.archBody, lights = new Container({ label: "lights" });
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }));
+    yield;
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
       // the quick mode's last blow stands for all four
@@ -172,16 +185,20 @@ export class Stage {
       on.hit(i);
     }, stand: () => this.wind.stand() }));
     this.tickets = new Tickets(this.sparks, this.tally);
+    yield;
     this.win = new WinShow({ ticket: (x, y) => this.tickets.leap(x, y), sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), leap: (k) => this.eyes.leap(k), pass: (cell) => this.spin.pass(cell), throws: (i, x, y) => this.coupon.piece(i, x, y), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
+    yield;
 
     this.sky = new Sky(this.arch.bulbs);
     arch.addChild(this.sky.body, this.arch.body);
     this.desk = new Desk(acts, on);
+    yield;
     this.foot.width = W;
     this.low.addChild(this.foot, this.desk);
     this.desk.moves.mate = this.arch.moves;
     this.bulbs = [...this.arch.bulbs, ...this.desk.bulbs];
     this.marquee = new Marquee(R.arch.bulbs.length, this.bulbs.length);
+    yield;
 
     lights.eventMode = "none";
     lights.addChild(this.arch.lights, this.desk.lights, this.win.over, this.counter.light);
@@ -189,9 +206,13 @@ export class Stage {
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, over, lights, quake: (a) => this.quake.hit(a),
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
+    yield;
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: on.buy, taken: on.taken, topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
+    yield;
     this.coupon = new Coupon({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, camera: (k, x, y) => this.nearer(k, x, y), ...on.coupon });
+    yield;
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
+    yield;
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => {
       haptic("press");
       this.desk.moves.beat();
@@ -201,15 +222,18 @@ export class Stage {
     } });
     this.magic = new Magic(this.bulbs);
     this.lamps = new Lamps(this.bulbs);
+    yield;
     this.shaft.anchor.set(0);
     this.shaft.visible = this.pit.visible = false;
     this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.board = new Board(acts);
+    yield;
     this.big = new Big({
       sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = this.sky.wings.tint = tint),
       field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
     });
+    yield;
     this.gears = new Catch({
       sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, laps: () => {
         this.lamps.run(0);
@@ -224,8 +248,11 @@ export class Stage {
         desk.go();
       },
     });
+    yield;
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
+    yield;
     this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => !!this.board.says || this.film.visible || this.big.visible || this.sale.on || this.gears.on || this.coupon.on });
+    yield;
     this.endings = new Endings({ reels: this.reels, act: (c) => void this.life.act(c, false), solo: () => this.life.shrugOff(), breeze: (at) => this.spin.breeze(at), thud: (k) => this.quake.hit(k), call: (at) => {
       this.pulse(at);
       this.life.toll(at);
@@ -239,10 +266,20 @@ export class Stage {
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
-  /** What it still needs, a small piece a step. */
-  steps(): (() => void)[] {
-    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), ...this.board.steps(this.sale.onScreen)];
+  /** The words the machine says for itself, a small piece a step: a prize may wait for him as he comes in. */
+  words(): (() => void)[] {
+    return this.board.steps(this.sale.onScreen);
   }
+  /** What the rare shows still need, a small piece a step: the way in does not wait for them. The last step seats them. */
+  steps(): (() => void)[] {
+    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), () => {
+      this.whole = true;
+      this.seats();
+    }];
+  }
+  private whole = false;
+  /** the places of the rare shows, for when they are made */
+  private seats = (): void => undefined;
   /** the arch with its cloth, the console: each is in its place, nothing behind it is seen (a blow's own give is met by the drums, which go on under the console) */
   get roofed(): boolean {
     return Math.abs(this.up) < 0.001 && this.archBody.visible && this.archBody.alpha === 1; // not-look: no crack, all of it
@@ -278,10 +315,14 @@ export class Stage {
     this.foot.y = C.h * C.k - 1;
     this.foot.height = foot + quakeLook.foot.more;
     this.wind.place(top, this.deskY + C.over - top);
-    this.sale.place(top, h, foot, over);
     this.coupon.place(top, this.deskY);
-    this.big.place(top, this.deskY + C.over, wide);
-    this.gears.place(top, this.deskY, h);
+    this.seats = () => {
+      this.gears.place(top, this.deskY, h);
+      if (!this.whole) return;
+      this.sale.place(top, h, foot, over);
+      this.big.place(top, this.deskY + C.over, wide);
+    };
+    this.seats();
     this.film.place(this.deskY + F.floor);
     this.board.place(top, this.deskY);
     this.spin.place(top, this.deskY);
