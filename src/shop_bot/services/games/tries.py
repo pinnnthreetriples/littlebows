@@ -44,11 +44,10 @@ async def price(uow: Uow) -> tuple[int, int]:
     )
 
 
-def cheapest(stars: float, most: int | None = None) -> float:
+def cheapest(stars: float) -> float:
     """What a try costs in the pack with the biggest discount, for a single one at `stars`: every
-    check of the return counts from it. `most`: among the packs of up to so many tries."""
-    off = max((off for n, off in PACKS.items() if most is None or n <= most), default=0)
-    return stars * (100 - off) / 100
+    check of the return counts from it."""
+    return stars * (100 - BEST_OFF) / 100
 
 
 async def cheapest_stars(uow: Uow) -> float:

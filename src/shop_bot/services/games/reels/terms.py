@@ -5,7 +5,8 @@ the wheel of the secret room move it as much as the reels' own prizes do. A boug
 back MAX_RTP of what was paid for it at most, in the pack with the biggest discount too (tries.py):
 LIMITS says how much of a single try's price that is. A free or won one may give MAX_FREE of that
 price: a guard against a slip of the hand. Both are counted with all the gears in every spin, while
-the gears are on (economics.py), and without the limits and the fund, which only lower them.
+the gears are on (economics.py), and without the limits and the fund: a prize they hold back comes
+out empty, or small when the spin has all its gears.
 
 Every editor that moves any of it (reels/editor.py, games/editor.py, room_editor.py) first calls
 `hold`: two edits at once, each fine by itself, would else pass together."""
@@ -41,7 +42,7 @@ GENEROUS = {
     FREE: "Нельзя: в «Барабанах» бесплатный билет стал бы приносить {share:.1f}% цены билета{gears}, "
     "а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
 }
-ALL_CAUGHT = " (если всегда ловить все шестерёнки)"
+ALL_CAUGHT = " (если все шестерёнки есть в каждом прокруте)"
 
 
 @dataclass(frozen=True)

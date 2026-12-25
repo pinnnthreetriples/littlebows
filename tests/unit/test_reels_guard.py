@@ -128,7 +128,9 @@ def generous() -> list[ReelPrize]:
 async def test_the_return_counts_every_gear_as_caught(uow: Uow) -> None:
     """5 stars of 9 are 55.6%; the gears add the empty half, 5 stars more: 111.1%."""
     await _shop(uow, *generous())
-    with pytest.raises(Notice, match=r"111\.1% своей цены \(если всегда ловить все шестерёнки\)"):
+    with pytest.raises(
+        Notice, match=r"111\.1% своей цены \(если все шестерёнки есть в каждом прокруте\)"
+    ):
         await games_editor.set_try_price(uow, stars=9)
     await editor.set_gears(uow, False)
     await games_editor.set_try_price(uow, stars=9)

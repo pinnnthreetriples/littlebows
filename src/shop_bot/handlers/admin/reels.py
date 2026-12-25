@@ -76,12 +76,16 @@ def shown(key: str, value: int) -> str:
 
 
 def _worth(look: editor.Outlook, source: str) -> str:
-    """«43.1% цены билета (10.8 ⭐), если всегда ловить все шестерёнки — 44.2%; …»: what a try of this
+    """«43.1% цены билета (10.8 ⭐), если все шестерёнки есть в каждом прокруте — 44.2%; …»: what a try of this
     `source` gives and how much it may."""
     plain, geared = look.plain[source], look.geared[source]
     if plain is None or geared is None:
         return "не посчитать: выигранные билеты не кончаются"
-    caught = f", если всегда ловить все шестерёнки — {percent(geared)}" if look.terms.gears else ""
+    caught = (
+        f", если все шестерёнки есть в каждом прокруте — {percent(geared)}"
+        if look.terms.gears
+        else ""
+    )
     stars = f"{plain * look.terms.price:.1f} ⭐"
     return (
         f"{percent(plain)} цены билета ({stars}){caught}; можно не больше {percent(LIMITS[source])}"
