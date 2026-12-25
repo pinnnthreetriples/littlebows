@@ -84,7 +84,7 @@ async def _sell_deck(maker: async_sessionmaker, play_id: int) -> None:
 
 async def _sell_chests(maker: async_sessionmaker, play_id: int) -> None:
     async with maker() as session:
-        await chests.choose(Uow(session), USER, play_id, "sell", None, NOW)
+        await chests.choose(Uow(session), USER, play_id, "sell", None, None, NOW)
 
 
 async def _spin(maker: async_sessionmaker, request: str) -> int:
@@ -164,7 +164,9 @@ async def test_a_life_of_a_player_leaves_every_kind_of_row(filedb: async_session
         (BONUS, -2, "guest", None),
     ]
     assert await _balances(filedb) == (3, 3, 0)
-    assert {kind for _, _, kind, _ in rows} == {*TRY_KEY_KINDS} - {"opening"}  # the migration's
+    # «opening» is the migration's; the two others: test_try_key_moves_spent.py
+    others = {"opening", "stars", "video"}
+    assert {kind for _, _, kind, _ in rows} == {*TRY_KEY_KINDS} - others
 
 
 @pytest.mark.parametrize(("days", "what"), [(3, BONUS), (5, BONUS), (7, KEY)])

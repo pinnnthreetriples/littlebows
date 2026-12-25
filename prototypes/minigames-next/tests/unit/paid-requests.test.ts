@@ -17,7 +17,7 @@ const stateOf = () => ({
     { index: 3, prize_ids: [4], videos: 0, tries: 0, discount: 20, name: "", price_cents: 0, rarity: 0 },
   ] }] }],
   tries: { balance: 0, price_stars: 25, packs: [], methods: [] },
-  keys: 1, stars, won_total: 0, room: { prizes: roomPrizes.map((s, i) => ({ id: i + 1, stars: s })) }, topup: { packs: [] }, offer: null,
+  keys: 1, stars, wallet: { play: stars, out: 0 }, won_total: 0, room: { prizes: roomPrizes.map((s, i) => ({ id: i + 1, stars: s })) }, topup: { packs: [] }, offer: null,
 });
 const playOf = (id: number, balance: number, held = false) => ({
   play_id: id, prize_id: held ? 2 : 1, game_id: 1, order_id: null, videos: held ? 2 : 0, won_tries: held ? 0 : 1, discount: 0, product_name: "", price_cents: 0,
@@ -127,7 +127,9 @@ describe("what only this page knows of (a new build waits for it)", () => {
     answers["/api/play"] = [{ status: 500 }, { body: playOf(7, 75) }];
     await expect(game.askPlay(1, 1)).rejects.toMatchObject({ status: 500 });
     expect(game.unsettled(), "the next tap must send the same request").toBe(true);
-    await game.askPlay(1, 1);
+    const { play, prize } = await game.askPlay(1, 1);
+    expect(game.unsettled(), "nor before its window").toBe(true);
+    game.applyWin({ index: 0, prize: prize!, play, paid: true, wallet: game.getWallet() });
     expect(game.unsettled()).toBe(false);
   });
 
@@ -164,7 +166,7 @@ describe("the wallet", () => {
 
   it("takes the later of two reads", async () => {
     let free!: () => void;
-    answers["/api/state"] = [{ body: stateOf(), wait: new Promise<void>((r) => (free = r)) }, { body: { ...stateOf(), stars: 60 } }];
+    answers["/api/state"] = [{ body: stateOf(), wait: new Promise<void>((r) => (free = r)) }, { body: { ...stateOf(), stars: 60, wallet: { play: 60, out: 0 } } }];
     const old = game.refresh();
     await game.refresh();
     free();

@@ -19,7 +19,7 @@ export interface TurnField<H extends Spot> {
   /** it opens; resolves when the next one may */
   open(h: H, o: Opening, hush: boolean): Promise<void>;
 }
-export interface TurnHost {
+export interface TurnHost<H extends Spot = Spot> {
   /** no window, no sheet, no scene change over the field */
   can(): boolean;
   /** there is something to pay a game with */
@@ -29,10 +29,10 @@ export interface TurnHost {
   /** nothing to pay with; the server did not give a game */
   broke(): void;
   failed(e: unknown): void;
+  /** the hat's prize is decided: it is open from here on, whatever becomes of its somersault */
+  opened(h: H): void;
   /** the last hat is open: the windows, then a fresh field; resolves when a new game may start */
   over(play: SapperPlay): Promise<void>;
-  /** the answer came after the player had gone */
-  late(play: SapperPlay): void;
 }
 
 export class Turns<H extends Spot> {
@@ -44,7 +44,15 @@ export class Turns<H extends Spot> {
   private next: H | null = null;
   private unlock: (() => void) | null = null;
   private gone = false;
-  constructor(private field: TurnField<H>, private host: TurnHost) {}
+  constructor(private field: TurnField<H>, private host: TurnHost<H>) {}
+
+  /** A round that waited goes on: `count` of its hats are open already. What they showed, in the order they opened. */
+  resume(play: SapperPlay, count: number): Opening[] {
+    this.play = play;
+    this.round = new Round();
+    this.round.start(play);
+    return Array.from({ length: count }, () => this.round.open());
+  }
 
   async tap(h: H): Promise<void> {
     if (this.gone || h.state !== "closed" || !this.host.can()) return;
@@ -63,6 +71,8 @@ export class Turns<H extends Spot> {
     try {
       await this.turn(h);
     } catch (e) {
+      // gone: the field is taken down, and whoever comes back has one of his own
+      if (this.gone) return;
       failure = e;
       this.field.putBack(h);
     } finally {
@@ -81,14 +91,18 @@ export class Turns<H extends Spot> {
     const touch = this.field.pick(h);
     if (!this.play) {
       const play = await this.start(h, touch);
+      if (this.gone) return;
       this.play = play;
       this.round = new Round();
       this.round.start(play);
     } else await touch;
+    if (this.gone) return;
     const hush = this.round.pair;
     if (hush) this.host.say("last");
     const o = this.round.open();
+    this.host.opened(h);
     await this.field.open(h, o, hush);
+    if (this.gone) return;
     if (!o.last) return this.host.say(this.round.pair ? "pair" : "start");
     // a hat tapped while the wand was still on its way to the last one: it is not the first of a new game (it paid for one by itself)
     this.next = null;
@@ -100,12 +114,9 @@ export class Turns<H extends Spot> {
   private async start(h: H, touch: Promise<void>): Promise<SapperPlay> {
     let here = false;
     const ask = this.host.ask();
-    ask.then((p) => {
-      here = true;
-      if (this.gone) this.host.late(p);
-    }, () => void (here = true));
+    ask.then(() => void (here = true), () => void (here = true));
     await touch;
-    if (!here) this.field.tremble(h);
+    if (!here && !this.gone) this.field.tremble(h);
     return ask;
   }
 

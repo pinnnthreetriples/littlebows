@@ -84,7 +84,7 @@ async function home(page: Page, depth: number): Promise<void> {
 
 // the demo's wheel: 0 one video, 1 three tries, 2 −25 %, 3 empty, 4 five videos, 5 one try, 6 −50 %, 7 ten videos
 const NAMES = ["one video", "three tries", "−25 %", "a miss", "five videos", "one try", "−50 %", "ten videos"];
-const VIDEO = [0, 4, 7];
+const VIDEO = [0, 4, 7], SALE = [2, 6];
 for (const [i, name] of NAMES.entries())
   test(`the home is as bright after «${name}» as before it`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -97,6 +97,15 @@ for (const [i, name] of NAMES.entries())
     if (VIDEO.includes(i)) {
       await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ");
       if (i !== 0) await throughChest(page);
+      await page.waitForTimeout(2500);
+    }
+    // a discount's chests ask before it burns: Back alone does not close them
+    if (SALE.includes(i)) {
+      await press(page, "ОТКРЫТЬ СУНДУКИ", "ОТКРЫТЬ");
+      await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("sale"), null, { timeout: 30_000 });
+      await page.waitForTimeout(2500);
+      await probe(page, "back");
+      await press(page, "ЗАКРЫТЬ");
       await page.waitForTimeout(2500);
     }
     await home(page, d);

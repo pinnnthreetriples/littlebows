@@ -14,6 +14,12 @@ from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 # refunded withdrawal adds to them, a withdrawal takes from them and never from the stars to play
 # with.
 OUT_KINDS = frozenset({"win", "reelwin", "withdraw", "wd_back"})
+# Spent from the stars to play with alone (owner 2026-12-24: the won ones are only to be taken out).
+PLAY_KINDS = frozenset({"spin", "tries"})
+
+# The plays paid from the wallet at once: a row «spin» each. The tries of a row «tries» are not among
+# them: they are played later, and which of the bought tries a play spent is not kept.
+PAID_WITH_STARS = func.coalesce(func.sum(case((StarMove.kind == "spin", 1), else_=0)), 0)
 
 
 class WalletRepo:
@@ -40,6 +46,7 @@ class WalletRepo:
         kind: str,
         ref: int | None = None,
         *,
+        request_id: str | None = None,
         told: bool = True,
     ) -> StarMove | None:
         """Adds `amount` stars (negative: takes them) and writes the ledger row, which is
@@ -47,7 +54,8 @@ class WalletRepo:
         nothing is written, when the balance is too small.
 
         The account follows the kind: OUT_KINDS move the stars that can be taken out; any other
-        kind adds stars to play with, or spends those first and the ones to take out after them.
+        kind adds stars to play with, or takes those first and the ones to take out after them (a
+        refund); PLAY_KINDS never take the won ones.
 
         `told` False: `on_move` does not hear of it («Барабаны» tell of a whole visit at once)."""
         total = User.game_stars + amount
@@ -59,6 +67,8 @@ class WalletRepo:
         else:
             # what is left covers the stars to take out, or they shrink to it
             out = case((total < User.game_stars_out, total), else_=User.game_stars_out)
+            if kind in PLAY_KINDS and amount < 0:
+                stmt = stmt.where(total >= User.game_stars_out)
         if amount < 0:
             stmt = stmt.where(User.game_stars >= -amount)
         result = await self.session.execute(
@@ -68,13 +78,16 @@ class WalletRepo:
         )
         if getattr(result, "rowcount", 0) != 1:
             return None
-        move = StarMove(user_id=user_id, amount=amount, kind=kind, ref=ref)
+        move = StarMove(user_id=user_id, amount=amount, kind=kind, ref=ref, request_id=request_id)
         self.session.add(move)
         await self.session.flush()
         await self._reload(user_id)
         if told and self.on_move is not None:
             self.on_move(move)
         return move
+
+    async def move_by_request(self, request_id: str) -> StarMove | None:
+        return await self.session.scalar(select(StarMove).where(StarMove.request_id == request_id))
 
     async def clawback(self, user_id: int, amount: int, ref: int) -> tuple[int, int]:
         """Takes back up to `amount` game stars on a refund: (taken, shortfall).

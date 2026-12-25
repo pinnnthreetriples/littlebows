@@ -225,7 +225,7 @@ async function main(): Promise<void> {
   const pr = new Price(num(150));
   const pricePlate = new Container();
   const ppw = uiLook.tag.pad * 2 + pr.textWidth;
-  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: sheetsLateLook.shop.pack.pillAlpha });
+  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: 0.6 });
   ppb.position.set(-ppw / 2, -uiLook.tag.h / 2);
   pricePlate.addChild(ppb, pr);
   const pocket = plate(84, 30, { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5 });

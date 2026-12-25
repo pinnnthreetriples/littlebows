@@ -31,6 +31,8 @@ REASONS = {
     "admin": "выдал админ",
     "refund": "возврат оплаты",
     "guest": "осталось в гостевом аккаунте сайта",
+    "stars": "купил за звёзды игры",
+    "video": "заплатил за видео из сундуков",
 }
 OF_INVOICE = ("buy", "refund")  # their `ref` is the invoice
 

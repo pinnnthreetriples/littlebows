@@ -66,41 +66,43 @@ describe("the demo", () => {
   });
 
   it("takes and gives its numbers on the page: a play, the room, the chests, the sale, the payments, the withdrawal", async () => {
-    game = await open("?demo&play=30&out=700&keys=1&tr=0&free=0&to=1&wd=ready&gift=990");
+    game = await open("?demo&play=30&out=600&keys=1&tr=0&free=0&to=1&wd=ready&gift=990");
     const spun = await game.spin();
     expect(spun).toMatchObject({ index: 1, paid: true, play: null, prize: { kind: "ticket", n: 3 } });
     game.applyWin(spun);
-    expect(numbers()).toMatchObject({ tries: 3, play: 5, out: 700, spent: 1015 });
+    expect(numbers()).toMatchObject({ tries: 3, play: 5, out: 600, spent: 1015 });
     expect(game.giftOf("super")?.state).toBe("ready");
     expect(await game.roomSpin()).toMatchObject({ index: 1, res: null });
     expect(await refused(game.roomSpin())).toBe("no_keys");
-    expect([game.chestsOf(null, VIDEO), game.chestsOf(null, SALE)]).toMatchObject([{ count: 3, price: 120 }, null]);
-    expect(await game.chooseChests("all", null)).toMatchObject({ outcome: "all", stars_balance: 585 });
+    expect([game.chestsOf(null, VIDEO), game.chestsOf(null, SALE)]).toMatchObject([{ count: 3, price: 6 }, null]);
+    await game.buyTries(10, "stars", 220);
+    expect(await game.chooseChests("all", null)).toMatchObject({ outcome: "all", tries: 7 });
     expect(await game.chooseChests("sell", null)).toMatchObject({ outcome: "sell", keys: 1 });
-    expect(game.saleOf(null, SALE)).toMatchObject({ percent: 20, price: 80, unit: 64, state: "held" });
-    expect(await game.chooseSale("one", 1)).toMatchObject({ state: "rest", taken: [1], bought: 1, stars_balance: 521 });
-    expect(await game.chooseSale("rest", null)).toMatchObject({ state: "done", taken: [0, 1, 2], stars_balance: 393 });
+    expect(game.saleOf(null, SALE)).toMatchObject({ percent: 20, price: 3, unit: 2, state: "held" });
+    expect(await game.chooseSale("one", 1)).toMatchObject({ state: "rest", taken: [1], bought: 1, tries: 5 });
+    expect(await game.chooseSale("rest", null)).toMatchObject({ state: "done", taken: [0, 1, 2], tries: 1 });
     await game.topup(100, "stars");
-    await game.buyTries(5, "stars", 125);
-    expect(numbers()).toMatchObject({ tries: 8, play: 100, out: 393 });
+    await game.buyTries(5, "stars", 115);
+    expect(numbers(), "the won stars were not touched").toMatchObject({ tries: 6, play: 105, out: 600 });
+    game.moveOut(-107);
     expect(await refused(game.withdraw())).toBe("below_min");
     game.moveOut(107);
-    expect(await game.withdraw()).toBe(500);
-    expect(numbers()).toMatchObject({ play: 100, out: 0, stars: 100, withdraw: "none" });
-    expect((await game.history()).items[0]).toMatchObject({ kind: "withdraw", amount: -500 });
+    expect(await game.withdraw()).toBe(600);
+    expect(numbers()).toMatchObject({ play: 105, out: 0, stars: 105, withdraw: "none" });
+    expect((await game.history()).items[0]).toMatchObject({ kind: "withdraw", amount: -600 });
     let told = 0;
     game.onWallet(() => told++);
     expect(await game.takeGift("super")).toMatchObject({ state: "taken" });
     expect(told, "the screens hear of the gift").toBe(1);
   });
 
-  it("refuses for want of stars and as the address says", async () => {
+  it("refuses for want of tries and as the address says", async () => {
     game = await open("?demo&play=10&tr=0&free=0&fail=Нет&gifterr=1");
     expect(game.nextSpin()).toBe("none");
     expect(await refused(game.spin())).toBe("no_tries");
-    expect(await refused(game.chooseChests("all", null))).toBe("no_stars");
+    expect(await refused(game.chooseChests("all", null))).toBe("no_tries");
     game.saleOf(null, SALE);
-    expect(await refused(game.chooseSale("one", 0))).toBe("no_stars");
+    expect(await refused(game.chooseSale("one", 0))).toBe("no_tries");
     for (const p of [game.topup(5, "stars"), game.buyTries(1, "stars", 25), game.withdraw()]) await expect(p).rejects.toMatchObject({ code: "refused", message: "Нет" });
     expect(await refused(game.takeGift("super"))).toBe("net");
     expect(numbers()).toMatchObject({ tries: 0, play: 10, out: 0 });
@@ -122,7 +124,7 @@ describe("the demo", () => {
 });
 
 describe("the owner's practice", () => {
-  const info = { peeks: ["a", "b", "c"], chest_price: 90, video_stars: 60 };
+  const info = { peeks: ["a", "b", "c"], chest_price: 8, video_stars: 60 };
   const owner = async (over: Record<string, unknown> = {}): Promise<void> => {
     server.state = { admin: true, withdraw: { ...WITHDRAW, state: "ready" }, ...over };
     server.answers["/api/admin/practice"] = Array.from({ length: 60 }, () => ({ body: info }));
@@ -156,13 +158,13 @@ describe("the owner's practice", () => {
     await owner();
     game.saleOf(null, SALE);
     await game.setPractice(false);
-    const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0 };
+    const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0 };
     server.answers["/api/play"] = [{ body: playBody({ discount: 20, sector: 3, sale }) }];
     const won = await game.spin();
     expect(game.saleOf(won.play, won.prize)).toEqual(sale);
-    server.answers["/api/play/sale"] = [{ body: { ...sale, state: "rest", chest: 1, bought: 1, stars_balance: 11 } }];
+    server.answers["/api/play/sale"] = [{ body: { ...sale, state: "rest", chest: 1, bought: 1, tries: 11 } }];
     await game.chooseSale("one", 1);
-    expect([bodies("/api/play/sale").length, numbers().stars]).toEqual([1, 11]);
+    expect([bodies("/api/play/sale").length, numbers().tries]).toEqual([1, 11]);
   });
 
   it("a made-up sale is answered on the page even after a real play", async () => {
@@ -177,13 +179,16 @@ describe("the owner's practice", () => {
     expect(changing()).toEqual([]);
   });
 
-  it("its deck and its last play go with it", async () => {
+  it("a deck waiting and the last play go when it is switched off", async () => {
     await owner();
-    const won = { index: 0, prize: VIDEO, play: null, paid: false, wallet: game.getWallet() };
-    game.keepHeld(won);
+    await game.setPractice(false);
+    server.answers["/api/play"] = [{ body: playBody({ videos: 1, held: true, cards: [{ id: 1, name: "a" }] }) }];
+    await game.spin();
+    game.leaveDeck();
     expect(game.takeHeld()).toMatchObject({ prize: { n: 1 } });
     expect(game.last()).not.toBeNull();
-    game.keepHeld(won);
+    game.leaveDeck();
+    await game.setPractice(true);
     await game.setPractice(false);
     expect([game.last(), game.takeHeld()]).toEqual([null, null]);
   });
@@ -202,10 +207,10 @@ describe("the owner's practice", () => {
 
   it("shows real pieces and prices, and the sector he picked", async () => {
     await owner();
-    expect(game.chestsOf(null, VIDEO)).toMatchObject({ count: 3, price: 90 });
+    expect(game.chestsOf(null, VIDEO)).toMatchObject({ count: 3, price: 8 });
     expect([...(game.chestsOf(null, VIDEO)?.peeks ?? [])].sort()).toEqual(info.peeks);
     expect(game.practiceCards(4)?.map((c) => c.id)).toEqual([1, 2, 3, 4]);
-    expect(game.saleOf(null, SALE)).toMatchObject({ price: 60, unit: 48 });
+    expect(game.saleOf(null, SALE)).toMatchObject({ price: 4, unit: 3 });
     expect([game.videoUnit(), game.keysShown(1), game.nextSpin()]).toEqual([60, Infinity, "try"]);
     game.pickSector("wheel", 3);
     game.pickSector("room", 1);
@@ -267,6 +272,7 @@ describe("a made-up player", () => {
     expect(numbers()).toMatchObject({ play: 5, out: 700, spent: 425 });
     await game.refresh();
     expect(numbers(), "the server's numbers wait").toMatchObject({ play: 5, out: 700 });
+    await game.buyTries(10, "stars", 220); // the won stars pay for no play
     await everything();
     expect(changing()).toEqual([]);
     await game.setPretend(null);
@@ -279,7 +285,8 @@ describe("a made-up player", () => {
     await owner();
     const held = playBody({ videos: 2, held: true, cards: [{ id: 1, name: "a" }], streak_days: 3, streak_gift: { kind: "stars", amount: 5 } });
     server.answers["/api/play"] = [{ body: held }];
-    game.keepHeld(await game.spin());
+    await game.spin();
+    game.leaveDeck();
     expect([game.streakGift()?.n, game.last()?.play_id]).toEqual([5, 7]);
     await game.setPretend({ play: 500 });
     expect([game.streakGift(), game.last(), game.takeHeld()]).toEqual([null, null, null]);

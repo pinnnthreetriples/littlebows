@@ -2,7 +2,7 @@
 // top-up, a read of the state older than a change, the chests, the sale, the withdrawal, the gifts. The repeats of a paid play are in
 // paid-requests.test.ts.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { bodies, changing, fresh, GIFTS, open, playBody, server, store, WITHDRAW, type Game } from "./game-server";
+import { bodies, changing, fresh, GIFTS, open, playBody, server, store, wheel, WITHDRAW, type Game } from "./game-server";
 
 let game: Game;
 const accounts = (): number[] => [game.getWallet().play, game.getWallet().out, game.getWallet().stars];
@@ -11,6 +11,11 @@ const start = async (state: Record<string, unknown> = {}): Promise<void> => {
   game = await open();
   server.sent.length = 0;
 };
+/** a state with `balance` tries, and the day's free one with `free` */
+const withTries = (balance: number, free = false): Record<string, unknown> => ({
+  tries: { balance, price_stars: 25, packs: [{ count: 1, cents: 50, stars: 25 }], methods: ["stars"] },
+  games: [wheel(free)],
+});
 /** a play whose answer is `over` */
 const play = async (over: Record<string, unknown> = {}, id = 1): Promise<Awaited<ReturnType<Game["askPlay"]>>> => {
   (server.answers["/api/play"] ??= []).push({ body: playBody(over) });
@@ -136,22 +141,41 @@ describe("a payment", () => {
     expect(bodies(path)).toHaveLength(1);
   });
 
-  it("a purchase refused for stars the page counted reads the wallet again, any other does not", async () => {
-    await game.recount(500);
+  it("a purchase refused for tries the page counted reads the wallet again, any other does not", async () => {
+    await start(withTries(6));
+    await game.recount(7);
     expect(server.sent).toEqual([]);
-    server.state = { stars: 10, wallet: { play: 10, out: 0 } };
-    await game.recount(100);
-    expect(accounts()).toEqual([10, 0, 10]);
-    expect(await game.starsCome(10)).toBe(true);
-    expect(await game.starsCome(11)).toBe(false);
+    server.state = withTries(2);
+    await game.recount(6);
+    expect(game.triesToPay()).toBe(2);
+    expect(await game.triesCome(2)).toBe(true);
+    expect(await game.triesCome(3)).toBe(false);
+  });
+
+  it("the day's free try pays for a play alone, not for a video", async () => {
+    await start(withTries(2, true));
+    expect([game.getWallet().tries, game.triesToPay()]).toEqual([3, 2]);
+  });
+
+  it("the top-up of stars is closed while the server sells none", async () => {
+    expect(game.topupClosed()).toBe(false);
+    await start({ topup: null });
+    expect(game.topupClosed()).toBe(true);
+  });
+
+  it("the won stars pay for no play: they are only taken out", async () => {
+    await start({ stars: 90, wallet: { play: 20, out: 70 } });
+    expect([game.nextSpin(), game.spinForStars()]).toEqual(["none", false]);
+    await start({ stars: 95, wallet: { play: 25, out: 70 } });
+    expect([game.nextSpin(), game.spinForStars()]).toEqual(["stars", true]);
   });
 });
 
 describe("a read of the state asked before a change and answered after it", () => {
   const actions: Record<string, { path: string; body: Record<string, unknown>; ask: () => Promise<unknown>; won?: Record<string, unknown> }> = {
     "the room's spin": { path: "/api/room/spin", body: { spin_id: 1, prize_id: 1, index: 0, stars: 100, keys: 0, stars_balance: 200 }, ask: () => game.roomSpin() },
-    "the chests' choice": { path: "/api/play/chest", body: { outcome: "all", chest: null, keys: 0, stars_balance: 20 }, ask: () => game.chooseChests("all", null), won: { chests: { count: 3, price: 55, left: 900 } } },
-    "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 80, unit: 64, state: "done", chest: 1, bought: 1, stars_balance: 11 }, ask: () => game.chooseSale("one", 1), won: { discount: 20 } },
+    "the chests' choice": { path: "/api/play/chest", body: { outcome: "all", chest: null, keys: 0, tries: 2 }, ask: () => game.chooseChests("all", null, 6), won: { chests: { count: 3, price: 6, left: 900 } } },
+    "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 3, unit: 2, state: "done", chest: 1, bought: 1, tries: 1 }, ask: () => game.chooseSale("one", 1, 2), won: { discount: 20 } },
     "the deck's choice": { path: "/api/play/choose", body: { keys: 3 }, ask: () => game.choose([1, 2]), won: { held: true, cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] } },
     "the gift": { path: "/api/gift", body: { gifts: { ...GIFTS, spent: 1000 } }, ask: () => game.takeGift("super") },
     "the withdrawal": { path: "/api/withdraw", body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW }, ask: () => game.withdraw() },
@@ -185,8 +209,8 @@ describe("a read of the state asked before a change and answered after it", () =
 });
 
 describe("the three chests", () => {
-  const chests = { count: 3, price: 55, left: 900 };
-  const answer = { outcome: "one", chest: 1, keys: 1, stars_balance: 75, rest: "held" };
+  const chests = { count: 3, price: 6, left: 900 };
+  const answer = { outcome: "one", chest: 1, keys: 1, tries: 8, rest: "held" };
   it("are the play's own", async () => {
     const { play: p, prize } = await play({ videos: 1, held: true, chests });
     expect(game.chestsOf(p, prize!)).toEqual(chests);
@@ -194,30 +218,30 @@ describe("the three chests", () => {
   });
 
   it.each([
-    ["one", 1, answer, [5, 70, 1]],
-    ["rest", null, { ...answer, rest: "taken", stars_balance: 20 }, [0, 20, 1]],
-    ["skip", null, { ...answer, rest: "gone" }, [5, 70, 1]],
-    ["all", null, { ...answer, outcome: "all", stars_balance: 20 }, [0, 20, 1]],
-    ["sell", null, { ...answer, outcome: "sell", keys: 2 }, [5, 70, 2]],
-  ] as const)("«%s» is asked for the play and brings the server's numbers", async (action, chest, body, [inPlay, out, keys]) => {
-    await play({ videos: 1, held: true, chests });
+    ["one", 1, undefined, answer, [8, 1]],
+    ["rest", null, 6, { ...answer, rest: "taken", tries: 2 }, [2, 1]],
+    ["skip", null, undefined, { ...answer, rest: "gone" }, [8, 1]],
+    ["all", null, 6, { ...answer, outcome: "all", tries: 2 }, [2, 1]],
+    ["sell", null, undefined, { ...answer, outcome: "sell", keys: 2 }, [8, 2]],
+  ] as const)("«%s» is asked for the play and brings the server's numbers", async (action, chest, price, body, [tries, keys]) => {
+    await play({ videos: 1, held: true, chests, tries: 8 });
     server.answers["/api/play/chest"] = [{ body: { ...body, offer: { percent: 15, left: 60 } } }];
-    expect(await game.chooseChests(action, chest)).toMatchObject({ outcome: body.outcome, rest: body.rest, keys, stars_balance: inPlay + out });
-    expect(bodies("/api/play/chest")).toEqual([{ play_id: 7, action, chest }]);
-    expect(game.getWallet()).toMatchObject({ play: inPlay, out, keys });
+    expect(await game.chooseChests(action, chest, price)).toMatchObject({ outcome: body.outcome, rest: body.rest, keys, tries });
+    expect(bodies("/api/play/chest"), "with the price the page shows, where it pays").toEqual([{ play_id: 7, action, chest, ...(price ? { price } : {}) }]);
+    expect(game.getWallet()).toMatchObject({ play: 5, out: 70, keys, tries });
     expect(game.getOffer()?.pct, "the scenario's discount comes with it").toBe(15);
   });
 
-  it("refused for want of stars nothing is spent", async () => {
+  it("refused for want of tries nothing is spent", async () => {
     await play({ videos: 1, held: true, chests });
-    server.answers["/api/play/chest"] = [{ status: 400, body: { error: "no_stars", message: "Не хватает" } }];
-    await expect(game.chooseChests("all", null)).rejects.toMatchObject({ code: "no_stars" });
+    server.answers["/api/play/chest"] = [{ status: 400, body: { error: "no_tries", message: "Не хватает" } }];
+    await expect(game.chooseChests("all", null, 6)).rejects.toMatchObject({ code: "no_tries" });
     expect(accounts()).toEqual([5, 70, 75]);
   });
 });
 
 describe("the chests of a discount", () => {
-  const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3 };
+  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3 };
   it("are the play's own while they are offered; a coupon has none", async () => {
     const { play: p, prize } = await play({ discount: 20, sale });
     expect(game.saleOf(p, prize!)).toEqual(sale);
@@ -226,20 +250,20 @@ describe("the chests of a discount", () => {
     expect(game.saleOf(p, { ...prize!, coupon: true })).toBeNull();
   });
 
-  it.each([["one", 2, 11], ["rest", null, 0], ["all", null, 0], ["skip", null, undefined]] as const)("«%s» is asked for the play and takes what the server says", async (action, chest, left) => {
-    const { play: p, prize } = await play({ discount: 20, sale });
+  it.each([["one", 2, 6], ["rest", null, 4], ["all", null, 2], ["skip", null, undefined]] as const)("«%s» is asked for the play and takes what the server says", async (action, chest, left) => {
+    const { play: p, prize } = await play({ discount: 20, sale, tries: 8 });
     game.saleOf(p, prize!);
-    const body = { ...sale, state: "rest", chest, bought: 1, ...(left === undefined ? {} : { stars_balance: left }) };
+    const body = { ...sale, state: "rest", chest, bought: 1, ...(left === undefined ? {} : { tries: left }) };
     server.answers["/api/play/sale"] = [{ body }];
-    expect(await game.chooseSale(action, chest)).toEqual(body);
-    expect(bodies("/api/play/sale")).toEqual([{ play_id: 7, action, chest }]);
-    expect(accounts()).toEqual(left === undefined ? [5, 70, 75] : [0, left, left]);
+    expect(await game.chooseSale(action, chest, sale.unit)).toEqual(body);
+    expect(bodies("/api/play/sale")).toEqual([{ play_id: 7, action, chest, price: 2 }]);
+    expect([game.getWallet().tries, ...accounts()]).toEqual([left ?? 8, 5, 70, 75]);
   });
 
-  it("refused for want of stars nothing is spent", async () => {
+  it("refused for want of tries nothing is spent", async () => {
     await play({ discount: 20, sale });
-    server.answers["/api/play/sale"] = [{ status: 400, body: { error: "no_stars", message: "Не хватает" } }];
-    await expect(game.chooseSale("all", null)).rejects.toMatchObject({ code: "no_stars" });
+    server.answers["/api/play/sale"] = [{ status: 400, body: { error: "no_tries", message: "Не хватает" } }];
+    await expect(game.chooseSale("all", null, 2)).rejects.toMatchObject({ code: "no_tries" });
     expect(accounts()).toEqual([5, 70, 75]);
   });
 });
@@ -373,8 +397,10 @@ describe("a play", () => {
     expect(game.unsettled()).toBe(true);
     await expect(game.spin()).rejects.toMatchObject({ code: "busy" });
     free();
-    await first;
-    expect([bodies("/api/play").length, told, game.unsettled()], "not over while the screens are told").toEqual([1, [true], false]);
+    const spun = await first;
+    expect([bodies("/api/play").length, told, game.unsettled()], "not over while the screens are told, nor before its window").toEqual([1, [true], true]);
+    game.applyWin(spun);
+    expect(game.unsettled()).toBe(false);
   });
 });
 

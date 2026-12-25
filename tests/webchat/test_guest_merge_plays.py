@@ -30,7 +30,7 @@ TG = 777
 NOW = utc_now() - timedelta(hours=1)  # every hold made now is over for the background job
 STARS = 1000  # the account's own, to buy with
 GIFT = 10  # stars, the streak's first day
-UNIT = 56  # a video of the sale chests: 80 stars less 30%
+UNIT = 2  # a video of the sale chests: 3 tries less 30%
 
 DISCOUNT, ONE_VIDEO = {"discount_pct": 30}, {"videos_count": 1}
 TWO_VIDEOS, A_TRY = {"videos_count": 2}, {"tries_count": 1}
@@ -120,13 +120,18 @@ async def test_the_sale_chests_can_be_bought(migrated: async_sessionmaker, game:
         uow = Uow(session)
         play_id = await _won(uow, game, DISCOUNT)
         assert (await _page(uow, play_id))["sale"]["state"] == "held"
+        user = await uow.users.get(TG)
+        assert user is not None
+        user.game_tries = 10
+        before = user.tries_balance
 
-        _, sent = await sale.choose(uow, TG, play_id, "one", [1], NOW)
+        _, sent = await sale.choose(uow, TG, play_id, "one", [1], UNIT, NOW)
         assert sent is not None
-        await sale.choose(uow, TG, play_id, "skip", [], NOW)
+        await sale.choose(uow, TG, play_id, "skip", [], None, NOW)
 
-        stars = STARS + GIFT - UNIT
-        assert await _has(uow) == (stars, 0, ["cancelled", "delivered"], 1)
+        assert await _has(uow) == (STARS + GIFT, 0, ["cancelled", "delivered"], 1)
+        user = await uow.users.get(TG)
+        assert user is not None and user.tries_balance == before - UNIT
 
 
 @both_ways
@@ -152,7 +157,7 @@ async def test_the_three_chests_are_sold_for_one_key(
         assert (await _page(uow, play_id))["chests"]["count"] == 3
 
         for _ in range(2):  # a second tap gives nothing more
-            await chests.choose(uow, TG, play_id, "sell", None, NOW)
+            await chests.choose(uow, TG, play_id, "sell", None, None, NOW)
 
         assert await _has(uow) == (STARS + GIFT, 1, ["cancelled"], 0)
 

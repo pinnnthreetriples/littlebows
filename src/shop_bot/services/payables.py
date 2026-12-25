@@ -40,6 +40,10 @@ class Payable:
     description: str
     cents: int  # the price in US cents, before any discount
     stars: int  # the price in Telegram Stars, before any discount
+    # The item's own percent off (a pack of tries): it does not add up with a code or a personal
+    # discount, the bigger one is taken. `may_be_free`: False when a 100% code does not give it.
+    own_off: int = 0
+    may_be_free: bool = True
     # The item's own text under the prices on the payment screen (a tariff's description).
     details: str = ""
     details_entities: tuple[MessageEntity, ...] = ()
@@ -61,6 +65,7 @@ class Price:
     cents: int  # what CryptoBot asks, after the discount
     stars: int  # what Telegram asks, after the discount
     discount: Discount
+    percent: int = 0  # what is off in all: the discount's, or the item's own (`own_off`)
 
     @property
     def free(self) -> bool:
@@ -115,10 +120,20 @@ async def discount_for(uow: Uow, user_id: int, payable: Payable) -> Discount:
     return Discount(percent, code)
 
 
+def price_with(payable: Payable, discount: Discount) -> Price:
+    """The item's price for a buyer with `discount`: used only when it is better than the item's own,
+    else a code stays for another purchase."""
+    if discount.percent <= payable.own_off or (discount.percent >= 100 and not payable.may_be_free):
+        discount = Discount()
+    percent = max(payable.own_off, discount.percent)
+    cents, stars = take_off(payable.cents, percent), take_off(payable.stars, percent)
+    return Price(cents, stars, discount, percent)
+
+
+def own_price(payable: Payable) -> Price:
+    """The item's price without the buyer's codes and discounts."""
+    return price_with(payable, Discount())
+
+
 async def price_of(uow: Uow, user_id: int, payable: Payable) -> Price:
-    discount = await discount_for(uow, user_id, payable)
-    return Price(
-        take_off(payable.cents, discount.percent),
-        take_off(payable.stars, discount.percent),
-        discount,
-    )
+    return price_with(payable, await discount_for(uow, user_id, payable))

@@ -2,7 +2,7 @@
 // list back. What it promises: a made-up player is on the page alone, so nothing that changes anything reaches the server.
 import { test, expect, type Page } from "@playwright/test";
 import { LONG, list, open, sees, shows, start } from "./ownerList";
-import { HASH, QUERY, backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch } from "./tg";
+import { HASH, QUERY, TEN, backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch } from "./tg";
 
 test("screens: the days in a row, a purchase and a withdrawal are seen and pressed, and nothing reaches the server", async ({ page }) => {
   test.slow();
@@ -18,7 +18,7 @@ test("screens: the days in a row, a purchase and a withdrawal are seen and press
   await list(page);
 
   await open(page, /^Купить попытки$/);
-  await tapText(page, /^ОПЛАТИТЬ$/);
+  await tapText(page, TEN);
   await page.waitForTimeout(1500);
   await list(page);
 

@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "zn1trykeymoves"
-down_revision = "ze1reels"
+down_revision = "zn1videotries"
 branch_labels = None
 depends_on = None
 

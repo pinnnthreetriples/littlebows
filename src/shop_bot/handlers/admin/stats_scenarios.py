@@ -83,14 +83,17 @@ def block(n: int, scenario: NewbieScenario, found: Progress) -> list[str]:
 
 def chest_lines(found: ChestTotals) -> list[str]:
     """The chests of the period (services/games/chests.py): how they ended, and the
-    stars «open all» took."""
+    stars (before the prices in tries) and the tries the other videos took."""
     if not found.given:
         return []
     n = found.outcomes
+    paid = " · ".join(
+        f"{sign} {sum_}" for sign, sum_ in (("⭐", found.stars), ("🎟", found.tries)) if sum_
+    )
     return [
         f"🧰 Сундуки {found.given}",
         f"1️⃣ Выбрали один {n.get('one', 0)} · ⏳ Время вышло {n.get('late', 0)}",
-        f"🎁 Открыли все {n.get('all', 0)} · ⭐ {found.stars}",
+        f"🎁 Открыли все {n.get('all', 0)} · {paid or 0}",
         f"🔑 Продали за ключ {n.get('sell', 0)} · ⌛ Ждут выбора {n.get(None, 0)}",
     ]
 

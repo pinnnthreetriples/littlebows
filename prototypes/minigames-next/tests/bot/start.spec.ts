@@ -3,7 +3,7 @@
 // "setHeaderColor on a client < 6.9").
 import { test, expect, type Page } from "@playwright/test";
 import { bootLook } from "../../src/design/parts/boot";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, homeAtRest, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
+import { allFrames, HASH, QUERY, UNAUTHORIZED, downShown, errors, home, homeAtRest, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
@@ -220,6 +220,7 @@ const opening = async (page: Page): Promise<Place[]> => {
 const spread = (p: Place[], k: keyof Place) => Math.max(...p.map((o) => o[k])) - Math.min(...p.map((o) => o[k]));
 
 test("a phone's window grows to the whole screen under the loading screen: its scene covers it all the time and does not grow", async ({ page }) => {
+  allFrames(page.context());
   await installTelegram(page, { platform: "ios", fullscreen: { safe: 47, content: 46 } });
   await mockServer(page);
   await phoneThatGrows(page);
@@ -270,6 +271,7 @@ test("once the game is up the last of the light comes in its time: every bulb li
 });
 
 test("the light behind the wheel never burns before the wheel stands over it", async ({ page }) => {
+  allFrames(page.context());
   await page.addInitScript(() => {
     const seen: { wheel: number; aura: number }[] = ((window as unknown as { __entrance: unknown }).__entrance = []);
     const look = (): void => {
@@ -297,16 +299,26 @@ test("a slow start (the pictures take long): the loading screen at once, the lig
     await new Promise((done) => setTimeout(done, 6_000));
     await r.continue();
   });
+  // the dark over the stage as the page draws it, from its first frame on: a busy machine's first look from outside may come when the
+  // light is up as far as it goes without the pictures
+  await page.addInitScript(() => {
+    const seen: number[] = ((window as unknown as { __dark: number[] }).__dark = []);
+    const look = (): void => {
+      const el = document.querySelector("#lb-boot .dark");
+      if (el) seen.push(+getComputedStyle(el).opacity);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await openGame(page);
   await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready"), { timeout: 5_000 }).toBe(true);
   const boot = page.locator("#lb-boot");
   await expect(boot).toBeVisible();
   expect((await boot.innerText()).trim(), "no words, no step's code").toBe("");
   // the light is the room's: the dark over the stage thins as the game loads (never to nothing before the game is up)
-  const dark = () => boot.evaluate((el) => +getComputedStyle(el.querySelector(".dark")!).opacity);
-  const first = await dark();
-  await expect.poll(dark, { timeout: 5_000 }).toBeLessThan(first);
-  expect(await dark(), "not all the light before the pictures are here").toBeGreaterThan(0);
+  const dark = () => page.evaluate(() => (window as unknown as { __dark: number[] }).__dark);
+  await expect.poll(async () => (await dark()).at(-1)! < (await dark())[0], { timeout: 5_000 }).toBe(true);
+  expect((await dark()).at(-1), "not all the light before the pictures are here").toBeGreaterThan(0);
   expect(await isReady(page)).toBe(false);
   // the light is the loading itself: the share of the way is on the screen, and it never reads «done» before the game is up
   const way = () => boot.evaluate((el) => 1 - +el.style.getPropertyValue("--d"));

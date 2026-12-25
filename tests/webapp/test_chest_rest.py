@@ -21,7 +21,7 @@ from shop_bot.services.games import chest_rest, peek
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import TEST_TOKEN
-from tests.webapp.chest_helpers import chest_row, owned, pick, to_the_video
+from tests.webapp.chest_helpers import TWO, chest_row, owned, pick, to_the_video
 from tests.webapp.conftest import ADMIN, auth, open_game
 from tests.webapp.deck_helpers import give, moves, play
 
@@ -130,16 +130,16 @@ async def test_after_the_free_chest_the_two_others_wait_and_can_be_bought(
         held = select(VideoDelivery.next_attempt_at).where(VideoDelivery.order_id == rest_id)
         assert set(await session.scalars(held)) == {chest_rest.NEVER}
     resp = await pick(web, body["play_id"], "rest")
-    assert resp.status == 400 and (await resp.json())["error"] == "no_stars"
-    await give(sessionmaker, stars=200)
+    assert resp.status == 400 and (await resp.json())["error"] == "no_tries"
+    await give(sessionmaker, stars=200, tries=(0, 7))
     both = [await (await pick(web, body["play_id"], "rest")).json() for _ in range(2)]
     assert [a["rest"] for a in both] == ["taken", "taken"]
-    assert [a["stars_balance"] for a in both] == [80, 80]  # a repeat takes nothing more
-    assert await moves(sessionmaker) == [("chests", -120, body["play_id"])]
+    assert [a["tries"] for a in both] == [1, 1]  # a repeat takes nothing more
+    assert await moves(sessionmaker) == []  # the stars are only to be taken out
     _, rest_status, rest_mine = await owned(sessionmaker, rest_id)
     assert rest_status == "delivered" and rest_mine == 2
     chest = await chest_row(sessionmaker, body["play_id"])
-    assert chest.paid == 120
+    assert (chest.paid_tries, chest.paid_bought) == (TWO, TWO)
 
 
 @pytest.mark.usefixtures("peek_on")

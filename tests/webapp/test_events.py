@@ -3,6 +3,7 @@ player's anonymous ID, dated by the server; batches, sizes and the per-player ra
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -148,8 +149,10 @@ async def test_without_a_sign_in_nothing_is_taken(
 
 
 async def test_a_player_sends_at_most_his_share_a_minute(
-    web: TestClient, analytics_events: Recorder
+    web: TestClient, analytics_events: Recorder, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # all of it is sent within one minute: the count starts anew on every whole minute of the clock
+    monkeypatch.setattr(events, "time", SimpleNamespace(monotonic=lambda: 30.0))
     full = batch(*[{"name": "scene_view", "props": {"scene": "home"}}] * events.MAX_EVENTS)
     answers = [await post(web, full) for _ in range(events.PER_USER // events.MAX_EVENTS + 2)]
     assert len(analytics_events.events) == events.PER_USER

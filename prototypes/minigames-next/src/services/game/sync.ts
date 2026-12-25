@@ -2,7 +2,7 @@
 import { ApiError, call, DEMO, dev, isUndecided, type ServerState } from "../api";
 import { setReportsTaken } from "../errors";
 import { setEventsTaken } from "../events";
-import { askLast, checkHeld } from "./deck";
+import { askLast, askOwed, checkHeld } from "./deck";
 import { demoWorld } from "./demo";
 import { fromState } from "./numbers";
 import { isAsking, setPast } from "./plays";
@@ -10,7 +10,8 @@ import { practiceRestore } from "./practiceSwitch";
 import { requestsOpen } from "./requests";
 import { refresh, remember, setState } from "./state";
 import { streakGift } from "./streak";
-import { emit, wallet } from "./wallet";
+import { anyUnderWay } from "./unseen";
+import { emit, triesToPay } from "./wallet";
 import { buildWheels } from "./wheel";
 
 let lastWake = 0;
@@ -23,8 +24,8 @@ export async function load(): Promise<void> {
     await checkHeld();
     return;
   }
-  // the last play is asked beside them: its answer is applied below, once the practice is known (checkHeld)
-  const lastAsked = askLast();
+  // the last play and those left unseen are asked beside them: the answers are applied below, once the practice is known (checkHeld)
+  const lastAsked = askLast(), owedAsked = askOwed();
   // the owner's switch is asked at once too: its gated endpoint answers 404 while the new game is off for this player
   const [s, hist] = await Promise.all([
     call<ServerState>("/api/state"),
@@ -42,7 +43,7 @@ export async function load(): Promise<void> {
   practiceRestore(s.admin === true);
   setEventsTaken(s.events === true); // after the practice: the owner's start with it on is not sent
   lastWake = Date.now();
-  await checkHeld(lastAsked);
+  await checkHeld(lastAsked, owedAsked);
 }
 
 /** After a failed action: the confirmed numbers and an undecided deck are read again (the server may have done it all
@@ -88,19 +89,19 @@ export function watchWallet(changed: () => boolean): Promise<boolean> {
 }
 let watching: Promise<boolean> | null = null;
 /** Only this page knows of it: a paid request without its answer (the next tap sends the same one, a new page would pay again), a
- *  payment on its way, a gift not shown yet. */
-export const unsettled = (): boolean => isAsking() || requestsOpen() || watching !== null || streakGift() !== null;
-/** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
- * gone, so the payment's watch is waited for. */
-export async function starsCome(need: number): Promise<boolean> {
-  if (wallet.stars < need) await watching;
-  return wallet.stars >= need;
+ *  payment on its way, a gift not shown yet, a round in play. */
+export const unsettled = (): boolean => isAsking() || requestsOpen() || watching !== null || streakGift() !== null || anyUnderWay();
+/** After a payment in the shop of tries: are there `need` of them? They show in the wallet a moment after the sheet has gone, so the
+ * payment's watch is waited for. */
+export async function triesCome(need: number): Promise<boolean> {
+  if (triesToPay() < need) await watching;
+  return triesToPay() >= need;
 }
 
-/** The server refused a purchase for want of `need` stars: when the page counted enough (they were spent on another device),
- * the wallet is read again. Else the purchase would be asked again after the top-up sheet, and refused, without end. */
+/** The server refused a purchase for want of `need` tries: when the page counted enough (they were spent on another device),
+ * the wallet is read again. Else the purchase would be asked again after the shop, and refused, without end. */
 export async function recount(need: number): Promise<void> {
-  if (wallet.stars >= need) await refresh().catch(() => undefined);
+  if (triesToPay() >= need) await refresh().catch(() => undefined);
 }
 
 /** Back from the background, back on the home, or every 45 s there: the confirmed numbers are read again (another

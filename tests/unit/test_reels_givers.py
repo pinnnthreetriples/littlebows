@@ -79,13 +79,14 @@ async def test_won_tries_follow_the_try_spent(uow: Uow, source: str, column: str
 
 async def test_a_discount_gives_three_chests(uow: Uow) -> None:
     await setup(uow, prize("discount", 50))
-    await uow.settings.set("video_price_stars", "100")
+    await uow.settings.set("video_price_tries", "4")
     await uow.commit()
     result = await run(uow, "a")
     play = await uow.games.play_by_id(result.play_id)
     assert play is not None and (play.discount_pct, play.coupon) == (50, False)
     chests = await uow.sale.of_play(play.id)
-    assert chests is not None and (chests.percent, chests.unit) == (50, 50)
+    assert chests is not None
+    assert (chests.percent, chests.price_tries, chests.unit_tries) == (50, 4, 2)
     assert await count(uow, WonDiscount) == 0
 
 

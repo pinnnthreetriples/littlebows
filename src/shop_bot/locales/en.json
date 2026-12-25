@@ -160,7 +160,7 @@
     "Напоминания включены.": "Reminders are on.",
     "Напоминания выключены.": "Reminders are off.",
     "Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.": "You are out of tries. The free one renews at 00:00 Moscow time — or buy more.",
-    "Выбери пакет: 1, 5 или 10 попыток.": "Choose a pack: 1, 5 or 10 tries.",
+    "Выбери пакет попыток из списка.": "Choose a pack of tries from the list.",
     "Попытки в играх: {count}": "Game tries: {count}",
     "Попыток в любой игре зоны удачи: {count}": "Tries for any luck zone game: {count}",
     "Видео уже в чате с ботом": "The videos are already in your chat with the bot",
@@ -210,7 +210,7 @@
     "📨 Отправлено тебе в Telegram": "📨 Sent to you in Telegram",
     "Это откроется в Telegram. Нажми кнопку ниже: всё, что сделано на сайте, перенесётся туда.": "This opens in Telegram. Tap the button below: everything you did on the site moves there.",
     "📲 Открыть в Telegram": "📲 Open in Telegram",
-    "Не хватает звёзд на попытку. Пополни счёт.": "Not enough stars for a try. Top up your balance.",
+    "Не хватает звёзд.": "Not enough stars.",
     "Цена попытки изменилась. Проверь новую цену и нажми ещё раз.": "The price of a try has changed. Check the new price and tap again.",
     "Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.": "These gears are no longer valid. Your try was not spent, keep spinning.",
     "Нет ключей. Продай выигранное видео — каждое даёт ключ.": "No keys. Sell a video you won: each one gives a key.",
@@ -232,7 +232,6 @@
     "Игровой счёт не найден.": "The game balance was not found.",
     "Время выбора вышло: первое видео уже отправлено в чат.": "Time to choose is up: the first video has been sent to the chat.",
     "Такого сундука нет.": "There is no such chest.",
-    "Не хватает звёзд. Пополните счёт.": "Not enough stars. Top up your balance.",
     "Предложение больше не действует.": "This offer has ended.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} try — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} tries — {stars} ⭐ ({price})",
@@ -253,7 +252,6 @@
     "Для вывода нужно не меньше {count} звёзд.": "You need at least {count} stars to withdraw.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. have passed.\n\n",
     "Играть можно только в Telegram.": "Playing is only available in Telegram.",
-    "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "You need at least one top-up or tries purchase to withdraw.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Play games for {need} ⭐ more to withdraw.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Your withdrawal request for {amount} ⭐ was declined — stars were returned to your balance.",
     "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Withdrawal of {amount} ⭐ approved — the stars have been sent.",
@@ -261,6 +259,10 @@
     "До подарка осталось потратить звёзд: {count}.": "Stars left to spend before the gift: {count}.",
     "Этот подарок сейчас недоступен.": "This gift isn't available right now.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "The gift is still being put together. It isn't going anywhere, check back later.",
-    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Gifts: goals from 0 to {max} stars, videos from 1 to {videos}."
+    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Gifts: goals from 0 to {max} stars, videos from 1 to {videos}.",
+    "Не хватает попыток. Купи ещё, и видео твоё.": "Not enough tries. Buy more and the video is yours.",
+    "Цена видео изменилась. Закрой игру и открой её снова.": "The price of the video has changed. Close the game and open it again.",
+    "Звёзды больше не продаются: играй и открывай видео за попытки.": "Stars are no longer sold: play and open videos with tries.",
+    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту.": "You need to have bought tries at least once to withdraw."
   }
 }

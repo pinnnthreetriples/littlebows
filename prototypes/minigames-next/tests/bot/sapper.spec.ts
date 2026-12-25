@@ -85,14 +85,30 @@ test("a refusal: its words in the toast, the hat is closed again", async ({ page
   expect(w.count("/api/play")).toBe(1);
 });
 
-test("left after the first hat: the prize is the player's, its deck opens at the home", async ({ page }) => {
-  await start(page);
+const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+
+test("left after the first hat: the same round goes on, nothing is paid again", async ({ page }) => {
+  const errs = errors(page);
+  const w = await start(page);
   await page.route("**/api/play", (r) => json(r, mines([0, 0, 1, 0])));
   await enter(page);
   await open(page, 4);
-  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  await back(page);
   await expect.poll(async () => await state(page), { timeout: 10_000 }).toBeUndefined();
-  await expect.poll(async () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth()), { timeout: 20_000 }).toBeGreaterThan(2);
+  await page.waitForTimeout(2500); // measures that nothing opens at the home by itself: a fixed wait on purpose
+  expect(await depth(page)).toBe(1);
+  await tapText(page, /^САПЁР$/);
+  await expect.poll(async () => !!(await state(page)), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 20_000 }).toBe(false);
+  await page.waitForTimeout(1500);
+  expect((await state(page))!.hats.map((h) => h.state)).toEqual(["closed", "closed", "closed", "closed", "open", "closed", "closed", "closed", "closed"]);
+  expect((await texts(page)).some((t) => t.text === "КАК ИГРАТЬ"), "no rules over a round").toBe(false);
+  for (const i of [8, 3]) expect((await open(page, i)).win).toBe(false);
+  expect((await open(page, 0)).win).toBe(true);
+  expect(w.count("/api/play")).toBe(1);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "+3 ВИДЕО"), { timeout: 10_000 }).toBe(true);
+  expect(errs).toEqual([]);
 });
 
 // «?» tapped while «КАК ИГРАТЬ» is still falling: the lines are the same objects in both windows (made once, kept), and the falling
@@ -122,7 +138,7 @@ for (const wait of [0, 50, 150, 300]) {
 }
 
 test("the last 25 stars and the answer lost: the next hat brings the same game with its prize, nothing is sold", async ({ page }) => {
-  const w = await start(page), s = stateBody({ sapper: true, tries: 0, stars: 25, free: false });
+  const w = await start(page), s = stateBody({ sapper: true, tries: 0, wallet: { play: 25, out: 0 }, free: false });
   let away = false;
   await page.route("**/api/state", (r) => (away ? r.abort("internetdisconnected") : json(r, s)));
   await page.route("**/api/play", (r) => ((away = true), r.abort("internetdisconnected")));
@@ -136,5 +152,5 @@ test("the last 25 stars and the answer lost: the next hat brings the same game w
   await page.waitForTimeout(3000);
   await open(page, 4);
   expect(new Set(w.of("/api/play").map((h) => h.body?.request_id)).size, "one game").toBe(1);
-  expect((await texts(page)).some((t) => !t.off && /^НЕ ХВАТАЕТ ЗВЁЗД$/.test(t.text.replace(/\s+/g, " "))), "nothing is sold").toBe(false);
+  expect((await texts(page)).some((t) => !t.off && /^(НЕТ ПОПЫТОК|ПОЧТИ ХВАТАЕТ)$/.test(t.text.replace(/\s+/g, " "))), "nothing is sold").toBe(false);
 });

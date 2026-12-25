@@ -4,10 +4,10 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.games import GamePlay, GamePrize
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.reels import ReelPrize, ReelSpin
 from shop_bot.db.models.shop import User
@@ -57,6 +57,8 @@ async def test_tries_go_free_then_won_then_bought(uow: Uow) -> None:
 async def test_the_wheel_and_the_reels_share_the_free_try(uow: Uow) -> None:
     await setup(uow, prize("empty", 0))
     await limits_off(uow)
+    # a try won on the wheel would pay for the reels' spin
+    await uow.session.execute(delete(GamePrize).where(GamePrize.tries_count > 0))
     await uow.commit()
     await _wheel(uow, "w")
     with pytest.raises(NoTries):
