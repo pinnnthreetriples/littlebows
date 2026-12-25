@@ -66,6 +66,8 @@ export class Tally {
   private t = 0;
   private hangs: number = NEVER;
   private falls: number = NEVER;
+  /** how long that takes: till the last of its places has locked */
+  private fallS: number = Q.s;
   private punch: number = NEVER;
   private knock: number = NEVER;
   private stands: number = NEVER;
@@ -303,16 +305,16 @@ export class Tally {
         this.hangs = NEVER;
         this.falls = 0;
         this.value = this.sum;
-        this.numbers.land(this.sum);
+        this.fallS = Math.max(Q.s, this.numbers.land(this.sum));
       }
-    } else if (this.falls < NEVER && (this.falls += dt) >= (this.gift ? G.s : Q.s)) this.land();
+    } else if (this.falls < NEVER && (this.falls += dt) >= (this.gift ? G.s : this.fallS)) this.land();
     const share = clamp01(this.value / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / this.flightS) : 0, hang = this.hangs < NEVER ? clamp01(this.hangs / H.s) : 0, draw = 1 - lerp(H.draw[0], H.draw[1], this.share) * outQuad(hang);
     this.long = this.t < T.open.s / 2 ? this.numbers.wide : lerp(this.long, this.numbers.wide, fit);
     const { long, row, hotRow } = this;
     const still = this.stands >= 0 && this.stands < NEVER;
     const hit = still ? clamp01(1 - this.stands / L.s) : 0, punch = clamp01(1 - this.punch / T.punch.s), full = lerp(D.grow[1], D.grow[2], this.share), whole = this.snug * (this.small ? M.k : lerp(full * D.grow[0], full, share)), O = this.small ? M : T.open;
     const ring = still ? L.k * Math.exp(-this.stands * L.damp) * Math.cos(this.stands * L.w) : 0;
-    const size = draw * Math.min(D.inner / long, Math.min(whole, D.room / long) * lerp(O.from, 1, outBack(this.t / O.s, O.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER && !this.gift ? lerp(Math.min(Q.from, Q.most / (long * Math.min(whole, D.room / long))), 1, clamp01(this.falls / Q.s) ** Q.pow) : 1);
+    const size = draw * Math.min(D.inner / long, Math.min(whole, D.room / long) * lerp(O.from, 1, outBack(this.t / O.s, O.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER && !this.gift ? lerp(Math.min(Q.from, Q.most / (long * Math.min(whole, D.room / long))), 1, clamp01(this.falls / this.fallS) ** Q.pow) : 1);
     // its digits go one after another, each by itself: the row stays
     const up = Math.pow(go, F.pow), k = size, { x, y } = this, away = 1 - smooth(0, F.crouch * 2, go);
     // won attempts: it comes from the side, faster and faster
