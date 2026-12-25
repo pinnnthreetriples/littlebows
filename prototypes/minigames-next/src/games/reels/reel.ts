@@ -320,9 +320,13 @@ export class Reel {
     this.rows = rows;
     return from;
   }
+  /** a manner still plays on it */
+  get plays(): boolean {
+    return this.takeT < this.how.s + ROWS * Math.abs(this.how.lag);
+  }
   /** Every frame, whether it turns or not: the hop of what stands, and how it takes a loss. Nobody's place is lost: a spin that starts takes them off. */
   stir(dt: number): void {
-    const H = M.hop, S = this.how, slow = Math.abs(S.lag), takes = this.takeT < S.s + ROWS * slow;
+    const H = M.hop, S = this.how, slow = Math.abs(S.lag), takes = this.plays;
     if (this.hopT >= this.hopS + ROWS * this.hopLag && !takes) return;
     this.hopT += dt;
     this.takeT += dt / this.takeK;

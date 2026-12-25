@@ -22,7 +22,8 @@ import { Big } from "./big/show";
 import { Catch } from "./catch";
 import { Counter } from "./counter";
 import { Coupon, type CouponHost } from "./coupon";
-import { Desk, type ButtonName } from "./desk";
+import { Desk, garland, star, type ButtonName } from "./desk";
+import { DeskRig } from "./deskRig";
 import { Endings } from "./endings";
 import { Eye } from "./eye";
 import { Field } from "./field";
@@ -40,10 +41,16 @@ import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
+import { Hall } from "./saleHall";
 import { Board } from "./states/board";
+import { feels } from "./states/boardMoves";
 import { Sky } from "./sky";
+import { ticketBakes } from "./till";
 import { Walled, walls } from "./walled";
 import { Wind } from "./wind";
+import { Rush } from "./windRush";
+import { Watch } from "./windWatch";
+import { Works } from "./windWorks";
 
 const R = reelsLook, W = R.stage.w, ROWS = 4;
 
@@ -77,7 +84,7 @@ function plain(color: number): Sprite {
 
 /** its parts while it is put together (`Stage.parts`); afterwards nobody may put another thing in their place */
 interface Parts {
-  counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; sale: Sale;
+  tally: Tally; counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; sale: Sale;
   coupon: Coupon; spin: SpinFx; tense: TenseFx; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; film: Film; life: Life; endings: Endings; board: Board;
 }
 export class Stage {
@@ -105,7 +112,7 @@ export class Stage {
   /** what the machine says for itself: a prize waits, the prizes are over */
   readonly board!: Board;
   /** the sum of a good win as it grows on the field */
-  readonly tally = new Tally(() => haptic("tick"));
+  readonly tally!: Tally;
   /** the attempts of a win: out of the watches, beside their sum, into the console */
   readonly tickets!: Tickets;
   /** the light and the weight of a spin; the wait for the fourth reel */
@@ -165,6 +172,8 @@ export class Stage {
     const { acts, start, on } = this;
     this.counter = new Counter();
     yield;
+    this.tally = new Tally(() => haptic("tick"));
+    yield;
     this.arch = new ArchRig(this.counter);
     yield;
     const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
@@ -188,10 +197,17 @@ export class Stage {
     yield;
     this.win = new WinShow({ ticket: (x, y) => this.tickets.leap(x, y), sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), leap: (k) => this.eyes.leap(k), pass: (cell) => this.spin.pass(cell), throws: (i, x, y) => this.coupon.piece(i, x, y), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
     yield;
+    yield* this.win.cast();
+    yield;
 
     this.sky = new Sky(this.arch.bulbs);
     arch.addChild(this.sky.body, this.arch.body);
-    this.desk = new Desk(acts, on);
+    yield;
+    star();
+    yield;
+    const lamps = garland(), rig = new DeskRig(lamps);
+    yield;
+    this.desk = new Desk(acts, on, lamps, rig);
     yield;
     this.foot.width = W;
     this.low.addChild(this.foot, this.desk);
@@ -202,12 +218,22 @@ export class Stage {
 
     lights.eventMode = "none";
     lights.addChild(this.arch.lights, this.desk.lights, this.win.over, this.counter.light);
+    const works = new Works(), rush = new Rush();
+    yield;
+    const watch = new Watch(this.sparks);
+    yield;
     this.wind = new Wind({
-      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, over, lights, quake: (a) => this.quake.hit(a),
+      watch, works, rush, acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, over, lights, quake: (a) => this.quake.hit(a),
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
     yield;
-    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: on.buy, taken: on.taken, topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
+    for (const step of ticketBakes()) {
+      step();
+      yield;
+    }
+    const hall = new Hall();
+    yield;
+    this.sale = new Sale({ hall, acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: on.buy, taken: on.taken, topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
     yield;
     this.coupon = new Coupon({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, camera: (k, x, y) => this.nearer(k, x, y), ...on.coupon });
     yield;
@@ -227,7 +253,7 @@ export class Stage {
     this.shaft.visible = this.pit.visible = false;
     this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
-    this.board = new Board(acts);
+    this.board = new Board(feels(this));
     yield;
     this.big = new Big({
       sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v, now) => this.counter.follow(v, now), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = this.posts.tint = this.sky.wings.tint = tint),
@@ -266,9 +292,14 @@ export class Stage {
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
-  /** The words the machine says for itself, a small piece a step: a prize may wait for him as he comes in. */
+  /** The words the machine says for itself, a small piece a step: a prize may wait for him as he comes in. And the clockwork's paints, once it has its place. */
   words(): (() => void)[] {
-    return this.board.steps(this.sale.onScreen);
+    return [...this.wind.steps(), ...this.board.steps(this.sale.onScreen)];
+  }
+  /** The code of a frame, run once before the first one: read and compiled for the first time it took 60 ms of the frame the reels come in with. Nothing moves by it. */
+  first(): (() => void)[] {
+    const still = 0;
+    return [() => this.wind.step(still), () => this.step(still), () => this.counter.step(still), () => this.life.step(still, false), () => this.desk.step(still)];
   }
   /** What the rare shows still need, a small piece a step: the way in does not wait for them. The last step seats them. */
   steps(): (() => void)[] {
@@ -291,15 +322,26 @@ export class Stage {
   get solid(): { from: number; to: number } {
     return { from: R.top, to: this.deskY };
   }
+  /** What only the way in shows, a moment after it began: what the drums fall through, and the end of one (all have the same picture). Drawn ahead with the rest,
+   *  or the page of small pictures they stand on may go to the graphics card in the middle of their fall. */
+  get falling(): Container[] {
+    return [this.shaft, this.drums.drums[0].end];
+  }
   /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch; `wide`: the screen's width */
   place(h: number, foot: number, over: number, wide: number): void {
+    for (const _ of this.seating(h, foot, over, wide));
+  }
+  /** the same a part at a time (`yield`), for the first time: everything finds its place and is drawn for its size then */
+  *seating(h: number, foot: number, over: number, wide: number): Generator<void, void> {
     const C = R.console, F = R.field, top = R.top;
     this.deskY = h - C.h * C.k;
     this.cell = (this.deskY + C.over - top) / ROWS;
     const low = this.deskY + F.down;
     this.drums.place(top, low, this.deskY, this.cell);
     this.life.place(top, low, this.deskY);
+    yield;
     for (const r of this.reels) r.place(top, this.cell);
+    yield;
     // down to the console's edge where it hangs before it claps shut
     this.shaft.y = top - R.paper.above;
     this.shaft.setSize(R.stage.w, low + R.entry.desk - this.shaft.y);
@@ -314,6 +356,7 @@ export class Stage {
     this.sunk = this.down;
     this.foot.y = C.h * C.k - 1;
     this.foot.height = foot + quakeLook.foot.more;
+    yield;
     this.wind.place(top, this.deskY + C.over - top);
     this.coupon.place(top, this.deskY);
     this.seats = () => {
@@ -323,6 +366,7 @@ export class Stage {
       this.big.place(top, this.deskY + C.over, wide);
     };
     this.seats();
+    yield;
     this.film.place(this.deskY + F.floor);
     this.board.place(top, this.deskY);
     this.spin.place(top, this.deskY);
@@ -437,6 +481,7 @@ export class Stage {
   }
   /** the arch over its place and the console under it: they draw apart a little, and clap shut */
   private close(): void {
+    if (this.leaving >= 0) return; // he goes already: they part
     const E = R.entry, t = this.landing - E.clap.at, u = clamp01(t / E.clap.s), k = u < E.clap.hit ? 1 - (u / E.clap.hit) ** 3 : (1 - outBack((u - E.clap.hit) / (1 - E.clap.hit), 1)) * E.clap.back; // not-look: faster and faster to the blow
     this.raised = k;
     this.lowered = k;
@@ -466,7 +511,8 @@ export class Stage {
     this.close();
     if (this.landing >= Math.max(D.at + (ROWS - 1) * D.lag + D.fallS + D.s, E.clap.at + E.clap.s)) {
       this.landing = Infinity;
-      this.shaft.visible = this.pit.visible = false;
+      // he may be on his way out already
+      this.shaft.visible = this.pit.visible = this.leaving >= 0;
       this.bowing = 0;
     }
   }
