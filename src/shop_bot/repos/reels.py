@@ -96,7 +96,9 @@ class ReelRepo:
         stmt = (
             select(User.first_name, ReelSpin.amount, ReelSpin.play_id, ReelSpin.created_at)
             .join(User, User.id == ReelSpin.user_id)
-            .where(ReelSpin.created_at >= since, ReelSpin.kind == "stars")
+            .where(
+                ReelSpin.created_at >= since, ReelSpin.kind == "stars", ReelSpin.admin.is_(False)
+            )
             .order_by(ReelSpin.created_at.desc(), ReelSpin.play_id.desc())
             .limit(limit)
         )

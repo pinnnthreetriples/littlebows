@@ -140,6 +140,8 @@ async def test_an_older_invoice_paid_later_goes_after_the_pack_paid_first(
     await _pay(filedb, older, much, "charge-b")
     async with filedb() as session:
         assert await Uow(session).gifts.spent(USER) == little
+        packs = (await Uow(session).antifraud.activity(USER)).packs
+    assert [(stars, count) for stars, count, _ in packs] == [(little, 5), (much, 10)]
     assert await _spins(filedb, "second", 10) == much
 
 

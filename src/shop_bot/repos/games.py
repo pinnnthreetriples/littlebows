@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.reels import KIND as REELS
+from shop_bot.db.models.reels import ReelSpin
 from shop_bot.db.models.shop import User
 from shop_bot.repos.list_rows import GameStats
 from shop_bot.repos.reels import pool_plays
@@ -239,6 +240,7 @@ class GameRepo:
             GamePlay.discount_pct > 0,
             GamePlay.deck_sold > 0,
         )
+        trial = select(ReelSpin.play_id).where(ReelSpin.play_id == GamePlay.id, ReelSpin.admin)
         stmt = (
             select(
                 User.first_name,
@@ -250,7 +252,7 @@ class GameRepo:
                 GamePlay.created_at,
             )
             .join(User, User.id == GamePlay.user_id)
-            .where(GamePlay.created_at >= since, won)
+            .where(GamePlay.created_at >= since, won, ~trial.exists())
             .order_by(GamePlay.created_at.desc(), GamePlay.id.desc())
             .limit(limit)
         )

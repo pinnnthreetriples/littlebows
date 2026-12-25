@@ -216,6 +216,21 @@ async def test_star_wins_join_the_feed(
     assert [(entry["kind"], entry["n"]) for entry in feed] == [("stars", 7)] * 5
 
 
+@pytest.mark.parametrize("kind", ["stars", "tries"])
+async def test_an_admins_trial_wins_stay_out_of_the_feed(
+    web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None, kind: str
+) -> None:
+    """He tries the reels before the players have them: nobody could have won that."""
+    await shop(sessionmaker, prize(kind, 7), on=False)
+    async with sessionmaker() as session:
+        session.add(User(id=ADMIN, first_name="Анна", game_tries=9))
+        await session.commit()
+    for n in range(5):
+        assert (await spin(web, f"reel-000{n}", ADMIN))[0] == 200
+    async with sessionmaker() as session:
+        assert await wins_feed(Uow(session)) == []
+
+
 async def _refused(maker: async_sessionmaker) -> dict[str, int]:
     async with maker() as session:
         return await Uow(session).reels.stats.refusals("2000-01-01")
