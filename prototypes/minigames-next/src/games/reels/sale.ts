@@ -285,7 +285,7 @@ export class Sale {
     this.crown.addChild(this.cross);
   }
   private button(name: BtnName, text: string, act: () => void): void {
-    const { w, ...look } = C.btns[name], box = new Container({ label: name }), lamp = new LampButton(text, w, { ...look, shown: this.onScreen });
+    const { w, ...look } = { ...C.btns[name], ...(C.btns[name].small && this.onScreen < C.pair.under ? C.pair.look : null) }, box = new Container({ label: name }), lamp = new LampButton(text, w, { ...look, shown: this.onScreen });
     lamp.scale.set(C.px);
     box.addChild(lamp);
     let below = true;
@@ -365,6 +365,8 @@ export class Sale {
     this.cross.position.copyFrom(this.corner);
     this.barY = bottom - C.bar.y * k;
     this.bar.position.set(MID, this.barY);
+    // the videos that are out hang under the sign where it is now
+    if (this.on && this.chests.some((c) => c.looks)) this.room();
   }
 
   /** where the chest `i` stands; `fore`: so many at the sides have stepped forward, this one too */

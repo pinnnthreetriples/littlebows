@@ -217,14 +217,14 @@ export const reelsLook = /* @__PURE__ */ skinned({
     nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
     /** a tooth of the ring round the ruby, as the winding turns it: so many a round */ teeth: 36,
     flash: { x: 1000, y: 474, k: 5.2, tint: 0x9e6d2b, press: 0.55, pressS: 0.4 },
-    /** its picture, the same burning, its sign; the plate it stands on (without a picture the plate itself is the button), the side the plate leans to; place, the touch zone (x, y to x, y) */
+    /** its picture, the same burning, its sign; the plate it stands on (without a picture the plate itself is the button), the side the plate leans to; place, the touch zone (x, y to x, y): both rows 44 px high on a screen of 320 × 480 */
     buttons: {
-      minus: { art: "rl_btn_minus", sign: "rl_i_minus", plate: "bet", lean: -1, x: 142, y: 701, zone: [0, 582, 290, 857] },
-      plusB: { art: "rl_btn_minus", sign: "rl_i_plus", plate: "bet", lean: 1, x: 567, y: 701, zone: [420, 582, 752, 857] },
-      plusS: { plate: "stars", x: 325, y: 464, zone: [0, 340, 672, 582] },
-      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", plate: "tickets", x: 1859, y: 464, zone: [1328, 340, 2000, 582] },
-      fast: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_fast", x: 1479, y: 701, zone: [1255, 582, 1645, 857] },
-      auto: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_auto", x: 1811, y: 701, zone: [1645, 582, 2000, 857] },
+      minus: { art: "rl_btn_minus", sign: "rl_i_minus", plate: "bet", lean: -1, x: 142, y: 701, zone: [0, 570, 290, 857] },
+      plusB: { art: "rl_btn_minus", sign: "rl_i_plus", plate: "bet", lean: 1, x: 567, y: 701, zone: [420, 570, 752, 857] },
+      plusS: { plate: "stars", x: 325, y: 464, zone: [0, 283, 672, 570] },
+      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", plate: "tickets", x: 1859, y: 464, zone: [1328, 283, 2000, 570] },
+      fast: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_fast", x: 1479, y: 701, zone: [1255, 570, 1645, 857] },
+      auto: { art: "rl_cap_s", lit: "rl_cap_on", sign: "rl_i_auto", x: 1811, y: 701, zone: [1645, 570, 2000, 857] },
     },
     button: { down: 0.94, /** and so far down */ fall: 6, downS: 0.045, upS: 0.32, up: ease.popStrong, /** in the shade under the finger; one that can do nothing, its sign */ tint: 0xc4b8e4, dull: 0xa898b8, dullSign: 0xc4b8d8, /** it is let go: a flash over it that runs out: how bright, how much bigger, s */ click: { a: 0.7, k: 1.14, s: 0.24 }, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, /** its colour on a key that burns */ warm: 0xffa032, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, /** the sign of a dull one; the plus that invites */ off: 0.6, invite: 0.6, inviteS: 1.1 },
     hop: { k: 1.35, s: 0.5, ease: ease.spring },
@@ -303,12 +303,14 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the sign (reelsMarquee.ts): it falls, s from the start, in so many s, and flies off; what its fall throws up */
     sign: { at: 0.6, inS: 0.36, upS: 0.36, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, /** the arch goes out under the velvet, s */ archS: 0.6 },
     /** What is said under the sign: a violet plate with a line of plain words, so far under the capsule, units (under the tassels). `room`: the widest it may be, px of the main screen */
-    now: { y: 54, room: 370, /** the open middle chest reaches so high over its feet, units: where that is on the plate, only the ones at the sides look out */ under: 760, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross; its touch zone: 44 CSS px on the smallest phone too (320×480) */ cross: { base: 1.2, sign: 0.69, hit: 168 },
+    now: { y: 54, room: 370, /** the open middle chest reaches so high over its feet, units: where that is on the plate, only the ones at the sides look out */ under: 760, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross; its touch zone: 44 CSS px on the smallest phone too (320×480) */ cross: { base: 1.2, sign: 0.69, hit: 168, /** beside a wide screen's pillars it stands by the swag, no farther than this from the stage, units */ aside: 300 },
     /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as its «ЗАБРАТЬ ВСЕ 3» (games/chest/saleParts.ts) */
     btns: {
       all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, violet: true },
       more: HALF, last: HALF, stay: HALF, back: NEXT, closeSale: NEXT,
     },
+    /** Two side by side where a px of theirs is less than `under` of the screen's (320 × 480): lower, so their ends are smaller and the word gets that room: its letters keep `legible.px` */
+    pair: { under: 0.89, look: { h: 64, spare: 1 } },
     bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15, /** another one in the same place: it is struck, s */ struck: { x: 1.05, y: 0.8 }, struckS: 0.5 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },

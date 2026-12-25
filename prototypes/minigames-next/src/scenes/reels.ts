@@ -297,7 +297,9 @@ class Reels implements Scene {
     this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
     this.still();
     this.machine.stage.coupon.seat((this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
-    this.machine.stage.sale.seat((l.width - this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
+    // the cross belongs to the discount's stage: on a wide screen it does not hang alone in the far corner
+    const { aside } = reelsLook.sale.cross, cross = (l.width - this.arrowX - x) / this.s;
+    this.machine.stage.sale.seat(Math.max(-aside, Math.min(S.w + aside, cross)), (this.arrowY - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }
 
