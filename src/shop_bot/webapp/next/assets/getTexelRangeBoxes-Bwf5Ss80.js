@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:src/shop_bot/webapp/next/assets/getTexelRangeBoxes-Bwf5Ss80.js
 import{Hs as e,ll as t,vl as n}from"./main-DJIrTBQ6.js";var r={name:`texture-bit`,vertex:{header:`
+========
+import{Us as e,ul as t,yl as n}from"./main-Kqcok6Pf.js";var r={name:`texture-bit`,vertex:{header:`
+>>>>>>>> origin/main:src/shop_bot/webapp/next/assets/getTexelRangeBoxes-Bd6jEsgO.js
 
         struct TextureUniforms {
             uTextureMatrix:mat3x3<f32>,

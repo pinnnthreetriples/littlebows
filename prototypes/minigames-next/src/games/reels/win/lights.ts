@@ -81,14 +81,16 @@ function burn(v: number, i: number): number {
 
 let data: Uint8Array | null = null;
 let source: BufferImageSource | null = null;
-const done = new Set<Light>();
+/** rows of points one step of the painting ahead does: a few ms at a processor 4 times slower; the rows of each piece that are painted */
+const ROWS = 12; // not-look: a share of the work
+const done = new Map<Light, number>();
 const made = new Map<Light, Texture>();
 
-function paint(name: Light): void {
-  if (done.has(name)) return;
-  done.add(name);
-  const [x0, y0, w, h] = S.at[name], E = S.body.edge, sheet = (data ??= new Uint8Array(S.w * S.h * RGBA)), paints = PAINT[name];
-  for (let y = 0; y < h; y++)
+/** paints `rows` more rows of a piece (all that is left of it, if none are named) */
+function paint(name: Light, rows = Infinity): void {
+  const [x0, y0, w, h] = S.at[name], E = S.body.edge, sheet = (data ??= new Uint8Array(S.w * S.h * RGBA)), paints = PAINT[name], from = done.get(name) ?? 0, to = Math.min(h, from + rows);
+  done.set(name, to);
+  for (let y = from; y < to; y++)
     for (let x = 0; x < w; x++) {
       out.cover = out.edge = 0;
       out.fire = false;
@@ -104,8 +106,8 @@ function paint(name: Light): void {
       sheet[k + 3] = Math.min(BYTE, v * out.cover + n / 2); // not-look: the alpha's place
     }
 }
-/** Its pieces, made ahead: a step each. */
-export const lightAhead = (): (() => void)[] => NAMES.map((n) => () => paint(n));
+/** Its pieces, made ahead a few rows a step. */
+export const lightAhead = (): (() => void)[] => NAMES.flatMap((n) => Array.from({ length: Math.ceil(S.at[n][3] / ROWS) }, () => () => paint(n, ROWS)));
 
 /** A picture of light, as many units big as it has pixels. */
 export function light(name: Light): Texture {

@@ -6,10 +6,11 @@
 import type { FullConfig, Reporter, Suite, TestCase, TestRun } from "@playwright/test/reporter";
 import { readFileSync } from "node:fs";
 
-/** Only the first machines have the demo (demo.ts), ready before their tests: ci.yml `game-bot` counts them the same way. */
-const WITH_DEMO = 2;
+/** Only the first machine has the demo (demo.ts), ready before its tests: ci.yml `game-bot` knows it by the same number. Should the
+ *  tests that need it grow over what one machine does, give it to one more. */
+const WITH_DEMO = 1;
 /** What the getting ready of it takes, in seconds of the tests that could have gone meanwhile (eight at once). */
-const DEMO_READY = 300;
+const DEMO_READY = 400;
 
 /** The machine (from 0) of each name; those in `demo` need the demo. */
 export function deal(names: readonly string[], seconds: Readonly<Record<string, number>>, machines: number, demo: ReadonlySet<string> = new Set()): Map<string, number> {

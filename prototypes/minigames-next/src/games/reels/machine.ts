@@ -179,6 +179,11 @@ export class Machine {
         return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
+  }
+  /** The theatre is put together a part at a time (`Stage.parts`), then it takes what he left there the last time. */
+  *parts(): Generator<void, void> {
+    const { h } = this;
+    yield* this.stage.parts();
     this.stage.field.addChild(pokes(this.stage, () => !this.busy && !this.left && this.stage.landed && this.dark === 0));
     const w = h.wallet();
     this.stars = w.stars;
