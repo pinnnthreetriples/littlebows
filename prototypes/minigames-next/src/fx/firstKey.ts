@@ -12,6 +12,7 @@
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { acquire, tex } from "../core/assets";
 import type { Layout } from "../core/layout";
+import { cue, hurryShow } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { portalLook } from "../design/parts/portal";
 import { palette } from "../design/tokens";
@@ -117,7 +118,10 @@ export async function enterFirstKey(L: Layout, from: { x: number; y: number }, o
   // a tap anywhere plays the rest fast (and nothing under the night is touched)
   trip.root.eventMode = "static";
   trip.root.hitArea = new Rectangle(0, 0, W, H);
-  trip.root.once("pointerdown", () => tl.timeScale(F.fast));
+  trip.root.once("pointerdown", () => {
+    tl.timeScale(F.fast);
+    hurryShow(F.fast);
+  });
 
   // where the key stands: whole inside the screen, its middle on the screen's
   const len = Math.min(H * K.len, K.max, (W - 2 * K.side) / K.fit), turn = K.tilt * D2R;
@@ -167,6 +171,7 @@ export async function enterFirstKey(L: Layout, from: { x: number; y: number }, o
   tl.to(trip.glint, { alpha: F.gem.alpha, duration: F.parts.gem.flashOut }, F.hit.at + F.parts.gem.flash / 4);
   tl.to(trip.night, { alpha: 1, duration: F.stars.duration }, F.stars.at);
   const Hi = F.hit;
+  cue(tl, "reveal", Hi.at);
   tl.call(() => {
     haptic("big");
     sparks(fx, key.x, key.y, Hi.sparks, Hi.power);
@@ -181,6 +186,7 @@ export async function enterFirstKey(L: Layout, from: { x: number; y: number }, o
   trip.root.addChildAt(title, trip.root.getChildIndex(trip.glint) + 1);
   tl.to(title, { alpha: 1, duration: Ti.duration }, Ti.at);
   tl.fromTo(title.scale, { x: Ti.from, y: Ti.from }, { ...portalLook.whole, duration: Ti.duration, ease: Ti.ease }, Ti.at);
+  cue(tl, "slam", Ti.at + Ti.duration, Ti.sound);
   tl.call(() => {
     haptic("land");
     sparks(fx, W / 2, title.y, Ti.sparks);

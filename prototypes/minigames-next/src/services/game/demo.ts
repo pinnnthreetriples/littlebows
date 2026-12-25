@@ -1,7 +1,7 @@
 // The demo world (old game's demo values): a made-up player and what he has, as the address asks for them (`?demo&play=100&keys=1…`).
 // What his plays, choices and payments do to these numbers is in madeUp.ts. The bot's build has no demo at all (api.ts `DEMO`).
 import { prizeOf } from "../../design/catalog";
-import { ApiError, DEMO, dev, type Chests, type GiftKind, type HistoryItem, type Play, type ServerGift, type ServerGifts, type ServerPack, type ServerWin, type WithdrawState } from "../api";
+import { ApiError, DEMO, dev, type Chests, type GiftKind, type HistoryItem, type HistoryPage, type Play, type ServerGift, type ServerGifts, type ServerPack, type ServerWin, type WithdrawState } from "../api";
 import { t } from "../i18n";
 import { DAY, setFreeEnd, setGifts, setWithdraw, type Withdraw } from "./numbers";
 import { clock, setOffer, type Offer } from "./offer";
@@ -120,11 +120,11 @@ export function demoMoved(n: number): void {
 
 const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 25, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
 /** A page of the ledger. */
-export function demoHistory(): { items: HistoryItem[]; next: null } {
+export function demoHistory(): HistoryPage {
   if (dev("empty") !== null) return { items: [], next: null };
   if (dev("histerr") === "1") throw new ApiError("network", "network"); // the history that did not come
   const now = Date.now();
-  return { items: [...demoMoves, ...AGO.map(([kind, amount, m], i) => ({ id: i + 1, kind, amount, at: new Date(now - m * 60_000).toISOString() }))], next: null };
+  return { items: [...demoMoves, ...AGO.map(([kind, amount, m], i) => ({ id: String(i + 1), kind, amount, at: new Date(now - m * 60_000).toISOString() }))], next: null };
 }
 /** A picture in the photo's place for the demo's checks (`&photo=1`): two colours and a disc. */
 export async function demoPhoto(): Promise<ImageBitmap | null> {

@@ -10,6 +10,7 @@ import { boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./
 import { initViewport, setRtl } from "./core/viewport";
 import { current, initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp, onGpuGone } from "./core/app";
+import { fetchSound } from "./core/sound";
 import { panelOnlyFor } from "./core/telemetry";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
@@ -117,7 +118,11 @@ async function main(): Promise<void> {
   // (the home itself: a resting window of «Сапёр» over it is a rest too, and the room built under it stopped its picture for 0.6 s
   // on a slow phone, 2026-12-22)
   // (behind the turbo: the first press needs it, scenes/homeTurbo.ts `turboCame`)
-  void fetchTurbo().catch(() => undefined).then(() => untilIdle(() => activeScene()?.id === "home" && !navBusy())).then(() => {
+  void fetchTurbo().catch(() => undefined).then(() => {
+    // (the sound does not wait for the rest: who presses at once would spin in silence)
+    void fetchSound().catch(() => undefined);
+    return untilIdle(() => activeScene()?.id === "home" && !navBusy());
+  }).then(() => {
     for (const s of later) void s.fetch().catch(() => undefined);
     // and the pieces the home opens, with what they are made of
     void import("./screens/atRest").then((m) => m.homeRests(), () => undefined);

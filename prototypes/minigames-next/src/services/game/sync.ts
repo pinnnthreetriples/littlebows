@@ -1,5 +1,5 @@
 // When the server is read: at the start, after a failure, while a payment is on its way, back from the background.
-import { ApiError, call, DEMO, dev, isUndecided, type ServerState } from "../api";
+import { ApiError, call, DEMO, dev, isUndecided, type HistoryPage, type ServerState } from "../api";
 import { setReportsTaken } from "../errors";
 import { setEventsTaken } from "../events";
 import { askLast, askOwed, checkHeld } from "./deck";
@@ -29,7 +29,7 @@ export async function load(): Promise<void> {
   // the owner's switch is asked at once too: its gated endpoint answers 404 while the new game is off for this player
   const [s, hist] = await Promise.all([
     call<ServerState>("/api/state"),
-    call<{ items?: unknown[]; next?: number | null }>("/api/wallet/history").catch((e) => {
+    call<HistoryPage>("/api/wallet/history").catch((e) => {
       if (e instanceof ApiError && e.status === 404) throw e;
       return null;
     }),

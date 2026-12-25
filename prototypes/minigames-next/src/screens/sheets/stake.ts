@@ -4,11 +4,12 @@
 // but what there is (a typed amount over it stands as all of it); with no stars on the balance the button tops it up.
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import { sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { stakingLook } from "../../design/parts/staking";
-import { ease } from "../../design/tokens";
+import { ease, touch } from "../../design/tokens";
 import { getWallet } from "../../services/game";
 import { dayMonth, num, t as tr } from "../../services/i18n";
 import { label, pressable } from "../../ui/pixi/kit";
@@ -177,6 +178,7 @@ export async function openStake(way: StakeWay): Promise<void> {
       if (!enough) return s.close();
       if (!(put ? stake(amount, days) : unstake(amount))) return;
       haptic("win");
+      sfx("money");
       s.close();
     },
   });
@@ -203,8 +205,9 @@ function cell(text: string, role: "btnS" | "numS", w: number, h: number, onPick:
   screenHit(node, { x: 0, y: 0, w, h }, { y: S.chips.gap / 2 });
   node.eventMode = "static";
   node.cursor = "pointer";
-  node.on("pointertap", () => {
+  node.on("pointerdown", () => {
     haptic("press");
+    sfx("tap", 0, 1, touch.tone.pick);
     onPick();
   });
   return { rest, on, node };
