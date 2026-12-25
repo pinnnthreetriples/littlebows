@@ -82,6 +82,9 @@ export class Bought extends Container {
     this.row = Math.max(y + U.dy * k, roof + (part("rl_sc_card").height / 2) * U.k * k + U.air * k);
     for (const c of [this.rays, this.flash, this.hoop]) c.position.set(x, y);
     this.prize.position.set(x, y);
+    // what stands there already is as big as the stage is now
+    if (!this.visible) return;
+    for (const [c, size] of [[this.prize, B.prize.k * k], [this.rays, k]] as const) this.h.acts.to(c.scale, { x: size, y: size, duration: 0, overwrite: true });
   }
   /** `glow`: the light of the last blow may go out by itself */
   hide(glow = false): void {
