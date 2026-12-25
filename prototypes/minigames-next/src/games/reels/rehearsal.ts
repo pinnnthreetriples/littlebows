@@ -25,7 +25,7 @@ import { Tally } from "./win/tally";
 
 const R = reelsLook, COLS = R.cols.length, LAST = COLS - 1, MID = R.stage.w / 2;
 /** what is played, s and units: no eye sees it, it only has to pass through every moment of the real one */
-const P = { dt: [0.05, 0.1], press: { k: 0.8, s: 0.1 }, spin: { v: 24, brake: 0.7, creep: 0.6, s: 2.6 }, win: { s: 3.2, sumAt: 0.6, sum: 250, sumS: 0.7, homeAt: 2 }, last: 0.6 }; // not-look: a rehearsal is not seen
+const P = { dt: [0.05, 0.1], press: { k: 0.8, s: 0.1 }, spin: { v: 24, brake: 0.7, creep: 0.6, s: 2.6 }, win: { s: 3.2, sumAt: 0.6, sum: 250, sumS: 0.7, homeAt: 2 }, last: 0.6, /** steps: the press and two frames after it */ head: 15 }; // not-look: a rehearsal is not seen
 const nothing = (): void => undefined;
 
 class Hall {
@@ -97,22 +97,29 @@ class Hall {
     this.quake.hit(1);
     this.lamps.chasing = true;
   }
-  /** what every frame of the real one does */
-  private frame(): void {
-    const { dt } = this;
-    for (const r of this.reels) r.stir(dt);
-    this.tense.step(dt);
-    this.win.step(dt);
-    this.spin.step(dt, this.tense.beat, this.tense.on);
-    this.flock.step(dt);
-    this.tally.step(dt);
-    this.magic.step(dt);
-    this.lamps.step(dt);
-    this.quake.step(dt);
-    this.eye.step(dt, this.reels[LAST].speed, 0, this.win.glory, this.win.share, false);
-    this.sparks.step(dt * 1000);
-    this.coins.step(dt * 1000);
-  }
+  /** What every frame of the real one does, in steps: whole, the first ones and those of the blows took 20–35 ms each of a slow phone's frame. */
+  private readonly frame: readonly Step[] = [
+    () => {
+      for (const r of this.reels) r.stir(this.dt);
+      this.tense.step(this.dt);
+    },
+    () => this.win.step(this.dt),
+    () => this.spin.step(this.dt, this.tense.beat, this.tense.on),
+    () => {
+      this.flock.step(this.dt);
+      this.tally.step(this.dt);
+    },
+    () => {
+      this.magic.step(this.dt);
+      this.lamps.step(this.dt);
+      this.quake.step(this.dt);
+      this.eye.step(this.dt, this.reels[LAST].speed, 0, this.win.glory, this.win.share, false);
+    },
+    () => {
+      this.sparks.step(this.dt * 1000);
+      this.coins.step(this.dt * 1000);
+    },
+  ];
   /** the reels run to `ids`, one of them a row, the last one is waited for */
   private spins(ids: readonly Sym[]): Step[] {
     const S = P.spin, { reels, spin, tense, dt } = this, q: Step[] = [() => {
@@ -133,8 +140,7 @@ class Hall {
         spin.release();
         tense.finish(true, reels[LAST].rest(0));
       }
-      this.frame();
-    });
+    }, ...this.frame);
     return q;
   }
   /** lines of the first `n` rows win; the sum runs up and goes home */
@@ -153,10 +159,10 @@ class Hall {
         flock.fly(MID, R.top, 0, y, nothing, W.sum);
         win.aside();
       });
-      q.push(() => this.frame());
+      q.push(...this.frame);
     }
     q.push(() => win.leave());
-    for (let s = 0; s < P.last; s += dt) q.push(() => this.frame());
+    for (let s = 0; s < P.last; s += dt) q.push(...this.frame);
     return q;
   }
   /** a spin to the symbols from the number `from` on, `n` rows of which win; `dt`: how finely it is played, s */
@@ -178,7 +184,7 @@ class Hall {
   }
 }
 
-/** `made`: the hall is put together, before the way in; `first`: a spin and a win on one line, for the one his first spin may bring; `more`: for when the reels rest, a won video, the acts of all the other symbols, and the hall is
+/** `made`: the hall is put together and the emerald pressed, before the way in; `first`: a spin and a win on one line, for the one his first spin may bring; `more`: for when the reels rest, a won video, the acts of all the other symbols, and the hall is
  *  taken down. Each ends before the next begins. */
 export function rehearsal(tall: number): { made: Step[]; first: Step[]; more: Step[] } {
   let hall!: Hall;
@@ -189,6 +195,8 @@ export function rehearsal(tall: number): { made: Step[]; first: Step[]; more: St
   };
   made.push(() => void made.unshift(...(hall = new Hall(tall)).made()), () => {
     const { spin, win } = hall.act(0, 1, fine);
+    // who presses the emerald at once finds the press itself played already
+    made.push(...spin.splice(0, P.head));
     first.push(...spin, ...win);
   });
   more.push(() => hall.film(more, rough), act(1, many), act(1 + many, many), act(1 + 2 * many, 1), () => void more.unshift(...hall.gone()));
