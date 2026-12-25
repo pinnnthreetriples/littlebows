@@ -3,7 +3,9 @@
 One price for every game, in Stars and in dollars, set in the settings
 (`game_try_price_stars`, `game_try_price_cents`); a pack costs count × price less its own percent, the
 more tries the bigger. The percent does not add up with the player's code or discount: the bigger
-one is taken (payables.py), and a 100% code gives FREE_MOST tries at most. `was_stars` of a pack is
+one is taken (payables.py). No code sells a try for less than the biggest pack does (`cheapest`): the
+games' prizes are judged by that price, so a cheaper try could give back more than it cost. Only a
+100% code gives tries for nothing, FREE_MOST at most. `was_stars` of a pack is
 what as many single tries cost: the price the page strikes out, never a made-up one. The tries are a
 counter on the user (`users.game_tries`) that any game spends after the day's free try and the
 won tries (`users.bonus_tries`); the player sees both as one balance. The
@@ -26,7 +28,7 @@ KEY = "game_tries"  # the promo scope too (services/promo.py SCOPES)
 # How many tries: the percent off (owner 2026-12-24: 5-6 packs, the biggest a whole chest). A bigger
 # percent makes every star paid return more: economics.py checks the return at the cheapest try.
 PACKS = {1: 0, 5: 8, 10: 12, 25: 16, 50: 20, 100: 28}
-BEST_OFF = max(PACKS.values())
+BEST_OFF = max(PACKS.values())  # also the most a code or a discount takes off (`_payable`)
 FREE_MOST = 10  # the biggest pack there was when the 100% codes for the tries were made
 BAD_PACK = mark("Выбери пакет попыток из списка.")
 # A pack's button; every pack but the single try ends in 0 or 5, so Russian needs only these two forms.
@@ -111,6 +113,7 @@ def _payable(count: int, cents: int, stars: int, off: int) -> Payable:
         cents=count * cents,
         stars=count * stars,
         own_off=off,
+        most_off=BEST_OFF,
         may_be_free=count <= FREE_MOST,
     )
 

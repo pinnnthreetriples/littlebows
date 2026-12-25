@@ -1,5 +1,5 @@
 """A bought try gives back 85% of what it cost at most, at the richest table the editor of «Барабаны»
-takes: whatever tries the gears used on it were earned with."""
+takes: whatever the promo code and whatever tries the gears used on it were earned with."""
 
 from collections.abc import Callable
 
@@ -15,6 +15,7 @@ from shop_bot.services.games.reels import editor, gears
 from shop_bot.services.games.reels.economics import average
 from shop_bot.services.games.reels.rules import Setup, check_change
 from shop_bot.services.games.reels.terms import LIMITS, SWITCH, Terms
+from shop_bot.services.payables import Discount, price_with
 from shop_bot.services.seed_reels import prizes as seeded
 from shop_bot.services.seed_wallet import ROOM_SECTORS
 from tests.reels_setup import prize
@@ -82,6 +83,23 @@ def test_the_richest_table_holds_the_limit_with_gears_in_every_bought_spin(
     given = _given(_richest(make))
     assert given <= MAX_RTP * tries.cheapest(STARS) + 0.01
     assert given >= 0.98 * MAX_RTP * tries.cheapest(STARS)  # and it is not judged harder than that
+
+
+async def _asked(uow: Uow, count: int, percent: int) -> float:
+    """What a try costs in this pack with a code of so many percent, in stars."""
+    return price_with(await tries.quote(uow, count), Discount(percent, "X")).stars / count
+
+
+@pytest.mark.parametrize("count", tries.PACKS)
+async def test_no_code_sells_a_try_below_the_price_the_limit_is_counted_from(
+    uow: Uow, count: int
+) -> None:
+    richest = _given(_richest(_more_big))
+    for percent in range(1, 100):
+        asked = await _asked(uow, count, percent)
+        assert asked >= tries.cheapest(STARS)
+        assert richest / asked <= MAX_RTP + 0.001
+    assert await _asked(uow, count, 99) == pytest.approx(tries.cheapest(STARS), abs=0.2)
 
 
 async def _too_generous(uow: Uow) -> None:

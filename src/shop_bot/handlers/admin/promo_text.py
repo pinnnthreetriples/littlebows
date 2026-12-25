@@ -5,6 +5,8 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from shop_bot.services.games import tries
+from shop_bot.services.games.economics import MAX_RTP
 from shop_bot.services.promo import SCOPES, localize
 
 
@@ -49,6 +51,24 @@ def field_text(field: str, value: Any, tz: ZoneInfo) -> tuple[str, str]:
     return "срок", f"до {localize(value, tz):%d.%m.%Y %H:%M}" if value else "без срока"
 
 
+def tries_line(percent: int | None, scopes: list[str]) -> str | None:
+    """What a code of more than tries.BEST_OFF really gives on the packs of tries (tries.py); None
+    when the tries take it as it is, or are not among its goods."""
+    if percent is None or percent <= tries.BEST_OFF or tries.KEY not in scopes:
+        return None
+    biggest, off = max(tries.PACKS), tries.BEST_OFF
+    if percent >= 100:
+        return (
+            f"⚠️ Попытки в играх: даром только пакеты до {tries.FREE_MOST} попыток. На пакеты "
+            "больше этот код не действует, они останутся по своей цене."
+        )
+    return (
+        f"⚠️ Попытки в играх: скидка будет {off}%, а не {percent}%. Дешевле попытку "
+        f"продавать нельзя: призы могли бы вернуть больше {MAX_RTP * 100:.0f}% её цены. Пакет на "
+        f"{biggest} и так продаётся со скидкой {off}%, на него код не действует."
+    )
+
+
 @dataclass(frozen=True)
 class Terms:
     """What a code gives and how far it goes; `expires_at` is UTC."""
@@ -67,10 +87,12 @@ def terms_lines(terms: Terms, now: datetime, tz: ZoneInfo, used: int | None = No
         if used is None
         else f"Использовано: {used} из {'∞' if terms.max_uses is None else terms.max_uses}"
     )
-    return [
+    lines = [
         f"Скидка: {terms.percent}%" if terms.percent else "Скидка: —",
         f"Действует на: {scopes_text(terms.scopes)}",
         total,
         f"На одного человека: {per_user_text(terms.per_user)}",
         f"Срок: {expiry_text(terms.expires_at, now, tz)}",
     ]
+    note = tries_line(terms.percent, terms.scopes)
+    return [*lines, note] if note else lines
