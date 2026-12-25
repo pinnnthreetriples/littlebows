@@ -1,6 +1,6 @@
-// The sign of the discount (sale.ts): a marquee on two ropes, «СКИДКА» and the percent on its dark glass, the capsule «ТОЛЬКО СЕЙЧАС» on two hooks under it.
-// It falls and its ropes catch it: it gives, swings and comes to rest; the tassels, the ruby in the crest and the capsule follow it late, each by a
-// weight of its own. A blow (the percent that slams in, the hook, a purchase) goes through all of it. Everything is made ahead: a frame writes places.
+// The sign of the discount (page.ts): a marquee on two ropes, «СКИДКА» and the percent on its dark glass, the capsule «ТОЛЬКО СЕЙЧАС» set into its lower edge.
+// It falls and its ropes catch it: it gives, swings and comes to rest; the tassels and the ruby in the crest follow it late, each by a
+// weight of its own. A blow (the percent that slams in, the capsule, a purchase) goes through all of it. Everything is made ahead: a frame writes places.
 import { Container, type Sprite } from "pixi.js";
 import { accent } from "../../core/sound";
 import { haptic } from "../../core/telegram";
@@ -10,7 +10,7 @@ import { marqueeLook as M } from "../../design/parts/reelsMarquee";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { mixTint, springStep } from "../../fx/curves";
+import { springStep } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { t as tr } from "../../services/i18n";
 import type { Acts } from "../reels/acts";
@@ -20,7 +20,7 @@ import { GoldLine } from "./line";
 
 const C = M.cap, H = M.hang, MID = reelsLook.stage.w / 2, DIGITS = 2;
 /** what the capsule says */
-export type Said = "only" | "bought" | "all";
+export type Said = "only" | "wait" | "bought" | "all";
 interface Weight { readonly w: number; readonly damp: number; readonly swing: number; readonly fall: number; readonly most: number; readonly idle: number; readonly hz: number }
 
 /** something that hangs on the sign: how far it is out, rad */
@@ -62,19 +62,16 @@ export class SaleSign {
   private readonly cap = new Container({ label: "capsule" });
   private readonly lines = {} as Record<Said, GoldLine>;
   private said: Said = "only";
-  private readonly late = { tassel: [new Late(M.late.tassel, -1), new Late(M.late.tassel, 1)], gem: new Late(M.late.gem, 1), cap: new Late(M.late.cap, 1) };
+  private readonly late = { tassel: [new Late(M.late.tassel, -1), new Late(M.late.tassel, 1)], gem: new Late(M.late.gem, 1) };
   /** the ropes give and swing: units, rad, and how fast */
   private readonly bob = { y: 0, v: 0 };
   private readonly turn = { a: 0, v: 0 };
   /** 1: it hangs out of sight over the screen, 0: in its place */
   up = 1;
-  /** how far the capsule hangs off its second hook, rad */
-  open = 0;
   private k = 1;
   private y0 = 0;
   private lift = 0;
   private sumK = 1;
-  private charred = 0;
   private t = 0;
   private glint = 0;
   /** `onScreen`: px of the screen a unit is */
@@ -131,8 +128,9 @@ export class SaleSign {
     this.body.addChild(offer, sold);
   }
   private capsule(): void {
+    this.cap.y = C.y;
     this.cap.addChild(spr("rl_sc_cap", 0, C.dy));
-    for (const [name, s] of [["only", tr("sale.only")], ["bought", tr("sale.inChat")], ["all", tr("sale.inChatAll", { n: reelsLook.sale.n })]] as const) {
+    for (const [name, s] of [["only", tr("sale.only")], ["wait", tr("sale.wait")], ["bought", tr("sale.inChat")], ["all", tr("sale.inChatAll", { n: reelsLook.sale.n })]] as const) {
       this.cap.addChild((this.lines[name] = new GoldLine(s, C.k, C.room, this.onScreen)));
     }
     this.body.addChild(this.cap);
@@ -201,20 +199,18 @@ export class SaleSign {
     this.turn.v += round;
     for (const l of this.late.tassel) l.pull(round, down);
     this.late.gem.pull(round, down);
-    this.late.cap.pull(round, down);
     this.lamps.flare(flare);
   }
   /** it hangs out of sight, whole and with all its light; `sum`: the percent is on it already */
   ready(sum: boolean): void {
     this.up = 1;
-    this.open = this.bob.y = this.bob.v = this.turn.a = this.turn.v = 0;
-    for (const l of [...this.late.tassel, this.late.gem, this.late.cap]) l.still();
+    this.bob.y = this.bob.v = this.turn.a = this.turn.v = 0;
+    for (const l of [...this.late.tassel, this.late.gem]) l.still();
     this.cap.visible = false;
     this.cap.scale.copyFrom(ONE);
     this.tell("only");
     this.name(false);
     this.lamps.power = this.offer.alpha = 1;
-    this.char = 0;
     this.sum.visible = sum;
     this.sum.scale.set(this.sumK);
     this.title.y = M.title.y;
@@ -232,20 +228,16 @@ export class SaleSign {
       .fromTo(sum.scale, { x: k * S.wide, y: k * S.flat }, { x: k, y: k, duration: S.backS, ease: ease.spring, immediateRender: false });
     acts.line().to(title, { y: M.title.y - S.hop, duration: S.hopS, ease: ease.out }, S.s).to(title, { y: M.title.y, duration: S.homeS, ease: ease.bounce });
   }
-  /** the capsule comes up on one hook and is clapped onto the other */
-  hook(tl: gsap.core.Timeline, at: number): void {
+  /** the capsule is struck into the frame */
+  clasp(tl: gsap.core.Timeline, at: number): void {
     const { cap } = this;
-    tl.add(() => {
-      cap.visible = true;
-      this.open = C.open;
-    }, at).fromTo(cap.scale, { x: C.from, y: C.from }, { ...ONE, duration: C.inS, ease: ease.out, immediateRender: false }, at)
-      .fromTo(this, { open: C.open }, { open: 0, duration: C.inS, ease: ease.windup, immediateRender: false }, at)
+    tl.add(() => void (cap.visible = true), at).fromTo(cap.scale, { x: C.from, y: 0 }, { ...ONE, duration: C.inS, ease: ease.popStrong, immediateRender: false }, at)
       .add(() => {
         accent("clasp");
         haptic("tick");
         this.kick(M.blows.clack);
-        for (const d of [-1, 1]) fly(this.sparks, winLook.streak, ...this.at(d * C.hook, C.y), 4);
-      }, at + C.inS);
+        for (const d of [-1, 1]) fly(this.sparks, winLook.streak, ...this.at(d * C.end, C.y), 4);
+      }, at + C.inS / 2);
   }
   /** «КУПЛЕНО»: what stood there folds up, the word leaps out, its stars after it */
   flip(s: number): void {
@@ -265,26 +257,14 @@ export class SaleSign {
       tl.add(() => void (a.visible = true), at).fromTo(a.scale, { x: 0, y: 0 }, { x: to, y: to, duration: S.s, ease: ease.popStrong, immediateRender: false }, at).fromTo(a, { rotation: -S.turn }, { rotation: 0, duration: S.s, ease: ease.outStrong, immediateRender: false }, at);
     });
   }
-  /** the discount burns: its words go black, its lamps out, a hook gives way under the capsule */
-  burn(): void {
-    const { acts } = this, Q = reelsLook.sale.burn, Z = prizeLook.scorch;
-    this.kick(M.blows.burn);
-    acts.to(this, { char: 1, duration: Q.goS });
-    acts.to(this.offer, { alpha: 0, duration: Z.goneS, delay: Z.goneAt });
-    acts.to(this.lamps, { power: Q.a, duration: Q.goS });
-    acts.to(this, { open: C.slip, duration: C.slipS, ease: ease.bounce, overwrite: "auto" });
-  }
-  /** how black the words have burnt, 0..1 */
-  get char(): number {
-    return this.charred;
-  }
-  set char(v: number) {
-    this.charred = v;
-    this.offer.tint = mixTint(0xffffff, prizeLook.scorch.char, v); // not-look: no tint
+  /** the discount is given up: its lamps go out, then all of it is drawn up as it is */
+  douse(): void {
+    this.acts.to(this.lamps, { power: 0, duration: reelsLook.sale.leave.douseS });
   }
 
   // ---- every frame ----
-  step(real: number): void {
+  /** `dark`: nothing on it glitters */
+  step(real: number, dark: boolean): void {
     const { bob, turn, late, body, k } = this, dt = springStep(real), t = (this.t += real);
     bob.v += (-bob.y * H.hz * H.hz - bob.v * H.damp) * dt;
     bob.y = Math.max(-H.most, Math.min(H.most, bob.y + bob.v * dt));
@@ -311,12 +291,7 @@ export class SaleSign {
     late.gem.pull(pull, 0);
     this.gem.rotation = late.gem.step(dt, t);
     this.gem.y = M.crest.y + M.crest.gem.y - bob.y * M.crest.hop;
-    late.cap.pull(pull, 0);
-    // on one hook it turns about that, on both about its middle
-    const r = this.open;
-    this.cap.position.set(C.hook * (Math.cos(r) - 1), C.y + C.hook * Math.sin(r));
-    this.cap.rotation = r + late.cap.step(dt, t);
-    this.twinkle(real);
+    if (!dark) this.twinkle(real);
   }
   private twinkle(dt: number): void {
     if (this.up > 0 || (this.glint -= dt) > 0) return;

@@ -1,5 +1,5 @@
 // «Барабаны» against the server (reels-live.spec.ts), what the player answers to a prize: the chests of a discount go by their numbers at the
-// server's price, a video that nobody took is smoke for the server too, and reels closed meanwhile lead home.
+// server's price, a video that waited for him and that nobody took is kept in the chat (a video just won is smoke), and reels closed meanwhile lead home.
 import { expect, type Page, test } from "@playwright/test";
 import { reelsClosed, reelsSale, reelsVideos, refusal, saleBody } from "./reels";
 import { answerCall, enter, reels, server, until } from "./reelsPage";
@@ -58,7 +58,7 @@ test("«Барабаны»: the chests that are left of a discount are bought on
   expect(wrong).toEqual([]);
 });
 
-test("«Барабаны»: a video that nobody took is burned on the server too", async ({ page }) => {
+test("«Барабаны»: a video that waited and that nobody took goes to the chat, nothing burns", async ({ page }) => {
   const waits = [reelsVideos(1, { play_id: 490 })], w = watch(page);
   await server(page, { tries: 2, stars: 100, keys: 1 }, waits);
   await page.route("**/api/play/choose", (r) => {
@@ -66,8 +66,18 @@ test("«Барабаны»: a video that nobody took is burned on the server too
     return json(r, { keys: 1, sold: 0, kept: 0 });
   });
   await enter(page);
-  await answerCall(page, "video");
-  await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 90_000 }).toEqual([{ play_id: 490, sell: [], burn: [1] }]);
+  await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 90_000 }).toEqual([{ play_id: 490, sell: [], burn: [] }]);
+});
+
+test("«Барабаны»: a video he has just won and did not take is burned on the server too", async ({ page }) => {
+  const w = watch(page);
+  await server(page, { tries: 2, stars: 100, keys: 1 });
+  await page.route("**/api/reels/spin", (r) => json(r, reelsVideos(1, { play_id: 493, tries: 1 })));
+  await page.route("**/api/play/choose", (r) => json(r, { keys: 1, sold: 0, kept: 0 }));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 90_000 }).toEqual([{ play_id: 493, sell: [], burn: [1] }]);
 });
 
 test("«Барабаны»: closed while he stands before them: he is told, and is home again", async ({ page }) => {

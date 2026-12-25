@@ -19,7 +19,7 @@ export function filmAhead(queue: Step[], h: { acts: Acts; sparks: Emitter; coins
   });
   queue.unshift(
     () => void (film = new Film({ acts: h.acts, sparks: h.sparks, flakes: h.coins, landed: nothing, gone: nothing, shake: nothing, quake: nothing, lamps: nothing, run: nothing, desk: nothing, camera: nothing })),
-    quiet(() => void film.show(h.reels.map((r) => r.row(0)), h.reels.flatMap((r) => r.cells), h.floor)),
+    quiet(() => void film.show(h.reels.map((r) => r.row(0)), h.reels.flatMap((r) => r.cells), h.floor, false)),
     play,
   );
 }

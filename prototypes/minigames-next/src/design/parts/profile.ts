@@ -30,14 +30,15 @@ export const profileLook = {
       av: { size: 88, y: 64, glass: 0.72 },
       name: { y: 132, pair: 11 },
     },
-    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking). One card with one hero, one button and
+    /** «ЗВЁЗДЫ» (owner 2026-12-25: one account, one number, one button). One card with one hero, one button and up to
      *  two ways on (after the references the owner asked for: a tap game's hero number over its one action, a casual
      *  game's vault panel, a savings jar that shows its state by itself). Top down, middles from the card's top unless said:
-     *  the big star in its turning light, the number of stars that can be played, «ПОПОЛНИТЬ», then two gold chips of the
-     *  wallet's look side by side, each with its word under it: the chest of the wins (the stars that can be taken out)
-     *  and the heap (the stars staked; only while staking is on, else the chest's chip stands alone on the middle). */
+     *  the big star in its turning light, the number of stars that can be played, the button, then gold chips of the
+     *  wallet's look, each with its word under it: the chest of the wins (the stars that can be taken out; only while the
+     *  top-up is open) and the heap (the stars staked; only while staking is on). One alone stands on the middle; with
+     *  neither the card is `bare` high. */
     stars: {
-      border: 16, pad: space[4], h: 364,
+      border: 16, pad: space[4], h: 364, bare: 260,
       /** the star's light is cut to the card's glass: this far inside the card's edge */
       clip: { inset: 5 },
       hero: {

@@ -110,7 +110,7 @@ class Profile implements Scene {
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private player!: PlayerCard;
-  /** «ЗВЁЗДЫ»: the stars to play, the ones that can be taken out and the staking (its chip only while staking is on) */
+  /** «ЗВЁЗДЫ»: the player's stars and «ВЫВОД ЗВЁЗД»; the chips under them only when there is more to say (profile/stars.ts) */
   private stars!: StarsBlock;
   private starsCard!: Card;
   private tiles: Tile[] = [];

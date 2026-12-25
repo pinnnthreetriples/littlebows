@@ -63,9 +63,9 @@ export interface Burst { readonly n: number; readonly size: number; readonly v: 
 /** a thing at its own size: where every pop, press and leap ends */
 export const ONE = { x: 1, y: 1 } as const;
 
-/** the discount's buttons, px of the main screen: one alone, as wide as the main screen's great ones, its word a third bigger; one of two side by side, the two and the gap (`bar.gap`) as wide as that; the second of them; `at`: s,
+/** the discount's buttons, px of the main screen: one alone; one of two side by side, the two and the gap (`bar.gap`) as wide as that; the second of them; `at`: s,
  *  the running light goes over the first and then over the second */
-const GREAT = { w: 350, h: 90, zoom: 1.33, violet: false, small: false, tall: false, at: 0, /** its word stays so far off the ends' stars and scrolls, px */ spare: 0 }, HALF = { ...GREAT, w: 169, h: 76, tall: true, zoom: 1.15, small: true, spare: 11 }, NEXT = { ...HALF, violet: true, at: 0.9 };
+const GREAT = { w: 268, h: 68, zoom: 1.1, violet: false, small: false, tall: false, at: 0, /** its word stays so far off the ends' stars and scrolls, px */ spare: 0 }, HALF = { ...GREAT, w: 150, h: 64, tall: true, zoom: 1, small: true, spare: 6 }, NEXT = { ...HALF, violet: true, at: 0.9 };
 
 export const reelsLook = /* @__PURE__ */ skinned({
   size,
@@ -266,53 +266,57 @@ export const reelsLook = /* @__PURE__ */ skinned({
   sale: {
     n: 3, low: 220,
     /** units in one px of the main screen: its button, ribbon and plate stand on the stage as big as they are there */ px: 3,
-    /** the height it was laid out for; how much of a shorter phone the things give (the rest the gaps); how big they get at most */
-    tallAt: 2202, give: 0.6, most: 1,
-    /** the chests' feet over the stage's foot; on a higher phone they go up by this share of the rest; the floor's far edge over them */
-    base: 735, more: 0.3, horizon: 130, dim: 0.35, dimS: 0.4,
+    /** The page's grid, units: three blocks one under another (the sign, the chests on their podium, the price with its button), each on the middle line. `pad`: the least air over the first
+     *  one, between them, under the last one; what a higher screen has more is shared among these four by `share`. A screen too low for all of it makes the blocks smaller, never the air */
+    grid: { pad: [48, 30, 54, 72], share: [0.2, 0.32, 0.24, 0.24] },
+    horizon: 130, dim: 0.35, dimS: 0.4,
     light: { breath: 0.25, w0: 1.6 },
     beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.45, sway: 26, tint: 0xffecc8 },
-    /** The round podium (its lamps: reelsMarquee.ts `drum`); from its top: where the chests stand on it */
-    podium: { art: "rl_sc_podium", surface: 64 },
-    /** the middle of the price's capsule, units of the podium: from its middle, from its top */
-    priceAt: { x: 0, y: 334 },
+    /** The round podium (its lamps: reelsMarquee.ts `drum`): how big; from its top: where the chests stand on it */
+    podium: { art: "rl_sc_podium", k: 0.96, surface: 52 },
+    /** the sign's own size on the page */
+    signK: 0.68,
+    /** the price's capsule: how big; the air between it and the button, units */
+    pay: { k: 0.86, gap: 30 },
     /** a chest, in the pixels of its drawing, its foot at 0 */
-    chest: { dx: 336, mid: 0.9, side: 0.66, /** two videos out: the middle one hangs so much higher, units, over the frames of its neighbours; what is free over it under the plate; s; so much darker is the fan behind */ up: 270, free: 24, upS: 0.42, /** then the ones at the sides hang so much farther out and all of them are so much smaller: the middle one's lid covers nothing of them */ out: 72, less: 0.84, /** on a short phone it may hang only lower: the ones at the sides sink by this share of what is missing */ give: 0.3, dusk: 0.55, midY: 46, sideY: -26, /** one at the side whose video is out steps forward before the shut middle one: so far in, where its foot is, how much bigger */ fore: { in: 40, y: 22, k: 1.08, /** both of them: the middle one is still seen between them */ two: { in: 15, k: 1 } }, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8], /** the dark right under a foot: how far from the middle, how wide, how high, where, how dark; its colour */ foot: [222, 2.4, 0.42, 2, 1], footTint: 0xffffff, /** the shadow the middle one throws on what stands behind it: how wide, how high, where, how dark */ cast: [6.6, 4.8, -230, 0.6] },
+    chest: { /** three columns, a chest in each: from one to the next; all are as big and stand on one line */ dx: 328, k: 0.455, /** so much darker is the fan behind the videos that are out */ dusk: 0.55, /** its highest point, a video that is out, over its feet */ tall: 1200, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8], /** the dark right under a foot: how far from the middle, how wide, how high, where, how dark; its colour */ foot: [222, 2.4, 0.42, 2, 1], footTint: 0xffffff },
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { /** the lower edge of the box's back and of the stars in it */ box: 0, heap: -170, lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, /** the lid falls shut */ shutS: 0.3, lag: 0.12, glow: 0.17, k: 1.75, /** its film window (ui/pixi/peekFilm.ts), units; so many of them are one px of it */ film: { size: 268, px: 2 }, y: -770, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, /** the lid falls shut */ shutS: 0.3, lag: 0.12, glow: 0.17, /** as wide as its column */ k: 2.36, /** its film window (ui/pixi/peekFilm.ts), units; so many of them are one px of it */ film: { size: 268, px: 2 }, y: -880, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, /** it stands straight: the three are one row */ bob: 3, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
     take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.15, lagS: 0.12, wait: 0.74, /** their videos were out before the tap */ ready: 0.5 },
     /** The empty chests go into the blow: the lid slams, then the chest flies to where the videos meet, the middle one last; so small there, how it turns. One that was not bought jumps off the stage to its side: how far, how high, s, how it turns */
     gone: { slamS: 0.07, s: 0.22, lag: 0.06, k: 0.15, turn: 0.5, up: 60, side: 1000, hop: 260, sideS: 0.34, sideTurn: 0.9 },
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
-      y: 480, tint: 0xffdcae, signS: 0.16, sayS: 0.3, ready: 0.75, /** s after the videos have met */ toldS: 0.05,
+      y: 440, tint: 0xffdcae, signS: 0.16, ready: 0.75, /** s after the videos have met */ toldS: 0.05,
       pay: { foldS: 0.06, inS: 0.2, wide: 0.9, /** how the number leaps, how its ticket does: with each step, with the last one */ tick: [1.03, 1.4], tickS: 0.14, pop: [1.07, 1.6], popS: 0.4 },
       purse: { k: 0.62, room: 640 },
-      up: { s: 0.36, lag: 0.09, dx: 356, dy: -270, /** between the sign and the row, at the least */ air: 24, k: 1.02, turn: 0.1 }, merge: { at: 0.02, s: 0.32, k: 0.4, turn: 1.6 },
+      up: { s: 0.36, lag: 0.09, dx: 326, dy: -200, /** between the sign and the row, at the least */ air: 24, k: 1.1, turn: 0.1 }, merge: { at: 0.02, s: 0.32, k: 0.4, turn: 1.6 },
       /** One alone: it is quicker, its chest slides to the middle as the others hop off, the light out of it stands till the blow. `ready`: s from the tap to that; its video rises, falls into the light (which comes at that share of its rise); the column: how bright, how long */
       one: { ready: 0.42, up: 0.3, merge: 0.24, core: 0.1, slideS: 0.24, /** the fan behind it comes out of its dusk at once */ dawnS: 0.3, column: { a: 1, s: 1.8 } },
-      prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 276, y: 238, k: 0.96, step: 158, shade: 4.4, /** (after the clapper's snap) */ at: 0.08, inS: 0.11, from: 1.45, squash: 0.86, restS: 0.6 },
+      prize: { k: 0.94, /** from its middle to its top, how far that keeps from the sign, units; with a number beside it, it stands so much to the left */ top: 330, air: 24, aside: 36, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 276, y: 238, k: 0.96, step: 158, shade: 4.4, /** (after the clapper's snap) */ at: 0.08, inS: 0.11, from: 1.45, squash: 0.86, restS: 0.6 },
       rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.3, tint: 0xffe2c0 },
       flash: { from: 8, k: 19, s: 0.6, tint: 0xb8a88e }, bangs: { n: 16, size: 0.8, v: 1500, r: 160 },
     },
     /** the sign (reelsMarquee.ts): it falls, s from the start, in so many s, and flies off; what its fall throws up */
     sign: { at: 0.6, inS: 0.36, upS: 0.36, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, /** the arch goes out under the velvet, s */ archS: 0.6 },
-    /** What is said under the sign: a violet plate with a line of plain words, so far under the capsule, units (under the tassels). `room`: the widest it may be, px of the main screen */
-    now: { y: 54, room: 370, /** the open middle chest reaches so high over its feet, units: where that is on the plate, only the ones at the sides look out */ under: 760, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross; its touch zone: 44 CSS px on the smallest phone too (320×480) */ cross: { base: 1.2, sign: 0.69, hit: 168, /** beside a wide screen's pillars it stands by the swag, no farther than this from the stage, units */ aside: 300 },
-    /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as wide as the chests' row */
+    /** «УЙТИ БЕЗ СКИДКИ?» (games/sale/ask.ts), px of the main screen: the panel; from its top edge the middle of the title and of the line; the buttons one under
+     *  the other, to stay is the first: how wide and high, the first one's middle, from one to the next, how much later the light runs over the second one; the sign's crest on the upper edge: its size, units of the sign to a px here, its middle from the edge, how its ruby swings */
+    ask: { w: 316, h: 256, border: 20, padX: 26, title: 51, line: 81, btn: { w: 220, h: 62, y: 131, dy: 68, next: 1.2 }, /** at least so far under the sign, units */ under: 64, crest: { k: 0.66, y: -2, turn: 0.05, hz: 1.7 }, from: 0.84, inS: 0.26, outS: 0.14 },
+    /** the app's own cross; its touch zone: 44 CSS px on the smallest phone too (320×480) */ cross: { base: 1.2, sign: 0.69, hit: 168, /** on a wide screen it stands no farther than this from the stage, units */ aside: 300 },
+    /** The main screen's buttons, in its px: green ones take, violet ones lead away. */
     btns: {
       all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, violet: true },
-      more: HALF, last: HALF, stay: HALF, back: NEXT, closeSale: NEXT,
+      more: HALF, last: HALF, back: NEXT,
     },
     /** Two side by side where a px of theirs is less than `under` of the screen's (320 × 480): lower, so their ends are smaller and the word gets that room: its letters keep `legible.px` */
-    pair: { under: 0.89, look: { h: 64, spare: 1 } },
-    bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15, /** another one in the same place: it is struck, s */ struck: { x: 1.05, y: 0.8 }, struckS: 0.5 },
+    pair: { under: 0.89, look: { h: 58, spare: 1 } },
+    bar: { gap: 30, most: 1026, from: 50, inS: 0.35, outS: 0.15, /** another one in the same place: it is struck, s */ struck: { x: 1.05, y: 0.8 }, struckS: 0.5 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
-    enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks while the velvet begins to part: before the first chest falls behind it */ hook: 0.08, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
-    /** the sign is not empty while the velvet closes: its words burn, then it flies off as the velvet shuts */ burn: { goS: 0.24, waitS: 0.42, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
+    enter: { wait: 0.22, cross: 0.4, /** the capsule is struck into the sign while the velvet begins to part: before the first chest falls behind it */ clasp: 0.08, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
+    /** given up: the sign's lamps go out, then it is drawn up as the velvet closes */ leave: { douseS: 0.2, waitS: 0.12 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const, home.reels);

@@ -41,6 +41,7 @@ export const OPENINGS = [
   { id: "reels-film", what: "«Барабаны»: выигранное видео в окошке на барабане (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "reels-sale", what: "«Барабаны»: занавес и сцена со скидкой (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "deck-sale", what: "Колесо и «Сапёр»: занавес и сцена со скидкой", src: ["games/chest/saleDeck.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "sale-ask", what: "Скидка: окно «УЙТИ БЕЗ СКИДКИ?» по крестику", src: ["games/sale/ask.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "reels-bought", what: "«Барабаны»: видео со скидкой куплены (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "reels-board", what: "«Барабаны»: табличка поверх барабанов, 5 видео сразу (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 8 } },
   { id: "reels-rules-entry", what: "«Барабаны»: «КАК ИГРАТЬ» при первом входе (в демо)", src: ["screens/sheets/reelsRules.ts", "scenes/reels.ts"], budget: { ...ZERO, draws: 20 } },

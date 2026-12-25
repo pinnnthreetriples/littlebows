@@ -34,10 +34,12 @@ async function fetchTile(): Promise<boolean> {
     await acquire("reelsTile", "app", undefined, false, "quiet");
     return (tileHere = true);
   } catch {
+    // the next look at the cards asks for it again
+    tile = null;
     return false;
   }
 }
-/** `then`: once it has come. Asked for once a page. */
+/** `then`: once it has come. Asked for once a page, and again only after it failed. */
 export function bringTile(then?: () => void): void {
   if (tileHere || !reelsOpen()) return;
   tile ??= fetchTile();

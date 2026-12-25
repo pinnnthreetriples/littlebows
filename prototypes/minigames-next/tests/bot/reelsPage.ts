@@ -42,7 +42,7 @@ export async function tapBoard(page: Page, button: "boardMain" | "boardOther" = 
   }).toPass({ timeout: 60_000 });
 }
 /** A prize that came by itself waits for one tap on its board: it is given. */
-export async function answerCall(page: Page, board: "video" | "sale" | "gears"): Promise<void> {
+export async function answerCall(page: Page, board: "sale" | "gears"): Promise<void> {
   await until(page, (r) => r.board === board, `the board calls: ${board}`);
   await tapBoard(page);
 }

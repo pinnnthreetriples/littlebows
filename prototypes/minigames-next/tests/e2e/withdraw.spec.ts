@@ -48,7 +48,7 @@ const openTerms = (page: Page, lang: Lang): Promise<void> => tap(page, MESSAGES[
 async function toProfile(page: Page, query: string, lang: Lang): Promise<string[]> {
   const errors = await open(page, `q=high&intro=0&lang=${lang}&${query}`);
   await probe(page, "go", "profile");
-  await waitFor(page, MESSAGES[lang]["stars.out"]);
+  await waitFor(page, MESSAGES[lang]["wd.title"]);
   return errors;
 }
 
@@ -70,7 +70,7 @@ for (const lang of LANGS)
         const errors = await toProfile(page, query, lang);
         expect(errors, "page errors").toEqual([]);
         bad.push(...faults(`profile ${name}`, await shown(page)));
-        await tap(page, MESSAGES[lang]["stars.out"]);
+        await tap(page, MESSAGES[lang]["wd.title"]);
         await waitFor(page, msg(lang, key, { d: 21 }));
         const on = await shown(page);
         bad.push(...faults(`sheet ${name}`, on));
@@ -102,7 +102,7 @@ test.describe("the flows", () => {
     for (const [name, query, key] of STATES) {
       await toProfile(page, query, "ru");
       await shot(page, `profile-${name}`);
-      await tap(page, MESSAGES.ru["stars.out"]);
+      await tap(page, MESSAGES.ru["wd.title"]);
       await waitFor(page, msg("ru", key, { d: 21 }));
       await shot(page, `sheet-${name}`);
     }
@@ -110,12 +110,11 @@ test.describe("the flows", () => {
 
   test("«ВЫВЕСТИ» takes the whole balance once and writes the history", async ({ page }) => {
     const errors = await toProfile(page, "wd=ready&play=0&out=600", "ru");
-    await tap(page, MESSAGES.ru["stars.out"]);
+    await tap(page, MESSAGES.ru["wd.title"]);
     const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }).replace("★", "")); // its star is the drawn one
-    // a double tap (a finger's, a few frames apart): one withdrawal
-    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
-    await page.waitForTimeout(120);
-    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
+    // a double tap: one withdrawal, and its result stays. (With no wait of the test's own between the taps: on the night's slow
+    // machine 0.12 s came out as up to 1.7 s of the game's time, a tap of its own that rightly presses the result's button.)
+    await page.mouse.dblclick(go.x + go.w / 2, go.y + go.h / 2);
     await waitFor(page, MESSAGES.ru["wd.done"]);
     // the number counts up to it
     await expect.poll(async () => (await shown(page)).map((t) => flat(t.text)), { timeout: 30_000, message: "the sum taken out" }).toContain("600");
@@ -136,7 +135,7 @@ test.describe("the flows", () => {
 
   test("under the least withdrawal there is nothing to take out", async ({ page }) => {
     await toProfile(page, "wd=ready&play=0&out=60", "ru");
-    await tap(page, MESSAGES.ru["stars.out"]);
+    await tap(page, MESSAGES.ru["wd.title"]);
     await waitFor(page, MESSAGES.ru["wd.need"]);
     const t = await shown(page);
     expect(t.some((x) => flat(x.text).startsWith(flat(MESSAGES.ru["wd.go.short"]))), "a «ВЫВЕСТИ» button").toBe(false);
@@ -149,7 +148,7 @@ test.describe("the flows", () => {
       window.open = (u?: string | URL) => ((window as unknown as { __opened: string[] }).__opened.push(String(u)), null);
     });
     const errors = await toProfile(page, "wd=run&wdleft=14&play=0&out=600", "ru");
-    await tap(page, MESSAGES.ru["stars.out"]);
+    await tap(page, MESSAGES.ru["wd.title"]);
     await waitFor(page, MESSAGES.ru["wd.left"]);
     await openTerms(page, "ru");
     await tap(page, "правилам");
@@ -166,7 +165,7 @@ test.describe("the flows", () => {
     await probe(page, "back");
     await expect.poll(async () => new Set((await texts(page)).map((t) => t.layer)).size, { timeout: 30_000 }).toBe(1);
     await probe(page, "go", "profile");
-    await waitFor(page, MESSAGES.ru["stars.out"]);
+    await waitFor(page, MESSAGES.ru["wd.title"]);
     await probe(page, "back");
     await page.waitForTimeout(4000);
     expect((await texts(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.festive", { n: 21 }))), "shown again").toBe(false);
@@ -199,7 +198,7 @@ test.describe("«ОКНО ОТКРЫТО» in the room", () => {
     expect((await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"])), "a second time").toBe(false);
     // and the window counts the days: the profile's «К ВЫВОДУ» opens the sheet that says so
     await probe(page, "go", "profile");
-    await tap(page, MESSAGES.ru["stars.out"]);
+    await tap(page, MESSAGES.ru["wd.title"]);
     await waitFor(page, MESSAGES.ru["wd.left"]);
     expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.daysOf", { n: 21, d: 21 }))), "21 days left").toBe(true);
     expect(errors).toEqual([]);
