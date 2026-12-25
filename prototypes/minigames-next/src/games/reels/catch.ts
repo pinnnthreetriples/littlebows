@@ -418,6 +418,15 @@ export class Catch {
     this.h.blaze(1);
     haptic("win");
   }
+  /** the next spin has taken it: the number on the arch is struck as the light of the start comes to it */
+  private staked(): void {
+    const { h } = this, B = L.vow.blow, { x, y } = C.fly;
+    this.blows.hit(x, y, B.flash, B.hoop);
+    throwLights(h.sparks, x, y, B.streaks);
+    h.punch();
+    h.blaze(1);
+    haptic("land");
+  }
   private finish(): void {
     this.phase = "off";
     this.last.hide();
@@ -436,8 +445,8 @@ export class Catch {
       // the last flash outlives the game
       this.blows.step(dt);
       this.dents.step(dt);
-      this.vow.step(dt);
-      if (this.phase === "off" && !this.blows.burning && !this.vow.kept && !this.vow.visible) this.over.visible = false;
+      if (this.vow.step(dt)) this.staked();
+      if (this.phase === "off" && !this.blows.burning && !this.vow.lives) this.over.visible = false;
     }
     else if (this.vow.kept) this.over.visible = true;
     if (this.phase === "off") {

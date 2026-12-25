@@ -145,7 +145,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** its stone flies to its place in the dial: when, how long, how it swells on the way, how far aside; the spark as it is set */
     stone: { at: 0.05, s: 0.23, pow: 1.8, swell: 0.35, spin: 7, flash: 0.42, streaks: 6, /** the ruby light it draws behind it: how long at which speed, how wide, how bright */ wake: { tint: 0xff4a6e, k: 1.15, full: 4200, wide: 3.4, a: 0.95 } },
     land: { flash: 0.42, streaks: 6, k: 0.7 },
-    /** from the third on a hoop runs out of the dial, each time wider; from the fifth on the theatre feels it, each time harder */ grow: { from: 3, hoop: 2, more: 0.45, quakeFrom: 5, quake: 10, step: 2.5, /** in the last moment as if so many more were caught */ late: 3 },
+    /** from the second on a hoop runs out of the dial, each time wider; the theatre feels every one, each time harder */ grow: { from: 2, hoop: 1.8, more: 0.45, quakeFrom: 1, quake: 5, step: 2.3, /** in the last moment as if so many more were caught */ late: 3 },
   },
   /** «+5 %» that leaps up from it: the later the bigger */
   score: { gap: -10, plus: 0.8, pct: 0.78, /** two digits fit between the number of the dial and the field's edge */ k: [0.75, 0.95] as Pair, from: 0.3, inS: 0.16, over: 2.6, /** it stands under where the gear was: the light of the catch flies up from there, its burst is not over the digits; no room for it there: over it */ up: -205, low: 60, aside: 110, /** never over the number of the dial: at least so far from its middle; one too wide for that goes over or under the number (half of its room across and down) */ clear: 325, count: [205, 300] as Pair, rise: 90, s: 0.5, fade: 0.16, last: 0.1, edge: 170, /** the air between it and the field's edge; how much wider it is as it leaps out */ air: 24, wide: 1.14, tilt: 0.07, roof: 130,
@@ -185,12 +185,12 @@ export const gearsLook = /* @__PURE__ */ skinned({
     streaks: 28, /** a chance is no win: small gears and stars, never coins */ bits: 16, rain: 1, /** they fall at the sides, so wide */ side: 0.15, /** shares of `awayS`: first the words go out where they stand, then the sum dives, its gears run after it, the curtain opens */ dive: { words: 0.24, small: 0.85, from: 0.12, to: 0.78, gears: 0.3, curtain: 0.5, /** nobody caught any: not before the last shard is out */ none: 0.72, back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.1, streaks: 16, turn: 6 },
   },
   /** a chance waits for the next spin (gears/vow.ts): gold breathes round the emerald, a hoop runs out of it in the first share of each breath */
-  vow: { tint: 0xffb43c, every: 1.6, inRate: 3, outRate: 12, glow: { k: 5.2, a: [0.18, 0.42] as Pair }, hoop: { k: [1.5, 2.5] as Pair, a: 0.75, of: 0.7 } },
+  vow: { tint: 0xffb43c, every: 1.6, inRate: 3, outRate: 12, glow: { k: 5.2, a: [0.18, 0.42] as Pair }, hoop: { k: [1.5, 2.5] as Pair, a: 0.75, of: 0.7 }, /** the spin takes it: the number on the arch is struck, s after the press */ blow: { at: 0.32, flash: 0.6, hoop: 2, streaks: 14 } },
   /** the glove: where its finger tip is in the picture; a poke lasts `every` s and its shares: it hangs, drops, presses, lifts off */
   hand: { k: 1, ax: 0.012, ay: 0.985, /** it touches a gear so much of its size aside and over its middle */ rim: 0.52, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, /** it flies in from so far aside and over it, turned, and out again the same way; solid from `solid` of its way on */ inS: 0.13, outS: 0.09, fly: { x: 300, y: -200, turn: 0.55, solid: 0.35 },
     shadow: { color: 0x1c0a02, dx: 52, dy: 70, least: 0.14, a: 0.55, far: 0.25 },
     /** «Лови шестерёнки»: nobody has caught any so long after the burst: it shows how; how quickly it follows its gear */
-    late: 0.95, again: 0.75, /** not so late in the game */ until: 2, small: 0.72, follow: 22, turn: 0.52 },
+    late: 0.7, again: 0.75, /** not so late in the game */ until: 2, small: 0.72, follow: 22, turn: 0.52 },
   /** nobody caught any: they run off the screen, the words are thrown after them, hang and lean back into the dark */
   sigh: { at: 0.46, stay: 0.94, outS: 0.5, /** they run after it: the words crouch back and dash off the edge, the second one after the first (shares of `outS`), units */ flee: { lag: 0.24, crouch: 0.36, back: 70, far: 1500, press: 0.14, long: 0.3 }, y: 0.47, streaks: 8, shake: 7, drop: 16, 
     /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.72, s: 0.6, from: -120, to: 1090, y: -262, arch: 46, k: 1, spin: 9, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },

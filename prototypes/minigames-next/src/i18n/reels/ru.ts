@@ -22,8 +22,8 @@ export const words = {
   boughtSign: "КУПЛЕНО",
   /** the attempts that are left, as they are paid */
   balance: "ОСТАЛОСЬ",
-  bought: "Видео уже в чате",
-  boughtAll: "Все 3 видео уже в чате",
+  bought: "Видео в чате",
+  boughtAll: "3 видео в чате",
   takeAll: "ВЗЯТЬ ВСЕ",
   takeBoth: "ВЗЯТЬ ОБА",
   takeOne: "ВЗЯТЬ ЭТОТ",
