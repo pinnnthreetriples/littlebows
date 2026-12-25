@@ -7,7 +7,7 @@ import gsap from "gsap";
 import { Container, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, navBusy, pushOverlay, popOverlay } from "../core/nav";
-import { onFrame, setIdle } from "../core/loop";
+import { nextFrame, onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
@@ -15,7 +15,7 @@ import { cue } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { fetchAhead, preload } from "../core/assets";
+import { fetchAhead, preload, warmSpread } from "../core/assets";
 import { ease, palette, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -871,6 +871,9 @@ class Home implements Scene {
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.room.night && !this.room.night.atDay) await this.room.night.goTo(0);
     if ((this.now.mode as Mode) === "game" || this.now.busy) return;
+    // the hall behind the curtain, on the card before the curtain parts (it went up in one frame, in the middle of the camera's move);
+    // not in the frame of the tap: the game's own pictures go up there
+    void nextFrame().then(() => warmSpread(this.bd.hall));
     // the camera never waits for the turbo: while it is not in, the first press makes it (`turboReady`)
     if (turboPiece()) this.late.readyGame();
     this.now.busy = this.now.entering = true;
