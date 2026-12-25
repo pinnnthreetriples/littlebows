@@ -3,6 +3,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
 import { reelsLook } from "../../design/parts/reels";
+import { seamsLook } from "../../design/parts/reelsSeams";
 import { winLook } from "../../design/parts/reelsWin";
 import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
@@ -76,6 +77,7 @@ export class Flock extends Container {
   fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number, quick = false): void {
     this.first?.();
     this.first = first;
+    this.swift = 1;
     let row: (typeof H.by)[number] = H.by[0];
     for (const b of H.by) if (stars >= b[0]) row = b;
     const [, volleys, each, size, coins, gap] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1, [slow, brisk] = H.hasten;
@@ -115,6 +117,11 @@ export class Flock extends Container {
     for (const o of this.items) if (o.kind === "home") s = Math.max(s, this.homeS - o.t);
     return s;
   }
+  private swift = 1;
+  /** those on their way home are hurried */
+  hasten(): void {
+    this.swift = seamsLook.stars;
+  }
   /** the counter is hurried: what has not left stays, what flies comes sooner */
   rush(): void {
     this.fast = P.fast;
@@ -128,7 +135,7 @@ export class Flock extends Container {
       if (o.kind === "none") continue;
       this.busy = true;
       const was = o.t;
-      o.t += dt * (o.kind === "pour" ? this.fast : 1);
+      o.t += dt * (o.kind === "pour" ? this.fast : this.swift);
       if (o.t < 0) continue;
       if (was < 0 && o.kind === "pour") this.leave(o);
       this.move(o);

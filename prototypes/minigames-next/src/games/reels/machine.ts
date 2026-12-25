@@ -888,11 +888,11 @@ export class Machine {
   /** the sum that stands on the field goes up into the counter and is his; the counter has it for `rest` s */
   private async bank(stars: number, rest: number): Promise<void> {
     const { stage } = this, { tally, win, counter } = stage;
-    // the next spin is asked for, or it is on the way up: nobody waits for it
-    if (!this.again || this.tries < 1) {
+    // the next spin is asked for, or it is on the way up: nobody waits for it; no spin comes to sweep it away before the gears
+    if (!this.again || this.tries < 1 || this.shown?.catch) {
       this.skip = () => {
         this.again = true;
-        tally.stop();
+        if (!this.shown?.catch) tally.stop();
       };
       stage.coins.hurry(winLook.air.go);
       await tally.fly();
@@ -966,12 +966,16 @@ export class Machine {
   private async savour(): Promise<void> {
     const { flock } = this.stage;
     if (!this.flying && flock.left <= 0 && !this.shown?.tries) return;
-    // the last of them has struck
+    // the last of them has struck; a tap brings them home quicker
+    this.skip = () => flock.hasten();
     while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
+    this.skip = null;
     if (this.rowGoes()) return this.acts.wait(F.savour.s);
     // its echo has the stage: the win goes out by itself, it is not swept away; nothing of it falls through the next scene
     this.afterglow();
     this.stage.coins.hurry(winLook.air.go);
+    // the glove is called as that light goes: it does not wait for the finger to rest, the gears do
+    if (this.h.free()) this.stage.gears.summon(true);
     await this.acts.wait(this.quick ? F.savour.quick : F.savour.gears);
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
