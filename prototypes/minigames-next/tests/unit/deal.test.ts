@@ -1,6 +1,6 @@
 // The browser tests are dealt to CI's machines by their seconds (tests/bot/deal.ts): none left out, none twice, no machine much longer.
 import { describe, expect, it } from "vitest";
-import { deal, LONG_TESTS } from "../bot/deal";
+import { deal, lasting } from "../bot/deal";
 import seconds from "../bot/seconds.json";
 
 const names = Object.keys(seconds), took: Record<string, number> = seconds;
@@ -23,8 +23,13 @@ describe("the deal of the browser tests", () => {
     expect(new Set(dealt.values()).size).toBe(5);
     expect(dealt.size).toBe(names.length);
   });
-  it("starts the tests of 20 seconds and more first, and only them", () => {
-    expect(names.filter((n) => LONG_TESTS.test(n.replaceAll(" › ", " ")))).toEqual(names.filter((n) => (took[n] ?? 0) >= 20));
+  it("has every test in one of the three lists, the longest first (playwright.bot.config.ts)", () => {
+    const listed = (list: RegExp) => names.filter((n) => list.test(`long ${n.replaceAll(" › ", " ")} @demo`));
+    const between = (from: number, to: number) => names.filter((n) => took[n]! >= from && took[n]! < to);
+    expect(listed(lasting(60))).toEqual(between(60, Infinity));
+    expect(listed(lasting(20, 60))).toEqual(between(20, 60));
+    expect(listed(lasting(20))).toEqual(between(20, Infinity));
+    expect(listed(lasting(Infinity))).toEqual([]);
   });
   it("works without any seconds: by number", () => {
     const l = [0, 0, 0];

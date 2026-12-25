@@ -15,7 +15,7 @@ const DEMO_READY = 300;
 export function deal(names: readonly string[], seconds: Readonly<Record<string, number>>, machines: number, demo: ReadonlySet<string> = new Set()): Map<string, number> {
   const known = Object.values(seconds).sort((a, b) => a - b), middling = known[known.length >> 1] ?? 1;
   const cost = (n: string): number => seconds[n] ?? middling;
-  const load = Array.from({ length: machines }, (_, m) => (demo.size && m < WITH_DEMO ? DEMO_READY : 0)), out = new Map<string, number>();
+  const load = Array.from<unknown, number>({ length: machines }, (_, m) => (demo.size && m < WITH_DEMO ? DEMO_READY : 0)), out = new Map<string, number>();
   for (const n of [...names].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
     const able = demo.has(n) ? load.slice(0, WITH_DEMO) : load, least = able.indexOf(Math.min(...able));
     load[least] += cost(n);
@@ -27,13 +27,12 @@ export function deal(names: readonly string[], seconds: Readonly<Record<string, 
 /** How long each test took on CI, by its name. */
 export const seconds = JSON.parse(readFileSync(new URL("./seconds.json", import.meta.url), "utf8")) as Record<string, number>;
 
-/** The tests of 20 seconds and more, as Playwright's `grep` sees them. They start first (playwright.bot.config.ts). */
-export const LONG_TESTS = new RegExp(
-  Object.keys(seconds)
-    .filter((n) => seconds[n]! >= 20)
-    .map((n) => n.replaceAll(" › ", " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|"),
-);
+/** The tests that take from `from` to `to` seconds, as Playwright's `grep` sees them: the whole name, then the marks. */
+export const lasting = (from: number, to = Infinity): RegExp => {
+  const names = Object.keys(seconds).filter((n) => seconds[n]! >= from && seconds[n]! < to);
+  // with no names it finds none, and not all
+  return new RegExp(`(?:^| )(?:${names.map((n) => n.replaceAll(" › ", " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)"})(?: @|$)`);
+};
 
 /** «file.spec.ts › title» (Playwright lets no two tests have one); no line in it, that changes with every edit above the test. */
 const nameOf = (t: TestCase): string => t.titlePath().slice(2).join(" › ");
