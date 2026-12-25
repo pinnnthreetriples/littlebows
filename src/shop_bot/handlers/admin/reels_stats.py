@@ -27,7 +27,7 @@ SOURCES = {"bought": "Купленные", "free": "Бесплатные", "bonu
 SHORT = {"bought": "купл.", "free": "беспл.", "bonus": "выигр."}
 SHUT = {"cap": "лимит игрока", "fund": "мало запаса", "archive": "мало видео в архиве"}
 REFUSALS = {
-    "no_tries": "нет билетов",
+    "no_tries": "нет попыток",
     "nothing_to_win": "нечего выиграть",
     "reels_off": "барабаны закрыты",
     "gears_gone": "шестерёнки уже использованы",
@@ -63,11 +63,11 @@ def _money(r: Report) -> list[str]:
 
 
 def _spin(one: PerSpin | None) -> str:
-    """«9.5 ⭐ и 0.12 билета, возвращает 43.1% цены»."""
+    """«9.5 ⭐ и 0.12 попытки, возвращает 43.1% цены»."""
     if one is None:
         return "купленных прокрутов ещё не было"
     back = "возврат не посчитать" if one.rate is None else f"возвращает {percent(one.rate)} цены"
-    return f"{one.worth:.1f} ⭐ и {one.tries:.2f} билета, {back}"
+    return f"{one.worth:.1f} ⭐ и {one.tries:.2f} попытки, {back}"
 
 
 def _prize(drawn: Drawn) -> str:
@@ -123,7 +123,7 @@ def _gifts(r: Report) -> list[str]:
         "Видео и скидки",
         f"Видео: забрали {v.kept}, продали {v.sold}, сгорело {v.burned}, "
         f"ушло в чат без выбора {v.late}.",
-        f"Скидка с сундуками: {given}, купили по ней {used}, отдали билетов: {tries}.",
+        f"Скидка с сундуками: {given}, купили по ней {used}, отдали попыток: {tries}.",
         f"Купоны: {coupons}, использовали {coupons_used}.",
     ]
 

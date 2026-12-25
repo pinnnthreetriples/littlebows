@@ -16,8 +16,8 @@ from shop_bot.services.games.room_editor import save_room_wheel
 from tests.reels_setup import no_prizes
 from tests.webapp.contract_shapes import GAME
 
-FREE_OVER = "[Бб]есплатный.* 25%"
-BOUGHT_OVER = "купленный.* 61%"
+FREE_OVER = "[Бб]есплатная.* 25%"
+BOUGHT_OVER = "купленная.* 61%"
 PRICE = 25
 
 
@@ -150,8 +150,8 @@ async def test_the_gears_may_be_switched_in_a_game_that_is_off(uow: Uow) -> None
 @pytest.mark.parametrize(
     ("kind", "change", "why"),
     [
-        ("empty", {"weight": 160}, "не реже 35% .билеты даром.*34.8%"),
-        ("empty", {"paid_weight": 100}, "не реже 35% .купленные билеты.*34.5%"),
+        ("empty", {"weight": 160}, "не реже 35% .попытки даром.*34.8%"),
+        ("empty", {"paid_weight": 100}, "не реже 35% .купленные попытки.*34.5%"),
         ("coupon", {"weight": 0}, "нужен купон"),
     ],
 )
