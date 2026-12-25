@@ -6,18 +6,33 @@
 import type { FullConfig, Reporter, Suite, TestCase, TestRun } from "@playwright/test/reporter";
 import { readFileSync } from "node:fs";
 
-/** The machine (from 0) of each name. */
-export function deal(names: readonly string[], seconds: Readonly<Record<string, number>>, machines: number): Map<string, number> {
+/** Only the first machines have the demo (demo.ts), ready before their tests: ci.yml `game-bot` counts them the same way. */
+const WITH_DEMO = 2;
+/** What the getting ready of it takes, in seconds of the tests that could have gone meanwhile (eight at once). */
+const DEMO_READY = 300;
+
+/** The machine (from 0) of each name; those in `demo` need the demo. */
+export function deal(names: readonly string[], seconds: Readonly<Record<string, number>>, machines: number, demo: ReadonlySet<string> = new Set()): Map<string, number> {
   const known = Object.values(seconds).sort((a, b) => a - b), middling = known[known.length >> 1] ?? 1;
   const cost = (n: string): number => seconds[n] ?? middling;
-  const load = new Array<number>(machines).fill(0), out = new Map<string, number>();
+  const load = Array.from<unknown, number>({ length: machines }, (_, m) => (demo.size && m < WITH_DEMO ? DEMO_READY : 0)), out = new Map<string, number>();
   for (const n of [...names].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
-    const least = load.indexOf(Math.min(...load));
+    const able = demo.has(n) ? load.slice(0, WITH_DEMO) : load, least = able.indexOf(Math.min(...able));
     load[least] += cost(n);
     out.set(n, least);
   }
   return out;
 }
+
+/** How long each test took on CI, by its name. */
+export const seconds = JSON.parse(readFileSync(new URL("./seconds.json", import.meta.url), "utf8")) as Record<string, number>;
+
+/** The tests that take from `from` to `to` seconds, as Playwright's `grep` sees them: the whole name, then the marks. */
+export const lasting = (from: number, to = Infinity): RegExp => {
+  const names = Object.keys(seconds).filter((n) => seconds[n]! >= from && seconds[n]! < to);
+  // with no names it finds none, and not all
+  return new RegExp(`(?:^| )(?:${names.map((n) => n.replaceAll(" › ", " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)"})(?: @|$)`);
+};
 
 /** «file.spec.ts › title» (Playwright lets no two tests have one); no line in it, that changes with every edit above the test. */
 const nameOf = (t: TestCase): string => t.titlePath().slice(2).join(" › ");
@@ -25,8 +40,8 @@ const nameOf = (t: TestCase): string => t.titlePath().slice(2).join(" › ");
 export default class Deal implements Reporter {
   async preprocess({ config, suite, testRun }: { config: FullConfig; suite: Suite; testRun: TestRun }): Promise<void> {
     if (!config.shard) return;
-    const seconds = JSON.parse(readFileSync(new URL("./seconds.json", import.meta.url), "utf8")) as Record<string, number>;
-    const tests = suite.allTests(), machine = deal(tests.map(nameOf), seconds, config.shard.total);
+    const tests = suite.allTests(), demo = new Set(tests.filter((t) => t.tags.includes("@demo")).map(nameOf));
+    const machine = deal(tests.map(nameOf), seconds, config.shard.total, demo);
     testRun.skipSharding();
     let left = 0;
     for (const t of tests) {

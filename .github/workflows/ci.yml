@@ -120,8 +120,9 @@ jobs:
       - run: uv run ty check --error-on-warning
       - run: uv run deptry .
 
-  # Every test runs, on four machines. Each part is «all but» something, so a new file or
-  # folder is never left out (at worst it runs twice).
+  # Every test runs, on two machines. The second part is «all but» the first, so a new file or
+  # folder is never left out. A thousand customers in one test take as long as a machine's whole
+  # share: tests/conftest.py starts it first, and with worksteal the other tests do not wait behind it.
   python:
     needs: changes
     if: needs.changes.outputs.bot != 'false' && needs.changes.outputs.bot != 'proven'
@@ -131,13 +132,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: unit-1
-            tests: tests/unit --ignore-glob=*unit?test_[m-z]*
-          - part: unit-2
-            tests: tests/unit --ignore-glob=*unit?test_[a-l]* --ignore=tests/unit/test_video_dispatch.py
-          # a thousand customers in one test: 4 minutes alone, so the others do not wait for it
-          - part: dispatch
-            tests: tests/unit/test_video_dispatch.py
+          - part: unit
+            tests: tests/unit
           - part: rest
             tests: tests --ignore=tests/unit
     steps:
@@ -146,7 +142,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --frozen
-      - run: uv run pytest ${{ matrix.tests }} -n auto --durations=5 --cov=shop_bot --cov-report=
+      - run: uv run pytest ${{ matrix.tests }} -n auto --dist worksteal --durations=5 --cov=shop_bot --cov-report=
         env:
           COVERAGE_FILE: .coverage.${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -172,7 +168,7 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
       # all the parts or nothing: the floor is for the whole suite
-      - run: test -f .coverage.unit-1 && test -f .coverage.unit-2 && test -f .coverage.dispatch && test -f .coverage.rest
+      - run: test -f .coverage.unit && test -f .coverage.rest
       - run: uv run coverage combine
       # Coverage only goes up: raise the floor when it grows, never lower it.
       - run: uv run coverage report --fail-under=97
@@ -251,23 +247,38 @@ jobs:
       run:
         working-directory: prototypes/minigames-next
     steps:
+      # Every machine gets ready anew, so it takes only what its tests use: without the game's films (150 MB), and two packages with
+      # what they need instead of all (66 MB instead of 544). A test that needs more fails here with the name of the file. The first two
+      # machines also take the game's pictures and all the packages: they build the demo, for the tests marked with it (tests/bot/deal.ts).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            prototypes/minigames-next/src
+            prototypes/minigames-next/tests
+            prototypes/minigames-next/tools
+            prototypes/minigames-next/${{ matrix.shard <= 2 && 'art' || 'src' }}
+            src/shop_bot/webapp/next
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
-          cache: npm
+          cache: ${{ matrix.shard <= 2 && 'npm' || '' }}
           cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - if: matrix.shard > 2
+        run: node tools/only.mjs @playwright/test sharp
       - run: npm ci --no-audit --no-fund
+      - name: The demo, for the scenes the bot's build has not got yet (tests/bot/demo.ts)
+        if: matrix.shard <= 2
+        run: node tools/build-assets.mjs && npx vite build --outDir dist-reels
       # The build the bot serves, not built again on every machine: the job `game` turns red when
       # it is not this source's build byte for byte.
       - run: cp -r ../../src/shop_bot/webapp/next dist-bot
       # No --with-deps: the runner has the libraries already, and once apt took 8 minutes to bring fonts the
-      # game does not use (it has its own). The browser itself is kept between the runs.
+      # game does not use (it has its own). The browser itself is kept between the runs, without the one that has windows.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
-      - run: npx playwright install chromium
+          key: playwright-shell-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
+      - run: npx playwright install --only-shell chromium
       - name: The bot's build survives the network, the server and Telegram (tests/bot)
         run: npm run e2e:bot -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
@@ -280,6 +291,7 @@ jobs:
           PW_DRAW: "0.25"
           PW_FPS: "10"
           PW_WORKERS: "8"
+          REELS_BUILT: "1"
       # For whoever looks into it: the failed tests once more, drawn, so that their traces have a film. The machine stays red whatever
       # comes of it, and a test that passes now is seen in this step's log.
       - name: The failed tests once more, with a film (the result above stands)
@@ -291,6 +303,7 @@ jobs:
           PW_SOFT: "1"
           PW_DRAW: "0.5"
           PW_WORKERS: "1"
+          REELS_BUILT: "1"
       # A failed test keeps its trace (playwright.bot.config.ts): open it with `npx playwright show-trace`.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -6,7 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
-import { demo } from "./demo";
+import { DEMO, demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
 import { tapBoard } from "./reelsPage";
@@ -158,6 +158,29 @@ async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" 
   await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
   const open = await take(page, SPAN, FRAMES);
   return { open, over: (await draws(page)) - alone };
+}
+
+/** What the game puts off for longer than SPAN is no part of a way in, though a slow machine draws its FRAMES longer than that: from here
+ *  on such timers ring only once the function given back is called. A shorter one rings in its time, and what it does is counted. */
+async function putOff(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate((span) => {
+    const w = window as unknown as { setTimeout: unknown; clearTimeout: unknown; __over(): void };
+    const set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window), late = new Map<number, () => void>();
+    let over = false;
+    w.setTimeout = (f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]): number => {
+      if (ms <= span) return set(f, ms, ...a);
+      const id = set(() => void (over ? f(...a) : late.set(id, () => f(...a))), ms);
+      return id;
+    };
+    w.clearTimeout = (id?: number) => (late.delete(id!), clear(id));
+    w.__over = () => {
+      over = true;
+      w.setTimeout = set;
+      w.clearTimeout = clear;
+      late.forEach((ring) => ring());
+    };
+  }, SPAN);
+  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 
 interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
@@ -322,10 +345,13 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the scene covers the home whole, so its draw calls are counted alone, not over the home's
   "reels-entry": async (page) => {
     await reelsHome(page, 0);
+    // the rare shows' pictures go to the card 1.8 s after the way in began (scenes/reels.ts LATER)
+    const over = await putOff(page);
     await markAtOpening(page, 1, "", "reels");
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
+    await over();
     await reelsReady(page);
     return { open, over: await draws(page) };
   },
@@ -538,7 +564,7 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
 });
 
 // The big win's own sheet is held back: the reels run until it comes, and only then stop on what they give.
-test("«Барабаны»: a rare show that comes before its pictures waits for them", async ({ page }) => {
+test("«Барабаны»: a rare show that comes before its pictures waits for them", DEMO, async ({ page }) => {
   let release = (): void => undefined;
   const held = new Promise<void>((done) => (release = done));
   await page.route(/assets\/reels\/grand-[^/]*\.webp$/, async (r) => {
@@ -559,7 +585,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
 
 // He goes while the reels still run: what the spin brought is not lost with it, it waits for a tap when he is back.
 for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
-  test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, async ({ page }) => {
+  test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, DEMO, async ({ page }) => {
     await reelsScene(page, first);
     await tapLabel(page, "gem");
     await tapLabel(page, "back");
@@ -572,7 +598,7 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   });
 
 // Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
-test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", async ({ page }) => {
+test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 0);
   await tapLabel(page, "fast");
   await mark(page);
@@ -608,7 +634,7 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
 });
 
 // «Тапай, заводи»: tapped to the top, the storm, the dive into the stone. All of it is made with the scene.
-test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", async ({ page }) => {
+test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 4);
   await mark(page);
   const from = Date.now();
@@ -670,7 +696,7 @@ test("a gift whose window waits: its pictures leave the card with the home, come
 });
 
 for (const o of OPENINGS) {
-  test(`opening within its budget: ${o.id}`, async ({ page }) => {
+  test(`opening within its budget: ${o.id}`, o.id.startsWith("reels-") ? DEMO : {}, async ({ page }) => {
     const { open, over } = await DRIVERS[o.id](page);
     const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, the picture stood ${open.stoodMs} ms`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));

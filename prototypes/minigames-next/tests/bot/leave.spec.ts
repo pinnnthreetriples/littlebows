@@ -263,15 +263,19 @@ test("the shop, paid, falls in full light, not greyed out", async ({ page }) => 
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
   await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
-  // the light of the sheet's lines, frame by frame, until they are gone
+  // every light the sheet's lines are given, and the one they go with. Not frame by frame: a busy machine draws none while the server
+  // answers, nor any of a fall this short
   await page.evaluate(() => {
-    type Node = { label?: string; alpha: number; destroyed: boolean; children?: Node[] };
+    type Node = { label?: string; alpha: number; children?: Node[]; destroy(...a: unknown[]): void };
     const w = window as unknown as { __probe: { stage(): Node }; __light: number[] };
     const find = (c: Node): Node | undefined => (c.label === "sheetContent" ? c : c.children?.map(find).find(Boolean));
-    const content = find(w.__probe.stage())!;
-    w.__light = [];
-    const look = (): void => void (content.destroyed || (w.__light.push(content.alpha), requestAnimationFrame(look)));
-    look();
+    const content = find(w.__probe.stage())!, light: number[] = (w.__light = [content.alpha]);
+    let proto = content as object;
+    while (!Object.hasOwn(proto, "alpha")) proto = Object.getPrototypeOf(proto) as object;
+    const { get, set } = Object.getOwnPropertyDescriptor(proto, "alpha")!;
+    Object.defineProperty(content, "alpha", { configurable: true, get, set: (a: number) => (light.push(a), set!.call(content, a)) });
+    const go = content.destroy;
+    content.destroy = (...a) => (light.push(content.alpha), go.apply(content, a));
   });
   await tapText(page, TEN);
   await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
