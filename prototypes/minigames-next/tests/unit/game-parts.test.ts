@@ -5,7 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stripComments } from "./source";
 
-const SRC = join(__dirname, "../../src"), DOOR = "services/game.ts", PARTS = "services/game/";
+const SRC = join(__dirname, "../../src"), DOOR = "services/game.ts", PARTS = "services/game/", REELS = "services/reels/";
 /** what a file of src/ imports or exports from, or asks for with `import(…)`, as paths in src/ */
 function from(file: string): string[] {
   const code = stripComments(readFileSync(join(SRC, file), "utf8"));
@@ -39,13 +39,28 @@ describe("the parts of services/game.ts", () => {
 
   // the demo and the owner's practice play for nothing: what they do is counted on the page alone
   it("have no way to the server where the money is made up", () => {
-    for (const f of ["demo", "madeUp"]) {
-      const code = stripComments(readFileSync(join(SRC, PARTS, f + ".ts"), "utf8"));
-      expect(from(PARTS + f + ".ts"), `${f}.ts pays for something`).not.toContain(PARTS + "requests.ts");
+    for (const f of [PARTS + "demo.ts", PARTS + "madeUp.ts", REELS + "demo.ts"]) {
+      const code = stripComments(readFileSync(join(SRC, f), "utf8"));
+      expect(from(f), `${f} pays for something`).not.toContain(PARTS + "requests.ts");
       const api = [...code.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"\.\.\/api"/g)].flatMap((m) => m[1].split(",").map((x) => x.trim().split(" as ")[0]));
-      expect(api.length, `the imports of ${f}.ts are read`).toBeGreaterThan(0);
-      expect(api.filter((x) => ["call", "once", "photo", "apiUrl"].includes(x)), `${f}.ts asks the server`).toEqual([]);
-      expect(code.match(/import \*|\b(fetch|sendBeacon|XMLHttpRequest|WebSocket|EventSource)\b/g) ?? [], `${f}.ts asks the server past api.ts`).toEqual([]);
+      expect(api.length, `the imports of ${f} are read`).toBeGreaterThan(0);
+      expect(api.filter((x) => ["call", "once", "photo", "apiUrl"].includes(x)), `${f} asks the server`).toEqual([]);
+      expect(code.match(/import \*|\b(fetch|sendBeacon|XMLHttpRequest|WebSocket|EventSource)\b/g) ?? [], `${f} asks the server past api.ts`).toEqual([]);
     }
+  });
+});
+
+// «Барабаны» are asked the same way: the scene knows services/reels.ts alone
+describe("the parts of services/reels.ts", () => {
+  const reels = files.filter((f) => f.startsWith(REELS));
+  it("are imported through it", () => {
+    expect(reels.length, "the parts are found").toBeGreaterThan(0);
+    expect(files.filter((f) => f !== "services/reels.ts" && !reels.includes(f) && from(f).some((x) => x.startsWith(REELS))), "import it from services/reels").toEqual([]);
+    expect(reels.filter((f) => from(f).includes("services/reels.ts")), "a part does not import the door back").toEqual([]);
+  });
+  it("the made-up spins know nothing of the server's", () => {
+    expect(from(REELS + "demo.ts").filter((x) => x.startsWith(REELS)).sort()).toEqual([REELS + "gears.ts", REELS + "map.ts"]);
+    const taken = stripComments(readFileSync(join(SRC, REELS, "demo.ts"), "utf8")).match(/import \{([^}]*)\} from "\.\.\/game"/)?.[1].split(",").map((x) => x.trim()).sort();
+    expect(taken, "only the made-up player's numbers").toEqual(["demoGift", "getWallet", "reelsHere", "spinsForNothing"]);
   });
 });

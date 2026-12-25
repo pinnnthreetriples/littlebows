@@ -168,14 +168,15 @@ class ReelStatsRepo:
         return Videos(*(int(value) for value in (await self.session.execute(stmt)).one()))
 
     async def chests(self, span: Span) -> tuple[int, int, int]:
-        """The discounts that came as chests: (given, that sold anything, the stars paid)."""
+        """The discounts that came as chests: (given, that sold anything, the tries paid; none for a
+        chest from before the prices in tries)."""
         stmt = (
-            select(func.count(), _sum(func.min(SaleChest.bought, 1)), _sum(SaleChest.paid))
+            select(func.count(), _sum(func.min(SaleChest.bought, 1)), _sum(SaleChest.paid_tries))
             .join(ReelSpin, ReelSpin.play_id == SaleChest.play_id)
             .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
         )
-        given, used, stars = (await self.session.execute(stmt)).one()
-        return int(given), int(used), int(stars)
+        given, used, tries = (await self.session.execute(stmt)).one()
+        return int(given), int(used), int(tries)
 
     async def coupons(self, span: Span) -> tuple[int, int]:
         """The 24-hour coupons: (given, used by a paid purchase)."""

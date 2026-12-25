@@ -20,8 +20,8 @@ NO_STARS = mark("Не хватает звёзд.")
 
 
 class NoStars(Notice):
-    """The player chose to pay for the play with the game stars and has too few: the Mini App
-    offers to top up (it gets error "no_stars")."""
+    """The player chose to pay for the play with the game stars and has too few (the Mini App
+    gets error "no_stars")."""
 
 
 PRICE_CHANGED = mark("Цена попытки изменилась. Проверь новую цену и нажми ещё раз.")
@@ -55,16 +55,13 @@ async def source_of(
     return "bought", stars
 
 
-async def take(
-    uow: Uow, user_id: int, source: str, stars: int, *, told: bool = True
-) -> StarMove | TryKeyMove | None:
+async def take(uow: Uow, user_id: int, source: str, stars: int) -> StarMove | TryKeyMove | None:
     """Takes what `source_of` chose: the stars, or the won or bought try. Its ledger row, whose
-    `ref` the caller sets to the play; None for the day's free try, which the play's `day` takes.
-    `told`: whether the analytics hear of the stars at once (WalletRepo.change)."""
+    `ref` the caller sets to the play; None for the day's free try, which the play's `day` takes."""
     if source == "free":
         return None
     if stars:
-        paid = await uow.wallet.change(user_id, -stars, "spin", told=told)
+        paid = await uow.wallet.change(user_id, -stars, "spin")
         if paid is None:
             raise NoStars(t(NO_STARS))
         return paid

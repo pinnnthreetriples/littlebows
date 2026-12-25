@@ -12,7 +12,7 @@ from shop_bot.services.throttle import TooOften
 PLAY: dict[type[Notice], tuple[str, int]] = {
     PriceChanged: ("price_changed", 409),  # the page reads the price again
     NoTries: ("no_tries", 400),  # it offers to buy tries
-    NoStars: ("no_stars", 400),  # it offers to top up the stars
+    NoStars: ("no_stars", 400),
 }
 # «Барабаны» tell the page more. 409: it reads GET /api/reels again.
 SPIN: dict[type[Notice], tuple[str, int]] = PLAY | {

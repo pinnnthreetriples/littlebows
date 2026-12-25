@@ -8,7 +8,6 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.games import GamePlay, GamePrize
-from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.reels import ReelPrize, ReelSpin
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
@@ -17,9 +16,9 @@ from shop_bot.services.games import new_game
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.reels import givers
 from shop_bot.services.games.reels import spin as spin_module
-from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
+from shop_bot.services.games.spend import NoTries
 from tests.limits_off import limits_off
-from tests.reels_setup import NOW, USER, player, prize, run, setup, written
+from tests.reels_setup import NOW, USER, pack, player, prize, run, setup, written
 
 
 @pytest.fixture(autouse=True)
@@ -69,23 +68,14 @@ async def test_the_wheel_and_the_reels_share_the_free_try(uow: Uow) -> None:
         await _wheel(uow, "w2", tomorrow)
 
 
-async def test_stars_pay_a_spin_at_the_price_shown(uow: Uow) -> None:
-    await setup(uow, prize("empty", 0), game_stars=10)
-    await uow.settings.set("game_try_price_stars", "7")
-    await uow.commit()
+async def test_the_games_stars_pay_no_spin(uow: Uow) -> None:
+    """They buy tries (tries_for_stars.py): a spin that took them itself would count them as paid."""
+    await setup(uow, prize("empty", 0), game_stars=100)
     await run(uow, "free")
     with pytest.raises(NoTries):
-        await run(uow, "no_pay")
-    with pytest.raises(PriceChanged):
-        await run(uow, "raised", pay="stars", price=6)
-    result = await run(uow, "a", pay="stars", price=7)
-    assert result.source == "bought"
-    assert (await player(uow)).game_stars == 3
-    moves = await uow.wallet.history(USER, None, 5)
-    assert [(m.kind, m.amount, m.ref) for m in moves] == [("spin", -7, result.play_id)]
-    with pytest.raises(NoStars):
-        await run(uow, "poor", pay="stars", price=7)
-    assert await written(uow) == (2, 2, 0, 1)
+        await run(uow, "a")
+    assert (await player(uow)).game_stars == 100
+    assert await uow.wallet.history(USER, None, 5) == []
 
 
 async def test_a_sold_out_archive_spends_nothing(uow: Uow) -> None:
@@ -249,30 +239,18 @@ async def _costs(uow: Uow) -> list[int]:
     return list(await uow.session.scalars(select(ReelSpin.cost).order_by(ReelSpin.play_id)))
 
 
-def _pack(tries: int, stars: int) -> Invoice:
-    return Invoice(
-        user_id=USER,
-        kind="game_tries",
-        item=tries,
-        method="stars",
-        status="delivered",
-        cents=0,
-        stars=stars,
-    )
-
-
 async def test_the_cost_is_the_stars_paid_for_the_spin(uow: Uow) -> None:
-    await setup(uow, prize("empty", 0), game_stars=20, bonus_tries=1)
-    await uow.settings.set("game_try_price_stars", "7")
+    await setup(uow, prize("empty", 0), bonus_tries=1, game_tries=1)
+    uow.add(pack(1, 7))
     await uow.commit()
     for request_id in "abc":
-        await run(uow, request_id, pay="stars")
+        await run(uow, request_id)
     assert await _costs(uow) == [0, 0, 7]
 
 
 async def test_a_bought_try_won_again_costs_nothing(uow: Uow) -> None:
     await setup(uow, prize("tries", 1), game_tries=1)
-    uow.add(_pack(1, 10))
+    uow.add(pack(1, 10))
     await uow.commit()
     await run(uow, "free")  # wins a won try
     await run(uow, "bonus")  # and that one another
@@ -287,7 +265,7 @@ async def test_the_costs_never_add_up_to_more_than_was_paid(uow: Uow) -> None:
     """A pack's tries are not told apart: a try won while some are left takes one's price, and
     the last one played then costs nothing."""
     await setup(uow, prize("tries", 1), game_tries=2)
-    uow.add(_pack(2, 21))
+    uow.add(pack(2, 21))
     await uow.commit()
     await run(uow, "free")
     await uow.users.take_try(USER, "bonus", kind="play")
