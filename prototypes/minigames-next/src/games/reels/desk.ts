@@ -171,7 +171,10 @@ export class Desk extends Container {
       this.wide[name].fill(0);
     } else if (r.goal !== v) {
       if (v > r.goal) this.grown[name] = 0;
-      if (name === "bet") this.moves.nudge(0, 1, Math.sign(v - r.goal) * M.train.button);
+      if (name === "bet") {
+        this.moves.nudge(0, 1, Math.sign(v - r.goal) * M.train.button);
+        this.moves.ripple(v - r.goal);
+      }
       void r.go(v, s, even);
     }
     this.dirty[name] = true;
