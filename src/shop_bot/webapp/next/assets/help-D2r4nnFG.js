@@ -1,0 +1,1 @@
+import{Cc as e,Fn as t,Jt as n,Nt as r,Yt as i}from"./main-Ba_DgSl3.js";import{i as a}from"./rulesLines-B_sk-arT.js";var o=t.starsChip.h;function s(t){let s=new e({label:`help`}),c=i(`cx_base`,o);return c.label=`helpRound`,s.addChild(c,new r({text:`?`,role:`btn`,zoom:o/a.rules.help.sign})),n(s,t,{hit:{x:-o/2,y:-o/2,w:o,h:o}}),s}export{s as n,o as t};

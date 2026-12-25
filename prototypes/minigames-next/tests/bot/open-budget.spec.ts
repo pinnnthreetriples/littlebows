@@ -182,6 +182,29 @@ async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" 
   return { open, over: (await draws(page)) - alone };
 }
 
+/** What the game puts off for longer than SPAN is no part of a way in, though a slow machine draws its FRAMES longer than that: from here
+ *  on such timers ring only once the function given back is called. A shorter one rings in its time, and what it does is counted. */
+async function putOff(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate((span) => {
+    const w = window as unknown as { setTimeout: unknown; clearTimeout: unknown; __over(): void };
+    const set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window), late = new Map<number, () => void>();
+    let over = false;
+    w.setTimeout = (f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]): number => {
+      if (ms <= span) return set(f, ms, ...a);
+      const id = set(() => void (over ? f(...a) : late.set(id, () => f(...a))), ms);
+      return id;
+    };
+    w.clearTimeout = (id?: number) => (late.delete(id!), clear(id));
+    w.__over = () => {
+      over = true;
+      w.setTimeout = set;
+      w.clearTimeout = clear;
+      late.forEach((ring) => ring());
+    };
+  }, SPAN);
+  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
+}
+
 interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
@@ -323,10 +346,13 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the scene covers the home whole, so its draw calls are counted alone, not over the home's
   "reels-entry": async (page) => {
     await reelsHome(page, 0);
+    // the rare shows' pictures go to the card 1.8 s after the way in began (scenes/reels.ts LATER)
+    const over = await putOff(page);
     await markAtOpening(page, 1, "", "reels");
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
+    await over();
     await reelsReady(page);
     return { open, over: await draws(page) };
   },
