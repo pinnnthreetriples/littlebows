@@ -2,6 +2,7 @@
 // gold frame, and lives there its own life (pose.ts) until the next spin; or it turns over into the prize it has won. The cell under it is empty meanwhile. Every value is a function
 // of the time since the strike; made once, a pool of them.
 import { Container, type Sprite } from "pixi.js";
+import { Fold } from "../../../core/fold";
 import type { ArtName } from "../../../design/art";
 import { ONE, reelsLook, type Sym, SYMBOLS } from "../../../design/parts/reels";
 import { actLook, rigs } from "../../../design/parts/reelsRigs";
@@ -27,7 +28,7 @@ export class Actor {
   /** the light behind it and its frame; over the frames: the symbol; over all: light */
   readonly ring = new Ring();
   readonly shadow = spr("rl_shade");
-  readonly body = new Container({ label: "winBody" });
+  readonly body = new Fold({ label: "winBody" });
   readonly over = new Container({ label: "winOver" });
   readonly pose = new Pose();
   /** the burst it stands in: drawn over the dark velvet of its frame, not added to it, so that its gold stays gold */

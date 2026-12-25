@@ -4,6 +4,7 @@
 import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
+import { Fold } from "./fold";
 import { markLater } from "./later";
 import { nextFrame } from "./loop";
 import { LATER_SHEETS } from "../design/art";
@@ -247,7 +248,7 @@ export function park(root: Container, keep: { sources?: TextureSource[]; bundles
   const walk = (c: Container): void => {
     const src = (c as { texture?: Texture }).texture?.source;
     if (src) stay.add(src);
-    for (const k of c.children) walk(k as Container);
+    for (const k of c instanceof Fold ? c.all : c.children) walk(k as Container);
   };
   walk(root);
   const all = (app.renderer.texture as unknown as { managedTextures?: readonly TextureSource[] }).managedTextures ?? [];
