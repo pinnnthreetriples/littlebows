@@ -91,7 +91,8 @@ test("a sampled session: the frames of the home and of the first spin, and a tap
   expect(looks().map((p) => p.scene)).toEqual(["home", "wheel"]);
   for (const p of looks()) {
     expect(["lt20", "20_30", "30_45", "45_55", "55_up"]).toContain(p.fps_p95);
-    expect(p.frames as number).toBeGreaterThan(10);
+    // (a slow machine shows few of the home before he goes on: that is told too)
+    expect(p.frames as number).toBeGreaterThan(p.scene === "wheel" ? 10 : 0);
     expect(p.over_18 as number).toBeLessThanOrEqual(p.frames as number);
     expect(p.over_50 as number).toBeLessThanOrEqual(p.over_18 as number);
   }
@@ -99,6 +100,20 @@ test("a sampled session: the frames of the home and of the first spin, and a tap
   expect(tap).toEqual({ scene: "home", x: 50, y: 92 });
   // the taps that hit something (the wheel that opened the game, its hub) are not dead ones
   expect(names(sent).filter((n) => n === "dead_tap")).toHaveLength(1);
+});
+
+test("a sampled session on a very slow phone: the home's few frames are told too", async ({ page }) => {
+  await page.addInitScript(() => {
+    (globalThis as { __lbSample?: boolean }).__lbSample = true;
+  });
+  await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 20 });
+  const { sent } = await open(page, true);
+  // (not at once: a screen only passed through is not told)
+  await page.waitForTimeout(1000);
+  await expect.poll(async () => {
+    await hide(page);
+    return find(sent, "perf_summary")?.props.scene;
+  }, { timeout: 15_000 }).toBe("home");
 });
 
 test("not enough stars for a spin: the sheet's opening is counted with what is missing", async ({ page }) => {

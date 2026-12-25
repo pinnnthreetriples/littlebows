@@ -57,8 +57,8 @@ const begun: Partial<Record<Game, number>> = {};
 /** the screen whose frames a sampled session looks at now, and the ones it has told of: each once, the wheel by its first spin */
 let look: { scene: string; stop: () => FrameLook } | null = null;
 const told = new Set<string>();
-/** fewer frames than this tell nothing of a screen (a scene passed through) */
-const LOOK_MIN = 30;
+/** a shorter look tells nothing of a screen (a scene passed through), ms. Not a count of frames: that dropped the slowest phones (CI 2026-12-25) */
+const LOOK_MIN_MS = 500;
 function lookAt(scene: string): void {
   lookEnds(false);
   const stop = sampled && !told.has(scene) ? watchFrames() : null;
@@ -68,7 +68,7 @@ function lookEnds(tell = true): void {
   if (!look) return;
   const { scene, stop } = look, f = stop();
   look = null;
-  if (!tell || f.frames < LOOK_MIN) return;
+  if (!tell || f.ms < LOOK_MIN_MS) return;
   told.add(scene);
   const fps = f.p95 > 0 ? 1000 / f.p95 : 0;
   const bucket = fps < 20 ? "lt20" : fps < 30 ? "20_30" : fps < 45 ? "30_45" : fps < 55 ? "45_55" : "55_up";
