@@ -1,4 +1,5 @@
-// The chance that was won waits for the next spin: gold breathes round the emerald until it is pressed. (The light on the arch is the counter's own.)
+// The chance that was won waits for the next spin: gold breathes round the emerald until it is pressed; then the light of the start runs up to the arch and the
+// number there takes a blow of its own (`step` says when). (The light on the arch is the counter's own.)
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
@@ -14,6 +15,9 @@ export class Vow extends Container {
   kept = false;
   private lit = 0;
   private t = 0;
+  /** it was waited for in the last frame; s since a spin has taken it (under 0: none has, or its blow has been) */
+  private held = false;
+  private sent = -1;
   constructor() {
     super({ label: "vow" });
     for (const s of [this.glow, this.hoop]) {
@@ -28,8 +32,21 @@ export class Vow extends Container {
   place(desk: number): void {
     this.position.set(GEM.x * DK, desk + GEM.y * DK);
   }
-  step(dt: number): void {
-    if (!this.kept && !this.visible) return;
+  /** it is waited for, or its light is still on its way */
+  get lives(): boolean {
+    return this.kept || this.visible || this.sent >= 0;
+  }
+  /** true in the frame its light has come to the number on the arch */
+  step(dt: number): boolean {
+    const come = this.sent >= 0 && this.sent < V.blow.at && this.sent + dt >= V.blow.at;
+    if (this.kept || come) this.sent = -1;
+    else if (this.held) this.sent = 0;
+    else if (this.sent >= 0) this.sent += dt;
+    this.held = this.kept;
+    if (this.kept || this.visible) this.breathe(dt);
+    return come;
+  }
+  private breathe(dt: number): void {
     this.lit = approach(this.lit, this.kept ? 1 : 0, this.kept ? V.inRate : V.outRate, dt);
     this.visible = this.lit > gearsLook.few;
     // it begins with a breath in

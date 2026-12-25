@@ -24,10 +24,11 @@ class Band extends Mesh<MeshGeometry> {
     this.uv = geometry.getBuffer("aUV").data as Float32Array;
     this.eventMode = "none";
   }
-  /** `top`: where it begins; `u`, `v`: the share of its picture that is seen, across and along, from the picture's middle */
-  lay(p: Pose, top: number, u = 1, v = 1): void {
+  /** `top`: where it begins; `on`: it is seen at all; `u`, `v`: the share of its picture that is seen, across and along, from the picture's middle.
+   *  Shown and hidden again in one frame, it would make Pixi put the whole theatre's list of draws together anew in every frame: it is decided once. */
+  lay(p: Pose, top: number, on = true, u = 1, v = 1): void {
     const { pos, uv, h } = this, from = Math.max(top, -OPEN), to = Math.min(top + h, OPEN);
-    this.visible = to > from;
+    this.visible = on && to > from;
     if (!this.visible) return;
     for (let j = 0; j <= T.rows; j++) {
       const y = lerp(from, to, j / T.rows), at = (1 - v) / 2 + ((y - top) / h) * v;
@@ -77,16 +78,14 @@ export class Strip extends Container {
     for (let i = 0; i < TILES; i++) {
       const pic = this.pics[i], t = f.at((whole + i) * T.stride + n);
       if (pic.texture !== t) pic.texture = t;
-      pic.lay(pose, (gone - i) * P - HALF, wide * old, v * old);
+      pic.lay(pose, (gone - i) * P - HALF, true, wide * old, v * old);
     }
     const t = f.at(whole * T.stride + n + 1);
     if (next.texture !== t) next.texture = t;
-    next.lay(pose, gone * P - HALF, wide * fresh, v * fresh);
     next.alpha = f.mix(at - n);
+    next.lay(pose, gone * P - HALF, next.alpha > 0, wide * fresh, v * fresh);
     // light over light would be more of it
     this.pics[0].alpha = this.echo ? 1 - next.alpha : 1;
-    next.visible &&= next.alpha > 0;
-    rule.lay(pose, gone * P - HALF - T.rule.h / 2);
-    rule.visible &&= gone > 0 && !this.echo;
+    rule.lay(pose, gone * P - HALF - T.rule.h / 2, gone > 0 && !this.echo);
   }
 }
