@@ -747,6 +747,11 @@ export interface ServerRoomPrize {
  */
 export interface ServerState {
   games: ServerGame[];
+  /**
+   * The day's free try as in `games`, which is empty when «Барабаны» alone are open.
+   */
+  free_available: boolean;
+  free_resets_in: number;
   tries: ServerTries;
   reminder: ServerReminder;
   keys: number;

@@ -55,14 +55,14 @@ export const withdrawAsked = (): void => void (askedBefore = wd.pending);
 export const withdrawTaken = (): number => Math.max(0, wd.pending - askedBefore);
 
 // ---- the free try ----
-/** When the wheel's next free try comes, on this page's clock (null: it is here, or the server did not say). */
+/** When the next free try comes, on this page's clock (null: it is here, or the server did not say). */
 let freeEnd: number | null = null;
 export const setFreeEnd = (end: number | null): void => void (freeEnd = end);
-/** Seconds until the next free try of the wheel (null: unknown, or the try is here). */
+/** Seconds until the next free try (null: unknown, or the try is here). */
 export const freeLeft = (): number | null => (freeEnd === null ? null : Math.max(0, Math.ceil(freeEnd - clock())));
 
 /** The server's state is put into every number of the player. */
-export function fromState(s: ServerState, free: boolean): void {
+export function fromState(s: ServerState): void {
   // a coupon won by the round on the table is the hats' to tell first: the plate stays as it is
   const round = roundHere()?.play.result;
   if (!(round?.play && round.prize.kind === "discount" && round.prize.coupon)) setOffer(offerOf(s.offer));
@@ -70,7 +70,8 @@ export function fromState(s: ServerState, free: boolean): void {
   // a withdrawal whose answer was lost: the server has it
   if (withdrawTaken() > 0) forget(WITHDRAW);
   gifts = s.gifts ?? NO_GIFTS;
-  const resets = s.games.find((x) => x.kind === "wheel")?.free_resets_in;
+  // one free try a day for all the games: any of them tells it, or the state itself when only «Барабаны» are open
+  const { free_available: free = false, free_resets_in: resets } = s.games[0] ?? s;
   freeEnd = !free && resets && resets > 0 ? clock() + resets : null;
   walletFrom(s, free);
 }
