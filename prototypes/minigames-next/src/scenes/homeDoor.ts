@@ -98,6 +98,8 @@ export class HomeDoor extends Container {
     this.lockFlash.alpha = 0;
     skipWhenClear(this.lockFlash);
     this.hole.addChild(this.holeHalo, ring, star, this.lockFlash);
+    // every stone first, then every glow: one by one they changed the blend mode 30 times. The same picture while no glow reaches
+    // another stone (8 px to spare in P.rubies, 130 in P.lockRubies)
     // the lock's own four rubies glow like the frame's
     for (const [fx0, fy0] of P.lockRubies) {
       const g = new Sprite(glowTex());
@@ -112,8 +114,9 @@ export class HomeDoor extends Container {
       on.position.copyFrom(g.position);
       this.rubyGlows.push(g);
       this.rubyOns.push(on);
-      this.hole.addChild(on, g);
+      this.hole.addChild(on);
     }
+    this.hole.addChild(...this.rubyGlows);
     this.hole.position.set(P.lock.x, P.lock.y);
     this.art.addChild(this.seam, this.hole, frame);
     // every ruby glows from inside
@@ -132,8 +135,9 @@ export class HomeDoor extends Container {
       on.position.set(x, y);
       this.rubyGlows.push(g);
       this.rubyOns.push(on);
-      this.art.addChild(on, g);
+      this.art.addChild(on);
     }
+    this.art.addChild(...this.rubyGlows.slice(P.lockRubies.length));
     // glints on the frame's rubies
     for (let j = 0; j < D.idle.twinkle.n; j++) {
       const g = new Sprite(tex("fx_glint"));
