@@ -10,10 +10,12 @@ from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.scenarios import set_enabled
+from tests.limits_off import set_enabled
 from tests.unit.starter_fakes import STARTER, setup
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import play
+
+TWO = 6  # the tries two videos cost (services/games/video_price.py)
 
 
 async def newbie(maker: async_sessionmaker, gifts: int = 3) -> tuple[int, int]:
@@ -45,9 +47,15 @@ async def to_the_video(web: TestClient, maker: async_sessionmaker, gifts: int = 
 
 
 async def pick(
-    web: TestClient, play_id: int, action: str, chest: int | None = None, user_id: int = PLAYER
+    web: TestClient,
+    play_id: int,
+    action: str,
+    chest: int | None = None,
+    user_id: int = PLAYER,
+    price: int | None = TWO,
 ) -> ClientResponse:
-    body = {"play_id": play_id, "action": action, "chest": chest}
+    """`price`: what the page shows for the two other videos."""
+    body = {"play_id": play_id, "action": action, "chest": chest, "price": price}
     return await web.post("/api/play/chest", headers=auth(user_id), json=body)
 
 

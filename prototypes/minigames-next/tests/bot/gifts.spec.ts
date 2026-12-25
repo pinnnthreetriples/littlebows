@@ -41,12 +41,12 @@ test("a gift is asked for once, and the window then says it is taken", async ({ 
     await r.fulfill({ json: { gifts: gifts(1200, "taken") } });
   });
   await tapCard(page, "superPrize");
-  await expect.poll(has(page, /^В.ЧАТ$|^ЗАБРАТЬ$/), { timeout: 10_000 }).toBe(true);
+  await expect.poll(has(page, /^В.чат$|^Забрать$/), { timeout: 10_000 }).toBe(true);
   await page.waitForTimeout(900);
-  const button = (await texts(page)).filter((t) => t.text === "ЗАБРАТЬ").sort((a, b) => b.y - a.y)[0];
+  const button = (await texts(page)).filter((t) => t.text === "Забрать").sort((a, b) => b.y - a.y)[0];
   await page.mouse.click(button.x + button.w / 2, button.y + button.h / 2);
   await page.mouse.click(button.x + button.w / 2, button.y + button.h / 2);
-  await expect.poll(has(page, /^В.ЧАТ$/), { timeout: 10_000 }).toBe(true);
+  await expect.poll(has(page, /^В.чат$/), { timeout: 10_000 }).toBe(true);
   expect(net.of("/api/gift").map((h) => h.body)).toEqual([{ kind: "super" }]);
   expect(errs).toEqual([]);
 });
@@ -57,13 +57,13 @@ test("a refusal leaves the gift to be taken again", async ({ page }) => {
   let refuse = true;
   await page.route("**/api/gift", (r) => (refuse ? r.fulfill({ status: 400, json: { error: "refused", message: "Подарок ещё собирается." } }) : r.fulfill({ json: { gifts: gifts(3100, "taken", "taken") } })));
   await tapCard(page, "fullAccess");
-  await expect.poll(has(page, /^ОТКРЫТЬ АРХИВ$/), { timeout: 10_000 }).toBe(true);
+  await expect.poll(has(page, /^Открыть архив$/), { timeout: 10_000 }).toBe(true);
   await page.waitForTimeout(900);
-  await tapText(page, /^ОТКРЫТЬ АРХИВ$/);
+  await tapText(page, /^Открыть архив$/);
   await expect(page.getByText("Подарок ещё собирается.")).toBeVisible();
   refuse = false;
   await page.waitForTimeout(500);
-  await tapText(page, /^ОТКРЫТЬ АРХИВ$/);
+  await tapText(page, /^Открыть архив$/);
   await expect.poll(has(page, /Архив/), { timeout: 10_000 }).toBe(true);
   await expect.poll(() => net.count("/api/gift")).toBe(2);
 });
@@ -72,7 +72,7 @@ test("a window opened again while the last one falls keeps its lines", async ({ 
   const errs = errors(page), net = watch(page);
   await start(page, gifts(640, "save"));
   await tapCard(page, "superPrize");
-  await expect.poll(has(page, /^КРУТИТЬ$/), { timeout: 10_000 }).toBe(true);
+  await expect.poll(has(page, /^Крутить$/), { timeout: 10_000 }).toBe(true);
   await page.waitForTimeout(900);
   await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.back());
   await page.waitForTimeout(60);
@@ -88,7 +88,7 @@ test("a window opened again while the last one falls keeps its lines", async ({ 
   });
   await expect.poll(() => net.count("/api/state"), { message: "the state is read again" }).toBeGreaterThan(reads);
   await page.waitForTimeout(2500);
-  expect(await has(page, /^50 ВИДЕО$/)(), "the window's lines").toBe(true);
+  expect(await has(page, /^50 видео$/)(), "the window's lines").toBe(true);
   expect(errs).toEqual([]);
 });
 
@@ -107,7 +107,7 @@ test("a gift that changes while its window is still rising breaks nothing: the w
   // the gift was taken on another device: the next answer of the server says so
   await page.route("**/api/state", (r) => r.fulfill({ json: stateBody({ gifts: gifts(1200, "taken") }) }));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect.poll(has(page, /^В.ЧАТ$/), { timeout: 10_000, message: "the window says the gift is taken" }).toBe(true);
+  await expect.poll(has(page, /^В.чат$/), { timeout: 10_000, message: "the window says the gift is taken" }).toBe(true);
   await freeze(false);
   await page.waitForTimeout(1500);
   await backHome(page);

@@ -8,6 +8,7 @@ from shop_bot.repos.linked import DIFFERENT, FRAUD
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.linked import verdict_button
 from tests.handlers.harness import ADMIN_ID, Chatter
+from tests.journal_rows import journal
 
 MEMBERS = [101, 102, 103]
 
@@ -45,6 +46,9 @@ async def test_fraud_blocks_the_listed_accounts_but_never_an_admin(
     assert await _banned(sessionmaker, [*MEMBERS, ADMIN_ID]) == [True, True, True, False]
     assert "аккаунты заблокированы" in admin.text() and "@u101" in admin.text()
     assert not any("Накрутка" in b or "разные люди" in b for b in admin.buttons())
+    assert await journal(sessionmaker) == [
+        (ADMIN_ID, "ban", f"@u{i} (id {i})", "", "") for i in MEMBERS
+    ]
     await admin.press("👤 @u101")
     assert "✅ Разблокировать" in admin.buttons()
 

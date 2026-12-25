@@ -5,6 +5,7 @@
 // in the bot's bounds, typed with the phone's keyboard (topupOwn.ts). The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
+import { sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
@@ -16,10 +17,10 @@ import { num } from "../../services/i18n";
 import { screenHit } from "../../ui/pixi/hit";
 import { label } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { ease } from "../../design/tokens";
+import { ease, touch } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { payTap } from "./payChoice";
+import { payTap, type PayMethod } from "./payChoice";
 import { check, note, smallButton, type SmallButton } from "./parts";
 import { ownField, type Cell } from "./topupOwn";
 
@@ -29,7 +30,7 @@ const K = sheetsLook, U = sheetsLateLook.topup, B = K.layout.border;
  *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). Answers how the player went to pay; null: the
  *  sheet was closed without it. `typing`: the owner's list of screens opens it on one's own amount. */
 export async function openTopup(need = 0, typing = false): Promise<"stars" | "cryptobot" | null> {
-  let went: "stars" | "cryptobot" | null = null;
+  let went: PayMethod | null = null;
   const list = topupPacks(), miss = need && Math.max(1, need - getWallet().stars);
   const s = await Sheet.open({ title: tk("topup.title"), tone: "epic" });
   const cx = s.bw / 2, cw = s.inner;
@@ -43,9 +44,15 @@ export async function openTopup(need = 0, typing = false): Promise<"stars" | "cr
   // ways on (the bot's methods) it opens the pay window (payChoice.ts), with one it goes to it
   const ms = methods();
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
-  const cta = wantStars || wantCrypto
-    ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m).then((ok) => ok && (went = m))) })
-    : null;
+  const buy = payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m).then((ok) => ok && (went = m)));
+  const onBuy = (): void => {
+    if (!field.corrected()) return buy();
+    // this very tap changed the amount: it is shown, the next tap pays it
+    haptic("error");
+    sfx("deny");
+    gsap.fromTo(cells[pick].node.scale, { x: U.on.pop, y: U.on.pop }, { ...K.rest, duration: U.on.duration, ease: ease.pop, overwrite: true });
+  };
+  const cta = wantStars || wantCrypto ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: onBuy }) : null;
   // over the amounts: the note and the honest line (bought stars are to play with, what is won can be taken out)
   const nt = note(tk("topup.note"), cw), fair = note(tk("topup.play"), cw);
   // the whole sheet's height; on a screen lower than that the first note goes and the lines stand closer
@@ -87,10 +94,11 @@ export async function openTopup(need = 0, typing = false): Promise<"stars" | "cr
     screenHit(node, { x: 0, y: 0, w, h: P.h }, { y: gapY / 2 });
     node.eventMode = "static";
     node.cursor = "pointer";
-    node.on("pointertap", () => {
+    node.on("pointerdown", () => {
       haptic("press");
-      tap();
+      sfx("tap", 0, 1, touch.tone.pick);
     });
+    node.on("pointertap", tap); // (one's own amount opens the keyboard: a phone allows it only at the lift)
     rPacks.addChild(node);
     const c = { node, rest, on, tick, halo };
     cells.push(c);

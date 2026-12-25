@@ -24,7 +24,14 @@ There is no other way in.
 
 `.claude/hooks/guard.py` enforces rules 1, 3 and 5 for Claude Code. The `via-pull-request`
 CI job turns `main` red if a commit lands without a merged pull request.
-`.claude/hooks/memory.py` reminds a session to update the mex memory right after `gh pr create`.
+`.claude/hooks/memory.py` reminds a session to update the mex memory right after `gh pr create`, and again
+after each later push, merge and deploy, a failed one too.
+
+## Parts of the bot
+
+A part imports only the parts below it: `main.py` (it puts them together) → `handlers`, `middlewares`, `webapp`,
+`webchat` → `services` → `payments`, `keyboards` → `repos` → `db`, `config`. `handlers/user` and `handlers/admin` do
+not import each other. `tests/architecture/test_layers.py` holds the whole map and enforces it.
 
 ## Editable screens
 
@@ -41,18 +48,24 @@ enforces this for `handlers/user`; its allowlist of older hardcoded screens only
 
 The only Mini App is the PixiJS game: source `prototypes/minigames-next/` (its own `docs/HANDOFF.md`),
 its build in `src/shop_bot/webapp/next/`, served at `/next/` (`webapp/next_game.py`; `/` and
-`/index.html`, the address of the one before it, lead there too). The server has no Node, so the
-build is committed: after any change of the game run, in that folder,
-`npm ci && node tools/build-assets.mjs && npm run build:bot` and replace `src/shop_bot/webapp/next/`
-with `dist-bot/`. The `game` CI job fails when the two differ. The source is not deployed
-(`.gitattributes`: `export-ignore`).
+`/index.html`, the address of the one before it, lead there too). A pull request of the game brings its
+source alone, never the build: CI builds it and tests that build. The server has no Node, so the build it
+serves is in git too, and comes in a pull request of its own: `bash scripts/build_game.sh` before a deploy,
+when `scripts/deploy.sh` says that main's game is newer than its build. CI compares that build with its own
+byte for byte (`game`), and `src/shop_bot/webapp/next.source` names the sources it was made of. To look at a change in
+the bot itself, build it (`npm ci && node tools/build-assets.mjs && npm run build:bot`) and put `dist-bot/` in place of
+`src/shop_bot/webapp/next/` without committing it. The source is not deployed (`.gitattributes`: `export-ignore`).
+
+What the server answers the game is described once, in Python: `services/games/shapes/` (required: always sent;
+`NotRequired`: only sometimes, its docstring says when). To add a field: the shape, then
+`UPDATE_SERVER_SCHEMA=1 uv run pytest tests/webapp/test_server_schema.py`, then `npm run types:server` in the game's folder.
 
 How its code is written (nothing allocated or rebuilt per frame, no stencil masks, check the current Pixi/GSAP
 docs before using an API, measure before and after, suggest what you see) is in its `docs/CODE-RULES.md`: read it
 before changing the game. A new window or screen is made ahead of its opening and registered in
 `tests/perf/openings.ts` (zero canvases and zero uploads while it opens: `tests/bot/open-budget.spec.ts`); frame functions that
-allocate fail `tests/unit/frame-guard.test.ts`. Both lists of old exceptions only shrink. Look values live only in its `src/design/` (`tests/unit/design-guard.test.ts`). «🎞 Пробники» are the
-page `/next/?p=samples`. The owner's editor and everything that names hidden settings go into
+allocate fail `tests/unit/frame-guard.test.ts`. Both lists of old exceptions only shrink. Look values live only in its `src/design/` (`tests/unit/design-guard.test.ts`). «🎞 Пробники» open the
+game with the window «ВЫИГРАЙ ВИДЕО» (`?open=video`; the old `?p=samples` too). The owner's editor and everything that names hidden settings go into
 `src/screens/owner.ts`: the build puts it into `next/owner/`, and the server gives it only to an
 admin (`webapp/owner_js.py`); its texts are in `src/i18n/owner/ru.ts` (Russian only). Players get the game only after
 the owner's switch «🎡 Игра для всех» in «🍀 Зона удачи» (`services/games/new_game.py`); until then
@@ -74,7 +87,7 @@ npx --yes aislop@0.25.1 ci
 bash scripts/deploy.sh
 ```
 
-The script refuses anything but `origin/main` with green CI. On the server it backs up the
+The script refuses anything but `origin/main` with green CI and a build of its own sources of the game. On the server it backs up the
 code and `data/bot.db`, syncs the code, runs `uv sync`, restarts `littlebows` and writes the
 commit to `/opt/littlebows/app/DEPLOYED`. If the bot does not come up it puts the old code back.
 

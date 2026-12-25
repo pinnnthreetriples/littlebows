@@ -1,10 +1,13 @@
-// The loading screen's script, written into index.html as it is (tools/boot-page.ts puts its numbers in place of __BOOT__).
+// The loading screen's script, written into index.html as it is (tools/boot-page.ts puts its numbers in place of __BOOT__,
+// src/boot/place.js in place of __PLACE__ and src/boot/turn.js in place of __TURN__).
 // Plain old JavaScript: it runs before everything else and on every phone the game runs on. The game drives it through
 // window.lbBoot (src/ui/dom/down.ts): step(name, share of the step), done(where the home's foyer is), lost() and found()
 // (the connection is gone, and back: the lights go out under the «no connection» screen). The light: the portal's bulbs come on
 // one pair after another and the dark layer over the stage thins with them (design/boot-css.ts); it only ever grows.
 (function () {
   var D = __BOOT__;
+  __PLACE__;
+  __TURN__;
   var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic");
   var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
   var leaving = false; // done() was called: the scene is fading out and will be removed
@@ -18,7 +21,7 @@
   // again and the browser answers from its cache (or joins the download). Which of the two files depends on Lite alone
   // (core/quality.ts, told here without making a drawing context). Low priority: the game's script goes first.
   var one = want && /^(lite|low|high|ultra)$/.test(want) ? want === "lite" : mem <= 2 || !window.WebGL2RenderingContext;
-  if (!(q.get("p") === "samples" && q.has("edit"))) D.ahead.forEach(function (f) {
+  D.ahead.forEach(function (f) {
     fetch(D.art + f[one ? 0 : 1], { priority: "low" }).then(function (r) { return r.blob(); }).catch(function () { /* the game asks again */ });
   });
   var left = 2; // the curtain and the portal show together
@@ -29,10 +32,9 @@
     im.src = D.art + D.pics[im.dataset.p][sharp || (!lite && D.soft.indexOf(im.dataset.p) < 0) ? 1 : 0];
   });
 
-  // The place of ui/pixi/backdrop.ts (Backdrop.place, the foyer). The home hangs the scene on its wheel, whose place comes out
-  // of the whole layout (the window, Telegram's insets, the words' widths): this script cannot know it. So it keeps where the
-  // home had the scene the last time in a window of this size, and hangs it there: the two are then one picture and nothing
-  // moves at the end. A window the game has not been opened in gets the usual place of such a window, and slides once.
+  // The scene hangs where the home will hang it (place.js, the same sums). What this script cannot know (Telegram's insets, the words'
+  // widths) moves the home by a few pixels more: so it keeps where the home had the scene the last time in a window of this size, and
+  // hangs it there: the two are then one picture and nothing moves at the end. In a window not opened in yet it slides once, a little.
   // One record, of this build's look (D.v: another build may lay the home out differently). What is kept is trusted only as far
   // as it can be right: whole numbers of this window, the picture's own width, no farther than D.far from the usual place.
   function record() {
@@ -45,6 +47,12 @@
     if (!k || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
     return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
   }
+  // the player's language, by its two letters
+  function tongue() {
+    var c = q.get("lang") || "";
+    try { c = c || JSON.parse(new URLSearchParams(hash.get("tgWebAppData")).get("user")).language_code; } catch (e) { /* not in Telegram */ }
+    return (c || navigator.language || "ru").toLowerCase().slice(0, 2);
+  }
   // On a phone Telegram shows the page in its sheet first, then gives it the whole screen (index.html asks for it): the window
   // grows under this screen. Hung for the sheet, the scene stood small over a dark strip and was blown up at the end of the
   // loading (owner's recording 2026-12-23). So it is hung for the whole screen from the start and the window only uncovers it:
@@ -55,19 +63,56 @@
   var size = function () { return { w: root.clientWidth || innerWidth, h: root.clientHeight || innerHeight }; };
   function toCome(k) {
     var n = size();
-    if (!grows || n.w > n.h || n.w < screen.width * D.sheetW || (k && k.w === n.w && k.h === n.h)) return n;
+    if (!grows || standsSplit(D, n.w, n.h) || n.w < screen.width * D.sheetW || (k && k.w === n.w && k.h === n.h)) return n;
     return k && k.w >= n.w && k.h >= n.h ? { w: k.w, h: k.h } : { w: Math.max(n.w, screen.width), h: Math.max(n.h, screen.height) };
   }
   function lay() {
-    var r = record(), n = toCome(r), w = n.w, h = n.h, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
-    var F = D.focusY, cy = h * (w > h ? F.landscape : h < w * F.squatBelow ? F.squat : !grows ? F.portrait : h < w * F.whole.shortBelow ? F.whole.short : F.whole.tall), y = Math.max(h - bot, Math.min(top, cy));
-    var usual = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s }, k = kept(r, w, h, usual);
+    var r = record(), n = toCome(r), usual = scenePlace(D, n.w, n.h, grows ? D.wholeTop : 0, tongue() === "ar"), k = kept(r, n.w, n.h, usual);
     box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
     pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
+  // the game's words in the player's language (tools/boot-page.ts `SAY`)
+  var c = tongue(), say = D.say[c] || D.say[c === "be" || c === "kk" ? "ru" : "en"];
+  standUp(document.getElementById("lb-turn"), say[3]);
   lay();
   var grown = new ResizeObserver(lay);
   grown.observe(root);
+
+  // Nothing of the game comes (its script is blocked or lost on the way: the light stood still for good, with no word of it): after
+  // D.stuckS seconds without a sign of it the screen says so and offers to start over; if it comes after all, the words go. Counted in
+  // ticks, not by the clock: a phone busy with the script has none
+  var ticks = 0, words = root.querySelector(".stuck");
+  function stopped(on) {
+    root.classList.toggle("stopped", on);
+    root.classList.toggle("lost", on);
+  }
+  function stuck() {
+    [].forEach.call(words.children, function (el, i) { el.textContent = say[i]; });
+    if (c === "ar") words.dir = "rtl";
+    stopped(true);
+  }
+  // Without a connection a reload leaves the player with the browser's error page: it waits for the page's address to answer
+  var again = 0, up = false; // up: the game came after all
+  function over() {
+    clearTimeout(again);
+    if (up) return;
+    fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then(function (r) {
+      if (r.status >= 500) throw r; // not-look: the server is not up yet
+      if (!up) location.reload();
+    }).catch(function () {
+      clearTimeout(again);
+      again = setTimeout(over, D.againMs);
+    });
+  }
+  addEventListener("online", function () { if (again) over(); });
+  words.querySelector("button").onclick = over;
+  var guard = setInterval(function () { if (++ticks === D.stuckS) stuck(); }, D.tickMs);
+  function alive() { if (ticks >= D.stuckS) stopped(false); ticks = 0; }
+  function calm() { up = true; clearTimeout(again); clearInterval(guard); alive(); }
+  addEventListener("error", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "SCRIPT" && t.type === "module" && ticks < D.stuckS) { ticks = D.stuckS; stuck(); }
+  }, true);
 
   // the light: p of its way, never back (--d on the screen = 1 - p, what the tests and a look in the browser read)
   var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
@@ -78,14 +123,14 @@
   var slow = +q.get("slow") || 1, T = D.chaseMs * slow;
   var dark = root.querySelector(".dark"), anims = [], ended = 0, endMs = 0;
   var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; });
-  var pop = [{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: "scale(" + D.halo + ")" }];
-  function popAt(el, delay) {
-    return el.animate(pop, { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
+  var wide = "scale(" + D.halo + ")";
+  function popAt(el, delay, size) {
+    return el.animate([{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: size }], { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
   }
   var chase = []; // [bulb, its animation, its delay]
   bulbs.forEach(function (el) {
     if (+el.dataset.k > D.cap) return;
-    var delay = (+el.dataset.k / D.cap) * T - D.popMs, a = popAt(el, delay);
+    var delay = (+el.dataset.k / D.cap) * T - D.popMs, a = popAt(el, delay, wide);
     anims.push(a);
     chase.push([el, a, delay]);
   });
@@ -139,30 +184,39 @@
   // the game is up
   function finish() {
     go();
-    // the bulbs the chase has not reached yet come on now, one pair every bulbMs, after those it has; the room comes to full light
-    // over that time, then the halos go back to the home's size
-    var started = [], k = null, n = 0;
+    // the bulbs the chase has not reached yet come on now, one pair after another, all in litMs at most; the room comes to full
+    // light over that time, and the halos go back to the home's size over the end of it
+    var started = [], rest = [], pairs = [];
     chase.forEach(function (c) { if (at(c[1]) >= c[2]) started.push(c[0]); else c[1].cancel(); });
     bulbs.forEach(function (el) {
       if (started.indexOf(el) >= 0) return;
-      if (el.dataset.k !== k) { n++; k = el.dataset.k; }
-      popAt(el, n * D.bulbMs);
+      rest.push(el);
+      if (pairs.indexOf(el.dataset.k) < 0) pairs.push(el.dataset.k);
+    });
+    var every = Math.min(D.bulbMs, (D.litMs - D.popMs) / (pairs.length || 1)), run = pairs.length * every + D.popMs;
+    // (a bulb still coming on when the halos begin to go comes on without one)
+    var calm = Math.max(D.popMs, run - D.haloMs);
+    rest.forEach(function (el) {
+      var delay = (pairs.indexOf(el.dataset.k) + 1) * every, halo = delay + D.popMs <= calm;
+      popAt(el, delay, halo ? wide : "none");
+      if (halo) started.push(el);
     });
     // the room's light where the screen has it (its animation is linear), not the style of the page's last frame
-    var run = n * D.bulbMs + D.popMs, op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
+    var op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
     room.cancel();
     dark.style.opacity = "0";
     dark.animate([{ opacity: op }, { opacity: 0 }], { duration: run, easing: "ease-in-out" });
-    bulbs.forEach(function (el) {
-      el.animate([{ opacity: 1, transform: "scale(" + D.halo + ")" }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: run, fill: "forwards", easing: "ease-in-out" });
+    started.forEach(function (el) {
+      el.animate([{ opacity: 1, transform: wide }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: calm, fill: "forwards", easing: "ease-in-out" });
     });
-    endMs = run + D.haloMs;
+    endMs = Math.max(run, calm + D.haloMs);
   }
 
   window.lbBoot = {
     step: function (name, part) {
       var i = order.indexOf(name);
       if (i < 0 || ended) return;
+      alive();
       if (part !== undefined) { share = Math.max(share, part); return creep(); }
       from = D.steps[name]; to = D.steps[order[i + 1]] || 1; since = Date.now(); share = 0;
       light(from);
@@ -171,6 +225,7 @@
     // `gone` is called once the screen is off the page (the home's parts come in then, on a stage that is seen)
     done: function (at, gone) {
       clearInterval(timer);
+      calm();
       if (!root.parentNode) return gone && gone();
       leaving = true;
       // the game is ready under it: taps go through to the home while the screen fades
@@ -196,6 +251,7 @@
     // it, so then the screen stands on its own
     lost: function () {
       if (leaving || !root.parentNode) return null;
+      calm(); // the game's own screen says what is wrong from here on
       root.classList.add("lost");
       return root;
     },

@@ -12,7 +12,8 @@ import { turboLook } from "../../design/parts/turbo";
 import { uiLook } from "../../design/parts/ui";
 import { smooth } from "../../ui/pixi/smooth";
 import { Sticker, type StickerOpts } from "../../ui/pixi/sticker";
-import { glow as glowTex, repaint } from "../../fx/textures";
+import { repaint } from "../../fx/repaint";
+import { glow as glowTex } from "../../fx/textures";
 import { settings } from "../../core/quality";
 import type { ArtName } from "../../design/art";
 
@@ -25,6 +26,9 @@ const mix = (a: number, b: number, u: number): number => {
 };
 const rnd = (r: readonly [number, number]): number => r[0] + Math.random() * (r[1] - r[0]);
 const MIN = uiLook.lampButton.minAlpha;
+
+/** the button's frame, drawn once at its size with its soft shadow */
+export const turboFrame = (w: number): Texture => smooth(B.frame, w, (w * B.ratio.h) / B.ratio.w, { end: 0, shadow: B.shadow });
 
 /** what the button shows: the charge (0..1) and its stage */
 export interface TurboShow { energy: number; stage: number }
@@ -182,9 +186,7 @@ export class TurboButton extends Container {
     this.bolt.anchor.set(0.5);
     this.core.addChild(this.bolt);
     this.core.position.set(w * C.x, h * C.y);
-    // the frame, drawn once at its size with its soft shadow
-    const ft = smooth(B.frame, w, h, { end: 0, shadow: B.shadow });
-    this.frame = new Sprite(ft);
+    this.frame = new Sprite(turboFrame(w));
     this.frame.anchor.set(0.5);
     // its lights
     const lights = new Container({ label: "turboLights" });

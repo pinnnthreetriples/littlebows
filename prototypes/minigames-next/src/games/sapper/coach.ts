@@ -6,9 +6,11 @@
 import gsap from "gsap";
 import { Container, Rectangle } from "pixi.js";
 import { app } from "../../core/app";
+import { freeRoom } from "../../core/layout";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { layout } from "../../core/viewport";
+import { stopTweens } from "../../core/tweens";
 import { introLook } from "../../design/parts/intro";
 import { sapperLook } from "../../design/parts/sapper";
 import { markSapperIntroDone } from "../../services/intro";
@@ -106,8 +108,7 @@ export class Coach {
     card.update(t);
     const b = around(spot);
     if (!card.moved(b)) return;
-    const l = layout();
-    card.place(b, spot, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
+    card.place(b, spot, freeRoom(layout(), I.card.edge));
   }
 
   /** a step comes: the dim, the window round its object, its card */
@@ -170,7 +171,7 @@ export class Coach {
     this.ended = true;
     if (this.step === 2) popOverlay("sapperCoach");
     this.tl?.kill();
-    gsap.killTweensOf([this.v, this.card, this.card?.body]);
+    stopTweens(this.v, this.card, this.card?.body);
     this.lit.dispose();
     this.root.destroy({ children: true });
   }

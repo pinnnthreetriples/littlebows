@@ -16,7 +16,9 @@ import type { Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
 import { onFrame, setWaiting } from "../../core/loop";
 import { settings } from "../../core/quality";
+import { cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
+import { stopTweens } from "../../core/tweens";
 import { D2R } from "../../fx/curves";
 import { Emitter, fountain, sparks } from "../../fx/particles";
 import { beam, glow, rays, ring as ringTex } from "../../fx/textures";
@@ -226,6 +228,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     tl.to(shadow, { alpha: 1, duration: time.long1, ease: ease.in }, A.shadowIn);
     tl.to(shadow.scale, { x: L.shadow.w / shadow.texture.width, y: L.shadow.h / shadow.texture.height, duration: time.long1, ease: ease.in }, A.shadowIn);
     // landing
+    cue(tl, "chestLand", A.land);
     call(A.land, () => {
       haptic("land");
       fountain(fx, X, Y, M.landFountain.n, M.landFountain.k);
@@ -250,7 +253,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     // once it has landed only a tap opens it (or Back closes the chest); it never opens by itself (owner 2026-12-19)
     let tapped!: () => void;
     const tapP = new Promise<void>((r) => (tapped = r));
-    call(A.tapIn, () => void dark.on("pointertap", () => tapped()));
+    call(A.tapIn, () => void dark.on("pointerdown", () => tapped()));
     // while it waits, only its own loops move (the rest are tweens, or the landing's coins): the pace may rest
     const stopWaiting = setWaiting(() => fx.count === 0);
     await Promise.race([tapP, leave]);
@@ -261,6 +264,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     const op = run(() => gsap.timeline());
     // charge: the chest tenses, rises, glints fly in, the camera leans in
     call(O.charge, () => {
+      musicUnder("still");
       rig.s.tense = true;
       haptic("press");
     }, op);
@@ -287,9 +291,12 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     // the padlock goes
     set(rig.s, { lock: M.lockStart }, O.lock, op);
     op.to(rig.s, { lock: 1, duration: time.xlong3, ease: ease.out }, O.lock);
+    cue(op, "stamp", O.lock, M.lockSound);
     call(O.lock, () => sparks(fx, X, Y + M.burstSparksSmall.dy, M.burstSparksSmall.n, M.burstSparksSmall.k), op);
     // burst: the chest opens
+    cue(op, "chest", O.burst);
     call(O.burst, () => {
+      musicUnder("show");
       rig.s.tense = false;
       rig.s.open = true;
       rig.s.born = 0;
@@ -329,6 +336,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     run(() => deck.fanOut(op, O.fan, X, Y, chestSize));
     if (waves > 1) {
       run(() => deck.fanOut(op, O.fan + O.wave2, X, Y, chestSize, DM.fan.max));
+      cue(op, "salvo", O.fan + O.wave2);
       call(O.fan + O.wave2, () => {
         haptic("win");
         fountain(fx, X, Y, M.fountainBurst.n, M.fountainBurst.k);
@@ -336,6 +344,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     }
     set(counter, { alpha: 1 }, O.counterIn + late, op);
     call(O.counterIn + late, () => slam(counter), op);
+    cue(op, "slam", O.counterSettle + late, M.counterSound);
     call(O.counterSettle + late, () => {
       haptic("land");
       gsap.fromTo(counter.scale, { x: M.counterSettleFrom.x, y: M.counterSettleFrom.y }, { ...M.unit, duration: time.long1, ease: ease.spring });
@@ -343,6 +352,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     // deal: the chest bows out, the cards gather
     call(O.deal + late, () => {
       const D = M.dealChest;
+      musicUnder("room");
       dealOut();
       gsap.to(counter, { y: counter.y + M.dealCounter.dy, alpha: 0, duration: time.medium3, ease: ease.in });
       gsap.to(counter.scale, { x: M.dealCounter.scale, y: M.dealCounter.scale, duration: time.medium3, ease: ease.in });
@@ -365,6 +375,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     tl.to(ringA, { alpha: 0, duration: F.ringT, ease: ease.out }, 0);
     tl.set(flash, { alpha: 1 }, 0);
     tl.to(flash, { alpha: 0, duration: time.xlong3, ease: ease.out }, 0);
+    cue(tl, "reveal", 0);
     call(0, () => {
       haptic("win");
       sparks(fx, X, Y, F.sparks.n, F.sparks.k);
@@ -395,6 +406,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     tl.to(ry.scale, { x: rs, y: rs, duration: time.xlong2, ease: ease.pop }, 0);
     tl.to(ry, { alpha: M.raysAlpha, duration: time.xlong2, ease: ease.pop }, 0);
     tl.to(holder.scale, { x: k, y: k, duration: C.popT, ease: ease.popStrong }, 0);
+    cue(tl, "reveal", C.clapAt);
     call(C.clapAt, () => {
       haptic("win");
       sparks(fx, X, Y + C.dy, C.sparks.n, C.sparks.k);
@@ -407,20 +419,21 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   }
 
   // ---- the player's choices, then the summary ----
-  const left = leave.then(() => null);
-  const dealt = await Promise.race([deck.finished.then(() => true), left]);
-  const result = dealt ? await Promise.race([summary(env, deck, (fn) => void tickers.push(fn)), left]) : null;
+  const stopResting = setWaiting(() => deck.still && fx.count === 0);
+  const dealt = await Promise.race([deck.finished.then(() => true), leave.then(() => false)]);
+  const result = dealt ? await summary(env, deck, (fn) => void tickers.push(fn), leave) : null;
 
   // ---- clean up (the way into the room waits: its summary stays on the screen under the blue) ----
   let gone = false;
   const dispose = (): void => {
     if (gone) return;
     gone = true;
+    stopResting();
     off();
     tl.kill();
     ctx.kill();
     killDeep(host, gsap);
-    gsap.killTweensOf([cam, shake]);
+    stopTweens(cam, shake);
     host.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
     rayTex.destroy(true);
     dropPieces();

@@ -3,6 +3,7 @@ player's anonymous ID, dated by the server; batches, sizes and the per-player ra
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -95,6 +96,18 @@ async def test_a_number_out_of_its_range_is_dropped(
     assert analytics_events.events[0]["properties"]["y"] == 40
 
 
+async def test_the_speed_on_a_players_phone_is_kept(
+    web: TestClient, analytics_events: Recorder
+) -> None:
+    shown = {"ms": 3100, "first": True, "quality": "low", "platform": "android"}
+    look = {"scene": "room", "quality": "low", "fps_p95": "45_55", "frames": 900}
+    look |= {"over_18": 40, "over_50": 2}
+    sent = batch({"name": "game_shown", "props": shown}, {"name": "perf_summary", "props": look})
+    assert await post(web, sent) == 204
+    got = [event["properties"] for event in analytics_events.events]
+    assert got == [{**props, "source": "game", "lang": "ru"} for props in (shown, look)]
+
+
 async def test_unknown_events_and_junk_are_dropped(
     web: TestClient, analytics_events: Recorder
 ) -> None:
@@ -148,8 +161,10 @@ async def test_without_a_sign_in_nothing_is_taken(
 
 
 async def test_a_player_sends_at_most_his_share_a_minute(
-    web: TestClient, analytics_events: Recorder
+    web: TestClient, analytics_events: Recorder, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # all of it is sent within one minute: the count starts anew on every whole minute of the clock
+    monkeypatch.setattr(events, "time", SimpleNamespace(monotonic=lambda: 30.0))
     full = batch(*[{"name": "scene_view", "props": {"scene": "home"}}] * events.MAX_EVENTS)
     answers = [await post(web, full) for _ in range(events.PER_USER // events.MAX_EVENTS + 2)]
     assert len(analytics_events.events) == events.PER_USER
@@ -206,3 +221,14 @@ async def test_a_chunked_batch_is_read_whole(web: TestClient, analytics_events: 
     assert len(analytics_events.events) == 20
     big = b'{"events": [], "pad": "' + b"x" * events.MAX_BYTES + b'"}'
     assert (await web.post(events.PATH, data=pieces(big), headers=auth())).status == 413
+
+
+async def test_a_visit_of_the_reels_is_one_event_and_a_spin_none(
+    web: TestClient, analytics_events: Recorder
+) -> None:
+    props = dict.fromkeys(events.SCHEMA["reels_visit"], 3)
+    visit = {"name": "reels_visit", "props": props | {"spins": "50", "player": 7}}
+    assert await post(web, batch(visit, {"name": "reels_round", "props": {"taps": 4}})) == 204
+    [event] = analytics_events.events
+    del props["spins"]  # not a number
+    assert event["properties"] == props | {"source": "game", "lang": "ru"}

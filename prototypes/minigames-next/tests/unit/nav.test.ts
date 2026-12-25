@@ -25,6 +25,8 @@ vi.mock("../../src/core/app", async () => {
 });
 vi.mock("../../src/core/telemetry", () => ({ setScene: () => undefined }));
 vi.mock("../../src/core/telegram", () => ({ backButton: () => undefined, haptic: () => undefined }));
+const music = vi.hoisted(() => [] as string[]);
+vi.mock("../../src/core/sound", () => ({ sfx: () => undefined, musicAt: (w: string) => void music.push(`at ${w}`), endShow: () => void music.push("show over") }));
 vi.mock("../../src/core/loop", () => ({ nextFrame: () => Promise.resolve(), setRenderPaused: () => undefined }));
 vi.mock("../../src/core/assets", () => ({ upload: () => Promise.resolve() }));
 vi.mock("../../src/core/viewport", () => ({ layout: () => ({ width: 390, height: 844 }) }));
@@ -64,6 +66,17 @@ beforeEach(() => {
 });
 afterEach(() => void gsap.globalTimeline.clear());
 
+describe("the first scene", () => {
+  it("stands whole at once, no fade and no settle under the loading screen", async () => {
+    const home = make("home");
+    nav.register(home);
+    // GSAP's clock does not move here: a tween would never end
+    await nav.root("home");
+    const r = home.root;
+    expect([r.visible, r.renderable, r.alpha, r.scale.x, r.x, r.y]).toEqual([true, true, 1, 1, 0, 0]);
+  });
+});
+
 describe("the shared scene change", () => {
   it("never shows two scenes at once; the old one stands still until it is covered", async () => {
     const home = make("home"), profile = make("profile");
@@ -95,6 +108,45 @@ describe("the shared scene change", () => {
     expect(most).toBe(1);
     expect(nav.activeScene()?.id).toBe("home");
     expect(drawn()).toEqual(["home"]);
+  });
+});
+
+describe("a way that breaks off", () => {
+  it("still ends in its scene: seen, alone and hearing taps; who asked is told", async () => {
+    const home = make("home"), room = make("room");
+    nav.register(home);
+    nav.register(room);
+    await play(nav.root("home"));
+    const why = new Error("no pictures");
+    const way: Show = async (_, to) => {
+      if (to) to.alpha = 0;
+      throw why;
+    };
+    await expect(nav.go("room", undefined, way)).rejects.toBe(why);
+    expect(drawn()).toEqual(["room"]);
+    expect(room.root.interactiveChildren).toBe(true);
+    await play(nav.go("home"));
+    expect(drawn()).toEqual(["home"]);
+    expect(home.root.interactiveChildren).toBe(true);
+  });
+});
+
+describe("a way in whose pictures do not come", () => {
+  it("leaves him where he was: seen, heard, no step back of it; the next try goes in", async () => {
+    const home = make("home"), why = new Error("no pictures");
+    let here = false;
+    const game: Scene = { ...make("game"), prepare: () => (here ? Promise.resolve() : Promise.reject(why)) };
+    nav.register(home);
+    nav.register(game);
+    await play(nav.root("home"));
+    await expect(nav.go("game")).rejects.toBe(why);
+    expect(drawn()).toEqual(["home"]);
+    expect(home.root.interactiveChildren).toBe(true);
+    expect([nav.depth(), nav.activeScene()?.id, nav.navBusy()]).toEqual([1, "home", false]);
+    here = true;
+    await play(nav.go("game"));
+    expect(drawn()).toEqual(["game"]);
+    expect(nav.depth()).toBe(2);
   });
 });
 
@@ -194,5 +246,23 @@ describe("a way in asked while a scene changes", () => {
     await going;
     await play(flush());
     expect(nav.activeScene()?.id).toBe("profile");
+  });
+});
+
+describe("the music", () => {
+  it("is quieter in a room, and a show does not outlast its scene", async () => {
+    const room = { ...make("softRoom"), softMusic: true };
+    nav.register(make("musicHome"));
+    nav.register(room);
+    const start = nav.root("musicHome");
+    await play(start);
+    music.length = 0;
+    await play(nav.go("softRoom"));
+    expect(music).toEqual(["at room", "show over"]);
+    music.length = 0;
+    nav.back();
+    await play(flush());
+    await play(new Promise<void>((r) => gsap.delayedCall(1.5, r)));
+    expect(music).toEqual(["at rest", "show over"]);
   });
 });

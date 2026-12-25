@@ -2,7 +2,10 @@
 // it was closed (2026-12-19: a dim that began after a quick Back left the wheel at 0.3 till the next spin).
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { less } from "./fast";
 import { open, probe, texts, throughChest } from "./helpers";
+
+test.beforeEach(({ context }) => less(context));
 
 interface Node { label?: string; alpha: number; children: Node[] }
 type Win = { __probe: { stage(): Node; depth(): number } };
@@ -25,7 +28,7 @@ const depth = (page: Page) => page.evaluate(() => (window as unknown as Win).__p
  *  win window opens (it puts itself on the Back stack), with the home's depth */
 async function spin(page: Page): Promise<number> {
   const home = await depth(page);
-  const t = (await texts(page)).find((x) => x.text === "КРУТИТЬ")!;
+  const t = (await texts(page)).find((x) => x.text === "Крутить")!;
   await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
   await expect.poll(() => depth(page), { timeout: 10_000 }).toBe(home + 1);
   await page.waitForTimeout(2000);
@@ -79,9 +82,9 @@ async function home(page: Page, depth: number): Promise<void> {
   await page.waitForTimeout(3000); // every fade back has ended
 }
 
-// the demo's wheel: 0 one video, 1 three tries, 2 −20 %, 3 empty, 4 five videos, 5 one try, 6 −50 %, 7 ten videos
-const NAMES = ["one video", "three tries", "−20 %", "a miss", "five videos", "one try", "−50 %", "ten videos"];
-const VIDEO = [0, 4, 7];
+// the demo's wheel: 0 one video, 1 three tries, 2 −25 %, 3 empty, 4 five videos, 5 one try, 6 −50 %, 7 ten videos
+const NAMES = ["one video", "three tries", "−25 %", "a miss", "five videos", "one try", "−50 %", "ten videos"];
+const VIDEO = [0, 4, 7], SALE = [2, 6];
 for (const [i, name] of NAMES.entries())
   test(`the home is as bright after «${name}» as before it`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -92,8 +95,17 @@ for (const [i, name] of NAMES.entries())
     await page.waitForTimeout(2500);
     // a video is taken through the chest and its deck, as a player does; the rest are closed
     if (VIDEO.includes(i)) {
-      await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ");
+      await press(page, "Открыть сундук", "Открыть");
       if (i !== 0) await throughChest(page);
+      await page.waitForTimeout(2500);
+    }
+    // a discount's chests ask before it burns: Back alone does not close them
+    if (SALE.includes(i)) {
+      await press(page, "Открыть сундуки", "Открыть");
+      await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): { answers: boolean } | undefined } }).__probe.hook("sale")?.answers, null, { timeout: 60_000 });
+      await page.waitForTimeout(2500);
+      await probe(page, "back");
+      await press(page, "Закрыть");
       await page.waitForTimeout(2500);
     }
     await home(page, d);

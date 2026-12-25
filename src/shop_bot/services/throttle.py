@@ -7,20 +7,29 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 
 COOLDOWN_SECONDS = 3.0
+# The Mini App's page hardly ever asks its API too often, so many such requests are told to the admins
+# (services/suspicion.py). Not these: a quick row of spins is sent again by the page itself.
+PAGE_REPEATS = frozenset({"web_reels"})
 TOO_OFTEN = mark("Слишком часто. Подожди пару секунд и нажми ещё раз.")
 
 _last_call: dict[tuple[str, int], float] = {}
 _failures: dict[tuple[str, int], tuple[int, float]] = {}
 
 
-def cooldown(action: str, user_id: int) -> None:
-    """Raises Notice when the same user repeats `action` within COOLDOWN_SECONDS."""
+class TooOften(Notice):
+    """The same action again before its pause is over."""
+
+
+def cooldown(action: str, user_id: int, seconds: float | None = None) -> None:
+    """Raises TooOften when the same user repeats `action` within `seconds` (COOLDOWN_SECONDS
+    when None)."""
+    pause = COOLDOWN_SECONDS if seconds is None else seconds
     now = time.monotonic()
     last = _last_call.get((action, user_id))
-    if last is not None and now - last < COOLDOWN_SECONDS:
-        if action.startswith("web_"):  # the Mini App's API: its page never asks this often
+    if last is not None and now - last < pause:
+        if action.startswith("web_") and action not in PAGE_REPEATS:
             suspicion.record(suspicion.TOO_FAST, user_id)
-        raise Notice(t(TOO_OFTEN))
+        raise TooOften(t(TOO_OFTEN))
     _last_call[(action, user_id)] = now
 
 

@@ -17,10 +17,10 @@ const stateOf = () => ({
     { index: 3, prize_ids: [4], videos: 0, tries: 0, discount: 20, name: "", price_cents: 0, rarity: 0 },
   ] }] }],
   tries: { balance: 0, price_stars: 25, packs: [], methods: [] },
-  keys: 1, stars, won_total: 0, room: { prizes: roomPrizes.map((s, i) => ({ id: i + 1, stars: s })) }, topup: { packs: [] }, offer: null,
+  keys: 1, stars, wallet: { play: stars, out: 0 }, won_total: 0, room: { prizes: roomPrizes.map((s, i) => ({ id: i + 1, stars: s })) }, topup: { packs: [] }, offer: null,
 });
 const playOf = (id: number, balance: number, held = false) => ({
-  play_id: id, prize_id: held ? 2 : 1, order_id: null, videos: held ? 2 : 0, won_tries: held ? 0 : 1, discount: 0, product_name: "", price_cents: 0,
+  play_id: id, prize_id: held ? 2 : 1, game_id: 1, order_id: null, videos: held ? 2 : 0, won_tries: held ? 0 : 1, discount: 0, product_name: "", price_cents: 0,
   free: false, tries: held ? 0 : 1, rarity: 0, sector: held ? 1 : 0, stars_balance: balance, held, offer: null,
   ...(held ? { cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] } : {}),
 });
@@ -31,7 +31,7 @@ async function fakeFetch(url: string, init?: { body?: string }): Promise<unknown
   const a: Answer = answers[path]?.shift() ?? (path === "/api/state" ? { body: stateOf() } : path === "/api/wallet/history" ? { body: { items: [], next: null } } : { body: null });
   if (a.wait) await a.wait;
   const status = a.status ?? 200;
-  return { ok: status < 400, status, json: async () => (a.raw !== undefined ? JSON.parse(a.raw) : a.body ?? null) };
+  return { ok: status < 400, status, headers: new Headers(), json: async () => (a.raw !== undefined ? JSON.parse(a.raw) : a.body ?? null) };
 }
 
 const store = new Map<string, string>();
@@ -109,6 +109,48 @@ describe("a paid play", () => {
   });
 });
 
+describe("the gift of the day that waits for its window", () => {
+  it("is the player's already: its try is spent before any stars", async () => {
+    answers["/api/play"] = [{ body: { ...playOf(7, 100), won_tries: 0, streak_days: 3, streak_gift: { kind: "try", amount: 1 } } }, { body: playOf(8, 100) }];
+    await game.askPlay(1, 1); // the wheel's own play: its window comes right after it, and the numbers wait for it …
+    expect(game.nextSpin()).toBe("stars");
+    game.streakLanded(); // … but not when the player goes on into the room
+    expect(game.streakGift(), "the window is still to come").toMatchObject({ kind: "try", n: 1 });
+    await game.askPlay(1, 1);
+    expect(plays()[1]).not.toHaveProperty("pay");
+  });
+});
+
+describe("what only this page knows of (a new build waits for it)", () => {
+  it("a play without its answer, until the answer", async () => {
+    expect(game.unsettled()).toBe(false);
+    answers["/api/play"] = [{ status: 500 }, { body: playOf(7, 75) }];
+    await expect(game.askPlay(1, 1)).rejects.toMatchObject({ status: 500 });
+    expect(game.unsettled(), "the next tap must send the same request").toBe(true);
+    const { play, prize } = await game.askPlay(1, 1);
+    expect(game.unsettled(), "nor before its window").toBe(true);
+    game.applyWin({ index: 0, prize: prize!, play, paid: true, wallet: game.getWallet() });
+    expect(game.unsettled()).toBe(false);
+  });
+
+  it("a payment, from its invoice to its stars", async () => {
+    const ends = [game.payBegun(), game.payBegun()];
+    ends[0]();
+    ends[0]();
+    expect(game.unsettled(), "an end told twice is one end").toBe(true);
+    ends[1]();
+    expect(game.unsettled()).toBe(false);
+    vi.useFakeTimers();
+    const seen = game.watchWallet(() => game.getWallet().stars > 100);
+    expect(game.unsettled(), "the wallet is watched for it").toBe(true);
+    stars = 150;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await seen).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(game.unsettled()).toBe(false);
+  });
+});
+
 describe("the wallet", () => {
   it("keeps a play's answer over a read of the state asked before it", async () => {
     let free!: () => void;
@@ -124,7 +166,7 @@ describe("the wallet", () => {
 
   it("takes the later of two reads", async () => {
     let free!: () => void;
-    answers["/api/state"] = [{ body: stateOf(), wait: new Promise<void>((r) => (free = r)) }, { body: { ...stateOf(), stars: 60 } }];
+    answers["/api/state"] = [{ body: stateOf(), wait: new Promise<void>((r) => (free = r)) }, { body: { ...stateOf(), stars: 60, wallet: { play: 60, out: 0 } } }];
     const old = game.refresh();
     await game.refresh();
     free();

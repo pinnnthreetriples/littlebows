@@ -198,9 +198,9 @@ async def test_the_migration_adds_and_drops_the_tables(tmp_path: Path) -> None:
             rows = conn.execute("SELECT name FROM sqlite_master WHERE name LIKE 'linked_%'")
             return {name for (name,) in rows}
 
-    await asyncio.to_thread(command.upgrade, config, "ze2linked")
+    await asyncio.to_thread(command.upgrade, config, "zr1linked")
     assert tables() == {"linked_groups", "linked_members"}
-    await asyncio.to_thread(command.downgrade, config, "ze1streakgifts")
+    await asyncio.to_thread(command.downgrade, config, "zq1giftstarsout")
     assert tables() == set()
 
 

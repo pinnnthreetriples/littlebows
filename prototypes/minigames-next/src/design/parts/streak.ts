@@ -38,6 +38,8 @@ export const streakLook = {
    *  `in`: the way to it (`x`, `y` from the middle in shares of the screen, `k` of the size there), `surge`: how uneven its pace, `near`: at the blow;
    *  it stands for `stop`, springs `back`, hangs for `hold`; `out`: it dips and is slung to its place, `end` wide */
   flight: {
+    /** how loud each kind comes: a try is not a jackpot */
+    sound: { try: 0.6, coupon: 0.6, key: 0.75, stars: 0.9 },
     y: 0.42, w: 230, share: 0.62, hurry: 2.4, dim: 0.6, dimIn: 0.6, dark: 0.7,
     in: { duration: 0.86, surge: 0.42, near: 1.45, way: [{ x: 0.17, y: 0.03, k: 1.35 }, { x: 0.07, y: -0.2, k: 0.6 }, { x: -0.17, y: -0.13, k: 0.3 }] },
     stop: 0.05, back: { damp: 9, speed: 12 }, creep: 0.12, hold: 0.58,

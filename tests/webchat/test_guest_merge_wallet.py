@@ -12,15 +12,17 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.migrate import ALEMBIC_INI
-from shop_bot.db.models.room import StarMove
-from shop_bot.db.models.shop import User
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.room import Payout, StarMove
+from shop_bot.db.models.shop import Order, User
+from shop_bot.db.models.tariffs import TariffPurchase
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_guests
 from shop_bot.services.games.play import play
-from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.services.seed import seed
 from shop_bot.services.web_guests import Merged
+from tests.limits_off import set_enabled
 
 TG = 888
 NOW = datetime(2026, 12, 20, 12, 0)
@@ -99,6 +101,36 @@ async def test_merge_keeps_telegram_existing_withdraw_window(migrated: async_ses
         assert tg is not None
         assert (tg.game_stars, tg.game_stars_out, tg.game_keys) == (80, 30, 4)
         assert tg.withdraw_started_at == tg_started
+
+
+async def test_all_a_guest_paid_for_and_won_comes_along(migrated: async_sessionmaker) -> None:
+    """The database refuses to delete a row of these tables: a merge that left one behind with the
+    guest would fail as a whole (db/guards.py)."""
+    paid = {"method": "cryptobot", "cents": 100, "stars": 50}
+    async with migrated() as session:
+        uow = Uow(session)
+        guest_id = await web_guests.new_guest(uow)
+        guest = await uow.users.get(guest_id)
+        assert guest is not None
+        guest.game_tries, guest.bonus_tries, guest.game_stars, guest.game_stars_out = 4, 2, 60, 60
+        uow.add(User(id=TG, first_name="Таня", game_stars=60, game_stars_out=60))
+        await uow.flush()
+        for owner in (guest_id, TG):  # both have bought: the rows of one never meet the other's
+            uow.add(Order(user_id=owner, product_name="v", price_cents=1, total_cents=1))
+            uow.add(Invoice(user_id=owner, kind="video", status="delivered", **paid))
+            uow.add(TariffPurchase(user_id=owner, tariff_name="t", url="u", **paid))
+            uow.add(Payout(user_id=owner, amount=40, request_id=f"r{owner}"))
+            uow.add(StarMove(user_id=owner, amount=60, kind="win"))
+        await uow.commit()
+
+        assert await web_guests.merge(uow, guest_id, TG) is Merged.MOVED
+        await uow.commit()
+
+        for table in (Order, Invoice, TariffPurchase, Payout, StarMove):
+            assert list(await session.scalars(select(table.user_id))) == [TG, TG], table
+        tg = await uow.users.get(TG)
+        assert tg is not None and await uow.users.get(guest_id) is None
+        assert (tg.game_tries, tg.bonus_tries, tg.game_stars, tg.game_stars_out) == (4, 2, 120, 120)
 
 
 async def test_web_guest_gets_no_newbie_scenario(migrated: async_sessionmaker) -> None:

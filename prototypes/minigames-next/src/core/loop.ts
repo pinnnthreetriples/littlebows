@@ -77,6 +77,9 @@ export function stir(): void {
     due = 0;
   }
 }
+/** the fingers (or the mouse's button) down on the page now: one that lies still sends nothing */
+const fingers = new Set<number>();
+export const touching = (): boolean => fingers.size > 0;
 /** Something decisive moves (a spin, a win, a transition): the full pace until the returned release is called. */
 export function hold(): () => void {
   holds++;
@@ -188,6 +191,8 @@ export function nextDue(real: number, due: number, screenMs: number, gap: number
 
 function tick(): void {
   if (!app || lost) return;
+  // a tween begun meanwhile (new numbers from the server) wakes GSAP's clock: back to sleep, only wake() ends it
+  if (sleeping) return void gsap.ticker.sleep();
   const real = performance.now();
   if (rafAt) screenMs += (Math.min(Math.max(real - rafAt, 4), 50) - screenMs) * 0.1;
   rafAt = real;
@@ -243,12 +248,20 @@ export function startLoop(a: Application): void {
     stir();
   };
   for (const ev of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) addEventListener(ev, touched, opts);
+  addEventListener("pointerdown", (e) => void fingers.add(e.pointerId), opts);
+  const lifted = (e: PointerEvent): void => {
+    fingers.delete(e.pointerId);
+    stirredAt = performance.now();
+  };
+  addEventListener("pointerup", lifted, opts);
+  addEventListener("pointercancel", lifted, opts);
 }
 
 /** The app went to the background or a scene covers everything: no frames at all. */
 export function sleep(): void {
   if (sleeping) return;
   sleeping = true;
+  fingers.clear(); // whatever lifts meanwhile, the page may not hear of it
   gsap.ticker.sleep();
 }
 export function wake(): void {

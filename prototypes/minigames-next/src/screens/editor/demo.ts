@@ -2,8 +2,11 @@
 // ?lock in the address makes it answer 403 (the «Только для владельца» plate); ?down makes the first answers fail (the retry screen).
 import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
-import type { EconomyReport, EditorState, Limit, Method, Pool, Prize, RoomState } from "../../services/admin";
-import { samplesPage } from "../../services/samples";
+import type { EconomyReport, EditorState, Limit, Method, PeekItem, Pool, Prize, RoomState } from "../../services/admin";
+import { DEFAULT_LIMITS } from "../../services/peekClips";
+import type { EconomySet, SetAnswer } from "../../services/economySet";
+import { demoReels } from "./demoReels";
+import { REELS_PATH } from "../../services/reelsTable";
 import { noTriesAt, type Scenario } from "../../services/scenarios";
 
 // demo data: a string holds the numbers (they are a fixture, not a look)
@@ -19,7 +22,7 @@ const REST = JSON.parse(
 ) as Omit<EditorState, "pool">;
 
 const MONEY = JSON.parse(
-  '{"days":7,"money":{"bought":18400,"payers":61,"new_payers":22,"repeat_payers":34,"spent":31260,"chests":1840,"won":14980,"return":0.479,"taken":2600,"cash_out":0.141,"waiting":700,"held":9120,"held_out":4310},"paid":{"plays":1563,"players":88,"hit":0.452,"video":47,"tries":412,"discount":248,"empty":856},"free":{"plays":2210,"players":640,"hit":0.71,"video":20,"tries":1180,"discount":370,"empty":640},"room":{"spins":118,"stars":14980,"average":126.9},"discounts":{"won":618,"used":41},"gifts":{"stars":5200,"tries":240,"keys":38,"coupons":96,"used":11},"sale":{"given":402,"sold":57,"videos":118,"stars":4290}}',
+  '{"days":7,"money":{"bought":18400,"payers":61,"new_payers":22,"repeat_payers":34,"spent":31260,"chest_tries":184,"won":14980,"return":0.479,"taken":2600,"cash_out":0.141,"waiting":700,"held":9120,"held_out":4310},"paid":{"plays":1563,"players":88,"hit":0.452,"video":47,"tries":412,"discount":248,"empty":856},"free":{"plays":2210,"players":640,"hit":0.71,"video":20,"tries":1180,"discount":370,"empty":640},"room":{"spins":118,"stars":14980,"average":126.9},"discounts":{"won":618,"used":41},"gifts":{"stars":5200,"tries":240,"keys":38,"coupons":96,"used":11},"sale":{"given":402,"sold":57,"videos":118,"tries":236}}',
 ) as EconomyReport;
 
 const refuse = (message: string): never => {
@@ -48,15 +51,6 @@ function scenarios(method: Method, path: string, b: Partial<Scenario>): { scenar
   else all.push(fresh(b.title ?? "", b.steps ?? []));
   return { scenarios: copy(all) };
 }
-function samples(method: Method, path: string, b: Record<string, unknown>): unknown {
-  if (path.endsWith("/wait")) return { ok: true };
-  const all = [...samplesPage().samples];
-  const at = all.findIndex((s) => s.id === Number(path.split("/")[4]));
-  if (method === "DELETE") all.splice(at, 1);
-  else if (method === "PATCH") all[at] = { ...all[at], ...b };
-  else all.splice(at + (b.direction === "up" ? -1 : 1), 0, ...all.splice(at, 1));
-  return { samples: all };
-}
 function settings(b: Record<string, number | boolean>): unknown {
   for (const [k, v] of Object.entries(b)) {
     if (k in REST.limits) REST.limits[k as Limit] = v as number;
@@ -64,6 +58,55 @@ function settings(b: Record<string, number | boolean>): unknown {
     else Object.assign(REST, { [k]: v });
   }
   return copy(REST);
+}
+
+/** «НАБОР ЦЕЛИКОМ»: the numbers that were there before the last one */
+let before: EconomySet | null = null;
+const economySet = (): EconomySet => ({
+  sectors: ROOM.sectors, top_deposit: ROOM.top_deposit, free_cap: ROOM.free_cap,
+  prizes: POOL.prizes.map(({ videos, tries, discount, weight, paid_weight }) => ({ videos, tries, discount, weight, paid_weight })),
+  week_video_cap: REST.limits.week_video_cap, first_plays: POOL.payout.first.plays, first_boost: POOL.payout.first.boost,
+});
+function wholeSet(method: Method, next: EconomySet): SetAnswer {
+  if (method === "PUT") {
+    const was = copy(economySet()), gives = (p: EconomySet["prizes"][number]): string => `${p.videos}/${p.tries}/${p.discount}`;
+    const at = new Map(next.prizes.map((p) => [gives(p), p]));
+    if (at.size !== POOL.prizes.length || !POOL.prizes.every((p) => at.has(gives(p)))) refuse("Призы в наборе и на колесе разные.");
+    for (const p of POOL.prizes) Object.assign(p, at.get(gives(p)));
+    Object.assign(ROOM, { sectors: next.sectors, top_deposit: next.top_deposit, free_cap: next.free_cap });
+    REST.limits.week_video_cap = next.week_video_cap;
+    POOL.payout.first = { ...POOL.payout.first, plays: next.first_plays, boost: next.first_boost };
+    before = was;
+  }
+  return copy({ set: economySet(), before });
+}
+
+const DEMO_PEEKS: PeekItem[] = JSON.parse(
+  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":4,"frames":30,"error":"В демо-режиме видео с сервера недоступно."}]',
+) as PeekItem[];
+
+function demoPeeks(method: Method, path: string, b: Record<string, unknown>): unknown {
+  const counts = {
+    total: DEMO_PEEKS.length,
+    manual: DEMO_PEEKS.filter((x) => x.state === "ready" && x.manual).length,
+    auto: DEMO_PEEKS.filter((x) => x.state === "ready" && !x.manual).length,
+    missing: DEMO_PEEKS.filter((x) => x.state !== "ready" && x.state !== "off").length,
+    off: DEMO_PEEKS.filter((x) => x.state === "off").length,
+  };
+  if (method === "GET" && (path.endsWith("/peeks") || path.includes("/peeks?"))) {
+    return { filter: "all", ids: DEMO_PEEKS.map((x) => x.id), counts, limits: DEFAULT_LIMITS };
+  }
+  const id = Number(path.split("/")[4]);
+  const found = DEMO_PEEKS.find((x) => x.id === id) ?? DEMO_PEEKS[0];
+  if (method === "POST") {
+    const cut = path.endsWith("/cut");
+    found.manual = cut;
+    found.state = b.action === "off" ? "off" : "ready";
+    found.blur = Number(b.blur ?? DEFAULT_LIMITS.blur_default);
+    found.clips = (b.clips as PeekItem["clips"]) ?? [];
+    return { cutting: false };
+  }
+  return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts };
 }
 
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {
@@ -77,8 +120,10 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (method === "GET" && path.endsWith("/room")) return copy(ROOM) as T;
   if (method === "GET" && path.includes("/economy")) return { ...copy(MONEY), days: Number(path.split("days=")[1]) } as T;
   if (method === "GET" && path.endsWith("/editor")) return { pool: copy(POOL), ...copy(REST) } as T;
+  if (path.startsWith(REELS_PATH)) return copy(demoReels(method, path, body)) as T;
+  if (path.endsWith("/set")) return wholeSet(method, body as EconomySet) as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
-  if (path.includes("/samples")) return samples(method, path, (body ?? {}) as Record<string, unknown>) as T;
+  if (path.includes("/peeks")) return demoPeeks(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.endsWith("/settings")) return settings(b) as T;
   if (path.includes("/games/")) return { game: copy(Object.assign(REST.games[0], b)) } as T;
   if (method === "PUT" && path.endsWith("/room")) {

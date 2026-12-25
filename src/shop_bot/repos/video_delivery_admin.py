@@ -62,13 +62,15 @@ async def uncertain_ids(session: AsyncSession, order_id: int) -> list[int]:
     return list(await session.scalars(stmt.order_by(VideoDelivery.position)))
 
 
-async def hurry(session: AsyncSession, order_id: int, now: datetime) -> None:
+async def hurry(session: AsyncSession, order_id: int, now: datetime) -> int:
     """«Отправить сейчас»: the failed videos of the order are tried at once, and its buyer is
-    taken for reachable again (if they still block the bot, the next try parks them again)."""
+    taken for reachable again (if they still block the bot, the next try parks them again).
+    How many videos that was."""
     owner = select(Order.user_id).where(Order.id == order_id).scalar_subquery()
     await session.execute(update(User).where(User.id == owner).values(blocked=False))
-    await session.execute(
+    result = await session.execute(
         update(VideoDelivery)
         .where(VideoDelivery.order_id == order_id, VideoDelivery.status == "pending", FAILED)
         .values(next_attempt_at=now)
     )
+    return int(getattr(result, "rowcount", 0) or 0)

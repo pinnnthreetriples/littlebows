@@ -1,7 +1,7 @@
 """The daily streak of the free game: a player who uses a free try on consecutive shop days gets a
 gift every day, a round of seven (`ROUND`), then the same round again:
 
-- 1st, 2nd and 6th: stars to play with (never to take out);
+- 1st, 2nd and 6th: stars, to be taken out like the won ones (owner 2026-12-25);
 - 3rd and 5th: a bonus try (`users.bonus_tries`);
 - 4th: a coupon, a percent off regular videos for 24 hours (game_discount.py);
 - 7th: a key of the secret room.
@@ -99,19 +99,22 @@ def coupon_of(gift: Gift | None) -> int:
 async def give(uow: Uow, play: GamePlay, gift: Gift, now: datetime) -> None:
     """Gives the player of the recorded `play` the gift (`now` is UTC); the caller commits."""
     if gift.kind == TRY:
-        await uow.users.add_tries(play.user_id, gift.amount, bonus=True)
+        await uow.users.add_tries(play.user_id, gift.amount, bonus=True, kind=LEDGER, ref=play.id)
     elif gift.kind == KEY:
-        await uow.wallet.add_keys(play.user_id, gift.amount)
+        await uow.wallet.add_keys(play.user_id, gift.amount, kind=LEDGER, ref=play.id)
     elif gift.kind == STARS:
         await uow.wallet.change(play.user_id, gift.amount, LEDGER, play.id)
     else:
         await grant(uow, play, gift.amount, now, prize=False)
 
 
-async def days_of(uow: Uow, user_id: int, day: str) -> int:
-    """The streak a free play on `day` (recorded already) made."""
-    days = [d for d in await uow.game_streak.free_days(user_id) if d <= day]
-    return length_on(days, day)
+async def days_of(uow: Uow, user_id: int, day: str | None) -> int:
+    """The streak a free play on `day` (recorded already) made. None: a guest's play that gave its
+    day up to the account's own (web_guests.py). The page shows it only while it is fresh, so its
+    day is the last one the account played."""
+    days = await uow.game_streak.free_days(user_id)
+    day = day or next(iter(days), None)
+    return length_on([d for d in days if d <= day], day) if day else 0
 
 
 @dataclass(frozen=True)

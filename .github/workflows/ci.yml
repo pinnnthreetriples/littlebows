@@ -12,10 +12,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# git waits for a server that went silent for as long as the job may last: on 2026-12-25 one checkout stood for ten
+# minutes, the job was cancelled and main was left without a green check. With these two git gives up after 30 seconds
+# under 1000 bytes a second, and actions/checkout asks again (it tries three times; with sparse-checkout only for the list of
+# the files, the few files themselves come in one try).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
 jobs:
   # Which parts the change touches (scripts/ci_parts.py): only those are checked, anything unknown means all.
   # A pull request is compared with main. A commit on main is compared with the last main commit whose CI was
-  # green, not with its parent: a part left red there is checked again and cannot be deployed unchecked.
+  # green, not with its parent: a part left red there is checked again and cannot be deployed unchecked. What a pull
+  # request has already passed on exactly the same files is not checked there a second time: `proven`, scripts/ci_proven.py.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -25,10 +34,13 @@ jobs:
     outputs:
       bot: ${{ steps.parts.outputs.bot }}
       game: ${{ steps.parts.outputs.game }}
+      build: ${{ steps.parts.outputs.build }}
     steps:
+      # Every check waits for this job. It needs the names and hashes of the files and two scripts, not 440 MB of the files themselves.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
+          sparse-checkout: scripts
       - id: parts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,10 +57,27 @@ jobs:
           fi
           echo "compared with: ${base:-nothing, everything is checked}"
           if [ -n "$base" ]; then
-            git diff --name-only --no-renames -z "$base" HEAD | python3 scripts/ci_parts.py | tee -a "$GITHUB_OUTPUT"
+            parts=$(git diff --name-only --no-renames -z "$base" HEAD | python3 scripts/ci_parts.py)
           else
-            python3 scripts/ci_parts.py --all < /dev/null | tee -a "$GITHUB_OUTPUT"
+            parts=$(python3 scripts/ci_parts.py --all < /dev/null)
           fi
+          tree=$(git rev-parse 'HEAD^{tree}')
+          if [ "$EVENT" = "push" ]; then
+            parts=$(python3 scripts/ci_proven.py "$tree" <<< "$parts")
+          fi
+          tee -a "$GITHUB_OUTPUT" <<< "$parts"
+          echo "$tree" > "$RUNNER_TEMP/tree.txt"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      # The files every job of this run checks out: the pull request merged with main as main is now. Without this note main
+      # checks everything itself, so its failure stops nobody.
+      - if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ steps.parts.outputs.tree }}
+          path: ${{ runner.temp }}/tree.txt
+          retention-days: 3
+          overwrite: true
 
   # No secret reaches the public repository: every commit a pull request adds (or a push to main brings) is
   # scanned by gitleaks: the release binary itself, its checksum pinned here, no third-party action. The history is
@@ -87,7 +116,7 @@ jobs:
 
   python-lint:
     needs: changes
-    if: needs.changes.outputs.bot != 'false'
+    if: needs.changes.outputs.bot != 'false' && needs.changes.outputs.bot != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -102,24 +131,20 @@ jobs:
       - run: uv run ty check --error-on-warning
       - run: uv run deptry .
 
-  # Every test runs, on four machines. Each part is «all but» something, so a new file or
-  # folder is never left out (at worst it runs twice).
+  # Every test runs, on two machines. The second part is «all but» the first, so a new file or
+  # folder is never left out. A thousand customers in one test take as long as a machine's whole
+  # share: tests/conftest.py starts it first, and with worksteal the other tests do not wait behind it.
   python:
     needs: changes
-    if: needs.changes.outputs.bot != 'false'
+    if: needs.changes.outputs.bot != 'false' && needs.changes.outputs.bot != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - part: unit-1
-            tests: tests/unit --ignore-glob=*unit?test_[m-z]*
-          - part: unit-2
-            tests: tests/unit --ignore-glob=*unit?test_[a-l]* --ignore=tests/unit/test_video_dispatch.py
-          # a thousand customers in one test: 4 minutes alone, so the others do not wait for it
-          - part: dispatch
-            tests: tests/unit/test_video_dispatch.py
+          - part: unit
+            tests: tests/unit
           - part: rest
             tests: tests --ignore=tests/unit
     steps:
@@ -128,7 +153,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --frozen
-      - run: uv run pytest ${{ matrix.tests }} -n auto --durations=5 --cov=shop_bot --cov-report=
+      - run: uv run pytest ${{ matrix.tests }} -n auto --dist worksteal --durations=5 --cov=shop_bot --cov-report=
         env:
           COVERAGE_FILE: .coverage.${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -154,7 +179,7 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
       # all the parts or nothing: the floor is for the whole suite
-      - run: test -f .coverage.unit-1 && test -f .coverage.unit-2 && test -f .coverage.dispatch && test -f .coverage.rest
+      - run: test -f .coverage.unit && test -f .coverage.rest
       - run: uv run coverage combine
       # Coverage only goes up: raise the floor when it grows, never lower it.
       - run: uv run coverage report --fail-under=97
@@ -183,85 +208,198 @@ jobs:
           node-version: 22
       - run: npx --yes aislop@0.25.1 ci
 
-  # The new games Mini App: its source builds, its own tests pass, and the build the bot serves
-  # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
+  # The games Mini App: its source builds and its own tests pass; the build goes to the machines of `game-bot`. The server has no
+  # Node, so the build it serves is in git too (src/shop_bot/webapp/next), but not in the pull requests of the game: its files change
+  # their names with every change, and each merge made all the others conflict, build and be checked again. It comes in a
+  # pull request of its own (scripts/build_game.sh), compared here with this build; scripts/deploy.sh refuses a build of other sources.
   game:
     needs: changes
-    if: needs.changes.outputs.game != 'false'
+    if: (needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven') || needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # On main and for the bot's own copy the pictures are always made anew.
+      FRESH: ${{ github.event_name == 'push' || needs.changes.outputs.build == 'true' }}
     defaults:
       run:
         working-directory: prototypes/minigames-next
     steps:
+      # The six machines of `game-bot` wait for this job, so it takes only what it uses: no films of the game (150 MB), and its
+      # source pictures (170 MB) only to make the game's anew.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts
+            prototypes/minigames-next/src
+            prototypes/minigames-next/tests
+            prototypes/minigames-next/tools
+            ${{ needs.changes.outputs.build == 'true' && 'src/shop_bot/webapp/next' || 'scripts' }}
+      # Four changes of the game out of five leave its pictures as they are. An earlier run's are taken when all they are made
+      # of is the same, the packer and its packages too (scripts/game_pictures.sh); that run was green to the end (the last step).
+      - id: made-of
+        run: |
+          hash=$(bash ../../scripts/game_pictures.sh HEAD)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - id: pictures
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            prototypes/minigames-next/public/assets
+            prototypes/minigames-next/asset-list.json
+          key: game-pictures-${{ runner.os }}-${{ steps.made-of.outputs.hash }}
+          lookup-only: ${{ env.FRESH }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # the exact Node the committed build was made with: the comparison below is byte for byte
           node-version-file: prototypes/minigames-next/.nvmrc
           cache: npm
           cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - if: env.FRESH == 'false' && steps.pictures.outputs.cache-hit == 'true'
+        run: node tools/only.mjs --without @assetpack/core @sentry/cli
       - run: npm ci --no-audit --no-fund
-      - run: node tools/build-assets.mjs
-      - run: npm run build:bot
-      - run: npx vitest run
-      # Every file byte for byte, the atlases too (tools/build-assets.mjs packs them the same on
-      # Windows and Linux): a picture changed without a rebuild turns this red. The .br/.gz copies
-      # are unpacked and compared with their file instead (zlib may pack differently elsewhere).
-      - name: The bot serves this build (rebuild with `npm run build:bot` and copy dist-bot/)
+      - name: The game's pictures, when there are none to take
+        if: env.FRESH == 'true' || steps.pictures.outputs.cache-hit != 'true'
         run: |
+          art() { git -C ../.. sparse-checkout add prototypes/minigames-next/art; }
+          art || art || art
+          node tools/build-assets.mjs
+      # Side by side; the test of the built pictures needs the build, so it comes after.
+      - name: The build and the unit tests
+        run: |
+          npx vitest run --exclude tests/unit/pictures.test.ts > unit.txt 2>&1 & unit=$!
+          failed=0
+          npm run build:bot || failed=1
+          wait "$unit" || failed=1
+          cat unit.txt
+          [ "$failed" = 0 ]
+          npx vitest run tests/unit/pictures.test.ts
+      # Every file byte for byte, the atlases too (tools/build-assets.mjs packs them the same on
+      # Windows and Linux). The .br/.gz copies are unpacked and compared with their file instead (zlib may pack differently elsewhere).
+      # On main a build of other sources is no failure: the next change of the game is already there, and the deploy waits for its build.
+      - name: The bot serves this build (scripts/build_game.sh makes its pull request)
+        if: needs.changes.outputs.build == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$(cat ../../src/shop_bot/webapp/next.source)" != "$(bash ../../scripts/game_source.sh HEAD)" ]; then
+            echo "::warning::The build is of other sources. A change of the game brings no build: take main's (git rm -rqf src/shop_bot/webapp/next && git checkout origin/main -- src/shop_bot/webapp/next src/shop_bot/webapp/next.source). If this is the build's own pull request, main has moved: run scripts/build_game.sh again."
+            [ "$EVENT" != pull_request ]
+            exit
+          fi
           diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
           node tools/compress.mjs --check ../../src/shop_bot/webapp/next
       # What a phone downloads before the home is ready (the entry script, the scripts before the home, the start's
       # pictures), brotli as the bot sends it, against budgets set from measured sizes plus a small margin.
       - name: The game stays within its size budget (tools/size-budget.mjs)
         run: node tools/size-budget.mjs dist-bot
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-build
+          path: prototypes/minigames-next/dist-bot
+          retention-days: 3
+          overwrite: true
+      # for the demo on the first machine of `game-bot`
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-pictures
+          path: |
+            prototypes/minigames-next/public/assets
+            prototypes/minigames-next/asset-list.json
+          retention-days: 3
+          overwrite: true
+      # The last step: pictures of a run that failed anywhere above are not kept.
+      - if: steps.pictures.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            prototypes/minigames-next/public/assets
+            prototypes/minigames-next/asset-list.json
+          key: ${{ steps.pictures.outputs.cache-primary-key }}
 
   # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server mocked
   # per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot). Every test runs,
-  # split over nine machines (one browser on each, see PW_WORKERS): about 29 minutes of tests in all.
+  # split over six machines, eight browsers on each (see PW_WORKERS).
   game-bot:
-    needs: changes
-    if: needs.changes.outputs.game != 'false'
+    needs: [changes, game]
+    if: needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: prototypes/minigames-next
     steps:
+      # Every machine gets ready anew, so it takes only what its tests use: without the game's films (150 MB), and two packages with
+      # what they need instead of all (66 MB instead of 544). A test that needs more fails here with the name of the file. The first
+      # machine also takes the packages of the game itself: it builds the demo, for the tests marked with it (tests/bot/deal.ts).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            prototypes/minigames-next/src
+            prototypes/minigames-next/tests
+            prototypes/minigames-next/tools
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
-          cache: npm
-          cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - run: node tools/only.mjs ${{ matrix.shard == 1 && '--without @assetpack/core @sentry/cli' || '@playwright/test sharp' }}
       - run: npm ci --no-audit --no-fund
-      # The build the bot serves, not built again on nine machines: the job `game` turns red when
-      # it is not this source's build byte for byte.
-      - run: cp -r ../../src/shop_bot/webapp/next dist-bot
+      # The demo is of the same pictures as the build.
+      - if: matrix.shard == 1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: game-pictures
+          path: prototypes/minigames-next
+      - name: The demo, for the scenes the bot's build has not got yet (tests/bot/demo.ts)
+        if: matrix.shard == 1
+        run: npx vite build --outDir dist-reels
+      # The build of the job `game`, not built again on every machine.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: game-build
+          path: prototypes/minigames-next/dist-bot
       # No --with-deps: the runner has the libraries already, and once apt took 8 minutes to bring fonts the
-      # game does not use (it has its own). The browser itself is kept between the runs.
+      # game does not use (it has its own). The browser itself is kept between the runs, without the one that has windows.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
-      - run: npx playwright install chromium
+          key: playwright-shell-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
+      - run: npx playwright install --only-shell chromium
       - name: The bot's build survives the network, the server and Telegram (tests/bot)
-        run: npm run e2e:bot -- --shard=${{ matrix.shard }}/9
+        run: npm run e2e:bot -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           PW_SOFT: "1"
-          # one browser at a time: two software-drawn games on the runner starve each other and miss taps
+          # The runner has no graphics card: with every pixel drawn, one game took the whole machine for 3–5 frames a second. No test
+          # here looks at the picture, so a quarter of the canvas's side is really drawn (tests/e2e/fast.ts), ten frames a second and
+          # every fifth of them a long one, as on a slow phone (tests/bot/tg.ts `fewerFrames`). With PW_FPS the calls that draw stop at the
+          # page (`unseen`): the layout, the letters, the textures and all else the game asks of the graphics card stay as they are. Nor
+          # is the loading screen painted (`unpainted`), and eight games fit on a machine side by side. A failed test leaves a picture of its end.
+          PW_DRAW: "0.25"
+          PW_FPS: "10"
+          PW_WORKERS: "8"
+          REELS_BUILT: "1"
+      # For whoever looks into it: the failed tests once more, drawn, so that their traces have a film. The machine stays red whatever
+      # comes of it, and a test that passes now is seen in this step's log.
+      - name: The failed tests once more, with a film (the result above stands)
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 8
+        run: mv test-results first-run && mkdir test-results && cp first-run/.last-run.json test-results/ && npm run e2e:bot -- --last-failed
+        env:
+          PW_SOFT: "1"
+          PW_DRAW: "0.5"
           PW_WORKERS: "1"
+          REELS_BUILT: "1"
       # A failed test keeps its trace (playwright.bot.config.ts): open it with `npx playwright show-trace`.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: game-bot-${{ matrix.shard }}
-          path: prototypes/minigames-next/test-results/
+          path: |
+            prototypes/minigames-next/first-run/
+            prototypes/minigames-next/test-results/
           retention-days: 14
 
   # The free plan cannot protect main, so a direct push is caught here instead: main turns red.

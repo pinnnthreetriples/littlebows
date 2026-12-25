@@ -28,7 +28,7 @@ import { label, pic, pressable } from "../ui/pixi/kit";
 import { live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { Emitter, sparks, confetti, firework, cannon, salvo } from "../fx/particles";
-import { repaint } from "../fx/textures";
+import { repaint } from "../fx/repaint";
 import { PortalDoor } from "../fx/portal";
 import { Tunnel } from "../fx/tunnel";
 import { portalLook } from "../design/parts/portal";
@@ -37,7 +37,8 @@ import { Scenery } from "../games/chest/scenery";
 import { VideoCard } from "../games/chest/card";
 import { WheelView } from "../games/wheel/view";
 import { chipIcon, ValueChip } from "../ui/pixi/chip";
-import { Bar, glintMark, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
+import { Bar, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
+import { glintMark } from "../ui/pixi/glint";
 import { Price, StarLine } from "../ui/pixi/starLine";
 import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";
 import { notice } from "../ui/notice";
@@ -134,7 +135,7 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
+  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("turbo", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
   // the demo world (services/game.ts: the lab runs on localhost, so in demo): a discount for the price rows below
   await loadGame();
   bar();
@@ -151,7 +152,7 @@ async function main(): Promise<void> {
   let y = 96;
   plugStars(starRigs);
   // the room's star prizes (games/wheel/starRigs.ts), each playing its win over and over
-  const stars = [100, 125, 150, 200, 250, 350, 500, 750].map((n) => {
+  const stars = [30, 40, 75, 100, 200, 300, 500, 1000].map((n) => {
     const rig = rigOf(prizeOf({ stars: n }));
     for (const bake of fineSteps(rig, 2)) bake();
     const under = new Container(), over = new Container(), p = new Painter(under, over);
@@ -225,7 +226,7 @@ async function main(): Promise<void> {
   const pr = new Price(num(150));
   const pricePlate = new Container();
   const ppw = uiLook.tag.pad * 2 + pr.textWidth;
-  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: sheetsLateLook.shop.pack.pillAlpha });
+  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: 0.6 });
   ppb.position.set(-ppw / 2, -uiLook.tag.h / 2);
   pricePlate.addChild(ppb, pr);
   const pocket = plate(84, 30, { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5 });

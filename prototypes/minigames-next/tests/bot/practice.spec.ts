@@ -14,14 +14,14 @@ test("practice: the owner picks a sector, the wheel stops on it, and no play, sp
   const w = watch(page);
   await practiceOn(page);
   await adminServer(page, stateBody({ admin: true, tries: 0, stars: 0, free: false }));
-  await page.route("**/api/admin/practice", (r) => json(r, { peeks: [], chest_price: 120, video_stars: 60 }));
+  await page.route("**/api/admin/practice", (r) => json(r, { peeks: [], chest_price: 6, video_stars: 60 }));
   await openGame(page);
   await home(page);
   expect((await texts(page)).some((t) => /РЕЖИМ ВЛАДЕЛЬЦА/.test(t.text)), "the owner's tag over the home").toBe(true);
   expect(w.count("/api/admin/practice"), "the pieces and the price are asked for").toBeGreaterThan(0);
   // into the game; a tap on the glass picks the sector under the pointer
   await page.mouse.click(195, 376);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КОСТИ"), { timeout: 15_000 }).toBe(false);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Сапёр"), { timeout: 15_000 }).toBe(false);
   // a tap during the game's entrance is not a pick yet (the wheel is busy coming in): tap again until it takes, as spinOnce
   let s = (await show(page))!;
   for (let i = 0; i < 8 && s.pick < 0; i++) {

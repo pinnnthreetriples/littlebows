@@ -3,6 +3,7 @@
 // stopwatch with the digit timer. Rows are placed on the 390 x 700 stage; the window fades them in with the other lines.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
+import { stopTweens } from "../../core/tweens";
 import { winLook } from "../../design/parts/win";
 import { rgba, touch } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
@@ -166,7 +167,12 @@ export class DiscountRows {
     cell.ch = ch;
     cell.box.addChild(s);
     if (live) {
-      if (old) gsap.to(old, { y: K.out.y, alpha: 0, duration: K.out.duration, ease: K.out.ease, onComplete: () => old.destroy() });
+      if (old) {
+        // after a stopped picture two seconds may follow each other in 0.1 s: the old digit is still landing then, and a landing longer
+        // than its way out went on moving it after it was destroyed (an error in every frame)
+        gsap.killTweensOf(old);
+        gsap.to(old, { y: K.out.y, alpha: 0, duration: K.out.duration, ease: K.out.ease, onComplete: () => old.destroy() });
+      }
       gsap.fromTo(s, { y: K.in.y, alpha: 0 }, { y: 0, alpha: 1, duration: K.in.duration, ease: K.in.ease });
       const h = { a: K.flash.from };
       gsap.to(h, { a: 0, duration: K.flash.duration, onUpdate: () => s.destroyed || s.setHot(0, h.a) });
@@ -285,7 +291,7 @@ export class DiscountRows {
   /** the new price's star before it pops in: hidden at rest, no glint; the old price undimmed */
   private resetStar(): void {
     const star = this.newP.star;
-    gsap.killTweensOf([star, star.scale, this.oldP.num, this.oldP.star]);
+    stopTweens(star, star.scale, this.oldP.num, this.oldP.star);
     this.starLive = false;
     star.rotation = 0;
     star.scale.set(winLook.rest.x, winLook.rest.y);

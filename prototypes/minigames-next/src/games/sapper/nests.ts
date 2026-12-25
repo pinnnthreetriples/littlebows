@@ -2,6 +2,7 @@
 // (show.ts); the nests of one kind light up together.
 import { Container, Graphics } from "pixi.js";
 import { tex } from "../../core/assets";
+import { cue } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { ring } from "../../fx/textures";
 import type { Prize } from "../../design/catalog";
@@ -46,9 +47,17 @@ export class Nests extends Container {
     const n = this.list[i];
     return { x: n.x, y: n.y - N.up };
   }
+  /** A round that waited: nest `i` holds its prize, or the bomb's smoke. */
+  put(p: Prize, i: number): void {
+    this.list[i].prize.show(p, this.field.shown());
+  }
+  soot(i: number): void {
+    this.list[i].smoke.visible = true;
+  }
   /** The prize has come down into nest `i`. */
   land(tl: gsap.core.Timeline, at: number, p: Prize, i: number): void {
     const n = this.list[i];
+    cue(tl, "take", at, 1, 1 + i * L.sound.nest);
     tl.call(() => {
       n.prize.show(p, this.field.shown());
       haptic("tick");

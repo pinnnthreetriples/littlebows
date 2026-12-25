@@ -1,4 +1,4 @@
-// Fingers and tiles (contract C6, rows "pointercancel … during a deck swipe" and "«Кости» / «Сапёр» tiles").
+// Fingers and tiles (contract C6, rows "pointercancel … during a deck swipe" and "«Сапёр» tile").
 import { test, expect, type Page } from "@playwright/test";
 import { home, installTelegram, json, mockServer, openGame, playBody, settle, stateBody, tapText, texts, toasts } from "./tg";
 
@@ -36,38 +36,33 @@ test("pointercancel during a deck swipe: the drag ends without a decision, later
   expect((await texts(page)).some((t) => /^1\s*\/\s*3$/.test(t.text))).toBe(true);
 });
 
-for (const name of ["КОСТИ", "САПЁР"]) {
-  test(`the «${name}» tile says the game is coming soon and stays in the new game`, async ({ page }) => {
-    await installTelegram(page);
-    await mockServer(page);
-    await openGame(page);
-    await home(page);
-    const before = page.url();
-    await tapText(page, new RegExp(`^${name}$`));
-    await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
-    await page.waitForTimeout(1500);
-    expect(page.url(), "no jump to another page").toBe(before);
-  });
-}
+test("the «Сапёр» tile says the game is coming soon and stays in the new game", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  const before = page.url();
+  await tapText(page, /^Сапёр$/);
+  await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
+  await page.waitForTimeout(1500);
+  expect(page.url(), "no jump to another page").toBe(before);
+});
 
-// the tiles are coming soon in the bot: no «бесплатно» badge and no timer, whatever /api/state says of the old games
+// the tile has no «бесплатно» badge and no timer, whatever /api/state says of the game: its free try there or used up, or the game closed («off»)
 for (const side of ["free", "spent", "off"] as const) {
-  test(`the «КОСТИ» and «САПЁР» tiles (old games ${side} in /api/state): no badge, no timer`, async ({ page }) => {
+  test(`the «САПЁР» tile (the game ${side} in /api/state): no badge, no timer`, async ({ page }) => {
     await installTelegram(page);
-    await mockServer(page, stateBody({ sideGames: side }));
+    await mockServer(page, stateBody(side === "off" ? {} : { sapper: true, sideGames: side }));
     await openGame(page);
     await home(page);
-    // the tiles come in after the top of the home: between the two the page holds still with no tile on it (CI 2026-12-22)
-    await expect.poll(async () => (await texts(page)).filter((t) => ["КОСТИ", "САПЁР"].includes(t.text)).length, { timeout: 15_000, message: "both tiles are on the stage" }).toBe(2);
+    // the tile comes in after the top of the home: between the two the page holds still with no tile on it (CI 2026-12-22)
+    await expect.poll(async () => (await texts(page)).filter((t) => t.text === "Сапёр").length, { timeout: 15_000, message: "the tile is on the stage" }).toBe(1);
     await settle(page);
     const all = await texts(page);
-    for (const name of ["КОСТИ", "САПЁР"]) {
-      const title = all.find((t) => t.text === name);
-      expect(title, `the ${name} tile`).toBeTruthy();
-      // the tile: its column, from ~110 px above its title down to just below it
-      const cx = title!.x + title!.w / 2;
-      const inTile = all.filter((t) => Math.abs(t.x + t.w / 2 - cx) < 95 && t.y > title!.y - 110 && t.y < title!.y + 60 && t !== title);
-      expect(inTile.map((t) => t.text).filter((s) => /БЕСПЛАТНО|^\d{1,2}:\d\d(:\d\d)?$/.test(s)), `badge or timer on ${name}`).toEqual([]);
-    }
+    const title = all.find((t) => t.text === "Сапёр")!;
+    // the tile: the whole row, from ~110 px above its title down to just below it
+    const inTile = all.filter((t) => t.y > title.y - 110 && t.y < title.y + 60 && t !== title).map((t) => t.text);
+    expect(inTile.filter((s) => /^БЕСПЛАТНО$|^\d{1,2}:\d\d(:\d\d)?$/.test(s)), "badge or timer").toEqual([]);
+    expect(inTile.includes("СКОРО"), "«СКОРО» only while the game is closed").toBe(side === "off");
   });
 }

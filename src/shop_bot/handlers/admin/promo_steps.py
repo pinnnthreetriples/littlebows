@@ -52,8 +52,8 @@ def _code_rows(_item_id: int, _draft: dict[str, Any]) -> Rows:
     return [[cb("🎲 Сгенерировать", wizard_cb("gen"), "success")]]
 
 
-def _percent_rows(item_id: int, _draft: dict[str, Any]) -> Rows:
-    options = [(f"{n}%", str(n)) for n in (10, 25, 50, 100)]
+def _percent_rows(item_id: int, values: dict[str, Any]) -> Rows:
+    options = [(f"{n}%", str(n)) for n in (10, 25, 50, 100) if n <= values["top"]]
     return [ready("percent", item_id, options), [_ask_button("percent", item_id, "✏️ Своя")]]
 
 

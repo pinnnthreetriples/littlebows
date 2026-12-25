@@ -10,8 +10,8 @@ export type Track = readonly Key[];
 
 const out = ease.out, sharp = ease.outStrong, into = ease.in, wave = ease.wave;
 
-/** The field's frame: the game's gold panel with dark velvet on its glass and lamps all round it. `panel`: the gold panel is there at all; `lamps.rows`:
- *  the lamps stand in rows (their y, from x to x) instead of round the frame; `floor`, `beams`: light on the stage's floor and from above (added by the open-stage look). */
+/** The field's frame: the game's gold panel with dark velvet on its glass and lamps all round it. `panel`: the gold panel is there at all;
+ *  `floor`, `beams`: light on the stage's floor and from above (added by the open-stage look). */
 const frame: FrameLook = {
   x: 5, y: 108, w: 380, h: 636, border: 36,
   /** the velvet on the panel's glass: this far inside the frame, its corners, its picture at `res` of the size (soft light) */
@@ -29,7 +29,7 @@ export interface FrameLook {
     alpha: number; inset: number; radius: number; res: number; glow: { x: number; y: number; r: number; stops: readonly (readonly [number, ColorName])[] };
     dots: { step: number; r: number; color: ColorName; alpha: number }; line: { w: number; color: ColorName; alpha: number }; shade: { w: number; color: ColorName; alpha: number };
   };
-  lamps: { n: number; inset: number; size: number; rest: number; color: ColorName; rows?: readonly { y: number; from: number; to: number; n: number }[] };
+  lamps: { n: number; inset: number; size: number; rest: number; color: ColorName };
   panel?: boolean;
   /** instead of the panel: a pane of dark glass in a thin gold line (frames.ts plate) */
   glass?: { r: number; fill: ColorName; alpha: number; rim: ColorName; rimAlpha: number; rimW: number };
@@ -38,7 +38,7 @@ export interface FrameLook {
 }
 
 /** The room's looks to choose from, `?sapBg=1|2|3` in the demo (0: the gold frame as it was). They differ from it only in the frame: the hats stand where they stood.
- *  1: the same frame, slim, the velvet half see-through; 2: no frame, the hats on an open stage floor under three spotlights, the lamps in two rows;
+ *  1: the same frame, slim, the velvet half see-through; 2: no frame, the hats on an open stage floor under three spotlights, no lamps;
  *  3: a pane of dark glass in a thin gold line across the whole width of the screen, the room shows through it. */
 const slim: FrameLook = {
   ...frame, x: 14, y: 116, w: 362, h: 620, border: 14,
@@ -46,7 +46,8 @@ const slim: FrameLook = {
 };
 const stage: FrameLook = {
   ...frame, panel: false, velvet: { ...frame.velvet, alpha: 0 },
-  lamps: { ...frame.lamps, n: 30, size: 15, inset: 0, rows: [{ y: 112, from: 34, to: 356, n: 15 }, { y: 752, from: 34, to: 356, n: 15 }] },
+  // the two rows of small lamps over and under the hats went (owner 2026-12-24)
+  lamps: { ...frame.lamps, n: 0 },
   floor: { x: 195, y: 440, w: 440, h: 620, color: "violet7", alpha: 0.42 },
   beams: { y: 96, w: 118, h: 660, color: "gold7", alpha: 0.12 },
 };
@@ -82,12 +83,17 @@ export const sapperLook = {
     claps: { size: 28, step: 19, at: [[-1, 5, 0.9], [0, -3, 1.15], [1, 5, 0.9]], lift: 3, swing: 16, period: time.loop3, lag: 0.22 },
     bomb: { size: 44, deg: 6, period: time.loop2, flame: { size: 16, lo: 0.8, hi: 1.15, period: 0.16 } },
     cta: { ...cta.main, top: 6, bottom: -8 },
-    /** a screen too low for the window (a phone on its side): the pictures and the gaps shrink by `step`, down to `min` */
+    /** a screen too low for the window (a phone on its side): the pictures and the gaps shrink by `step`, down to `min`; still too low: no
+     *  pictures, if it fits then (screens/sheets/rulesLines.ts) */
     shrink: { min: 0.55, step: 0.05 },
     help: { sign: 36 },
   },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.7, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
+
+  /** the price of the next game (ui/pixi/priceTag.ts), over the hats; on a narrow screen, where the arch stands
+   *  lower than its place in the stage, `under` the wallet's row (screen px, to the tag's middle) */
+  price: { x: 195, y: 84, under: 22 },
 
   // ---- the field ----
   frame,
@@ -105,8 +111,8 @@ export const sapperLook = {
     /** the finger's place: the whole cell; a hat taken already shakes its head, not oftener than this */
     again: 0.14,
   },
-  /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number (`letters`: how much bigger than a tag's) */
-  prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 8, minW: 40, letters: 1.14 } },
+  /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number (uses `numS`) */
+  prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 8, minW: 40 } },
   /** the nests under the field: one for every hat a play may open */
   nests: { n: 5, y: 781, step: 66, size: 58, hole: { r: 18, color: "ink6", alpha: 0.82 }, icon: 34, up: 5, ring: 66, plate: { y: 24 } },
 
@@ -259,6 +265,16 @@ export const sapperLook = {
     heroK: 0.9,
   },
 
+  /** how high and loud the same sounds are at their moments: the bomb's hat lands lower, the fuse beats higher and higher, the music
+   *  steps back `hush` s before the hold (`waited` s before a waited third is seen), every next one of a kind is shown a little higher and louder, the three jump each higher;
+   *  `next`, `nest`: every prize found is higher than the one before; `whirl`: ticks so many seconds `before` the three are one; the hat
+   *  sneezes after the blast (a loss is a joke, not a fright: it is quieter than a win) */
+  sound: {
+    heavy: 0.8, wand: 0.7, fuse: { level: 3.2, rate: 0.7, higher: 0.09 }, hush: 0.5, waited: 0.8, blast: 0.75, sneeze: { level: 0.5, rate: 1.3 },
+    reveal: { level: [0.75, 0.88, 1], higher: 0.07, next: 0.04 }, nest: 0.06, jump: 0.12,
+    whirl: { before: [0.75, 0.5, 0.3, 0.15, 0.05], level: 2.5, rate: 1.1, higher: 0.1 },
+  },
+
   // ---- the bomb ----
   bomb: {
     /** the touched hat shakes harder and harder, its foot glows hot, smoke comes from under the brim; then the heavy somersault */
@@ -295,12 +311,8 @@ export const sapperLook = {
   fresh: { hat: [[0, 0.12, { sx: 1.06, sy: 0.7 }, into], [0.12, 0.34, { sx: 1, sy: 1 }, "back.out(2.2)"]] as Track, swapAt: 0.12, step: 0.05, nest: [[0, 0.18, { k: 0.2, alpha: 0 }, into]] as Track },
   /** the field comes up with the scene: rows one after another */
   enter: { drop: -22, step: 0.035, hat: [[0, 0.42, { dy: 0, alpha: 1 }, "back.out(1.6)"]] as Track },
-  /** at rest one closed hat now and then flutters its flags, or a light runs over its ruby and along its gold edge */
+  /** at rest (what the field does by itself: sapperLife.ts) */
   idle: {
-    first: 1.2, min: 1.8, max: 4.4, keep: 3,
-    flags: { step: 0.04, deg: 4, more: 3, out: 0.07, back: 0.7, ease: "elastic.out(1,.3)" },
-    ruby: { x: -4, y: -30, size: 26, track: [[0, 0, { alpha: 0, k: 0.2, deg: 0 }], [0, 0.18, { alpha: 1, k: 1.1, deg: 35 }, out], [0.18, 0.34, { alpha: 0, k: 0.4, deg: 70 }, "power1.in"]] as Track },
-    edge: { size: 20, at: 0.3, leg: 0.22, points: [[-46, -9], [-25, 3], [-2, 7], [21, 2], [45, -18]], in: 0.2, out: 0.35, alpha: 0.9 },
     /** the screen is drawn again for this long after anything moved or was touched */
     awake: 0.8,
   },

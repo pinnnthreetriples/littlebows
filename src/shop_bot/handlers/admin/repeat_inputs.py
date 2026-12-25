@@ -5,14 +5,14 @@ from typing import Any
 from aiogram.types import Message
 
 from shop_bot.db.models.repeat import RepeatBroadcast, RepeatMessage
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.link_picker import parse_own
 from shop_bot.handlers.admin.repeat_common import broadcast_of, message_of
 from shop_bot.handlers.admin.repeat_extras import extras_panel
 from shop_bot.handlers.admin.repeat_links import links_screen
 from shop_bot.handlers.admin.repeat_msgs import message_panel
 from shop_bot.handlers.admin.repeat_when import langs_panel, replan, when_panel
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.services import link_buttons
 from shop_bot.services.notices.rules import parse_delay

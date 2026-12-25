@@ -38,11 +38,12 @@ const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
 /** The address of a path of the server (`/api/…`, `/report`). */
 export const apiUrl = (path: string): string => BASE.replace(/\/$/, "") + path;
 
-/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401). The owner's
+/** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401), or the player himself was
+ * blocked (403 `blocked`, in the server's words). The owner's
  * editor (/api/admin/) answers these for its own reasons and is left out. */
-export type Fatal = "off" | "auth";
-let onFatal: ((kind: Fatal) => void) | null = null;
-export const setFatalHandler = (fn: (kind: Fatal) => void): void => void (onFatal = fn);
+export type Fatal = "off" | "auth" | "said";
+let onFatal: ((kind: Fatal, e: unknown) => void) | null = null;
+export const setFatalHandler = (fn: (kind: Fatal, e: unknown) => void): void => void (onFatal = fn);
 
 /** What the server was asked to change and has not answered yet, a paid action with its repeats. */
 const writing = new Set<Promise<unknown>>();
@@ -60,6 +61,13 @@ export async function writesDone(): Promise<void> {
   }
 }
 
+/** Something of it is not answered yet. */
+export const writesOnWay = (): boolean => writing.size > 0;
+
+/** The build of the game the server serves now, as its last answer named it ("": none has; webapp/next_game.py). */
+let served = "";
+export const servedBuild = (): string => served;
+
 export function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const p = ask<T>(path, body, method);
   return (method ?? (body === undefined ? "GET" : "POST")) === "GET" ? p : written(p);
@@ -74,6 +82,7 @@ async function ask<T>(path: string, body?: unknown, method?: string): Promise<T>
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctl.signal,
     });
+    served = r.headers.get("X-Game-Build") ?? served;
     let read = true;
     const data = await r.json().catch(() => {
       read = false;
@@ -87,7 +96,8 @@ async function ask<T>(path: string, body?: unknown, method?: string): Promise<T>
       const e = new ApiError(said || "network", data?.error ?? (said ? undefined : "network"), r.status);
       e.said = !!said;
       if (r.status === 401) endSession();
-      if (!path.startsWith("/api/admin/") && (r.status === 404 || r.status === 401)) onFatal?.(r.status === 404 ? "off" : "auth");
+      const end: Fatal | null = r.status === 404 ? "off" : r.status === 401 ? "auth" : r.status === 403 && e.code === "blocked" ? "said" : null;
+      if (end && !path.startsWith("/api/admin/")) onFatal?.(end, e);
       throw e;
     }
     return data as T;
@@ -143,108 +153,13 @@ export const requestId = (): string =>
   crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 
 // ---- shapes ----
-/** `coupon`: a discount that comes as the 24-hour coupon, not as the three chests of the sale (services/games/sale.py) */
-export interface ServerPrize { id: number; videos: number; tries: number; discount: number; coupon?: boolean; name: string; price_cents: number; chance?: number; rarity: number }
-export interface ServerSector extends Omit<ServerPrize, "id"> { index: number; prize_ids: number[] }
-export interface TelegramOnly { url: string; support_url?: string }
-export interface ServerState {
-  games: { id: number; kind: string; free_available: boolean; free_resets_in?: number; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
-  tries: { balance: number; price_stars?: number; packs: { count: number; cents: number; stars: number }[]; methods: string[] };
-  keys: number; stars: number; won_total: number;
-  telegram_only?: TelegramOnly;
-  /** The two accounts (owner 2026-12-19; an older server does not send them): `play` — topped up and free stars (they
-   *  play, never staked or taken out); `out` — won in the games, the staking's income and a stake come back (taken out
-   *  by the withdrawal's window). `stars` stays their sum. An answer that tells `stars_balance` alone is split by the
-   *  same rule the server keeps (services/game.ts `setTotal`). */
-  wallet?: { play: number; out: number };
-  room: { prizes: { id: number; stars: number }[] };
-  spin_price?: number;
-  topup: { packs: number[]; min?: number; max?: number };
-  /** the editor's switch: the player is the owner */
-  admin?: boolean;
-  /** the player's language in the bot */
-  lang?: string;
-  /** the player's first name in the bot (may be missing or empty) */
-  name?: string;
-  /** the player's own discount while it lasts (null: none) */
-  offer: ServerOffer | null;
-  /** the latest wins of other players, newest first (the home's ticker); older servers and the game switched off leave it out */
-  wins_feed?: ServerWin[];
-  /** the withdrawal of stars: its window (older servers leave it out) */
-  withdraw?: ServerWithdraw;
-  /** the gifts for the stars spent (older servers leave them out: the home shows no such cards) */
-  gifts?: ServerGifts;
-  /** the server takes the game's error reports (SENTRY_GAME_DSN set; services/errors.ts) */
-  reports?: boolean;
-  /** the server takes the game's analytics events (POSTHOG_KEY set; services/events.ts) */
-  events?: boolean;
-}
-export type GiftKind = "super" | "full";
-export type GiftState = "save" | "ready" | "taken";
-/** A gift for the stars spent in the games (services/games/gifts.py): its `goal` in stars, `count` videos of «super» (else 0),
- *  `url` of the archive once «full» is taken. */
-export interface ServerGift { kind: GiftKind; goal: number; count: number; state: GiftState; url: string | null }
-export interface ServerGifts { spent: number; items: ServerGift[] }
-export type WithdrawState = "none" | "run" | "ready";
-/** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be
- *  taken out now (`available`, the whole balance when ready), `ask`: the last day's window is still to be shown. */
-export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean; need_deposit?: boolean; wager_left?: number }
-/** One line of the winners feed: `who` is masked by the server ("А***", or empty), `n` is the amount of `kind`. */
-export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" | "stars" | "keys"; n: number }
-/** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's
- * or one won in a game, the biggest, of equal ones the one that ends first. `left`: seconds from the answer; `scope`: what
- * it is for ("video": the regular videos; the new game's field). */
-export interface ServerOffer {
-  percent: number; left: number; scope?: string;
-  /** a won discount's counts with their prices as strings: "400⭐" for `was` (the price before the discount) in stars, "$3.99" where
-   * Stars do not pay; the only place the server states a video's price in stars to the game */
-  options?: { count: number; price: string; was: string; hot?: boolean }[];
-  /** the newbie's discount instead (services/newbie_offer.py `offer_json`): its pack of `count` videos and the pack's
-   * price before the discount in stars (0: Stars do not pay) and cents; it has no `options` */
-  pack?: { count: number; stars: number; cents: number };
-  /** opens the bot on its videos («»: the bot's name was not known) */
-  videos_url?: string;
-}
-export interface Play {
-  play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
-  /** the discount came as the 24-hour coupon (the sector's own kind, or the chests could not be offered) */
-  coupon?: boolean;
-  /** the chests of a «Скидка» sector while they are offered (services/games/sale.py) */
-  sale?: Sale;
-  product_name: string; price_cents: number; free: boolean;
-  /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
-  price_stars?: number; tries: number; rarity: number; params?: { segment?: number; /** «Сапёр»: the sectors the hats show, in order (the last of a bomb is its «Пусто») */ reveal?: number[]; bomb?: boolean };
-  sector: number | null; stars_balance: number; held?: boolean;
-  /** the stars spent on plays in all, this one too (services/games/gifts.py); older servers leave it out */
-  gifts_spent?: number;
-  /** `peek`: the address of the video's blurred piece (a frame sheet the bot cut from it), null: none (games/chest/peek.ts) */
-  cards?: { id: number; name: string; peek?: string | null }[];
-  /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
-  chests?: Chests;
-  /** the gift of the daily streak that came with the play, and the days in a row it is for (services/games/streak.py) */
-  streak_gift?: ServerStreakGift | null; streak_days?: number;
-  /** the keys the player has now, a gift's key too */
-  keys?: number;
-  /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
-  offer: ServerOffer | null;
-}
-/** `peeks`: the addresses of the blurred pieces of the videos the three chests hold, in order, "" for a video without one;
- * none while the owner's switch «Предпоказ видео» is off (games/chest/peek.ts) */
-export interface Chests { count: number; price: number; left: number; peeks?: string[] }
-/** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
-/** `rest`: «ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once bought,
- * "gone" once declined or over; null: not offered */
-export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null; rest?: "held" | "taken" | "gone" | null }
-/** The three chests of a «Скидка» sector (services/games/sale.py `answer`): `percent` off the shop's `price` of a video in
- * stars makes `unit`. `state`: "held" while all three are offered, "rest" after one was bought (the other two are), "done"
- * once over; `chest` the one bought, `bought` how many. `peeks` (only with the play): the pieces in the chests' order. */
-export interface Sale {
-  percent: number; price: number; unit: number; state: "held" | "rest" | "done"; chest: number | null; bought: number;
-  /** the chests bought so far (any one, in any order); `peeks[n]` is chest n's piece ("" once bought) */
-  taken?: number[]; count?: number; peeks?: string[]; stars_balance?: number;
-}
-export type SaleAction = "one" | "all" | "rest" | "skip";
-export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
-/** `amount`: tries, stars, keys or percent; `left`: the seconds a coupon has */
-export interface ServerStreakGift { kind: "try" | "key" | "coupon" | "stars"; amount: number; left?: number }
-export interface HistoryItem { id: string | number; kind: string; amount: number; at: string }
+/** What the server answers: described in Python (src/shop_bot/services/games/shapes), the types are made from there. */
+export type * from "./server.gen";
+/** What the page reads of the server's answer: the stars in it are for the pages opened before the prices in tries. */
+export type ChestChoice = Omit<import("./server.gen").ChestAnswer, "stars_balance">;
+/** What the player may ask of a sale's chests (POST /api/play/sale). «some»: several chests at once (`chests`), all of them or none; only
+ *  «Барабаны» ask for it. */
+export type SaleAction = "one" | "all" | "rest" | "skip" | "some";
+/** Why a spin of «Барабаны» was refused, nothing spent (`ApiError.code`): `reels_off` closed to this player, `nothing_to_win` no prize can be
+ *  given now, `too_often` within half a second, `gears_gone` the round of the caught gears is not his to use any more. */
+export type ReelsRefusal = "no_tries" | "no_stars" | "price_changed" | "reels_off" | "nothing_to_win" | "too_often" | "gears_gone";

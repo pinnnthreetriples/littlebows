@@ -1,4 +1,4 @@
-// The night's repaint of a picture's pixels (textures.ts `repaint`): red pixels are turned round the colour wheel, less
+// The night's repaint of a picture's pixels (repaint.ts): red pixels are turned round the colour wheel, less
 // vivid and darker; gold and the rest stay. A plain loop over the bytes that allocates nothing per pixel: the room bakes
 // eight pictures this way in one task when the home goes idle, and an array literal per pixel made that task freeze the
 // page for 1.3-3 s on CI's software GL (tests/bot «КОСТИ»/«trio» flakes, 2026-12-20) and the idle home on a cheap phone.

@@ -1,5 +1,6 @@
 """The money of the games is the main admin's (services/main_only.py): the message about a
-withdrawal has its buttons only for them, and the Mini App's editor takes a price from them only."""
+withdrawal has its buttons only for them, and the Mini App's editor takes a price, a discount over
+50%, the gifts and the withdrawal's terms from them only."""
 
 from typing import Any
 
@@ -23,9 +24,15 @@ HELPER, ADDED = 9002, 9003  # an admin from .env who is not the first one; one a
 GROUP = -100500
 LINE = "Звёзды отправляет главный админ."
 PRICES = "Цены меняет только главный админ."
+DISCOUNT = "Скидку больше 50% даёт только главный админ."
+TERMS = "Подарки и условия вывода меняет только главный админ."
 ROOM, SETTINGS = "/api/admin/room", "/api/admin/settings"
-# Every change of the editor: a new one is in neither set until somebody decides whose it is.
+# Every change of the editor: a new one is in no set until somebody decides whose it is.
 WITH_PRICES = {("PATCH", SETTINGS), ("PUT", ROOM)}
+MAIN_ONLY = {  # the whole of it (test_admin_reels.py); the second only judges a draft
+    ("PUT", "/api/admin/reels"),
+    ("POST", "/api/admin/reels/check"),
+}
 FOR_ALL = {
     ("POST", "/api/admin/prizes"),
     ("PATCH", "/api/admin/games/{game_id}"),
@@ -33,10 +40,9 @@ FOR_ALL = {
     ("DELETE", "/api/admin/prizes/{prize_id}"),
     ("POST", "/api/admin/prizes/{prize_id}/move"),
     ("PUT", "/api/admin/payout"),  # the paid wheel's return: chances, not a payout
-    ("POST", "/api/admin/samples/wait"),
-    ("PATCH", "/api/admin/samples/{sample_id}"),
-    ("POST", "/api/admin/samples/{sample_id}/move"),
-    ("DELETE", "/api/admin/samples/{sample_id}"),
+    ("PUT", "/api/admin/set"),  # chances and limits, no price (test_economy_set.py)
+    ("POST", "/api/admin/peeks/{link_id}/cut"),
+    ("POST", "/api/admin/peeks/{link_id}/action"),
     ("POST", "/api/admin/scenarios"),
     ("PATCH", "/api/admin/scenarios/{scenario_id}"),
     ("POST", "/api/admin/scenarios/{scenario_id}/copy"),
@@ -132,6 +138,98 @@ async def test_another_admin_saves_the_rooms_wheel_but_not_its_prices(
     assert main.status == 200, await main.text()
 
 
+async def test_a_save_without_prices_keeps_the_ones_changed_meanwhile(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body, packs = await _room(web), (await _saved(sessionmaker)).get("game_star_packs")
+    body["sectors"][1]["weight"] += 1
+    wheel = {"sectors": body["sectors"]}  # what the page sends when its prices were not touched
+    assert (await web.put(ROOM, json=wheel, headers=auth(HELPER))).status == 200
+    assert (await _saved(sessionmaker)).get("game_star_packs") == packs
+    new = {"spin_price": 33, "packs": [10, 20]}
+    assert (await web.put(ROOM, json={**body, **new}, headers=auth(ADMIN))).status == 200
+    wheel["sectors"][1]["weight"] += 1
+    resp = await web.put(ROOM, json=wheel, headers=auth(HELPER))
+    saved = await resp.json()
+    assert resp.status == 200, saved
+    assert saved["sectors"][1]["weight"] == wheel["sectors"][1]["weight"]
+    assert {key: saved[key] for key in new} == new
+    for change in ({"spin_price": 24}, {"packs": [1, 2]}):
+        refused = await web.put(ROOM, json={**wheel, **change}, headers=auth(HELPER))
+        assert refused.status == 400 and (await refused.json())["message"] == PRICES
+
+
+async def _discounts(web: TestClient) -> dict[int, tuple[int, int]]:
+    pool = (await (await web.get("/api/admin/editor", headers=auth(ADMIN))).json())["pool"]
+    return {p["id"]: (p["discount"], p["weight"]) for p in pool["prizes"]}
+
+
+@pytest.mark.parametrize("coupon", [False, True])
+@pytest.mark.parametrize("user_id", [HELPER, ADDED])
+async def test_another_admin_puts_no_discount_over_50_on_the_wheel(
+    web: TestClient, user_id: int, coupon: bool
+) -> None:
+    prizes, before = "/api/admin/prizes", await _discounts(web)
+    big = {"videos": 0, "weight": 1, "discount": 51, "coupon": coupon}
+    refused = await web.post(prizes, json=big, headers=auth(user_id))
+    assert refused.status == 400 and (await refused.json())["message"] == DISCOUNT
+    assert await _discounts(web) == before
+    allowed = await web.post(prizes, json={**big, "discount": 50}, headers=auth(user_id))
+    assert allowed.status == 200, await allowed.text()
+    [new] = set(await _discounts(web)) - set(before)
+    raised = await web.patch(f"{prizes}/{new}", json={"discount": 90}, headers=auth(user_id))
+    assert raised.status == 400 and (await raised.json())["message"] == DISCOUNT
+    main = await web.patch(f"{prizes}/{new}", json={"discount": 90}, headers=auth(ADMIN))
+    assert main.status == 200, await main.text()
+    # a big one the main admin gave stays as it is, and its other numbers are everybody's
+    for body in ({"weight": 2}, {"discount": 90, "weight": 3}):
+        kept = await web.patch(f"{prizes}/{new}", json=body, headers=auth(user_id))
+        assert kept.status == 200, await kept.text()
+    assert (await _discounts(web))[new] == (90, 3)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"withdraw_days": 1},
+        {"withdraw_min": 1},
+        {"gift_super_stars": 1},
+        {"gift_super_videos": 500},
+        {"gift_full_stars": 1},
+        {"gift_full_tariff": 7},
+    ],
+)
+async def test_another_admin_saves_the_room_but_not_its_gifts_and_withdrawal(
+    web: TestClient, sessionmaker: async_sessionmaker, change: dict[str, int]
+) -> None:
+    now = await (await web.get(ROOM, headers=auth(ADMIN))).json()
+    terms = {key: now[key] for key in now if key.startswith(("withdraw_", "gift_"))}
+    del terms["gift_tariffs"]
+    body, before = await _room(web) | terms, await _saved(sessionmaker)
+    refused = await web.put(ROOM, json=body | change, headers=auth(HELPER))
+    assert refused.status == 400 and (await refused.json())["message"] == TERMS
+    assert await _saved(sessionmaker) == before
+    body["sectors"][1]["weight"] += 1  # a page that sends them back as they are saves its sectors
+    same = await web.put(ROOM, json=body, headers=auth(HELPER))
+    assert same.status == 200, await same.text()
+    main = await web.put(ROOM, json=body | change, headers=auth(ADMIN))
+    saved = await main.json()
+    assert main.status == 200, saved
+    assert {key: saved[key] for key in change} == change
+
+
+@pytest.mark.parametrize(("user_id", "main"), [(ADMIN, True), (HELPER, False), (ADDED, False)])
+async def test_the_editor_is_told_whether_this_admin_sets_the_prices(
+    web: TestClient, user_id: int, main: bool
+) -> None:
+    body, headers = await _room(web), auth(user_id)
+    editor = await web.get("/api/admin/editor", headers=headers)
+    assert (await editor.json())["main_admin"] is main
+    assert (await (await web.get(ROOM, headers=headers)).json())["main_admin"] is main
+    saved = await web.put(ROOM, json=body, headers=headers)
+    assert saved.status == 200 and (await saved.json())["main_admin"] is main
+
+
 def test_every_change_of_the_editor_is_in_one_list(
     config: Settings, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
@@ -141,4 +239,6 @@ def test_every_change_of_the_editor_is_in_one_list(
         for route in routes
         if route.resource is not None and route.method not in ("GET", "HEAD")
     }
-    assert {c for c in changes if c[1].startswith("/api/admin/")} == WITH_PRICES | FOR_ALL
+    assert {
+        c for c in changes if c[1].startswith("/api/admin/")
+    } == WITH_PRICES | MAIN_ONLY | FOR_ALL

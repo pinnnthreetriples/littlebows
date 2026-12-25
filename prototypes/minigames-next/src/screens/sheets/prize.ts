@@ -8,7 +8,6 @@ import { Container, Sprite } from "pixi.js";
 import { aheadAtRest, drawAhead, type Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
 import { probeHook } from "../../core/probe";
-import { layout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
@@ -18,6 +17,7 @@ import { ChestRig } from "../../games/chest/rig";
 import type { PrizeKind } from "../../scenes/homeMore";
 import type { GiftState } from "../../services/api";
 import { giftOf, giftsSpent, onWallet, refresh, takeGift, telegramOnly } from "../../services/game";
+import { sfx } from "../../core/sound";
 import { closeApp, haptic, openPage } from "../../core/telegram";
 import { notice, noticeError } from "../../ui/notice";
 import { pic } from "../../ui/pixi/kit";
@@ -25,7 +25,8 @@ import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet, stopTree } from "./base";
 import { tk } from "./flows";
-import { glintMark, richLine } from "./parts";
+import { richLine } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 import { openTelegramOnly } from "./telegramOnly";
 
 const K = sheetsLook, Y = sheetsLateLook.prize, B = K.layout.border;
@@ -180,7 +181,7 @@ function nowOf(kind: PrizeKind): Now | null {
   const g = giftOf(kind);
   return g && { state: g.state, left: g.state === "save" ? g.goal - giftsSpent() : 0, count: g.count };
 }
-const keyOf = (n: Now): string => `${n.state}:${n.left}:${n.count}:${layout().width}x${layout().height}`;
+const keyOf = (n: Now): string => `${n.state}:${n.left}:${n.count}:${Sheet.screen()}`;
 const opts = (kind: PrizeKind) => ({ title: tk(kind === "super" ? "home.superPrize" : "home.fullAccess"), tone: "legend", home: true, dim: K.layout.dim.light }) as const;
 
 /** Both windows in small steps, put at the end of the queue `q` (the home runs them while it rests): what is made and still true stays. */
@@ -259,6 +260,7 @@ export async function openPrize(kind: PrizeKind): Promise<boolean> {
       const got = await takeGift(kind);
       if (s.isClosed) return notice("done", tk("prize.done"));
       haptic("win");
+      sfx("money");
       turn(nowOf(kind)!);
       if (got.url) openPage(got.url);
     } catch (e) {

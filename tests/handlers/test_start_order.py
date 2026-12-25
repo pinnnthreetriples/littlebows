@@ -1,8 +1,11 @@
 """The start: the site listens before the command menus are sent, the menus go beside the bot and
-only when they changed, and Telegram refusing them never stops the bot."""
+only when they changed, and Telegram refusing them never stops the bot. The stop: a visit that is
+being written gets to the database before it is closed."""
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pytest
 from aiogram import Bot, Dispatcher
@@ -11,9 +14,11 @@ from aiogram.methods import SetMyCommands
 
 from shop_bot import main
 from shop_bot.config import Settings
+from shop_bot.db.models.shop import User
+from shop_bot.repos.day_visits import BOT
 from shop_bot.repos.uow import Uow
-from shop_bot.services import commands
-from tests.handlers.harness import RecordingSession
+from shop_bot.services import commands, day_visits
+from tests.handlers.harness import USER_ID, RecordingSession
 
 
 def _menus(bot: Bot) -> list[SetMyCommands]:
@@ -83,9 +88,50 @@ async def test_the_site_listens_before_the_menus_are_sent(
     monkeypatch.setattr(main, "open_database", database)
     monkeypatch.setattr(main, "start_webapp", site)
     monkeypatch.setattr(main, "refresh_menus", menus)
-    for name in ("run_forever", "run_ticker"):
+    for name in ("run_forever", "run_ticker", "run_peeks"):
         monkeypatch.setattr(main, name, idle)
     monkeypatch.setattr(main, "dispatch_videos", lambda *_args: asyncio.sleep(0))
     monkeypatch.setattr(Dispatcher, "start_polling", polling)
     await asyncio.wait_for(main.run(), 10)  # the menus never came, yet the bot ran and stopped
     assert order == ["site", "menus", "polling stopped"]
+
+
+async def test_a_visit_being_written_is_finished_before_the_database_closes(
+    config: Settings, sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+    async with sessionmaker() as session:
+        session.add(User(id=USER_ID, first_name="Тест"))
+        await session.commit()
+
+    class Closing:
+        async def dispose(self) -> None:
+            order.append("closed")
+
+    @asynccontextmanager
+    async def slow() -> AsyncIterator[object]:
+        await asyncio.sleep(0.05)
+        async with sessionmaker() as session:
+            yield session
+        order.append("written")
+
+    async def database(*_args):
+        return Closing(), sessionmaker
+
+    async def nothing(*_args):
+        return None
+
+    async def polling(_dp, *_bots, **_kwargs):
+        day_visits.came(slow, config.tz, USER_ID, BOT)  # and the bot is stopped at once
+
+    monkeypatch.setattr(main, "setup_logging", lambda: None)
+    monkeypatch.setattr(main, "Settings", lambda: config)
+    monkeypatch.setattr(main, "open_database", database)
+    monkeypatch.setattr(main, "make_engine", lambda _url: Closing())
+    monkeypatch.setattr(main, "make_sessionmaker", lambda _engine: sessionmaker)
+    for name in ("start_webapp", "refresh_menus", "run_forever", "run_ticker", "run_peeks"):
+        monkeypatch.setattr(main, name, nothing)
+    monkeypatch.setattr(main, "dispatch_videos", nothing)
+    monkeypatch.setattr(Dispatcher, "start_polling", polling)
+    await asyncio.wait_for(main.run(), 10)
+    assert order == ["written", "closed", "closed"]

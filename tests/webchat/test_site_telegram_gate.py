@@ -18,6 +18,7 @@ from shop_bot.services.web_guests import MAX_GUESTS, PLAY_PREFIX, PLAY_START, ad
 from shop_bot.webapp.keys import BOT
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.contract_shapes import check
 from tests.webchat.conftest import BUYER, SITE
 from tests.webchat.test_takeover import _dcs, _games, _guest, _signed_in, _telegram
 
@@ -74,6 +75,7 @@ async def test_state_and_post_gate_for_site_sessions(
     tg_only = state["telegram_only"]
     assert f"?start={PLAY_START}" in tg_only["url"]
     assert tg_only["support_url"].startswith("https://")
+    check(state, "ServerState")
 
     tg_state = await (await site.get("/api/state", headers=auth(PLAYER))).json()
     assert "telegram_only" not in tg_state

@@ -67,7 +67,7 @@ export const playLook = {
     /** the words on their plate (uiLook.hint): their place over the hand; the plate
      *  beats `beat` with each press of the hand, the running light crosses it (owner 2026-12-14: the
      *  letters no longer jump out of their plate) */
-    word: { y: -104, beat: 0.04 },
+    word: { x: 0, y: -104, beat: 0.04 },
     /** two rings (old 92 px) ripple from the fingertip, the second one 0.31 s later */
     rings: { size: 92, from: 0.25, to: 1.5, peakAt: 0.4, lag: 0.31 },
     /** one poke every 0.6 s: the hand rests 14, 18 px off (turned 6°), presses in at 45 % (−4°, 90 %) */
@@ -92,4 +92,6 @@ export const playLook = {
   /** the wallet in the corner steps aside while the wheel turns and comes back when the round is over (owner 2026-12-14) */
   hud: { duration: time.medium3 },
   back: { edge: 20 },
+  /** the price of the next play (ui/pixi/priceTag.ts) under the waiting wheel, where the turbo's meter comes once it turns */
+  price: { x: 195, y: 620 },
 } as const;

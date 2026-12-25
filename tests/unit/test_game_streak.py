@@ -15,6 +15,7 @@ from shop_bot.services.games.history import history_json
 from shop_bot.services.games.limits import Moment
 from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.view import play_json
+from tests.sapper_on import sapper_on
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
 TODAY = date(2026, 11, 6)  # NOW's shop day
@@ -104,21 +105,21 @@ async def test_the_coupon_is_a_discount_for_a_day(uow: Uow) -> None:
     assert await uow.discounts.won_totals() == {}
 
 
-async def test_the_stars_are_to_play_with_only_and_come_once(uow: Uow) -> None:
+async def test_the_stars_can_be_taken_out_and_come_once(uow: Uow) -> None:
     first = await _gift_on(uow, 6)
     game = await uow.games.play_by_id(first.play_id)
     assert game is not None
     again = await play(uow, USER, game.game_id, "today", NOW, _rng(), tz=UTC)
     user = await uow.users.get(USER)
     assert again.replayed and again.gift == first.gift
-    assert user is not None and (user.game_stars, user.game_stars_out) == (25, 0)
+    assert user is not None and (user.game_stars, user.game_stars_out) == (25, 25)
     [move] = await uow.wallet.history(USER, None, 5)
     assert (move.kind, move.amount, move.ref) == ("streak", 25, first.play_id)
 
 
 async def test_the_gift_is_in_the_history(uow: Uow) -> None:
     await _gift_on(uow, 7)
-    page = await history_json(uow, USER, (None, None))
+    page = await history_json(uow, USER, (None, None, None))
     assert [(i["kind"], i["amount"]) for i in page["items"]] == [("won_key", 1)]
 
 
@@ -133,9 +134,9 @@ async def test_a_replayed_request_does_not_give_it_twice(uow: Uow) -> None:
 
 async def test_only_the_first_free_play_of_the_day_counts(uow: Uow) -> None:
     game_id, _tier = await _setup(uow, prizes=EMPTY_MOSTLY)
-    dice = await uow.games.game_by_kind("dice")
-    assert dice is not None
-    dice.enabled = True
+    mines = await uow.games.game_by_kind("mines")
+    assert mines is not None
+    await sapper_on(uow)
     tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)
@@ -144,7 +145,7 @@ async def test_only_the_first_free_play_of_the_day_counts(uow: Uow) -> None:
     await uow.commit()
     await _played_before(uow, game_id, 1, 2)
     assert (await _free_play(uow, game_id, "wheel")).streak == 1
-    second = await play(uow, USER, dice.id, "dice", NOW, _rng(), tz=UTC)
+    second = await play(uow, USER, mines.id, "mines", NOW, _rng(), tz=UTC)
     assert (second.free, second.streak) == (False, 0)  # it spends the try the streak gave
     assert await _bonus(uow) == 0
 
@@ -173,7 +174,7 @@ async def test_the_play_json_tells_the_streak(uow: Uow) -> None:
     body = await play_json(uow, await _free_play(uow, game_id))
     assert (body["streak_bonus"], body["streak_days"]) == (1, 3)
     assert body["tries"] == 1
-    await uow.users.add_tries(USER, 1, bonus=True)
+    await uow.users.add_tries(USER, 1, bonus=True, kind="admin")
     await uow.commit()
     other = await play(uow, USER, game_id, "bonus", NOW, _rng(), tz=UTC)
     body = await play_json(uow, other)

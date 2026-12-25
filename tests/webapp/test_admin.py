@@ -46,7 +46,7 @@ def _routes(web: TestClient) -> list[tuple[str, str]]:
     for route in web.app.router.routes():
         path = route.resource.canonical if route.resource else ""
         if path.startswith("/api/admin/") and route.method != "HEAD":
-            for name in ("{game_id}", "{prize_id}", "{scenario_id}", "{sample_id}"):
+            for name in ("{game_id}", "{prize_id}", "{scenario_id}", "{link_id}"):
                 path = path.replace(name, "1")
             found.append((route.method, path))
     return found
@@ -55,9 +55,10 @@ def _routes(web: TestClient) -> list[tuple[str, str]]:
 async def test_every_admin_endpoint_refuses_a_player_and_a_forged_login(web: TestClient) -> None:
     routes = _routes(web)
     # the 8 editor endpoints (the payout by two numbers among them), the 2 of the room's wheel,
-    # the 4 of the scenarios, the 4 of the samples, the address of its code (owner_js), the owner's
-    # practice and the «ДЕНЬГИ» report
-    assert len(routes) == 21
+    # the 2 of the whole set, the 4 of the scenarios, the 4 of the video
+    # previews, the address of its code (owner_js), the owner's practice, the «ДЕНЬГИ» report and
+    # the 5 of «БАРАБАНЫ»
+    assert len(routes) == 28
     for method, path in routes:
         player = await web.request(method, path, json={}, headers=auth(PLAYER))
         assert player.status == 403 and (await player.json())["error"] == "forbidden"
@@ -78,7 +79,7 @@ async def test_the_editor_lists_every_game_and_the_one_pool_with_its_chances(
 ) -> None:
     await _fill_archive(sessionmaker)
     body = await _editor(web)
-    assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
+    assert [g["kind"] for g in body["games"]] == ["wheel", "mines"]
     assert set(body["games"][0]) == {"id", "kind", "title", "enabled", "week_plays", "week_videos"}
     wheel = body["pool"]  # every game's prizes
     assert [p["videos"] for p in wheel["prizes"]] == list(WHEEL)

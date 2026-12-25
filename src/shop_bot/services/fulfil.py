@@ -23,6 +23,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.invoices import PAYABLE
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_alerts
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, using
 from shop_bot.services.lifetime import utc_now
@@ -140,14 +141,14 @@ async def _announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     await uow.commit()
 
 
-async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, why: str) -> None:
-    invoice = await uow.invoices.get(invoice_id)
-    if invoice is None:
+async def _tell_buyer(uow: Uow, bot: Bot, invoice_id: int, user_id: int, why: str) -> None:
+    """Tells the buyer, once, that a paid order is not given yet."""
+    if invoice_id in _told:
         return
-    user_id = invoice.user_id
-    if invoice_id not in _told:
-        _told.add(invoice_id)
-        await to_client(
+    _told.add(invoice_id)
+    told = False
+    try:
+        told = await to_client(
             bot,
             uow,
             user_id,
@@ -155,13 +156,26 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
             "Мы выдадим его, как только получится — писать не нужно.",
             reason=why,
         )
+    except Exception:  # the admins hear of the invoice all the same
+        logger.exception("Invoice %s: the buyer was not told", invoice_id)
+        await uow.rollback()
+    if not told:
+        _told.discard(invoice_id)  # told on a later tick
+
+
+async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, why: str) -> None:
+    invoice = await uow.invoices.get(invoice_id)
+    if invoice is None:
+        return
+    user_id, goods = invoice.user_id, f"{invoice.kind}, {invoice.item}"
+    await _tell_buyer(uow, bot, invoice_id, user_id, why)
     if invoice_id not in _alerted:
         _alerted.add(invoice_id)
         told = await to_admins(
             uow,
             bot,
             config,
-            f"⚠️ Оплаченный счёт №{invoice_id} ({invoice.kind}, {invoice.item}) от "
+            f"⚠️ Оплаченный счёт №{invoice_id} ({goods}) от "
             f"{await who(uow, user_id)} не выдан: {why} Бот повторяет попытку каждые полминуты; "
             "если выдать нечем — верните оплату.",
         )
@@ -245,6 +259,14 @@ async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> st
     if status == "paid":
         # The invoice is priced in USD, so the provider only marks it paid for the full amount.
         claimed = await mark_paid(uow, invoice_id)
+        buyer = await uow.users.get(invoice.user_id) if claimed else None
+        # Stars are refused before they are taken, crypto cannot be
+        if buyer is not None and buyer.banned:
+            await admin_alerts.keep(
+                uow,
+                f"⚠️ Забаненный покупатель {await who(uow, invoice.user_id)} оплатил криптой счёт "
+                f"№{invoice_id} ({invoice.kind}, {invoice.item}), выставленный до бана. Товар бот выдаст.",
+            )
         await uow.commit()
         if claimed:
             analytics.invoice_event("invoice_paid", invoice)

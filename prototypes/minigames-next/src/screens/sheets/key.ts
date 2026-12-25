@@ -11,7 +11,8 @@ import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note, richLine } from "./parts";
+import { note, richLine } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 
 const K = sheetsLook, Y = sheetsLateLook.key, B = K.layout.border;
 

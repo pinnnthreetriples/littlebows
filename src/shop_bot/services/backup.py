@@ -15,9 +15,8 @@ import aiohttp
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
+from shop_bot.repos.settings_list import SECRETS
 from shop_bot.repos.uow import Uow
-from shop_bot.services.mailru_cloud import PASSWORD_KEY
-from shop_bot.services.stars_bot import SECRET_KEYS
 
 logger = logging.getLogger(__name__)
 MANIFEST = "manifest.json"
@@ -36,9 +35,8 @@ def _snapshot(source: Path) -> bytes:
     ):
         conn.backup(target)
         # The archive goes to every admin and may be restored elsewhere: no bot tokens or passwords in it.
-        secrets = (*SECRET_KEYS, PASSWORD_KEY)
-        marks = ", ".join("?" * len(secrets))
-        target.execute(f"DELETE FROM settings WHERE key IN ({marks})", secrets)  # noqa: S608
+        marks = ", ".join("?" * len(SECRETS))
+        target.execute(f"DELETE FROM settings WHERE key IN ({marks})", SECRETS)  # noqa: S608
         # A broadcast half sent by then would be sent again by the restored bot.
         if target.execute(_HAS_BROADCASTS).fetchone():
             target.execute("DELETE FROM one_off_broadcasts")
@@ -68,31 +66,35 @@ async def _download(bot: Bot, file_id: str) -> bytes | None:
     return buffer.read() if buffer else None
 
 
+def _zip(files: list[tuple[str, bytes]]) -> bytes:
+    """Takes the files out of the list as it goes, so that none is held both packed and unpacked."""
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        while files:
+            archive.writestr(*files.pop(0))
+    return out.getvalue()
+
+
 async def build_archive(bot: Bot, uow: Uow, database_url: str) -> tuple[bytes, int, int]:
-    db_bytes = await asyncio.to_thread(_snapshot, sqlite_path(database_url))
+    files = [(DB_NAME, await asyncio.to_thread(_snapshot, sqlite_path(database_url)))]
     kinds = await collect_file_ids(uow)
     file_ids = sorted(kinds)
     manifest: dict[str, str] = {}
-    out = BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(DB_NAME, db_bytes)
-        for index, file_id in enumerate(file_ids):
-            content = await _download(bot, file_id)
-            if content is None:
-                continue
-            name = f"media/{index:04d}{EXTENSIONS.get(kinds[file_id], '.jpg')}"
-            archive.writestr(name, content)
-            manifest[file_id] = name
-        archive.writestr(
-            MANIFEST,
-            json.dumps(
-                {
-                    "created": datetime.now().isoformat(timespec="seconds"),
-                    "files": manifest,
-                    "kinds": {file_id: kinds[file_id] for file_id in manifest},
-                },
-                ensure_ascii=False,
-                indent=1,
-            ),
-        )
-    return out.getvalue(), len(manifest), len(file_ids)
+    for index, file_id in enumerate(file_ids):
+        content = await _download(bot, file_id)
+        if content is None:
+            continue
+        name = f"media/{index:04d}{EXTENSIONS.get(kinds[file_id], '.jpg')}"
+        files.append((name, content))
+        manifest[file_id] = name
+    about = json.dumps(
+        {
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "files": manifest,
+            "kinds": {file_id: kinds[file_id] for file_id in manifest},
+        },
+        ensure_ascii=False,
+        indent=1,
+    )
+    files.append((MANIFEST, about.encode()))
+    return await asyncio.to_thread(_zip, files), len(manifest), len(file_ids)

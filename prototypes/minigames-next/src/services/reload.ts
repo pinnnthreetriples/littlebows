@@ -42,11 +42,46 @@ export function reloadOnce(): boolean {
   return true;
 }
 
-/** From a page of its own (`?p=…`: services/samples.ts) into the game: the same address without the page's own query. */
-export function toGame(): void {
+/** The address's query without `names`. */
+function queryWithout(...names: string[]): string {
   const q = new URLSearchParams(location.search);
-  q.delete("p");
-  q.delete("edit");
+  for (const n of names) q.delete(n);
   const search = q.toString();
-  location.replace((BOT ? "/next/" : location.pathname) + (search ? `?${search}` : "") + location.hash);
+  return search ? `?${search}` : "";
+}
+
+// ---- a new build of the game (scenes/homeUpdate.ts) ----
+/** the build this tab has started over for */
+const BUILD = "lbBuild";
+/** the start under way is that one */
+const RENEWED = "lbRenewed";
+
+/** This page's own build: its main script, renamed by every change of the game ("": the demo, the lab and development do not know theirs). */
+export const ownBuild = (): string =>
+  BOT ? /[^/]*$/.exec(document.querySelector<HTMLScriptElement>("script[type=module][src]")?.src ?? "")![0] : "";
+
+/** The page started over by itself for a new build, the player has been here all along. Told to one start only: the next reload may be his. */
+export const renewed = ((): boolean => {
+  try {
+    const on = sessionStorage.getItem(RENEWED) !== null;
+    sessionStorage.removeItem(RENEWED);
+    return on;
+  } catch {
+    return false;
+  }
+})();
+
+/** Starts the page over for the server's `build`, once: a page that comes up old all the same (a cache on the way) stays as it is, and
+ *  so does one whose storage is off, which could not know. Not `reloadOnce`: that one reload in 30 s is kept for a lost piece. */
+export function reloadFor(build: string): void {
+  try {
+    if (sessionStorage.getItem(BUILD) === build) return;
+    sessionStorage.setItem(BUILD, build);
+    sessionStorage.setItem(RENEWED, "1");
+  } catch {
+    return;
+  }
+  // the window the link asked for (services/game.ts: `open`, the old `p`) was shown: it does not open again by itself
+  history.replaceState(history.state, "", location.pathname + queryWithout("open", "p") + location.hash);
+  reloadNow();
 }

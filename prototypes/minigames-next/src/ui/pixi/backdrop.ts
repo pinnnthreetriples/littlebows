@@ -5,7 +5,7 @@
 // loop forever as functions of time (no timers to restart) and move a little against each other: with the camera
 // (setCamera) and the scroll (setScroll). The same on every quality level (owner 2026-12-22): the twinkle is a number per
 // bulb, the motes are three small pictures in the bulbs' own batch.
-import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture, type TextureSource } from "pixi.js";
 import { tex } from "../../core/assets";
 import { onFrame } from "../../core/loop";
 import { clamp01, smooth } from "../../fx/curves";
@@ -53,10 +53,11 @@ export class Backdrop extends Container {
   private cy = BD.size.h * BD.focusY;
   /** the home's scale (the wheel's rim is BD.shadow.rimAt1 × k) */
   private k = 1;
+  /** whether the portal's arch may come into the window */
+  private arch = true;
   private cam = 0;
   private scroll = 0;
   private now = 0;
-  private still = false;
   private offFrame: () => void = () => undefined;
   /** the scene that owns it is covered by another one: nothing is laid out again until it is back */
   private asleep = false;
@@ -65,8 +66,13 @@ export class Backdrop extends Container {
   /** how much of what lies round the wheel shows (its glow and shadow, the spotlights), 0 … 1: none until the wheel is there */
   aura = 1;
 
-  /** `still`: the foyer stands still behind a game of its own (no sway, no motes, no wheel's shadow and glow) */
-  constructor(o: { still?: boolean } = {}) {
+  /** the big pictures behind the curtain (not on the card while the curtain is closed) */
+  get hall(): TextureSource[] {
+    return [this.far.texture.source, this.frame.texture.source];
+  }
+
+  /** `bare`: behind a game of its own, without the wheel's shadow and glow */
+  constructor(o: { bare?: boolean } = {}) {
     super({ label: "backdrop" });
     // pictures only: a finger's move is never tested against them
     this.eventMode = "none";
@@ -88,10 +94,8 @@ export class Backdrop extends Container {
     this.portal.anchor.set(0.5, BD.stage.anchorY);
     for (const s of this.spots) s.anchor.set(0.5, BD.spots.hang);
     this.addChild(this.far, this.frame, ...this.bulbs, this.curtainL, this.curtainR, ...this.spots, this.shadow, this.halo, this.portal, ...this.pBulbs, ...this.flies);
-    if (o.still) {
-      this.still = true;
-      for (const s of [this.shadow, this.halo, ...this.flies]) s.visible = false;
-    } else this.offFrame = onFrame((_dt, now) => {
+    if (o.bare) this.shadow.visible = this.halo.visible = false;
+    this.offFrame = onFrame((_dt, now) => {
       if (this.asleep) return;
       this.now = now / 1000;
       this.place();
@@ -106,13 +110,15 @@ export class Backdrop extends Container {
     return this.asleep;
   }
 
-  /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches; k = the home's scale. */
-  resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY, k = 1): void {
+  /** Cover w×h; the focus (the open centre) stays at (cx, cy) of the screen as far as the picture reaches; k = the home's scale; `arch`: false
+   *  keeps the portal's arch over the window's top. */
+  resize(w: number, h: number, cx = w / 2, cy = h * BD.focusY, k = 1, arch = true): void {
     this.w = w;
     this.h = h;
     this.cx = cx;
     this.cy = cy;
     this.k = k;
+    this.arch = arch;
     this.place();
   }
 
@@ -140,8 +146,7 @@ export class Backdrop extends Container {
   /** Lays the pictures out for the current size, camera, scroll and time. */
   private place(): void {
     const { w, h, cx, cy, cam, scroll } = this;
-    const move = !this.still;
-    const now = move ? this.now : 0;
+    const { now } = this;
     const zoom = (s: Container, x: number, y: number, k: number): void => {
       const z = 1 + k * cam;
       s.scale.set(s.scale.x * z);
@@ -167,7 +172,7 @@ export class Backdrop extends Container {
     // the foyer: the curtain and the portal, one picture size, the opening's middle on the wheel; the curtain parts with the camera
     const St = BD.stage, ct = this.portal.texture;
     const ss = Math.max(w / ct.width, h / ct.height) * St.overscan;
-    const sTop = ct.height * ss * St.anchorY, sBot = ct.height * ss * St.below;
+    const sTop = ct.height * ss * (St.anchorY - (this.arch ? 0 : St.arch)), sBot = ct.height * ss * St.below;
     const sy = Math.max(h - sBot, Math.min(sTop, Math.max(h - sBot, cy)) - scroll * St.scrollK);
     // a wide window hangs the wheel off the middle: the picture stays over the whole screen all the same
     const shw = (ct.width * ss) / 2, sx = Math.min(shw, Math.max(w - shw, cx));
@@ -177,12 +182,14 @@ export class Backdrop extends Container {
     for (const b of this.bulbs) b.visible = tentOn;
     const curtainOn = open < 1;
     this.curtainL.visible = this.curtainR.visible = curtainOn;
-    const sway = Math.sin((now / St.swayPeriod) * TAU) * St.swayX;
+    // it breathes from the seam out: the halves meet on one line at every moment, only their far sides move. (Swung whole, each its own way,
+    // they came apart by up to 3 px, and the page's violet showed through as a line)
+    const sway = ((1 + Math.sin((now / St.swayPeriod) * TAU)) / 2) * St.swayX;
     const cz = 1 + St.camGrow * cam, cs = ss * cz, travel = (ct.width / 2) * cs * St.travel * open;
     [this.curtainL, this.curtainR].forEach((half, i) => {
       const dir = i * 2 - 1; // the left half goes left, the right one right
-      half.scale.set(cs);
-      half.position.set(cx + (sx - cx) * cz + (dir * sway) / 2 + dir * travel, cy + (sy - cy) * cz);
+      half.scale.set(cs + sway / (ct.width / 2), cs);
+      half.position.set(cx + (sx - cx) * cz + dir * travel, cy + (sy - cy) * cz);
     });
     const pz = 1 + St.portalGrow * cam;
     this.portal.scale.set(ss * pz);
@@ -218,7 +225,7 @@ export class Backdrop extends Container {
       g.width = g.height = t.width * pic.scale.x * B.width;
       g.position.set(pic.x + (b.u - 0.5) * t.width * pic.scale.x, pic.y + (b.v - pic.anchor.y) * t.height * pic.scale.y);
       const a = (now / B.period + b.phase * B.phaseSpread) * TAU;
-      g.alpha = fade * B.alpha * (move ? 1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)) : 1);
+      g.alpha = fade * B.alpha * (1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)));
     };
     // the big top's bulbs: full when shown (the curtain covers them)
     if (tentOn) BD.bulbs.forEach((b, i) => burn(b, this.bulbs[i], this.lit));
@@ -230,7 +237,6 @@ export class Backdrop extends Container {
 
   /** Gold motes on slow loops of the scene's clock. */
   update(t: number): void {
-    if (this.still) return;
     const F = BD.firefly;
     for (let i = 0; i < this.flies.length; i++) {
       const s = this.flies[i], f = BD.fireflies[i];

@@ -2,7 +2,7 @@
 // list back. What it promises: a made-up player is on the page alone, so nothing that changes anything reaches the server.
 import { test, expect, type Page } from "@playwright/test";
 import { LONG, list, open, sees, shows, start } from "./ownerList";
-import { HASH, QUERY, backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch } from "./tg";
+import { HASH, QUERY, TEN, backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch } from "./tg";
 
 test("screens: the days in a row, a purchase and a withdrawal are seen and pressed, and nothing reaches the server", async ({ page }) => {
   test.slow();
@@ -10,30 +10,32 @@ test("screens: the days in a row, a purchase and a withdrawal are seen and press
   await start(page, { lbPractice: "1" });
   await list(page);
   expect(w.count("/api/admin/editor"), "the list needs nothing of the server").toBe(0);
+  expect(await shows(page, /^Купить попытки$/), "the whole list is there, below the fold too").toBe(true);
+  expect(await shows(page, /пополн|своя сумма/i), "no stars are sold, and no window of it is in the list").toBe(false);
 
   await open(page, /^День 7$/);
-  await sees(page, /^\+1 КЛЮЧ$/, "the seventh day's gift");
-  await tapText(page, /^ЗАБРАТЬ$/);
-  await expect.poll(() => shows(page, /^ЗАБРАТЬ$/), LONG).toBe(false);
+  await sees(page, /^\+1 ключ$/, "the seventh day's gift");
+  await tapText(page, /^Забрать$/);
+  await expect.poll(() => shows(page, /^Забрать$/), LONG).toBe(false);
   await list(page);
 
   await open(page, /^Купить попытки$/);
-  await tapText(page, /^ОПЛАТИТЬ$/);
+  await tapText(page, TEN);
   await page.waitForTimeout(1500);
   await list(page);
 
   await open(page, /^Можно вывести$/);
-  await tapText(page, /^ВЫВЕСТИ$/);
+  await tapText(page, /^Вывести(?:\s|$)/);
   await page.waitForTimeout(1500);
   await list(page);
 
   await open(page, /^Супер-приз: готов$/);
-  await tapText(page, /^ЗАБРАТЬ$/);
+  await tapText(page, /^Забрать$/);
   await page.waitForTimeout(1500);
   await list(page);
 
   await open(page, /^Окно открыто$/);
-  await sees(page, /^ПОЕХАЛИ$/, "the withdrawal's window opens in the room");
+  await sees(page, /^Поехали$/, "the withdrawal's window opens in the room");
   await list(page);
 
   expect(w.api.filter((h) => h.method !== "GET").map((h) => `${h.method} ${h.path}`), "no request that changes anything").toEqual([]);
@@ -60,7 +62,7 @@ test("screens: «Всегда как новичок» opens the game as a newcom
     await page.reload();
     await home(page);
     await sees(page, /^ДОБРО ПОЖАЛОВАТЬ$/, `the lesson, the ${time} time`);
-    expect(await shows(page, /^БЕСПЛАТНО$/), "the day's free try").toBe(true);
+    await sees(page, /^БЕСПЛАТНО$/, "the day's free try");
     expect(await shows(page, /РЕЖИМ ВЛАДЕЛЬЦА/), "the page is a newcomer's").toBe(false);
   }
   await list(page);
@@ -78,9 +80,9 @@ test("screens: a player who writes the switches on his device, or comes by a lin
   await mockServer(page, stateBody({ tries: 7, free: false }));
   await page.goto(`next/${QUERY}&demo=1&owner=1&practice=1&newbie=1&lbPractice=1&tries=99&stars=999&keys=9&free=1&secret=1&sapper=1&edit=1&to=3${HASH}`);
   await home(page);
-  expect(await shows(page, /^7$/), "his own tries").toBe(true);
+  await sees(page, /^7$/, "his own tries");
   expect(await shows(page, /РЕЖИМ ВЛАДЕЛЬЦА/), "no owner's tag").toBe(false);
-  expect((await texts(page)).filter((t) => /^СКОРО$/.test(t.text)), "both games the server did not open stay closed").toHaveLength(2);
+  expect((await texts(page)).filter((t) => /^СКОРО$/.test(t.text)), "«САПЁР», which the server did not open, stays closed").toHaveLength(1);
   await spinOnce(page, () => w.count("/api/play") > 0);
   expect(Object.keys(w.of("/api/play")[0].body as object).sort(), "the play says nothing of its prize").toEqual(["deck", "game_id", "request_id", "tier_id"]);
   expect(w.api.filter((h) => h.path.startsWith("/api/admin/")), "the owner's side is not asked").toEqual([]);
@@ -109,7 +111,8 @@ test("screens: a player who alters the server's answer into an owner's gets a pa
   await page.evaluate(() => localStorage.setItem("lbPractice", "0"));
   await page.reload();
   await home(page);
-  expect(await shows(page, /^0 ПОПЫТОК$/), "the account is as it was").toBe(true);
+  // waited for: the home's parts come in one after another (CI 2026-12-23: one look right after `home` found no tag)
+  await sees(page, /^НЕТ ПОПЫТОК$/, "the account is as it was");
 });
 
 interface Show { asked: boolean; wheel: { x: number; y: number }; pickAt: { x: number; y: number }; pick: number; under: number }
@@ -124,7 +127,7 @@ test("screens: «ВЕРНУТЬ МОИ ЧИСЛА» gives the owner his own numb
   test.slow();
   await start(page, { lbPractice: "1" });
   // a sector picked on the owner's own wheel
-  await tapText(page, /^КРУТИТЬ$/);
+  await tapText(page, /^Крутить$/);
   await expect.poll(async () => {
     const s = await show(page);
     if (s.pick < 0) await page.mouse.click(s.pickAt.x, s.pickAt.y);
@@ -145,7 +148,7 @@ test("screens: «ВЕРНУТЬ МОИ ЧИСЛА» gives the owner his own numb
   expect((await show(page)).pick, "no sector is marked").toBe(-1);
   // chance is pinned to another sector than the one picked before
   await page.evaluate((k) => (Math.random = () => k), picked === 4 ? 0.1 : 0.55);
-  await tapText(page, /^КРУТИТЬ$/);
+  await tapText(page, /^Крутить$/);
   await expect.poll(async () => {
     const s = await show(page);
     if (!s.asked) await page.mouse.click(s.wheel.x, s.wheel.y);
@@ -177,7 +180,7 @@ test("screens: what is not saved in the editor is asked about before a state ope
   await settle(page);
   await open(page, /^Ничего нет$/);
   await tapText(page, /^ВЫЙТИ$/);
-  await sees(page, /^0 ПОПЫТОК$/, "the state itself");
+  await sees(page, /^НЕТ ПОПЫТОК$/, "the state itself");
 });
 
 test("screens: a window whose code comes late never lands on the list", async ({ page }) => {
@@ -195,7 +198,7 @@ test("screens: a window whose code comes late never lands on the list", async ({
   await page.mouse.click(14, 253); // the crown, if it is there already
   await page.waitForTimeout(2500);
   come();
-  await sees(page, /^ОСТАЛОСЬ$/, "the window itself");
+  await sees(page, /^Осталось$/, "the window itself");
   expect(await shows(page, /^ЭКРАНЫ$/), "it stands over the home").toBe(false);
 });
 
@@ -211,9 +214,9 @@ test("screens: a real game still unanswered is waited for: its answer does not c
     await json(r, playBody({ game_id: 3, tier_id: 3, params: { reveal: [0, 0, 0] }, sector: 0, tries: 6, stars_balance: 30 }));
     answered = true;
   });
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await sees(page, /^КАК ИГРАТЬ$/);
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Играть$/);
   await expect.poll(async () => {
     const h = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { hats: { x: number; y: number }[] } } }).__probe.hook("sapper").hats[4]);
     await page.mouse.click(h.x, h.y);
@@ -231,13 +234,13 @@ test("screens: a real game still unanswered is waited for: its answer does not c
   expect(answered, "the server has not answered yet").toBe(false);
   await open(page, /^Ничего нет$/);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), { ...LONG, message: "the wait is said" }).toContain("Жду ответа сервера, это до полминуты…");
-  expect(await shows(page, /^0 ПОПЫТОК$/), "the made-up player waits for the answer").toBe(false);
+  expect(await shows(page, /^НЕТ ПОПЫТОК$/), "the made-up player waits for the answer").toBe(false);
   answer();
-  await sees(page, /^0 ПОПЫТОК$/, "the made-up player");
+  await sees(page, /^НЕТ ПОПЫТОК$/, "the made-up player");
   expect(answered, "the answer came before him").toBe(true);
   const before = w.api.filter((h) => h.method !== "GET").length;
   await page.waitForTimeout(3000);
-  expect(await shows(page, /^0 ПОПЫТОК$/), "he keeps his numbers").toBe(true);
+  expect(await shows(page, /^НЕТ ПОПЫТОК$/), "he keeps his numbers").toBe(true);
   expect(w.api.filter((h) => h.method !== "GET").length, "nothing goes to the server while he is on the screen").toBe(before);
 });
 
@@ -248,7 +251,7 @@ test("screens: the owner's practice sends no events, not even the start's own; a
   await start(page, { lbPractice: "1" }, stateBody({ admin: true, tries: 7, free: false, events: true }));
   await list(page);
   await open(page, /^Купон 25/);
-  await sees(page, /^СКОЛЬКО ВИДЕО\?$/);
+  await sees(page, /^Сколько видео\?$/);
   await sees(page, /^180$/, "three videos of 60 stars");
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });

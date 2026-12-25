@@ -1,0 +1,447 @@
+// The player's real money and prizes on the page (services/game.ts against a made-up server): the two accounts of stars, a refused
+// top-up, a read of the state older than a change, the chests, the sale, the withdrawal, the gifts. The repeats of a paid play are in
+// paid-requests.test.ts.
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { bodies, changing, fresh, GIFTS, open, playBody, server, store, wheel, WITHDRAW, type Game } from "./game-server";
+
+let game: Game;
+const accounts = (): number[] => [game.getWallet().play, game.getWallet().out, game.getWallet().stars];
+const start = async (state: Record<string, unknown> = {}): Promise<void> => {
+  server.state = state;
+  game = await open();
+  server.sent.length = 0;
+};
+/** a state with `balance` tries, and the day's free one with `free` */
+const withTries = (balance: number, free = false): Record<string, unknown> => ({
+  tries: { balance, price_stars: 25, packs: [{ count: 1, cents: 50, stars: 25 }], methods: ["stars"] },
+  games: [wheel(free)],
+});
+/** a play whose answer is `over` */
+const play = async (over: Record<string, unknown> = {}, id = 1): Promise<Awaited<ReturnType<Game["askPlay"]>>> => {
+  (server.answers["/api/play"] ??= []).push({ body: playBody(over) });
+  return game.askPlay(id, 1);
+};
+// the first page compiles the whole game: on a busy machine that took longer than one test may last
+beforeAll(async () => void (await open()), 60_000);
+beforeEach(async () => {
+  fresh();
+  await start();
+});
+
+describe("the two accounts of stars", () => {
+  it("are the server's; without them the whole balance can be taken out", async () => {
+    expect(accounts()).toEqual([30, 70, 100]);
+    await start({ wallet: undefined });
+    expect(accounts()).toEqual([0, 100, 100]);
+  });
+
+  it("a bet takes the topped-up stars first, then the won ones", async () => {
+    await play({ stars_balance: 75 });
+    expect(accounts()).toEqual([5, 70, 75]);
+    await play({ stars_balance: 50 });
+    expect(accounts()).toEqual([0, 50, 50]);
+  });
+
+  it("the room's stars are won ones", async () => {
+    server.answers["/api/room/spin"] = [{ body: { spin_id: 1, prize_id: 1, index: 0, stars: 100, keys: 0, stars_balance: 200 } }];
+    await game.roomSpin();
+    expect(accounts()).toEqual([30, 170, 200]);
+    expect(game.getWallet().keys).toBe(0);
+    await expect(game.roomSpin()).rejects.toMatchObject({ code: "no_keys" });
+    expect(changing()).toHaveLength(1);
+  });
+
+  it("the staking moves the won stars alone, never below nothing, and the screens are told", () => {
+    const told: number[] = [];
+    const off = game.onWallet((w) => told.push(w.out));
+    game.moveOut(-20);
+    game.moveOut(-999);
+    game.moveOut(5);
+    off();
+    game.moveOut(1);
+    expect(told).toEqual([50, 0, 5]);
+    expect(accounts()).toEqual([30, 6, 36]);
+  });
+});
+
+describe("the gift of days in a row", () => {
+  const gift = (kind: string, amount: number, over = {}) => ({ streak_days: 3, streak_gift: { kind, amount }, ...over });
+
+  it("its stars wait for the window, then can be taken out like the won ones, and the state is read again", async () => {
+    await play(gift("stars", 10, { stars_balance: 85 }));
+    expect(accounts(), "the gift is not in the numbers yet").toEqual([5, 70, 75]);
+    server.state = { stars: 85, wallet: { play: 5, out: 80 } };
+    await game.refresh();
+    expect(accounts(), "nor after a read of the state").toEqual([5, 70, 75]);
+    server.sent.length = 0;
+    game.streakLanded();
+    expect(accounts()).toEqual([5, 80, 85]);
+    expect(server.sent.map((x) => x.path)).toEqual(["/api/state"]);
+    game.streakLanded();
+    expect(accounts(), "it lands once").toEqual([5, 80, 85]);
+  });
+
+  it("given by another game it is in the numbers at once", async () => {
+    await play(gift("stars", 10, { stars_balance: 85 }), 2);
+    expect(accounts()).toEqual([5, 80, 85]);
+  });
+
+  it("taken out while it flies to the counter, it is not counted once more", async () => {
+    await play(gift("stars", 10, { stars_balance: 85 }));
+    server.answers["/api/withdraw"] = [{ body: { amount: 80, stars_balance: 5, withdraw: WITHDRAW } }];
+    expect(await game.withdraw()).toBe(80);
+    server.state = { stars: 5, wallet: { play: 5, out: 0 } };
+    game.streakLanded();
+    await vi.waitFor(() => expect(accounts()).toEqual([5, 0, 5]));
+  });
+
+  it("its key and its try wait too", async () => {
+    await play(gift("key", 1, { keys: 2 }));
+    expect(game.getWallet().keys).toBe(1);
+    game.streakLanded();
+    expect(game.getWallet().keys).toBe(2);
+    await play(gift("try", 1, { play_id: 8, tries: 1, stars_balance: 50 }));
+    expect([game.getWallet().tries, game.tryComing(), game.spinForStars()]).toEqual([0, true, false]);
+    game.streakLanded();
+    expect([game.getWallet().tries, game.tryComing(), game.nextSpin()]).toEqual([1, false, "try"]);
+  });
+
+  it("holds the page until its window, which comes once, after a reload too", async () => {
+    const res = playBody(gift("stars", 10, { stars_balance: 85 }));
+    await play(res);
+    expect(game.unsettled()).toBe(true);
+    server.answers["/api/plays/last"] = [{ body: res }];
+    await start();
+    expect(game.takeStreakGift(), "the page was closed before it").toMatchObject({ days: 3, kind: "stars", n: 10 });
+    expect(game.unsettled()).toBe(false);
+    server.answers["/api/plays/last"] = [{ body: res }];
+    await start();
+    expect(game.streakGift()).toBeNull();
+  });
+
+  it("its coupon is the player's discount once the window gives it", async () => {
+    const offer = { percent: 30, left: 3600, scope: "video" };
+    await play({ streak_days: 3, streak_gift: { kind: "coupon", amount: 10, left: 600 }, offer });
+    expect([game.getOffer(), game.streakGift()?.bigger]).toEqual([null, 30]);
+    game.streakCoupon();
+    expect(game.getOffer()).toMatchObject({ pct: 30, scope: "video" });
+  });
+});
+
+describe("a payment", () => {
+  it.each([["topup", "/api/wallet/topup", { stars: 100, method: "stars" }], ["buyTries", "/api/tries/buy", { count: 100, method: "stars", price: 2500 }]] as const)(
+    "%s refused says the server's words, changes no number and is not sent again", async (name, path, body) => {
+      server.answers[path] = [{ status: 400, body: { error: "too_many", message: "Не сейчас" } }];
+      await expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ message: "Не сейчас", code: "too_many", said: true });
+      expect(bodies(path)).toEqual([body]);
+      expect([...accounts(), game.getWallet().tries]).toEqual([30, 70, 100, 0]);
+      expect(game.unsettled()).toBe(false);
+      server.answers[path] = [{ body: { url: "https://pay.example/1" } }];
+      expect(await game[name](100, "stars", 2500)).toEqual({ url: "https://pay.example/1" });
+      expect(accounts(), "the stars come with the payment, not with its link").toEqual([30, 70, 100]);
+    });
+
+  it.each([["topup", "/api/wallet/topup"], ["buyTries", "/api/tries/buy"]] as const)("%s without an answer is not sent again by itself: that would be a second invoice", async (name, path) => {
+    vi.useFakeTimers();
+    server.answers[path] = [{ status: 503 }];
+    const lost = expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ status: 503 });
+    await vi.advanceTimersByTimeAsync(9000);
+    await lost;
+    expect(bodies(path)).toHaveLength(1);
+  });
+
+  it("a purchase refused for tries the page counted reads the wallet again, any other does not", async () => {
+    await start(withTries(6));
+    await game.recount(7);
+    expect(server.sent).toEqual([]);
+    server.state = withTries(2);
+    await game.recount(6);
+    expect(game.triesToPay()).toBe(2);
+    expect(await game.triesCome(2)).toBe(true);
+    expect(await game.triesCome(3)).toBe(false);
+  });
+
+  it("the day's free try pays for a play alone, not for a video", async () => {
+    await start(withTries(2, true));
+    expect([game.getWallet().tries, game.triesToPay()]).toEqual([3, 2]);
+  });
+
+  it("the top-up of stars is closed while the server sells none", async () => {
+    expect(game.topupClosed()).toBe(false);
+    await start({ topup: null });
+    expect(game.topupClosed()).toBe(true);
+  });
+
+  it("the won stars pay for no play: they are only taken out", async () => {
+    await start({ stars: 90, wallet: { play: 20, out: 70 } });
+    expect([game.nextSpin(), game.spinForStars()]).toEqual(["none", false]);
+    await start({ stars: 95, wallet: { play: 25, out: 70 } });
+    expect([game.nextSpin(), game.spinForStars()]).toEqual(["stars", true]);
+  });
+});
+
+describe("a read of the state asked before a change and answered after it", () => {
+  const actions: Record<string, { path: string; body: Record<string, unknown>; ask: () => Promise<unknown>; won?: Record<string, unknown> }> = {
+    "the room's spin": { path: "/api/room/spin", body: { spin_id: 1, prize_id: 1, index: 0, stars: 100, keys: 0, stars_balance: 200 }, ask: () => game.roomSpin() },
+    "the chests' choice": { path: "/api/play/chest", body: { outcome: "all", chest: null, keys: 0, tries: 2 }, ask: () => game.chooseChests("all", null, 6), won: { chests: { count: 3, price: 6, left: 900 } } },
+    "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 3, unit: 2, state: "done", chest: 1, bought: 1, tries: 1 }, ask: () => game.chooseSale("some", [1], 2), won: { discount: 20 } },
+    "the deck's choice": { path: "/api/play/choose", body: { keys: 3 }, ask: () => game.choose([1, 2]), won: { held: true, cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] } },
+    "the gift": { path: "/api/gift", body: { gifts: { ...GIFTS, spent: 1000 } }, ask: () => game.takeGift("super") },
+    "the withdrawal": { path: "/api/withdraw", body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW }, ask: () => game.withdraw() },
+  };
+  it.each(Object.keys(actions))("never comes back over %s", async (name) => {
+    const a = actions[name];
+    if (a.won) await play({ stars_balance: 75, ...a.won });
+    let free!: () => void;
+    server.answers["/api/state"] = [{ body: { ...(await stale()) }, wait: new Promise<void>((r) => (free = r)) }];
+    const read = game.resync();
+    server.answers[a.path] = [{ body: a.body }];
+    await a.ask();
+    const after = game.getWallet(), spent = game.giftsSpent();
+    const said: number[] = [];
+    game.onWallet((w) => said.push(w.stars));
+    server.state = { stars: after.stars, wallet: { play: after.play, out: after.out }, keys: after.keys, gifts: { ...GIFTS, spent } };
+    server.sent.length = 0;
+    free();
+    await read;
+    expect(server.sent.filter((x) => x.path === "/api/state"), "the state is read once more").toHaveLength(1);
+    expect(said, "the old numbers never show").toEqual([after.stars]);
+    expect(game.getWallet()).toMatchObject({ stars: after.stars, keys: after.keys });
+  });
+  /** the state as it was before the change, unlike any after it */
+  const stale = async (): Promise<Record<string, unknown>> => {
+    server.state = { stars: 999, wallet: { play: 900, out: 99 }, keys: 9 };
+    const r = (await (await fetch("/api/state")).json()) as Record<string, unknown>;
+    server.state = {};
+    return r;
+  };
+});
+
+describe("the three chests", () => {
+  const chests = { count: 3, price: 6, left: 900 };
+  const answer = { outcome: "one", chest: 1, keys: 1, tries: 8, rest: "held" };
+  it("are the play's own", async () => {
+    const { play: p, prize } = await play({ videos: 1, held: true, chests });
+    expect(game.chestsOf(p, prize!)).toEqual(chests);
+    expect(game.chestsOf({ ...p!, chests: undefined }, prize!)).toBeNull();
+  });
+
+  it.each([
+    ["one", 1, undefined, answer, [8, 1]],
+    ["rest", null, 6, { ...answer, rest: "taken", tries: 2 }, [2, 1]],
+    ["skip", null, undefined, { ...answer, rest: "gone" }, [8, 1]],
+    ["all", null, 6, { ...answer, outcome: "all", tries: 2 }, [2, 1]],
+    ["sell", null, undefined, { ...answer, outcome: "sell", keys: 2 }, [8, 2]],
+  ] as const)("«%s» is asked for the play and brings the server's numbers", async (action, chest, price, body, [tries, keys]) => {
+    await play({ videos: 1, held: true, chests, tries: 8 });
+    server.answers["/api/play/chest"] = [{ body: { ...body, offer: { percent: 15, left: 60 } } }];
+    expect(await game.chooseChests(action, chest, price)).toMatchObject({ outcome: body.outcome, rest: body.rest, keys, tries });
+    expect(bodies("/api/play/chest"), "with the price the page shows, where it pays").toEqual([{ play_id: 7, action, chest, ...(price ? { price } : {}) }]);
+    expect(game.getWallet()).toMatchObject({ play: 5, out: 70, keys, tries });
+    expect(game.getOffer()?.pct, "the scenario's discount comes with it").toBe(15);
+  });
+
+  it("refused for want of tries nothing is spent", async () => {
+    await play({ videos: 1, held: true, chests });
+    server.answers["/api/play/chest"] = [{ status: 400, body: { error: "no_tries", message: "Не хватает" } }];
+    await expect(game.chooseChests("all", null, 6)).rejects.toMatchObject({ code: "no_tries" });
+    expect(accounts()).toEqual([5, 70, 75]);
+  });
+});
+
+describe("the chests of a discount", () => {
+  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3 };
+  it("are the play's own while they are offered; a coupon has none", async () => {
+    const { play: p, prize } = await play({ discount: 20, sale });
+    expect(game.saleOf(p, prize!)).toEqual(sale);
+    expect(game.saleOf({ ...p!, sale: { ...p!.sale!, state: "done" } }, prize!)).toBeNull();
+    expect(game.saleOf({ ...p!, sale: undefined }, prize!)).toBeNull();
+    expect(game.saleOf(p, { ...prize!, coupon: true })).toBeNull();
+  });
+
+  it.each([["some", [2], 6], ["some", [0, 2], 4], ["rest", [], 4], ["all", [], 2], ["skip", [], undefined]] as const)("«%s» %j is asked for the play and takes what the server says", async (action, chests, left) => {
+    const { play: p, prize } = await play({ discount: 20, sale, tries: 8 });
+    game.saleOf(p, prize!);
+    const body = { ...sale, state: "rest", chest: chests.at(-1) ?? null, bought: 1, ...(left === undefined ? {} : { tries: left }) };
+    server.answers["/api/play/sale"] = [{ body }];
+    expect(await game.chooseSale(action, chests, sale.unit)).toEqual(body);
+    expect(bodies("/api/play/sale")).toEqual([{ play_id: 7, action, chest: null, price: 2, ...(action === "some" ? { chests } : {}) }]);
+    expect([game.getWallet().tries, ...accounts()]).toEqual([left ?? 8, 5, 70, 75]);
+  });
+
+  it("refused for want of tries nothing is spent", async () => {
+    await play({ discount: 20, sale });
+    server.answers["/api/play/sale"] = [{ status: 400, body: { error: "no_tries", message: "Не хватает" } }];
+    await expect(game.chooseSale("all", [], 2)).rejects.toMatchObject({ code: "no_tries" });
+    expect(accounts()).toEqual([5, 70, 75]);
+  });
+});
+
+describe("the withdrawal", () => {
+  const run = { ...WITHDRAW, state: "run", left: 86_400 };
+  const ready = { ...WITHDRAW, state: "ready", ask: true };
+  it("its window is the server's: none, run until its time is over, ready", async () => {
+    expect(game.getWithdraw()).toMatchObject({ state: "none", left: 0, days: 21, min: 50, needDeposit: false, wagerLeft: 0 });
+    vi.useFakeTimers();
+    await start({ withdraw: { ...run, left: 10, need_deposit: true, wager_left: 40 } });
+    expect(game.getWithdraw()).toMatchObject({ state: "run", left: 10, needDeposit: true, wagerLeft: 40 });
+    vi.advanceTimersByTime(11_000);
+    expect(game.getWithdraw()).toMatchObject({ state: "ready", left: 0 });
+  });
+
+  it("takes out the won stars alone", async () => {
+    await start({ withdraw: ready });
+    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW } }];
+    expect(await game.withdraw()).toBe(70);
+    expect(accounts()).toEqual([30, 0, 30]);
+    expect(game.getWithdraw()).toMatchObject({ state: "none", ask: false });
+  });
+
+  it("stars won meanwhile stay his", async () => {
+    await start({ withdraw: ready });
+    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 45, withdraw: WITHDRAW } }];
+    await game.withdraw();
+    expect(accounts()).toEqual([30, 15, 45]);
+  });
+
+  it("without an answer is asked again as it was: one withdrawal", async () => {
+    await start({ withdraw: ready });
+    server.answers["/api/withdraw"] = [{ status: 500 }, { body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW } }];
+    await expect(game.withdraw()).rejects.toMatchObject({ status: 500 });
+    expect([game.unsettled(), ...accounts()]).toEqual([true, 30, 70, 100]);
+    await game.withdraw();
+    const ids = bodies("/api/withdraw").map((b) => b.request_id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+    expect(game.unsettled()).toBe(false);
+  });
+
+  it("refused changes nothing, and the next one is new", async () => {
+    server.answers["/api/withdraw"] = [{ status: 400, body: { error: "not_ready", message: "Рано" } }, { status: 400, body: { error: "not_ready", message: "Рано" } }];
+    await expect(game.withdraw()).rejects.toMatchObject({ code: "not_ready", message: "Рано" });
+    await expect(game.withdraw()).rejects.toMatchObject({ code: "not_ready" });
+    const ids = bodies("/api/withdraw").map((b) => b.request_id);
+    expect(ids[1]).not.toBe(ids[0]);
+    expect(accounts()).toEqual([30, 70, 100]);
+  });
+
+  it("the room opens its window: said once, and never when the answer is lost", async () => {
+    server.answers["/api/room/enter"] = [{ status: 500 }, { body: { withdraw: run, opened_now: true } }, { body: { withdraw: run, opened_now: false } }];
+    expect(await game.enterRoom()).toBe(false);
+    expect(game.getWithdraw().state).toBe("none");
+    expect(await game.enterRoom()).toBe(true);
+    expect(game.getWithdraw()).toMatchObject({ state: "run", left: 86_400 });
+    expect(await game.enterRoom()).toBe(false);
+  });
+
+  it("the last day's window is told to the server once shown; a preview of the site tells and opens nothing", async () => {
+    await start({ withdraw: ready });
+    game.withdrawSeen();
+    expect([game.getWithdraw().ask, changing()]).toEqual([false, ["/api/withdraw/seen"]]);
+    await start({ withdraw: ready, telegram_only: { url: "https://t.me/x" } });
+    game.withdrawSeen();
+    expect([game.getWithdraw().ask, await game.enterRoom(), changing()]).toEqual([false, false, []]);
+  });
+});
+
+describe("the gifts for the stars spent", () => {
+  it("a paid play moves the counter by what the server says, and a gift reached is ready", async () => {
+    await play({ gifts_spent: 990 });
+    expect([game.giftsSpent(), game.giftOf("super")?.state]).toEqual([990, "save"]);
+    await play({ gifts_spent: 1015, stars_balance: 50 });
+    expect([game.giftsSpent(), game.giftOf("super")?.state, game.giftOf("full")?.state]).toEqual([1015, "ready", "save"]);
+  });
+
+  it("is taken from the server; a lost answer is asked again", async () => {
+    const taken = { spent: 1000, items: [{ ...GIFTS.items[0], state: "taken" }] };
+    server.answers["/api/gift"] = [{ status: 500 }, { body: { gifts: taken } }];
+    await expect(game.takeGift("super")).rejects.toMatchObject({ status: 500 });
+    expect([game.unsettled(), game.giftOf("super")?.state]).toEqual([true, "save"]);
+    expect(await game.takeGift("super")).toMatchObject({ kind: "super", state: "taken" });
+    expect(bodies("/api/gift")).toEqual([{ kind: "super" }, { kind: "super" }]);
+    expect(game.giftOf("full"), "not among the server's: not set up").toBeNull();
+  });
+});
+
+describe("a deck", () => {
+  const deck = { videos: 2, held: true, cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] };
+  it("sold cards bring the server's keys; the choices kept on the device go", async () => {
+    await play(deck);
+    game.saveDeckChoice(7, 1, "s");
+    game.saveDeckChoice(7, 2, "g");
+    expect([...game.deckChoices(7)]).toEqual([[1, "s"], [2, "g"]]);
+    server.answers["/api/play/choose"] = [{ body: { keys: 2 } }];
+    expect(await game.choose([1])).toBe(2);
+    expect(bodies("/api/play/choose")).toEqual([{ play_id: 7, sell: [1] }]);
+    expect([game.getWallet().keys, store.has("lbDeck:7")]).toEqual([2, false]);
+  });
+
+  it("refused is over: its choices go and the state is read again; without an answer they stay", async () => {
+    await play(deck);
+    game.saveDeckChoice(7, 1, "s");
+    server.answers["/api/play/choose"] = [{ status: 503 }, { status: 409, body: { error: "late", message: "Поздно" } }];
+    await expect(game.choose([1])).rejects.toMatchObject({ status: 503 });
+    expect(store.has("lbDeck:7")).toBe(true);
+    server.sent.length = 0;
+    await expect(game.choose([1])).rejects.toMatchObject({ code: "late" });
+    expect([store.has("lbDeck:7"), server.sent.map((x) => x.path)]).toEqual([false, ["/api/play/choose", "/api/state"]]);
+  });
+
+  it("left undecided it waits for the next start and is taken once", async () => {
+    server.answers["/api/plays/last"] = [{ body: playBody(deck) }];
+    await start();
+    expect(game.takeHeld()).toMatchObject({ play: { play_id: 7 }, prize: { kind: "video", n: 2 } });
+    expect(game.last()?.play_id, "choose() answers for it").toBe(7);
+    expect(game.takeHeld()).toBeNull();
+  });
+});
+
+describe("a play", () => {
+  it("is asked one at a time: a second one meanwhile is refused and not sent", async () => {
+    let free!: () => void;
+    server.answers["/api/play"] = [{ body: playBody(), wait: new Promise<void>((r) => (free = r)) }];
+    const told: boolean[] = [];
+    game.onWallet(() => told.push(game.unsettled()));
+    const first = game.spin();
+    expect(game.unsettled()).toBe(true);
+    await expect(game.spin()).rejects.toMatchObject({ code: "busy" });
+    free();
+    const spun = await first;
+    expect([bodies("/api/play").length, told, game.unsettled()], "not over while the screens are told, nor before its window").toEqual([1, [true], true]);
+    game.applyWin(spun);
+    expect(game.unsettled()).toBe(false);
+  });
+});
+
+describe("a win", () => {
+  it("shows its tries and its discount with the window, and the server learns it was shown", async () => {
+    const r = playBody({ won_tries: 2, tries: 2, offer: { percent: 20, left: 60, scope: "video" }, order_id: 4 });
+    server.answers["/api/play"] = [{ body: r }];
+    const spun = await game.spin();
+    expect([spun.index, spun.paid, game.getWallet().tries, game.getOffer()]).toEqual([0, true, 0, null]);
+    game.applyWin(spun);
+    expect([game.getWallet().tries, game.getOffer()?.pct]).toEqual([2, 20]);
+    expect(bodies("/api/play/shown")).toEqual([{ order_id: 4, play_id: 7 }]);
+  });
+
+  it("leaves the tries of a state read since the play: those bought meanwhile are in it", async () => {
+    server.answers["/api/play"] = [{ body: playBody({ won_tries: 2, tries: 2, order_id: 4 }) }];
+    const spun = await game.spin();
+    server.state.tries = { balance: 7, price_stars: 25, packs: [], methods: ["stars"] };
+    await game.refresh();
+    game.applyWin(spun);
+    expect(game.getWallet().tries).toBe(7);
+  });
+
+  it("a held deck is not told as shown", async () => {
+    server.answers["/api/play"] = [{ body: playBody({ videos: 2, held: true, sector: 1, cards: [] }) }];
+    game.applyWin(await game.spin());
+    expect(changing()).toEqual(["/api/play"]);
+  });
+
+  it("for a sector edited since the wheel was drawn lands where the prize is", async () => {
+    server.answers["/api/play"] = [{ body: playBody({ videos: 1, sector: 0 }) }];
+    expect(await game.spin()).toMatchObject({ index: 2, prize: { kind: "video", n: 1 } });
+    expect(game.wheelChanged()).toBe(true);
+  });
+});

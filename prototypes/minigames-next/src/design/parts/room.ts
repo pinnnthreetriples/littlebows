@@ -17,8 +17,8 @@ export const roomLook = {
      *  the centre (never under `tapMin` px on the screen: an 88 px target) spins, a finger that moved more than `slop`
      *  px is no tap; while the wheel waits the stone swells `pulse` every `period` s */
     hub: { tap: 50, tapMin: 44, slop: 18, pulse: 0.05, period: 1.6 },
-    /** the turbo lamp's place (old #spin at stage 195, 620) and the TURBO word's (the spin itself: playLook.round) */
-    meterY: 620, turboY: 588,
+    /** the turbo lamp's place (old #spin at stage 195, 620; the spin itself: playLook.round) */
+    meterY: 620,
     /** the night sky (nb_bg, with its podium) covers the screen */
     /** the sky grows by `zoom` of its size with the camera's lunge (the parallax: the wheel grows much more) */
     sky: { anchorY: 0.3, y: 0.3, cover: 1.05, zoom: 0.06 },

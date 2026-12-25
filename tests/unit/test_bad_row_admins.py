@@ -16,6 +16,7 @@ from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.services import fulfil, premium_alerts, premium_draft, stars_paid, video_delivery
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.notify import who as real_who
 from shop_bot.services.repeat import runner, schedule
 from tests.handlers.harness import ADMIN_ID
 from tests.unit import repeat_helpers as repeats
@@ -187,14 +188,12 @@ async def test_a_video_whose_draft_breaks_does_not_stop_the_next_draft(
 
 
 def _break_who(monkeypatch: pytest.MonkeyPatch) -> None:
-    real = stars_paid.who
-
     async def who(uow: Uow, user_id: int) -> str:
         if user_id == A:
             raise RuntimeError("a bug")
-        return await real(uow, user_id)
+        return await real_who(uow, user_id)
 
-    monkeypatch.setattr(stars_paid, "who", who)
+    monkeypatch.setattr("shop_bot.services.stars_settle.who", who)
 
 
 async def _settle(maker: async_sessionmaker) -> list[str]:
@@ -210,8 +209,8 @@ async def test_an_alert_that_breaks_does_not_stop_the_next_unsaved_payment(
     for charge, payer in (("ch-a", A), ("ch-b", B)):
         stars_paid._unsaved[charge] = stars_paid.Received(charge, payer, "x", "USD", 5)
     _break_who(monkeypatch)
-    (told,) = await _settle(sessionmaker)
-    assert "ch-b" in told and not stars_paid._unsaved
+    bare, told = await _settle(sessionmaker)  # the first one is told too, by the payer's id alone
+    assert f"покупатель id {A}." in bare and "ch-b" in told and not stars_paid._unsaved
 
 
 async def test_an_alert_that_breaks_does_not_stop_the_next_unsettled_payment(
@@ -226,8 +225,8 @@ async def test_an_alert_that_breaks_does_not_stop_the_next_unsettled_payment(
             )
         await session.commit()
     _break_who(monkeypatch)
-    (told,) = await _settle(sessionmaker)
-    assert "ch-b" in told
+    bare, told = await _settle(sessionmaker)
+    assert f"покупатель id {A}." in bare and "ch-b" in told
     assert await _settle(sessionmaker) == []
 
 

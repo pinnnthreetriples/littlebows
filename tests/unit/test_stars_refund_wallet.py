@@ -2,14 +2,18 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from aiogram.types import RefundedPayment
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.uow import Uow
+from shop_bot.services import stars_refund
 from shop_bot.services.stars_paid import stars_paid
 from shop_bot.services.stars_refund import stars_refunded
 from tests.handlers.harness import ADMIN_ID
@@ -129,8 +133,8 @@ async def test_refund_claws_back_game_tries_and_bans_on_shortfall(
     await _pay(sessionmaker, inv_id, "ch-tries", 125)
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.users.take_try(OWNER, "bought")
-        await uow.users.take_try(OWNER, "bought")
+        await uow.users.take_try(OWNER, "bought", kind="play")
+        await uow.users.take_try(OWNER, "bought", kind="play")
         await uow.commit()
     report = await _refund(sessionmaker, inv_id, "ch-tries", 125)
     assert len(report) == 1
@@ -138,4 +142,45 @@ async def test_refund_claws_back_game_tries_and_bans_on_shortfall(
     assert "Аккаунт заблокирован" in report[0]
     async with sessionmaker() as session:
         user = await session.get(User, OWNER)
+        moves = list(await session.scalars(select(TryKeyMove).order_by(TryKeyMove.id)))
     assert user is not None and user.game_tries == 0 and user.banned
+    assert [(m.what, m.kind, m.amount, m.ref) for m in moves] == [
+        ("bought", "buy", 5, inv_id),
+        ("bought", "play", -1, None),
+        ("bought", "play", -1, None),
+        ("bought", "refund", -3, inv_id),
+    ]
+
+
+async def test_the_report_warns_of_a_withdrawal_that_waits(
+    sessionmaker: async_sessionmaker,
+) -> None:
+    """The owner sends the stars by hand: he must not pay out what a refunded top-up won."""
+    inv_id = await _make_invoice(sessionmaker, OWNER, "game_stars", 500, 500)
+    await _pay(sessionmaker, inv_id, "ch-out", 500)
+    async with sessionmaker() as session:
+        await Uow(session).wallet.add_payout(OWNER, 600, "wd-refunded-1")
+        await session.commit()
+    [report] = await _refund(sessionmaker, inv_id, "ch-out", 500)
+    assert "ждёт вывод ⭐ 600: не отправляйте" in report
+
+
+async def test_one_database_error_does_not_lose_a_refund(
+    sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inv_id = await _make_invoice(sessionmaker, OWNER, "game_stars", 500, 500)
+    await _pay(sessionmaker, inv_id, "ch-busy", 500)
+    real, calls = StarsPaymentRepo.mark_refunded, []
+
+    async def busy_once(self: StarsPaymentRepo, payment_id: int, status: str) -> bool:
+        calls.append(payment_id)
+        if len(calls) == 1:
+            raise OperationalError("UPDATE", {}, Exception("database is locked"))
+        return await real(self, payment_id, status)
+
+    monkeypatch.setattr(StarsPaymentRepo, "mark_refunded", busy_once)
+    monkeypatch.setattr(stars_refund, "RETRY_DELAYS", (0.0, 0.0))
+    [report] = await _refund(sessionmaker, inv_id, "ch-busy", 500)
+    payment = await saved(sessionmaker, "ch-busy")
+    assert "списано 500 звёзд" in report
+    assert payment is not None and payment.status == "refunded" and len(calls) == 2

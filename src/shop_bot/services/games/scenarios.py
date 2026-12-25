@@ -95,7 +95,7 @@ async def _start(
     uow: Uow, user_id: int, prizes: Sequence[GamePrize], now: datetime, rng: random.Random
 ) -> Scripted | None:
     """A newbie's first play: a random enabled scenario whose first step this game can give."""
-    if await uow.scenarios.has_played(user_id):
+    if await uow.scenarios.has_played_pool(user_id):
         return None
     fits = [
         (s, prize)
@@ -134,11 +134,3 @@ async def finished(uow: Uow, run: NewbieRun, at: datetime, video_link_id: int | 
         run.offer_at = at
     await uow.flush()
     return run.offer_at is not None
-
-
-async def set_enabled(uow: Uow, scenario_id: int, enabled: bool) -> NewbieScenario | None:
-    scenario = await uow.scenarios.scenario(scenario_id)
-    if scenario is not None:
-        scenario.enabled = enabled
-        await uow.flush()
-    return scenario

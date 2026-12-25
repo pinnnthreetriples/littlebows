@@ -11,6 +11,7 @@ from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.linked import SECTION, SHOWN, account_lines, verdict_rows
 from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.user_admin import set_banned
 
 FRAUD_OK = "fraudok"  # «Да» under the question
 SURE = "Заблокировать все эти аккаунты? Они не смогут пользоваться ботом и играми."
@@ -45,9 +46,11 @@ async def _decide(ctx: Ctx, group_id: int, verdict: str) -> str:
         return "По этой группе уже ответили."
     blocked = 0
     if verdict == FRAUD:
+        admin_ids = await admins.all_ids(ctx.uow, ctx.config)
         for user_id in await ctx.uow.linked.members(group_id):
-            if not await admins.is_admin(ctx.uow, ctx.config, user_id):
-                await ctx.uow.users.set_banned(user_id, True)
+            user = await ctx.uow.users.get(user_id)
+            if user is not None and user_id not in admin_ids:
+                await set_banned(ctx.uow, admin_ids, user, True)  # with its row in the journal
                 blocked += 1
     await ctx.uow.commit()
     return f"Заблокировано аккаунтов: {blocked}" if verdict == FRAUD else "Понял, это разные люди"

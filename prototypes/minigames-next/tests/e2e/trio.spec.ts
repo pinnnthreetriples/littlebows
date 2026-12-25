@@ -72,6 +72,11 @@ const shots = !!process.env.TRIO_SHOTS;
 test.describe("the three ways", () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 3 : 1 });
   const shot = (page: Page, name: string) => (shots ? page.screenshot({ path: `docs/review/trio/${name}.png` }) : Promise.resolve());
+  /** the outcome is on the screen: its title, and its button if it has one (on a slow machine later than any fixed wait) */
+  const told = async (page: Page, title: string, button?: string) => {
+    await expect.poll(async () => norm((await hook(page))!.title), { timeout: 20_000 }).toBe(title);
+    if (button) await expect.poll(async () => (await texts(page)).some((t) => norm(t.text) === button), { timeout: 20_000, message: button }).toBe(true);
+  };
 
   test("a tap on a chest opens it, the others fade", async ({ page }) => {
     const errors = await toTrio(page);
@@ -81,32 +86,31 @@ test.describe("the three ways", () => {
     await page.waitForTimeout(1200);
     await shot(page, "2-open-one");
     await page.waitForTimeout(1500);
+    await told(page, "ТВОЁ ВИДЕО", "К КОЛЕСУ");
     expect((await hook(page))?.outcome).toBe("one");
-    expect(norm((await hook(page))!.title)).toBe("ТВОЁ ВИДЕО");
-    expect((await texts(page)).some((t) => norm(t.text) === "К КОЛЕСУ")).toBe(true);
     await shot(page, "3-open-one-done");
     expect(errors).toEqual([]);
   });
 
-  test("«open all» with enough stars opens the three", async ({ page }) => {
-    const errors = await toTrio(page, "&bal=500");
+  test("«open all» with enough tries opens the three", async ({ page }) => {
+    const errors = await toTrio(page, "&tr=10");
     await tapWord(page, "ОТКРЫТЬ ВСЕ");
     await page.waitForTimeout(2600);
+    await told(page, "ВСЕ ТВОИ");
     const hk = (await hook(page))!;
     expect(hk.outcome).toBe("all");
-    expect(norm(hk.title)).toBe("ВСЕ ТВОИ");
     // the three open chests whole on the screen
     expect(hk.boxes.filter((b) => b.x < 0 || b.x + b.w > 390).length, "a chest cut by the edge").toBe(0);
     await shot(page, "4-open-all");
     expect(errors).toEqual([]);
   });
 
-  test("«open all» with too few stars opens the top-up sheet", async ({ page }) => {
-    const errors = await toTrio(page, "&bal=15");
+  test("«open all» with too few tries opens the shop of tries", async ({ page }) => {
+    const errors = await toTrio(page, "&tr=2");
     await tapWord(page, "ОТКРЫТЬ ВСЕ");
-    await page.waitForTimeout(1200);
+    await expect.poll(async () => (await texts(page)).some((t) => norm(t.text) === "ПОПЫТКИ" && !t.off), { timeout: 20_000, message: "the shop of tries" }).toBe(true);
     expect((await hook(page))?.outcome).toBe(null);
-    await shot(page, "5-need-stars");
+    await shot(page, "5-need-tries");
     expect(errors).toEqual([]);
   });
 
@@ -114,9 +118,8 @@ test.describe("the three ways", () => {
     const errors = await toTrio(page, "&keys=0");
     await tapWord(page, "ПРОДАТЬ");
     await page.waitForTimeout(2600);
+    await told(page, "КЛЮЧ ТВОЙ", "В КОМНАТУ");
     expect((await hook(page))?.outcome).toBe("sell");
-    expect(norm((await hook(page))!.title)).toBe("КЛЮЧ ТВОЙ");
-    expect((await texts(page)).some((t) => norm(t.text) === "В КОМНАТУ")).toBe(true);
     await shot(page, "6-sold");
     expect(errors).toEqual([]);
   });
@@ -126,7 +129,7 @@ test.describe("the three ways", () => {
 // over the outcome): the entrance tween raised the hint and the buttons again after the reveal had faded them.
 test.describe("a choice right after the screen comes", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  for (const [action, bal] of [["sell", ""], ["all", "&bal=500"], ["one", ""]] as const)
+  for (const [action, bal] of [["sell", ""], ["all", "&tr=10"], ["one", ""]] as const)
     test(`${action}: no hint, price or reward is left over the outcome`, async ({ page }) => {
       await open(page, `q=high&trio=1${action === "sell" ? "&keys=0" : ""}${bal}`);
       await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"));
@@ -139,7 +142,7 @@ test.describe("a choice right after the screen comes", () => {
       const t = (await texts(page)).map((x) => norm(x.text));
       expect(t.filter((x) => /БЕСПЛАТНО|НАЖМИ/.test(x)), "the hint").toEqual([]);
       expect(t.filter((x) => /^\d+$/.test(x)), "the price").toEqual([]);
-      expect(t.filter((x) => x === "ПРОДАТЬ" || x === "ОТКРЫТЬ ВСЕ"), "the two buttons").toEqual([]);
+      expect(t.filter((x) => x === "ПРОДАТЬ" || x === "Открыть все"), "the two buttons").toEqual([]);
       // «+1» is the big one beside the key after a sale, never the small one on a button
       expect(t.filter((x) => x === "+1").length, "the reward").toBe(action === "sell" ? 1 : 0);
     });

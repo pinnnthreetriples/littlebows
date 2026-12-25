@@ -2,6 +2,7 @@
 
 import asyncio
 
+import pytest
 from aiogram import Bot
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -9,6 +10,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 async def _sent(web: TestClient, bot: Bot) -> list[str]:
@@ -29,5 +32,5 @@ async def test_a_won_video_is_a_prize_not_a_purchase(
     assert (await web.post("/api/play", headers=auth(), json=body)).status == 200
     [text] = await _sent(web, bot)
     assert "Спасибо за покупку" not in text
-    assert text.startswith("🎁 Видео твоё — приз колеса удачи. Смотри:")
+    assert text.startswith("🎁 Видео твоё — приз из игры. Смотри:")
     assert "Заказ №" not in text and "Твои видео" not in text  # no purchase head after it

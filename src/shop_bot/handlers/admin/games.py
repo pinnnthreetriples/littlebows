@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import (
-    PRIZE_HOW,
     ask,
     chance_base,
     game_cb,
     prize_cb,
+    prize_how,
     prize_line,
 )
 from shop_bot.handlers.admin.game_chests import ACTIONS as CHEST_ACTIONS
@@ -20,7 +20,7 @@ from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.games import GameStats
+from shop_bot.repos.list_rows import GameStats
 from shop_bot.services import admins
 from shop_bot.services.games import editor, new_game, streak
 from shop_bot.services.games.daily import day_of, local_now
@@ -73,7 +73,8 @@ async def list_panel(ctx: Ctx) -> Rendered:
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
-    waiting = f"💸 Выплаты звёзд: ждут {await ctx.uow.wallet.payouts_waiting()}"
+    rows.append([cb("🎰 Барабаны", adm("reels"))])  # it has prizes of its own (reels.py)
+    waiting = f"💸 Выплаты звёзд: ждут {await ctx.uow.payout_lists.waiting()}"
     if main:
         rows.append([cb(waiting, adm("payouts"))])
     chest_line, chest_rows = await chests_block(ctx)
@@ -85,13 +86,13 @@ async def list_panel(ctx: Ctx) -> Rendered:
         "🍀 Зона удачи. У игрока одна бесплатная попытка в день — она обновляется в 00:00 по "
         "Москве; дальше он покупает попытки. "
         "Приз — число видео из архива или 🎟 дополнительная попытка.\n\n"
-        f"Попытка: ⭐ {stars} · {usd(cents)}. Покупают пакетами по 1, 5 и 10.\n"
+        f"Попытка: ⭐ {stars} · {usd(cents)}. Наборы: 1, 5, 10, 25, 50 и 100, чем больше, тем дешевле.\n"
         f"Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день, с {hour}:00 "
         "по Москве, тем, кто уже играл и сегодня ещё не играл бесплатно; каждый может отключить "
         "его у себя. Текст напоминания — в «🎨 Тексты и кнопки».\n"
         "🎡 Игра для всех: пока выключена она или само колесо, кнопка «Играть» показывает игрокам "
-        "экран «Идут технические работы» (его текст — в «🎨 Тексты и кнопки»). Администраторы "
-        "открывают игру всегда.\n"
+        "экран «Идут технические работы» (его текст — в «🎨 Тексты и кнопки»), и в «Сапёра» с "
+        "«Барабанами» тоже не войти. Администраторы открывают игру всегда.\n"
         f"{chest_line}\n"
     )
     return panel(text + await _streak_line(ctx) + "\n\n" + "\n".join(limit_lines), rows)
@@ -212,7 +213,7 @@ async def _title(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
 
 
 async def _prize_add(ctx: Ctx, game: Game, _data: AdmCb) -> Rendered:
-    text = f"🎁 Новый приз. Что получит игрок?\n\n{PRIZE_HOW}"
+    text = f"🎁 Новый приз. Что получит игрок?\n\n{prize_how(ctx)}"
     return await ask(ctx, "prize_new_videos", text, game_cb("item", game.id), game_id=game.id)
 
 

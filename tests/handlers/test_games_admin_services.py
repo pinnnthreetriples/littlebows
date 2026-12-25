@@ -20,9 +20,10 @@ from shop_bot.services.games import play as play_module
 from shop_bot.services.games import withdraw as withdraw_module
 from shop_bot.services.games.chest_rest import GONE_NOW, choose
 from shop_bot.services.games.economics import check_rtp, paid_rtp
-from shop_bot.services.games.play import NoStars, NoTries, play
-from shop_bot.services.games.scenarios import set_enabled
+from shop_bot.services.games.play import play
+from shop_bot.services.games.spend import NoStars, NoTries
 from shop_bot.services.i18n import t
+from tests.limits_off import set_enabled
 from tests.unit.test_games_play import LINKS, NOW, USER, _setup
 from tests.unit.test_games_roll import seeded
 from tests.unit.test_scenarios_play import setup as scenario_setup
@@ -70,8 +71,8 @@ async def test_a_try_taken_by_a_parallel_play_leaves_none_for_this_one(
     game_id, _ = await _setup(uow, tries=1)
     await _spent_free_try(uow, game_id)
 
-    async def taken(*_args: Any, **_kwargs: Any) -> str:
-        return ""
+    async def taken(*_args: Any, **_kwargs: Any) -> None:
+        return None
 
     monkeypatch.setattr(uow.users, "take_try", taken)
     with pytest.raises(NoTries):
@@ -97,7 +98,7 @@ async def test_the_chest_of_a_missing_play_is_gone(uow: Uow) -> None:
     uow.add(User(id=USER))
     await uow.commit()
     with pytest.raises(Notice, match=re.escape(t(GONE_NOW))):
-        await choose(uow, USER, 999_999, "rest", NOW)
+        await choose(uow, USER, 999_999, "rest", 6, NOW)
 
 
 async def test_a_deck_settled_meanwhile_is_left_alone(uow: Uow) -> None:
@@ -133,7 +134,7 @@ async def test_the_rtp_of_a_free_spin_price_is_unknown_and_no_sectors_means_no_c
 async def test_stars_that_cannot_be_taken_out_any_more_are_below_the_minimum(
     uow: Uow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    uow.add(User(id=USER, game_stars_out=5))
+    uow.add(User(id=USER, game_stars=5, game_stars_out=5))
     await uow.settings.set("withdraw_require_deposit", "0")
     await uow.settings.set("withdraw_wager_x", "0")
     await uow.commit()

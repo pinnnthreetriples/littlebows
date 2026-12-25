@@ -9,7 +9,7 @@ import { launch } from "./jitter-lib.mjs";
 const [prefix = "before", port = "5197", dprArg = "2", hArg = "844", tag = ""] = process.argv.slice(2);
 const dpr = Number(dprArg);
 const out = path.resolve(import.meta.dirname, "..", "..", "docs", "review", "polish", "10-text-jitter");
-const WANT = ["КРУТИТЬ", "СУПЕР-ПРИЗ", "20/200", "НАКОПЛЕНО 20 ИЗ 200", "ДО РОЗЫГРЫША 180", "скидку 50%", "СКИДКА -50%", "КОСТИ", "СКОРО", "15"];
+const WANT = ["КРУТИТЬ", "СУПЕР-ПРИЗ", "20/200", "НАКОПЛЕНО 20 ИЗ 200", "ДО РОЗЫГРЫША 180", "скидку 50%", "СКИДКА -50%", "САПЁР", "СКОРО", "15"];
 const { browser, page } = await launch({ port, dpr, height: Number(hArg) });
 await page.evaluate(async () => { window.__probe.freeze(20000); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))); });
 await page.waitForTimeout(400);

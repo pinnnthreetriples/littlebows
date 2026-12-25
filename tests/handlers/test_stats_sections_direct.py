@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.handlers.admin import (
+    stats_came,
     stats_card,
     stats_funnel_card,
     stats_funnel_people,
@@ -36,6 +37,7 @@ TITLES = {
     "st_new": "👥 Новые",
     "st_promo": "🏷 Промокоды",
     "st_act": "🔥",
+    "st_came": "👣 Заходили",
     "st_fun": "📈",
     "st_site": "🌐",
     "st_scn": "🎬",
@@ -75,6 +77,7 @@ async def test_the_main_screen_shows_the_periods_and_the_sections(
         (stats_people.new_section, "st_new"),
         (stats_people.promo_section, "st_promo"),
         (stats_people.active_section, "st_act"),
+        (stats_came.came_section, "st_came"),
         (stats_funnel_card.funnel_section, "st_fun"),
         (stats_site.site_section, "st_site"),
         (stats_scenarios_card.scenarios_section, "st_scn"),

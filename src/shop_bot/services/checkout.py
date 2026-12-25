@@ -73,16 +73,24 @@ async def ensure_available(
 
 
 async def _twin(
-    uow: Uow, invoice_kind: str, user_id: int, item: int, method: str, price: Price
+    uow: Uow,
+    invoice_kind: str,
+    user_id: int,
+    item: int,
+    method: str,
+    price: Price,
+    paid: frozenset[int],
 ) -> Invoice | None:
     """The same unpaid invoice, when it still lives long enough: a second tap shows the same link
-    instead of opening another invoice at the provider."""
+    instead of opening another invoice at the provider. Never one of `paid`: the buyer has paid it
+    already, and a second payment of one invoice gives nothing."""
     minutes = await uow.settings.get_int("invoice_minutes")
     for invoice in await uow.invoices.open_for(user_id):
         if (
             (invoice.kind, invoice.item, invoice.method) == (invoice_kind, item, method)
             and (invoice.cents, invoice.stars) == (price.cents, price.stars)
             and invoice.pay_url
+            and invoice.id not in paid
             and time_left(invoice, minutes) >= REUSE_MIN_LEFT
         ):
             return invoice
@@ -169,7 +177,7 @@ def _new_invoice(
         method=method,
         cents=price.cents,
         stars=price.stars,
-        discount_pct=price.discount.percent,
+        discount_pct=price.percent,
         promo_code=price.discount.code,
         expires_at=expiry(minutes),
     )
@@ -190,15 +198,17 @@ async def open_invoice(
     item: int,
     method: str,
     stars_bot: Bot | None = None,
+    paid: frozenset[int] = frozenset(),
 ) -> Invoice:
     """An invoice with a payment link for `item` of `kind`, paid by `method`; a Notice for the
-    buyer when it cannot be made (the item is gone, the method is off, the provider is down)."""
+    buyer when it cannot be made (the item is gone, the method is off, the provider is down).
+    `paid`: the invoices his page saw paid, whose money may not have reached the server yet."""
     payable = await quote_for(uow, user_id, kind, item)
     client = await ensure_available(uow, config, method, stars_bot)
     price = await price_of(uow, user_id, payable)
     if price.cents <= 0 or price.stars <= 0:
         raise Notice(t("Для этого товара цена не задана. Напиши менеджеру."))
-    twin = await _twin(uow, kind, user_id, item, method, price)
+    twin = await _twin(uow, kind, user_id, item, method, price, paid)
     if price.discount.code is not None:
         await _close_promo_rivals(
             uow, config, user_id, price.discount.code, twin.id if twin is not None else None
@@ -245,7 +255,7 @@ async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
         status="paid",
         cents=0,
         stars=0,
-        discount_pct=price.discount.percent,
+        discount_pct=price.percent,
         promo_code=code,
         paid_at=now,
         expires_at=now,

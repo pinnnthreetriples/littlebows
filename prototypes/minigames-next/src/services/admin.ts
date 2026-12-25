@@ -13,8 +13,9 @@ export const PAYOUT_PATH = "/api/admin/payout";
 export const GAMES_PATH = "/api/admin/games";
 export const SETTINGS_PATH = "/api/admin/settings";
 export const SCENARIOS_PATH = "/api/admin/scenarios";
-export const SAMPLES_PATH = "/api/admin/samples";
+export const PEEKS_PATH = "/api/admin/peeks";
 export const ECONOMY_PATH = "/api/admin/economy";
+export const SET_PATH = "/api/admin/set";
 
 let transport: Transport | null = null;
 /** Demo only: answers instead of the server. */
@@ -119,7 +120,13 @@ export interface Settings {
 export const CAP_MAX = 10_000;
 export const CENTS_MAX = 10_000_000;
 export const HOUR_MAX = 23;
-export interface EditorState extends Settings {
+/** Whether this admin is the main one. The others are shown the prices, the gifts and the withdrawal's terms and cannot change them (the server's services/main_only.py);
+ *  a server that does not say (an old one, during a deploy) counts as «yes»: it refuses by itself. */
+interface Asker {
+  main_admin?: boolean;
+}
+export const setsPrices = (a: Asker): boolean => a.main_admin !== false;
+export interface EditorState extends Settings, Asker {
   pool: Pool;
   games: GameInfo[];
   scenarios: Scenario[];
@@ -137,7 +144,7 @@ export interface RoomLimits {
   withdraw_days_max: number;
   withdraw_min_max: number;
 }
-export interface RoomState {
+export interface RoomState extends Asker {
   sectors: { stars: number; weight: number }[];
   spin_price: number;
   packs: number[];
@@ -158,12 +165,12 @@ export interface RoomState {
 
 /** The plays of one kind of try in the period, and what they gave; `hit`: the share that gave anything (null: no plays). */
 export interface EconomyPlays { plays: number; players: number; hit: number | null; video: number; tries: number; discount: number; empty: number }
-/** «ДЕНЬГИ»: what the games took and gave in the last `days` days (services/games/economy_report.py). Stars everywhere;
- *  `return` is won / spent, `cash_out` is taken out / bought (null while there is nothing to divide by). */
+/** «ДЕНЬГИ»: what the games took and gave in the last `days` days (services/games/economy_report.py). Stars everywhere but
+ *  `chest_tries` and the sale's `tries`: the videos of the chests are paid with tries; `return` is won / spent, `cash_out` is taken out / bought (null while there is nothing to divide by). */
 export interface EconomyReport {
   days: number;
   money: {
-    bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chests: number; won: number;
+    bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chest_tries: number; won: number;
     return: number | null; taken: number; cash_out: number | null; waiting: number; held: number; held_out: number;
   };
   paid: EconomyPlays;
@@ -172,13 +179,35 @@ export interface EconomyReport {
   discounts: { won: number; used: number };
   /** what the days in a row gave (services/games/streak.py) */
   gifts: { stars: number; tries: number; keys: number; coupons: number; used: number };
-  /** the chests of a «Скидка» sector: offered, sold anything, videos and stars they sold */
-  sale: { given: number; sold: number; videos: number; stars: number };
+  /** the chests of a «Скидка» sector: offered, sold anything, the videos they sold and the tries they took */
+  sale: { given: number; sold: number; videos: number; tries: number };
 }
 
-export const kindOf = (p: Prize): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? (p.coupon ? "coupon" : "discount") : "empty");
+export type PeekFilter = "all" | "auto" | "manual" | "missing" | "off";
+export interface PeekClip { start: number; end: number; frames?: number }
+export interface PeekCounts { total: number; manual: number; auto: number; missing: number; off: number }
+export interface PeekLimits {
+  max_clips: number; min_clip: number; min_total: number; max_total: number;
+  blur_min: number; blur_max: number; blur_default: number; fps: number;
+}
+export interface PeeksList { filter: PeekFilter; ids: number[]; counts: PeekCounts; limits: PeekLimits }
+export interface PeekItem {
+  id: number; role: string; state: string; manual: boolean;
+  duration: number | null; size: number | null;
+  video_url: string | null; strip_url: string | null; peek_url: string | null;
+  clips: PeekClip[]; blur: number; frames: number; error: string;
+  /** the server still fetches the video, still cuts its piece; why the last cut failed ("": it did not) */
+  preparing: boolean; cutting: boolean; cut_error: string;
+  counts: PeekCounts;
+}
+
+/** what a prize gives, without its weights */
+type Gives = Pick<Prize, "videos" | "tries" | "discount"> & { coupon?: boolean };
+export const kindOf = (p: Gives): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? (p.coupon ? "coupon" : "discount") : "empty");
 /** what a prize of `kind` gives: its videos, tries or percent */
-export const amountOf = (p: Prize, kind: PrizeKind): number => (kind === "videos" ? p.videos : kind === "tries" ? p.tries : kind === "empty" ? 0 : p.discount);
+export const amountOf = (p: Gives, kind: PrizeKind): number => (kind === "videos" ? p.videos : kind === "tries" ? p.tries : kind === "empty" ? 0 : p.discount);
+/** what a prize gives, as its line says it: «1 видео», «3 попытки», «Скидка 20 %», «Пусто» */
+export const GIVES: Record<PrizeKind, string> = { videos: "editor.amtVideos", tries: "editor.amtTries", discount: "editor.amtDiscount", coupon: "editor.amtCoupon", empty: "editor.kindEmpty" };
 export const patchFor = (kind: PrizeKind, n: number): { videos: number; tries: number; discount: number; coupon: boolean } => ({
   videos: kind === "videos" ? n : 0,
   tries: kind === "tries" ? n : 0,

@@ -13,7 +13,9 @@ from shop_bot.services import suspicion, throttle
 from shop_bot.services.errors import Notice
 from shop_bot.services.suspicion import ENOUGH, FOREIGN, TOO_FAST, UNSIGNED
 from tests.handlers.harness import RecordingSession
+from tests.reels_setup import prize
 from tests.webapp.conftest import PLAYER, auth, init_data, open_game
+from tests.webapp.reels_helpers import shop, spin
 
 OTHER = PLAYER + 1
 
@@ -54,6 +56,18 @@ async def test_a_foreign_request_id_is_told_at_once_and_once(
     assert await _report(sessionmaker, bot, config) == ""
 
 
+@pytest.mark.usefixtures("new_game_on")
+async def test_a_foreign_spin_of_the_reels_is_counted_too(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await shop(sessionmaker, prize("stars", 5))
+    assert (await spin(web, "his-spin-01"))[0] == 200
+    assert (await spin(web, "his-spin-01"))[0] == 200  # his own again: an answer that was lost
+    assert suspicion._seen == {}
+    assert (await spin(web, "his-spin-01", OTHER))[0] == 400
+    assert suspicion._seen[(FOREIGN, OTHER)].count == 1
+
+
 async def test_forged_signatures_are_counted_and_expired_ones_are_not(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
 ) -> None:
@@ -86,6 +100,8 @@ async def test_only_many_too_fast_attempts_in_the_game_are_told(
 
     throttle.cooldown("pay_check", PLAYER)
     tap("pay_check", ENOUGH[TOO_FAST])  # a button of the bot, not the game
+    throttle.cooldown("web_reels", PLAYER)
+    tap("web_reels", ENOUGH[TOO_FAST])  # the page itself repeats a quick row of spins
     throttle.cooldown("web_play", PLAYER)
     tap("web_play", ENOUGH[TOO_FAST] - 1)
     assert await _report(sessionmaker, bot, config) == ""

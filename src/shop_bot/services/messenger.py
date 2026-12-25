@@ -7,15 +7,11 @@ failures in these words, so a caller handles one set of errors:
 - `RetryLater`: asked to slow down; `retry_after` is in seconds;
 - `SendFailed`: a passing failure, worth trying again."""
 
-import logging
-
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
 
 from shop_bot.services.messages import send
 from shop_bot.services.render import Rendered
-
-logger = logging.getLogger(__name__)
 
 
 class MessengerError(Exception):

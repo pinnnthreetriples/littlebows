@@ -17,6 +17,7 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
+from shop_bot.services import day_visits
 from shop_bot.webapp import photo
 from tests.webapp.conftest import PLAYER, auth
 
@@ -176,6 +177,7 @@ async def test_slow_photos_hold_no_connection_and_delay_no_other_request(
     pool = cast(AsyncAdaptedQueuePool, engine.pool)
     # A known player: a newcomer's record is committed first, which gives the connection back.
     assert (await web.get("/api/state", headers=auth())).status == 200
+    await day_visits.drain()  # their visit is written beside the answer, on a connection of its own
     crowd = [asyncio.create_task(web.get("/api/photo", headers=auth()))]
     try:
         await slow(1)

@@ -36,6 +36,7 @@ ROLE_AGNOSTIC = {
     "services/games/chest_rest.py",
     "services/games/chests.py",
     "services/games/peek.py",
+    "services/peek_cache.py",
     "services/peek_queue.py",
     "services/premium_publish.py",
     "services/video_media.py",

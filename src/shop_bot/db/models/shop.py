@@ -32,7 +32,8 @@ class User(Base):
     lang: Mapped[str | None] = mapped_column(String(8))  # None until the user picks one
     # Game tries not played yet, usable in any game after the day's free try: `bonus_tries` were
     # won as a prize or gifted by an admin and are spent first, `game_tries` were bought. The
-    # player sees one balance (`tries_balance`).
+    # player sees one balance (`tries_balance`). Every change of the two and of the keys has a row
+    # in `try_key_moves` (db/models/room.py).
     bonus_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The secret room (services/games/room.py): a key per sold prize video pays for one spin of
@@ -41,9 +42,9 @@ class User(Base):
     game_keys: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Two accounts in that wallet (the owner, 2026-12-19: «то, что пополнил человек, нельзя вывести,
-    # можно только то, что выиграл»): `game_stars_out` of the `game_stars` were won and can be
-    # taken out, the rest (bought) is only to play with. Never above `game_stars`; a bet spends the
-    # stars to play with first (repos/wallet.py).
+    # можно только то, что выиграл»): `game_stars_out` of the `game_stars` were won or given and can
+    # be taken out, the rest (bought, or given by the older rule) is only to play with. Never above
+    # `game_stars`; a bet spends the stars to play with first (repos/wallet.py).
     game_stars_out: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The stars withdrawal's window (services/games/withdraw.py): when the first entry into the
     # secret room with a key started it (None: no window), the day-21 window was shown in the
@@ -82,6 +83,9 @@ class Order(Base):
     # prize); "shop" is what an order made by hand gets.
     source: Mapped[str] = mapped_column(String(8), default="shop", server_default="shop")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # When the player was told of a game's prize or an admin's gift (services/games/deliver.py);
+    # a purchase has this on its invoice.
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class StarsPayment(Base):

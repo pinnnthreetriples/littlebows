@@ -11,8 +11,9 @@ from shop_bot.config import Settings
 from shop_bot.db.models.room import Payout
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import pay_out as pay_out_mod
+from shop_bot.services import admin_alerts
 from shop_bot.services.games.pay_out import ban_button, pay_out, reject_button, sent_button
+from shop_bot.services.games.withdraw import enter
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import USER_ID, Chatter
 
@@ -127,7 +128,7 @@ async def test_pay_out_survives_admin_notify_error(
     async def boom(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("telegram unavailable")
 
-    monkeypatch.setattr(pay_out_mod, "to_admins", boom)
+    monkeypatch.setattr(admin_alerts, "send", boom)
     async with sessionmaker() as session:
         session.add(User(id=USER_ID, first_name="Анна", username="anna"))
         await session.commit()
@@ -153,6 +154,27 @@ async def test_admin_can_reject_and_refund_payout_notifying_player(
     assert user is not None and (user.game_stars, user.game_stars_out) == (250, 250)
     await admin.press("🚫 Отклонены")
     assert "@anna · ⭐ 250" in admin.text()
+
+
+async def test_returned_stars_wait_for_the_room_with_a_key(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """The owner's rule (2026-12-25): «Вернуть ⭐» starts no window, the next entry with a key does."""
+    payout_id = await _payout(sessionmaker, 600, "new", "rej-req-0002")
+    await admin.say("/admin")
+    await admin.press_data(reject_button(payout_id))
+    now = utc_now()
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        user = await session.get(User, USER_ID)
+        assert user is not None and user.withdraw_started_at is None
+        no_key = await enter(uow, USER_ID, now)
+        assert (no_key["opened_now"], no_key["withdraw"]["state"]) == (False, "none")
+        user.game_keys = 1
+        await session.commit()
+        with_key = await enter(uow, USER_ID, now)
+    assert (with_key["opened_now"], with_key["withdraw"]["state"]) == (True, "run")
+    assert with_key["withdraw"]["left"] == with_key["withdraw"]["days"] * 86400
 
 
 async def _outcome(maker: async_sessionmaker, payout_id: int) -> tuple[str, bool, int]:
@@ -206,3 +228,14 @@ async def test_a_handled_withdrawal_is_not_asked_about(
         assert admin.alerts()[-1] == "Эта выплата уже обработана другим админом."
         assert "Точно" not in admin.text()
     assert await _outcome(sessionmaker, payout_id) == ("sent", False, 0)
+
+
+async def test_a_banned_player_is_marked_in_the_list(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _payout(sessionmaker, 120, "new", "pay-req-00001")
+    async with sessionmaker() as session:
+        await Uow(session).users.set_banned(USER_ID, True)
+        await session.commit()
+    await _open(admin, 1)
+    assert "⛔ бан · @anna · ⭐ 120" in admin.text()

@@ -1,20 +1,23 @@
 import pytest
 from aiogram import Bot
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import reminder
+from shop_bot.services.games import reminder, tries, wallet
 from shop_bot.services.games.reminder import send_reminders
+from shop_bot.services.payables import pay_arg
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 URL = "https://games.test"
 GAME = f"{URL}/next/"
-PLAY, WITHDRAW = "▶️ Играть", "💸 Вывести"
-NOT_OPEN = "Окно вывода откроется при первом входе в секретную комнату с ключом"
+PLAY, WITHDRAW, TRIES = "▶️ Играть", "💸 Вывести", "🎟 Купить попытки"
+NOT_OPEN = "Войди в секретную комнату, чтобы открыть вывод звёзд"
 PROFILE = (
     "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>{stars}</b><br>🔑 Ключи — <b>{keys}</b></p>"
     f"<blockquote>{NOT_OPEN}</blockquote>"
@@ -66,13 +69,13 @@ def _web_apps(client: Chatter) -> list[tuple[str, str]]:
 async def test_games_screen_is_the_profile_that_opens_the_mini_app(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    """«🎟 Купить попытки» left this screen; «Вывести» opens the game at the stars withdrawal."""
+    """«🎟 Купить попытки» sells them here in the chat; «Вывести» opens the game at the stars withdrawal."""
     await _only_wheel(sessionmaker)
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
     assert client.rich() == PROFILE.format(stars=0, keys=0)
     assert _web_apps(client) == [OPEN_WITHDRAW, (PLAY, GAME)]
-    assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
+    assert client.buttons() == [WITHDRAW, TRIES, PLAY, "Назад"]
     await client.press("Назад")
     assert client.text().startswith("Выбери раздел")
 
@@ -93,8 +96,16 @@ async def test_closed_a_player_reads_that_the_game_opens_soon(
     await client.tap("🍀 Зона удачи")
     assert client.text() == "🛠 Идут технические работы\n\nСкоро вернёмся. Твои попытки сохранятся."
     assert client.buttons() == ["Назад"] and _web_apps(client) == []
-    await client.press_data("s:tries:0")  # a button of an older message
-    assert client.text().startswith("🛠 Идут технические работы")
+    # buttons of older messages: the packs, one of them, «🎟 5 попыток» of the newbie's offer, a pack of stars,
+    # and the payment screens of both, with their ways to pay
+    screens = ("tries:0", "tries_buy:5", "offer_tries:0", "stars_topup:0", "stars_pack:100")
+    goods = (pay_arg(tries.KIND, 5), pay_arg(wallet.KIND, 100))
+    ways = ("pay_methods", "pay_stars", "pay_crypto", "pay_free")
+    for old in (*screens, *(f"{way}:{arg}" for way in ways for arg in goods)):
+        await client.press_data(f"s:{old}")
+        assert client.text().startswith("🛠 Идут технические работы"), old
+    async with sessionmaker() as session:
+        assert await session.scalar(select(func.count(Invoice.id))) == 0
     await client.press("Назад")
     assert client.text().startswith("Выбери раздел")
 
@@ -173,12 +184,15 @@ async def test_buying_tries_in_the_bot_goes_through_the_common_payment_screen(
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
     assert client.buttons() == [
         "1 попытка — 25 ⭐ ($0.50)",
-        "5 попыток — 125 ⭐ ($2.50)",
-        "10 попыток — 250 ⭐ ($5)",
+        "5 попыток — 115 ⭐ ($2.30) · −8%",
+        "10 попыток — 220 ⭐ ($4.40) · −12%",
+        "25 попыток — 525 ⭐ ($10.50) · −16%",
+        "50 попыток — 1000 ⭐ ($20) · −20%",
+        "100 попыток — 1800 ⭐ ($36) · −28%",
         "Назад",
     ]
     await client.press("5 попыток")
-    assert client.text().startswith("Попытки в играх: 5\n⭐ 125 · 💲 $2.50\n\nВыбери способ")
+    assert client.text().startswith("Попытки в играх: 5\n⭐ 115 · 💲 $2.30\n\nВыбери способ")
     assert "💲 Оплатить CryptoBot" in client.buttons() and "🏷 Ввести промокод" in client.buttons()
     await client.press("Назад")  # back from the payment screen to the packs, as with videos
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")

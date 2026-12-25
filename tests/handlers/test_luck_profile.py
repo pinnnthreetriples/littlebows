@@ -22,11 +22,9 @@ from tests.handlers.test_games_screen import _only_wheel, _web_apps
 
 URL = "https://games.test"
 GAME = f"{URL}/next/"
-PLAY, WITHDRAW = "▶️ Играть", "💸 Вывести"
+PLAY, WITHDRAW, TRIES = "▶️ Играть", "💸 Вывести", "🎟 Купить попытки"
 TOP = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>0</b><br>🔑 Ключи — <b>0</b>"
-NOT_OPEN = (
-    "<blockquote>Окно вывода откроется при первом входе в секретную комнату с ключом</blockquote>"
-)
+NOT_OPEN = "<blockquote>Войди в секретную комнату, чтобы открыть вывод звёзд</blockquote>"
 
 
 @pytest.fixture
@@ -71,12 +69,20 @@ RULES = f'📜 Почему столько ждать — <a href="{RULES_URL}">
     [
         (
             Withdrawal(opened=False),
-            "Окно вывода откроется при первом входе в секретную комнату с ключом",
+            "Войди в секретную комнату, чтобы открыть вывод звёзд",
         ),
         (Withdrawal(opened=True, days_left=14), f"⏳ До вывода <b>14</b> дней<br>{RULES}"),
         (Withdrawal(opened=True, days_left=1), f"⏳ До вывода <b>1</b> день<br>{RULES}"),
         (Withdrawal(opened=True, stars=600), "✅ Можно вывести <b>600</b> ★"),
         (Withdrawal(opened=True, short=40), "До вывода не хватает <b>40</b> ★"),
+        (
+            Withdrawal(opened=True, need_deposit=True, tries_left=1),
+            "Тебе осталось сыграть <b>1</b> купленную попытку.",
+        ),
+        (
+            Withdrawal(opened=True, wager_left=1000, tries_left=40),
+            "Тебе осталось сыграть <b>40</b> купленных попыток.",
+        ),
     ],
 )
 async def test_the_withdrawal_line_and_button_come_with_the_withdrawal(
@@ -93,7 +99,7 @@ async def test_the_withdrawal_line_and_button_come_with_the_withdrawal(
     await _open(client, sessionmaker)
     tag = "blockquote" if shown[:1].isalpha() else "p"  # a sentence is a note, a number line not
     assert client.rich() == f"{TOP}</p><{tag}>{shown}</{tag}>"
-    assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
+    assert client.buttons() == [WITHDRAW, TRIES, PLAY, "Назад"]
     assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]
 
 
@@ -115,9 +121,9 @@ async def test_a_refused_rich_message_leaves_the_plain_screen(
     await _open(client, sessionmaker)
     assert client.text() == (
         "🍀 Зона удачи\n\n⭐ Звёзды — 0\n🔑 Ключи — 0\n\n"
-        "Окно вывода откроется при первом входе в секретную комнату с ключом"
+        "Войди в секретную комнату, чтобы открыть вывод звёзд"
     )
-    assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
+    assert client.buttons() == [WITHDRAW, TRIES, PLAY, "Назад"]
     assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]
 
 
@@ -136,6 +142,7 @@ async def test_a_second_press_leaves_one_screen(
     assert shown in [c.message_id for c in calls if type(c).__name__ == "DeleteMessage"]
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_coming_back_by_a_button_edits_the_same_message(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
@@ -152,6 +159,7 @@ async def test_coming_back_by_a_button_edits_the_same_message(
     assert (client.rich() or "").startswith(TOP)
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_top_up_picks_a_pack_then_pays_in_the_bot(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
@@ -172,6 +180,7 @@ async def test_top_up_picks_a_pack_then_pays_in_the_bot(
     assert (client.rich() or "").startswith(TOP)
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_no_stars_are_sold_while_the_game_is_closed(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
@@ -179,3 +188,18 @@ async def test_no_stars_are_sold_while_the_game_is_closed(
     await client.say("/start")
     await client.press_data("s:stars_topup:0")  # a button of an older message
     assert client.text().startswith("🛠 Идут технические работы")
+
+
+async def test_with_the_top_up_closed_an_old_button_shows_the_profile(
+    client: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _open(client, sessionmaker)
+    await client.press_data("s:stars_topup:0")
+    assert (client.rich() or "").startswith(TOP) and client.buttons() == [
+        WITHDRAW,
+        TRIES,
+        PLAY,
+        "Назад",
+    ]
+    await client.press_data("s:stars_pack:100")
+    assert "Оплатить" not in " ".join(client.buttons())

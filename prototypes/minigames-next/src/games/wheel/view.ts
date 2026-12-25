@@ -7,16 +7,17 @@ import { Container, Sprite, Texture, Graphics } from "pixi.js";
 import type { Prize } from "../../design/catalog";
 import { rigOf, sectorColors, sectorArt, sectorLabel } from "../../design/catalog";
 import { palette, quality as Q, rgba, hex, type ColorName } from "../../design/tokens";
-import { fonts } from "../../design/fonts";
 import { tex } from "../../core/assets";
 import { current as quality } from "../../core/quality";
 import { halo as haloTex, sheen as sheenTex, tensionBeam } from "../../fx/textures";
-import { approach, clamp01, mod, outBack, smooth } from "../../fx/curves";
+import { approach, mod, outBack, smooth } from "../../fx/curves";
 import { bakeDrawn, bakeParts, blit, Painter, type Part } from "../../ui/pixi/painter";
 import { drawRig, rigBox, starsFor } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
 import { wheelLook } from "../../design/parts/wheel";
+import { uiLook } from "../../design/parts/ui";
+import { measure, paintRole } from "../../ui/pixi/sticker";
 import { Pedestal } from "./pedestal";
 const LK = wheelLook.draw;
 /** the night wheel of the secret room: the same wheel (cells, numbers, prizes, light, motion) in its own rim, lamps,
@@ -29,7 +30,7 @@ const lights = new Map<ArtName, Texture>();
 function lightOf(name: ArtName): Texture {
   let t = lights.get(name);
   if (!t) {
-    t = atlasPiece(LK.if.k4, LK.if.k3, (c) => blit(c, name, 0, 0, LK.if.k2, LK.if.k1));
+    t = atlasPiece(LK.if.w, LK.if.h, (c) => blit(c, name, 0, 0, LK.if.w, LK.if.h));
     lights.set(name, t);
   }
   return t;
@@ -245,7 +246,7 @@ export class WheelView {
           if (cut) {
             c.beginPath();
             c.moveTo(0, 0);
-            c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - LK.build.k6, -Math.PI / 2 + g.step / 2 + LK.build.k5);
+            c.arc(0, 0, RS + 1, -Math.PI / 2 - g.step / 2 - LK.build.k5, -Math.PI / 2 + g.step / 2 + LK.build.k5);
             c.closePath();
             c.clip();
           }
@@ -344,12 +345,12 @@ export class WheelView {
     this.rim.texture = night ? this.nightRim(res) : bakeCanvas(rh * 2, res * LK.build.k10, (c) => {
       c.translate(rh, rh);
       const shade = c.createRadialGradient(0, 0, RO - LK.build.k11, 0, 0, RO + LK.build.shadeReach);
-      for (const [r, al] of [[RO - LK.build.k18, 0], [RO - LK.build.k17, LK.build.k16], [RO - LK.build.k15, LK.build.k14], [RO - LK.build.shadeRimHalf, LK.build.k13], [RO + LK.build.shadeRimHalf, LK.build.k12], [RO + LK.build.shadeReach, 0]])
-        shade.addColorStop((r - RO + LK.build.k19) / 100, rgba("ink5", al));
+      for (const [r, al] of [[RO - LK.build.k11, 0], [RO - LK.build.k17, LK.build.k16], [RO - LK.build.k15, LK.build.k13], [RO - LK.build.shadeRimHalf, LK.build.k13], [RO + LK.build.shadeRimHalf, LK.build.k12], [RO + LK.build.shadeReach, 0]])
+        shade.addColorStop((r - RO + LK.build.k11) / 100, rgba("ink5", al));
       c.fillStyle = shade;
       c.beginPath();
       c.arc(0, 0, RO + LK.build.shadeReach, 0, Math.PI * 2);
-      c.arc(0, 0, RO - LK.build.k20, 0, Math.PI * 2, true);
+      c.arc(0, 0, RO - LK.build.k11, 0, Math.PI * 2, true);
       c.fill();
       for (let m = 0; m < LK.build.k21; m++) {
         c.save();
@@ -357,14 +358,14 @@ export class WheelView {
         if (m % 2) c.scale(-1, 1);
         c.beginPath();
         c.moveTo(0, 0);
-        c.arc(0, 0, RO + LK.build.k26, -Math.PI / 2 - Math.PI / LK.build.k25 - LK.build.k24, -Math.PI / 2 + Math.PI / LK.build.k23 + LK.build.k22);
+        c.arc(0, 0, RO + LK.build.k26, -Math.PI / 2 - Math.PI / LK.build.k21 - LK.build.k22, -Math.PI / 2 + Math.PI / LK.build.k21 + LK.build.k22);
         c.clip();
-        blit(c, "rim", -LK.build.k31, -RO, LK.build.k30, LK.build.k29 * (LK.build.k28 / LK.build.k27));
+        blit(c, "rim", -LK.build.k31, -RO, LK.build.k29, LK.build.k29 * (LK.build.k28 / LK.build.k27));
         c.restore();
       }
       for (let k = 0; k < LAMPS; k++) {
         const a = (k + 0.5) * BSTEP;
-        blit(c, "bulb_off", RB * Math.sin(a) - LK.build.k35, -RB * Math.cos(a) - LK.build.k34, LK.build.k33, LK.build.k32);
+        blit(c, "bulb_off", RB * Math.sin(a) - LK.build.k34, -RB * Math.cos(a) - LK.build.k34, LK.build.k32, LK.build.k32);
       }
     });
     this.rim.anchor.set(0.5);
@@ -485,7 +486,7 @@ export class WheelView {
     // ---- ticks and pointer physics
     const idx = Math.floor(S.theta / g.step - 0.5);
     if (idx !== this.lastIdx) {
-      const fast = Math.abs(S.omega) > LK.update.k5;
+      const fast = Math.abs(S.omega) > LK.update.k15;
       if (fast) {
         S.ptr = -Math.min(0.5, LK.update.k7 + Math.abs(S.omega) * LK.update.k6) * Math.sign(idx - this.lastIdx);
         S.ptrV = 0;
@@ -502,16 +503,16 @@ export class WheelView {
       // a peg pushes the pointer while the wheel turns forward slowly (old tick.js: the same in a spin and under the finger)
       const forward = S.theta > this.lastTheta;
       if (Math.abs(S.omega) <= LK.update.k15 && forward && u < LK.update.k14) {
-        S.ptr += ((u / LK.update.k13) * LK.update.k12 - S.ptr) * Math.min(1, dts * LK.update.k11);
+        S.ptr += ((u / LK.update.k14) * LK.update.k12 - S.ptr) * Math.min(1, dts * LK.update.k11);
         S.ptrV = 0;
       } else {
-        const soft = Math.abs(S.omega) > LK.update.k18 ? LK.update.k17 : LK.update.k16;
+        const soft = Math.abs(S.omega) > LK.update.k15 ? LK.update.k17 : LK.update.k16;
         S.ptrV += (-LK.update.k19 * S.ptr - soft * S.ptrV) * dts;
         S.ptr += S.ptrV * dts;
       }
       if (S.mode === "idle" && t > this.twitchAt) {
         S.ptrV = -LK.update.k20;
-        this.twitchAt = t + LK.update.k21 + Math.random() * 2;
+        this.twitchAt = t + LK.update.k20 + Math.random() * 2;
       }
     }
     this.lastTheta = S.theta;
@@ -556,18 +557,18 @@ export class WheelView {
       // the time since a light came to rest on this cell (cell i sits `n - i` steps on from the first cell)
       let tau: number = LK.update.k28;
       if (idle) for (const h of hop) tau = Math.min(tau, mod(h.p - HOP.slide - (mod(-i, g.n) - 1), g.n) * HOP.period);
-      let l = idle ? LK.update.k32 * Math.exp(-tau * LK.update.k31) * Math.min(1, LK.update.k30 * tau) : 0;
-      if (S.win === i) l += S.glow * LK.update.k33;
+      let l = idle ? LK.update.k32 * Math.exp(-tau * LK.update.k23) * Math.min(1, LK.update.k30 * tau) : 0;
+      if (S.win === i) l += S.glow * LK.update.k25;
       if (this.pick === i && !S.spinning) l = Math.max(l, PICK.light + PICK.breathe * Math.sin(t * PICK.hz * Math.PI * 2));
       if (S.tense > LK.update.k34 && i === under) {
         const d = Math.abs(mod(S.theta / g.step - i + 0.5, g.n) - 0.5);
-        l += LK.update.k35 * S.tense * smooth(1, 0, d);
+        l += LK.update.k32 * S.tense * smooth(1, 0, d);
       }
       this.sectorLight[i].alpha = l;
       this.sectorLight[i].visible = l > LK.update.k36;
       // sheen running outward
       const sh = this.sheens[i];
-      const u = mod(t * (LK.update.k40 + i * LK.update.k39) + i * LK.update.k38, LK.update.k37);
+      const u = mod(t * (LK.update.k32 + i * LK.update.k39) + i * LK.update.k38, LK.update.k37);
       if (u < 1 && !S.spinning) {
         const r = LK.update.k42 + u * LK.update.k41;
         sh.visible = true;
@@ -578,7 +579,7 @@ export class WheelView {
         sh.height = wheelLook.view.shineH;
       } else sh.visible = false;
       // the won prize does not play its call (hops, spins) on landing: it only lifts, smoothly (owner 2026-12-19: «дёргается»)
-      this.callTau[i] = idle ? tau : LK.update.k44;
+      this.callTau[i] = idle ? tau : LK.update.k28;
     }
     // the owner's practice: all but the sector he picked are dimmed while the wheel waits. A landing dims nothing (owner
     // 2026-12-21: with the camera in, the losers' dark stood as two black wedges at the screen's sides for a second)
@@ -604,9 +605,9 @@ export class WheelView {
       const num = this.nums[i];
       if (num) {
         const tn = tau - LK.update.k46;
-        const nn = tn < 0 ? 0 : tn < LK.update.k50 ? outBack(tn / LK.update.k49) : Math.exp(-LK.update.k48 * (tn - LK.update.k47));
-        const pop = (tau < LK.update.k51 ? nn : 0) * NUM_POP + won;
-        P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? LK.update.k53 : -LK.update.k52) * nn + numberTurn(S.theta - i * g.step), 1 + pop, 1 + pop);
+        const nn = tn < 0 ? 0 : tn < LK.update.k47 ? outBack(tn / LK.update.k47) : Math.exp(-LK.update.k20 * (tn - LK.update.k47));
+        const pop = (tau < LK.update.k4 ? nn : 0) * NUM_POP + won;
+        P.put(num, 0, -g.numR - 4 * pop / NUM_POP * 0 - 4 * nn, (i % 2 ? LK.update.k52 : -LK.update.k52) * nn + numberTurn(S.theta - i * g.step), 1 + pop, 1 + pop);
       }
       const p = this.prizes[i], f = this.fit[i];
       P.save();
@@ -624,19 +625,19 @@ export class WheelView {
     const night = !!this.opts.night, u = this.u;
     const H = (night ? HPN : HP)!, C = this.parts;
     C.begin();
-    this.halo.visible = far && hubA > LK.update.k56;
+    this.halo.visible = far && hubA > LK.update.k34;
     this.halo.rotation = t * wheelLook.view.haloSpin;
     this.halo.alpha = wheelLook.view.haloAlpha * hubA;
     // the hub never leaves the wheel (owner 2026-12-16: «иногда изумруд по середине пропадает что на главной рулетке что в
     // секретной комнате»): it used to fade out as the camera came in and come back, smaller, a while after the turbo's
     // burst — between the two the wheel's centre stood bare
     const HI = wheelLook.view.hubIn, hubOn = true, shownA = 1;
-    if (shownA > LK.update.k57) {
+    if (shownA > LK.update.k34) {
       C.save();
       // the hub is one piece of the wheel (owner 2026-12-14: the stone turned inside its claws, the spikes on their own):
       // sun, ring, claws and stone turn with the wheel and breathe together; the stone lives by its light only
-      const br = Math.sin(t * LK.update.k59);
-      const k = (1 - LK.update.k58 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k) * sHub * u * (1 + LK.update.k70 * br + LK.update.k69 * beat) * (1 + this.hubPulse);
+      const br = Math.sin(t * LK.update.k23);
+      const k = (1 - LK.update.k52 * (1 - shownA)) * HUBK * (hubOn ? HI.k0 : HI.k) * sHub * u * (1 + LK.update.k70 * br + LK.update.k6 * beat) * (1 + this.hubPulse);
       C.scale(k);
       C.alpha = shownA;
       const rr = S.theta, rs = 1;
@@ -650,7 +651,7 @@ export class WheelView {
           C.put(H.prong, r * Math.sin(a), -r * Math.cos(a), a, 1);
         }
       else C.put(H.prong, 0, 0, S.theta + Math.PI / 4, 1);
-      C.glowOn(LK.update.k74 + LK.update.k73 * Math.sin(t * LK.update.k72) + LK.update.k71 * beat);
+      C.glowOn(LK.update.k73 + LK.update.k73 * Math.sin(t * LK.update.k72) + LK.update.k25 * beat);
       C.put(H.ruby, 0, 0, rr, rs);
       C.glowOff();
       C.alpha = 1;
@@ -661,43 +662,42 @@ export class WheelView {
       for (let k = 0; k < LAMPS; k++) {
         const an = k * BSTEP, sx = RB * sRim * Math.sin(an), sy = -RB * sRim * Math.cos(an);
         const lv = Math.pow(Math.max(0, Math.sin(t * LK.update.k75 + an * 2)), 10);
-        C.put(HP!.stud, sx, sy, an, 1 + LK.update.k76 * lv);
-        if (lv > LK.update.k77) {
+        C.put(HP!.stud, sx, sy, an, 1 + LK.update.k32 * lv);
+        if (lv > LK.update.k6) {
           C.glowOn(lv);
-          C.put(HP!.stud, sx, sy, an, 1 + LK.update.k78 * lv);
+          C.put(HP!.stud, sx, sy, an, 1 + LK.update.k32 * lv);
           C.glowOff();
         }
       }
     // pointer
     C.save();
-    C.translate(0, (night ? N.pointerY * u : POINTER_Y) * sRim + (S.mode === "idle" ? LK.update.k80 * Math.sin(t * LK.update.k79) : 0));
+    C.translate(0, (night ? N.pointerY * u : POINTER_Y) * sRim + (S.mode === "idle" ? LK.update.k23 * Math.sin(t * LK.update.k15) : 0));
     C.scale(u);
     const pb = Math.exp(-Math.max(0, t - S.tickT) * 10);
-    C.put(H.crown, 0, -LK.update.k89 - LK.update.k88 * (0.5 + 0.5 * Math.sin(t * LK.update.k87 + 1)) - LK.update.k86 * pb, LK.update.k85 * Math.sin(t * LK.update.k84) - S.ptr * 0.5, 1 + LK.update.k83 * pb, 1 + LK.update.k82 * pb, 0.5, LK.update.k81);
+    C.put(H.crown, 0, -LK.update.k89 - LK.update.k88 * (0.5 + 0.5 * Math.sin(t * LK.update.k15 + 1)) - LK.update.k20 * pb, LK.update.k85 * Math.sin(t * LK.update.k84) - S.ptr * 0.5, 1 + LK.update.k52 * pb, 1 + LK.update.k52 * pb, 0.5, LK.update.k81);
     C.save();
     C.rotate(S.ptr);
     C.put(H.frame, 0, -LK.update.k90, 0, 1, 1, 0.5, 0);
     // the night sapphire fills its frame's window: it turns with the frame, never lagging out of it
-    const lag = night ? 0 : S.ptr * LK.update.k95 + LK.update.k94 * Math.sin(t * LK.update.k93), ps = 1 + LK.update.k92 * Math.sin(t * 3) + LK.update.k91 * pb;
+    const lag = night ? 0 : S.ptr * LK.update.k25 + LK.update.k94 * Math.sin(t * LK.update.k93), ps = 1 + LK.update.k6 * Math.sin(t * 3) + LK.update.k73 * pb;
     const gy = night ? N.gem.y : N.gem.dayY;
-    C.put(H.pruby, 0, gy, lag, ps, ps, 0.5, LK.update.k96);
+    C.put(H.pruby, 0, gy, lag, ps, ps, 0.5, LK.update.k47);
     C.glowOn(LK.update.k97 + 0.5 * pb);
-    C.put(H.pruby, 0, gy, lag, ps, ps, 0.5, LK.update.k98);
+    C.put(H.pruby, 0, gy, lag, ps, ps, 0.5, LK.update.k47);
     C.glowOff();
     C.restore();
-    C.put(H.mount, 0, -LK.update.k100, -S.ptr * LK.update.k99, 1);
+    C.put(H.mount, 0, -LK.update.k90, -S.ptr * LK.update.k52, 1);
     C.restore();
     C.end();
 
     // ---- lamps
     this.lampLevels(dts, t);
-    const lampsVisible = far || true;
     for (let k = 0; k < LAMPS; k++) {
       const b = this.bulbs[k];
       const an = (k + this.lampAt) * BSTEP;
       // the night lamp behind the pointer gives no light: it shone through the sapphire
       const hidden = night && Math.abs(Math.atan2(Math.sin(an), Math.cos(an))) < N.lamps.underPointer;
-      b.visible = lampsVisible && !hidden && this.lv[k] > LK.update.k101;
+      b.visible = !hidden && this.lv[k] > LK.update.k34;
       b.alpha = Math.min(1, this.lv[k]);
       b.position.set(this.rb * sRim * Math.sin(an), -this.rb * sRim * Math.cos(an));
       b.width = b.height = (night ? N.lamps.w * u : wheelLook.view.bulbSize) * (sLamp + sRim - 1);
@@ -705,7 +705,7 @@ export class WheelView {
       const h = this.halos[k];
       if (h) {
         const a = Math.max(0, this.lv[k] - N.lamps.halo.from) * N.lamps.halo.k;
-        h.visible = !hidden && a > LK.update.k101;
+        h.visible = !hidden && a > LK.update.k34;
         h.alpha = a;
         h.position.copyFrom(b.position);
         h.width = h.height = N.lamps.halo.w * u * (sLamp + sRim - 1);
@@ -721,27 +721,27 @@ export class WheelView {
       s.width = s.height = size;
       s.alpha = a;
     };
-    if (far && hubA > LK.update.k106) glint(-LK.update.k105 * HUBK, -LK.update.k104 * HUBK, 60 * Math.pow(Math.max(0, Math.sin(t * LK.update.k103)), LK.update.k102), hubA);
+    if (far && hubA > LK.update.k34) glint(-LK.update.k105 * HUBK, -LK.update.k104 * HUBK, 60 * Math.pow(Math.max(0, Math.sin(t * LK.update.k103)), LK.update.k30), hubA);
     const py = POINTER_Y;
-    glint(-LK.update.k110, py + LK.update.k109, LK.update.k108 * Math.pow(Math.max(0, Math.sin(t * LK.update.k107)), 10));
-    glint(16, py + LK.update.k113, LK.update.k112 * Math.pow(Math.max(0, Math.sin(t * LK.update.k111 + 2)), 10));
+    glint(-LK.update.k8, py + LK.update.k8, LK.update.k108 * Math.pow(Math.max(0, Math.sin(t * LK.update.k107)), 10));
+    glint(16, py + LK.update.k113, LK.update.k104 * Math.pow(Math.max(0, Math.sin(t * LK.update.k107 + 2)), 10));
     if (far) {
-      const farA = 1 - smooth(LK.update.k115, LK.update.k114, S.z);
-      glint(-LK.update.k119, py - LK.update.k118, LK.update.k117 * Math.pow(Math.max(0, Math.sin(t * LK.update.k116 + 1)), 10), farA);
+      const farA = 1 - smooth(LK.update.k88, LK.update.k114, S.z);
+      glint(-LK.update.k119, py - LK.update.k105, LK.update.k117 * Math.pow(Math.max(0, Math.sin(t * LK.update.k116 + 1)), 10), farA);
       for (const [sp, off, sz] of wheelLook.view.glints) {
         const an = t * sp + off;
-        glint(LK.update.k124 * Math.sin(an), -LK.update.k123 * Math.cos(an), sz * (LK.update.k122 + LK.update.k121 * Math.sin(t * LK.update.k120 + off)), farA);
+        glint(LK.update.k123 * Math.sin(an), -LK.update.k123 * Math.cos(an), sz * (LK.update.k3 + LK.update.k25 * Math.sin(t * LK.update.k120 + off)), farA);
       }
     }
     if (!night)
       for (let k = 0; k < LAMPS; k++) {
         const an = k * BSTEP;
-        const lv = Math.pow(Math.max(0, Math.sin(t * LK.update.k125 + an * 2)), 10);
-        if (lv > LK.update.k127) glint(RB * Math.sin(an), -RB * Math.cos(an), LK.update.k126 * lv);
+        const lv = Math.pow(Math.max(0, Math.sin(t * LK.update.k75 + an * 2)), 10);
+        if (lv > LK.update.k6) glint(RB * Math.sin(an), -RB * Math.cos(an), LK.update.k126 * lv);
       }
     for (; gi < this.glints.length; gi++) this.glints[gi].visible = false;
     // ---- tension beam under the pointer
-    this.tbeam.visible = S.tense > LK.update.k128;
+    this.tbeam.visible = S.tense > LK.update.k6;
     this.tbeam.alpha = wheelLook.view.beamAlpha * S.tense * (wheelLook.view.beamPulse[0] + wheelLook.view.beamPulse[1] * Math.sin(t * wheelLook.view.beamPulse[2]));
   }
 
@@ -758,16 +758,16 @@ export class WheelView {
       let to: number;
       if (S.lamps === "spin") {
         const near = Math.min(k, LK.lampLevels.k7 - k) <= 1 ? LK.lampLevels.k6 + LK.lampLevels.k5 * Math.exp(-(t - S.tickT) * LK.lampLevels.k4) : LK.lampLevels.k3;
-        to = (LK.lampLevels.k10 + LK.lampLevels.k9 * Math.pow(0.5 + 0.5 * Math.cos(k * LK.lampLevels.k8 + S.chase), 3)) * (1 - S.tense) + S.tense * near;
+        to = (LK.lampLevels.k6 + LK.lampLevels.k5 * Math.pow(0.5 + 0.5 * Math.cos(k * LK.lampLevels.k8 + S.chase), 3)) * (1 - S.tense) + S.tense * near;
       } else if (S.lamps === "win") {
         const w = t - S.winT;
-        to = w < LK.lampLevels.k18 ? LK.lampLevels.k17 + LK.lampLevels.k16 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k15 * w - LK.lampLevels.k14 * k), 3) : LK.lampLevels.k13 + LK.lampLevels.k12 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k11 * t + (k * Math.PI) / 2), 2);
+        to = w < LK.lampLevels.k18 ? LK.lampLevels.k13 + LK.lampLevels.k12 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k15 * w - LK.lampLevels.k14 * k), 3) : LK.lampLevels.k13 + LK.lampLevels.k12 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k11 * t + (k * Math.PI) / 2), 2);
       } else if (S.lamps === "turbo") {
         to = LK.lampLevels.k23 + LK.lampLevels.k22 * Math.pow(0.5 + 0.5 * Math.cos(LK.lampLevels.k21 * t - LK.lampLevels.k20 * k), LK.lampLevels.k19);
       } else {
         const head = t * LK.lampLevels.k24;
-        const d1 = mod(head - k, LK.lampLevels.k27), d2 = mod(head + LK.lampLevels.k26 - k, LK.lampLevels.k25);
-        to = Math.min(1, LK.lampLevels.k34 + LK.lampLevels.k33 * Math.sin(LK.lampLevels.k32 * t + LK.lampLevels.k31 * k) + Math.exp(-d1 / LK.lampLevels.k30) + LK.lampLevels.k29 * Math.exp(-d2 / LK.lampLevels.k28));
+        const d1 = mod(head - k, LK.lampLevels.k25), d2 = mod(head + LK.lampLevels.k26 - k, LK.lampLevels.k25);
+        to = Math.min(1, LK.lampLevels.k13 + LK.lampLevels.k33 * Math.sin(LK.lampLevels.k18 * t + LK.lampLevels.k14 * k) + Math.exp(-d1 / LK.lampLevels.k11) + LK.lampLevels.k12 * Math.exp(-d2 / LK.lampLevels.k11));
       }
       this.lv[k] = approach(this.lv[k], to, LK.lampLevels.k35, dts);
     }
@@ -843,68 +843,18 @@ const numberTurn = (alpha: number): number => {
   return a * Math.cos(a / 2) ** 2 - a;
 };
 
-/** The gold number of a sector (old wheel/labels.js recipe): unit small, digits big, fitted to the sector's width. */
+/** The gold number of a sector: shares the game's gold lettering recipe (typeSet.num + uiLook.sticker) with no horizontal squashing. */
 function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: Geo) {
-  const font = (f: number) => `${LK.numberPiece.k1} ${f}px ${fonts.display}, ${fonts.arabic}, sans-serif`;
-  const cv = document.createElement("canvas").getContext("2d")!;
-  const unitK = l.unit === "%" ? LK.numberPiece.k3 : LK.numberPiece.k2;
-  const widthAt = (f: number) => {
-    cv.font = font(f);
-    const a = cv.measureText(l.main).width;
-    cv.font = font(f * unitK);
-    return a + (l.unit ? cv.measureText(l.unit).width + f * LK.numberPiece.k4 : 0);
-  };
-  const room = (f: number) => (2 * ((g.numR - f * LK.numberPiece.k6 - NUM_POP * f * LK.numberPiece.k5) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
-  let F = LK.numberPiece.k8 * Math.max(1, Math.min(LK.numberPiece.k7, g.wide));
-  for (let i = 0; i < LK.for.k3 && widthAt(F) * LK.for.k2 > room(F); i++) F *= LK.for.k1;
-  const wOf = widthAt(F);
-  const sx = clamp01(Math.max(LK.for.k4, Math.min(1, room(F) / wOf)));
-  const pad = F * LK.for.k5;
-  const w = wOf * sx + pad * 2, h = F * LK.for.k6 + pad;
+  const S = uiLook.sticker, NP = LK.numberPiece;
+  const text = l.unit ? (l.unitFirst ? l.unit + l.main : l.main + l.unit) : l.main;
+  const room = (f: number) => (2 * ((g.numR - f * NP.inset * (1 + NUM_POP)) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
+  let F = NP.baseSize * Math.max(1, Math.min(NP.wideMax, g.wide)), wOf = measure(text, "num", F);
+  for (let i = 0; i < NP.maxSteps && wOf > room(F); i++) wOf = measure(text, "num", (F *= NP.step));
+  const pad = F * NP.pad, w = wOf + pad * 2, h = F * NP.height + pad;
   return {
     w, h,
     draw(c: CanvasRenderingContext2D) {
-      const cap = LK.for.k7 * F;
-      const base = h / 2 + cap / 2;
-      c.translate(pad, 0);
-      c.scale(sx, 1);
-      const runs: [string, number][] = l.unit ? (l.unitFirst ? [[l.unit, F * unitK], [l.main, F]] : [[l.main, F], [l.unit, F * unitK]]) : [[l.main, F]];
-      const layer = (fn: (txt: string, x: number, f: number) => void) => {
-        let x = 0;
-        for (const [txt, f] of runs) {
-          c.font = font(f);
-          fn(txt, x, f);
-          x += c.measureText(txt).width + F * LK.for.k8;
-        }
-      };
-      c.lineJoin = "round";
-      c.save();
-      c.shadowColor = rgba("ink5", LK.for.k9);
-      // shadow blur and offset ignore the canvas scale (old labels.js: 8 * DPR, 5 * DPR)
-      const k = c.getTransform().d;
-      c.shadowBlur = LK.for.k10 * k;
-      c.shadowOffsetY = LK.for.k11 * k;
-      c.strokeStyle = hex("violet16");
-      c.lineWidth = (LK.for.k13 * F) / LK.for.k12;
-      layer((s, x) => c.strokeText(s, x, base));
-      c.restore();
-      c.strokeStyle = hex("orange7");
-      c.lineWidth = (LK.for.k15 * F) / LK.for.k14;
-      layer((s, x) => c.strokeText(s, x, base + LK.for.k16));
-      const gr = c.createLinearGradient(0, base - cap, 0, base);
-      gr.addColorStop(0, hex("yellow2"));
-      gr.addColorStop(0.5, hex("gold5"));
-      gr.addColorStop(1, hex("gold9"));
-      c.fillStyle = gr;
-      layer((s, x) => c.fillText(s, x, base));
-      const hl = c.createLinearGradient(0, base - cap, 0, base - cap * LK.for.k17);
-      hl.addColorStop(0, rgba("white", LK.for.k18));
-      hl.addColorStop(1, rgba("white", 0));
-      c.save();
-      c.globalCompositeOperation = "source-atop";
-      c.fillStyle = hl;
-      layer((s, x) => c.fillText(s, x, base));
-      c.restore();
+      paintRole(c, text, "num", F, pad, (h + S.fillTop * F) / 2, S.dressed.minSw / wheelLook.geometry.k0);
     },
   };
 }

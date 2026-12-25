@@ -59,8 +59,6 @@ class Settings(BaseSettings):
     # same tunnel forwards to the same server (Cloudflare shows /w/ at its root). Its sign-in
     # links lead there; empty: to webapp_url's /w/.
     site_url: str = "https://noxxshop.com"
-    # «🎞 Пробники»: where the bot keeps the preview videos it downloaded (services/sample_files.py).
-    samples_dir: Path = Path("data/samples")
     # The blurred pieces of the videos the game shows before a video is opened (services/peek).
     peeks_dir: Path = Path("data/peeks")
     video_delivery_workers: int = Field(default=8, ge=1, le=32)

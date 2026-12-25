@@ -5,24 +5,34 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
+from shop_bot.db.models.room import KEY, Payout, RoomSector, RoomSpin, StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.stats import refunded
+from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 
-# Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
-# a withdrawal takes from them and never from the stars to play with.
-OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
+# Moves of the stars that can be taken out, alone: a win (the room's or «Барабаны»'s), a gift for
+# days in a row (owner 2026-12-25: every star the games give can be taken out) or a refunded
+# withdrawal adds to them, a withdrawal takes from them and never from the stars to play with.
+OUT_KINDS = frozenset({"win", "reelwin", "streak", "withdraw", "wd_back"})
+# Spent from the stars to play with alone (owner 2026-12-24: the won ones are only to be taken out).
+PLAY_KINDS = frozenset({"spin", "tries"})
+
+# The plays paid from the wallet at once: a row «spin» each. The tries of a row «tries» are not among
+# them: they are played later, and which of the bought tries a play spent is not kept.
+PAID_WITH_STARS = func.coalesce(func.sum(case((StarMove.kind == "spin", 1), else_=0)), 0)
 
 
 class WalletRepo:
     """The player's keys and stars of the secret room. Every change of the star balance goes
-    through `change`, which writes its ledger row in the same transaction."""
+    through `change`, every change of the keys through `add_keys` and `take_key`: they write its
+    ledger row in the same transaction."""
 
     def __init__(
         self, session: AsyncSession, on_move: Callable[[StarMove], None] | None = None
     ) -> None:
         self.session = session
-        self.on_move = on_move  # told of every ledger row written (the unit of work's analytics)
+        self.try_key_moves = TryKeyMoveRepo(session)
+        self.on_move = on_move  # told of the ledger rows written (the unit of work's analytics)
 
     async def _reload(self, user_id: int) -> None:
         user = await self.session.get(User, user_id)
@@ -30,14 +40,24 @@ class WalletRepo:
             await self.session.refresh(user)  # the row changed behind the loaded object's back
 
     async def change(
-        self, user_id: int, amount: int, kind: str, ref: int | None = None
+        self,
+        user_id: int,
+        amount: int,
+        kind: str,
+        ref: int | None = None,
+        *,
+        request_id: str | None = None,
+        told: bool = True,
     ) -> StarMove | None:
         """Adds `amount` stars (negative: takes them) and writes the ledger row, which is
         returned. A conditional statement, so parallel spends never go below zero: None, and
         nothing is written, when the balance is too small.
 
         The account follows the kind: OUT_KINDS move the stars that can be taken out; any other
-        kind adds stars to play with, or spends those first and the ones to take out after them."""
+        kind adds stars to play with, or takes those first and the ones to take out after them (a
+        refund); PLAY_KINDS never take the won ones.
+
+        `told` False: `on_move` does not hear of it («Барабаны» tell of a whole visit at once)."""
         total = User.game_stars + amount
         stmt = update(User).where(User.id == user_id)
         if kind in OUT_KINDS:
@@ -47,6 +67,8 @@ class WalletRepo:
         else:
             # what is left covers the stars to take out, or they shrink to it
             out = case((total < User.game_stars_out, total), else_=User.game_stars_out)
+            if kind in PLAY_KINDS and amount < 0:
+                stmt = stmt.where(total >= User.game_stars_out)
         if amount < 0:
             stmt = stmt.where(User.game_stars >= -amount)
         result = await self.session.execute(
@@ -56,13 +78,16 @@ class WalletRepo:
         )
         if getattr(result, "rowcount", 0) != 1:
             return None
-        move = StarMove(user_id=user_id, amount=amount, kind=kind, ref=ref)
+        move = StarMove(user_id=user_id, amount=amount, kind=kind, ref=ref, request_id=request_id)
         self.session.add(move)
         await self.session.flush()
         await self._reload(user_id)
-        if self.on_move is not None:
+        if told and self.on_move is not None:
             self.on_move(move)
         return move
+
+    async def move_by_request(self, request_id: str) -> StarMove | None:
+        return await self.session.scalar(select(StarMove).where(StarMove.request_id == request_id))
 
     async def clawback(self, user_id: int, amount: int, ref: int) -> tuple[int, int]:
         """Takes back up to `amount` game stars on a refund: (taken, shortfall).
@@ -80,24 +105,34 @@ class WalletRepo:
             return 0, amount
         return taken, amount - taken
 
-    async def add_keys(self, user_id: int, count: int) -> None:
-        await self.session.execute(
+    async def add_keys(
+        self, user_id: int, count: int, *, kind: str, ref: int | None = None
+    ) -> None:
+        result = await self.session.execute(
             update(User)
             .where(User.id == user_id)
             .values(game_keys=User.game_keys + count)
             .execution_options(synchronize_session=False)
         )
+        if getattr(result, "rowcount", 0) == 1:
+            await self.try_key_moves.write(user_id, KEY, count, kind, ref)
         await self._reload(user_id)
 
-    async def take_key(self, user_id: int) -> bool:
+    async def take_key(
+        self, user_id: int, *, kind: str, ref: int | None = None
+    ) -> TryKeyMove | None:
+        """Spends one key: its ledger row, or None, and nothing is written, when there was none."""
         result = await self.session.execute(
             update(User)
             .where(User.id == user_id, User.game_keys > 0)
             .values(game_keys=User.game_keys - 1)
             .execution_options(synchronize_session=False)
         )
+        move = None
+        if getattr(result, "rowcount", 0) == 1:
+            move = await self.try_key_moves.write(user_id, KEY, -1, kind, ref)
         await self._reload(user_id)
-        return getattr(result, "rowcount", 0) == 1
+        return move
 
     async def spin_by_request(self, request_id: str) -> RoomSpin | None:
         stmt = select(RoomSpin).where(RoomSpin.request_id == request_id)
@@ -109,8 +144,11 @@ class WalletRepo:
         return spin
 
     async def sectors(self) -> list[RoomSector]:
-        """The room's star wheel, in the order of its sectors."""
-        return list(await self.session.scalars(select(RoomSector).order_by(RoomSector.id)))
+        """The room's star wheel, in the order of its sectors; as it is now, though the session
+        may have read it before (reels/terms.py `hold`)."""
+        stmt = select(RoomSector).order_by(RoomSector.id)
+        stmt = stmt.execution_options(populate_existing=True)
+        return list(await self.session.scalars(stmt))
 
     async def set_sectors(self, values: list[tuple[int, int]]) -> None:
         """Makes the wheel exactly `values` (stars, weight) with ids 1..N: the rows there are
@@ -178,8 +216,9 @@ class WalletRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def won_total(self, user_id: int) -> int:
+        """The stars the player has won: in the room and in «Барабаны»."""
         stmt = select(func.coalesce(func.sum(StarMove.amount), 0)).where(
-            StarMove.user_id == user_id, StarMove.kind == "win"
+            StarMove.user_id == user_id, StarMove.kind.in_(("win", "reelwin"))
         )
         return int(await self.session.scalar(stmt) or 0)
 
@@ -195,11 +234,13 @@ class WalletRepo:
     async def payout(self, payout_id: int) -> Payout | None:
         return await self.session.get(Payout, payout_id)
 
-    async def claim_payout(self, payout_id: int, sent_at: datetime) -> bool:
-        """Atomically marks a 'new' payout as 'sent'; False if already sent or missing."""
+    async def claim_payout(self, payout_id: int, sent_at: datetime, *, held: bool = False) -> bool:
+        """Atomically marks a 'new' payout as 'sent'; False if already sent, missing, or stopped by a refund
+        (`PayoutListRepo.hold`). `held`: only a stopped one, whose stars had left before the refund came."""
+        stopped = Payout.held_at.is_not(None) if held else Payout.held_at.is_(None)
         result = await self.session.execute(
             update(Payout)
-            .where(Payout.id == payout_id, Payout.status == "new")
+            .where(Payout.id == payout_id, Payout.status == "new", stopped)
             .values(status="sent", sent_at=sent_at)
             .execution_options(synchronize_session=False)
         )
@@ -216,7 +257,11 @@ class WalletRepo:
         result = await self.session.execute(
             update(Payout)
             .where(Payout.id == payout_id, Payout.status == "new")
-            .values(status="rejected", sent_at=rejected_at)
+            .values(
+                status="rejected",
+                sent_at=rejected_at,
+                notified_at=None if refund else rejected_at,  # no stars back: nothing to tell
+            )
             .execution_options(synchronize_session=False)
         )
         if getattr(result, "rowcount", 0) != 1:
@@ -225,54 +270,6 @@ class WalletRepo:
             await self.change(payout.user_id, payout.amount, "wd_back", payout.id)
         await self.session.refresh(payout)
         return payout
-
-    async def payouts(
-        self, status: str, limit: int, offset: int = 0
-    ) -> list[tuple[Payout, str, str]]:
-        """The payouts in `status`, newest first, with the player's first name and username."""
-        stmt = (
-            select(Payout, User.first_name, func.coalesce(User.username, ""))
-            .join(User, User.id == Payout.user_id)
-            .where(Payout.status == status)
-            .order_by(Payout.id.desc())
-            .offset(offset)
-            .limit(limit)
-        )
-        return [
-            (p, str(name), str(nick)) for p, name, nick in (await self.session.execute(stmt)).all()
-        ]
-
-    async def payouts_count(self, status: str) -> int:
-        stmt = select(func.count()).select_from(Payout).where(Payout.status == status)
-        return int(await self.session.scalar(stmt) or 0)
-
-    async def payouts_waiting(self) -> int:
-        return await self.payouts_count("new")
-
-    async def withdraw_ready(
-        self, started_before: datetime, least: int, limit: int
-    ) -> list[tuple[int, str | None]]:
-        """Players whose window began before `started_before` (so its days are over), who have at
-        least `least` stars to take out and were not told yet: (user id, language), not
-        blocked, not banned."""
-        stmt = (
-            select(User.id, User.lang)
-            .where(
-                User.withdraw_started_at <= started_before,
-                User.game_stars_out >= least,
-                User.withdraw_notified.is_(False),
-                User.blocked.is_(False),
-                User.banned.is_(False),
-            )
-            .order_by(User.id)
-            .limit(limit)
-        )
-        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
-
-    async def mark_withdraw_notified(self, user_id: int, notified: bool = True) -> None:
-        await self.session.execute(
-            update(User).where(User.id == user_id).values(withdraw_notified=notified)
-        )
 
 
 def iso(moment: datetime) -> str:

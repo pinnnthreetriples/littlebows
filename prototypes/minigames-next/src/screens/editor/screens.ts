@@ -4,15 +4,13 @@
 // the screen's edge (crown.ts) brings the list back. Nothing of it reaches the server.
 import { Container } from "pixi.js";
 import { acquire } from "../../core/assets";
-import { layers } from "../../core/app";
-import { back, go, jump, ready, register } from "../../core/nav";
+import { go, jump, ready } from "../../core/nav";
 import { layout } from "../../core/viewport";
 import { prizeOf, samePrize, type Prize } from "../../design/catalog";
 import { editorLook } from "../../design/parts/editor";
 import { stage, type HomeStage } from "../../scenes/stage";
-import { alwaysNewcomer, getRoom, getSectors, getWallet, inPractice, methods, pretending, setAlwaysNewcomer, setPractice, setPretend, type Pretend } from "../../services/game";
+import { alwaysNewcomer, getRoom, getSectors, getWallet, inPractice, methods, pretending, setAlwaysNewcomer, setPractice, setPretend, topupClosed, type Pretend } from "../../services/game";
 import { reloadNow } from "../../services/reload";
-import { loadSamples, samplesPage, takeSamples } from "../../services/samples";
 import { sapperEnds } from "../../services/sapper";
 import { daysLeft, DECK_VIDEOS, NEXT_WEEK, SALE_PERCENT, SPARE, WEEK, WHO, wonInRoom } from "../../services/shots";
 import { peekDown, type DownKind } from "../../ui/dom/down";
@@ -22,7 +20,6 @@ import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable } from "../../ui/pixi/kit";
 import { openAlmost, openFreeVideo, openNoKey, openOffer, openPrize, openRoomLure, openShop, openStreak, openTelegramOnly, openTopup } from "../sheets";
 import { giftName, giftOn, giftPic } from "../sheets/streakGift";
-import { onCrown, tapCrown } from "./crown";
 import { noteBlock, textButton, tk, type Block, type Control } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
 
@@ -68,39 +65,6 @@ const sapper = (who: Pretend, end: "win" | "bomb" | null) => async (): Promise<v
   sapperEnds(end);
   await arrive(who, "sapper");
 };
-/** The list of the previews as a page of the game: without the owner's tools (they change the real ones) and the hidden ones. */
-async function previews(): Promise<void> {
-  const [{ samplesScene }] = await Promise.all([import("../samples"), waited(loadSamples())]);
-  takeSamples({ samples: samplesPage().samples.filter((s) => s.visible !== false), admin: false, game: true });
-  const page = samplesScene(), dom = page.dom!;
-  // it lies over the canvas: the crown's taps and the arrow's are taken here
-  dom.addEventListener("click", (e) => {
-    const arrow = (e.target as Element).closest(".dm-back"), sign = onCrown(e.clientX, e.clientY);
-    if (!arrow && !sign) return;
-    e.stopPropagation();
-    if (sign) tapCrown();
-    else back();
-  }, true);
-  register({
-    ...page,
-    async prepare() {
-      await page.prepare?.();
-      // the covers leave the crown its strip of the screen
-      dom.querySelector<HTMLElement>(".sm-list")!.style.paddingInline = `${E.crown.shown + E.gap}px`;
-    },
-    enter() {
-      page.enter();
-      // the head goes with its page, not over the scene that comes after it
-      const head = layers.flight.getChildByLabel("pageHead");
-      if (head) page.root!.addChild(head);
-    },
-    leave() {
-      page.leave();
-      dom.remove();
-    },
-  });
-  await arrive(WHO.tries, page.id);
-}
 const profile = (who: Pretend) => async (): Promise<void> => void (await arrive(who, "profile"));
 const down = (kind: DownKind) => home(null, () => peekDown(kind));
 /** The window's code comes first: late, it would open over the list the owner has gone back to. */
@@ -180,10 +144,13 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
     { title: "editor.shWindows", shots: [
       shot("win.shop", "editor.shShop", home(WHO.empty, () => openShop())),
       // with one way to pay the game asks nothing
-      ...(methods().length > 1 ? [shot("win.pay", "editor.shPayWays", home(WHO.empty, () => openShop(true)))] : []),
-      shot("win.topup", "editor.shTopup", home(WHO.empty, () => openTopup())),
-      shot("win.own", "editor.shOwnSum", home(WHO.empty, () => openTopup(0, true))),
-      shot("win.need", "editor.shNeed", home(WHO.empty, () => openTopup(getWallet().price))),
+      ...(methods().length > 1 ? [shot("win.pay", "editor.shPayWays", home(WHO.empty, () => openShop({ ways: true })))] : []),
+      // stars are won and taken out, not sold (owner 2026-12-24, again 2026-12-25): shown only while the bot's switch sells them
+      ...(topupClosed() ? [] : [
+        shot("win.topup", "editor.shTopup", home(WHO.empty, () => openTopup())),
+        shot("win.own", "editor.shOwnSum", home(WHO.empty, () => openTopup(0, true))),
+        shot("win.need", "editor.shNeed", home(WHO.empty, () => openTopup(getWallet().price))),
+      ]),
       shot("win.almost", "editor.shAlmost", home(WHO.empty, () => openAlmost(getWallet().price))),
       shot("win.key", "editor.shNoKey", home(WHO.tries, () => openNoKey())),
       shot("win.lure", "editor.shLure", home(WHO.tries, toWheel(openRoomLure))),
@@ -226,7 +193,6 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
       shot("profile.full", "editor.shProfileFull", profile(WHO.wdRun)),
       shot("profile.empty", "editor.shProfileEmpty", profile(WHO.newcomer)),
     ] },
-    { title: "editor.shPreviews", hint: "editor.hintPreviews", shots: [shot("previews", "editor.shPreviewsList", previews)] },
     { title: "editor.shDown", hint: "editor.hintDown", shots: [
       shot("down.net", "editor.shDownNet", down("net")),
       shot("down.empty", "editor.shDownEmpty", down("empty")),

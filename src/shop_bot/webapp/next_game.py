@@ -16,7 +16,11 @@ changes and no others, so a phone fetches only those.
 
 Pages of the builds before this one asked /next/v/<version>/…: a file the current build still has is
 sent on to /next/assets/ (a 302, never cached), one it lacks is a 404, and such a page then reloads
-through /next/."""
+through /next/.
+
+Every answer of /api/ names the build served (`X-Game-Build`: the page's main script, which every change of
+the game renames), so an open page learns of a new one from what it asks anyway and starts over by itself
+while its player does nothing (prototypes/minigames-next/src/scenes/homeUpdate.ts)."""
 
 import hashlib
 import re
@@ -32,6 +36,7 @@ NEXT = Path(__file__).parent / "next"
 PAGE = "/next/"
 ASSETS = "/next/assets/"
 TELEGRAM = "https://telegram.org"
+BUILD = "X-Game-Build"
 
 # Pixi fetches its own pictures from data: and blob: addresses (no other site).
 CONNECT = "'self' data: blob:"
@@ -45,6 +50,7 @@ class Page:
     packed: dict[str, bytes]  # "br"/"gzip" → the page so packed (tools/compress.mjs)
     etag: str
     headers: dict[str, str]
+    build: str  # the main script's name ("": the page has none)
 
 
 @cache
@@ -57,12 +63,14 @@ def page_files() -> Page:
         for coding, suffix in (("br", ".br"), ("gzip", ".gz"))
         if (NEXT / f"index.html{suffix}").is_file()
     }
-    scripts = [*ENTRY.findall(html)[:1], *PRELOADS.findall(html)]
+    main = ENTRY.findall(html)[:1]
+    scripts = [*main, *PRELOADS.findall(html)]
     link = [f"<{TELEGRAM}>; rel=preconnect"] + [
         f"<{ASSETS}{name}>; rel=preload; as=script; crossorigin" for name in scripts
     ]
     headers = {"Content-Security-Policy": csp(html, CONNECT), "Link": ", ".join(link)}
-    return Page(html, packed, f'"{hashlib.sha256(raw).hexdigest()[:20]}"', headers)
+    etag = f'"{hashlib.sha256(raw).hexdigest()[:20]}"'
+    return Page(html, packed, etag, headers, "".join(main))
 
 
 def _accepted(request: web.Request) -> set[str]:
@@ -88,6 +96,11 @@ async def page(request: web.Request) -> web.Response:
                 body=p.packed[coding], content_type="text/html", charset="utf-8", headers=headers
             )
     return web.Response(text=p.html, content_type="text/html", headers=headers)
+
+
+async def name_build(request: web.Request, response: web.StreamResponse) -> None:
+    if request.path.startswith("/api/") and (build := page_files().build):
+        response.headers[BUILD] = build
 
 
 async def to_page(request: web.Request) -> web.Response:
@@ -122,6 +135,7 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get(PAGE, page)
     app.router.add_get(ASSETS + "{name:.+}", asset)
     app.router.add_get("/next/v/{version}/assets/{name:.+}", old_asset)
+    app.on_response_prepare.append(name_build)
 
 
 def page_url(base: str, url: str) -> str:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-NO_STORE = ("/api/", "/auth/", "/w/api/", "/healthz", "/report")
+NO_STORE = ("/api/", "/auth/", "/w/api/", "/healthz", "/report", "/media/peek-src/")
 # The owner's editor of the game (owner_js.py): signed for one admin, kept by nobody.
 OWNER = re.compile(r"/next/(v/[^/]+/)?owner/")
 # The web chat's files under its version; the games Mini App's (next_game.py), each named by its
@@ -21,7 +21,7 @@ LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
 KEYS = "/w/api/anim"
 PHOTO = "/api/photo"
-MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web chat picture
+MEDIA = ("/w/file/",)  # signed addresses that expire: a web chat picture
 # A video's blurred piece (peek_files.py): may be taken away by the owner, so kept a day at most.
 PIECES = "/next/peek/"
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL)

@@ -20,6 +20,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import OrderCard, VideoItem
 from shop_bot.repos.video_delivery_admin import hurry, uncertain_ids
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
@@ -167,10 +168,14 @@ def _confirm(data: AdmCb) -> Rendered:
 async def _act(ctx: Ctx, data: AdmCb) -> None:
     now, session = utc_now(), ctx.uow.session
     if data.action == "now":
-        await hurry(session, data.item_id, now)
+        done = await hurry(session, data.item_id, now)
     else:
         status = "sent" if data.action == "sent_ok" else "pending"
+        done = 0
         for item_id in await uncertain_ids(session, data.item_id):
-            await ctx.uow.deliveries.resolve(item_id, status, now)
+            done += await ctx.uow.deliveries.resolve(item_id, status, now)
         await ctx.uow.deliveries.complete(data.item_id)
+    if done:
+        action = "delivery_sent" if data.action == "sent_ok" else "delivery_retry"
+        admin_journal.note(ctx.uow, ctx.user_id, action, f"заказ №{data.item_id}, {done} видео")
     await ctx.uow.commit()

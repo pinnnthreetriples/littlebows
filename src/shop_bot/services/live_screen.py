@@ -26,6 +26,7 @@ from shop_bot.services.web_scope import in_web
 logger = logging.getLogger(__name__)
 MENU_BUTTON = mark("🏠 В меню")
 PINNED_MAX = 20  # per chat; the oldest pinned message turns back into an ordinary one
+MENU_NOTED = 10 * 60  # seconds before a pressed key is noted again (menu_keys.STALE is a day)
 
 
 def _own(destiny: str) -> str:
@@ -97,9 +98,9 @@ class ScreenSlots:
         await self.storage.set_data(self._menu(chat_id), {"id": message_id, "at": int(time())})
 
     async def menu_used(self, chat_id: int) -> None:
-        """A key was pressed: the keys are there."""
-        found = await self.menu(chat_id)
-        if found is not None:
+        """A key was pressed: the keys are there. Not every tap notes it: a note is a write."""
+        found, age = await self.menu(chat_id), await self.menu_age(chat_id)
+        if found is not None and age is not None and age > MENU_NOTED:
             await self.set_menu(chat_id, found)
 
     async def menu_age(self, chat_id: int) -> float | None:
@@ -181,7 +182,8 @@ async def notify(
     **kw: Any,
 ) -> bool:
     """A message that arrives on its own (a report, a payment): it takes the screen's place,
-    with a way back to the menu. False when the chat is unreachable."""
+    with a way back to the menu. False when Telegram could not answer now (passing.py): worth
+    another try. True when there is nothing to try again: it went out, or the chat refused it."""
     rows = [*(rows or []), [cb(t(MENU_BUTTON), NavCb(key="main").pack())]]
     try:
         message = await bot.send_message(
@@ -189,6 +191,6 @@ async def notify(
         )
     except TelegramAPIError as error:
         logger.info("Chat %s unreachable: %s", chat_id, error)
-        return False
+        return not is_passing(error)
     await take_over(bot, chat_id, message.message_id)
     return True

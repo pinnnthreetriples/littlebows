@@ -40,8 +40,9 @@ export class Ribbon extends Container {
 
   private said: string;
   /** `k`: the scale the ribbon is drawn at: its title is the same size on the screen on a big ribbon and on a small one;
-   *  `shown`: the scale of the stage it stands on (sticker.ts) */
-  constructor(text: string, public tone: RibbonTone = "legend", k = 1, shown = 1) {
+   *  `shown`: the scale of the stage it stands on (sticker.ts); `hot`: its letters flash (letters.ts `stamp`: the win window's),
+   *  so their glowing twins are drawn too: a picture twice as big in the atlas, which never gives a page back */
+  constructor(text: string, public tone: RibbonTone = "legend", k = 1, shown = 1, hot = false) {
     super({ label: "ribbon" });
     this.said = text;
     const T = ribbonTone[tone];
@@ -64,7 +65,7 @@ export class Ribbon extends Container {
       g.blendMode = "add";
       this.starGlow.push(g);
     }
-    this.title = new Sticker({ text, role: "ribbon", ink: T, zoom: 1 / k, shown, fit: FACE.max, letters: true, hot: true });
+    this.title = new Sticker({ text, role: "ribbon", ink: T, zoom: 1 / k, shown, fit: FACE.max, letters: true, hot });
     this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow);
     this.layoutTitle();
   }

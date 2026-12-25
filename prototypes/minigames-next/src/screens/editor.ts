@@ -16,7 +16,8 @@ import { editorLook } from "../design/parts/editor";
 import { profileLook } from "../design/parts/profile";
 import { ease } from "../design/tokens";
 import { DEMO } from "../services/api";
-import { admin, EDITOR_PATH, notOwner, ROOM_PATH, useTransport, type EditorState, type RoomState } from "../services/admin";
+import { admin, EDITOR_PATH, notOwner, ROOM_PATH, SET_PATH, useTransport, type EditorState, type RoomState } from "../services/admin";
+import type { SetAnswer } from "../services/economySet";
 import { untilUp } from "../ui/dom/down";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
@@ -29,6 +30,9 @@ import { clear, segments, tk } from "./editor/kit";
 import { buildMoney } from "./editor/money";
 import { buildNewbies } from "./editor/newbies";
 import type { Host, Tab } from "./editor/page";
+import { buildPeeks } from "./editor/peeks";
+import { closePeekStudio } from "./editor/peekStudio";
+import { buildReels } from "./editor/reels";
 import { buildRoom } from "./editor/room";
 import { buildScreens } from "./editor/screens";
 import { buildSettings } from "./editor/settings";
@@ -36,12 +40,12 @@ import { buildWheel } from "./editor/wheel";
 
 const E = editorLook.px, L = profileLook.layout, M = profileLook.motion;
 
-interface Data { room: RoomState; editor: EditorState }
-type TabId = "wheel" | "room" | "newbies" | "settings" | "money" | "screens";
-/** two strips of three */
+interface Data { room: RoomState; editor: EditorState; set: SetAnswer }
+type TabId = "wheel" | "reels" | "room" | "newbies" | "settings" | "money" | "peeks" | "screens";
+/** two strips: the games and their chances, then the rest */
 const TABS: { id: TabId; text: string }[][] = [
-  [{ id: "wheel", text: "editor.tabWheel" }, { id: "room", text: "editor.tabRoom" }, { id: "newbies", text: "editor.tabNewbies" }],
-  [{ id: "settings", text: "editor.tabSettings" }, { id: "money", text: "editor.tabMoney" }, { id: "screens", text: "editor.tabScreens" }],
+  [{ id: "wheel", text: "editor.tabWheel" }, { id: "reels", text: "editor.tabReels" }, { id: "room", text: "editor.tabRoom" }, { id: "newbies", text: "editor.tabNewbies" }],
+  [{ id: "settings", text: "editor.tabSettings" }, { id: "money", text: "editor.tabMoney" }, { id: "peeks", text: "editor.tabPeeks" }, { id: "screens", text: "editor.tabScreens" }],
 ];
 
 const GUARD = "editor-unsaved";
@@ -81,6 +85,8 @@ class Editor implements Scene {
   private target: number | null = null;
   private vel = 0;
   private dragging = false;
+  /** what waits for the finger to be lifted */
+  private waiting = new Set<() => void>();
   private moved = false;
   private dragY = 0;
   private dragScroll = 0;
@@ -109,7 +115,7 @@ class Editor implements Scene {
   private build(): void {
     this.built = true;
     this.bd = new Backdrop();
-    this.backBtn = backArrow(() => !this.moved && this.exit());
+    this.backBtn = backArrow(() => !this.moved && this.exit(true));
     this.ribbon = new Ribbon(tk("editor.title"), "legend", L.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
@@ -128,8 +134,8 @@ class Editor implements Scene {
   }
 
   /** the way out: a step back in the history, or (opened over an empty game, with nothing under it) just the end */
-  private exit(): void {
-    if (depth() > 1) back();
+  private exit(pressed = false): void {
+    if (depth() > 1) back(false, pressed);
     else this.leave();
   }
 
@@ -171,17 +177,20 @@ class Editor implements Scene {
     const d = this.data;
     // the list of screens needs nothing of the server: what the others show is asked for with the first of them
     if (!d && id !== "screens") return void this.load(id);
-    const host: Host = { moved: () => this.moved, changed: () => this.changed(), mayLeave: () => this.mayLeave(), show: (y, h) => this.show(y, h) };
+    const host: Host = { moved: () => this.moved, held: (fn) => this.dragging && !!this.waiting.add(fn), changed: () => this.changed(), mayLeave: () => this.mayLeave(), reload: () => void this.load(this.at), show: (y, h) => this.show(y, h) };
     const build: Record<TabId, () => Tab> = {
       wheel: () => buildWheel(d!.editor.pool, this.cw, host),
+      reels: () => buildReels(this.cw, host),
       room: () => buildRoom(d!.room, this.cw, host),
       newbies: () => buildNewbies(d!.editor.scenarios, this.cw, host),
-      settings: () => buildSettings(d!.editor, this.cw, host),
+      settings: () => buildSettings(d!.editor, d!.set, this.cw, host),
       money: () => buildMoney(this.cw, host),
+      peeks: () => buildPeeks(this.cw, host),
       screens: () => buildScreens(this.cw, host),
     };
     if (this.at === "screens") this.listAt = this.scroll;
     this.at = id;
+    this.made[id]?.shown?.();
     const now = (this.made[id] ??= build[id]());
     if (!now.root.parent) this.body.addChild(now.root);
     for (const t of Object.values(this.made)) t.root.visible = t === now;
@@ -217,6 +226,8 @@ class Editor implements Scene {
   private mayLeave = async (): Promise<boolean> => !this.guarded || this.ask();
   /** takes the tabs apart, with what was not saved in them */
   private drop(): void {
+    if (this.guarded) popOverlay(GUARD);
+    this.guarded = false;
     this.made = {};
     this.data = null;
     clear(this.body);
@@ -247,11 +258,11 @@ class Editor implements Scene {
     this.drop();
     this.at = at;
     this.say(tk("net.loading"));
-    // both answers are asked for at once; the owner who is not the owner gets the card
+    // the answers are asked for at once; the owner who is not the owner gets the card
     const data = await untilUp(async (): Promise<Data | "lock"> => {
       try {
-        const [room, editor] = await Promise.all([admin<RoomState>("GET", ROOM_PATH), admin<EditorState>("GET", EDITOR_PATH)]);
-        return { room, editor };
+        const [room, editor, set] = await Promise.all([admin<RoomState>("GET", ROOM_PATH), admin<EditorState>("GET", EDITOR_PATH), admin<SetAnswer>("GET", SET_PATH)]);
+        return { room, editor, set };
       } catch (e) {
         if (notOwner(e)) return "lock";
         throw e;
@@ -301,6 +312,9 @@ class Editor implements Scene {
   };
   private up = (): void => {
     this.dragging = false;
+    const now = [...this.waiting];
+    this.waiting.clear();
+    for (const fn of now) queueMicrotask(fn); // after the tap this lift may be
   };
   private wheel = (e: WheelEvent): void => {
     // nothing is open over the screen (the guard of unsaved changes is not a window)
@@ -350,9 +364,8 @@ class Editor implements Scene {
   }
 
   leave(): void {
+    closePeekStudio();
     this.visit++;
-    if (this.guarded) popOverlay(GUARD);
-    this.guarded = false;
     if (this.at === "screens") this.listAt = this.scroll;
     this.drop();
     // keep what build() subscribed (layout); drop the per-visit stops

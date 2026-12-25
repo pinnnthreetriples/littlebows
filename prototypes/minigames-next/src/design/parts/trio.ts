@@ -1,5 +1,5 @@
 // The newbie's three chests («ВЫБЕРИ СУНДУК», games/chest/trio.ts): the scenario's video comes as three closed chests;
-// one opens for free, all three for stars, or they are sold for a key. Built from the design system's parts: the deck's
+// one opens for free, all three for tries, or they are sold for a key. Built from the design system's parts: the deck's
 // carnival stage (arch, curtains, spotlights, the podium with its bulbs), the ribbon, the chest rig, the hint bubble, the
 // lamp buttons (green «ОТКРЫТЬ ВСЕ» with its price, violet «ПРОДАТЬ»), the key of the «НУЖЕН КЛЮЧ» sheet (its light,
 // drift and glints: sheetsLateLook.key). Every value of its look lives here. Sizes in screen px (the chest scene's band
@@ -45,7 +45,7 @@ export const trioLook = {
     buttons: { w: 350, h: 76, hMin: 56, hK: 0.11, subK: 1, subMin: 56, subW: 1, gap: -8, edge: 26, edgeK: 0.035, edgeMin: 10 },
     /** the pocket: a dark capsule with a fine gold rim inside the glass; the room around it up and down (`pad`), to the frame's star (`end`), to
      *  the word (`gap`), and from the other star to the word (`start`) */
-    pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8, end: 13, gap: 8, start: 9 },
+    pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8, end: 11, gap: 7, start: 13 },
     /** the room the line of the outcome needs between the podium and the buttons; its middle stands at least `clear`
      *  under the podium's rim of lamps (on a low screen the rim reaches into that room: the line lay on it) */
     result: { reserve: 28, clear: 12 },
@@ -72,7 +72,11 @@ export const trioLook = {
     /** the chosen chest: it grows to `grow` (never past the grid), frets for `tense` s, the lock flies off (`lock` s),
      *  it bursts open; the others fade to `dim` and shrink to `shrink`. All three: first drawn together to `allK` of
      *  their size (an open chest is `openW` × its drawn width with its heap), then open `each` s apart */
-    open: { grow: 1.12, tense: 0.35, lock: 0.7, dim: 0.22, shrink: 0.82, fade: 0.4, each: 0.45, allK: 0.82, openW: 1.3 },
+    open: {
+      grow: 1.12, tense: 0.35, lock: 0.7, dim: 0.22, shrink: 0.82, fade: 0.4, each: 0.45, allK: 0.82, openW: 1.3,
+      /** how loud the lock and the burst are (the first chest, the ones after it, each `higher`); the music is back `rises` s later */
+      sound: { lock: 0.7, first: 0.9, next: 0.75, higher: 0.08, rises: 1.6 },
+    },
     /** the burst: sparks and a fountain from the open chest (counts, power), the flash's peak */
     burst: { sparks: 26, sparksK: 1.1, fountain: 18, fountainK: 0.8, flash: 0.9, flashK: 2.6 },
     /** the ribbon's word turns to the outcome: at `at` s it shrinks away (`out` s), the new one pops in (`pop` s) */

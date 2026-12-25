@@ -3,23 +3,34 @@ the admin risk dossier attached to payout alerts (services/games/pay_out.py)."""
 
 import hashlib
 import hmac
+from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.games.tries import price
+from shop_bot.services.i18n import BASE, current, mark, t
+from shop_bot.services.stars_pool import HOLD
 
 DEPOSIT_KEY = "withdraw_require_deposit"
 WAGER_KEY = "withdraw_wager_x"
 WAGER_MAX = 20
-HIGH_RATIO = 5  # flag payouts larger than 5x lifetime deposits for manual review
-DEPOSIT_REQUIRED = mark("Для вывода нужно хотя бы одно пополнение или покупка попыток.")
+HIGH_RATIO = 5  # flag a player whose payouts in all are over 5x their lifetime deposits
+BIG_TOPUP = 1000  # stars paid within HOLD in all: Telegram may still take them back, better to wait
+DEPOSIT_REQUIRED = mark(
+    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту."
+)
 WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
+# Instead of the two above, in Russian only (the owner, 2026-12-25): the other languages go on counting
+# stars, so it has no translation and is not marked for one.
+TRIES_LEFT = "Тебе осталось сыграть {count} {word}."
 
 
 class DepositRequired(Notice):
-    """Player has never topped up stars or bought tries (error "deposit_required")."""
+    """Player has never bought tries (or, before, stars) with money: tries bought with the stars of the
+    daily streak are no payment (error "deposit_required")."""
 
 
 class WagerRequired(Notice):
@@ -67,32 +78,65 @@ async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     need_deposit = require_deposit and act.deposited_stars <= 0
     wager_left = 0
     if wager_x > 0 and amount > 0:
-        spin_price = await uow.settings.get_int("game_try_price_stars")
         required = (act.withdrawn_stars + amount) * wager_x
-        wager_left = max(required - act.wagered_stars(spin_price), 0)
+        wager_left = max(required - act.wagered_stars, 0)
     return need_deposit, wager_left
+
+
+async def tries_left(uow: Uow, need_deposit: bool, wager_left: int) -> int:
+    """The same in tries, as the game's window counts it: a missing deposit alone is one try."""
+    _, stars = await price(uow)
+    return max(int(need_deposit), -(-wager_left // max(stars, 1)))  # rounded up
+
+
+def tries_word(n: int) -> str:
+    """The Russian plural of «купленную попытку»."""
+    if n % 100 in range(11, 15) or n % 10 in (0, 5, 6, 7, 8, 9):
+        return "купленных попыток"
+    return "купленную попытку" if n % 10 == 1 else "купленные попытки"
+
+
+def still_asked(need_deposit: bool, wager_left: int, tries: int) -> tuple[str, dict[str, object]]:
+    """The message about what is missing, in the current language, and its values."""
+    if current() == BASE:
+        return TRIES_LEFT, {"count": tries, "word": tries_word(tries)}
+    return (DEPOSIT_REQUIRED, {}) if need_deposit else (WAGER_REQUIRED, {"need": wager_left})
 
 
 async def check_eligible(uow: Uow, user_id: int, amount: int) -> None:
     """Enforces deposit and wagering requirements before allowing a withdrawal."""
     need_deposit, wager_left = await eligibility(uow, user_id, amount)
-    if need_deposit:
-        raise DepositRequired(t(DEPOSIT_REQUIRED))
-    if wager_left > 0:
-        raise WagerRequired(t(WAGER_REQUIRED, need=wager_left))
+    if not need_deposit and wager_left == 0:
+        return
+    tries = await tries_left(uow, need_deposit, wager_left)
+    template, values = still_asked(need_deposit, wager_left, tries)
+    raise (DepositRequired if need_deposit else WagerRequired)(t(template, **values))
 
 
-async def build_dossier(uow: Uow, user_id: int, amount: int) -> Dossier:
-    """Builds the risk summary shown to admins on a new payout notification."""
+async def wait_until(uow: Uow, user_ids: Collection[int], now: datetime) -> dict[int, datetime]:
+    """The players who paid BIG_TOPUP stars or more in all within the last HOLD, and when what is left of
+    that is less: the payment that makes up the sum, newest first, is then too old to be taken back."""
+    if not user_ids:
+        return {}
+    paid: dict[int, int] = {}
+    until: dict[int, datetime] = {}
+    for user_id, stars, at in await uow.antifraud.topups_since(user_ids, now - HOLD):
+        paid[user_id] = paid.get(user_id, 0) + stars
+        if paid[user_id] >= BIG_TOPUP:
+            until.setdefault(user_id, at + HOLD)
+    return until
+
+
+async def build_dossier(uow: Uow, user_id: int) -> Dossier:
+    """Builds the risk summary shown to admins on a payout: the payouts and the deposits are all the
+    player ever made, this one included, without the rejected and the refunded ones."""
     act = await uow.antifraud.activity(user_id)
-    spin_price = await uow.settings.get_int("game_try_price_stars")
-    wagered = act.wagered_stars(spin_price)
     linked = await uow.antifraud.linked_signals(user_id)
     reasons: list[str] = []
     if act.deposited_stars <= 0:
         reasons.append("0 пополнений")
-    elif amount > act.deposited_stars * HIGH_RATIO:
-        reasons.append(f"вывод > депозита ×{HIGH_RATIO}")
+    elif act.withdrawn_stars > act.deposited_stars * HIGH_RATIO:
+        reasons.append(f"все выводы ⭐ {act.withdrawn_stars} > пополнений ×{HIGH_RATIO}")
     if act.paid_spins == 0:
         reasons.append("0 платных спинов")
     if linked.same_pair_users > 0:
@@ -101,7 +145,7 @@ async def build_dossier(uow: Uow, user_id: int, amount: int) -> Dossier:
         reasons.append(f"связанные уже выводили ({linked.linked_payout_users} акк.)")
     return Dossier(
         deposited_stars=act.deposited_stars,
-        wagered_stars=wagered,
+        wagered_stars=act.wagered_stars,
         paid_spins=act.paid_spins,
         free_spins=act.free_spins,
         same_pair_users=linked.same_pair_users,

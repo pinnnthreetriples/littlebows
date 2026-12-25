@@ -6,6 +6,7 @@
 //   - the few exceptions are the ones listed here, each with its reason and used only in its own place.
 import { describe, expect, it } from "vitest";
 import { ownRoles, setRoles, typeSet, type TextLook } from "../../src/design/type-set";
+import { type as domType } from "../../src/design/tokens";
 import { stripComments } from "./source";
 
 const all = import.meta.glob("../../src/**/*.ts", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
@@ -16,10 +17,8 @@ const game = Object.entries(all)
 
 /** Lettering outside the set: where it may be used and why. */
 const OWN: Record<string, { files: string[]; why: string }> = {
-  nightBtn: { files: [], why: "ночная комната, свой стиль под колесо, решение владельца 2026-12-16" },
-  nightTurbo: { files: ["src/games/wheel/turbo.ts"], why: "ночная комната, свой стиль под колесо, решение владельца 2026-12-16" },
-  sumIn: { files: ["src/screens/profile/cards.ts"], why: "суммы в истории профиля владелец оставил как были, 2026-12-16" },
-  sumOut: { files: ["src/screens/profile/cards.ts"], why: "суммы в истории профиля владелец оставил как были, 2026-12-16" },
+  nightBtn: { files: [], why: "ночная комната, палитра под ночное колесо (подключена через design/parts/turbo.ts → turboButton.ts)" },
+  nightTurbo: { files: ["src/games/wheel/turbo.ts"], why: "ночная комната, палитра и толстая обводка под ночное колесо" },
 };
 /** Files that draw letters themselves, past Sticker and Label. */
 const DRAWS: Record<string, string> = {
@@ -30,12 +29,11 @@ const DRAWS: Record<string, string> = {
 /** Files that set type in HTML. */
 const HTML: Record<string, string> = {
   "src/ui/dom/down.ts": "«Загрузка» и «Нет связи»: решение 2 владелец не выбрал",
-  "src/ui/dom/editorStyles.ts": "правка пробников: инструмент владельца на странице «Пробники», не экран игры",
+  "src/ui/dom/editorStyles.ts": "«НАБОР ЦЕЛИКОМ» и видеоредактор: инструменты владельца, не экран игры",
   "src/ui/dom/amountField.ts": "своя сумма вклада в стейкинге: её набирают цифровой клавиатурой телефона, ей нужно настоящее поле ввода; буквы — стилем набора через переменные CSS",
   "src/screens/editor/ask.ts": "поле названия в редакторе владельца: название набирают клавиатурой телефона, ей нужно настоящее поле ввода; буквы — стилем набора через переменные CSS",
   "src/screens/sheets/topupOwn.ts": "невидимое поле «Своей суммы» в «Пополнить»: число набирают цифровой клавиатурой телефона, ей нужно настоящее поле; его не видно, число рисует сама кнопка, а размер букв набора нужен, чтобы iOS не приближал страницу",
-  "src/ui/dom/samplesStyles.ts": "страница «Пробники»: живой текст владельца (названия и описания) стилями набора через переменные CSS",
-  "src/ui/dom/styles.ts": "страницы «Нет связи» и «Пробники»",
+  "src/ui/dom/styles.ts": "страница «Нет связи»",
   "src/core/telemetry.ts": "панель разработчика с частотой кадров, игрок её не видит",
 };
 
@@ -69,6 +67,14 @@ describe("the set of lettering", () => {
     }
   });
   it("has no exception without a reason", () => expect([...ownRoles].sort()).toEqual(Object.keys(OWN).sort()));
+  it("DOM type roles stay within the same sizes and weights", () => {
+    const sizes = new Set(looks.map((l) => l.size));
+    const weights = new Set(looks.map((l) => l.weight));
+    for (const [name, r] of Object.entries(domType)) {
+      expect(sizes.has(r.size), `${name}: size ${r.size}`).toBe(true);
+      expect(weights.has(r.weight), `${name}: weight ${r.weight}`).toBe(true);
+    }
+  });
 });
 
 describe("every text of the game is of the set", () => {

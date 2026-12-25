@@ -1,6 +1,6 @@
 // Shared Pixi pieces: frames, text kit, ribbon, sticker, painter, lamp button (design system; every
 // value of their look lives here).
-import { minTextSize, space } from "../tokens";
+import { minTextSize, space, time } from "../tokens";
 
 export const uiLook = {
   /** a wallet chip (ui/pixi/chip.ts): the room after its number, and its widest (past that the number gets smaller) */
@@ -56,20 +56,29 @@ export const uiLook = {
     hot: { glowAlpha: 0.95, blur: 9, stroke: 0.6 },
     /** the soft shadow of lettering drawn by hand (design/type-set.ts `hand`) */
     shadow: { alpha: 0.6, blur: 5, dy: 3 },
-    /** gold lettering: outline and depth as shares of the letters' size, and its tight shadow */
-    dressed: { sw: 0.105, depth: 0.09, shadow: { alpha: 0.55, blur: 1.5, dy: 1.5 } },
+    /** gold lettering: outline (with min width for 14-16 px contrast), 3D bronze side, top gloss and proportional drop shadow */
+    dressed: { sw: 0.082, minSw: 1.9, depth: 0.075, gloss: { bottom: 0.44, alpha: 0.2 }, shadow: { alpha: 0.62, blur: 0.11, dy: 0.075 } },
+    /** optical adjustments per sign in display lettering: [scale, lift, gapBeforeDigit, gapAfterDigit] */
+    glyph: {
+      "%": [0.76, 0.09, 0.03, 0],
+      "\u00D7": [0.76, 0.08, 0.03, 0.03],
+      "\u2212": [1, 0.04, 0, 0.07],
+      "+": [1, 0, 0, 0.07],
+      ":": [1, 0.08, 0, 0],
+    } as Record<string, readonly [number, number, number, number]>,
     /** the fill gradient runs from this far above the baseline to this far below (shares of the size) */
     fillTop: 0.78, fillBottom: 0.04,
     /** cell padding on top of the outline and depth; cell height and baseline as shares of the size */
     padExtra: 7, heightK: 1.32, baselineK: 1.02,
-    /** where the middle of the letters sits relative to the baseline (share of the size) */
-    midK: 0.38,
+    /** where the middle of the letters sits relative to the baseline (share of the size): capitals vs mixed case */
+    midK: 0.38, midLowerK: 0.34,
     /** below this alpha a glowing twin is hidden */
     minHot: 0.01,
   },
   /** words with the drawn star among them, and a price (ui/pixi/starLine.ts): the star as a share of the letters' size, the gap
-   *  beside it as a share of the star (`numGap`: after a gold number, whose outline takes some of it), its drop among words */
-  starLine: { star: 1.08, gap: 0.16, numGap: 0.24, dy: 0.5 },
+   *  beside it as a share of the star (`dot`: before a full stop; `numGap`: after a gold number, whose outline takes some of it), its drop among words;
+   *  `ticket`: the ticket of a price in tries, as a share of the letters */
+  starLine: { star: 1.08, ticket: 1.35, gap: 0.16, dot: 0.04, numGap: 0.24, dy: 0.5 },
   /** a small plate around a word or a price («СКОРО», «ВЫГОДНО», «2 ПОПЫТКИ», a pack's price): its height and the room from its
    *  end to the first letter, the same on every one of them */
   tag: { h: 26, pad: 11 },
@@ -90,6 +99,8 @@ export const uiLook = {
      *  on every button (no screen gives its word another room);
      *  `star`: the middle of an end's star, from the end and from the middle line (shares of the frame's height) */
     frame: { h: 0.74, glassX: 0.29, glassH: 0.83, word: 0.84, star: { x: 0.226, y: 0 } },
+    /** words that end with a price: its star after them (size, the gap before it) */
+    price: { star: 24, gap: 5 },
     /** the soft shadow under a button's gold frame, and the room it needs around (the small rim has its own in the art) */
     shadow: { color: "ink6", alpha: 0.5, blur: 5, dy: 3, pad: 10 },
     /** the coloured light under the button: its size (shares of the width and of the frame's height), how far below the
@@ -153,6 +164,13 @@ export const uiLook = {
   },
   /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
   back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },
+  /** a switch (ui/pixi/toggle.ts): the track and its knob; green when on; the knob goes over in `slide` s */
+  toggle: {
+    w: 48, h: 28, knob: 20, slide: time.medium1,
+    on: { fill: "green8", alpha: 1, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
+    off: { fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
+    knobOn: { fill: "white", alpha: 1 }, knobOff: { fill: "violet4", alpha: 1 },
+  },
   ribbon: {
     /** the star's sway: amplitude (rad), speed */
     starSway: 0.16,

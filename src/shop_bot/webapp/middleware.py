@@ -9,14 +9,16 @@ from sqlalchemy.exc import IntegrityError
 
 from shop_bot import sentry
 from shop_bot.db.models.shop import User
+from shop_bot.repos.day_visits import GAME
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admins, suspicion
+from shop_bot.services import admin_journal, admins, day_visits, suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import web_session
 from shop_bot.webapp.auth import BadSignature, InitDataError, WebUser, validate_init_data
+from shop_bot.webapp.events import PATH as EVENTS_PATH
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
@@ -24,7 +26,14 @@ logger = logging.getLogger(__name__)
 SCHEME = "tma "
 ADMIN_PATH = "/api/admin/"
 SIGNAL_PATHS = frozenset(
-    {"/api/state", "/api/play", "/api/room/enter", "/api/room/spin", "/api/withdraw"}
+    {
+        "/api/state",
+        "/api/play",
+        "/api/reels/spin",
+        "/api/room/enter",
+        "/api/room/spin",
+        "/api/withdraw",
+    }
 )
 SIGNAL_TTL = 3600.0  # refresh one (user, ip, ua) signal in SQLite at most once an hour
 SIGNAL_CACHE_MAX = 10_000
@@ -48,6 +57,12 @@ def _web_user(request: web.Request, bot_token: str) -> tuple[WebUser, int | None
         return WebUser(claims.user_id, "", None, None), claims.version
     init_data = header[len(SCHEME) :] if header.startswith(SCHEME) else ""
     return validate_init_data(init_data, bot_token), None
+
+
+def _count_forged(error: InitDataError) -> None:
+    """An expired or a missing signature is an honest page's; a wrong one is told to the admins."""
+    if isinstance(error, BadSignature):
+        suspicion.record(suspicion.UNSIGNED)
 
 
 def _refused(error: str, message: str, status: int) -> web.Response:
@@ -131,8 +146,7 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
     try:
         web_user, version = _web_user(request, token)
     except InitDataError as error:
-        if isinstance(error, BadSignature):
-            suspicion.record(suspicion.UNSIGNED)
+        _count_forged(error)
         return _refused("unauthorized", UNAUTHORIZED, 401)
     async with app[MAKER]() as session:
         uow = Uow(session)
@@ -152,11 +166,16 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
                 return web.json_response({"error": "blocked", "message": message}, status=403)
             request[UOW], request[USER_ID], request[IS_ADMIN] = uow, web_user.id, is_admin
             request[ON_SITE] = version is not None
+            if request.path.startswith(ADMIN_PATH):
+                admin_journal.watch(uow, web_user.id)
             if request[ON_SITE] and request.method != "GET":
                 return web.json_response(
                     {"error": "telegram_only", "message": t(PLAY_IN_TELEGRAM)}, status=403
                 )
-            return await _answer(request, handler, uow, token)
+            response = await _answer(request, handler, uow, token)
+    if request.path != EVENTS_PATH:  # the page sends those by itself, also as it is being closed
+        day_visits.came(app[MAKER], app[CONFIG].tz, web_user.id, GAME)
+    return response
 
 
 async def _answer(request: web.Request, handler, uow: Uow, secret: str) -> web.StreamResponse:

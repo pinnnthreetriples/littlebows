@@ -7,10 +7,11 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
+import type { Sfx } from "../../audio/engine";
 import type { ArtName } from "../../design/art";
-import { Sticker, type StickerOpts } from "./sticker";
+import { isRtlText, Sticker, type StickerOpts } from "./sticker";
 import { screenHit } from "./hit";
-import { keepSharp, pic, pressable } from "./kit";
+import { keepSharp, pic, pressable, sharpPic } from "./kit";
 import { smooth } from "./smooth";
 import { ease, palette } from "../../design/tokens";
 import { brandInto } from "../../design/brand";
@@ -27,9 +28,11 @@ const CH = L.choice;
 export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize: keyof typeof CH.icon; short?: string }
 
 /** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something,
- *  else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
- *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts) */
-export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number }
+ *  else the glass gives it, less `spare`; `h`: a longer button of this height; `short`, `shown`: the word's shorter
+ *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts); `at`: the second of the clock its
+ *  light runs at (one light that goes on from a button to the next one), else each has its own; `zoom`: the word of a grown button, so many times bigger;
+ *  `tall`: `h` holds for a short button too (two side by side under a great one) */
+export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; spare?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; tone?: number; sound?: Sfx; at?: number; zoom?: number; tall?: boolean }
 
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
@@ -39,12 +42,7 @@ export function violetGlassSteps(): (() => void)[] {
   if (violetTex) return [];
   const g = tex("bt_glass"), r = g.source.resolution;
   const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  // read back at once: in the main memory, not on the graphics card, where the read waited for the card (the win window's
-  // chips bake it in one go when it was not drawn ahead: 7 s in getImageData on CI's software GL, the page frozen)
-  const c = cv.getContext("2d", { willReadFrequently: true })!;
+  let cv: HTMLCanvasElement, c: CanvasRenderingContext2D;
   let img: ImageData | null = null;
   const a = (L.violet.deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), s = L.violet.saturate, b = L.violet.brightness;
   const V = L.violet;
@@ -62,6 +60,14 @@ export function violetGlassSteps(): (() => void)[] {
   };
   const parts = 24 /* not-look: pieces of the picture (8 took 6 ms each on a slow phone: a frame of the field it ran in came late) */, steps: (() => void)[] = [
     () => {
+      // the canvas too is made in a step, not as the steps are listed: «Сапёр» lists them in the moment its «КАК ИГРАТЬ» rises (both
+      // wait for the win's pictures), and a player quicker than the home's rest had the canvas made under the window (2026-12-24)
+      cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      // read back at once: in the main memory, not on the graphics card, where the read waited for the card (the win window's
+      // chips bake it in one go when it was not drawn ahead: 7 s in getImageData on CI's software GL, the page frozen)
+      c = cv.getContext("2d", { willReadFrequently: true })!;
       c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
       img = c.getImageData(0, 0, w, h);
     },
@@ -112,16 +118,17 @@ export class LampButton extends Container {
   constructor(text: string, w: number, opts: LampOpts = {}) {
     super({ label: "lampButton" });
     this.w = w;
+    if (opts.at !== undefined) this.t0 = -opts.at;
     if (opts.choice) {
       this.h = (w * CH.ratio.h) / CH.ratio.w;
       [this.glass, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
       this.stop = keepSharp(this, this.art, () => this.corner);
-      if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: -this.h / 2, w, h: this.h });
+      if (opts.onTap) this.tap(opts.onTap, opts, { x: -w / 2, y: -this.h / 2, w, h: this.h });
       return;
     }
     // `h`: a longer button of this height (two buttons of one height side by side, the newbie's chests); smooth() keeps
     // the frame's and the glass's ends in shape and stretches only their middle
-    this.h = Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
+    this.h = opts.tall && opts.h ? opts.h : Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
     // the gold frame with its stars takes the box's width; the glass lies under it
     const FR = L.frame, fh = this.h * FR.h, y0 = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
     this.gw = w - 2 * FR.glassX * fh;
@@ -149,7 +156,7 @@ export class LampButton extends Container {
     fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
     this.under.boundsArea = new Rectangle(0, 0, 0, 0);
     this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
-    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, hot: true, shown: opts.shown } as const;
+    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word - (opts.spare ?? 0)), letters: true, shown: opts.shown, zoom: opts.zoom } as const;
     this.word = new Sticker({ text, ...this.wordOpts, short: opts.short });
     this.word.y = this.glass.y - 1;
     this.art.addChild(this.glass, fr);
@@ -157,12 +164,12 @@ export class LampButton extends Container {
     this.addChild(this.art, this.word, this.light, ...this.glints);
     this.stop = keepSharp(this, this.art, () => this.corner);
     // the zone is the gold frame (the box's rest is its shadow and light: two buttons one above the other would overlap there)
-    if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: y0 - fh / 2, w, h: fh });
+    if (opts.onTap) this.tap(opts.onTap, opts, { x: -w / 2, y: y0 - fh / 2, w, h: fh });
   }
 
   /** the button catches taps over its box, grown to the touch minimum on the screen (a scaled-down scene shrinks it) */
-  private tap(onTap: () => void, hit: { x: number; y: number; w: number; h: number }): void {
-    pressable(this, onTap, { scale: L.pressScale, hit });
+  private tap(onTap: () => void, { tone, sound }: LampOpts, hit: { x: number; y: number; w: number; h: number }): void {
+    pressable(this, onTap, { scale: L.pressScale, hit, tone, sound });
     screenHit(this, hit);
   }
 
@@ -196,7 +203,7 @@ export class LampButton extends Container {
     this.addGlints(cw * L.rimBox.w * CH.glint.x, glass.y + ch * CH.glint.y, h * CH.glint.size, glass.x);
     const W = CH.word, bare = w < W.bareUnder;
     medal.visible = icon.visible = !bare;
-    const wordOpts = { role: "btnS", fit: w * (bare ? W.bareFit : W.fit), letters: true, hot: true } as const;
+    const wordOpts = { role: "btnS", fit: w * (bare ? W.bareFit : W.fit), letters: true } as const;
     const word = new Sticker({ text, ...wordOpts, short: o.short });
     word.position.set(bare ? 0 : w * W.x, glass.y);
     this.art.addChild(glass, fr);
@@ -260,9 +267,11 @@ export class LampButton extends Container {
     super.destroy(options);
   }
 
-  update(t: number): void {
+  /** `quiet`: no light runs over it now (something greater plays) */
+  update(t: number, quiet = false): void {
     const tt = t + this.t0;
-    this.light.tick(tt);
+    if (quiet) this.light.rest();
+    else this.light.tick(tt);
     // the frame's stars catch the light one after the other: a fine four-ray glint opens, turns a little and closes
     const G = L.glint;
     this.glints.forEach((g, i) => {
@@ -274,4 +283,17 @@ export class LampButton extends Container {
       g.rotation = (G.turn * q) / G.span;
     });
   }
+}
+
+/** A button whose words may end with a price («ВЫВЕСТИ 600 ★»): the star is the drawn one, the two together in the glass's middle. */
+export function priceLamp(text: string, w: number, opts: LampOpts = {}): LampButton {
+  if (!text.endsWith("★")) return new LampButton(text, w, opts);
+  const words = text.slice(0, -1).trim(), P = L.price, tail = P.gap + P.star, dir = isRtlText(words) ? -1 : 1;
+  const b = new LampButton(words, w, { ...opts, spare: tail });
+  if (opts.short && b.word.text !== words) return b; // the shorter wording names no price
+  const star = sharpPic("rb_star", P.star);
+  b.word.x = (-dir * tail) / 2;
+  star.position.set(b.word.x + dir * (b.word.textWidth / 2 + P.gap + P.star / 2), b.word.y);
+  b.addChild(star);
+  return b;
 }

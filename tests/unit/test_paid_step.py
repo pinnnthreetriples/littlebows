@@ -3,14 +3,14 @@ promo code. The beginner's set is fixed as the owner offers it then, the promo c
 
 import pytest
 from aiogram.types import SuccessfulPayment
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from shop_bot.db.models.admin_alerts import AdminAlert
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
-from shop_bot.payments.stars_settle import settle
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import COUNT, VideoStarterRepo
@@ -18,6 +18,7 @@ from shop_bot.services import stars_paid
 from shop_bot.services.checkout import open_free
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import check_crypto, deliver
+from shop_bot.services.stars_settle import settle
 from tests.analytics_capture import Recorder
 from tests.unit.promo_fakes import add_user, make_code, paid_invoice
 from tests.unit.stars_fakes import CONFIG, payment, recording_bot, row, saved
@@ -75,6 +76,20 @@ async def _pay(maker: async_sessionmaker, way: str) -> bool:
         invoice = await session.scalar(select(Invoice))
         assert invoice is not None
         return await check_crypto(uow, Paid(), invoice) == "paid"
+
+
+async def test_crypto_paid_after_a_ban_is_told_to_the_owner(
+    sessionmaker: async_sessionmaker,
+) -> None:
+    """Stars are refused before they are taken; a crypto invoice made before the ban can still be paid."""
+    await _open(sessionmaker, "crypto")
+    async with sessionmaker() as session:
+        await session.execute(update(User).where(User.id == BUYER).values(banned=True))
+        await session.commit()
+    assert await _pay(sessionmaker, "crypto")
+    async with sessionmaker() as session:
+        (alert,) = await session.scalars(select(AdminAlert.text))
+    assert alert.startswith("⚠️ Забаненный покупатель") and "выставленный до бана" in alert
 
 
 async def _change_offer(maker: async_sessionmaker) -> None:

@@ -19,9 +19,11 @@ from shop_bot.services.game_discount_offer import (
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.play import play
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.payables import price_of, take_off
 from shop_bot.services.personal_discount import SCENARIO
-from shop_bot.services.videos import CONFIRM
+from shop_bot.services.videos import CONFIRM, quote
 from tests.handlers.harness import RecordingSession
+from tests.stored_setting import stored
 from tests.unit.stars_fakes import CONFIG, sent
 from tests.unit.test_games_play import USER, _rng, _setup
 
@@ -52,7 +54,8 @@ async def _won(uow: Uow, percent: int = 25, now=None, minimum: int = 1) -> int:
     user = await uow.users.get(USER)
     assert user is not None
     user.first_name = "Аня"
-    await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+    prize = await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+    prize.coupon = True
     await uow.commit()
     res = await play(uow, USER, game_id, "d1", now or utc_now(), _rng(), tz=UTC)
     assert res.discount == percent
@@ -177,4 +180,21 @@ async def test_the_newbies_bigger_offer_stays_the_mini_apps_offer(uow: Uow) -> N
     await uow.commit()
     offer = await offer_json(uow, USER, now, "shop_test_bot")
     assert offer is not None and offer["percent"] == 50 and "won" not in offer
-    assert offer["pack"]["count"] == 5
+    # the price of a video, not of a try: the window's 3 videos cost what their payment screen asks
+    assert offer["video_stars"] == 60
+    asked = await price_of(uow, USER, await quote(uow, 3))
+    assert (asked.stars, asked.discount.percent) == (90, 50)
+    assert take_off(3 * offer["video_stars"], offer["percent"]) == asked.stars
+    await stored(uow, "video_price_stars", "0")  # Stars do not pay: the page shows no price
+    unpaid = await offer_json(uow, USER, now, "shop_test_bot")
+    assert unpaid is not None and unpaid["video_stars"] == 0
+
+
+async def test_of_equal_discounts_the_newbies_that_ends_first_is_the_offer(uow: Uow) -> None:
+    now = utc_now()
+    await _won(uow, percent=50, now=now)
+    assert await personal_discount.grant(uow, USER, now - timedelta(hours=1), SCENARIO) is not None
+    await uow.commit()
+    offer = await offer_json(uow, USER, now, "shop_test_bot")
+    assert offer is not None and "won" not in offer
+    assert (offer["percent"], offer["video_stars"]) == (50, 60) and offer["left"] <= 23 * 3600

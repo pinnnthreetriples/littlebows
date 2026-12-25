@@ -9,7 +9,7 @@ import { profileLook } from "../../design/parts/profile";
 import { lineOf } from "../../design/type-set";
 import { uiLook } from "../../design/parts/ui";
 import { D2R } from "../../fx/curves";
-import { label, pic, pressable } from "../../ui/pixi/kit";
+import { label, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { StarLine } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 
@@ -63,7 +63,7 @@ const bob = (c: Container, base: number, period: number, dy: number, delay = 0):
 // The avatar in the frame of the game's round buttons (as on the home; the photo or the initial on its glass), the name and
 // the @username under it. The stars stand in their own block under it (profile/stars.ts).
 export interface PlayerCard extends Part {
-  name: Sticker;
+  name: Label;
   setName(n: string, handle?: string): void;
   /** the player's Telegram photo on the avatar's glass (none: the initial stays) */
   setPhoto(img: ImageBitmap | null): void;
@@ -78,7 +78,7 @@ export function playerCard(): PlayerCard {
   const letter = new Sticker({ text: "?", role: "big" });
   const photo = new Container({ label: "photo" });
   av.addChild(frame, letter, photo);
-  const name = new Sticker({ text: " ", role: "name" });
+  const name = label(" ", "name", { align: "center" });
   const handle = label(" ", "line", { align: "center" });
   root.addChild(av, name, handle);
   return {
@@ -171,25 +171,35 @@ export function tile(kind: "tries" | "keys" | "won"): Tile {
 }
 
 // ---- a history row -----------------------------------------------------------------------------------------------
-/** the row's picture by the ledger's kind: stars topped up, spent on a spin or on the newbie's chests, won in the room; the wheel's wins */
+/** the row's picture by the ledger's kind: stars topped up, spent on a spin or on the newbie's chests, won in the room and in «Барабаны»; the wheel's wins */
 const KIND_ART: Record<string, ArtName> = {
-  topup: "rb_star", spin: "tk_body", win: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest", streak: "rb_star", withdraw: "rb_star", wd_back: "rb_star",
+  topup: "rb_star", spin: "tk_body", tries: "ic_ticket", win: "st_coin", reelwin: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", bought_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest", streak: "rb_star", withdraw: "rb_star", wd_back: "rb_star", refund: "rb_star",
 };
 /** `after`: the small picture after the amount (a star for stars; null: the amount says it all, e.g. a percent) */
-export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, after: ArtName | null = "rb_star"): Part {
-  const R = L.hist.row;
+export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, after: ArtName | null = "rb_star"): Part & { h: number } {
+  const R = L.hist.row, amtX = w - (after ? R.amt.right : R.amt.starX - R.amt.star / 2);
   const root = new Container({ label: "row" }), anims: Anim[] = [];
-  const bg = plate(w, L.hist.list.rowH, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: R.strokeA, rimW: R.strokeW });
+  const am = label(amount, plus ? "good" : "text", { align: "right" });
+  // a title too long to stand before the sum (a narrow screen) goes on under itself, and its row is that much taller
+  const room = amtX - am.textWidth - R.title.gap - R.title.x;
+  let tt = label(title, "row"), more = 0;
+  if (tt.textWidth > room) {
+    const line = tt.height;
+    tt.destroy({ children: true });
+    tt = label(title, "row", { wrap: room });
+    more = tt.height - line;
+    tt.scale.set(Math.min(1, room / tt.textWidth)); // one long word
+  }
+  const h = L.hist.list.rowH + more;
+  const bg = plate(w, h, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: R.strokeA, rimW: R.strokeW });
   const ic = pic(KIND_ART[kind] ?? "st_coin", R.icon.size);
-  const iconY = L.hist.list.rowH / 2;
+  const iconY = h / 2;
   ic.position.set(R.icon.x, iconY);
   anims.push((t) => (ic.y = iconY - M.bob.dy * unit(t, M.bob.period, R.icon.bobDelay * k)));
-  const tt = label(title, "row");
-  tt.position.set(R.title.x, R.title.y);
+  tt.position.set(R.title.x, R.title.y + more / 2);
   const dd = label(date, "line");
-  dd.position.set(R.date.x, R.date.y);
-  const am = label(amount, plus ? "sumIn" : "sumOut", { align: "right" });
-  am.position.set(w - (after ? R.amt.right : R.amt.starX - R.amt.star / 2), iconY);
+  dd.position.set(R.date.x, R.date.y + more);
+  am.position.set(amtX, iconY);
   root.addChild(bg, ic, tt, dd, am);
   if (after) {
     // every unit (a star, a ticket, a video) fills the same square and holds still: the column of sums stays even
@@ -198,7 +208,7 @@ export function historyRow(kind: string, title: string, date: string, plus: bool
     st.position.set(w - R.amt.starX, iconY);
     root.addChild(st);
   }
-  return { root, anims };
+  return { root, anims, h };
 }
 
 // ---- the empty list ----------------------------------------------------------------------------------------------
@@ -216,7 +226,7 @@ export function emptyState(title: string, text: string, w: number): Part {
   );
   const tt = new Sticker({ text: title, role: "head", fit: w });
   tt.position.set(w / 2, E.titleY);
-  const tx = label(text, "text", { align: "center", wrap: E.wrap });
+  const tx = label(text, "text", { align: "center", wrap: Math.min(E.wrap, w) });
   // the first line stands at textY, the next ones under it
   tx.position.set(w / 2, E.textY + (tx.height - lineOf(tx.fontPx)) / 2);
   root.addChild(box, lid, moth, tt, tx);

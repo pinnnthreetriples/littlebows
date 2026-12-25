@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { Container, Sprite, type Texture } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { sheetsLook } from "../../design/parts/sheets";
+import { uiLook } from "../../design/parts/ui";
 import { ease, legible, rgba, time } from "../../design/tokens";
 import { t as tr, type Key } from "../../services/i18n";
 import { atlasPiece } from "../../ui/pixi/atlas";
@@ -11,6 +12,7 @@ import { plate } from "../../ui/pixi/frames";
 import { screenHit, type HitBox, type Side } from "../../ui/pixi/hit";
 import { label, pressable, type Label } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
+import { Toggle } from "../../ui/pixi/toggle";
 import { pill, smallButton } from "../sheets/parts";
 
 const E = editorLook.px;
@@ -37,10 +39,13 @@ export function stopTree(c: Container): void {
   gsap.killTweensOf(c.scale);
   for (const k of c.children) stopTree(k as Container);
 }
-/** Takes everything out of `c` for good. */
+/** Takes everything out of `c` for good. What moves `c` itself goes on: a tab drawn again while it still fades in (the server
+ *  answered at once) stayed unseen for good when its fade was stopped here (CI 2026-12-24). */
 export function clear(c: Container): void {
-  stopTree(c);
-  c.removeChildren().forEach((k) => k.destroy({ children: true }));
+  for (const k of c.removeChildren()) {
+    stopTree(k as Container);
+    k.destroy({ children: true });
+  }
 }
 /** What has just opened comes from a little above, fading in. */
 export function reveal(c: Container): void {
@@ -81,10 +86,15 @@ export function cut(text: string, role: "row" | "line" | "hot", room: number): L
 }
 
 /** A strip of choices, `w` wide (`rowH`: the height of its row, its zone does not go past it; none: free): the chosen one stands on the violet glass, a tap on another picks it. Origin: its top-left. */
-export function segments<K extends string>(w: number, h: number, items: readonly { id: K; text: string }[], value: K, onPick: (id: K) => void, rowH = Infinity): Block {
+export function segments<K extends string>(w: number, h: number, items: readonly { id: K; text: string }[], value: K, onPick: (id: K) => void, rowH = Infinity, caps = true): Block {
   const S = E.seg, root = new Container({ label: "segments" });
   root.addChild(plate(w, h, S.plate));
-  const words = items.map((it) => label(it.text, it.id === value ? "cap" : "line", { align: "center" }));
+  const role = caps ? "cap" : "line";
+  const words = items.map((it) => {
+    const l = label(it.text, role, { align: "center" });
+    if (it.id !== value) l.alpha = S.offAlpha;
+    return l;
+  });
   // of one width while every word has its room; else each as wide as its word, the spare room shared (the words squeezed last)
   const room = w - 2 * S.pad, even = room / items.length, sum = words.reduce((a, l) => a + l.textWidth, 0);
   const fits = words.every((l) => l.textWidth + 2 * S.wordPad <= even);
@@ -164,12 +174,7 @@ export function valueBox(text: string, onTap: () => void, kind: "num" | "mid" | 
 
 /** A switch: green with the knob at the end when on. A tap turns it. Origin: its middle. */
 export function toggle(on: boolean, onTap: () => void, rowH?: number): Control {
-  const T = E.toggle, c = new Container({ label: "toggle" }) as Control;
-  const track = plate(T.w, T.h, on ? T.on : T.off), knob = plate(T.knob, T.knob, on ? T.knobOn : T.knobOff);
-  track.anchor.set(0.5);
-  knob.anchor.set(0.5);
-  knob.x = (on ? 1 : -1) * (T.w - T.h) / 2;
-  c.addChild(track, knob);
+  const T = uiLook.toggle, c = new Toggle(on) as Container as Control;
   c.w = T.w;
   zone(c, onTap, { x: -T.w / 2, y: -T.h / 2, w: T.w, h: T.h }, { rowH });
   return c;
@@ -182,6 +187,14 @@ export function textButton(text: string, kind: "gold" | "cap", onTap: () => void
   if (o.off) b.alpha = E.act.offAlpha;
   else zone(b, onTap, { x: 0, y: 0, w: b.w, h: b.h }, { rowH: o.rowH ?? E.act.h });
   return b as unknown as Control;
+}
+
+/** A part whose origin is its middle, in the middle of a line `w` wide and `h` tall. */
+export function centred(w: number, b: Container, h: number): Block {
+  const root = new Container({ label: "centred" });
+  b.position.set(w / 2, h / 2);
+  root.addChild(b);
+  return { root, h };
 }
 
 /** A sign that is a button (remove a sector, a step); `off`: pale, takes no taps. Origin: its middle. */

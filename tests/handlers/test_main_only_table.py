@@ -5,19 +5,26 @@ listed too."""
 
 import pytest
 
-from shop_bot.handlers.admin import game_chests, game_limits, games, premium_offers, tariffs
+from shop_bot.handlers.admin import (
+    game_chests,
+    game_limits,
+    games,
+    premium_offers,
+    reels_edit,
+    tariffs,
+)
 from shop_bot.handlers.admin.common import INPUTS, SECTIONS
 from shop_bot.handlers.admin.settings import OPTIONS
 from shop_bot.services import main_only
 
 SECTIONS_FOR_ALL = {
-    *("menu", "users", "order", "delivery_list", "samples", "notices", "scn"),
+    *("menu", "users", "order", "delivery_list", "notices", "scn"),
     *("broadcast", "repeat", "promo", "promow", "gprize"),
     *("screens", "editlang", "looks", "translate"),
     *("video_archive", "video_counts", "video_delivery", "video_sources", "video_starter"),
     *("videos_cloud", "vpeek", "vs_gift"),
-    *("stats", "st_act", "st_cash", "st_fun", "st_fwho", "st_game", "st_new", "st_promo"),
-    *("st_scn", "st_site", "st_vid"),
+    *("stats", "st_act", "st_came", "st_cash", "st_fun", "st_fwho", "st_game", "st_new"),
+    *("st_promo", "st_scn", "st_site", "st_vid"),
 }
 INPUTS_FOR_ALL = {
     *("user_find", "user_videos", "user_tries", "promo_field", "notice_field", "scn_title"),
@@ -42,6 +49,7 @@ ACTIONS_FOR_ALL = {
         *("toggle", "title", "padd", "remind", "remind_hour", "streak", "new_game", "peek"),
         *("cap_videos", "cap_tries", "cap_budget"),
     },
+    "reels": {"list", "item", "stats"},
 }
 QUESTIONS = {"price_stars", "price_usd", "remind_hour"}  # games._questions
 ACTIONS = {
@@ -54,6 +62,7 @@ ACTIONS = {
         *game_limits.CAPS,
         *QUESTIONS,
     },
+    "reels": {"list", *reels_edit.PRIZE_ACTIONS, *reels_edit.GAME_ACTIONS},
 }
 
 

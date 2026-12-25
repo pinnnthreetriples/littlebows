@@ -23,11 +23,6 @@ class PremiumRepo:
     async def get(self, offer_id: int) -> PremiumOffer | None:
         return await self.session.get(PremiumOffer, offer_id)
 
-    async def by_link(self, link_id: int) -> PremiumOffer | None:
-        return await self.session.scalar(
-            select(PremiumOffer).where(PremiumOffer.link_id == link_id)
-        )
-
     async def all(self) -> list[PremiumOffer]:
         stmt = select(PremiumOffer).order_by(PremiumOffer.position, PremiumOffer.id)
         return list((await self.session.scalars(stmt)).all())
@@ -97,6 +92,9 @@ class PremiumRepo:
         self, offer_id: int, user_id: int, invoice_id: int
     ) -> PremiumPurchase:
         return await stock.mark_refund_due(self.session, offer_id, user_id, invoice_id)
+
+    async def settle_guest(self, guest_id: int, user_id: int) -> None:
+        await stock.settle_guest(self.session, guest_id, user_id)
 
     async def alerts_due(self, now: datetime) -> list[Alert]:
         return await alerts.due(self.session, now)

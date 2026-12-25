@@ -5,11 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Button, Screen, Setting
 from shop_bot.db.models.games import Game, GamePrize, GameTier
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.room import RoomSector
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.db.models.tariffs import FullAccessTariff
 from shop_bot.repos.games import POOL_GAME
 from shop_bot.services import seed_data as data
+from shop_bot.services import seed_reels
 from shop_bot.services.games.scenarios import SEEDED
 from shop_bot.services.i18n import BASE, LANGS, catalog
 from shop_bot.services.seed_wallet import ROOM_SECTORS
@@ -24,6 +26,7 @@ async def seed(session: AsyncSession) -> None:
     await _seed_tariffs(session)
     await _seed_visits_since(session)
     await _seed_since(session, data.NEWBIE_PINGS_SINCE)
+    await _seed_since(session, data.DAY_VISITS_SINCE)
     await session.commit()
 
 
@@ -61,6 +64,9 @@ async def _seed_games(session: AsyncSession) -> None:
         await session.flush()
         if kind == POOL_GAME:
             await _seed_pool(session, game)
+    if REELS not in existing:  # closed until the owner opens it (services/games/reels/)
+        session.add(Game(kind=REELS, title="Барабаны", enabled=False, sort=len(data.GAMES) + 1))
+        session.add_all(seed_reels.prizes())
     await session.flush()
 
 

@@ -9,7 +9,8 @@ import { label, pic, pressable } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note } from "./parts";
+import { note } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 
 export type TgReason = "spin" | "room" | "wallet";
 

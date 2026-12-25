@@ -1,17 +1,22 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, Select, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.reels import ReelSpin
 from shop_bot.db.models.shop import User
+from shop_bot.repos.list_rows import GameStats
+from shop_bot.repos.reels import pool_plays
 from shop_bot.repos.span import others
 
 # Every game draws from one prize pool: this game's first tier (`GameRepo.tiers`). The other
 # games' own tiers stay in the database for the history of their old plays, unused.
 POOL_GAME = "wheel"
+# The games that draw from it. «Барабаны» has prizes of its own (reels.py); a row of any other kind
+# is a game that is gone, kept for the history of its plays: it is listed and played nowhere.
+POOL_KINDS = (POOL_GAME, "mines")
 TIER_FIELDS = ("title", "enabled", "level")
 PRIZE_FIELDS = (
     "videos_count",
@@ -24,32 +29,13 @@ PRIZE_FIELDS = (
 )
 
 
-@dataclass(frozen=True)
-class GameStats:
-    """Plays of a game and the videos they gave, by the try spent (GamePlay.source)."""
-
-    free_plays: int = 0
-    bonus_plays: int = 0  # with a won or gifted try
-    bought_plays: int = 0
-    free_videos: int = 0
-    bonus_videos: int = 0
-    bought_videos: int = 0
-
-    @property
-    def plays(self) -> int:
-        return self.free_plays + self.bonus_plays + self.bought_plays
-
-    @property
-    def videos(self) -> int:
-        return self.free_videos + self.bonus_videos + self.bought_videos
-
-
 class GameRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def games(self, only_enabled: bool = False) -> list[Game]:
-        stmt = select(Game).order_by(Game.sort, Game.id)
+        """The games that draw from the common pool (POOL_KINDS)."""
+        stmt = select(Game).where(Game.kind.in_(POOL_KINDS)).order_by(Game.sort, Game.id)
         if only_enabled:
             stmt = stmt.where(Game.enabled.is_(True))
         return list((await self.session.scalars(stmt)).all())
@@ -201,18 +187,27 @@ class GameRepo:
         stmt = select(GamePlay).where(GamePlay.order_id == order_id)
         return await self.session.scalar(stmt)
 
-    async def waiting_play(self, user_id: int, since: datetime) -> GamePlay | None:
-        """The player's play whose deck still waits for the choice (held after `since`)."""
+    async def waiting_play(
+        self, user_id: int, since: datetime, *, reels: bool = True
+    ) -> GamePlay | None:
+        """The player's play whose deck still waits for the choice (held after `since`); without
+        `reels` those of «Барабаны» are left out."""
         stmt = select(GamePlay).where(
             GamePlay.user_id == user_id,
             GamePlay.deck_sold.is_(None),
             GamePlay.held_at > since,
         )
+        stmt = stmt if reels else stmt.where(pool_plays())
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
     async def expired_holds(self, before: datetime, limit: int = 50) -> list[GamePlay]:
-        """Decks nobody answered: held at `before` or earlier and still without a choice."""
-        stmt = select(GamePlay).where(GamePlay.deck_sold.is_(None), GamePlay.held_at <= before)
+        """Decks nobody answered: held at `before` or earlier and still without a choice. Those of a
+        banned player wait until he is let back: he is sent nothing meanwhile."""
+        stmt = (
+            select(GamePlay)
+            .join(User, User.id == GamePlay.user_id)
+            .where(GamePlay.deck_sold.is_(None), GamePlay.held_at <= before, User.banned.is_(False))
+        )
         return list(await self.session.scalars(stmt.order_by(GamePlay.id).limit(limit)))
 
     async def wins(self, user_id: int, before: int | None, limit: int) -> list[GamePlay]:
@@ -247,6 +242,7 @@ class GameRepo:
             GamePlay.discount_pct > 0,
             GamePlay.deck_sold > 0,
         )
+        trial = select(ReelSpin.play_id).where(ReelSpin.play_id == GamePlay.id, ReelSpin.admin)
         stmt = (
             select(
                 User.first_name,
@@ -258,7 +254,7 @@ class GameRepo:
                 GamePlay.created_at,
             )
             .join(User, User.id == GamePlay.user_id)
-            .where(GamePlay.created_at >= since, won)
+            .where(GamePlay.created_at >= since, won, ~trial.exists())
             .order_by(GamePlay.created_at.desc(), GamePlay.id.desc())
             .limit(limit)
         )
@@ -273,16 +269,16 @@ class GameRepo:
         return await self.session.scalar(stmt.limit(1)) is not None
 
     async def bought_count(self, user_id: int) -> int:
-        """The plays of the user on bought tries, all the games together."""
+        """The plays of the user on bought tries, all the pool games together."""
         stmt = select(func.count(GamePlay.id)).where(
-            GamePlay.user_id == user_id, GamePlay.source == "bought"
+            GamePlay.user_id == user_id, GamePlay.source == "bought", pool_plays()
         )
         return int(await self.session.scalar(stmt) or 0)
 
     async def last_play(self, user_id: int, game_id: int | None = None) -> GamePlay | None:
+        """The latest play of `game_id`; None: of the pool games («Барабаны» has its own page)."""
         stmt = select(GamePlay).where(GamePlay.user_id == user_id)
-        if game_id is not None:
-            stmt = stmt.where(GamePlay.game_id == game_id)
+        stmt = stmt.where(pool_plays() if game_id is None else GamePlay.game_id == game_id)
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
     async def stats(self, without: frozenset[int] = frozenset()) -> dict[int, GameStats]:

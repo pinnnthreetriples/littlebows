@@ -19,13 +19,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import Game, GamePrize
+from shop_bot.repos.games import POOL_KINDS
 from shop_bot.repos.uow import Uow
-from shop_bot.services import auto_translate
+from shop_bot.services import admin_journal, auto_translate
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import prize_rules as rules
 from shop_bot.services.games import sapper
 from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.pool import sector_of
+from shop_bot.services.games.prize import videos_word
+from shop_bot.services.games.reels.terms import check_terms, hold
 
 MIN_SECTORS = {"wheel": 2}
 WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
@@ -49,6 +52,25 @@ SECTOR_FIELDS = (
 )
 
 
+def _gives(prize: GamePrize) -> str:
+    return videos_word(prize.videos_count, prize.tries_count, prize.discount_pct, prize.coupon)
+
+
+def _terms(prize: GamePrize) -> str:
+    """The prize for the admins' journal: «3 видео, вес 5, для купленных 5»."""
+    return f"{_gives(prize)}, вес {prize.weight}, для купленных {prize.paid_weight}"
+
+
+def _named(prize: GamePrize) -> str:
+    return f"«{prize.title}»" if prize.title else _gives(prize)
+
+
+def note_title(uow: Uow, prize: GamePrize, title: str | None) -> None:
+    """The name an admin is about to give a prize; a new prize's name needs no row of its own."""
+    target = f"{_gives(prize)}: название"
+    admin_journal.changed(uow, uow.actor, "prize_edit", target, prize.title or "", title or "")
+
+
 async def min_sectors(uow: Uow) -> int:
     """The fewest prizes the pool keeps: the most any game needs."""
     return max((MIN_SECTORS.get(g.kind, 1) for g in await uow.games.games()), default=1)
@@ -56,7 +78,7 @@ async def min_sectors(uow: Uow) -> int:
 
 async def game_of(uow: Uow, game_id: int) -> Game:
     game = await uow.games.game(game_id)
-    if game is None:
+    if game is None or game.kind not in POOL_KINDS:  # not of the pool this editor edits
         raise Notice("Игра не найдена.")
     return game
 
@@ -92,6 +114,7 @@ async def add_prize(
     await check_live_rtp(uow, prizes=[*await uow.games.prizes(tier.id), cand], only_when_open=True)
     prize = await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight, discount)
     prize.coupon = bool(discount and coupon)
+    admin_journal.note(uow, uow.actor, "prize_add", _terms(prize))
     return prize
 
 
@@ -137,10 +160,19 @@ async def edit_prize(
     )
     pool = [cand if p.id == prize.id else p for p in await uow.games.prizes(prize.tier_id)]
     await check_live_rtp(uow, prizes=pool, only_when_open=True)
+    named, before = _named(prize), _terms(prize)
     prize.videos_count, prize.tries_count, prize.discount_pct = kind
     prize.coupon = sector[1]
     prize.weight, prize.paid_weight = w, pw
+    admin_journal.changed(uow, uow.actor, "prize_edit", named, before, _terms(prize))
     await uow.flush()
+
+
+def write_weights(uow: Uow, prize: GamePrize, weight: int, paid_weight: int) -> None:
+    """Both weights of a prize; the caller has checked them (economy_set.py)."""
+    named, before = _named(prize), _terms(prize)
+    prize.weight, prize.paid_weight = weight, paid_weight
+    admin_journal.changed(uow, uow.actor, "prize_edit", named, before, _terms(prize))
 
 
 async def delete_prize(uow: Uow, prize: GamePrize) -> None:
@@ -151,7 +183,9 @@ async def delete_prize(uow: Uow, prize: GamePrize) -> None:
     await rules.check_after(uow, prize, None)
     pool = [p for p in await uow.games.prizes(prize.tier_id) if p.id != prize.id]
     await check_live_rtp(uow, prizes=pool, only_when_open=True)
+    target = f"{_named(prize)}: {_terms(prize)}" if prize.title else _terms(prize)
     await uow.games.delete_prize(prize.id)
+    admin_journal.note(uow, uow.actor, "prize_delete", target)
 
 
 async def move_prize(uow: Uow, prize: GamePrize, step: int) -> None:
@@ -175,6 +209,9 @@ async def set_enabled(uow: Uow, game: Game, enabled: bool) -> None:
         raise Notice("Нельзя включить: добавьте хотя бы один приз с видео.")
     if enabled and not await uow.games.has_empty_prize():
         raise Notice("Нельзя включить: добавьте пустой приз («Пусто»).")
+    if game.enabled != enabled:
+        states = ("выключена", "включена") if enabled else ("включена", "выключена")
+        admin_journal.note(uow, uow.actor, "game_edit", f"«{game.title}»", *states)
     game.enabled = enabled
 
 
@@ -195,7 +232,9 @@ async def sapper_on(uow: Uow) -> bool:
 
 async def set_try_price(uow: Uow, stars: int | None = None, cents: int | None = None) -> None:
     if stars is not None:
+        await hold(uow)
         await check_live_rtp(uow, spin_price=stars, only_when_open=True)
+        await check_terms(uow, price=stars)
         await uow.settings.set("game_try_price_stars", str(stars))
     if cents is not None:
         await uow.settings.set("game_try_price_cents", str(cents))

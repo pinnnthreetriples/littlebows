@@ -1,5 +1,4 @@
-// The owner's editor (screens/editor.ts, a Pixi screen opened from the profile's gear): its grid, its parts and their motion, and the
-// few numbers of the CSS that the tools of «🎞 Пробники» still use. Colours, spaces and radii are the design system's (design/tokens.ts).
+// The owner's editor (screens/editor.ts, a Pixi screen opened from the profile's gear): its grid, its parts and their motion. Colours, spaces and radii are the design system's (design/tokens.ts).
 import { radius, space } from "../tokens";
 
 export const editorLook = {
@@ -16,7 +15,7 @@ export const editorLook = {
     tabsY: 104, bodyY: 200, bottomPad: space[8],
     /** a strip of choices (the tabs, a prize's kind): a dark capsule, the chosen one on the violet glass. The choices are of one
      *  width while every word keeps `wordPad` from its sides; on a narrow strip each is as wide as its word needs */
-    seg: { h: 36, kindH: 32, pad: space[1], wordPad: space[1], plate: { fill: "ink6", alpha: 0.8, rim: "gold5", rimAlpha: 0.4, rimW: 1 } },
+    seg: { h: 36, kindH: 32, pad: space[1], wordPad: space[1], offAlpha: 0.68, plate: { fill: "ink6", alpha: 0.8, rim: "gold5", rimAlpha: 0.4, rimW: 1 } },
     /** a card: the wheel's numbers, a prize's line (its rim lights up when open), what opens under it */
     card: { r: radius.lg, fill: "violet16", alpha: 0.88, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
     cardOn: { r: radius.lg, fill: "violet16", alpha: 0.95, rim: "gold5", rimAlpha: 1, rimW: 1.5 },
@@ -43,15 +42,15 @@ export const editorLook = {
     hint: { headW: 64, lineGap: space[1], bottom: space[2], plate: { r: radius.md, fill: "ink5", alpha: 0.85, rim: "gold5", rimAlpha: 0.35, rimW: 1 } },
     /** a value's box: a number in gold, or a name in plain letters in the wide one */
     value: { w: 64, mid: 96, wide: 160, h: 32, pad: space[2], plate: { r: radius.sm, fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 } },
-    /** a switch: the track and its knob; green when on */
-    toggle: {
-      w: 48, h: 28, knob: 20,
-      on: { fill: "green8", alpha: 1, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
-      off: { fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 },
-      knobOn: { fill: "white", alpha: 1 }, knobOff: { fill: "violet4", alpha: 1 },
-    },
     /** the secret room's sectors, a table: the number, the stars' and the weight's boxes (`gap` apart, from `x`), the chance, the cross */
     sector: { x: 32, headH: 24 },
+    /** «БАРАБАНЫ»: two columns `col` wide at the end of a line, for the free and the bought ticket, their names over them. A prize takes two
+     *  lines: what it gives and its row of pictures; a box with the chance and «1 из N» under it. `fig`: a line of what a ticket gives;
+     *  `over`: the mark under a number past its limit. `spin`: a made spin, two lines too */
+    reels: {
+      col: 72, headH: 24, rowH: 60, nameY: 18, lineY: 38, boxY: 18, oddsY: 44,
+      fig: 32, over: { w: 72, h: 24 }, spin: { h: 44, topY: 14, lowY: 32 }, waitMs: 300,
+    },
     /** the list of screens: a state is a plate with its name (`on`: the one opened last), a day of «ДНИ ПОДРЯД» a tile (its number,
      *  the gift, the gift's name), up to `perRow` a line, none narrower than `minW` */
     shots: {
@@ -91,24 +90,58 @@ export const editorLook = {
     /** the «only for the owner» card and the «loading» line */
     lock: { h: 120, titleY: 44, textY: 80 },
     loadingY: 40,
-    /** the number sheet: the value on a plate, its range under it, the keys in three columns, «ГОТОВО» under them */
+    /** the number sheet: the value on a plate, its range under it, the keys in three columns, «ГОТОВО» under them. What is told while the
+     *  value is typed stands in the range's place: `liveH` in all, its line's middle and its word's top from there. `low`: where such a
+     *  sheet would stand taller than the screen everything is closer, the word's letters are the smallest there are, and the keys as high
+     *  as there is room for, not under `keyMin` */
     keys: {
       show: { w: 176, h: 48, plate: { r: radius.md, fill: "ink6", alpha: 0.6, rim: "gold5", rimAlpha: 0.75, rimW: 1.5 } },
-      noteH: 16, keyH: 48, bottom: space[4],
+      noteH: 16, keyH: 48, bottom: space[4], liveH: 108, liveLineY: 8, liveWordY: 24,
+      low: { show: 36, gap: 6, group: space[2], bottom: space[2], keyMin: 36 },
     },
     /** the «are you sure» sheet: its line, then the two answers side by side */
     ask: { btnH: 48, bottom: space[4] },
     /** the field a name is typed in (the phone's own keyboard): it stands exactly over the value's box */
     entry: { rim: 1.5 },
   },
-  /** the numbers inside the CSS of the owner's tools of «🎞 Пробники» (ui/dom/editorStyles.ts): the text field, the on/off choice */
+  /** the numbers inside the CSS of «НАБОР ЦЕЛИКОМ» (ui/dom/editorStyles.ts) */
   css: {
     fieldFillAlpha: 0.55,
     fieldRingAlpha: 0.6,
     fieldRing: 2,
-    segFillAlpha: 0.55,
-    segOnMid: 55,
     flowMin: 140,
-    busyOpacity: 0.6,
+    /** «НАБОР ЦЕЛИКОМ»: the lines of its field, and how much of the screen's height its list takes before it scrolls */
+    setLines: 4,
+    listMaxH: 38,
+  },
+  /** the DOM video preview studio (ui/dom/peekEditorStyles.ts, screens/editor/peekStudio.ts & peekTimeline.ts) */
+  peekCss: {
+    maxW: 520,
+    stageMax: 280,
+    stageRim: 2,
+    blurRef: 160,
+    barBgAlpha: 0.72,
+    cardBgAlpha: 0.65,
+    chipAlpha: 0.55,
+    dimAlpha: 0.45,
+    trackH: 56,
+    trackRim: 1.5,
+    clipAlpha: 0.32,
+    clipOnAlpha: 0.46,
+    clipRim: 2,
+    handleW: 18,
+    headW: 3,
+    headHalf: 1.5,
+    thumbSize: 44,
+    /** over the canvas and its counters, under the sheets that ask (design/tokens.ts `z`) */
+    zStudio: 25,
+    blurStep: 0.5,
+    /** the server is asked again so often while it prepares or cuts, and so many lost answers in a row are the end */
+    askMs: 1200,
+    askTries: 5,
+    toastMs: 2200,
+    toastBottom: 20,
+    toastPadY: 10,
+    toastPadX: 16,
   },
 } as const;

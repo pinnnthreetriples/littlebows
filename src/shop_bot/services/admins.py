@@ -12,6 +12,7 @@ is committed, and a read that began before a change never stores its answer (`ge
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark
 
@@ -70,6 +71,7 @@ async def add(uow: Uow, config: Settings, actor: int, user_id: int) -> None:
     if await uow.users.get(user_id) is None:
         raise Notice("Этот человек ещё не запускал бота: пусть нажмёт /start, потом добавьте его.")
     await uow.admins.add(user_id, actor)
+    admin_journal.note(uow, actor, "admin_add", await admin_journal.person(uow, user_id))
     uow.after_commit(lambda: forget(config))
 
 
@@ -78,4 +80,5 @@ async def remove(uow: Uow, config: Settings, actor: int, user_id: int) -> None:
     require_main(config, actor)
     if not await uow.admins.remove(user_id):
         raise Notice("Этого админа нет в списке. Админов из .env меняют только в .env.")
+    admin_journal.note(uow, actor, "admin_remove", await admin_journal.person(uow, user_id))
     uow.after_commit(lambda: forget(config))

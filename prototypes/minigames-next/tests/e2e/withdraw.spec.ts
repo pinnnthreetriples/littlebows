@@ -43,10 +43,12 @@ async function tap(page: Page, text: string): Promise<void> {
   }
   await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
 }
+/** the terms: a link under the button, laid out word by word (a tap on its first word) */
+const openTerms = (page: Page, lang: Lang): Promise<void> => tap(page, MESSAGES[lang]["wd.terms"].split(" ")[0]);
 async function toProfile(page: Page, query: string, lang: Lang): Promise<string[]> {
   const errors = await open(page, `q=high&intro=0&lang=${lang}&${query}`);
   await probe(page, "go", "profile");
-  await waitFor(page, MESSAGES[lang]["stars.out"]);
+  await waitFor(page, MESSAGES[lang]["wd.title"]);
   return errors;
 }
 
@@ -68,8 +70,8 @@ for (const lang of LANGS)
         const errors = await toProfile(page, query, lang);
         expect(errors, "page errors").toEqual([]);
         bad.push(...faults(`profile ${name}`, await shown(page)));
-        await tap(page, MESSAGES[lang]["stars.out"]);
-        await waitFor(page, MESSAGES[lang][key]);
+        await tap(page, MESSAGES[lang]["wd.title"]);
+        await waitFor(page, msg(lang, key, { d: 21 }));
         const on = await shown(page);
         bad.push(...faults(`sheet ${name}`, on));
         if (name === "ready") {
@@ -81,13 +83,12 @@ for (const lang of LANGS)
           bad.push(...faults("sheet done", await shown(page)));
           continue;
         }
-        // a low screen: the terms wait on the second page
-        const more = on.find((t) => flat(t.text) === flat(MESSAGES[lang]["wd.terms"]));
-        if (more) {
-          await page.mouse.click(more.x + more.w / 2, more.y + more.h / 2);
-          await waitFor(page, msg(lang, "wd.term4"));
-          bad.push(...faults(`terms ${name}`, await shown(page)));
-        }
+        // the terms on the second page, and «НАЗАД» to the lines
+        await openTerms(page, lang);
+        await waitFor(page, msg(lang, "wd.term4"));
+        bad.push(...faults(`terms ${name}`, await shown(page)));
+        await tap(page, MESSAGES[lang]["page.back"]);
+        await waitFor(page, msg(lang, key, { d: 21 }));
       }
       expect(bad).toEqual([]);
     });
@@ -101,23 +102,22 @@ test.describe("the flows", () => {
     for (const [name, query, key] of STATES) {
       await toProfile(page, query, "ru");
       await shot(page, `profile-${name}`);
-      await tap(page, MESSAGES.ru["stars.out"]);
-      await waitFor(page, MESSAGES.ru[key]);
+      await tap(page, MESSAGES.ru["wd.title"]);
+      await waitFor(page, msg("ru", key, { d: 21 }));
       await shot(page, `sheet-${name}`);
     }
   });
 
   test("«ВЫВЕСТИ» takes the whole balance once and writes the history", async ({ page }) => {
     const errors = await toProfile(page, "wd=ready&play=0&out=600", "ru");
-    await tap(page, MESSAGES.ru["stars.out"]);
-    const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }));
-    // a double tap (a finger's, a few frames apart): one withdrawal
-    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
-    await page.waitForTimeout(120);
-    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
+    await tap(page, MESSAGES.ru["wd.title"]);
+    const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }).replace("★", "")); // its star is the drawn one
+    // a double tap: one withdrawal, and its result stays. (With no wait of the test's own between the taps: on the night's slow
+    // machine 0.12 s came out as up to 1.7 s of the game's time, a tap of its own that rightly presses the result's button.)
+    await page.mouse.dblclick(go.x + go.w / 2, go.y + go.h / 2);
     await waitFor(page, MESSAGES.ru["wd.done"]);
-    const res = await shown(page);
-    expect(res.some((t) => flat(t.text) === "600"), `the sum taken out: ${res.map((t) => t.text).join(" | ")}`).toBe(true);
+    // the number counts up to it
+    await expect.poll(async () => (await shown(page)).map((t) => flat(t.text)), { timeout: 30_000, message: "the sum taken out" }).toContain("600");
     await shot(page, "sheet-done");
     await tap(page, MESSAGES.ru["deck.toWheel"]);
     // back on the home: its wallet says 0; the profile's history has one «Вывод звёзд»
@@ -125,34 +125,33 @@ test.describe("the flows", () => {
     // the way home has ended before the next one starts
     await page.waitForTimeout(1500);
     await probe(page, "go", "profile");
-    await waitFor(page, MESSAGES.ru["hist.withdraw"]);
+    await waitFor(page, "−600");
     const t = await shown(page);
-    expect(t.filter((x) => flat(x.text) === flat(MESSAGES.ru["hist.withdraw"])).length, "one withdrawal in the history").toBe(1);
-    expect(t.some((x) => flat(x.text) === "−600"), "its sum").toBe(true);
+    // (the button over the history says «ВЫВОД ЗВЁЗД» too: the row is told by its sum)
+    expect(t.filter((x) => flat(x.text) === "−600").length, "one withdrawal in the history").toBe(1);
     await shot(page, "profile-after");
     expect(errors).toEqual([]);
   });
 
   test("under the least withdrawal there is nothing to take out", async ({ page }) => {
     await toProfile(page, "wd=ready&play=0&out=60", "ru");
-    await tap(page, MESSAGES.ru["stars.out"]);
+    await tap(page, MESSAGES.ru["wd.title"]);
     await waitFor(page, MESSAGES.ru["wd.need"]);
     const t = await shown(page);
     expect(t.some((x) => flat(x.text).startsWith(flat(MESSAGES.ru["wd.go.short"]))), "a «ВЫВЕСТИ» button").toBe(false);
-    expect(t.some((x) => flat(x.text) === flat(MESSAGES.ru["wd.play"])), "«ИГРАТЬ ДАЛЬШЕ»").toBe(true);
+    expect(t.some((x) => flat(x.text) === flat(MESSAGES.ru["wd.ok"])), "«ПОНЯТНО»").toBe(true);
   });
 
-  test("«правилах Telegram» in the terms opens Telegram's rules on the 21 days", async ({ page }) => {
+  test("«правилам Telegram» in the terms opens Telegram's rules on the 21 days", async ({ page }) => {
     await page.addInitScript(() => {
       (window as unknown as { __opened: string[] }).__opened = [];
       window.open = (u?: string | URL) => ((window as unknown as { __opened: string[] }).__opened.push(String(u)), null);
     });
     const errors = await toProfile(page, "wd=run&wdleft=14&play=0&out=600", "ru");
-    await tap(page, MESSAGES.ru["stars.out"]);
+    await tap(page, MESSAGES.ru["wd.title"]);
     await waitFor(page, MESSAGES.ru["wd.left"]);
-    // a low screen keeps the terms on their own page
-    if ((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.terms"]))) await tap(page, MESSAGES.ru["wd.terms"]);
-    await tap(page, "правилах");
+    await openTerms(page, "ru");
+    await tap(page, "правилам");
     expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(["https://telegram.org/tos/content-creator-rewards#4-1-balance"]);
     expect(errors).toEqual([]);
   });
@@ -162,10 +161,11 @@ test.describe("the flows", () => {
     await waitFor(page, msg("ru", "wd.festive", { n: 21 }));
     expect((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.always"])), "the line under the buttons").toBe(true);
     await shot(page, "home-day21");
-    await tap(page, MESSAGES.ru["wd.play"]);
+    // not now: Back closes it, the stars stay
+    await probe(page, "back");
     await expect.poll(async () => new Set((await texts(page)).map((t) => t.layer)).size, { timeout: 30_000 }).toBe(1);
     await probe(page, "go", "profile");
-    await waitFor(page, MESSAGES.ru["stars.out"]);
+    await waitFor(page, MESSAGES.ru["wd.title"]);
     await probe(page, "back");
     await page.waitForTimeout(4000);
     expect((await texts(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.festive", { n: 21 }))), "shown again").toBe(false);
@@ -198,9 +198,9 @@ test.describe("«ОКНО ОТКРЫТО» in the room", () => {
     expect((await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"])), "a second time").toBe(false);
     // and the window counts the days: the profile's «К ВЫВОДУ» opens the sheet that says so
     await probe(page, "go", "profile");
-    await tap(page, MESSAGES.ru["stars.out"]);
+    await tap(page, MESSAGES.ru["wd.title"]);
     await waitFor(page, MESSAGES.ru["wd.left"]);
-    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.days", { n: 21 }))), "21 days left").toBe(true);
+    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.daysOf", { n: 21, d: 21 }))), "21 days left").toBe(true);
     expect(errors).toEqual([]);
   });
 

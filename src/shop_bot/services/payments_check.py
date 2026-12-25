@@ -1,5 +1,7 @@
-"""Once a day the shop's payments are compared with Telegram's own list, and the players' star
-balances with their ledger. It only tells the admins: nothing is credited, given or refunded here.
+"""Once a day the shop's payments are compared with Telegram's own list, and the players'
+balances (stars, keys, tries) with their ledgers. It tells the admins; nothing is credited, given or
+refunded here, but a refund Telegram made that the shop missed is applied as its own update would be
+(services/stars_refund.py).
 
 A Stars payment enters the shop through one successful_payment update; if that update is lost,
 nothing else in the shop knows of it. getStarTransactions does: the id of a transaction is the
@@ -18,10 +20,12 @@ from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import AiogramError, TelegramNotFound, TelegramUnauthorizedError
-from aiogram.types import StarTransaction, TransactionPartnerUser
+from aiogram.types import RefundedPayment, StarTransaction, TransactionPartnerUser
 from aiogram.utils.token import TokenValidationError
 
 from shop_bot.config import Settings
+from shop_bot.db.models.room import BONUS, BOUGHT
+from shop_bot.db.models.room import KEY as GAME_KEY
 from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.daily import day_of, local_now
@@ -30,6 +34,8 @@ from shop_bot.services.notify import to_admins
 from shop_bot.services.promo import localize
 from shop_bot.services.stars_bot import POOL, PREVIOUS, SETTING, load_previous, real_bot
 from shop_bot.services.stars_pool import HOLD, load
+from shop_bot.services.stars_refund import stars_refunded
+from shop_bot.services.stars_settle import STARS as XTR
 
 logger = logging.getLogger(__name__)
 KEY = "payments_check"  # JSON: the day it last worked, its last try, what the admins were told
@@ -47,6 +53,7 @@ BOT_SECONDS = 30  # for the whole list of one bot: the other steps of the job wa
 SHOWN = 10
 INVOICE = "invoice_payment"  # the kind of transaction of a paid invoice
 STARTED = time.monotonic()
+WHAT = {GAME_KEY: "ключи", BOUGHT: "купленные попытки", BONUS: "бонусные попытки"}
 _Deal = tuple[StarTransaction, TransactionPartnerUser]
 
 
@@ -90,6 +97,7 @@ async def check_payments(uow: Uow, bot: Bot, config: Settings) -> None:
     await uow.commit()  # the connection goes back while Telegram answers
     lists = await asyncio.gather(*(_transactions(token, now - WINDOW) for token in tokens))
     seen = [transaction for found in lists for transaction in found or []]
+    await _apply_refunds(uow, bot, config, seen, now - SETTLES)
     problems = await _payments(uow, config, seen, now - SETTLES) + await _balances(uow)
     await uow.commit()
     new = [p for p in problems if state.told.get(p.key) != p.mark]
@@ -156,6 +164,28 @@ def _at(transaction: StarTransaction) -> datetime:
     return transaction.date.astimezone(UTC).replace(tzinfo=None)
 
 
+async def _apply_refunds(
+    uow: Uow, bot: Bot, config: Settings, seen: list[StarTransaction], until: datetime
+) -> None:
+    """The refunds of credited payments no update brought (the bot was replaced, or the database did not take
+    it). One that still fails stays credited, and `_payments` tells of it."""
+    returned = {
+        deal.id: (deal, deal.receiver)
+        for deal in seen
+        if isinstance(deal.receiver, TransactionPartnerUser) and _at(deal) < until
+    }
+    status = await uow.stars_payments.statuses(set(returned))
+    for charge_id, (deal, buyer) in returned.items():
+        if status.get(charge_id) == "credited":
+            refund = RefundedPayment(
+                currency=XTR,
+                total_amount=deal.amount,
+                invoice_payload=buyer.invoice_payload or "",
+                telegram_payment_charge_id=charge_id,
+            )
+            await stars_refunded(uow, bot, config, refund)
+
+
 async def _payments(
     uow: Uow, config: Settings, seen: list[StarTransaction], until: datetime
 ) -> list[Problem]:
@@ -191,7 +221,7 @@ async def _payments(
 
 
 async def _balances(uow: Uow) -> list[Problem]:
-    return [
+    stars_off = [
         Problem(
             f"balance:{user_id}",
             f"Баланс игрока id {user_id}: на счёте {stars} ⭐, по истории {ledger} ⭐",
@@ -199,6 +229,15 @@ async def _balances(uow: Uow) -> list[Problem]:
         )
         for user_id, stars, ledger in await uow.wallet.off_ledger()
     ]
+    others_off = [
+        Problem(
+            f"balance:{what}:{user_id}",
+            f"Баланс игрока id {user_id}, {WHAT[what]}: на счёте {count}, по истории {ledger}",
+            mark=str(count - ledger),
+        )
+        for user_id, what, count, ledger in await uow.wallet.try_key_moves.off_ledger()
+    ]
+    return stars_off + others_off
 
 
 def _text(problems: list[Problem]) -> str:

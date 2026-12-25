@@ -17,9 +17,14 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.db.models.room import Payout, StarMove
+from shop_bot.repos.antifraud import PlayerActivity
+from shop_bot.repos.uow import Uow
+from shop_bot.services import throttle
 from shop_bot.services.games import pay_out as pay_out_mod
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.games.pay_out import ban_button, reject_button, sent_button
+from shop_bot.services.games.profile import withdrawal
+from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import middleware as mw
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
@@ -79,7 +84,7 @@ async def test_default_2x_wager_gate_blocks_until_required_play_volume_is_reache
     assert wd["need_deposit"] is False and wd["wager_left"] == 1200 and wd["available"] == 0
     resp = await take(web, "wager-req-001")
     body = await resp.json()
-    assert resp.status == 400 and body["error"] == "wager_required" and "1200" in body["message"]
+    assert resp.status == 400 and body["error"] == "wager_required" and " 48 " in body["message"]
     async with sessionmaker() as session:
         session.add(StarMove(user_id=PLAYER, amount=-1200, kind="spin", ref=1))
         await session.commit()
@@ -105,7 +110,7 @@ async def test_second_withdrawal_window_requires_additional_wager(
     assert wd["need_deposit"] is False and wd["wager_left"] == 1100 and wd["available"] == 0
     resp = await take(web, "two-wd-0002")
     body = await resp.json()
-    assert resp.status == 400 and body["error"] == "wager_required" and "1100" in body["message"]
+    assert resp.status == 400 and body["error"] == "wager_required" and " 44 " in body["message"]
     # Rejected previous payout must not inflate required wager
     async with sessionmaker() as session:
         session.add(Payout(user_id=PLAYER, amount=999, status="rejected", request_id="two-wd-rej"))
@@ -188,3 +193,95 @@ async def test_antifraud_migration_creates_and_drops_user_signals(tmp_path: Path
     with closing(sqlite3.connect(db)) as conn:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "user_signals" not in tables
+
+
+async def test_the_wager_and_the_deposit_are_told_from_the_first_day(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """Not on the last day, when it is too late to play: for what is won now, at least the minimum."""
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=100)
+    await window(sessionmaker, 0)
+    wd = await state(web)
+    assert (wd["state"], wd["need_deposit"], wd["wager_left"]) == ("run", True, 2 * MIN)
+    await deposit(sessionmaker, stars=50, wager=300)
+    wd = await state(web)
+    assert (wd["need_deposit"], wd["wager_left"]) == (False, 2 * MIN - 300)
+
+
+async def test_the_state_tells_of_the_stars_asked_for_until_they_are_sent(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=600)
+    await deposit(sessionmaker, wager=1200)
+    await window(sessionmaker, DAYS + 1)
+    assert (await state(web))["pending"] == 0
+    answer = await (await take(web)).json()
+    assert answer["withdraw"]["pending"] == 600 == (await state(web))["pending"]
+    async with sessionmaker() as session:
+        [payout] = await _payouts(sessionmaker)
+        assert await Uow(session).wallet.claim_payout(payout.id, utc_now())
+        await session.commit()
+    assert (await state(web))["pending"] == 0
+
+
+async def test_the_bots_profile_names_the_same_conditions(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The line in the chat is built from the page's numbers: a top-up and the wager are missing."""
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=600)
+    await window(sessionmaker, DAYS + 1)
+    async with sessionmaker() as session:
+        found = await withdrawal(Uow(session), PLAYER)
+    assert found is not None and (found.need_deposit, found.wager_left) == (True, 1200)
+    assert found.tries_left == 48
+
+
+async def test_a_withdrawal_does_not_wait_for_the_room(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its pause is its own: right after the room's wheel it is not «too often»."""
+    monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=600)
+    await deposit(sessionmaker, wager=1200)
+    await window(sessionmaker, DAYS + 1)
+    throttle.cooldown("web_room", PLAYER)
+    assert (await take(web)).status == 200
+
+
+def _activity(*packs: tuple[int, int, int], **known: int) -> PlayerActivity:
+    empty = dict.fromkeys(PlayerActivity.__annotations__, 0)
+    return PlayerActivity(**{**empty, **known, "packs": packs})
+
+
+def test_a_bought_try_counts_as_its_price_when_it_was_bought() -> None:
+    """Five tries for 125 stars, whatever a try costs today; more plays than tries bought add nothing."""
+    assert _activity((125, 5, 0), paid_spins=2).wagered_stars == 50
+    assert _activity((100, 5, 0), paid_spins=2).wagered_stars == 40
+    assert _activity((125, 5, 0), paid_spins=9).wagered_stars == 125
+    assert _activity(paid_spins=3, star_spin_count=3, star_spend_stars=75).wagered_stars == 75
+    assert _activity(paid_spins=3).wagered_stars == 0
+
+
+def test_the_packs_discount_takes_nothing_from_the_wager() -> None:
+    """The chest of 100 tries costs 1800 instead of 2500: each counts as 25 (owner 2026-12-24)."""
+    chest = _activity((1800, 100, 28), paid_spins=100)
+    assert (chest.wagered_stars, chest.deposited_stars) == (2500, 1800)
+    assert _activity((525, 25, 16), paid_spins=1).wagered_stars == 25
+
+
+def test_a_later_cheaper_pack_takes_nothing_from_what_is_played() -> None:
+    """Five tries for 125 are played, ten for 100 wait: the wager stays, then grows by what those cost."""
+    assert _activity((125, 5, 0), paid_spins=5).wagered_stars == 125
+    assert _activity((125, 5, 0), (100, 10, 0), paid_spins=5).wagered_stars == 125
+    assert _activity((125, 5, 0), (100, 10, 0), paid_spins=7).wagered_stars == 145
+
+
+def test_a_bought_try_paid_for_a_chests_video_counts_like_a_played_one() -> None:
+    assert _activity((115, 5, 8), paid_spins=2, chest_tries=3).wagered_stars == 125
+    assert _activity((115, 5, 8), chest_tries=1).wagered_stars == 25
+    # tries bought with the game's stars were counted when they were bought
+    assert _activity(chest_tries=3, star_spend_stars=115).wagered_stars == 115

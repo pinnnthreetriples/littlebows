@@ -19,7 +19,8 @@ from shop_bot.db.base import Base
 
 
 class Game(Base):
-    """One of the games ("wheel", "dice", "mines"); every play gives a number of videos."""
+    """One of the games ("wheel", "mines", "reels"). A row of any other kind is a game that is gone:
+    it stays, closed, only for the plays that name it (repos/games.py POOL_KINDS)."""
 
     __tablename__ = "games"
 
@@ -88,11 +89,12 @@ def _source_of(context: Any) -> str:
 class GamePlay(Base):
     """One play. `request_id` makes a retried request return the same play. A free play carries
     `day` (the shop-time date whose free try it used); a user has one free
-    play a day whatever the game (play.py), any other play has no day. `source` is the try it spent:
-    «free» (the day's), «bonus» (won or gifted) or «bought». `capped` lists the hidden limits that
-    took prizes out of its draw (services/games/policy.py), comma-separated; only the owner sees
-    it. `streak_tries` are the bonus tries the daily streak gave with this free play
-    (services/games/streak.py); they are not a prize, so `tries_count` does not hold them.
+    play a day whatever the game (play.py), any other play has no day (nor has a site guest's free
+    play when the account they moved into had one of that game and day: web_guests.py). `source` is
+    the try it spent: «free» (the day's), «bonus» (won or gifted) or «bought». `capped` lists the
+    hidden limits that took prizes out of its draw (services/games/policy.py), comma-separated;
+    only the owner sees it. `streak_tries` are the bonus tries the daily streak gave with this free
+    play (services/games/streak.py); they are not a prize, so `tries_count` does not hold them.
     `streak_gift` is what the streak gave («try», «key», «coupon», «stars»; empty: nothing),
     `streak_amount` how much of it.
     What was won is kept as it was then: `videos_count`, `tries_count`, `discount_pct` (with

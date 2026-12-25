@@ -2,10 +2,11 @@
 // container (and/or a DOM screen) with enter/leave; changing scenes is one shared transition, never a page load.
 import gsap from "gsap";
 import { Sprite, Texture, type Container } from "pixi.js";
-import { ease, palette, role, time } from "../design/tokens";
+import { ease, palette, role, time, touch } from "../design/tokens";
 import { shellLook } from "../design/parts/shell";
 import { layers } from "./app";
 import { setScene } from "./telemetry";
+import { endShow, musicAt, sfx } from "./sound";
 import { backButton, haptic } from "./telegram";
 import { nextFrame, setRenderPaused } from "./loop";
 import { upload } from "./assets";
@@ -17,6 +18,8 @@ export interface Scene {
   root: Container | null;
   /** a DOM screen that covers the whole canvas (the canvas then stops drawing) */
   dom?: HTMLElement | null;
+  /** the music is quieter here than on the home */
+  softMusic?: boolean;
   /** builds what it needs; may load bundles. Called before the transition starts. */
   prepare?(params?: unknown): Promise<void>;
   enter(params?: unknown): void;
@@ -63,6 +66,9 @@ export function lazy(id: string, load: () => Promise<Scene>): Scene & { fetch():
     },
     get dom() {
       return s?.dom ?? null;
+    },
+    get softMusic() {
+      return s?.softMusic;
     },
     fetch,
     async prepare(params) {
@@ -133,20 +139,23 @@ export function pushOverlay(kind: "modal" | "sheet", id: string, close: () => vo
   syncBrowser();
   syncBack();
 }
-/** The overlay closed itself (its own close button): drop it from the history. */
-export function popOverlay(id: string): void {
+function forget(id: string): void {
   const i = stack.map((e) => e.id).lastIndexOf(id);
   if (i >= 0) stack.splice(i, 1);
+}
+/** The overlay closed itself (its own close button): drop it from the history. */
+export function popOverlay(id: string): void {
+  forget(id);
   syncBrowser();
   syncBack();
 }
 
-/** Builds a scene and puts it on the GPU ahead of its transition (a transition that must not wait for it). */
+/** Builds a scene and puts it on the GPU, a picture a frame, ahead of its transition (a transition that must not wait for it). */
 export async function ready(id: string, params?: unknown): Promise<void> {
   const s = scenes.get(id);
   if (!s) return;
   await s.prepare?.(params);
-  if (s.root) await upload(s.root).catch(() => undefined);
+  if (s.root) await upload(s.root, true).catch(() => undefined);
 }
 
 /** The cover a scene change passes through: one sprite of the page's colour over the scenes, on screen only while a scene
@@ -202,9 +211,15 @@ async function through(from: Scene, to: Scene): Promise<void> {
 }
 
 async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<void> {
-  const from = active;
+  const from = active, broken: unknown[] = [];
   if (from?.root && from !== to) from.root.interactiveChildren = false;
-  await to.prepare?.(params);
+  try {
+    await to.prepare?.(params);
+  } catch (why) {
+    // its pictures did not come: he stays where he is, and is heard there
+    if (from?.root) from.root.interactiveChildren = true;
+    throw why;
+  }
   if (to.root && !to.root.parent) {
     // each scene owns its RenderGroup and batcher: fading/scaling a scene updates one GPU uniform instead of rebuilding
     // a shared index/vertex buffer across both scenes during rapid transitions
@@ -227,23 +242,34 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
     await nextFrame();
   }
   to.enter(params);
+  musicAt(to.softMusic ? "room" : "rest");
   active = to;
   setScene(to.id);
   shown?.(to.id);
   if (show) {
-    if (to.root) to.root.renderable = true;
-    await show(from?.root ?? null, to.root);
+    // it stands behind the change unseen until this uncovers it: a second tap on the arrow fell through onto the home's profile
+    if (to.root) {
+      to.root.renderable = true;
+      to.root.interactiveChildren = false;
+    }
+    // one that breaks off still ends in its scene: left as it was, it would stay unseen and deaf until a restart
+    await show(from?.root ?? null, to.root).catch((why: unknown) => {
+      broken.push(why);
+      if (to.root) to.root.alpha = 1;
+    });
+    if (to.root) to.root.interactiveChildren = true;
   } else {
     if (from && from !== to) await through(from, to);
     else {
-      // the first scene (nothing under it but the page): it comes up out of the page's own colour
-      const tl = gsap.timeline();
+      // the first scene stands whole at once: the loading screen is still over it (main.ts bootDone), and a fade and a settle
+      // under it were only 0.3 s more of loading. Its first drawing (the longest frame of the start) is over before the screen goes
       if (to.root) {
-        settle(to.root, tl, 0);
-        tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, 0);
+        to.root.renderable = true;
+        to.root.alpha = 1;
       }
-      if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, 0);
-      await tl;
+      if (to.dom) to.dom.style.opacity = "1";
+      await nextFrame();
+      await nextFrame();
     }
     if (to.root) {
       to.root.renderable = true;
@@ -254,6 +280,8 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   }
   if (from && from !== to) {
     from.leave();
+    // (left in the middle of a show, neither its silence nor its sounds still to come go along)
+    endShow();
     if (from.root) {
       from.root.visible = false;
       from.root.interactiveChildren = true;
@@ -262,6 +290,7 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   }
   // a DOM screen over everything: the canvas has nothing visible to draw
   setRenderPaused(!!to.dom && !to.root);
+  if (broken.length) throw broken[0];
 }
 
 /** Goes to a scene (pushes it). Asked for while a scene is changing, it goes once that change is done (the latest such
@@ -279,12 +308,20 @@ export async function go(id: string, params?: unknown, show?: Show): Promise<voi
   }
   if (s === active) return;
   busy = true;
+  const prev = active;
   try {
-    const prev = active;
     stack.push({ kind: "scene", id, close: () => void backTo(prev?.id ?? "home") });
     syncBrowser();
     syncBack();
     await swap(s, params, show);
+  } catch (why) {
+    // It never came in: there is no step back from it. The browser's own entry waits for the next change: what was lost may have
+    // asked the page to start over (ui/dom/down.ts lostPiece), and a step in its history now would call that off
+    if (active === prev) {
+      forget(id);
+      syncBack();
+    }
+    throw why;
   } finally {
     busy = false;
     takePending();
@@ -343,14 +380,18 @@ async function backTo(id: string): Promise<void> {
 }
 
 /** Back: closes the topmost sheet/modal, else leaves the scene. The root scene ignores it. A Back while a scene is
- *  changing (Telegram's button, the arrow, a quick second tap) is not lost: it is taken as soon as the change is done. */
-export function back(fromBrowser = false): void {
+ *  changing (Telegram's button, the arrow, a quick second tap) is not lost: it is taken as soon as the change is done.
+ *  `pressed`: by the arrow, which has sounded under the finger already. */
+export function back(fromBrowser = false, pressed = false): void {
   if (stack.length <= 1) return;
   if (busy) return holdBack();
   if (top()!.kind === "scene" && active?.holdsBack?.()) return;
   const e = stack.pop()!;
   syncBack();
-  haptic("press");
+  if (!pressed) {
+    haptic("press");
+    sfx("tap", 0, 1, touch.tone.away);
+  }
   e.close();
   // the browser's Back already took its entry; a step back taken here takes it away when nothing is left open
   if (!fromBrowser) syncBrowser();

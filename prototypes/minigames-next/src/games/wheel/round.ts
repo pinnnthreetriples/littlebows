@@ -8,8 +8,8 @@ import gsap from "gsap";
 import type { Container } from "pixi.js";
 import type { Prize } from "../../design/catalog";
 import { ease } from "../../design/tokens";
+import { musicUnder, winSound } from "../../core/sound";
 import { playLook } from "../../design/parts/play";
-import { turboLook } from "../../design/parts/turbo";
 import { sparks, type Emitter } from "../../fx/particles";
 import { runSpin, type Spin } from "./spin";
 import type { TapHint } from "./play";
@@ -18,21 +18,10 @@ import type { WheelView } from "./view";
 
 const R = playLook.round;
 
-/** Where the scene shows things: the wheel's centre and the TURBO word's place on the screen, the screen's width, and
- *  the UI layer the salute shakes. */
+/** Where the scene shows things: the wheel's centre on the screen, and the UI layer the turbo's word stands in. */
 export interface RoundStage {
   hub(): { x: number; y: number };
-  burst(): { x: number; y: number };
-  width(): number;
   ui: Container;
-}
-
-/** The turbo of this wheel: the wheel springs at its hit and when it cools. Its `back` (rays and fireworks) goes under
- *  the wheel, its `edges` under the UI, its `streaks` into the wheel's root, its `screen` over everything: the scene
- *  puts them where they belong. */
-export function wireTurbo(turbo: TurboFx, wheel: WheelView): void {
-  turbo.onHit = () => wheel.press(turboLook.salute.press);
-  turbo.onCool = () => wheel.press(turboLook.salute.cool.press);
 }
 
 /** Starts the spin to `index` (the prize is decided already): `flick` is the speed of a throw that started it. */
@@ -73,8 +62,7 @@ export function startSpin(wheel: WheelView, turbo: TurboFx, tapHint: TapHint, fx
     onTurbo: () => {
       fired = true;
       tapHint.turboOn();
-      const p = st.burst();
-      turbo.burst(fx, front, st.width(), st.ui, p.x, p.y);
+      turbo.burst(fx, front, st.ui);
     },
   }, flick);
 }
@@ -89,7 +77,9 @@ export async function land(wheel: WheelView, index: number, prize: Prize, fx: Em
   S.mode = miss ? "idle" : "win";
   S.lamps = miss ? "idle" : "win";
   gsap.to(S, { glow: P.glow.to, duration: P.glow.duration, ease: ease.out });
-  if (!miss) {
+  if (miss) musicUnder("spin");
+  else {
+    winSound(prize, P.waitWin);
     gsap.fromTo(S, { pop: 0 }, { pop: P.pop.to, duration: P.pop.duration, ease: P.pop.ease });
     sparks(fx, at.x, at.y, P.sparks.count, P.sparks.speed);
   }

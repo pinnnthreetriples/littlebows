@@ -1,6 +1,7 @@
 // One runtime atlas for everything the game draws by code once: prize parts with their shadows, hub and pointer parts,
-// sector numbers, glows and ray fans, static sticker labels, baked card art. Few big canvas pages instead of dozens of
-// small textures, so the renderer keeps them in one batch (a batch holds at most 16 texture sources).
+// sector numbers, glows and ray fans, static sticker labels. Few big canvas pages instead of dozens of small textures, so the renderer
+// keeps them in one batch (a batch holds at most 16 texture sources). A picture as large as its place in the window is not here: it would
+// stay for every size the window has had (ui/pixi/sizedPic.ts).
 // Pages are uploaded once per frame at most, only when something new was drawn into them.
 import { CanvasSource, Rectangle, Texture } from "pixi.js";
 import { beforeDraw } from "../../core/loop";
@@ -202,8 +203,8 @@ export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingConte
   return new Texture({ source: p.source, frame: new Rectangle(x / res, y / res, W / res, H / res) });
 }
 
-/** The page new pieces go to now: a screen about to draw more keeps it on the GPU. */
-export const openPages = (): CanvasSource[] => pages.slice(-1).map((p) => p.source);
+/** The page new pieces go to now: a screen about to draw more keeps it on the GPU. `n`: so many of the newest (letters and art have pages of their own). */
+export const openPages = (n = 1): CanvasSource[] => pages.slice(-n).map((p) => p.source);
 
 /** How many pages (texture sources) the atlas uses, and their GPU size. */
 export function atlasStats(): { pages: number; mib: number; fill: number; sizes: string[] } {

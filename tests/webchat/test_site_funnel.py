@@ -13,7 +13,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.base import Base
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.web_chat import SiteOpens
+from shop_bot.repos import settings
 from shop_bot.services import site_visits
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.site_visits import NOW_SECONDS, Online, Visitors
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webchat.test_routes import _signed_in
@@ -91,8 +93,9 @@ async def test_signing_in_on_the_site_counts_as_now_on_it(
 
 
 async def test_a_play_from_the_site_is_refused_and_one_from_telegram_plays(
-    site: TestClient, sessionmaker: async_sessionmaker
+    site: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
     game_id, _ = await open_game(sessionmaker)
     session = (await _signed_in(site, sessionmaker))["Authorization"].removeprefix("wcs ")
     games = _dcs(await _games(site, session))

@@ -2,16 +2,20 @@
 
 import asyncio
 
+import pytest
 from aiogram import Bot
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.handlers.harness_calls import as_plain
+from tests.limits_off import set_enabled
 from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.contract_shapes import check
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 async def _only_scenario_c(maker: async_sessionmaker, tier_id: int) -> None:
@@ -66,10 +70,12 @@ async def test_the_page_gets_the_offer_after_that_win_and_in_the_lobby(
         bodies.append(await (await web.post("/api/play", headers=auth(), json=body)).json())
     assert [b["offer"] is None for b in bodies] == [True, True, False]
     offer = bodies[-1]["offer"]
+    check(bodies[-1], "Play")  # the newbie's discount has a video's price and no counts
     assert offer["percent"] == 50 and 86000 < offer["left"] <= 86400
-    assert offer["pack"]["count"] == 5 and offer["pack"]["stars"] > 0
+    assert offer["video_stars"] == 80  # one video, by the default price
     assert offer["videos_url"] == "https://t.me/shop_test_bot?start=videos"
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     assert last["play_id"] == bodies[-1]["play_id"] and last["offer"]["percent"] == 50
     state = await (await web.get("/api/state", headers=auth())).json()
     assert state["offer"]["percent"] == 50  # the lobby's badge
+    check(state, "ServerState")

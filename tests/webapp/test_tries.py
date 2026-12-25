@@ -3,17 +3,25 @@ from collections.abc import AsyncIterator
 import pytest
 import respx
 from aiogram import Bot
+from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient, TestServer
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.shop import PromoCode, User
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services import throttle
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp.server import build_app
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import INVOICE_LINK, TEST_TOKEN, RecordingSession
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 @pytest.fixture
@@ -63,17 +71,17 @@ async def test_buying_stars_opens_the_invoice_and_answers_with_its_link(
     await open_game(sessionmaker)
     resp = await paying.post("/api/tries/buy", headers=auth(), json={"count": 5, "method": "stars"})
     assert resp.status == 200
-    assert await resp.json() == {"url": INVOICE_LINK, "method": "stars"}
+    assert await resp.json() == {"url": INVOICE_LINK, "method": "stars", "id": 1}
     (invoice,) = await _invoices(sessionmaker)
     assert (invoice.kind, invoice.item, invoice.method, invoice.stars) == (
         "game_tries",
         5,
         "stars",
-        125,
+        115,  # 8 % off five single ones
     )
 
 
-async def test_the_pack_price_is_the_try_price_times_the_count(
+async def test_the_pack_price_is_of_the_try_price_less_the_packs_percent(
     paying: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
@@ -82,7 +90,7 @@ async def test_the_pack_price_is_the_try_price_times_the_count(
         await session.commit()
     await paying.post("/api/tries/buy", headers=auth(), json={"count": 10, "method": "stars"})
     (invoice,) = await _invoices(sessionmaker)
-    assert invoice.stars == 400
+    assert invoice.stars == 352  # 12 % off ten of 40
 
 
 @respx.mock
@@ -95,14 +103,15 @@ async def test_buying_with_cryptobot_answers_with_the_cryptobot_link(
         "/api/tries/buy", headers=auth(), json={"count": 1, "method": "cryptobot"}
     )
     assert resp.status == 200
-    assert await resp.json() == {"url": "https://t.me/CryptoBot?start=IV1", "method": "cryptobot"}
+    link = {"url": "https://t.me/CryptoBot?start=IV1", "method": "cryptobot", "id": 1}
+    assert await resp.json() == link
     assert fake.create.call_count == 1
     (invoice,) = await _invoices(sessionmaker)
     assert (invoice.item, invoice.method) == (1, "cryptobot")
 
 
 @respx.mock
-@pytest.mark.usefixtures("new_game_on")  # the wallet's API is the new game's
+@pytest.mark.usefixtures("new_game_on", "topup_on")  # the wallet's API is the new game's
 async def test_topping_up_with_cryptobot_answers_with_the_cryptobot_link(
     both: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -112,7 +121,7 @@ async def test_topping_up_with_cryptobot_answers_with_the_cryptobot_link(
         "/api/wallet/topup", headers=auth(), json={"stars": 100, "method": "cryptobot"}
     )
     assert resp.status == 200
-    assert await resp.json() == {"url": "https://t.me/CryptoBot?start=IV1"}
+    assert await resp.json() == {"url": "https://t.me/CryptoBot?start=IV1", "id": 1}
     assert fake.create.call_count == 1
     (invoice,) = await _invoices(sessionmaker)
     assert (invoice.kind, invoice.item, invoice.method) == ("game_stars", 100, "cryptobot")
@@ -213,3 +222,79 @@ async def test_the_reminder_is_switched_by_the_player(
 async def test_a_malformed_reminder_switch_is_a_notice(web: TestClient, body: dict) -> None:
     resp = await web.post("/api/reminder", headers=auth(), json=body)
     assert resp.status == 400 and (await resp.json())["error"] == "notice"
+
+
+async def _code(maker: async_sessionmaker, percent: int) -> None:
+    async with maker() as session:
+        session.add(PromoCode(code="TRIES", percent=percent, scopes=["game_tries"], active=True))
+        await session.execute(update(User).where(User.id == PLAYER).values(promo_code="TRIES"))
+        await session.commit()
+
+
+async def _tries(web: TestClient) -> dict:
+    return (await (await web.get("/api/state", headers=auth())).json())["tries"]
+
+
+async def test_the_packs_show_the_price_the_invoice_asks(
+    paying: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The page names the price less a code (28 % at most) or the pack's own percent: never both off."""
+    await open_game(sessionmaker)
+    await _tries(paying)  # the player exists
+    await _code(sessionmaker, 50)
+    tries = await _tries(paying)
+    shown = {pack["count"]: pack["stars"] for pack in tries["packs"]}
+    assert (
+        shown == {1: 18, 5: 90, 10: 180, 25: 450, 50: 900, 100: 1800} and tries["price_stars"] == 25
+    )
+    await paying.post("/api/tries/buy", headers=auth(), json={"count": 5, "method": "stars"})
+    (invoice,) = await _invoices(sessionmaker)
+    assert invoice.stars == shown[5]
+
+
+@pytest.mark.usefixtures("topup_on")
+async def test_a_pack_that_costs_more_than_the_page_shows_is_not_billed(
+    paying: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The price went up while the shop was open: the page reads the new one, the next tap pays it."""
+    monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 60.0)  # the next tap is not «too often»
+    await open_game(sessionmaker)
+
+    async def buy(shown: int) -> ClientResponse:
+        body = {"count": 5, "method": "stars", "price": shown}
+        return await paying.post("/api/tries/buy", headers=auth(), json=body)
+
+    resp = await buy(114)
+    assert resp.status == 409 and (await resp.json())["error"] == "price_changed"
+    assert await _invoices(sessionmaker) == []
+    assert (await buy(115)).status == 200
+    assert (await buy(115)).status == 400  # a second tap in a row opens no second invoice
+    # stars are another purchase, and a withdrawal is none: neither waits for the tries
+    topup = {"stars": 100, "method": "stars"}
+    assert (await paying.post("/api/wallet/topup", headers=auth(), json=topup)).status == 200
+    monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 0.0)
+    assert (await buy(130)).status == 200  # cheaper now than shown
+
+
+async def test_a_full_discount_gives_the_tries_at_once(
+    paying: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    before = (await _tries(paying))["balance"]
+    await _code(sessionmaker, 100)
+    body = {"count": 5, "method": "stars"}
+    resp = await paying.post("/api/tries/buy", headers=auth(), json=body)
+    assert resp.status == 200 and await resp.json() == {"url": "", "method": "stars"}
+    tries = await _tries(paying)
+    assert tries["balance"] == before + 5
+    assert tries["packs"][0]["stars"] == 25  # the code was for one purchase
+    assert await _invoices(sessionmaker) == []
+
+
+async def test_no_tries_are_sold_while_the_game_is_closed(
+    paying: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "0")
+    await open_game(sessionmaker)
+    resp = await paying.post("/api/tries/buy", headers=auth(), json={"count": 1, "method": "stars"})
+    assert resp.status == 404 and await _invoices(sessionmaker) == []

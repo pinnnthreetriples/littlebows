@@ -1,6 +1,6 @@
 // The profile screen (old shell/profile.html + wallet.css + history.css): layout of every part in the 390-wide design
 // grid, ambient loops and the entrance. Every value of its look lives here.
-import { space, time } from "../tokens";
+import { space, time, touch } from "../tokens";
 
 export const profileLook = {
   layout: {
@@ -30,14 +30,15 @@ export const profileLook = {
       av: { size: 88, y: 64, glass: 0.72 },
       name: { y: 132, pair: 11 },
     },
-    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking). One card with one hero, one button and
+    /** «ЗВЁЗДЫ» (owner 2026-12-25: one account, one number, one button). One card with one hero, one button and up to
      *  two ways on (after the references the owner asked for: a tap game's hero number over its one action, a casual
      *  game's vault panel, a savings jar that shows its state by itself). Top down, middles from the card's top unless said:
-     *  the big star in its turning light, the number of stars that can be played, «ПОПОЛНИТЬ», then two gold chips of the
-     *  wallet's look side by side, each with its word under it: the chest of the wins (the stars that can be taken out)
-     *  and the heap (the stars staked; only while staking is on, else the chest's chip stands alone on the middle). */
+     *  the big star in its turning light, the number of stars that can be played, the button, then gold chips of the
+     *  wallet's look, each with its word under it: the chest of the wins (the stars that can be taken out; only while the
+     *  top-up is open) and the heap (the stars staked; only while staking is on). One alone stands on the middle; with
+     *  neither the card is `bare` high. */
     stars: {
-      border: 16, pad: space[4], h: 364,
+      border: 16, pad: space[4], h: 364, bare: 260,
       /** the star's light is cut to the card's glass: this far inside the card's edge */
       clip: { inset: 5 },
       hero: {
@@ -71,6 +72,9 @@ export const profileLook = {
       key: { w: 60, x: 0, y: 1 }, kglint: { w: 20, x: 18, y: -13, delay: -0.8 },
       coin: { w: 38, x: -3, y: 4 }, cstar: { w: 26, x: 13, y: 6 }, cglint: { w: 20, x: 20, y: -14, delay: -1.5 },
     },
+    /** «Музыка» and «Звуки»: one line of two halves, a word at the start of each and its switch at its end (the page's margin from the
+     *  card's edge and from its middle, the word at least `gap` off its switch) */
+    sound: { border: 14, h: 64, gap: space[1] },
     hist: {
       border: 16, padB: 16,
       title: { y: 29 },
@@ -83,7 +87,8 @@ export const profileLook = {
       row: {
         r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
         icon: { x: 25, size: 34, bobDelay: -0.4 },
-        title: { x: 54, y: 16 }, date: { x: 54, y: 33 },
+        /** `gap`: at least so far from the sum */
+        title: { x: 54, y: 16, gap: 8 }, date: { x: 54, y: 33 },
         /** the sum (income in green, spending in a calm light violet: owner 2026-12-15), its right edge from the row's;
          *  its unit in a `star` px square, its middle `starX` from the edge (owner 2026-12-17: even, still) */
         amt: { right: 35, starX: 21, star: 18 },
@@ -109,6 +114,6 @@ export const profileLook = {
     lidDrift: { period: time.loop6, dy: 3 },
     /** scrolling: wheel follow rate, inertia decay, ignore a drag shorter than this (px) */
     /** the ribbon at 1.4 beats of the star delay: the third tile's star is offset by a quarter of the beat */
-    scroll: { follow: 14, decay: 3.2, minVel: 12, unit: { px: 1, line: 48 }, slop: 8, velSmooth: 0.5 },
+    scroll: { follow: 14, decay: 3.2, minVel: 12, unit: { px: 1, line: 48 }, slop: touch.slop, velSmooth: 0.5 },
   },
 } as const;

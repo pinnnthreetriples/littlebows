@@ -107,8 +107,13 @@ async def test_sentrys_rate_limit_reaches_the_page(
 
 
 async def test_one_address_sends_at_most_its_share_a_minute(
-    sessionmaker: async_sessionmaker, bot: Bot, sentry_server: tuple[FakeSentry, str]
+    sessionmaker: async_sessionmaker,
+    bot: Bot,
+    sentry_server: tuple[FakeSentry, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # all in one minute: by the real clock a new one could begin among the 21 (CI 2026-12-24)
+    monkeypatch.setattr(tunnel, "time", SimpleNamespace(monotonic=lambda: 60.0))
     fake, dsn = sentry_server
     async with await client(sessionmaker, bot, dsn) as web_:
         one = {"CF-Connecting-IP": "203.0.113.5"}
