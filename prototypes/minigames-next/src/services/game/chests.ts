@@ -1,6 +1,6 @@
 // The chests for real money: the three of a won video and the three of a won discount. Those of the demo and the practice are in madeUp.ts.
 import type { Prize } from "../../design/catalog";
-import { DEMO, once, type ChestAnswer, type Chests, type Play, type Sale, type SaleAction } from "../api";
+import { DEMO, once, type ChestAnswer, type ChestChoice, type Chests, type Play, type Sale, type SaleAction } from "../api";
 import { answered } from "./deck";
 import { demoChests, demoChoice, fakeChoice, noSaleHere, practiceChests, practiceChoice, saleHere, saleIsHere } from "./madeUp";
 import { offerOf, setOffer } from "./offer";
@@ -21,7 +21,7 @@ export function chestsOf(play: Play | null, prize: Prize): Chests | null {
 /** The newbie's choice of the chests; after «one», «rest» (buy the two others) or «skip». `price`: the tries «all» or
  * «rest» costs on the screen (the server takes no other). Throws ApiError no_tries when the player has fewer (the page opens the
  * shop of tries and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
-export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "skip", chest: number | null, price?: number): Promise<ChestAnswer> {
+export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "skip", chest: number | null, price?: number): Promise<ChestChoice> {
   if (inPractice()) return practiceChoice(action, chest);
   const lastPlay = last();
   if (DEMO || !lastPlay) return demoChoice(action, chest);

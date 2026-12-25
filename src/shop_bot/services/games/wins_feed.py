@@ -13,9 +13,9 @@ the room and of «Барабаны»; every one is read through an index on its 
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.shapes.state import ServerWin
 from shop_bot.services.identity import GUEST_NAME
 from shop_bot.services.lifetime import utc_now
 
@@ -28,7 +28,7 @@ CACHE_TTL = timedelta(seconds=60)
 @dataclass
 class _Cache:
     built: datetime | None = None  # UTC
-    feed: list[dict[str, Any]] | None = None
+    feed: list[ServerWin] | None = None
 
 
 _cache = _Cache()
@@ -48,9 +48,9 @@ def who_of(first_name: str) -> str:
     return ""
 
 
-async def _build(uow: Uow, since: datetime) -> list[dict[str, Any]]:
+async def _build(uow: Uow, since: datetime) -> list[ServerWin]:
     # (created_at, order, entry): the order puts the entries of one moment in a stable order.
-    found: list[tuple[datetime, int, dict[str, Any]]] = []
+    found: list[tuple[datetime, int, ServerWin]] = []
     for name, videos, tries, discount, keys, play_id, at in await uow.games.winners_since(
         since, FEED_SIZE
     ):
@@ -72,7 +72,7 @@ async def _build(uow: Uow, since: datetime) -> list[dict[str, Any]]:
     return feed if len(feed) >= MIN_WINS else []
 
 
-async def wins_feed(uow: Uow, now: datetime | None = None) -> list[dict[str, Any]]:
+async def wins_feed(uow: Uow, now: datetime | None = None) -> list[ServerWin]:
     """The feed (`now` is UTC): the built one while it is younger than CACHE_TTL."""
     now = now or utc_now()
     if _cache.feed is not None and _cache.built is not None:

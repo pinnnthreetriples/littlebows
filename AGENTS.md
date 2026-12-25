@@ -56,6 +56,10 @@ byte for byte (`game`), and `src/shop_bot/webapp/next.source` names the sources 
 the bot itself, build it (`npm ci && node tools/build-assets.mjs && npm run build:bot`) and put `dist-bot/` in place of
 `src/shop_bot/webapp/next/` without committing it. The source is not deployed (`.gitattributes`: `export-ignore`).
 
+What the server answers the game is described once, in Python: `services/games/shapes/` (required: always sent;
+`NotRequired`: only sometimes, its docstring says when). To add a field: the shape, then
+`UPDATE_SERVER_SCHEMA=1 uv run pytest tests/webapp/test_server_schema.py`, then `npm run types:server` in the game's folder.
+
 How its code is written (nothing allocated or rebuilt per frame, no stencil masks, check the current Pixi/GSAP
 docs before using an API, measure before and after, suggest what you see) is in its `docs/CODE-RULES.md`: read it
 before changing the game. A new window or screen is made ahead of its opening and registered in
