@@ -14,9 +14,9 @@ test("screens: the days in a row, a purchase and a withdrawal are seen and press
   expect(await shows(page, /пополн|своя сумма/i), "no stars are sold, and no window of it is in the list").toBe(false);
 
   await open(page, /^День 7$/);
-  await sees(page, /^\+1 КЛЮЧ$/, "the seventh day's gift");
-  await tapText(page, /^ЗАБРАТЬ$/);
-  await expect.poll(() => shows(page, /^ЗАБРАТЬ$/), LONG).toBe(false);
+  await sees(page, /^\+1 ключ$/, "the seventh day's gift");
+  await tapText(page, /^Забрать$/);
+  await expect.poll(() => shows(page, /^Забрать$/), LONG).toBe(false);
   await list(page);
 
   await open(page, /^Купить попытки$/);
@@ -25,17 +25,17 @@ test("screens: the days in a row, a purchase and a withdrawal are seen and press
   await list(page);
 
   await open(page, /^Можно вывести$/);
-  await tapText(page, /^ВЫВЕСТИ$/);
+  await tapText(page, /^Вывести(?:\s|$)/);
   await page.waitForTimeout(1500);
   await list(page);
 
   await open(page, /^Супер-приз: готов$/);
-  await tapText(page, /^ЗАБРАТЬ$/);
+  await tapText(page, /^Забрать$/);
   await page.waitForTimeout(1500);
   await list(page);
 
   await open(page, /^Окно открыто$/);
-  await sees(page, /^ПОЕХАЛИ$/, "the withdrawal's window opens in the room");
+  await sees(page, /^Поехали$/, "the withdrawal's window opens in the room");
   await list(page);
 
   expect(w.api.filter((h) => h.method !== "GET").map((h) => `${h.method} ${h.path}`), "no request that changes anything").toEqual([]);
@@ -127,7 +127,7 @@ test("screens: «ВЕРНУТЬ МОИ ЧИСЛА» gives the owner his own numb
   test.slow();
   await start(page, { lbPractice: "1" });
   // a sector picked on the owner's own wheel
-  await tapText(page, /^КРУТИТЬ$/);
+  await tapText(page, /^Крутить$/);
   await expect.poll(async () => {
     const s = await show(page);
     if (s.pick < 0) await page.mouse.click(s.pickAt.x, s.pickAt.y);
@@ -148,7 +148,7 @@ test("screens: «ВЕРНУТЬ МОИ ЧИСЛА» gives the owner his own numb
   expect((await show(page)).pick, "no sector is marked").toBe(-1);
   // chance is pinned to another sector than the one picked before
   await page.evaluate((k) => (Math.random = () => k), picked === 4 ? 0.1 : 0.55);
-  await tapText(page, /^КРУТИТЬ$/);
+  await tapText(page, /^Крутить$/);
   await expect.poll(async () => {
     const s = await show(page);
     if (!s.asked) await page.mouse.click(s.wheel.x, s.wheel.y);
@@ -198,7 +198,7 @@ test("screens: a window whose code comes late never lands on the list", async ({
   await page.mouse.click(14, 253); // the crown, if it is there already
   await page.waitForTimeout(2500);
   come();
-  await sees(page, /^ОСТАЛОСЬ$/, "the window itself");
+  await sees(page, /^Осталось$/, "the window itself");
   expect(await shows(page, /^ЭКРАНЫ$/), "it stands over the home").toBe(false);
 });
 
@@ -214,9 +214,9 @@ test("screens: a real game still unanswered is waited for: its answer does not c
     await json(r, playBody({ game_id: 3, tier_id: 3, params: { reveal: [0, 0, 0] }, sector: 0, tries: 6, stars_balance: 30 }));
     answered = true;
   });
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await sees(page, /^КАК ИГРАТЬ$/);
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Играть$/);
   await expect.poll(async () => {
     const h = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { hats: { x: number; y: number }[] } } }).__probe.hook("sapper").hats[4]);
     await page.mouse.click(h.x, h.y);
@@ -251,7 +251,7 @@ test("screens: the owner's practice sends no events, not even the start's own; a
   await start(page, { lbPractice: "1" }, stateBody({ admin: true, tries: 7, free: false, events: true }));
   await list(page);
   await open(page, /^Купон 25/);
-  await sees(page, /^СКОЛЬКО ВИДЕО\?$/);
+  await sees(page, /^Сколько видео\?$/);
   await sees(page, /^180$/, "three videos of 60 stars");
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });

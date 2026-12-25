@@ -54,9 +54,9 @@ describe("what a set changes", () => {
       s.week_video_cap = 7;
     });
     expect(changes(NOW, to)).toEqual([
-      { tab: "КОМНАТА", lines: [{ name: "Сектор 2, звёзд", was: "22", next: "25" }, { name: "Без него — до, звёзд", was: "60", next: "65" }] },
-      { tab: "КОЛЕСО", lines: [{ name: "Пусто: шанс за купленную, %", was: "70", next: "77,5" }, { name: "2 видео: шанс за купленную, %", was: "20", next: "12,5" }, { name: "Щедрые первые купленные", was: "1", next: "4" }] },
-      { tab: "НАСТРОЙКИ", lines: [{ name: "Видео игроку в неделю", was: "9", next: "7" }] },
+      { tab: "Комната", lines: [{ name: "Сектор 2, звёзд", was: "22", next: "25" }, { name: "Без него — до, звёзд", was: "60", next: "65" }] },
+      { tab: "Колесо", lines: [{ name: "Пусто: шанс за купленную, %", was: "70", next: "77,5" }, { name: "2 видео: шанс за купленную, %", was: "20", next: "12,5" }, { name: "Щедрые первые купленные", was: "1", next: "4" }] },
+      { tab: "Настройки", lines: [{ name: "Видео игроку в неделю", was: "9", next: "7" }] },
     ]);
   });
   /** the room's lines alone, in short */
@@ -87,8 +87,8 @@ describe("what a set changes", () => {
       s.prizes.push({ videos: 5, tries: 0, discount: 0, weight: 0, paid_weight: 0 });
     });
     expect(changes(NOW, to)).toEqual([
-      { tab: "КОМНАТА", lines: [{ name: "Сектор 1, шанс, %", was: "40", next: "50" }, { name: "Сектор 4, звёзд", was: "44", next: "нет" }, { name: "Сектор 4, шанс, %", was: "10", next: "нет" }] },
-      { tab: "КОЛЕСО", lines: [{ name: "5 видео: шанс, %", was: "нет", next: "0" }, { name: "5 видео: шанс за купленную, %", was: "нет", next: "0" }] },
+      { tab: "Комната", lines: [{ name: "Сектор 1, шанс, %", was: "40", next: "50" }, { name: "Сектор 4, звёзд", was: "44", next: "нет" }, { name: "Сектор 4, шанс, %", was: "10", next: "нет" }] },
+      { tab: "Колесо", lines: [{ name: "5 видео: шанс, %", was: "нет", next: "0" }, { name: "5 видео: шанс за купленную, %", was: "нет", next: "0" }] },
     ]);
   });
 });

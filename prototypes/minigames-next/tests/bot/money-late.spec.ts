@@ -12,7 +12,7 @@ const sees = (page: Page, re: RegExp, what?: string) => expect.poll(() => shows(
 const said = async (page: Page) => clean((await toasts(page)).join(" | "));
 const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
 const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook(n), name) as Promise<T | undefined>;
-const PAY = /^ОПЛАТИТЬ$/;
+const PAY = /^Оплатить$/i;
 /** the page is back from the background: it reads the state again */
 const wake = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
 
@@ -164,15 +164,15 @@ test("the chests: fewer tries than are missing were bought and came, nothing say
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await tapText(page, /^ОТКРЫТЬ СУНДУК/, 60_000);
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/, 60_000);
+  await tapText(page, /^Открыть сундук/i, 60_000);
+  await tapText(page, /^Открыть все$/, 60_000);
   await sees(page, /^ПОПЫТКИ$/);
   await settle(page);
   await tapText(page, /^×\s?1$/);
   await expect.poll(() => said(page), LONG).toMatch(/Оплачено/);
   await page.waitForTimeout(17_000);
   expect(await said(page)).not.toMatch(/задержал/i);
-  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть все$/);
   await sees(page, /^ПОПЫТКИ$/, "the shop again");
 });
 
@@ -216,10 +216,10 @@ test("a withdrawal refused because the stars went elsewhere: the window has the 
   await sees(page, /^ВЫВОД ЗВЁЗД$/);
   await settle(page);
   await tapText(page, /^ВЫВОД ЗВЁЗД$/);
-  await sees(page, /^ВЫВЕСТИ 600/);
+  await sees(page, /^Вывести 600/);
   await settle(page);
-  await tapText(page, /^ВЫВЕСТИ 600/);
-  await expect.poll(() => shows(page, /^ВЫВЕСТИ 600/), LONG).toBe(false);
+  await tapText(page, /^Вывести 600/);
+  await expect.poll(() => shows(page, /^Вывести 600/), LONG).toBe(false);
   await sees(page, /Для вывода нужно не меньше/);
 });
 
@@ -234,9 +234,9 @@ test("a refusal over the tallest window of the withdrawal: its title and cross s
   await sees(page, /^ВЫВОД ЗВЁЗД$/);
   await settle(page);
   await tapText(page, /^ВЫВОД ЗВЁЗД$/);
-  await sees(page, /^ВЫВЕСТИ/);
+  await sees(page, /^Вывести/);
   await settle(page);
-  const cta = (await texts(page)).find((t) => /^ВЫВЕСТИ/.test(t.text) && !t.off)!;
+  const cta = (await texts(page)).find((t) => /^Вывести/.test(t.text) && !t.off)!;
   await page.mouse.click(cta.x + cta.w / 2, cta.y + cta.h / 2);
   await sees(page, /^Не сейчас$/);
   await settle(page);
@@ -278,21 +278,21 @@ test("chests left with Back: the next tap on the wheel opens them again and pays
   await held();
   await spinOnce(page, () => w.count("/api/play") > 0);
   await page.route("**/api/plays/last", (r) => json(r, won));
-  await tapText(page, /^ОТКРЫТЬ СУНДУК/, 60_000);
-  await sees(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^Открыть сундук/i, 60_000);
+  await sees(page, /^Открыть все$/);
   await settle(page);
   await back(page);
-  await expect.poll(() => shows(page, /^ОТКРЫТЬ ВСЕ$/), LONG).toBe(false);
+  await expect.poll(() => shows(page, /^Открыть все$/), LONG).toBe(false);
   await wheelWaits(page, /^50$/);
   expect(await shows(page, /^25$/), "the next tap costs nothing").toBe(false);
   const hub = (await hook<{ wheel: { x: number; y: number } }>(page, "spinShow"))!.wheel;
   await page.mouse.click(hub.x, hub.y);
-  await sees(page, /^ОТКРЫТЬ ВСЕ$/, "the same chests");
+  await sees(page, /^Открыть все$/, "the same chests");
   expect(w.count("/api/play"), "no new spin").toBe(1);
   expect(await shows(page, /^НЕТ ПОПЫТОК$/), "nothing is sold over them").toBe(false);
   await settle(page);
   await back(page);
-  await expect.poll(() => shows(page, /^ОТКРЫТЬ ВСЕ$/), LONG).toBe(false);
+  await expect.poll(() => shows(page, /^Открыть все$/), LONG).toBe(false);
   await wheelWaits(page, /^50$/);
   await back(page);
   await home(page);
@@ -341,7 +341,7 @@ test("a lost answer that won a deck, with a gift of the days waiting: the deck c
   await openGame(page);
   await home(page);
   await page.mouse.click(195, 376);
-  await expect.poll(() => shows(page, /^САПЁР$/), LONG).toBe(false);
+  await expect.poll(() => shows(page, /^Сапёр$/), LONG).toBe(false);
   await settle(page);
   // the gift of a play on another phone, not shown yet: the return check finds it, and it waits for the home
   last = playBody({ play_id: 5, held: false, cards: [], streak_days: 3, streak_gift: { kind: "try", amount: 1 } });
@@ -355,9 +355,9 @@ test("a lost answer that won a deck, with a gift of the days waiting: the deck c
   const hub = (await hook<{ wheel: { x: number; y: number } }>(page, "spinShow"))!.wheel;
   await page.mouse.click(hub.x, hub.y);
   await expect.poll(() => w.count("/api/play"), LONG).toBeGreaterThan(0);
-  await expect.poll(() => shows(page, /^ОСТАВИТЬ$/), { timeout: 60_000, message: "the deck" }).toBe(true);
+  await expect.poll(() => shows(page, /^Оставить$/i), { timeout: 60_000, message: "the deck" }).toBe(true);
   await page.waitForTimeout(3000);
-  expect(await shows(page, /^ЗАБРАТЬ$/), "the gift's window over the deck").toBe(false);
+  expect(await shows(page, /^Забрать$/), "the gift's window over the deck").toBe(false);
 });
 
 test("the room: a spin whose answer was lost plays by itself once the server is back", async ({ page }) => {

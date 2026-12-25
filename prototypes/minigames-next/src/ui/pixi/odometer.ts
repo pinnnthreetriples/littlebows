@@ -10,7 +10,7 @@ import { stakingLook } from "../../design/parts/staking";
 import { ease } from "../../design/tokens";
 import { typeSet, type TextRole } from "../../design/type-set";
 import { clockCells } from "./clock";
-import { measure, Sticker } from "./sticker";
+import { measure, Sticker, strokeW } from "./sticker";
 
 const O = stakingLook.layout.odometer, R = stakingLook.motion.roll;
 const DIGIT = /\d/;
@@ -26,7 +26,7 @@ export class Odometer extends Container {
     super({ label: "odometer" });
   }
   private widthOf(ch: string, role: TextRole): number {
-    return DIGIT.test(ch) ? clockCells(role).digit : measure(ch, role);
+    return DIGIT.test(ch) ? clockCells(role).digit : measure(ch, role) + strokeW(typeSet[role].size);
   }
   /** `whole` and `fraction` (with its separator, e.g. ",3481"); `roll`: changed digits roll over */
   show(whole: string, fraction: string, roll = true): void {

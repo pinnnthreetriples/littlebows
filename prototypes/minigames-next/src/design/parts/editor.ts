@@ -15,7 +15,7 @@ export const editorLook = {
     tabsY: 104, bodyY: 200, bottomPad: space[8],
     /** a strip of choices (the tabs, a prize's kind): a dark capsule, the chosen one on the violet glass. The choices are of one
      *  width while every word keeps `wordPad` from its sides; on a narrow strip each is as wide as its word needs */
-    seg: { h: 36, kindH: 32, pad: space[1], wordPad: space[1], plate: { fill: "ink6", alpha: 0.8, rim: "gold5", rimAlpha: 0.4, rimW: 1 } },
+    seg: { h: 36, kindH: 32, pad: space[1], wordPad: space[1], offAlpha: 0.68, plate: { fill: "ink6", alpha: 0.8, rim: "gold5", rimAlpha: 0.4, rimW: 1 } },
     /** a card: the wheel's numbers, a prize's line (its rim lights up when open), what opens under it */
     card: { r: radius.lg, fill: "violet16", alpha: 0.88, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
     cardOn: { r: radius.lg, fill: "violet16", alpha: 0.95, rim: "gold5", rimAlpha: 1, rimW: 1.5 },

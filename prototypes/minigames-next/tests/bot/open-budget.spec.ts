@@ -124,7 +124,7 @@ async function inRoom(page: Page): Promise<void> {
 }
 /** «КАК ИГРАТЬ» is closed and the field stands. */
 async function play(page: Page): Promise<void> {
-  await tapText(page, /^ИГРАТЬ$/);
+  await tapText(page, /^Играть$/);
   await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
   await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
   await settle(page);
@@ -281,7 +281,7 @@ async function streakGift(page: Page): Promise<Cost> {
   // made a piece in every eighth frame (screens/sheets/streak.ts): about 250 frames in all, twice as many at the idle pace; 4 s on a
   // graphics card, over a minute on a runner that draws 3 frames a second
   await withinFrames(page, () => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made === true), 600, "the window is made ahead");
-  await expect.poll(has(page, "КРУТИТЬ ЕЩЁ"), { timeout: 20_000, message: "the win window" }).toBe(true);
+  await expect.poll(has(page, "Крутить ещё"), { timeout: 20_000, message: "the win window" }).toBe(true);
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
   await markAtOpening(page, 0, "week");
@@ -291,7 +291,7 @@ async function streakGift(page: Page): Promise<Cost> {
   const open = await take(page, SPAN * 2, FRAMES);
   const withIt = await draws(page);
   expect.soft(await onCard(page, "streak"), "the gifts' pictures on the card while the window stands").toBe(true);
-  await tapText(page, /^ЗАБРАТЬ$/);
+  await tapText(page, /^Забрать$/);
   await expect.poll(has(page, "ДНИ ПОДРЯД"), { timeout: 10_000 }).toBe(false);
   await expect.poll(has(page, "5"), { timeout: 15_000, message: "the try has landed in its counter" }).toBe(true);
   await expect.poll(() => onCard(page, "streak"), { timeout: 10_000, message: "the gifts' pictures on the card once the gift is in its place" }).toBe(false);
@@ -323,7 +323,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
     await markAtOpening(page, 2);
-    await tapText(page, /^САПЁР$/);
+    await tapText(page, /^Сапёр$/);
     await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
     // the stack grows before the way from the home is over (core/nav.ts `go`): on a slow runner the wipe still drew the home
@@ -336,7 +336,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   "sapper-rules-help": async (page) => {
     await sapper(page);
-    await tapText(page, /^САПЁР$/);
+    await tapText(page, /^Сапёр$/);
     await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
     await play(page);
     // the field goes on making its next window («не хватает звёзд»), a small piece a frame: one made in the frame before the tap is sent in
@@ -351,7 +351,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   "sapper-almost": async (page) => {
     await sapper(page, { tries: 0, stars: 0, free: false });
-    await tapText(page, /^САПЁР$/);
+    await tapText(page, /^Сапёр$/);
     await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
     await play(page);
     const hats = () => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")!.hats.map((h) => [Math.round(h.x), Math.round(h.y)]));
@@ -402,12 +402,12 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await homeAtRest(page);
     if (CPU) await slowCpu(page, CPU);
     await spinOnce(page, () => w.count("/api/play") > 0);
-    await expect.poll(has(page, "ОТКРЫТЬ СУНДУКИ"), { timeout: 60_000 }).toBe(true);
+    await expect.poll(has(page, "Открыть сундуки"), { timeout: 60_000 }).toBe(true);
     // its pictures and the page itself are made while the window waits for this tap
     await expect.poll(() => page.evaluate(() => !!(window as unknown as { __probe: Probe }).__probe.hook("saleReady")), { timeout: 60_000 }).toBe(true);
     await settle(page);
     await markAtOpening(page, 1, "", "sale");
-    await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/);
+    await tapText(page, /^Открыть сундуки$/);
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, 3 * SPAN, FRAMES);
     return { open, over: await draws(page) };
@@ -463,7 +463,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await settle(page);
     const alone = await draws(page);
     await markAtOpening(page, 0, "prizesPage");
-    await tapText(page, /^ДАЛЬШЕ$/);
+    await tapText(page, /^Дальше$/);
     await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
@@ -480,8 +480,8 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, SPAN * 2, FRAMES);
     await over();
     const withIt = await draws(page);
-    await tapText(page, /^ПОЕХАЛИ$/);
-    await expect.poll(has(page, "ПОЕХАЛИ"), { timeout: 15_000 }).toBe(false);
+    await tapText(page, /^Поехали$/);
+    await expect.poll(has(page, "Поехали"), { timeout: 15_000 }).toBe(false);
     await settle(page);
     return { open, over: withIt - (await draws(page)) };
   },
@@ -494,7 +494,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await settle(page);
     const withIt = await draws(page);
     await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
-    await expect.poll(has(page, "ДАЛЬШЕ"), { timeout: 10_000 }).toBe(false);
+    await expect.poll(has(page, "Дальше"), { timeout: 10_000 }).toBe(false);
     await settle(page);
     return { open, over: withIt - (await draws(page)) };
   },
@@ -511,10 +511,10 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await inRoom(page);
     const alone = await draws(page);
     await tapLabel(page, "help");
-    await expect.poll(has(page, "ДАЛЬШЕ"), { timeout: 10_000 }).toBe(true);
+    await expect.poll(has(page, "Дальше"), { timeout: 10_000 }).toBe(true);
     await settle(page);
     await markAtOpening(page);
-    await tapText(page, /^ДАЛЬШЕ$/);
+    await tapText(page, /^Дальше$/);
     await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
@@ -528,7 +528,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-shop": async (page) => {
     await sapper(page);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("shop")?.made === true), { timeout: 60_000, message: "the shop is made ahead" }).toBe(true);
-    await tapText(page, /^САПЁР$/);
+    await tapText(page, /^Сапёр$/);
     await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
     await play(page);
     await madeAhead(page);
@@ -576,7 +576,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
 test("«КАК ИГРАТЬ» is drawn all the time it is on the screen", async ({ page }) => {
   await sapper(page);
   await markAtOpening(page, 2);
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
   const stands = await take(page, STANDS);
   await mark(page);
@@ -604,7 +604,7 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
   });
   await sapper(page, {}, home);
   await markAtOpening(page, 2);
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await page.waitForTimeout(1500);
   come();
   await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
@@ -719,7 +719,7 @@ test("the home's second slide whose pictures come late: not built under «КАК
   });
   const slide = () => page.evaluate(() => !!((window as unknown as { __probe: Probe }).__probe.hook("homeRects") as { keyTag?: unknown } | undefined)?.keyTag);
   await sapper(page, {}, home);
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
   await mark(page);
@@ -744,7 +744,7 @@ test("a gift whose window waits: its pictures leave the card with the home, come
   await go(page, "profile");
   await pictures(false, "over another screen");
   await back();
-  await expect.poll(has(page, "ЗАБРАТЬ"), { timeout: 60_000, message: "the gift's window" }).toBe(true);
+  await expect.poll(has(page, "Забрать"), { timeout: 60_000, message: "the gift's window" }).toBe(true);
   expect(await onCard(page, "streak"), "the gifts' pictures on the card in their window").toBe(true);
   await back();
   await pictures(false, "once the window is closed");

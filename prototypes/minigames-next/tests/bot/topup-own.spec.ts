@@ -3,7 +3,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { BILL, INVOICE_URL, TOPUP, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, watch } from "./tg";
 
-const PAY = /^ОПЛАТИТЬ$/;
+const PAY = /^Оплатить$/;
 
 async function openTopup(page: Page): Promise<ReturnType<typeof watch>> {
   const w = watch(page);

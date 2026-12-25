@@ -22,7 +22,7 @@ test("«Сапёр» tapped while the home fetches ahead: one picture at most is
   await openGame(page);
   await home(page);
   await expect.poll(() => going.size, { timeout: 20_000, intervals: [50] }).toBeGreaterThan(0);
-  await tapText(page, /^САПЁР$/);
+  await tapText(page, /^Сапёр$/);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
   expect(tapped, "its pictures were not there yet").not.toBeNull();
   expect(tapped!.length, `on their way before it: ${tapped!.join(", ")}`).toBeLessThanOrEqual(1);

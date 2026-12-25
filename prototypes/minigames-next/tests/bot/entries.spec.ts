@@ -35,7 +35,7 @@ test("«🎞 Пробники» (?p=samples, the old buttons too) open the game 
   await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 20_000 }).toBe(true);
   await settle(page);
   // two «КРУТИТЬ» on the stage: the home's wheel button under the sheet and the sheet's own, the lower one
-  const spin = (await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "КРУТИТЬ" && !t.off).sort((a, b) => b.y - a.y)[0];
+  const spin = (await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "Крутить" && !t.off).sort((a, b) => b.y - a.y)[0];
   await page.mouse.click(spin.x + spin.w / 2, spin.y + spin.h / 2);
   await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 15_000 }).toBe(false);
   expect(errs).toEqual([]);
@@ -160,8 +160,8 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await home(page);
   await openEditor(page);
   await tapText(page, /^КОМНАТА$/);
-  await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/)).toBe(true);
-  expect(await shows(page, /^ПАКЕТЫ ЗВЁЗД$/), "no stars are sold: nothing to set").toBe(false);
+  await expect.poll(() => shows(page, /^Вывод звёзд$/i)).toBe(true);
+  expect(await shows(page, /^Пакеты звёзд$/i), "no stars are sold: nothing to set").toBe(false);
   const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT");
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 400);

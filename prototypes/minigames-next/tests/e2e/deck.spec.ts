@@ -9,9 +9,9 @@ const CARD = { x: 195, y: 425 };
 async function toDeck(page: Page, q = "high"): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, `q=${q}&keys=0&show=4&tele=1&disc=50`);
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ СУНДУК"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "Открыть сундук"), null, { timeout: 30_000 });
   await page.waitForTimeout(1500);
-  const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
+  const b = (await texts(page)).find((t) => t.text === "Открыть сундук")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the chest falls and waits for a tap, opens and deals; the deck takes the finger once the buttons are up
   await throughChest(page);
@@ -160,11 +160,11 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
     await page.waitForTimeout(500);
   }
   const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
-  await expect.poll(() => has("^В КОМНАТУ$"), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has("^В комнату$"), { timeout: 60_000 }).toBe(true);
   expect(await has("^ГОТОВО$")).toBe(true);
-  expect(await has("^К КОЛЕСУ$")).toBe(true);
+  expect(await has("^К колесу$")).toBe(true);
   await page.waitForTimeout(1200);
-  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В КОМНАТУ")!;
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В комнату")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the first time the first-key scene plays (old room/reveal.js), then the room: its scene is up with its title (the
   // room has no spin button: its wheel is thrown by the finger)
@@ -264,18 +264,18 @@ for (const [w, h] of SIZES)
     for (let i = 0; i < 3; i++) {
       await nextCard(page, 3 - i);
       await page.waitForTimeout(600);
-      await tap(page, /^ПРОДАТЬ$/);
+      await tap(page, /^Продать$/i);
       await page.waitForTimeout(700);
       if (i === 0) {
         await page.waitForTimeout(3500);
         await quiet();
       }
     }
-    await expect.poll(() => has(page, /^В КОМНАТУ$/), { timeout: 60_000 }).toBe(true);
+    await expect.poll(() => has(page, /^В комнату$/i), { timeout: 60_000 }).toBe(true);
     await page.waitForTimeout(1500);
     const s = (await hook<SummaryHook>(page, "summary"))!;
     const all = await texts(page);
-    const buttons = all.filter((x) => /^(К КОЛЕСУ|В КОМНАТУ)$/.test(x.text)).map((x): [string, Rect] => [x.text, box(x)]);
+    const buttons = all.filter((x) => /^(К колесу|В комнату)$/i.test(x.text)).map((x): [string, Rect] => [x.text, box(x)]);
     const key = s.medals.find((m) => m.name === "nt_key")!;
     expect(key, "the key's medal").toBeTruthy();
     // everything sold, nothing kept: no «0 videos» medal, the key's medal stands alone
@@ -295,14 +295,14 @@ test("no sale: the summary has no key medal, the line says the videos come to th
   for (let i = 0; i < 3; i++) {
     await nextCard(page, 3 - i);
     await page.waitForTimeout(600);
-    await tap(page, /^ОСТАВИТЬ$/);
+    await tap(page, /^Оставить$/i);
     await page.waitForTimeout(700);
   }
-  await expect.poll(() => has(page, /^К КОЛЕСУ$/), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has(page, /^К колесу$/), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["ic_video"]);
-  expect(await has(page, /^В КОМНАТУ$/)).toBe(false);
+  expect(await has(page, /^В комнату$/)).toBe(false);
   expect(await has(page, /Видео придут в чат/)).toBe(true);
   expect(await strays(page)).toBe(0);
 });
@@ -314,10 +314,10 @@ test("before the room is found a sale shows a key: the nest counts, the summary'
   for (let i = 0; i < 3; i++) {
     await nextCard(page, 3 - i);
     await page.waitForTimeout(600);
-    await tap(page, /^ПРОДАТЬ$/);
+    await tap(page, /^Продать$/i);
     await page.waitForTimeout(700);
   }
-  await expect.poll(() => has(page, /^В КОМНАТУ$/), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has(page, /^В комнату$/i), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["nt_key"]);
@@ -332,13 +332,13 @@ test("before the room is found a sale shows a key: the nest counts, the summary'
 // of its own beside «Ключи откроют…» was one line too many)
 test("sold and kept: one line under the podium tells of both, no line of each medal's own", async ({ page }) => {
   await deckAt(page, 390, 844, 3);
-  for (const [i, side] of [/^ПРОДАТЬ$/, /^ОСТАВИТЬ$/, /^ПРОДАТЬ$/].entries()) {
+  for (const [i, side] of [/^Продать$/i, /^Оставить$/i, /^Продать$/i].entries()) {
     await nextCard(page, 3 - i);
     await page.waitForTimeout(600);
     await tap(page, side);
     await page.waitForTimeout(700);
   }
-  await expect.poll(() => has(page, /^В КОМНАТУ$/), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has(page, /^В комнату$/i), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["nt_key", "ic_video"]);

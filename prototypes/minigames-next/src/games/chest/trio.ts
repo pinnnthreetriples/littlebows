@@ -19,11 +19,10 @@ import { ApiError, isUndecided, type ChestChoice, type Chests } from "../../serv
 import { chooseChests, onWallet, recount, triesCome, triesToPay } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
-import { pressable } from "../../ui/pixi/kit";
+import { label, pressable, type Label } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { Sticker } from "../../ui/pixi/sticker";
 import { killDeep, sayShort, spray, tk, type Env } from "./common";
 import { burstOpen, enter, fitsOpen, retitle as retitleRibbon, swayOf } from "./moves";
 import type { SummaryResult } from "./summary";
@@ -213,7 +212,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
           tl.add(() => run(() => offerRest(chosen)), gone + PK.fret + PK.offerAt);
         }
       }
-      const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat", { n: row.length }), role: "hot", fit: W - 2 * L.side });
+      const res = label(tk(RESULT[r.outcome] ?? "trio.toChat", { n: row.length }), "hot", { align: "center", fit: W - 2 * L.side });
       res.position.set(cx, lay.resultY);
       res.alpha = 0;
       root.addChild(res);
@@ -223,7 +222,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     }
 
     // ---- «ЗАБРАТЬ ВСЕ»: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» (chest_rest.py) ----
-    let result: Sticker | null = null, offered: ReturnType<typeof makeOffer> | null = null, rest: number[] = [];
+    let result: Label | null = null, offered: ReturnType<typeof makeOffer> | null = null, rest: number[] = [];
     // the offer's answer: "held" while it stands, "taken" once bought, "gone" once declined
     let restState: string | null = null;
     function offerRest(chosen: number): void {

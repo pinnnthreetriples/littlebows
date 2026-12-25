@@ -8,7 +8,7 @@ const css = `
 /* two buttons in a row of a narrow phone: the longest word stays whole */
 .ed-pair .dm-btn{padding-inline:var(--sp-2);font-size:var(--fs-caption)}
 .ed-fld{display:grid;gap:var(--sp-1);min-inline-size:0;align-content:start}
-.ed-fl{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-1);font:var(--fw-small) var(--fs-small)/var(--lh-small) var(--ff-display);color:var(--c-violet2);overflow-wrap:anywhere}
+.ed-fl{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-1);font:var(--fw-small) var(--fs-small)/var(--lh-small) var(--ff-text);text-transform:uppercase;color:var(--c-violet2);overflow-wrap:anywhere}
 .ed-box{display:flex;align-items:stretch;border-radius:var(--r-md);overflow:hidden;
   background:rgb(var(--rgb-ink5) / ${C.fieldFillAlpha});box-shadow:inset 0 0 0 ${C.fieldRing}px rgb(var(--rgb-gold5) / ${C.fieldRingAlpha})}
 .ed-fld:focus-within .ed-box{box-shadow:inset 0 0 0 ${C.fieldRing}px var(--c-gold5)}

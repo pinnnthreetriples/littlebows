@@ -23,7 +23,7 @@ async function toTrio(page: Page, query = ""): Promise<void> {
 for (const [w, h] of SIZES) {
   test.describe(`${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
-    for (const [name, word] of [["choose", ""], ["one", ""], ["sell", "ПРОДАТЬ"], ["all", "ОТКРЫТЬ ВСЕ"]] as const)
+    for (const [name, word] of [["choose", ""], ["one", ""], ["sell", "ПРОДАТЬ"], ["all", "Открыть все"]] as const)
       test(`chests: ${name}`, async ({ page }) => {
         test.skip(!OUT);
         await toTrio(page, "&keys=0&tr=10");
@@ -49,7 +49,7 @@ for (const [w, h] of SIZES) {
       await settle(page);
       await snap(page, `pay-${w}x${h}-window`);
       await toTrio(page, "&tr=1");
-      await tapWord(page, "ОТКРЫТЬ ВСЕ");
+      await tapWord(page, "Открыть все");
       await page.waitForTimeout(1800);
       await settle(page);
       await snap(page, `pay-${w}x${h}-chests-shop`);
@@ -68,7 +68,7 @@ test.describe("tutorial", () => {
       return { x: p.x, y: p.y };
     });
     for (let i = 0; i < 3; i++) await page.mouse.click(a.x, a.y);
-    for (const re of ["ПОЕХАЛИ", "ДАЛЬШЕ"]) await tapWord(page, re);
+    for (const re of ["Поехали", "Дальше"]) await tapWord(page, re);
     await expect.poll(async () => (await texts(page)).some((t) => norm(t.text).startsWith("СЕКРЕТНАЯ"))).toBe(true);
     await page.waitForTimeout(1200);
     await settle(page);
