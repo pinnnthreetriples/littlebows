@@ -342,7 +342,7 @@ test("a lost answer that won a deck, with a gift of the days waiting: the deck c
   await openGame(page);
   await home(page);
   await page.mouse.click(195, 376);
-  await expect.poll(() => shows(page, /^КОСТИ$/), LONG).toBe(false);
+  await expect.poll(() => shows(page, /^САПЁР$/), LONG).toBe(false);
   await settle(page);
   // the gift of a play on another phone, not shown yet: the return check finds it, and it waits for the home
   last = playBody({ play_id: 5, held: false, cards: [], streak_days: 3, streak_gift: { kind: "try", amount: 1 } });

@@ -31,7 +31,7 @@ async def test_the_games_are_named_in_the_players_language(
     body = await _state(web)
     assert body["lang"] == "de"
     assert {g["kind"]: g["title"] for g in body["games"]} == {
-        "wheel": "Glücksrad", "dice": "Würfel", "mines": "Minesweeper",
+        "wheel": "Glücksrad", "mines": "Minesweeper",
     }  # fmt: skip
 
 

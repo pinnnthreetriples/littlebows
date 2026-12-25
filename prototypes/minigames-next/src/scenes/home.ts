@@ -1,6 +1,6 @@
 // THE HOME and THE WHEEL GAME are one scene with two modes: the wheel on the home screen is the same wheel that flies
 // in and spins, so entering the game is a camera move, never a page or a scene load (old shell/game.js openWheel).
-//   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the two game cards.
+//   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import { untilBootGone } from "../ui/dom/down";
 import gsap from "gsap";
@@ -373,7 +373,18 @@ class Home implements Scene {
   private cards = "";
   private syncCards(): void {
     bringTile(() => this.syncCards());
-    if (this.L && this.now.mode === "home" && !this.now.busy && this.buildCards()) this.layoutAll(this.L);
+    const were = this.games.children.length;
+    if (!this.L || this.now.mode !== "home" || this.now.busy || !this.buildCards()) return;
+    this.layoutAll(this.L);
+    if (were === 1 && this.games.children.length > were) this.partCards();
+  }
+  /** One card gave way to two: they part from the row's middle, the new one coming up from under the old one. A part of the entrance: a new
+   *  layout ends it at once. */
+  private partCards(): void {
+    const [reels, sapper] = this.games.children, x = (reels.x + sapper.x) / 2;
+    const tl = (this.enterTl = gsap.timeline({ onComplete: () => (this.enterTl = null) }));
+    tl.from([reels, sapper], { x, duration: time.long2, ease: ease.out }, 0);
+    tl.from(reels, { alpha: 0, duration: time.long2, ease: ease.out }, 0);
   }
 
   /** «Сапёр» is a scene of its own, fetched at the first tap; «Барабаны» too. */

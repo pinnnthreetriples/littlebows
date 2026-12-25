@@ -128,6 +128,9 @@ export const homeLook = {
   card: {
     /** inset: the picture sits this far inside the gold frame (old .art inset -8 inside a 20 px border) */
     inset: 12, /** the art is drawn this much larger than the tile in both directions (px) */ bleed: 16, radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
+    /** the one card of the row: the part of the picture's height it shows and where that starts, and how many times wider the picture is drawn
+     *  for its edges to fill the sides */
+    alone: { share: 0.33, top: 0.18, stretch: 60 },
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 496 hero box (no title ribbon over the wheel: the pointer's top, `pointerUp` over the rim's top, is the box's top; the rim is the box's whole width), the 390 x 700 game stage */
   comp: {
@@ -242,7 +245,7 @@ export const homeLook = {
   /** a game card: size, the name, the badge (free / clock), the bob and sway */
   gameCard: {
     w: 173, h: 122, r: 20, pressScale: 0.97, bobPhase: 2.2,
-    /** «Кости» and «Сапёр» are not in the new game yet (owner 2026-12-15): the picture dimmed by a tint, the name
+    /** «Сапёр» while it is closed to the player (owner 2026-12-15): the picture dimmed by a tint, the name
      *  fainter, a «СКОРО» capsule `inset` inside the picture's top right corner, as wide as its word (at least minW) */
     soon: { tint: "dim5", nameAlpha: 0.75, minW: 64, inset: 6 },
     /** a tap on a card that opens: it goes down to this size in so long, up to that one, back; its picture flashes and glows on; a light runs round the frame's four lamps (a lap, the

@@ -41,7 +41,7 @@ async def _prizes(maker: async_sessionmaker, kind: str = "wheel") -> list:
 async def test_list_shows_every_game_the_price_and_the_reminder(admin: Chatter) -> None:
     await _open_games(admin)
     assert "✅ Колесо удачи · 0 игр" in admin.buttons()
-    assert "✅ Кости · 0 игр" in admin.buttons() and "✅ Сапёр · 0 игр" in admin.buttons()
+    assert "✅ Сапёр · 0 игр" in admin.buttons()
     assert "⭐ Цена попытки: 25" in admin.buttons()
     assert "💲 Цена попытки: $0.50" in admin.buttons()
     assert "🔔 Напоминание о бесплатной попытке: вкл" in admin.buttons()

@@ -5,7 +5,6 @@ from sqlalchemy import ColumnElement, Select, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
-from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.reels import ReelSpin
 from shop_bot.db.models.shop import User
 from shop_bot.repos.list_rows import GameStats
@@ -15,6 +14,9 @@ from shop_bot.repos.span import others
 # Every game draws from one prize pool: this game's first tier (`GameRepo.tiers`). The other
 # games' own tiers stay in the database for the history of their old plays, unused.
 POOL_GAME = "wheel"
+# The games that draw from it. «Барабаны» has prizes of its own (reels.py); a row of any other kind
+# is a game that is gone, kept for the history of its plays: it is listed and played nowhere.
+POOL_KINDS = (POOL_GAME, "mines")
 TIER_FIELDS = ("title", "enabled", "level")
 PRIZE_FIELDS = (
     "videos_count",
@@ -32,8 +34,8 @@ class GameRepo:
         self.session = session
 
     async def games(self, only_enabled: bool = False) -> list[Game]:
-        """The games that draw from the common pool: «Барабаны» is not one of them (reels.py)."""
-        stmt = select(Game).where(Game.kind != REELS).order_by(Game.sort, Game.id)
+        """The games that draw from the common pool (POOL_KINDS)."""
+        stmt = select(Game).where(Game.kind.in_(POOL_KINDS)).order_by(Game.sort, Game.id)
         if only_enabled:
             stmt = stmt.where(Game.enabled.is_(True))
         return list((await self.session.scalars(stmt)).all())

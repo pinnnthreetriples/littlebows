@@ -19,7 +19,8 @@ from shop_bot.db.base import Base
 
 
 class Game(Base):
-    """One of the games ("wheel", "dice", "mines"); every play gives a number of videos."""
+    """One of the games ("wheel", "mines", "reels"). A row of any other kind is a game that is gone:
+    it stays, closed, only for the plays that name it (repos/games.py POOL_KINDS)."""
 
     __tablename__ = "games"
 

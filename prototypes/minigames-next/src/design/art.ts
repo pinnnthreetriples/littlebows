@@ -146,8 +146,7 @@ export const art = {
   bg_curtain: big("bg_curtain.jpg", "home", 640), // the home's closed curtain (tools/polish/bg-key-stage.py)
   bg_portal: big("bg_portal.png", "home", 640), // the home's gold portal, pillars and stage, keyed
   bg_glow: a("bg_glow.png", "home", 64),
-  dice_sq: big("dice_sq.jpg", "home", 200),
-  mines_sq: big("mines_sq.jpg", "home", 200), // the hats of «Сапёр», composed by tools/polish/sapper-tile.py
+  mines_sq: big("mines_sq.jpg", "home", 270), // the hats of «Сапёр», composed by tools/polish/sapper-tile.py; its tile alone in the row shows it this big
   // ---- win window ----
   winrays: big("winrays.jpg", "win", 360),
   rays_common: big("rays_common.jpg", "win", 360),

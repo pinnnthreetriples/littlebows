@@ -6,7 +6,7 @@
 # around 47.1% (~53% house edge) and never undercuts direct video sales.
 # The pool keeps an empty prize, the one a play falls back to when the hidden limits take the
 # others out (services/games/policy.py).
-GAMES = (("wheel", "Колесо удачи"), ("dice", "Кости"), ("mines", "Сапёр"))
+GAMES = (("wheel", "Колесо удачи"), ("mines", "Сапёр"))
 TIER_TITLE = "Призы"
 PRIZES: tuple[tuple[int, int], ...] = (
     (0, 50),

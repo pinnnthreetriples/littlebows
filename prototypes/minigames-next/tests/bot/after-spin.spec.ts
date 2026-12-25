@@ -231,7 +231,7 @@ test("Back while the wheel turns: the player stays with his spin, gets its windo
     if ((await depth(page)) === 2) await back(page);
     return depth(page);
   }, { ...LONG, intervals: [700] }).toBe(1);
-  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^САПЁР$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(1);
 });
 
@@ -280,11 +280,11 @@ test("a second tap on the ruby while the server has not answered the first: it i
     if ((await depth(page)) === 2) await back(page);
     return depth(page);
   }, { ...LONG, intervals: [700] }).toBe(1);
-  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
+  await expect.poll(sees(page, /^САПЁР$/), LONG).toBe(true);
   await home(page);
   await page.mouse.click(195, 376);
   await expect.poll(() => depth(page), LONG).toBe(2);
-  await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(false);
+  await expect.poll(sees(page, /^САПЁР$/), LONG).toBe(false);
   await settle(page);
   // measures that nothing starts by itself once the camera stands: a fixed wait on purpose
   await page.waitForTimeout(3000);
