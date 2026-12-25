@@ -1,9 +1,10 @@
 // The light that runs over the gold and the gems of what stands at rest: the arch, every symbol, the emerald. One mesh of a fixed number of
 // quads over their pictures, cut to them inside its own small shader (no mask, no baked picture): a frame only moves one number, and while
 // nothing is lit nothing is drawn.
-import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader, type Texture, UniformGroup } from "pixi.js";
+import { Buffer, BufferUsage, Geometry, Mesh, Shader, type Texture, UniformGroup } from "pixi.js";
 import { lifeLook } from "../../design/parts/reelsField";
 import { part } from "./parts";
+import { program } from "./programs";
 
 const L = lifeLook.sweep;
 const VERT = `
@@ -58,6 +59,7 @@ void main() {
   vec3 light = own.rgb * wide * uBand.z + uGold * hit * (thin + wide * uSoft);
   finalColor = vec4(light * on * vPower, 0.0) * uWorldColorAlpha.a;
 }`;
+const paint = program("reelsGlint", VERT, FRAG);
 const CORNERS = 4, PLACE = 2, LIGHT = 4;
 
 export class Glint extends Mesh<Geometry, Shader> {
@@ -82,7 +84,7 @@ export class Glint extends Mesh<Geometry, Shader> {
     });
     super({
       geometry: new Geometry({ attributes: { aPosition: { buffer: pos, format: "float32x2" }, aUV: { buffer: uv, format: "float32x2" }, aLight: { buffer: light, format: "float32x4" }, aPower: { buffer: power, format: "float32" } }, indexBuffer: idx }),
-      shader: new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: "reelsGlint" }), resources: { uTexture: part("rl_ar_band").source, group } }),
+      shader: new Shader({ glProgram: paint(), resources: { uTexture: part("rl_ar_band").source, group } }),
     });
     this.pos = pos;
     this.uv = uv;

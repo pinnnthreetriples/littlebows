@@ -40,13 +40,19 @@ const snaps = new Set<Snap>();
 let snapsHooked = false;
 const SN = uiLook.snap;
 
+/** neither it nor anything it stands in is hidden (it has a parent at all) */
+function shown(c: Container): boolean {
+  if (!c.parent) return false;
+  for (let p: Container | null = c; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
 function stepSnaps(dt: number): void {
   const res = app.renderer.resolution;
   // frozen clock (a keyframe): no time passes, the offset jumps
   const slide = dt > 0 ? (SN.glide * dt) / 1000 : Infinity;
   for (const e of snaps) {
     // a word in a hidden branch (a covered scene, a closed sheet) is not drawn: no transform to read for it
-    if (!e.owner.visible || !e.owner.parent?.visible) continue;
+    if (!shown(e.owner)) continue;
     const m = e.owner.worldTransform;
     const moved = Math.abs(m.tx - e.tx) > SN.eps || Math.abs(m.ty - e.ty) > SN.eps || Math.abs(m.a - e.a) > SN.eps || Math.abs(m.d - e.d) > SN.eps;
     e.tx = m.tx; e.ty = m.ty; e.a = m.a; e.d = m.d;
