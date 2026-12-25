@@ -132,8 +132,10 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   const item = { count: 0, state: "save" as const, url: null };
   await mockServer(page, stateBody({ gifts: { spent: 640, items: [{ ...item, kind: "super", goal: 1000, count: 50 }, { ...item, kind: "full", goal: 3000 }] } }));
   await openGame(page);
-  // the windows are made ahead, and nothing else is made while this one opens
+  // the windows are made ahead, and nothing else is made while this one opens: what the home still had to make it made two seconds
+  // later, under the window, and that frame's draw calls were counted as the window's
   await homeAtRest(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("ahead")?.left), { timeout: 60_000, message: "what the home still has to make ahead" }).toBe(0);
   if (CPU) await slowCpu(page, CPU);
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 2000);
