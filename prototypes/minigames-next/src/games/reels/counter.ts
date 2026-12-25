@@ -198,7 +198,8 @@ export class Counter extends Container {
   private keep(i: number): void {
     const s = this.slots[i], whole = Math.round(s.rot);
     s.old = s.open > C.minOpen && s.goal ? (this.said ? s.glyph : whole % SIGN0) : BLANK;
-    s.lit = this.said || this.bright(i, whole);
+    // the noughts of a counter that said nothing are stamped ones: lit, they read as «0000» for a moment before «video × 5»
+    s.lit = this.said ? !this.mute : this.bright(i, whole);
   }
   /** a place of the sum, not a nought before it */
   private bright(i: number, whole: number): boolean {

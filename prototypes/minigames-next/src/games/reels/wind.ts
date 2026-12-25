@@ -1,6 +1,7 @@
 // «Завод»: the player's taps on the turning reels. It leads the spin: how fast the reels run, when they brake, which of the 24 lamps are
 // alight, the gear's clicks. The prize is known before the reels start; nothing here reads or changes it.
 import { Container, type Sprite } from "pixi.js";
+import type { Step } from "../../core/ahead";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { finaleLook } from "../../design/parts/reelsFinale";
@@ -18,7 +19,7 @@ import { ladder } from "./pace";
 import { spr } from "./parts";
 import type { Reel } from "./reel";
 import { Stops } from "./stops";
-import { WindFx } from "./windFx";
+import { type Clockwork, WindFx } from "./windFx";
 
 const CREEP = spinLook.reel.creep, SURGE = rushLook.surge, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w, BLOW = quakeLook.at.wind, LURE = W.lure;
 const ALL = reelsLook.cols.length;
@@ -33,7 +34,7 @@ const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: RUNGS
 /** the spins since the clockwork came by itself: they are counted on from one visit to the next; one that it left to the gears is counted too */
 let turns = 0, gave = 0;
 
-export interface WindHost {
+export interface WindHost extends Clockwork {
   acts: Acts; desk: Desk; reels: readonly Reel[]; sparks: Emitter; coins: Emitter; bulbs: readonly Sprite[];
   /** over the reels, under the arch and the console; what is added to the picture */
   over: Container; lights: Container;
@@ -142,6 +143,10 @@ export class Wind {
       const p = h.over.toLocal(e.global);
       this.tap(p.x, p.y, e.pointerId);
     });
+  }
+  /** what its mouth paints, made ahead a step at a time */
+  steps(): Step[] {
+    return this.fx.steps();
   }
   /** the reels' field: its top and height, units */
   place(top: number, tall: number): void {
