@@ -15,7 +15,7 @@ import { cue } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { fetchAhead, hurry, preload, warmSpread } from "../core/assets";
+import { fetchAhead, hurry, parkedIn, preload, warmSpread } from "../core/assets";
 import { ease, palette, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -661,6 +661,12 @@ class Home implements Scene {
       this.room.maybeNight();
     }
     this.bd.sleeping = false;
+    // back over another screen: what the day's side had on the graphics card goes there again while the home rests, a picture a frame
+    const day = parkedIn(this.root), one = (): void => {
+      day.shift()?.();
+      if (day.length) void nextFrame().then(() => aheadAtRest((q) => q.unshift(one)));
+    };
+    if (day.length) aheadAtRest((q) => q.unshift(one));
     this.stops.push(onFrame(this.frame), this.scroll.listenScroll());
     this.stops.push(setIdle(this.quiet));
     this.room.listenNight();

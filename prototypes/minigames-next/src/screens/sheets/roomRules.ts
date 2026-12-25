@@ -1,7 +1,7 @@
 // The secret room's «?» (owner 2026-12-22): how the room works in three lines, each beside a living picture (the key, the
 // sapphire, the star), then on a second page taking the stars out in short numbered lines (drawn as the terms of
 // withdraw.ts; the days and the least withdrawal are the server's). One button leads through both. Its look: design/parts/room.ts `scene.rules`.
-import { Container } from "pixi.js";
+import { Container, type TextureSource } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { roomLook } from "../../design/parts/room";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -113,4 +113,5 @@ function outPage(s: Sheet): void {
 /** the window in small steps (core/ahead.ts): the room runs them as it comes in */
 export const roomRulesAhead = (q: Step[]): void => rules.ahead(q);
 export const dropRoomRules = (): void => rules.drop();
+export const roomRulesSources = (): TextureSource[] => rules.sources();
 export const openRoomRules = (): Promise<void> => rules.open(["room", "night"], outPage);
