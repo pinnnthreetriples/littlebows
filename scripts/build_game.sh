@@ -36,9 +36,8 @@ cp -r "$GAME/dist-bot/." "$BUILD/"
 echo "$source" > "$BUILD.source"
 git add "$BUILD" "$BUILD.source"
 branch="feature/game-build-${sha:0:9}"
-git checkout -q -b "$branch"
 git commit -qm "The game's build of ${sha:0:9}"
-git push -q -u origin "$branch"
+git push -q origin "HEAD:refs/heads/$branch"
 gh api -X POST "repos/$REPO/pulls" -f title="Сборка игры для бота" -f head="$branch" -f base=main \
   -f body="Сборка игры из исходников main (${sha:0:9}), сделана \`scripts/build_game.sh\`. CI сравнивает её со своей побайтно." \
   --jq '.html_url'
