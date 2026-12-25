@@ -5,6 +5,8 @@
 // All its prices and its balance are attempts, not stars. Four comments below still say «stars» of them: the server's patches (HOST-CHANGES.md, part 3) are written against these lines.
 import { Container, type FederatedPointerEvent, Rectangle, RenderLayer, type Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
+import { accent, sfx } from "../../core/sound";
+import { soundLook } from "../../design/parts/sound";
 import { haptic } from "../../core/telegram";
 import { layout } from "../../core/viewport";
 import { ONE, reelsLook } from "../../design/parts/reels";
@@ -215,6 +217,7 @@ export class Sale {
         const c = new Chest(this.h.acts, i === 1);
         c.on("pointerdown", (e: FederatedPointerEvent) => {
           if (!this.takes(i)) return;
+          accent("wood");
           haptic("press");
           c.press(true);
           onCancel(e.pointerId, () => c.press(false));
@@ -333,6 +336,7 @@ export class Sale {
       if (!c.destroyed) to(1, B.upS, B.up);
     };
     c.on("pointerdown", (e: FederatedPointerEvent) => {
+      sfx("tap");
       haptic("press");
       to(B.down, B.downS, ease.out);
       onCancel(e.pointerId, up);
@@ -512,6 +516,7 @@ export class Sale {
     this.go(acts.line()).to(this.sign, { up: 0, duration: S.inS, ease: ease.in, overwrite: true, onComplete: () => {
       this.h.arch(true);
       this.sign.landed();
+      accent("sign");
       haptic("big");
       burst(sparks, ...this.sign.at(0, M.foot), S.thud, S.thudW);
     } }, S.at);
@@ -519,6 +524,7 @@ export class Sale {
   /** the halves meet: gold dust along the seam */
   private async close(s: number): Promise<void> {
     await this.draw(1, s, ease.in);
+    accent("curtain");
     haptic("land");
     this.h.lamps(G.lamps);
     // the hem comes after the rail: the seam shuts from the top down
@@ -569,6 +575,7 @@ export class Sale {
   private thud(i: number): void {
     const { h } = this, { x, y, k } = this.chests[i].home;
     this.stands[i] = true;
+    accent("clasp", 1 + (i - 1) * soundLook.sale.pitch, (i - 1) * soundLook.sale.pan);
     haptic("land");
     this.press(i === 1 ? G.dip.mid : G.dip.chest, i - 1);
     this.drum.flare(M.drum.land);
@@ -595,6 +602,7 @@ export class Sale {
   /** the old price is cut (0), the new one strikes (1) at `x` in the capsule */
   private struck(n: 0 | 1, x: number): void {
     const { h } = this, Q = Z.price, B = Z.till.blows, at = this.inTill(x, 0);
+    accent(n ? "price" : "blade");
     haptic(n ? "big" : "tick");
     this.till.jolt(n ? B.strike : B.cut);
     if (!n) return void fly(h.sparks, winLook.streak, at.x, at.y, Q.cutStreaks);
@@ -699,6 +707,7 @@ export class Sale {
     this.wish = false;
     if (this.asking) this.stay();
     else if (this.tips.hint.visible || this.tips.price.visible) this.speak();
+    accent(this.chests[i].looks ? "back" : "sparkle");
     haptic("tick");
     const c = this.chests[i], before = this.lacks ? 0 : this.wanted.length;
     if (this.lacks) this.rest();
@@ -744,6 +753,7 @@ export class Sale {
     if (paid === "gone") return this.expired();
     if (paid === "changed") return this.changed();
     this.sold = true;
+    accent("coin");
     haptic("win");
     // the button strikes too
     fly(this.h.sparks, winLook.streak, MID, this.barY, Z.joy.streaks, { exact: true });
@@ -813,6 +823,7 @@ export class Sale {
   }
   /** Another device has bought some of these: nothing was bought here, he chooses among the others. */
   private changed(): void {
+    sfx("deny");
     notice("alert", t("sale.changed"));
     this.rechoose();
   }
@@ -837,6 +848,7 @@ export class Sale {
   /** The offer is over: nothing was bought, and it burns as if he had closed it. */
   private expired(): void {
     notice("alert", t("trio.restGone"));
+    sfx("deny");
     haptic("error");
     this.busy = false;
     void this.leave(true);
@@ -845,6 +857,7 @@ export class Sale {
   private async short(price: number): Promise<void> {
     const { acts, balance } = this.h, L = Z.lack;
     this.lacks = true;
+    sfx("deny");
     haptic("error");
     this.next.knock = Infinity;
     for (const i of this.wanted) this.chests[i].rattle();
@@ -932,6 +945,7 @@ export class Sale {
   /** a lid has flown open: lights are thrown up out of the chest */
   private opened(c: Chest): void {
     const { h } = this, J = Z.joy, y = c.home.y - C.bangY * c.home.k;
+    accent("open");
     haptic("land");
     burst(h.sparks, c.home.x, y, C.bangs);
     fly(h.sparks, winLook.streak, c.home.x, y, J.streaks);
@@ -957,6 +971,7 @@ export class Sale {
   private again(): void {
     if (this.busy) return;
     this.busy = true;
+    accent("fall");
     haptic("press");
     this.bought.away();
     this.next.knock = Infinity;
@@ -1140,6 +1155,7 @@ export class Sale {
   }
   /** something in a chest has thrown its lid up, or has thrown it back, or was shut in again: lights fly out from under it */
   private stirred(c: Chest, did: number): void {
+    accent("knock");
     haptic("tick");
     if (did !== KNOCK) this.press(did === OPENED ? -K.peep.press : K.peep.press);
     burst(this.h.sparks, c.home.x, c.home.y + K.sparkY * c.home.k, did === SLAM ? C.bangs : K.sparks, K.sparkW * c.home.k);

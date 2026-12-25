@@ -36,11 +36,22 @@ export async function fetchSound(): Promise<void> {
 }
 /** Plays `name` so that its blow is heard `hitIn` seconds from now. `rate`: higher and shorter over 1. */
 export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0): void => void engine?.play(name, hitIn, level, rate, side);
+type Accent = keyof typeof soundLook.accents;
+const due: Partial<Record<Accent, number>> = {};
+/** Several animation marks can arrive in one frame when a show is skipped. */
+export function accent(name: Accent, pitch = 1, pan = 0): void {
+  const now = performance.now();
+  if (now < (due[name] ?? 0)) return;
+  const [sample, level, rate, spacing] = soundLook.accents[name];
+  due[name] = now + spacing;
+  sfx(sample, 0, level, pitch * rate, pan);
+}
+
 export const reelBed = () => engine?.wind("roll");
 /** Puts `name` on a show's timeline: its blow is heard as the show comes to `at`. It is asked for ahead, by its own rise and the phone's
  *  delay; a show made faster by the player keeps it on the picture. */
 export function cue(tl: gsap.core.Timeline, name: Sfx, at: number, level = 1, rate = 1): void {
-  const from = Math.max(0, at - (engine?.lead(name) ?? 0) / rate);
+  const from = Math.max(0, at - (engine?.lead(name, rate) ?? 0));
   tl.call(() => {
     let speed = 1;
     for (let t: gsap.core.Timeline | null = tl; t; t = t.parent as gsap.core.Timeline | null) speed *= t.timeScale();

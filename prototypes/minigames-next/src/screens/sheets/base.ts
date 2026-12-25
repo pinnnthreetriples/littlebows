@@ -9,7 +9,7 @@ import { acquire, release, warm } from "../../core/assets";
 import { keepDrawn, onFrame, stir } from "../../core/loop";
 import { overDom } from "../../core/overDom";
 import { popOverlay, pushOverlay } from "../../core/nav";
-import { sfx } from "../../core/sound";
+import { accent, sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
 import { stopTweens } from "../../core/tweens";
@@ -399,6 +399,7 @@ export class Sheet {
     document.addEventListener("keydown", this.onKey, true);
     this.stops.push(onLayout(() => this.layoutAll()));
     this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)), keepDrawn());
+    accent("lift");
     haptic("press");
 
     // in: the panel rises with a pop, the ribbon and the cross pop in after it, the lines rise one by one
@@ -439,6 +440,7 @@ export class Sheet {
   page(node: Container, h: number, title: string): void {
     if (this.pageNode || this.closed) return;
     const from = this.h;
+    accent("page");
     this.pageNode = node;
     this.pageWas = { h: this.h };
     this.content.visible = false;
@@ -458,6 +460,7 @@ export class Sheet {
   leavePage(): void {
     const node = this.pageNode, was = this.pageWas, from = this.h;
     if (!node || !was) return;
+    accent("back");
     this.pageNode = this.pageWas = null;
     popOverlay(this.pageId);
     stopTree(node);
@@ -516,6 +519,7 @@ export class Sheet {
 
   close(): void {
     if (this.closed) return;
+    accent("fall");
     this.closed = true;
     if (this.pageNode) popOverlay(this.pageId);
     popOverlay(this.id);

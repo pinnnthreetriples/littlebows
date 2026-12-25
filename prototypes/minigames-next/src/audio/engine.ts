@@ -33,9 +33,14 @@ type File = readonly [ogg: string, m4a: string];
 export type Sfx = Exclude<keyof typeof places, "wind" | "roll">;
 export type MusicUnder = keyof typeof K.music.under;
 const EFFECTS: File = [effectsOgg, effectsM4a];
-const TUNES: readonly File[] = [
-  [blackWaltzOgg, blackWaltzM4a], [showMustBeGoOgg, showMustBeGoM4a], [oneEyedMaestroOgg, oneEyedMaestroM4a],
-  [magicEscapeRoomOgg, magicEscapeRoomM4a], [snowQueenOgg, snowQueenM4a], [carnivaleIntrigueOgg, carnivaleIntrigueM4a],
+interface Track { file: File; trim?: number; held?: boolean }
+const TUNES: readonly Track[] = [
+  { file: [blackWaltzOgg, blackWaltzM4a] },
+  { file: [showMustBeGoOgg, showMustBeGoM4a] },
+  { file: [oneEyedMaestroOgg, oneEyedMaestroM4a] },
+  { file: [magicEscapeRoomOgg, magicEscapeRoomM4a], trim: K.music.magicGain },
+  { file: [snowQueenOgg, snowQueenM4a] },
+  { file: [carnivaleIntrigueOgg, carnivaleIntrigueM4a], held: true },
 ];
 /** where tools/build-sound.py puts the mark a file of effects starts with, s; how loud a sample of it is at least */
 const MARK = 0.05, MARK_LEVEL = 0.3; // not-look: written by tools/build-sound.py
@@ -43,7 +48,7 @@ const LOOK_MS = 1000, RATE = 48000; // not-look: how often the tunes are looked 
 const WHOLE = 0.5; // not-look: the ends of the curve everything goes through are twice the full scale
 const OGG = !!document.createElement("audio").canPlayType('audio/ogg; codecs="opus"');
 
-interface Voice { src: AudioBufferSourceNode; gain: GainNode; hitAt: number; name: Sfx; level: number; rate: number }
+interface Voice { when: number; src: AudioBufferSourceNode; gain: GainNode; hitAt: number; name: Sfx; level: number; rate: number; side: number }
 export interface Wind { set(level: number, rate: number, bright: number, turn: number): void; stop(): void }
 
 async function bytes(url: string): Promise<ArrayBuffer> {
@@ -63,7 +68,8 @@ function rounded(): Float32Array<ArrayBuffer> {
   return c;
 }
 
-interface Tune { src: AudioBufferSourceNode; gain: GainNode; ends: number }
+interface Recording { track: Track; buffer: AudioBuffer }
+interface Tune extends Recording { src: AudioBufferSourceNode; gain: GainNode; ends: number }
 
 export class Engine {
   private ctx: AudioContext | null = null;
@@ -84,7 +90,7 @@ export class Engine {
   private missed = { effects: 0, music: 0 };
   private notBefore = { effects: 0, music: 0 };
   /** asked for before the context is there or while it wakes up (the very first touch): the last one is played as it has */
-  private early: { name: Sfx; level: number; rate: number; at: number } | null = null;
+  private early: { name: Sfx; level: number; rate: number; side: number; at: number } | null = null;
   /** where the file's own time 0 is in what the browser decoded */
   private zero = 0;
   private voices = 0;
@@ -96,13 +102,13 @@ export class Engine {
   private tune: Tune | null = null;
   /** the one before it, until it has rung out */
   private leaving: Tune | null = null;
-  private next: AudioBuffer | null = null;
+  private next: Recording | null = null;
   private reading = false;
   private sleeping: ReturnType<typeof setTimeout> | 0 = 0;
 
   constructor() {
     // (the first tune with them: read only at the first touch, it came seconds after it)
-    void this.readEffects().then(() => this.readTune());
+    void this.readEffects().then(() => { if (!this.tune) void this.readTune(); });
     // a finger's press alone does not let a page sound: its lift does (a mouse's press does)
     const touched = (e: Event): void => {
       // (a key's press asks for nothing: what waits is of long ago)
@@ -145,6 +151,13 @@ export class Engine {
     this.sleeping = setTimeout(() => void c.suspend(), K.sleep * 1000);
   }
 
+  private flushEarly(): void {
+    const e = this.early;
+    if (!e || !this.sounds || this.ctx?.state !== "running") return;
+    this.early = null;
+    if (performance.now() - e.at < K.wakes) this.play(e.name, 0, e.level, e.rate, e.side);
+  }
+
   private open(): void {
     const c = (this.ctx = new AudioContext());
     const L = K.limiter, limit = c.createDynamicsCompressor();
@@ -158,15 +171,12 @@ export class Engine {
     c.onstatechange = () => {
       if (c.state !== "running") return;
       this.turnTunes();
-      const e = this.early;
-      if (!e) return;
-      this.early = null;
-      if (performance.now() - e.at < K.wakes) this.play(e.name, 0, e.level, e.rate);
+      this.flushEarly();
     };
     this.effects = c.createGain();
     this.effects.gain.value = K.effects;
     this.music = c.createGain();
-    this.music.gain.value = K.music.under[this.place];
+    this.music.gain.value = K.music.under[this.what === "rest" ? this.place : this.what];
     this.doors = { effects: c.createGain(), music: c.createGain() };
     for (const part of ["effects", "music"] as const) {
       this.doors[part].gain.value = this.on[part] ? 1 : 0;
@@ -183,11 +193,10 @@ export class Engine {
   /** (not by the context that plays: there is none before the first touch) */
   private async decode(f: File): Promise<AudioBuffer> {
     const c = this.ctx ?? new OfflineAudioContext(2, 1, RATE);
-    const ogg = OGG ? await bytes(f[0]) : null;
     try {
-      if (ogg) return await c.decodeAudioData(ogg);
+      if (OGG) return await c.decodeAudioData(await bytes(f[0]));
     } catch {
-      // a phone that says it plays Opus and does not
+      // A missing Opus file and a decoder that rejects it both have an AAC alternative.
     }
     return c.decodeAudioData(await bytes(f[1]));
   }
@@ -195,7 +204,7 @@ export class Engine {
   /** every next try comes twice as late: a phone that cannot play a file must not download it every second */
   private miss(part: Part, e: unknown): void {
     console.warn("sound:", part, e);
-    this.notBefore[part] = performance.now() + K.again * 2 ** this.missed[part]++;
+    this.notBefore[part] = performance.now() + Math.min(K.retryMax, K.again * 2 ** this.missed[part]++);
   }
 
   // ------------------------------------------------------------------ effects
@@ -209,6 +218,7 @@ export class Engine {
       while (i < b.sampleRate && Math.abs(x[i]) < MARK_LEVEL) i++;
       this.zero = i < b.sampleRate ? i / b.sampleRate - MARK : 0;
       this.sounds = b;
+      this.flushEarly();
       for (const w of this.winds) w.retune();
     } catch (e) {
       this.miss("effects", e);
@@ -218,14 +228,15 @@ export class Engine {
   }
 
   /** how long before its blow a sound of a show is asked for, s: its own rise and the slowest phone's delay */
-  lead(name: Sfx): number {
-    return places[name][2] + K.latency.most + K.limiter.looks;
+  lead(name: Sfx, rate = 1): number {
+    return places[name][2] / rate + K.latency.most + K.limiter.looks;
   }
   play(name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0): Voice | null {
     const c = this.ctx, b = this.sounds;
-    if (!this.on.effects) return null;
-    if (c?.state !== "running") this.early = { name, level, rate, at: performance.now() };
+    if (!this.on.effects || this.sleeping || document.hidden) return null;
+    if (!b || c?.state !== "running") this.early = { name, level, rate, side, at: performance.now() };
     if (!c || !b || c.state !== "running" || this.voices >= K.voices) return null;
+    if (this.voices >= K.voices - K.reserve && (K.detail as readonly string[]).includes(name)) return null;
     // the same sound over and over: never quite the same
     const vary = (K.vary as Partial<Record<Sfx, number>>)[name];
     if (vary) rate *= 1 + (Math.random() * 2 - 1) * vary;
@@ -236,19 +247,23 @@ export class Engine {
     src.buffer = b;
     src.playbackRate.value = rate;
     // started inside the file, it must not click
-    gain.gain.setValueAtTime(skip ? 0 : level, when);
-    if (skip) gain.gain.linearRampToValueAtTime(level, when + K.edge);
+    const end = when + (len - skip) / rate;
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(level, when + (skip ? K.edge : K.boundary));
+    gain.gain.setValueAtTime(level, end - K.boundary);
+    gain.gain.linearRampToValueAtTime(0, end);
     src.connect(gain);
     if (side && c.createStereoPanner) {
       const p = c.createStereoPanner();
       p.pan.value = side;
       gain.connect(p).connect(this.effects);
     } else gain.connect(this.effects);
-    const v: Voice = { src, gain, hitAt, name, level, rate };
+    const v: Voice = { when, src, gain, hitAt, name, level, rate, side };
     this.voices++;
     if (hitIn - this.latency > K.head) this.ahead.add(v);
     src.onended = () => {
       this.voices--;
+      if (this.showing === v) this.showing = null;
       this.ahead.delete(v);
     };
     src.start(when, this.zero + at + skip, len - skip);
@@ -257,7 +272,10 @@ export class Engine {
   private fade(v: Voice): void {
     const c = this.ctx!;
     this.ahead.delete(v);
-    v.gain.gain.cancelScheduledValues(0);
+    // A source that has not started needs no fade. Cancelling its gain envelope
+    // alone can briefly expose the default unity gain on a near-future attack.
+    if (v.when >= c.currentTime) return v.src.stop(c.currentTime);
+    v.gain.gain.cancelScheduledValues(c.currentTime);
     v.gain.gain.setTargetAtTime(0, c.currentTime, K.out / 4);
     v.src.stop(c.currentTime + K.out * 2);
   }
@@ -282,7 +300,7 @@ export class Engine {
       const left = v.hitAt - this.ctx!.currentTime;
       if (left <= 0) continue;
       this.fade(v);
-      const near = this.play(v.name, (left + this.latency) / speed, v.level, v.rate);
+      const near = this.play(v.name, (left + this.latency) / speed, v.level, v.rate, v.side);
       if (v === this.showing) this.showing = near;
     }
   }
@@ -378,10 +396,15 @@ export class Engine {
   /** One of the player's switches. The music off: no tune is fetched or held. */
   turn(part: Part, on: boolean): void {
     this.on[part] = on;
+    if (!on && part === "music") this.next = null;
+    if (!on && part === "effects") this.early = null;
     const c = this.ctx;
     if (!c) return;
     this.doors[part].gain.setTargetAtTime(on ? 1 : 0, c.currentTime, on ? K.edge : K.out);
-    if (part === "effects") return;
+    if (part === "effects") {
+      if (!on) for (const v of this.ahead) if (v.hitAt > c.currentTime) this.fade(v);
+      return;
+    }
     if (on) return this.turnTunes();
     // (their own gain: turned on again at once, the next tune must not bring them back)
     for (const was of [this.tune, this.leaving]) {
@@ -404,14 +427,16 @@ export class Engine {
         }
         this.order.push(...rest);
       }
-      const b = await this.decode(TUNES[this.order[0]]);
+      const track = TUNES[this.order[0]], buffer = await this.decode(track.file);
       this.missed.music = 0;
       // turned off meanwhile: nothing is held
       if (!this.on.music) return;
-      this.next = b;
+      this.next = { track, buffer };
       this.order.shift();
       this.turnTunes();
     } catch (e) {
+      // One broken file must not block the rest of the playlist.
+      this.order.push(this.order.shift()!);
       this.miss("music", e);
     } finally {
       this.reading = false;
@@ -422,22 +447,30 @@ export class Engine {
     const c = this.ctx, M = K.music, t = c?.currentTime ?? 0, was = this.tune;
     if (!c || c.state !== "running" || !this.on.music) return;
     const due = was ? was.ends - M.over : t;
-    if (!this.next) {
-      if (due - t < M.readAhead) void this.readTune();
-      return;
-    }
+    if (!this.next && due - t < M.readAhead) void this.readTune();
     if (due - t > M.sure) return;
-    const at = Math.max(t, due), src = c.createBufferSource(), gain = c.createGain();
-    src.buffer = this.next;
+    const incoming = this.next ?? (due - t <= M.fallback ? was : null);
+    if (!incoming) return;
+    const { buffer, track } = incoming;
     this.next = null;
+    const at = Math.max(t, due), src = c.createBufferSource(), gain = c.createGain();
+    src.buffer = buffer;
     src.connect(gain).connect(this.music);
     gain.gain.value = 0;
     gain.gain.setValueAtTime(0, at);
-    gain.gain.setTargetAtTime(M.level, at, (was && due >= t ? M.change : M.first) / 3);
-    src.onended = () => gain.disconnect();
+    gain.gain.setTargetAtTime(M.level * (track.trim ?? 1), at, (was && was.ends > t ? M.change : M.first) / 3);
+    if (was && was.ends > at) {
+      const tail = was.track.held ? M.tail.held : M.tail.normal;
+      was.gain.gain.setTargetAtTime(0, at + tail, M.tail.fall);
+      this.leaving = was;
+    }
+    src.onended = () => {
+      gain.disconnect();
+      // Release the previous decoded buffer before preloading the next one.
+      if (this.leaving?.src === src) this.leaving = null;
+    };
     src.start(at);
-    this.leaving = was;
-    this.tune = { src, gain, ends: at + src.buffer.duration };
+    this.tune = { track, buffer, src, gain, ends: at + buffer.duration };
   }
 }
 

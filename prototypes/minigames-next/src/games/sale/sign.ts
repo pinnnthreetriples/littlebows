@@ -2,6 +2,7 @@
 // It falls and its ropes catch it: it gives, swings and comes to rest; the tassels, the ruby in the crest and the capsule follow it late, each by a
 // weight of its own. A blow (the percent that slams in, the hook, a purchase) goes through all of it. Everything is made ahead: a frame writes places.
 import { Container, type Sprite } from "pixi.js";
+import { accent } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
@@ -240,6 +241,7 @@ export class SaleSign {
     }, at).fromTo(cap.scale, { x: C.from, y: C.from }, { ...ONE, duration: C.inS, ease: ease.out, immediateRender: false }, at)
       .fromTo(this, { open: C.open }, { open: 0, duration: C.inS, ease: ease.windup, immediateRender: false }, at)
       .add(() => {
+        accent("clasp");
         haptic("tick");
         this.kick(M.blows.clack);
         for (const d of [-1, 1]) fly(this.sparks, winLook.streak, ...this.at(d * C.hook, C.y), 4);

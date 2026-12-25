@@ -16,7 +16,7 @@ import type { Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
 import { onFrame, setWaiting } from "../../core/loop";
 import { settings } from "../../core/quality";
-import { cue, musicUnder } from "../../core/sound";
+import { accent, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { stopTweens } from "../../core/tweens";
 import { D2R } from "../../fx/curves";
@@ -266,6 +266,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     call(O.charge, () => {
       musicUnder("still");
       rig.s.tense = true;
+      accent("wood");
       haptic("press");
     }, op);
     op.to(cw, { y: cwY(gy - M.riseHeight), rotation: 0, duration: time.long3, ease: ease.out }, O.charge);

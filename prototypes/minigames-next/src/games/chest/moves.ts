@@ -4,7 +4,7 @@ import gsap from "gsap";
 import type { Container, Sprite } from "pixi.js";
 import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
-import { cue, musicUnder } from "../../core/sound";
+import { accent, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { fountain, sparks, type Emitter } from "../../fx/particles";
 import type { Ribbon } from "../../ui/pixi/ribbon";
@@ -24,6 +24,7 @@ export function burstOpen(c: Chest, nth: number, at: number, tl: gsap.core.Timel
     still();
     if (!nth) musicUnder("still");
     c.rig.s.tense = true;
+    accent("wood");
     haptic("press");
   }, at);
   tl.to(c.rig, { y: 0, rotation: 0, duration: time.medium1 }, at);

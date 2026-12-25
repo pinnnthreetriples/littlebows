@@ -2,6 +2,7 @@
 // over, the days of the withdrawal have begun, several videos are chosen for at once. One panel, made ahead in steps with the words of every face, so
 // nothing is made in the frame it opens.
 import { Container, Rectangle, RenderLayer } from "pixi.js";
+import { sfx } from "../../../core/sound";
 import { haptic } from "../../../core/telegram";
 import type { Step } from "../../../core/ahead";
 import { reelsLook } from "../../../design/parts/reels";
@@ -150,6 +151,7 @@ export class Board extends Container {
   }
   private answer(a: Answer): void {
     if (!this.face || this.t < statesLook.deafS) return;
+    sfx("tap");
     haptic("press");
     this.end(a);
   }

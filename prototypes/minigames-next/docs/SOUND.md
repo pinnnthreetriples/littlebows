@@ -15,8 +15,12 @@ All under [Creative Commons: By Attribution 4.0](https://creativecommons.org/lic
 
 How it goes on without a seam (the owner, 2026-12-25: the music must never vanish for a moment, and every change must be smooth):
 
-- One tune does not fade over another: two waltzes in two keys are a muddle. Each excerpt ends where the tune itself comes to a rest, and the next
-  one comes in under its last chord (`TUNES` in `tools/build-sound.py`, `music.over` in `src/design/parts/sound.ts`), given to the phone ahead.
+- Let the last chord decay under the next entrance. Schedule the new source 2.25 s before the old one ends. Its exponential rise reaches
+  95% after 1.1 s. Dampen the outgoing tail after 0.85 s, or 0.38 s for Carnivale, which holds its level longer.
+- The shipped Magic Escape Room excerpt measures -15 LUFS integrated. The other five are near -20 LUFS.
+  The playback trim in `music.magicGain` offsets that difference. Check both formats with FFmpeg `ebur128=peak=true` after replacing any files.
+- Prefetch 18 s before the transition and normally schedule it 3 s ahead. If the next recording is missing 1.1 s before the join,
+  repeat from the current buffer. A failed file moves to the end of the queue. Release the outgoing buffer when its source ends.
 - A tune's own quiet passages are lifted (`RIDE`): on a phone, under the game's sounds, 10 dB down is no music at all.
 - Under a show the music steps back (`music.under`), to half at the least, and no step is quicker than `music.move`. No silence before a blow.
 - The page left and come back to: all the sound goes and comes softly (`sleep`, `wake`).
@@ -32,6 +36,11 @@ BOOM licence allows sounds inside a game and forbids handing them out as sounds:
 `uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --music <folder of the tunes>` makes every file again
 (`--only effects`: the effects alone); each sound's recipe (which take, from where, how loud, in how many layers) is in it.
 
+The effects bus runs at 0.82 before the shared limiter. Encoded bursts can overshoot full scale on decode.
+Keep three of the sixteen voices available when the active sounds are mostly pegs, taps and counters.
+For interface motion and the sale use `accent` in `core/sound.ts`. Adjust gain, rate and minimum interval in `soundLook.accents`.
+Use the normal `pressable` tap on standard buttons. A sale chest has its own wood sound, a receipt sounds only on confirmation.
+
 ## How a sound is put on a moment
 
 - A moment of a GSAP show: `cue(tl, name, at)`. The BLOW of the sound is heard at `at`; the call goes ahead by the sound's own rise and the
@@ -39,7 +48,7 @@ BOOM licence allows sounds inside a game and forbids handing them out as sounds:
 - Something that has just happened (a tap): `sfx(name)`. A sound for that has its blow in its first 20 ms (`tests/unit/sound.test.ts`).
 - A finger is answered as it comes DOWN (`pressable`, the ruby, the dimmed background), with the haptic: at the lift it is 100 ms late. Only on a page
   that scrolls the lift alone tells a press from a scroll, and the sound waits for it.
-- The first tune is read right after the effects, before any touch: read at the touch, it began 3 s after it.
+- The first tune is read after the effects, or at first touch if that comes sooner: read at the touch, it began 3 s after it.
 - The wheel's clicks follow the wheel's own timetable (`src/audio/wheel.ts`), not the frames.
 - Buttons need nothing: `pressable` plays `tap` itself (`tone`: its height; 0 when the button has a sound of its own).
 - The music: `musicUnder(what)` for a moment of a show, which then has to end with `musicUnder("rest")` or `endShow()`, on the way of a failure

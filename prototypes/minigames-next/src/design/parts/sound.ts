@@ -18,18 +18,46 @@ export const soundLook = {
   out: 0.12,
   /** sounds at once at most */
   voices: 16,
+  /** Leave room for a stop, award or error when pegs and counters are dense. */
+  reserve: 3,
+  detail: ["count", "tongue0", "tongue1", "tongue2", "tooth", "facet", "tap0", "tap1", "tap2"],
+  retryMax: 30000,
+  /** Effect, gain, rate, minimum spacing in ms. Keep surface motion behind button attacks. */
+  accents: {
+    lift: ["tap1", 0.36, 1.12, 120], fall: ["tap0", 0.27, 0.88, 120],
+    page: ["tap2", 0.3, 1.22, 90], back: ["tap2", 0.3, 0.92, 90],
+    wood: ["tooth", 0.65, 0.85, 60], clasp: ["brake", 0.68, 1, 85],
+    curtain: ["leaves", 0.46, 1.12, 200], sign: ["frame", 0.74, 0.91, 140],
+    price: ["stamp", 0.92, 1.09, 120], coin: ["money", 0.78, 1, 150],
+    blade: ["tooth", 0.48, 1.28, 52], tally: ["count", 0.96, 1, 55],
+    open: ["chest", 0.67, 1.08, 110], sparkle: ["facet", 0.66, 1, 90],
+    light: ["line", 0.78, 1, 170], collect: ["take", 0.76, 1.08, 90],
+    knock: ["brake", 0.32, 0.89, 260], settle: ["slam", 0.62, 1, 140],
+  },
+  sale: { pan: 0.42, pitch: 0.07 },
+  slider: { low: 0.85, span: 0.5 },
   /** only for what is too loud together: a limiter that works all the time makes the small as loud as the big. `looks`: it holds
    *  everything back so long, to look ahead (the Web Audio standard's own number) */
   limiter: { threshold: -3, knee: 2, ratio: 20, attack: 0.002, release: 0.12, looks: 0.006 },
   /** a peak over `from` is rounded off, none goes over `to` (1: the phone's full scale) */
   peaks: { from: 0.6, to: 0.89 },
-  effects: 1,
+  /** Codec overshoot reaches +0.9 dBTP on isolated bursts. Leave room before the shared limiter. */
+  effects: 0.82,
+  /** Even a decoded silent boundary can have a few samples of pre-echo. */
+  boundary: 0.0006,
   music: {
     level: 0.85,
     /** the first tune, and one that came late, comes in over `first`. Every tune comes to a rest of its own about `over` s before its end
      *  (tools/build-sound.py): the next one comes in there, over `change`, under the last chord. It is read `readAhead` s before its
      *  moment and given to the phone `sure` s before it */
-    first: 2.5, change: 1.2, over: 2, readAhead: 18, sure: 3,
+    first: 2.5, change: 1.1, over: 2.25, readAhead: 18, sure: 3,
+    /** Integrated level of Magic Escape Room is -15 LUFS, the others -20. */
+    magicGain: 10 ** (-5 / 20),
+    /** Seconds after the incoming cue before damping the previous tail, then its time constant.
+     *  Maestro already falls away very quickly. Carnivale holds almost to the cut. */
+    tail: { normal: 0.85, held: 0.38, fall: 0.72 },
+    /** If the next file is still unavailable, reuse the current buffer before its tail runs out. */
+    fallback: 1.1,
     /** how loud it stays under what happens over it, and how fast it goes there. It steps back and never goes: over the game's sounds a
      *  third of it (-10 dB) is already heard as no music at all, and a quick step as a fault */
     under: { rest: 1, room: 0.75, spin: 0.7, bed: 0.75, still: 0.5, show: 0.5, win: 1 },
