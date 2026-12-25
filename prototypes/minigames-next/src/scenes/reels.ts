@@ -31,7 +31,7 @@ import { dropReelsRules, openReelsRules, reelsRulesAhead, reelsRulesSources } fr
 import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
-import { getWallet, getWithdraw, onWallet } from "../services/game";
+import { getWallet, getWithdraw, onWallet, triesCome } from "../services/game";
 import { REELS_START, reelsBuyChests, reelsCaught, reelsChance, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPays, reelsPlay, reelsReturn, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
@@ -181,7 +181,7 @@ class Reels implements Scene {
       acts: this.acts, start: REELS_START, play: () => this.play(late), paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, gearsNext: reelsGearsNext, sale: reelsSale, buy: reelsBuyChests, saleClosed: reelsSaleClosed,
       wallet: reelsWallet, pays: reelsPays, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), peeks: (show) => this.pieces(show),
       days: () => daysWord(getWithdraw().days), withdraw: () => void openWithdraw(), away: () => back(), failed: (e) => this.failed(e),
-      shop: (pressed, need) => void (pressed ? this.shop(need) : openShop()), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
+      shop: async (pressed, need) => void (await (pressed ? this.shop(need) : openShop())), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
       scenery: () => {
         this.hurry?.();
         this.wanted = true;
@@ -394,11 +394,14 @@ class Reels implements Scene {
     this.played = true;
     return show;
   }
-  private async shop(need = 1): Promise<void> {
+  /** `need`: the tickets of the chests he was buying; none: he came for a spin. */
+  private async shop(need = 0): Promise<void> {
     this.asked = true;
     shortOpened("tries", Math.max(1, need - reelsPays()));
-    await openShop();
+    const went = await openShop(need ? { need } : {});
     this.asked = false;
+    // a paid pack is on its way: nothing else is bought meanwhile
+    if (need && (went === "stars" || went === "wallet")) await triesCome(need);
   }
   /** The film is over at once; the server says a moment later what has come of it. */
   private async chosen(f: Fate): Promise<Fated> {

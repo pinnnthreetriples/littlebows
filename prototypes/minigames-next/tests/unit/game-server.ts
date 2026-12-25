@@ -28,7 +28,7 @@ export const wheel = (free = false): Body => ({ id: 1, kind: "wheel", free_avail
   sector(0, { tries: 1 }), sector(1, { videos: 2 }), sector(2, { videos: 1 }), sector(3, { discount: 20 }),
 ] }] });
 /** a player with 30 stars topped up and 70 won, one key and no try */
-const stateBody = (): Body => ({
+export const stateBody = (): Body => ({
   games: [wheel()],
   tries: { balance: 0, price_stars: 25, packs: [{ count: 1, cents: 50, stars: 25 }], methods: ["stars"] },
   keys: 1, stars: 100, wallet: { play: 30, out: 70 }, won_total: 70, room: { prizes: [{ id: 1, stars: 100 }, { id: 2, stars: 5 }] },

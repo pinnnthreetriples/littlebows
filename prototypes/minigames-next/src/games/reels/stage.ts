@@ -61,7 +61,7 @@ export interface StageHost {
   /** a won coupon */
   coupon: Pick<CouponHost, "blown" | "sealed" | "goes" | "taken">;
   /** nobody chose: it goes up in smoke */
-  gone: () => void; topup: (need: number) => void; buy: (chests: readonly number[], price: number) => Promise<Purchase>; taken: () => readonly number[]; balance: () => number;
+  gone: () => void; topup: (need: number) => Promise<void>; buy: (chests: readonly number[], price: number) => Promise<Purchase>; taken: () => readonly number[]; balance: () => number;
 }
 
 /** a flat rectangle: one white pixel stretched */

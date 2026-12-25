@@ -236,7 +236,7 @@ describe("a discount that is open on two devices", () => {
     await open();
     for (const chests of [[0, 1], [0, 1, 2]]) {
       server.answers[SALE] = [other];
-      await expect(reels.reelsBuyChests(chests, 2 * chests.length), String(chests)).rejects.toMatchObject({ code: "network" });
+      expect(await reels.reelsBuyChests(chests, 2 * chests.length), String(chests)).toBe("changed");
       expect(reels.reelsSale(25).taken).toEqual([1]);
     }
     expect(game.getWallet().tries).toBe(3);
@@ -252,7 +252,7 @@ describe("a discount that is open on two devices", () => {
     await open();
     server.answers[SALE] = [lost, { body: saleBody({ state: "rest", bought: 2, taken: [0, 1], tries: 0 }) }];
     server.usual[LIST] = reelsList({ waits: [reelsSale({ state: "rest", bought: 1, taken: [1] })] });
-    await expect(reels.reelsBuyChests([0], 2)).rejects.toMatchObject({ status: 500 });
+    expect(await reels.reelsBuyChests([0], 2)).toBe("changed");
     expect(reels.reelsSale(25).taken).toEqual([1]);
     expect(await reels.reelsBuyChests([0], 2)).toBe("bought");
   });

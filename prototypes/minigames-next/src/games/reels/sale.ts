@@ -13,7 +13,7 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease, legible } from "../../design/tokens";
 import { typeSet } from "../../design/type-set";
-import { lerp, mixTint } from "../../fx/curves";
+import { lerp, mixTint, springStep } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import { t } from "../../services/i18n";
@@ -54,7 +54,7 @@ export interface SaleHost {
   /** the lamps blaze, how much */
   lamps: (k: number) => void;
   /** the player goes for tries: so many are needed for what was chosen */
-  topup: (need: number) => void;
+  /** done once the shop is closed and what was paid there has come */ topup: (need: number) => Promise<void>;
   /** pays for these chests, all or none; «short»: not enough tries, «gone»: the offer is over */
   buy: (chests: readonly number[], price: number) => Promise<Purchase>;
   /** the chests that are bought by the server's word */
@@ -231,7 +231,7 @@ export class Sale {
       () => this.button("both", words.takeBoth, () => void this.buy()),
       () => this.button("one", words.takeOne, () => void this.buy()),
       () => this.button("some", words.takeSome, () => void this.buy()),
-      () => this.button("topup", words.topup, () => this.fill()),
+      () => this.button("topup", words.topup, () => void this.fill()),
       () => this.button("more", words.more, () => this.again()),
       () => this.button("last", words.last, () => this.again()),
       () => this.button("back", words.back, () => void this.leave(false)),
@@ -723,6 +723,7 @@ export class Sale {
     if (this.root.destroyed) return;
     if (paid === "short") return void this.short(price);
     if (paid === "gone") return this.expired();
+    if (paid === "changed") return this.changed();
     this.sold = true;
     haptic("win");
     // the button strikes too
@@ -790,13 +791,20 @@ export class Sale {
   private off(on: boolean): void {
     for (const n of BTNS) if (this.btns[n].visible) this.faces[n].setOff(on);
   }
+  /** Another device has bought some of these: nothing was bought here, he chooses among the others. */
+  private changed(): void {
+    notice("alert", words.notes.saleChanged);
+    this.rechoose();
+  }
   /** The payment did not go through: it is said, nothing is bought, the button is back. */
   private refused(e: unknown): void {
     noticeError(e);
-    if (this.root.destroyed) return;
+    if (!this.root.destroyed) this.rechoose();
+  }
+  private rechoose(): void {
     haptic("error");
     this.busy = false;
-    // the answer to an earlier purchase was lost, and it had been made: its chests are his
+    // bought before, on another device or by a purchase whose answer was lost: these chests are his
     const his = this.h.taken().filter((i) => !this.got[i]);
     for (const i of his) {
       this.got[i] = true;
@@ -836,9 +844,16 @@ export class Sale {
     this.next.knock = K.first;
     void this.funds();
   }
-  private fill(): void {
-    if (!this.busy) this.h.topup(this.unit * this.wanted.length);
+  private async fill(): Promise<void> {
+    if (this.busy || this.filling) return;
+    // paid tries may be on their way for a while: a second pack is not sold meanwhile, the cross still works
+    this.filling = true;
+    this.faces.topup.setOff(true);
+    await this.h.topup(this.unit * this.wanted.length);
+    this.filling = false;
+    if (!this.root.destroyed) this.faces.topup.setOff(false);
   }
+  private filling = false;
   /** The wallet has changed: when it is enough now, the tube fills and the price is back. Nothing is bought by itself. */
   async funds(): Promise<void> {
     const had = this.h.balance();
@@ -1059,8 +1074,8 @@ export class Sale {
     this.h.sparks.add({ art: "rl_glow", x: a * STAGE, y: this.low, vx: (b - 0.5) * E.v, vy: -E.up * (0.5 + b), g: 0, size: E.size + E.more * a * b, life: E.life * (0.6 + 0.4 * b), fade: E.fade, sway: E.sway, tint: E.tint }); // not-look: they differ
   }
   /** the podium and all on it give under a blow and swing back */
-  private give(dt: number): void {
-    const { dip } = this, D = G.dip;
+  private give(real: number): void {
+    const { dip } = this, D = G.dip, dt = springStep(real);
     dip.v += (-dip.y * D.hz * D.hz - dip.v * D.damp) * dt;
     dip.y = Math.max(-D.most, Math.min(D.most, dip.y + dip.v * dt));
     dip.w += (-dip.a * D.hz * D.hz - dip.w * D.damp) * dt;

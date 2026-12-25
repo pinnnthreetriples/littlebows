@@ -35,8 +35,9 @@ export async function fate(f: Fate): Promise<Fated> {
 }
 
 // ---- the discount ----
-/** «short»: not enough tries (the wallet is read again); «gone»: the offer is over, nothing was bought */
-export type Purchase = "bought" | "short" | "gone";
+/** «short»: not enough tries (the wallet is read again); «gone»: the offer is over, nothing was bought; «changed»: nothing was bought, for others than
+ *  these have been bought meanwhile (`terms` says which), and the offer goes on */
+export type Purchase = "bought" | "short" | "gone" | "changed";
 /** the discount on the screen, with what was bought of it since it came */
 interface Open { of: Wait; now: Sale }
 let sale: Open | null = null;
@@ -54,17 +55,17 @@ export function terms(): SaleTerms {
   return s ? { full: s.price, unit: s.unit, taken: s.taken ?? [] } : { full: 0, unit: 0, taken: [] };
 }
 /** Buys these chests, all of them or none. `price`: what they cost on the screen. Throws ApiError when the server did not say what came of it, or in
- *  its own words, and when these were not sold though the offer goes on: another device has bought some of them, `terms` says which. */
+ *  its own words. */
 export async function buy(chests: readonly number[], price: number): Promise<Purchase> {
   const on = current();
   if (!on || on.now.state === "done") return "gone";
-  const { id } = on.of;
+  const { id } = on.of, had = on.now.bought;
   // the last answer was lost: what came of it is known before anything else is bought
   if (buyLost(id)) {
-    const had = on.now.bought, r = await settle(on, chests);
+    const r = await settle(on, chests);
     if (r !== "open") return r;
     // others than these were bought: the player chooses again
-    if (on.now.bought > had) throw new ApiError("network", "network");
+    if (on.now.bought > had) return "changed";
   }
   const { count = COUNT, taken = [], state } = on.now, whole = chests.length >= count - taken.length;
   let r: Purchase | "open", why: unknown = new ApiError("network", "network");
@@ -79,8 +80,9 @@ export async function buy(chests: readonly number[], price: number): Promise<Pur
     why = e;
     r = await settle(on, chests);
   }
-  if (r === "open") throw why;
-  return r;
+  if (r !== "open") return r;
+  if (on.now.bought > had || chests.some((c) => on.now.taken?.includes(c))) return "changed";
+  throw why;
 }
 /** The answer is the discount as it stands now. These chests are his only if it names them; «open»: they are not, and the offer goes on. */
 function came(on: Open, r: Sale, chests: readonly number[]): Purchase | "open" {

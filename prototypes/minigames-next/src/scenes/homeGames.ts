@@ -134,6 +134,9 @@ export function layoutGames(games: Container, x: number, y: number, gw: number, 
     p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
     const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
     p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
+    // a long tag is drawn smaller: it does not stick out of its card
+    p.soon.scale.set(1); // not-look: its own size
+    p.soon.scale.set(Math.min(1, (gw - 2 * inset) / p.soon.width));
     p.soon.position.set(gw - p.soon.width - inset, inset);
     p.answer?.place(gw, gh, card.x, card.y);
   });

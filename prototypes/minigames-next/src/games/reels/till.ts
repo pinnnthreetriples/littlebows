@@ -4,7 +4,7 @@
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
-import { clamp01 } from "../../fx/curves";
+import { clamp01, springStep } from "../../fx/curves";
 import { ATLAS_RES } from "../../ui/pixi/atlas";
 import { capsule, type Frame } from "../../ui/pixi/frames";
 import { smooth } from "../../ui/pixi/smooth";
@@ -80,8 +80,8 @@ export class Till extends Container {
     this.body.y = this.y0;
     this.body.scale.set(1 + k, 1 - k); // not-look: its own size and what the blow does to it
   }
-  step(dt: number): void {
-    const to = this.goal, S = T.spring, D = T.dip;
+  step(real: number): void {
+    const dt = springStep(real), to = this.goal, S = T.spring, D = T.dip;
     if (to !== this.w || this.v) {
       this.v += ((to - this.w) * S[0] - this.v * S[1]) * dt;
       this.w += this.v * dt;
