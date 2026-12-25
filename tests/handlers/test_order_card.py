@@ -95,7 +95,7 @@ async def test_a_game_prize_says_the_game_the_try_and_the_prize(
         await s.commit()
     assert "\n🎮 Колесо удачи 🆓 2 видео («Джекпот»)\n" in await card(admin, free.id)
     text = await card(admin, paid.id)
-    assert "\n🎮 Кости 🎟 1 видео\n" in text and "(«" not in text  # no title: none shown
+    assert "\n🎮 Сапёр 🎟 1 видео\n" in text and "(«" not in text  # no title: none shown
 
 
 async def test_a_gift_a_manual_order_and_an_unknown_reason_are_named(

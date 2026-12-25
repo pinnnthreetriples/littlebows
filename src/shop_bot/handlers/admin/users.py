@@ -1,5 +1,5 @@
 """«👥 Пользователи»: the newest users, a search by ID or @tag, and a user's card with the
-actions on it (give videos or tries, block, look into their archive)."""
+actions on it (give videos or tries, block, look into their archive, their tries and keys)."""
 
 from collections.abc import Awaitable, Callable
 
@@ -7,6 +7,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.stats import money
+from shop_bot.handlers.admin.user_moves import moves_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
@@ -71,6 +72,7 @@ async def card_panel(ctx: Ctx, user: User, note: str = "") -> Rendered:
         f"🎬 Видео в архиве: {await ctx.uow.videos.issued_count(user.id)}",
         f"🍀 Попыток на счёте: {user.tries_balance} "
         f"(выиграно и подарено: {user.bonus_tries}, куплено: {user.game_tries})",
+        f"🔑 Ключей: {user.game_keys}",
         f"🔔 Напоминание об играх: {'вкл' if user.luck_reminder else 'выкл'}",
         f"Статус: {status}",
     ]
@@ -86,7 +88,10 @@ async def card_panel(ctx: Ctx, user: User, note: str = "") -> Rendered:
             cb("🎬 Выдать видео", users_cb("videos", user.id)),
             cb("🍀 Выдать попытки", users_cb("tries", user.id)),
         ],
-        [cb("📂 Архив", users_cb("archive", user.id))],
+        [
+            cb("📂 Архив", users_cb("archive", user.id)),
+            cb("📒 Попытки и ключи", users_cb("moves", user.id)),
+        ],
         [ban],
         [cb("⬅️ К пользователям", users_cb())],
     ]
@@ -133,6 +138,10 @@ async def _archive(ctx: Ctx, user: User, data: AdmCb) -> Rendered:
     return await archive_panel(ctx, user, data.page)
 
 
+async def _moves(ctx: Ctx, user: User, data: AdmCb) -> Rendered:
+    return await moves_panel(ctx, user, data.page)
+
+
 def _asker(kind: str, text: str) -> Callable[[Ctx, User, AdmCb], Awaitable[Rendered]]:
     async def handler(ctx: Ctx, user: User, _data: AdmCb) -> Rendered:
         who = user.first_name or user.id
@@ -145,6 +154,7 @@ ACTIONS: dict[str, Callable[[Ctx, User, AdmCb], Awaitable[Rendered]]] = {
     "ban": _ban,
     "unban": _ban,
     "archive": _archive,
+    "moves": _moves,
     "videos": _asker("user_videos", "сколько видео выдать? Пришлите число."),
     "tries": _asker("user_tries", "сколько попыток в играх выдать? Пришлите число."),
 }

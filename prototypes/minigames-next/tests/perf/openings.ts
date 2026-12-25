@@ -22,6 +22,8 @@ export interface Opening {
   /** the source files it covers (from src/) */
   src: string[];
   budget: Budget;
+  /** a DOM screen over the whole stage: the picture under it must rest, not be drawn on (core/loop.ts setRenderPaused) */
+  covers?: true;
   /** why the budget is not zero yet: a ceiling measured on the day named, which may only go down */
   ceiling?: string;
 }
@@ -32,20 +34,41 @@ export const OPENINGS = [
     ceiling: "2026-12-21: the first frame of its first rise is 19–25 ms at a processor 4 times slower (the sheet's own frame is built in it). To cut, then zero." },
   { id: "sapper-rules-help", what: "«Сапёр»: «КАК ИГРАТЬ» по кнопке «?»", src: ["screens/sheets/sapperRules.ts"], budget: { ...ZERO, draws: 12 } },
   { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "reels-entry", what: "«Барабаны»: вход с главного экрана (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-catch", what: "«Барабаны»: мини-игра «Лови шестерёнки» (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-big", what: "«Барабаны»: показ крупного выигрыша (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-coupon", what: "«Барабаны»: выпавший купон −20 % (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-film", what: "«Барабаны»: выигранное видео в окошке на барабане (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-sale", what: "«Барабаны»: занавес и сцена со скидкой (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "deck-sale", what: "Колесо и «Сапёр»: занавес и сцена со скидкой", src: ["games/chest/saleDeck.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "sale-ask", what: "Скидка: окно «УЙТИ БЕЗ СКИДКИ?» по крестику", src: ["games/sale/ask.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-bought", what: "«Барабаны»: видео со скидкой куплены (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-board", what: "«Барабаны»: табличка поверх барабанов, 5 видео сразу (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 8 } },
+  { id: "reels-rules-entry", what: "«Барабаны»: «КАК ИГРАТЬ» при первом входе (в демо)", src: ["screens/sheets/reelsRules.ts", "scenes/reels.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "reels-rules-help", what: "«Барабаны»: «КАК ИГРАТЬ» по кнопке «?» (в демо)", src: ["screens/sheets/reelsRules.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "reels-rules-page", what: "«Барабаны»: «КАК ИГРАТЬ», вторая страница, призы (в демо)", src: ["screens/sheets/reelsRules.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "room-window", what: "Секретная комната: «ОКНО ОТКРЫТО · 21 ДЕНЬ»", src: ["scenes/roomWindow.ts"], budget: { ...ZERO, draws: 40 } },
   { id: "room-rules-entry", what: "Секретная комната: «?» при первом входе", src: ["screens/sheets/roomRules.ts", "screens/sheets/rulesLines.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "room-rules-help", what: "Секретная комната: «?» по кнопке", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "room-rules-page", what: "Секретная комната: «?», вторая страница — вывод звёзд", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "prize-super", what: "Дом: окно «СУПЕР-ПРИЗ»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "prize-full", what: "Дом: окно «ПОЛНЫЙ ДОСТУП»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "shop", what: "Дом: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts", "screens/sheets/spare.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "withdraw", what: "Дом: «ВЫВОД ЗВЁЗД» по звёздам", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "withdraw-later", what: "Дом: «ВЫВОД ЗВЁЗД», когда звёзды и окно изменились", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "sapper-shop", what: "«Сапёр»: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts", "scenes/sapper.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "streak-gift", what: "Колесо: окно «ДНИ ПОДРЯД» после прокрутки", src: ["screens/sheets/streak.ts", "screens/sheets/streakWeek.ts", "screens/sheets/streakFlight.ts"], budget: { ...ZERO, draws: 40 } },
+  { id: "economy-set", what: "Редактор: «НАБОР ЦЕЛИКОМ»", src: ["screens/editor/set.ts", "screens/editor/changes.ts"], budget: { ...ZERO, draws: 4 } },
+  { id: "reels-save", what: "Редактор: «БЫЛО → СТАНЕТ» барабанов", src: ["screens/editor/reels.ts", "screens/editor/changes.ts"], budget: { ...ZERO, draws: 4 } },
+  { id: "peek-studio", what: "Редактор: «ПРЕВЬЮ», видеоредактор", src: ["screens/editor/peekStudio.ts"], budget: { ...ZERO, draws: 0 }, covers: true },
 ] as const satisfies readonly Opening[];
 export type OpeningId = (typeof OPENINGS)[number]["id"];
 
 /** Windows and screens that were in the game before the check (2026-12-21) and have no driver yet. The list only shrinks: a file is
  *  taken out when its opening gets a driver. tests/unit/openings.test.ts holds the same list frozen, so nothing new hides here. */
 export const UNCHECKED: readonly string[] = [
-  "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts", "screens/samples.ts",
-  "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts", "screens/sheets/shop.ts",
+  "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts",
+  "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts",
   "screens/sheets/stake.ts", "screens/sheets/stakeIntro.ts", "screens/sheets/telegramOnly.ts", "screens/sheets/topup.ts",
-  "screens/sheets/topupOwn.ts", "screens/sheets/withdraw.ts", "screens/sheets/payChoice.ts",
+  "screens/sheets/topupOwn.ts", "screens/sheets/payChoice.ts",
 ];

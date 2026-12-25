@@ -30,11 +30,18 @@ const find = (sent: Sent[], name: string) => sent.flatMap((s) => s.events).find(
 test("events taken: the start, the screens and a spin go in batches with the sign-in", async ({ page }) => {
   const { sent, w } = await open(page, true);
   await hide(page);
-  await expect.poll(() => names(sent), { timeout: 10_000 }).toEqual(expect.arrayContaining(["page_open", "assets_ready", "game_ready"]));
+  await expect.poll(async () => {
+    await hide(page);
+    return names(sent);
+  }, { timeout: 10_000 }).toEqual(expect.arrayContaining(["page_open", "assets_ready", "game_ready", "game_shown"]));
   const ready = find(sent, "game_ready")!;
   expect(ready.props.platform).toBe("android");
   expect(ready.props.load_ms as number).toBeGreaterThan(0);
   expect(["lite", "low", "high", "ultra"]).toContain(ready.props.quality);
+  // the whole wait, with the loading screen's ending; a phone that had never opened the game
+  const shown = find(sent, "game_shown")!.props;
+  expect(shown).toMatchObject({ first: true, platform: "android", quality: ready.props.quality });
+  expect(shown.ms as number).toBeGreaterThanOrEqual(ready.props.load_ms as number);
   expect(find(sent, "page_open")!.props.tg_version).toMatch(/^\d+\.\d+$/);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await expect.poll(async () => {
@@ -62,7 +69,7 @@ test("events not taken (no key on the server): nothing is sent", async ({ page }
   expect(sent).toEqual([]);
 });
 
-test("a sampled session: the first spin's frames and a tap on nothing", async ({ page }) => {
+test("a sampled session: the frames of the home and of the first spin, and a tap on nothing", async ({ page }) => {
   // one session in ten is sampled: this one is
   await page.addInitScript(() => {
     (globalThis as { __lbSample?: boolean }).__lbSample = true;
@@ -75,20 +82,45 @@ test("a sampled session: the first spin's frames and a tap on nothing", async ({
     await hide(page);
     return names(sent);
   }, { timeout: 45_000 }).toEqual(expect.arrayContaining(["game_finish", "perf_summary", "dead_tap"]));
-  const perf = find(sent, "perf_summary")!.props;
-  expect(perf.scene).toBe("wheel");
-  expect(["lt20", "20_30", "30_45", "45_55", "55_up"]).toContain(perf.fps_p95);
-  expect(perf.frames as number).toBeGreaterThan(10);
+  const looks = () => sent.flatMap((s) => s.events).filter((e) => e.name === "perf_summary").map((e) => e.props);
+  await expect.poll(async () => {
+    await hide(page);
+    return looks().map((p) => p.scene);
+  }, { timeout: 15_000 }).toContain("wheel");
+  // the home's was sent as he went to the wheel, once
+  expect(looks().map((p) => p.scene)).toEqual(["home", "wheel"]);
+  for (const p of looks()) {
+    expect(["lt20", "20_30", "30_45", "45_55", "55_up"]).toContain(p.fps_p95);
+    // (a slow machine shows few of the home before he goes on: that is told too)
+    expect(p.frames as number).toBeGreaterThan(p.scene === "wheel" ? 10 : 0);
+    expect(p.over_18 as number).toBeLessThanOrEqual(p.frames as number);
+    expect(p.over_50 as number).toBeLessThanOrEqual(p.over_18 as number);
+  }
   const tap = find(sent, "dead_tap")!.props;
   expect(tap).toEqual({ scene: "home", x: 50, y: 92 });
   // the taps that hit something (the wheel that opened the game, its hub) are not dead ones
   expect(names(sent).filter((n) => n === "dead_tap")).toHaveLength(1);
 });
 
+test("a sampled session on a very slow phone: the home's few frames are told too", async ({ page }) => {
+  await page.addInitScript(() => {
+    (globalThis as { __lbSample?: boolean }).__lbSample = true;
+  });
+  await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 20 });
+  const { sent } = await open(page, true);
+  // (not at once: a screen only passed through is not told)
+  await page.waitForTimeout(1000);
+  await expect.poll(async () => {
+    await hide(page);
+    return find(sent, "perf_summary")?.props.scene;
+  }, { timeout: 15_000 }).toBe("home");
+});
+
 test("not enough stars for a spin: the sheet's opening is counted with what is missing", async ({ page }) => {
   const { sent, w } = await open(page, true);
   // the server says the stars ran out (the wallet the page had was older)
   await page.route("**/api/play", (r) => json(r, { error: "no_stars", message: "Не хватает звёзд" }, 400));
+  await page.route("**/api/state", (r) => json(r, stateBody({ tries: 0, stars: 5, free: false, events: true })));
   await spinOnce(page, () => w.count("/api/play") > 0);
   await expect.poll(async () => {
     await hide(page);

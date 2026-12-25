@@ -1,6 +1,6 @@
-// Parts the sheets share (old funnel kit.js small() / bar() / put() / rigHTML(), the lamp button, the star mark, the glint).
+// Parts the sheets share (old funnel kit.js small() / bar() / put() / rigHTML(), the lamp button, the star mark).
 import gsap from "gsap";
-import { Container, Sprite, Texture } from "pixi.js";
+import { Container, Sprite, Texture, type TextureSource } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import type { Rig } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -8,11 +8,16 @@ import { typeSet } from "../../design/type-set";
 import { ease, rgba, touch } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
-import { capsule, jelly, Sheen, Stripes } from "../../ui/pixi/frames";
+import { capsule, jelly, Stripes } from "../../ui/pixi/frames";
+import { Sheen } from "../../ui/pixi/sheen";
+import { sheenLook } from "../../design/parts/sheen";
 import { screenHit } from "../../ui/pixi/hit";
+import { glintMark, type Live } from "../../ui/pixi/glint";
 import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
+import { num } from "../../services/i18n";
 import { smooth } from "../../ui/pixi/smooth";
+import { Price } from "../../ui/pixi/starLine";
 import { uiLook } from "../../design/parts/ui";
 import { blit, Painter, pixelsOf } from "../../ui/pixi/painter";
 import { measure, Sticker } from "../../ui/pixi/sticker";
@@ -20,60 +25,9 @@ import { canvasSource } from "../../ui/pixi/canvasSource";
 
 const K = sheetsLook;
 
-/** Linear keyframes: frames are [at, ...values] sorted by `at`; returns the values at u (0..1). */
-export function keyframes(u: number, frames: readonly (readonly number[])[]): number[] {
-  for (let i = 1; i < frames.length; i++) {
-    const a = frames[i - 1], b = frames[i];
-    if (u <= b[0]) {
-      const k = b[0] === a[0] ? 1 : (u - a[0]) / (b[0] - a[0]);
-      return b.slice(1).map((v, j) => a[j + 1] + (v - a[j + 1]) * k);
-    }
-  }
-  return frames[frames.length - 1].slice(1) as number[];
-}
-
-/** `keyframes` for a frame's own code: the values go into `out` (kept by the caller), nothing is made. */
-export function keyframesInto(out: number[], u: number, frames: readonly (readonly number[])[]): void {
-  for (let i = 1; i < frames.length; i++) {
-    const a = frames[i - 1], b = frames[i];
-    if (u <= b[0]) {
-      const k = b[0] === a[0] ? 1 : (u - a[0]) / (b[0] - a[0]);
-      for (let j = 1; j < b.length; j++) out[j - 1] = a[j] + (b[j] - a[j]) * k;
-      return;
-    }
-  }
-  const last = frames[frames.length - 1];
-  for (let j = 1; j < last.length; j++) out[j - 1] = last[j];
-}
-
 /** A line of plain text of a sheet, wrapped to `w`; origin: middle of the first line's block. */
 export function note(value: string, w: number): Label {
   return label(value, "text", { align: "center", wrap: w });
-}
-
-/** A node that moves by the clock. */
-export interface Live extends Container {
-  tick(t: number): void;
-}
-
-/** a glint's size, turn and light at a moment (written every frame, never made anew) */
-const GLINT = [1, 0, 0];
-/** A twinkling glint (old star-glint), `lag` seconds into its cycle. */
-export function glintMark(size: number, lag = 0): Live {
-  const c = new Container() as Live;
-  const s = pic("fx_glint", size);
-  s.blendMode = "add";
-  c.addChild(s);
-  const base = size / s.texture.width;
-  c.tick = (t) => {
-    const G = K.glint;
-    const u = ((((t + lag) % G.period) + G.period) % G.period) / G.period;
-    keyframesInto(GLINT, u, G.frames);
-    s.scale.set(base * GLINT[0]);
-    s.rotation = GLINT[1] * D2R;
-    s.alpha = GLINT[2];
-  };
-  return c;
 }
 
 /** A prize rig drawn small and alive (old rigHTML), centred on its origin. */
@@ -141,7 +95,7 @@ function assemble(p: Prepared, w: number): SmallButton {
   if (value) put(word, word.textWidth);
   if (after) put(after, o.after!.w);
   if (o.sheen !== false) {
-    const sh = new Sheen(w, h, S.sheen.period, Math.random() * S.sheen.delay, S.sheen.alpha);
+    const sh = new Sheen(Math.random() * sheenLook.period).box(0, 0, w, h);
     c.addChild(sh);
     (c as unknown as { sheen: Sheen }).sheen = sh;
   }
@@ -161,9 +115,9 @@ export function smallButtons(items: readonly (readonly [string, SmallOpts])[]): 
   const ps = items.map(([v, o]) => prepare(v, o)), w = Math.max(...ps.map((p) => p.need));
   return ps.map((p) => assemble(p, w));
 }
-/** Advances the sheen of a small button. */
-export function tickSmall(b: SmallButton, now: number): void {
-  (b as unknown as { sheen?: Sheen }).sheen?.tick(now);
+/** Advances the sheen of a small button (`t`: seconds of the clock). */
+export function tickSmall(b: SmallButton, t: number): void {
+  (b as unknown as { sheen?: Sheen }).sheen?.tick(t);
 }
 
 /** The percent on a button's corner (owner 2026-12-17: «−50 на кнопке сделай интереснее красивее»): the small button's
@@ -182,12 +136,11 @@ export class PriceTag extends Container {
     const num = new Sticker({ text: value, role: "numS" });
     this.w = T.pad * 2 + num.textWidth;
     const frame = pill(this.w, this.h, "pink");
-    this.sheen = new Sheen(this.w, this.h, K.small.sheen.period, K.small.sheen.delay, K.small.sheen.alpha);
-    frame.addChild(this.sheen);
+    this.sheen = new Sheen(Math.random() * sheenLook.period).box(-this.w / 2, -this.h / 2, this.w, this.h);
     frame.position.set(-this.w / 2, -this.h / 2);
     this.glint = glintMark(T.glint.size, T.glint.lag);
     this.glint.position.set(this.w / 2 - T.glint.in, -this.h / 2 + T.glint.in);
-    this.body.addChild(frame, num, this.glint);
+    this.body.addChild(frame, num, this.sheen, this.glint);
     this.body.rotation = T.turn * D2R;
     this.addChild(this.body);
   }
@@ -231,7 +184,8 @@ export class Bar extends Container {
     this.set(0);
   }
   private set(p: number): void {
-    const B = K.bar, w = Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p);
+    // (a full one ends at the frame's inner edge)
+    const B = K.bar, w = Math.min(this.w - 2 * B.fillInset, Math.max(B.fillGrow, (this.w - B.edge + B.fillGrow) * p));
     this.fill.resize(w, B.fillH);
     this.flow.fit(B.fillInset, B.fillInset, w, B.fillH);
   }
@@ -323,20 +277,35 @@ export function roundRays(name: ArtName): Texture {
   rayCache.set(name, t);
   return t;
 }
+/** The light behind the sheets' hero, once it is made: a scene keeps it off the graphics card while something else covers the screen */
+export function heroLight(): TextureSource[] {
+  const t = rayCache.get("winrays");
+  return t ? [t.source] : [];
+}
 
 /** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the two rows read as a
  * column). Origin: its centre. */
 export interface PayRow extends Container { word: Sticker }
-/** `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size) */
-export function payRow(art: ArtName, word: string, w: number, onTap: () => void, size?: number): PayRow {
-  const R = K.payChoice.row, row = new Container({ label: "payRow" }) as PayRow;
-  const room = w - 2 * R.pad - R.icon - R.wordGap - R.slack;
+/** `sum`: the stars this way takes, at the row's end. `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size); `tight`: the
+ *  narrow row */
+export interface RowOpts { sum?: number | null; size?: number; tight?: boolean }
+export function payRow(art: ArtName, word: string, w: number, onTap: () => void, { sum, size, tight }: RowOpts = {}): PayRow {
+  const R = tight ? { ...K.payChoice.row, ...K.payChoice.tight } : K.payChoice.row, row = new Container({ label: "payRow" }) as PayRow;
+  const price = sum == null ? null : new Price(num(sum), R.sum);
+  const room = w - 2 * R.pad - R.icon - R.wordGap - R.slack - (price ? price.textWidth + R.sumGap : 0);
   const label = new Sticker({ text: word, role: "btn", fit: size ? Math.min(room, measure(word, "btn", size) + R.eps) : room, anchor: 0 });
   row.word = label;
   const icon = pic(art, R.icon);
   icon.position.set(R.pad + R.icon / 2, R.h / 2);
   label.position.set(R.pad + R.icon + R.wordGap, R.h / 2);
   row.addChild(pill(w, R.h, "cap"), icon, label);
+  if (price) {
+    // the word is at its smallest and still too long (a phone 320 wide): the sum gives it the last pixels
+    const k = 1 - label.over / price.textWidth;
+    price.scale.set(k);
+    price.position.set(w - R.pad - (price.textWidth * k) / 2, R.h / 2);
+    row.addChild(price);
+  }
   row.pivot.set(w / 2, R.h / 2);
   pressable(row, onTap, { scale: R.press, hit: { x: 0, y: 0, w, h: R.h } });
   screenHit(row, { x: 0, y: 0, w, h: R.h }, { y: touch.gap / 2 });

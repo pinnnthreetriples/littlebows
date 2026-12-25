@@ -5,11 +5,11 @@ from collections.abc import Awaitable, Callable
 from shop_bot.db.models.games import GamePrize
 from shop_bot.handlers.admin.common import panel, section
 from shop_bot.handlers.admin.game_ask import (
-    PRIZE_HOW,
     ask,
     chance_base,
     game_cb,
     prize_cb,
+    prize_how,
     prize_line,
     videos_word,
 )
@@ -71,7 +71,7 @@ async def _item(ctx: Ctx, prize: GamePrize) -> Rendered:
 
 async def _videos(ctx: Ctx, prize: GamePrize) -> Rendered:
     now = videos_word(prize.videos_count, prize.tries_count, prize.discount_pct, prize.coupon)
-    text = f"Что даёт приз. Сейчас: {now}\n\n{PRIZE_HOW}"
+    text = f"Что даёт приз. Сейчас: {now}\n\n{prize_how(ctx)}"
     return await ask(ctx, "prize_videos", text, prize_cb("item", prize.id), item_id=prize.id)
 
 

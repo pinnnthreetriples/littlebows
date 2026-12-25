@@ -9,9 +9,10 @@ of its steps of tries (services/games/scenarios.py forces that prize)."""
 
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.prize import prize_name
-from shop_bot.services.games.scenarios import EMPTY, KINDS, TRY1, TRY3, VIDEO, prize_for
+from shop_bot.services.games.scenarios import EMPTY, KINDS, LABELS, TRY1, TRY3, VIDEO, prize_for
 
 MIN_STEPS, MAX_STEPS = 2, 8
 TITLE_MAX = 64
@@ -88,9 +89,19 @@ async def missing_prize(uow: Uow, steps: list[str]) -> str | None:
     return None
 
 
+def _steps_text(steps: list[str]) -> str:
+    return " → ".join(LABELS.get(step, step) for step in steps)
+
+
+async def _added(uow: Uow, title: str, steps: list[str]) -> NewbieScenario:
+    scenario = await uow.scenarios.add_scenario(title, steps, False)
+    admin_journal.note(uow, uow.actor, "scenario_add", f"«{title}»", after=_steps_text(steps))
+    return scenario
+
+
 async def create(uow: Uow, title: object, steps: object) -> NewbieScenario:
     """A new scenario, switched off."""
-    return await uow.scenarios.add_scenario(checked_title(title), checked_steps(steps), False)
+    return await _added(uow, checked_title(title), checked_steps(steps))
 
 
 async def update(
@@ -102,6 +113,9 @@ async def update(
     new_steps = checked_steps(steps) if steps is not None else list(scenario.steps)
     if scenario.enabled and (missing := await missing_prize(uow, new_steps)):
         raise Notice(missing)
+    before = f"«{scenario.title}»: {_steps_text(list(scenario.steps))}"
+    after = f"«{new_title}»: {_steps_text(new_steps)}"
+    admin_journal.changed(uow, uow.actor, "scenario_edit", f"«{scenario.title}»", before, after)
     scenario.title, scenario.steps = new_title, new_steps
     await uow.flush()
     return scenario
@@ -109,20 +123,25 @@ async def update(
 
 async def delete(uow: Uow, scenario_id: int) -> None:
     scenario = await editable(uow, scenario_id)
+    title = scenario.title
     await uow.scenarios.delete_scenario(scenario.id)
+    admin_journal.note(uow, uow.actor, "scenario_delete", f"«{title}»")
 
 
 async def copy(uow: Uow, scenario_id: int) -> NewbieScenario:
     """A switched-off copy «… (копия)» that can be edited."""
     scenario = await scenario_of(uow, scenario_id)
     title = scenario.title[: TITLE_MAX - len(COPY)] + COPY
-    return await uow.scenarios.add_scenario(title, list(scenario.steps), False)
+    return await _added(uow, title, list(scenario.steps))
 
 
 async def switch(uow: Uow, scenario_id: int, enabled: bool) -> NewbieScenario:
     scenario = await scenario_of(uow, scenario_id)
     if enabled and (missing := await missing_prize(uow, list(scenario.steps))):
         raise Notice(missing)
+    if scenario.enabled != enabled:
+        states = ("выключен", "включён") if enabled else ("включён", "выключен")
+        admin_journal.note(uow, uow.actor, "scenario_edit", f"«{scenario.title}»", *states)
     scenario.enabled = enabled
     await uow.flush()
     return scenario

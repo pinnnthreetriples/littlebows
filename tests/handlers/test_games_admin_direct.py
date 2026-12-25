@@ -40,7 +40,7 @@ async def test_the_luck_zone_lists_the_games_the_settings_and_the_check_button(
     assert "✅ Колесо удачи · 5 игр" in labels
     assert "🕚 Время напоминания: с 11:00" in labels
     assert "🎮 Открыть игру (проверка)" in labels
-    assert any(b.startswith("🧰 Открыть все сундуки: ⭐") for b in labels)
+    assert any(b.startswith("🧰 Видео в сундуке: 🎟") for b in labels)
     assert "🎬 Видео в неделю на игрока: 3" in labels
     assert "Серия от" in screen.text and "💸 Выплаты звёзд: ждут 0" in labels
 
@@ -52,7 +52,7 @@ async def test_the_switches_and_the_questions_of_the_luck_zone(
         screen = await games.games_section(ctx, _games("new_game"))
         assert "🎡 Игра для всех: вкл" in _labels(screen)
         screen = await games.games_section(ctx, _games("streak"))
-        assert "🔥 Попытка за дни подряд: выкл" in _labels(screen)
+        assert "🔥 Подарки за дни подряд: выкл" in _labels(screen)
         for action, word in (
             ("price_stars", "Цена одной попытки в Stars"),
             ("remind_hour", "С какого часа"),
@@ -62,7 +62,7 @@ async def test_the_switches_and_the_questions_of_the_luck_zone(
         peek = await games.games_section(ctx, _games("peek"))
         assert any(b.startswith("🎞 Предпоказ видео:") for b in _labels(peek))
         price = await games.games_section(ctx, _games("chests_price"))
-        assert price.text.startswith("🧰 Цена «Открыть все»")
+        assert price.text.startswith("🧰 Сколько попыток стоит одно видео")
 
 
 async def test_the_card_of_a_game_shows_what_it_really_gave(

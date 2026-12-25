@@ -1,195 +1,58 @@
-"""The new game's client (prototypes/minigames-next) reads the server's JSON through the shapes in
-its `src/services/api.ts`. This test builds the real answers of /api/state, /api/play (a wheel
-play with the deck, a won discount), /api/plays/last, /api/room/spin and /api/wallet/history, reads those shapes
-from the TypeScript file and checks that every field the client counts on (not marked `?`) is in
-the answer, with a JSON type the TypeScript type allows. A field renamed on either side fails
-here, naming it."""
+"""The game (prototypes/minigames-next) reads the server's JSON by the shapes of services/games/shapes:
+its types are made of them. This test builds the real answers of the API and checks each against its
+shape to the letter (contract_shapes.py): a field added, renamed, left out or of another type fails
+here, naming it.
 
-import re
-from dataclasses import dataclass
+The page's own tests play against a server written by hand (`tests/bot/tg.ts`). What the real one
+answers is kept in `tests/bot/server-shape.json`: a test here compares it with the real answers, and
+`tests/bot/contract.spec.ts` compares the hand-written bodies with it. After a change of the server:
+`UPDATE_SERVER_SHAPE=1 uv run pytest tests/webapp/test_next_game_contract.py`, then mend `tg.ts`."""
+
+import json
+import os
+from collections.abc import AsyncIterator
 from datetime import timedelta
-from pathlib import Path
-from typing import Any
 
 import pytest
-from aiohttp.test_utils import TestClient
+from aiogram import Bot
+from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.config import Settings
+from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
-from shop_bot.services.games import room
+from shop_bot.repos import settings
+from shop_bot.repos.uow import Uow
+from shop_bot.services import personal_discount
+from shop_bot.services.games import peek, room
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.personal_discount import SCENARIO
+from shop_bot.services.stars_bot import StarsBot
+from shop_bot.webapp.server import build_app
+from tests.webapp.chest_helpers import pick
 from tests.webapp.conftest import PLAYER, auth, open_game
-from tests.webapp.deck_helpers import give, play
-from tests.webapp.test_game_discount_api import _game as discount_game
-from tests.webapp.test_game_discount_api import _play as play_discount
+from tests.webapp.contract_shapes import MOCKED, check, check_answer, kinds
+from tests.webapp.deck_helpers import choose, give, play
+from tests.webapp.reels_helpers import shapes_of_the_answers
+from tests.webapp.test_game_discount_api import _game as coupon_game
+from tests.webapp.test_game_discount_api import _play as play_coupon
+from tests.webapp.test_sale_chests import _game as discount_game
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
-API_TS = Path(__file__).parents[2] / "prototypes" / "minigames-next" / "src" / "services" / "api.ts"
 # eight kinds of prizes: the wheel the client draws has eight sectors
 PRIZES = ((1, 30), (2, 20), (3, 15), (4, 10), (5, 8), (6, 6), (7, 4), (8, 2))
 
 
-# ---- the TypeScript shapes: a tiny parser for the interfaces of api.ts ----
-@dataclass(frozen=True)
-class Member:
-    name: str
-    optional: bool
-    type: "Type"
-
-
-@dataclass(frozen=True)
-class Type:
-    """`kind`: "name" (number, string, boolean, null, unknown or an interface), "object", "array"
-    (of `items[0]`), "union" (of `items`) or "literal" (a quoted string)."""
-
-    kind: str
-    name: str = ""
-    items: tuple["Type", ...] = ()
-    members: tuple[Member, ...] = ()
-
-
-TOKEN = re.compile(r'"[^"]*"|\w+|[{}\[\]|;,?:<>()]')
-
-
-class Parser:
-    def __init__(self, text: str) -> None:
-        self.tokens = TOKEN.findall(text)
-        self.at = 0
-
-    def peek(self) -> str:
-        return self.tokens[self.at] if self.at < len(self.tokens) else ""
-
-    def take(self, expected: str | None = None) -> str:
-        token = self.peek()
-        if expected is not None and token != expected:
-            raise ValueError(f"api.ts: expected {expected!r}, got {token!r}")
-        self.at += 1
-        return token
-
-    def union(self) -> Type:
-        options = [self.postfix()]
-        while self.peek() == "|":
-            self.take()
-            options.append(self.postfix())
-        return options[0] if len(options) == 1 else Type("union", items=tuple(options))
-
-    def postfix(self) -> Type:
-        found = self.primary()
-        while self.peek() == "[":
-            self.take("[")
-            self.take("]")
-            found = Type("array", items=(found,))
-        return found
-
-    def primary(self) -> Type:
-        word = self.take()
-        if word == "{":
-            return Type("object", members=self.members())
-        if word.startswith('"'):
-            return Type("literal", name=word.strip('"'))
-        return Type("name", name=word)
-
-    def members(self) -> tuple[Member, ...]:
-        """The members up to and including the closing brace."""
-        out = []
-        while self.peek() != "}":
-            name = self.take()
-            optional = self.peek() == "?"
-            if optional:
-                self.take()
-            self.take(":")
-            out.append(Member(name, optional, self.union()))
-            if self.peek() in (";", ","):
-                self.take()
-        self.take("}")
-        return tuple(out)
-
-
-COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
-ALIAS = re.compile(r"export type (\w+) = ([^;]+);")
-INTERFACE = re.compile(r"export interface (\w+)(?:\s+extends\s+Omit<(\w+),\s*\"(\w+)\">)?\s*\{")
-
-
-def shapes(source: str) -> dict[str, Type]:
-    """Every `export interface` of the file as an object type (`extends Omit<Base, "x">` included),
-    and every `export type X = "a" | "b"` as the union it names."""
-    found: dict[str, Type] = {}
-    source = COMMENT.sub("", source)
-    for alias in ALIAS.finditer(source):
-        found[alias.group(1)] = Parser(alias.group(2)).union()
-    for match in INTERFACE.finditer(source):
-        parser = Parser(source[match.end() :])
-        own = parser.members()
-        base, omitted = match.group(2), match.group(3)
-        inherited = tuple(m for m in found[base].members if m.name != omitted) if base else ()
-        found[match.group(1)] = Type("object", members=inherited + own)
-    return found
-
-
-# ---- the check of a JSON value against a shape ----
-PRIMITIVES = {
-    "number": lambda v: isinstance(v, int | float) and not isinstance(v, bool),
-    "string": lambda v: isinstance(v, str),
-    "boolean": lambda v: isinstance(v, bool),
-    "null": lambda v: v is None,
-    "unknown": lambda _v: True,
-}
-
-
-def mismatches(value: Any, shape: Type, path: str, known: dict[str, Type]) -> list[str]:
-    """What in `value` does not fit `shape`: one line per problem, with the field's path."""
-    if shape.kind == "name" and shape.name in known:
-        return mismatches(value, known[shape.name], path, known)
-    if shape.kind == "name":
-        ok = PRIMITIVES[shape.name](value)
-        return [] if ok else [f"{path}: expected {shape.name}, got {value!r}"]
-    if shape.kind == "literal":
-        return [] if value == shape.name else [f"{path}: expected {shape.name!r}, got {value!r}"]
-    if shape.kind == "union":
-        tries = [mismatches(value, option, path, known) for option in shape.items]
-        return [] if any(not t for t in tries) else [f"{path}: fits no option of a union"]
-    if shape.kind == "array":
-        return _list_mismatches(value, shape.items[0], path, known)
-    return _object_mismatches(value, shape.members, path, known)
-
-
-def _list_mismatches(value: Any, item: Type, path: str, known: dict[str, Type]) -> list[str]:
-    if not isinstance(value, list):
-        return [f"{path}: expected a list, got {value!r}"]
-    return [p for i, v in enumerate(value) for p in mismatches(v, item, f"{path}[{i}]", known)]
-
-
-def _object_mismatches(
-    value: Any, members: tuple[Member, ...], path: str, known: dict[str, Type]
-) -> list[str]:
-    if not isinstance(value, dict):
-        return [f"{path}: expected an object, got {value!r}"]
-    problems = []
-    for member in members:
-        if member.name in value:
-            problems += mismatches(value[member.name], member.type, f"{path}.{member.name}", known)
-        elif not member.optional:
-            problems.append(f"{path}.{member.name}: missing in the server's JSON")
-    return problems
-
-
-def check(value: Any, name: str) -> None:
-    known = shapes(API_TS.read_text(encoding="utf-8"))
-    problems = mismatches(value, known[name], name, known)
-    assert not problems, "the client's api.ts does not fit the server:\n" + "\n".join(problems)
-
-
-# ---- the parser itself ----
-def test_the_parser_reads_the_shapes_the_client_uses() -> None:
-    known = shapes(API_TS.read_text(encoding="utf-8"))
-    used = {"ServerPrize", "ServerSector", "ServerState", "Play", "RoomSpin", "HistoryItem"}
-    assert used <= set(known)
-    sector = {m.name: m for m in known["ServerSector"].members}
-    assert "id" not in sector and {"index", "prize_ids", "videos", "rarity"} <= set(sector)
-    assert sector["chance"].optional and not sector["rarity"].optional
-    assert mismatches({"index": 1}, known["ServerSector"], "S", known)  # the check does fail
+@pytest.fixture
+async def web(
+    sessionmaker: async_sessionmaker, config: Settings, bot: Bot
+) -> AsyncIterator[TestClient]:
+    """The Mini App with a way to pay (Telegram Stars), as in production."""
+    app = build_app(config, sessionmaker, bot, StarsBot(bot=bot))
+    async with TestClient(TestServer(app)) as client:
+        yield client
 
 
 # ---- the real answers ----
@@ -233,12 +96,28 @@ async def test_a_won_discount_fits_server_offer(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     """The plate on the home and the «ЛИЧНАЯ СКИДКА» sheet read the play's and the state's `offer`."""
-    body = await play_discount(web, await discount_game(sessionmaker, percent=25))
+    body = await play_coupon(web, await coupon_game(sessionmaker, percent=25))
     check(body, "Play")
     state = await (await web.get("/api/state", headers=auth())).json()
     check(state, "ServerState")
     offer = state["offer"]
     assert (offer["percent"], offer["scope"]) == (25, "video") and 0 < offer["left"] <= 86400
+
+
+async def test_the_newbies_bigger_discount_fits_server_offer(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """A coupon won with a bigger newbie's discount in hand: its window counts by the newbie's."""
+    game_id = await coupon_game(sessionmaker, percent=25)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.users.touch(PLAYER, None, "Анна", None)
+        assert await personal_discount.grant(uow, PLAYER, utc_now(), SCENARIO) is not None
+        await uow.commit()
+    body = await play_coupon(web, game_id)
+    check(body, "Play")
+    assert body["discount"] == 25
+    assert (body["offer"]["percent"], body["offer"]["video_stars"]) == (50, 80)
 
 
 async def test_the_withdrawal_answers_fit_server_withdraw(
@@ -248,12 +127,10 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
     await give(sessionmaker, keys=1, stars=600)
     opened = await web.post("/api/room/enter", headers=auth(), json={})
     assert (await opened.json())["opened_now"] is True
-    check((await opened.json())["withdraw"], "ServerWithdraw")
+    check_answer(await opened.json(), "/api/room/enter")
     state = await (await web.get("/api/state", headers=auth())).json()
     check(state["withdraw"], "ServerWithdraw")
     async with sessionmaker() as session:
-        from shop_bot.db.models.room import StarMove
-
         session.add(StarMove(user_id=PLAYER, amount=50, kind="topup", ref=1))
         session.add(StarMove(user_id=PLAYER, amount=-1200, kind="spin", ref=1))  # wagered 2×
         await session.execute(
@@ -263,7 +140,7 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
     taken = await web.post("/api/withdraw", headers=auth(), json={"request_id": "next-wd-000001"})
     body = await taken.json()
     assert taken.status == 200 and body["amount"] == 600
-    check(body["withdraw"], "ServerWithdraw")
+    check_answer(body, "/api/withdraw")
 
 
 async def test_a_room_spin_and_the_history_fit_their_shapes(
@@ -276,6 +153,101 @@ async def test_a_room_spin_and_the_history_fit_their_shapes(
     assert resp.status == 200
     check(await resp.json(), "RoomSpin")
     history = await (await web.get("/api/wallet/history", headers=auth())).json()
-    assert set(history) == {"items", "next"} and history["items"]
-    for item in history["items"]:
-        check(item, "HistoryItem")
+    assert history["items"]
+    check(history, "HistoryPage")
+
+
+async def test_the_choice_for_a_deck_fits(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
+    body = await (await play(web, game_id, tier_id, deck=True)).json()
+    resp = await choose(web, body["play_id"], [body["cards"][0]["id"]])
+    assert resp.status == 200
+    check_answer(await resp.json(), "/api/play/choose")
+
+
+@pytest.mark.parametrize("actions", [("one", "rest"), ("one", "skip"), ("all",), ("sell",)])
+async def test_the_choices_of_the_three_chests_fit_chest_answer(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    monkeypatch: pytest.MonkeyPatch,
+    actions: tuple[str, ...],
+) -> None:
+    monkeypatch.setitem(settings.DEFAULTS, peek.SWITCH, "1")  # «rest» is offered only with it
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),))
+    await give(sessionmaker, tries=(0, 20))
+    body = await (await play(web, game_id, tier_id, deck=True)).json()
+    check(body, "Play")
+    assert "peeks" in body["chests"]
+    for action in actions:
+        resp = await pick(web, body["play_id"], action, 0 if action == "one" else None)
+        assert resp.status == 200, await resp.text()
+        check_answer(await resp.json(), "/api/play/chest")
+
+
+@pytest.mark.parametrize("actions", [("one", "rest"), ("all",), ("skip",)])
+async def test_the_choices_of_a_discounts_chests_fit_sale(
+    web: TestClient, sessionmaker: async_sessionmaker, actions: tuple[str, ...]
+) -> None:
+    game_id, _ = await discount_game(sessionmaker)
+    await give(sessionmaker, tries=(0, 20))
+    body = await (await play(web, game_id, None, deck=True)).json()
+    check(body, "Play")
+    assert {"count", "peeks"} <= set(body["sale"])  # the page draws the chests from them
+    for action in actions:
+        choice = {"play_id": body["play_id"], "action": action, "price": body["sale"]["unit"]}
+        choice |= {"chest": 1} if action == "one" else {}
+        resp = await web.post("/api/play/sale", headers=auth(), json=choice)
+        assert resp.status == 200, await resp.text()
+        answer = await resp.json()
+        check_answer(answer, "/api/play/sale")
+        assert "tries" in answer  # the page's wallet is counted from it
+
+
+async def test_a_taken_gift_fits(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    await open_game(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("gift_super_videos", "2")
+        uow.add(StarMove(user_id=PLAYER, amount=-1000, kind="spin", ref=1))
+        await uow.commit()
+    resp = await web.post("/api/gift", headers=auth(), json={"kind": "super"})
+    assert resp.status == 200, await resp.text()
+    body = await resp.json()
+    assert [item["state"] for item in body["gifts"]["items"]] == ["taken"]
+    check_answer(body, "/api/gift")
+
+
+@pytest.mark.parametrize(
+    ("path", "asked"),
+    [
+        ("/api/tries/buy", {"count": 5, "method": "stars"}),
+        ("/api/wallet/topup", {"stars": 100, "method": "stars"}),
+    ],
+)
+@pytest.mark.usefixtures("topup_on")
+async def test_the_links_to_pay_fit(
+    web: TestClient, sessionmaker: async_sessionmaker, path: str, asked: dict
+) -> None:
+    await open_game(sessionmaker)
+    resp = await web.post(path, headers=auth(), json=asked)
+    assert resp.status == 200, await resp.text()
+    check_answer(await resp.json(), path)
+
+
+# ---- the mocks of the page's tests ----
+@pytest.mark.usefixtures("no_streak")
+async def test_the_pages_tests_know_what_the_server_answers(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The case `stateBody()` and `playBody()` of tg.ts copy: a wheel, three videos won."""
+    game_id, tier_id = await open_game(sessionmaker, prizes=((3, 1),), tries=2)
+    await give(sessionmaker, keys=1, stars=30)
+    state = await (await web.get("/api/state", headers=auth())).json()
+    won = await (await play(web, game_id, tier_id, deck=True)).json()
+    real = kinds(state, "state") | kinds(won, "play")
+    real |= await shapes_of_the_answers(web, sessionmaker)  # «Барабаны»: `reels`, `spin`
+    if os.environ.get("UPDATE_SERVER_SHAPE"):
+        MOCKED.write_text(json.dumps(real, indent=2) + "\n", encoding="utf-8", newline="\n")
+    assert json.loads(MOCKED.read_text(encoding="utf-8")) == real

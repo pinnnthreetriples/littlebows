@@ -14,13 +14,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.errors import PaymentError
-from shop_bot.payments.stars_settle import STARS, stars_invoice
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import mark
 from shop_bot.services.lifetime import time_left, utc_now
 from shop_bot.services.payables import Payable
 from shop_bot.services.promo import refusal
 from shop_bot.services.purchases import KINDS
+from shop_bot.services.stars_settle import STARS, stars_invoice
 
 logger = logging.getLogger(__name__)
 # Telegram waits 10 seconds for the pre-checkout answer: a slow database is refused well before.
@@ -82,7 +82,9 @@ async def checkout_verdict(
     """checkout_error that never raises and never runs past Telegram's deadline."""
     try:
         async with asyncio.timeout(CHECKOUT_SECONDS):
-            return await checkout_error(uow, payer_id, payload, currency, total)
+            error = await checkout_error(uow, payer_id, payload, currency, total)
+            await uow.commit()  # gives the connection back before the answer to Telegram
+            return error
     except (SQLAlchemyError, TimeoutError):
         logger.warning("Stars pre-checkout could not be checked", exc_info=True)
         with suppress(SQLAlchemyError):

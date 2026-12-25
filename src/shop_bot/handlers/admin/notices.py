@@ -6,13 +6,15 @@ from typing import Any
 from aiogram.types import Message
 
 from shop_bot.db.models.notices import AutoNotice
-from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, on_input, panel, section
 from shop_bot.handlers.admin.notice_inputs import FIELDS, ask_field
 from shop_bot.handlers.admin.notice_pings import pings_block, switch_ping
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.admin.promo_text import tries_line
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
+from shop_bot.services import admin_journal, main_only
 from shop_bot.services.entities import dump_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import LANGS, current
@@ -20,6 +22,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notices import rules
 from shop_bot.services.notices.delivery import deliver
 from shop_bot.services.notices.lines import line_text, set_line
+from shop_bot.services.promo import SCOPES
 from shop_bot.services.render import Rendered, Rows
 
 INTRO = (
@@ -28,6 +31,7 @@ INTRO = (
     "Новое уведомление создаётся выключенным: настройте его, пришлите себе пример "
     "и нажмите «✅ Включить»."
 )
+DISCOUNT = {"promo_value": "%", "promo_hours": " ч"}  # the fields that are money, with units
 STOP_SHORT = {"order": "покупка"}
 
 
@@ -76,7 +80,8 @@ def _promo_text(notice: AutoNotice) -> str:
         "✏️ В тексте уведомления напишите {discount} — бот подставит туда этот размер скидки.",
         _timer_text(notice),
     ]
-    return "\n".join(lines)
+    note = tries_line(notice.promo_value, list(SCOPES))  # its code is for all the goods
+    return "\n".join([*lines, note] if note else lines)
 
 
 async def item_panel(ctx: Ctx, notice: AutoNotice) -> Rendered:
@@ -172,6 +177,7 @@ async def _delete_ask(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> Rendered:
 
 
 async def _delete(ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> Rendered:
+    admin_journal.note(ctx.uow, ctx.user_id, "notice_delete", f"«{notice.title}»")
     await rules.remove(ctx.uow, notice)
     return await list_panel(ctx)
 
@@ -191,6 +197,8 @@ PANELS: dict[str, Panel] = {
 
 def _toggle(ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
     rules.switch(notice, utc_now())
+    states = ("выключено", "включено") if notice.enabled else ("включено", "выключено")
+    admin_journal.note(ctx.uow, ctx.user_id, "notice_edit", f"«{notice.title}»", *states)
     return "Включено" if notice.enabled else "Выключено"
 
 
@@ -235,6 +243,9 @@ async def notices_section(ctx: Ctx, data: AdmCb) -> Rendered:
         screen.toast = toast
         return screen
     notice = await rules.create(ctx.uow) if data.action == "new" else await _get(ctx, data.item_id)
+    # An example gives the admin a real code too; switching the notification off stays open to all.
+    if data.action in {*SWITCHES, "test"} and not (data.action == "toggle" and notice.enabled):
+        main_only.require_discount(ctx.config, ctx.user_id, notice.promo_value)
     if data.action in PANELS:
         return await PANELS[data.action](ctx, notice, data)
     if data.action == "test":
@@ -251,11 +262,18 @@ async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     notice = await _get(ctx, int(payload["item_id"]))
     field = FIELDS[str(payload["field"])]
     value = field.parse(message.text or "", notice)
+    if field.attr == "promo_value":
+        main_only.require_discount(ctx.config, ctx.user_id, max(value, notice.promo_value))
     if field.attr in rules.LINES:
         set_line(notice, field.attr, str(value), dump_entities(message.entities))
         ctx.translate("line", notice.id, field.attr)
     else:
+        before = getattr(notice, field.attr)
         setattr(notice, field.attr, value)
+        if field.attr in DISCOUNT:
+            target, unit = f"«{notice.title}»: {field.label}", DISCOUNT[field.attr]
+            values = f"{before}{unit}", f"{value}{unit}"
+            admin_journal.changed(ctx.uow, ctx.user_id, "notice_edit", target, *values)
     await finish_input(ctx)
     await ctx.uow.flush()
     screen = (

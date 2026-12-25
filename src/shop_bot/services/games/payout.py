@@ -19,13 +19,22 @@ from typing import Any
 
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.economics import MAX_RTP, check_rtp, paid_rtp, room_average
+from shop_bot.services.games.economics import (
+    MAX_RTP,
+    check_live_rtp,
+    paid_rtp,
+    room_average,
+    with_paid,
+)
 from shop_bot.services.games.policy import paid_weight
+from shop_bot.services.games.tries import cheapest
 
 TOTAL = 1000  # the paid weights `solve` writes add up to this
 PRESETS = {"hard": (40, 40), "balance": (50, 45), "generous": (60, 50)}  # name: (R %, H %)
-RTP_RANGE = (10, int(MAX_RTP * 100))
+# The top: the biggest pack's tries give more back per star, and they may not pass MAX_RTP either.
+RTP_RANGE = (10, int(MAX_RTP * cheapest(100)))
 HIT_RANGE = (5, 95)
 NEAR = 1.0  # a preset is «the one in use» when both numbers are within this many points of it
 NEEDS_EMPTY = "Не получается: на колесе нет сектора «Пусто» с шансом больше 0."
@@ -126,19 +135,20 @@ async def _terms(uow: Uow) -> tuple[float, list[tuple[int, int]], int]:
 async def apply(uow: Uow, rtp_pct: int, hit_pct: int) -> None:
     """Sets the paid weights of the wheel's prizes for the return and the hit rate asked for."""
     prizes = await uow.games.prizes((await uow.games.main_tier()).id)
-    key, sectors, price = await _terms(uow)
+    key, _, _ = await _terms(uow)
     weights = solve(prizes, key, rtp_pct / 100, hit_pct / 100)
-    after = [
-        GamePrize(
-            videos_count=p.videos_count,
-            tries_count=p.tries_count,
-            discount_pct=p.discount_pct,
-            weight=p.weight,
-            paid_weight=w,
-        )
-        for p, w in zip(prizes, weights, strict=True)
-    ]
-    check_rtp(after, sectors, price)  # refused before anything is written
+    # refused before anything is written
+    await check_live_rtp(uow, prizes=with_paid(prizes, weights))
+    now = await state(uow, prizes)
+    before = f"отдача {now['rtp'] * 100:.0f}%" if now["rtp"] is not None else "отдача без предела"
+    admin_journal.changed(
+        uow,
+        uow.actor,
+        "wheel",
+        "платное колесо",
+        f"{before}, выигрышных {now['hit'] * 100:.0f}%",
+        f"отдача {rtp_pct}%, выигрышных {hit_pct}%",
+    )
     for prize, weight in zip(prizes, weights, strict=True):
         prize.paid_weight = weight
     await uow.flush()

@@ -8,16 +8,15 @@ from aiogram.types import Message
 from shop_bot.handlers.admin.common import (
     AdminInput,
     adm,
-    finish_input,
     on_input,
     panel,
     section,
 )
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins, stars_pool
+from shop_bot.services import admins, main_only, stars_pool
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor
@@ -127,18 +126,19 @@ async def group_panel(ctx: Ctx, group: str, note: str = "") -> Rendered:
     title, keys = GROUPS[group]
     values = await ctx.uow.settings.all()
     rows: Rows = []
+    lines: list[str] = []
+    refusal = None if admins.is_main(ctx.config, ctx.user_id) else main_only.SETTINGS.get(keys[0])
     for key in keys:
         o = BY_KEY[key]
+        line = f"{o.label}: {_show(o, values.get(o.key, ''))}"
+        if refusal:  # another admin reads the values
+            lines.append(line)
+            continue
         action = "toggle" if o.kind == "bool" else "edit"
-        rows.append(
-            [
-                cb(
-                    f"{o.label}: {_show(o, values.get(o.key, ''))}",
-                    adm("settings", action, value=o.key),
-                )
-            ]
-        )
-    text = f"{note}{title}. Нажмите на строку, чтобы изменить."
+        rows.append([cb(line, adm("settings", action, value=o.key))])
+    text = f"{note}{title}. {refusal or 'Нажмите на строку, чтобы изменить.'}"
+    if lines:
+        text += "\n\n" + "\n".join(lines) + "\n"
     if group == "pay":
         username = await _stars_username(ctx)
         rows.extend(_stars_rows(ctx, username))
@@ -153,9 +153,9 @@ async def groups_panel(ctx: Ctx) -> Rendered:
         [cb(title, adm("settings", value=key)) for key, (title, _) in GROUPS.items()],
         [cb(f"🔔 Напоминание об играх: {reminder} — в «🍀 Зона удачи»", adm("games"))],
         [cb("🎬 Видео", adm("videos"))],
-        [cb("💾 Резервная копия", adm("backup"))],
     ]
     if admins.is_main(ctx.config, ctx.user_id):
+        rows.append([cb("💾 Резервная копия", adm("backup"))])
         rows.append([cb("👮 Админы", adm("admins")), cb("☁️ Облако Mail.ru", adm("cloud"))])
     text = (
         "⚙️ Настройки.\n\n"
@@ -200,13 +200,7 @@ async def _change(ctx: Ctx, option: Option, data: AdmCb) -> Rendered:
     )
 
 
-def _main_only(ctx: Ctx) -> None:
-    if not admins.is_main(ctx.config, ctx.user_id):
-        raise Notice("Бота для оплаты звёздами меняет только главный админ.")
-
-
 async def _ask_stars_token(ctx: Ctx) -> Rendered:
-    _main_only(ctx)
     await ctx.state.set_state(AdminInput.value)
     await ctx.put(admin_input={"kind": "stars_token"})
     text = (
@@ -259,7 +253,6 @@ async def on_setting(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
 
 @on_input("stars_token")
 async def on_stars_token(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    _main_only(ctx)
     token = (message.text or "").strip()
     warning = ""
     try:  # the token must not stay in the chat, right or wrong

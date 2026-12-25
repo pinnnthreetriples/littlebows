@@ -15,6 +15,7 @@ from aiogram.types import MessageEntity
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.game_discount import own
+from shop_bot.services.games.antifraud import still_asked, tries_left
 from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
@@ -22,7 +23,7 @@ from shop_bot.services.lifetime import utc_now
 STARS = mark("⭐ Звёзды — {count}")
 KEYS = mark("🔑 Ключи — {count}")
 DISCOUNT = mark("🏷 Скидка на видео −{percent}% до {time}")
-NOT_OPEN = mark("Окно вывода откроется при первом входе в секретную комнату с ключом")
+NOT_OPEN = mark("Войди в секретную комнату, чтобы открыть вывод звёзд")
 WAIT = mark("⏳ До вывода {days} {word}")
 READY = mark("✅ Можно вывести {count} ★")
 SHORT = mark("До вывода не хватает {count} ★")
@@ -38,13 +39,17 @@ Piece = tuple[str, list[MessageEntity]]
 @dataclass(frozen=True)
 class Withdrawal:
     """The player's stars withdrawal: whether the window has opened (the first entry into the
-    secret room with a key), the days it still runs, the stars that can be taken now and the
-    stars missing to the minimum."""
+    secret room with a key), the days it still runs, the stars that can be taken now, the
+    stars missing to the minimum, and what else is asked: a deposit, the stars still to play
+    and the same in tries."""
 
     opened: bool
     days_left: int = 0
     stars: int = 0
     short: int = 0
+    need_deposit: bool = False
+    wager_left: int = 0
+    tries_left: int = 0
 
 
 async def withdrawal(uow: Uow, user_id: int) -> Withdrawal | None:
@@ -56,7 +61,15 @@ async def withdrawal(uow: Uow, user_id: int) -> Withdrawal | None:
     days_left = -(-found["left"] // DAY)  # whole days, rounded up
     stars = user.game_stars_out if user else 0
     short = max(0, found["min"] - stars) if found["state"] == "ready" else 0
-    return Withdrawal(opened=True, days_left=days_left, stars=found["available"], short=short)
+    return Withdrawal(
+        opened=True,
+        days_left=days_left,
+        stars=found["available"],
+        short=short,
+        need_deposit=found["need_deposit"],
+        wager_left=found["wager_left"],
+        tries_left=await tries_left(uow, found["need_deposit"], found["wager_left"]),
+    )
 
 
 def days_word(n: int) -> str:
@@ -115,6 +128,9 @@ def withdrawal_line(found: Withdrawal) -> Piece:
         return joined([wait, line(RULES, {"rules": link}, rules=t(RULES_LINK))], "\n")
     if found.short > 0:
         return line(SHORT, count=found.short)
+    if found.need_deposit or found.wager_left > 0:
+        template, values = still_asked(found.need_deposit, found.wager_left, found.tries_left)
+        return line(template, None, **values)
     return line(READY, count=found.stars)
 
 

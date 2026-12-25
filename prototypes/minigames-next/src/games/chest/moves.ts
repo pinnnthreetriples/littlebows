@@ -4,6 +4,7 @@ import gsap from "gsap";
 import type { Container, Sprite } from "pixi.js";
 import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
+import { accent, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { fountain, sparks, type Emitter } from "../../fx/particles";
 import type { Ribbon } from "../../ui/pixi/ribbon";
@@ -15,18 +16,26 @@ const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst;
 /** the largest scale of a chest whose open heap still keeps inside a screen `W` wide at its place `x` */
 export const fitsOpen = (c: Chest, x: number, W: number): number => ((W / 2 - L.side - Math.abs(x - W / 2)) * 2) / (c.size * L.chest.wK * O.openW);
 
-/** chest `c` opens at `at` on `tl`: it stops swaying (`still`), grows to `grow`, frets, the lock flies off, it bursts */
-export function burstOpen(c: Chest, at: number, tl: gsap.core.Timeline, grow: number, fx: Emitter, still: () => void): void {
+/** chest `c` opens at `at` on `tl`: it stops swaying (`still`), grows to `grow`, frets, the lock flies off, it bursts; `nth`: of several
+ *  that open one after another */
+export function burstOpen(c: Chest, nth: number, at: number, tl: gsap.core.Timeline, grow: number, fx: Emitter, still: () => void): void {
+  const Sn = O.sound;
   tl.add(() => {
     still();
+    if (!nth) musicUnder("still");
     c.rig.s.tense = true;
+    accent("wood");
     haptic("press");
   }, at);
   tl.to(c.rig, { y: 0, rotation: 0, duration: time.medium1 }, at);
   tl.to(c.slot.scale, { x: grow, y: grow, duration: O.tense, ease: ease.out }, at);
   tl.to(c.rig.s, { lock: 1, duration: O.lock, ease: ease.out }, at + O.tense);
   const burst = at + O.tense + O.lock;
+  cue(tl, "stamp", at + O.tense, Sn.lock);
+  cue(tl, "chest", burst, nth ? Sn.next : Sn.first, 1 + nth * Sn.higher);
   tl.add(() => {
+    musicUnder("show");
+    musicUnder("room", Sn.rises);
     c.rig.s.tense = false;
     c.rig.s.open = true;
     c.rig.s.born = 0;

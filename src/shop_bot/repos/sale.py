@@ -14,12 +14,14 @@ DONE = "done"
 
 @dataclass(frozen=True)
 class SaleTotals:
-    """The offers made in a span, those that sold anything, the videos and the game stars."""
+    """The offers made in a span, those that sold anything, the videos, the game stars (before the
+    prices in tries) and the tries."""
 
     given: int
     sold: int
     videos: int
     stars: int
+    tries: int
 
 
 class SaleRepo:
@@ -47,6 +49,7 @@ class SaleRepo:
             sold,
             func.coalesce(func.sum(SaleChest.bought), 0),
             func.coalesce(func.sum(SaleChest.paid), 0),
-        ).where(*span.bounds(SaleChest.created_at))
-        given, sold_n, videos, stars = (await self.session.execute(stmt)).one()
-        return SaleTotals(int(given), int(sold_n), int(videos), int(stars))
+            func.coalesce(func.sum(SaleChest.paid_tries), 0),
+        ).where(*span.bounds(SaleChest.created_at, SaleChest.user_id))
+        given, sold_n, videos, stars, tries = (await self.session.execute(stmt)).one()
+        return SaleTotals(int(given), int(sold_n), int(videos), int(stars), int(tries))

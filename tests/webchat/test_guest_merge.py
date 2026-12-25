@@ -3,29 +3,21 @@ its foreign keys on, as in production): a won video comes along, a played accoun
 tries, and one Telegram account takes at most two guests."""
 
 import asyncio
-from collections.abc import AsyncIterator
 from datetime import datetime
-from pathlib import Path
 
-import pytest
 from aiogram import Dispatcher
 from aiogram.types import Chat, Message, Update
 from aiogram.types import User as TgUser
 from aiohttp.test_utils import TestClient
-from alembic import command
-from alembic.config import Config
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoIssue, VideoLink
-from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_guests
-from shop_bot.services.seed import seed
 from shop_bot.services.seed_web import WEB_SCREENS
 from shop_bot.services.web_guests import Merged
 from shop_bot.webapp.keys import BOT
@@ -33,21 +25,6 @@ from tests.handlers.harness_calls import screen_text
 from tests.webchat.conftest import BUYER
 
 TG = 777
-
-
-@pytest.fixture
-async def migrated(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
-    """The database as production has it: built by the migrations, foreign keys enforced."""
-    url = f"sqlite+aiosqlite:///{(tmp_path / 'bot.db').as_posix()}"
-    config = Config(str(ALEMBIC_INI))
-    config.set_main_option("sqlalchemy.url", url)
-    await asyncio.to_thread(command.upgrade, config, "head")
-    engine = make_engine(url)
-    maker = make_sessionmaker(engine)
-    async with maker() as session:
-        await seed(session)
-    yield maker
-    await engine.dispose()
 
 
 async def _won_video(uow: Uow, user_id: int, url: str, position: int = 0) -> int:

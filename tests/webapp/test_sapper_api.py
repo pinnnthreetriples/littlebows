@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from tests.sapper_on import sapper_on
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
+from tests.webapp.contract_shapes import check
 
 
 async def _kinds(web: TestClient, user_id: int) -> list[str]:
@@ -61,6 +62,7 @@ async def test_a_play_answers_with_the_order_and_comes_back_on_entry(
     body = {"game_id": mines, "tier_id": None, "request_id": "sapper-0002", "deck": True}
     played = await (await web.post("/api/play", headers=auth(), json=body)).json()
     assert played["params"] == {"reveal": [0, 0, 0], "bomb": False}
+    check(played, "Play")
     assert (played["sector"], played["videos"], played["held"]) == (0, 2, True)
     again = await (await web.post("/api/play", headers=auth(), json=body)).json()
     assert again == played

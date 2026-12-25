@@ -1,5 +1,8 @@
 """Keep every starter buyer's video in order of reservation and position across workers."""
 
+from datetime import datetime
+from functools import cache
+
 from sqlalchemy import case, or_, select
 from sqlalchemy.orm import aliased
 
@@ -8,7 +11,10 @@ from shop_bot.db.models.shop import Order
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem
 
+NEVER = datetime(9999, 1, 1)  # the queue rows of a held offer wait for the answer, not a time
 
+
+@cache  # the same condition for every claim: SQLAlchemy takes longer to build it than to run it
 def blocked():
     owner = (
         select(Order.user_id)
@@ -45,6 +51,8 @@ def blocked():
             ),
             # "uncertain" waits for a person: the rest of the order must not wait with it.
             earlier.status.not_in(("sent", "cancelled", "uncertain")),
+            # Only offered yet (services/games/sale.py, chest_rest.py): not the player's either.
+            earlier.next_attempt_at < NEVER,
             ~held,
         )
         .correlate(VideoDelivery)

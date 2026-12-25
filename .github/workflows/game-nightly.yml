@@ -1,0 +1,149 @@
+name: Game at night
+
+# The game's own page tests (prototypes/minigames-next/tests/e2e, about 2070: every screen in every window, the home in every
+# language, the memory after 50 trips and 20 spins, the lesson, «Сапёр») every night, and by hand: Actions → Game at night → Run workflow. CI runs only
+# tests/bot on a pull request; these take about ten hours of machine time. What is left out, and why: playwright.night.config.ts.
+# Not a check of other pull requests: one that edits these tests runs the files it edits (at most four machines), and one that
+# changes their helpers or this run also a few of all of them (scripts/night_tests.py). All of them on a branch: by hand.
+# A red night sends one Telegram message (scripts/alert.sh); the failed tests' traces are in the run's artifacts.
+on:
+  schedule:
+    - cron: "41 0 * * *" # 00:41 UTC, 03:41 in Moscow
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/game-nightly.yml
+      - prototypes/minigames-next/playwright.night.config.ts
+      - prototypes/minigames-next/tests/e2e/**
+      - scripts/night_tests.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-nightly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Which tests run, and on how many machines.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      machines: ${{ steps.tests.outputs.machines }}
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      # a pull request is checked out merged into main: its first parent is main, the rest is what the pull request changes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: prototypes/minigames-next/.nvmrc
+          cache: npm
+          cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      # pipefail: a crash is a red job, never "nothing to run"
+      - id: tests
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          npm run --silent e2e:night -- --list > "$RUNNER_TEMP/listed.txt"
+          choose() { python3 ../../scripts/night_tests.py "$RUNNER_TEMP/listed.txt" "$RUNNER_TEMP/night-tests.txt" "$@"; }
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only --no-renames -z HEAD^1 HEAD | choose --changed | tee -a "$GITHUB_OUTPUT"
+          else
+            choose | tee -a "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: night-tests
+          path: ${{ runner.temp }}/night-tests.txt
+          retention-days: 14
+
+  pages:
+    needs: plan
+    if: needs.plan.outputs.machines != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      # half of the machines the account may have at once: the pull requests' CI keeps the other half
+      max-parallel: 10
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.machines) }}
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: prototypes/minigames-next/.nvmrc
+          cache: npm
+          cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      # with the demo, which the bot's build does not have; under a minute, so each machine makes its own
+      - run: node tools/build-assets.mjs
+      - run: npm run build
+      # the browser CI keeps (the same key as in ci.yml)
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
+      - run: npx playwright install chromium
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: night-tests
+          path: ${{ runner.temp }}
+      # Dealt out like cards, each next test to the next machine: `--shard` cuts the list into runs of neighbours, and one machine
+      # would get all the withdrawal's sizes (two minutes each), another only the home's (8 seconds each).
+      - name: This machine's tests
+        env:
+          INDEX: ${{ strategy.job-index }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          set -o pipefail
+          awk -v i="$INDEX" -v n="$TOTAL" '(NR - 1) % n == i' "$RUNNER_TEMP/night-tests.txt" | tee "$RUNNER_TEMP/part.txt"
+          test -s "$RUNNER_TEMP/part.txt"
+      - run: npm run e2e:night -- --test-list="$RUNNER_TEMP/part.txt"
+        env:
+          PW_SOFT: "1"
+          # Three browsers on the machine's four cores: 50 tests of all the files took 2.5 times less than with one, and all passed
+          # with two of the cores kept busy too (2026-12-24). No limit on the frames, unlike tests/bot: it saved nothing here, and
+          # a scene shown too early for 50 ms was no longer caught.
+          PW_WORKERS: "3"
+          # The tests' fast clock (tests/e2e/fast.ts), 2 times here and not 8: a frame longer than 250 ms of the game's time moves
+          # its animations by 33 ms only (gsap's lag smoothing, core/loop.ts), and a scene then never ends.
+          PW_FAST: "2"
+          # A quarter of the canvas's pixels is drawn (fast.ts): with all of them 16 of the 21 parts were red, a frame of a spin took
+          # about 170 ms, 340 on that clock (2026-12-23, measured on a PC slowed down to fail the same tests); with a quarter 45–70.
+          # The game's layout, letters and textures stay as they are.
+          PW_DRAW: "0.5"
+      # A test that failed twice keeps the trace of its second run: open it with `npx playwright show-trace`.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-night-${{ matrix.part }}
+          path: prototypes/minigames-next/test-results/
+          retention-days: 14
+
+  # Only a night's run: a pull request shows its red by itself. `!= 'success'` and not failure(): a part stopped by its time
+  # limit counts as cancelled, and that is news too.
+  notify:
+    needs: pages
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.pages.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - env:
+          ALERT_BOT_TOKEN: ${{ secrets.ALERT_BOT_TOKEN }}
+          ALERT_CHAT_ID: ${{ secrets.ALERT_CHAT_ID }}
+        run: |
+          bash scripts/alert.sh "🟠 LittleBows: ночная проверка игры не прошла"$'\n'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

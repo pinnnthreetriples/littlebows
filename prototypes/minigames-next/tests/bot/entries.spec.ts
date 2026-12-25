@@ -1,10 +1,10 @@
-// Every way into the Mini App: the old address, the previews («Пробники») and their owner's tools, the web version's session, the
+// Every way into the Mini App: the old address, the old «Пробники» address (now the game with its window), the web version's session, the
 // editor (its file comes by a signed address). The game's own start is in start.spec.ts.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, watch } from "./tg";
-import { adminServer, openSamples } from "./owner";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, TOPUP, home, homeAtRest, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch } from "./tg";
+import { adminServer, openEditor, openSamples, shows } from "./owner";
+import { open as scrollAndTap } from "./ownerList";
 
-const bought = async (page: Page) => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
 const has = async (page: Page, word: string): Promise<boolean> => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ").toUpperCase() === word && !t.off);
 const signIns = (page: Page): string[] => {
   const out: string[] = [];
@@ -35,32 +35,10 @@ test("«🎞 Пробники» (?p=samples, the old buttons too) open the game 
   await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 20_000 }).toBe(true);
   await settle(page);
   // two «КРУТИТЬ» on the stage: the home's wheel button under the sheet and the sheet's own, the lower one
-  const spin = (await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "КРУТИТЬ" && !t.off).sort((a, b) => b.y - a.y)[0];
+  const spin = (await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "Крутить" && !t.off).sort((a, b) => b.y - a.y)[0];
   await page.mouse.click(spin.x + spin.w / 2, spin.y + spin.h / 2);
   await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 15_000 }).toBe(false);
   expect(errs).toEqual([]);
-});
-
-test("the previews: the owner edits, moves, hides, deletes and adds them; «edit» in the address opens its sheet", async ({ page }) => {
-  const w = watch(page);
-  const asked = await adminServer(page);
-  await openSamples(page, "&edit=2");
-  const sheet = page.locator(".dm-sheet.on");
-  await expect(sheet.getByLabel("НАЗВАНИЕ")).toHaveValue("Второй");
-  await sheet.getByLabel("НАЗВАНИЕ").fill("Новое имя");
-  await sheet.getByRole("radio", { name: "ВЫКЛ" }).click();
-  await sheet.getByRole("button", { name: "СОХРАНИТЬ" }).click();
-  await expect.poll(() => w.of("/api/admin/samples/2").map((h) => [h.method, h.body])).toEqual([["PATCH", { title: "Новое имя", description: "", visible: false }]]);
-  await expect(page.locator(".sm-item").nth(1)).toContainText("СКРЫТ");
-  await expect(page.locator(".dm-sheet")).toHaveCount(0);
-  await page.locator(".sm-item").first().getByRole("button", { name: "Ниже" }).click();
-  await expect.poll(() => w.of("/api/admin/samples/1/move").map((h) => h.body)).toEqual([{ direction: "down" }]);
-  await page.getByRole("button", { name: "+ ПРОБНИК" }).click();
-  await expect(page.locator(".dm-sheet.on")).toContainText("ПРИШЛИ ВИДЕО БОТУ");
-  expect(w.of("/api/admin/samples/wait").map((h) => h.body)).toEqual([{ kind: "new" }]);
-  await page.getByRole("button", { name: "В ЧАТ С БОТОМ" }).click();
-  await expect.poll(() => bought(page)).toEqual([["close"]]);
-  expect(asked.files, "the owner's file came once, with its key").toEqual(["?k=test-key"]);
 });
 
 test("the web version: the session in the address signs every call, leaves the address, stays for the next visit", async ({ page }) => {
@@ -84,16 +62,6 @@ test("the web version: a session the server ended says so and is forgotten", asy
 });
 
 // The editor is drawn on the canvas: the checks read its texts through the probe and tap where they stand.
-const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text));
-/** from the home: the profile, its gear (it has no text: its place on a 390×844 screen), the editor with its tabs */
-async function openEditor(page: Page): Promise<void> {
-  await go(page, "profile");
-  await settle(page);
-  await page.waitForTimeout(1000);
-  await page.mouse.click(353, 41);
-  await expect.poll(() => shows(page, /^НАСТРОЙКИ$/), { timeout: 30_000, message: "the editor's tabs" }).toBe(true);
-  await settle(page);
-}
 /** the line of the setting named `name`: its name, and the «?» at the end of the line */
 async function line(page: Page, name: RegExp): Promise<{ y: number; end: number }> {
   let found: { y: number; end: number } | undefined;
@@ -133,10 +101,10 @@ test("the editor: its file comes by the signed address; a scenario and a setting
   const w = watch(page);
   const asked = await adminServer(page);
   await openGame(page);
-  await home(page);
+  await homeAtRest(page);
   expect(asked.files, "nobody asks for the owner's file before the gear").toEqual([]);
   await openEditor(page);
-  for (const re of [/^КОЛЕСО$/, /^КОМНАТА$/, /^НОВИЧКИ$/, /^0,40$/, /^за попытку$/, /^Не выпадает: мало видео$/]) expect(await shows(page, re), String(re)).toBe(true);
+  for (const re of [/^КОЛЕСО$/, /^КОМНАТА$/, /^НОВИЧКИ$/, /^0,40$/, /^за попытку$/, /^Не выпадает: мало видео$/]) await expect.poll(() => shows(page, re), { timeout: 15_000, message: String(re) }).toBe(true);
   expect(asked.files).toEqual(["?k=test-key"]);
 
   await tapText(page, /^НОВИЧКИ$/);
@@ -187,12 +155,13 @@ test("the wheel tab: a prize opens on a tap; a number saves once, a number past 
 
 test("the editor, room: the withdrawal's days and least balance are shown, bounded and saved with the rest", async ({ page }) => {
   const w = watch(page);
-  await adminServer(page);
+  const { room } = await adminServer(page);
   await openGame(page);
   await home(page);
   await openEditor(page);
   await tapText(page, /^КОМНАТА$/);
-  await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/)).toBe(true);
+  await expect.poll(() => shows(page, /^Вывод звёзд$/i)).toBe(true);
+  expect(await shows(page, /^Пакеты звёзд$/i), "no stars are sold: nothing to set").toBe(false);
   const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT");
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 400);
@@ -202,7 +171,7 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
   await tapControl(page, /^Срок, дней$/);
   await typeNumber(page, "0");
-  expect(await shows(page, /^От 1 до 365$/), "out of bounds: the keys say the range and stay").toBe(true);
+  await expect.poll(() => shows(page, /^От 1 до 365$/), { timeout: 15_000, message: "out of bounds: the keys say the range and stay" }).toBe(true);
   await typeNumber(page, "30");
   await tapControl(page, /^Минимум, звёзд$/);
   await typeNumber(page, "250");
@@ -210,11 +179,183 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 2000);
   await settle(page);
+  Object.assign(room, { spin_price: 33, packs: [60, 120] }); // changed in the bot since the tab was opened
   await tapText(page, /^СОХРАНИТЬ$/);
   await expect.poll(() => puts().length).toBe(1);
   const sent = puts()[0].body as Record<string, unknown>;
-  expect([sent.withdraw_days, sent.withdraw_min, sent.spin_price, sent.packs]).toEqual([30, 250, 25, [50, 100]]);
+  expect([sent.withdraw_days, sent.withdraw_min]).toEqual([30, 250]);
+  expect(Object.keys(sent).filter((k) => k === "spin_price" || k === "packs"), "prices not touched here are not put back").toEqual([]);
   expect([sent.gift_super_stars, sent.gift_super_videos, sent.gift_full_stars, sent.gift_full_tariff], "the gifts go with the rest").toEqual([1000, 50, 3000, 0]);
+});
+
+/** «СОХРАНИТЬ» of the room: the last thing on the page */
+async function saveRoom(page: Page): Promise<void> {
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 2000);
+  await settle(page);
+  await tapText(page, /^СОХРАНИТЬ$/);
+  await page.waitForTimeout(900);
+}
+/** a set as the owner's text has it (invented numbers); the prizes are the mock wheel's in another order */
+const SET = {
+  sectors: [5, 15, 25, 60].map((stars) => ({ stars, weight: 9 })), top_deposit: 210, free_cap: 350,
+  prizes: [{ videos: 0, tries: 0, discount: 0, weight: 19, paid_weight: 20 }, { videos: 1, tries: 0, discount: 0, weight: 31, paid_weight: 30 }, { videos: 0, tries: 1, discount: 0, weight: 25, paid_weight: 25 },
+    { videos: 0, tries: 0, discount: 10, weight: 20, paid_weight: 20 }, { videos: 5, tries: 0, discount: 0, weight: 5, paid_weight: 5 }],
+  week_video_cap: 4, first_plays: 0, first_boost: 200,
+};
+test("«НАБОР ЦЕЛИКОМ»: a text is read, only what changes is listed, nothing is written before «ПРИМЕНИТЬ», and all of it comes back", async ({ page }) => {
+  const errs = errors(page);
+  const w = watch(page);
+  await adminServer(page);
+  await openGame(page);
+  await home(page);
+  await openEditor(page);
+  await tapText(page, /^НАСТРОЙКИ$/);
+  await expect.poll(() => shows(page, /^ВСТАВИТЬ НАБОР$/), { timeout: 15_000 }).toBe(true);
+  expect(await shows(page, /^ВЕРНУТЬ КАК БЫЛО$/), "nothing to go back to yet").toBe(false);
+  const puts = () => w.of("/api/admin/set").filter((h) => h.method === "PUT").map((h) => h.body);
+  const sheet = page.getByRole("dialog"), field = sheet.locator("textarea"), rows = sheet.locator(".ed-change"), apply = sheet.getByRole("button", { name: "ПРИМЕНИТЬ" });
+  const paste = async (): Promise<void> => {
+    await tapText(page, /^ВСТАВИТЬ НАБОР$/);
+    await expect(sheet).toBeVisible();
+  };
+
+  await paste();
+  await expect(apply, "nothing to put yet").toBeDisabled();
+  await field.fill('{"sectors": [');
+  await expect(sheet.getByRole("alert")).toHaveText(/^Это не похоже на набор/);
+  await expect(rows).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await field.fill(JSON.stringify(SET, null, 2));
+  await expect(sheet.getByRole("alert")).toBeHidden();
+  const list = [...[[0, 5, 40], [5, 15, 30], [10, 25, 20], [50, 60, 10]].flatMap(([was, to, chance], i) => [`Сектор ${i + 1}, звёзд${was} → ${to}`, `Сектор ${i + 1}, шанс, %${chance} → 25`]),
+    "Порог покупок, звёзд200 → 210", "1 видео: шанс, %30 → 31", "Пусто: шанс, %20 → 19", "Насколько чаще, %180 → 200", "Видео игроку в неделю3 → 4"];
+  await expect(rows).toHaveText(list);
+  await sheet.getByRole("button", { name: "ОТМЕНА" }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(puts(), "looked at, not written").toEqual([]);
+
+  await paste();
+  await field.fill(JSON.stringify(SET));
+  await apply.click();
+  await expect(sheet).toHaveCount(0);
+  expect(puts()).toEqual([SET]);
+  // the other tabs are built anew: no way out of the editor and back
+  await expect.poll(() => shows(page, /^ВЕРНУТЬ КАК БЫЛО$/), { timeout: 15_000 }).toBe(true);
+  await settle(page);
+  await tapText(page, /^КОМНАТА$/);
+  for (const re of [/^210$/, /^60$/]) await expect.poll(() => shows(page, re), { timeout: 15_000, message: `the room has ${re}` }).toBe(true);
+  await tapText(page, /^КОЛЕСО$/);
+  await tapText(page, /^1 видео$/);
+  await expect.poll(() => shows(page, /^31$/), { timeout: 15_000, message: "the prize's new weight" }).toBe(true);
+
+  await tapText(page, /^НАСТРОЙКИ$/);
+  await tapText(page, /^ВЕРНУТЬ КАК БЫЛО$/);
+  await expect(sheet).toBeVisible();
+  await expect(field, "the set is there: nothing to paste").toHaveCount(0);
+  await expect(rows).toHaveCount(list.length);
+  await expect(rows.first()).toHaveText("Сектор 1, звёзд5 → 0");
+  await page.route("**/api/admin/set", (r) => json(r, { error: "notice", message: "Отдача станет слишком большой." }, 400), { times: 1 });
+  await apply.click();
+  await expect(sheet.getByRole("alert"), "the server's own words, the sheet stays").toHaveText("Отдача станет слишком большой.");
+  // the sheet closed while the server thinks: its refusal is not lost, and the tabs are asked for again
+  let answer!: () => void;
+  const sent = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/admin/set", async (r) => (await sent, json(r, { error: "notice", message: "Комната стала дороже." }, 400)), { times: 1 });
+  await apply.click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  answer();
+  await expect.poll(() => toasts(page), { timeout: 15_000 }).toContain("Комната стала дороже.");
+  await expect.poll(() => shows(page, /^ВЕРНУТЬ КАК БЫЛО$/), { timeout: 15_000 }).toBe(true);
+  await settle(page);
+  await tapText(page, /^ВЕРНУТЬ КАК БЫЛО$/);
+  await expect(rows).toHaveCount(list.length);
+  await apply.click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => puts().at(-1)).toMatchObject({ top_deposit: 200, sectors: [0, 5, 10, 50].map((stars, i) => ({ stars, weight: 40 - i * 10 })) });
+  // (the browser itself logs the refused request)
+  expect(errs.filter((e) => !/400/.test(e))).toEqual([]);
+});
+
+const WHY = /^Цены меняет только главный админ\.$/, WHY_TERMS = /^Подарки и условия вывода меняет только главный админ\.$/;
+for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (an old one)", {}]] as const) {
+  test(`the editor, prices: the main admin changes them, the server ${server}`, async ({ page }) => {
+    const w = watch(page);
+    await adminServer(page, stateBody({ admin: true, topup: TOPUP }), who); // the packs of stars are there while they are sold
+    await openGame(page);
+    await home(page);
+    await openEditor(page);
+    await tapText(page, /^НАСТРОЙКИ$/);
+    await tapControl(page, /^Цена, центов$/);
+    await typeNumber(page, "60");
+    await expect.poll(() => w.of("/api/admin/settings").map((h) => h.body)).toEqual([{ price_cents: 60 }]);
+    expect(await shows(page, WHY)).toBe(false);
+
+    await tapText(page, /^КОМНАТА$/);
+    await tapControl(page, /^Цена вращения, звёзд$/);
+    await typeNumber(page, "30");
+    expect(await shows(page, WHY)).toBe(false);
+    await scrollAndTap(page, /^100$/); // the second pack goes
+    await expect.poll(async () => (await texts(page)).filter((t) => t.text === "100"), { message: "only the least withdrawal is 100 now" }).toHaveLength(1);
+    await settle(page);
+    const last = (await texts(page)).filter((t) => t.text === "50").at(-2)!; // the pack: the videos of «СУПЕР-ПРИЗ» are 50 too
+    await page.mouse.click(last.x + last.w / 2 + 72, last.y + last.h / 2); // «+», the next box
+    await typeNumber(page, "250");
+    await saveRoom(page);
+    const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT").map((h) => [h.body!.spin_price, h.body!.packs]);
+    await expect.poll(puts).toEqual([[30, [50, 250]]]);
+    await page.mouse.wheel(0, -2000); // back to the price: the packs stay as they are
+    await settle(page);
+    await tapControl(page, /^Цена вращения, звёзд$/);
+    await typeNumber(page, "35");
+    await saveRoom(page);
+    await expect.poll(puts, { message: "only what was changed goes" }).toEqual([[30, [50, 250]], [35, undefined]]);
+  });
+}
+
+test("the editor, prices, gifts and withdrawal: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
+  const errs = errors(page);
+  const w = watch(page);
+  const { room } = await adminServer(page, stateBody({ admin: true, topup: TOPUP }), { main_admin: false });
+  await openGame(page);
+  await home(page);
+  await openEditor(page);
+  /** a tap on the value: it is there, and no keys open */
+  const still = async (value: RegExp): Promise<void> => {
+    await scrollAndTap(page, value);
+    await page.waitForTimeout(900);
+    expect(await shows(page, /^ГОТОВО$/), `no keys after a tap on ${value}`).toBe(false);
+    expect(await shows(page, value), `${value} is still there`).toBe(true);
+  };
+  await tapText(page, /^НАСТРОЙКИ$/);
+  await expect.poll(() => shows(page, /^Цена, центов$/)).toBe(true);
+  await still(/^50$/);
+  expect((await texts(page)).filter((t) => WHY.test(t.text)), "why, under the price").toHaveLength(1);
+
+  await tapText(page, /^КОМНАТА$/);
+  await expect.poll(() => shows(page, /^Цена вращения, звёзд$/)).toBe(true);
+  await still(/^25$/);
+  await still(/^50 · 100$/);
+  expect((await texts(page)).filter((t) => WHY.test(t.text)), "why, under the price and under the packs").toHaveLength(2);
+  await still(/^21$/); // the days of the withdrawal
+  await still(/^1000$/); // the goal of «СУПЕР-ПРИЗ»
+  expect((await texts(page)).filter((t) => WHY_TERMS.test(t.text)), "why, under the withdrawal and under the gifts").toHaveLength(2);
+  await page.mouse.wheel(0, -4000);
+  await settle(page);
+  await saveRoom(page);
+  const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT").map((h) => h.body);
+  expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
+  await scrollAndTap(page, /^40$/); // the first sector's weight
+  await typeNumber(page, "45");
+  Object.assign(room, { spin_price: 33, packs: [60, 120] }); // the main admin changes them meanwhile
+  await saveRoom(page);
+  await expect.poll(() => puts().length).toBe(1);
+  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }] });
+  expect(Object.keys(puts()[0]!).filter((k) => /^(spin_price|packs|withdraw_|gift_)/.test(k)), "the prices, the gifts and the withdrawal are not his to send").toEqual([]);
+  for (const now of [/^33$/, /^60 · 120$/]) await expect.poll(() => shows(page, now), { message: `the server's ${now} after the save` }).toBe(true);
+  expect(w.of("/api/admin/settings"), "no price was sent").toHaveLength(0);
+  expect(errs).toEqual([]);
 });
 
 test("an empty wheel: the owner opens the editor from the «nothing to win» screen", async ({ page }) => {

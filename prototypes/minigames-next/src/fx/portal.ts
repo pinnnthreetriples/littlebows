@@ -12,10 +12,12 @@ import { layers } from "../core/app";
 import { onFrame } from "../core/loop";
 import { acquire, release, tex } from "../core/assets";
 import { current } from "../core/quality";
+import { cue, musicUnder } from "../core/sound";
 import { haptic } from "../core/telegram";
 import { probeHook } from "../core/probe";
 import type { Layout } from "../core/layout";
 import type { Show } from "../core/nav";
+import { stopTweens } from "../core/tweens";
 import { palette } from "../design/tokens";
 import { portalLook } from "../design/parts/portal";
 import { Emitter, sparks } from "./particles";
@@ -72,7 +74,7 @@ export function roomSide(room: RoomSide, incoming: boolean): () => void {
   if (incoming) room.ui.alpha = 0;
   return () => {
     portalRoom.heart = portalRoom.arrive = portalRoom.depart = null;
-    gsap.killTweensOf([room.arrive, room.ui]);
+    stopTweens(room.arrive, room.ui);
     room.arrive.k = 1;
     room.ui.alpha = 1;
   };
@@ -297,7 +299,7 @@ class Trip {
   /** everything of the trip goes: its frame callback, its tweens, its pictures' containers (the pictures stay) */
   dispose(): void {
     this.stop();
-    gsap.killTweensOf([this.root, this.dim, this.heart, this.heart.scale, this.tunnel, this.tunnel.base]);
+    stopTweens(this.root, this.dim, this.heart, this.heart.scale, this.tunnel, this.tunnel.base);
     this.tunnel.mask = null;
     this.tunnel.dispose();
     this.root.destroy({ children: true, context: true });
@@ -365,7 +367,7 @@ export class DoorTrip extends Trip {
   }
   override dispose(): void {
     probeHook("portalFrame", null);
-    gsap.killTweensOf([this.hold, this.hold.scale, this.door, this.door.scale, this.key, this.key.scale, this.keyHalo, ...[...this.door.rubies, ...this.door.lockRubies].map((r) => r.scale)]);
+    stopTweens(this.hold, this.hold.scale, this.door, this.door.scale, this.key, this.key.scale, this.keyHalo, ...[...this.door.rubies, ...this.door.lockRubies].map((r) => r.scale));
     super.dispose();
   }
 }
@@ -430,6 +432,7 @@ export class Run {
     way.cancel = () => {
       if (this.ended) return;
       this.tl.kill();
+      musicUnder("rest");
       this.undo();
       this.end();
     };
@@ -465,6 +468,8 @@ function blue(tl: gsap.core.Timeline, run: Run, trip: Trip, at: number): void {
   tl.to(tunnel, { speed: portalLook.tunnel.speed.land, duration: F.slow.duration, ease: F.slow.ease }, flyAt + F.cruise);
   // arrival: the tunnel opens around the room, its light shrinks into the wheel's heart
   const A = E.arrive, arriveAt = at + A.after;
+  cue(tl, "arrive", arriveAt, A.sound);
+  tl.call(() => musicUnder("rest"), [], arriveAt);
   tl.call(() => {
     portalRoom.arrive?.();
     const h = portalRoom.heart?.() ?? tunnel.heart;
@@ -596,6 +601,7 @@ export function ceremony({ tl, run, trip, st, key0: k0, turnFrom, dimKey, rise, 
   // THE CLICK: a flash in the lock, a ring, sparks, a tick; the dial turns, the
   // rubies light, a light runs round the arch
   const C = E.click;
+  cue(tl, "lock", C.at, C.sound);
   tl.call(() => {
     haptic("tap");
     const p = dr.toGlobal({ x: D.lock.x, y: D.lock.y });
@@ -634,6 +640,8 @@ export function ceremony({ tl, run, trip, st, key0: k0, turnFrom, dimKey, rise, 
       fx.add({ art: "fx_glint", x: p.x, y: p.y, size: Gl.size[0] + Math.random() * (Gl.size[1] - Gl.size[0]), life: Gl.life, g: 0, vx: 0, vy: 0 });
     }, [], C.at + step * U.rubies.each);
     // a tick in the hand as each pair lights; the crown's, the last, with sparks
+    // (the first pair lights with the lock's click)
+    if (i && i <= n - i) cue(tl, "count", C.at + step * U.rubies.each, U.rubies.sound.level, 1 + step * U.rubies.sound.higher);
     if (i <= n - i) tl.call(() => {
       haptic("tap");
       if (i !== n - i) return;
@@ -646,6 +654,7 @@ export function ceremony({ tl, run, trip, st, key0: k0, turnFrom, dimKey, rise, 
   tl.to(dr.star, { rotation: U.dial.starTo * D2R, duration: U.dial.duration, ease: U.dial.ease }, U.dial.at);
   // THE CHARGE: the lock winds up, its light and the seam's swell, the door trembles more and more
   const G = E.charge;
+  tl.call(() => musicUnder("still"), [], G.at);
   tl.to(dr.ring, { rotation: G.ringTo * D2R, duration: G.duration, ease: G.ease }, G.at);
   tl.to(dr.star, { rotation: G.starTo * D2R, duration: G.duration, ease: G.ease }, G.at);
   // the light comes from behind the lock: a fan of rays grows and turns, the lock stays crisp before it
@@ -675,7 +684,9 @@ export function ceremony({ tl, run, trip, st, key0: k0, turnFrom, dimKey, rise, 
   // THE MOMENT: the lock bursts into light, the leaves swing open onto the tunnel: the blue begins
   const R = E.release;
   const at = R.at + R.hold;
+  cue(tl, "leaves", at);
   tl.call(() => {
+    musicUnder("show");
     haptic("big");
     dr.arch.visible = true;
     tunnel.mask = dr.arch;
@@ -711,6 +722,8 @@ export function ceremony({ tl, run, trip, st, key0: k0, turnFrom, dimKey, rise, 
   // the tunnel's dive ends with the pull, once the doorway has passed every edge of the screen and the unmasked tunnel
   // covers everything (so the scene swap and the glide to the wheel's heart never happen while the door is still visible)
   const diveAt = pullEnd - V2.duration;
+  // the leaves have been the blow; the way in is one long breath
+  cue(tl, "tunnel", pullEnd);
   // the dive begins with the spring forward: from there the door may pass the screen's edges
   tl.call(() => (trip.diving = true), [], wide);
   // the camera: it recoils as the leaves crack, springs forward as they swing wide, then lunges through
@@ -776,6 +789,7 @@ export async function enterBlue(L: Pick<Layout, "width" | "height">, from: { x: 
     haptic("big");
     sparks(fx, from.x, from.y, Th.sparks);
   }, [], Th.iris.at);
+  cue(tl, "tunnel", Th.iris.at + V2.duration);
   const reach = Math.hypot(W, H);
   tl.to(trip.dim, { alpha: Th.dim.alpha, duration: Th.dim.duration, ease: Th.dim.ease }, 0);
   // a rim of light on the opening's edge, growing with it
@@ -839,6 +853,7 @@ export function backHome(W: number, H: number): Show {
     }, [], B.iris.at);
     // the opening grows over the whole screen, the tunnel speeds up and turns
     const I = B.iris, reach = Math.hypot(W, H);
+    cue(tl, "tunnel", I.at + I.duration);
     tl.to(iris.scale, { x: reach / I.r, y: reach / I.r, duration: I.duration, ease: I.ease }, I.at);
     tl.to(trip.heart, { alpha: 0, duration: I.duration, ease: I.ease }, I.at);
     tl.to(tunnel, { speed: portalLook.tunnel.speed.dive, swirl: B.swirl, duration: I.duration, ease: I.ease }, I.at);

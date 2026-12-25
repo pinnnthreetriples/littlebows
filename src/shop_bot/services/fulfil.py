@@ -1,7 +1,7 @@
 """A paid invoice: the goods are given exactly once, then the buyer is told.
 
-Money first: the invoice moves to "paid" with one conditional UPDATE (services/checkout.py's
-providers call `mark_paid`), so a payment is never lost. `deliver` then moves it to "delivered"
+Money first: the invoice moves to "paid" with one conditional UPDATE (`mark_paid`; checkout.py
+creates a free one already paid), so a payment is never lost. `deliver` then moves it to "delivered"
 with another one in the same transaction that gives the goods: a second caller - the poller, the
 stars job, a double tap on «Проверить оплату», another process - finds nothing to claim, and a
 crash in between rolls both back so the next try starts again. The buyer's message is sent after
@@ -9,9 +9,10 @@ the commit and remembered (`notified_at`); a lost one is sent again by the backg
 one is on its way nobody else sends it (`telling`): the bot is one process."""
 
 import logging
-from collections.abc import Generator
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 
 from aiogram import Bot
 from sqlalchemy.exc import SQLAlchemyError
@@ -22,6 +23,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.invoices import PAYABLE
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_alerts
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, using
 from shop_bot.services.lifetime import utc_now
@@ -47,10 +49,18 @@ async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> 
         return False
     invoice = await uow.invoices.get(invoice_id)
     if invoice is not None:
-        if invoice.kind == "video":
-            await uow.video_starter.freeze(invoice.user_id)
-        await consume(uow, invoice, utc_now())  # the promo code is used by a paid purchase only
+        await payment_effects(uow, invoice)  # money that came is honoured, even past a code's limit
     return True
+
+
+async def payment_effects(uow: Uow, invoice: Invoice) -> bool:
+    """What must happen at the moment an invoice is paid, whatever paid it: the beginner's set is
+    fixed as the owner offers it now, and the promo code is used. False when the code ran out
+    meanwhile. A failure is raised, so the payment is rolled back with it and tried again. The
+    caller commits."""
+    if invoice.kind == "video":
+        await uow.video_starter.freeze(invoice.user_id)
+    return await consume(uow, invoice, utc_now())
 
 
 async def deliver(uow: Uow, invoice_id: int) -> Invoice | None:
@@ -114,6 +124,7 @@ async def _announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     try:
         with using(lang):
             screen = await KINDS[invoice.kind].screen(uow, bot, invoice, False)
+            await uow.commit()  # no connection is held while Telegram answers
             await send_screen(bot, invoice.user_id, screen)
     except DeliveryPending:
         return
@@ -130,14 +141,14 @@ async def _announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     await uow.commit()
 
 
-async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, why: str) -> None:
-    invoice = await uow.invoices.get(invoice_id)
-    if invoice is None:
+async def _tell_buyer(uow: Uow, bot: Bot, invoice_id: int, user_id: int, why: str) -> None:
+    """Tells the buyer, once, that a paid order is not given yet."""
+    if invoice_id in _told:
         return
-    user_id = invoice.user_id
-    if invoice_id not in _told:
-        _told.add(invoice_id)
-        await to_client(
+    _told.add(invoice_id)
+    told = False
+    try:
+        told = await to_client(
             bot,
             uow,
             user_id,
@@ -145,16 +156,56 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
             "Мы выдадим его, как только получится — писать не нужно.",
             reason=why,
         )
+    except Exception:  # the admins hear of the invoice all the same
+        logger.exception("Invoice %s: the buyer was not told", invoice_id)
+        await uow.rollback()
+    if not told:
+        _told.discard(invoice_id)  # told on a later tick
+
+
+async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, why: str) -> None:
+    invoice = await uow.invoices.get(invoice_id)
+    if invoice is None:
+        return
+    user_id, goods = invoice.user_id, f"{invoice.kind}, {invoice.item}"
+    await _tell_buyer(uow, bot, invoice_id, user_id, why)
     if invoice_id not in _alerted:
         _alerted.add(invoice_id)
-        await to_admins(
+        told = await to_admins(
             uow,
             bot,
             config,
-            f"⚠️ Оплаченный счёт №{invoice_id} ({invoice.kind}, {invoice.item}) от "
+            f"⚠️ Оплаченный счёт №{invoice_id} ({goods}) от "
             f"{await who(uow, user_id)} не выдан: {why} Бот повторяет попытку каждые полминуты; "
             "если выдать нечем — верните оплату.",
         )
+        if not told:
+            _alerted.discard(invoice_id)  # told on a later tick
+
+
+async def _broken(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> None:
+    """Tells the admins, once, that a paid invoice is not given because of a bug. Nothing of the
+    error goes into the message (it may carry a secret): the log has it."""
+    if invoice_id in _alerted:
+        return
+    _alerted.add(invoice_id)
+    told = False
+    try:
+        invoice = await uow.invoices.get(invoice_id)
+        if invoice is not None:
+            told = await to_admins(
+                uow,
+                bot,
+                config,
+                f"⚠️ Оплаченный счёт №{invoice_id} ({invoice.kind}, {invoice.item}) от "
+                f"{await who(uow, invoice.user_id)} не выдан из-за ошибки в боте. Бот повторяет "
+                "попытку каждые полминуты, подробности — в журнале бота; если ошибка не "
+                "пройдёт, выдайте заказ вручную или верните оплату.",
+            )
+    except Exception:  # the alert's own failure stops nothing either
+        logger.exception("Invoice %s: the admins were not told", invoice_id)
+    if not told:
+        _alerted.discard(invoice_id)  # told on a later tick
 
 
 async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> bool:
@@ -169,18 +220,33 @@ async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> boo
         logger.exception("Invoice %s: delivery hit a database error", invoice_id)
         await uow.rollback()
         return False
+    except Exception:  # a bug in giving this invoice: the others and the job go on
+        logger.exception("Invoice %s: delivery failed", invoice_id)
+        await uow.rollback()
+        await _broken(uow, bot, config, invoice_id)
+        return False
     await announce(uow, bot, invoice_id)
     latest = await uow.invoices.get(invoice_id)
     return latest is not None and latest.status == "delivered"
 
 
+async def _each(uow: Uow, ids: list[int], step: Callable[[int], Awaitable[object]]) -> None:
+    """One invoice that fails is logged and left for the next tick; the others go on."""
+    for invoice_id in ids:
+        try:
+            await step(invoice_id)
+        except Exception:
+            logger.exception("Invoice %s: the background job failed on it", invoice_id)
+            await uow.rollback()
+
+
 async def deliver_paid(uow: Uow, bot: Bot, config: Settings) -> None:
     """The background job: everything paid and not given yet, then every message not sent yet."""
     # The ids first: every step may roll the session back, which expires the loaded rows.
-    for invoice_id in [i.id for i in await uow.invoices.paid_undelivered()]:
-        await complete(uow, bot, config, invoice_id)
-    for invoice_id in [i.id for i in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW)]:
-        await announce(uow, bot, invoice_id)
+    paid = [i.id for i in await uow.invoices.paid_undelivered()]
+    await _each(uow, paid, partial(complete, uow, bot, config))
+    untold = [i.id for i in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW)]
+    await _each(uow, untold, partial(announce, uow, bot))
 
 
 async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> str | None:
@@ -193,6 +259,14 @@ async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> st
     if status == "paid":
         # The invoice is priced in USD, so the provider only marks it paid for the full amount.
         claimed = await mark_paid(uow, invoice_id)
+        buyer = await uow.users.get(invoice.user_id) if claimed else None
+        # Stars are refused before they are taken, crypto cannot be
+        if buyer is not None and buyer.banned:
+            await admin_alerts.keep(
+                uow,
+                f"⚠️ Забаненный покупатель {await who(uow, invoice.user_id)} оплатил криптой счёт "
+                f"№{invoice_id} ({invoice.kind}, {invoice.item}), выставленный до бана. Товар бот выдаст.",
+            )
         await uow.commit()
         if claimed:
             analytics.invoice_event("invoice_paid", invoice)

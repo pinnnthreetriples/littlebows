@@ -1,0 +1,7 @@
+{
+  "symbols": ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"],
+  "choice_seconds": 6,
+  "wait_minutes": { "videos": 15, "discount": 30 },
+  "coupon_hours": 24,
+  "gears": { "all": 8, "step": 5 }
+}

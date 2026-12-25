@@ -88,7 +88,7 @@ for (const room of [false, true])
         else await page.mouse.click(c!.x, c!.y);
       }
       await expect.poll(() => gone(page, label), { timeout: 3_000 }).toBe(true);
-      await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /ЕЩЁ/.test(t.text)), null, { timeout: 40_000 });
+      await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /ещё/i.test(t.text)), null, { timeout: 40_000 });
       await page.waitForTimeout(1500);
       await page.goBack();
       await expect.poll(() => shown(page, label), { timeout: 25_000 }).toBeTruthy();

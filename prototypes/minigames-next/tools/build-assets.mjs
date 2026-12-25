@@ -12,8 +12,10 @@ import fs from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import sharp from "sharp";
-import { art, starArt, SOURCE_DIR } from "../src/design/art.ts";
+import { art, LATER_SHEETS, reelsArt, starArt, SOURCE_DIR } from "../src/design/art.ts";
 import { brandPixel } from "../src/design/brand.ts";
+import { reelsSkin } from "../src/design/reelsSkin.ts";
+import { packTight } from "./pack-tight.mjs";
 
 register("./glob-hook.mjs", import.meta.url);
 const { AssetPack } = await import("@assetpack/core");
@@ -34,10 +36,14 @@ for (const d of [raw, out, path.join(root, ".assetpack")]) if (fs.existsSync(d))
 
 const FRAMES = new Set(["bt_frame", "bt_rim", "button2", "bt_glass", "gl_pink", "gl_gold", "panel", "rb_band"]);
 let n = 0;
-for (const [name, def] of Object.entries({ ...art, ...starArt })) {
+for (const [name, def] of Object.entries({ ...art, ...reelsArt, ...starArt })) {
   const base = def.src.replace(/\.(webp|jpg|png)$/, "");
-  const png = path.join(src, base + ".png");
-  const file = fs.existsSync(png) ? png : path.join(src, def.src);
+  // «Барабаны» in the look that is on: its own pictures where it has them (design/reelsSkin.ts)
+  const own = path.join(src, reelsSkin, base + ".png"), every = path.join(src, base + ".png"), home = path.join(src, "home", base + ".png");
+  // (the symbols are the same in both looks: they lie with the home's alone)
+  const png = name in reelsArt && fs.existsSync(own) ? own : name in reelsArt && !fs.existsSync(every) && fs.existsSync(home) ? home : every;
+  const ownJpg = path.join(src, reelsSkin, def.src);
+  const file = fs.existsSync(png) ? png : name in reelsArt && fs.existsSync(ownJpg) ? ownJpg : path.join(src, def.src);
   const img = sharp(file);
   const m = await img.metadata();
   const want = Math.round(def.max * 2);
@@ -66,6 +72,8 @@ for (const [name, def] of Object.entries({ ...art, ...starArt })) {
 }
 console.log(`prepared ${n} pictures`);
 
+// effort 6: the encoder tries harder (slower build), the same quality in fewer bytes
+const WEBP = { quality: 90, alphaQuality: 95, effort: 6 };
 const ap = new AssetPack({
   entry: raw,
   output: out,
@@ -73,8 +81,7 @@ const ap = new AssetPack({
   logLevel: "warn",
   pipes: pixiPipes({
     resolutions: { high: 2, default: 1 },
-    // effort 6: the encoder tries harder (slower build), the same quality in fewer bytes
-    compression: { webp: { quality: 90, alphaQuality: 95, effort: 6 }, png: false, jpg: false, avif: false },
+    compression: { webp: WEBP, png: false, jpg: false, avif: false },
     texturePacker: {
       texturePacker: { nameStyle: "short", removeFileExtension: true, padding: 2, allowRotation: false, allowTrim: false },
       resolutionOptions: { maximumTextureSize: 2048 },
@@ -84,6 +91,11 @@ const ap = new AssetPack({
   }),
 });
 await ap.run();
+
+// the sheets that stood loosest, packed closer: 78 MiB of decoded pixels became 55 (tools/pack-tight.mjs). The night wheel's glass has a page
+// of its own: only the wheel's painting needs it
+const TIGHT = [["core", "core"], ["wheel", "wheel"], ["night", "night", /^nw_sector_/], ["night", "stars8"], ["room", "room"], ["portal", "portal"]];
+await Promise.all(TIGHT.map(([bundle, sheet, apart]) => packTight(path.join(out, bundle), sheet, apart, WEBP)));
 
 // keep only what a phone loads: the manifest's files, the atlas pages they name (and their multi-packs);
 // the PNG/JPG twins that AssetPack leaves beside the WebP go to trash/
@@ -105,6 +117,8 @@ while (queue.length) {
   if (s.endsWith(".json")) {
     const j = JSON.parse(fs.readFileSync(path.join(out, s), "utf8"));
     const dir = path.posix.dirname(s);
+    // a sheet that comes after the scene (core/later.ts) has one picture; a second page would be waited for at the way in
+    if (j.meta?.related_multi_packs?.length && LATER_SHEETS.some((n) => path.posix.basename(s).startsWith(`${n}-`))) throw new Error(`${s} does not fit one page: give some of its pictures another sheet (src/design/art.ts)`);
     if (j.meta?.image) queue.push(path.posix.join(dir, j.meta.image));
     for (const r of j.meta?.related_multi_packs ?? []) queue.push(path.posix.join(dir, r));
   }

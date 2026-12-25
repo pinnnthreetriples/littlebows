@@ -1,14 +1,10 @@
 // Light pictures drawn once by code (glows, rings, ray fans, light bands). Small and stretched on screen:
 // glows are soft, so a low-resolution texture costs little fill and looks the same (SPEC §4).
-import { Rectangle, Texture } from "pixi.js";
+import { Rectangle, Texture, type TextureSource } from "pixi.js";
 import { rgba, type ColorName } from "../design/tokens";
-import type { ArtName } from "../design/art";
 import { fxLook } from "../design/parts/fx";
 import { spotlightLook } from "../design/parts/spotlight";
-import { turboLook } from "../design/parts/turbo";
-import { tex } from "../core/assets";
 import { current } from "../core/quality";
-import { repaintPixels, type Repaint } from "./repaintPixels";
 import { canvasSource } from "../ui/pixi/canvasSource";
 
 const T = fxLook.tex;
@@ -19,6 +15,11 @@ type Fade = readonly (readonly [number, number])[];
 /** Empty texels kept round a trimmed picture: bilinear sampling at the trim's edge reads only empty texels, as before. */
 const TRIM_PAD = 2; // not-look: texels of the sampler's reach (bilinear, no mipmaps), doubled
 
+/** Low/Lite draw soft light at fewer pixels with the same size on screen (it loses nothing). */
+export function softRes(): number {
+  const q = current();
+  return q === "lite" ? T.quality.lite : q === "low" ? T.quality.low : 1;
+}
 /** `reach`: the share of the half-size, from the middle, outside which the picture is empty (a round glow that fades out
  *  before its edge). The texture is then trimmed to the box round that circle: a sprite still has the full size (its
  *  `orig`: width, height, anchor and bounds as before) but the GPU fills only the trimmed quad — the same pixels, without
@@ -26,8 +27,7 @@ const TRIM_PAD = 2; // not-look: texels of the sampler's reach (bilinear, no mip
 function make(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, reach = 1): Texture {
   let t = cache.get(key);
   if (t) return t;
-  // Low/Lite draw them at fewer pixels with the same size on screen (soft light loses nothing)
-  const q = current(), k = q === "lite" ? T.quality.lite : q === "low" ? T.quality.low : 1;
+  const k = softRes();
   const cv = document.createElement("canvas");
   cv.width = Math.max(1, Math.round(w * k));
   cv.height = Math.max(1, Math.round(h * k));
@@ -113,24 +113,15 @@ export function rays(key: string, color: ColorName, alpha: number, on: number = 
     c.fillRect(-r, -r, size, size);
   });
 }
-
-/** A light band to sweep over buttons and capsules (white, soft edges, already slanted). */
-export const band = () => make("band", T.band.w, T.band.h, (c) => {
-  const { w, h } = T.band;
-  const g = c.createLinearGradient(0, 0, w, 0);
-  for (const [o, a] of T.band.across) g.addColorStop(o, rgba("white", a));
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
-  c.globalCompositeOperation = "destination-in";
-  const v = c.createLinearGradient(0, 0, 0, h);
-  fadeStops(v, T.band.along);
-  c.fillStyle = v;
-  c.fillRect(0, 0, w, h);
-});
+/** The picture of such a fan if it is made already: a scene keeps it on the graphics card while it takes the others off. */
+export function madeRays(key: string): TextureSource[] {
+  const t = cache.get("rays:" + key);
+  return t ? [t.source] : [];
+}
 
 /** A band `w` wide that fades in from both ends (alpha 0 for `inset`, then up to 1 over `len`): the ticker's soft edges,
- *  as a mask read by its alpha. One per width. */
-export const edgeFade = (w: number, h: number, inset: number, len: number) => make(`edgeFade:${w}:${h}`, w, h, (c) => {
+ *  as a mask read by its alpha. */
+export function edgeFade(c: CanvasRenderingContext2D, w: number, h: number, inset: number, len: number): void {
   const g = c.createLinearGradient(0, 0, w, 0);
   const a = Math.min(0.5, inset / w), b = Math.min(0.5, (inset + len) / w);
   g.addColorStop(0, rgba("white", 0));
@@ -141,7 +132,7 @@ export const edgeFade = (w: number, h: number, inset: number, len: number) => ma
   g.addColorStop(1, rgba("white", 0));
   c.fillStyle = g;
   c.fillRect(0, 0, w, h);
-});
+}
 
 /** The rotating light beams of the idle wheel: a thin wedge, bright in the middle, faded at the hub and the rim. */
 export const beam = () => make("beam", T.beam.w, T.beam.h, (c) => {
@@ -212,27 +203,3 @@ export const tensionBeam = () => make("tbeam", T.tensionBeam.w, T.tensionBeam.h,
 
 /** A solid white pixel block (tinted for flashes and dims). */
 export const white = () => Texture.WHITE;
-
-/** A picture with its red lacquer repainted in the night's tone (turboLook.night.repaint): red pixels are turned round
- *  the colour wheel, gold and the rest stay. Baked once per picture and recipe. */
-const repainted = new Map<string, Texture>();
-export function repaint(name: ArtName, R: Repaint = turboLook.night.repaint): Texture {
-  const key = `${name}:${R.from}:${R.soft}:${R.turn}:${R.saturate}:${R.brightness}`;
-  const had = repainted.get(key);
-  if (had) return had;
-  const g = tex(name), r = g.source.resolution;
-  const w = Math.round(g.frame.width * r), h = Math.round(g.frame.height * r);
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  // read back at once: in the main memory, not on the graphics card, where drawing the atlas in and reading it back waited
-  // for the card (1.4 s for the room's eight pictures on CI's software GL, one task that froze the idle home)
-  const c = cv.getContext("2d", { willReadFrequently: true })!;
-  c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
-  const img = c.getImageData(0, 0, w, h);
-  repaintPixels(img.data, R);
-  c.putImageData(img, 0, 0);
-  const made = new Texture({ source: canvasSource(cv, r) });
-  repainted.set(key, made);
-  return made;
-}

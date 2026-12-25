@@ -4,12 +4,22 @@ import { test, expect, type Page } from "./fast";
 import { nightSpot, open, settle, texts } from "./helpers";
 
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+const busy = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy());
+/** no change of scene plays: a Back asked during one is kept and taken after it (core/nav.ts), later than a fixed wait */
+const still = (page: Page) => expect.poll(() => busy(page), { timeout: 20_000, message: "the change of scene is over" }).toBe(false);
 const tgBack = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
 /** a screen `d` deep is open and stands still: its parts come in one by one, and on a busy machine later than a fixed wait */
 const stands = async (page: Page, d: number) => {
-  await expect.poll(async () => (await depth(page)) >= d && !(await page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy())), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => (await depth(page)) >= d && !(await busy(page)), { timeout: 20_000 }).toBe(true);
   await settle(page);
 };
+/** The scene is drawn, though its change may still play: from here on the player sees it and its buttons take a tap. Never a
+ *  fixed wait: a change waits for a few drawn frames, and a frame is 8 times longer on the fast clock (fast.ts). Back to the
+ *  drawn home took 0.2 s in real time and 0.5-0.8 s there (2026-12-23), so a tap 0.48 s after Back fell on the cover. */
+const drawn = (page: Page, scene: "home" | "profile") => page.waitForFunction((label) => {
+  const c = (window as unknown as { __probe: { stage(): { getChildByLabel(l: string, d: boolean): { visible: boolean; renderable: boolean } | null } } }).__probe.stage().getChildByLabel(label, true);
+  return !!c && c.visible && c.renderable;
+}, scene, { timeout: 20_000 });
 const tap = async (page: Page, x: number, y: number, wait = 2000) => {
   await page.mouse.click(x, y);
   await page.waitForTimeout(wait);
@@ -28,15 +38,17 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
   await open(page, `q=high&disc=50&${query}`);
   const start = await page.evaluate(() => location.pathname);
   if (!/show=/.test(query)) {
-    await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/СКИДКА/);
+    await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/Скидка/);
     await stands(page, 1);
   }
   await walk(page);
   await expect.poll(() => depth(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(minDepth);
+  await still(page);
   for (let i = 0; i < 8 && (await depth(page)) > 1; i++) {
     if (i % 2) await page.goBack();
     else await tgBack(page);
     await page.waitForTimeout(1600);
+    await still(page);
   }
   expect(await depth(page)).toBe(1);
   expect(await page.evaluate(() => location.pathname)).toBe(start);
@@ -46,14 +58,14 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
   // the home is what shows: its offer card and no screen over the canvas
   expect(await page.evaluate(() => [...document.querySelectorAll(".dm-screen")].filter((e) => !(e as HTMLElement).hidden).length)).toBe(0);
   // (the home's entrance lays its parts in one by one: wait for it to finish)
-  await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/СКИДКА/);
+  await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/Скидка/);
 }
 
 test("tries chip → «ПОПЫТКИ» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 367, 37)));
-test("stars chip → «НЕ ХВАТАЕТ ЗВЁЗД» (15 of 20: under 80 %) and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 211, 37)));
-test("offer card → «ЛИЧНАЯ СКИДКА» and back", ({ page }) => path(page, "keys=0", (p) => tapText(p, /^СКИДКА/)));
-test("profile → «ПОПОЛНИТЬ» sheet, back twice", ({ page }) =>
-  path(page, "keys=0", async (p) => {
+test("stars chip → «ВЫВОД ЗВЁЗД» and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 211, 37)));
+test("offer card → «ЛИЧНАЯ СКИДКА» and back", ({ page }) => path(page, "keys=0", (p) => tapText(p, /^Скидка/)));
+test("profile → «ПОПОЛНИТЬ» sheet (the owner has the top-up open), back twice", ({ page }) =>
+  path(page, "keys=0&topup", async (p) => {
     await tap(p, 36, 34, 3000);
     await stands(p, 2);
     await tapText(p, /^ПОПОЛНИТЬ$/);
@@ -66,20 +78,21 @@ test("profile → the owner's gear → the editor, back twice", ({ page }) =>
     await expect.poll(async () => (await texts(p)).some((t) => t.text === "НАСТРОЙКИ"), { timeout: 10_000, message: "the editor's tabs" }).toBe(true);
   }, 3));
 test("the wheel → the game mode and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 195, 376, 3500)));
-test("the game with no tries and almost enough stars (18 of 20) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
-  path(page, "keys=0&tr=0&free=0&bal=18", async (p) => {
+test("the game with no tries and almost enough stars (22 of 25) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
+  path(page, "keys=0&tr=0&free=0&bal=22", async (p) => {
     await tap(p, 195, 376, 3500);
-    await tap(p, 195, 393, 2500);
-    expect((await texts(p)).map((t) => t.text).join(" ")).toMatch(/ПОЧТИ ХВАТАЕТ/);
+    // nothing to play with: the way into the game opens the window over it by itself, a tap more would close it
+    await stands(p, 3);
+    await expect.poll(async () => (await texts(p)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/ПОЧТИ ХВАТАЕТ/);
   }, 3));
 test("the door → the room and back", ({ page }) => path(page, "keys=2&found=1", async (p) => { const s = await nightSpot(p); await tap(p, s.x, s.y, 7000); }));
 test("a win window → back to the home", ({ page }) => path(page, "keys=0&show=1", (p) => p.waitForTimeout(4000)));
 test("the deck (chest opened from a win) → back to the home", ({ page }) =>
   path(page, "keys=0&show=4", async (p) => {
     // the window's button comes at the end of its entrance (slow in the software-drawn test browser)
-    await expect.poll(async () => (await texts(p)).some((t) => t.text === "ОТКРЫТЬ СУНДУК"), { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => (await texts(p)).some((t) => t.text === "Открыть сундук"), { timeout: 30_000 }).toBe(true);
     await p.waitForTimeout(1000);
-    await tapText(p, /^ОТКРЫТЬ СУНДУК$/, 14000);
+    await tapText(p, /^Открыть сундук$/, 14000);
   }));
 
 test("home & profile use no active stencil masks, profile backdrop sleeps when hidden, rapid trips never drift", async ({ page }) => {
@@ -129,12 +142,13 @@ test("home & profile use no active stencil masks, profile backdrop sleeps when h
   });
   expect(sleeping, "profile backdrop sleeps after leave()").toBe(true);
 
-  // Rapid Profile <-> Home round-trips interrupting profile.entrance() mid-flight
+  // Rapid Profile <-> Home round-trips interrupting profile.entrance() mid-flight: each tap and Back comes as soon as its
+  // screen is drawn, while the change still plays, and none of them may be lost
   for (let i = 0; i < 5; i++) {
     await page.mouse.click(36, 36);
-    await page.waitForTimeout(480);
+    await drawn(page, "profile");
     await tgBack(page);
-    await page.waitForTimeout(480);
+    await drawn(page, "home");
   }
   await tap(page, 36, 36, 1200);
   await stands(page, 2);

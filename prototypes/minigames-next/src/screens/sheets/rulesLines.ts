@@ -19,7 +19,9 @@ const R = sapperLook.rules;
 /** a swing from −1 to 1 and back in `period` s */
 export const wave = (t: number, period: number, lag = 0): number => Math.sin(((t + lag) / period) * Math.PI * 2);
 export type Icon = { node: Container; tick(t: number): void };
-export type RuleLine = readonly [make: () => Icon, key: Parameters<typeof tr>[0], vars?: Parameters<typeof tr>[1]];
+export type RuleLine = readonly [make: () => Icon, key: Parameters<typeof tr>[0] | (() => string), vars?: Parameters<typeof tr>[1]];
+/** a line's words: a key of the texts, or a scene's own (its texts come with it) */
+const said = ([, key, vars]: RuleLine): string => (typeof key === "function" ? key() : tr(key, vars));
 /** the main button's width in a sheet on the screen as it is now */
 export const ctaW = (): number => Sheet.ctaW(R.cta.w);
 
@@ -40,7 +42,7 @@ export class Rules {
   /** one line: its picture and its words (a link in them, «_правилам Telegram_», opens Telegram's rules on the 21 days) */
   line(i: number): void {
     if (this.made.length > i) return;
-    const [make, key, vars] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(tr(key, vars), openStarsRules);
+    const [make] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(said(this.lines[i]), openStarsRules);
     row.addChild(icon.node, words);
     this.made.push({ row, icon, words });
     this.rows.push(row);
@@ -48,8 +50,13 @@ export class Rules {
   note(): void {
     if (this.costText && !this.cost) this.rows.push((this.cost = new Words(this.costText)));
   }
-  button(): void {
+  button(): LampButton {
     if (!this.cta) this.rows.push((this.cta = new LampButton(this.go, ctaW(), { onTap: () => this.onGo?.() })));
+    return this.cta;
+  }
+  /** the picture and the words of each line */
+  get parts(): { icon: Container; words: Container }[] {
+    return this.made.map(({ icon, words }) => ({ icon: icon.node, words }));
   }
   /** whatever of it is not made yet is made now, in one go */
   finish(): void {
@@ -61,15 +68,17 @@ export class Rules {
     return !!this.cta;
   }
 
-  /** Lays the lines out in the sheet `s` with the pictures and the room between the lines at `k` of their size; returns the panel's
-   *  height. */
-  private place(s: Sheet, k: number): number {
+  /** Lays the lines out in the sheet `s` with the pictures (or without them) and the room between the lines at `k` of their size;
+   *  returns the panel's height. */
+  private place(s: Sheet, k: number, pictures: boolean): number {
     const left = sheetsLook.layout.border, cw = s.inner, cx = s.bw / 2, rtl = layout().rtl, dir = rtl ? -1 : 1;
-    const icon = R.icon * k, gap = R.gap * k, textW = cw - icon - gap, cost = this.cost, cta = this.cta!;
-    let y = s.top;
+    const pk = pictures ? k : 0, icon = R.icon * pk, gap = R.gap * pk, textW = cw - icon - gap, cost = this.cost, cta = this.cta!;
+    // without the pictures the words begin at the panel's side, where the ribbon's tail hangs: under it, however low the screen
+    let y = pictures ? s.top : Math.max(s.top, left + sheetsLook.layout.padTop);
     for (const { row, icon: ic, words } of this.made) {
-      const size = words.layout(textW), h = Math.max(R.iconH * k, size.h);
+      const size = words.layout(textW), h = Math.max(R.iconH * pk, size.h);
       // the picture on the reading side, the words after it, both on the row's middle
+      ic.node.visible = pictures;
       ic.node.scale.set(k);
       ic.node.position.set(rtl ? left + cw - icon / 2 : left + icon / 2, h / 2);
       const textStart = rtl ? left + cw - icon - gap : left + icon + gap;
@@ -86,8 +95,16 @@ export class Rules {
     cta.position.set(cx, ctop + cta.h / 2);
     return ctop + cta.h + R.cta.bottom + sheetsLook.layout.border;
   }
+  /** The largest pictures and gaps the window fits the screen with, else the smallest; returns the panel's height. */
+  private shrink(s: Sheet, pictures: boolean): number {
+    let k = 1, h = this.place(s, k, pictures);
+    while (h > s.maxH && k > R.shrink.min) h = this.place(s, (k = Math.max(R.shrink.min, k - R.shrink.step)), pictures);
+    return h;
+  }
   /** The lines in their places for the sheet `s` (the screen as it is now); returns the panel's height. A low screen (a phone on its
-   *  side): the pictures and the gaps shrink until the window fits. */
+   *  side): the pictures and the gaps shrink until the window fits. Where the smallest are not enough (the words take a line more than
+   *  the window has: a narrow phone, a longer language) the pictures go, if in their room too the words are few enough lines: the cross
+   *  and the title stay on the screen. */
   lay(s: Sheet): number {
     // the screen changed since the button was made (a phone turned): another one at the new width
     if (this.cta && this.cta.w !== ctaW()) {
@@ -96,8 +113,8 @@ export class Rules {
       this.cta = null;
       this.button();
     }
-    let k = 1, h = this.place(s, k);
-    while (h > s.maxH && k > R.shrink.min) h = this.place(s, (k = Math.max(R.shrink.min, k - R.shrink.step)));
+    let h = this.shrink(s, true);
+    if (h > s.maxH && (h = this.shrink(s, false)) > s.maxH) h = this.shrink(s, true);
     // a sheet that closed while a line was still rising, or while the button was held, left them so
     for (const r of this.rows) r.alpha = 1;
     this.cta!.scale.set(1); // not-look: its own size, as it was made
@@ -141,6 +158,9 @@ export interface RulesOpts {
   cost?: () => string;
   /** what else the window shows later (a second page), made ahead in steps; `inner`: the panel's inside */
   more?: (inner: number) => Step[];
+  /** it moves in its own way (else its lines rise as every sheet's do), and falls so */
+  moves?: (s: Sheet, lines: { icon: Container; words: Container }[], cta: Container) => void;
+  fall?: string;
 }
 /** A rules window that is made ahead, in small steps, and kept for all its openings while its scene stands. */
 export class RulesWindow {
@@ -156,7 +176,7 @@ export class RulesWindow {
    *  of the game itself, so the home can make them while it rests (screens/atRest.ts), and the scene only what is still missing (the
    *  scene's own «?» button is one of the pictures). */
   letters(q: Step[]): void {
-    const { title, tone, lines, cost, more } = this.o, texts = lines().map(([, key, vars]) => tr(key, vars));
+    const { title, tone, lines, cost, more } = this.o, texts = lines().map(said);
     if (cost) texts.push(cost());
     for (const text of texts) for (const w of wordsOf(text)) for (const p of w.pieces) q.push(() => warmWord(p.gold || p.link ? "hot" : "text", p.text));
     // a sheet that is never shown: its ribbon's letters are drawn with it, its frame's pictures a step each, then the button's
@@ -176,7 +196,7 @@ export class RulesWindow {
     this.letters(q);
     for (let i = 0; i < n; i++) q.push(() => r.line(i), () => r.draw(i));
     if (this.o.cost) q.push(() => r.note(), () => r.draw(n));
-    q.push(() => r.button(), () => r.draw(r.rows.length - 1));
+    q.push(() => void r.button(), () => r.draw(r.rows.length - 1));
     // what the lines draw is on the graphics card before the sheet shows them, a picture a step
     q.push(() => q.unshift(...this.sources().map((s) => () => warm([s]))));
   }
@@ -189,9 +209,9 @@ export class RulesWindow {
     this.kept?.destroy();
     this.kept = null;
   }
-  /** `go`: what the main button does */
-  async open(bundles: string[], go: (s: Sheet) => void): Promise<void> {
-    const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles });
+  /** `go`: what the main button does; `shown`: the window is before the player */
+  async open(bundles: string[], go: (s: Sheet) => void, shown?: () => void): Promise<void> {
+    const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles, fall: this.o.fall });
     // the scene made the lines ahead; opened without it (or before it had the time), they are made here, in one go
     const r = (this.kept ??= this.make());
     r.finish();
@@ -200,7 +220,9 @@ export class RulesWindow {
     s.content.addChild(...r.rows);
     s.keep(...r.rows);
     s.tick(r.tick);
-    s.present(h, r.rows);
+    s.present(h, this.o.moves ? [] : r.rows);
+    this.o.moves?.(s, r.parts, r.button());
+    shown?.();
     await s.done;
   }
 }

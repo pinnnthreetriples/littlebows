@@ -4,6 +4,7 @@
 // and ease names. A look value written anywhere else fails tests/unit/design-guard.test.ts (run by npm run build).
 
 import { toBrand } from "./brand";
+import { typeSet, type TextRole } from "./type-set";
 
 /** Palette as drawn, 1 = lightest step of a family. Values are 0xRRGGBB. Names follow the old game's ds/tokens.css; a step
  *  nothing uses any more is taken out (2026-12-17), so a family may skip numbers.
@@ -55,17 +56,14 @@ export const role = {
 /** Grid (SPEC §5): step 4, rhythm 8, 4 columns, margins 16 (12 under 360 wide), gutter 12. */
 export const grid = {
   step: 4,
-  rhythm: 8,
-  columns: 4,
   margin: 16,
   marginNarrow: 12,
   narrowBelow: 360,
   gutter: 12,
   base: { w: 390, h: 844 },
-  tabletFrom: 768,
   tabletColumn: 560,
-  compactBelow: 640,
-  tallFrom: 820,
+  /** a window under this high is a low one (core/layout.ts `heightClass`) */
+  lowBelow: 640,
 } as const;
 
 /** Spacing scale: multiples of the grid step only. */
@@ -73,28 +71,32 @@ export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 
 
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as const;
 
-/** Touch: targets at least 48×48, 8 apart. */
-export const touch = { min: 48, gap: 8, pressScale: 0.96 } as const;
+/** Touch: targets at least 48×48, 8 apart; a finger that has gone more than `slop` px drags, it does not tap.
+ *  `tone`: how high a tap sounds: `away` closes or goes back, `pick` chooses one of several */
+export const touch = { min: 48, gap: 8, pressScale: 0.96, slop: 8, tone: { away: 0.8, pick: 1.15 } } as const;
 
 /** The lamp button's three standard widths, CSS px (owner 2026-12-14: one scale, no size picked per screen): `wide` for a
  *  purchase, `main` for the one action of a sheet, `compact` for «понятно»-like answers. Its word is one size on all of them
  *  (design/type-set.ts `btn`) and has the same room on the glass (uiLook.lampButton.frame.word). */
 export const cta = { wide: { w: 300 }, main: { w: 250 }, compact: { w: 200 } } as const;
 
-/** Type roles of the DOM pages («🎞 Пробники» with the owner's tools, «no connection») as CSS variables: size/line in CSS px,
- *  family slot, weight. Everything drawn in Pixi takes its lettering from design/type-set.ts instead. */
+/** Type roles of the DOM pages («no connection», the owner's tools) derived straight from
+ *  design/type-set.ts so Pixi and DOM share one scale, one set of weights and one tracking rule. */
+const domRole = (r: TextRole, line: number) => ({
+  size: typeSet[r].size, line, family: typeSet[r].face, weight: typeSet[r].weight, track: typeSet[r].track,
+});
 export const type = {
-  winHuge: { size: 56, line: 60, family: "display", weight: 900 },
-  ribbon: { size: 32, line: 36, family: "display", weight: 900 },
-  screenTitle: { size: 26, line: 32, family: "display", weight: 900 },
-  sheetTitle: { size: 22, line: 28, family: "display", weight: 800 },
-  button: { size: 18, line: 22, family: "display", weight: 800 },
-  balance: { size: 20, line: 24, family: "display", weight: 800 },
-  label: { size: 16, line: 20, family: "display", weight: 800 },
-  body: { size: 16, line: 24, family: "text", weight: 600 },
-  bodyStrong: { size: 16, line: 24, family: "text", weight: 800 },
-  caption: { size: 14, line: 20, family: "text", weight: 700 },
-  small: { size: 12, line: 16, family: "text", weight: 700 },
+  winHuge: domRole("win", 52),
+  ribbon: domRole("big", 34),
+  screenTitle: domRole("big", 34),
+  sheetTitle: domRole("btn", 26),
+  button: domRole("btn", 24),
+  balance: domRole("num", 24),
+  label: domRole("head", 20),
+  body: domRole("name", 22),
+  bodyStrong: domRole("name", 22),
+  caption: domRole("text", 20),
+  small: domRole("line", 16),
 } as const;
 export type TypeRole = keyof typeof type;
 /** The smallest text anywhere: the one place of the minimum (legible.px and the sticker's minSize read it). */
@@ -102,8 +104,11 @@ export const minTextSize = 12;
 /** Letters on the screen at every window size (owner 2026-12-15): never under `px` CSS px, never squeezed to fit harder
  *  than `squeeze`. A part drawn smaller than its 390 × 844 size on a small window (the 390 × 700 game stage, the
  *  profile's 390 column, the deck's card zone) gets its letters back up to `px` (ui/pixi/sticker.ts letterSize,
- *  kit.ts legibleScale); at 390 × 844 nothing is under it, so nothing changes there. tests/e2e/matrix.spec.ts checks it. */
+ *  `legibleScale`); at 390 × 844 nothing is under it, so nothing changes there. tests/e2e/matrix.spec.ts checks it. */
 export const legible = { px: minTextSize, squeeze: 0.75 } as const;
+/** The scale for a part whose smallest letters are `size` (own units): `scale`, or more if its letters would show under
+ *  `legible.px` (the part grows past its share on a small window). */
+export const legibleScale = (scale: number, size: number): number => (size * scale < legible.px ? legible.px / size : scale);
 
 /** Durations in seconds. Actions take one of sixteen steps; ambient loops are deliberately out of step. */
 export const time = {
@@ -151,21 +156,22 @@ export const budget = {
   lobby: { drawCalls: 25, fullscreenLayers: 3, filters: 0, jsP95: 4 },
   spin: { drawCalls: 40, fullscreenLayers: 4, filters: 1, jsP95: 6 },
   bigWin: { drawCalls: 70, fullscreenLayers: 6, filters: 2, jsP95: 8 },
-  // Low is a 4 GB phone's level with High's sharp art since 2026-12-20 (quality.low): its budget is High's; Lite keeps 32
-  textureMiB: { ultra: 80, high: 80, low: 80, lite: 32 },
+  // what the graphics card may hold with the home or «Сапёр» open; the only place of these numbers (tests/e2e/budget.spec.ts and sapper.spec.ts
+  // read them). Low is a 4 GB phone's level with High's sharp art since 2026-12-20 (quality.low): its budget is High's; Lite keeps 32
+  textureMiB: { ultra: 86, high: 86, low: 86, lite: 32 },
   maxResolution: 2,
 } as const;
 
 /** Quality levels: what each may spend. Never touches readability, sizes, mechanic timings or results.
- *  `ghosts`: the wheel's motion-blur copies at full speed; `soft`: big soft pictures (velvet, sky, rays) loaded at 1x
+ *  `ghosts`: the wheel's motion-blur copies at full speed; `rays`: big fans of light, hoops of a blow that lie over one another in «Барабаны»; `soft`: big soft pictures (velvet, sky, rays) loaded at 1x
  *  while the rest of the art stays at 2x (the gold, the prizes, the buttons, the letters stay sharp). */
 export const quality = {
-  ultra: { resolution: 2, particles: 1, artRes: 2, lampsLit: 1, ghosts: 3, soft: [] as readonly string[] },
-  high: { resolution: 2, particles: 0.7, artRes: 2, lampsLit: 1, ghosts: 3, soft: [] as readonly string[] },
+  ultra: { resolution: 2, particles: 1, artRes: 2, lampsLit: 1, ghosts: 3, rays: 3, soft: [] as readonly string[] },
+  high: { resolution: 2, particles: 0.7, artRes: 2, lampsLit: 1, ghosts: 3, rays: 3, soft: [] as readonly string[] },
   // Low is a 4 GB phone's level (Telegram's LOW and AVERAGE classes, a 720p Realme C51): the stage and the art as sharp as
   // High (1x art on its 2x screen smeared every gold edge, 2026-12-20); it saves on effects and on the big soft pictures
-  low: { resolution: 2, particles: 0.35, artRes: 2, lampsLit: 1, ghosts: 1, soft: ["bg_far", "bg_frame", "bg_curtain", "nb_bg", "winrays", "rays_common", "rays_rare", "rays_epic"] as readonly string[] },
-  lite: { resolution: 1, particles: 0.25, artRes: 1, lampsLit: 1, ghosts: 1, soft: [] as readonly string[] },
+  low: { resolution: 2, particles: 0.35, artRes: 2, lampsLit: 1, ghosts: 1, rays: 2, soft: ["bg_far", "bg_frame", "bg_curtain", "nb_bg", "winrays", "rays_common", "rays_rare", "rays_epic"] as readonly string[] },
+  lite: { resolution: 1, particles: 0.25, artRes: 1, lampsLit: 1, ghosts: 1, rays: 2, soft: [] as readonly string[] },
 } as const;
 export type Quality = keyof typeof quality;
 
@@ -175,6 +181,10 @@ export const haptics = {
   spinStart: { kind: "impact", style: "medium" },
   tick: { kind: "selection" },
   tap: { kind: "impact", style: "light" },
+  /** «Тапай, заводи»: the taps grow under the finger; a small part clacks into its place */
+  tapHard: { kind: "impact", style: "medium" },
+  tapTop: { kind: "impact", style: "rigid" },
+  clack: { kind: "selection" },
   big: { kind: "impact", style: "heavy" },
   land: { kind: "impact", style: "heavy" },
   win: { kind: "notification", style: "success" },

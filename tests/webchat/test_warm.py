@@ -5,6 +5,9 @@ import logging
 from collections.abc import AsyncIterator
 
 import pytest
+from aiogram.exceptions import TelegramNetworkError
+from aiogram.methods import GetFile
+from aiohttp import ClientPayloadError
 from aiohttp.test_utils import TestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -102,3 +105,51 @@ async def test_the_screens_custom_emoji_are_noted_as_the_bots(site, sessionmaker
     assert not await store.knows(BACK_ICON)
     await warm.warm(sessionmaker, client.app[ANIMATED], store)
     assert await store.knows(BACK_ICON)  # the back buttons' premium arrow: served before shown
+
+
+async def test_one_emoji_that_fails_does_not_end_the_drawing(
+    site, sessionmaker, monkeypatch, caplog
+) -> None:
+    client, _telegram = site
+    await _screen_with(sessionmaker)
+    animations = client.app[ANIMATED]
+    real = animations.path
+
+    async def path(key: str):
+        if key == "2764":
+            raise RuntimeError("no drawing")
+        return await real(key)
+
+    monkeypatch.setattr(animations, "path", path)
+    with caplog.at_level(logging.INFO, logger=warm.__name__):
+        await warm.warm(sessionmaker, animations, client.app[CHAT].store)
+    kept = {p.name for p in emoji.CACHE.glob("*")}
+    assert kept >= {f"{PICTURE}.webp", "u1f44d.webp"} and "u2764.webp" not in kept
+    errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+    assert errors == ["Web chat emoji u2764 not drawn ahead"]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TelegramNetworkError(GetFile(file_id="f"), "down"),
+        ClientPayloadError("cut short"),
+        TimeoutError(),
+    ],
+    ids=["telegram", "connection", "timeout"],
+)
+async def test_telegram_being_down_is_no_error_report(
+    error: Exception, tmp_path, monkeypatch, caplog
+) -> None:
+    monkeypatch.setattr(emoji, "CACHE", tmp_path)
+    monkeypatch.setattr(warm, "PAUSE_SECONDS", 0)
+
+    async def down():
+        raise error
+
+    async def up():
+        return tmp_path
+
+    with caplog.at_level(logging.INFO, logger=warm.__name__):
+        assert await warm._draw([("u1", down), ("u2", up)]) == 1
+    assert [r.levelname for r in caplog.records] == ["INFO"]

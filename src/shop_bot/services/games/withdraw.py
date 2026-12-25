@@ -1,19 +1,22 @@
 """The withdrawal of game stars (GET /api/state `withdraw`, POST /api/room/enter, /api/withdraw,
 /api/withdraw/seen).
 
-A window starts at the player's first entry into the secret room with a key (`users.withdraw_started_at`)
-and runs `withdraw_days` days; the server alone counts the time. States: «none» (no window: never
-entered with a key, or the stars were already taken out), «run» (the days go by), «ready» (they are over).
-The stars that can be taken out (`users.game_stars_out`: what was won; bought stars are only to play
-with) are all taken out at once, if they are at least `withdraw_min`; that clears the window, and a new
-one starts at the next entry with a key. The stars are then sent by `pay_out` (pay_out.py).
+A window starts at the player's first entry into the secret room with a key, or with the first star win
+in «Барабаны», whose players may never have a key (`users.withdraw_started_at`), and runs `withdraw_days`
+days; the server alone counts the time. States: «none» (no window: neither happened yet, or the stars
+were already taken out), «run» (the days go by), «ready» (they are over).
+The stars that can be taken out (`users.game_stars_out`: what was won or given; bought stars are only to
+play with) are all taken out at once, if they are at least `withdraw_min`; that clears the window, and a new
+one starts at the next entry with a key or star win in «Барабаны». The stars are then sent by `pay_out`
+(pay_out.py).
 
 The body `withdraw`: state, left (seconds until «ready», 0 unless «run»), days, min, available (the
 stars to take out when «ready» and at least min, else 0), ask (ready, and the window of the last day was not
-shown in the game yet). A refusal is a Notice: NotReady («not_ready») or BelowMin («below_min»)."""
+shown in the game yet), need_deposit and wager_left (what else is asked of the player, told from the window's
+first day: antifraud.py), pending (the stars asked for and not sent yet). A refusal is a Notice: NotReady
+(«not_ready») or BelowMin («below_min»)."""
 
 from datetime import datetime, timedelta
-from typing import Any
 
 from aiogram import Bot
 
@@ -24,12 +27,13 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import check_eligible, eligibility
 from shop_bot.services.games.pay_out import pay_out
+from shop_bot.services.games.shapes.room import RoomEntered, ServerWithdraw, Withdrawn
 from shop_bot.services.i18n import mark, t
 
 DAYS_KEY, MIN_KEY = "withdraw_days", "withdraw_min"
 DAYS_MAX = 365
 MIN_MAX = 100_000  # as the stars of one wheel sector
-NOT_READY = mark("Вывод пока недоступен: окно ещё не закончилось.")
+NOT_READY = mark("Вывод ещё не открыт.")
 BELOW_MIN = mark("Для вывода нужно не меньше {count} звёзд.")
 TAKEN = mark("Этот запрос уже использован.")
 
@@ -61,14 +65,14 @@ def _left(user: User, days: int, now: datetime) -> int | None:
     return max(0, -int(-(end - now).total_seconds() // 1))  # rounded up
 
 
-async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str, Any]:
+async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> ServerWithdraw:
     days, least = await limits(uow)
     left = None if user is None else _left(user, days, now)
     state = "none" if left is None else "run" if left > 0 else "ready"
     stars = user.game_stars_out if user else 0
     need_deposit, wager_left = (
         await eligibility(uow, user.id, max(stars, least))
-        if user is not None and state == "ready"
+        if user is not None and state != "none"
         else (False, 0)
     )
     can_take = state == "ready" and stars >= least and not need_deposit and wager_left == 0
@@ -81,6 +85,7 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str,
         "ask": state == "ready" and user is not None and not user.withdraw_seen,
         "need_deposit": need_deposit,
         "wager_left": wager_left,
+        "pending": 0 if user is None else await uow.payout_lists.pending(user.id),
     }
 
 
@@ -93,13 +98,20 @@ async def _locked(uow: Uow, user_id: int) -> User | None:
     return user
 
 
-async def enter(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
+def begin(user: User, now: datetime) -> bool:
+    """A window starts for a player who has none; False while one goes on. The caller commits."""
+    if user.withdraw_started_at is not None:
+        return False
+    user.withdraw_started_at, user.withdraw_seen, user.withdraw_notified = now, False, False
+    return True
+
+
+async def enter(uow: Uow, user_id: int, now: datetime) -> RoomEntered:
     """The player opened the secret room: with a key and no window, a window starts now.
     Commits; `opened_now` is true only then."""
     user = await _locked(uow, user_id)
-    opened = user is not None and user.withdraw_started_at is None and user.game_keys >= 1
-    if opened and user is not None:
-        user.withdraw_started_at, user.withdraw_seen, user.withdraw_notified = now, False, False
+    opened = user is not None and user.game_keys >= 1 and begin(user, now)
+    if opened:
         await uow.commit()
     return {"withdraw": await withdraw_json(uow, user, now), "opened_now": opened}
 
@@ -112,7 +124,7 @@ async def seen(uow: Uow, user_id: int) -> None:
         await uow.commit()
 
 
-async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> dict[str, Any]:
+async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> Withdrawn:
     user = await uow.users.get(user_id)
     return {
         "amount": amount,
@@ -123,7 +135,7 @@ async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> dict[st
 
 async def withdraw(
     uow: Uow, bot: Bot, config: Settings, user_id: int, request_id: str, now: datetime
-) -> dict[str, Any]:
+) -> Withdrawn:
     """Takes all the stars that can be taken out; a repeated `request_id` returns what it did and takes nothing
     more. Commits."""
     try:

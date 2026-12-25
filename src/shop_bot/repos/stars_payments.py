@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import datetime
 
 from sqlalchemy import func, select, update
@@ -21,6 +22,12 @@ class StarsPaymentRepo:
     async def by_charge(self, charge_id: str) -> StarsPayment | None:
         stmt = select(StarsPayment).where(StarsPayment.charge_id == charge_id)
         return await self.session.scalar(stmt)
+
+    async def statuses(self, charge_ids: Iterable[str]) -> dict[str, str]:
+        """charge id -> status of those of the payments that are saved."""
+        stmt = select(StarsPayment.charge_id, StarsPayment.status)
+        rows = await self.session.execute(stmt.where(StarsPayment.charge_id.in_(charge_ids)))
+        return {row[0]: row[1] for row in rows.all()}
 
     async def unsettled(self) -> list[tuple[int, datetime]]:
         """(id, received_at) of the payments still waiting for their credit, oldest first."""

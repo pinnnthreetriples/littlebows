@@ -1,5 +1,5 @@
 """One prize pool for every game: the wheel's first tier. A prize added to it shows and can be won
-in the wheel, the mines and the dice alike, a play of any game may ask for its tier, and the
+in the wheel and the mines alike, a play of any game may ask for its tier, and the
 editor's rules count it whichever game is on."""
 
 import asyncio
@@ -16,7 +16,7 @@ from shop_bot.services.games.view import state
 from tests.sapper_on import sapper_on
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
-KINDS = ("wheel", "mines", "dice")
+KINDS = ("wheel", "mines")
 
 
 @pytest.fixture(autouse=True)
@@ -84,9 +84,9 @@ async def test_the_editor_keeps_the_pool_playable_while_any_game_is_on(uow: Uow)
 
 async def test_an_old_prize_of_a_games_own_tier_is_not_edited(uow: Uow) -> None:
     await _setup(uow)
-    dice = await uow.games.game_by_kind("dice")
-    assert dice is not None
-    own = await uow.games.add_tier(dice.id, "Старый")
+    mines = await uow.games.game_by_kind("mines")
+    assert mines is not None
+    own = await uow.games.add_tier(mines.id, "Старый")
     old = await uow.games.add_prize(own.id, 3)
     with pytest.raises(Notice, match="Приз не найден"):
         await editor.prize_of(uow, old.id)

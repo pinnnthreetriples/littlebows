@@ -1,13 +1,16 @@
 // «ЛИЧНАЯ СКИДКА» (old shell/v3.html #offerSheet, home.js, home/sheets.css): turning rays, a swinging price tag with the
 // percent, the timer capsule (stopwatch and countdown; no flame: owner 2026-12-17), the note and the green «КУПИТЬ ВИДЕО»
-// lamp button with the percent on its corner. The button
-// is the placeholder it was: a message and the sheet closes. The percent and the time are the player's own discount
+// lamp button with the percent on its corner. The button closes the game and opens the bot on its regular videos, where the
+// discount applies by itself (owner 2026-12-23); the demo has no bot and says so. The percent and the time are the player's own discount
 // (services/game.ts `getOffer`, the same the home's plate shows).
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { D2R } from "../../fx/curves";
 import { getOffer, offerLeft } from "../../services/game";
 import { time } from "../../services/i18n";
+import { toChat } from "../../services/session";
+import { DEMO } from "../../services/api";
 import { DigitClock } from "../../ui/pixi/clock";
 import { notice } from "../../ui/notice";
 import { capsule } from "../../ui/pixi/frames";
@@ -16,9 +19,10 @@ import { Stopwatch } from "../../ui/pixi/stopwatch";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note, roundRays, taggedLamp } from "./parts";
+import { note, roundRays, taggedLamp } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 
-const K = sheetsLook, O = K.offer, B = K.layout.border;
+const K = sheetsLook, O = sheetsLateLook.offer, B = K.layout.border;
 
 /** Opens the sheet of the player's discount; nothing without one. */
 export async function openOffer(): Promise<void> {
@@ -36,7 +40,8 @@ export async function openOffer(): Promise<void> {
     short: tk("offer.cta.short"),
     tag: `\u2212${o.pct}%`,
     onTap: () => {
-      notice("soon", tk("offer.soon"));
+      if (DEMO) notice("soon", tk("offer.soon"));
+      else toChat(o.url);
       s.close();
     },
   });
@@ -111,8 +116,14 @@ export async function openOffer(): Promise<void> {
     cta.tag.tick(t);
   });
 
-  // the countdown runs while the sheet is open, to the discount's end
-  ticks.push(() => (clock.text = time(offerLeft(o))));
+  // the countdown runs while the sheet is open, to the discount's end: then there is nothing to sell with it
+  ticks.push(() => {
+    const left = offerLeft(o);
+    clock.text = time(left);
+    if (left > 0 || s.isClosed) return;
+    s.close();
+    notice("alert", tk("offer.over"));
+  });
   s.tick((t) => ticks.forEach((f) => f(t)));
   s.present(y + B);
   return s.done;

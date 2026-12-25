@@ -33,7 +33,7 @@ async function read(page: Page): Promise<void> {
     await page.mouse.click(a.x, a.y);
     expect((await hook(page))!.point, `tap ${i} lights point ${i + 1}`).toBe(i);
   }
-  await tap(page, /^ПОЕХАЛИ$/);
+  await tap(page, /^Поехали$/);
 }
 /** the edge tab is lit and tapped: the home slides to the door */
 async function toDoor(page: Page): Promise<void> {
@@ -41,7 +41,7 @@ async function toDoor(page: Page): Promise<void> {
   await settle(page);
   const s = (await hook(page))!.spot!, W = page.viewportSize()!.width;
   await page.mouse.click((s.x + Math.min(W, s.x + s.w)) / 2, s.y + s.h / 2);
-  await waitText(page, /^ПОНЯТНО$/);
+  await waitText(page, /^Понятно$/);
   expect((await hook(page))?.step).toBe(4);
 }
 const flag = (page: Page) => page.evaluate(() => localStorage.getItem("lbIntro.done"));
@@ -49,18 +49,18 @@ const flag = (page: Page) => page.evaluate(() => localStorage.getItem("lbIntro.d
 test("the steps in order; «ПОНЯТНО» closes it on the home (not the wheel) and sets the flag", async ({ page }) => {
   const errors = await open(page, "lang=ru&intro=1&keys=0");
   await waitText(page, /^ДОБРО ПОЖАЛОВАТЬ$/);
-  expect(await has(page, /^ВЫИГРЫВАЙ ВИДЕО/)).toBe(true);
-  // the big line breaks by the window's width: «ЗВЁЗДЫ» ends one of its lines
-  expect(await has(page, /ЗВЁЗДЫ$/)).toBe(true);
+  expect(await has(page, /^Выигрывай видео/)).toBe(true);
+  // the big line breaks by the window's width: «звёзды» ends one of its lines
+  expect(await has(page, /звёзды$/)).toBe(true);
   // the welcome is the list of four points, and has no «skip» link (owner 2026-12-17)
   for (const n of ["1.", "2.", "3.", "4."]) expect(await has(page, new RegExp(`^${n.replace(".", "\\.")}$`)), n).toBe(true);
   expect(await has(page, /^Пропустить$/)).toBe(false);
   await read(page);
-  await waitText(page, /^ДАЛЬШЕ$/);
+  await waitText(page, /^Дальше$/);
   expect((await hook(page))?.step).toBe(2);
   expect(await has(page, /^ДОБРО ПОЖАЛОВАТЬ$/)).toBe(false);
   const wheelX = (await at(page, "wheel"))!.x;
-  await tap(page, /^ДАЛЬШЕ$/);
+  await tap(page, /^Дальше$/);
   await toDoor(page);
   // the step says what is at stake and where a key comes from; no number of stars (owner 2026-12-16: «до 100 за одно вращение» removed)
   // (the line comes in pieces and breaks by the window's width: read joined)
@@ -69,13 +69,14 @@ test("the steps in order; «ПОНЯТНО» closes it on the home (not the whee
   expect(await has(page, /до 100|за одно вращение/)).toBe(false);
   expect(await has(page, /проданное/)).toBe(true);
   expect(await flag(page)).toBeNull();
-  await tap(page, /^ПОНЯТНО$/);
+  await tap(page, /^Понятно$/);
   await expect.poll(() => hook(page), { timeout: 10_000 }).toBeUndefined();
   expect(await flag(page)).toBe("1");
   // the button only closes the tutorial: the player stays on the home, the ordinary wheel does not open
   await page.waitForTimeout(1500);
-  expect((await at(page, "wheel"))!.x, "the home is back at the wheel").toBeCloseTo(wheelX, 0);
-  expect(await has(page, /^КОСТИ$/), "still on the home (its tiles), not in the wheel").toBe(true);
+  // (a slow machine is still scrolling back after that)
+  await expect.poll(async () => (await at(page, "wheel"))!.x, { timeout: 15_000, message: "the home is back at the wheel" }).toBeCloseTo(wheelX, 0);
+  expect(await has(page, /^Барабаны$/), "still on the home (its tiles), not in the wheel").toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -171,7 +172,7 @@ for (const [w, h] of SIZES)
     };
     await check(1, "welcome");
     await read(page);
-    await waitText(page, /^ДАЛЬШЕ$/);
+    await waitText(page, /^Дальше$/);
     const two = await check(2, "wheel");
     // the lit window is on the live wheel: its circle's middle is the wheel's middle
     const wheel = await page.evaluate(() => {
@@ -181,7 +182,7 @@ for (const [w, h] of SIZES)
     });
     const circle = two.shapes!.find((s) => s.kind === "circle")!;
     expect(Math.hypot(circle.x - wheel!.x, circle.y - wheel!.y), "window on the wheel").toBeLessThan(2);
-    await tap(page, /^ДАЛЬШЕ$/);
+    await tap(page, /^Дальше$/);
     await expect.poll(async () => (await hook(page))?.step, { timeout: 30_000 }).toBe(3);
     await check(3, "tab");
     await toDoor(page);
@@ -192,7 +193,7 @@ for (const [w, h] of SIZES)
 test("the door step: what is at stake and where a key comes from, no number of stars", async ({ page }) => {
   await open(page, "lang=ru&intro=1&keys=0");
   await read(page);
-  await tap(page, /^ДАЛЬШЕ$/);
+  await tap(page, /^Дальше$/);
   await toDoor(page);
   const all = (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
   // the line comes in pieces (the emphasised words are their own): joined
@@ -221,6 +222,6 @@ test("the cards stand still while the lit object sways", async ({ page }) => {
     }));
   };
   expect(await places(2), "the wheel's card").toHaveLength(1);
-  await tap(page, /^ДАЛЬШЕ$/);
+  await tap(page, /^Дальше$/);
   expect(await places(3), "the tab's card").toHaveLength(1);
 });

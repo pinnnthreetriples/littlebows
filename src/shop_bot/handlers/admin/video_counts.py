@@ -5,10 +5,10 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import adm, back, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, back, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.videos import COUNT_LABELS, card_panel
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb

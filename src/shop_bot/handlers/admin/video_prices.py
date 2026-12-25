@@ -4,15 +4,16 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask, parse_price
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admins, main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import parse_amounts, usd
-from shop_bot.services.render import Rendered
+from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.videos import terms
 
 COUNT_MAX = 10_000
@@ -25,8 +26,9 @@ ASKS = {
     "video_min": f"Наименьшее «Своё количество», от 1 до {COUNT_MAX}.",
     "video_max": f"Наибольшее «Своё количество», от 1 до {COUNT_MAX}.",
 }
+TITLE = "🎬 Видео › Цены"
 HINT = (
-    "🎬 Видео › Цены\n\n"
+    f"{TITLE}\n\n"
     "Нажмите на значение, чтобы изменить его. Цена одного видео задаётся в долларах "
     "(оплата CryptoBot) и в звёздах Telegram. «Кнопки» — варианты количества в магазине, "
     "«Минимум» и «Максимум» — границы «Своего количества»."
@@ -40,7 +42,7 @@ def prices_cb(action: str = "list", value: str = "") -> str:
 async def prices_panel(ctx: Ctx) -> Rendered:
     current = await terms(ctx.uow)
     options = ", ".join(map(str, current.options)) or "нет"
-    rows = [
+    rows: Rows = [
         [
             cb(f"💲 {usd(current.price_cents)}", prices_cb("set", "video_price_cents")),
             cb(f"⭐ {current.price_stars}", prices_cb("set", "video_price_stars")),
@@ -50,9 +52,14 @@ async def prices_panel(ctx: Ctx) -> Rendered:
             cb(f"⬇️ Минимум: {current.minimum}", prices_cb("set", "video_min")),
             cb(f"⬆️ Максимум: {current.maximum}", prices_cb("set", "video_max")),
         ],
-        [cb("⬅️ Видео", adm("videos"))],
     ]
-    return panel(HINT, rows)
+    text = HINT
+    if not admins.is_main(ctx.config, ctx.user_id):  # another admin reads the values
+        lines = [button.text for row in rows for button in row]
+        text = "\n".join([TITLE, "", *lines, "", main_only.PRICES])
+        rows = []
+    rows.append([cb("⬅️ Видео", adm("videos"))])
+    return panel(text, rows)
 
 
 @section("video_prices")

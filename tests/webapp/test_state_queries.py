@@ -6,6 +6,7 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services import day_visits
 from tests.webapp.conftest import auth, open_game
 
 # Before: one query for the tiers of every game and one for the prizes of every tier (24 SELECTs for
@@ -16,6 +17,7 @@ async def _selects(web: TestClient, maker: async_sessionmaker) -> list[str]:
     """SELECTs one authenticated /api/state call runs (a first call registers the user, so the
     measured call is the second)."""
     assert (await web.get("/api/state", headers=auth())).status == 200
+    await day_visits.drain()  # the day's first visit is written beside the answer, not in it
     seen: list[str] = []
 
     def record(_connection, _cursor, statement, _parameters, _context, _many) -> None:

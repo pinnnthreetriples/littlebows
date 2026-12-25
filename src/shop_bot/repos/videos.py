@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoIssue, VideoLink
+from shop_bot.repos.span import others
 from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import CaptureResult, capture, capture_post
 from shop_bot.repos.video_channel_sources import classify_sources
@@ -167,10 +168,13 @@ class VideoRepo:
         )
         await self.session.flush()
 
-    async def sold(self) -> tuple[int, int]:
-        """(orders, revenue in cents) of «🎬 Купить видео», refunds excluded."""
+    async def sold(self, without: frozenset[int] = frozenset()) -> tuple[int, int]:
+        """(orders, revenue in cents) of «🎬 Купить видео», refunds and the orders of `without`
+        excluded."""
         stmt = select(func.count(), func.coalesce(func.sum(Order.total_cents), 0)).where(
-            Order.source == "video", Order.status != "cancelled"
+            Order.source == "video",
+            Order.status != "cancelled",
+            *others(Order.user_id, without),
         )
         orders, revenue = (await self.session.execute(stmt)).one()
         return int(orders), int(revenue)

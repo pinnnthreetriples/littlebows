@@ -3,7 +3,7 @@
 // (query and hash kept), a reload when the GPU context is lost for good, and one reload (not a loop) when a piece
 // loaded on the way into a screen fails.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, downShown, entries, go, home, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
+import { HASH, QUERY, downShown, entries, go, home, homeAtRest, installTelegram, json, mockServer, openGame, settle, stateBody, tapLabel } from "./tg";
 
 const isEntry = (url: string) => new URL(url).pathname === "/next/";
 
@@ -23,7 +23,7 @@ async function brokenPiece(page: Page, pattern: string): Promise<number> {
   await expect(downShown(page)).toContainText(/#(gl|pics|home) \w+/);
   const firstLoad = asked.length;
   // the gold button reloads the game the way the bot opens it: /next/ + the same query and hash
-  const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: 10_000 });
+  const reload = page.waitForRequest((r) => r.isNavigationRequest() && isEntry(r.url()), { timeout: 10_000 });
   await downShown(page).locator("button").first().click();
   const req = await reload;
   expect(new URL(req.url()).search).toBe(QUERY);
@@ -38,7 +38,8 @@ test("the list of pictures comes in the script: no manifest.json is asked", asyn
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  await home(page);
+  // at rest: what the home fetches ahead by itself is asked for too by then
+  await homeAtRest(page);
   expect(asked).toEqual([]);
 });
 
@@ -79,7 +80,7 @@ test("WebGL context lost and never restored: the page reloads via /next/ after t
   // machine (CI, software GL) that timer and the navigation itself run late, so the budget is the game's 3 s plus a wide
   // margin for a slow machine, not a tight ~5 s that only a quiet one meets.
   const GAME_WAIT_MS = 3_000;
-  const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: GAME_WAIT_MS + 25_000 });
+  const reload = page.waitForRequest((r) => r.isNavigationRequest() && isEntry(r.url()), { timeout: GAME_WAIT_MS + 25_000 });
   // the real signal: the page itself saw the context go (the event), so the game's timer is surely running
   const lost = await page.evaluate(async () => {
     const c = document.querySelector("#app canvas") as HTMLCanvasElement | null;
@@ -143,14 +144,11 @@ test("the owner's file fails when the owner opens it: one reload via /next/, the
   await page.route("**/owner/owner-*.js**", (r) => (chunkAsked++, r.abort("failed")));
   await openGame(page);
   await home(page);
-  // the gear has no text: its place on a 390×844 screen (as tests/e2e/nav.spec.ts)
   const openEditor = async () => {
     await go(page, "profile");
-    await settle(page);
-    await page.waitForTimeout(1000);
     const before = chunkAsked;
-    await page.mouse.click(353, 41);
-    await expect.poll(() => chunkAsked, { timeout: 5_000, message: "the gear asked for the editor's chunk" }).toBeGreaterThan(before);
+    await tapLabel(page, "gear");
+    await expect.poll(() => chunkAsked, { message: "the gear asked for the editor's chunk" }).toBeGreaterThan(before);
   };
   await failsTwice(page, openEditor);
 });

@@ -1,9 +1,11 @@
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
@@ -15,9 +17,11 @@ from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, current, t
 from shop_bot.services.looks import apply_looks
+from shop_bot.services.menu_keys import menu_keyboard, missing
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 from shop_bot.services.stars_bot import StarsBot
+from shop_bot.services.web_scope import in_web
 
 
 @dataclass
@@ -92,6 +96,27 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
     )
 
 
+async def finish_input(ctx: Ctx) -> None:
+    await ctx.state.set_state(None)
+    copy_id = await ctx.get("copy_message_id")
+    await ctx.put(admin_input=None, copy_message_id=None)
+    if copy_id:
+        with suppress(TelegramAPIError):
+            await ctx.bot.delete_message(ctx.user_id, copy_id)
+
+
+async def bring_back(event: Message | CallbackQuery, ctx: Ctx, key: str, screen: Rendered) -> None:
+    """A client whose keys under the chat are gone (services/menu_keys.py) gets them with this
+    screen, as a note under it. Not with the language picker: its answer brings the menu in the
+    chosen language."""
+    if ctx.is_admin or in_web() or key == "language" or not screen.rows or screen.reply_keyboard:
+        return
+    if isinstance(event, Message) and event.chat.id != ctx.user_id:  # a group
+        return
+    if await missing(ctx.uow, ctx.user_id):
+        screen.reply_keyboard = await menu_keyboard(ctx.uow)
+
+
 async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool = False) -> None:
     try:
         screen = await open_view(ctx, key)
@@ -106,4 +131,5 @@ async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool
         analytics.on_commit(ctx.uow, ctx.user_id, "screen_view", {"screen": key})
     screen = await apply_looks(ctx.uow, screen)
     screen.fresh = screen.fresh or fresh
+    await bring_back(event, ctx, key, screen)
     await show(event, screen, ctx)

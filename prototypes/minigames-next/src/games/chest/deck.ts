@@ -17,11 +17,13 @@ import { release, type SwipeKind } from "./swipe";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import type { Step } from "../../core/ahead";
+import { cue, sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { settings } from "../../core/quality";
 import { probeHook } from "../../core/probe";
 import { onCancel } from "../../core/pointer";
-import { pic } from "../../ui/pixi/kit";
+import { stopTweens } from "../../core/tweens";
+import { pic, warmWord } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { sameSize } from "../../ui/pixi/sticker";
 import { rnd, spray, tk, type Env } from "./common";
@@ -62,8 +64,12 @@ const choiceButton = (k: Kind, bw: number, onTap?: () => void): LampButton => k 
   ? new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key", short: tk("deck.sell.short") }, onTap })
   : new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video" }, onTap });
 /** the nest, as wide as the buttons' row; its two lines before the first sale say what a sale gives */
-const keyNest = (w: number, sold: number, run: Env["run"]): KeyNest =>
-  new KeyNest(2 * buttonW(w) + L.choice.gutter, sold ? null : { l1: tk("deck.hintSell"), l2: tk("deck.hintRoom") }, sold, run);
+const keyNest = (w: number, sold: number, run: Env["run"]): KeyNest => {
+  // the words the deck says later: a page is sent whole for every new letter, and these came while the first key lands and the summary opens
+  if (!sold) for (const [role, key] of [["name", "deck.firstKey"], ["line", "deck.firstKeyRoom"]] as const) warmWord(role, tk(key));
+  for (const key of ["deck.sumRoom", "deck.sumChat", "deck.sumBoth"] as const) warmWord("text", tk(key));
+  return new KeyNest(2 * buttonW(w) + L.choice.gutter, sold ? null : { l1: tk("deck.hintSell"), l2: tk("deck.hintRoom") }, sold, run);
+};
 /** What a deck on a w × h stage is made of (its letters, its glasses, its frames: drawn once and kept), one piece a step: made while the
  *  win window waits for its tap (core/ahead.ts), the deck finds them. Needs the chest's pictures. */
 export function deckAhead(w: number, h: number): Step[] {
@@ -188,7 +194,7 @@ export class Deck {
         c.rotation = M.deal.rot * D2R;
       }
       // the opening's fan (its bob may still run) lets go of the card
-      gsap.killTweensOf([c, c.scale]);
+      stopTweens(c, c.scale);
       c.alpha = 1;
       c.zIndex = M.deal.zBase + n - k;
       const d = (n - 1 - k) * M.deal.gap;
@@ -215,7 +221,7 @@ export class Deck {
     const c = this.cards[this.order[0]];
     if (!c) return;
     this.turning?.progress(1).kill();
-    this.turning = c.turnOver(peekLook.card.show, peekLook.card.delay);
+    this.turning = c.turnOver(peekLook.card.delay);
   }
 
   /** the two choice buttons: ПРОДАТЬ (violet, a key) and ОСТАВИТЬ (blue, the video goes to the chat) */
@@ -394,6 +400,7 @@ export class Deck {
     gsap.killTweensOf(c.scale);
     this.lean(c, 0);
     c.tags[kind].alpha = 1;
+    sfx(kind === "s" ? "card0" : "card1");
     haptic("press");
     this.choice[kind].flash();
     this.setCount(true);
@@ -413,7 +420,9 @@ export class Deck {
       .to(c, { x: at.x, y: at.y, rotation: S.rise.rot * D2R, duration: S.rise.t, ease: ease.in })
       .to(c.scale, { x: g.face * S.rise.s, y: g.face * S.rise.s, duration: S.rise.t, ease: ease.in }, M.with)
       .to(c, { alpha: 0, duration: S.fade }, `-=${S.fadeLap}`)
-      .call(() => env.run(() => this.burst(at)))
+      .call(() => env.run(() => this.burst(at)));
+    cue(tl, "gone", tl.duration(), S.sound);
+    tl
       .call(() => void (c.visible = false));
   }
 
@@ -477,17 +486,21 @@ export class Deck {
           }
         },
       });
+    // it is heard as it drops into the socket; every next key a little higher
+    cue(tl, "take", tl.duration(), 1, 1 + Math.min(M.keyTone.most, (this.chosen.s - 1) * M.keyTone.step));
   }
 
   /** keep: into an envelope that flies to the «ОСТАВИТЬ» button */
   private keep(c: VideoCard): void {
     const g = this.geo, b = this.choice.g, K = M.keep;
     keepInEnvelope(this.env, this.fan, c, g.foc, g.s, g.face, { x: b.x, y: b.y }, M.topZ, () => void (c.visible = false));
-    gsap.delayedCall(K.arrive.at, () => this.env.run(() => {
+    const tl = gsap.timeline();
+    cue(tl, "take", K.arrive.at, M.keptSound.level, M.keptSound.rate);
+    tl.call(() => this.env.run(() => {
       b.flash();
       haptic("win");
       spray(this.env, K.arrive.n, "fx_star", b.x, b.y, K.arrive.k);
-    }));
+    }), [], K.arrive.at);
   }
 
   private finishSoon(): void {
@@ -530,6 +543,11 @@ export class Deck {
     for (let k = 0; k < this.order.length && k <= G.slot.max; k++) this.cards[this.order[k]].draw(t);
     this.scenery.update(t);
     if (this.choice) for (const k of ["s", "g"] as const) this.choice[k].update(t);
+  }
+
+  /** nobody drags, no card turns or flies away, no key is in the air: only the loops of the stage (a deck that is over: of its summary) */
+  get still(): boolean {
+    return !this.flying && !this.drag && (this.ended ? !this.waiting : !this.busy);
   }
 
   get sold(): number {

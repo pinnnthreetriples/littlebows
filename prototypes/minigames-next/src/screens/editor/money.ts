@@ -66,7 +66,7 @@ export function buildMoney(width: number, host: Host): Tab {
       c.put(infoRow(rw, tk("editor.moneyBought"), num(m.bought)));
       c.put(infoRow(rw, tk("editor.moneyPayers"), tk("editor.moneyPayersOf", { n: m.payers, a: m.new_payers, b: m.repeat_payers })));
       c.put(infoRow(rw, tk("editor.moneySpent"), num(m.spent)));
-      c.put(infoRow(rw, tk("editor.moneyChests"), num(m.chests)));
+      c.put(infoRow(rw, tk("editor.moneyChests"), num(m.chest_tries)));
       c.put(infoRow(rw, tk("editor.moneyWon"), num(m.won)));
       c.put(infoRow(rw, tk("editor.moneyReturn"), share(m.return)));
     }, { hint: tk("editor.hintMoneyStars") });
@@ -88,11 +88,18 @@ export function buildMoney(width: number, host: Host): Tab {
       c.put(infoRow(rw, tk("editor.moneySaleGiven"), num(r.sale.given)));
       c.put(infoRow(rw, tk("editor.moneySaleSold"), num(r.sale.sold)));
       c.put(infoRow(rw, tk("editor.moneySaleVideos"), num(r.sale.videos)));
-      c.put(infoRow(rw, tk("editor.moneySaleStars"), num(r.sale.stars)));
+      c.put(infoRow(rw, tk("editor.moneySaleTries"), num(r.sale.tries)));
     });
     page.group(col, tk("editor.moneyDiscounts"), (c, rw) => {
       c.put(infoRow(rw, tk("editor.moneyDiscWon"), num(r.discounts.won)));
       c.put(infoRow(rw, tk("editor.moneyDiscUsed"), num(r.discounts.used)));
+    });
+    page.group(col, tk("editor.moneyGifts"), (c, rw) => {
+      c.put(infoRow(rw, tk("editor.moneyGiftStars"), num(r.gifts.stars)));
+      c.put(infoRow(rw, tk("editor.moneyGiftTries"), num(r.gifts.tries)));
+      c.put(infoRow(rw, tk("editor.moneyGiftKeys"), num(r.gifts.keys)));
+      c.put(infoRow(rw, tk("editor.moneyGiftCoupons"), num(r.gifts.coupons)));
+      c.put(infoRow(rw, tk("editor.moneyGiftUsed"), num(r.gifts.used)));
     });
   }
 

@@ -7,7 +7,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.games import GamePrize
 from shop_bot.db.models.shop import User
-from shop_bot.services.games import first_paid
+from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
+from shop_bot.services.games import first_paid, new_game
+from shop_bot.services.games.economics import check_live_rtp
 from tests.webapp.conftest import PLAYER, open_game
 from tests.webapp.deck_helpers import play
 from tests.webapp.test_admin import _error, _send
@@ -48,6 +51,8 @@ async def test_the_first_bought_plays_and_no_more(
         user = await session.get(User, PLAYER)
         assert user is not None
         user.game_stars = 500
+        # a cheap room: twice as many keys keep within the return limit
+        await Uow(session).wallet.set_sectors([(10, 1)] * 4)
         await session.commit()
     assert (await play(web, game_id, tier_id, "free-play-0001")).status == 200
     pool = (await _send(web, "PUT", PAYOUT, {"first_plays": 2, "first_boost": 200}))["pool"]
@@ -73,3 +78,68 @@ async def test_the_owner_sets_it_within_its_ranges(web: TestClient) -> None:
     )
     await _error(web, "PUT", PAYOUT, {"first_plays": 3})
     await _error(web, "PUT", PAYOUT, {"first_plays": 3, "first_boost": 180, "rtp": 50})
+
+
+@pytest.fixture
+async def near_the_limit(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    """A bought play gives back 59 % of its price (0.4 keys, 37 stars each), a try of the biggest
+    pack 82 %."""
+    await open_game(sessionmaker, prizes=((1, 30), (5, 2), (0, 68)))
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.wallet.set_sectors([(37, 1)] * 4)
+        await uow.settings.set("game_try_price_stars", "25")
+        await uow.commit()
+
+
+@pytest.mark.usefixtures("near_the_limit")
+async def test_the_first_plays_keep_within_the_return_limit(web: TestClient) -> None:
+    said = await _error(web, "PUT", PAYOUT, {"first_plays": 10, "first_boost": 300})
+    assert said.startswith("Щедрые первые купленные попытки. ") and "превышает лимит 85%" in said
+    pool = (await _send(web, "GET", "/api/admin/editor"))["pool"]
+    assert pool["payout"]["first"]["plays"] == 0  # nothing was written
+    await _send(web, "PUT", PAYOUT, {"first_plays": 10, "first_boost": 105})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 300})  # off: gives nothing
+
+
+@pytest.mark.usefixtures("near_the_limit")
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("PUT", "/api/admin/room", {"sectors": [{"stars": 38, "weight": 1}] * 4}),
+        ("PATCH", "/api/admin/prizes/{video}", {"paid_weight": 31}),
+    ],
+)
+async def test_the_wheel_and_the_room_are_judged_with_the_first_plays(
+    web: TestClient, method: str, path: str, body: dict
+) -> None:
+    """Each of these changes is within the limit for the other plays, not for the first ones, which
+    are judged at the lowest price a try is sold at too: a promo code gives it in any pack."""
+    prizes = (await _send(web, "GET", "/api/admin/editor"))["pool"]["prizes"]
+    path = path.format(video=next(p["id"] for p in prizes if p["videos"] == 1))
+    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 107})
+    assert "Щедрые первые купленные попытки" in await _error(web, method, path, body)
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 107})
+    await _send(web, method, path, body)
+
+
+async def test_the_return_asked_for_is_judged_with_the_first_plays(web: TestClient) -> None:
+    more = {"rtp": 60, "hit": 45}
+    await _send(web, "PUT", PAYOUT, {"rtp": 50, "hit": 45})
+    await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 120})
+    assert "Щедрые первые купленные попытки" in await _error(web, "PUT", PAYOUT, more)
+    await _send(web, "PUT", PAYOUT, {"first_plays": 0, "first_boost": 120})
+    await _send(web, "PUT", PAYOUT, more)
+
+
+@pytest.mark.usefixtures("near_the_limit")
+async def test_a_closed_game_takes_any_first_plays_and_does_not_open_with_them(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        await Uow(session).settings.set(new_game.SWITCH, "0")
+        await session.commit()
+    await _send(web, "PUT", PAYOUT, {"first_plays": 10, "first_boost": 300})
+    async with sessionmaker() as session:  # what «🎡 Игра для всех» asks before it turns on
+        with pytest.raises(Notice, match="Щедрые первые купленные попытки"):
+            await check_live_rtp(Uow(session))

@@ -1,7 +1,7 @@
 // Hooks for the automatic checks (Playwright reads window.__probe): texts that left the screen or were squeezed to
 // fit, scene switching without taps, a frozen clock for keyframe snapshots, memory numbers. Cheap and inert until
 // called; nothing here runs per frame. A piece of its own, fetched only for the checks (main.ts); what the game tells it is in probe.ts.
-import { Rectangle, type Container } from "pixi.js";
+import { Rectangle, type Container, type EventBoundary } from "pixi.js";
 import gsap from "gsap";
 import { app } from "./app";
 import { back, go, depth, navBusy } from "./nav";
@@ -14,12 +14,29 @@ import { Label, sharpness } from "../ui/pixi/kit";
 import { StarLine } from "../ui/pixi/starLine";
 import { uiLook } from "../design/parts/ui";
 
+interface Box { x: number; y: number; w: number; h: number }
+const boxOf = (r: { x: number; y: number; width: number; height: number }): Box => ({ x: r.x, y: r.y, w: r.width, h: r.height });
 interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean;
   /** CSS px the letters stick out of the width they were given (0: they stand in it); the letters' own box; the part of the stage it is in */
-  over: number; box: { x: number; y: number; w: number; h: number }; layer: number }
+  over: number; box: Box; layer: number;
+  /** its turn in the drawing (`drawOrder`): what has a later one is drawn over it; a part of a page that scrolls */
+  order: number; scrolled: boolean;
+  /** what is seen of it, turned and bent words too (`box` is right only for a straight one) */
+  seen: Box }
+
+/** The turn of everything on the stage in the drawing: a part before what is in it, then the parts after it. */
+function drawOrder(): Map<Container, number> {
+  const out = new Map<Container, number>();
+  const walk = (c: Container): void => {
+    out.set(c, out.size);
+    for (const k of c.children) walk(k as Container);
+  };
+  walk(app.stage);
+  return out;
+}
 
 function texts(): TextReport[] {
-  const out: TextReport[] = [];
+  const out: TextReport[] = [], order = drawOrder();
   const W = app.screen.width, H = app.screen.height;
   // a page that scrolls (the home below the fold): its texts may lie below the screen, never past its sides
   let layer = 0;
@@ -40,7 +57,7 @@ function texts(): TextReport[] {
         // what is seen of it: a sticker's picture without the clear edge it keeps around the outline and the shadow
         const see = c instanceof Sticker ? b.rectangle.clone().pad(-uiLook.sticker.padExtra * k) : b;
         const off = see.x < -2 || see.x + see.width > W + 2 || (!scrolled && (see.y < -2 || see.y + see.height > H + 2));
-        out.push({ text, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), squeeze: c instanceof Sticker ? +c.squeeze.toFixed(2) : 1, px: +(own * k).toFixed(1), off, over: c instanceof Sticker ? +(c.over * k).toFixed(1) : 0, box: { x: box.x, y: box.y, w: box.width, h: box.height }, layer });
+        out.push({ text, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), squeeze: c instanceof Sticker ? +c.squeeze.toFixed(2) : 1, px: +(own * k).toFixed(1), off, over: c instanceof Sticker ? +(c.over * k).toFixed(1) : 0, box: boxOf(box), layer, order: order.get(c)!, scrolled, seen: boxOf(see) });
       }
       return;
     }
@@ -50,6 +67,100 @@ function texts(): TextReport[] {
     layer = i;
     walk(c as Container);
   });
+  return out;
+}
+
+/** A part that answers a finger, in CSS px of the screen: `x`…`h` the zone that answers, `drawn` what is seen of it. */
+interface TapReport extends Box { label: string; layer: number; drawn: Box;
+  /** its turn in the drawing (`drawOrder`) and the last turn of what is in it; the turn of the tappable part it stands in (-1: none) */
+  order: number; last: number; within: number;
+  /** a part of a page that scrolls */
+  scrolled: boolean;
+  /** the turn of what a tap on the middle of the zone reaches: its own (or of what is in it), another part's, -1 nothing; null: off the screen */
+  middle: number | null }
+
+/** how far past the screen's edges a zone is looked for, and the steps of the look, CSS px */
+const LOOK = { pad: 64, wide: 8, fine: 4, halvings: 5 };
+
+/** The box round the points of `area` that `answers` says yes to: a grid of looks, then each edge halved down to a part of a pixel. */
+function zoneOf(area: Rectangle, step: number, answers: (x: number, y: number) => boolean): Box | null {
+  type P = { x: number; y: number };
+  // the points that say yes farthest to the left, the right, the top and the bottom
+  const far: P[] = [];
+  for (let y = area.top + step / 2; y < area.bottom; y += step)
+    for (let x = area.left + step / 2; x < area.right; x += step) {
+      if (!answers(x, y)) continue;
+      const p = { x, y };
+      if (!far.length) far.push(p, p, p, p);
+      if (x < far[0].x) far[0] = p;
+      if (x > far[1].x) far[1] = p;
+      far[3] = p;
+    }
+  if (!far.length) return null;
+  const edge = (p: P, dx: number, dy: number): number => {
+    let yes = 0, no = step;
+    for (let i = 0; i < LOOK.halvings; i++) {
+      const m = (yes + no) / 2;
+      if (answers(p.x + dx * m, p.y + dy * m)) yes = m;
+      else no = m;
+    }
+    return dx ? p.x + dx * yes : p.y + dy * yes;
+  };
+  const x = edge(far[0], -1, 0), y = edge(far[2], 0, -1);
+  return { x, y, w: edge(far[1], 1, 0) - x, h: edge(far[3], 0, 1) - y };
+}
+
+/** The visible parts that answer a finger, in the order they are drawn, each with the zone Pixi itself answers in: a `hitArea`
+ *  where the part has one (many are functions, so it is looked for point by point), else what is drawn of it. */
+function taps(): TapReport[] {
+  const out: TapReport[] = [], order = drawOrder();
+  // the renderer's own class: imported here it would split Pixi's chunk in the players' build
+  const Boundary = app.renderer.events.rootBoundary.constructor as typeof EventBoundary;
+  const screen = new Rectangle(0, 0, app.screen.width, app.screen.height), stage = new Boundary(app.stage);
+  const bounds = (c: Container): Rectangle => c.getBounds().rectangle.clone();
+  const own = (c: Container): Box | null => {
+    const area = c.hitArea;
+    if (!area) {
+      const b = new Boundary(c);
+      return zoneOf(bounds(c), LOOK.fine, (x, y) => !!b.hitTest(x, y));
+    }
+    const m = c.worldTransform;
+    if (area instanceof Rectangle) {
+      const ps = [[area.left, area.top], [area.right, area.top], [area.left, area.bottom], [area.right, area.bottom]].map(([x, y]) => m.apply({ x, y }));
+      const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y), x = Math.min(...xs), y = Math.min(...ys);
+      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    }
+    return zoneOf(screen.clone().pad(LOOK.pad), LOOK.wide, (x, y) => {
+      const p = m.applyInverse({ x, y });
+      return area.contains(p.x, p.y);
+    });
+  };
+  /** the part's name, or the nearest named part's round it, with the words on it */
+  const nameOf = (c: Container): string => {
+    const word = (k: Container): string => (k instanceof Sticker || k instanceof Label ? k.text : k instanceof StarLine ? k.drawn : k.children.reduce((w, x) => w || word(x as Container), "")).trim();
+    let n: Container | null = c;
+    while (n && !n.label) n = n.parent;
+    const says = word(c);
+    return `${n?.label ?? "?"}${says ? ` «${says}»` : ""}`;
+  };
+  const walk = (c: Container, layer: number, within: number, scrolled: boolean, over: number): void => {
+    const alpha = over * c.alpha;
+    if (!c.visible || !c.renderable || alpha < 0.05 || c.eventMode === "none") return;
+    scrolled ||= scrolling.has(c);
+    if (c.isInteractive()) {
+      const z = own(c), at = order.get(c)!;
+      if (z && z.x < screen.right && z.y < screen.bottom && z.x + z.w > 0 && z.y + z.h > 0) {
+        const x = z.x + z.w / 2, y = z.y + z.h / 2;
+        const hit = screen.contains(x, y) ? (stage.hitTest(x, y) as Container | null) : undefined;
+        let last: Container = c;
+        while (last.children.length) last = last.children[last.children.length - 1] as Container;
+        out.push({ label: nameOf(c), layer, ...z, drawn: boxOf(bounds(c)), order: at, last: order.get(last)!, within, scrolled, middle: hit === undefined ? null : hit ? order.get(hit)! : -1 });
+        within = at;
+      }
+    }
+    if (c.interactiveChildren) for (const k of c.children) walk(k as Container, layer, within, scrolled, alpha);
+  };
+  app.stage.children.forEach((c, i) => walk(c as Container, i, -1, false, 1));
   return out;
 }
 
@@ -127,6 +238,7 @@ export function installProbe(): void {
   const heap = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
   (window as unknown as { __probe: unknown }).__probe = {
     texts,
+    taps,
     soft,
     words,
     go: (id: string) => go(id),

@@ -5,6 +5,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_delivery_admin import problem_count
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import BtnSpec, Rendered, Rows
@@ -80,5 +81,7 @@ async def _resolve(ctx: Ctx, data: AdmCb) -> Rendered | None:
     if not resolved:
         raise Notice("Заказ отменён или состояние отправки уже изменилось.")
     await ctx.uow.deliveries.complete(row.order_id)
+    action = "delivery_sent" if status == "sent" else "delivery_retry"
+    admin_journal.note(ctx.uow, ctx.user_id, action, f"заказ №{row.order_id}, 1 видео")
     await ctx.uow.commit()
     return None

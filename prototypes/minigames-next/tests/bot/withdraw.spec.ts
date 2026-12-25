@@ -22,28 +22,27 @@ async function profile(page: Page, withdraw: Record<string, unknown>, stars = 60
   await openGame(page);
   await home(page);
   await go(page, "profile");
-  // the way to the withdrawal: the chip «К ВЫВОДУ» (its tag says «ВЫВЕСТИ» only when the stars can be taken out)
-  await press(page, /^к выводу$/i);
+  await press(page, /^ВЫВОД ЗВЁЗД$/);
   return w;
 }
 
 test("«ВЫВЕСТИ 600 ★»: one request with a request_id, the result from the server's answer", async ({ page }) => {
   const w = await profile(page, READY);
   await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() }));
-  await press(page, /^ВЫВЕСТИ 600/);
-  await expect.poll(() => shows(page, /^ВЫВЕДЕНО$/), { timeout: 15_000 }).toBe(true);
+  await press(page, /^Вывести 600/);
+  await expect.poll(() => shows(page, /^ЗАЯВКА ПРИНЯТА$/), { timeout: 15_000 }).toBe(true);
   const hits = w.of("/api/withdraw");
   expect(hits.length).toBe(1);
   expect(hits[0].body?.request_id, "a request_id").toBeTruthy();
-  expect(await shows(page, /^Звёзды отправлены в Telegram$/)).toBe(true);
+  await expect.poll(() => shows(page, /^Звёзды придут в Telegram после проверки/), { timeout: 15_000 }).toBe(true);
 });
 
 test("a lost answer: resent with the same request_id, the stars are taken out once", async ({ page }) => {
   const w = await profile(page, READY);
   let n = 0;
   await page.route("**/api/withdraw", (r) => (++n === 1 ? r.abort("internetdisconnected") : json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() })));
-  await press(page, /^ВЫВЕСТИ 600/);
-  await expect.poll(() => shows(page, /^ВЫВЕДЕНО$/), { timeout: 20_000 }).toBe(true);
+  await press(page, /^Вывести 600/);
+  await expect.poll(() => shows(page, /^ЗАЯВКА ПРИНЯТА$/), { timeout: 20_000 }).toBe(true);
   const ids = w.of("/api/withdraw").map((h) => h.body?.request_id);
   expect(ids.length).toBe(2);
   expect(new Set(ids).size, "one request_id for the resend").toBe(1);
@@ -52,16 +51,37 @@ test("a lost answer: resent with the same request_id, the stars are taken out on
 test("a refusal: the server's words in the sheet, nothing taken out", async ({ page }) => {
   await profile(page, READY);
   await page.route("**/api/withdraw", (r) => json(r, { error: "below_min", message: "До вывода не хватает 40 ★" }, 400));
-  await press(page, /^ВЫВЕСТИ 600/);
+  await press(page, /^Вывести 600/);
   await expect.poll(async () => (await shows(page, /не хватает 40/)) || (await toasts(page)).some((t) => /не хватает 40/.test(t)), { timeout: 15_000 }).toBe(true);
-  expect(await shows(page, /^ВЫВЕДЕНО$/)).toBe(false);
+  expect(await shows(page, /^ЗАЯВКА ПРИНЯТА$/)).toBe(false);
   expect((await toasts(page)).filter((t) => /Error/i.test(t))).toEqual([]);
 });
 
 test("the window runs: days left from the server, no «ВЫВЕСТИ 600 ★»", async ({ page }) => {
   await profile(page, withdrawBody({ state: "run", left: 14 * 86400 }));
-  await expect.poll(() => shows(page, /^14 ДНЕЙ$/), { timeout: 15_000 }).toBe(true);
-  expect(await shows(page, /^ВЫВЕСТИ 600/)).toBe(false);
+  await expect.poll(() => shows(page, /^14 ИЗ 21 ДНЯ$/), { timeout: 15_000 }).toBe(true);
+  expect(await shows(page, /^Вывести 600/)).toBe(false);
+});
+
+test("the terms under the button: the bought tries left for this player, «НАЗАД» to the window", async ({ page }) => {
+  // 1 000 ★ still to play at 25 ★ a try
+  await profile(page, withdrawBody({ state: "run", left: 14 * 86400, min: 500, need_deposit: true, wager_left: 1000 }), 180);
+  await press(page, /^Условия$/);
+  await expect.poll(() => shows(page, /^Накопи от 500/), { timeout: 15_000 }).toBe(true);
+  // a line with words set apart is laid word by word
+  const words = (await texts(page)).map((t) => t.text).join(" ").replace(/\s+/g, " ");
+  expect(words).toContain("Тебе осталось сыграть 40 купленных попыток");
+  expect(words).not.toMatch(/отыгр/i);
+  await press(page, /^Назад$/);
+  await expect.poll(() => shows(page, /^14 ИЗ 21 ДНЯ$/), { timeout: 15_000 }).toBe(true);
+});
+
+test("the days are over, tries are still to play: said in tries, the button buys them", async ({ page }) => {
+  await profile(page, withdrawBody({ state: "ready", min: 500, wager_left: 60 }));
+  await expect.poll(() => shows(page, /^ОСТАЛОСЬ СЫГРАТЬ$/), { timeout: 15_000 }).toBe(true);
+  expect(await shows(page, /^3$/), "60 ★ are three tries of 25 ★").toBe(true);
+  expect(await shows(page, /^Вывести/)).toBe(false);
+  expect(await shows(page, /^Купить попытки$/)).toBe(true);
 });
 
 test("the room tells the server it was opened; «ОКНО ОТКРЫТО» only when the window starts now", async ({ page }) => {
@@ -78,17 +98,31 @@ test("the room tells the server it was opened; «ОКНО ОТКРЫТО» only 
   await home(page);
   await go(page, "room");
   await expect.poll(() => shows(page, /^ОКНО ОТКРЫТО$/), { timeout: 20_000 }).toBe(true);
-  await tapText(page, /^ПОЕХАЛИ$/);
+  await tapText(page, /^Поехали$/);
   await expect.poll(() => shows(page, /^ОКНО ОТКРЫТО$/), { timeout: 20_000 }).toBe(false);
   expect(w.count("/api/room/enter")).toBe(1);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   // the way home (through the portal) has ended
-  await expect.poll(() => shows(page, /^КОСТИ$/), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^Сапёр$/), { timeout: 20_000 }).toBe(true);
   await settle(page);
   await go(page, "room");
   await expect.poll(() => w.count("/api/room/enter"), { timeout: 10_000 }).toBe(2);
   await page.waitForTimeout(3000);
   expect(await shows(page, /^ОКНО ОТКРЫТО$/), "not a second time").toBe(false);
+});
+
+test("the window started and the answer was lost: «ОКНО ОТКРЫТО» comes all the same", async ({ page }) => {
+  await installTelegram(page);
+  const state = stateBody({ keys: 2 });
+  await mockServer(page, state);
+  await page.route("**/api/room/enter", (r) => {
+    state.withdraw = withdrawBody({ state: "run", left: 21 * 86400 });
+    return r.abort("connectionreset");
+  });
+  await openGame(page);
+  await home(page);
+  await go(page, "room");
+  await expect.poll(() => shows(page, /^ОКНО ОТКРЫТО$/), { timeout: 20_000 }).toBe(true);
 });
 
 test("the last day: the festive sheet on the home, /api/withdraw/seen once", async ({ page }) => {
@@ -109,6 +143,6 @@ test("the bot's «Вывести» (?open=withdraw): the sheet in the window's s
   await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
   await home(page);
   await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
-  expect(await shows(page, /^14 ДНЕЙ$/)).toBe(true);
+  await expect.poll(() => shows(page, /^14 ИЗ 21 ДНЯ$/), { timeout: 15_000 }).toBe(true);
   expect(w.count("/api/withdraw/seen")).toBe(0);
 });

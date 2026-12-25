@@ -1,13 +1,13 @@
 // The home's discount plate in the bot build: it shows the player's own discount from /api/state (its percent, its
 // time, the title alone), none without one, and the one a play won once the player is home.
 import { test, expect, type Page } from "@playwright/test";
-import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, texts, watch } from "./tg";
+import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, tgCalls, watch } from "./tg";
 
 /** a discount won in a game, as services/game_discount_offer.py sends it to the new game */
 const won = (percent: number, left = 3600) => ({ percent, left, scope: "video", won: true, options: [], tip: null, videos_url: "" });
 /** the plate's title, then its one line of what it is for */
 const plate = async (page: Page) => {
-  const all = (await texts(page)).filter((t) => /СКИДКА|покупк/.test(t.text) && !t.off).map((t) => t.text);
+  const all = (await texts(page)).filter((t) => /Скидка|покупк/.test(t.text) && !t.off).map((t) => t.text);
   return all.length > 1 ? [all[0], all.slice(1).join(" ")] : all;
 };
 /** The plate comes in after the home's first texts: on a slow runner it may not be there yet when they stand (CI 2026-12-22). */
@@ -18,7 +18,7 @@ test("the plate shows the server's discount: -25 % on one purchase of regular vi
   await mockServer(page, stateBody({ offer: won(25, 3725) }));
   await openGame(page);
   await home(page);
-  await expect.poll(() => plate(page), PLATE).toEqual(["СКИДКА −25%"]);
+  await expect.poll(() => plate(page), PLATE).toEqual(["Скидка −25%"]);
   // the clock counts down from what the server said (1:02:05), not from a day
   // (every character of the clock is its own cell: read them in the order they stand)
   const cells = (await texts(page)).filter((t) => /^[\d:]$/.test(t.text) && !t.off).map((t) => t.text).join("");
@@ -35,7 +35,7 @@ test("no discount, no plate; a discount without a scope still says what it is fo
   await page.route("**/api/state", (r) => json(r, stateBody({ offer: bare })));
   await page.reload();
   await home(page);
-  await expect.poll(() => plate(page), PLATE).toEqual(["СКИДКА −10%"]);
+  await expect.poll(() => plate(page), PLATE).toEqual(["Скидка −10%"]);
 });
 
 test("a discount won on the wheel shows on the plate once the player is back home", async ({ page }) => {
@@ -53,7 +53,7 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   });
   await openGame(page);
   await home(page);
-  await expect.poll(() => plate(page), PLATE).toContain("СКИДКА −10%");
+  await expect.poll(() => plate(page), PLATE).toContain("Скидка −10%");
   await spinOnce(page, () => w.count("/api/play") > 0);
   // the win window over the game, then back to the home
   const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
@@ -62,5 +62,55 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   await backHome(page);
   await home(page);
   // the home comes back with its camera keys: the plate shows once that return has played (trio.spec.ts waits the same way)
-  await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["СКИДКА −30%"]);
+  await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["Скидка −30%"]);
+});
+
+test("«КУПИТЬ ВИДЕО» opens the bot on its videos and closes the game", async ({ page }) => {
+  const url = "https://t.me/shop_test_bot?start=videos";
+  await installTelegram(page);
+  await mockServer(page, stateBody({ offer: { ...won(25), videos_url: url } }));
+  await openGame(page);
+  await home(page);
+  await expect.poll(() => plate(page), PLATE).toEqual(["Скидка −25%"]);
+  await tapText(page, /^Скидка −25%$/);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Купить видео" && !t.off), PLATE).toBe(true);
+  await tapText(page, /^Купить видео$/);
+  const left = async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
+  await expect.poll(left, PLATE).toEqual([["openTelegramLink", url], ["close"]]);
+});
+
+test("a coupon won on the wheel: «КУПИТЬ» opens the bot on the payment of the picked count", async ({ page }) => {
+  const w = watch(page), url = "https://t.me/shop_test_bot?start=videos", offer = { ...won(30, 86400), videos_url: url };
+  await installTelegram(page);
+  const state = structuredClone(stateBody());
+  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 30, coupon: true, name: "Купон 30%" });
+  await mockServer(page, state);
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, coupon: true, product_name: "Купон 30%", offer })));
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Купить" && !t.off), { timeout: 40_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  await tapText(page, /^10$/);
+  await tapText(page, /^Купить$/);
+  const left = async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
+  await expect.poll(left, PLATE).toEqual([["openTelegramLink", `${url}_10`], ["close"]]);
+});
+
+// the newbie's discount is the bigger one, so the server answers the coupon's play with the newbie's offer: the window counted
+// the videos by its pack of tries (3 videos 75 → 38 instead of 240 → 120)
+test("a coupon won with the newbie's bigger discount in hand: the window shows the videos' prices with that one", async ({ page }) => {
+  const w = watch(page), offer = { percent: 50, left: 86400, scope: "video", video_stars: 80, videos_url: "" };
+  await installTelegram(page);
+  const state = structuredClone(stateBody({ offer }));
+  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 30, coupon: true, name: "Купон 30%" });
+  await mockServer(page, state);
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, coupon: true, product_name: "Купон 30%", offer })));
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  const shown = async () => (await texts(page)).filter((t) => !t.off).map((t) => t.text);
+  await expect.poll(shown, { timeout: 40_000 }).toEqual(expect.arrayContaining(["Цены с твоей −50%", "240", "120"]));
+  await tapText(page, /^10$/);
+  await expect.poll(shown, PLATE).toEqual(expect.arrayContaining(["800", "400"]));
 });

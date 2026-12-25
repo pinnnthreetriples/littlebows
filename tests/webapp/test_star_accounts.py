@@ -48,9 +48,9 @@ async def test_a_spend_takes_the_stars_to_play_with_first(
     await give(sessionmaker, stars=150, out=50)
     assert await _change(sessionmaker, -80, "spin")
     assert await _accounts(sessionmaker) == (20, 50)
-    assert await _change(sessionmaker, -30, "chests")  # 20 to play with, then 10 of the won
-    assert await _accounts(sessionmaker) == (0, 40)
-    assert not await _change(sessionmaker, -41, "spin")  # more than there is: nothing changes
+    assert not await _change(sessionmaker, -21, "spin")  # the won ones are never played
+    assert await _accounts(sessionmaker) == (20, 50)
+    assert await _change(sessionmaker, -30, "refund")  # 20 to play with, then 10 of the won
     assert await _accounts(sessionmaker) == (0, 40)
 
 
@@ -102,3 +102,18 @@ async def test_bought_stars_do_not_reach_the_minimum(
 async def _wager_once(sessionmaker: async_sessionmaker) -> None:
     """These tests are of the withdrawal, not of its wagering gate (test_withdraw_antifraud)."""
     await wager_once(sessionmaker)
+
+
+async def test_a_gift_for_days_in_a_row_is_taken_out_with_the_won_stars(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=MIN - 10, out=MIN - 10)
+    await deposit(sessionmaker, stars=50, wager=MIN)
+    await window(sessionmaker, DAYS + 1)
+    assert (await state(web))["available"] == 0
+    assert await _change(sessionmaker, 10, "streak")
+    assert (await state(web))["available"] == MIN
+    resp = await take(web)
+    assert resp.status == 200 and (await resp.json())["amount"] == MIN
+    assert await _accounts(sessionmaker) == (0, 0)

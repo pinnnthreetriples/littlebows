@@ -9,8 +9,8 @@ The spin price is the setting `game_try_price_stars`: one play costs that many g
 bought try that many Telegram Stars (tries.py), so the main editor's «Цена в ⭐ Stars» is the same
 number. A save writes it only when it brings one (the owner changed it here) that differs from the
 one stored, so saving the wheel never puts back a price changed meanwhile in the main editor. The
-packs are `game_star_packs` (wallet.py). A save checks everything before it writes anything; the
-request's unit of work commits it.
+packs are `game_star_packs` (wallet.py), written only when a save brings them. A save checks
+everything before it writes anything; the request's unit of work commits it.
 
 The body of `room_wheel_json` (and of the save's answer):
 
@@ -25,9 +25,11 @@ The body of `room_wheel_json` (and of the save's answer):
 from typing import Any
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.gifts import SETTINGS as GIFTS
+from shop_bot.services.games.reels.terms import check_terms, hold
 from shop_bot.services.games.room import FREE_CAP, TOP_DEPOSIT, wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
 from shop_bot.services.games.withdraw import DAYS_KEY, DAYS_MAX, MIN_KEY, MIN_MAX, limits
@@ -49,7 +51,7 @@ NO_WEIGHT = mark("Сумма весов должна быть больше 0, и
 BAD_PRICE = mark("Цена прокрута — целое число звёзд от 1 до {max}.")
 BAD_DAYS = mark("Окно вывода — целое число дней от 1 до {max}.")
 BAD_MIN = mark("Минимум для вывода — целое число звёзд от 1 до {max}.")
-BAD_GATE = mark("Порог пополнений и потолок без пополнения — целые числа звёзд от 0 до {max}.")
+BAD_GATE = mark("Порог покупок и потолок без покупок — целые числа звёзд от 0 до {max}.")
 BAD_GIFTS = mark("Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.")
 BAD_PACKS = mark("Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.")
 
@@ -168,23 +170,49 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
     }
 
 
+async def new_prices(uow: Uow, price: int | None, pack_list: list[int] | None) -> bool:
+    """Whether a save changes what the players pay. None: not in the save, so it stays; a
+    page from before 2026-12-23 sends both back as they were."""
+    now = await uow.settings.get_int(PRICE_KEY)
+    return price not in (None, now) or pack_list not in (None, await packs(uow))
+
+
+async def new_terms(uow: Uow, window: tuple[int, int] | None, gifts: list[int] | None) -> bool:
+    """Whether a save changes the withdrawal's terms or the gifts. None: not in the save."""
+    now = [await uow.settings.get_int(key) for key in GIFTS]
+    return window not in (None, await limits(uow)) or gifts not in (None, now)
+
+
+def _sectors_text(sectors: list[tuple[int, int]]) -> str:
+    return ", ".join(f"{stars} ({weight})" for stars, weight in sectors)
+
+
 async def save_room_wheel(
     uow: Uow,
     sectors: list[tuple[int, int]],
     price: int | None,
-    pack_list: list[int],
+    pack_list: list[int] | None,
     window: tuple[int, int] | None = None,
     gate: tuple[int, int] | None = None,
     gifts: list[int] | None = None,
 ) -> None:
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
-    ones come), the price when it is given and changed, the packs and, when it is given, the
+    ones come), the price when it is given and changed and, when they are given, the packs, the
     withdrawal's (days, min), the big sectors' gate (check_gate) and the gifts (check_gifts)."""
-    await check_live_rtp(uow, sectors=sectors, spin_price=price)
+    await hold(uow)
+    now = [(stars, weight) for _, stars, weight in await wheel(uow)]
+    if sectors != now or price not in (None, await uow.settings.get_int(PRICE_KEY)):
+        # a save of the other values is not refused for a return it does not change
+        await check_live_rtp(uow, sectors=sectors, spin_price=price)
+        await check_terms(uow, sectors=sectors, price=price)
+    before = _sectors_text(now)
+    target, after = "колесо секретной комнаты, звёзды (вес)", _sectors_text(sectors)
+    admin_journal.changed(uow, uow.actor, "wheel", target, before, after)
     await uow.wallet.set_sectors(sectors)
     if price is not None and price != await uow.settings.get_int(PRICE_KEY):
         await uow.settings.set(PRICE_KEY, str(price))
-    await uow.settings.set(PACKS_KEY, ",".join(map(str, pack_list)))
+    if pack_list is not None:
+        await uow.settings.set(PACKS_KEY, ",".join(map(str, pack_list)))
     if window is not None:
         await uow.settings.set(DAYS_KEY, str(window[0]))
         await uow.settings.set(MIN_KEY, str(window[1]))

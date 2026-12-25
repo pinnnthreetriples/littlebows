@@ -1,6 +1,7 @@
 // THE PROFILE (old shell/profile.html): back, the «ПРОФИЛЬ» ribbon, the player card, the stars' card (the stars to play with
-// «ПОПОЛНИТЬ», the ways to the withdrawal and the staking), three tiles (попытки / ключи / выиграно) and the history panel whose rows load page by page at the end of the
-// scroll. One tall page that scrolls under a fixed backdrop (drag with inertia, wheel).
+// «ПОПОЛНИТЬ», the ways to the withdrawal and the staking), three tiles (попытки / ключи / выиграно), the sound's switches and the
+// history panel whose rows load page by page at the end of the scroll. One tall page that scrolls under a fixed backdrop (drag with
+// inertia, wheel).
 import gsap from "gsap";
 import { Container, Rectangle } from "pixi.js";
 import type { FederatedPointerEvent } from "pixi.js";
@@ -18,13 +19,15 @@ import type { HistoryItem } from "../services/api";
 import type { ArtName } from "../design/art";
 import { getWallet, history, isOwner, onWallet, playerName, playerPhoto, refresh, telegramOnly, wasOwner, type Wallet } from "../services/game";
 import { date, num, onLang, t as tr, type Key } from "../services/i18n";
+import { noticeError } from "../ui/notice";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, type Frame } from "../ui/pixi/frames";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { type PlayerCard, gearButton, emptyState, historyRow, playerCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { starsBlock, type StarsBlock } from "./profile/stars";
-import { openTelegramOnly, openTopup } from "./sheets";
+import { soundBlock, type SoundBlock } from "./profile/sound";
+import { openStars, openTelegramOnly } from "./sheets";
 import { openWithdraw } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { screenHit } from "../ui/pixi/hit";
@@ -34,6 +37,7 @@ import { onCancel } from "../core/pointer";
 import { openEditor } from "../services/owner";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { go } from "../core/nav";
+import { stopTweens } from "../core/tweens";
 import { stakingLook } from "../design/parts/staking";
 import { stakingOn, totals } from "../services/staking";
 
@@ -43,24 +47,30 @@ export function profileScene(): Scene {
   return new Profile();
 }
 
-/** What a row of the ledger says: stars topped up, spent on a spin or on the newbie's chests, won in the room (the old kinds), and the wheel's
+/** What a row of the ledger says: stars topped up, spent on a spin, on tries or on the newbie's chests, won in the room (the old kinds), and the wheel's
  * wins (the new game's kinds): videos, tries, keys, a discount, each with its own unit after the amount (a percent
  * has none). An unknown kind reads as a win of stars, as before. */
 const ROWS = {
   topup: { title: "hist.topup", unit: "rb_star" },
   spin: { title: "hist.spin", unit: "rb_star" },
+  tries: { title: "hist.boughtTries", unit: "rb_star" },
   win: { title: "hist.win", unit: "rb_star" },
+  reelwin: { title: "hist.reelwin", unit: "rb_star" },
   chests: { title: "hist.chests", unit: "rb_star" },
+  chest_tries: { title: "hist.chests", unit: "ic_ticket" },
+  streak: { title: "hist.streak", unit: "rb_star" },
   won_video: { title: "hist.wonVideo", unit: "ic_video" },
   won_tries: { title: "hist.wonTries", unit: "ic_ticket" },
+  bought_tries: { title: "hist.boughtTries", unit: "ic_ticket" },
   won_key: { title: "hist.wonKey", unit: "nt_key" },
   won_discount: { title: "hist.wonDiscount", unit: null },
   withdraw: { title: "hist.withdraw", unit: "rb_star" },
   wd_back: { title: "hist.wdBack", unit: "rb_star" },
+  refund: { title: "hist.refund", unit: "rb_star" },
 } as const satisfies Record<string, { title: Key; unit: ArtName | null }>;
 function rowOf(it: HistoryItem): { kind: keyof typeof ROWS; title: Key; unit: ArtName | null } {
   const kind = it.kind in ROWS ? (it.kind as keyof typeof ROWS) : "win";
-  return { kind, ...ROWS[kind] };
+  return { kind, ...ROWS[kind], ...(it.gift ? { title: ROWS.streak.title } : {}) };
 }
 
 /** `at` may be an ISO string or epoch seconds / milliseconds. */
@@ -100,17 +110,20 @@ class Profile implements Scene {
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private player!: PlayerCard;
-  /** «ЗВЁЗДЫ»: the stars to play, the ones that can be taken out and the staking (its chip only while staking is on) */
+  /** «ЗВЁЗДЫ»: the player's stars and «ВЫВОД ЗВЁЗД»; the chips under them only when there is more to say (profile/stars.ts) */
   private stars!: StarsBlock;
   private starsCard!: Card;
   private tiles: Tile[] = [];
   private tileCards: Card[] = [];
   private cards: Card[] = [];
+  /** «Музыка» and «Звуки» */
+  private sound!: SoundBlock;
+  private soundCard!: Card;
   private histCard!: Card;
   private stakeAt = 0;
   private histTitle!: Sticker;
   private list = new Container({ label: "list" });
-  private rowParts: { part: Part; y: number; wrap: Container }[] = [];
+  private rowParts: { part: Part & { h: number }; y: number; wrap: Container }[] = [];
   private emptyPart: Part | null = null;
   private anims: Anim[] = [];
   private built = false;
@@ -133,11 +146,17 @@ class Profile implements Scene {
   /** how many rows are shown: a page at first, a page more by each «ПОКАЗАТЬ ЕЩЁ» */
   private shownN: number = L.hist.page;
   private moreBtn: SmallButton | null = null;
+  /** the history did not come and there are no rows to show: the card says so, with «ПОВТОРИТЬ» */
+  private failed = false;
+  private retryBtn: SmallButton | null = null;
+  /** the stars and tries the rows were read with: others are a payment or a withdrawal, with a row of its own */
+  private known = "";
+  private again = false;
   private get hasMore(): boolean {
     return this.items.length > this.shownN || this.next != null;
   }
-  /** the server's cursor of the next page, sent back as it came (a string; a number from older servers) */
-  private next: string | number | null = null;
+  /** the server's cursor of the next page, sent back as it came */
+  private next: string | null = null;
   private loading = false;
   private stops: (() => void)[] = [];
   private tl: gsap.core.Timeline | null = null;
@@ -153,7 +172,7 @@ class Profile implements Scene {
     this.bd = new Backdrop();
     this.bd.sleeping = true;
     // header
-    this.backBtn = backArrow(() => !this.moved && back());
+    this.backBtn = backArrow(() => !this.moved && back(false, true));
     this.ribbon = new Ribbon(tr("profile.title"), "legend", L.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
     this.head.addChild(this.backBtn, this.ribbonWrap);
@@ -169,7 +188,7 @@ class Profile implements Scene {
     this.cards.push(pc);
     const tap = (f: () => void) => () => !this.moved && f();
     this.stars = starsBlock({
-      topup: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openTopup())),
+      main: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openStars())),
       withdraw: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openWithdraw())),
       staking: tap(() => void go("staking")),
     }, stakingOn());
@@ -183,6 +202,10 @@ class Profile implements Scene {
       this.tileCards.push(c);
       this.cards.push(c);
     }
+    this.sound = soundBlock(() => !this.moved);
+    this.soundCard = card(0, L.sound.h, L.sound.border);
+    this.soundCard.inner.addChild(this.sound.root);
+    this.cards.push(this.soundCard);
     this.histCard = card(0, L.mini.h, L.hist.border);
     this.histTitle = new Sticker({ text: " ", role: "head" });
     this.histTitle.y = L.hist.title.y;
@@ -192,7 +215,11 @@ class Profile implements Scene {
     pressable(this.moreBtn, () => !this.moved && void this.showMore());
     screenHit(this.moreBtn, { x: 0, y: 0, w: this.moreBtn.w, h: this.moreBtn.h }, { y: Mo.gap / 2 });
     this.moreBtn.visible = false;
-    this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn);
+    this.retryBtn = smallButton(tr("net.retry"), { kind: "cap", h: Mo.h, minW: Mo.minW });
+    pressable(this.retryBtn, () => !this.moved && void this.page_(true));
+    screenHit(this.retryBtn, { x: 0, y: 0, w: this.retryBtn.w, h: this.retryBtn.h }, { y: Mo.gap / 2 });
+    this.retryBtn.visible = false;
+    this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn, this.retryBtn);
     this.cards.push(this.histCard);
     this.col.addChild(this.head, ...this.cards.map((c) => c.wrap));
     this.page.addChild(this.col);
@@ -228,6 +255,8 @@ class Profile implements Scene {
       t.frame.resize(tw, L.mini.h);
       this.tiles[i].setW(tw);
     });
+    this.soundCard.frame.resize(cw, L.sound.h);
+    this.sound.setW(cw, l.margin);
     this.placeCards();
     this.histTitle.setFit(cw);
     this.histTitle.x = cw / 2;
@@ -253,7 +282,8 @@ class Profile implements Scene {
     const sy = L.player.y + L.player.h + L.gap, my = sy + this.stars.h + L.gap;
     this.starsCard.wrap.y = sy;
     this.tileCards.forEach((t, i) => t.wrap.position.set(i * ((this.cw - 2 * this.L.gutter) / 3 + this.L.gutter), my));
-    this.histY = my + L.mini.h + L.gap;
+    this.soundCard.wrap.y = my + L.mini.h + L.gap;
+    this.histY = this.soundCard.wrap.y + L.sound.h + L.gap;
   }
 
   private layoutHistory(): void {
@@ -263,17 +293,16 @@ class Profile implements Scene {
     this.rowParts.forEach((r) => {
       r.y = y;
       r.wrap.y = y;
-      y += H.list.rowH + H.list.gap;
+      y += r.part.h + H.list.gap;
     });
     let body = this.rowParts.length ? y - H.list.gap : this.emptyPart ? H.empty.h : 0;
-    // «ПОКАЗАТЬ ЕЩЁ» under the rows while there is more
-    const more = this.moreBtn;
-    if (more) {
-      more.visible = this.hasMore;
-      if (more.visible) {
-        more.position.set((this.cw - more.w) / 2, H.list.y + body + H.more.gap);
-        body += H.more.gap + more.h;
-      }
+    // under the rows: «ПОКАЗАТЬ ЕЩЁ» while there is more, or «ПОВТОРИТЬ» under the word that they did not come
+    for (const [b, on] of [[this.moreBtn, this.hasMore], [this.retryBtn, this.failed]] as const) {
+      if (!b) continue;
+      b.visible = on;
+      if (!on) continue;
+      b.position.set((this.cw - b.w) / 2, H.list.y + body + H.more.gap);
+      body += H.more.gap + b.h;
     }
     this.histCard.frame.resize(this.cw, H.list.y + body + H.padB);
     if (this.emptyPart) this.emptyPart.root.x = 0;
@@ -289,6 +318,7 @@ class Profile implements Scene {
     // Telegram's first name, else the bot's (the server's), else «Игрок»
     this.player.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
     this.stars.texts();
+    this.sound.texts();
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));
     this.histTitle.text = tr("profile.history");
@@ -309,6 +339,8 @@ class Profile implements Scene {
   }
 
   // ------------------------------------------------------------------ history
+  /** the rows rising one after another: ended by its own `kill`, `killTweensOf` does not stop a stagger (core/tweens.ts) */
+  private rowsIn: gsap.core.Tween | null = null;
   /** draws the rows from `from` on; from the top (0) the old rows go first, animated or not (a reset used to add the
    *  whole history again under the old one on every visit) */
   private renderRows(animate: boolean, from = 0): void {
@@ -316,7 +348,7 @@ class Profile implements Scene {
     if (!animate) from = 0;
     if (from === 0) {
       this.emptyPart = null;
-      gsap.killTweensOf(this.rowParts.map((r) => r.wrap.children[0]));
+      this.rowsIn?.kill();
       this.list.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
       this.rowParts = [];
     }
@@ -339,11 +371,20 @@ class Profile implements Scene {
       fresh.push(inner);
     });
     if (!this.items.length) {
-      this.emptyPart = emptyState(tr("hist.emptyTitle"), tr("profile.historyEmpty"), w);
+      this.emptyPart = this.failed ? emptyState(tr("hist.failTitle"), tr("net.check"), w) : emptyState(tr("hist.emptyTitle"), tr("profile.historyEmpty"), w);
       this.list.addChild(this.emptyPart.root);
     }
     this.layoutHistory();
-    if (animate && fresh.length) gsap.fromTo(fresh, { y: M.rows.dy, alpha: 0 }, { y: 0, alpha: 1, duration: M.rows.duration, ease: ease.pop, stagger: M.rows.stagger });
+    if (animate && fresh.length) this.rowsIn = gsap.fromTo(fresh, { y: M.rows.dy, alpha: 0 }, { y: 0, alpha: 1, duration: M.rows.duration, ease: ease.pop, stagger: M.rows.stagger });
+  }
+
+  /** the wallet changed: a payment that came while the player looks has its row at once */
+  private moved_(w: Wallet): void {
+    const now = `${w.stars} ${w.tries}`, was = this.known;
+    this.known = now;
+    if (!was || was === now) return;
+    if (this.loading) this.again = true;
+    else void this.page_(true);
   }
 
   private async page_(reset: boolean): Promise<void> {
@@ -353,6 +394,7 @@ class Profile implements Scene {
     try {
       const r = await history(reset ? undefined : (this.next ?? undefined));
       if (token !== this.visit) return;
+      this.failed = false;
       const from = reset ? 0 : this.items.length;
       if (reset) this.shownN = L.hist.page;
       this.items = reset ? r.items : [...this.items, ...r.items];
@@ -362,11 +404,29 @@ class Profile implements Scene {
       const waiting = !this.histCard.wrap.visible;
       this.renderRows(!waiting && (!reset || !this.rowParts.length), from);
       if (waiting) this.histIn();
+    } catch (e) {
+      if (token === this.visit) this.pageLost(e, reset);
     } finally {
-      this.loading = false;
-      // the history did not come: the card still comes in, empty
-      if (token === this.visit && !this.histCard.wrap.visible && this.id === top()?.id) this.histIn();
+      // (a visit left before its answer has nothing to say of the next one's)
+      if (token === this.visit) {
+        this.loading = false;
+        if (this.again) {
+          this.again = false;
+          void this.page_(true);
+        }
+      }
     }
+  }
+  /** The history did not come: rows already on the card stay; with none it says so, never «Пока пусто». */
+  private pageLost(e: unknown, reset: boolean): void {
+    if (this.items.length) {
+      if (reset) return;
+      this.shownN = Math.max(L.hist.page, this.shownN - L.hist.page);
+      return noticeError(e);
+    }
+    this.failed = true;
+    this.renderRows(false);
+    if (!this.histCard.wrap.visible && this.id === top()?.id) this.histIn();
   }
 
   /** «ПОКАЗАТЬ ЕЩЁ»: a page more of rows, from what is loaded or, past it, from the server */
@@ -449,7 +509,7 @@ class Profile implements Scene {
     for (let i = 0; i < rowAnims.length; i++) {
       const r = rowAnims[i];
       const y = base + r.y - this.scroll;
-      const vis = y > -L.hist.cull - L.hist.list.rowH && y < H + L.hist.cull;
+      const vis = y > -L.hist.cull - r.part.h && y < H + L.hist.cull;
       r.wrap.visible = vis;
       if (vis) for (const a of r.part.anims) a(t, now);
     }
@@ -460,8 +520,8 @@ class Profile implements Scene {
   private resetMotion(): void {
     this.tl?.kill();
     this.tl = null;
-    const targets: Container[] = [this.backBtn, this.ribbonWrap, ...this.cards.map((c) => c.inner), ...this.rowParts.map((r) => r.wrap.children[0])];
-    gsap.killTweensOf(targets);
+    this.rowsIn?.kill();
+    stopTweens(this.backBtn, this.ribbonWrap, ...this.cards.map((c) => c.inner));
     this.backBtn.y = L.back.y;
     this.backBtn.alpha = 1;
     this.ribbonWrap.y = L.ribbon.top - L.topPad;
@@ -507,7 +567,12 @@ class Profile implements Scene {
     this.visit++;
     this.bd.sleeping = false;
     this.texts();
-    this.stops.push(onWallet((w) => this.show(w, true)), onLang(this.texts), onFrame(this.frame));
+    this.known = "";
+    this.moved_(getWallet());
+    this.stops.push(onWallet((w) => {
+      this.show(w, true);
+      this.moved_(w);
+    }), onLang(this.texts), onFrame(this.frame));
     this.stops.push(setIdle(this.quiet));
     window.addEventListener("wheel", this.wheel, { passive: true });
     this.stops.push(() => window.removeEventListener("wheel", this.wheel));
@@ -521,6 +586,7 @@ class Profile implements Scene {
 
   leave(): void {
     this.visit++;
+    this.loading = this.again = false;
     this.bd.sleeping = true;
     // keep what build() subscribed (layout); drop the per-visit stops
     this.visitStops();

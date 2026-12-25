@@ -31,8 +31,8 @@ class ChannelBot:
 async def write_after_refusal(maker):
     async with maker() as session:
         fresh = Uow(session)
-        assert await fresh.settings.get("uncommitted_channel_edit") == ""
-        await fresh.settings.set("writer_after_refusal", "available")
+        assert await fresh.settings.get("video_cloud_folder") == ""
+        await fresh.settings.set("bot_description", "available")
         await fresh.commit()
 
 
@@ -44,7 +44,7 @@ async def test_channel_refusal_releases_writer_before_notice_is_sent(filedb, sam
         if same_channel:
             await uow.settings.set(CHANNEL_KEY, ARCHIVE)
         await uow.commit()
-        await uow.settings.set("uncommitted_channel_edit", "must roll back")
+        await uow.settings.set("video_cloud_folder", "must roll back")
         ctx = SimpleNamespace(uow=uow, bot=ChannelBot())
         reason = "отличный от основного" if same_channel else "Сначала сохраните основной канал"
         with pytest.raises(Notice, match=reason):

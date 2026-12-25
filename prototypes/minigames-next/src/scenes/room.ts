@@ -9,15 +9,18 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import type { Scene, Show } from "../core/nav";
-import { back, navBusy, popOverlay, pushOverlay } from "../core/nav";
+import { activeScene, back, navBusy, popOverlay, pushOverlay } from "../core/nav";
 import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
-import type { Layout } from "../core/layout";
+import { stageIn, type Layout } from "../core/layout";
+import { accent, endShow, sfx } from "../core/sound";
+import { gameBar, type GameBar } from "./gameBar";
 import { haptic } from "../core/telegram";
-import { acquire, isLoaded, release, tex, warm } from "../core/assets";
+import { acquire, isLoaded, letGo, park, release, tex, warm } from "../core/assets";
 import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
+import { soundLook } from "../design/parts/sound";
 import { haloNight, ring, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
 import { backHome, roomSide } from "../fx/portal";
@@ -27,7 +30,8 @@ import { probeHook } from "../core/probe";
 import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
-import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWallet, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
+import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, spinsForNothing, keysShown, onWallet, pickOf, pickSector, roomSpin, roomSpinLost, telegramOnly, untilBack } from "../services/game";
+import { stage } from "./stage";
 import { WindowOpened } from "./roomWindow";
 import { runAhead, type Step } from "../core/ahead";
 import { withdrawLook } from "../design/parts/withdraw";
@@ -38,18 +42,19 @@ import { plugStars } from "../games/wheel/rigs";
 import { starRigs } from "../games/wheel/starRigs";
 import { K0 } from "../games/wheel/geometry";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
-import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
+import { wholeShow, type Show as ShowBox } from "../games/wheel/fit";
+import { land, startSpin, giveBack, take, tickFast } from "../games/wheel/round";
 import { wheelLook } from "../design/parts/wheel";
 import type { Prize } from "../design/catalog";
 import { winDuring, WinWindow, type WinInfo } from "../games/wheel/win";
-import { TurboFx } from "../games/wheel/turbo";
+import { TurboFx, wireTurbo } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
 import { HELP, helpButton } from "../ui/pixi/help";
-import { uiLook } from "../design/parts/ui";
 import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { dropRoomRules, openRoomRules, roomRulesAhead } from "../screens/sheets/roomRules";
+import { dropRoomRules, openRoomRules, roomRulesAhead, roomRulesSources } from "../screens/sheets/roomRules";
+import { openPages } from "../ui/pixi/atlas";
 import { markRoomIntroDone, roomIntroWanted } from "../services/intro";
 import { noticeError } from "../ui/notice";
 import { onCancel } from "../core/pointer";
@@ -61,8 +66,12 @@ export function roomScene(): Scene {
 
 const R = roomLook.scene;
 
+/** what any screen may show the next moment stays on the graphics card: the windows' frames, a win, the way through the portal, a video's chest */
+const SHARED = ["core", "win", "portal", "turbo", "chest", "shop"];
+
 class Room implements Scene {
   id = "room";
+  softMusic = true;
   root = new Container({ label: "room" });
   private sky = new Sprite();
   private clouds: Sprite[] = [];
@@ -75,7 +84,7 @@ class Room implements Scene {
   /** how much of that light shows: none under the win window */
   private under = { v: 1 };
   private vig = new Sprite();
-  private backBtn = backArrow(() => back());
+  private backBtn = backArrow(() => back(false, true));
   private hud = new Container({ label: "hud" });
   private wallet!: ChipRow<IconChip, StarsChip>;
   /** «?»: how the room works and how the stars are taken out (screens/sheets/roomRules.ts) */
@@ -89,7 +98,7 @@ class Room implements Scene {
   private swipeHint!: SwipeHint;
   private tapHint = new TapHint();
   /** a finger that came down on the hub: where, to tell a tap from a drag */
-  private hubDown: { x: number; y: number } | null = null;
+  private hubDown: { x: number; y: number; heard: boolean } | null = null;
   /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
   private glassDown: { x: number; y: number } | null = null;
   private spinCtl: Spin | null = null;
@@ -105,14 +114,16 @@ class Room implements Scene {
   /** the spins the server was asked for (the checks) */
   private asked = 0;
   /** the wallet's and the arrow's places (the camera's lunge moves them away from these) */
-  private hudAt = { x: 0, y: 0 };
-  private backAt = { x: 0, y: 0 };
+  private bar!: GameBar;
   private spread = 0;
   private lunging = false;
   private skyK = 1;
   /** «ОКНО ОТКРЫТО»: the window of the withdrawal has just started (asked of the server on the way in); it plays once
    *  the room is shown, and no spin or hint while it plays */
   private openNow = false;
+  private spinAfter = false;
+  /** the player has left the room (its own requests may still be on their way) */
+  private gone = false;
   /** the player's first entry: «?» opens by itself once nothing else is on */
   private helpNow = false;
   private opening: WindowOpened | null = null;
@@ -121,6 +132,8 @@ class Room implements Scene {
   private openReady: WindowOpened | null = null;
   /** «?» in small steps, made the same way; it opens by itself only when they have run */
   private rulesQ: Step[] = [];
+  /** the graphics card is the room's alone: the home's big pictures are off it (core/assets.ts `park`) */
+  private alone = false;
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
@@ -141,6 +154,8 @@ class Room implements Scene {
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
     plugStars(starRigs);
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
+    // its glass is painted: the page with nothing else goes (the hub and the lamps on the other one are wanted later: «?», the windows)
+    letGo("night", (name) => name.startsWith("nw_sector_"));
     // isolate the wheel's per-frame rig/light visibility toggles from the room's render list (as at home)
     this.wheel.root.isRenderGroup = true;
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
@@ -166,7 +181,7 @@ class Room implements Scene {
       if (this.spinCtl?.tap()) this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
       else if (this.onHub(e.global.x, e.global.y)) {
         this.wheel.press();
-        this.hubDown = { x: e.global.x, y: e.global.y };
+        this.hubDown = { x: e.global.x, y: e.global.y, heard: this.press() };
       } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
         this.glassDown = { x: e.global.x, y: e.global.y };
@@ -177,7 +192,7 @@ class Room implements Scene {
     this.grabPad.on("pointerup", (e) => {
       const d = this.hubDown, g = this.glassDown;
       this.hubDown = this.glassDown = null;
-      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= R.hub.slop && this.onHub(e.global.x, e.global.y)) void this.spin();
+      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= R.hub.slop && this.onHub(e.global.x, e.global.y)) void this.spin(0, d.heard);
       else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
       this.grab.up();
     });
@@ -204,8 +219,8 @@ class Room implements Scene {
     this.vig.anchor.set(0.5);
     this.vig.alpha = 0;
     skipWhenClear(this.vig);
-    // the tap hint's ring is first drawn a moment later, in the frames in which «?» may be opening
-    this.rulesQ.push(() => warm([ring().source]));
+    // the hints' ring and the swipe's line are first drawn a moment later, in the frames in which «?» may be opening
+    this.rulesQ.push(() => warm([ring().source, this.swipeHint.lineSource]));
     roomRulesAhead(this.rulesQ);
     this.root.addChild(this.sky, this.clouds[0], this.burst, this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.vig, this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer);
     wireTurbo(this.turbo, this.wheel);
@@ -213,14 +228,14 @@ class Room implements Scene {
     this.place(layout());
     onWallet(() => this.sync());
     this.sync();
+    stage.room = { free: () => !this.busy && !this.win && !navBusy(), win: (i) => this.stagedWin(i) };
   }
 
+  /** the part of the window the turbo's salute has */
+  private show!: ShowBox;
   private place(l: Layout): void {
     this.L = l;
-    const W = l.width, H = l.height;
-    const availH = H - l.safe.top - l.safe.bottom;
-    const s = Math.min(W / R.stage.w, availH / R.stage.h);
-    this.st = { x: (W - R.stage.w * s) / 2, y: l.safe.top + (availH - R.stage.h * s) / 2, s };
+    const W = l.width, H = l.height, { s } = (this.st = stageIn(l.zone, R.stage.w, R.stage.h));
     const cover = Math.max(W / this.sky.texture.width, H / this.sky.texture.height) * R.sky.cover;
     this.skyK = cover;
     this.sky.scale.set(cover * (1 + R.sky.zoom * clamp01(this.wheel?.S.z ?? 0)));
@@ -230,36 +245,29 @@ class Room implements Scene {
     this.vig.position.set(W / 2, H * HL.comp.vigY);
     this.vig.width = W * HL.comp.vigW;
     this.vig.height = H * HL.comp.vigH;
-    const cy = H - l.safe.bottom;
+    const cy = l.zone.y + l.zone.h;
     this.clouds.forEach((c, i) => {
       const [fx, up] = R.clouds.at[i];
       c.position.set(W * fx, cy - up * s);
       c.scale.set((R.clouds.widths[i] / c.texture.width) * s);
     });
-    // right-to-left: the arrow on the right, pointing right; the wallet on the left
-    const top = l.safe.top + HL.comp.topInset, BK = playLook.back;
-    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + HL.starsChip.h / 2 };
     this.placeWallet();
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
-    this.tapHint.position.set(this.st.x + playLook.tap.x * s, this.st.y + playLook.tap.y * s);
-    this.tapHint.scale.set(s);
+    this.tapHint.place({ x: this.st.x + playLook.tap.x * s, y: this.st.y + playLook.tap.y * s, k: s });
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
-    (this.opening ?? this.openReady)?.place(W, H);
+    this.show = wholeShow(l);
+    (this.opening ?? this.openReady)?.place(l);
   }
 
-  /** «?» at the margin across from the arrow, the wallet beside it, as in «Сапёр» (scenes/sapper.ts placeWallet): on a screen too
-   *  narrow for the three, the wallet ends at the margin and «?» stands under its end */
   private placeWallet(): void {
-    const l = this.L, wl = this.wallet, gap = HL.walletRow.gap, left = Math.min(wl.first.x, wl.second.x), right = HL.starsChip.w, mid = HL.starsChip.h / 2;
-    const arrowEnd = l.margin + playLook.back.edge + uiLook.back.size / 2;
-    const fits = l.width - arrowEnd - gap / 2 - l.margin - HELP - gap >= right - left, room = fits ? HELP + gap : 0;
-    this.hudAt = { x: l.rtl ? l.margin + room - left : l.width - l.margin - room - right, y: l.safe.top + HL.comp.topInset };
-    const end = room - HELP / 2;
-    this.help.position.set(l.rtl ? left - end : right + end, fits ? mid : mid + HL.starsChip.h / 2 + gap + HELP / 2);
+    const { rtl } = this.L, { wallet, help } = (this.bar = gameBar(this.L, this.wallet.start, HELP));
+    this.wallet.fromStart = rtl;
+    this.wallet.room = wallet.room;
+    this.help.position.set(help.x - wallet.x, help.y - wallet.y);
     this.placeSpread();
   }
 
@@ -274,8 +282,8 @@ class Room implements Scene {
   /** the wallet and the arrow step away from the centre with the camera's lunge */
   private placeSpread(): void {
     const CL = HL.camera.lunge, sp = this.spread, rtl = this.L.rtl ? -1 : 1;
-    this.backBtn.position.set(this.backAt.x + CL.spread.back[0] * sp * rtl, this.backAt.y + CL.spread.back[1] * sp);
-    this.hud.position.set(this.hudAt.x + CL.spread.hud[0] * sp * rtl, this.hudAt.y + CL.spread.hud[1] * sp);
+    this.backBtn.position.set(this.bar.back.x + CL.spread.back[0] * sp * rtl, this.bar.back.y + CL.spread.back[1] * sp);
+    this.hud.position.set(this.bar.wallet.x + CL.spread.hud[0] * sp * rtl, this.bar.wallet.y + CL.spread.hud[1] * sp);
   }
 
   private sync(): void {
@@ -297,6 +305,7 @@ class Room implements Scene {
   };
 
   enter(params?: unknown): void {
+    this.alone = false;
     this.stops.push(onFrame(this.frame));
     this.stops.push(setIdle(this.quiet));
     // the checks: where the sapphire is (its tap radius)
@@ -308,23 +317,24 @@ class Room implements Scene {
     }));
     this.stops.push(() => probeHook("roomHub", null), () => probeHook("roomSpinShow", null));
     this.wheel.S.z = 0;
+    this.wheel.pick = pickOf("room") ?? -1;
     // the portal (fx/portal.ts) borrows the wheel and the UI while the room is shown; coming in through it, the room
     // waits under its tunnel, which lets it in
     const incoming = !!(params as { portal?: boolean } | undefined)?.portal;
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
     // the server is told the room was opened: the first time with a key it starts the window of the withdrawal
-    let gone = false;
+    this.gone = false;
     // «?» opens by itself on the player's first entry: after «ОКНО ОТКРЫТО», when there is one
     void Promise.all([enterRoom(), roomIntroWanted()]).then(([now, help]) => {
-      if (gone) return;
+      if (this.gone) return;
       this.helpNow = help;
       if (!now) return;
       this.openNow = true;
       this.makeWindow();
     });
     this.stops.push(() => {
-      gone = true;
-      this.openNow = this.helpNow = false;
+      this.gone = true;
+      this.openNow = this.helpNow = this.spinAfter = false;
       this.opening?.dispose();
       this.openReady?.dispose();
       this.opening = this.openReady = null;
@@ -339,6 +349,11 @@ class Room implements Scene {
     }
   }
 
+  /** as on the wheel: a spin is seen to its end (left in the middle, its window came up in a room nobody was in) */
+  holdsBack(): boolean {
+    return this.busy;
+  }
+
   /** the way home: back through the portal (once its pictures are in), else the shared transition */
   outro(to: Scene): Show | null {
     return to.id === "home" && isLoaded("portal") ? backHome(this.L.width, this.L.height) : null;
@@ -346,21 +361,20 @@ class Room implements Scene {
 
   private frame = (dt: number, now: number): void => {
     const t = now / 1000;
-    const W = this.L.width;
-    const s = this.st.s;
+    const W = this.L.width, s = this.st.s, mid = this.st.x + (R.stage.w / 2) * s;
     const S = this.wheel.S;
     const z = Math.max(0, S.z);
     // the wheel: idle in the middle, comes closer while spinning (the game's camera)
     const C = R.camera;
     // idle, the whole rim stays `edge` px inside the screen's sides (the night rim is wide); the camera comes in from there
-    const out = Math.min(K0 * s * C.k, (W - 2 * C.edge) / (2 * this.wheel.ro)), inK = s * C.k;
+    const out = Math.min(K0 * s * C.k, (this.L.zone.w - 2 * C.edge) / (2 * this.wheel.ro)), inK = s * C.k;
     // the main wheel's shake and punch
     const SH = HL.shake;
     const shX = S.shake * SH.ampX * Math.sin(SH.freqX * t) * s, shY = S.shake * SH.ampY * Math.sin(SH.freqY * t + SH.phaseY) * s;
-    this.wheel.root.position.set(W / 2 + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
+    this.wheel.root.position.set(mid + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
     this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense + S.punch) * this.arrive.k);
     // the light behind the wheel turns as the main wheel's; the shade grows with the tension
-    this.burst.position.set(W / 2, this.wheel.root.y);
+    this.burst.position.set(mid, this.wheel.root.y);
     this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = HL.life.ray2Phase - (t / HL.life2.rays2S) * Math.PI * 2;
     // under an open win window the dark cover hides it anyway: switched off, as at home
@@ -385,7 +399,7 @@ class Room implements Scene {
     this.clouds.forEach((c, i) => (c.pivot.x = R.clouds.swing * Math.sin((t / (R.clouds.period - i)) * Math.PI)));
     this.turboTop.visible = this.ui.visible;
     this.turboTop.alpha = this.ui.alpha;
-    this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, W, this.L.height);
+    this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, this.show);
     this.turbo.update(S, t, dt, W, this.L.height);
     this.backBtn.renderable = !this.turbo.plaqueUp;
     // «ОКНО ОТКРЫТО» once the room is shown (the portal's light gone, the UI in) and nothing covers it
@@ -398,6 +412,11 @@ class Room implements Scene {
       this.helpNow = false;
       markRoomIntroDone();
       void openRoomRules();
+    }
+    // once all is made and the room rests: what it is going to show stays (its windows, the way home, a video's chest, two pages of small pictures)
+    if (!this.alone && !this.rulesQ.length && this.quiet() && !this.opening) {
+      this.alone = true;
+      park(this.root, { bundles: [...SHARED, "room", "night"], sources: [...openPages(2), ...roomRulesSources()] }); // frame-ok: once, in the first quiet frame
     }
     this.opening?.update(t);
     const waiting = !this.opening && !this.openNow && !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
@@ -420,7 +439,7 @@ class Room implements Scene {
   private makeWindow(): void {
     const chip = this.wallet.second, at = () => chip.toGlobal({ x: chip.w / 2, y: HL.starsChip.h / 2 });
     this.openReady = new WindowOpened({ days: getWithdraw().days, target: at, flash: () => this.flashStars(at()), fx: this.front });
-    this.openReady.place(this.L.width, this.L.height);
+    this.openReady.place(this.L);
     this.openSteps = this.openReady.steps();
   }
 
@@ -430,7 +449,10 @@ class Room implements Scene {
     this.openReady = null;
     this.root.addChildAt(o, this.root.getChildIndex(this.front));
     void o.play().then(() => {
-      if (this.opening === o) this.opening = null;
+      if (this.opening !== o) return;
+      this.opening = null;
+      if (this.spinAfter && !this.gone) void this.spin(0, true);
+      this.spinAfter = false;
     });
   }
 
@@ -447,6 +469,7 @@ class Room implements Scene {
     gsap.fromTo(g, { alpha: 1 }, { alpha: 0, duration: F.duration, ease: ease.out, onComplete: () => g.destroy() });
     gsap.fromTo(g.scale, { x: k, y: k }, { x: k * F.bump, y: k * F.bump, duration: F.duration, ease: ease.out });
     sparks(this.front, p.x, p.y, F.sparks);
+    accent("collect");
     haptic("tick");
   }
 
@@ -462,31 +485,45 @@ class Room implements Scene {
     const i = this.wheel.sectorAt(at);
     if (i === null) return;
     this.wheel.pick = pickSector("room", i) ?? -1;
+    accent(this.wheel.pick < 0 ? "back" : "sparkle");
     haptic("tick");
   }
 
-  /** a press on the button or a throw of the rim (`flick`: its speed) */
-  private async spin(flick = 0): Promise<void> {
+  /** The finger is on the sapphire: heard at once, if its lift is going to spin. */
+  private press(): boolean {
+    if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow || telegramOnly() || this.noKey()) return false;
+    sfx("press");
+    return true;
+  }
+  private noKey(): boolean {
+    return getWallet().keys <= 0 && !spinsForNothing() && !roomSpinLost();
+  }
+
+  /** a press on the button or a throw of the rim (`flick`: its speed; `pressed`: the press has been heard already) */
+  private async spin(flick = 0, pressed = false): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow) return;
     if (telegramOnly()) {
       if (this.grab.release()) this.grab.settle();
       void openTelegramOnly("room");
       return;
     }
-    if (getWallet().keys <= 0 && !inPractice()) {
+    if (this.noKey()) {
       if (this.grab.release()) this.grab.settle();
       haptic("error");
+      sfx("deny");
       void openNoKey();
       return;
     }
     this.busy = true;
-    let again = false;
-    const s = this.st.s, Sp = R.spin, info = (prize: Prize): WinInfo => ({ prize, total: getWallet().stars, room: true });
+    if (flick) sfx("swing", soundLook.wheel.thrown);
+    else if (!pressed) sfx("press");
+    let again = false, lost = false;
+    const s = this.st.s, Sp = R.spin;
     try {
       this.asked++;
       const r = await roomSpin();
       if (r.res) gameStarted("room", false);
-      void winDuring(info(r.prize), s, "room").catch(() => undefined);
+      void winDuring(this.winInfo(r.prize), s, "room").catch(() => undefined);
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       // the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
@@ -494,51 +531,34 @@ class Room implements Scene {
       this.backBtn.eventMode = this.help.eventMode = "none";
       const sp = startSpin(this.wheel, this.turbo, this.tapHint, this.fx, this.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y }),
-        burst: () => ({ x: this.st.x + (R.stage.w / 2) * s, y: this.st.y + R.turboY * s }),
-        width: () => this.L.width,
         ui: this.ui,
       }, r.index, flick);
       this.spinCtl = sp;
       await sp.done;
       this.spinCtl = null;
-      const S = this.wheel.S;
       const p = this.wheel.prizePoint(r.index), root = this.wheel.root;
       const sx = root.x + p.x * root.scale.x, sy = root.y + p.y * root.scale.y;
       await land(this.wheel, r.index, r.prize, this.fx, { x: sx, y: sy });
-      const st = this.st;
-      take(this.wheel);
-      this.turbo.show(false);
-      // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
-      const at = this.wheel.prizeAt(r.index);
-      const from = { x: (root.x + at.x * root.scale.x - st.x) / st.s, y: (root.y + at.y * root.scale.y - st.y) / st.s, s: (at.k * root.scale.x) / st.s, rot: at.rot, rig: true };
       gameEnded("room", r.prize.kind);
-      const win = new WinWindow(info(r.prize), this.L.width, this.L.height, from, st.s);
-      this.win = win;
-      // Back closes the window (as its cross does), it does not leave the room
-      pushOverlay("modal", "roomWin", () => win.close("close"));
-      this.winLayer.addChild(win.dark, win.root);
-      gsap.to(this.wheel.root, Sp.wheelDim);
-      gsap.to(this.under, { v: 0, duration: HL.prize.underOut.duration, delay: HL.prize.underOut.delay, overwrite: true });
-      const act = await win.result;
-      popOverlay("roomWin");
-      win.dispose();
-      this.win = null;
-      giveBack(this.wheel);
-      // overwrite: a window closed at once must not let its dim (it starts late) come after this
-      gsap.to(this.wheel.root, { ...Sp.wheelBack, overwrite: true });
-      gsap.to(this.under, { v: 1, duration: HL.prize.back, overwrite: true });
-      await settleBack(S, this.wheel.g.n);
-      again = act === "again";
+      again = await this.showWin(r.index, r.prize);
+      // the entry's request was lost and this spin started the window of the withdrawal: its moment comes now
+      if (r.opened && !this.gone) {
+        this.openNow = true;
+        this.makeWindow();
+      }
     } catch (e) {
       gameLeft("room"); // a spin the server took that did not reach its prize
+      endShow();
       if (this.grab.release()) this.grab.settle();
       this.turbo.show(false);
-      if (e instanceof ApiError && e.code === "no_keys") void openNoKey();
+      if (e instanceof ApiError && e.code === "no_keys") {
+        sfx("deny");
+        void openNoKey();
+      }
       else if (!(e instanceof ApiError && e.code === "busy")) {
         if (!(e instanceof ApiError)) console.error(e);
         noticeError(e);
-        // the server may have spun and only the answer was lost: the keys and stars are read again
-        void refresh().catch(() => undefined);
+        lost = true;
       }
     } finally {
       this.spinCtl = null;
@@ -547,12 +567,70 @@ class Room implements Scene {
       this.sync();
       this.busy = false;
     }
-    // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended
-    if (again || dev("auto") === "room") void this.spin();
+    if (lost) void this.comeBack();
+    // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended, and after the window of the withdrawal when it opens now
+    if (again && this.openNow) this.spinAfter = true;
+    else if (again || dev("auto") === "room") void this.spin(0, again);
+  }
+
+  /** The answer of a spin was lost: the keys and stars are read again as soon as the server is back, and a spin it made is played as any
+   *  other (its key is gone and the stars are in: a player read «Нужен ключ» and never heard of the prize) */
+  private async comeBack(): Promise<void> {
+    if (!(await untilBack(() => this.gone || this.busy)) || roomSpinLost() !== "made") return;
+    if (activeScene()?.id === this.id && !navBusy() && !overlayOpen()) void this.spin();
+  }
+
+  private winInfo = (prize: Prize): WinInfo => ({ prize, total: getWallet().stars, room: true });
+  /** The window of the prize on the sector `index`; true: «КРУТИТЬ ЕЩЁ». */
+  private async showWin(index: number, prize: Prize): Promise<boolean> {
+    const st = this.st, root = this.wheel.root, Sp = R.spin;
+    take(this.wheel);
+    this.turbo.show(false);
+    // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
+    const at = this.wheel.prizeAt(index);
+    const from = { x: (root.x + at.x * root.scale.x - st.x) / st.s, y: (root.y + at.y * root.scale.y - st.y) / st.s, s: (at.k * root.scale.x) / st.s, rot: at.rot, rig: true };
+    const win = new WinWindow(this.winInfo(prize), this.L.width, this.L.height, from, st.s);
+    this.win = win;
+    // Back closes the window (as its cross does), it does not leave the room
+    pushOverlay("modal", "roomWin", () => win.close("close"));
+    this.winLayer.addChild(win.dark, win.root);
+    gsap.to(this.wheel.root, Sp.wheelDim);
+    gsap.to(this.under, { v: 0, duration: HL.prize.underOut.duration, delay: HL.prize.underOut.delay, overwrite: true });
+    const act = await win.result;
+    popOverlay("roomWin");
+    win.dispose();
+    this.win = null;
+    giveBack(this.wheel);
+    // overwrite: a window closed at once must not let its dim (it starts late) come after this
+    gsap.to(this.wheel.root, { ...Sp.wheelBack, overwrite: true });
+    gsap.to(this.under, { v: 1, duration: HL.prize.back, overwrite: true });
+    await settleBack(this.wheel.S, this.wheel.g.n);
+    return act === "again";
+  }
+  /** The owner's list of screens: the wheel stands on the sector and its window opens. */
+  private async stagedWin(index: number): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    let again = false;
+    // the wallet and the arrow are away, as after a spin
+    gsap.to([this.backBtn, this.hud], { alpha: 0, ...R.spin.ui });
+    this.backBtn.eventMode = this.help.eventMode = "none";
+    try {
+      this.wheel.S.theta = index * this.wheel.g.step;
+      again = await this.showWin(index, getRoom()[index]);
+    } finally {
+      gsap.to([this.backBtn, this.hud], { alpha: 1, ...R.spin.ui });
+      this.backBtn.eventMode = this.help.eventMode = "static";
+      this.busy = false;
+    }
+    if (again) void this.spin(0, true);
   }
 
   leave(): void {
     for (const s of this.stops.splice(1)) s();
+    // the room stays built: its big pictures go off the graphics card till the next way in (core/nav.ts brings them back, `upload`)
+    const over = activeScene()?.root;
+    if (over && over !== this.root) park(over, { bundles: SHARED, sources: openPages(Infinity) }, this.root);
     release("win", "room");
   }
 

@@ -60,11 +60,13 @@ describe("the turns", () => {
         h.state = "open";
       },
     };
+    /** the hats whose prize was decided */
+    const opened: number[] = [];
     const host: TurnHost = {
       can: () => true, afford: () => true, ask: vi.fn(async () => game(reveal)), say: (l) => void log.push(`say ${l}`), broke: () => void log.push("broke"),
-      failed: () => void log.push("failed"), over: async () => void log.push("over"), late: () => void log.push("late"), ...more,
+      failed: () => void log.push("failed"), opened: (h) => void opened.push(name(h)), over: async () => void log.push("over"), ...more,
     };
-    return { log, hs, host, o, turns: new Turns(field, host), release: () => open?.() };
+    return { log, hs, host, o, opened, field, turns: new Turns(field, host), release: () => open?.() };
   }
   it("asks once a game, holds the breath over a pair, ends with the window", async () => {
     const t = table([video, video, tries, video]);
@@ -88,6 +90,17 @@ describe("the turns", () => {
     await t.turns.tap(t.hs[1]);
     expect(t.log.filter((x) => x === "pick 1")).toHaveLength(1);
   });
+  it("a hat tapped while the wand flies to the last one does not start a new game", async () => {
+    const t = table([video, video, tries, video]);
+    for (const i of [0, 1, 2]) await t.turns.tap(t.hs[i]);
+    const last = t.turns.tap(t.hs[3]);
+    await t.turns.tap(t.hs[4]);
+    expect(t.log).toContain("nudge 4");
+    await last;
+    await new Promise((r) => setTimeout(r));
+    expect(t.host.ask).toHaveBeenCalledTimes(1);
+    expect(t.log.slice(-1)).toEqual(["over"]);
+  });
   it("nothing to pay with: no request, the hat only shakes", async () => {
     const t = table([video], { afford: () => false });
     await t.turns.tap(t.hs[3]);
@@ -103,13 +116,46 @@ describe("the turns", () => {
     await t.turns.tap(t.hs[0]);
     expect(t.log).toContain("open 0");
   });
-  it("the answer after the player has gone is still counted", async () => {
+  it("the player has gone before the answer: nothing of the field is touched and no hat counts as opened", async () => {
     let answer!: (p: SapperPlay) => void;
     const t = table([video], { ask: () => new Promise((r) => (answer = r)) });
-    void t.turns.tap(t.hs[0]);
+    const tap = t.turns.tap(t.hs[0]);
+    await vi.waitFor(() => expect(t.log).toContain("tremble 0"));
     t.turns.dispose();
     answer(game([video, video, video]));
-    await vi.waitFor(() => expect(t.log).toContain("late"));
+    await tap;
+    expect([t.log, t.opened, t.turns.play]).toEqual([["pick 0", "tremble 0"], [], null]);
+  });
+  it("the player has gone and the request fails: the field taken down is left alone", async () => {
+    let refuse!: (e: Error) => void;
+    const t = table([video], { ask: () => new Promise((_, r) => (refuse = r)) });
+    const tap = t.turns.tap(t.hs[0]);
+    await vi.waitFor(() => expect(t.log).toContain("tremble 0"));
+    t.turns.dispose();
+    refuse(new Error("net"));
+    await tap;
+    expect(t.log).toEqual(["pick 0", "tremble 0"]);
+  });
+  it("a hat left in the middle of its somersault counts as opened, and nothing follows it", async () => {
+    const t = table([video, video, video]);
+    t.o.hold = true;
+    const tap = t.turns.tap(t.hs[2]);
+    await vi.waitFor(() => expect(t.log).toContain("open 2"));
+    expect(t.opened).toEqual([2]);
+    t.turns.dispose();
+    t.release();
+    await tap;
+    expect(t.log).toEqual(["pick 2", "open 2"]);
+  });
+  it("a round that waited goes on where it was: nothing is asked, two of a kind still call for the third", async () => {
+    const t = table([video, tries, video, video]);
+    expect(t.turns.resume(game([video, tries, video, video]), 3).map((o) => [o.nest, o.same, o.last])).toEqual([[0, [0], false], [1, [1], false], [2, [0, 2], false]]);
+    for (const i of [4, 0, 8]) t.hs[i].state = "open";
+    await t.turns.tap(t.hs[4]);
+    await t.turns.tap(t.hs[2]);
+    expect(t.log).toEqual(["pick 2", "say last", "open 2 hush", "say won", "over"]);
+    expect([t.host.ask, t.opened, t.turns.play]).toEqual([expect.anything(), [2], null]);
+    expect(t.host.ask).not.toHaveBeenCalled();
   });
   it("a bomb in the first hat is a whole game", async () => {
     const t = table([none]);

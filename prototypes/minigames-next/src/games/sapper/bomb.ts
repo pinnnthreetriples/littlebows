@@ -1,7 +1,8 @@
-// The bomb: the hat shakes and smokes, throws the bomb out, its fuse burns down, a moment of silence — and a cartoon blast in
+// The bomb: the hat shakes and smokes, throws the bomb out, its fuse burns down, a held moment — and a cartoon blast in
 // layers, after which the hat stands sooty and sneezes. One for the field.
 import { Container } from "pixi.js";
 import { tex } from "../../core/assets";
+import { cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { glow } from "../../fx/textures";
 import { ease, palette } from "../../design/tokens";
@@ -69,7 +70,7 @@ export class Bomb {
   /** Before the somersault: the hat shakes harder and harder, smoke and heat come from under it. */
   simmer(tl: gsap.core.Timeline, at: number, hat: Hat): void {
     const S = B.shake, M = B.smoke;
-    hat.addChildAt(this.heat, hat.getChildIndex(hat.body));
+    hat.addChildAt(this.heat, hat.getChildIndex(hat.ride));
     move(tl, this.heat, at, B.heat.in, { alpha: B.heat.alpha }, ease.out);
     for (let i = 0; i < S.n; i++) move(tl, hat.turn, at + S.at + i * S.step, S.step, { deg: (i % 2 ? 1 : -1) * (S.deg + i * S.more), dx: (i % 2 ? 1 : -1) * S.dx }, ease.wave);
     move(tl, hat.turn, at + S.at + S.n * S.step, S.step, { deg: 0, dx: 0 }, ease.out);
@@ -118,11 +119,13 @@ export class Bomb {
       stars(this.field, p.x, p.y, F.sparksEach, "up");
     }, [], at + (time * i) / F.sparks);
     for (let i = 0; i * F.beat < time; i++) {
+      cue(tl, "count", at + i * F.beat, L.sound.fuse.level, L.sound.fuse.rate + i * L.sound.fuse.higher);
       tl.call(() => haptic("tick"), [], at + i * F.beat);
       move(tl, this.body, at + F.beat * i + O_LAND, F.beat / 3, { k: 1 + F.beatK * (i + 1) }, ease.wave);
       move(tl, this.body, at + F.beat * i + O_LAND + F.beat / 3, F.beat / 2, { k: 1 }, ease.wave);
     }
-    // the moment of silence: the light goes low, the bomb swells
+    // the held moment: the music steps back, the light goes low, the bomb swells
+    tl.call(() => musicUnder("still"), [], end - L.sound.hush);
     room.shade(tl, end, L.room.shade.hush, B.hush.time / 2);
     room.lamps(tl, end, B.hush.lamps, B.hush.time / 2);
     move(tl, this.rig, end, B.hush.time, { k: B.hush.swell }, ease.wave);
@@ -145,6 +148,7 @@ export class Bomb {
 
   private explode(tl: gsap.core.Timeline, at: number, hat: Hat, opened: Opened, room: Room): void {
     const x = hat.x, y = hat.y + B.out.rest + X.dy;
+    cue(tl, "blast", at, L.sound.blast);
     tl.call(() => {
       this.reset();
       haptic("big");
@@ -183,6 +187,7 @@ export class Bomb {
     room.jolt(tl, at, hat, true);
     const s = at + X.sneezeAt;
     play(tl, hat.body, X.sneeze, s);
+    cue(tl, "gone", s + X.sneezePuff, L.sound.sneeze.level, L.sound.sneeze.rate);
     tl.call(() => puff(this.field, x + MOUTH.x, hat.y + MOUTH.y, { i: 1 }), [], s + X.sneezePuff);
   }
 }

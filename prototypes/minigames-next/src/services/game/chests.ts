@@ -1,0 +1,66 @@
+// The chests for real money: the three of a won video and the three of a won discount. Those of the demo and the practice are in madeUp.ts.
+import type { Prize } from "../../design/catalog";
+import { DEMO, once, type ChestAnswer, type ChestChoice, type Chests, type Play, type Sale, type SaleAction } from "../api";
+import { answered } from "./deck";
+import { demoChests, demoChoice, fakeChoice, noSaleHere, practiceChests, practiceChoice, saleHere, saleIsHere } from "./madeUp";
+import { offerOf, setOffer } from "./offer";
+import { last } from "./plays";
+import { inPractice } from "./practice";
+import { wrote } from "./requests";
+import { seenPlay } from "./unseen";
+import { emit, hidden, setCounts, setTries, triesToPay, wallet } from "./wallet";
+
+// ---- the newbie's three chests (server: services/games/chests.py) ----
+/** The chests of this play (a win of one video, every time: owner 2026-12-17), or null: the cards as usual. */
+export function chestsOf(play: Play | null, prize: Prize): Chests | null {
+  if (inPractice()) return practiceChests(prize);
+  if (DEMO) return demoChests(prize);
+  return play?.chests ?? null;
+}
+
+/** The newbie's choice of the chests; after «one», «rest» (buy the two others) or «skip». `price`: the tries «all» or
+ * «rest» costs on the screen (the server takes no other). Throws ApiError no_tries when the player has fewer (the page opens the
+ * shop of tries and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
+export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "skip", chest: number | null, price?: number): Promise<ChestChoice> {
+  if (inPractice()) return practiceChoice(action, chest);
+  const lastPlay = last();
+  if (DEMO || !lastPlay) return demoChoice(action, chest);
+  const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest, price });
+  wrote();
+  answered(lastPlay.play_id);
+  setCounts({ keys: r.keys - hidden.keys });
+  setTries(r.tries);
+  // the scenario's offer comes with the choice: the lobby's badge is there on the way back
+  if (r.offer) setOffer(offerOf(r.offer));
+  emit();
+  return { ...r, keys: wallet.keys, tries: triesToPay() };
+}
+
+// ---- the chests of a «Скидка» sector (server: services/games/sale.py) ----
+/** The chests of this play's discount, or null: a coupon, or a sale already over. */
+export function saleOf(play: Play | null, prize: Prize): Sale | null {
+  if (prize.kind !== "discount" || prize.coupon) return null;
+  if (inPractice() || DEMO || !play) return saleHere(prize);
+  noSaleHere();
+  return play.sale && play.sale.state !== "done" ? play.sale : null;
+}
+
+/** The chests of the last play's discount stand on the screen: it is seen now, not at its window. */
+export function saleSeen(): void {
+  const lastPlay = last();
+  if (lastPlay && !saleIsHere()) seenPlay(lastPlay);
+}
+
+/** The player's choice of the sale's chests: «some» buys `chests` for one payment, «all» the three, «rest» all that are left after a purchase, «skip»
+ * gives them up (the page closes them). `unit`: the tries of one video on the screen. Throws ApiError no_tries when the
+ * player has fewer than it costs; a repeat is answered with the state as it is. The practice pays nothing. */
+export async function chooseSale(action: SaleAction, chests: readonly number[] = [], unit?: number): Promise<Sale> {
+  const lastPlay = last();
+  if (saleIsHere() || !lastPlay) return fakeChoice(action, chests);
+  const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest: null, price: unit, ...(action === "some" ? { chests } : {}) });
+  wrote();
+  seenPlay(lastPlay);
+  if (r.tries !== undefined) setTries(r.tries);
+  emit();
+  return r;
+}

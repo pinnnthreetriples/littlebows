@@ -23,6 +23,21 @@ async def reminders(session: AsyncSession, now: datetime) -> list[VideoDelivery]
     return list(await session.scalars(stmt.order_by(VideoDelivery.id).limit(50)))
 
 
+async def mark_alerted(session: AsyncSession, item_ids: list[int], now: datetime) -> None:
+    await session.execute(
+        update(VideoDelivery).where(VideoDelivery.id.in_(item_ids)).values(alerted_at=now)
+    )
+
+
+async def postpone(session: AsyncSession, item_id: int, now: datetime, until: datetime) -> None:
+    """A due delivery goes behind the others; one that waits for a later time keeps it."""
+    await session.execute(
+        update(VideoDelivery)
+        .where(VideoDelivery.id == item_id, VideoDelivery.next_attempt_at <= now)
+        .values(next_attempt_at=until)
+    )
+
+
 async def progress(session: AsyncSession, order_id: int) -> tuple[int, int]:
     """How many videos of the order were sent, and how many it has."""
     sent = func.count().filter(VideoDelivery.status == "sent")
@@ -47,13 +62,15 @@ async def uncertain_ids(session: AsyncSession, order_id: int) -> list[int]:
     return list(await session.scalars(stmt.order_by(VideoDelivery.position)))
 
 
-async def hurry(session: AsyncSession, order_id: int, now: datetime) -> None:
+async def hurry(session: AsyncSession, order_id: int, now: datetime) -> int:
     """«Отправить сейчас»: the failed videos of the order are tried at once, and its buyer is
-    taken for reachable again (if they still block the bot, the next try parks them again)."""
+    taken for reachable again (if they still block the bot, the next try parks them again).
+    How many videos that was."""
     owner = select(Order.user_id).where(Order.id == order_id).scalar_subquery()
     await session.execute(update(User).where(User.id == owner).values(blocked=False))
-    await session.execute(
+    result = await session.execute(
         update(VideoDelivery)
         .where(VideoDelivery.order_id == order_id, VideoDelivery.status == "pending", FAILED)
         .values(next_attempt_at=now)
     )
+    return int(getattr(result, "rowcount", 0) or 0)

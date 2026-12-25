@@ -20,3 +20,25 @@ export function onCancel(id: number, fn: () => void): () => void {
   addEventListener("pointerup", lift, true);
   return stop;
 }
+
+/** Calls `fn` once when the finger of `e`, now down, has gone more than `slop` px from here in any direction: from then on it drags. */
+export function onDrag(e: { pointerId: number; clientX: number; clientY: number }, slop: number, fn: () => void): void {
+  // (Pixi's events are used again: what is asked of this one is taken now)
+  const { pointerId: id, clientX: x, clientY: y } = e;
+  const move = (m: PointerEvent): void => {
+    if (m.pointerId !== id || Math.hypot(m.clientX - x, m.clientY - y) <= slop) return;
+    stop();
+    fn();
+  };
+  const lift = (m: PointerEvent): void => {
+    if (m.pointerId === id) stop();
+  };
+  function stop(): void {
+    removeEventListener("pointermove", move, true);
+    removeEventListener("pointerup", lift, true);
+    removeEventListener("pointercancel", lift, true);
+  }
+  addEventListener("pointermove", move, true);
+  addEventListener("pointerup", lift, true);
+  addEventListener("pointercancel", lift, true);
+}

@@ -4,31 +4,32 @@
 // way to what was given: the chat with the bot, the archive. The screen behind is dimmed lightly.
 // Nothing is made in the frame it opens (docs/CODE-RULES.md): the home makes both windows while it rests (`prizesAhead`) and
 // they are kept between openings; one is made anew only when what it says changed (the stars left, its state) or the screen its size.
-import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { aheadAtRest, drawAhead, type Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
 import { probeHook } from "../../core/probe";
-import { layout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { D2R } from "../../fx/curves";
 import { haloNight, rays } from "../../fx/textures";
 import { ChestRig } from "../../games/chest/rig";
 import type { PrizeKind } from "../../scenes/homeMore";
 import type { GiftState } from "../../services/api";
 import { giftOf, giftsSpent, onWallet, refresh, takeGift, telegramOnly } from "../../services/game";
+import { sfx } from "../../core/sound";
 import { closeApp, haptic, openPage } from "../../core/telegram";
 import { notice, noticeError } from "../../ui/notice";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
-import { Sheet } from "./base";
+import { Sheet, stopTree } from "./base";
 import { tk } from "./flows";
-import { glintMark, richLine } from "./parts";
+import { richLine } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 import { openTelegramOnly } from "./telegramOnly";
 
-const K = sheetsLook, Y = K.prize, B = K.layout.border;
+const K = sheetsLook, Y = sheetsLateLook.prize, B = K.layout.border;
 const KINDS = ["super", "full"] as const;
 const TAU = Math.PI * 2; // not-look: a full turn
 const wave = (t: number, period: number, lag = 0): number => Math.sin(((t + lag) / period) * TAU);
@@ -167,7 +168,7 @@ class Lines {
   destroy(): void {
     this.ticks.length = 0;
     for (const r of this.rows) {
-      gsap.killTweensOf([r, r.scale]);
+      stopTree(r); // a line may still wait for its turn to rise
       r.removeFromParent();
       r.destroy({ children: true });
     }
@@ -180,7 +181,7 @@ function nowOf(kind: PrizeKind): Now | null {
   const g = giftOf(kind);
   return g && { state: g.state, left: g.state === "save" ? g.goal - giftsSpent() : 0, count: g.count };
 }
-const keyOf = (n: Now): string => `${n.state}:${n.left}:${n.count}:${layout().width}x${layout().height}`;
+const keyOf = (n: Now): string => `${n.state}:${n.left}:${n.count}:${Sheet.screen()}`;
 const opts = (kind: PrizeKind) => ({ title: tk(kind === "super" ? "home.superPrize" : "home.fullAccess"), tone: "legend", home: true, dim: K.layout.dim.light }) as const;
 
 /** Both windows in small steps, put at the end of the queue `q` (the home runs them while it rests): what is made and still true stays. */
@@ -259,6 +260,7 @@ export async function openPrize(kind: PrizeKind): Promise<boolean> {
       const got = await takeGift(kind);
       if (s.isClosed) return notice("done", tk("prize.done"));
       haptic("win");
+      sfx("money");
       turn(nowOf(kind)!);
       if (got.url) openPage(got.url);
     } catch (e) {

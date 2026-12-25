@@ -11,6 +11,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.scenarios import NewbieRun, NewbieScenario
 from shop_bot.db.models.shop import PromoUse
+from shop_bot.repos.reels import pool_plays
 from shop_bot.repos.span import Span
 from shop_bot.repos.stats import PAID_AT, Money, kept
 
@@ -84,8 +85,15 @@ class ScenarioRepo:
         return run
 
     async def has_played(self, user_id: int) -> bool:
-        """A play of any game, of any try: such a player is no newbie."""
+        """A play of any game, of any try («Барабаны» too): what tells a used account from a new
+        one, so that no one collects a newcomer's gifts twice (services/web_guests.py)."""
         stmt = select(GamePlay.id).where(GamePlay.user_id == user_id).limit(1)
+        return await self.session.scalar(stmt) is not None
+
+    async def has_played_pool(self, user_id: int) -> bool:
+        """A play of a pool game: such a player is no newbie of the scenarios. A spin of
+        «Барабаны» before the first wheel must not take the scenario away."""
+        stmt = select(GamePlay.id).where(GamePlay.user_id == user_id, pool_plays()).limit(1)
         return await self.session.scalar(stmt) is not None
 
     async def runs(self, span: Span) -> list[RunRow]:
@@ -93,13 +101,15 @@ class ScenarioRepo:
         stmt = select(
             NewbieRun.scenario_id, NewbieRun.step, NewbieRun.finished_at, NewbieRun.last_play_at
         )
-        rows = await self.session.execute(stmt.where(*span.bounds(NewbieRun.started_at)))
+        rows = await self.session.execute(
+            stmt.where(*span.bounds(NewbieRun.started_at, NewbieRun.user_id))
+        )
         return [RunRow(s, step, done is not None, last) for s, step, done, last in rows]
 
     async def offers(self, span: Span) -> list[OfferRow]:
         """The offers made to the runs started in `span`, with what came of each."""
         stmt = select(NewbieRun.scenario_id, NewbieRun.user_id, NewbieRun.offer_at).where(
-            NewbieRun.offer_at.is_not(None), *span.bounds(NewbieRun.started_at)
+            NewbieRun.offer_at.is_not(None), *span.bounds(NewbieRun.started_at, NewbieRun.user_id)
         )
         runs = (await self.session.execute(stmt)).all()
         users = [user_id for _, user_id, _ in runs]

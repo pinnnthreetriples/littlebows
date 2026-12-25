@@ -9,6 +9,10 @@ are released to the chat. An order whose videos were all sold is «cancelled»: 
 delivered order, and as no revenue (it never had a price). A deck nobody answered within
 HOLD_TIMEOUT is delivered in full with no keys by `settle_expired`, a step of the background tick
 (services/jobs.py); its queue rows were made not before that moment, so they never leave early.
+In «Барабаны» the page may also say that cards were `burn`ed: shown for BURN_AFTER with no choice.
+They leave the order as the sold ones do and give no key. Only the page can say so, on an open
+screen: a player who lost the connection or closed the game has a deck nobody answered, and it is
+delivered in full as above. He gains nothing by that, as he could have kept the videos anyway.
 The newbie's three chests are a held play too, settled by chests.py (late: the first video)."""
 
 import logging
@@ -27,8 +31,9 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.chests import settle_late
 from shop_bot.services.games.deliver import send_prize
-from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
+from shop_bot.services.games.hold import BURN_AFTER, HOLD_TIMEOUT, waiting
 from shop_bot.services.games.peek import addresses
+from shop_bot.services.games.shapes.play import DeckAnswer, PlayCard
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import made_by, send_offer
@@ -41,7 +46,7 @@ BAD_CARD = mark("Такой карточки в этом выигрыше нет
 CARD_NAME = mark("Видео №{n}")
 
 
-async def cards_json(uow: Uow, play: GamePlay) -> list[dict[str, Any]]:
+async def cards_json(uow: Uow, play: GamePlay) -> list[PlayCard]:
     """The deck as the page shows it: a card per video, its id is the video's issue, `peek` the
     address of the video's blurred piece (peek.py; null: none). Only a deck of one video has it:
     two and more are shown without (owner 2026-12-19: the player sells them for keys rather than
@@ -55,7 +60,7 @@ async def cards_json(uow: Uow, play: GamePlay) -> list[dict[str, Any]]:
     ]
 
 
-def _answer(keys: int, play: GamePlay) -> dict[str, int]:
+def _answer(keys: int, play: GamePlay) -> DeckAnswer:
     return {"keys": keys, "sold": play.deck_sold or 0, "kept": play.deck_kept or 0}
 
 
@@ -79,17 +84,31 @@ async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
     return order
 
 
-def _chosen(uow: Uow, play: GamePlay, *, late: bool) -> None:
-    """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time."""
+async def _chosen(uow: Uow, play: GamePlay, *, late: bool) -> None:
+    """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time.
+    A spin of «Барабаны» writes it down and sends nothing: the page tells of the whole visit."""
+    spun = await uow.reels.spins.of_play(play.id)
+    if spun is not None:
+        spun.late = late
+        return
     props = {"kept": play.deck_kept or 0, "sold": play.deck_sold or 0, "late": late}
     analytics.on_commit(uow, play.user_id, "deck_choice", props)
 
 
-async def _sell(uow: Uow, order: Order, play: GamePlay, sold: list[Any]) -> None:
-    """The cards sold for keys (`uow.deck.cards` pairs) leave the order: what is kept stays in
-    it, or it is cancelled."""
-    kept_lines = await uow.deck.take_out(order, sold)
-    await uow.wallet.add_keys(play.user_id, len(sold))
+async def _burn(uow: Uow, play: GamePlay, count: int, now: datetime) -> None:
+    """Checks that `count` cards of the play may burn now, and writes them down on its spin."""
+    spun = await uow.reels.spins.of_play(play.id)
+    if spun is None or play.held_at is None or now < play.held_at + BURN_AFTER:
+        raise Notice(t(NOT_HELD))  # another game's deck, or the time to choose is not over
+    spun.burned = count
+
+
+async def _take_out(uow: Uow, order: Order, play: GamePlay, gone: list[Any]) -> None:
+    """The cards sold and burned (`uow.deck.cards` pairs) leave the order: what is kept stays in
+    it, or it is cancelled. Each sold one gives a key."""
+    kept_lines = await uow.deck.take_out(order, gone)
+    if play.deck_sold:
+        await uow.wallet.add_keys(play.user_id, play.deck_sold, kind="deck", ref=play.id)
     if play.deck_kept:
         order.content, order.product_name = "\n".join(kept_lines), order_name(len(kept_lines))
     else:
@@ -97,9 +116,15 @@ async def _sell(uow: Uow, order: Order, play: GamePlay, sold: list[Any]) -> None
 
 
 async def choose(
-    uow: Uow, user_id: int, play_id: int, sell: list[int], now: datetime
-) -> tuple[dict[str, int], bool]:
-    """Settles the player's choice for the deck of `play_id` (`now` is UTC) and commits. Returns
+    uow: Uow,
+    user_id: int,
+    play_id: int,
+    sell: list[int],
+    now: datetime,
+    burn: list[int] | None = None,
+) -> tuple[DeckAnswer, bool]:
+    """Settles the player's choice for the deck of `play_id` (`now` is UTC) and commits: the cards
+    to `sell`, those that `burn`ed («Барабаны»), the rest are kept. Returns
     the answer and whether this call settled it: a repeat returns the answer already given (its
     keys are the balance now) and changes nothing."""
     try:
@@ -120,15 +145,18 @@ async def choose(
             return _answer(user.game_keys, play), False
         order = await _open_order(uow, play, now)
         cards = {issue.id: (issue, link) for issue, link in await uow.deck.cards(order.id)}
-        if not set(sell) <= cards.keys():
+        sold, burned = set(sell), set(burn or ())
+        if not sold | burned <= cards.keys() or sold & burned:
             raise Notice(t(BAD_CARD))
-        sold = [cards[card_id] for card_id in sorted(set(sell))]
-        play.deck_sold, play.deck_kept = len(sold), len(cards) - len(sold)
-        if sold:
-            await _sell(uow, order, play, sold)
+        if burned:
+            await _burn(uow, play, len(burned), now)
+        gone = [cards[card_id] for card_id in sorted(sold | burned)]
+        play.deck_sold, play.deck_kept = len(sold), len(cards) - len(gone)
+        if gone:
+            await _take_out(uow, order, play, gone)
         if play.deck_kept:
             await _release(uow, order, now)
-        _chosen(uow, play, late=False)
+        await _chosen(uow, play, late=False)
         await uow.commit()
         await uow.refresh(user)
         return _answer(user.game_keys, play), True
@@ -173,7 +201,7 @@ async def _settle_one(uow: Uow, play_id: int, now: datetime) -> int | None:
     play.deck_sold, play.deck_kept = 0, play.videos_count if order is not None else 0
     if order is not None:
         await _release(uow, order, now)
-    _chosen(uow, play, late=True)
+    await _chosen(uow, play, late=True)
     await uow.commit()
     return user_id
 

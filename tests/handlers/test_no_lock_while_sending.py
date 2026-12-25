@@ -5,7 +5,6 @@ way another player's spin does, without waiting: it fails when the caller left i
 open (production would wait 5 seconds and fail with «database is locked»)."""
 
 import asyncio
-import time
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
@@ -28,7 +27,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.keyboards.callbacks import AdmCb, LangCb
 from shop_bot.repos.uow import Uow
-from shop_bot.services import sample_intake, stars_pool, web_guests
+from shop_bot.services import day_visits, stars_pool, web_guests
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.mailru_cloud import MailruCloud
 from shop_bot.services.mailru_import import import_folder
@@ -78,6 +77,7 @@ class CrowdedSession(RecordingSession):
         self.crowd = crowd
 
     async def make_request(self, bot: Bot, method: TelegramMethod[Any], timeout: int | None = None):
+        await day_visits.drain()  # a short write of its own: nobody is asked anything inside it
         await self.crowd.write(type(method).__name__)
         if isinstance(method, GetChat):
             return Chat(id=int(method.chat_id), type="channel", title="Канал")
@@ -90,7 +90,6 @@ def config(tmp_path: Path) -> Settings:
         bot_token=TEST_TOKEN,
         admin_ids=frozenset({ADMIN_ID}),
         webapp_url="https://games.test",
-        samples_dir=tmp_path / "samples",
         auto_translate=False,
     )
 
@@ -105,6 +104,7 @@ async def sessionmaker(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
     async with maker() as session:
         await seed(session)
     yield maker
+    await day_visits.drain()
     await engine.dispose()
 
 
@@ -187,16 +187,6 @@ async def test_a_channel_is_saved_and_looked_up(admin: Chatter, crowd: Crowd) ->
     await admin.say("-1005555555555")
     assert "✅ Сохранено." in admin.text()
     crowd.check("GetChat", "GetChatMember")
-
-
-async def test_a_sample_video_is_taken(
-    admin: Chatter, crowd: Crowd, sessionmaker: async_sessionmaker
-) -> None:
-    async with sessionmaker() as session:
-        await sample_intake.set_wait(Uow(session), ADMIN_ID, "new", 0, time.time())
-        await session.commit()
-    await admin.send_video("clip")
-    crowd.check("GetFile", "SendMessage")
 
 
 async def test_a_notification_with_a_code(

@@ -127,7 +127,7 @@ export const deckLook = {
     /** sell: the card lifts, spins up small and bursts into a key that flies to the key nest */
     sell: {
       lift: { dx: -20, dy: -8, rot: -6, s: 1.05, t: 0.14 },
-      rise: { rot: -160, s: 0.22, t: 0.34 }, fade: 0.08, fadeLap: 0.06,
+      rise: { rot: -160, s: 0.22, t: 0.34 }, fade: 0.08, fadeLap: 0.06, sound: 0.6,
       stars: { n: 14, k: 1.1 }, glints: { n: 8, k: 0.7 },
       ring: { from: 0.2, to: 2.2, t: 0.6 },
       /** the key: pops out of the burst, then flies on a curve (its bend sideways `dx`, at `cy` of the way down; every
@@ -146,14 +146,14 @@ export const deckLook = {
       out: { t: 0.3, dy: 10 },
     },
     /** keep: the envelope rises under the card, the card slides in, the flap closes, the seal stamps, it flies to the button */
+    /** the sound of a key that has come: every next one higher by `step`, up to `most`; of a kept card */
+    keyTone: { step: 0.06, most: 0.36 }, keptSound: { level: 0.6, rate: 0.9 },
     keep: {
       rise: { dy: 50, t: 0.3 }, lift: { dy: -95, s: 0.68, t: 0.32 }, sink: { dy: 18, at: 0.36, t: 0.26 },
       squash: { at: 0.6, sy: 0.94, t: 0.08 }, flap: { at: 0.64, t: 0.18 }, hide: 0.8,
       seal: { at: 0.84, from: 2.4, t: 0.2 }, glints: { at: 1.04, n: 10, k: 0.6, dy: 10 }, pop: { s: 1.1, t: 0.1 },
       fly: { at: 1.4, s: 0.25, rot: 25, t: 0.5 }, arrive: { at: 1.85, n: 8, k: 0.6 },
     },
-    /** the button of the chosen side flashes */
-    press: { flash: 0.45, t: 0.5, from: 1.1, popT: 0.45 },
     advance: { duration: 0.45, gap: 0.04, release: 0.35, reset: 0.3 },
     /** the last card's show ends before the summary comes */
     endWait: 1.9,

@@ -25,7 +25,7 @@ from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.middlewares.pings import PingCleanup
 from shop_bot.redact import RedactTokens, mask
 from shop_bot.repos.uow import Uow
-from shop_bot.services import bot_api
+from shop_bot.services import admins, bot_api, day_visits
 from shop_bot.services.commands import refresh_menus
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
@@ -33,7 +33,7 @@ from shop_bot.services.notices.ticker import run_ticker
 from shop_bot.services.notify import to_admins
 from shop_bot.services.peek_queue import run_peeks
 from shop_bot.services.seed import seed
-from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
+from shop_bot.services.stars_bot import PREVIOUS, StarsBot, listen, resume_previous
 from shop_bot.services.stars_bot import SETTING as STARS_TOKEN_SETTING
 from shop_bot.services.video_dispatch import forever as dispatch_videos
 from shop_bot.services.widgets.intake import AnswerMiddleware
@@ -111,13 +111,14 @@ async def reach_stars(bot: Bot, tell: Callable[[str], Awaitable[object]]) -> Non
 async def poll_stars(dp: Dispatcher, bot: Bot) -> None:
     # Signals stay with the shop dispatcher; this polling is cancelled when the shop one stops.
     try:
-        await dp.start_polling(bot, handle_signals=False)
+        await listen(dp, bot)
     except TelegramAPIError as error:
         logger.exception("Stars bot stopped, the shop keeps working without Stars: %s", error)
 
 
-def build_stars(config: Settings, sessionmaker, shop_bot: Bot) -> StarsBot:
-    """The holder of the Stars bot; each bot it gets listens through a dispatcher of its own."""
+def build_stars(config: Settings, sessionmaker, stars_sessionmaker, shop_bot: Bot) -> StarsBot:
+    """The holder of the Stars bot; each bot it gets listens through a dispatcher of its own, on
+    the connections of `stars_sessionmaker`."""
 
     async def tell(text: str) -> None:
         async with sessionmaker() as session:
@@ -128,7 +129,8 @@ def build_stars(config: Settings, sessionmaker, shop_bot: Bot) -> StarsBot:
         try:
             await reach_stars(bot, tell)
             stars.silent.discard(bot.id)
-            await poll_stars(build_stars_dispatcher(config, sessionmaker, shop_bot, stars), bot)
+            dp = build_stars_dispatcher(config, stars_sessionmaker, shop_bot, stars)
+            await poll_stars(dp, bot)
         finally:
             stars.silent.discard(bot.id)
             await bot.session.close()  # the polling closes it, a stop before the polling did not
@@ -181,6 +183,7 @@ async def open_database(config: Settings, clock: Clock):
     sessionmaker = make_sessionmaker(engine)
     async with sessionmaker() as session:
         await seed(session)
+        await admins.own(Uow(session), config)  # remembered: analytics.py asks who the admins are
     clock.lap("seed")
     return engine, sessionmaker
 
@@ -215,7 +218,9 @@ async def run() -> None:
     clock = Clock()
     engine, sessionmaker = await open_database(config, clock)
     bot = await make_bot(config, sessionmaker)
-    stars = build_stars(config, sessionmaker, bot)
+    # Telegram waits 10 s for a payment check: a crowd holding the shop's connections must not delay it.
+    stars_engine = make_engine(config.database_url)
+    stars = build_stars(config, sessionmaker, make_sessionmaker(stars_engine), bot)
     dp = build_dispatcher(config, sessionmaker, stars, DbStorage())
     await attach_stars(config, sessionmaker, stars)
     clock.lap("dispatcher and Stars bot")
@@ -239,9 +244,12 @@ async def run() -> None:
         for task in (menus, jobs, timers, peeks):
             task.cancel()
         stop_delivery.set()
-        await _stop_tasks(deliveries, [menus, jobs, timers, peeks], bot)
+        await _stop_tasks(deliveries, [menus, jobs, timers, peeks])
         try:
             await stars.close()
+            await bot.session.close()  # not before: the last payments are answered through it
+            await day_visits.drain()
+            await stars_engine.dispose()
             await engine.dispose()
         finally:
             # whatever failed above, the queued reports (often of why it stops) and events still go out
@@ -250,7 +258,7 @@ async def run() -> None:
             )
 
 
-async def _stop_tasks(deliveries, tasks: list[asyncio.Task], bot: Bot) -> None:
+async def _stop_tasks(deliveries, tasks: list[asyncio.Task]) -> None:
     try:
         await asyncio.wait_for(deliveries, timeout=35)
     except TimeoutError as error:
@@ -258,7 +266,6 @@ async def _stop_tasks(deliveries, tasks: list[asyncio.Task], bot: Bot) -> None:
             "Delivery shutdown timed out; in-flight sends retained for reconciliation: %s", error
         )
     await asyncio.gather(*tasks, return_exceptions=True)
-    await bot.session.close()
 
 
 def main() -> None:

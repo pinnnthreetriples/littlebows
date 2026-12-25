@@ -1,7 +1,8 @@
 """The owner's editor of the games, inside the Mini App: /api/admin/*.
 
 Only admins get here: api_guard answers 403 to anyone else before a handler runs. Every
-change goes through services/games/editor.py, the same functions the bot's «🎮 Игры» uses. A
+change (a price is only the main admin's: services/main_only.py) goes through
+services/games/editor.py, the same functions the bot's «🎮 Игры» uses. A
 change answers with what it changed as it is now (the game, or the prize pool every game shares),
 so the page redraws from the answer."""
 
@@ -11,6 +12,7 @@ from aiohttp import web
 
 from shop_bot.db.models.games import Game
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admins, main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor, first_paid, payout, prize_rules, stoploss
 from shop_bot.services.games.admin_view import (
@@ -19,9 +21,10 @@ from shop_bot.services.games.admin_view import (
     pool_json,
     settings_json,
 )
+from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.limits import set_cap
 from shop_bot.webapp.api import body_of
-from shop_bot.webapp.keys import CONFIG, MAKER, UOW
+from shop_bot.webapp.keys import CONFIG, MAKER, UOW, USER_ID
 
 VIDEOS = (0, 100)
 TRIES = (0, 100)  # tries a prize gives: 0 is none
@@ -107,7 +110,10 @@ async def _pool_answer(uow: Uow) -> web.Response:
 
 
 async def get_editor(request: web.Request) -> web.Response:
-    return web.json_response(await editor_state(request[UOW]))
+    """`editor_state` and `main_admin`: whether this admin may change the prices."""
+    config = request.app[CONFIG]
+    state = await editor_state(request[UOW], await admins.own(request[UOW], config))
+    return web.json_response(state | {"main_admin": admins.is_main(config, request[USER_ID])})
 
 
 async def add_prize(request: web.Request) -> web.Response:
@@ -116,13 +122,15 @@ async def add_prize(request: web.Request) -> web.Response:
     if not {"videos", "weight"} <= set(body):
         raise Notice(BAD)
     title = _title(body.get("title"))
+    discount = _int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else 0
+    main_only.require_discount(request.app[CONFIG], request[USER_ID], discount)
     prize = await editor.add_prize(
         uow,
         _int(body, "videos", VIDEOS, "Видео"),
         _int(body, "weight", WEIGHT, "Вес"),
         tries=_int(body, "tries", TRIES, "Попытка") if "tries" in body else 0,
         paid_weight=_paid_weight(body),
-        discount=_int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else 0,
+        discount=discount,
         coupon=bool(_coupon(body)),
     )
     if title:
@@ -137,7 +145,8 @@ async def patch_game(request: web.Request) -> web.Response:
     if not isinstance(body["enabled"], bool):
         raise Notice(BAD)
     await editor.set_enabled(uow, game, body["enabled"])
-    return web.json_response({"game": await game_json(uow, game)})
+    own = await admins.own(uow, request.app[CONFIG])
+    return web.json_response({"game": await game_json(uow, game, own)})
 
 
 async def patch_prize(request: web.Request) -> web.Response:
@@ -148,10 +157,13 @@ async def patch_prize(request: web.Request) -> web.Response:
     weight = _int(body, "weight", WEIGHT, "Вес") if "weight" in body else None
     tries = _int(body, "tries", TRIES, "Попытка") if "tries" in body else None
     discount = _int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else None
+    if discount != prize.discount_pct:  # a big one from the main admin may stay
+        main_only.require_discount(request.app[CONFIG], request[USER_ID], discount)
     title = _title(body["title"]) if "title" in body else prize.title
     paid = _paid_weight(body)
     await editor.edit_prize(uow, prize, videos, weight, tries, paid, discount, _coupon(body))
     if "title" in body:
+        editor.note_title(uow, prize, title)
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
     return await _pool_answer(uow)
 
@@ -165,6 +177,7 @@ async def put_payout(request: web.Request) -> web.Response:
             raise Notice(BAD)
         plays = _int(body, "first_plays", (0, first_paid.PLAYS_MAX), "Первых купленных")
         boost = _int(body, "first_boost", first_paid.BOOST_RANGE, "Насколько чаще")
+        await check_live_rtp(uow, first=(plays, boost), only_when_open=True)
         await uow.settings.set(first_paid.PLAYS, str(plays))
         await uow.settings.set(first_paid.BOOST, str(boost))
         return await _pool_answer(uow)
@@ -204,6 +217,8 @@ async def patch_settings(request: web.Request) -> web.Response:
     stars = _int(body, "price_stars", STARS, "Цена в Stars") if "price_stars" in body else None
     cents = _int(body, "price_cents", CENTS, "Цена в центах") if "price_cents" in body else None
     caps = {LIMITS[k][0]: _int(body, k, CAP, LIMITS[k][1]) for k in LIMITS if k in body}
+    if stars is not None or cents is not None:
+        main_only.require(request.app[CONFIG], request[USER_ID], main_only.PRICES)
     await editor.set_try_price(uow, stars, cents)
     for field, value in caps.items():
         await set_cap(uow, field, value)

@@ -6,8 +6,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.models.shop import Order
-from shop_bot.db.models.videos import VideoLink
+from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.handlers.admin.stats import span_of
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import (
@@ -25,8 +24,8 @@ from tests.handlers.stats_data import (
 
 
 async def seed_orders(maker: async_sessionmaker) -> dict[str, list[int]]:
-    """A purchase, a game prize, an admin gift, a manual order and a purchase whose order is
-    gone (the issue stays, its order_id is NULL); all today. Returns the link ids by name."""
+    """A purchase, a game prize, an admin gift, a manual order and a video whose order is gone
+    (the issue's order_id is NULL); all today. Returns the link ids by name."""
     await enforce_foreign_keys(maker)
     async with maker() as s:
         add_user(s, 1, "buyer", "Покупатель")
@@ -43,8 +42,7 @@ async def seed_orders(maker: async_sessionmaker) -> dict[str, list[int]]:
         await add_play(s, 2, ago(minutes=4), game_id=2, videos=1, order=prize, free=False)
         await add_order(s, 4, "gift", links[3:6], ago(minutes=3))
         await add_order(s, 3, "shop", links[6:7], ago(minutes=2))
-        gone = await add_order(s, 1, "video", links[7:8], ago(minutes=1))
-        await s.execute(delete(Order).where(Order.id == gone.id))
+        s.add(VideoIssue(user_id=1, link_id=links[7].id, created_at=ago(minutes=1)))
         await s.commit()
         return {"buy": ids(0, 2), "prize": ids(2, 3), "gift": ids(3, 6), "gone": ids(7, 8)}
 
@@ -74,7 +72,7 @@ async def test_a_line_is_the_sign_the_videos_the_name_and_the_time_with_no_dots_
     assert line_count(admin) == 5
     # The sign of the source, the videos, 👤 the name, 🕐 the time: spaces only.
     assert f"💵 {nums(ids['buy'])} 👤 @buyer 🕐 " in text
-    assert f"🎮 {nums(ids['prize'])} 👤 Игрок 🕐 " in text and "Кости" not in text
+    assert f"🎮 {nums(ids['prize'])} 👤 Игрок 🕐 " in text and "Сапёр" not in text
     assert f"🎁 {nums(ids['gift'])} 👤 @gifted 🕐 " in text
     assert "🧾 " in text and " 👤 — 🕐 " in text  # a manual order; a user with no name
     assert f"❔ {nums(ids['gone'])} 👤 @buyer 🕐 " in text  # the order is gone: no reason known

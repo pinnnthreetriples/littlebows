@@ -13,8 +13,9 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.limits import Moment, play_odds
-from shop_bot.services.games.play import NoTries, PlayResult, play
-from shop_bot.services.games.scenarios import set_enabled
+from shop_bot.services.games.play import PlayResult, play
+from shop_bot.services.games.spend import NoTries
+from tests.limits_off import set_enabled
 from tests.sapper_on import sapper_on
 from tests.unit.test_games_roll import seeded
 

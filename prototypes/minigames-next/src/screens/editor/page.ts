@@ -12,8 +12,14 @@ const E = editorLook.px;
 export interface Host {
   /** the finger is dragging the page: its lift is not a tap */
   moved(): boolean;
+  /** a finger is on the page: `fn` is called once it is lifted, after its tap; false: there is none, and `fn` is not called */
+  held(fn: () => void): boolean;
   /** the tab's height or its unsaved changes changed */
   changed(): void;
+  /** the owner is about to be taken off the editor: false when he stays with what is not saved */
+  mayLeave(): Promise<boolean>;
+  /** everything is asked for again and every tab is built anew: a change here reaches the others */
+  reload(): void;
   /** brings the piece at `y`, `h` tall (the tab's own px) into view */
   show(y: number, h: number): void;
 }
@@ -23,6 +29,8 @@ export interface Tab {
   setW(w: number): void;
   /** it holds changes that are not saved yet */
   dirty(): boolean;
+  /** it is shown again: what it tells of may have been changed on another tab */
+  shown?(): void;
 }
 
 export interface Column { put(b: Block, fresh?: boolean): Block; space(d: number): void; readonly y: number; readonly h: number }
@@ -60,6 +68,8 @@ export function card(w: number, fill: (col: Column, rw: number) => void, look: P
 
 export class Page implements Tab {
   readonly root = new Container({ label: "tab" });
+  /** what is drawn again: `root` itself is faded in by the screen, and an answer that comes meanwhile must not stop that */
+  private body = this.root.addChild(new Container({ label: "tabBody" }));
   h = 0;
   /** the open hint, and what has just opened (it fades in) */
   hint: string | null = null;
@@ -70,10 +80,11 @@ export class Page implements Tab {
   tap = (fn: () => void) => (): void => void (!this.host.moved() && fn());
   /** drawn again after the tap is over: the tapped piece is taken apart by it */
   again = (): void => queueMicrotask(this.render);
+  /** An answer may come while a finger is on a button: drawn anew now, the page would lose that tap. */
   render = (): void => {
-    if (this.root.destroyed) return;
-    clear(this.root);
-    const col = column(this.root, 0, E.gap);
+    if (this.root.destroyed || this.host.held(this.render)) return;
+    clear(this.body);
+    const col = column(this.body, 0, E.gap);
     this.draw(col);
     this.h = col.h;
     this.fresh = null;

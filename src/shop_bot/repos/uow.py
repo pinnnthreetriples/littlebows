@@ -4,9 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot import analytics
 from shop_bot.db.models.room import StarMove
+from shop_bot.repos.admin_actions import AdminActionRepo
+from shop_bot.repos.admin_alerts import AdminAlertRepo
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.antifraud import AntifraudRepo
 from shop_bot.repos.chests import ChestRepo
+from shop_bot.repos.day_visits import DayVisitRepo
 from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.economy import EconomyRepo
@@ -22,11 +25,12 @@ from shop_bot.repos.one_off import OneOffRepo
 from shop_bot.repos.order_card import OrderCardRepo
 from shop_bot.repos.order_lists import OrderListRepo
 from shop_bot.repos.orders import OrderRepo
+from shop_bot.repos.payout_lists import PayoutListRepo
 from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
+from shop_bot.repos.reels_all import Reels
 from shop_bot.repos.repeat import RepeatRepo
 from shop_bot.repos.sale import SaleRepo
-from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
@@ -48,9 +52,14 @@ from shop_bot.repos.web_chat import WebChatRepo
 
 
 class Uow:
+    # The admin whose press this is (services/admin_journal.watch); None: a player or the job.
+    actor: int | None = None
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.screens = ScreenRepo(session)
+        self.admin_actions = AdminActionRepo(session)
+        self.admin_alerts = AdminAlertRepo(session)
         self.admins = AdminRepo(session)
         self.antifraud = AntifraudRepo(session)
         self.users = UserRepo(session)
@@ -72,15 +81,16 @@ class Uow:
         self.repeat = RepeatRepo(session)
         self.one_off = OneOffRepo(session)
         self.games = GameRepo(session)
+        self.reels = Reels(session)
         self.game_limits = GameLimitsRepo(session)
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)
         self.sale = SaleRepo(session)
+        self.payout_lists = PayoutListRepo(session)
         self.wallet = WalletRepo(session, on_move=self._star_moved)
         self.gifts = GiftRepo(session)
         self.game_streak = GameStreakRepo(session)
         self.scenarios = ScenarioRepo(session)
-        self.samples = SampleRepo(session)
         self.videos = VideoRepo(session)
         self.video_starter = VideoStarterRepo(session)
         self.video_channels = VideoChannelsRepo(session)
@@ -89,6 +99,7 @@ class Uow:
         self.tariffs = TariffRepo(session)
         self.premium = PremiumRepo(session)
         self.visits = VisitsRepo(session)
+        self.day_visits = DayVisitRepo(session)
         self.web_chat = WebChatRepo(session)
         self.site = SiteFunnelRepo(session)
         self._after_commit: list[Callable[[], None]] = []
@@ -98,8 +109,9 @@ class Uow:
         self._after_commit.append(action)
 
     def _star_moved(self, move: StarMove) -> None:
-        """Every change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
-        committed: what the economy really gives and takes, to compare with its model."""
+        """A change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
+        committed (every one but the spins of «Барабаны»): what the economy really gives and takes,
+        to compare with its model."""
         props = {"kind": move.kind, "amount": move.amount}
         analytics.on_commit(self, move.user_id, "stars_move", props)
 

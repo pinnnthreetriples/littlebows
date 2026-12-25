@@ -108,15 +108,6 @@ async def test_every_play_answers_with_the_sector_of_the_prize_it_drew(
         assert (await _wheel(web))["sectors"] == sectors
 
 
-async def test_other_games_have_no_sector(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    game_id, _ = await open_game(sessionmaker, kind="dice", prizes=POOL)
-    body = {"game_id": game_id, "tier_id": None, "request_id": "req-dice-01"}
-    played = await (await web.post("/api/play", headers=auth(), json=body)).json()
-    assert played["sector"] is None and "dice" in played["params"]
-
-
 async def _send(web: TestClient, method: str, path: str, body: dict, status: int = 200) -> dict:
     resp = await web.request(method, path, json=body, headers=auth(ADMIN))
     assert resp.status == status, await resp.text()

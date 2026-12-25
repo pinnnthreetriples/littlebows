@@ -7,6 +7,7 @@ import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
 import { ApiError, dev, failKind as downKind, type FailKind } from "../../services/api";
 import { reloadNow, reloadOnce } from "../../services/reload";
+import { retryable } from "../../services/retry";
 import { report } from "../../services/errors";
 import { type Key } from "../../services/i18n";
 import { button, ui } from "./sheet";
@@ -26,9 +27,10 @@ const TEXT: Record<DownKind, [Key, Key | null]> = {
 
 interface Screen { root: HTMLElement; h: HTMLElement; p: HTMLElement; c: HTMLElement; b: HTMLButtonElement; ed: HTMLButtonElement; onRetry: () => void }
 let screen: Screen | null = null;
-const DP = shellLook.downPage;
-const LOOK = `display:grid;place-content:center;gap:${DP.gap}px;text-align:center;padding:${DP.pad}px;background:radial-gradient(circle at ${DP.glowAt[0]}% ${DP.glowAt[1]}%,var(--c-violet9),var(--c-violet14) ${DP.glowEnd}%)`;
-const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);color:var(--c-gold5)";
+const DP = shellLook.downPage, SIDES = ["top", "right", "bottom", "left"];
+/** (`safe`: in a window too low for it the page scrolls from its title down; an old WebView without the word just centres) */
+const LOOK = `display:grid;place-content:center;place-content:safe center;gap:${DP.gap}px;text-align:center;padding:${SIDES.map((s) => `max(${DP.pad}px,var(--safe-${s},env(safe-area-inset-${s})))`).join(" ")};background:radial-gradient(circle at ${DP.glowAt[0]}% ${DP.glowAt[1]}%,var(--c-violet9),var(--c-violet14) ${DP.glowEnd}%)`;
+const TITLE = "margin:0;font:var(--fw-screen-title) var(--fs-screen-title)/var(--lh-screen-title) var(--ff-display);letter-spacing:var(--ls-screen-title);color:var(--c-gold5)";
 /** a short code of where the start is (or failed), small under the text: a player can read it out to us */
 const CODE = `margin:0;font:${DP.code.size}px/${DP.code.line} ui-monospace,monospace;opacity:${DP.code.alpha}`;
 
@@ -86,6 +88,9 @@ export const untilBootGone = (): Promise<void> => cover;
 /** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
 let fatalKind: DownKind | null = null;
 
+/** The screen is up. */
+export const downShown = (): boolean => screen !== null;
+
 /** The owner's way out of an empty wheel: whether this player has the editor, and what opens it (main.ts). */
 let door: { may(): Promise<boolean>; open(): Promise<void> } | null = null;
 export const setEditorDoor = (d: typeof door): void => void (door = d);
@@ -100,7 +105,7 @@ function build(): Screen {
   const h = el("h1", "", tk("net.down"));
   h.style.cssText = TITLE;
   const p = el("p");
-  p.style.cssText = `margin:0 auto;max-inline-size:${DP.textW}px;opacity:${DP.textAlpha}`;
+  p.style.cssText = `margin:0 auto;max-inline-size:${DP.textW}px;text-wrap:balance;opacity:${DP.textAlpha}`;
   const b = button(tk("net.retry"), "gold");
   const c = el("p");
   c.style.cssText = CODE;
@@ -143,14 +148,51 @@ export function fatal(kind: DownKind, e?: unknown): void {
   if (kind === "boot") report(e ?? new Error("boot"));
   const s = build();
   show(s, kind, e);
-  s.onRetry = () => reloadNow();
+  // (a reload without a connection leaves the player with the browser's error page)
+  s.onRetry = () => void reach().then(reloadNow, () => {
+    fatalKind = null;
+    lostPiece();
+  });
+}
+/** The start broke. Without a connection it is not the game's fault: the screen says so, and the page starts over once it is back. */
+export function startBroke(e: unknown): void {
+  void reach().then(() => fatal("boot", e), () => lostPiece());
 }
 
+/** The owner looks at a failure's screen (his list of screens): the same screen over the page as it is; its button, or a tap
+ *  anywhere on it, takes it away. */
+export function peekDown(kind: DownKind): void {
+  if (fatalKind || screen) return;
+  const s = build();
+  show(s, kind);
+  s.ed.remove(); // the players' screen has no way to the editor
+  s.root.addEventListener("click", () => {
+    s.root.remove();
+    screen = null;
+  });
+}
+
+/** Does the page's own address answer? (a reload without a connection leaves the player with the browser's error page) */
+export async function reach(): Promise<void> {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), shellLook.down.reachMs);
+  const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store", signal: ctl.signal }).catch(() => null);
+  clearTimeout(timer);
+  if (!r || retryable(r.status)) throw new ApiError("network", "network");
+}
+let losing = false, hard = false;
 /** A piece of the page did not arrive (a lazy chunk, a bundle of pictures): the page starts over through /next/, once
- * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. */
-export function lostPiece(e?: unknown): void {
+ * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. Without a connection there is nothing to start over
+ * from: the screen says so and the page starts over once it is back. `mild`: the game goes on without the piece. */
+export function lostPiece(e?: unknown, mild = false): void {
   if (e) console.error(e);
-  if (!reloadOnce()) fatal("boot");
+  hard ||= !mild;
+  if (losing) return; // several pieces are lost together
+  losing = true;
+  void untilUp(reach).then(() => {
+    const needed = hard;
+    losing = hard = false;
+    if (!reloadOnce() && needed) fatal("boot");
+  });
 }
 
 /** Runs `job` until it succeeds; while it fails, the screen says why and offers to retry. Only "no connection" retries
@@ -159,6 +201,7 @@ export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
   try {
     return await job();
   } catch (first) {
+    if (fatalKind) return new Promise<T>(() => undefined); // the answer itself has ended the game (api.ts onFatal): its screen stays
     const s = build();
     return await new Promise<T>((resolve) => {
       let busy = false;
@@ -176,7 +219,9 @@ export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
           auto(false);
           return fatal(kind, e);
         }
-        if (!fatalKind) show(s, kind, e);
+        // the page starts over from there (fatal): its button is not this one's any more
+        if (fatalKind) return auto(false);
+        show(s, kind, e);
         auto(kind === "net");
       };
       async function go(): Promise<void> {

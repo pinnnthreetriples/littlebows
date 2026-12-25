@@ -5,7 +5,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.gifts import GameGift
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import StarMove
-from shop_bot.repos.stats import refunded
+from shop_bot.repos.stats import PAID_AT, refunded
 
 
 class GiftRepo:
@@ -24,37 +24,46 @@ class GiftRepo:
         return gift
 
     async def spent(self, user_id: int) -> int:
-        """The stars the player's plays cost: the plays paid from the wallet, and the bought tries
-        already played, each at what it was bought for, the oldest first. Won tries are free: no
-        more tries count than were bought."""
-        moves = await self.session.execute(
-            select(func.coalesce(func.sum(-StarMove.amount), 0), func.count(StarMove.id)).where(
-                StarMove.user_id == user_id, StarMove.kind == "spin"
+        """The stars the player's plays cost: the plays and the tries paid from the wallet, and the
+        tries bought with money and already played, each at what it was bought for, the first paid
+        first. A pack pays only for plays made after it was paid: those before it were on tries it
+        has nothing to do with (won ones, those bought with the game's stars)."""
+        moves = (StarMove.user_id == user_id, StarMove.amount < 0)
+        stars = await self.session.scalar(
+            select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
+                *moves, StarMove.kind.in_(("spin", "tries"))
             )
         )
-        stars, paid_with_stars = moves.one()
+        plays = select(func.count(GamePlay.id)).where(
+            GamePlay.user_id == user_id, GamePlay.source == "bought"
+        )
+        # the plays paid from the wallet at once took no try
+        at_once = select(func.count(StarMove.id)).where(*moves, StarMove.kind == "spin")
+        early = plays.where(GamePlay.created_at < PAID_AT).correlate(Invoice).scalar_subquery()
+        paid_early = (
+            at_once.where(StarMove.created_at < PAID_AT).correlate(Invoice).scalar_subquery()
+        )
         packs = await self.session.execute(
-            select(Invoice.item, Invoice.stars)
+            select(Invoice.item, Invoice.stars, early - paid_early)
             .where(
                 Invoice.user_id == user_id,
                 Invoice.kind == "game_tries",
                 Invoice.status == "delivered",
                 Invoice.method.in_(("stars", "cryptobot")),
+                Invoice.item > 0,
                 ~refunded(),
             )
-            .order_by(Invoice.id)
+            .order_by(PAID_AT, Invoice.id)
         )
-        bought = [(int(tries), int(cost)) for tries, cost in packs.all() if tries > 0]
+        total, bought = int(stars or 0), [(int(n), int(cost), int(at)) for n, cost, at in packs]
         if not bought:
-            return int(stars)
-        plays = await self.session.scalar(
-            select(func.count(GamePlay.id)).where(
-                GamePlay.user_id == user_id, GamePlay.source == "bought"
-            )
-        )
-        left, total = max(int(plays or 0) - int(paid_with_stars), 0), int(stars)
-        for tries, cost in bought:
-            used = min(tries, left)
+            return total
+        played = int(await self.session.scalar(plays) or 0)
+        played -= int(await self.session.scalar(at_once) or 0)
+        end = 0  # the plays that went before this pack's first
+        for tries, cost, before in bought:
+            start = max(end, before)
+            used = min(tries, max(played - start, 0))
             total += cost * used // tries
-            left -= used
+            end = start + used
         return total

@@ -49,6 +49,9 @@ class RepeatRepo:
         stmt = select(RepeatSlot).where(RepeatSlot.broadcast_id == broadcast_id)
         return list((await self.session.scalars(stmt.order_by(RepeatSlot.id))).all())
 
+    async def slot(self, slot_id: int) -> RepeatSlot | None:
+        return await self.session.get(RepeatSlot, slot_id)
+
     async def due_slots(self, now: datetime) -> list[RepeatSlot]:
         """Slots of switched-on broadcasts whose time has come, the longest waiting first."""
         stmt = (

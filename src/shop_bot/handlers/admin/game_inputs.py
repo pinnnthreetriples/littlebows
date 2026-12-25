@@ -4,7 +4,7 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.game_ask import (
     ask,
     coupon_asked,
@@ -21,8 +21,9 @@ from shop_bot.handlers.admin.game_ask import (
 )
 from shop_bot.handlers.admin.game_prizes import get_prize, prize_panel
 from shop_bot.handlers.admin.games import card_panel, get_game, list_panel
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
+from shop_bot.services import admin_journal, main_only
 from shop_bot.services.games import editor
 from shop_bot.services.games.limits import set_cap
 
@@ -30,7 +31,10 @@ from shop_bot.services.games.limits import set_cap
 @on_input("game_title")
 async def on_game_title(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game = await get_game(ctx, int(payload["game_id"]))
+    before = game.title
     game.title = parse_title(message.text or "")
+    target = f"«{before}»: название"
+    admin_journal.changed(ctx.uow, ctx.user_id, "game_edit", target, before, game.title)
     await finish_input(ctx)
     await ctx.uow.flush()
     await show(message, await card_panel(ctx, game), ctx)
@@ -69,6 +73,7 @@ async def on_game_cap(message: Message, ctx: Ctx, payload: dict[str, Any]) -> No
 async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game = await get_game(ctx, int(payload["game_id"]))
     videos, tries, discount = parse_prize(message.text or "")
+    main_only.require_discount(ctx.config, ctx.user_id, discount)
     coupon = coupon_asked(message.text or "")
     text = (
         f"Приз: {videos_word(videos, tries, discount, coupon)}. Какой у него вес? Шанс = вес / сумма весов призов, "
@@ -109,6 +114,8 @@ async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any
 async def on_prize_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
     videos, tries, discount = parse_prize(message.text or "")
+    if discount != prize.discount_pct:  # a big one from the main admin may stay
+        main_only.require_discount(ctx.config, ctx.user_id, discount)
     coupon = coupon_asked(message.text or "")
     await editor.edit_prize(
         ctx.uow, prize, videos=videos, tries=tries, discount=discount, coupon=coupon
@@ -139,8 +146,8 @@ async def on_prize_title(message: Message, ctx: Ctx, payload: dict[str, Any]) ->
     """The name is Russian whatever language the admin views the shop in (the admin panel is
     Russian), so it is always translated; the old translations go with the old name."""
     prize = await get_prize(ctx, int(payload["item_id"]))
-    await editor.set_title(
-        ctx.uow, ctx.maker, ctx.config, prize, parse_prize_title(message.text or "")
-    )
+    title = parse_prize_title(message.text or "")
+    editor.note_title(ctx.uow, prize, title)
+    await editor.set_title(ctx.uow, ctx.maker, ctx.config, prize, title)
     await finish_input(ctx)
     await show(message, await prize_panel(ctx, prize), ctx)

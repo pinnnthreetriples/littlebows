@@ -40,6 +40,26 @@ class InvoiceRepo:
         )
         return list((await self.session.scalars(stmt)).all())
 
+    async def bought_tries(self, user_id: int, before: int | None, limit: int) -> list[Invoice]:
+        """The tries the player bought and got (not the refunded ones: they were taken back), older than the
+        invoice `before`, newest first."""
+        stmt = select(Invoice).where(
+            Invoice.user_id == user_id,
+            Invoice.status == "delivered",
+            Invoice.kind == "game_tries",
+            ~refunded(),
+        )
+        if before is not None:
+            stmt = stmt.where(Invoice.id < before)
+        return list(await self.session.scalars(stmt.order_by(Invoice.id.desc()).limit(limit)))
+
+    async def settled(self, user_id: int, kinds: tuple[str, ...], limit: int) -> list[int]:
+        """The user's last invoices for `kinds` that are paid, their goods given; newest first."""
+        stmt = select(Invoice.id).where(
+            Invoice.user_id == user_id, Invoice.status == "delivered", Invoice.kind.in_(kinds)
+        )
+        return list(await self.session.scalars(stmt.order_by(Invoice.id.desc()).limit(limit)))
+
     async def last_stars_deadline(self) -> datetime | None:
         """When the last unpaid Stars invoice ends: until then it can still be paid."""
         stmt = select(func.max(Invoice.expires_at)).where(
@@ -113,6 +133,23 @@ class InvoiceRepo:
         """The buyer left an unpaid invoice for a newer one; a payment settled meanwhile stays."""
         stmt = update(Invoice).where(Invoice.id == invoice_id, Invoice.status == "pending")
         await self.session.execute(stmt.values(status="cancelled"))
+
+    async def close_rivals(self, user_id: int, offer_id: int, keep: int) -> None:
+        """The buyer's other unpaid invoices for the premium offer are closed: one copy, one
+        invoice."""
+        stmt = update(Invoice).where(
+            Invoice.user_id == user_id,
+            Invoice.kind == "premium",
+            Invoice.item == offer_id,
+            Invoice.id != keep,
+            Invoice.status == "pending",
+        )
+        await self.session.execute(stmt.values(status="cancelled"))
+
+    async def videos_sent(self, order_id: int) -> None:
+        """Every video of the order reached the buyer: its invoice is delivered."""
+        stmt = update(Invoice).where(Invoice.order_id == order_id, Invoice.status == "delivering")
+        await self.session.execute(stmt.values(status="delivered", delivered_at=func.now()))
 
     async def claim(self, invoice_id: int, allowed: tuple[str, ...], **values: object) -> bool:
         """Moves the row out of an `allowed` status in one statement: True for exactly one caller,

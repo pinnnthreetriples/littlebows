@@ -4,15 +4,17 @@
 import { Container, Sprite } from "pixi.js";
 import { has } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { D2R } from "../../fx/curves";
 import { haloNight } from "../../fx/textures";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
 import { tk } from "./flows";
-import { glintMark, note, richLine } from "./parts";
+import { note, richLine } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 
-const K = sheetsLook, Y = K.key, B = K.layout.border;
+const K = sheetsLook, Y = sheetsLateLook.key, B = K.layout.border;
 
 export async function openNoKey(): Promise<void> {
   const s = await Sheet.open({ title: tk("room.needKey"), tone: "epic", bundles: ["room"] });

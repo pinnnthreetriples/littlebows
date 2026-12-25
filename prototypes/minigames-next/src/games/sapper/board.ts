@@ -3,6 +3,8 @@
 // to its prize in the nest (show.ts); `finish` the three of a kind; `fresh` sets the field for a new game.
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import type { Rect } from "../../core/layout";
+import { accent, cue, hurryShow, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
 import { ease } from "../../design/tokens";
@@ -11,15 +13,16 @@ import { Bomb, type Room } from "./bomb";
 import { stars, type Field } from "./field";
 import { Hat, Pose } from "./hat";
 import { Frame } from "./lamps";
+import { LightsLife } from "./lifeLights";
 import { Nests } from "./nests";
 import { Opened, OVER } from "./opened";
-import { Body, glint, move, play } from "./parts";
+import { Body, move, play } from "./parts";
 import { warmPlates } from "./prize";
 import type { Opening } from "./round";
 import { Show } from "./show";
 import { Wand } from "./wand";
 
-const L = sapperLook, I = L.idle;
+const L = sapperLook;
 
 /** What the scene does for the field: its shade over everything (0 … 1). */
 export interface BoardHost { shown(): number; shade(tl: gsap.core.Timeline, at: number, to: number, time: number): void }
@@ -53,10 +56,12 @@ export class Board {
   private running = new Set<gsap.core.Timeline>();
   /** what a hat waits for (the answer of the server): it trembles */
   private trembling: gsap.core.Tween | null = null;
-  private ruby = glint("fx_glint", I.ruby.size);
-  private edge = glint("fx_glint", I.edge.size);
-  private rest: gsap.core.Tween | null = null;
-  private lately: number[] = [];
+  /** the field lives by itself while no hat opens (life.ts) */
+  private alive: LightsLife;
+  /** the scene lets it live: no window, no lesson over the field; a hat opens now */
+  private free = false;
+  private opening = false;
+  private gone = false;
 
   constructor(private host: BoardHost, onHat: (h: Hat) => void, look?: FrameLook) {
     this.frame = new Frame(look);
@@ -71,6 +76,9 @@ export class Board {
     this.nests = new Nests(this.f);
     this.bomb = new Bomb(this.f);
     this.field.addChild(this.frame, ...this.hats);
+    this.alive = new LightsLife({ hats: this.hats, of: this.f });
+    this.field.addChildAt(this.alive.back, 1);
+    this.field.addChild(this.alive.front);
     this.top.addChild(this.nests, this.bomb.blast, this.mist, this.bomb.fire, this.wand, this.nests.above, this.showLayer, this.paper, this.lights);
     this.top.eventMode = "none";
     this.room = {
@@ -96,21 +104,64 @@ export class Board {
   get quiet(): boolean {
     return !this.running.size && !this.trembling && !this.lights.count && !this.mist.count && !this.paper.count;
   }
+  /** the field moves by itself: the picture may not stand; a hat jumps by itself: the full pace */
+  get living(): boolean {
+    return this.alive.living;
+  }
+  get acting(): boolean {
+    return this.alive.acting;
+  }
+  /** Nothing stands over the field (the scene says it every frame): it lives, or goes still. */
+  live(free: boolean): void {
+    if (free === this.free) return;
+    this.free = free;
+    if (!free) this.alive.hush();
+    else if (!this.opening) this.alive.go();
+  }
+  /** the window in the field's px */
+  cover(r: Rect): void {
+    this.alive.cover(r);
+  }
   step(dt: number): void {
+    this.alive.step(dt / 1000);
     this.lights.step(dt);
     this.mist.step(dt);
     this.paper.step(dt);
   }
 
+  /** A round that waited: these hats stand overturned and their prizes lie in the nests, as `open` leaves them. Before the
+   *  field comes in, with no motion: what a hat keeps of its motions is played to the end at once. */
+  restore(list: readonly { hat: number; opening: Opening }[]): void {
+    const still = gsap.timeline({ paused: true });
+    for (const { hat, opening: o } of list) {
+      const h = this.hats[hat], opened = this.spare.pop()!;
+      h.lie(opened);
+      if (o.bomb) {
+        opened.sooty();
+        opened.burn(still, 0);
+        play(still, h.turn, L.bomb.blast.jolt);
+        this.nests.soot(o.nest);
+      } else {
+        opened.lit(still, 0);
+        this.from[o.nest] = h;
+        this.nests.put(o.prize, o.nest);
+      }
+    }
+    still.progress(1).kill();
+    if (list.length) this.alive.skip();
+  }
+
   // ---- one hat ----
   /** The finger is on the hat: it gives, the wand comes and touches it. Resolves at the touch. */
   async pick(h: Hat): Promise<void> {
-    this.calm();
+    this.calm(h);
     this.hasty = false;
     h.state = "busy";
     const tl = this.timeline();
+    accent("felt");
     h.press(tl);
     this.wand.touch(tl, 0, h);
+    cue(tl, "wand", L.wand.contact, L.sound.wand);
     await new Promise<void>((r) => void tl.call(() => {
       haptic("tap");
       r();
@@ -129,12 +180,15 @@ export class Board {
   putBack(h: Hat): void {
     this.settle(h);
     h.state = "closed";
-    this.wake();
+    this.goOn();
   }
   /** a hat that cannot open now: the prize on the screen makes haste */
   nudge(h: Hat): void {
     this.hasty = true;
-    this.air?.timeScale(L.show.hurry);
+    if (this.air && this.air.timeScale() !== L.show.hurry) {
+      this.air.timeScale(L.show.hurry);
+      hurryShow(L.show.hurry);
+    }
     h.nudge(this.timeline(), 0);
   }
 
@@ -143,10 +197,19 @@ export class Board {
     this.settle(h);
     const tl = this.timeline(), F = L.flip, opened = this.spare.pop()!;
     if (o.bomb) return this.blow(tl, h, opened, o.nest);
-    if (hush) this.hush(tl, 0, h);
+    if (hush) {
+      accent("draw");
+      musicUnder("bed");
+      this.hush(tl, 0, h);
+    }
     const land = h.flip(tl, F.after + (hush ? F.hold : 0), this.pose, opened);
+    if (hush) tl.call(() => musicUnder("still"), [], Math.max(0, land - L.sound.waited));
     this.jolt(tl, land, h, false);
-    tl.call(() => haptic("tap"), [], land);
+    cue(tl, "hat", land);
+    tl.call(() => {
+      haptic("tap");
+      if (hush) musicUnder("rest");
+    }, [], land);
     // the rest is put together as the hat lands, so the jump starts without a pause
     await new Promise<void>((r) => void tl.call(r, [], land));
     h.state = "open";
@@ -160,7 +223,7 @@ export class Board {
     // the ones of its kind come up to it out of their nests
     const mates = o.same.filter((i) => i !== o.nest).map((i) => ({ spot: this.nests.spot(i), leave: () => this.nests.lend(i), home: () => this.nests.back(i) }));
     const { leave, land: there } = this.ready().fly(up, opened.prize, {
-      from: { x: h.x + OVER.x, y: h.y + OVER.y }, to: this.nests.spot(o.nest), prize: o.prize, shown: this.host.shown(), mates, last: o.last, home: () => opened.take(),
+      from: { x: h.x + OVER.x, y: h.y + OVER.y }, to: this.nests.spot(o.nest), nth: o.nest, prize: o.prize, shown: this.host.shown(), mates, last: o.last, home: () => opened.take(),
     });
     this.host.shade(up, L.show.at, L.show.shade, L.show.shadeIn);
     // the last one stays in the middle, in the dark: the win begins there
@@ -175,6 +238,7 @@ export class Board {
       if (this.air === up) this.air = null;
       r();
     }, [], leave));
+    if (!o.last) this.goOn();
   }
   /** Two of a kind: the nests call, some hats hop: which one? The room stays lit. */
   private pair(tl: gsap.core.Timeline, at: number, same: readonly number[]): void {
@@ -195,8 +259,10 @@ export class Board {
   }
   private async blow(tl: gsap.core.Timeline, h: Hat, opened: Opened, nest: number): Promise<void> {
     this.bomb.simmer(tl, 0, h);
+    musicUnder("bed");
     const land = h.flip(tl, L.flip.after + L.bomb.wait, this.pose, opened, true);
     this.jolt(tl, land, h, true);
+    cue(tl, "hat", land, 1, L.sound.heavy);
     tl.call(() => {
       h.state = "open";
       haptic("land");
@@ -205,6 +271,7 @@ export class Board {
     const next = this.timeline(), end = this.bomb.blow(next, 0, h, opened, this.room);
     this.nests.smoke(next, end - L.bomb.blast.end + L.bomb.blast.nestAt, nest, { x: h.x, y: h.y + OVER.y / 2 });
     await new Promise<void>((r) => void next.call(r, [], end));
+    this.alive.hush();
   }
   private near(h: Hat): Hat[] {
     return this.hats.filter((x) => x !== h && x.state === "closed" && Math.abs(x.row - h.row) <= 1 && Math.abs(x.col - h.col) <= 1);
@@ -219,6 +286,8 @@ export class Board {
   async finish(): Promise<{ x: number; y: number }> {
     const Q = L.win, M = Q.meet, tl = this.timeline(), show = this.ready();
     haptic("win");
+    musicUnder("show");
+    this.alive.hush();
     this.host.shade(tl, 0, L.room.shade.win, L.room.shadeIn);
     this.frame.wave(tl, 0);
     this.won.forEach(({ hat: h, nest }, i) => {
@@ -229,6 +298,8 @@ export class Board {
       show.jump(tl, at, i);
     });
     const met = show.gather(tl);
+    const W = L.sound.whirl;
+    W.before.forEach((s, i) => cue(tl, "count", met - s, W.level, W.rate + i * W.higher));
     tl.call(() => {
       stars(this.f, M.x, M.y, Q.sparks, "big");
       confetti(this.paper, L.stage.w, L.stage.h / 2, Q.confetti);
@@ -257,7 +328,8 @@ export class Board {
     }));
     this.pose.visible = false;
     await tl;
-    this.wake();
+    this.alive.reset();
+    this.goOn();
   }
   /** The field arrives with the scene. */
   enter(): void {
@@ -266,47 +338,26 @@ export class Board {
       h.body.dy = E.drop;
       play(tl, h.body, E.hat, (h.row + h.col / 2) * E.step * 2);
     });
-    this.wake();
+    this.goOn();
   }
 
   // ---- at rest ----
-  /** the little life of the closed hats starts (or goes on) */
-  private wake(): void {
-    this.rest?.kill();
-    this.rest = gsap.delayedCall(I.first, () => this.life());
+  /** the field goes still, the light on the picked hat */
+  private calm(h: Hat | null = null): void {
+    this.opening = true;
+    this.alive.hush(h);
   }
-  private calm(): void {
-    this.rest?.kill();
-    this.rest = null;
-  }
-  private life(): void {
-    const free = this.hats.filter((h) => h.state === "closed" && !this.lately.includes(h.i));
-    const h = free[Math.floor(Math.random() * free.length)];
-    if (h && this.quiet) {
-      this.lately = [...this.lately.slice(1 - I.keep), h.i];
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      if (Math.random() < 0.5) h.flutter(this.timeline(), dir);
-      else this.shine(h, dir);
-    }
-    this.rest = gsap.delayedCall(I.min + Math.random() * (I.max - I.min), () => this.life());
-  }
-  /** a light on the ruby, then along the gold edge */
-  private shine(h: Hat, dir: 1 | -1): void {
-    const tl = this.timeline(), E = I.edge, pts = E.points.map(([x, y]) => [x * dir, y]);
-    h.body.addChild(this.ruby.stand(I.ruby.x, I.ruby.y), this.edge.stand(0, 0));
-    this.ruby.rest();
-    this.ruby.alpha = this.edge.alpha = 0;
-    play(tl, this.ruby, I.ruby.track);
-    [this.edge.dx, this.edge.dy] = pts[0];
-    pts.slice(1).forEach(([dx, dy], i) => move(tl, this.edge, E.at + i * E.leg, E.leg, { dx, dy }, ease.wave));
-    const end = E.at + (pts.length - 1) * E.leg;
-    move(tl, this.edge, E.at, E.in, { alpha: E.alpha }, ease.out);
-    move(tl, this.edge, end - E.out, E.out, { alpha: 0 }, ease.in);
-    tl.fromTo(this.edge, { deg: 0 }, { deg: 180, duration: end - E.at, ease: ease.linear, immediateRender: false }, E.at);
+  /** no hat opens: the field lives, or goes on living */
+  private goOn(): void {
+    if (this.gone) return;
+    this.opening = false;
+    if (this.free) this.alive.go();
   }
 
   dispose(): void {
+    this.gone = true;
     this.calm();
+    this.alive.dispose();
     this.trembling?.kill();
     for (const tl of this.running) tl.kill();
     this.running.clear();

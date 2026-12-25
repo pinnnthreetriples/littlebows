@@ -13,12 +13,16 @@ from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp import (
     admin_api,
     admin_economy,
+    admin_peeks,
     admin_practice,
+    admin_reels,
     admin_room,
-    admin_samples,
     admin_scenarios,
+    admin_set,
     api,
     api_gifts,
+    api_pay,
+    api_reels,
     api_room,
     api_withdraw,
     events,
@@ -27,8 +31,8 @@ from shop_bot.webapp import (
     owner_js,
     peek_files,
     photo,
-    samples_api,
     static_files,
+    timing,
     tunnel,
 )
 from shop_bot.webapp.keys import (
@@ -60,22 +64,26 @@ def build_app(
     dp: Dispatcher | None = None,
 ) -> web.Application:
     """`dp` is the shop bot's dispatcher: with it the web version of the bot (/w/) is on."""
-    app = web.Application(middlewares=[api_guard])
+    app = web.Application(middlewares=[timing.timed, api_guard])
+    timing.install(app)
     app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
     app[REVEALS] = {}
     app[PHOTO_CACHE] = OrderedDict()
     app[STARS] = stars or StarsBot()
     api.add_routes(app)
     api_room.add_routes(app)
+    api_pay.add_routes(app)
     api_withdraw.add_routes(app)
     api_gifts.add_routes(app)
+    api_reels.add_routes(app)
     admin_api.add_routes(app)
     admin_room.add_routes(app)
     admin_economy.add_routes(app)
+    admin_peeks.add_routes(app)
+    admin_reels.add_routes(app)
     admin_practice.add_routes(app)
     admin_scenarios.add_routes(app)
-    samples_api.add_routes(app)
-    admin_samples.add_routes(app)
+    admin_set.add_routes(app)
     owner_js.add_routes(app)
     photo.add_routes(app)
     peek_files.add_routes(app)
@@ -97,13 +105,22 @@ async def start_webapp(
     stars: StarsBot | None = None,
     dp: Dispatcher | None = None,
 ) -> web.AppRunner | None:
-    """The running server (stop it with `cleanup()`), or None when it is not configured or the
-    port is taken."""
+    """The running server (stop it with `cleanup()`), or None when it is not configured, does not
+    start or the port is taken."""
     if not config.webapp_url:
         logger.warning("WEBAPP_URL is not set: the games Mini App server is not started")
         return None
-    runner = web.AppRunner(build_app(config, sessionmaker, bot, stars, dp), access_log=None)
-    await runner.setup()
+    try:
+        runner = web.AppRunner(build_app(config, sessionmaker, bot, stars, dp), access_log=None)
+    except Exception:  # a page's file is missing, a route is wrong: the shop still takes orders
+        logger.exception("Mini App server cannot be built: the bot runs without it")
+        return None
+    try:
+        await runner.setup()
+    except Exception:
+        logger.exception("Mini App server cannot start: the bot runs without it")
+        await runner.cleanup()
+        return None
     where = f"{config.webapp_host}:{config.webapp_port}"
     try:
         await web.TCPSite(runner, config.webapp_host, config.webapp_port).start()

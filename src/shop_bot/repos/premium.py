@@ -4,7 +4,6 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.premium import PremiumOffer, PremiumPurchase
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue, VideoLink
@@ -13,9 +12,8 @@ from shop_bot.repos import premium_lists as lists
 from shop_bot.repos import premium_stock as stock
 from shop_bot.repos.premium_alerts import Alert
 from shop_bot.repos.premium_stock import Claim
+from shop_bot.repos.span import others
 from shop_bot.repos.video_roles import premium
-
-OPEN_INVOICES = ("pending",)
 
 
 class PremiumRepo:
@@ -24,11 +22,6 @@ class PremiumRepo:
 
     async def get(self, offer_id: int) -> PremiumOffer | None:
         return await self.session.get(PremiumOffer, offer_id)
-
-    async def by_link(self, link_id: int) -> PremiumOffer | None:
-        return await self.session.scalar(
-            select(PremiumOffer).where(PremiumOffer.link_id == link_id)
-        )
 
     async def all(self) -> list[PremiumOffer]:
         stmt = select(PremiumOffer).order_by(PremiumOffer.position, PremiumOffer.id)
@@ -100,6 +93,9 @@ class PremiumRepo:
     ) -> PremiumPurchase:
         return await stock.mark_refund_due(self.session, offer_id, user_id, invoice_id)
 
+    async def settle_guest(self, guest_id: int, user_id: int) -> None:
+        await stock.settle_guest(self.session, guest_id, user_id)
+
     async def alerts_due(self, now: datetime) -> list[Alert]:
         return await alerts.due(self.session, now)
 
@@ -112,10 +108,13 @@ class PremiumRepo:
     async def mark_handled(self, purchase_id: int) -> bool:
         return await alerts.mark_handled(self.session, purchase_id)
 
-    async def sold(self) -> tuple[int, int]:
-        """(copies sold, their revenue in cents): the paid orders of premium videos."""
+    async def sold(self, without: frozenset[int] = frozenset()) -> tuple[int, int]:
+        """(copies sold, their revenue in cents): the paid orders of premium videos, those of
+        `without` left out."""
         stmt = select(func.count(), func.coalesce(func.sum(Order.total_cents), 0)).where(
-            Order.source == "premium", Order.status != "cancelled"
+            Order.source == "premium",
+            Order.status != "cancelled",
+            *others(Order.user_id, without),
         )
         copies, revenue = (await self.session.execute(stmt)).one()
         return int(copies), int(revenue)
@@ -165,17 +164,3 @@ class PremiumRepo:
             VideoIssue.user_id == user_id, VideoIssue.link_id == offer.link_id
         )
         return bool(await self.session.scalar(select(sold.exists() | issued.exists())))
-
-    async def close_rivals(self, user_id: int, offer_id: int, keep: int) -> None:
-        """The buyer's other unpaid invoices for the offer are closed: one copy, one invoice."""
-        await self.session.execute(
-            update(Invoice)
-            .where(
-                Invoice.user_id == user_id,
-                Invoice.kind == "premium",
-                Invoice.item == offer_id,
-                Invoice.id != keep,
-                Invoice.status.in_(OPEN_INVOICES),
-            )
-            .values(status="cancelled")
-        )

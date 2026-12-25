@@ -1,8 +1,9 @@
 """Who is an admin.
 
 An admin is anyone in ADMIN_IDS (.env) or in the table `admins` (added in the bot). The FIRST id of
-ADMIN_IDS is the main admin (`Settings.main_admin_id`): only they add and remove the others, and
-only they see «👮 Админы». Everybody else has all the other rights.
+ADMIN_IDS is the main admin (`Settings.main_admin_id`): only they add and remove the others, see
+«👮 Админы» and do what is listed in services/main_only.py (the money, the copy of the database).
+Everybody else has all the other rights.
 
 `is_admin` is the ONE check: the bot's context middleware, the menu's admin key, the notification
 targets and the Mini App's admin API all call it. The admins from the table are remembered on the
@@ -11,6 +12,7 @@ is committed, and a read that began before a change never stores its answer (`ge
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark
 
@@ -45,6 +47,11 @@ async def all_ids(uow: Uow, config: Settings) -> list[int]:
     return [*config.admin_ids, *extra]
 
 
+async def own(uow: Uow, config: Settings) -> frozenset[int]:
+    """Whom the owner's numbers leave out: the admins only check the shop (repos/span.py)."""
+    return frozenset(await all_ids(uow, config))
+
+
 def is_main(config: Settings, user_id: int) -> bool:
     return user_id == config.main_admin_id
 
@@ -64,6 +71,7 @@ async def add(uow: Uow, config: Settings, actor: int, user_id: int) -> None:
     if await uow.users.get(user_id) is None:
         raise Notice("Этот человек ещё не запускал бота: пусть нажмёт /start, потом добавьте его.")
     await uow.admins.add(user_id, actor)
+    admin_journal.note(uow, actor, "admin_add", await admin_journal.person(uow, user_id))
     uow.after_commit(lambda: forget(config))
 
 
@@ -72,4 +80,5 @@ async def remove(uow: Uow, config: Settings, actor: int, user_id: int) -> None:
     require_main(config, actor)
     if not await uow.admins.remove(user_id):
         raise Notice("Этого админа нет в списке. Админов из .env меняют только в .env.")
+    admin_journal.note(uow, actor, "admin_remove", await admin_journal.person(uow, user_id))
     uow.after_commit(lambda: forget(config))

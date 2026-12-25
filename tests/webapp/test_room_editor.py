@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import room, wallet
+from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves
 
@@ -82,6 +83,7 @@ async def test_a_player_can_neither_read_nor_save_it(web: TestClient) -> None:
     assert (await (await web.get(PATH, headers=auth(ADMIN))).json())["spin_price"] == 25
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_a_save_answers_the_wheel_and_the_players_see_it(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -118,6 +120,8 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2)
+    now = utc_now()
+    monkeypatch.setattr(room, "utc_now", lambda: now)  # `withdraw.left` counts the seconds
     monkeypatch.setattr(room, "_RNG", Fixed(6))
     spin = {"request_id": "spin-req-0001"}
     before = await (await web.post("/api/room/spin", headers=auth(), json=spin)).json()
@@ -134,6 +138,7 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
         **before,
         "keys": 0,
         "stars_balance": 356,
+        "opened_now": False,
     }  # the replay of the old spin: its sector and stars as recorded
     assert await moves(sessionmaker) == [
         ("win", 350, before["spin_id"]),
@@ -164,7 +169,9 @@ BAD_BODIES = [
     _body(packs=[50, "100"]),
     _body(packs=list(range(1, 10))),
     _body(packs="50,100"),
-    {"sectors": _body()["sectors"], "spin_price": 25},
+    _body() | {"packs": None},
+    {"spin_price": 25, "packs": [50]},
+    {"sectors": _body()["sectors"], "extra": 1},
     {**_body(), "extra": 1},
 ]
 
@@ -193,6 +200,7 @@ async def test_a_refusal_speaks_the_owners_language(web: TestClient) -> None:
     )
 
 
+@pytest.mark.usefixtures("topup_on")
 async def test_the_edited_packs_can_be_bought_and_below_the_own_amount_only_they(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -216,7 +224,7 @@ async def test_the_big_sectors_gate_is_read_and_saved_with_the_wheel(web: TestCl
     assert (saved["top_deposit"], saved["free_cap"]) == (500, 0)
     assert (await _put(web, _body() | {"top_deposit": 500})).status == 400  # both or none
     refused = await _put(web, _body() | {"top_deposit": -1, "free_cap": 350})
-    assert refused.status == 400 and "Порог пополнений" in (await refused.json())["message"]
+    assert refused.status == 400 and "Порог покупок" in (await refused.json())["message"]
     kept = await (await web.get(PATH, headers=auth(ADMIN))).json()
     assert (kept["top_deposit"], kept["free_cap"]) == (500, 0)
 
@@ -242,3 +250,23 @@ async def test_the_gifts_are_saved_together_and_checked(
         assert (await _put(web, _body() | bad)).status == 400
     again = await _put(web, _body())  # a save without them leaves them alone
     assert {key: (await again.json())[key] for key in keys} == good
+
+
+async def test_a_wheel_past_the_new_limit_does_not_stop_the_other_settings(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """A return of 69 % was fine before the big packs. It is judged when the save changes it: the
+    withdrawal's days alone are not refused for it."""
+    await open_game(sessionmaker, prizes=((1, 1), (0, 7)))  # 0.125 keys a play
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.wallet.set_sectors([(138, 1)] * 4)  # 17.25 of 25 stars back
+        await uow.commit()
+    same = {"sectors": [{"stars": 138, "weight": 1}] * 4, "spin_price": 25}
+    days = {"withdraw_days": 14, "withdraw_min": 300}
+    saved = await _put(web, same | days)
+    assert saved.status == 200 and (await saved.json())["withdraw_days"] == 14
+    for change in ({"spin_price": 24}, {"sectors": [{"stars": 137, "weight": 1}] * 4}):
+        refused = await _put(web, same | change)
+        assert refused.status == 400
+        assert "Самый большой набор" in (await refused.json())["message"]

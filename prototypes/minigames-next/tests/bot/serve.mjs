@@ -5,6 +5,7 @@
 //   /next/assets/<f>           → dist-bot/assets/<f>
 //   /next/v/<any>/assets/<f>   → 302 to /next/assets/<f> (a page of an earlier build asks the current files)
 //   /next/owner/<f>?k=test-key (and /next/v/<any>/owner/…) → dist-bot/owner/<f>, 404 without the key (the owner's file, webapp/owner_js.py)
+//   /next/assets/<f>.webp with the cookie `pictures=blank` (tests/bot/tg.ts `spare`) → an even grey picture of the same size
 //   /api/*                     → 599: a test answers what it needs with page.route
 // Port: BOT_PORT, default 5185.
 import { createServer } from "node:http";
@@ -46,7 +47,32 @@ function csp(html) {
   ].join("; ");
 }
 
-async function file(res, rel) {
+/** The width and the height of a WebP file, from its head. */
+function sizeOf(b) {
+  const kind = b.toString("latin1", 12, 16);
+  if (kind === "VP8X") return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+  if (kind === "VP8 ") return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  if (kind === "VP8L") return [(b.readUInt32LE(21) & 0x3fff) + 1, ((b.readUInt32LE(21) >>> 14) & 0x3fff) + 1];
+  throw new Error(`not a WebP picture: ${kind}`);
+}
+const GREY = [128, 128, 128, 64]; // green, red, blue, alpha: a sprite is a pale box on the picture of a failed test
+/** A lossless WebP of that size in one colour (RFC 9649): a code of a single letter takes no bits, so the pixels take none. */
+function blank([w, h]) {
+  const bits = [];
+  const put = (value, n) => { for (let i = 0; i < n; i++) bits.push((value >>> i) & 1); };
+  put(0x2f, 8), put(w - 1, 14), put(h - 1, 14), put(1, 1), put(0, 3); // the size, there is alpha, the version
+  put(0, 1), put(0, 1), put(0, 1); // no transform, no colour cache, one group of codes
+  for (const letter of GREY) put(1, 1), put(0, 1), put(1, 1), put(letter, 8); // a simple code, one letter of 8 bits
+  put(1, 1), put(0, 1), put(0, 1), put(0, 1); // the distances: none
+  while (bits.length % 16) bits.push(0);
+  const data = Buffer.from(Uint8Array.from({ length: bits.length / 8 }, (_, i) => bits.slice(i * 8, i * 8 + 8).reduce((n, bit, k) => n | (bit << k), 0)));
+  const head = Buffer.from("RIFF____WEBPVP8L____", "latin1");
+  head.writeUInt32LE(12 + data.length, 4);
+  head.writeUInt32LE(data.length, 16);
+  return Buffer.concat([head, data]);
+}
+
+async function file(res, rel, bare = false) {
   const path = resolve(ROOT, rel);
   if (path !== ROOT && !path.startsWith(ROOT + sep)) return send(res, 404, "text/plain", "not found");
   try {
@@ -59,7 +85,8 @@ async function file(res, rel) {
     const html = await readFile(path, "utf8");
     return send(res, 200, type, html, { "Content-Security-Policy": csp(html), "Cache-Control": "no-cache" });
   }
-  return send(res, 200, type, await readFile(path));
+  const body = await readFile(path);
+  return send(res, 200, type, bare && type === "image/webp" ? blank(sizeOf(body)) : body);
 }
 
 function send(res, status, type, body, headers = {}) {
@@ -77,7 +104,7 @@ createServer((req, res) => {
   if (p === "/next/") return void file(res, "index.html");
   const owner = /^\/next\/(?:v\/[^/]+\/)?owner\/(.+)$/.exec(p);
   if (owner) return url.searchParams.get("k") === "test-key" ? void file(res, `owner/${owner[1]}`) : send(res, 404, "text/plain", "not found");
-  if (p.startsWith("/next/assets/")) return void file(res, p.slice("/next/".length));
+  if (p.startsWith("/next/assets/")) return void file(res, p.slice("/next/".length), /\bpictures=blank\b/.test(req.headers.cookie ?? ""));
   const older = /^\/next\/v\/[^/]+\/assets\/(.+)$/.exec(p);
   if (older) {
     res.writeHead(302, { Location: `/next/assets/${older[1]}`, "Cache-Control": "no-store" });

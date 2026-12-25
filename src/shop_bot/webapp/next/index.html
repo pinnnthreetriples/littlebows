@@ -42,21 +42,70 @@ removeEventListener("webglcontextlost", keep, true);
 #lb-boot .dark{position:absolute;left:0;top:0;width:100%;height:100%;background:#09072b;opacity:0.79}
 #lb-boot .veil{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(9,7,43,0.82);opacity:0;transition:opacity 0.6s}
 #lb-boot.lost .veil{opacity:1}
-#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity 0.6s}</style>
-    <script type="module" crossorigin src="./assets/main-CjD9wqV9.js"></script>
+#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity 0.6s}
+#lb-boot .stuck{position:absolute;left:0;top:0;width:100%;height:100%;display:none;box-sizing:border-box;padding:24px;text-align:center;font-family:Unbounded,system-ui,sans-serif}
+#lb-boot.stopped .stuck{display:grid;place-content:center;justify-items:center;gap:16px}
+#lb-boot .stuck h1{margin:0;font-size:26px;line-height:1.2;font-weight:800;color:#ffe14d}
+#lb-boot .stuck p{margin:0;max-width:300px;font-size:16px;line-height:1.35;font-weight:500;color:#ffffff;opacity:0.85}
+#lb-boot .stuck button{border:0;cursor:pointer;min-height:52px;padding:0 28px;border-radius:52px;font:800 18px/1.2 Unbounded,system-ui,sans-serif;color:#3a1a00;background:linear-gradient(#ffec96,#ffb81c 60%,#e39a17);box-shadow:0 0 0 2px #fff3b8}
+#lb-turn{position:fixed;left:0;top:0;right:0;bottom:0;z-index:110;box-sizing:border-box;padding:24px;display:grid;place-content:center;justify-items:center;gap:24px;text-align:center;touch-action:none;background:radial-gradient(circle at 50% 42%,#4b4db6,#242475 75%)}
+#lb-turn[hidden]{display:none}
+#lb-turn .ph{box-sizing:border-box;width:66px;height:116px;margin:0 25px;border:5px solid #ffe14d;border-radius:16px;background:#191052;display:grid;place-content:center;animation:lb-turn 3.2s ease-in-out infinite}
+#lb-turn .wh{box-sizing:border-box;width:44px;height:44px;border:3px solid #ffb81c;border-radius:50%;background:radial-gradient(circle,#ff2d55 5px,#ffe14d 6px 7px,transparent 8px),conic-gradient(#d4002f 0deg 45deg,#0b3d8c 45deg 90deg,#d4002f 90deg 135deg,#0b3d8c 135deg 180deg,#d4002f 180deg 225deg,#0b3d8c 225deg 270deg,#d4002f 270deg 315deg,#0b3d8c 315deg 360deg)}
+#lb-turn p{margin:0;max-width:340px;font:800 22px/1.25 Unbounded,system-ui,sans-serif;color:#ffe14d}
+@keyframes lb-turn{0%,14%,100%{transform:rotate(-90deg)}40%,88%{transform:none}}</style>
+    <script type="module" crossorigin src="./assets/main-DNYr4suW.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
-    <link rel="modulepreload" crossorigin href="./assets/Filter-_fTtKcpp.js">
-    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-RnpoF0Au.js">
-    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-CAIe5VWl.js">
-    <link rel="modulepreload" crossorigin href="./assets/browserAll-4dPUqupr.js">
-    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeBoxes-Dp2tVkOx.js">
-    <link rel="modulepreload" crossorigin href="./assets/init-Bx51X53_.js">
+    <link rel="modulepreload" crossorigin href="./assets/Filter-DDh2JJuU.js">
+    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-xD2-aNFu.js">
+    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-CJ6Oznwi.js">
+    <link rel="modulepreload" crossorigin href="./assets/browserAll-CYT_VFdb.js">
+    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeBoxes-UMrt4b_E.js">
+    <link rel="modulepreload" crossorigin href="./assets/init-BG5W2RZR.js">
   </head>
   <body>
     <div id="app"></div>
     <div id="ui"></div>
-    <div id="lb-boot" role="status" aria-busy="true"><div class="pic"><img class="pre" alt="" src="data:image/webp;base64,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"><img class="full" data-p="bg_curtain" alt=""><img class="full" data-p="bg_portal" alt=""><div class="dark"></div><div class="grp" style="animation-delay:0.00s"><b class="b" data-k="0.231" style="left:4.2%;top:9.9%"></b><b class="b" data-k="0.115" style="left:28.2%;top:9%"></b><b class="b" data-k="0.038" style="left:57.2%;top:5.9%"></b><b class="b" data-k="0.154" style="left:79.1%;top:10%"></b><b class="b" data-k="0.269" style="left:19.2%;top:16.6%"></b><b class="b" data-k="0.308" style="left:70.3%;top:20%"></b><b class="b" data-k="0.5" style="left:10.4%;top:41.2%"></b><b class="b" data-k="0.769" style="left:10.4%;top:52.7%"></b><b class="b" data-k="0.346" style="left:89.4%;top:34%"></b><b class="b" data-k="0.577" style="left:89.4%;top:45.6%"></b><b class="b" data-k="0.846" style="left:89.4%;top:57.2%"></b><b class="b" data-k="0.462" style="left:1.3%;top:40.2%"></b><b class="b" data-k="0.654" style="left:1.3%;top:48.8%"></b><b class="b" data-k="0.885" style="left:1.3%;top:57.7%"></b><b class="b" data-k="0.385" style="left:98.4%;top:36.1%"></b><b class="b" data-k="0.615" style="left:98.4%;top:46.2%"></b><b class="b" data-k="0.808" style="left:98.4%;top:54.6%"></b><b class="b" data-k="1" style="left:98.4%;top:64.2%"></b></div><div class="grp" style="animation-delay:-0.87s"><b class="b" data-k="0.192" style="left:11.7%;top:10.2%"></b><b class="b" data-k="0.077" style="left:36.2%;top:7.4%"></b><b class="b" data-k="0.077" style="left:64%;top:7.4%"></b><b class="b" data-k="0.192" style="left:87.4%;top:10.3%"></b><b class="b" data-k="0.269" style="left:80.3%;top:16.8%"></b><b class="b" data-k="0.346" style="left:10.4%;top:34%"></b><b class="b" data-k="0.577" style="left:10.4%;top:45.6%"></b><b class="b" data-k="0.846" style="left:10.4%;top:57.2%"></b><b class="b" data-k="0.423" style="left:89.4%;top:36.8%"></b><b class="b" data-k="0.692" style="left:89.4%;top:48.9%"></b><b class="b" data-k="0.962" style="left:89.4%;top:62.5%"></b><b class="b" data-k="0.538" style="left:1.3%;top:43.2%"></b><b class="b" data-k="0.731" style="left:1.3%;top:52.2%"></b><b class="b" data-k="0.923" style="left:1.3%;top:60.7%"></b><b class="b" data-k="0.462" style="left:98.4%;top:40.2%"></b><b class="b" data-k="0.654" style="left:98.4%;top:48.8%"></b><b class="b" data-k="0.885" style="left:98.4%;top:57.7%"></b></div><div class="grp" style="animation-delay:-1.73s"><b class="b" data-k="0.154" style="left:20%;top:10%"></b><b class="b" data-k="0.038" style="left:43.8%;top:5.9%"></b><b class="b" data-k="0.115" style="left:70.4%;top:8.8%"></b><b class="b" data-k="0.231" style="left:95.3%;top:10%"></b><b class="b" data-k="0.308" style="left:29.6%;top:20%"></b><b class="b" data-k="0.423" style="left:10.4%;top:36.8%"></b><b class="b" data-k="0.692" style="left:10.4%;top:48.9%"></b><b class="b" data-k="0.962" style="left:10.4%;top:62.5%"></b><b class="b" data-k="0.5" style="left:89.4%;top:41.2%"></b><b class="b" data-k="0.769" style="left:89.4%;top:52.7%"></b><b class="b" data-k="0.385" style="left:1.3%;top:36.1%"></b><b class="b" data-k="0.615" style="left:1.3%;top:46.2%"></b><b class="b" data-k="0.808" style="left:1.3%;top:54.6%"></b><b class="b" data-k="1" style="left:1.3%;top:64.2%"></b><b class="b" data-k="0.538" style="left:98.4%;top:43.2%"></b><b class="b" data-k="0.731" style="left:98.4%;top:52.2%"></b><b class="b" data-k="0.923" style="left:98.4%;top:60.7%"></b></div><div class="veil"></div></div></div><script>(function () {
-var D = {"art":"./assets/","ahead":[["core/core-wukXe1wg5R.webp.json","core/core-sUZARmqUB7@2x.webp.json"],["core/core-kRMVfoAUxP.webp","core/core-FnNOXlgWz5@2x.webp"],["core/frames-uk7pRoVKmX.webp.json","core/frames-lI5tR9L3xn@2x.webp.json"],["core/frames-hmvAg9Gl6T.webp","core/frames-S3KQ81Enar@2x.webp"],["home/bg_curtain-xpan36j0ze.webp","home/bg_curtain-qE5Pt54sFi@2x.webp"],["home/bg_far-xwvNmrEfn3.webp","home/bg_far-Lyt1Voitmw@2x.webp"],["home/bg_frame-UxZ7Kaj7xs.webp","home/bg_frame-ylaENsIdNv@2x.webp"],["home/bg_portal-TnR1j7uen3.webp","home/bg_portal-3uCc87yvsX@2x.webp"],["home/dice_sq-mrDWnuhB2H.webp","home/dice_sq-ET2hcMvgfV@2x.webp"],["home/home-eHjLNEx247.webp.json","home/home-pK88ex0jAv@2x.webp.json"],["home/home-mWJjN0nAxI.webp","home/home-lxDK1emeE1@2x.webp"],["home/mines_sq-k1M2HSPkWx.webp","home/mines_sq-bhw6jJn1RE@2x.webp"],["wheel/turbo-6Th3mPxKuQ.webp.json","wheel/turbo-VJwWQ8nLWg@2x.webp.json"],["wheel/turbo-EHfNQQx3Hw.webp","wheel/turbo-ig5dq8e9QS@2x.webp"],["wheel/wheel-0-Aa6at90Hxi.webp.json","wheel/wheel-0-XP2BpcP0Uf@2x.webp.json"],["wheel/wheel-0-x3hH17tmax.webp","wheel/wheel-0-hapkMyXiAg@2x.webp"],["wheel/wheel-1-yju39gUSCR.webp.json","wheel/wheel-1-85rmfJLDJb@2x.webp.json"],["wheel/wheel-1-b47hCvmn3R.webp","wheel/wheel-1-ZiYdTFx1Sq@2x.webp"]],"pics":{"bg_curtain":["home/bg_curtain-xpan36j0ze.webp","home/bg_curtain-qE5Pt54sFi@2x.webp"],"bg_portal":["home/bg_portal-TnR1j7uen3.webp","home/bg_portal-3uCc87yvsX@2x.webp"]},"soft":["bg_far","bg_frame","bg_curtain","nb_bg","winrays","rays_common","rays_rare","rays_epic"],"w":922,"h":1652,"overscan":1.04,"anchorY":0.42,"below":0.58,"focusY":{"portrait":0.4,"squat":0.33,"squatBelow":1.7,"landscape":0.46},"steps":{"start":0,"lang":0.08,"gl":0.16,"pics":0.26,"home":1},"creep":{"share":0.9,"tau":4.5,"everyMs":120},"dark0":0.79,"darkCap":0.3,"chaseMs":4500,"cap":0.85,"catchMs":300,"fast":3,"slowRate":0.4,"aheadShare":0.3,"artWaitMs":1500,"bulbMs":60,"popMs":300,"popFrom":0.4,"halo":1.35,"haloMs":600,"holdMs":700,"key":"lb.foyer","near":0.5,"far":120,"v":"0745a9968df7","fadeMs":120};
+    <div id="lb-boot" role="status" aria-busy="true"><div class="pic"><img class="pre" alt="" src="data:image/webp;base64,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"><img class="full" data-p="bg_curtain" alt=""><img class="full" data-p="bg_portal" alt=""><div class="dark"></div><div class="grp" style="animation-delay:0.00s"><b class="b" data-k="0.231" style="left:4.2%;top:9.9%"></b><b class="b" data-k="0.115" style="left:28.2%;top:9%"></b><b class="b" data-k="0.038" style="left:57.2%;top:5.9%"></b><b class="b" data-k="0.154" style="left:79.1%;top:10%"></b><b class="b" data-k="0.269" style="left:19.2%;top:16.6%"></b><b class="b" data-k="0.308" style="left:70.3%;top:20%"></b><b class="b" data-k="0.5" style="left:10.4%;top:41.2%"></b><b class="b" data-k="0.769" style="left:10.4%;top:52.7%"></b><b class="b" data-k="0.346" style="left:89.4%;top:34%"></b><b class="b" data-k="0.577" style="left:89.4%;top:45.6%"></b><b class="b" data-k="0.846" style="left:89.4%;top:57.2%"></b><b class="b" data-k="0.462" style="left:1.3%;top:40.2%"></b><b class="b" data-k="0.654" style="left:1.3%;top:48.8%"></b><b class="b" data-k="0.885" style="left:1.3%;top:57.7%"></b><b class="b" data-k="0.385" style="left:98.4%;top:36.1%"></b><b class="b" data-k="0.615" style="left:98.4%;top:46.2%"></b><b class="b" data-k="0.808" style="left:98.4%;top:54.6%"></b><b class="b" data-k="1" style="left:98.4%;top:64.2%"></b></div><div class="grp" style="animation-delay:-0.87s"><b class="b" data-k="0.192" style="left:11.7%;top:10.2%"></b><b class="b" data-k="0.077" style="left:36.2%;top:7.4%"></b><b class="b" data-k="0.077" style="left:64%;top:7.4%"></b><b class="b" data-k="0.192" style="left:87.4%;top:10.3%"></b><b class="b" data-k="0.269" style="left:80.3%;top:16.8%"></b><b class="b" data-k="0.346" style="left:10.4%;top:34%"></b><b class="b" data-k="0.577" style="left:10.4%;top:45.6%"></b><b class="b" data-k="0.846" style="left:10.4%;top:57.2%"></b><b class="b" data-k="0.423" style="left:89.4%;top:36.8%"></b><b class="b" data-k="0.692" style="left:89.4%;top:48.9%"></b><b class="b" data-k="0.962" style="left:89.4%;top:62.5%"></b><b class="b" data-k="0.538" style="left:1.3%;top:43.2%"></b><b class="b" data-k="0.731" style="left:1.3%;top:52.2%"></b><b class="b" data-k="0.923" style="left:1.3%;top:60.7%"></b><b class="b" data-k="0.462" style="left:98.4%;top:40.2%"></b><b class="b" data-k="0.654" style="left:98.4%;top:48.8%"></b><b class="b" data-k="0.885" style="left:98.4%;top:57.7%"></b></div><div class="grp" style="animation-delay:-1.73s"><b class="b" data-k="0.154" style="left:20%;top:10%"></b><b class="b" data-k="0.038" style="left:43.8%;top:5.9%"></b><b class="b" data-k="0.115" style="left:70.4%;top:8.8%"></b><b class="b" data-k="0.231" style="left:95.3%;top:10%"></b><b class="b" data-k="0.308" style="left:29.6%;top:20%"></b><b class="b" data-k="0.423" style="left:10.4%;top:36.8%"></b><b class="b" data-k="0.692" style="left:10.4%;top:48.9%"></b><b class="b" data-k="0.962" style="left:10.4%;top:62.5%"></b><b class="b" data-k="0.5" style="left:89.4%;top:41.2%"></b><b class="b" data-k="0.769" style="left:89.4%;top:52.7%"></b><b class="b" data-k="0.385" style="left:1.3%;top:36.1%"></b><b class="b" data-k="0.615" style="left:1.3%;top:46.2%"></b><b class="b" data-k="0.808" style="left:1.3%;top:54.6%"></b><b class="b" data-k="1" style="left:1.3%;top:64.2%"></b><b class="b" data-k="0.538" style="left:98.4%;top:43.2%"></b><b class="b" data-k="0.731" style="left:98.4%;top:52.2%"></b><b class="b" data-k="0.923" style="left:98.4%;top:60.7%"></b></div><div class="veil"></div></div><div class="stuck"><h1></h1><p></p><button type="button"></button></div></div><div id="lb-turn" role="alert" hidden><div class="ph"><div class="wh"></div></div><p></p></div><script>(function () {
+var D = {"art":"./assets/","ahead":[["core/core-FRQN4nM2lJ.webp.json","core/core-FaGHJMZWIk@2x.webp.json"],["core/core-BEz1l1E1Ym.webp","core/core-n14twS0Z1z@2x.webp"],["core/frames-uk7pRoVKmX.webp.json","core/frames-lI5tR9L3xn@2x.webp.json"],["core/frames-hmvAg9Gl6T.webp","core/frames-S3KQ81Enar@2x.webp"],["home/bg_curtain-xpan36j0ze.webp","home/bg_curtain-qE5Pt54sFi@2x.webp"],["home/bg_far-xwvNmrEfn3.webp","home/bg_far-Lyt1Voitmw@2x.webp"],["home/bg_frame-UxZ7Kaj7xs.webp","home/bg_frame-ylaENsIdNv@2x.webp"],["home/bg_portal-TnR1j7uen3.webp","home/bg_portal-3uCc87yvsX@2x.webp"],["home/home-eHjLNEx247.webp.json","home/home-pK88ex0jAv@2x.webp.json"],["home/home-mWJjN0nAxI.webp","home/home-lxDK1emeE1@2x.webp"],["home/mines_sq-cq4c20jyax.webp","home/mines_sq-he4Rn8xtNF@2x.webp"],["wheel/wheel-0-SwabdkuvMa.webp.json","wheel/wheel-0-tTNxwkiexG@2x.webp.json"],["wheel/wheel-0-INKPvgjVJF.webp","wheel/wheel-0-Flct5dTauW@2x.webp"]],"pics":{"bg_curtain":["home/bg_curtain-xpan36j0ze.webp","home/bg_curtain-qE5Pt54sFi@2x.webp"],"bg_portal":["home/bg_portal-TnR1j7uen3.webp","home/bg_portal-3uCc87yvsX@2x.webp"]},"soft":["bg_far","bg_frame","bg_curtain","nb_bg","winrays","rays_common","rays_rare","rays_epic"],"w":922,"h":1652,"overscan":1.04,"anchorY":0.42,"below":0.58,"arch":0.285,"splitFrom":1.15,"gameMin":240,"inset":12,"air":8,"panel":{"share":0.3333333333333333,"min":280,"max":440},"lowBelow":640,"narrowBelow":360,"margin":16,"marginNarrow":12,"gutter":12,"wheel":{"rim":446,"crown":115.55350127108852,"foot":172,"footLow":0.3,"grow":0.055},"home":{"colMax":398,"gap":12,"cardGap":12,"bottomInset":14,"bottomExtra":34,"heroMin":200,"refW":386,"refH":496,"floorK":0.69,"shortH":600,"cardMin":96,"cardMinShort":76,"cardMax":132,"cardShare":0.145,"wheelY":243,"bdLift":40,"barH":48,"tickerH":36,"plateH":60,"peek":16},"wholeTop":80,"stuckS":15,"againMs":5000,"tickMs":1000,"say":{"ar":["لم يتم تحميل اللعبة","تحقق من الإنترنت وحاول مرة أخرى","أعد المحاولة","أدر الشاشة إلى الوضع العمودي"],"de":["Das Spiel wurde nicht geladen","Prüfe das Internet und versuch es nochmal","Nochmal","Dreh den Bildschirm ins Hochformat"],"en":["The game did not load","Check the internet and try again","Retry","Turn your screen upright"],"es":["El juego no se cargó","Revisa internet e inténtalo de nuevo","Reintentar","Gira la pantalla en vertical"],"fr":["Le jeu ne s’est pas chargé","Vérifie internet et réessaie","Réessayer","Tourne l’écran à la verticale"],"it":["Il gioco non si è caricato","Controlla internet e riprova","Riprova","Ruota lo schermo in verticale"],"nl":["Het spel is niet geladen","Controleer je internet en probeer opnieuw","Opnieuw","Draai je scherm rechtop"],"pl":["Gra się nie załadowała","Sprawdź internet i spróbuj ponownie","Powtórz","Obróć ekran pionowo"],"pt":["O jogo não carregou","Verifique a internet e tente de novo","Repetir","Vire a tela na vertical"],"ru":["Игра не загрузилась","Проверь интернет и попробуй ещё раз","Повторить","Поверни экран вертикально"],"tr":["Oyun yüklenemedi","İnterneti kontrol et ve tekrar dene","Tekrar","Ekranı dikey çevir"],"uk":["Гра не завантажилася","Перевір інтернет і спробуй ще раз","Повторити","Поверни екран вертикально"]},"steps":{"start":0,"lang":0.08,"gl":0.16,"pics":0.26,"home":1},"creep":{"share":0.9,"tau":4.5,"everyMs":120},"dark0":0.79,"darkCap":0.3,"chaseMs":4500,"cap":0.85,"catchMs":300,"fast":3,"slowRate":0.4,"aheadShare":0.3,"artWaitMs":1500,"bulbMs":60,"popMs":300,"popFrom":0.4,"halo":1.35,"haloMs":600,"holdMs":700,"litMs":1100,"key":"lb.foyer","near":0.5,"far":120,"sheetW":0.9,"v":"89b1b780a12e","fadeMs":120};
+function standsSplit(D, w, h) {
+return w > h * D.splitFrom && w - 2 * D.margin - D.gutter - D.panel.min >= D.gameMin;
+}
+function scenePlace(D, w, h, top, rtl) {
+var H = D.home, P = D.panel, split = standsSplit(D, w, h), m = w < D.narrowBelow ? D.marginNarrow : D.margin, low = h < D.lowBelow;
+var cx = w / 2, cy;
+if (split) {
+var W = D.wheel, gw = w - 2 * m - D.gutter - Math.min(P.max, Math.max(P.min, w * P.share));
+var u = Math.min(Math.min(gw / 2, (gw / 2 + Math.min(m, D.gutter)) / (1 + W.grow)) / W.rim, (h - top - 2 * D.air) / (2 * W.rim + W.crown + W.foot * (low ? W.footLow : 1)));
+cx = rtl ? w - m - gw / 2 : m + gw / 2;
+cy = (top + D.air + h - (low ? H.peek : D.air) + W.crown * u) / 2;
+} else {
+var y = top + D.inset + H.barH + H.gap + (low ? 0 : H.tickerH + H.gap), k = Math.min(w - 2 * m, H.colMax) / H.refW;
+var card = Math.max(h < H.shortH ? H.cardMinShort : H.cardMin, Math.min(H.cardMax, h * H.cardShare));
+var room = Math.max(H.heroMin, h - H.bottomInset - H.bottomExtra - card - H.cardGap - H.plateH - H.gap - y);
+cy = y + H.wheelY * Math.max(H.floorK * k, Math.min(k, room / H.refH));
+}
+cy -= H.bdLift;
+var s = Math.max(w / D.w, h / D.h) * D.overscan, pw = D.w * s, ph = D.h * s;
+return { x: Math.min(0, Math.max(w - pw, cx - pw / 2)), y: Math.max(h - ph * D.below, Math.min(ph * (D.anchorY - (split ? D.arch : 0)), cy)) - ph * D.anchorY, w: pw, h: ph };
+}
+function standUp(root, say) {
+var finger = matchMedia("(pointer: coarse)"), turns = screen.orientation, held = null;
+root.querySelector("p").textContent = say;
+function check() {
+var wide = innerWidth > innerHeight;
+var lies = turns && turns.type ? turns.type.indexOf("landscape") === 0 : wide;
+root.hidden = !(finger.matches && lies && wide);
+var tg = window.Telegram && window.Telegram.WebApp;
+if (!tg || !finger.matches || held === !lies || !tg.isVersionAtLeast("8.0")) return;
+held = !lies;
+try { if (held) tg.lockOrientation(); else tg.unlockOrientation(); } catch (e) { /* the screen above does without it */ }
+}
+addEventListener("resize", check);
+if (turns && turns.addEventListener) turns.addEventListener("change", check);
+check();
+window.lbTurn = check;
+}
 var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic");
 var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
 var leaving = false; // done() was called: the scene is fading out and will be removed
@@ -65,7 +114,7 @@ cls = cls && cls.toUpperCase();
 var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4, lite = want ? want === "lite" : mem <= 2;
 var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
 var one = want && /^(lite|low|high|ultra)$/.test(want) ? want === "lite" : mem <= 2 || !window.WebGL2RenderingContext;
-if (!(q.get("p") === "samples" && q.has("edit"))) D.ahead.forEach(function (f) {
+D.ahead.forEach(function (f) {
 fetch(D.art + f[one ? 0 : 1], { priority: "low" }).then(function (r) { return r.blob(); }).catch(function () { /* the game asks again */ });
 });
 var left = 2; // the curtain and the portal show together
@@ -74,34 +123,82 @@ im.onload = function () { if (--left) return; root.classList.add("art"); go(); }
 im.setAttribute("fetchpriority", "high");
 im.src = D.art + D.pics[im.dataset.p][sharp || (!lite && D.soft.indexOf(im.dataset.p) < 0) ? 1 : 0];
 });
-function kept(w, h, usual) {
+function record() {
 try {
 var k = JSON.parse(localStorage.getItem(D.key));
-if (!k || k.v !== D.v || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
-return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
+return k && k.v === D.v ? k : null;
 } catch (e) { return null; }
 }
+function kept(k, w, h, usual) {
+if (!k || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
+return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
+}
+function tongue() {
+var c = q.get("lang") || "";
+try { c = c || JSON.parse(new URLSearchParams(hash.get("tgWebAppData")).get("user")).language_code; } catch (e) { /* not in Telegram */ }
+return (c || navigator.language || "ru").toLowerCase().slice(0, 2);
+}
+var hash = new URLSearchParams(location.hash.slice(1));
+var grows = /^(ios|android|android_x)$/.test(hash.get("tgWebAppPlatform")) && parseFloat(hash.get("tgWebAppVersion")) >= 8; // not-look: the version of Telegram that has the whole screen
+var size = function () { return { w: root.clientWidth || innerWidth, h: root.clientHeight || innerHeight }; };
+function toCome(k) {
+var n = size();
+if (!grows || standsSplit(D, n.w, n.h) || n.w < screen.width * D.sheetW || (k && k.w === n.w && k.h === n.h)) return n;
+return k && k.w >= n.w && k.h >= n.h ? { w: k.w, h: k.h } : { w: Math.max(n.w, screen.width), h: Math.max(n.h, screen.height) };
+}
 function lay() {
-var w = innerWidth, h = innerHeight, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
-var F = D.focusY, cy = h * (w > h ? F.landscape : h < w * F.squatBelow ? F.squat : F.portrait), y = Math.max(h - bot, Math.min(top, cy));
-var usual = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s }, k = kept(w, h, usual);
+var r = record(), n = toCome(r), usual = scenePlace(D, n.w, n.h, grows ? D.wholeTop : 0, tongue() === "ar"), k = kept(r, n.w, n.h, usual);
 box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
 pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
 }
+var c = tongue(), say = D.say[c] || D.say[c === "be" || c === "kk" ? "ru" : "en"];
+standUp(document.getElementById("lb-turn"), say[3]);
 lay();
-addEventListener("resize", lay);
+var grown = new ResizeObserver(lay);
+grown.observe(root);
+var ticks = 0, words = root.querySelector(".stuck");
+function stopped(on) {
+root.classList.toggle("stopped", on);
+root.classList.toggle("lost", on);
+}
+function stuck() {
+[].forEach.call(words.children, function (el, i) { el.textContent = say[i]; });
+if (c === "ar") words.dir = "rtl";
+stopped(true);
+}
+var again = 0, up = false; // up: the game came after all
+function over() {
+clearTimeout(again);
+if (up) return;
+fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then(function (r) {
+if (r.status >= 500) throw r; // not-look: the server is not up yet
+if (!up) location.reload();
+}).catch(function () {
+clearTimeout(again);
+again = setTimeout(over, D.againMs);
+});
+}
+addEventListener("online", function () { if (again) over(); });
+words.querySelector("button").onclick = over;
+var guard = setInterval(function () { if (++ticks === D.stuckS) stuck(); }, D.tickMs);
+function alive() { if (ticks >= D.stuckS) stopped(false); ticks = 0; }
+function calm() { up = true; clearTimeout(again); clearInterval(guard); alive(); }
+addEventListener("error", function (e) {
+var t = e.target;
+if (t && t.tagName === "SCRIPT" && t.type === "module" && ticks < D.stuckS) { ticks = D.stuckS; stuck(); }
+}, true);
 var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
 var slow = +q.get("slow") || 1, T = D.chaseMs * slow;
 var dark = root.querySelector(".dark"), anims = [], ended = 0, endMs = 0;
 var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; });
-var pop = [{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: "scale(" + D.halo + ")" }];
-function popAt(el, delay) {
-return el.animate(pop, { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
+var wide = "scale(" + D.halo + ")";
+function popAt(el, delay, size) {
+return el.animate([{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: size }], { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
 }
 var chase = []; // [bulb, its animation, its delay]
 bulbs.forEach(function (el) {
 if (+el.dataset.k > D.cap) return;
-var delay = (+el.dataset.k / D.cap) * T - D.popMs, a = popAt(el, delay);
+var delay = (+el.dataset.k / D.cap) * T - D.popMs, a = popAt(el, delay, wide);
 anims.push(a);
 chase.push([el, a, delay]);
 });
@@ -146,26 +243,34 @@ var timer = setInterval(creep, D.creep.everyMs);
 creep();
 function finish() {
 go();
-var started = [], k = null, n = 0;
+var started = [], rest = [], pairs = [];
 chase.forEach(function (c) { if (at(c[1]) >= c[2]) started.push(c[0]); else c[1].cancel(); });
 bulbs.forEach(function (el) {
 if (started.indexOf(el) >= 0) return;
-if (el.dataset.k !== k) { n++; k = el.dataset.k; }
-popAt(el, n * D.bulbMs);
+rest.push(el);
+if (pairs.indexOf(el.dataset.k) < 0) pairs.push(el.dataset.k);
 });
-var run = n * D.bulbMs + D.popMs, op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
+var every = Math.min(D.bulbMs, (D.litMs - D.popMs) / (pairs.length || 1)), run = pairs.length * every + D.popMs;
+var calm = Math.max(D.popMs, run - D.haloMs);
+rest.forEach(function (el) {
+var delay = (pairs.indexOf(el.dataset.k) + 1) * every, halo = delay + D.popMs <= calm;
+popAt(el, delay, halo ? wide : "none");
+if (halo) started.push(el);
+});
+var op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
 room.cancel();
 dark.style.opacity = "0";
 dark.animate([{ opacity: op }, { opacity: 0 }], { duration: run, easing: "ease-in-out" });
-bulbs.forEach(function (el) {
-el.animate([{ opacity: 1, transform: "scale(" + D.halo + ")" }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: run, fill: "forwards", easing: "ease-in-out" });
+started.forEach(function (el) {
+el.animate([{ opacity: 1, transform: wide }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: calm, fill: "forwards", easing: "ease-in-out" });
 });
-endMs = run + D.haloMs;
+endMs = Math.max(run, calm + D.haloMs);
 }
 window.lbBoot = {
 step: function (name, part) {
 var i = order.indexOf(name);
 if (i < 0 || ended) return;
+alive();
 if (part !== undefined) { share = Math.max(share, part); return creep(); }
 from = D.steps[name]; to = D.steps[order[i + 1]] || 1; since = Date.now(); share = 0;
 light(from);
@@ -173,15 +278,17 @@ if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.
 },
 done: function (at, gone) {
 clearInterval(timer);
+calm();
 if (!root.parentNode) return gone && gone();
 leaving = true;
 root.style.pointerEvents = "none";
-removeEventListener("resize", lay);
+grown.disconnect();
 if (at && box) {
 if (Math.abs(at.x - box.x) > D.near || Math.abs(at.y - box.y) > D.near || Math.abs(at.w - box.w) > D.near) {
 pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
 }
-try { localStorage.setItem(D.key, JSON.stringify({ v: D.v, w: innerWidth, h: innerHeight, x: at.x, y: at.y, bw: at.w })); } catch (e) { /* no storage: the usual place next time */ }
+var now = size();
+try { localStorage.setItem(D.key, JSON.stringify({ v: D.v, w: now.w, h: now.h, x: at.x, y: at.y, bw: at.w })); } catch (e) { /* no storage: the usual place next time */ }
 }
 setTimeout(function () {
 root.classList.add("out");
@@ -191,28 +298,50 @@ setTimeout(function () { root.remove(); if (gone) gone(); }, D.fadeMs);
 box: function () { return box; },
 lost: function () {
 if (leaving || !root.parentNode) return null;
+calm(); // the game's own screen says what is wrong from here on
 root.classList.add("lost");
 return root;
 },
 found: function () { root.classList.remove("lost"); }
 };
 })();</script>
-    <!-- after the loading screen: the phone draws it while this script is still on its way -->
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- after the loading screen: the phone draws it while this script is still on its way. Not a plain script tag (nor its name in
+         angle brackets here: the server's CSP finds the inline scripts by it, webapp/static_files.py): that one held the
+         whole page, and where telegram.org does not answer (blocked, slowed down) the game never opened. The game waits for
+         window.__lbTelegram, and not for long (core/telegram.ts `arrived`) -->
     <script>
-      // the loading screen is up: Telegram's own one gives way to it at once (the window grows first). Its bars take the page's
-      // colour before that, not when the game's script arrives: else the first frames stand between a white header and a
-      // white bottom bar (owner's recording 2026-12-20). Each only on a client that knows it.
-      try {
-        var tg = window.Telegram.WebApp, bg = "#362167";
-        tg.expand();
-        // the same versions as core/telegram.ts: a hex header from 6.9, the background from 6.1, the bottom bar from 7.10
-        // (an older client throws on a hex header or logs an unknown method)
-        [["setHeaderColor", "6.9"], ["setBackgroundColor", "6.1"], ["setBottomBarColor", "7.10"]].forEach(function (c) {
-          try { if (tg.isVersionAtLeast(c[1])) tg[c[0]](bg); } catch (e) { /* older Telegram */ }
-        });
-        tg.ready();
-      } catch (e) { /* not in Telegram */ }
+      window.__lbTelegram = new Promise(function (come) {
+        var s = document.createElement("script");
+        s.src = "https://telegram.org/js/telegram-web-app.js";
+        s.setAttribute("fetchpriority", "high");
+        s.onerror = come;
+        s.onload = function () { hello(); come(); };
+        document.body.appendChild(s);
+      });
+      function hello() {
+        // the loading screen is up: Telegram's own one gives way to it at once (the window grows first). Its bars take the page's
+        // colour before that, not when the game's script arrives: else the first frames stand between a white header and a
+        // white bottom bar (owner's recording 2026-12-20). Each only on a client that knows it.
+        try {
+          var tg = window.Telegram.WebApp, bg = "#362167";
+          tg.expand();
+          // on a phone the game takes the whole screen (8.0): Telegram's panel goes, only its buttons float over the game, and what
+          // they cover comes as the safe areas (core/viewport.ts). Asked here, so the panel is gone while the loading screen
+          // stands. A computer keeps its window. A refusal is an event, the game then stays as it is. Not when the game has
+          // started without Telegram already (__lbAlone): it would not know what the buttons cover.
+          if (!window.__lbAlone && ["android", "android_x", "ios"].indexOf(tg.platform) >= 0 && tg.isVersionAtLeast("8.0") && !tg.isFullscreen) {
+            try { tg.requestFullscreen(); } catch (e) { /* stays in the sheet */ }
+          }
+          // the same versions as core/telegram.ts: a hex header from 6.9, the background from 6.1, the bottom bar from 7.10
+          // (an older client throws on a hex header or logs an unknown method)
+          [["setHeaderColor", "6.9"], ["setBackgroundColor", "6.1"], ["setBottomBarColor", "7.10"]].forEach(function (c) {
+            try { if (tg.isVersionAtLeast(c[1])) tg[c[0]](bg); } catch (e) { /* older Telegram */ }
+          });
+          // now it can ask Telegram to hold the screen upright (src/boot/turn.js)
+          lbTurn();
+          tg.ready();
+        } catch (e) { /* not in Telegram */ }
+      }
     </script>
   </body>
 </html>

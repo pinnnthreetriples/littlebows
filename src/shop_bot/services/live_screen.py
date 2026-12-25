@@ -3,9 +3,12 @@
 Each chat remembers the ids of its current screen and of the messages that belong to it (a hint
 under it, a copy of the text being edited). Whatever shows next removes them."""
 
+import asyncio
 import logging
 from contextlib import suppress
+from time import time
 from typing import Any
+from weakref import WeakValueDictionary
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -16,12 +19,14 @@ from aiogram.types import ReplyKeyboardMarkup
 from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import NavCb
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.passing import is_passing
 from shop_bot.services.render import Rows
 from shop_bot.services.web_scope import in_web
 
 logger = logging.getLogger(__name__)
 MENU_BUTTON = mark("🏠 В меню")
 PINNED_MAX = 20  # per chat; the oldest pinned message turns back into an ordinary one
+MENU_NOTED = 10 * 60  # seconds before a pressed key is noted again (menu_keys.STALE is a day)
 
 
 def _own(destiny: str) -> str:
@@ -70,6 +75,8 @@ class ScreenSlots:
     async def pinned(self, chat_id: int, message_id: int) -> bool:
         """A message that is not a screen: it stays in the chat whatever shows next, and a
         button under it opens its screen as a new message instead of editing it away."""
+        if message_id == await self.menu(chat_id):  # however many were pinned after it
+            return True
         return message_id in (await self.storage.get_data(self._pins(chat_id))).get("ids", [])
 
     async def pin(self, chat_id: int, message_id: int, on: bool = True) -> None:
@@ -88,7 +95,18 @@ class ScreenSlots:
         return int(found) if found is not None else None
 
     async def set_menu(self, chat_id: int, message_id: int) -> None:
-        await self.storage.set_data(self._menu(chat_id), {"id": message_id})
+        await self.storage.set_data(self._menu(chat_id), {"id": message_id, "at": int(time())})
+
+    async def menu_used(self, chat_id: int) -> None:
+        """A key was pressed: the keys are there. Not every tap notes it: a note is a write."""
+        found, age = await self.menu(chat_id), await self.menu_age(chat_id)
+        if found is not None and age is not None and age > MENU_NOTED:
+            await self.set_menu(chat_id, found)
+
+    async def menu_age(self, chat_id: int) -> float | None:
+        """Seconds since the keys were brought or used; None when no message is known to hold them."""
+        found = await self.storage.get_data(self._menu(chat_id))
+        return time() - found.get("at", 0) if found.get("id") is not None else None
 
     async def add(self, chat_id: int, message_id: int) -> None:
         """A message that belongs to the current screen and leaves together with it."""
@@ -96,6 +114,8 @@ class ScreenSlots:
 
 
 SLOTS = ScreenSlots()
+# One change of the keys at a time in a chat; a lock lives while someone holds or waits for it.
+_carrying: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
 
 
 async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
@@ -103,21 +123,28 @@ async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
         if await SLOTS.pinned(chat_id, message_id):
             continue
         # Bots cannot delete messages older than 48 hours; such a leftover simply stays.
-        with suppress(TelegramAPIError):
+        try:
             await bot.delete_message(chat_id, message_id)
+        except TelegramAPIError as error:
+            if is_passing(error):  # not a refusal: it leaves with the next screen
+                await SLOTS.add(chat_id, message_id)
 
 
 async def carry_menu(bot: Bot, chat_id: int, message_id: int) -> None:
     """`message_id` brought the keys under the chat. Telegram takes the keys away together with
     the message that brought them, so it stays (pinned: never deleted, never edited into another
-    screen) until the next one brings them; then the older one goes, and the chat has one."""
-    old = await SLOTS.menu(chat_id)
-    await SLOTS.pin(chat_id, message_id)
-    await SLOTS.set_menu(chat_id, message_id)
-    if old is not None and old != message_id:
-        await SLOTS.pin(chat_id, old, on=False)
-        with suppress(TelegramAPIError):
-            await bot.delete_message(chat_id, old)
+    screen) until the next one brings them; then the older one goes, and the chat has one. Two may be sent
+    at once (the background job and /start): the later message has the keys, whoever ends first."""
+    async with _carrying.setdefault(chat_id, asyncio.Lock()):
+        old = await SLOTS.menu(chat_id)
+        if old is not None and old > message_id and not in_web():
+            message_id, old = old, message_id
+        await SLOTS.pin(chat_id, message_id)
+        await SLOTS.set_menu(chat_id, message_id)
+        if old is not None and old != message_id:
+            await SLOTS.pin(chat_id, old, on=False)
+            with suppress(TelegramAPIError):
+                await bot.delete_message(chat_id, old)
 
 
 async def take_over(bot: Bot, chat_id: int, message_id: int, tag: str | None = None) -> None:
@@ -155,7 +182,8 @@ async def notify(
     **kw: Any,
 ) -> bool:
     """A message that arrives on its own (a report, a payment): it takes the screen's place,
-    with a way back to the menu. False when the chat is unreachable."""
+    with a way back to the menu. False when Telegram could not answer now (passing.py): worth
+    another try. True when there is nothing to try again: it went out, or the chat refused it."""
     rows = [*(rows or []), [cb(t(MENU_BUTTON), NavCb(key="main").pack())]]
     try:
         message = await bot.send_message(
@@ -163,6 +191,6 @@ async def notify(
         )
     except TelegramAPIError as error:
         logger.info("Chat %s unreachable: %s", chat_id, error)
-        return False
+        return not is_passing(error)
     await take_over(bot, chat_id, message.message_id)
     return True

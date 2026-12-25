@@ -80,7 +80,7 @@ def spawn(job: Coroutine[Any, Any, Any]) -> None:
 async def drain() -> None:
     """Waits for the running background jobs: shutdown and tests."""
     while _tasks:
-        await asyncio.gather(*_tasks, return_exceptions=True)
+        await asyncio.wait(_tasks)  # gather would spin: it does not yield for ended tasks
 
 
 def _size(text: str) -> int:

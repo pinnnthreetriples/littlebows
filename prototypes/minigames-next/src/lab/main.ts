@@ -17,17 +17,18 @@ import { onFrame } from "../core/loop";
 import { acquire, initAssets } from "../core/assets";
 import { isRtl, pickLang, setLang, t as tr, currentLang, num } from "../services/i18n";
 import { Sticker } from "../ui/pixi/sticker";
-import { capsule, jelly, panel, plate, Sheen } from "../ui/pixi/frames";
+import { capsule, jelly, panel, plate } from "../ui/pixi/frames";
+import { Sheen } from "../ui/pixi/sheen";
 import { LampButton } from "../ui/pixi/lampButton";
 import { TurboButton } from "../games/wheel/turboButton";
 import { TapFx } from "../games/wheel/tapFx";
 import { turboLook } from "../design/parts/turbo";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { label, pic, pressable } from "../ui/pixi/kit";
-import { shine, live, glint } from "../ui/pixi/letters";
+import { live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { Emitter, sparks, confetti, firework, cannon, salvo } from "../fx/particles";
-import { repaint } from "../fx/textures";
+import { repaint } from "../fx/repaint";
 import { PortalDoor } from "../fx/portal";
 import { Tunnel } from "../fx/tunnel";
 import { portalLook } from "../design/parts/portal";
@@ -36,7 +37,8 @@ import { Scenery } from "../games/chest/scenery";
 import { VideoCard } from "../games/chest/card";
 import { WheelView } from "../games/wheel/view";
 import { chipIcon, ValueChip } from "../ui/pixi/chip";
-import { Bar, glintMark, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
+import { Bar, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
+import { glintMark } from "../ui/pixi/glint";
 import { Price, StarLine } from "../ui/pixi/starLine";
 import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";
 import { notice } from "../ui/notice";
@@ -45,7 +47,7 @@ import { Stopwatch } from "../ui/pixi/stopwatch";
 import { MoreCards } from "../scenes/homeMore";
 import { DiscountRows } from "../games/wheel/discount";
 import { homeLook } from "../design/parts/home";
-import { sheetsLook } from "../design/parts/sheets";
+import { sheetsLateLook } from "../design/parts/sheetsLate";
 import { uiLook } from "../design/parts/ui";
 import { spotlightLook } from "../design/parts/spotlight";
 import { spotPool } from "../fx/textures";
@@ -133,7 +135,7 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
+  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("turbo", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
   // the demo world (services/game.ts: the lab runs on localhost, so in demo): a discount for the price rows below
   await loadGame();
   bar();
@@ -150,7 +152,7 @@ async function main(): Promise<void> {
   let y = 96;
   plugStars(starRigs);
   // the room's star prizes (games/wheel/starRigs.ts), each playing its win over and over
-  const stars = [100, 125, 150, 200, 250, 350, 500, 750].map((n) => {
+  const stars = [30, 40, 75, 100, 200, 300, 500, 1000].map((n) => {
     const rig = rigOf(prizeOf({ stars: n }));
     for (const bake of fineSteps(rig, 2)) bake();
     const under = new Container(), over = new Container(), p = new Painter(under, over);
@@ -169,7 +171,7 @@ async function main(): Promise<void> {
   // the set of lettering (design/type-set.ts): every gold role, with letters and the glow twin
   const st = setRoles.filter((r) => typeSet[r].face === "display").map((role) => {
     const k = new Sticker({ text: role.startsWith("num") ? "10" : tr("home.wheel").split(" ")[0], role, letters: true, hot: true });
-    shine(k, { delay: 1, rest: 3 });
+    sheens.push(new Sheen().word(k));
     return k;
   });
   y = row(board, y, "Набор · " + setRoles.filter((r) => typeSet[r].face === "display").join(" · "), st, 14, 56);
@@ -184,7 +186,7 @@ async function main(): Promise<void> {
   const pn = panel(160, 90);
   const jg = jelly(120, 36, "green"), jo = jelly(120, 36, "gold"), jp = jelly(120, 36, "pink");
   for (const f of [cap, pn]) {
-    const s = new Sheen(160, f === cap ? 40 : 90, 4, 0.5);
+    const s = f === cap ? new Sheen().box(0, 0, 160, 40) : new Sheen().box(0, 0, 160, 90, 20);
     f.addChild(s);
     sheens.push(s);
   }
@@ -224,7 +226,7 @@ async function main(): Promise<void> {
   const pr = new Price(num(150));
   const pricePlate = new Container();
   const ppw = uiLook.tag.pad * 2 + pr.textWidth;
-  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: sheetsLook.shop.pack.pillAlpha });
+  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: 0.6 });
   ppb.position.set(-ppw / 2, -uiLook.tag.h / 2);
   pricePlate.addChild(ppb, pr);
   const pocket = plate(84, 30, { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5 });
@@ -250,7 +252,7 @@ async function main(): Promise<void> {
   y = row(board, y, "Прогресс: карточки дома (СУПЕР-ПРИЗ · ПОЛНЫЙ ДОСТУП)", [more], 0, 300);
 
   // the countdown: the one stopwatch (ui/pixi/stopwatch.ts) at the home plate's and the sheet's sizes, the digits in cells
-  const watches = [new Stopwatch(homeLook.offerPlate.watch), new Stopwatch(sheetsLook.offer.cap.watch)];
+  const watches = [new Stopwatch(homeLook.offerPlate.watch), new Stopwatch(sheetsLateLook.offer.cap.watch)];
   const clockS = new DigitClock("numS"), clockN = new DigitClock("num");
   clockS.text = clockN.text = "23:59:59";
   anims.push((t) => {
@@ -560,7 +562,7 @@ async function main(): Promise<void> {
     const t = now / 1000;
     bd.update(t);
     for (const a of anims) a(t);
-    for (const s of sheens) s.tick(now);
+    for (const s of sheens) s.tick(t);
     back.step(dt);
     front.step(dt);
   });

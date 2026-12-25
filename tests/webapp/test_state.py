@@ -5,7 +5,9 @@ import pytest
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.webapp import api
 from tests.sapper_on import sapper_on
 from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
@@ -44,7 +46,7 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
     assert body["admin"] is False and body["lang"] == "ru" and body["offer"] is None
     assert body["reports"] is False and body["events"] is False
     assert body["recent_wins"] == []
-    assert [g["kind"] for g in body["games"]] == ["wheel", "dice"]  # «Сапёр» has a switch
+    assert [g["kind"] for g in body["games"]] == ["wheel"]  # «Сапёр» has a switch
     game = next(g for g in body["games"] if g["kind"] == "wheel")
     assert game["free_available"] is True and 0 < game["free_resets_in"] <= 86400
     (tier,) = game["tiers"]
@@ -58,9 +60,12 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
         "price_cents": 50,
         "price_stars": 25,
         "packs": [
-            {"count": 1, "cents": 50, "stars": 25},
-            {"count": 5, "cents": 250, "stars": 125},
-            {"count": 10, "cents": 500, "stars": 250},
+            {"count": 1, "cents": 50, "stars": 25, "was_stars": 25, "wallet_stars": 25},
+            {"count": 5, "cents": 230, "stars": 115, "was_stars": 125, "wallet_stars": 115},
+            {"count": 10, "cents": 440, "stars": 220, "was_stars": 250, "wallet_stars": 220},
+            {"count": 25, "cents": 1050, "stars": 525, "was_stars": 625, "wallet_stars": 525},
+            {"count": 50, "cents": 2000, "stars": 1000, "was_stars": 1250, "wallet_stars": 1000},
+            {"count": 100, "cents": 3600, "stars": 1800, "was_stars": 2500, "wallet_stars": 1800},
         ],
         "methods": [],  # this app has neither a Stars bot nor CryptoBot
     }
@@ -76,15 +81,15 @@ async def test_every_game_shows_the_default_pool_with_rare_ten_videos_and_rare_t
         await sapper_on(uow)
         await uow.commit()
     body = await _state(web)
-    assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
+    assert [g["kind"] for g in body["games"]] == ["wheel", "mines"]
     wheel = body["games"][0]
     prizes = wheel["tiers"][0]["prizes"]
     assert [p["videos"] for p in prizes] == [0, 1, 1, 2, 2, 3, 5, 10, 0, 0]
     assert [p["tries"] for p in prizes][-3:] == [0, 1, 3]  # the newbies' scenarios play them
     assert [p["name"] for p in prizes][:2] == ["Пусто", "1 видео"]
     assert [round(p["chance"] * 100) for p in prizes] == [49, 22, 12, 6, 4, 3, 2, 1, 1, 1]
-    for game in body["games"][1:]:  # dice and mines: the same prizes with the same chances
-        assert game["tiers"] == wheel["tiers"], game["kind"]
+    # the mines: the same prizes with the same chances
+    assert body["games"][1]["tiers"] == wheel["tiers"]
 
 
 async def test_the_next_free_try_is_counted_to_midnight(
@@ -168,7 +173,9 @@ async def test_free_available_flips_after_the_free_play_and_comes_back(
 
     assert wheel(await _state(web))["free_available"] is True
     body = {"game_id": game_id, "tier_id": None, "request_id": "free-0001"}
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
     assert (await web.post("/api/play", headers=auth(), json=body)).status == 200
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "0")  # `recent_wins` are the closed game's
     state = await _state(web)
     assert wheel(state)["free_available"] is False
     assert not any(g["free_available"] for g in state["games"])  # one try for all the games

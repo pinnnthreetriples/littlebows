@@ -6,11 +6,12 @@
 // appears.
 import gsap from "gsap";
 import { Container, type Sprite } from "pixi.js";
+import { accent, cue, sfx } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { ease, time } from "../../design/tokens";
 import { summaryLook } from "../../design/parts/summary";
 import { choose } from "../../services/game";
-import { isRetryable } from "../../services/api";
+import { isUndecided } from "../../services/api";
 import { noticeError } from "../../ui/notice";
 import { probeHook } from "../../core/probe";
 import { D2R } from "../../fx/curves";
@@ -18,7 +19,7 @@ import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { Sticker, sameSize } from "../../ui/pixi/sticker";
+import { Sticker, inCase, sameSize } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import type { Deck } from "./deck";
 import { backWords } from "./from";
@@ -28,7 +29,8 @@ const M = summaryLook.motion, L = summaryLook.layout, A = M.at, U = M.unit;
 /** room: the player chose «В КОМНАТУ» (old deck-end.js: two ways on once a video was sold) */
 export interface SummaryResult { kept: number; sold: number; keys: number; room?: boolean; from?: { x: number; y: number } }
 
-export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void) => void): Promise<SummaryResult> {
+/** `leave` resolves when the player goes Back: with the choice not yet answered the result is null (the deck waits). */
+export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void) => void, leave: Promise<void>): Promise<SummaryResult | null> {
   return new Promise((resolve) => {
     const g = deck.geo, { cx } = g, s = g.s, F = g.foc, nSold = deck.sold, nKept = deck.kept;
     const root = new Container({ label: "summary" });
@@ -67,6 +69,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       c.addChild(m, ic, n);
       if (flyer) ic.alpha = 0;
       tl.set(n, { alpha: 1 }, at);
+      cue(tl, "take", at);
       tl.add(() => env.run(() => {
         flyer?.destroy();
         ic.alpha = 1;
@@ -125,19 +128,21 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     tl.add(() => env.run(() => void commit()), A.commit);
 
     // ---- sending the choice ----
-    let sending = false;
+    let sending = false, answered = false;
     let retry: LampButton | null = null;
     async function commit(): Promise<void> {
       if (sending) return;
       sending = true;
       try {
         await choose(deck.soldIds);
+        answered = true;
         if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
         retry = null;
         env.run(() => exits());
       } catch (e) {
         // a refusal of the server (the time to choose ran out…): its words, and the way back; sending again cannot help
-        if (!isRetryable(e)) {
+        if (!isUndecided(e)) {
+          answered = true;
           if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
           retry = null;
           noticeError(e);
@@ -172,6 +177,8 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
 
     /** `refused`: the server did not take the choice (no keys came): back to the wheel only */
     function exits(refused = false): void {
+      if (refused) sfx("deny");
+      else if (nSold) accent("coin");
       haptic(refused ? "error" : "win");
       if (nSold === 0 || refused) {
         button(tk(backWords().full), L.exit.w, env.h - L.exit.y, () => env.run(() => done()), false);
@@ -181,6 +188,11 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       const D = L.exit.duo, dw = Math.min(D.w, (env.w - D.side * 2 - D.gap) / 2), ddx = (dw + D.gap) / 2;
       const a = button(tk(backWords().full), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true, tk(backWords().short));
       const b = button(tk("deck.toRoom"), dw, env.h - L.exit.y, () => env.run(() => done(true)), false, ddx, true, tk("deck.toRoom.short"));
+      // one of them too narrow for its words: both say the shorter ones
+      if (a.word.text !== inCase(tk(backWords().full), true) || b.word.text !== inCase(tk("deck.toRoom"), true)) {
+        a.word.say(tk(backWords().short));
+        b.word.say(tk("deck.toRoom.short"));
+      }
       // one row, one size of letters (owner 2026-12-14: «К КОЛЕСУ» was bigger than «В КОМНАТУ»)
       sameSize([a.word, b.word]);
     }
@@ -194,5 +206,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       const p = root.toGlobal({ x: cx + keySide * L.medal.dx * s, y: F.y + L.medal.dy * s });
       resolve({ kept: nKept, sold: nSold, keys: nSold, room, from: { x: p.x, y: p.y } });
     }
+    // once the server has the choice, Back is the way back to the game, not a deck left undecided
+    void leave.then(() => (answered ? done() : resolve(null)));
   });
 }

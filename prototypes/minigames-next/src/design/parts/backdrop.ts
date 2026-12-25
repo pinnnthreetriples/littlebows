@@ -63,6 +63,9 @@ export const backdropLook = {
    */
   stage: {
     anchorY: 0.42, below: 0.58, overscan: 1.04,
+    /** where the arch ends with its two rubies (share of the picture's height): beside a panel it stays over the window's top,
+     *  or the avatar and the wallet lie on the rubies */
+    arch: 0.285,
     scrollK: 0.06,
     /** the curtain: the camera's share (0..1) over which it parts, each half's travel as a share of its own width, its growth.
      *  The wheel's mode stands at homeLook.camera.lunge.parallax.game (0.35), only the spin goes on to 1: the curtain is fully
@@ -70,7 +73,7 @@ export const backdropLook = {
     open: [0.02, 0.33], travel: 1.04, camGrow: 0.06,
     /** the portal passes by the camera: its growth over the camera and the camera's share by which it has faded out */
     portalGrow: 1.9, portalGone: 0.3,
-    /** the curtain's slow breath: px each way, seconds */
+    /** the curtain's slow breath: px its halves' far sides go out and back (they always meet in the middle), seconds */
     swayX: 3, swayPeriod: 9,
   },
   /** two spotlights from under the portal's arch: the glow picture stretched down, swinging slowly, gone as the curtain parts */

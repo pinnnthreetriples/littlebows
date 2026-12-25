@@ -58,12 +58,20 @@ jobs:
         run: node tools/build-assets.mjs
       - if: steps.keys.outputs.on == '1'
         run: npm run build:bot
-      # maps of another build would point at the wrong lines: the served one must be this build byte for byte
+      # maps of another build would point at the wrong lines: the served one must be this build byte for byte. When main has newer
+      # sources than the build, this commit is not deployed either (scripts/deploy.sh): the next build brings its own maps
       - name: The maps belong to the served build
         if: steps.keys.outputs.on == '1'
-        run: diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
+        id: same
+        run: |
+          if [ "$(cat ../../src/shop_bot/webapp/next.source)" != "$(bash ../../scripts/game_source.sh HEAD)" ]; then
+            echo "::warning::The build is of other sources than this commit's: no maps"
+            exit 0
+          fi
+          diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
+          echo "yes=1" >> "$GITHUB_OUTPUT"
       - name: Upload
-        if: steps.keys.outputs.on == '1'
+        if: steps.same.outputs.yes == '1'
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |

@@ -15,14 +15,17 @@ from dataclasses import dataclass
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import new_game
+from shop_bot.services.games import first_paid, new_game
 from shop_bot.services.games.policy import paid_weight
+from shop_bot.services.games.tries import BEST_OFF, cheapest
 
 MAX_RTP = 0.85  # max expected star payout per paid spin star (keeps house edge >= 15%)
 ENDLESS_ERROR = (
     "Нельзя: при таких весах попытки дают ≥ 1 новой попытки в среднем (бесконечный цикл)."
 )
 HIGH_RTP_ERROR = "Нельзя: отдача платного прокрута {rtp:.1f}% превышает лимит {limit:.0f}%."
+BIG_PACK = "Самый большой набор попыток продаётся со скидкой {off}%. {why}"
+FIRST_PLAYS = "Щедрые первые купленные попытки. {why}"
 
 
 @dataclass(frozen=True)
@@ -55,7 +58,7 @@ def room_average(sectors: Iterable[tuple[int, int]]) -> float:
 
 
 def paid_rtp(
-    prizes: Iterable[GamePrize], sectors: Iterable[tuple[int, int]], spin_price: int
+    prizes: Iterable[GamePrize], sectors: Iterable[tuple[int, int]], spin_price: float
 ) -> float | None:
     """Expected stars returned per star spent on a paid spin; None when chain is endless."""
     eco = economics(prizes, paid=True)
@@ -70,7 +73,7 @@ def paid_rtp(
 
 
 def check_rtp(
-    prizes: Iterable[GamePrize], sectors: Iterable[tuple[int, int]], spin_price: int
+    prizes: Iterable[GamePrize], sectors: Iterable[tuple[int, int]], spin_price: float
 ) -> None:
     """Raises Notice when paid spin weights loop forever or exceed MAX_RTP."""
     room_list = list(sectors)
@@ -83,22 +86,54 @@ def check_rtp(
         raise Notice(HIGH_RTP_ERROR.format(rtp=rtp * 100, limit=MAX_RTP * 100))
 
 
+def with_paid(prizes: Iterable[GamePrize], paid: Iterable[int]) -> list[GamePrize]:
+    """The same prizes with other weights for bought tries, for the return check only."""
+    return [
+        GamePrize(
+            videos_count=p.videos_count,
+            tries_count=p.tries_count,
+            discount_pct=p.discount_pct,
+            weight=p.weight,
+            paid_weight=weight,
+        )
+        for p, weight in zip(prizes, paid, strict=True)
+    ]
+
+
 async def check_live_rtp(
     uow: Uow,
     *,
     prizes: Iterable[GamePrize] | None = None,
     sectors: list[tuple[int, int]] | None = None,
     spin_price: int | None = None,
+    first: tuple[int, int] | None = None,
     only_when_open: bool = False,
 ) -> None:
-    """Checks RTP against the live pool, room wheel and spin price from the database."""
+    """Checks RTP against the live pool, room wheel and spin price from the database, then at what a
+    try costs in the pack with the biggest discount (tries.py: less is paid for the same prizes),
+    then once more for a player's first bought plays (first_paid.py: how many, the boost in
+    percents), which win more. A promo code sells a small pack at that price too (tries.py)."""
     if only_when_open and not await uow.settings.get_bool(new_game.SWITCH):
         return
     if prizes is None:
         tiers = await uow.games.tiers()
         prizes = await uow.games.prizes(tiers[0].id) if tiers else []
+    pool = list(prizes)
     if sectors is None:
         sectors = [(s.stars, s.weight) for s in await uow.wallet.sectors()]
     if spin_price is None:
         spin_price = await uow.settings.get_int("game_try_price_stars")
-    check_rtp(prizes, sectors, spin_price)
+    check_rtp(pool, sectors, spin_price)
+    lowest = cheapest(spin_price)
+    try:
+        check_rtp(pool, sectors, lowest)
+    except Notice as refusal:
+        raise Notice(BIG_PACK.format(off=BEST_OFF, why=refusal)) from refusal
+    plays, boost = first or await first_paid.now(uow)
+    if plays <= 0:
+        return
+    kinder = with_paid(pool, first_paid.weights(pool, [paid_weight(p) for p in pool], boost))
+    try:
+        check_rtp(kinder, sectors, lowest)
+    except Notice as refusal:
+        raise Notice(FIRST_PLAYS.format(why=refusal)) from refusal

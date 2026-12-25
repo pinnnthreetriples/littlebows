@@ -15,7 +15,6 @@ The field `gifts` of GET /api/state, and the body of POST /api/gift's answer:
              state («save», «ready» or «taken»), url (the archive's link once taken, else null)"""
 
 from collections.abc import Mapping
-from typing import Any
 
 from shop_bot.db.models.gifts import GameGift
 from shop_bot.db.models.shop import User
@@ -24,6 +23,7 @@ from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.award import give_videos
+from shop_bot.services.games.shapes.account import GiftKind, ServerGift, ServerGifts
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_starter import capacity
@@ -51,12 +51,12 @@ async def _tariff(uow: Uow, cfg: Mapping[str, str]) -> FullAccessTariff | None:
     return tariff if tariff is not None and tariff.url else None
 
 
-def _item(kind: str, goal: int, count: int, spent: int, taken: bool) -> dict[str, Any]:
+def _item(kind: GiftKind, goal: int, count: int, spent: int, taken: bool) -> ServerGift:
     state = "taken" if taken else "ready" if spent >= goal else "save"
     return {"kind": kind, "goal": goal, "count": count, "state": state, "url": None}
 
 
-async def gifts_json(uow: Uow, user_id: int, cfg: Mapping[str, str]) -> dict[str, Any]:
+async def gifts_json(uow: Uow, user_id: int, cfg: Mapping[str, str]) -> ServerGifts:
     """`cfg`: the settings SETTINGS names."""
     spent, taken = await uow.gifts.spent(user_id), await uow.gifts.taken(user_id)
     items = []
@@ -104,7 +104,7 @@ async def _give_full(uow: Uow, user_id: int, cfg: Mapping[str, str]) -> None:
     )
 
 
-async def take(uow: Uow, user_id: int, kind: str) -> tuple[dict[str, Any], int | None]:
+async def take(uow: Uow, user_id: int, kind: str) -> tuple[ServerGifts, int | None]:
     """Gives the gift: (the new `gifts`, the order whose videos are to be sent now). A repeat
     answers the same and gives nothing more. Commits."""
     try:

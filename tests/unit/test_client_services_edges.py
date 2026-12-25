@@ -14,9 +14,10 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import fulfil, promo, stars_paid
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.video_counts import regular_body
+from shop_bot.services.video_counts import regular_parts
 from shop_bot.services.video_starter import pick, pick_gifts
 from tests.handlers.harness import ADMIN_ID
+from tests.outbox import left
 from tests.unit.promo_fakes import NOW, add_user, make_code
 from tests.unit.stars_fakes import (
     CONFIG,
@@ -106,13 +107,13 @@ async def test_the_videos_text_has_the_owners_numbers_and_none_without_the_scree
     uow: Uow,
 ) -> None:
     await uow.settings.set("video_bought_month", "1240")
-    body = await regular_body(uow)
+    body = await regular_parts(uow)
     assert body is not None
     screen = await uow.screens.get("videos_regular")
     assert screen is not None
     await uow.session.delete(screen)
     await uow.commit()
-    assert await regular_body(uow) is None
+    assert await regular_parts(uow) is None
 
 
 async def test_a_pick_that_finds_fewer_videos_than_were_in_stock_says_so(
@@ -180,11 +181,11 @@ async def test_an_invoice_claimed_but_not_found_stays_paid(
 async def test_the_same_payment_saved_twice_at_once_is_one_row(
     sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    received = stars_paid.Received("dup", OWNER, "inv-1", "XTR", 160)
+    received = stars_paid.Received("dup", None, "inv-1", "XTR", 160)  # told to the admins
     async with sessionmaker() as session:
         uow = Uow(session)
-        first, created = await stars_paid.save(uow, received)
-        assert created is True
+        first, alert = await stars_paid.save(uow, received)
+        assert alert is not None
         real = uow.stars_payments.by_charge
         asked = 0
 
@@ -194,8 +195,9 @@ async def test_the_same_payment_saved_twice_at_once_is_one_row(
             return None if asked == 1 else await real(charge)
 
         monkeypatch.setattr(uow.stars_payments, "by_charge", late)
-        again, created = await stars_paid.save(uow, received)
-    assert (again.id, created) == (first.id, False)
+        again, alert = await stars_paid.save(uow, received)
+    assert (again.id, alert) == (first.id, None)
+    assert len(await left(sessionmaker)) == 1  # one row, one message
 
 
 async def test_a_payment_the_database_hid_and_cannot_find_raises(

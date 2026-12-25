@@ -1,9 +1,10 @@
-// «ЗВЁЗДЫ» in the profile (owner 2026-12-19, the casino's rule): one card with one hero, one button and two ways on.
+// «ЗВЁЗДЫ» in the profile (owner 2026-12-25: one account, so one number and one button). The ways on under them come only
+// when they say something else: the chest while the top-up is open (bought stars are not taken out), the heap with the staking.
 // The hero: the big star in its turning light and the number of stars that can be played; under it, while some of
-// them are only to play with (bought: never taken out), a quiet line with their number; then «ПОПОЛНИТЬ», the card's
-// only button. Then two gold chips of the wallet's look, each with its number, its word under it and, on its top
+// them are only to play with (bought: never taken out), a quiet line with their number; then the card's only button: «ВЫВОД
+// ЗВЁЗД» (how far they are from being taken out), or «ПОПОЛНИТЬ» while the top-up is open. A way on is a gold chip of the wallet's look with its number, its word under it and, on its top
 // edge, a tag of what waits there. The chest of the wins: the stars that can be taken out; the days left while the
-// withdrawal window counts, the clock on its last day, a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
+// withdrawal window counts, the clock on its last day, then «ОТЫГРЫШ» while there are stars still to play, a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
 // its income dripping, «+0,412», green once there is a whole star to take. A tap on a chip opens its window, where the
 // rest is said. Numbers count up or down to a new value.
 import gsap from "gsap";
@@ -13,7 +14,7 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { ease, legible, palette } from "../../design/tokens";
 import { BoxedLight } from "../../fx/boxedLight";
 import { glow, rays } from "../../fx/textures";
-import { DAY, getWithdraw, type Wallet } from "../../services/game";
+import { DAY, getWithdraw, topupClosed, type Wallet } from "../../services/game";
 import { num, numParts, t as tr, time } from "../../services/i18n";
 import type { Totals } from "../../services/staking";
 import { ValueChip } from "../../ui/pixi/chip";
@@ -127,7 +128,7 @@ export interface StarsBlock extends Part {
   /** the wallet and the staking (null: staking is off); `roll`: the numbers count to the new values */
   show(w: Wallet, s: Totals | null, roll: boolean): void;
 }
-export interface StarsActions { topup(): void; withdraw(): void; staking(): void }
+export interface StarsActions { main(): void; withdraw(): void; staking(): void }
 
 export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const root = new Container({ label: "stars" }), anims: Anim[] = [];
@@ -161,7 +162,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   play.y = S.play.y;
   play.visible = false;
   root.addChild(hero, total, play);
-  // ---- «ПОПОЛНИТЬ»
+  // ---- the button
   let btn: SmallButton | null = null, btnKey = "";
   // ---- the ways on
   // the chest of the wins: a star looks out of the open box (the box's front is drawn over it)
@@ -174,46 +175,52 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const out = way(chest, on.withdraw), stake = staking ? way((w) => pic("st_heap", w), on.staking) : null;
   root.addChild(out.root);
   if (stake) root.addChild(stake.root);
-  anims.push((t, now) => {
+  anims.push((t) => {
     fan.turn = (t / H.rays.turn) * TAU;
     star.scale.set(star0 * (M.beat.from + (M.beat.to - M.beat.from) * unit(t, M.beat.period)));
-    if (btn) tickSmall(btn, now);
+    if (btn) tickSmall(btn, t);
     out.tick(t);
     stake?.tick(t);
   });
 
+  /** the card without its chips ends under the button */
+  const height = (): number => (stake || !topupClosed() ? S.h : S.bare) + down;
   const place = (): void => {
     if (!W || !last) return;
-    const { w, s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2 + down;
+    const { w, s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2 + down, h = height();
     hero.x = total.x = play.x = W / 2;
-    const ck = `${W}|${down}`;
+    const ck = `${W}|${down}|${h}`;
     if (ck !== cutKey) {
       cutKey = ck;
       // the card's glass in the hero's coordinates (its round corners are far from the light, which is faint there)
-      const x0 = S.clip.inset - W / 2, y0 = S.clip.inset - H.y, x1 = W / 2 - S.clip.inset, y1 = S.h + down - S.clip.inset - H.y;
+      const x0 = S.clip.inset - W / 2, y0 = S.clip.inset - H.y, x1 = W / 2 - S.clip.inset, y1 = h - S.clip.inset - H.y;
       fan.fit(x0, y0, x1, y1);
       halo.fit(x0, y0, x1, y1);
     }
     total.setFit(W - 2 * S.num.side);
-    const bw = Math.min(S.btn.w, iw), bk = `${bw}|${tr("profile.topup")}`;
+    const bw = Math.min(S.btn.w, iw), word = tr(topupClosed() ? "wd.title" : "profile.topup"), bk = `${bw}|${word}`;
     if (bk !== btnKey) {
       btnKey = bk;
       btn?.destroy({ children: true });
-      btn = smallButton(tr("profile.topup"), { kind: "jelly", role: "btnS", h: S.btn.h, w: bw, sheen: true });
-      pressable(btn, on.topup);
+      btn = smallButton(word, { kind: "jelly", role: "btnS", h: S.btn.h, w: bw, sheen: true });
+      pressable(btn, on.main);
       root.addChild(btn);
     }
     btn!.position.set((W - bw) / 2, S.btn.y + down);
-    // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take («ВЫВЕСТИ»)
-    const wd = getWithdraw();
-    out.look(cw, wd.state === "run" ? { text: wd.left < DAY ? time(wd.left) : tr("wd.days", { n: Math.ceil(wd.left / DAY) }), go: false }
-      : wd.state === "ready" && w.out >= wd.min ? { text: tr("wd.go.short"), go: true } : null);
-    out.root.position.set(stake ? S.pad + cw / 2 : W / 2, cy);
+    out.root.visible = !topupClosed();
+    if (out.root.visible) {
+      // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take: «ВЫВЕСТИ»
+      // (what else is asked is said by the window itself)
+      const wd = getWithdraw(), enough = wd.state === "ready" && w.out >= wd.min;
+      out.look(cw, wd.state === "run" ? { text: wd.left < DAY ? time(wd.left) : tr("wd.days", { n: Math.ceil(wd.left / DAY) }), go: false }
+        : enough && !wd.needDeposit && wd.wagerLeft <= 0 ? { text: tr("wd.go.short"), go: true } : null);
+      out.root.position.set(stake ? S.pad + cw / 2 : W / 2, cy);
+    }
     if (!stake) return;
     // the income drips on the chip: calm under a whole star, green once there is one to take
     const p = s && (s.staked > 0 || s.income > 0) ? numParts(s.income, C.digits) : null;
     stake.look(cw, p ? { text: `+${p.whole}${p.frac}`, go: s!.income >= 1 } : null);
-    stake.root.position.set(W - S.pad - cw / 2, cy);
+    stake.root.position.set(out.root.visible ? W - S.pad - cw / 2 : W / 2, cy);
   };
   const cTotal = counter((v) => (total.text = num(v))), cOut = counter(out.set), cStake = counter((v) => stake?.set(v));
 
@@ -228,7 +235,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   return {
     root, anims,
     get h() {
-      return S.h + down;
+      return height();
     },
     setW(w) {
       W = w;

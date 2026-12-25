@@ -88,7 +88,7 @@ VIDEO_SCREENS: dict[str, dict] = {
     # Videos won in a game (services/games/deliver.py): a prize, not a purchase.
     "game_prize": {
         "title": "Видео: приз из игры",
-        "text": "🎁 Видео твоё — приз колеса удачи. Смотри:",
+        "text": "🎁 Видео твоё — приз из игры. Смотри:",
         "rows": ARCHIVE_HOME,
     },
     "videos_soon": {
@@ -128,6 +128,8 @@ TARIFF_DESCRIPTION = "Описание тарифа. Измените его в 
 TARIFFS_SEEDED = "tariffs_seeded"
 # The setting with the moment (ISO, naive UTC) the visits to the sections began to be recorded.
 VISITS_SINCE = "visits_since"
+# The same for the days people come (`day_visits`): the days before it are not known.
+DAY_VISITS_SINCE = "day_visits_since"
 BACK_GAMES = back("⬅️ Назад", "sys:games")
 LUCK_SCREENS: dict[str, dict] = {
     "tries": {
@@ -246,7 +248,7 @@ SCREENS: dict[str, dict] = {
         "text": (
             "🎡 Колесо удачи\n\n"
             "Каждый день — одна бесплатная попытка, призы — видео из архива. "
-            "Скоро — кости и сапёр."
+            "Скоро — сапёр."
         ),
         "rows": [
             [b("Играть", "slot:play")],

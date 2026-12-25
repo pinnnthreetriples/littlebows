@@ -9,19 +9,19 @@ from typing import Any
 
 from aiohttp import web
 
-from shop_bot.services.checkout import open_invoice
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import chest_rest, chests, new_game, sale
 from shop_bot.services.games.deck import choose, deliver
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.history import history_json, parse_cursor
 from shop_bot.services.games.room import NoKeys, spin
-from shop_bot.services.games.wallet import KEY
+from shop_bot.services.games.spend import NoTries
+from shop_bot.services.games.video_price import PriceMoved
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
-from shop_bot.webapp.api import BAD_REQUEST, PAY_METHODS, REQUEST_ID, _int, _offer, body_of
-from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS, TASKS, UOW, USER_ID
+from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, _int, _offer, body_of
+from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, TASKS, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
 
@@ -38,16 +38,18 @@ def _report(task: asyncio.Task[None]) -> None:
 
 
 async def post_choose(request: web.Request) -> web.Response:
-    """The player's choice for a deck: the cards to sell (the rest are kept)."""
+    """The player's choice for a deck: the cards to sell and, in «Барабаны», those that
+    `burn`ed with no choice (the rest are kept)."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, sell = _int(body.get("play_id")), body.get("sell")
-    if play_id is None or not isinstance(sell, list):
+    burn = body.get("burn", [])
+    if play_id is None or not isinstance(sell, list) or not isinstance(burn, list):
         raise Notice(t(BAD_REQUEST))
-    cards = [_int(card) for card in sell]
-    answer, fresh = await choose(
-        uow, user_id, play_id, [c for c in cards if c is not None], utc_now()
+    sold, burned = (
+        [c for card in cards if (c := _int(card)) is not None] for cards in (sell, burn)
     )
+    answer, fresh = await choose(uow, user_id, play_id, sold, utc_now(), burned)
     if fresh:  # the kept videos go to the chat, away from the answer
         app = request.app
         task = asyncio.create_task(deliver(app[BOT], app[MAKER], app[CONFIG].tz, user_id, play_id))
@@ -59,19 +61,21 @@ async def post_choose(request: web.Request) -> web.Response:
 
 async def post_chest(request: web.Request) -> web.Response:
     """The newbie's choice of the chests: `action` «one» (with `chest` 0..2), «all» or «sell»;
-    after «one», «rest» (buy the two others) or «skip» (chest_rest.py)."""
+    after «one», «rest» (buy the two others) or «skip» (chest_rest.py). `price`: the tries «all» or
+    «rest» costs on the page."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
     opened = _int(body.get("chest"), nullable=True)
     if play_id is None or action not in chests.ACTIONS + chest_rest.ACTIONS:
         raise Notice(t(BAD_REQUEST))
+    shown = _int(body.get("price"), nullable=True)
     try:
         if action in chest_rest.ACTIONS:
-            return await _rest(request, play_id, action)
-        answer, fresh = await chests.choose(uow, user_id, play_id, action, opened, utc_now())
-    except chests.NoStars as notice:  # the page offers to top up and asks again
-        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+            return await _rest(request, play_id, action, shown)
+        answer, fresh = await chests.choose(uow, user_id, play_id, action, opened, shown, utc_now())
+    except (NoTries, PriceMoved) as notice:
+        return _unpaid(notice)
     if fresh:  # the kept videos go to the chat, then the newbie's offer
         _later(
             request,
@@ -81,9 +85,17 @@ async def post_chest(request: web.Request) -> web.Response:
     return web.json_response(answer | {"offer": await _offer(request, play_id)})
 
 
-async def _rest(request: web.Request, play_id: int, action: str) -> web.Response:
+def _unpaid(notice: NoTries | PriceMoved) -> web.Response:
+    """A video the player did not get for his tries: too few (the page opens the shop of tries and
+    asks again), or the page shows another price."""
+    if isinstance(notice, NoTries):
+        return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
+    return web.json_response({"error": "price_changed", "message": str(notice)}, status=409)
+
+
+async def _rest(request: web.Request, play_id: int, action: str, shown: int | None) -> web.Response:
     answer, sent = await chest_rest.choose(
-        request[UOW], request[USER_ID], play_id, action, utc_now()
+        request[UOW], request[USER_ID], play_id, action, shown, utc_now()
     )
     if sent is not None:  # the two bought videos go to the chat
         _later(request, send_prize(request.app[BOT], request.app[MAKER], sent))
@@ -91,19 +103,23 @@ async def _rest(request: web.Request, play_id: int, action: str) -> web.Response
 
 
 async def post_sale(request: web.Request) -> web.Response:
-    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «all», then
-    «rest» after «one», or «skip» (the player closed them). Too few stars: error "no_stars", the
-    page offers to top up and asks again."""
+    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «some» (with
+    `chests`: one to three of them), «all», then «rest» after either of the first two, or «skip»
+    (the player closed them). `price`: the tries of one video the page shows. Too few tries: error
+    "no_tries", the page opens the shop and asks again."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
     chest = _int(body.get("chest"), nullable=True)
-    if play_id is None or action not in sale.ACTIONS:
+    picked = body.get("chests") if action == sale.SOME else [] if chest is None else [chest]
+    if play_id is None or action not in sale.ACTIONS or not isinstance(picked, list):
         raise Notice(t(BAD_REQUEST))
+    picked = [n for one in picked if (n := _int(one)) is not None]
     try:
-        answer, sent = await sale.choose(uow, user_id, play_id, action, chest, utc_now())
-    except sale.NoStars as notice:
-        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+        shown = _int(body.get("price"), nullable=True)
+        answer, sent = await sale.choose(uow, user_id, play_id, action, picked, shown, utc_now())
+    except (NoTries, PriceMoved) as notice:
+        return _unpaid(notice)
     if sent is not None:  # the bought videos go to the chat
         _later(request, send_prize(request.app[BOT], request.app[MAKER], sent))
     return web.json_response(answer)
@@ -133,20 +149,6 @@ async def post_spin(request: web.Request) -> web.Response:
         return web.json_response({"error": "no_keys", "message": str(notice)}, status=400)
 
 
-async def post_topup(request: web.Request) -> web.Response:
-    """The link to pay for a pack of game stars with the chosen method (Telegram Stars when
-    the page names none); they arrive when the payment is settled."""
-    await _open(request)
-    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
-    stars, method = _int(body.get("stars")), body.get("method", "stars")
-    if stars is None or method not in PAY_METHODS:
-        raise Notice(t(BAD_REQUEST))
-    cooldown("web_buy", user_id)
-    app = request.app
-    invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, stars, method, app[STARS].bot)
-    return web.json_response({"url": invoice.pay_url})
-
-
 async def get_history(request: web.Request) -> web.Response:
     """A page of the player's history (services/games/history.py); `before` is the `next` of
     the page before, as it came."""
@@ -161,5 +163,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/api/play/chest", post_chest)
     app.router.add_post("/api/play/sale", post_sale)
     app.router.add_post("/api/room/spin", post_spin)
-    app.router.add_post("/api/wallet/topup", post_topup)
     app.router.add_get("/api/wallet/history", get_history)
