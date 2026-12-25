@@ -1,9 +1,13 @@
 // The way into the secret room and back (fx/portal.ts), as the player takes it: swipe to the door and tap it: the key opens it,
 // the tunnel carries the player to the room; back, the tunnel carries them home. Five round trips: no errors, each
 // scene arrives, and the memory comes back to where it was (the portal's pictures leave the GPU after every trip).
-import { test, expect, type Page } from "./fast";
+import { test, expect, type Page } from "@playwright/test";
+import { less } from "./fast";
 import { cardUp, nightSpot, open, probe, rested, SIZES, texts } from "./helpers";
 import { grid } from "../../src/design/tokens";
+
+// The real clock, as in dims.spec.ts: every frame of a trip is looked at, and on the fast one a frame steps over twice as much of it.
+test.beforeEach(({ context }) => less(context));
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }
 type Win = { __tele: { snapshot(): { scene: string; textureMiB: number } }; __probe: { stage(): unknown; busy(): boolean }; __gaps: number[] };
@@ -312,11 +316,29 @@ test("through the open door: the tunnel's arch mask actually draws, and the room
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+    // the scenes are swapped by their alpha: the door is looked at in that very moment, a slow machine's frame may step over it
+    const swaps: { doorVis: boolean; homeAlpha: number; roomAlpha: number }[] = [];
+    (window as unknown as { __portalSwaps: typeof swaps }).__portalSwaps = swaps;
+    let proto = find((window as unknown as Win).__probe.stage() as C, "home") as object;
+    while (!Object.hasOwn(proto, "alpha")) proto = Object.getPrototypeOf(proto) as object;
+    const alpha = Object.getOwnPropertyDescriptor(proto, "alpha")!;
+    Object.defineProperty(proto, "alpha", {
+      ...alpha,
+      set(this: C, v: number) {
+        alpha.set!.call(this, v);
+        if (this.label !== "home" && this.label !== "room") return;
+        const st = (window as unknown as Win).__probe.stage() as C, door = find(st, "portalDoor");
+        if (door) swaps.push({ doorVis: door.visible, homeAlpha: find(st, "home")?.alpha ?? -1, roomAlpha: find(st, "room")?.alpha ?? -1 });
+      },
+    });
   });
   const door = await nightSpot(page);
   expect(door).not.toBeNull();
   await page.mouse.click(door!.x, door!.y);
   await arrived(page, "room");
+  const swaps = await page.evaluate(() => (window as unknown as { __portalSwaps: { doorVis: boolean; homeAlpha: number; roomAlpha: number }[] }).__portalSwaps);
+  expect(swaps.some((s) => s.roomAlpha > 0), "saw the room come in").toBe(true);
+  expect(swaps.filter((s) => s.doorVis && (s.roomAlpha > 0 || s.homeAlpha < 1)), "scene swapped while the door was still visible").toEqual([]);
   const log = await page.evaluate(() => (window as unknown as { __portalCheck: { maskBatches: number; emptyStencil: boolean; doorVis: boolean; homeAlpha: number; roomAlpha: number }[] }).__portalCheck);
   // the tunnel was shown behind the open door before the door left the screen
   const withMask = log.filter((f) => f.doorVis && f.maskBatches >= 0);

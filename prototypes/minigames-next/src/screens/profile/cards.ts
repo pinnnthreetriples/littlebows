@@ -171,9 +171,9 @@ export function tile(kind: "tries" | "keys" | "won"): Tile {
 }
 
 // ---- a history row -----------------------------------------------------------------------------------------------
-/** the row's picture by the ledger's kind: stars topped up, spent on a spin or on the newbie's chests, won in the room; the wheel's wins */
+/** the row's picture by the ledger's kind: stars topped up, spent on a spin or on the newbie's chests, won in the room and in «Барабаны»; the wheel's wins */
 const KIND_ART: Record<string, ArtName> = {
-  topup: "rb_star", spin: "tk_body", win: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", bought_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest", streak: "rb_star", withdraw: "rb_star", wd_back: "rb_star", refund: "rb_star",
+  topup: "rb_star", spin: "tk_body", tries: "ic_ticket", win: "st_coin", reelwin: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", bought_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest", streak: "rb_star", withdraw: "rb_star", wd_back: "rb_star", refund: "rb_star",
 };
 /** `after`: the small picture after the amount (a star for stars; null: the amount says it all, e.g. a percent) */
 export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, after: ArtName | null = "rb_star"): Part & { h: number } {

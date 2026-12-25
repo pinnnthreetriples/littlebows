@@ -166,16 +166,18 @@ ALWAYS = frozenset(
     """
     ServerPrize.coupon ServerPrize.chance ServerSector.coupon ServerSector.chance
     TelegramOnly.support_url
-    ServerState.games.free_resets_in ServerState.tries.price_stars ServerState.wallet
+    ServerState.games.free_resets_in ServerState.tries.price_stars ServerPack.was_stars ServerPack.wallet_stars ServerState.wallet
     ServerState.spin_price ServerState.topup.min ServerState.topup.max ServerState.admin
     ServerState.lang ServerState.name ServerState.wins_feed ServerState.withdraw
     ServerState.gifts ServerState.settled ServerState.reports ServerState.events
+    ServerState.reels ServerState.reels_waits ServerState.reels_preview
     ServerWithdraw.need_deposit ServerWithdraw.wager_left ServerWithdraw.pending
     RoomSpin.withdraw RoomSpin.opened_now
     ServerOffer.scope ServerOffer.options.hot ServerOffer.videos_url
     Play.coupon Play.price_stars Play.params Play.gifts_spent Play.cards.peek
     Play.streak_gift Play.streak_days Play.keys
     ChestAnswer.rest Sale.taken Bill.url
+    ServerReels.gears_next ServerReels.last PlayReels.gears.next
     """.split()
 )
 SOMETIMES = frozenset(
@@ -190,11 +192,14 @@ SOMETIMES = frozenset(
         "Play.params.segment",  # only the wheel (roll.py)
         "Play.params.reveal",  # only «Сапёр» (sapper.py)
         "Play.params.bomb",  # the same
+        "Play.reels",  # only a spin of «Барабаны» (reels/view.py)
+        "Play.withdraw",  # only such a spin that won stars (api_reels.py)
+        "Play.opened_now",  # the same
         "Chests.peeks",  # only while the owner's «Предпоказ видео» is on (peek.py)
         "ChestAnswer.offer",  # not after «rest» and «skip» (api_room.py)
         "Sale.count",  # only with the play, not in the answers to the player's choice (sale.py)
         "Sale.peeks",  # the same
-        "Sale.stars_balance",  # the other way round: only in those answers
+        "Sale.tries",  # the other way round: only in those answers
         "Bill.id",  # not when a promo code took the whole price off (api_pay.py)
         "HistoryItem.gift",  # only a gift of the streak (history.py)
         "ServerStreakGift.left",  # only a coupon burns (streak.py)

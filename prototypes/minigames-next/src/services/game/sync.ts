@@ -11,7 +11,7 @@ import { requestsOpen } from "./requests";
 import { refresh, remember, setState } from "./state";
 import { streakGift } from "./streak";
 import { anyUnderWay } from "./unseen";
-import { emit, wallet } from "./wallet";
+import { emit, triesToPay } from "./wallet";
 import { buildWheels } from "./wheel";
 
 let lastWake = 0;
@@ -60,19 +60,22 @@ export async function untilBack(stop: () => boolean): Promise<boolean> {
   while (!stop()) {
     const went = await refresh().then(() => "ok", (e) => (isUndecided(e) ? "away" : "refused"));
     if (went !== "away") return went === "ok" && !stop();
-    await new Promise<void>((done) => {
-      const go = (): void => {
-        clearTimeout(timer);
-        removeEventListener("online", go);
-        done();
-      };
-      const timer = setTimeout(go, BACK_MS);
-      addEventListener("online", go);
-    });
+    await netBack();
   }
   return false;
 }
 const BACK_MS = 3000;
+/** The phone is online again, or so much time has gone: the server may be asked once more. */
+export const netBack = (): Promise<void> =>
+  new Promise<void>((done) => {
+    const go = (): void => {
+      clearTimeout(timer);
+      removeEventListener("online", go);
+      done();
+    };
+    const timer = setTimeout(go, BACK_MS);
+    addEventListener("online", go);
+  });
 
 /** Re-reads the wallet until `changed` (the server settles a payment late): 8 times over ~15 s (old watchBalance). */
 export function watchWallet(changed: () => boolean): Promise<boolean> {
@@ -91,17 +94,17 @@ let watching: Promise<boolean> | null = null;
 /** Only this page knows of it: a paid request without its answer (the next tap sends the same one, a new page would pay again), a
  *  payment on its way, a gift not shown yet, a round in play. */
 export const unsettled = (): boolean => isAsking() || requestsOpen() || watching !== null || streakGift() !== null || anyUnderWay();
-/** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
- * gone, so the payment's watch is waited for. */
-export async function starsCome(need: number): Promise<boolean> {
-  if (wallet.stars < need) await watching;
-  return wallet.stars >= need;
+/** After a payment in the shop of tries: are there `need` of them? They show in the wallet a moment after the sheet has gone, so the
+ * payment's watch is waited for. */
+export async function triesCome(need: number): Promise<boolean> {
+  if (triesToPay() < need) await watching;
+  return triesToPay() >= need;
 }
 
-/** The server refused a purchase for want of `need` stars: when the page counted enough (they were spent on another device),
- * the wallet is read again. Else the purchase would be asked again after the top-up sheet, and refused, without end. */
+/** The server refused a purchase for want of `need` tries: when the page counted enough (they were spent on another device),
+ * the wallet is read again. Else the purchase would be asked again after the shop, and refused, without end. */
 export async function recount(need: number): Promise<void> {
-  if (wallet.stars >= need) await refresh().catch(() => undefined);
+  if (triesToPay() >= need) await refresh().catch(() => undefined);
 }
 
 /** Back from the background, back on the home, or every 45 s there: the confirmed numbers are read again (another

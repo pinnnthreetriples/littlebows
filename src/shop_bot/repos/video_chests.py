@@ -1,6 +1,8 @@
 """A newbie's three chests (services/games/chests.py) hold one order of three videos while the
 player chooses; the deliveries of that order must not leave before the choice."""
 
+from functools import cache
+
 from sqlalchemy import select
 from sqlalchemy.sql.selectable import Exists
 
@@ -9,6 +11,7 @@ from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.video_delivery import VideoDelivery
 
 
+@cache  # the same condition for every claim: SQLAlchemy takes longer to build it than to run it
 def undecided() -> Exists:
     """The delivery's order has chests nobody has settled yet. Its rows fall due at the very
     moment the hold ends, so the dispatcher could take all three before the background tick

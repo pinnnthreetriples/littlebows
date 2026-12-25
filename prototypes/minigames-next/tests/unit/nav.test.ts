@@ -109,6 +109,45 @@ describe("the shared scene change", () => {
   });
 });
 
+describe("a way that breaks off", () => {
+  it("still ends in its scene: seen, alone and hearing taps; who asked is told", async () => {
+    const home = make("home"), room = make("room");
+    nav.register(home);
+    nav.register(room);
+    await play(nav.root("home"));
+    const why = new Error("no pictures");
+    const way: Show = async (_, to) => {
+      if (to) to.alpha = 0;
+      throw why;
+    };
+    await expect(nav.go("room", undefined, way)).rejects.toBe(why);
+    expect(drawn()).toEqual(["room"]);
+    expect(room.root.interactiveChildren).toBe(true);
+    await play(nav.go("home"));
+    expect(drawn()).toEqual(["home"]);
+    expect(home.root.interactiveChildren).toBe(true);
+  });
+});
+
+describe("a way in whose pictures do not come", () => {
+  it("leaves him where he was: seen, heard, no step back of it; the next try goes in", async () => {
+    const home = make("home"), why = new Error("no pictures");
+    let here = false;
+    const game: Scene = { ...make("game"), prepare: () => (here ? Promise.resolve() : Promise.reject(why)) };
+    nav.register(home);
+    nav.register(game);
+    await play(nav.root("home"));
+    await expect(nav.go("game")).rejects.toBe(why);
+    expect(drawn()).toEqual(["home"]);
+    expect(home.root.interactiveChildren).toBe(true);
+    expect([nav.depth(), nav.activeScene()?.id, nav.navBusy()]).toEqual([1, "home", false]);
+    here = true;
+    await play(nav.go("game"));
+    expect(drawn()).toEqual(["game"]);
+    expect(nav.depth()).toBe(2);
+  });
+});
+
 describe("Back while a scene changes", () => {
   it("is taken once the change is done, not lost", async () => {
     nav.register(make("home"));

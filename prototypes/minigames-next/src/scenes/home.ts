@@ -11,6 +11,7 @@ import { onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
+import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { fetchAhead, preload } from "../core/assets";
@@ -42,12 +43,12 @@ import { camera } from "../games/wheel/spin";
 import { tickFast } from "../games/wheel/round";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest } from "../core/ahead";
-import { openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openStars, openTelegramOnly } from "../screens/sheets";
 import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
 import { Avatar } from "./homeAvatar";
-import { buildGames, layoutGames, type HomeAnim } from "./homeGames";
+import { bringTile, buildGames, cardsFor, layoutGames, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
@@ -64,7 +65,7 @@ import { PageScroll } from "./homeScroll";
 import { HomeTurbo } from "./homeTurbo";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
-import { noticeError } from "../ui/notice";
+import { notice, noticeError } from "../ui/notice";
 import { skipWhenClear } from "../ui/pixi/clear";
 import { stage, type Staged } from "./stage";
 
@@ -138,16 +139,20 @@ class Home implements Scene {
   private bdCam = -1;
   private bdScroll = -1;
   /** the wallet's and the arrow's places in the layout (the camera's lunge moves them away from these) */
-  private hudAt = { x: 0, y: 0 };
-  private backAt = { x: 0, y: 0 };
+  private bar!: GameBar;
   private lunging = false;
   private spread = 0;
+  private placeWallet(): void {
+    this.bar = gameBar(this.L, this.gameWallet.start);
+    this.gameWallet.room = this.bar.wallet.room;
+    this.placeSpread();
+  }
   private placeSpread(): void {
     const CL = H.camera.lunge, sp = this.spread;
     // Arabic: the arrow is on the right, the wallet on the left, its row growing away from there
-    const side = this.L.rtl ? -1 : 1;
-    this.hud.position.set((this.L.rtl ? this.L.margin - this.gameWallet.start : this.hudAt.x) + CL.spread.hud[0] * sp * side, this.hudAt.y + CL.spread.hud[1] * sp);
-    this.gameBack.position.set(this.backAt.x + CL.spread.back[0] * sp * side, this.backAt.y + CL.spread.back[1] * sp);
+    const side = this.L.rtl ? -1 : 1, { back, wallet } = this.bar;
+    this.hud.position.set(wallet.x + CL.spread.hud[0] * sp * side, wallet.y + CL.spread.hud[1] * sp);
+    this.gameBack.position.set(back.x + CL.spread.back[0] * sp * side, back.y + CL.spread.back[1] * sp);
   }
   private stageFit = { x: 0, y: 0, s: 1 };
   private lastSec = 0;
@@ -198,8 +203,7 @@ class Home implements Scene {
     this.sheens.push(this.tick.tickSheen);
     this.buildHero();
     this.buildOffer();
-    // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
-    buildGames(this.games, this.uiGlow, this.homeAnims, () => void this.openSapper(), () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines");
+    this.buildCards();
     this.buildGame();
     this.room = new HomeRoom({
       now: this.now,
@@ -269,6 +273,7 @@ class Home implements Scene {
         this.stale = true;
         return;
       }
+      this.syncCards();
       this.syncOffer();
       this.syncNumbers(true);
       this.syncMore();
@@ -295,10 +300,10 @@ class Home implements Scene {
   private buildTop(): void {
     const av = new Avatar();
     this.homeAnims.push({ el: av, fn: (t) => av.anim(t) });
-    // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the star balance tops the stars up
-    // (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
+    // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the stars open their withdrawal (how
+    // many are missing, when its window opens: owner 2026-12-24); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
     // of tries, as the tickets did, and nothing led to the stars)
-    const wallet = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
+    const wallet = new WalletRow({ stars: () => this.openStars(), tries: () => this.openShop() });
     this.wallet = wallet;
     this.homeAnims.push({ el: wallet, fn: (t) => wallet.live(t) });
     this.uiGlow.attach(wallet.stars.sheen, wallet.tries.sheen);
@@ -337,24 +342,55 @@ class Home implements Scene {
     if (this.L && changed && this.now.mode === "home" && !this.now.busy) this.layoutAll(this.L);
   }
 
-  /** «Сапёр» is a scene of its own, fetched at the first tap. */
-  private async openSapper(): Promise<void> {
+  /** The games' cards: built with the home, and anew when a game was opened to this player or closed meanwhile. */
+  private buildCards(): boolean {
+    if (this.cards === cardsFor()) return false;
+    this.cards = cardsFor();
+    buildGames(this.games, this.uiGlow, this.homeAnims, {
+      free: () => this.now.mode === "home" && !this.now.busy && !navBusy(), sapper: () => this.openSapper(), reels: () => this.openReels(),
+      // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
+      waits: () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines",
+    });
+    return true;
+  }
+  private cards = "";
+  private syncCards(): void {
+    bringTile(() => this.syncCards());
+    if (this.L && this.now.mode === "home" && !this.now.busy && this.buildCards()) this.layoutAll(this.L);
+  }
+
+  /** «Сапёр» is a scene of its own, fetched at the first tap; «Барабаны» too. */
+  private openSapper(): Promise<void> {
+    return this.openGame(async () => (await import("./sapper")).goSapper());
+  }
+  private openReels(): Promise<void> {
+    return this.openGame(async () => {
+      // a visitor of the site plays in Telegram: he is told so before the game is fetched
+      if (telegramOnly()) return void openTelegramOnly("spin");
+      const [scene, { reelsEnter }] = await Promise.all([import("./reels"), import("../services/reels")]);
+      if ((await reelsEnter()) === "off") notice("alert", tr("reels.closed"));
+      else await scene.goReels();
+    });
+  }
+  private async openGame(into: () => Promise<void>): Promise<void> {
     if (this.now.busy || this.now.mode !== "home" || navBusy()) return;
     this.now.busy = true;
     try {
-      await (await import("./sapper")).goSapper();
+      await into();
     } catch (e) {
       console.error(e);
       noticeError(e);
     } finally {
       this.now.busy = false;
+      // the way in may have learned that the game is closed; the card's own answer to the tap ends first
+      setTimeout(() => this.syncCards());
     }
   }
 
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
     // wallet capsules (top right)
-    const row = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
+    const row = new WalletRow({ stars: () => this.openStars(), tries: () => this.openShop() });
     this.gameWallet = row;
     this.hud.addChild(row);
     this.gameAnims.push((t) => row.live(t));
@@ -373,7 +409,7 @@ class Home implements Scene {
     const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     const words = this.badge.ticketWords();
     const fit = homeFit(l, { ticker: this.tick.tickOn || practice, plate: this.offer.has }, words);
-    const { W, Hh, land, colW, x0, sideW, sideX, top, avS, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, wc, hc, bp } = fit, s = fit.stageFit.s;
+    const { W, Hh, split, colW, x0, sideW, sideX, top, avS, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, moreX, wc, hc, bp } = fit, s = fit.stageFit.s;
     // top bar
     const [av, wallet] = this.top.children as Container[];
     this.top.position.set(Math.round(x0), Math.round(top));
@@ -389,7 +425,7 @@ class Home implements Scene {
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
     this.offer.layout(sideW);
-    this.more.position.set((W - moreW) / 2, appBottom);
+    this.more.position.set(moreX, appBottom);
     const sectionH = this.more.layout(moreW);
     this.scroll.max = Math.max(0, appBottom + sectionH + l.safe.bottom - Hh);
     this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
@@ -400,9 +436,9 @@ class Home implements Scene {
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * k;
     this.badge.position.set(bp.x, bp.y);
     this.badge.scale.set(badgeK(k, words));
-    this.room.layout({ W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, land, rtl: l.rtl, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } });
+    this.room.layout({ W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, split, rtl: l.rtl, edge: l.rtl ? l.zone.x : l.zone.x + l.zone.w, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } });
     this.badge.badgeTag.scale.set(tagK(k, words));
-    this.badge.keepTag(W);
+    this.badge.keepTag(l.zone.x + l.zone.w);
     this.badge.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
@@ -417,17 +453,14 @@ class Home implements Scene {
     this.vig.position.set(W / 2, Hh * H.comp.vigY);
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
-    this.hudAt = fit.hudAt;
     this.pad.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
-    this.backAt = fit.backAt;
     this.gameWallet.fromStart = l.rtl;
-    this.gameWallet.room = W - 2 * l.margin - playLook.back.edge - uiLook.back.size / 2 - H.walletRow.gap;
-    this.placeSpread();
+    this.placeWallet();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.late.placeTapHint();
     this.late.placeTurbo();
     this.priceTag.position.set(this.stageFit.x + playLook.price.x * s, this.stageFit.y + playLook.price.y * s);
-    this.priceTag.scale.set(s);
+    this.priceTag.fit(s);
     this.play.winLayer.position.set(this.stageFit.x, this.stageFit.y);
     this.play.winLayer.scale.set(s);
   }
@@ -445,7 +478,7 @@ class Home implements Scene {
       setN(row.stars.chip, num(w.stars));
       setN(row.tries.chip, num(w.tries));
     }
-    if (this.L?.rtl) this.placeSpread();
+    if (this.L) this.placeWallet();
     this.priceTag.text = num(w.price);
     const nx = nextSpin();
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken) and sells, the tag says why
@@ -592,6 +625,7 @@ class Home implements Scene {
     this.covered = false;
     if (this.stale) {
       this.stale = false;
+      this.syncCards();
       this.syncOffer();
       this.syncNumbers(false);
       this.syncMore();
@@ -892,11 +926,13 @@ class Home implements Scene {
     await tl;
     this.gameUI.visible = false;
     this.now.busy = false;
+    // a game opened or closed while he was at the wheel
+    this.syncCards();
   }
 
-  private openTopup(): void {
+  private openStars(): void {
     if (telegramOnly()) void openTelegramOnly("wallet");
-    else void openTopup();
+    else void openStars();
   }
 
   private openShop(): void {

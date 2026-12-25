@@ -8,6 +8,7 @@
 import gsap from "gsap";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { drawAhead, type Step } from "../core/ahead";
+import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
 import { sheetsLook } from "../design/parts/sheets";
 import { lettersLook } from "../design/parts/letters";
@@ -83,8 +84,7 @@ export class WindowOpened extends Container {
   private goBtn!: LampButton;
   private tl = gsap.timeline({ paused: true });
   private k = 1;
-  private w = 0;
-  private h = 0;
+  private l: Layout | null = null;
   private cx = 0;
   private cy = 0;
   /** the coin's turn, radians: its width on the screen is the cosine */
@@ -136,7 +136,7 @@ export class WindowOpened extends Container {
       () => {
         stand.destroy();
         this.addChild(this.dim, this.core, this.words, this.ribbon);
-        this.place(this.w, this.h);
+        if (this.l) this.place(this.l);
       },
       () => this.direct(),
     ];
@@ -222,16 +222,16 @@ export class WindowOpened extends Container {
 
   // ---- the play ----
 
-  /** on a screen `w` × `h` (again when it changes) */
-  place(w: number, h: number): void {
-    this.w = w;
-    this.h = h;
+  /** on the screen as it is laid out now (again when it changes) */
+  place(l: Layout): void {
+    this.l = l;
     // not made yet: its last step places it
     if (!this.ribbon?.parent) return;
-    this.k = Math.min(1, w / O.box.w, h / O.box.h);
-    this.cx = w / 2;
-    this.cy = h / 2;
-    this.dim.clear().rect(0, 0, w, h).fill(palette[O.dim.color]);
+    const { zone } = l, k = (this.k = Math.min(1, zone.w / O.box.w, zone.h / O.box.h)), half = (O.box.h * k) / 2;
+    this.cx = zone.x + zone.w / 2;
+    // the screen's middle, off it only as far as the safe zone asks
+    this.cy = Math.min(zone.y + zone.h - half, Math.max(zone.y + half, l.height / 2));
+    this.dim.clear().rect(0, 0, l.width, l.height).fill(palette[O.dim.color]);
     for (const c of [this.core, this.words]) {
       c.position.set(this.cx, this.cy);
       c.scale.set(this.k);

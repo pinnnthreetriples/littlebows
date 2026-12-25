@@ -17,6 +17,7 @@ PACK = mark("⭐ {count}")
 TRIES_BUTTON = "sys:tries"
 PROFILE = "luck_profile"
 TOPUP = "stars_topup"
+TOPUP_BUTTON = "sys:stars_topup"
 PLAY_BUTTON, WITHDRAW_BUTTON = "sys:luck_play", "sys:stars_withdraw"
 WEB_PLAY, WEB_PLAY_BUTTON = "web_play", "sys:web_play"
 PACKS_PER_ROW = 2
@@ -28,16 +29,20 @@ def _opens(rows: Rows, button: str, url: str) -> Rows:
 
 
 async def profile(ctx: Ctx, game: str) -> Rendered:
-    """The player's profile (services/games/profile.py) as a rich message: «Пополнить» picks a
-    pack of stars here in the bot, «Вывести» and «Играть» open the game."""
+    """The player's profile (services/games/profile.py) as a rich message: «Вывести» and
+    «Играть» open the game; «Купить попытки» sells the packs here in the bot, and so does «Пополнить»
+    with the stars while they are sold."""
     found = await withdrawal(ctx.uow, ctx.user_id)
+    hidden = {WITHDRAW_BUTTON} if not found else set()
+    if not await wallet.sold(ctx.uow):
+        hidden.add(TOPUP_BUTTON)
     tail, entities = await profile_tail(ctx.uow, ctx.user_id, utc_now(), ctx.config.tz, found)
     rendered = await compose(
         ctx.uow,
         PROFILE,
         tail=tail,
         tail_entities=entities,
-        hide=frozenset() if found else frozenset({WITHDRAW_BUTTON}),
+        hide=frozenset(hidden),
         admin=ctx.edit_mode,
     )
     rows = _opens(rendered.rows, PLAY_BUTTON, game)
@@ -68,7 +73,10 @@ async def games(ctx: Ctx) -> Rendered:
 @view(TOPUP)
 async def topup_view(ctx: Ctx) -> Rendered:
     """«Пополнить»: the owner's packs of game stars, each to the common payment screen (Telegram
-    Stars or CryptoBot, handlers/user/pay.py). None are sold while the game is closed."""
+    Stars or CryptoBot, handlers/user/pay.py). None are sold while the game is closed;
+    with the top-up closed an old button shows the profile."""
+    if not await wallet.sold(ctx.uow):
+        return await games(ctx)
     if not await new_game.games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin):
         return await soon_screen(ctx)
     buttons = [

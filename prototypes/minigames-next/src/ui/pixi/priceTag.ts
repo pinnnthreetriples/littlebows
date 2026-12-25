@@ -4,7 +4,7 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import { homeLook } from "../../design/parts/home";
 import { uiLook } from "../../design/parts/ui";
-import { ease, time } from "../../design/tokens";
+import { ease, legibleScale, time } from "../../design/tokens";
 import { jelly } from "./frames";
 import { Price } from "./starLine";
 
@@ -27,6 +27,10 @@ export class PriceTag extends Container {
     const w = Math.max(MIN, Math.ceil(this.price.textWidth) + T.pad * 2);
     this.bg.resize(w, T.h);
     this.bg.position.set(-w / 2, -T.h / 2);
+  }
+  /** Its size on a stage drawn at the scale `s` (it may stand in it already: `host`, that part's scale): the number stays legible. */
+  fit(s: number, host = 1): void {
+    this.scale.set(legibleScale(s, this.price.num.style.size) / host);
   }
   /** Asked every frame: it moves only when the answer changes. */
   show(on: boolean): void {

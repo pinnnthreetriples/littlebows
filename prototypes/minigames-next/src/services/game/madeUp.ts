@@ -9,7 +9,7 @@ import { countSpent, DAY, getWithdraw, giftsNow, setGifts, setWithdraw, tookGift
 import { better, clock, getOffer, setOffer } from "./offer";
 import { dropDeck, last, setLast, type SpinResult } from "./plays";
 import { inPractice, pickOf, practiceLoad, practiceNow, practicePeeks, practiceShuffle, pretending, spinsForNothing, videoStars } from "./practice";
-import { emit, gain, setCounts, setOut, spend, wallet } from "./wallet";
+import { emit, gain, setCounts, setOut, spend, triesToPay, wallet } from "./wallet";
 import { getRoom, getSectors } from "./wheel";
 
 // ---- a play and its win ----
@@ -20,6 +20,16 @@ export function demoGift(kind: string, n: number): void {
   else if (kind === "stars") gain(n, "play");
   else if (kind === "key") setCounts({ keys: wallet.keys + n });
   else if (kind === "coupon") setOffer(better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() }));
+  emit();
+}
+
+/** «Барабаны» in the demo and in the practice (services/reels/demo.ts): the made-up player's numbers change by so many. The owner's own never do. */
+export function reelsHere(by: { tries?: number; stars?: number; keys?: number }): void {
+  if (spinsForNothing() || (!DEMO && !pretending())) return;
+  const { tries = 0, stars = 0, keys = 0 } = by;
+  setCounts({ tries: wallet.tries + tries, keys: wallet.keys + keys });
+  if (stars < 0) spend(-stars);
+  else gain(stars, "out");
   emit();
 }
 
@@ -83,26 +93,32 @@ export function roomHere(): { index: number; prize: Prize; res: null } {
 }
 
 // ---- the chests: a won video's three, a discount's ----
+/** the tries the two others of a win cost: the bot's in the practice, the demo's own */
+const chestsPrice = (): number => (inPractice() && practiceNow().chest_price) || DEMO_CHESTS.price;
 export const practiceChests = (prize: Prize): Chests | null =>
-  prize.kind === "video" && prize.n === 1 ? { count: 3, price: practiceNow().chest_price || DEMO_CHESTS.price, left: DEMO_CHESTS.left, peeks: practicePeeks(3) } : null;
+  prize.kind === "video" && prize.n === 1 ? { count: 3, price: chestsPrice(), left: DEMO_CHESTS.left, peeks: practicePeeks(3) } : null;
 // demo: `&cards=N` asks for a deck of N cards instead
 export const demoChests = (prize: Prize): Chests | null => (prize.kind === "video" && prize.n === 1 && dev("cards") === null ? DEMO_CHESTS : null);
 
+/** Videos of the chests are paid with tries (services/games/video_price.py). */
+function payTries(n: number): void {
+  if (triesToPay() < n) throw new ApiError(t("trio.needTries", { n: n - triesToPay() }), "no_tries", 400);
+  setCounts({ tries: wallet.tries - n });
+}
 /** What the choice costs or brings, counted on the page (the demo, a made-up player). */
 function chestsHere(action: string, price: number): void {
   if (action === "all" || action === "rest") {
-    if (wallet.stars < price) throw new ApiError(t("trio.needStars", { n: price - wallet.stars }), "no_stars", 400);
-    spend(price);
+    payTries(price);
   }
   if (action === "sell") setCounts({ keys: wallet.keys + 1 });
   emit();
 }
 type ChestAction = "one" | "all" | "sell" | "rest" | "skip";
 export function practiceChoice(action: ChestAction, chest: number | null): ChestAnswer {
-  if (pretending()) chestsHere(action, practiceNow().chest_price || DEMO_CHESTS.price);
+  if (pretending()) chestsHere(action, chestsPrice());
   // the owner himself pays nothing: «all» and «rest» open as if the stars were there; the two others wait when there are pieces
   const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && practiceNow().peeks.length ? "held" : null;
-  return { outcome: action === "rest" || action === "skip" ? "one" : action, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
+  return { outcome: action === "rest" || action === "skip" ? "one" : action, chest, keys: wallet.keys, tries: triesToPay(), rest };
 }
 export function demoChoice(action: ChestAction, chest: number | null): ChestAnswer {
   chestsHere(action, DEMO_CHESTS.price);
@@ -110,19 +126,19 @@ export function demoChoice(action: ChestAction, chest: number | null): ChestAnsw
   // the demo keeps the two others for «ЗАБРАТЬ ВСЕ» when it shows the preview (`&peek`)
   const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && DEMO && dev("peek") !== null ? "held" : null;
   const outcome = action === "rest" || action === "skip" ? "one" : action;
-  return { outcome, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
+  return { outcome, chest, keys: wallet.keys, tries: triesToPay(), rest };
 }
 
 // ---- the chests of a «Скидка» sector (server: services/games/sale.py) ----
-/** the server's price after the discount (services/payables.py `take_off`) */
-const takeOff = (price: number, pct: number): number => price - Math.floor((price * pct) / 100);
+/** the server's price after the discount (services/games/video_price.py `less`): whole tries, never free */
+const takeOff = (price: number, pct: number): number => Math.max(1, Math.floor((price * (100 - pct)) / 100));
 /** the made-up sale of the demo and the practice: nothing reaches the server */
 let fakeSale: Sale | null = null;
 export const saleIsHere = (): boolean => fakeSale !== null;
 /** A real sale is on the screen now. */
 export const noSaleHere = (): void => void (fakeSale = null);
 export function saleHere(prize: Prize): Sale {
-  const price = videoStars(), taken = prize.had ?? [];
+  const price = chestsPrice() / 2, taken = prize.had ?? []; // one video of the two that «open all» sells
   fakeSale = { percent: prize.n, price, unit: takeOff(price, prize.n), state: taken.length ? "rest" : "held", chest: null, bought: taken.length, taken, count: 3, peeks: inPractice() ? practicePeeks(3) : [] };
   return fakeSale;
 }
@@ -134,13 +150,10 @@ export function fakeChoice(action: SaleAction, chest: number | null): Sale {
   const one = action === "one" && open && chest !== null && left.includes(chest);
   const bought = one ? [chest] : (action === "all" && s.state === "held") || (action === "rest" && s.state === "rest") ? left : [];
   const n = bought.length;
-  if (n && !spinsForNothing()) {
-    if (wallet.stars < s.unit * n) throw new ApiError(t("trio.needStars", { n: s.unit * n - wallet.stars }), "no_stars", 400);
-    spend(s.unit * n);
-  }
+  if (n && !spinsForNothing()) payTries(s.unit * n);
   const now = [...taken, ...bought].sort((a, b) => a - b);
   const state = action === "skip" || now.length === count ? "done" : n ? "rest" : s.state;
-  const next: Sale = { ...s, bought: s.bought + n, taken: now, chest: one ? chest : s.chest, state, stars_balance: wallet.stars };
+  const next: Sale = { ...s, bought: s.bought + n, taken: now, chest: one ? chest : s.chest, state, tries: triesToPay() };
   fakeSale = next.state === "done" ? null : next;
   emit();
   return next;
@@ -169,8 +182,10 @@ export function demoSell(sold: number): number {
   return wallet.keys;
 }
 
-export function triesHere(count: number): { url?: string } {
+/** `stars`: paid with the game's own ones */
+export function triesHere(count: number, stars = 0): { url?: string } {
   demoRefuse();
+  spend(stars);
   setCounts({ tries: wallet.tries + count });
   emit();
   return {};

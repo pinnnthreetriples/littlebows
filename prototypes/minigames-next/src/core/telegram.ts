@@ -125,9 +125,19 @@ export function colors(bg: string): void {
   if (at("7.10")) safe(() => tg.setBottomBarColor?.(bg));
 }
 
+let still = false;
+/** What `fn` does is not felt in the hand (a scene that is played ahead of time where nobody sees it). */
+export function silently(fn: () => void): void {
+  still = true;
+  try {
+    fn();
+  } finally {
+    still = false;
+  }
+}
 export function haptic(ev: HapticEvent): void {
   const h = tg?.HapticFeedback;
-  if (!h || !at("6.1")) return;
+  if (still || !h || !at("6.1")) return;
   const d = haptics[ev] as { kind: string; style?: string };
   safe(() => {
     if (d.kind === "impact") h.impactOccurred(d.style ?? "light");
@@ -157,9 +167,10 @@ export function on(event: string, fn: (...a: unknown[]) => void): () => void {
   return () => void safe(() => tg.offEvent(event, fn));
 }
 
-export function insets(): { safe: Insets; content: Insets } {
-  const z = { top: 0, bottom: 0, left: 0, right: 0 };
-  return { safe: { ...z, ...(tg?.safeAreaInset ?? {}) }, content: { ...z, ...(tg?.contentSafeAreaInset ?? {}) } };
+/** What the phone (a notch, the home bar) and over it Telegram's own buttons cover at each side of the page. */
+export function insets(): Insets {
+  const a = tg?.safeAreaInset, b = tg?.contentSafeAreaInset, sum = (k: keyof Insets): number => (a?.[k] ?? 0) + (b?.[k] ?? 0);
+  return { top: sum("top"), bottom: sum("bottom"), left: sum("left"), right: sum("right") };
 }
 
 /** A Telegram invoice: "paid", "pending", "cancelled", "failed", or "unsupported" (no openInvoice, or it threw). */

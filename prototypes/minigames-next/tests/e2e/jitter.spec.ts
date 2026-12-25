@@ -21,7 +21,7 @@ async function record(page: import("@playwright/test").Page, ms: number): Promis
     const t0 = performance.now();
     const step = (): void => {
       const tiles: Record<string, number> = {};
-      for (const name of ["dice_sq", "mines_sq"]) {
+      for (const name of ["reels_sq", "mines_sq"]) {
         const fr = find(probe.stage() as unknown as N, name)?.children.find((c) => c.label === "frame");
         if (fr) tiles[name] = fr.getBounds().y;
       }
@@ -59,10 +59,10 @@ async function check(page: import("@playwright/test").Page, query: string, ms: n
   return frames;
 }
 
-test("the «КОСТИ» and «САПЁР» tiles carry their words and tags smoothly", async ({ page }) => {
-  const frames = await check(page, "q=high", 4200, [["КОСТИ", 0], ["САПЁР", 0], ["СКОРО", 0], ["СКОРО", 1]], 0.2);
+test("the «БАРАБАНЫ» and «САПЁР» tiles carry their words and tags smoothly", async ({ page }) => {
+  const frames = await check(page, "q=high", 4200, [["БАРАБАНЫ", 0], ["САПЁР", 0], ["СКОРО", 0]], 0.2);
   // and the words stay put on the tile: (first letter - tile frame top) is constant to 0.05 px
-  for (const [text, tile] of [["КОСТИ", "dice_sq"], ["САПЁР", "mines_sq"]] as const) {
+  for (const [text, tile] of [["БАРАБАНЫ", "reels_sq"], ["САПЁР", "mines_sq"]] as const) {
     const d = frames.map((f) => (f.words.find((w) => w.text === text)?.drawn.y ?? NaN) - f.tiles[tile]);
     expect(Math.max(...d) - Math.min(...d), `${text} on its tile`).toBeLessThanOrEqual(0.05);
   }

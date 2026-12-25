@@ -1,7 +1,7 @@
 // The demo world (old game's demo values): a made-up player and what he has, as the address asks for them (`?demo&play=100&keys=1…`).
 // What his plays, choices and payments do to these numbers is in madeUp.ts. The bot's build has no demo at all (api.ts `DEMO`).
 import { prizeOf } from "../../design/catalog";
-import { ApiError, DEMO, dev, type Chests, type GiftKind, type HistoryItem, type Play, type ServerGift, type ServerGifts, type ServerWin, type WithdrawState } from "../api";
+import { ApiError, DEMO, dev, type Chests, type GiftKind, type HistoryItem, type Play, type ServerGift, type ServerGifts, type ServerPack, type ServerWin, type WithdrawState } from "../api";
 import { t } from "../i18n";
 import { DAY, setFreeEnd, setGifts, setWithdraw, type Withdraw } from "./numbers";
 import { clock, setOffer, type Offer } from "./offer";
@@ -19,7 +19,8 @@ function demoOffer(): Offer | null {
   const pct = Number(dev("disc") ?? DEMO_OFFER.pct);
   return pct > 0 ? { pct, end: clock() + Number(dev("disct") ?? DEMO_OFFER.left), scope: "video", unit: DEMO_VIDEO_STARS } : null;
 }
-export const DEMO_PACKS = [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }];
+/** the packs of the bot (services/games/tries.py PACKS) at its first price */
+export const DEMO_PACKS: ServerPack[] = [[1, 25], [5, 115], [10, 220], [25, 525], [50, 1000], [100, 1800]].map(([count, stars]) => ({ count, cents: stars * 2, stars, was_stars: count * 25, wallet_stars: stars }));
 function demoSectors(): Sector[] {
   const set: Parameters<typeof prizeOf>[0][] = [
     { videos: 1 }, { tries: 3 }, { discount: 25 }, {}, { videos: 5 }, { tries: 1 }, { discount: 50 }, { videos: 10 },
@@ -71,7 +72,8 @@ export function demoHeld(n: number): Play {
   const cards = Array.from({ length: n }, (_, i) => ({ id: i + 1, name: t("deck.video", { n: i + 1 }) }));
   return { play_id: 1, prize_id: 0, order_id: null, videos: n, won_tries: 0, discount: 0, sector: null, stars_balance: wallet.stars, held: true, cards } as unknown as Play;
 }
-export const DEMO_CHESTS: Chests = { count: 3, price: 120, left: 900 };
+/** `price`: two videos of three tries (the bot's default `video_price_tries`) */
+export const DEMO_CHESTS: Chests = { count: 3, price: 6, left: 900 };
 const demoTrio = (): boolean => dev("trio") !== null && sessionStorage.getItem("lbDemoTrioDone") !== "1";
 /** The deck left undecided (deck.ts `checkHeld`). */
 export function demoDeck(): Play | null {

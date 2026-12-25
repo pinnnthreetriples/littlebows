@@ -41,7 +41,7 @@ async function start(page: Page, state = stateBody({ tries: 0, stars: 0 })): Pro
 }
 
 test("the window, the chest, the gift of the day, its try in the counter: one after another, and nothing spins by itself", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   test.slow();
   // the gift is two tries, so that its number is not taken for the day's free try: that one stands in the counter as «1» until the
   // answer of the play is read, and on a slow machine `follow` is there before it
@@ -124,7 +124,7 @@ const noReturnCheck = (page: Page) => page.addInitScript(() => {
 
 /** A sale's window closed with Back: its chests open all the same; closing them asks first, and only then they go back. */
 test("a discount's window closed unopened opens its chests, and they ask before the discount burns", async ({ page }) => {
-  const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+  const sale = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
   const state = structuredClone(stateBody());
   for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 20, name: "Скидка 20%" });
   const w = await start(page, state);

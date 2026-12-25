@@ -1,0 +1,104 @@
+# The ornaments of the big win of «Барабаны» in white enamel, honey and champagne stones: python3 tools/make-big.py   (numpy, Pillow, scipy, fontTools, brotli)
+# It reads the violet and ruby pictures as they were, from the commit WAS, so it can be run again. What it makes, all in art/:
+#   rl_bw_crown: white and honey;
+#   rl_bw_scroll: a leaf of gold (make-fan.py and make-show.py take pieces of it).
+# The words, the light the shows stand in, the hat and the rest: tools/make-show.py.
+import io
+import pathlib
+import subprocess
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.ndimage import label
+from scipy.ndimage import gaussian_filter as blur
+
+HERE = pathlib.Path(__file__).resolve().parent
+ART = HERE.parent / "art"
+WAS = "b66e2cfa9"
+HONEY = [(0, "#5e2e06"), (0.3, "#b4701a"), (0.63, "#eab652"), (0.98, "#ffdf92"), (1.38, "#fff8dc")]
+SILK = [(0, "#5f4322"), (0.12, "#93703f"), (0.28, "#cfb37e"), (0.45, "#eddcb6"), (0.65, "#faf1dc"), (1, "#ffffff")]
+NIGHT = [(0, "#120601"), (0.3, "#2f1605"), (0.6, "#52290b"), (1, "#8a4d18")]
+GOLD = [(0, "#5a2404"), (0.3, "#b9650c"), (0.55, "#f3a81c"), (0.8, "#ffd451"), (1, "#fff4b8")]
+
+
+def ramp(v, stops):
+    at = [s[0] for s in stops]
+    return np.stack([np.interp(v, at, [int(s[1][i:i + 2], 16) for s in stops]) for i in (1, 3, 5)], -1)
+
+
+def was(name):
+    raw = subprocess.run(["git", "show", f"{WAS}:./{name}.png"], cwd=ART, check=True, capture_output=True).stdout
+    return np.asarray(Image.open(io.BytesIO(raw)).convert("RGBA")).astype(float)
+
+
+def save(a, name):
+    a = np.clip(a, 0, 255)
+    a[a[..., 3] < 1] = 0
+    Image.fromarray(np.uint8(a)).save(ART / f"{name}.png", optimize=True)
+
+
+def light(a):
+    return (0.35 * a[..., 0] + 0.35 * a[..., 1] + 0.3 * a[..., 2]) / 255
+
+
+def violet(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    return np.clip((b - g - 6) / 14, 0, 1) * np.clip((b - r * 0.72) / (8 + b * 0.12), 0, 1)
+
+
+def ruby(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    red = np.clip((r - g * 1.6 - 18) / 40, 0, 1) * np.clip((b - g * 0.5 + 2) / 16, 0, 1)
+    return np.maximum(red, np.clip((b - g - 3) / 10, 0, 1) * np.clip((r - g - 8) / 14, 0, 1)) * (1 - violet(a))
+
+
+def put(a, k, colour):
+    a[..., :3] = a[..., :3] * (1 - k[..., None]) + colour * k[..., None]
+
+
+def stones(a):
+    put(a, ruby(a), ramp(np.clip((a[..., 0] * 0.8 + a[..., 1] * 0.5 + a[..., 2] * 0.3) / 255, 0, 1.6), HONEY))
+
+
+def box(shape, x0, y0, x1, y1, r, soft=1.0):
+    im = Image.new("L", (shape[1] * 2, shape[0] * 2), 0)
+    ImageDraw.Draw(im).rounded_rectangle([x0 * 2, y0 * 2, x1 * 2, y1 * 2], r * 2, fill=255)
+    return blur(np.asarray(im.resize((shape[1], shape[0]), Image.LANCZOS)) / 255, soft)
+
+
+def lay(under, over):
+    """one picture over another, both with their own clearness"""
+    a, b = over[..., 3:] / 255, under[..., 3:] / 255
+    full = a + b * (1 - a)
+    return np.dstack([(over[..., :3] * a + under[..., :3] * b * (1 - a)) / np.maximum(full, 1e-4), full * 255])
+
+
+def crown():
+    a = was("rl_bw_crown")
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    red = np.clip((r - g * 2.1 - 14) / 24, 0, 1) * np.clip((r - b * 1.2) / 12, 0, 1)
+    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    # the velvet of the cap is one large red piece; the stones are small and stand on the gold
+    cap = red * ((y > 85) & (y < 215) & (np.hypot((x - 247) / 56, (y - 150) / 66) > 1))
+    silk = ramp(np.clip(r / 255 * 0.95, 0, 1), SILK)
+    put(a, blur(cap, 0.5), silk)
+    stones(a)
+    save(a, "rl_bw_crown")
+
+
+def scroll():
+    """the left one of the two beside «ДА!»; the right one is the same picture turned over"""
+    a = was("rl_bw_t1c")[:, :330]
+    stones(a)
+    parts, _ = label(a[..., 3] > 40)
+    on = parts == parts[150, 200]
+    # the letter's foot touches it: it is cut off along the leaf's edge
+    x = np.mgrid[0:a.shape[0], 0:a.shape[1]][1]
+    y = np.mgrid[0:a.shape[0], 0:a.shape[1]][0]
+    letter = x > np.interp(y, [0, 185, 205, 240, 260, 300, 449], [330, 330, 306, 300, 298, 292, 292])
+    a[..., 3] *= blur((on & ~letter) * 1.0, 0.7)
+    save(a[36:412, 10:330], "rl_bw_scroll")
+
+
+for make in (crown, scroll):
+    make()

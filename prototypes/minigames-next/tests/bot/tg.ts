@@ -5,7 +5,8 @@
 import { expect, type BrowserContext, type Page, type Request, type Route } from "@playwright/test";
 import { less } from "../e2e/fast";
 import type { TextReport } from "../e2e/helpers";
-import type { ServerGifts } from "../../src/services/api";
+import type { ServerGifts, ServerPack } from "../../src/services/api";
+import { reelsClosed, reelsGears, reelsList, reelsSpin, refusal } from "./reels";
 
 export type InvoiceOutcome = "paid" | "pending" | "failed" | "cancelled";
 export interface TgOptions {
@@ -186,21 +187,78 @@ function fewerFrames(gap: number): void {
   window.cancelAnimationFrame = (i) => void asked.delete(i);
 }
 
+/** Runs in the page before any of its scripts: the loading screen's picture keeps its place, its bulbs and all their animations and is
+ *  only not painted. Its bulbs twinkle 60 times a second, and painting them by software was a third of what a start costs. */
+function unpainted(): void {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("#lb-boot .pic { visibility: hidden }");
+  document.adoptedStyleSheets.push(sheet);
+}
+
+/** Runs in the page before any of its scripts: the calls that draw do not reach the graphics card until a picture is asked for. The game
+ *  does all of its work for every frame (the scene, the layout, the lists of what to draw, the textures, the shaders); only the canvas
+ *  nobody looks at stays empty. Drawing by software, and above all making the machine code for it at every start, was a third of what a
+ *  test costs. A picture drawn once into a texture and kept would be missing then: the game has none (`scrap` of src/core/ahead.ts is
+ *  seen by nobody). */
+function unseen(): void {
+  const gl = (globalThis as { WebGL2RenderingContext?: { prototype: WebGL2RenderingContext } }).WebGL2RenderingContext?.prototype;
+  if (!gl) return;
+  let seen = false;
+  for (const name of ["clear", "drawArrays", "drawArraysInstanced", "drawElements", "drawElementsInstanced", "drawRangeElements"] as const) {
+    const real = gl[name] as (...a: number[]) => void;
+    (gl as unknown as Record<string, unknown>)[name] = function (this: WebGL2RenderingContext, ...a: number[]) {
+      if (seen) real.apply(this, a);
+    };
+  }
+  (window as unknown as Unseen).__draw = () => void (seen = true);
+}
+type Unseen = { __draw?: () => void };
+/** Every picture taken of the pages of this context, the one of a failed test too, is of a game that is drawn: from there on it draws
+ *  all. But for the one Playwright takes of every page as its context closes, and throws away when the test has passed. */
+function drawnForPictures(ctx: BrowserContext): void {
+  const close = ctx.close.bind(ctx);
+  let closing = false;
+  ctx.close = (o) => ((closing = true), close(o));
+  const hook = (page: Page): void => {
+    const take = page.screenshot.bind(page);
+    page.screenshot = async (o) => {
+      if (!closing)
+        await page.evaluate(async () => {
+          (window as unknown as Unseen).__draw?.();
+          // two frames of the game, or a second of a page that has none
+          await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 1000))]);
+        }).catch(() => undefined); // a page that is gone or stuck: the picture is of what there is
+      return take(o);
+    };
+  };
+  ctx.pages().forEach(hook);
+  ctx.on("page", hook);
+}
+
 /** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
- *  need every frame (`allFrames`), the frames over PW_FPS a second. */
-const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
-async function spare(page: Page): Promise<void> {
+ *  need every frame (`allFrames`), the frames over PW_FPS a second, the loading screen's picture, the game's own and what is in its
+ *  picture files (tests/unit/pictures.test.ts unpacks each of them). */
+const spared = new WeakSet<BrowserContext>();
+async function spare(page: Page, everyFrame = false, drawn = false): Promise<void> {
   const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
   if (spared.has(ctx)) return;
   spared.add(ctx);
   await less(ctx);
-  if (fps && !counted.has(ctx)) await ctx.addInitScript(fewerFrames, 1000 / fps);
+  if (!fps || drawn) return;
+  if (!everyFrame) await ctx.addInitScript(fewerFrames, 1000 / fps);
+  await ctx.addInitScript(unpainted);
+  await ctx.addInitScript(unseen);
+  // unpacking its 57 pictures was a fifth of what a start costs: tests/bot/serve.mjs gives even ones of the same sizes
+  await ctx.addCookies([{ name: "pictures", value: "blank", domain: "127.0.0.1", path: "/" }]);
+  drawnForPictures(ctx);
 }
-/** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
- *  short. Called before anything else. */
-export function allFrames(ctx: BrowserContext): void {
-  if (spared.has(ctx)) throw new Error("allFrames comes before installTelegram and mockServer: the pages of this context are held to fewer frames already");
-  counted.add(ctx);
+/** The pages of this context make as many frames as the machine can: for a test that measures them or looks at each one for something
+ *  short. `drawn` false: for a test that only counts what the game asks of the graphics card. All of it is asked, nothing is drawn, and
+ *  there are many more frames to count in. Awaited before anything else, the counter too (tests/perf/recorder.ts): put in later, it
+ *  stands before `unseen` and gets every call. */
+export async function allFrames(page: Page, drawn = true): Promise<void> {
+  if (spared.has(page.context())) throw new Error("allFrames comes before installTelegram and mockServer: the pages of this context are held to fewer frames already");
+  await spare(page, true, drawn);
 }
 
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
@@ -234,15 +292,26 @@ const SECTORS = WEIGHTS.map((w, i) => sector(i, i + 1, Math.floor(i / 2), w / 95
 const TIER = { id: 1, level: 1, title: "Обычный", prizes: SECTORS.map(({ index, prize_ids: _ids, ...p }) => ({ id: index + 1, ...p })), sectors: SECTORS };
 /** what the hats of «Сапёр» can show: 3 videos, 2 tries, 20 %, the bomb's «Пусто» */
 const HATS = [{ ...sector(0, 3, 1, 0.3) }, { ...sector(1, 0, 0, 0.3), tries: 2 }, { ...sector(2, 0, 1, 0.2), discount: 20 }, sector(3, 0, 0, 0.2)];
-const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [TIER] });
+// a copy for every state: a test puts prizes of its own into it, and the next test of the same worker used to get them
+const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [structuredClone(TIER)] });
+
+/** The packs of tries as the server counts them (services/games/tries.py PACKS): `was_stars` is what as many single ones cost. */
+const pack = (count: number, stars: number) => ({ count, cents: stars * 2, stars, was_stars: count * 25, wallet_stars: stars });
+const PACKS: ServerPack[] = [pack(1, 25), pack(5, 115), pack(10, 220), pack(25, 525), pack(50, 1000), pack(100, 1800)];
+/** The top-up of stars, closed on the server by default (its setting `game_topup_enabled`): the tests of it open it. */
+export const TOPUP = { packs: [50, 100, 250, 500], min: 10, max: 10_000 };
+/** Too few tries for the videos of the chests (webapp/api_room.py `_unpaid`). */
+export const NO_TRIES = { error: "no_tries", message: "Не хватает попыток." };
+/** The shop «ПОПЫТКИ» sells by a tap on a pack: this one is the words of the pack of ten. */
+export const TEN = /^×\s?10$/;
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
- * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number } } = {}) {
+ * wheel; not the owner. */
+export function stateBody(over: { /** «Барабаны» are open to the player, a prize of theirs waits; not given: closed, nothing waits */ reels?: boolean; reelsWaits?: boolean; tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: ServerPack[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number }; topup?: typeof TOPUP | null } = {}) {
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
-  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
+  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [structuredClone({ ...TIER, id: 3, sectors: HATS })] }] : [])];
   games[0].free_available = over.free ?? true;
   // «Кости»: its free try today (the default), used up, or turned off by the owner (not in the list)
   if (over.sideGames === "spent") games.slice(1).forEach((g) => (g.free_available = false));
@@ -251,14 +320,14 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
   if (over.wheel === "empty") games[0].tiers = [];
   return {
     games,
-    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }], methods: ["stars"] },
+    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? PACKS, methods: ["stars"] },
     keys: over.keys ?? 1,
     stars: wallet.play + wallet.out,
     wallet,
     won_total: 0,
     room: { prizes: [100, 0, 5, 20, 2, 30, 10, 50].map((stars, i) => ({ id: i + 1, stars })) },
     spin_price: 25,
-    topup: { packs: [50, 100, 250, 500], min: 10, max: 10_000 },
+    topup: over.topup ?? null,
     reminder: { on: true, enabled: true },
     wins_feed: [] as unknown[],
     offer: over.offer ?? null,
@@ -271,14 +340,18 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     reels: false, reels_preview: false, reels_waits: false, // «Барабаны» are closed to the players (webapp/api_reels.py)
     gifts: over.gifts ?? { spent: 0, items: [] },
     settled: [] as number[],
+    ...(over.reels === undefined && over.reelsWaits === undefined ? {} : { reels: !!over.reels, reels_waits: !!over.reelsWaits }),
   };
 }
 
-/** POST /api/play (a wheel play with the deck): 3 videos on sector 2, held for the deck's choice; no price in stars. */
+/** POST /api/play (a wheel play with the deck): 3 videos on sector 2, held for the deck's choice; no price in stars. Fewer or more
+ * videos (`over`) stand on the sector that shows them: another prize than its sector's reads as a wheel the owner has edited since, and
+ * the quiet home starts the page over for it at its next look, 45 s after the start: a slow machine lost the page in the middle of a test. */
 export function playBody(over: Record<string, unknown> = {}) {
+  const shows = SECTORS.findIndex((x) => x.videos === over.videos), at = shows < 0 ? 2 : shows;
   return {
-    play_id: 41, prize_id: 3, order_id: 17, game_id: 1, tier_id: 1, videos: 3, won_tries: 0, discount: 0, coupon: false,
-    product_name: "3 видео", price_cents: 300, price_stars: 0, free: true, tries: 2, rarity: 1, params: { segment: 2 }, sector: 2,
+    play_id: 41, prize_id: at + 1, order_id: 17, game_id: 1, tier_id: 1, videos: 3, won_tries: 0, discount: 0, coupon: false,
+    product_name: "3 видео", price_cents: 300, price_stars: 0, free: true, tries: 2, rarity: 1, params: { segment: at }, sector: at,
     streak_bonus: 0, streak_days: 0, streak_gift: null, stars_balance: 30, keys: 1, gifts_spent: 0, held: true,
     cards: [1, 2, 3].map((id) => ({ id, name: `Видео №${id}`, peek: null })), offer: null,
     ...over,
@@ -311,6 +384,8 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/photo", (r) => r.fulfill({ status: 204 }));
   await page.route("**/api/play", (r) => json(r, playBody({ keys: state.keys, gifts_spent: state.gifts.spent })));
   await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
+  await page.route("**/api/reels", (r) => json(r, state.reels ? reelsList() : reelsClosed()));
+  await page.route("**/api/reels/spin", (r) => (state.reels ? json(r, reelsSpin({ gears: reelsGears({ used: (r.request().postDataJSON() as { caught?: number }).caught }) }, { keys: state.keys, stars_balance: state.stars, gifts_spent: state.gifts.spent })) : json(r, refusal("reels_off"), 409)));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
   await page.route("**/api/room/enter", (r) => json(r, { withdraw: state.withdraw, opened_now: false }));
   await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администраторам." }, 403));
@@ -370,9 +445,13 @@ export const noticeBox = (page: Page) =>
  *  slow machine only takes longer. */
 export async function backHome(page: Page, timeout = 30_000): Promise<void> {
   await expect.poll(() => page.evaluate(() => {
-    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void } }).__probe;
+    type Node = { label?: string; alpha: number; children: Node[] };
+    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void; stage(): Node } }).__probe;
     if (p.depth() > 1 && !p.busy()) p.back();
-    return p.depth() === 1 && !p.busy();
+    // out of the wheel's game the camera flies back with no change of scene: the home's tiles are out till it lands, and a look at
+    // the texts before it starts finds them all standing
+    const find = (n: Node): Node | undefined => (n.label === "dice_sq" ? n : n.children.map(find).find(Boolean));
+    return p.depth() === 1 && !p.busy() && (find(p.stage())?.alpha ?? 1) === 1;
   }), { timeout, intervals: [250], message: "back to the home, one back at a time" }).toBe(true);
 }
 
@@ -424,6 +503,31 @@ export function stillness<T>(page: Page, look: () => Promise<T>, same: (a: T, b:
   };
 }
 
+/** Taps the middle of the container with this label (a button without words) once it is shown and holds still: on a slow machine a button still
+ *  sliding in had left the place it was tapped at, and one that waits hidden for its scene stands still at the corner. */
+export async function tapLabel(page: Page, label: string, timeout = 20_000): Promise<void> {
+  type At = { x: number; y: number } | null;
+  interface Node { label?: string; visible: boolean; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
+  let at: At = null;
+  const still = stillness(page, async () => (at = await page.evaluate((label): At => {
+    const find = (n: Node): Node | null => (!n.visible ? null : n.label === label ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
+    const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())?.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
+    return b ? { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 } : null;
+  }, label)), (a, b) => !!a && !!b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2);
+  // what was seen goes to the log of a failure: CI's own trace cannot be opened everywhere
+  const seen: string[] = [], from = Date.now();
+  const look = async (): Promise<boolean> => {
+    const ok = await still(), p = at as At;
+    seen.push(`${Date.now() - from} ms, frame ${await frame(page)}: ${p ? `${p.x.toFixed(1)}, ${p.y.toFixed(1)}` : "none"}`);
+    return ok;
+  };
+  await expect.poll(look, { timeout, intervals: [150], message: `the button «${label}» on the stage, holding still` }).toBe(true).catch((e: unknown) => {
+    console.log(`«${label}» was looked for ${seen.length} times, the last of them:\n${seen.slice(-12).join("\n")}`);
+    throw e;
+  });
+  await page.mouse.click(at!.x, at!.y);
+}
+
 /** How far a text may move between two looks and still count as standing: some only breathe or bob a little (the home's
  *  «КРУТИТЬ», its tiles, a pulsing button). */
 const STILL_PX = 2;
@@ -462,8 +566,9 @@ export async function spinOnce(page: Page, asked: () => boolean): Promise<void> 
   for (let i = 0; i < 8 && !asked(); i++) {
     await settle(page);
     const hub = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { wheel: { x: number; y: number } } | undefined } }).__probe.hook("spinShow")?.wheel);
-    if (hub) await page.mouse.click(hub.x, hub.y);
-    await expect.poll(asked, { timeout: 2_000 }).toBe(true).catch(() => undefined);
+    // the play asked for by the last tap may have come only now: another tap after its answer is a second spin
+    if (hub && !asked()) await page.mouse.click(hub.x, hub.y);
+    await expect.poll(asked, { timeout: 4_000 }).toBe(true).catch(() => undefined);
   }
   expect(asked(), "the spin button asked the server for a play").toBe(true);
 }

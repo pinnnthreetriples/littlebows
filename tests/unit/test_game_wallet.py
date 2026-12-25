@@ -20,6 +20,7 @@ from shop_bot.services.stars_paid import PAID_REPLY, stars_paid
 from tests.unit.stars_fakes import CONFIG, OWNER, payment, recording_bot, row, sent
 
 OTHER = 91
+pytestmark = pytest.mark.usefixtures("topup_on")
 PACKS = (50, 100, 250, 500)  # as shipped; the owner edits them (tests/webapp/test_room_editor.py)
 
 

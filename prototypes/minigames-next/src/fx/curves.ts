@@ -12,6 +12,7 @@ export const smooth = (a: number, b: number, v: number): number => {
 };
 export const outCubic = (u: number): number => 1 - Math.pow(1 - clamp01(u), 3);
 export const inCubic = (u: number): number => Math.pow(clamp01(u), 3);
+export const inQuad = (u: number): number => clamp01(u) ** 2;
 export const outQuad = (u: number): number => 1 - (1 - clamp01(u)) ** 2;
 export const outBack = (u: number, c: number = LK.outBack.k1): number => {
   const x = clamp01(u) - 1;
@@ -21,10 +22,16 @@ export const outBack = (u: number, c: number = LK.outBack.k1): number => {
 export const ring = (x: number, freq: number, damp: number): number => (x < 0 ? 0 : Math.exp(-x * damp) * Math.cos(x * freq));
 /** 0 → 1 → 0 over u in 0..1. */
 export const bell = (u: number): number => Math.sin(Math.PI * clamp01(u));
+/** 0 → 1 → 0 over u in 0..1, still at both ends: the speed does not jump where it begins and where it is over. */
+export const hump = (u: number): number => bell(u) ** 2;
 /** A sharp periodic flash: max(0, sin)^power. */
 export const flash = (phase: number, power: number): number => Math.pow(Math.max(0, Math.sin(phase)), power);
 /** Ease toward a target at a rate per second, frame-rate independent. */
 export const approach = (v: number, to: number, rate: number, dt: number): number => v + (to - v) * Math.min(1, rate * dt);
+
+/** The longest step a spring takes, s: it moves by one step a frame, and a frame of 50 ms and more would throw it farther with each one. */
+const SPRING_STEP = 1 / 40; // not-look: how it is counted
+export const springStep = (dt: number): number => Math.min(dt, SPRING_STEP);
 
 /** A value at `t` through `keys` ([time, value], times rising): eased in and out between two keys, so it stands still at
  *  each key (no jump of the speed anywhere); before the first key the first value, after the last the last. */

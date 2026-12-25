@@ -18,7 +18,8 @@ The body of `state` (the contract of GET /api/state):
              same are one sector, its chance their sum; every prize of the tier is in one, an
              undrawable one with chance 0; name and rarity are the first prize's; a play's
              `sector` is an index in this list)
-    tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
+    tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars,
+           was_stars (what as many single tries cost), wallet_stars (the price in the game's stars)
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name (only while the new game is closed: its page has wins_feed)
     The new game's fields, only while it is open to the player (new_game.is_open):
@@ -31,7 +32,7 @@ The body of `state` (the contract of GET /api/state):
     name: the player's first name as the bot has it ("" when there is none)
     room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
-    topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)
+    topup: packs[] (the stars that can be bought, wallet.py; the owner's setting); null: none are sold
     withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
     gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]
     reels: whether «Барабаны» are open to the player (webapp/api_reels.py)
@@ -64,7 +65,6 @@ from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
 from shop_bot.services.games.streak import days_of, gift_json
 from shop_bot.services.games.tries import terms_for
-from shop_bot.services.games.wallet import CUSTOM_MAX, CUSTOM_MIN, PACKS_KEY, packs_of
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.games.won import prize_of, sector_index
@@ -88,7 +88,8 @@ SETTINGS = (
     "game_try_price_cents",
     "game_try_price_stars",
     "luck_reminder_enabled",
-    PACKS_KEY,
+    wallet.PACKS_KEY,
+    wallet.TOPUP_KEY,
     *gifts.SETTINGS,
     *sapper.SWITCHES,  # with the new game's
     REELS,
@@ -178,7 +179,7 @@ async def _new_game_json(
         "won_total": await uow.wallet.won_total(user_id),
         "room": await room_json(uow),
         "spin_price": spin_price,
-        "topup": {"packs": packs_of(cfg[PACKS_KEY]), "min": CUSTOM_MIN, "max": CUSTOM_MAX},
+        "topup": wallet.topup_json(cfg),
         "wins_feed": await wins_feed(uow),
         "withdraw": await withdraw_json(uow, user, utc_now()),
         "gifts": await gifts.gifts_json(uow, user_id, cfg),
@@ -221,7 +222,7 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     }
     if new_game:
         body |= await _new_game_json(uow, user, user_id, prices[1], cfg)
-        body["reels"] = is_admin or cfg[REELS] == "1"
+        body["reels"] = switch.opened(is_admin, cfg[REELS])
         body["reels_preview"] = is_admin and cfg[REELS] != "1"
         body["reels_waits"] = bool(await waits(uow, user_id, utc_now()))  # closed or not
     else:

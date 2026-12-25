@@ -71,13 +71,16 @@ test("spin: 400 with the server's message (cooldown) — that message in the toa
   await spinOnce(page, () => w.count("/api/play") > 0);
   await expect.poll(async () => (await toasts(page)).join(" | "), { timeout: 10_000 }).toContain(TOO_OFTEN.message);
   await expect.poll(() => w.count("/api/state"), { timeout: 10_000 }).toBeGreaterThan(state0);
+  // (on a busy machine `spinOnce` taps twice, and the second tap is a play of its own: what must not come is the refused one again)
+  const asked = w.count("/api/play");
   // measures that nothing is resent: a fixed wait on purpose (a resend would come within ~5 s)
   await page.waitForTimeout(5_000);
-  expect(w.count("/api/play"), "a refusal is final").toBe(1);
+  expect(w.count("/api/play"), "a refusal is final").toBe(asked);
+  expect(new Set(ids(w.of("/api/play"))).size, "no play is asked for twice").toBe(asked);
 });
 
 test("spin: the win's own sparks leave room for its coins (a trail counted in seconds, not in milliseconds)", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   const w = await ready(page);
   await openGame(page);
   await home(page);

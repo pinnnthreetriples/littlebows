@@ -7,18 +7,20 @@ import pytest
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services import throttle
+from shop_bot.services import game_discount, throttle
 from shop_bot.services.games import streak
-from shop_bot.services.games.hold import BURN_AFTER
+from shop_bot.services.games.hold import BURN_AFTER, HOLD_TIMEOUT
 from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.services.games.reels.grid import SYMBOLS
+from shop_bot.services.games.sale import SALE_TIMEOUT
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.webapp import api_reels
 from tests.analytics_capture import Recorder
-from tests.reels_setup import prize
-from tests.webapp.conftest import ADMIN, auth
+from tests.reels_setup import pack, prize
+from tests.webapp.conftest import ADMIN, PLAYER, auth
 from tests.webapp.contract_shapes import MOCKED
 from tests.webapp.reels_helpers import URL, shop, spin
 
@@ -67,6 +69,11 @@ def test_the_page_has_the_same_symbols_time_and_gears() -> None:
     assert kept == {
         "symbols": list(SYMBOLS),
         "choice_seconds": BURN_AFTER.total_seconds(),
+        "wait_minutes": {
+            "videos": HOLD_TIMEOUT.total_seconds() / 60,
+            "discount": SALE_TIMEOUT.total_seconds() / 60,
+        },
+        "coupon_hours": game_discount.HOURS,
         "gears": {"all": gears.ALL, "step": gears.STEP},
     }
 
@@ -89,25 +96,28 @@ async def test_a_star_win_shows_its_line_and_a_repeat_is_the_same_spin(
     )
     assert shown["gears"] == {"offered": False, "used": None, "added": False, "next": 3}
     assert body["opened_now"] is True and body["withdraw"]["state"] == "run"
-    assert await spin(web, "reel-0001") == (200, body | {"opened_now": False})
+    assert await spin(web, "reel-0001") == (200, body)  # the first answer may have been lost
     assert (shown["paid"], shown["ticket"], shown["cost"]) == (False, "free", 0)
     paid = (await spin(web, "reel-0002"))[1]  # the free try is gone: a bought one
-    assert (paid["tries"], paid["reels"]["paid"]) == (4, True)
+    assert (paid["tries"], paid["reels"]["paid"], paid["opened_now"]) == (4, True, False)
     assert (paid["reels"]["ticket"], paid["reels"]["cost"]) == ("bought", 0)
     assert analytics_events.events == []  # the page tells of the whole visit instead
 
 
-async def test_a_spin_for_stars_tells_its_cost_and_sends_no_event(
+async def test_a_spin_tells_its_cost_and_sends_no_event(
     web: TestClient,
     sessionmaker: async_sessionmaker,
     new_game_on: None,
     analytics_events: Recorder,
 ) -> None:
-    await shop(sessionmaker, prize("stars", 7), game_tries=0, game_stars=100)
+    await shop(sessionmaker, prize("stars", 7), game_tries=1, game_stars=100)
+    async with sessionmaker() as session:
+        session.add(pack(1, 25, user_id=PLAYER, paid_at=None))
+        await session.commit()
     await spin(web, "reel-0001")
-    status, body = await spin(web, "reel-0002", pay="stars", price=25)
+    status, body = await spin(web, "reel-0002")
     assert (status, body["reels"]["ticket"], body["reels"]["cost"]) == (200, "bought", 25)
-    assert body["stars_balance"] == 100 + 7 + 7 - 25
+    assert body["stars_balance"] == 100 + 7 + 7
     assert analytics_events.events == []
 
 
@@ -168,9 +178,6 @@ async def test_a_discount_comes_as_chests_and_a_coupon_as_an_offer(
     [
         {"request_id": "x"},
         {},
-        {"request_id": "reel-0001", "pay": "usd"},
-        {"request_id": "reel-0001", "pay": "stars"},  # at what price?
-        {"request_id": "reel-0001", "pay": "stars", "price": "25"},
         {"request_id": "reel-0001", "round": 1},
         {"request_id": "reel-0001", "caught": 3},
         {"request_id": "reel-0001", "round": 1, "caught": 9},
@@ -186,16 +193,16 @@ async def test_a_wrong_request_is_refused(
     assert (await web.post(URL, headers=auth(), json=body)).status == 400
 
 
-async def test_stars_pay_for_a_spin_at_the_price_shown(
+async def test_a_request_to_pay_with_the_games_stars_takes_none(
     web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
 ) -> None:
     await shop(sessionmaker, prize("stars", 1), game_tries=0, game_stars=30)
     assert (await spin(web, "reel-0001"))[0] == 200  # the free one
-    status, body = await spin(web, "reel-0002", pay="stars", price=1)
-    assert (status, body["error"]) == (409, "price_changed")
     status, body = await spin(web, "reel-0002", pay="stars", price=25)
-    assert (status, body["stars_balance"]) == (200, 30 + 1 - 25 + 1)
-    assert (await spin(web, "reel-0003", pay="stars", price=25))[1]["error"] == "no_stars"
+    assert (status, body["error"]) == (400, "no_tries")
+    async with sessionmaker() as session:
+        user = await session.get(User, PLAYER)
+        assert user is not None and user.game_stars == 30 + 1
 
 
 async def test_star_wins_join_the_feed(
@@ -207,6 +214,21 @@ async def test_star_wins_join_the_feed(
     async with sessionmaker() as session:
         feed = await wins_feed(Uow(session))
     assert [(entry["kind"], entry["n"]) for entry in feed] == [("stars", 7)] * 5
+
+
+@pytest.mark.parametrize("kind", ["stars", "tries"])
+async def test_an_admins_trial_wins_stay_out_of_the_feed(
+    web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None, kind: str
+) -> None:
+    """He tries the reels before the players have them: nobody could have won that."""
+    await shop(sessionmaker, prize(kind, 7), on=False)
+    async with sessionmaker() as session:
+        session.add(User(id=ADMIN, first_name="Анна", game_tries=9))
+        await session.commit()
+    for n in range(5):
+        assert (await spin(web, f"reel-000{n}", ADMIN))[0] == 200
+    async with sessionmaker() as session:
+        assert await wins_feed(Uow(session)) == []
 
 
 async def _refused(maker: async_sessionmaker) -> dict[str, int]:
@@ -225,9 +247,8 @@ async def test_refusals_are_counted_by_their_reason(
     assert (await spin(web, "reel-0001"))[0] == 200
     for n in range(2):
         assert (await spin(web, f"reel-100{n}"))[1]["error"] == "no_tries"
-    await spin(web, "reel-0002", pay="stars", price=1)
-    await spin(web, "reel-0002", pay="stars", price=25)
-    assert await _refused(sessionmaker) == {"no_tries": 2, "price_changed": 1, "no_stars": 1}
+    assert (await spin(web, "reel-0002", round=1, caught=1))[1]["error"] == "gears_gone"
+    assert await _refused(sessionmaker) == {"no_tries": 2, "gears_gone": 1}
 
     async def broken(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("no")
@@ -237,7 +258,7 @@ async def test_refusals_are_counted_by_their_reason(
     assert (await spin(web, "reel-0004", user_id=ADMIN))[0] == 500  # an admin's check: not counted
     assert (await _refused(sessionmaker))["failed"] == 1
     told = [e["properties"] for e in analytics_events.events if e["event"] == "reels_refused"]
-    assert told == [{"reason": "price_changed"}, {"reason": "failed"}]
+    assert told == [{"reason": "gears_gone"}, {"reason": "failed"}]
 
 
 async def test_nothing_to_win_is_a_refusal_of_its_own(

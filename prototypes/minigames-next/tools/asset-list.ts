@@ -6,6 +6,10 @@ import path from "node:path";
 import type { Plugin } from "vite";
 
 const ID = "virtual:lb-assets";
+/** Bundles of a scene the start knows nothing of: their list is a piece of its own ("virtual:lb-assets-lazy", core/assets.ts `lazyBundles`),
+ *  so that it adds nothing to the start of those who never open it. */
+const LAZY_ID = "virtual:lb-assets-lazy";
+const LAZY = ["reels", "reelsTile"];
 const FILE = path.resolve(import.meta.dirname, "../asset-list.json");
 
 export interface AssetList { bundles: { name: string; assets: { alias: string | string[]; src: string | string[] }[] }[] }
@@ -46,11 +50,12 @@ export function bundleFiles(list: AssetList, names: string[]): [string, string][
 export function assetListPlugin(): Plugin {
   return {
     name: "lb-asset-list",
-    resolveId: (id) => (id === ID ? "\0" + ID : null),
+    resolveId: (id) => (id === ID || id === LAZY_ID ? "\0" + id : null),
     load(id) {
-      if (id !== "\0" + ID) return null;
+      if (id !== "\0" + ID && id !== "\0" + LAZY_ID) return null;
       this.addWatchFile(FILE);
-      return `export default ${JSON.stringify(assetList())};`;
+      const lazy = id.endsWith(LAZY_ID);
+      return `export default ${JSON.stringify({ bundles: assetList().bundles.filter((b) => LAZY.includes(b.name) === lazy) })};`;
     },
   };
 }

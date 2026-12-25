@@ -126,16 +126,16 @@ export const homeLook = {
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 496 hero box (no title ribbon over the wheel: the pointer's top, `pointerUp` over the rim's top, is the box's top; the rim is the box's whole width), the 390 x 700 game stage */
   comp: {
-    homeK: 0.4327, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
-    bottomInset: 14, /** landscape: the gap between the wheel's zone and the right column */ landGap: 16, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
-    lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
-    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
+    homeK: 0.4327, /** split: both columns together at most */ colMaxSplit: 860, colMax: 398, sideMax: 380, sideShare: 0.46,
+    bottomInset: 14, /** split: the gap between the wheel's zone and the right column */ splitGap: 16, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
+    lampOut: 6, lampHalf: 9, cardGap: 12, splitCardMin: 84, splitCardMax: 150, shortH: 600, cardMinShort: 76,
+    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 6, nameLift: 26,
     /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it
      *  covered the dots of «Ё») */
     lowH: 90, soonLow: 1, nameLow: 3,
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
      *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
-    chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
+    chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinSplit: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
     refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, badgeX: 244, badgeDx: 68, badgeY: 409,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     meterY: 620, burstDrop: 52, turboBurstY: 588,
@@ -222,6 +222,9 @@ export const homeLook = {
     /** «Кости» and «Сапёр» are not in the new game yet (owner 2026-12-15): the picture dimmed by a tint, the name
      *  fainter, a «СКОРО» capsule `inset` inside the picture's top right corner, as wide as its word (at least minW) */
     soon: { tint: "dim5", nameAlpha: 0.75, minW: 64, inset: 6 },
+    /** a tap on a card that opens: it goes down to this size in so long, up to that one, back; its picture flashes and glows on; a light runs round the frame's four lamps (a lap, the
+     *  share of it a lamp comes up in, how far the lamps are from the edges, how big their light is) until the scene is there */
+    answer: { down: [0.93, 0.05], up: [1.05, 0.09], rest: 0.3, flash: { a: 0.9, s: 0.24, low: 0.06, high: 0.22 }, lap: 0.44, on: 0.2, inset: 11, size: 62, tint: 0xffe2a0 },
   },
   /** the wheel's camera: the game-mode height range and the tension grow */
   camera: {

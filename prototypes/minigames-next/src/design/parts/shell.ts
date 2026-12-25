@@ -9,8 +9,6 @@ export const shellLook = {
   viewport: {
     /** geometry used when nothing can be measured yet */
     fallback: { width: 390, height: 844 },
-    /** a width that never matches a real one: forces the first apply() to notify */
-    forceWidth: -1,
     /** smaller than this = not measurable; the stable height counts only within stableDrift of the real one */
     minSize: 200, stableDrift: 200,
     /** Telegram's platforms that open the game as a sheet over the chat: only there its stable height is taken */
@@ -18,13 +16,10 @@ export const shellLook = {
     /** the keyboard is up when the visual viewport is below this share of the height */
     keyboardRatio: 0.75,
   },
-  layout: {
-    /** landscape: shorter than this; its control column takes this share of the width */
-    landscapeMaxH: 500, landscapeColShare: 0.45,
-    /** top bar and bottom zone heights: small (compact / landscape) and regular */
-    barH: { small: 56, regular: 64 },
-    bottomH: { small: 72, regular: 96 },
-  },
+  /** where a screen's parts stand (core/layout.ts): the game with a panel beside it in a window `splitFrom` times wider than tall, else one
+   *  under another. inset: from the safe edge to the head's rows and to the last part, the same top line on every screen; gap: between the
+   *  parts; air: over and under the game in split. The panel's share of the safe width, its narrowest (the two wallet chips and «?» in a row, the home's discount) and widest */
+  layout: { splitFrom: 1.15, inset: 12, gap: 12, air: 8, panel: { share: 1 / 3, min: 280, max: 440 } },
   /** the lost connection: how often it is tried again, how long the page's own address is waited for (ms) */
   down: { retryMs: 5000, reachMs: 8000 },
   /** the head of a DOM page, drawn by the canvas under it: the ribbon's box (as uiLook.ribbon's) and its scale */

@@ -23,6 +23,9 @@ export { seenHidden as hidden };
 export const setHidden = (n: typeof hidden): void => void Object.assign(hidden, n);
 /** nothing is on its way */
 export const NOTHING = { tries: 0, stars: 0, keys: 0 };
+/** What a spin of «Барабаны» won and its screen has not told yet: the server's numbers have it, those of the page say it once it is seen
+ *  there. Apart from `hidden`, which is the daily gift's. */
+const untold = { stars: 0, tries: 0 };
 
 export const emit = () => listeners.forEach((f) => f({ ...wallet }));
 export const onWallet = (f: Listener): (() => void) => (listeners.add(f), () => listeners.delete(f));
@@ -40,7 +43,7 @@ export function gain(n: number, to: Account): void {
 }
 /** A server's answer that tells the sum alone (`stars_balance`): the change is spent by the rule, or added to `to`. */
 export function setTotal(total: number, to: Account): void {
-  const d = total - hidden.stars - wallet.stars;
+  const d = total - hidden.stars - untold.stars - wallet.stars;
   if (d < 0) spend(-d);
   else gain(d, to);
 }
@@ -49,7 +52,36 @@ export function setTotal(total: number, to: Account): void {
 function accountsOf(s: ServerState): void {
   wallet.play = Math.max(0, (s.wallet?.play ?? 0) - (s.wallet ? hidden.stars : 0));
   wallet.out = s.wallet?.out ?? Math.max(0, (s.stars ?? 0) - hidden.stars);
+  // spent meanwhile on another device: there is no more to tell of than is left
+  untold.stars = Math.min(untold.stars, wallet.out);
+  wallet.out -= untold.stars;
   wallet.stars = wallet.play + wallet.out;
+}
+/** The tries as the server counts them; the free one of the day is one more. */
+export function setTries(balance: number): void {
+  untold.tries = Math.min(untold.tries, Math.max(0, balance));
+  told = balance;
+  countTries();
+}
+/** The tries a video can be paid with: the day's free one is for a play alone. */
+export const triesToPay = (): number => Math.max(0, wallet.tries - (wallet.free ? 1 : 0));
+/** The numbers have these already: they wait for the player to see them won (`tellWon`). */
+export function holdWon(stars: number, tries: number): void {
+  const s = Math.min(stars, wallet.out), n = Math.min(tries, wallet.tries);
+  gain(-s, "out");
+  wallet.tries -= n;
+  untold.stars += s;
+  untold.tries += n;
+}
+/** So many of them are seen. It says whether there were any. */
+export function tellWon(stars: number, tries: number): boolean {
+  const s = Math.min(stars, untold.stars), n = Math.min(tries, untold.tries);
+  if (!s && !n) return false;
+  untold.stars -= s;
+  untold.tries -= n;
+  wallet.tries += n;
+  gain(s, "out");
+  return true;
 }
 
 /** stars to or from the account that can be taken out, and no other, by the client's own simulation (staking,
@@ -64,9 +96,9 @@ export const tryComing = (): boolean => hidden.tries > 0;
 /** the balance of tries the server told last, and the won ones still waiting for their window, by play */
 let told = 0;
 const pocket = new Map<number, number>();
-/** The tries the counter shows: the server's balance less what waits for a window or a gift's flight, and the free one. */
+/** The tries the counter shows: the server's balance less what waits for a window, for the reels or a gift's flight, and the free one. */
 export function countTries(): void {
-  let waiting = hidden.tries;
+  let waiting = hidden.tries + untold.tries;
   for (const n of pocket.values()) waiting += n;
   wallet.tries = Math.max(0, told - waiting) + (wallet.free ? 1 : 0);
 }
@@ -82,8 +114,7 @@ export function openPocket(playId: number): void {
 /** The wallet as the server's state says it. */
 export function walletFrom(s: ServerState, free: boolean): void {
   wallet.free = !!free;
-  told = s.tries.balance;
-  countTries();
+  setTries(s.tries.balance);
   accountsOf(s);
   wallet.keys = (s.keys ?? 0) - hidden.keys;
   wallet.won = s.won_total ?? 0;

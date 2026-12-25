@@ -1,8 +1,8 @@
 name: Game at night
 
-# The game's own page tests (prototypes/minigames-next/tests/e2e, about 690: every window size in every language, the memory after
-# 50 trips and 20 spins, the lesson, «Сапёр») every night, and by hand: Actions → Game at night → Run workflow. CI runs only
-# tests/bot on a pull request; these take four hours of machine time. What is left out, and why: playwright.night.config.ts.
+# The game's own page tests (prototypes/minigames-next/tests/e2e, about 2070: every screen in every window, the home in every
+# language, the memory after 50 trips and 20 spins, the lesson, «Сапёр») every night, and by hand: Actions → Game at night → Run workflow. CI runs only
+# tests/bot on a pull request; these take about ten hours of machine time. What is left out, and why: playwright.night.config.ts.
 # Not a check of other pull requests: one that edits these tests runs the files it edits (at most four machines), and one that
 # changes their helpers or this run also a few of all of them (scripts/night_tests.py). All of them on a branch: by hand.
 # A red night sends one Telegram message (scripts/alert.sh); the failed tests' traces are in the run's artifacts.
@@ -112,8 +112,10 @@ jobs:
       - run: npm run e2e:night -- --test-list="$RUNNER_TEMP/part.txt"
         env:
           PW_SOFT: "1"
-          # one browser at a time: two software-drawn games on the runner starve each other and miss taps
-          PW_WORKERS: "1"
+          # Three browsers on the machine's four cores: 50 tests of all the files took 2.5 times less than with one, and all passed
+          # with two of the cores kept busy too (2026-12-24). No limit on the frames, unlike tests/bot: it saved nothing here, and
+          # a scene shown too early for 50 ms was no longer caught.
+          PW_WORKERS: "3"
           # The tests' fast clock (tests/e2e/fast.ts), 2 times here and not 8: a frame longer than 250 ms of the game's time moves
           # its animations by 33 ms only (gsap's lag smoothing, core/loop.ts), and a scene then never ends.
           PW_FAST: "2"

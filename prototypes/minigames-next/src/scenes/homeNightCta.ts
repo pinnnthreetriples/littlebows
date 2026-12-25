@@ -129,10 +129,15 @@ export class EdgeTab extends Container {
     this.light.alpha = T.glow.alpha * (lit ? T.glow.lit : 1) * k * (1 - T.glow.breath + T.glow.breath * (0.5 + 0.5 * Math.sin((t / T.glow.period) * TAU)));
     this.visible = k > 0;
   }
-  /** the screen x of the edge it sticks out of */
+  /** the x of the edge it sticks out of: the safe zone's (what is past it lies under the notch) */
   edge = 0;
-  /** the capsule on the screen (the tutorial lights it, the checks read it) */
+  /** the capsule on the screen (the checks read it) */
   body(): Rectangle {
     return this.cap.getBounds().rectangle;
+  }
+  /** the part of the capsule on the player's side of the edge (the tutorial lights it) */
+  inSight(): { x: number; y: number; w: number; h: number } {
+    const b = this.body(), e = this.edge, x = this.at > 0 ? Math.min(b.x, e) : e;
+    return { x, y: b.y, w: (this.at > 0 ? e : Math.max(b.right, e)) - x, h: b.height };
   }
 }

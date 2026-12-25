@@ -15,12 +15,12 @@ class NoTries(Notice):
     to buy some (it gets error "no_tries")."""
 
 
-NO_STARS = mark("Не хватает звёзд на попытку. Пополни счёт.")
+NO_STARS = mark("Не хватает звёзд.")
 
 
 class NoStars(Notice):
-    """The player chose to pay for the play with the game stars and has too few: the Mini App
-    offers to top up (it gets error "no_stars")."""
+    """The player chose to pay for the play with the game stars and has too few (the Mini App
+    gets error "no_stars")."""
 
 
 PRICE_CHANGED = mark("Цена попытки изменилась. Проверь новую цену и нажми ещё раз.")
@@ -35,7 +35,8 @@ async def source_of(
     uow: Uow, user: User, free: bool, pay: str | None, shown: int | None = None
 ) -> tuple[str, int]:
     """The try this play will spend: the day's free one, a won one, else a bought one; with none
-    left and `pay` "stars", a bought one paid with game stars: (source, the stars it costs).
+    left and `pay` "stars", a bought one paid with the stars to play with (bought before the top-up
+    closed; the won ones are only to be taken out): (source, the stars it costs).
     `shown`: the price the page showed; a play that costs more now is refused."""
     if free:
         return "free", 0
@@ -48,6 +49,6 @@ async def source_of(
         raise NoTries(t(NO_TRIES))
     if shown is not None and stars > shown:
         raise PriceChanged(t(PRICE_CHANGED))
-    if (user.game_stars or 0) < stars:
+    if (user.game_stars or 0) - (user.game_stars_out or 0) < stars:  # the won ones are not played
         raise NoStars(t(NO_STARS))
     return "bought", stars

@@ -50,11 +50,12 @@ async function readable(page: Page, where: string): Promise<void> {
 
 test("the tile is closed until the game is open", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // (the other tile of the demo is the reels', always open: scenes/homeGames.ts)
   await open(page, "q=low");
-  expect((await texts(page)).filter((t) => t.text === "СКОРО")).toHaveLength(2);
+  expect((await texts(page)).filter((t) => t.text === "СКОРО")).toHaveLength(1);
   await page.goto("about:blank");
   await open(page, "q=low&sapper");
-  expect((await texts(page)).filter((t) => t.text === "СКОРО")).toHaveLength(1);
+  expect((await texts(page)).filter((t) => t.text === "СКОРО")).toHaveLength(0);
 });
 
 for (const [w, h] of SIZES)
@@ -447,7 +448,7 @@ for (const w of [390, 360])
     await enter(page);
     const h = (await state(page))!.hats[4];
     await page.mouse.click(h.x, h.y);
-    await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "НЕ ХВАТАЕТ ЗВЁЗД"), null, { timeout: 30_000 });
+    await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === ":"), null, { timeout: 30_000 });
     await page.waitForTimeout(1500);
     const seen = [await clock(page)];
     for (let i = 0; i < 3; i++) {

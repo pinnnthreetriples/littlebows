@@ -3,6 +3,7 @@
 // sheet at a time; Back, Escape, the cross and a tap on the dim close it.
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Graphics, type TextureSource } from "pixi.js";
+import { drawAhead, type Step } from "../../core/ahead";
 import { app } from "../../core/app";
 import { acquire, release, warm } from "../../core/assets";
 import { keepDrawn, onFrame, stir } from "../../core/loop";
@@ -18,6 +19,7 @@ import { DigitClock } from "../../ui/pixi/clock";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable, sharpPic, sourcesOf } from "../../ui/pixi/kit";
+import { notice } from "../../ui/notice";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { keyframesInto } from "./parts";
 
@@ -38,6 +40,21 @@ export function stopTree(c: Container): void {
   for (const k of c.children) stopTree(k as Container);
 }
 
+/** The last steps of a sheet made ahead (sheets/spare.ts), its lines on it: its frame's pieces are made, it is drawn once where nobody sees it,
+ *  its pictures go to the graphics card. */
+export function aheadOf(dry: Sheet): Step[] {
+  const stand = new Container({ label: "sheetStand" });
+  return [
+    ...dry.frameSteps(),
+    () => drawAhead(dry.content, stand),
+    () => warm(dry.frameSources()),
+    () => stand.destroy(),
+  ];
+}
+
+/** the panel has just become another height for another page: its pieces, for who moves them; `back`: it is the first page again */
+export interface Turned { back: boolean; from: number; to: number; body: Frame; ribbon: Container; cross: Container }
+
 export interface SheetOpts {
   title: string;
   tone: RibbonTone;
@@ -47,6 +64,8 @@ export interface SheetOpts {
   dim?: number;
   /** picture bundles the sheet needs besides the ribbon's (released when it closes) */
   bundles?: string[];
+  /** how it falls when it closes, if not as every sheet does */
+  fall?: string;
 }
 
 export class Sheet {
@@ -80,6 +99,9 @@ export class Sheet {
   /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) */
   private pageRibbon: Ribbon | null = null;
   private pageId = "";
+  /** told of every turn of the page, in the frame it is made */
+  onTurn: ((t: Turned) => void) | null = null;
+  private fall: string;
   private tone: RibbonTone;
   private restY = 0;
   private lifted = 0;
@@ -94,8 +116,13 @@ export class Sheet {
 
   /** the panel's width on the screen as it is now, and whether the screen is a narrow one */
   static fit(): { bw: number; narrow: boolean } {
-    const l = layout(), narrow = l.width < grid.narrowBelow;
-    return { narrow, bw: Math.min(l.width, LY.maxW) - (narrow ? grid.marginNarrow : LY.side) * 2 };
+    const l = layout(), narrow = l.widthClass === "narrow";
+    return { narrow, bw: Math.min(l.zone.w, LY.maxW) - (narrow ? grid.marginNarrow : LY.side) * 2 };
+  }
+  /** the screen a sheet kept between its openings was made for (a part of its key) */
+  static screen(): string {
+    const { width, height, zone } = layout();
+    return `${width}x${height}:${zone.w}x${zone.h}`;
   }
   /** `ctaW` of a sheet opened on the screen as it is now (for a button made ahead of its sheet) */
   static ctaW(w: number): number {
@@ -103,11 +130,11 @@ export class Sheet {
     return f.narrow ? Math.min(w, f.bw - LY.border * 2) : w;
   }
 
-  private constructor(o: SheetOpts, private id: string) {
+  private constructor(o: SheetOpts, private id: string, private turn = seq) {
     const l = layout(), f = Sheet.fit();
     this.narrow = f.narrow;
     this.bw = f.bw;
-    this.rk = Math.min(LY.ribbon.scale, (l.width - LY.ribbon.side * 2) / LY.ribbon.w);
+    this.rk = Math.min(LY.ribbon.scale, (l.zone.w - LY.ribbon.side * 2) / LY.ribbon.w);
     const tight = l.height < LY.tight.under;
     this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
     this.top = LY.border + (tight ? LY.tight.padTop : LY.padTop);
@@ -116,19 +143,27 @@ export class Sheet {
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
     this.tone = o.tone;
+    this.fall = o.fall ?? ease.in;
   }
 
   /** Loads what the sheet draws, then builds it (the caller fills `content` and calls `present`). */
   static async open(o: SheetOpts): Promise<Sheet> {
     current?.close();
-    const id = `sheet-${++seq}`;
+    const turn = ++seq, id = `sheet-${turn}`;
     await Promise.all(["win", ...(o.bundles ?? [])].map((b) => acquire(b, id, undefined, true)));
-    return new Sheet(o, id);
+    return new Sheet(o, id, turn);
   }
 
-  /** A sheet that is never shown, to draw its lines ahead of time (the pieces they are made of stay made). */
+  /** A sheet that is not shown, to draw its lines ahead of time: the pieces they are made of stay made, or `wake` opens it as it is. */
   static dry(o: SheetOpts): Sheet {
     return new Sheet(o, "dry");
+  }
+  /** A dry sheet becomes the one that opens now: what `open` does, with nothing to build (the caller calls `present`). */
+  async wake(): Promise<void> {
+    current?.close();
+    this.turn = ++seq;
+    this.id = `sheet-${this.turn}`;
+    await Promise.all(this.bundles.map((b) => acquire(b, this.id, undefined, true)));
   }
   /** The sheet's frame pieces drawn ahead of the sheet: the panel's gold border and the cross (pictures drawn once at their size
    *  by smooth(), kept: the sheet finds them made, and its opening draws and sends nothing of them). */
@@ -197,7 +232,7 @@ export class Sheet {
   /** the tallest the panel can be on this screen with its ribbon and cross still in view */
   get maxH(): number {
     const l = layout();
-    return l.height - l.safe.bottom - LY.bottom - LY.hang;
+    return l.zone.y + l.zone.h - LY.bottom - LY.hang;
   }
 
   /** the width of what lies inside the panel's border */
@@ -232,7 +267,8 @@ export class Sheet {
     this.errBelow = below;
   }
 
-  /** Says the server's refusal inside the sheet, in red (the panel grows); `null` takes it away. */
+  /** Says the server's refusal inside the sheet, in red (the panel grows); `null` takes it away. A panel with no room to grow on this
+   *  screen (its ribbon and cross would go over the top) leaves the words to the plate over it. */
   showError(text: string | null): void {
     if (this.closed) return;
     const E = K.err;
@@ -245,6 +281,11 @@ export class Sheet {
       const w = this.inner - E.margin * 2;
       const line = label(text, "row", { align: "center", wrap: w - E.padX * 2 });
       const h = line.height + E.padY * 2;
+      if (this.h && this.h - this.errShift + h + this.gap > this.maxH) {
+        line.destroy({ children: true });
+        notice("alert", text);
+        return this.showError(null);
+      }
       const box = new Container({ label: "sheetError" });
       box.addChild(plate(w, h, { r: E.radius, fill: E.fill, alpha: E.fillAlpha, rim: E.rim, rimAlpha: E.rimAlpha, rimW: E.rimW }));
       line.position.set(w / 2, h / 2 - line.drop);
@@ -307,6 +348,8 @@ export class Sheet {
 
   /** The panel is `h` tall: puts everything in place and plays the entrance. `rows` rise in one after another. */
   present(h: number, rows: Container[] = []): void {
+    // another sheet was asked for while this one's pictures were on their way (quick taps, a slow network): only the last one shows
+    if (this.turn !== seq) return this.skip();
     current = this;
     h += this.errShift; // a refusal said before the panel came up
     this.h = h;
@@ -382,22 +425,25 @@ export class Sheet {
    * Back (Telegram's, the browser's, Escape, the cross, the dim) and `leavePage` bring the lines back, as they were. */
   page(node: Container, h: number, title: string): void {
     if (this.pageNode || this.closed) return;
+    const from = this.h;
     this.pageNode = node;
     this.pageWas = { h: this.h };
     this.content.visible = false;
     this.box.addChildAt(node, this.box.getChildIndex(this.content) + 1);
     const r = (this.pageRibbon = new Ribbon(title, this.tone));
     r.pivot.copyFrom(this.ribbon.pivot);
-    r.position.copyFrom(this.ribbon.position);
-    r.scale.copyFrom(this.ribbon.scale);
+    // its own place and size: after a quick tap the first ribbon is still on its way to them
+    r.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
+    r.scale.set(this.rk);
     this.ribbon.visible = false;
     this.box.addChildAt(r, this.box.getChildIndex(this.cross));
     this.resize(h);
     pushOverlay("sheet", this.pageId, () => this.leavePage());
+    this.onTurn?.({ back: false, from, to: h, body: this.body!, ribbon: r, cross: this.cross });
   }
 
   leavePage(): void {
-    const node = this.pageNode, was = this.pageWas;
+    const node = this.pageNode, was = this.pageWas, from = this.h;
     if (!node || !was) return;
     this.pageNode = this.pageWas = null;
     popOverlay(this.pageId);
@@ -409,6 +455,7 @@ export class Sheet {
     this.pageRibbon = null;
     this.ribbon.visible = true;
     this.resize(was.h);
+    this.onTurn?.({ back: true, from, to: was.h, body: this.body!, ribbon: this.ribbon, cross: this.cross });
   }
 
   /** The lines were laid out again (the sheet's state changed while it was open): the panel becomes `h` tall. */
@@ -442,8 +489,8 @@ export class Sheet {
   private layoutAll(): void {
     const l = layout();
     this.dim.clear().rect(0, 0, l.width, l.height).fill(palette.ink6);
-    this.box.x = (l.width - this.bw) / 2;
-    this.restY = l.height - l.safe.bottom - LY.bottom - this.h;
+    this.box.x = l.zone.x + (l.zone.w - this.bw) / 2;
+    this.restY = l.zone.y + l.zone.h - LY.bottom - this.h;
     if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
   }
 
@@ -456,7 +503,7 @@ export class Sheet {
     this.root.interactiveChildren = false;
     stir(); // Telegram's Back is no touch of the page: the fall is drawn at the full pace from its first frame
     const tl = gsap.timeline({ onComplete: () => this.dispose() });
-    tl.to(this.box, { y: this.restY + this.h * M.hideK, duration: time.sheetOut, ease: ease.in }, 0);
+    tl.to(this.box, { y: this.restY + this.h * M.hideK, duration: time.sheetOut, ease: this.fall }, 0);
     tl.to(this.dim, { alpha: 0, duration: time.sheetOut }, 0);
   }
 
@@ -464,6 +511,15 @@ export class Sheet {
   private holds(n: Container): boolean {
     for (let p = n.parent; p; p = p.parent) if (p === this.root) return true;
     return false;
+  }
+
+  /** a sheet that never came up: taken apart as a closed one is */
+  private skip(): void {
+    this.closed = true;
+    this.box.addChild(this.content, this.ribbon, this.cross);
+    this.root.addChild(this.dim, this.box);
+    stopTree(this.root);
+    this.dispose();
   }
 
   private dispose(): void {

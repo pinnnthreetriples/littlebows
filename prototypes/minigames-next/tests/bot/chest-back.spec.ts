@@ -8,8 +8,8 @@ type Probe = { __probe: { depth(): number; busy(): boolean; back(): void; hook(n
 const LONG = { timeout: 60_000 };
 /** one video, held for the choice on its card */
 const VIDEO = playBody({ videos: 1, product_name: "1 видео", cards: [{ id: 1, name: "Видео №1", peek: null }] });
-const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840 } });
-const SALE = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840 } });
+const SALE = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
 
 /** the game, with its probe up: the chests of a held play then open by themselves */
 const start = async (page: Page) => {
@@ -29,7 +29,7 @@ async function server(page: Page, play = VIDEO, state = stateBody({ tries: 1 }))
   await page.route("**/api/plays/last", (r) => json(r, at.played ? { ...play, held: !at.chosen } : null));
   await page.route("**/api/play", (r) => ((at.played = true), json(r, play)));
   await page.route("**/api/play/choose", (r) => ((at.chosen = true), json(r, { keys: 2 })));
-  await page.route("**/api/play/chest", (r) => ((at.chosen = true), json(r, { outcome: "one", chest: 1, keys: 1, stars_balance: 30, rest: "gone" })));
+  await page.route("**/api/play/chest", (r) => ((at.chosen = true), json(r, { outcome: "one", chest: 1, keys: 1, tries: 3, rest: "gone" })));
   return { w, at };
 }
 
@@ -98,7 +98,7 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await home(page).catch(() => undefined);
   await backHome(page);
   await home(page);
-  expect(await sees(page, /^ПРИЗ ЖДЁТ$/)(), "the home says the prize waits").toBe(true);
+  await expect.poll(sees(page, /^ПРИЗ ЖДЁТ$/), { ...LONG, message: "the home says the prize waits" }).toBe(true);
   await page.mouse.click(195, 376);
   await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(0);

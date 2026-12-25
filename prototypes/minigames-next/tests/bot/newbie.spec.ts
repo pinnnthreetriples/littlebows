@@ -3,7 +3,7 @@
 // in stars, the profile (name, history of the wheel's wins, what «выиграно» counts), the top counters, the «СКОРО»
 // tiles and their short toast, the ticker's soft ends. NEWBIE_SHOTS=<folder> also saves the screens for the report.
 import { test, expect, type Page } from "@playwright/test";
-import { allFrames, go, home, homeAtRest, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
+import { go, home, homeAtRest, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
 import type { TextReport } from "../e2e/helpers";
 
 const SHOTS = process.env.NEWBIE_SHOTS;
@@ -99,13 +99,13 @@ test("door: a newbie's door stands locked; a tap says how to get a key; the foun
 // «almost» only when the stars cover 80 % of the cheapest offer (design/parts/sheets.ts `near`): 15 of 25 is still «not enough»
 // the stars are on the top bar, not on the sheet (owner 2026-12-18: no «У тебя», no «Нужно», no «выгодно», no video)
 for (const [name, stars, title, far] of [
-  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, true],
-  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, true],
+  ["0 stars", 0, /^НЕТ ПОПЫТОК$/, true],
+  ["15 of 25 stars", 15, /^НЕТ ПОПЫТОК$/, true],
   ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, false],
 ] as const)
   test(`«not enough» with ${name}: an honest title, a struck price only for a cheaper pack`, async ({ page }) => {
     await installTelegram(page);
-    await mockServer(page, stateBody({ tries: 0, stars, free: false }));
+    await mockServer(page, stateBody({ tries: 0, wallet: { play: stars, out: 0 }, free: false, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }] }));
     const w = watch(page);
     await openGame(page);
     await home(page);
@@ -113,6 +113,8 @@ for (const [name, stars, title, far] of [
     await page.mouse.click(195, 376);
     await seen(page, title);
     expect(w.count("/api/play"), "no play is asked").toBe(0);
+    // the last line of the far one: the home, still leaving, says «НЕТ ПОПЫТОК» too
+    if (far) await seen(page, /^Бесплатная попытка через$/);
     await settle(page);
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
@@ -145,8 +147,8 @@ test("the pack of five's price comes with five single tries' price struck out wh
   await openGame(page);
   await home(page);
   await page.mouse.click(195, 376);
-  // five tries alone: 125 ★, struck out; the pack: 100 ★
-  await seen(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/);
+  // five tries alone: 125 ★, struck out; the pack: 100 ★. The window's last line, not its title: the home says «НЕТ ПОПЫТОК» too
+  await seen(page, /^Бесплатная попытка через$/);
   await settle(page);
   const all = await words(page);
   expect(all, all.join(" | ")).toContain("125");
@@ -164,6 +166,8 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await seen(page, /^\+3 ПОПЫТКИ$/, 60_000);
+  // the balance comes in after the prize: on a slow machine everything held still for a moment between the two
+  await seen(page, /^Теперь\sпопыток:?$/);
   await settle(page);
   await shot(page, "win-tries");
   const all = await texts(page);
@@ -196,6 +200,7 @@ const HISTORY = [
   { id: "t1", kind: "won_tries", amount: 3, at: "2026-12-15T09:59:00Z" },
   { id: "k1", kind: "won_key", amount: 1, at: "2026-12-15T09:58:00Z" },
   { id: "d1", kind: "won_discount", amount: 20, at: "2026-12-15T09:57:00Z" },
+  { id: 4, kind: "reelwin", amount: 50, at: "2026-12-15T09:56:30Z" },
   { id: 5, kind: "spin", amount: -25, at: "2026-12-15T09:56:00Z" },
   { id: 6, kind: "topup", amount: 100, at: "2026-12-15T09:55:00Z" },
 ];
@@ -228,7 +233,7 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   // the history starts by the screen's lower edge (the stars' card is tall), and a row far under it is not drawn: up to it
   await seen(page, /^Выигрыш: видео$/);
   await page.mouse.wheel(0, 300);
-  for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^ВЫИГРАНО$/]) await seen(page, re);
+  for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^Выигрыш в\sбарабанах$/, /^\+50$/, /^ВЫИГРАНО$/]) await seen(page, re);
   await settle(page);
   await shot(page, "profile");
   expect((await words(page)).some((t) => /Пока пусто/.test(t)), "not «empty» with rows").toBe(false);
@@ -247,7 +252,7 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   expect(asked.find((q) => q.includes("before"))).toBe("?before=c2%7Cx%20y");
 });
 
-test("top counters: the stars top up, the tickets buy tries", async ({ page }) => {
+test("top counters: the stars tell of the withdrawal, the tickets buy tries", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ stars: 30, tries: 2, free: true }));
   await openGame(page);
@@ -255,7 +260,7 @@ test("top counters: the stars top up, the tickets buy tries", async ({ page }) =
   // the chips of the top row (the cards below the fold say «30» too)
   const top = async (re: RegExp) => (await texts(page)).filter((t) => re.test(t.text) && !t.off).sort((a, b) => a.y - b.y)[0];
   await tap(page, await top(/^30$/));
-  await seen(page, /^ПОПОЛНИТЬ$/);
+  await seen(page, /^ВЫВОД ЗВЁЗД$/);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   await expect.poll(() => depth(page), { timeout: 10_000 }).toBe(1);
   await settle(page);
@@ -264,29 +269,25 @@ test("top counters: the stars top up, the tickets buy tries", async ({ page }) =
 });
 
 test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and keeps off the tile", async ({ page }) => {
-  allFrames(page.context());
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  // the message's time is taken by the frames: none of them may be a long one in which the home makes its night
+  // none of the message's frames may be a long one in which the home makes its night
   await homeAtRest(page);
   // the home's parts come in one by one: its first text can be on the stage before the tiles (CI 2026-12-21: none yet, 4 s in)
   await expect.poll(async () => (await words(page)).filter((t) => t === "СКОРО").length, { timeout: 15_000, message: "a «СКОРО» on each tile" }).toBe(2);
-  // its time is taken in the page, frame by frame: polled from here it came out up to a poll's step (1 s) and a slow machine's
-  // answer longer than the message really stood
+  // its time is taken in the page: polled from here it came out up to a poll's step (1 s) and a slow machine's answer longer than the
+  // message really stood. Not by the frames either: one that took a second made it that much shorter (CI 2026-12-25). The words for a
+  // screen reader come and go in the same calls as the message (ui/noticeShow.ts)
   await page.evaluate(() => {
-    const w = window as unknown as { __noticeAt: { from?: number; to?: number }; __probe: { hook(n: string): unknown } };
-    w.__noticeAt = {};
-    const look = () => {
-      const on = !!w.__probe.hook("notice"), at = w.__noticeAt;
-      if (on) at.from ??= performance.now();
-      else if (at.from) return void (at.to = performance.now());
-      requestAnimationFrame(look);
-    };
-    look();
+    const at: { from?: number; to?: number } = ((window as unknown as { __noticeAt: unknown }).__noticeAt = {});
+    new MutationObserver(() => {
+      if (document.querySelector("#ui [role=status]")?.textContent) at.from ??= performance.now();
+      else if (at.from) at.to ??= performance.now();
+    }).observe(document.body, { childList: true, characterData: true, subtree: true });
   });
   await tapText(page, /^КОСТИ$/);
-  await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
+  await expect.poll(() => toasts(page)).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it drops from noticeLook.in.y over it), with the tiles at that moment
   await page.waitForTimeout(900);
   const box = (await noticeBox(page))!;

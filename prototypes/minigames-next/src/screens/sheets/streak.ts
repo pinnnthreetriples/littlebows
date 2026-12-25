@@ -9,7 +9,6 @@ import { acquire, release, warm } from "../../core/assets";
 import { onFrame } from "../../core/loop";
 import { probeHook } from "../../core/probe";
 import { haptic } from "../../core/telegram";
-import { layout } from "../../core/viewport";
 import { sheetsLook } from "../../design/parts/sheets";
 import { streakLook } from "../../design/parts/streak";
 import { D2R, grey } from "../../fx/curves";
@@ -184,7 +183,7 @@ class Lines {
 }
 
 const opts = () => ({ title: tk("streak.title"), tone: "legend", home: true, dim: K.layout.dim.light }) as const;
-const keyOf = (now: Streak): string => `${JSON.stringify(now)}:${layout().width}x${layout().height}`;
+const keyOf = (now: Streak): string => `${JSON.stringify(now)}:${Sheet.screen()}`;
 /** the window made ahead for the gift that waits */
 let ready: Lines | null = null;
 /** gives up what is being made: the window opens before it is ready, or another gift has come */
@@ -301,8 +300,7 @@ async function openWindow(now: Streak, land: Landing): Promise<boolean> {
   s.content.addChild(...m.rows);
   s.tick((t) => m.tick(t));
   s.present(m.h, m.rows);
-  enter = m.enter();
-  s.loop(enter);
+  if (!s.isClosed) s.loop((enter = m.enter())); // (closed: another sheet took its place before it came up)
   await s.done;
   // closed by the cross: the gift is the player's all the same (the server gave it with the play)
   if (won && !flown) land.landed(gift);

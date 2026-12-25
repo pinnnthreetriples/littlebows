@@ -4,7 +4,9 @@
 import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
+import { markLater } from "./later";
 import { nextFrame } from "./loop";
+import { LATER_SHEETS } from "../design/art";
 import { quality as Q } from "../design/tokens";
 import list from "virtual:lb-assets";
 
@@ -17,21 +19,15 @@ const order: string[] = []; // least recently released first
 let manifest: Manifest;
 
 /** What happens when a bundle a scene asked for cannot be loaded once the game runs (the start reports its own). */
-let onLost: ((e: unknown) => void) | null = null;
-export const onBundleLost = (fn: (e: unknown) => void): void => void (onLost = fn);
+let onLost: ((e: unknown, mild: boolean) => void) | null = null;
+export const onBundleLost = (fn: (e: unknown, mild: boolean) => void): void => void (onLost = fn);
 
 export async function initAssets(): Promise<void> {
   const base = new URL("assets/", document.baseURI).href;
-  // the list is in the script (tools/asset-list.ts); a copy (Chrome 79 has no structuredClone), the soft pictures below change it
+  // the list is in the script (tools/asset-list.ts); a copy (Chrome 79 has no structuredClone), `soften` changes it
   manifest = JSON.parse(JSON.stringify(list)) as Manifest;
-  // the level's soft pictures: only their 1x file is offered, so the resolver cannot pick the 2x one
-  const soft = new Set(Q[currentQuality()].soft);
-  if (soft.size)
-    for (const b of manifest.bundles)
-      for (const a of b.assets) {
-        const name = Array.isArray(a.alias) ? a.alias[0] : a.alias;
-        if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
-      }
+  soften(manifest);
+  for (const b of manifest.bundles) later(b);
   await Assets.init({
     basePath: base,
     manifest,
@@ -40,10 +36,38 @@ export async function initAssets(): Promise<void> {
   });
 }
 
+/** The level's soft pictures: only their 1x file is offered, so the resolver cannot pick the 2x one. */
+function soften(m: Manifest): void {
+  const soft = new Set(Q[currentQuality()].soft);
+  if (!soft.size) return;
+  for (const b of m.bundles)
+    for (const a of b.assets) {
+      const name = Array.isArray(a.alias) ? a.alias[0] : a.alias;
+      if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
+    }
+}
+/** «Барабаны» do not wait for the sheets of their rare shows */
+const later = (b: Manifest["bundles"][number]): void => {
+  if (b.name === "reels") markLater(b.assets, LATER_SHEETS);
+};
+/** The bundles the start knows nothing of (tools/asset-list.ts LAZY) join the list. */
+export async function addLazyBundles(): Promise<void> {
+  const more = JSON.parse(JSON.stringify((await import("virtual:lb-assets-lazy")).default)) as Manifest;
+  soften(more);
+  for (const b of more.bundles) {
+    if (manifest.bundles.some((x) => x.name === b.name)) continue;
+    manifest.bundles.push(b);
+    later(b);
+    Assets.addBundle(b.name, b.assets);
+  }
+}
+
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
 /** a picture of the sheet that is drawn at very different sizes: the gifts of «ДНИ ПОДРЯД» fly from far away up to the eyes */
-const MIPS: Readonly<Record<string, string>> = { streak: "sk_ticket" };
+const MIPS: Readonly<Record<string, string>> = { streak: "sk_ticket", reels: "rl_wa_rings" };
+/** and this one goes on into itself, along and across: the strip the clockwork of «Барабаны» is cut from */
+const ENDLESS = "rl_wa_rings";
 /** Loads a bundle; the sheet named in MIPS gets its smaller copies on the graphics card: shrunk three times and more without them
  *  a picture's edges come out ragged. */
 async function loadBundle(bundle: string, onProgress?: (p: number) => void): Promise<Record<string, unknown>> {
@@ -52,6 +76,7 @@ async function loadBundle(bundle: string, onProgress?: (p: number) => void): Pro
   if (src && !src.autoGenerateMipmaps) {
     src.autoGenerateMipmaps = true;
     src.style.maxAnisotropy = 4; // not-look: a picture turned edge-on stays clean
+    if (MIPS[bundle] === ENDLESS) src.style.addressMode = "repeat";
   }
   return res;
 }
@@ -62,8 +87,9 @@ function own(bundle: string, owner: string): Set<string> {
 }
 
 /** `spread`: the bundle's pictures go to the GPU one per frame before this resolves (for bundles that arrive while the
- * player is already playing; a bundle fetched ahead or taken off the GPU goes back up the same way). */
-export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void, spread = false): Promise<void> {
+ * player is already playing; a bundle fetched ahead or taken off the GPU goes back up the same way). `mild`: the game goes on
+ * without it, only who asked is told (the page still starts over once: a new build may have taken the files away); «quiet»: nor does the page. */
+export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void, spread = false, mild: boolean | "quiet" = false): Promise<void> {
   const set = own(bundle, owner);
   const i = order.indexOf(bundle);
   if (i >= 0) order.splice(i, 1);
@@ -84,7 +110,7 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
     if (set.size) stay(bundle, true);
   } catch (e) {
     set.delete(owner);
-    onLost?.(e);
+    if (mild !== "quiet") onLost?.(e, mild);
     throw e;
   }
 }
@@ -172,6 +198,7 @@ function spreadOf(bundle: string, res: Record<string, unknown>, also?: string[])
  * those named in `also` (a big picture the scene may never show, the room's sky, stays off the GPU until it is). */
 async function spreadUpload(res: Record<string, unknown> | undefined, also: string[] = []): Promise<void> {
   for (const src of sourcesOf(res, also)) {
+    if (!src.resource) continue; // a sheet that comes later (core/later.ts)
     await nextFrame();
     putOnGpu(src);
   }

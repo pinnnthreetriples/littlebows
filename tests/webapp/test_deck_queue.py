@@ -110,7 +110,7 @@ async def test_a_bought_chest_leaves_while_the_two_others_are_still_offered(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     play_id = await _offered(web, sessionmaker)
-    await give(sessionmaker, stars=300)
+    await give(sessionmaker, tries=(0, 9))
     assert (await (await _act(web, play_id, "one", 0)).json())["state"] == "rest"
     async with sessionmaker() as session:
         bought = select(Order.id).where(Order.user_id == PLAYER, Order.status == "delivered")
@@ -168,6 +168,45 @@ async def test_a_held_play_whose_order_is_gone_is_settled_with_nothing_kept(
         assert row is not None and (row.deck_sold, row.deck_kept) == (0, 0)
         assert await Uow(session).games.expired_holds(utc_now()) == []
     assert await sent(web, bot) == []
+
+
+async def test_a_banned_players_deck_waits_until_he_is_let_back(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    """A refund bans its player: the videos he won with that money do not come by themselves."""
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
+    held = await _deck(web, game_id, tier_id)
+    await age_play(sessionmaker, held["play_id"], 16)
+    for banned, kept in ((True, None), (False, 2)):
+        async with sessionmaker() as session:
+            uow = Uow(session)
+            await uow.users.set_banned(PLAYER, banned)
+            await uow.commit()
+            await deck.settle_expired(uow, bot, sessionmaker, config)
+        async with sessionmaker() as session:
+            row = await session.get(GamePlay, held["play_id"])
+            assert row is not None and row.deck_kept == kept
+        assert len(await sent(web, bot)) == (0 if banned else 1)
+
+
+async def test_a_banned_players_won_channel_posts_wait_in_the_queue(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """They leave by the queue, not by the tick that settles expired decks."""
+    game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((2, 1),))
+    async with sessionmaker() as session:
+        await Uow(session).videos.add_links(POSTS)
+        await session.commit()
+    await _deck(web, game_id, tier_id)
+    later = utc_now() + timedelta(minutes=16)
+    for banned in (True, False):
+        async with sessionmaker() as session:
+            uow = Uow(session)
+            await uow.users.set_banned(PLAYER, banned)
+            await uow.commit()
+            rows = list(await session.scalars(select(VideoDelivery.id).order_by(VideoDelivery.id)))
+            assert await uow.deliveries.ids(later) == ([] if banned else rows)
+            assert await uow.deliveries.claim(rows[0], later, "tok") is not banned
 
 
 async def test_one_broken_deck_does_not_stop_the_others(
