@@ -37,12 +37,10 @@ Won videos wait for the player's choice (`held`, `cards`: /api/play/choose, whos
 those shown for choice_seconds with no choice: deck.py), a discount's chests come as
 `sale` (/api/play/sale), a coupon as `offer`. The refusals are in refusals.py."""
 
-import logging
 from datetime import datetime
 from typing import Any
 
 from aiohttp import web
-from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot import analytics
 from shop_bot.db.models.games import GamePlay
@@ -70,9 +68,8 @@ from shop_bot.webapp.api import (
     body_of,
 )
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, UOW, USER_ID
-from shop_bot.webapp.refusals import SPIN, refusal
+from shop_bot.webapp.refusals import SPIN, reason_of, refusal, tally
 
-logger = logging.getLogger(__name__)
 PAGE_TELLS = ("no_tries",)  # the page itself sends `short_open` for it
 SPIN_PAUSE = 0.5  # seconds between spins: a run of them comes faster than plays of the wheel
 
@@ -82,24 +79,11 @@ async def _game_open(request: web.Request) -> None:
         raise web.HTTPNotFound()
 
 
-def _reason_of(error: Exception) -> str:
-    known = SPIN.get(type(error)) if isinstance(error, Notice) else None
-    return known[0] if known else "refused" if isinstance(error, Notice) else "failed"
-
-
 async def _count_refusal(request: web.Request, now: datetime, reason: str) -> None:
-    """Counts a refused spin for the statistics; an admin's is a check and does not count. The
-    spin has rolled everything back, so only the counter is written here."""
-    if request[IS_ADMIN]:
-        return
-    if reason not in PAGE_TELLS:
+    """Counts a refused spin for the statistics; an admin's is a check and does not count."""
+    if reason not in PAGE_TELLS and not request[IS_ADMIN]:
         analytics.capture(request[USER_ID], "reels_refused", {"reason": reason})
-    try:
-        await request[UOW].reels.spins.refused(day_of(now), reason)
-        await request[UOW].commit()
-    except SQLAlchemyError as error:  # never instead of the answer itself
-        await request[UOW].rollback()
-        logger.warning("A refused spin was not counted: %s", error)
+    await tally(request, lambda: request[UOW].reels.spins.refused(day_of(now), reason))
 
 
 async def get_reels(request: web.Request) -> web.Response:
@@ -154,7 +138,7 @@ async def post_spin(request: web.Request) -> web.Response:
             catch=catch,
         )
     except Exception as error:  # what is not answered here is answered by middleware.py
-        await _count_refusal(request, now, _reason_of(error))
+        await _count_refusal(request, now, reason_of(error, SPIN))
         if isinstance(error, Notice) and type(error) in SPIN:
             return refusal(error, SPIN)
         raise

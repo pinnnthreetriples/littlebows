@@ -18,6 +18,7 @@ from shop_bot import analytics
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import record
 from shop_bot.services.games.shapes.room import RoomSpin as SpinShape
 from shop_bot.services.games.shapes.state import ServerRoom
 from shop_bot.services.games.withdraw import begin, withdraw_json
@@ -79,7 +80,12 @@ async def _body(uow: Uow, spin: RoomSpin, opened_now: bool = False) -> SpinShape
 
 
 async def spin(
-    uow: Uow, user_id: int, request_id: str, rng: random.Random | None = None
+    uow: Uow,
+    user_id: int,
+    request_id: str,
+    rng: random.Random | None = None,
+    *,
+    admin: bool = False,
 ) -> SpinShape:
     """One spin for one key; a repeated `request_id` returns the spin it made and charges
     nothing. Commits."""
@@ -97,7 +103,15 @@ async def spin(
         weights = await open_weights(uow, user_id, sectors)
         prize_id, stars, _ = (rng or _RNG).choices(sectors, weights=weights)[0]
         made = await uow.wallet.add_spin(
-            RoomSpin(user_id=user_id, request_id=request_id, prize_id=prize_id, stars=stars)
+            RoomSpin(
+                user_id=user_id,
+                request_id=request_id,
+                prize_id=prize_id,
+                stars=stars,
+                config_id=await record.room_config(uow, sectors),
+                limited=weights != [weight for *_, weight in sectors],
+                admin=admin,
+            )
         )
         key.ref = made.id
         if stars > 0:

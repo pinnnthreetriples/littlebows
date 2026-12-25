@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -19,7 +19,10 @@ TRY_KEY_KINDS = (
 class RoomSpin(Base):
     """One spin of the secret room's star wheel (services/games/room.py). `request_id` makes a
     retried request return the same spin; `prize_id` is the sector (`room_sectors.id`) it stopped
-    on and `stars` what it paid then: an edit of the wheel later does not change a spin made."""
+    on and `stars` what it paid then: an edit of the wheel later does not change a spin made.
+    For the owner's statistics (services/games/record.py): `config_id` is what the wheel was set to
+    (None: a spin from before the record), `limited` that the big sectors were closed to the player,
+    `admin` that it was an admin's."""
 
     __tablename__ = "room_spins"
     __table_args__ = (Index("ix_room_spins_created", "created_at"),)  # the winners' feed's window
@@ -29,6 +32,9 @@ class RoomSpin(Base):
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
     prize_id: Mapped[int] = mapped_column(Integer)
     stars: Mapped[int] = mapped_column(Integer)
+    config_id: Mapped[int | None] = mapped_column(ForeignKey("game_configs.id"), default=None)
+    limited: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
