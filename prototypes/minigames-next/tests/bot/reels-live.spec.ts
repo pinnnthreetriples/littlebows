@@ -3,12 +3,12 @@
 import { words } from "../../src/i18n/reels/ru";
 import { expect, type Route, test } from "@playwright/test";
 import { reelsSpin, reelsStars, reelsVideos } from "./reels";
-import { answerCall, enter, enterAgain, reels, server, until, watchStar } from "./reelsPage";
+import { enter, enterAgain, reels, server, until, watchStar } from "./reelsPage";
 import { backHome, errors, json, settle, tapLabel, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
 
-test("«Барабаны»: what waited comes at a tap, and a sold video gives its key when the server says so", async ({ page }) => {
+test("«Барабаны»: a video that waited comes by itself, and a sold video gives its key when the server says so", async ({ page }) => {
   const has = { tries: 2, stars: 100, keys: 1 }, waits = [reelsVideos(1, { play_id: 490 })], wrong = errors(page), w = watch(page);
   await server(page, has, waits);
   await page.route("**/api/play/choose", (r) => {
@@ -17,7 +17,6 @@ test("«Барабаны»: what waited comes at a tap, and a sold video gives i
     return json(r, { keys: 2, sold: 1, kept: 0 });
   });
   await enter(page);
-  await answerCall(page, "video");
   await until(page, (r) => r.film, "the video came for no press on the emerald");
   await tapLabel(page, "sell", 60_000);
   await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 60_000 }).toEqual([{ play_id: 490, sell: [1], burn: [] }]);
@@ -53,7 +52,6 @@ test("«Барабаны»: he leaves during a slow spin and is back before its 
   // the reels stand before him for a while: the list may have named the video, its own answer has not come yet
   await page.waitForTimeout(3000);
   answer();
-  await answerCall(page, "video");
   await until(page, (r) => r.film, "the video comes");
   await tapLabel(page, "sell", 60_000);
   await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 60_000 }).toEqual([{ play_id: 495, sell: [1], burn: [] }]);

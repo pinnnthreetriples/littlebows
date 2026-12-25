@@ -1,4 +1,4 @@
-// The discount's stage of «Барабаны», what it is built of: the sign on two ropes, the capsule under it, the podium's lamps, the cloth round it. The pictures are made by
+// The discount's stage of «Барабаны», what it is built of: the sign on two ropes, the capsule in its lower edge, the podium's lamps, the cloth round it. The pictures are made by
 // tools/make-marquee.py (its numbers are the same as here) and tools/make-discount.py; the code is games/sale/: sign.ts, bulbs.ts, hall.ts.
 type At = readonly (readonly [number, number, number])[];
 
@@ -14,8 +14,8 @@ const DRUM: At = [[512.9, 120.2, 0.29], [485.8, 127.6, 0.423], [448.9, 134.5, 0.
 const both = (side: At, middle: At = []): At => [...side.map(([x, y, w]) => [-x, y, w] as const), ...middle, ...[...side].reverse()];
 
 export const marqueeLook = {
-  /** The sign, units from its middle line and from the stage's top. It swings about a point so high over that; on a screen that is higher it hangs so much of the rest lower */
-  over: 700, lower: 0.3,
+  /** The sign, units from its middle line and from the stage's top. It swings about a point so high over that */
+  over: 700,
   rope: { x: 372, foot: 270 },
   frame: { y: 462 }, /** its lower edge: where the blow of its fall throws sparks; how tall all of it is, with its tassels */ foot: 760, tall: 900,
   /** a lamp: its lit glass, its light; what it burns with at the least, how much the running light adds; the flare of a blow, s */
@@ -29,20 +29,19 @@ export const marqueeLook = {
   title: { y: 353, k: 0.9, room: 600 },
   /** the percent: in the great sum's figures; between two of them, how much of its box «%» fills */ sum: { y: 521, k: 1, gap: 12, pct: 278, room: 640 },
   /** after a purchase the word stands higher, three stars in a row under it: the middle one is the greatest */
-  sold: { y: 408, k: 1.12, room: 700, stars: { y: 548, dx: 128, k: [1, 1.36, 1], lag: 0.07, s: 0.42, turn: 1.2 } },
-  /** The capsule hangs on two hooks at the frame's lower edge. It comes up on the one, `open` rad down, and is clapped onto the other; its glass lies higher than its picture's middle; `turnS`: it
+  sold: { y: 392, k: 1.12, room: 700, stars: { y: 516, dx: 128, k: [1, 1.36, 1], lag: 0.07, s: 0.42, turn: 1.2 } },
+  /** The capsule is set into the frame's lower edge; its glass lies higher than its picture's middle; `end`: how far its ends are from the middle; it is struck in from so narrow; `turnS`: it
    *  turns over with another line, out and in, s */
-  cap: { y: 707, dy: 10, hook: 392, k: 0.64, room: 640, open: 0.62, inS: 0.26, from: 0.72, slip: 0.95, slipS: 0.34, outS: 0.12, turnS: [0.09, 0.34] },
+  cap: { y: 707, dy: 10, end: 392, k: 0.7, room: 660, inS: 0.32, from: 0.72, turnS: [0.09, 0.34] },
   /** What hangs swings after the sign: how quickly, how it dies away, how much of the sign's turn and of its fall it takes, how far it may go, rad; at rest it sways a little by itself */
   late: {
     tassel: { w: 7.5, damp: 1.7, swing: 2.1, fall: 0.0011, most: 0.75, idle: 0.028, hz: 1.35 },
-    cap: { w: 11, damp: 3.2, swing: 0.55, fall: 0.00012, most: 0.12, idle: 0.004, hz: 0.9 },
     gem: { w: 23, damp: 4.5, swing: 1.6, fall: 0.0005, most: 0.2, idle: 0, hz: 1 },
   },
   /** the whole on its ropes: they give (a spring, units) and swing (rad); a slow sway at rest; it stretches under a blow */
   hang: { hz: 15, damp: 5.2, most: 60, w: 5.4, slow: 1.5, sway: 0.0042, swayHz: 0.85, stretch: 0.0011 },
-  /** what a blow does, units a second and rad a second: the fall's end, the percent that slams in, the capsule's hook, a purchase, the words that burn */
-  blows: { land: [820, 0.11], slam: [420, -0.05], clack: [190, 0.035], turn: [320, 0.05], burn: [260, 0.09] },
+  /** what a blow does, units a second and rad a second: the fall's end, the percent that slams in, the capsule, a purchase */
+  blows: { land: [820, 0.11], slam: [420, -0.05], clack: [190, 0.035], turn: [320, 0.05] },
   /** the percent slams in: from how big, s; how flat it is struck, how it springs back; the word over it leaps */
   slam: { from: 1.34, s: 0.1, wide: 1.1, flat: 0.82, backS: 0.55, hop: 16, hopS: 0.09, homeS: 0.4 },
   /** now and then something on it glitters: every so many s, where */
@@ -52,7 +51,7 @@ export const marqueeLook = {
   /** The cloth behind the stage: a net of so many points; its folds ripple, the lower the more: units, waves across, how they lean, rad a s; a blow stirs it */
   cloth: { net: [15, 7], a: 3.4, folds: 15, slant: 4, hz: 0.75, lift: 1.6, stir: 20, calm: 1.6, most: 14 },
   /** the side curtains: how wide, how much of one hangs beside the stage, how far under the floor's edge the hem is; the clasp and its tassel, from the stage's edge and in the share of the height */
-  drape: { w: 244, off: 30, /** so much of that stays out as they swing in: the picture's own soft edge */ spare: 10, /** so much farther in beside the pillars of a wide screen */ beside: 40, low: 100, knot: 0.505, tie: { x: 32, k: 0.96 }, tassel: { x: 32, dy: 44, k: 1.2 } },
+  drape: { w: 244, off: 30, /** so much of that stays out as they swing in: the picture's own soft edge */ spare: 10, low: 330, knot: 0.505, tie: { x: 54, k: 0.66 }, tassel: { x: 54, dy: 31, k: 0.78 } },
   /** the swags in the upper corners: their middle from the stage's edge, how far over the screen's top, how big; how they sway */
   swag: { x: 66, up: 14, k: 1.22, turn: 0.012, hz: 0.8 },
 } as const;

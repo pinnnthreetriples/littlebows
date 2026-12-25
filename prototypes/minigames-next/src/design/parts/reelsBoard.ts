@@ -1,4 +1,4 @@
-// How the board of «Барабаны» moves (games/reels/states/boardMoves.ts; what it looks like: reelsStates.ts). Each face comes in its own way: a video claps like a clapperboard, the discount's
+// How the board of «Барабаны» moves (games/reels/states/boardMoves.ts; what it looks like: reelsStates.ts). Each face comes in its own way: several videos clap like a clapperboard, the discount's
 // lid is thrown open, the gears' turns in by teeth, the withdrawal's opens like shutters, «the prizes are over» falls and lies. All of it stands before the board hears a finger (`statesLook.deafS`),
 // and its way out belongs to what comes next. Tracks of its clock, s; px of the main screen, shares of its size, rad.
 import type { Track } from "./reelsRigs";
@@ -71,11 +71,6 @@ const ways = {
 
 /** Its ways out. The first twentieth of a second is the finger's: the button goes in, and the panel gives under it. */
 const outs = {
-  /** the clapper claps, shuts into a slit of light, and the slit is gone: the video opens */
-  cut: {
-    s: 0.32, about: [-1, 1], turn: [[0, 0], [0.03, 0.01], [0.1, -0.2, "out"], [0.165, 0, "hit"], [0.32, 0]],
-    ky: [[0, 1], [0.04, 0.95], [0.1, 1.03], [0.165, 1.04], [0.215, 0.1, "in"], [0.25, 0.09], [0.32, 0.03, "in"]], kx: [[0, 1], [0.165, 1], [0.23, 1.1, "out"], [0.32, 0.02, "in"]], y: [[0, 0], [0.165, 0], [0.215, -66, "in"], [0.32, -72]], x: [[0, 0], [0.165, 0], [0.23, -15, "out"], [0.32, 153, "in"]],
-  },
   /** the lid falls shut, and what is left of it goes down after the console */
   shut: {
     s: 0.33, about: [0, 1], ky: [[0, 1], [0.04, 0.95], [0.09, 1.07, "out"], [0.165, 0.11, "hit"], [0.2, 0.15, "out"], [0.32, 0.1]], kx: [[0, 1], [0.09, 0.98], [0.17, 1.06, "in"], [0.33, 0.34, "in"]], y: [[0, 0], [0.165, 0], [0.205, -12, "out"], [0.33, -12]], far: [[0, 0], [0.2, 0], [0.33, 1.1, "in"]],
@@ -113,7 +108,7 @@ export const boardLook = {
   ways, outs,
   /** how each face comes; where it goes as it is answered by its first button and by its second one; `none`: nobody has answered it */
   faces: {
-    video: { in: "clap", main: "cut", other: "cut", none: "rolled" }, sale: { in: "lid", main: "shut", other: "shut", none: "rolled" }, gears: { in: "cog", main: "unwind", other: "unwind", none: "rolled" },
+    sale: { in: "lid", main: "shut", other: "shut", none: "rolled" }, gears: { in: "cog", main: "unwind", other: "unwind", none: "rolled" },
     coming: { in: "poster", main: "rolled", other: "rolled", none: "rolled" }, many: { in: "clap", main: "sent", other: "paid", none: "rolled" }, over: { in: "lead", main: "drop", other: "drop", none: "rolled" },
     saved: { in: "lead", main: "drop", other: "drop", none: "rolled" }, window: { in: "shutters", main: "closed", other: "closed", none: "closed" },
   } as const satisfies Record<string, { in: keyof typeof ways; main: keyof typeof outs; other: keyof typeof outs; none: keyof typeof outs }>,

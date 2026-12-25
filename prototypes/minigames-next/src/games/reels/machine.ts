@@ -7,6 +7,7 @@ import { endingsLook } from "../../design/parts/reelsEndings";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { seamsLook } from "../../design/parts/reelsSeams";
 import { spinLook } from "../../design/parts/reelsSpin";
+import { boardLook } from "../../design/parts/reelsBoard";
 import { statesLook } from "../../design/parts/reelsStates";
 import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
@@ -553,11 +554,13 @@ export class Machine {
     this.unseen = null;
     if (show.late) this.tooLate(show);
     if (show.other) this.h.note("other");
-    if (!asks(show) || await this.called(show, show.video ? "video" : show.sale ? "sale" : null)) {
+    // he may not be looking: a video that he does not choose about in time is not lost then
+    const mild = this.waited || this.auto || !!this.h.scenery();
+    if (!asks(show) || await this.called(show, show.video ? "film" : show.sale ? "sale" : null)) {
       const cut = this.cut();
       if (show.lines.length) await this.celebrate(show);
       if (show.video) await cut;
-      if (show.video) await this.video(show.lines[0]);
+      if (show.video) await this.video(show.lines[0], mild);
       if (show.videos) await this.many(show, show.videos);
       if (show.sale) await this.discount(show.sale);
     } else {
@@ -587,12 +590,12 @@ export class Machine {
     if (show.videos) board.write("many", "title", many.title.replace("5", String(show.videos)));
     if (show.opened) board.write("window", "line", window.line.replace("{n}", this.h.days()));
   }
-  /** Nothing that has a clock starts before he is there: a prize that came by itself, a video in a row that goes on by itself and one whose pictures
-   *  are still on their way wait for one tap. `face`: null needs none. False: its time was over by the tap. */
-  private async called(show: ReelsPlay, face: Face | null): Promise<boolean> {
+  /** A prize that came by itself, and one whose pictures are still on their way, wait for one tap. `film`: a video waits for its pictures alone, and needs no tap; null: nothing
+   *  is waited for. False: its time was over meanwhile. */
+  private async called(show: ReelsPlay, face: Face | "film" | null): Promise<boolean> {
     const { board, wind, win } = this.stage, { acts, h, laid } = this;
-    if (!face || !(this.waited || h.scenery() || (this.auto && face === "video"))) return true;
-    if (this.auto) this.stopRow();
+    if (!face || !(this.waited || h.scenery())) return true;
+    if (this.auto && face !== "film") this.stopRow();
     const rows = show.lines.flatMap((l) => l.path.slice(0, l.n));
     // they have just stood: the beam strikes every winner first, no board comes over one that still turns
     if (laid) await acts.wait(Math.max(0, F.say - win.since));
@@ -608,9 +611,16 @@ export class Machine {
       while (h.scenery()) await acts.wait(F.clear.look);
     }
     await this.onCard();
-    const tap = board.open(face, rows);
-    this.mark();
-    await tap;
+    if (face === "film") {
+      if (board.says) {
+        board.close();
+        await acts.wait(boardLook.outs.rolled.s);
+      }
+    } else {
+      const tap = board.open(face, rows);
+      this.mark();
+      await tap;
+    }
     this.mark();
     return !asks(show) || !h.over();
   }
@@ -1233,7 +1243,8 @@ export class Machine {
     this.fade(0, F.dawn);
     this.stage.desk.sleep(false);
   }
-  private async video(line: ReelsLine): Promise<void> {
+  /** `mild`: not chosen about in time, it is kept */
+  private async video(line: ReelsLine, mild: boolean): Promise<void> {
     const { film, desk, reels, wind } = this.stage;
     await wind.handsOff();
     await this.clearView();
@@ -1244,7 +1255,7 @@ export class Machine {
     this.settle();
     const around = reels.flatMap((r) => r.cells);
     this.pace = B.win;
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), around, this.stage.deskY + R.field.floor);
+    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), around, this.stage.deskY + R.field.floor, mild);
     this.visit.fate(fate);
     if (fate !== "sell") void this.h.fate(fate);
     this.h.arrow(true);

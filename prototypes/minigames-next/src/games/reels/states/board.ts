@@ -1,4 +1,4 @@
-// The board: the machine's own words over the reels. A prize that came by itself waits here for one tap, its pictures are on their way, the prizes are
+// The board: the machine's own words over the reels. A discount or gears that came by themselves wait here for one tap, its pictures are on their way, the prizes are
 // over, the days of the withdrawal have begun, several videos are chosen for at once. One panel, made ahead in steps with the words of every face, so
 // nothing is made in the frame it opens.
 import { Container, Rectangle, RenderLayer } from "pixi.js";
@@ -19,7 +19,7 @@ export type Face = keyof typeof words.boards;
 /** `main`: its green button, or a tap on a board with one button; `other`: the second button; null: it was put away */
 export type Answer = "main" | "other" | null;
 /** one tap anywhere on them, or on the emerald, starts what waits */
-const CALLS: readonly Face[] = ["video", "sale", "gears"];
+const CALLS: readonly Face[] = ["sale", "gears"];
 const manner = (f: Face): Manner => (f === "coming" ? "soon" : f === "over" || f === "saved" ? "sad" : "glad");
 interface Made extends Parts { lamps: LampButton[]; tall: boolean }
 

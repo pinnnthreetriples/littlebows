@@ -2,7 +2,7 @@
 // there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
 import { expect, type Page, test } from "@playwright/test";
 import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
-import { answerCall, enter, enterAgain, reels, server, tapBoard, until } from "./reelsPage";
+import { enter, enterAgain, reels, server, tapBoard, until } from "./reelsPage";
 import { backHome, downShown, errors, home, json, openGame, settle, stateBody, tapLabel, tapText, texts, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
@@ -34,7 +34,7 @@ test("the prizes are over: the emerald sleeps, nothing more is asked, and the wa
   expect(wrong).toEqual([]);
 });
 
-test("the pictures of the prize do not come: it waits and says so, nothing is chosen; then it calls", async ({ page }) => {
+test("the pictures of the prize do not come: it waits and says so, nothing is chosen; then it opens by itself", async ({ page }) => {
   const w = watch(page);
   let blocked = true;
   await server(page, player(), [reelsVideos(1, { play_id: 490 })]);
@@ -45,7 +45,6 @@ test("the pictures of the prize do not come: it waits and says so, nothing is ch
   expect(await reels(page), "no clock runs").toMatchObject({ board: "coming", film: false });
   expect(w.count("/api/play/choose")).toBe(0);
   blocked = false;
-  await answerCall(page, "video");
   await until(page, (r) => r.film, "the video opens");
 });
 
@@ -113,7 +112,12 @@ test("his stars open the withdrawal: when they can be taken out, once, and the w
 });
 
 test("the first entry: how it is played, then the prize that waits; never by itself again", async ({ page }) => {
-  await server(page, player(), [reelsVideos(1, { play_id: 490 })], true);
+  const waits = [reelsVideos(1, { play_id: 490 })];
+  await server(page, player(), waits, true);
+  await page.route("**/api/play/choose", (r) => {
+    waits.length = 0;
+    return json(r, { keys: 1, sold: 0, kept: 1 });
+  });
   await enter(page);
   await says(page, "КАК ИГРАТЬ");
   await page.waitForTimeout(3000);
@@ -121,10 +125,12 @@ test("the first entry: how it is played, then the prize that waits; never by its
   await tapText(page, /^Дальше$/);
   await says(page, "ПРИЗЫ");
   await tapText(page, /^Играть$/);
-  await until(page, (r) => r.board === "video", "then the prize calls");
+  await until(page, (r) => r.film, "then the prize opens");
+  await tapLabel(page, "keep", 60_000);
+  await until(page, (r) => !r.film && !r.busy, "the reels rest");
   await backHome(page);
   await enterAgain(page);
-  await until(page, (r) => r.board === "video", "the prize calls again");
+  await page.waitForTimeout(3000);
   expect((await texts(page)).some((t) => t.text === "КАК ИГРАТЬ")).toBe(false);
 });
 
@@ -146,7 +152,6 @@ test("kept here, sold on another device: he is told what came of it", async ({ p
   await server(page, player(), [reelsVideos(1, { play_id: 490 })]);
   await page.route("**/api/play/choose", (r) => json(r, { keys: 2, sold: 1, kept: 0 }));
   await enter(page);
-  await answerCall(page, "video");
   await until(page, (r) => r.film, "the video opens");
   await tapLabel(page, "keep", 60_000);
   await told(page, "Видео уже отдано за ключ");

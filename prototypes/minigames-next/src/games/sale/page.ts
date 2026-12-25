@@ -1,7 +1,7 @@
 // The discount: the winners become one tag with «−25 %» (reveal.ts), a velvet curtain closes behind it, a sign falls on its ropes before it and takes the sum in (sign.ts); behind the velvet a hall of dark-blue cloth (hall.ts): a
-// great fan of cards opens in the light, three chests on one round podium, the price in attempts in a capsule under it (till.ts, price.ts), and one button. A tapped chest opens, its
-// video leaps out and stays; the button takes the opened ones, or all of them while none is open, and the sum is counted anew each time. The offer lives only while the stage is open, and closing it
-// untouched asks once. Built once, ahead, in steps. Every picture is drawn for it; its numbers are on the digit drums.
+// great fan of cards opens in the light, three chests side by side on one round podium, and under them one block: the price in attempts in its capsule (till.ts, price.ts) over the button. A tapped chest
+// opens, its video leaps out and stays; the button takes the opened ones, or all of them while none is open, and the sum is counted anew each time. The offer lives only while the stage is open, and
+// closing it untouched asks once (ask.ts). Built once, ahead, in steps. Every picture is drawn for it; its numbers are on the digit drums.
 // All its prices and its balance are attempts, not stars. Four comments below still say «stars» of them: the server's patches (HOST-CHANGES.md, part 3) are written against these lines.
 import { Container, type FederatedPointerEvent, Rectangle, RenderLayer, type Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
@@ -12,19 +12,18 @@ import { seamsLook } from "../../design/parts/reelsSeams";
 import { marqueeLook as M } from "../../design/parts/reelsMarquee";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
-import { ease, legible } from "../../design/tokens";
-import { typeSet } from "../../design/type-set";
+import { ease } from "../../design/tokens";
 import { flash, lerp, mixTint, springStep } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { t } from "../../services/i18n";
 import type { Purchase, SaleTerms } from "../../services/reels";
 import { notice, noticeError } from "../../ui/notice";
-import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
 import { LampButton, violetGlassSteps } from "../../ui/pixi/lampButton";
 import { Sheen } from "../../ui/pixi/sheen";
 import { sameSize } from "../../ui/pixi/sticker";
 import type { Acts } from "../reels/acts";
+import { Ask } from "./ask";
 import { Bought } from "./bought";
 import { Bulbs } from "./bulbs";
 import type { Piece } from "../../ui/pixi/peekFilm";
@@ -37,17 +36,13 @@ import { Price } from "./price";
 import type { Hall } from "./hall";
 import { SaleLight } from "./light";
 import { Reveal } from "./reveal";
-import { SaleSign } from "./sign";
+import { type Said, SaleSign } from "./sign";
 import { Fare, Till } from "./till";
-import { pillared } from "../reels/wings";
 import type { WinShow } from "../reels/win/show";
 
-const C = reelsLook.sale, E = C.enter, Z = prizeLook, G = Z.stage, K = Z.chest, N = C.now, STAGE = reelsLook.stage.w, MID = STAGE / 2, TEN = 10, ALL = [0, 1, 2];
+const C = reelsLook.sale, E = C.enter, Z = prizeLook, G = Z.stage, K = Z.chest, STAGE = reelsLook.stage.w, MID = STAGE / 2, TEN = 10, ALL = [0, 1, 2];
 type BtnName = keyof typeof C.btns;
 const BTNS = Object.keys(C.btns) as BtnName[];
-/** the lines of the plate under the sign; the ones of a purchase stand on the sign's capsule */
-type Asked = "price" | "hint" | "sure" | "wait";
-type Line = Asked | "bought" | "all";
 
 export interface SaleHost {
   /** made before it, in a frame of its own */ hall: Hall;
@@ -99,7 +94,8 @@ export class Sale {
   private readonly podium = new Container({ label: "podium" });
   private readonly podiumLights = new Container();
   private drum!: Bulbs;
-  /** under the podium: what the button takes costs so much */
+  /** over the button: what it takes costs so much */
+  private readonly pay = new Container({ label: "pay" });
   private readonly till = new Till();
   private readonly sum = new Price();
   /** the paid tickets in the air */
@@ -123,12 +119,6 @@ export class Sale {
   readonly crown = new Container({ label: "crown" });
   readonly crownLights = new Container({ label: "crownLights" });
   private readonly sign: SaleSign;
-  /** under it, a line of plain words */
-  private readonly now = new Container({ label: "now" });
-  private readonly plate = new Container({ label: "plate" });
-  private readonly tips = {} as Record<Asked, Tip>;
-  /** a chest was tapped: the hint is not needed any more */
-  private knows = false;
   private cross!: Container;
   private readonly bar = new Container({ label: "bar" });
   /** The light under the buttons is drawn with the stage's, their glints with the sign's lamps, and what runs over them (a draw call of its own)
@@ -138,6 +128,8 @@ export class Sale {
   private readonly over = new RenderLayer();
   private readonly btns = {} as Record<BtnName, Container>;
   private readonly faces = {} as Record<BtnName, LampButton>;
+  /** «УЙТИ БЕЗ СКИДКИ?» */
+  private readonly window: Ask;
   private readonly got = [false, false, false];
   /** which chests have come down on the podium: those answer */
   private readonly stands = [false, false, false];
@@ -145,11 +137,11 @@ export class Sale {
   private full = 0;
   private busy = true;
   private asking = false;
+  /** since when, by the clock of `t0` */
+  private asked = 0;
   private readonly corner = { x: 0, y: 0 };
   /** how big things are on this phone */
-  private plateK = 1;
-  /** the open middle chest would reach the plate */
-  private tight = false;
+  private size = 1;
   /** the floor the chests stand on */
   private base = 0;
   /** how dark it is round a question, 0..1 */
@@ -173,7 +165,8 @@ export class Sale {
     this.glows.eventMode = "none";
     this.bought = new Bought(h, (y) => this.press(y), (k) => this.hall.joy(k), () => this.blast(), this.unit1);
     this.lack = new Lack(h, (x, y) => this.inTill(x, y), this.unit1);
-    this.root.addChild(this.hall.body, this.bought.rays, this.hall.wings, this.paper, this.show, this.glows, this.under, this.bar);
+    this.window = new Ask(h.acts, (stays) => (stays ? this.stay() : void this.leave(true)));
+    this.root.addChild(this.hall.body, this.bought.rays, this.hall.wings, this.paper, this.show, this.glows, this.under, this.bar, this.window);
     this.crown.addChild(this.sign.body);
     this.crownLights.addChild(this.over, this.sign.lights);
     // a tap anywhere hurries the way in
@@ -181,6 +174,8 @@ export class Sale {
       c.eventMode = "static";
       c.on("pointerdown", () => this.hurry());
     }
+    // beside the window: he stays
+    this.root.on("pointertap", (e: FederatedPointerEvent) => void (this.asking && this.t0 - this.asked > Z.asks.s && !this.window.getBounds().containsPoint(e.global.x, e.global.y) && this.stay()));
     this.root.hitArea = this.area;
     this.root.visible = this.crown.visible = this.crownLights.visible = false;
   }
@@ -200,11 +195,6 @@ export class Sale {
 
   // ---- made ahead, a piece a step ----
   steps(): (() => void)[] {
-    const text = (key: Asked, s: string) => () => {
-      const tip = (this.tips[key] = new Tip(s, N.room));
-      tip.visible = false;
-      this.plate.addChild(tip);
-    };
     return [
       () => this.reveal.make(),
       ...this.sign.steps(),
@@ -212,7 +202,7 @@ export class Sale {
       () => this.till.make(),
       () => this.scenery(),
       ...[0, 2, 1].map((i) => () => {
-        const c = new Chest(this.h.acts, i === 1);
+        const c = new Chest(this.h.acts);
         c.on("pointerdown", (e: FederatedPointerEvent) => {
           if (!this.takes(i)) return;
           haptic("press");
@@ -226,10 +216,8 @@ export class Sale {
         this.chests[i] = c;
         this.show.addChild(c);
       }),
-      text("hint", t("sale.hint")), text("price", t("sale.hintPrice")), text("sure", t("sale.ask")), text("wait", t("sale.wait")),
       () => {
-        this.now.addChild(this.plate);
-        this.show.addChild(this.bought, this.fare, this.now);
+        this.show.addChild(this.bought, this.fare);
         this.crossButton();
       },
       ...violetGlassSteps(),
@@ -242,20 +230,15 @@ export class Sale {
       () => this.button("last", t("sale.last"), () => this.again()),
       () => this.button("back", t("sale.done"), () => void this.leave(false)),
       () => this.button("alone", this.h.exit(), () => void this.leave(false)),
-      () => this.button("stay", t("sale.stay"), () => this.stay()),
-      () => this.button("closeSale", t("sale.close"), () => void this.leave(true)),
+      ...this.window.steps(this.onScreen),
       () => sameSize(BTNS.filter((n) => C.btns[n].small).map((n) => this.faces[n].word)),
     ];
   }
-  /** some of the chests have a piece of their video to look at; without any the hint speaks of the price */
-  private peeks = true;
   private pieces: readonly (Piece | null)[] = [];
   /** The pieces of the chests' videos (null: none). They may come while the chests stand already, and before they are made. */
   load(pieces: readonly (Piece | null)[]): void {
     this.pieces = pieces;
     this.chests.forEach((c, i) => c.load(pieces[i] ?? null));
-    this.peeks = pieces.some((p) => p);
-    if (this.on && (this.tips.hint.visible || this.tips.price.visible)) this.say();
   }
   /** how big one px of the main screen's things is on the screen here: their letters are drawn for that */
   get onScreen(): number {
@@ -272,10 +255,9 @@ export class Sale {
     this.podium.addChild(body);
     this.drum = new Bulbs(M.drum, this.podium, this.podiumLights, G.bulbs);
     this.bulbs = [...this.sign.bulbs, ...this.drum.glows];
-    this.podium.addChild(this.till);
-    this.till.position.copyFrom(C.priceAt);
+    this.pay.addChild(this.till);
     this.till.hold(this.bought.purse, this.lack, this.sum);
-    this.show.addChild(this.podium);
+    this.show.addChild(this.podium, this.pay);
     for (const d of [-1, 1]) {
       const s = beam();
       s.alpha = G.beams.a;
@@ -351,15 +333,20 @@ export class Sale {
   }
   /** `top`: the arch's foot; `bottom`: the stage's; `foot`, `over`: what the screen has under it and over it */
   place(top: number, bottom: number, foot: number, over: number): void {
-    const low = bottom + foot + C.low, tall = bottom - top, f = tall / C.tallAt, k = Math.min(C.most, f * C.give + 1 - C.give);
-    const l = layout(), wide = l.width * (over + bottom + foot) / l.height;
-    this.curtain.fit(-over, low, pillared(wide));
+    const low = bottom + foot + C.low, { sign, chests } = this, { pad, share } = C.grid, size = reelsLook.size, l = layout(), wide = (l.width * (over + bottom + foot)) / l.height;
+    this.curtain.fit(-over, low, wide);
     this.reveal.place(top, bottom);
     this.air.place(-over, low, bottom + foot);
     this.area.height = STAGE + low;
     if (!this.cross) return;
-    const more = Math.max(0, tall - C.tallAt), base = bottom - C.base * k - C.more * more, { sign } = this;
-    sign.place(M.lower * more, k, over + M.tall * k + M.lower * more);
+    // the blocks as they are laid out: the sign from its crest to its capsule; what a chest and its video reach, and the podium under its feet; the price over its button
+    const S = M.cap.y + size.rl_sc_cap![1] / 2 - M.cap.dy, crest = M.crest.y - size.rl_sc_crest![1] / 2, D = C.podium, button = C.btns.all.h * C.px, price = Z.till.h * C.pay.k;
+    const signs = (S - crest) * C.signK, chest = C.chest.tall * C.chest.k, under = (size.rl_sc_podium![1] - D.surface) * D.k, air = pad.reduce((a, b) => a + b, 0);
+    const k = Math.min(1, (bottom - air - button - C.pay.gap) / (signs + chest + under + price)), more = Math.max(0, bottom - air - button - C.pay.gap - (signs + chest + under + price) * k); // not-look: as laid out
+    const gap = (i: number): number => pad[i] + more * share[i];
+    const y0 = gap(0) - crest * C.signK * k, base = gap(0) + signs * k + gap(1) + chest * k;
+    this.size = k;
+    sign.place(y0, C.signK * k, over + M.tall * k + y0);
     this.top = top;
     this.tall = base - top;
     this.hall.place(-over, base, low, k, wide);
@@ -368,51 +355,28 @@ export class Sale {
       s.position.set(MID + d * C.beam.x, -over - C.beam.up);
       s.scale.set(G.beams.w, (base + over + C.beam.up) / reelsLook.size.rl_haze![1]);
     }
-    const D = C.podium;
     this.base = base;
-    this.plateK = k;
     for (const p of [this.podium, this.podiumLights]) {
-      p.position.set(MID, base - D.surface * k);
-      p.scale.set(k);
+      p.position.set(MID, base - D.surface * D.k * k);
+      p.scale.set(D.k * k);
     }
     // the stage gives and leans about the podium's middle
     for (const c of [this.show, this.glows]) c.pivot.set(MID, base);
     this.give(0);
-    this.seats(0);
+    chests.forEach((c, i) => c.move(this.spot(i), 0));
     this.bought.place(MID, base - C.bought.y * k, k, sign.foot);
-    this.now.position.set(MID, sign.foot + N.y * k);
-    this.now.scale.set(k);
-    this.tight = base - N.under * k < this.now.y + this.tips.hint.height * k;
-    // on a short phone all of it is smaller, but the plate's words stay readable
-    const words = C.px * Math.max(1, legible.px / (typeSet.text.size * this.onScreen * k));
-    for (const t of this.plate.children) t.scale.set(words);
-    this.cross.position.copyFrom(this.corner);
-    this.barY = bottom - C.bar.y * k;
+    this.barY = bottom - gap(3) - button / 2;
     this.bar.position.set(MID, this.barY);
-    // the videos that are out hang under the sign where it is now
-    if (this.on && this.chests.some((c) => c.looks)) this.room();
+    this.pay.position.set(MID, this.barY - button / 2 - C.pay.gap - (price * k) / 2);
+    this.pay.scale.set(C.pay.k * k);
+    this.window.place(MID, Math.max((low - C.low - over) / 2, sign.foot + C.ask.under * k + (C.ask.h * C.px * k) / 2), k); // not-look: the middle of the screen, but under the sign
+    this.cross.position.copyFrom(this.corner);
   }
 
-  /** where the chest `i` stands; `fore`: so many at the sides have stepped forward, this one too */
-  private spot(i: number, fore = 0): Place {
-    const H = C.chest, F = H.fore, k = this.plateK, mid = i === 1, much = fore > 1 ? F.two : F;
-    return { x: MID + (i - 1) * (H.dx - (fore ? much.in : 0)) * k, y: this.base + (mid ? H.midY : fore ? F.y : H.sideY) * k, k: (mid ? H.mid : H.side) * (fore ? much.k : 1) * k };
-  }
-  /** one at the side steps forward before the shut middle one when its video is out, so that its frame is seen whole; and before the empty middle one when it may still be bought */
-  private leads(i: number): boolean {
-    const { chests, got } = this;
-    return i !== 1 && !chests[1].looks && (chests[i].looks || (got[1] && !got[i]));
-  }
-  /** each chest goes to its place in `s` (0: it is there at once) */
-  private seats(s: number): void {
-    const { show, chests } = this, n = (this.leads(0) ? 1 : 0) + (this.leads(2) ? 1 : 0); // not-look: how many step forward
-    let at = show.getChildIndex(this.podium) + 1; // not-look: they lie over it
-    for (const fore of [false, true]) for (const i of [0, 2, 1]) {
-      const c = chests[i];
-      if (this.leads(i) !== fore) continue;
-      show.setChildIndex(c, at++);
-      c.move(this.spot(i, fore ? n : 0), s);
-    }
+  /** where the chest `i` stands */
+  private spot(i: number): Place {
+    const H = C.chest, k = this.size;
+    return { x: MID + (i - 1) * H.dx * k, y: this.base, k: H.k * k };
   }
 
   // ---- the show ----
@@ -453,8 +417,8 @@ export class Sale {
   }
   /** a place of the capsule on the stage */
   private inTill(x: number, y: number): { x: number; y: number } {
-    const { till, podium: p } = this;
-    return { x: p.x + (till.x + x) * p.scale.x, y: p.y + (till.y + y) * p.scale.y };
+    const { pay: p } = this;
+    return { x: p.x + x * p.scale.x, y: p.y + y * p.scale.y };
   }
   /** Opens at `percent` off, a video costs `full` attempts without it and `unit` with it; `taken`: chests bought before he left it. Resolves with how many
    *  were bought once the curtain has gone. */
@@ -468,8 +432,8 @@ export class Sale {
     this.asking = this.lacks = false;
     this.got.forEach((_, i) => (this.got[i] = taken.includes(i)));
     this.sign.write(percent);
-    this.knows = false;
-    this.plate.scale.copyFrom(ONE);
+    this.window.hide();
+    this.pay.alpha = 1;
     this.dim(false, 0);
     this.page(false);
     // the sum itself is still in the air
@@ -479,11 +443,9 @@ export class Sale {
     this.next.knock = Infinity;
     this.crown.visible = this.crownLights.visible = true;
     this.crownLights.alpha = 1;
-    this.now.alpha = this.cross.alpha = 0;
-    this.say();
+    this.cross.alpha = 0;
     this.total();
     this.chests.forEach((c, i) => (this.got[i] ? c.spent() : c.shut()));
-    this.seats(0);
     this.arrange([]);
     for (const c of this.chests) c.alpha = 0;
     this.h.cloak(true);
@@ -537,10 +499,10 @@ export class Sale {
   }
   /** `wait`: s until its first move */
   private enter(wait: number): void {
-    const { acts } = this.h, tl = this.go(acts.line()), F = G.fall, big = this.plateK, small = big * N.turn.from;
+    const { acts } = this.h, tl = this.go(acts.line()), F = G.fall;
     this.stands.fill(false);
-    this.sign.hook(tl, wait + E.hook);
-    tl.to(this.now, { alpha: 1, duration: E.fadeS }, wait + E.now).fromTo(this.now.scale, { x: small, y: small }, { x: big, y: big, duration: N.turn.inS, ease: ease.pop, immediateRender: false }, wait + E.now).to(this.cross, { alpha: 1, duration: E.fadeS }, wait + E.cross);
+    this.sign.clasp(tl, wait + E.clasp);
+    tl.to(this.cross, { alpha: 1, duration: E.fadeS }, wait + E.cross);
     this.chests.forEach((c, i) => {
       const at = wait + E.chest + i * F.gap, k = c.home.k;
       c.alpha = 0;
@@ -615,30 +577,22 @@ export class Sale {
       fly(this.h.sparks, winLook.streak, at.x, at.y, n / 2);
     }
   }
-  /** A line of words: on the plate under the sign; after a purchase on the sign's capsule. With none the hint, till a chest was tapped */
-  private say(line: Line | null = this.knows ? null : this.peeks ? "hint" : "price"): void {
-    for (const [k, w] of Object.entries(this.tips)) w.visible = k === line;
-    const said = line === "bought" || line === "all" ? line : "only";
-    if (this.root.visible) this.sign.retell(said);
-    else this.sign.tell(said);
+  /** what the sign's capsule says */
+  private say(line: Said): void {
+    if (this.root.visible) this.sign.retell(line);
+    else this.sign.tell(line);
   }
-  /** the same, and it is noticed: the old plate folds away, the new one leaps in */
-  private speak(line?: Line): void {
-    const T = N.turn, { scale } = this.plate, { acts } = this.h;
-    acts.to(this.now, { alpha: 1, duration: T.outS, overwrite: true });
-    acts.line().to(scale, { x: T.from, y: 0, duration: T.outS, ease: ease.in, overwrite: true })
-      .add(() => this.say(line))
-      .to(scale, { ...ONE, duration: T.inS, ease: ease.pop });
-  }
-  /** the hall, the podium and the chests in the dark round a question */
+  /** all of the page in the dark behind the question */
   private get asks(): number {
     return this.darkness;
   }
   private set asks(v: number) {
     if (v === this.darkness) return;
     this.darkness = v;
-    this.hall.body.tint = this.hall.wings.tint = this.podium.tint = mixTint(0xffffff, 0, Z.asks.dark * v); // not-look: from its own light to none
+    this.hall.body.tint = this.hall.wings.tint = this.podium.tint = this.sign.body.tint = mixTint(0xffffff, 0, Z.asks.dark * v); // not-look: from its own light to none
     for (const c of this.chests) c.tint = this.podium.tint;
+    this.crownLights.alpha = this.podiumLights.alpha = 1 - v; // not-look: a lamp that is out
+    this.pay.alpha = this.cross.alpha = 1 - v; // not-look: the window has their place
   }
   private shade(on: boolean): void {
     this.h.acts.to(this, { asks: on ? 1 : 0, duration: Z.asks.s, overwrite: "auto" });
@@ -690,37 +644,24 @@ export class Sale {
   // ---- what the player does ----
   /** the chest `i` stands there and may be opened */
   private takes(i: number): boolean {
-    return !this.busy && !this.sold && !this.got[i] && this.stands[i];
+    return !this.busy && !this.asking && !this.sold && !this.got[i] && this.stands[i];
   }
   private look(i: number): void {
     if (!this.takes(i)) return;
-    // who takes a chest stays, and needs no hint
-    this.knows = true;
     this.wish = false;
-    if (this.asking) this.stay();
-    else if (this.tips.hint.visible || this.tips.price.visible) this.speak();
     haptic("tick");
     const c = this.chests[i], before = this.lacks ? 0 : this.wanted.length;
     if (this.lacks) this.rest();
     c.look(!c.looks, i - 1);
-    this.seats(C.chest.upS);
     if (c.looks) burst(this.h.sparks, c.x, c.y - C.bangY * c.home.k, C.bangs);
     this.room();
     this.offer();
     if (this.wanted.length !== before) this.recount();
   }
-  /** Air for the videos that are out: the middle one hangs over the frames of its neighbours, but under the sign and under what is asked there; the fan behind them goes darker. */
+  /** the fan goes darker behind the videos that are out, the light behind their chests warmer */
   private room(): void {
-    const [a, mid, b] = this.chests, H = C.chest, any = a.looks || mid.looks || b.looks, k = this.plateK;
-    const high = mid.looks && (a.looks || b.looks), less = high ? H.less : 1; // not-look: as laid out
-    const under = (this.asking || this.lacks ? this.now.y + this.tips.sure.height * k : this.sign.foot) + H.free, tall = C.look.film.size * C.look.k * less;
-    // how much higher a video may hang than it does by itself; below 0: how much it has to give way
-    const free = (c: Chest): number => c.home.y + (C.look.y - tall / 2) * c.home.k - under, rise = Math.min(high ? H.up * k : 0, free(mid));
-    mid.raise(mid.looks ? rise : 0, 0, less);
-    // on a short phone it cannot hang high enough: the ones at the sides give way downwards
-    for (const c of [a, b]) c.raise(c.looks ? Math.min(high ? (rise - H.up * k) * H.give : 0, free(c)) : 0, high ? H.out * (c === a ? -1 : 1) : 0, less);
     this.chests.forEach((c, i) => this.hall.heated(i, this.got[i] ? 0 : c.looks ? Z.hall.warm.open : 1)); // not-look: its own light
-    this.h.acts.to(this.hall, { dusk: any ? H.dusk : 0, duration: Z.hall.duskS, overwrite: true });
+    this.h.acts.to(this.hall, { dusk: this.picked ? C.chest.dusk : 0, duration: Z.hall.duskS, overwrite: true });
   }
   private async buy(): Promise<void> {
     const want = this.wanted;
@@ -751,7 +692,7 @@ export class Sale {
     this.press(G.dip.mid);
     this.h.lamps(1);
     const { acts } = this.h, T = C.take, L = C.bought, chests = want.map((i) => this.chests[i]), alone = want.length === 1 ? L.one : null, quick = chests.every((c) => c.looks);
-    acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
+    acts.to([this.bar, this.cross], { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.counting?.kill();
     // it folds, and the attempts that are left leap out of the same place
     acts.to(this.sum.scale, { y: 0, duration: L.pay.foldS, ease: ease.in, overwrite: true });
@@ -775,7 +716,6 @@ export class Sale {
     acts.call(Bought.meets(want.length) + L.toldS, () => this.say(want.length === C.n ? "all" : "bought"));
     await this.bought.join(chests);
     this.page(true);
-    acts.fromTo(this.now, { alpha: 0 }, { alpha: 1, duration: L.sayS, overwrite: true });
     this.arrange(this.left ? [this.left > 1 ? "more" : "last", "back"] : ["alone"]);
     this.busy = false;
   }
@@ -804,7 +744,7 @@ export class Sale {
     for (const P of [J.paper, J.cards]) for (let i = 0, n = scaled(P.n); i < n; i++) {
       // from the middle straight up, from its sides aslant
       const d = 2 * ((i + Math.random()) / n) - 1, a = -Math.PI / 2 + d * J.lean, v = J.up + J.more * Math.random();
-      paper.add({ art: P.arts[i % P.arts.length], x: x + d * J.dx * this.plateK, y: y + J.dy * this.plateK, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: J.g, drag: J.drag, size: P.size + P.more * Math.random(), life: J.life * (0.7 + 0.3 * Math.random()), fade: J.fade, vf: J.flip * (Math.random() - 0.5) * 2, vr: J.spin * (Math.random() - 0.5) * 2 }); // not-look: they differ
+      paper.add({ art: P.arts[i % P.arts.length], x: x + d * J.dx * this.size, y: y + J.dy * this.size, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: J.g, drag: J.drag, size: P.size + P.more * Math.random(), life: J.life * (0.7 + 0.3 * Math.random()), fade: J.fade, vf: J.flip * (Math.random() - 0.5) * 2, vr: J.spin * (Math.random() - 0.5) * 2 }); // not-look: they differ
     }
   }
   /** the buttons that stand there go dim, or have their light back */
@@ -851,8 +791,7 @@ export class Sale {
     this.counting?.kill();
     acts.to(this.bar, { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.dim(true, C.dimS, L.dim);
-    this.room();
-    this.speak("wait");
+    this.say("wait");
     await acts.end(acts.to(this.sum.scale, { y: 0, duration: L.foldS, ease: ease.in, overwrite: true }));
     this.sum.visible = false;
     this.till.jolt(Z.till.blows.fold);
@@ -909,8 +848,7 @@ export class Sale {
     this.sum.visible = true;
     this.next.knock = K.first;
     this.dim(false);
-    this.room();
-    this.speak();
+    this.say("only");
   }
   private enough(): void {
     if (this.busy) return;
@@ -961,10 +899,9 @@ export class Sale {
     this.bought.away();
     this.next.knock = Infinity;
     this.page(false);
-    this.say();
+    this.say("only");
     this.total();
     this.chests.forEach((c, i) => (this.got[i] ? c.spent() : c.shut()));
-    this.seats(0);
     this.arrange([]);
     this.depart();
     this.enter(0);
@@ -976,44 +913,40 @@ export class Sale {
     if (this.asking) return this.stay();
     if (this.lacks) return this.enough();
     this.asking = true;
-    this.speak("sure");
+    this.asked = this.t0;
+    haptic("tick");
     this.dim(true);
     this.shade(true);
-    this.room();
-    this.arrange(["stay", "closeSale"]);
+    this.arrange([]);
+    this.window.open();
   }
   /** its stage stands and the buttons answer */
   get answers(): boolean {
     return this.on && !this.busy;
   }
   private stay(): void {
+    // (once he has left, a tap on what is still seen of the page does not bring it back)
+    if (!this.asking || this.busy) return;
     this.asking = false;
-    this.speak();
+    this.window.close();
     this.dim(false);
     this.shade(false);
-    this.room();
     this.offer();
   }
   private async leave(burnt: boolean): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.arrive();
-    const { acts } = this.h, V = C.curtain, B = C.burn;
+    const { acts } = this.h, V = C.curtain;
     acts.to([this.bar, this.cross], { alpha: 0, duration: C.bar.outS, overwrite: true });
+    if (this.asking) this.window.close();
     if (burnt) {
-      acts.to(this.now, { alpha: 0, duration: C.bar.outS });
-      // the sign shudders, what was written on it and its lamps go dark
       this.counting?.kill();
-      this.sum.back(acts);
-      const [x, y] = this.sign.goal, price = this.inTill(0, 0);
-      this.sign.burn();
-      burst(this.h.sparks, x, y, C.sign.thud, C.sign.thudW);
-      this.scorch(x, y, Z.scorch.signW);
-      this.scorch(price.x, price.y, Z.scorch.priceW);
-      await acts.wait(B.waitS);
+      this.sign.douse();
+      await acts.wait(C.leave.waitS);
     }
-    // what is written on it has burnt: an empty sign does not wait for the velvet
-    const empty = burnt ? this.unhook() : null;
+    // given up: the sign goes as the velvet comes; after a purchase it goes last
+    const gone = burnt ? this.unhook(false) : null;
     await this.close(V.endS);
     await acts.wait(Z.curtain.settleS);
     this.root.visible = false;
@@ -1025,25 +958,17 @@ export class Sale {
     void this.draw(0, V.awayS, ease.out);
     // the emerald is his as soon as the reels are clear: what is left of the velvet swings out by itself
     const away = acts.wait(seamsLook.freeS);
-    await (empty ?? this.unhook());
+    await (gone ?? this.unhook(true));
     this.crown.visible = this.crownLights.visible = false;
     this.on = false;
     const bought = C.n - this.left;
     void away.then(() => this.done?.(bought));
   }
-  /** the sign flies up out of sight: it sinks a little first, as its ropes are drawn */
-  private unhook(): Promise<void> {
+  /** the sign flies up out of sight: it sinks a little first, as its ropes are drawn; `glad`: it throws its last sparks */
+  private unhook(glad: boolean): Promise<void> {
     const S = C.sign, { h } = this;
-    burst(h.sparks, ...this.sign.at(0, M.foot), S.thud, S.thudW);
+    if (glad) burst(h.sparks, ...this.sign.at(0, M.foot), S.thud, S.thudW);
     return h.acts.end(h.acts.to(this.sign, { up: 1, duration: S.upS, ease: ease.windup, overwrite: true }));
-  }
-  /** embers fly up from a line of words `w` wide */
-  private scorch(x: number, y: number, w: number): void {
-    const F = Z.scorch;
-    for (let i = 0, n = scaled(F.n); i < n; i++) {
-      const a = Math.random(), b = Math.random();
-      this.h.sparks.add({ art: "rl_glow", x: x + (a - 0.5) * w, y, vx: (b - 0.5) * F.vx, vy: -F.up - F.more * b, g: F.g, size: lerp(F.size, F.sizeMax, a * b), life: F.life * (0.6 + 0.4 * a), fade: F.fade, sway: F.sway, tint: F.tint }); // not-look: they differ
-    }
   }
   /** all it is drawn of, for who puts it on the graphics card ahead */
   get layers(): Container[] {
@@ -1054,7 +979,7 @@ export class Sale {
     const at = (c: Container): { x: number; y: number } => (({ x, y }) => ({ x, y }))(c.getGlobalPosition());
     return {
       answers: this.answers, asking: this.asking, lacks: this.lacks, bought: C.n - this.left, taken: ALL.filter((i) => this.got[i]), /** the middle of each, where a finger goes: the feet dip with the podium */ chests: this.chests.map((c) => { const h = c.hitArea as Rectangle, p = c.toGlobal({ x: h.x + h.width / 2, y: h.y + h.height / 2 }); return { x: p.x, y: p.y }; }), stands: [...this.stands], looks: this.chests.map((c) => c.looks), cross: at(this.cross),
-      hint: Object.entries(this.tips).find(([, c]) => c.visible)?.[0] ?? "", buttons: BTNS.filter((n) => this.btns[n].visible).map((n) => ({ name: n, word: this.faces[n].word.text, ...at(this.btns[n]) })),
+      buttons: this.asking ? this.window.buttons.map((b) => ({ name: b.label, word: b.word.text, ...at(b) })) : BTNS.filter((n) => this.btns[n].visible).map((n) => ({ name: n, word: this.faces[n].word.text, ...at(this.btns[n]) })),
     };
   }
   /** its scenery stands before the reels: nothing of them is seen */
@@ -1075,7 +1000,7 @@ export class Sale {
     this.air.step(dt, this.curtain, this.root.visible);
     // (its lamps are dimmed by it: after what the light of a purchase adds)
     if (this.root.visible) this.lap(dt);
-    if (this.crown.visible) this.sign.step(dt);
+    if (this.crown.visible) this.sign.step(dt, this.asking);
     if (!this.root.visible) return;
     this.t += dt;
     this.drum.step(dt);
@@ -1095,6 +1020,7 @@ export class Sale {
     this.sum.step(dt);
     this.lack.step(dt);
     this.fare.step(dt);
+    this.window.step(dt);
     for (const c of this.chests) {
       const did = c.step(dt);
       if (did) this.stirred(c, did);
@@ -1151,7 +1077,6 @@ export class Sale {
       next.who = (next.who + 1) % C.n;
       // (a lid that flies open beside a chosen chest would look chosen too)
       const out = !this.picked && next.peep++ % K.peep.every === 0;
-      if (out && next.who === 1 && this.tight && (this.tips.hint.visible || this.lacks)) next.who++;
       next.knock = out ? K.peep.wait : K.every;
       if (out) chests[next.who].peep();
       else chests[next.who].rattle();
