@@ -1,6 +1,6 @@
 // The first win of a visit is the first time the code of a win runs: the browser reads and compiles every function of it then, and on a cheap phone the frame of the last blow took
 // 35–65 ms (at a processor 4 times slower, 24 Dec 2026), while the same win a spin later took 20. So all of it is played once ahead, in a theatre nobody sees, a small step a frame
-// while the reels stand: they run and strike, three alike wait for the fourth, the beam, the symbols' own acts, the sum, the stars on their way home. Nothing of it is drawn, heard
+// once the way in is over (a quick player's first spin runs meanwhile): its reels run and strike, three alike wait for the fourth, the beam, the symbols' own acts, the sum, the stars on their way home. Nothing of it is drawn, heard
 // or felt, and the real theatre knows nothing of it.
 import { Container, Sprite } from "pixi.js";
 import type { Step } from "../../core/ahead";

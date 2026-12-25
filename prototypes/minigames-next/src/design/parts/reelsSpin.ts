@@ -92,7 +92,7 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** nothing has come: a breath of the lamps runs down from the arch's crown round to the emerald, which answers. How long it is on its way down one of the
    *  two, how long a lamp glows, the emerald's light */
-  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34, /** the ruby's one beat after it: when, how far it swells, up, back */ again: { at: 0.6, k: 1.1, s: 0.08, backS: 0.4 } },
+  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34, /** the ruby's one beat after it (when: reelsEndings.ts): how far it swells, up, back */ again: { k: 1.1, s: 0.08, backS: 0.4 } },
 
   /** three alike stand and the last reel still runs */
   tense: {

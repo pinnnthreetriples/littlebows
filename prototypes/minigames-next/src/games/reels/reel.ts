@@ -301,15 +301,16 @@ export class Reel {
   private get room(): number {
     return Math.max(0, this.rest(0) - this.row(0).half - LID);
   }
-  /** Nothing has come: what stands here takes it in this manner, one row after another, `wait` s from now. `k`: how much of its time it takes, `rows`: which of them. */
-  take(how: Manner, wait: number, k = 1, flip = 1, rows = WHOLE): void {
-    if (this.phase !== "still" && this.phase !== "ring") return;
+  /** Nothing has come: what stands here takes it in this manner, one row after another, `wait` s from now. `k`: how much of its time it takes, `rows`: which of them. In how many s it begins: a blow of its own rings out first. */
+  take(how: Manner, wait: number, k = 1, flip = 1, rows = WHOLE): number {
+    if (this.phase !== "still" && this.phase !== "ring") return wait;
+    const from = Math.max(wait, this.phase === "ring" ? this.rings - this.t : 0);
     this.how = how;
-    // its own blow rings out first
-    this.takeT = -Math.max(wait, this.phase === "ring" ? this.rings - this.t : 0) / k;
+    this.takeT = -from / k;
     this.takeK = k;
     this.flip = flip;
     this.rows = rows;
+    return from;
   }
   /** Every frame, whether it turns or not: the hop of what stands, and how it takes a loss. Nobody's place is lost: a spin that starts takes them off. */
   stir(dt: number): void {

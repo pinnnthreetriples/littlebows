@@ -138,10 +138,10 @@ class Reels implements Scene {
     await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], gone);
     if (!gone()) this.made = true;
   }
-  /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts): a little in every frame, whatever he does meanwhile. */
+  /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts): a little in every frame once the way in is over, under his first spin too: a quick player's first win finds it done. */
   private async rehearse(): Promise<void> {
     const { machine, played } = this;
-    while (this.built && this.machine === machine && !runAhead(played, REHEARSE)) await nextFrame();
+    while (this.built && this.machine === machine && (navBusy() || !runAhead(played, REHEARSE))) await nextFrame();
   }
   private build(): void {
     /** `?late=6` in the demo: every answer comes so many seconds later */

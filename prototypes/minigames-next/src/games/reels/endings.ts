@@ -81,8 +81,8 @@ export class Endings {
   }
   private play(m: Manner, k: number): void {
     for (let i = 0; i < REELS; i++) {
-      this.h.reels[i].take(m, m.wait[i] * k, k, flip);
-      if (m.land) this.lands[i] = (m.wait[i] + m.land[0] * m.s) * k;
+      const from = this.h.reels[i].take(m, m.wait[i] * k, k, flip);
+      if (m.land) this.lands[i] = from + m.land[0] * m.s * k;
     }
     this.hard = m.land ? m.land[1] : 0;
     if (m.light) this.h.breeze((m.wait[0] + m.s / 2) * k); // not-look: as they spring up
@@ -93,8 +93,8 @@ export class Endings {
     for (let i = 0; i < REELS; i++) {
       const off = i === near.gap, row = near.path[i], m = off ? L.sorry : L.here;
       if (!off && near.n < REELS - 1 && i > near.gap) continue;
-      reels[i].take(m, m.wait[i] * k, k, flip, 1 << row);
-      if (!off) (this.moves[i] = (m.wait[i] + L.after) * k), (this.rows[i] = row);
+      const from = reels[i].take(m, m.wait[i] * k, k, flip, 1 << row);
+      if (!off) (this.moves[i] = from + L.after * k), (this.rows[i] = row);
     }
   }
   stop(): void {

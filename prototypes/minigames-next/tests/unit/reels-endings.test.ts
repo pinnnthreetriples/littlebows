@@ -43,7 +43,7 @@ describe("the end of a spin that brings nothing", () => {
     for (const calls of [true, false]) {
       const seen: string[] = [];
       const names = new Map(Object.entries(all).map(([k, v]) => [v, k])), rows: string[] = [];
-      const reel = { take: (m: Manner) => void rows.push(names.get(m)!), still: true, row: () => ({}) } as unknown as Reel;
+      const reel = { take: (m: Manner, wait: number) => (rows.push(names.get(m)!), wait), still: true, row: () => ({}) } as unknown as Reel;
       const e = new Endings({ reels: [reel, reel, reel, reel], act: () => {}, solo: () => void rows.push("solo"), call: () => {}, breeze: () => {}, thud: () => {} });
       for (let i = 0; i < 10; i++) {
         rows.length = 0;
@@ -53,5 +53,28 @@ describe("the end of a spin that brings nothing", () => {
       for (let i = 1; i < 10; i++) expect(seen[i]).not.toBe(seen[i - 1]);
       expect(new Set(seen).size).toBe(calls ? 6 : 5);
     }
+  });
+  it("waits for a reel that still rings: neither its thud nor its small move comes before it can take it", () => {
+    const RING = 0.32, moved: number[] = [], thuds: number[] = [];
+    let t = 0;
+    const reel = (i: number): Reel => ({ take: (_: Manner, wait: number) => (i === 3 ? Math.max(wait, RING) : wait), get still() { return i < 3 || t >= RING; }, row: () => i }) as unknown as Reel;
+    const e = new Endings({ reels: [0, 1, 2, 3].map(reel), act: (c) => void moved.push(c as unknown as number), solo: () => {}, call: () => {}, breeze: () => {}, thud: () => void thuds.push(t) });
+    const play = (g: Sym[][]): void => {
+      t = moved.length = thuds.length = 0;
+      e.begin(g, true, false);
+      while (t < 3) e.step(1 / 60), (t += 1 / 60);
+    };
+    play(THREE);
+    expect(moved.sort()).toEqual([0, 1, 3]);
+    // one whole turn of the endings: those that strike do it once a reel, the last of them after its ring
+    let struck = 0;
+    for (let i = 0; i < endingsLook.order.length; i++) {
+      play(NONE);
+      if (!thuds.length) continue;
+      struck++;
+      expect(thuds).toHaveLength(4);
+      expect(Math.max(...thuds)).toBeGreaterThan(RING);
+    }
+    expect(struck).toBeGreaterThan(0);
   });
 });

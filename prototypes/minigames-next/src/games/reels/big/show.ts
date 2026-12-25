@@ -172,7 +172,6 @@ export class Big extends Container {
     shine.addChild(sum.shine, sum.glow);
     this.over.addChild(curtain.slit, hat.shine, shine, light.over, this.tail);
   }
-  /** `wide`: the screen's width */
   /** from `top` to `bottom`; it fills the screen `wide`, between the pillars where there are any */
   place(top: number, bottom: number, wide: number = W): void {
     const tall = bottom - top, side = (pillared(wide) ? W : Math.max(W, wide)) / 2;
@@ -181,8 +180,8 @@ export class Big extends Container {
     this.over.position.copyFrom(this.position);
     this.near.position.copyFrom(this.position);
     // what goes by before the eye goes by at a phone's edge; between pillars it is cut by them, not left hanging on them
-    if (pillared(wide)) this.addChildAt(this.close.body, this.getChildIndex(this.spot));
-    else this.near.addChildAt(this.close.body, 0);
+    const { body } = this.close, home = pillared(wide) ? this : this.near;
+    if (body.parent !== home) home.addChildAt(body, home === this ? this.getChildIndex(this.spot) : 0);
     this.hitArea = new Rectangle(-W / 2, -tall / 2, W, tall);
     const ky = (this.ky = Math.min(B.fit.most, tall / B.fit.tall));
     B.tiers.forEach((_, i) => {
