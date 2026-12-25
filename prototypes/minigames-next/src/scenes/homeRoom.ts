@@ -125,7 +125,12 @@ export class HomeRoom {
     }
     if (this.nightLoading) return this.nightLoad ?? Promise.resolve(null);
     this.nightLoading = true;
-    const turn = urgent ? Promise.resolve() : Promise.race([behind("night", "room", "portal"), new Promise<void>((r) => (this.nightNow = r))]);
+    const line = async (): Promise<void> => {
+      await behind("night", "room", "portal");
+      // the line stood while the player went into a game: these go to the graphics card on the home, not under his «КАК ИГРАТЬ»
+      while (!this.now.here() || navBusy()) await new Promise<void>((r) => void gsap.delayedCall(slideLook.swipe.build, r));
+    };
+    const turn = urgent ? Promise.resolve() : Promise.race([line(), new Promise<void>((r) => (this.nightNow = r))]);
     this.nightLoad = turn.then(() => Promise.all([acquire("room", "home", undefined, true), acquire("night", "home"), acquire("portal", "home")])).then(async () => {
       markFound();
       // built a moment after the home, not on its first frames: the wheel's pictures are baked then (skipped on an explicit tap); and never
