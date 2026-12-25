@@ -54,6 +54,9 @@ export async function createApp(host: HTMLElement): Promise<Application> {
   startLoop(app);
 
   onLayout((nl) => app.renderer.resize(nl.width, nl.height, resolutionFor()));
+  // Telegram grows the window to the whole screen while the renderer starts: nobody told the picture then, and it stayed cut off
+  // over an empty strip (owner's picture 2026-12-25)
+  if (layout() !== l) app.renderer.resize(layout().width, layout().height, resolutionFor());
   onQuality((q) => {
     app.renderer.resize(layout().width, layout().height, resolutionFor());
     setQualityInfo(q, resolutionFor());
