@@ -15,7 +15,8 @@ ever replace an empty spin: the ordinary draw goes first, and the prize they add
 table's own small ones, by the weights of the same try, open to this player.
 
 The count comes from the page and nobody can check the taps, and a round earned by one kind of tries
-may go with the other, so a try is judged as if its spin always had all the gears (economics.py). A round offered before the owner switched the gears off is kept."""
+may go with the other, so a try is judged as if its spin always had all the gears (economics.py). A
+round offered before the owner switched the gears off is kept."""
 
 import random
 from collections.abc import Sequence
