@@ -1,6 +1,6 @@
 // «ОПЛАТИТЬ» of the tries' shop and of the top-up (one code for both): with one way to pay on, the button goes straight
 // to it; with two, the panel turns to a second page «ОПЛАТА» with equal rows, «ЗВЁЗДАМИ» and «КРИПТО», and over them «МОИ ЗВЁЗДЫ» when the
-// player's own stars of the game cover what he buys (those bought or given before 2026-12-25). The page
+// player's own stars of the game cover what he buys (old ones, once bought or given to play with). The page
 // keeps the sheet and its chosen pack (it is the same sheet): the cross, Telegram's Back bring the first page back as it was.
 import gsap from "gsap";
 import { Container } from "pixi.js";

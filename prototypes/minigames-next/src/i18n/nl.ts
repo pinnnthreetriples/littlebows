@@ -104,7 +104,7 @@ const nl: Messages = {
   "room.rules.spin": "Draai aan het rad of tik op de *saffier*. Hier zijn alleen sterren en *geen enkel leeg vak*.",
   "room.rules.stars": "Spaar de *sterren* en *neem ze* *{d}\u00A0{d, plural, one {dag} other {dagen}}* na je eerste bezoek *op* in Telegram.",
   "room.rules.wait": "Je eerste bezoek met een sleutel start het aftellen: {d}\u00A0{d, plural, one {dag} other {dagen}} volgens de _regels van Telegram_.",
-  "room.rules.out": "Neem daarna je winst op, vanaf {min}\u00A0★.",
+  "room.rules.out": "Neem daarna je sterren op, vanaf {min}\u00A0★.",
   "room.rules.bought": "Gekochte sterren zijn alleen om te spelen.",
   "room.rules.check": "We controleren de aanvraag en de sterren komen in Telegram.",
   "room.rules.again": "Na een opname begint het aftellen opnieuw bij je volgende bezoek.",

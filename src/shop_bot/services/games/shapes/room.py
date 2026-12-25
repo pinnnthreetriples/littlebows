@@ -21,7 +21,7 @@ class ServerWithdraw(TypedDict):
     min: int
     """The owner's setting: the fewest stars that are taken out."""
     available: int
-    """The stars that can be taken out now: all the won ones (`ServerWallet.out`) when ready."""
+    """The stars that can be taken out now: all the won and given ones (`ServerWallet.out`) when ready."""
     ask: bool
     """The last day's window is still to be shown."""
     need_deposit: bool
@@ -60,7 +60,7 @@ class RoomSpin(TypedDict):
 
 @with_config(STRICT)
 class Withdrawn(TypedDict):
-    """POST /api/withdraw: all the won stars are taken out, the topped-up ones stay; a repeat answers the
+    """POST /api/withdraw: all the won and given stars are taken out, the ones to play with stay; a repeat answers the
     same."""
 
     amount: int

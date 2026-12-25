@@ -1,5 +1,5 @@
-"""A pack of tries bought with the game's stars. Only the stars to play with pay, those bought or given
-before 2026-12-25, while a player has some left: the won ones and the gifts of now are to be taken out
+"""A pack of tries bought with the game's stars. Only the stars to play with pay, old ones, once bought or
+given for that, while a player has some left: the won ones and the gifts of now are to be taken out
 (repos/wallet.py PLAY_KINDS).
 
 It costs the pack's own price (tries.py `wallet_stars`): the player's discount or promo code is for

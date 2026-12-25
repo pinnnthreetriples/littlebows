@@ -104,7 +104,7 @@ export const ru = {
   "room.rules.spin": "*Крути колесо*. Здесь только звёзды и\u00A0*ни\u00A0одного пустого сектора*.",
   "room.rules.stars": "Копи *звёзды* и\u00A0*выводи* их через *{d}\u00A0{d, plural, one {день} few {дня} many {дней} other {дня}}*\u00A0— по\u00A0_правилам Telegram_.",
   "room.rules.wait": "Первый вход с\u00A0ключом запускает отсчёт: {d}\u00A0{d, plural, one {день} few {дня} many {дней} other {дня}} по\u00A0_правилам Telegram_.",
-  "room.rules.out": "Потом выводи выигранное\u00A0— от\u00A0{min}\u00A0★.",
+  "room.rules.out": "Потом выводи звёзды\u00A0— от\u00A0{min}\u00A0★.",
   "room.rules.bought": "Купленные звёзды\u00A0— только для\u00A0игры.",
   "room.rules.check": "Проверим заявку\u00A0— и\u00A0звёзды придут в\u00A0Telegram.",
   "room.rules.again": "После вывода отсчёт начнётся заново со\u00A0следующего входа.",

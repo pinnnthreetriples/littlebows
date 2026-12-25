@@ -104,7 +104,7 @@ const it: Messages = {
   "room.rules.spin": "Gira la ruota o tocca lo *zaffiro*. Qui ci sono solo stelle e *nessun settore vuoto*.",
   "room.rules.stars": "Accumula le *stelle* e, *{d}\u00A0{d, plural, one {giorno} other {giorni}}* dopo il primo ingresso, *prelevale* su Telegram.",
   "room.rules.wait": "Il primo ingresso con una chiave avvia il conto: {d}\u00A0{d, plural, one {giorno} many {giorni} other {giorni}} secondo le _regole di Telegram_.",
-  "room.rules.out": "Poi preleva ciò che hai vinto, da {min}\u00A0★.",
+  "room.rules.out": "Poi preleva le tue stelle, da {min}\u00A0★.",
   "room.rules.bought": "Le stelle acquistate servono solo per giocare.",
   "room.rules.check": "Controlliamo la richiesta e le stelle arrivano su Telegram.",
   "room.rules.again": "Dopo il prelievo il conto riparte dal prossimo ingresso.",

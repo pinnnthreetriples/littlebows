@@ -86,6 +86,15 @@ describe("the gift of days in a row", () => {
     expect(accounts()).toEqual([5, 80, 85]);
   });
 
+  it("taken out while it flies to the counter, it is not counted once more", async () => {
+    await play(gift("stars", 10, { stars_balance: 85 }));
+    server.answers["/api/withdraw"] = [{ body: { amount: 80, stars_balance: 5, withdraw: WITHDRAW } }];
+    expect(await game.withdraw()).toBe(80);
+    server.state = { stars: 5, wallet: { play: 5, out: 0 } };
+    game.streakLanded();
+    await vi.waitFor(() => expect(accounts()).toEqual([5, 0, 5]));
+  });
+
   it("its key and its try wait too", async () => {
     await play(gift("key", 1, { keys: 2 }));
     expect(game.getWallet().keys).toBe(1);

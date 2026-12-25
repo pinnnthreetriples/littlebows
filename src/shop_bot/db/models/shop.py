@@ -43,7 +43,7 @@ class User(Base):
     game_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Two accounts in that wallet (the owner, 2026-12-19: «то, что пополнил человек, нельзя вывести,
     # можно только то, что выиграл»): `game_stars_out` of the `game_stars` were won or given and can
-    # be taken out, the rest (bought, or given before 2026-12-25) is only to play with. Never above
+    # be taken out, the rest (bought, or given by the older rule) is only to play with. Never above
     # `game_stars`; a bet spends the stars to play with first (repos/wallet.py).
     game_stars_out: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The stars withdrawal's window (services/games/withdraw.py): when the first entry into the
