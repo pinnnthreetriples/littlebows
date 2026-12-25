@@ -36,7 +36,7 @@ DISCOUNT, ONE_VIDEO = {"discount_pct": 30}, {"videos_count": 1}
 TWO_VIDEOS, A_TRY = {"videos_count": 2}, {"tries_count": 1}
 
 # Both ways the account may have played today: the guest's game (its play has the same key), another.
-both_ways = pytest.mark.parametrize("game", ["wheel", "dice"])
+both_ways = pytest.mark.parametrize("game", ["wheel", "mines"])
 
 
 @pytest.fixture(autouse=True)

@@ -99,7 +99,7 @@ async def _drop_tries3(uow: Uow) -> None:
 async def test_switching_on_needs_the_prizes_while_a_game_is_on(uow: Uow) -> None:
     await _drop_tries3(uow)
     for game in await uow.games.games():
-        game.enabled = game.kind == "dice"  # any game draws from the same prizes
+        game.enabled = game.kind == "mines"  # any game draws from the same prizes
     a, b, c = await uow.scenarios.scenarios()
     with pytest.raises(Notice, match="в призах игр нет приза «🎟 Попытки ×3»"):
         await rules.switch(uow, a.id, True)

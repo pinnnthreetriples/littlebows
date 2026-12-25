@@ -27,9 +27,7 @@ class PlayParams(TypedDict):
     """How the game shows the prize drawn: each kind of game has its own."""
 
     segment: NotRequired[int]
-    """Only the wheel (services/games/roll.py): the prize's place in the tier's `prizes`."""
-    dice: NotRequired[list[int]]
-    """Only the dice (services/games/roll.py): the two of them."""
+    """Only the wheel (services/games/play.py): the prize's place in the tier's `prizes`."""
     reveal: NotRequired[list[int]]
     """Only «Сапёр» (services/games/sapper.py): the sectors the hats show, in order (the last of a bomb
     is its «Пусто»)."""
@@ -163,7 +161,7 @@ class Play(TypedDict):
     rarity: int
     params: PlayParams
     sector: int | None
-    """The place in the tier's `sectors` of what was won; null: the dice, or a prize edited away since."""
+    """The place in the tier's `sectors` of what was won; null: «Барабаны», or a prize edited away since."""
     stars_balance: int
     keys: int
     """The keys the player has now, a gift's key too."""

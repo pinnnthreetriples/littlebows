@@ -43,7 +43,7 @@ def test_the_pool_has_an_empty_prize() -> None:
 
 
 async def test_a_new_database_has_one_pool_for_every_game(uow: Uow) -> None:
-    """The seed makes the prizes once, on the wheel; dice and mines draw from the same tier."""
+    """The seed makes the prizes once, on the wheel; the mines draw from the same tier."""
     pool = await uow.games.main_tier()
     wheel = await uow.games.game_by_kind("wheel")
     assert wheel is not None and pool.game_id == wheel.id
@@ -51,11 +51,11 @@ async def test_a_new_database_has_one_pool_for_every_game(uow: Uow) -> None:
     assert [(p.videos_count, p.weight) for p in prizes[: len(PRIZES)]] == list(PRIZES)
     assert [(p.tries_count, p.weight) for p in prizes[len(PRIZES) :]] == list(TRY_PRIZES)
     games = await uow.games.games()
-    assert [g.kind for g in games] == ["wheel", "dice", "mines"]
+    assert [g.kind for g in games] == ["wheel", "mines"]
     tiers = await uow.games.tiers_of([g.id for g in games])
     assert all([t.id for t in found] == [pool.id] for found in tiers.values())
     count = select(func.count()).select_from(GameTier)
-    assert await uow.session.scalar(count) == 1  # no tier of its own for dice or mines
+    assert await uow.session.scalar(count) == 1  # no tier of its own for the mines
 
 
 def test_the_draw_follows_the_default_weights() -> None:

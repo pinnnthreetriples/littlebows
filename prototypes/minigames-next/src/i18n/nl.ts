@@ -16,7 +16,6 @@ const nl: Messages = {
   "feed.keys": "{n, plural, one {#\u00A0sleutel} other {#\u00A0sleutels}}",
   "home.offerTitle": "Korting −{pct}%",
   "home.offerTitle.short": "−{pct}%",
-  "home.dice": "Dobbelen",
   "home.mines": "Mijnen",
   "home.reels": "Rollen",
   "home.soon": "Dit spel gaat binnenkort open",

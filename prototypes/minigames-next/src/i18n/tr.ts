@@ -16,7 +16,6 @@ const tr: Messages = {
   "feed.keys": "{n, plural, other {#\u00A0anahtar}}",
   "home.offerTitle": "İndirim −%{pct}",
   "home.offerTitle.short": "−%{pct}",
-  "home.dice": "Zar",
   "home.mines": "Mayın",
   "home.reels": "Makaralar",
   "home.soon": "Bu oyun yakında açılacak",

@@ -82,7 +82,7 @@ test("screens: a player who writes the switches on his device, or comes by a lin
   await home(page);
   await sees(page, /^7$/, "his own tries");
   expect(await shows(page, /РЕЖИМ ВЛАДЕЛЬЦА/), "no owner's tag").toBe(false);
-  expect((await texts(page)).filter((t) => /^СКОРО$/.test(t.text)), "both games the server did not open stay closed").toHaveLength(2);
+  expect((await texts(page)).filter((t) => /^СКОРО$/.test(t.text)), "«САПЁР», which the server did not open, stays closed").toHaveLength(1);
   await spinOnce(page, () => w.count("/api/play") > 0);
   expect(Object.keys(w.of("/api/play")[0].body as object).sort(), "the play says nothing of its prize").toEqual(["deck", "game_id", "request_id", "tier_id"]);
   expect(w.api.filter((h) => h.path.startsWith("/api/admin/")), "the owner's side is not asked").toEqual([]);

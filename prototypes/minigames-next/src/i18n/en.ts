@@ -16,7 +16,6 @@ const en: Messages = {
   "feed.keys": "{n, plural, one {#\u00A0key} other {#\u00A0keys}}",
   "home.offerTitle": "{pct}% off",
   "home.offerTitle.short": "−{pct}%",
-  "home.dice": "Dice",
   "home.mines": "Mines",
   "home.reels": "Reels",
   "home.soon": "This game opens soon",

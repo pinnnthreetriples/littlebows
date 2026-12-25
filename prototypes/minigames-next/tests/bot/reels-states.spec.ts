@@ -244,7 +244,15 @@ test("blocked: the game ends in the server's words", async ({ page }) => {
   await expect(downShown(page)).toContainText("Вы заблокированы.", { timeout: 30_000 });
 });
 
-test("the picture of the reels' card does not come: the game starts without it, no page starts over, «КОСТИ» stands", async ({ page }) => {
+/** the frames of the games' tiles on the home, from the left */
+const tiles = (page: Page) => page.evaluate(() => {
+  interface N { label: string; children: N[]; getBounds(): { x: number; y: number; width: number; height: number } }
+  const find = (o: N, label: string): N | undefined => (o.label === label ? o : o.children.reduce<N | undefined>((r, c) => r ?? find(c, label), undefined));
+  const row = find((window as unknown as { __probe: { stage(): N } }).__probe.stage(), "games")!;
+  return row.children.map((c) => find(c, "frame")!.getBounds()).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })).sort((a, b) => a.x - b.x);
+});
+
+test("the picture of the reels' card does not come: the game starts without it, no page starts over, «САПЁР» stands alone", async ({ page }) => {
   await server(page, player());
   let asked = 0;
   await page.route(/assets\/reelsTile\//, (r) => (asked++, r.abort()));
@@ -254,8 +262,9 @@ test("the picture of the reels' card does not come: the game starts without it, 
   await page.evaluate(() => ((window as unknown as { __old: boolean }).__old = true));
   await page.waitForTimeout(5000);
   expect(await page.evaluate(() => (window as unknown as { __old?: boolean }).__old), "the same page").toBe(true);
-  await says(page, "Кости");
+  await says(page, "Сапёр");
   expect((await texts(page)).map((t) => t.text)).not.toContain("Барабаны");
+  expect(await tiles(page)).toHaveLength(1);
   await expect(downShown(page)).toBeHidden();
 });
 
@@ -266,7 +275,9 @@ test("closed to him: nothing of the reels is fetched at the start; opened while 
   await page.route(/assets\/reelsTile\//, (r) => (asked++, r.continue()));
   await openGame(page);
   await home(page);
-  await says(page, "Кости");
+  await says(page, "Сапёр");
+  const [alone, ...none] = await tiles(page);
+  expect(none, "one tile").toEqual([]);
   await page.waitForTimeout(4000);
   expect(asked, "the picture of a closed game").toBe(0);
   open = true;
@@ -275,6 +286,11 @@ test("closed to him: nothing of the reels is fetched at the start; opened while 
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     return (await texts(page)).some((t) => t.text === "Барабаны");
   }, { timeout: 60_000, intervals: [3500], message: "the card has come" }).toBe(true);
+  // the row is the same: one tile had all of it, now two share it
+  await expect.poll(async () => {
+    const [reels, sapper, ...more] = await tiles(page);
+    return !more.length && Math.abs(reels.x - alone.x) < 1 && sapper.x > reels.x + reels.w && Math.abs(sapper.x + sapper.w - alone.x - alone.w) < 1 && Math.abs(sapper.h - alone.h) < 1;
+  }, { timeout: 15_000, message: "two tiles where the one was" }).toBe(true);
 });
 
 // CI's pages draw 10 frames a second (PW_FPS), as a slow phone in a heavy show: springs that moved by the whole frame threw the digits off the screen

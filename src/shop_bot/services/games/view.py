@@ -46,7 +46,7 @@ SETTLED = 10
 REPLAY_WINDOW = timedelta(minutes=10)
 # The shipped names of the games and of their pool: shown in the player's language; a name the
 # owner has changed is shown as he wrote it.
-DEFAULT_NAMES = (mark("Колесо удачи"), mark("Кости"), mark("Сапёр"), mark("Призы"))
+DEFAULT_NAMES = (mark("Колесо удачи"), mark("Сапёр"), mark("Призы"))
 
 
 SETTINGS = (
@@ -239,7 +239,7 @@ async def play_json(
     if not new_game:
         return body
     body["streak_gift"] = gift_json(result.gift, play.created_at, utc_now())
-    body["sector"] = await sector_index(uow, play)  # won.SECTOR_GAMES; null: the dice
+    body["sector"] = await sector_index(uow, play)  # won.SECTOR_GAMES
     body["stars_balance"], body["keys"] = (user.game_stars, user.game_keys) if user else (0, 0)
     body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)
     body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars

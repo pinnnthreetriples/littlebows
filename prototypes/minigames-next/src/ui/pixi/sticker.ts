@@ -58,13 +58,12 @@ interface GlyphAdj { scale: number; dy: number; gapBefore: number; gapAfter: num
 const PLAIN_GLYPH: GlyphAdj = { scale: 1, dy: 0, gapBefore: 0, gapAfter: 0 };
 /** Optical adjustments for «−», «+», «×», «%» and «:» in display lettering (design/parts/ui.ts `sticker.glyph`). */
 function glyphOf(ch: string, prev: string, next: string, size: number): GlyphAdj {
-  const G = S.glyph, p = DIGIT_RE.test(prev) ? size : 0, n = DIGIT_RE.test(next) ? size : 0;
-  return ch === "%" ? { scale: G.percentScale, dy: -G.percentLift * size, gapBefore: G.pctGap * p, gapAfter: 0 }
-    : ch === "\u00D7" ? { scale: G.timesScale, dy: -G.timesLift * size, gapBefore: G.timesGap * p, gapAfter: G.timesGap * n }
-    : ch === "\u2212" || ch === "+" ? { scale: 1, dy: ch === "+" ? 0 : -G.minusLift * size, gapBefore: 0, gapAfter: G.signGap * n }
-    : ch === ":" ? { scale: 1, dy: -G.colonLift * size, gapBefore: 0, gapAfter: 0 }
-    : PLAIN_GLYPH;
+  const g = S.glyph[ch];
+  return g ? { scale: g[0], dy: -g[1] * size, gapBefore: DIGIT_RE.test(prev) ? g[2] * size : 0, gapAfter: DIGIT_RE.test(next) ? g[3] * size : 0 } : PLAIN_GLYPH;
 }
+
+/** Gold outline width for a letter size (shared by Sticker, DigitClock, Odometer and wheel numbers). */
+export const strokeW = (size: number, min: number = S.dressed.minSw): number => Math.max(min, size * S.dressed.sw);
 
 /** a role of the set (design/type-set.ts) as it is drawn: at its size after fitting, its outline and side in px */
 export interface StickerStyle extends Omit<TextLook, "style" | "caps" | "hand"> { sw: number; depth: number; soft: boolean }
@@ -76,7 +75,7 @@ function dress(look: TextLook, size: number, ink?: RibbonInk): StickerStyle {
     face: look.face, weight: look.weight, size, fill: look.fill, shade: look.shade,
     track: look.track * (size / look.size),
     stroke: ink?.stroke ?? look.stroke, under: ink?.under ?? look.under,
-    sw: h?.sw ?? (look.stroke ? Math.max(D.minSw, size * D.sw) : 0), depth: h?.depth ?? (look.stroke ? Math.max(1, Math.round(size * D.depth)) : 0), soft: !!h,
+    sw: h?.sw ?? (look.stroke ? strokeW(size) : 0), depth: h?.depth ?? (look.stroke ? Math.max(1, Math.round(size * D.depth)) : 0), soft: !!h,
   };
 }
 
@@ -124,7 +123,7 @@ function ctx2d(): CanvasRenderingContext2D {
 type Face = Pick<TextLook, "face" | "weight">;
 const font = (size: number, f: Face) => `${f.weight} ${size}px ${f.face === "text" ? TEXT_FAMILY : FAMILY}`;
 
-interface Run { str: string; x: number; scale: number; dy: number }
+interface Run { str: string; x: number; scale?: number; dy?: number }
 interface Line { readonly out: readonly Run[]; readonly width: number }
 /** Lines measured already: a label asks for the same words several times over (fitting, its cells, its place), and the start of the
  *  game asked 509 times for 199 of them. Dropped when it grows past MEASURED (clocks) and when a font comes (other widths). */
@@ -144,11 +143,8 @@ function runs(text: string, size: number, track: number, face: Face): Line {
 function measureLine(text: string, size: number, track: number, face: Face): Line {
   const c = ctx2d();
   c.font = font(size, face);
-  const rtl = isRtlText(text);
-  if (rtl) return { out: [{ str: text, x: 0, scale: 1, dy: 0 }], width: c.measureText(text).width + Math.max(0, [...text].length - 1) * track };
-  const chars = [...text];
-  const glyph = hasGlyph(text);
-  if (!SPACE_RE.test(text) && !glyph) return { out: [{ str: text, x: 0, scale: 1, dy: 0 }], width: c.measureText(text).width + Math.max(0, chars.length - 1) * track };
+  const rtl = isRtlText(text), chars = [...text], glyph = !rtl && hasGlyph(text);
+  if (rtl || (!SPACE_RE.test(text) && !glyph)) return { out: [{ str: text, x: 0 }], width: c.measureText(text).width + Math.max(0, chars.length - 1) * track };
   const gap = Math.max(c.measureText(" ").width, S.wordGap * size);
   const out: Run[] = [];
   let x = 0;
@@ -162,7 +158,7 @@ function measureLine(text: string, size: number, track: number, face: Face): Lin
       const g = glyphOf(ch, chars[i - 1] ?? "", chars[i + 1] ?? "", size);
       x += g.gapBefore;
       c.font = font(size * g.scale, face);
-      out.push({ str: ch, x, scale: g.scale, dy: g.dy });
+      out.push({ str: ch, x, scale: g.scale === 1 ? undefined : g.scale, dy: g.dy || undefined });
       x += c.measureText(ch).width + g.gapAfter + (i + 1 < chars.length ? track : 0);
     }
     return { out, width: x };
@@ -171,7 +167,7 @@ function measureLine(text: string, size: number, track: number, face: Face): Lin
     if (!part) continue;
     if (SPACE_RE.test(part[0])) x += part.length * (gap + track);
     else {
-      out.push({ str: part, x, scale: 1, dy: 0 });
+      out.push({ str: part, x });
       x += c.measureText(part).width + [...part].length * track;
     }
   }
@@ -205,12 +201,12 @@ function put(c: CanvasRenderingContext2D, fn: "fillText" | "strokeText", text: s
   if (rtl || (!SPACE_RE.test(text) && !hasGlyph(text))) return c[fn](text, x, y);
   const baseW = c.lineWidth;
   for (const r of runs(text, s.size, s.track, s).out) {
-    if (r.scale !== 1) {
+    if (r.scale) {
       c.font = font(s.size * r.scale, s);
       if (fn === "strokeText") c.lineWidth = baseW * r.scale;
     }
-    c[fn](r.str, x + r.x, y + r.dy);
-    if (r.scale !== 1) {
+    c[fn](r.str, x + r.x, y + (r.dy ?? 0));
+    if (r.scale) {
       c.font = font(s.size, s);
       c.lineWidth = baseW;
     }
@@ -218,9 +214,9 @@ function put(c: CanvasRenderingContext2D, fn: "fillText" | "strokeText", text: s
 }
 
 /** Paints dressed lettering onto an arbitrary 2D canvas using a role of the set (shared by Sticker and wheel numbers). */
-export function paintRole(c: CanvasRenderingContext2D, text: string, role: TextRole, size: number, x: number, by: number, minSw: number = S.dressed.minSw): void {
+export function paintRole(c: CanvasRenderingContext2D, text: string, role: TextRole, size: number, x: number, by: number, minSw?: number): void {
   const s = dress(typeSet[role], size);
-  if (s.sw) s.sw = Math.max(minSw, size * S.dressed.sw);
+  if (s.sw) s.sw = strokeW(size, minSw);
   paint(c, text, s, x, by, false, isRtlText(text));
 }
 
@@ -258,10 +254,10 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   c.lineWidth = s.sw;
   c.strokeStyle = hex(s.under);
   c.fillStyle = hex(s.under);
-  const ds = S.dressed.shadow;
-  c.shadowColor = rgba("ink6", s.soft ? S.shadow.alpha : ds.alpha);
-  c.shadowBlur = (s.soft ? S.shadow.blur : s.size * ds.blurK) * k;
-  c.shadowOffsetY = (s.soft ? S.shadow.dy : s.size * ds.dyK) * k;
+  const sh = s.soft ? S.shadow : S.dressed.shadow, sk = s.soft ? k : s.size * k;
+  c.shadowColor = rgba("ink6", sh.alpha);
+  c.shadowBlur = sh.blur * sk;
+  c.shadowOffsetY = sh.dy * sk;
   put(c, "strokeText", text, s, x, by + s.depth, rtl);
   c.shadowColor = "transparent";
   for (let d = s.depth; d >= 1; d--) {
@@ -274,9 +270,8 @@ function paint(c: CanvasRenderingContext2D, text: string, s: StickerStyle, x: nu
   s.fill.forEach((f: ColorName, i: number) => g.addColorStop(s.fill.length === 1 ? 0 : i / (s.fill.length - 1), hex(f)));
   c.fillStyle = g;
   put(c, "fillText", text, s, x, by, rtl);
-  const gl = S.dressed.gloss;
-  if (gl.alpha > 0 && s.fill.length > 1) {
-    const hg = c.createLinearGradient(0, by - s.size * S.fillTop, 0, by - s.size * gl.bottom);
+  if (s.fill.length > 1) {
+    const gl = S.dressed.gloss, hg = c.createLinearGradient(0, by - s.size * S.fillTop, 0, by - s.size * gl.bottom);
     hg.addColorStop(0, rgba("white", gl.alpha));
     hg.addColorStop(1, rgba("white", 0));
     c.fillStyle = hg;

@@ -167,7 +167,7 @@ test("the room: Back waits for the spin to end; its window closes with Back, and
   await expect.poll(() => depth(page)).toBe(2);
   // the wheel settles back, then the room lets go
   await expect.poll(async () => (await back(page), depth(page)), { timeout: 10_000 }).toBe(1);
-  await expect.poll(() => has(page, "Кости"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => has(page, "Сапёр"), { timeout: 20_000 }).toBe(true);
   await quiet(page);
   expect(await depth(page), "nothing of the room is left over the home").toBe(1);
 });
@@ -198,7 +198,7 @@ test("the room: a second tap on the arrow, while the way home covers the screen,
   }), at);
   await page.mouse.click(at.x, at.y);
   await taps; // it ends only after one at least; some fifty here, but a machine busy with the other games had time for two (CI 2026-12-25)
-  await expect.poll(() => has(page, "Кости"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => has(page, "Сапёр"), { timeout: 20_000 }).toBe(true);
   await quiet(page);
   expect(await depth(page), "he is at home").toBe(1);
   // and the home answers again

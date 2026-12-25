@@ -1,5 +1,5 @@
 // node tools/polish/jitter-tile.mjs <outPrefix> [port] [query]
-// 12 frames, 80 ms of GAME time apart, of the «КОСТИ» tile on the home (demo): where the tile and its words really are on the
+// 12 frames, 80 ms of GAME time apart, of the «САПЁР» tile on the home (demo): where the tile and its words really are on the
 // screen. The game's clock runs at 1/40 so the scene keeps moving between frames while the browser takes a picture.
 //  (a) geometry the page reports: tile frame top (smooth), first letter top as the GPU places it (after rounding when the
 //      letter has `roundPixels`),
@@ -25,7 +25,7 @@ await clock(page, SLOW);
 const geo = () => page.evaluate(() => {
   const res = window.__probe.res ? window.__probe.res() : 2;
   const find = (c, f) => { if (f(c)) return c; for (const k of c.children) { const r = find(k, f); if (r) return r; } return null; };
-  const tile = find(window.__probe.stage(), (c) => c.label === "dice_sq");
+  const tile = find(window.__probe.stage(), (c) => c.label === "mines_sq");
   const fr = tile.children.find((c) => c.label === "frame");
   const nm = tile.children.find((c) => Array.isArray(c.parts));
   const sp = nm.parts.find((p) => p.visible);
@@ -37,7 +37,7 @@ const geo = () => page.evaluate(() => {
 const onlyWords = () => page.evaluate(() => {
   const find = (c, f) => { if (f(c)) return c; for (const k of c.children) { const r = find(k, f); if (r) return r; } return null; };
   const root = window.__probe.stage();
-  const keep = find(root, (c) => c.label === "dice_sq").children.find((c) => Array.isArray(c.parts));
+  const keep = find(root, (c) => c.label === "mines_sq").children.find((c) => Array.isArray(c.parts));
   window.__hidden = [];
   const walk = (c) => {
     if (c === keep) return;
@@ -89,7 +89,7 @@ for (let i = 0; i < N; i++) {
 }
 const f = (v, n = 3) => (v >= 0 ? " " : "") + v.toFixed(n);
 const t0 = rows[0].t;
-let txt = `«КОСТИ» tile on the home, 12 frames about ${STEP} ms of game time apart (game clock at 1/40), shot at x${DPR}, page 390x844, renderer resolution ${g0 ? await page.evaluate(() => (window.__probe.res ? window.__probe.res() : "2 (old probe)")) : ""}\n`;
+let txt = `«САПЁР» tile on the home, 12 frames about ${STEP} ms of game time apart (game clock at 1/40), shot at x${DPR}, page 390x844, renderer resolution ${g0 ? await page.evaluate(() => (window.__probe.res ? window.__probe.res() : "2 (old probe)")) : ""}\n`;
 txt += "geometry reported by the page (CSS px). letterDrawn = where the GPU puts the first letter's top (rounded to a device pixel when the letter has roundPixels)\n";
 txt += "  #  t_ms  tileTop    letterIdeal letterDrawn  drawn-tile  roundPixels\n";
 for (const r of rows) txt += `${String(r.i).padStart(3)} ${String(Math.round(r.t - t0)).padStart(5)} ${f(r.frameY)}  ${f(r.ideal)}   ${f(r.drawn)}   ${f(r.drawn - r.frameY)}   ${r.round}\n`;
