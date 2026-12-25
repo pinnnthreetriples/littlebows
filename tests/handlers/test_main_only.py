@@ -182,11 +182,11 @@ async def test_another_admin_is_not_offered_the_backup(helper: Chatter, main: Ch
 async def test_another_admin_sees_the_games_prices_as_text(helper: Chatter, main: Chatter) -> None:
     for chatter in (helper, main):
         await chatter.press_data(adm("games"))
-    money = ("Цена попытки", "Выплаты звёзд", "Открыть все сундуки")
+    money = ("Цена попытки", "Выплаты звёзд", "Видео в сундуке")
     assert not [b for b in helper.buttons() for word in money if word in b]
     assert len([b for b in main.buttons() for word in money if word in b]) == 4
     assert "Попытка: ⭐ 25 · $0.50" in helper.text()
-    assert "Открыть все сундуки: ⭐ 120" in helper.text()
+    assert "Видео в сундуке: 🎟 3" in helper.text()
     assert "💸 Выплаты звёзд: ждут 1 — их отправляет главный админ." in helper.text()
     assert "💸 Выплаты звёзд: ждут" not in main.text()
 

@@ -138,7 +138,7 @@ for (const wait of [0, 50, 150, 300]) {
 }
 
 test("the last 25 stars and the answer lost: the next hat brings the same game with its prize, nothing is sold", async ({ page }) => {
-  const w = await start(page), s = stateBody({ sapper: true, tries: 0, stars: 25, free: false });
+  const w = await start(page), s = stateBody({ sapper: true, tries: 0, wallet: { play: 25, out: 0 }, free: false });
   let away = false;
   await page.route("**/api/state", (r) => (away ? r.abort("internetdisconnected") : json(r, s)));
   await page.route("**/api/play", (r) => ((away = true), r.abort("internetdisconnected")));
@@ -152,5 +152,5 @@ test("the last 25 stars and the answer lost: the next hat brings the same game w
   await page.waitForTimeout(3000);
   await open(page, 4);
   expect(new Set(w.of("/api/play").map((h) => h.body?.request_id)).size, "one game").toBe(1);
-  expect((await texts(page)).some((t) => !t.off && /^НЕ ХВАТАЕТ ЗВЁЗД$/.test(t.text.replace(/\s+/g, " "))), "nothing is sold").toBe(false);
+  expect((await texts(page)).some((t) => !t.off && /^(НЕТ ПОПЫТОК|ПОЧТИ ХВАТАЕТ)$/.test(t.text.replace(/\s+/g, " "))), "nothing is sold").toBe(false);
 });

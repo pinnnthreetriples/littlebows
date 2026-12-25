@@ -177,7 +177,7 @@ def _new_invoice(
         method=method,
         cents=price.cents,
         stars=price.stars,
-        discount_pct=price.discount.percent,
+        discount_pct=price.percent,
         promo_code=price.discount.code,
         expires_at=expiry(minutes),
     )
@@ -255,7 +255,7 @@ async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
         status="paid",
         cents=0,
         stars=0,
-        discount_pct=price.discount.percent,
+        discount_pct=price.percent,
         promo_code=code,
         paid_at=now,
         expires_at=now,

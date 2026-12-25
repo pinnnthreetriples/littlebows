@@ -12,6 +12,7 @@ WALLET_SCREENS: dict[str, dict] = {
                 b("⭐ Пополнить", "sys:stars_topup", "primary"),
                 b("💸 Вывести", "sys:stars_withdraw", "primary"),  # once the withdrawal is there
             ],
+            [b("🎟 Купить попытки", "sys:tries", "primary")],
             [b("▶️ Играть", "sys:luck_play", "success")],
             [back("⬅️ Назад", "screen:main")],
         ],

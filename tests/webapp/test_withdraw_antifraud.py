@@ -251,24 +251,36 @@ async def test_a_withdrawal_does_not_wait_for_the_room(
     assert (await take(web)).status == 200
 
 
-def _activity(*packs: tuple[int, int], **known: int) -> PlayerActivity:
+def _activity(*packs: tuple[int, int, int], **known: int) -> PlayerActivity:
     empty = dict.fromkeys(PlayerActivity.__annotations__, 0)
     return PlayerActivity(**{**empty, **known, "packs": packs})
 
 
-def test_a_bought_try_counts_as_what_was_paid_for_it() -> None:
+def test_a_bought_try_counts_as_its_price_when_it_was_bought() -> None:
     """Five tries for 125 stars, whatever a try costs today; more plays than tries bought add nothing."""
-    assert _activity((125, 5), paid_spins=2).wagered_stars == 50
-    assert (
-        _activity((100, 5), paid_spins=2).wagered_stars == 40
-    )  # what was paid, not what a try costs
-    assert _activity((125, 5), paid_spins=9).wagered_stars == 125
+    assert _activity((125, 5, 0), paid_spins=2).wagered_stars == 50
+    assert _activity((100, 5, 0), paid_spins=2).wagered_stars == 40
+    assert _activity((125, 5, 0), paid_spins=9).wagered_stars == 125
     assert _activity(paid_spins=3, star_spin_count=3, star_spend_stars=75).wagered_stars == 75
     assert _activity(paid_spins=3).wagered_stars == 0
 
 
+def test_the_packs_discount_takes_nothing_from_the_wager() -> None:
+    """The chest of 100 tries costs 1800 instead of 2500: each counts as 25 (owner 2026-12-24)."""
+    chest = _activity((1800, 100, 28), paid_spins=100)
+    assert (chest.wagered_stars, chest.deposited_stars) == (2500, 1800)
+    assert _activity((525, 25, 16), paid_spins=1).wagered_stars == 25
+
+
 def test_a_later_cheaper_pack_takes_nothing_from_what_is_played() -> None:
     """Five tries for 125 are played, ten for 100 wait: the wager stays, then grows by what those cost."""
-    assert _activity((125, 5), paid_spins=5).wagered_stars == 125
-    assert _activity((125, 5), (100, 10), paid_spins=5).wagered_stars == 125
-    assert _activity((125, 5), (100, 10), paid_spins=7).wagered_stars == 145
+    assert _activity((125, 5, 0), paid_spins=5).wagered_stars == 125
+    assert _activity((125, 5, 0), (100, 10, 0), paid_spins=5).wagered_stars == 125
+    assert _activity((125, 5, 0), (100, 10, 0), paid_spins=7).wagered_stars == 145
+
+
+def test_a_bought_try_paid_for_a_chests_video_counts_like_a_played_one() -> None:
+    assert _activity((115, 5, 8), paid_spins=2, chest_tries=3).wagered_stars == 125
+    assert _activity((115, 5, 8), chest_tries=1).wagered_stars == 25
+    # tries bought with the game's stars were counted when they were bought
+    assert _activity(chest_tries=3, star_spend_stars=115).wagered_stars == 115

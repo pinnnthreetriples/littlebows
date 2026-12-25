@@ -29,10 +29,12 @@ from shop_bot.services.games.economics import (
     with_paid,
 )
 from shop_bot.services.games.policy import paid_weight
+from shop_bot.services.games.tries import cheapest
 
 TOTAL = 1000  # the paid weights `solve` writes add up to this
 PRESETS = {"hard": (40, 40), "balance": (50, 45), "generous": (60, 50)}  # name: (R %, H %)
-RTP_RANGE = (10, int(MAX_RTP * 100))
+# The top: the biggest pack's tries give more back per star, and they may not pass MAX_RTP either.
+RTP_RANGE = (10, int(MAX_RTP * cheapest(100)))
 HIT_RANGE = (5, 95)
 NEAR = 1.0  # a preset is «the one in use» when both numbers are within this many points of it
 NEEDS_EMPTY = "Не получается: на колесе нет сектора «Пусто» с шансом больше 0."

@@ -7,9 +7,12 @@ import { errors, home, backHome, installTelegram, json, mockServer, openGame, pl
 type Probe = { __probe: { depth(): number; busy(): boolean; back(): void; hook(n: string): unknown } };
 const LONG = { timeout: 60_000 };
 /** one video, held for the choice on its card */
-const VIDEO = playBody({ videos: 1, product_name: "1 видео", cards: [{ id: 1, name: "Видео №1", peek: null }] });
-const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840 } });
-const SALE = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+// The sector that shows this very prize: a play on any other tells the game that its wheel was edited, and the page starts over at the
+// home's next look at the server (45 s: only a slow run got there; 2026-12-25).
+const ONE = { videos: 1, product_name: "1 видео", prize_id: 1, sector: 0, params: { segment: 0 } };
+const VIDEO = playBody({ ...ONE, cards: [{ id: 1, name: "Видео №1", peek: null }] });
+const CHESTS = playBody({ ...ONE, cards: undefined, chests: { count: 3, price: 6, left: 840 } });
+const SALE = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
 
 /** the game, with its probe up: the chests of a held play then open by themselves */
 const start = async (page: Page) => {
@@ -29,7 +32,7 @@ async function server(page: Page, play = VIDEO, state = stateBody({ tries: 1 }))
   await page.route("**/api/plays/last", (r) => json(r, at.played ? { ...play, held: !at.chosen } : null));
   await page.route("**/api/play", (r) => ((at.played = true), json(r, play)));
   await page.route("**/api/play/choose", (r) => ((at.chosen = true), json(r, { keys: 2 })));
-  await page.route("**/api/play/chest", (r) => ((at.chosen = true), json(r, { outcome: "one", chest: 1, keys: 1, stars_balance: 30, rest: "gone" })));
+  await page.route("**/api/play/chest", (r) => ((at.chosen = true), json(r, { outcome: "one", chest: 1, keys: 1, tries: 3, rest: "gone" })));
   return { w, at };
 }
 

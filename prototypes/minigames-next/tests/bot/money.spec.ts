@@ -2,7 +2,7 @@
 // one on the card, a withdrawal whose answer was lost is found, a list that did not come says so, a game that did not come
 // says so, and a page without a connection waits instead of starting over into nothing. No real payment: the invoice link is a fake one.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, BILL, INVOICE_URL, QUERY, downShown, entries, go, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, watch, withdrawBody, type TgOptions } from "./tg";
+import { HASH, BILL, INVOICE_URL, QUERY, TOPUP, downShown, entries, go, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, watch, withdrawBody, type TgOptions } from "./tg";
 
 // the words of the loading screen go by the phone's language when Telegram names none
 test.use({ locale: "ru-RU" });
@@ -14,7 +14,7 @@ const sees = (page: Page, re: RegExp, what?: string) => expect.poll(() => shows(
 /** taps the wheel of the home: with nothing to spin it opens the window that sells */
 const toWheel = (page: Page) => page.mouse.click(195, 330);
 
-const PACKS = (one: number, five: number) => [{ count: 1, cents: 50, stars: one }, { count: 5, cents: 250, stars: five }, { count: 10, cents: 500, stars: 2 * five }];
+const PACKS = (one: number, five: number) => [{ count: 1, cents: 50, stars: one }, { count: 5, cents: 250, stars: five }, { count: 10, cents: 500, stars: 2 * five }].map((p) => ({ ...p, was_stars: p.count * one }));
 
 async function broke(page: Page, invoice: TgOptions["invoice"], packs = PACKS(25, 125)) {
   const w = watch(page), state = stateBody({ tries: 0, stars: 10, free: false, packs });
@@ -26,11 +26,11 @@ async function broke(page: Page, invoice: TgOptions["invoice"], packs = PACKS(25
   return { w, state };
 }
 
-test("«НЕ ХВАТАЕТ ЗВЁЗД»: the invoice is for the tries and the price on the card, and the bought tries come", async ({ page }) => {
+test("«НЕТ ПОПЫТОК»: the invoice is for the tries and the price on the card, and the bought tries come", async ({ page }) => {
   const { w, state } = await broke(page, "paid");
   await page.route("**/api/tries/buy", (r) => ((state.tries.balance = 5), json(r, { url: INVOICE_URL, id: BILL, method: "stars" })));
   await toWheel(page);
-  await sees(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/);
+  await sees(page, /^НЕТ ПОПЫТОК$/);
   await settle(page);
   await sees(page, /^125$/, "the pack's price");
   await tapText(page, /^ОПЛАТИТЬ$/);
@@ -38,13 +38,13 @@ test("«НЕ ХВАТАЕТ ЗВЁЗД»: the invoice is for the tries and the p
   expect(w.of("/api/tries/buy")[0].body).toMatchObject({ count: 5, price: 125, method: "stars" });
   expect(w.count("/api/wallet/topup"), "no stars are sold in its place").toBe(0);
   await sees(page, /^5$/, "the tries on the chip");
-  await expect.poll(() => shows(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/), { ...LONG, message: "the window goes" }).toBe(false);
+  await expect.poll(() => shows(page, /^НЕТ ПОПЫТОК$/), { ...LONG, message: "the window goes" }).toBe(false);
 });
 
-test("«НЕ ХВАТАЕТ ЗВЁЗД»: the price went up meanwhile: nothing is billed, the window comes again with the new one", async ({ page }) => {
+test("«НЕТ ПОПЫТОК»: the price went up meanwhile: nothing is billed, the window comes again with the new one", async ({ page }) => {
   const { w, state } = await broke(page, "paid");
   await toWheel(page);
-  await sees(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/);
+  await sees(page, /^НЕТ ПОПЫТОК$/);
   await settle(page);
   await page.route("**/api/tries/buy", (r) => {
     state.tries.packs = PACKS(30, 150);
@@ -59,7 +59,7 @@ test("«НЕ ХВАТАЕТ ЗВЁЗД»: the price went up meanwhile: nothing i
 test("«СВОЯ СУММА»: a press that itself raised the typed number to the least does not pay, the next one does", async ({ page }) => {
   const w = watch(page);
   await installTelegram(page);
-  await mockServer(page);
+  await mockServer(page, stateBody({ topup: TOPUP }));
   await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL, id: BILL }));
   await openGame(page);
   await home(page);
