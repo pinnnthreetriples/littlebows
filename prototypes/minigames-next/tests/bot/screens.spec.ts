@@ -10,6 +10,8 @@ test("screens: the days in a row, a purchase and a withdrawal are seen and press
   await start(page, { lbPractice: "1" });
   await list(page);
   expect(w.count("/api/admin/editor"), "the list needs nothing of the server").toBe(0);
+  expect(await shows(page, /^Купить попытки$/), "the whole list is there, below the fold too").toBe(true);
+  expect(await shows(page, /пополн|своя сумма/i), "no stars are sold, and no window of it is in the list").toBe(false);
 
   await open(page, /^День 7$/);
   await sees(page, /^\+1 КЛЮЧ$/, "the seventh day's gift");
