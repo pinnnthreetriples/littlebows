@@ -40,6 +40,12 @@ async def test_two_picked_are_one_payment_and_one_order(
     assert (two["state"], two["bought"], two["taken"], two["tries"]) == ("rest", 2, [0, 2], 6)
     row = await _row(sessionmaker, play_id)
     assert (row.paid_tries, row.paid_bought) == (4, 3)  # one of the four was won
+    async with sessionmaker() as session:
+        spent = await Uow(session).wallet.try_key_moves.page(PLAYER, 2, 0)
+    assert [(m.what, m.amount, m.kind, m.ref) for m in spent] == [
+        ("bought", -3, "video", play_id),
+        ("bonus", -1, "video", play_id),
+    ]
     assert await moves(sessionmaker) == []  # no stars
     assert await _delivered(web, sessionmaker) == [("delivered", 2), ("pending", 1)]
     last = await (await web.get("/api/plays/last", headers=auth())).json()

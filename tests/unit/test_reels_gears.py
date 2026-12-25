@@ -173,7 +173,7 @@ async def test_no_round_without_a_try_to_spend_on_it_or_with_the_gears_off(uow: 
     await _game(uow, game_tries=0)
     made = await _plain(uow, 4)
     assert await _offered(uow, made) is False
-    await uow.users.add_tries(USER, 1, bonus=True)
+    await uow.users.add_tries(USER, 1, bonus=True, kind="admin")
     assert await _offered(uow, made) is True
     await uow.settings.set(gears.SWITCH, "0")
     assert await _offered(uow, made) is False

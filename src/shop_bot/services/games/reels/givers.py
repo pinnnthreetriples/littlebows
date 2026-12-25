@@ -63,7 +63,9 @@ async def _tries(win: Win) -> None:
     """A bought try wins bought tries; the free and the won ones win won tries."""
     win.play.tries_count = win.amount
     bonus = win.play.source != BOUGHT
-    await win.uow.users.add_tries(win.user.id, win.amount, bonus=bonus)
+    await win.uow.users.add_tries(
+        win.user.id, win.amount, bonus=bonus, kind="prize", ref=win.play.id
+    )
 
 
 async def _discount(win: Win) -> None:

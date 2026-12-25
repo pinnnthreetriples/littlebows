@@ -44,7 +44,7 @@ async def give_videos(uow: Uow, user_id: int, count: int) -> Order:
 
 async def give_tries(uow: Uow, user_id: int, count: int) -> int:
     """Gifts game tries (they count as won ones, not bought); returns the user's balance now."""
-    await uow.users.add_tries(user_id, count, bonus=True)
+    await uow.users.add_tries(user_id, count, bonus=True, kind="admin")
     await _note(uow, "tries", user_id, count)
     user = await uow.users.get(user_id)
     return user.tries_balance if user else count

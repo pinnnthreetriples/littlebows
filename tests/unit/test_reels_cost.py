@@ -217,7 +217,7 @@ async def test_never_more_than_was_paid_in_all(filedb: async_sessionmaker) -> No
             await tries_for_stars.buy(Uow(session), USER, 5, 115, f"mixed-req-{turn}")
         async with filedb() as session:
             uow = Uow(session)
-            await uow.users.take_tries(USER, 3)
+            await uow.users.take_tries(USER, 3, kind="video", ref=1)
             await uow.commit()
         await _spins(filedb, f"mix{turn}", 7)
     async with filedb() as session:
