@@ -5,7 +5,10 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { preview } from "vite";
+import { test } from "@playwright/test";
+
+/** Every test that calls `demo` has this mark: CI gives them to the machines that have the demo ready (deal.ts, ci.yml `game-bot`). */
+export const DEMO = { tag: "@demo" };
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)), OUT = "dist-reels";
 let up: Promise<string> | null = null;
@@ -40,8 +43,13 @@ async function built(): Promise<void> {
 }
 async function serve(): Promise<string> {
   if (!process.env.REELS_BUILT) await built();
+  // here and not above: a machine without the demo has no Vite either
+  const { preview } = await import("vite");
   const server = await preview({ root: ROOT, configFile: false, base: "./", build: { outDir: OUT }, preview: { host: "127.0.0.1", port: 0 } });
   return server.resolvedUrls!.local[0];
 }
 /** Its address; the first call of a run builds it (about a minute on a slow machine). */
-export const demo = (): Promise<string> => (up ??= serve());
+export function demo(): Promise<string> {
+  if (!test.info().tags.includes(DEMO.tag)) throw new Error("this test needs the demo: mark it with DEMO, or CI gives it to a machine without");
+  return (up ??= serve());
+}
