@@ -36,8 +36,8 @@ export function dropSaleDeck(): void {
   const had = ready;
   ready = null;
   probeHook("saleReady", null);
-  void had?.then((d) => d.stand.dispose()).catch(() => undefined);
-  dropSalePictures();
+  // left while it was still being made: its pictures go only once nothing draws them any more
+  void (had ?? Promise.resolve(null)).then((d) => d?.stand.dispose(), () => undefined).then(() => void (ready || dropSalePictures()));
 }
 
 async function make(sale: Sale): Promise<Deck> {
