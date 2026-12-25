@@ -490,7 +490,7 @@ export class Show extends Container {
   /** Chosen: its medal flies into the window and strikes it. That sets it turning, quicker and quicker, its rim aglow, and the wheel of light opens behind it; on its edge it is the golden
    *  clapper or the key: that turns on to its face, hangs in the light and flies into the counter, and its light goes with it */
   private trade(t: number, side: -1 | 1): boolean {
-    const { kit, pose, letAt } = this, hit = Q.spinAt, tint = I.color[side < 0 ? 0 : 1];
+    const { kit, pose, letAt } = this, hit = Q.spinAt, tint = I.color[side < 0 ? 0 : 1], { hold } = side < 0 ? Q.video : Q.key;
     this.close(t, side);
     const h = 1 - smooth(0, 1, t / Q.homeS), u = clamp01((t - hit) / (Q.at - hit)), spin = Math.pow(u, Q.pow), seen = t < Q.at ? 1 : 0, turned = (Q.turns + 0.25) * spin; // not-look: it ends on its edge
     // it gives way to what comes, the blow throws it back
@@ -529,8 +529,8 @@ export class Show extends Container {
     for (let i = 0; i < F.laps; i++) if (this.at(Q.at + i * F.lapS)) kit.h.run();
     // «ТВОЁ ВИДЕО!»: a second blow right after the first
     const strike = b - L.yours.at;
-    this.say(this.yours[side], strike + L.s, L.yours.y, L.yours.k, clamp01((b - Q.hold) / L.outS), L.yours.from);
-    if (side < 0) this.tell(b - L.yours.at - L.chat.at, clamp01((b - Q.hold) / L.outS));
+    this.say(this.yours[side], strike + L.s, L.yours.y, L.yours.k, clamp01((b - hold) / L.outS), L.yours.from);
+    if (side < 0) this.tell(b - L.yours.at - L.chat.at, clamp01((b - hold) / L.outS));
     if (this.at(Q.at + L.yours.at)) {
       kit.bang(x0, kit.goalY + L.yours.y * kit.fit, L.yours.power, N.gold, null);
       kit.h.quake(L.yours.quake);
@@ -541,17 +541,17 @@ export class Show extends Container {
       kit.feast(true, x0, y0, many);
       kit.h.lamps(F.lamps);
     }
-    const away = Q.hold + Q.windS / 2, fly = clamp01((b - away) / Q.flyS), c = this.prize(side, b, fly, x0, y0); // not-look: half of its swing back
+    const away = hold + Q.windS / 2, fly = clamp01((b - away) / Q.flyS), c = this.prize(side, b, fly, x0, y0); // not-look: half of its swing back
     // the light opens with the spin, stands behind the prize and flies with it
     const early = smooth(0, 1, u), late = smooth(0, Z.stage.inS, b), left = 1 - smooth(Q.lightFrom, Q.lightOut, fly), x = b > 0 ? c.x : x1, y = b > 0 ? c.y : y1;
     kit.light(left * lerp(lerp(I.light, Q.light, early), V.back.prize.a, late), mixTint(N.gold, tint, I.hue * (1 - early)), x, y, 1, lerp(1, V.back.prize.k, Math.max(early, late)));
     kit.turn(t - hit, b > 0 ? lerp(Q.wheel, 1, outBack(b / WHEEL.s, WHEEL.over)) : lerp(WHEEL.from, Q.wheel, early), x, y, left * (b > 0 ? 1 : early));
     this.beams(Infinity, Math.max(early, late) * left);
-    kit.dark(b > Q.hold ? 0 : V.veil.a);
+    kit.dark(b > hold ? 0 : V.veil.a);
     // the velvet begins to open before it strikes the counter
     if (this.at(Q.at + away + Q.flyS - Q.partS)) kit.part();
     if (this.at(Q.at + away + Q.flyS)) kit.land(side < 0 ? "keep" : "sell");
-    return b >= Q.hold + Q.windS / 2 + Q.flyS + Q.restS && !kit.hangs;
+    return b >= hold + Q.windS / 2 + Q.flyS + Q.restS && !kit.hangs;
   }
   /** where the video comes to, `t` s since it is said; `out`: how far it has gone */
   private tell(t: number, out: number): void {
@@ -564,7 +564,7 @@ export class Show extends Container {
   }
   /** what it has turned into, `b` s since then, `fly`: how much of its flight's time has gone */
   private prize(side: -1 | 1, b: number, fly: number, x0: number, y0: number): Sprite {
-    const { kit } = this, c = side < 0 ? this.video : this.key, T = side < 0 ? Q.video : Q.key, born = clamp01(b / Q.bornS), wind = hump((b - Q.hold) / Q.windS), q = Math.pow(fly, V.rush);
+    const { kit } = this, c = side < 0 ? this.video : this.key, T = side < 0 ? Q.video : Q.key, born = clamp01(b / Q.bornS), wind = hump((b - T.hold) / Q.windS), q = Math.pow(fly, V.rush);
     c.visible = b > 0 && fly < 1;
     if (c.visible) {
       const k = T.k * kit.fit * lerp(Q.bornK, 1, outBack(born, Q.over)) * lerp(1, Q.end, q) * (1 + F.thump * hump((b - L.yours.at - F.again) / F.thumpS));
