@@ -55,17 +55,14 @@ export const role = {
 /** Grid (SPEC §5): step 4, rhythm 8, 4 columns, margins 16 (12 under 360 wide), gutter 12. */
 export const grid = {
   step: 4,
-  rhythm: 8,
-  columns: 4,
   margin: 16,
   marginNarrow: 12,
   narrowBelow: 360,
   gutter: 12,
   base: { w: 390, h: 844 },
-  tabletFrom: 768,
   tabletColumn: 560,
-  compactBelow: 640,
-  tallFrom: 820,
+  /** a window under this high is a low one (core/layout.ts `heightClass`) */
+  lowBelow: 640,
 } as const;
 
 /** Spacing scale: multiples of the grid step only. */
@@ -102,8 +99,11 @@ export const minTextSize = 12;
 /** Letters on the screen at every window size (owner 2026-12-15): never under `px` CSS px, never squeezed to fit harder
  *  than `squeeze`. A part drawn smaller than its 390 × 844 size on a small window (the 390 × 700 game stage, the
  *  profile's 390 column, the deck's card zone) gets its letters back up to `px` (ui/pixi/sticker.ts letterSize,
- *  kit.ts legibleScale); at 390 × 844 nothing is under it, so nothing changes there. tests/e2e/matrix.spec.ts checks it. */
+ *  `legibleScale`); at 390 × 844 nothing is under it, so nothing changes there. tests/e2e/matrix.spec.ts checks it. */
 export const legible = { px: minTextSize, squeeze: 0.75 } as const;
+/** The scale for a part whose smallest letters are `size` (own units): `scale`, or more if its letters would show under
+ *  `legible.px` (the part grows past its share on a small window). */
+export const legibleScale = (scale: number, size: number): number => (size * scale < legible.px ? legible.px / size : scale);
 
 /** Durations in seconds. Actions take one of sixteen steps; ambient loops are deliberately out of step. */
 export const time = {

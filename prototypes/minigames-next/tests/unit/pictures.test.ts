@@ -1,11 +1,12 @@
-// Every picture of the build the bot serves can be unpacked, has the size its list of sprites says, and shows something. Most of the
+// Every picture of the build made here (without one: of the build the bot serves) can be unpacked, has the size its list of sprites says, and shows something. Most of the
 // browser tests get even pictures instead of these (tests/bot/serve.mjs), and only the ones that look at each frame load the real ones.
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import sharp from "sharp";
 import { expect, it } from "vitest";
 
-const ASSETS = resolve(import.meta.dirname, "../../../../src/shop_bot/webapp/next/assets");
+const MADE = resolve(import.meta.dirname, "../../dist-bot/assets");
+const ASSETS = existsSync(MADE) ? MADE : resolve(import.meta.dirname, "../../../../src/shop_bot/webapp/next/assets");
 const files = readdirSync(ASSETS, { recursive: true, encoding: "utf8" }), pictures = files.filter((f) => f.endsWith(".webp"));
 type Atlas = { meta: { image: string; size: { w: number; h: number } } };
 const sizes = new Map(files.filter((f) => f.endsWith(".json")).map((f) => {

@@ -6,6 +6,7 @@
 import gsap from "gsap";
 import { Container, Rectangle } from "pixi.js";
 import { app } from "../../core/app";
+import { freeRoom } from "../../core/layout";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { layout } from "../../core/viewport";
@@ -107,8 +108,7 @@ export class Coach {
     card.update(t);
     const b = around(spot);
     if (!card.moved(b)) return;
-    const l = layout();
-    card.place(b, spot, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
+    card.place(b, spot, freeRoom(layout(), I.card.edge));
   }
 
   /** a step comes: the dim, the window round its object, its card */

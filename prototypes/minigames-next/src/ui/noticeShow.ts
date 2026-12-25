@@ -19,15 +19,15 @@ let close: (() => void) | null = null;
 let shown: PlateLine | null = null;
 
 /** the widest a plate may be on this screen */
-export const noticeRoom = (): number => Math.min(N.plate.maxW, layout().width - N.plate.side * 2);
+export const noticeRoom = (): number => Math.min(N.plate.maxW, layout().zone.w - N.plate.side * 2);
 
 /** `avoid`: a box on the screen (the tapped tile) it stands off */
 export function showNotice(kind: NoticeKind, text: string, avoid?: { y: number; height: number }): void {
   close?.();
   const l = layout(), p = new PlateLine(kind, text, noticeRoom()), half = p.h / 2;
-  let y = l.safe.top + N.top + half;
+  let y = l.zone.y + N.top + half;
   if (avoid) y = avoid.y - N.gap - p.h > N.minTop ? avoid.y - N.gap - half : avoid.y + avoid.height + N.gap + half;
-  p.position.set(Math.round(l.width / 2), Math.round(y));
+  p.position.set(Math.round(l.zone.x + l.zone.w / 2), Math.round(y));
   host.addChild(p);
   app.stage.addChild(host); // over a sheet opened since
   shown = p;
