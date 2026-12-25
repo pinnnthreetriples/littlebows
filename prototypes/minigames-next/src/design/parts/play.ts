@@ -67,7 +67,7 @@ export const playLook = {
     /** the words on their plate (uiLook.hint): their place over the hand; the plate
      *  beats `beat` with each press of the hand, the running light crosses it (owner 2026-12-14: the
      *  letters no longer jump out of their plate) */
-    word: { y: -104, beat: 0.04 },
+    word: { x: 0, y: -104, beat: 0.04 },
     /** two rings (old 92 px) ripple from the fingertip, the second one 0.31 s later */
     rings: { size: 92, from: 0.25, to: 1.5, peakAt: 0.4, lag: 0.31 },
     /** one poke every 0.6 s: the hand rests 14, 18 px off (turned 6°), presses in at 45 % (−4°, 90 %) */

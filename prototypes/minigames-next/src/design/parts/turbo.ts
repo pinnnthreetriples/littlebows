@@ -1,14 +1,15 @@
 // Turbo's pictures: the tap meter, tap rings, hot streaks, speed lines, the burst and the word (design system;
 // every value of its look lives here).
 import { ease, time } from "../tokens";
+import { homeLook } from "./home";
 import { spinLook } from "./spin";
 
 export const turboLook = {
   /** the resting scale of the bar */
   rest: { x: 1, y: 1 },
   meter: {
-    /** the bar's width (px) */
-    w: 346,
+    /** the bar's width (px): the panel at the wheel's side keeps its place */
+    w: homeLook.panel.meter.w,
     /** it comes up from this far below (px), once the camera has come in (owner 2026-12-15) */
     riseFrom: 150,
     in: { duration: time.long3, ease: ease.pop },
@@ -25,7 +26,6 @@ export const turboLook = {
   },
   burst: {
     sparks: { count: 38, size: 2.2 },
-    confetti: { above: 200, count: 26 },
   },
   fill: {
     /** the bar trembles at the last stage: amplitude (px), speed */
@@ -235,7 +235,7 @@ export const turboLook = {
     word: {
       at: 0.2,
       /** over the wheel's crown, this share of the screen's height down: never on the prize under the pointer (owner
-       *  2026-12-15) (a scene that does not place the salute: its own spot) */
+       *  2026-12-15) */
       y: 0.075,
       /** but always whole under the safe top (Telegram's «Назад» and menu in full screen): from the plaque's middle up to
        *  the tips of its wings at the top of the bounce and of their flap (px at its own size) */

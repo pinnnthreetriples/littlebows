@@ -6,7 +6,7 @@ import type { ArtName } from "../../design/art";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { D2R } from "../../fx/curves";
 import { pic } from "../../ui/pixi/kit";
-import type { Live } from "./parts";
+import type { Live } from "../../ui/pixi/glint";
 
 const A = sheetsLateLook.shop.art;
 type Spot = readonly [x: number, y: number, w: number, turn: number];

@@ -9,7 +9,9 @@ import { bootCss, bootHtml } from "../src/design/boot-css";
 import { bootLook as B } from "../src/design/parts/boot";
 import { backdropLook } from "../src/design/parts/backdrop";
 import { homeLook } from "../src/design/parts/home";
+import { pedestalLook } from "../src/design/parts/pedestal";
 import { shellLook } from "../src/design/parts/shell";
+import { wheelLook } from "../src/design/parts/wheel";
 import { grid, hex, quality, role } from "../src/design/tokens";
 import ar from "../src/i18n/ar";
 import de from "../src/i18n/de";
@@ -32,20 +34,22 @@ const SAY = Object.fromEntries(Object.entries(LANGS).map(([l, m]) => [l, [m["dow
 const code = (file: string): string => readFileSync(new URL(`../src/boot/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n")
   .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n");
 
-/** The look this build lays the home out with, as a short mark: the loading screen believes the scene's place it kept
- * only from a build with the same one (src/boot/loader.js `kept`). */
-const look = (): string => createHash("sha256").update(JSON.stringify([B, backdropLook, homeLook, shellLook.layout, grid])).digest("hex").slice(0, 12);
+/** The numbers this build lays the home's scene out by, as a short mark: the loading screen believes the scene's place it kept
+ * only from a build with the same ones (src/boot/loader.js `kept`). */
+const look = (): string => createHash("sha256").update(JSON.stringify(placeData())).digest("hex").slice(0, 12);
 
 /** The numbers `scenePlace` of src/boot/place.js counts by: the picture's, the window's and the home's own. */
 export function placeData() {
-  const St = backdropLook.stage;
-  const { colMax, colMaxSplit, sideMax, sideShare, splitGap, gap, cardGap, bottomInset, bottomExtra, heroMin, heroMinSplit, refW, refH, topShare, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift } = homeLook.comp;
+  const St = backdropLook.stage, L = shellLook.layout;
+  const { homeK, pointerUp, colMax, gap, cardGap, bottomInset, bottomExtra, heroMin, refW, refH, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift } = homeLook.comp;
   return {
-    w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below,
-    splitFrom: shellLook.layout.splitFrom, inset: shellLook.layout.inset, lowBelow: grid.lowBelow, narrowBelow: grid.narrowBelow, margin: grid.margin, marginNarrow: grid.marginNarrow,
+    w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, arch: St.arch,
+    splitFrom: L.splitFrom, gameMin: L.gameMin, inset: L.inset, air: L.air, panel: L.panel, lowBelow: grid.lowBelow, narrowBelow: grid.narrowBelow, margin: grid.margin, marginNarrow: grid.marginNarrow, gutter: grid.gutter,
+    // the wheel's outline as scenes/homeFit.ts has it (`SHAPE`)
+    wheel: { rim: wheelLook.geometry.ro, crown: pointerUp / homeK, foot: pedestalLook.layout.footBelowRim, footLow: wheelLook.beside.footLow, grow: homeLook.camera.tense },
     home: {
-      colMax, colMaxSplit, sideMax, sideShare, splitGap, gap, cardGap, bottomInset, bottomExtra, heroMin, heroMinSplit, refW, refH, topShare, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift,
-      barH: homeLook.starsChip.h, tickerH: homeLook.tickerBar.h, plateH: homeLook.offerBar.h,
+      colMax, gap, cardGap, bottomInset, bottomExtra, heroMin, refW, refH, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift,
+      barH: homeLook.starsChip.h, tickerH: homeLook.tickerBar.h, plateH: homeLook.offerBar.h, peek: homeLook.panel.peek,
     },
   };
 }

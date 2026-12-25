@@ -21,6 +21,13 @@ describe("the window", () => {
     expect(WIDE.map(([w, h]) => arrangeOf(w, h))).toEqual(["stack", "stack", "stack", "split", "split", "split", "split"]);
     // a nearly square one is not turned over by a pixel of the window's edge
     expect([arrangeOf(500, 480), arrangeOf(480, 480), arrangeOf(480, 500)]).toEqual(["stack", "stack", "stack"]);
+    // so small that a panel would leave the game no room beside it: one under another, though it is wide
+    for (const [w, h] of [[480, 320], [500, 430], [400, 340], [563, 300]]) expect(arrangeOf(w, h), `${w}x${h}`).toBe("stack");
+    for (const [w, h] of [[564, 300], [568, 320]]) {
+      const l = at(w, h);
+      expect(l.arrange, `${w}x${h}`).toBe("split");
+      expect(areas(l, {}).game.w, `${w}x${h}`).toBeGreaterThanOrEqual(240);
+    }
   });
   it("is narrow under 360 px and low under 640", () => {
     for (const [w, h] of WINDOWS) {

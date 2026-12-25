@@ -30,7 +30,8 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { Words } from "../../ui/intro/words";
 import { Sheet, type SheetOpts } from "./base";
 import { refuse, tk } from "./flows";
-import { Bar, glintMark, note, smallButton, tickSmall } from "./parts";
+import { Bar, note, smallButton, tickSmall } from "./parts";
+import { glintMark } from "../../ui/pixi/glint";
 import { openShop, openTopup } from "../sheets";
 import { Spare } from "./spare";
 

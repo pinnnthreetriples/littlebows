@@ -79,3 +79,17 @@ export const mixTint = (a: number, b: number, u: number): number => {
   const ch = (sh: number): number => Math.round(lerp((a >> sh) & BYTE, (b >> sh) & BYTE, u));
   return (ch(16) << 16) | (ch(8) << 8) | ch(0); // not-look: channel shifts
 };
+
+/** Linear keyframes: frames are [at, ...values] sorted by `at`; the values at `u` (0..1) go into `out` (kept by the caller), nothing is made. */
+export function keyframesInto(out: number[], u: number, frames: readonly (readonly number[])[]): void {
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1], b = frames[i];
+    if (u <= b[0]) {
+      const k = b[0] === a[0] ? 1 : (u - a[0]) / (b[0] - a[0]);
+      for (let j = 1; j < b.length; j++) out[j - 1] = a[j] + (b[j] - a[j]) * k;
+      return;
+    }
+  }
+  const last = frames[frames.length - 1];
+  for (let j = 1; j < last.length; j++) out[j - 1] = last[j];
+}

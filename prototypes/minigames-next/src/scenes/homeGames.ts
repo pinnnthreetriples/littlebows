@@ -1,6 +1,6 @@
 // THE TWO GAME CARDS of the home, «Кости» and «Сапёр»: their pictures, the dimmed look of a game still to come, their places.
 import gsap from "gsap";
-import { Container, Graphics, type RenderLayer, Sprite } from "pixi.js";
+import { Container, type RenderLayer, Sprite } from "pixi.js";
 import { acquire, addLazyBundles, tex } from "../core/assets";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
@@ -8,11 +8,13 @@ import { palette, rgba } from "../design/tokens";
 import { reelsOpen, reelsPreview, sapperOpen } from "../services/game";
 import { t as tr } from "../services/i18n";
 import { notice } from "../ui/notice";
-import { atlasPiece } from "../ui/pixi/atlas";
+import { ATLAS_RES } from "../ui/pixi/atlas";
 import { capsule, panel } from "../ui/pixi/frames";
 import { pressable } from "../ui/pixi/kit";
 import { blit } from "../ui/pixi/painter";
+import { SizedPic } from "../ui/pixi/sizedPic";
 import { Sticker } from "../ui/pixi/sticker";
+import type { HomeFit } from "./homeFit";
 import { CardAnswer } from "./homeAnswer";
 
 /** what moves a part of the home by the clock while the home is on the screen */
@@ -44,31 +46,30 @@ export function bringTile(then?: () => void): void {
 export const cardsFor = (): string => [reelsCard(), reelsCard() && reelsPreview(), sapperOpen()].join();
 type CardArt = "dice_sq" | "mines_sq" | "reels_sq";
 
-// A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
-// (instead of a mask and a translucent band on top every frame).
-const cardCache = new Map<string, ReturnType<typeof atlasPiece>>();
-function cardArt(art: CardArt, w: number, h: number): ReturnType<typeof atlasPiece> {
-  const key = `${art}:${Math.round(w)}x${Math.round(h)}`;
-  let t = cardCache.get(key);
-  if (t) return t;
-  t = atlasPiece(w, h, (c) => {
-    c.beginPath();
-    c.roundRect(0, 0, w, h, H.card.radius);
-    c.clip();
-    const src = tex(art);
-    const s = Math.max((w + H.card.bleed) / src.width, (h + H.card.bleed) / src.height);
-    const pw = src.width * s, phh = src.height * s;
-    blit(c, art, w / 2 - pw / 2, (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY, pw, phh);
-    const g = c.createLinearGradient(0, h - H.card.bandH, 0, h);
-    g.addColorStop(0, rgba("ink5", 0));
-    g.addColorStop(H.card.bandMidAt, rgba("ink5", H.card.bandMidAlpha));
-    g.addColorStop(1, rgba("ink5", H.card.bandEndAlpha));
-    c.fillStyle = g;
-    c.fillRect(0, h - H.card.bandH, w, H.card.bandH);
-  });
-  cardCache.set(key, t);
-  return t;
+// A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked for the card's size
+// (instead of a mask and a translucent band on top every frame). One for each art: the cards built anew take the same one.
+const arts = new Map<CardArt, SizedPic>();
+const paintArt = (art: CardArt) => (c: CanvasRenderingContext2D, w: number, h: number): void => {
+  c.beginPath();
+  c.roundRect(0, 0, w, h, H.card.radius);
+  c.clip();
+  const src = tex(art);
+  const s = Math.max((w + H.card.bleed) / src.width, (h + H.card.bleed) / src.height);
+  const pw = src.width * s, phh = src.height * s;
+  blit(c, art, w / 2 - pw / 2, (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY, pw, phh);
+  const g = c.createLinearGradient(0, h - H.card.bandH, 0, h);
+  g.addColorStop(0, rgba("ink5", 0));
+  g.addColorStop(H.card.bandMidAt, rgba("ink5", H.card.bandMidAlpha));
+  g.addColorStop(1, rgba("ink5", H.card.bandEndAlpha));
+  c.fillStyle = g;
+  c.fillRect(0, h - H.card.bandH, w, H.card.bandH);
+};
+function cardArt(art: CardArt): SizedPic {
+  let pic = arts.get(art);
+  if (!pic) arts.set(art, (pic = new SizedPic(paintArt(art))));
+  return pic;
 }
+interface Card { fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; nm: Sticker; soon: Container; answer: CardAnswer | null }
 
 /** What a tap on a tile opens; `free`: nothing else opens now; `waits`: something of the player's waits in «Сапёр» */
 type Opens = { free: () => boolean; sapper: () => Promise<void>; reels: () => Promise<void>; waits: () => boolean };
@@ -91,7 +92,6 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     const pic0 = new Sprite();
     pic0.label = art;
     if (!into) pic0.tint = palette[SN.tint];
-    const shade = new Graphics();
     const nm = new Sticker({ text: name, role: "head", letters: true, hot: true, layer: glow });
     if (!into) nm.alpha = SN.nameAlpha;
     const soon = new Container({ label: "soon" });
@@ -100,10 +100,10 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     st.position.set(sw / 2, uiLook.tag.h / 2);
     soon.addChild(capsule(sw, uiLook.tag.h), st);
     soon.visible = !!tag;
-    c.addChild(fr, pic0, shade, nm, soon);
+    c.addChild(fr, pic0, nm, soon);
     const answer = into ? new CardAnswer(c, pic0) : null;
     if (answer) c.addChild(answer.lights);
-    (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon, answer };
+    (c as Container & { p?: Card }).p = { fr, pic0, art: cardArt(art), nm, soon, answer };
     pressable(c, into ? () => {
       // a second tap while the scene loads opens nothing, and must not put out the answer to the first
       if (!open.free()) return;
@@ -121,16 +121,15 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
   games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined, undefined, open.waits));
 }
 
-/** The cards side by side from (`x`, `y`) of the page, each `gw` × `gh`. */
-export function layoutGames(games: Container, x: number, y: number, gw: number, gh: number): void {
+/** The cards side by side from (`x`, `y`) of the page, each `w` × `h`; `mirror`: the first one on the right. */
+export function layoutGames(games: Container, { x, y, w: gw, h: gh, mirror }: HomeFit["cards"]): void {
   games.children.forEach((c, i) => {
-    const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; soon: Container; answer: CardAnswer | null } };
-    card.position.set(x + i * (gw + H.comp.gap), y);
+    const card = c as Container & { p: Card };
+    card.position.set(x + (mirror ? 1 - i : i) * (gw + H.comp.cardGap), y);
     const p = card.p;
     p.fr.resize(gw, gh);
-    p.pic0.texture = cardArt(p.pic0.label as CardArt, gw - H.card.inset * 2, gh - H.card.inset * 2);
+    p.pic0.texture = p.art.at(gw - H.card.inset * 2, gh - H.card.inset * 2, ATLAS_RES);
     p.pic0.position.set(H.card.inset, H.card.inset);
-    p.shade.clear();
     p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
     const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
     p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
