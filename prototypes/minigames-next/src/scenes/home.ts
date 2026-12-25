@@ -15,7 +15,7 @@ import { cue } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { fetchAhead, preload } from "../core/assets";
+import { fetchAhead, letGo, preload } from "../core/assets";
 import { ease, palette, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -188,6 +188,8 @@ class Home implements Scene {
     this.more = new MoreCards((kind) => void this.openPrize(kind));
     const sectors = getSectors();
     this.wheel = new WheelView(sectors.map((s) => s.prize), { pedestal: 0, onTick: (sp) => tickFast(sp) && haptic("tick") });
+    // the wheel is painted: nothing in its sheets is drawn by itself (tests/unit/painted-pages.test.ts)
+    letGo("wheel", () => true);
     // isolate the wheel's per-frame rig/light visibility toggles from the surrounding home UI batcher & index buffer
     this.wheel.root.isRenderGroup = true;
     this.wheelHolder.addChild(this.wheel.root);
