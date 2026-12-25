@@ -170,6 +170,11 @@ export class Sheen extends Mesh<MeshGeometry, Shader> {
     if (run) this.look.uBand[0] = this.from + at;
   }
 
+  /** no light now: it costs a draw call of its own */
+  rest(): void {
+    if (this.renderable && warmFrames <= 0) this.renderable = false;
+  }
+
   override destroy(options?: Parameters<Mesh["destroy"]>[0]): void {
     if (this.destroyed) return;
     const g = this.geometry, s = this.shader;

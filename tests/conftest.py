@@ -1,3 +1,4 @@
+import shutil
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
@@ -5,11 +6,12 @@ from typing import Any
 import pytest
 from aiogram.fsm.storage.memory import MemoryStorage
 from alembic import command
+from alembic.script import ScriptDirectory
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from shop_bot.config import Settings
-from shop_bot.db.base import Base
+from shop_bot.db import session as db_session
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
@@ -18,21 +20,36 @@ from shop_bot.services.games import wins_feed
 from shop_bot.services.games.wallet import TOPUP_KEY
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner as repeat_runner
-from shop_bot.services.seed import seed
-from tests import db_template, migration_cache
+from tests import db_template, migration_cache, one_dialect
 from tests.analytics_capture import Recorder, recording
 from tests.sentry_capture import Capture, capturing
 
+LONGEST = "test_thousand_customers_are_drained_without_loss_or_duplicate"
 SLOW_MACHINE = 60  # seconds a file database waits for a write lock
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """The longest test starts first, whatever order pytest-randomly made: started last, it alone
+    kept the whole run waiting. The others stay in their random order."""
+    items.sort(key=lambda item: item.name != LONGEST)
 
 
 @pytest.fixture(scope="session", autouse=True)
 def migrations_once(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """Each migration runs once per test process: an empty file starts from a migrated copy."""
     with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ScriptDirectory, "from_config", migration_cache.scripts_once())
         patch.setattr(
             command, "upgrade", migration_cache.cached(tmp_path_factory.mktemp("alembic"))
         )
+        yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def statements_once() -> Iterator[None]:
+    """Each statement is compiled once per test process, as in the bot (tests/one_dialect.py)."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(db_session, "create_async_engine", one_dialect.shared())
         yield
 
 
@@ -158,18 +175,17 @@ def _loose(dbapi_conn: Any, _record: Any) -> None:
 
 
 @pytest.fixture
-async def filedb(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
+async def filedb(
+    tmp_path: Path, db_templates: tuple[Path, Path]
+) -> AsyncIterator[async_sessionmaker]:
     """The production engine (make_engine: a file SQLite in WAL mode) with the demo catalog:
     for races between sessions. Unlike `engine`, it checks the foreign keys."""
-    engine = make_engine(f"sqlite+aiosqlite:///{tmp_path.as_posix()}/file.db")
+    file = shutil.copyfile(db_templates[1], tmp_path / "file.db")
+    engine = make_engine(f"sqlite+aiosqlite:///{file.as_posix()}")
     # A loaded CI machine can hold a write for longer than SQLite's 5 seconds: wait, do not fail.
     event.listen(engine.sync_engine, "connect", _patient)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    maker = make_sessionmaker(engine)
-    async with maker() as session:
-        await seed(session)
-    yield maker
+    await db_template.now_in_settings(engine)
+    yield make_sessionmaker(engine)
     await translate.drain()  # as in `engine`: jobs end before the connections are closed
     await day_visits.drain()
     await engine.dispose()
