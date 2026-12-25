@@ -120,6 +120,23 @@ class UserRepo:
         await self._reload(user_id)
         return None
 
+    async def take_tries(self, user_id: int, count: int) -> int | None:
+        """Spends `count` tries at once, the won ones first: how many of them were bought ones, or
+        None, and nothing is taken, when there are fewer. Caller holds the player's writer lock
+        (video_starter.lock)."""
+        user = await self.session.get(User, user_id, populate_existing=True)
+        if user is None or user.tries_balance < count:
+            return None
+        won = min(user.bonus_tries, count)
+        result = await self.session.execute(
+            update(User)
+            .where(User.id == user_id, User.bonus_tries >= won, User.game_tries >= count - won)
+            .values(bonus_tries=User.bonus_tries - won, game_tries=User.game_tries - (count - won))
+            .execution_options(synchronize_session=False)
+        )
+        await self._reload(user_id)
+        return count - won if getattr(result, "rowcount", 0) == 1 else None
+
     async def clawback_tries(self, user_id: int, count: int) -> tuple[int, int]:
         """Takes back up to `count` bought game tries on a refund: (taken, shortfall).
 

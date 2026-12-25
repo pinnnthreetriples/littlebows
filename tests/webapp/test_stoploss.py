@@ -24,11 +24,11 @@ OTHER = 7002
 
 
 async def _week(
-    maker: async_sessionmaker, web: TestClient, spent: int, won: int, plays: int = 4
+    maker: async_sessionmaker, web: TestClient, won: int, plays: int = 4
 ) -> tuple[int, int]:
     """A wheel that gives back half (a video of 5 plays in 10 % of them: the room pays 125 for a
-    key, a play costs 25), and a week in which another player spent `spent` stars on `plays`
-    bought plays and won `won`. The player has stars for a play and no free try left."""
+    key, a play costs 25), and a week in which another player made `plays` plays on tries of a pack
+    bought before it and won `won`. The player has stars for a play and no free try left."""
     game_id, tier_id = await open_game(maker, prizes=((0, 90), (1, 10)), links=10)
     at = utc_now() - timedelta(days=2)
     async with maker() as session:
@@ -39,7 +39,6 @@ async def _week(
         assert user is not None
         user.game_stars = 100
         uow.add(User(id=OTHER, first_name="Борис"))
-        uow.add(StarMove(user_id=OTHER, amount=-spent, kind="spin", created_at=at))
         uow.add(StarMove(user_id=OTHER, amount=won, kind="win", created_at=at))
         for n in range(plays):
             uow.add(
@@ -69,7 +68,7 @@ async def _log(maker: async_sessionmaker) -> list[PayoutCorrection]:
 async def test_it_is_off_until_the_owner_turns_it_on(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await _week(sessionmaker, web, spent=1000, won=800)
+    game_id, tier_id = await _week(sessionmaker, web, won=80)
     assert (await play(web, game_id, tier_id, "paid-play-0001", pay="stars")).status == 200
     assert await _log(sessionmaker) == []
     state = (await _send(web, "GET", "/api/admin/editor", None))["pool"]["payout"]["stoploss"]
@@ -80,13 +79,13 @@ async def test_it_is_off_until_the_owner_turns_it_on(
 async def test_the_first_bought_play_of_a_week_recounts_once(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await _week(sessionmaker, web, spent=1000, won=800)  # 80 % given, 50 % set
+    game_id, tier_id = await _week(sessionmaker, web, won=80)  # 80 % given, 50 % set
     pool = (await _send(web, "PUT", PAYOUT, {"stoploss": True}))["pool"]
     assert pool["payout"]["stoploss"]["enabled"] is True
     for n in range(2):
         assert (await play(web, game_id, tier_id, f"paid-play-000{n}", pay="stars")).status == 200
     (row,) = await _log(sessionmaker)  # the second play is in the same week
-    assert (row.plays, row.spent, row.paid_out) == (4, 1000, 800)
+    assert (row.plays, row.spent, row.paid_out) == (4, 100, 80)
     assert row.target == pytest.approx(0.5) and row.factor == pytest.approx(0.625)
     state = (await _send(web, "GET", "/api/admin/editor", None))["pool"]["payout"]["stoploss"]
     assert state["factor"] == 0.625
@@ -96,7 +95,7 @@ async def test_the_first_bought_play_of_a_week_recounts_once(
 async def test_too_few_plays_are_not_judged(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await _week(sessionmaker, web, spent=1000, won=800, plays=3)
+    game_id, tier_id = await _week(sessionmaker, web, won=80, plays=3)
     await _send(web, "PUT", PAYOUT, {"stoploss": True})
     assert (await play(web, game_id, tier_id, "paid-play-0001", pay="stars")).status == 200
     (row,) = await _log(sessionmaker)
@@ -106,7 +105,7 @@ async def test_too_few_plays_are_not_judged(
 async def test_turning_it_off_gives_the_owners_weights_back(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await _week(sessionmaker, web, spent=1000, won=800)
+    game_id, tier_id = await _week(sessionmaker, web, won=80)
     await _send(web, "PUT", PAYOUT, {"stoploss": True})
     assert (await play(web, game_id, tier_id, "paid-play-0001", pay="stars")).status == 200
     pool = (await _send(web, "PUT", PAYOUT, {"stoploss": False}))["pool"]

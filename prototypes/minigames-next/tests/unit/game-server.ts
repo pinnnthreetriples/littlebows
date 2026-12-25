@@ -21,11 +21,13 @@ export const bodies = (path: string): Body[] => server.sent.filter((x) => x.path
 const sector = (index: number, prize: Body): Body => ({ index, prize_ids: [index + 1], videos: 0, tries: 0, discount: 0, name: "", price_cents: 0, rarity: 0, ...prize });
 export const WITHDRAW = { state: "none", left: 0, days: 21, min: 50, available: 0, ask: false, need_deposit: false, wager_left: 0 };
 export const GIFTS = { spent: 975, items: [{ kind: "super", goal: 1000, count: 50, state: "save", url: null }, { kind: "full", goal: 3000, count: 0, state: "save", url: null }] };
+/** the wheel; `free`: the day's free try is here */
+export const wheel = (free = false): Body => ({ id: 1, kind: "wheel", free_available: free, tiers: [{ id: 1, prizes: [], sectors: [
+  sector(0, { tries: 1 }), sector(1, { videos: 2 }), sector(2, { videos: 1 }), sector(3, { discount: 20 }),
+] }] });
 /** a player with 30 stars topped up and 70 won, one key and no try */
 const stateBody = (): Body => ({
-  games: [{ id: 1, kind: "wheel", free_available: false, tiers: [{ id: 1, prizes: [], sectors: [
-    sector(0, { tries: 1 }), sector(1, { videos: 2 }), sector(2, { videos: 1 }), sector(3, { discount: 20 }),
-  ] }] }],
+  games: [wheel()],
   tries: { balance: 0, price_stars: 25, packs: [{ count: 1, cents: 50, stars: 25 }], methods: ["stars"] },
   keys: 1, stars: 100, wallet: { play: 30, out: 70 }, won_total: 70, room: { prizes: [{ id: 1, stars: 100 }, { id: 2, stars: 5 }] },
   topup: { packs: [50, 100] }, offer: null, withdraw: WITHDRAW, gifts: GIFTS, ...server.state,

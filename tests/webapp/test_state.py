@@ -60,9 +60,12 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
         "price_cents": 50,
         "price_stars": 25,
         "packs": [
-            {"count": 1, "cents": 50, "stars": 25},
-            {"count": 5, "cents": 250, "stars": 125},
-            {"count": 10, "cents": 500, "stars": 250},
+            {"count": 1, "cents": 50, "stars": 25, "was_stars": 25, "wallet_stars": 25},
+            {"count": 5, "cents": 230, "stars": 115, "was_stars": 125, "wallet_stars": 115},
+            {"count": 10, "cents": 440, "stars": 220, "was_stars": 250, "wallet_stars": 220},
+            {"count": 25, "cents": 1050, "stars": 525, "was_stars": 625, "wallet_stars": 525},
+            {"count": 50, "cents": 2000, "stars": 1000, "was_stars": 1250, "wallet_stars": 1000},
+            {"count": 100, "cents": 3600, "stars": 1800, "was_stars": 2500, "wallet_stars": 1800},
         ],
         "methods": [],  # this app has neither a Stars bot nor CryptoBot
     }

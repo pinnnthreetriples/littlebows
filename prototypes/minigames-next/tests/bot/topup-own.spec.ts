@@ -1,14 +1,14 @@
 // «СВОЯ СУММА» in «ПОПОЛНИТЬ» (owner 2026-12-19): the number typed with the keyboard is the amount the bot is asked for;
 // it stays in the bounds; left empty, the pack picked before is paid. No real payment: the invoice link is a fake one.
 import { test, expect, type Page } from "@playwright/test";
-import { BILL, INVOICE_URL, home, installTelegram, json, mockServer, openGame, tapText, texts, watch } from "./tg";
+import { BILL, INVOICE_URL, TOPUP, home, installTelegram, json, mockServer, openGame, stateBody, tapText, texts, watch } from "./tg";
 
 const PAY = /^ОПЛАТИТЬ$/;
 
 async function openTopup(page: Page): Promise<ReturnType<typeof watch>> {
   const w = watch(page);
   await installTelegram(page);
-  await mockServer(page);
+  await mockServer(page, stateBody({ topup: TOPUP }));
   await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL, id: BILL }));
   await openGame(page);
   await home(page);

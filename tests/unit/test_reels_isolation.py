@@ -126,10 +126,10 @@ async def test_a_reels_spin_leaves_a_newbie_his_scenario_but_marks_the_account(u
 
 
 async def _wheel_week(uow: Uow) -> None:
-    """600 stars spent on the wheel (one move names no play), 300 won in the room."""
+    """A bought try of 600 stars played on the wheel, 300 won in the room."""
+    await uow.settings.set("game_try_price_stars", "600")
     row = await _play(uow, "wheel", "paid")
-    _move(uow, -500, "spin", row.id)
-    _move(uow, -100, "spin")
+    _move(uow, -600, "spin", row.id)
     _move(uow, 300, "win")
     await uow.flush()
 
@@ -143,7 +143,6 @@ async def test_the_weekly_correction_counts_the_pool_games_alone(uow: Uow) -> No
     row = await _play(uow, "reels", "paid", videos_count=2)
     _move(uow, -1000, "spin", row.id)
     _move(uow, 9000, "reelwin", row.id)
-    assert await uow.economy.pool_spent(SPAN) == 600
     assert await stoploss.room_won(uow, SPAN) == 300
     assert (await uow.economy.plays(SPAN, paid=True)).plays == 1
     await uow.settings.set(stoploss.FACTOR, "1000")
@@ -176,21 +175,21 @@ async def test_the_money_report_keeps_reels_apart_but_counts_its_stars(uow: Uow)
     }
     paid = await _play(uow, "reels", "paid", videos_count=1)
     await _play(uow, "reels", "free", source="free", day="2026-11-05")
-    _move(uow, -200, "spin", paid.id)
-    _move(uow, 100, "reelwin", paid.id)
-    await past(uow, "stars", 100, cost=200, at=AT, user_id=USER)
+    _move(uow, 150, "reelwin", paid.id)
+    # a try of a pack with a discount: the return goes by the price of a single one
+    await past(uow, "stars", 150, cost=480, at=AT, user_id=USER)
     after = await report_json(uow, 7, NOW, frozenset())
     assert (after["paid"], after["free"]) == (before["paid"], before["free"])
     assert after["reels"] == {
         "plays": 1,  # the spins: «paid» and «free» above are plays with none
         "paid_plays": 1,
         "players": 1,
-        "spent": 200,
-        "won": 100,
-        "return": 0.5,
+        "spent": 600,
+        "won": 150,
+        "return": 0.25,
     }
     money = after["money"]
-    assert (money["spent"], money["won"], money["return"]) == (800, 400, 0.5)
+    assert (money["spent"], money["won"], money["return"]) == (1200, 450, 0.375)
 
 
 async def test_what_the_games_share_counts_reels_plays(uow: Uow) -> None:

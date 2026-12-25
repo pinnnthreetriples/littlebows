@@ -42,9 +42,9 @@ export class BoxedLight extends Mesh {
   }
   private uv(): void {
     const b = this.box, c = Math.cos(this.turned), s = Math.sin(this.turned), u = this.geometry.uvs;
-    const corners = [b.x0, b.y0, b.x1, b.y0, b.x1, b.y1, b.x0, b.y1];
-    for (let i = 0; i < corners.length; i += 2) {
-      const x = corners[i], y = corners[i + 1];
+    // (every frame of a turning light: nothing is made here)
+    for (let i = 0; i < XY; i += 2) {
+      const x = i === 0 || i === XY - 2 ? b.x0 : b.x1, y = i < XY / 2 ? b.y0 : b.y1;
       // the point turned back by the picture's turn, in the picture's 0..1
       u[i] = (x * c + y * s) / this.pw + 0.5;
       u[i + 1] = (y * c - x * s) / this.ph + 0.5;
