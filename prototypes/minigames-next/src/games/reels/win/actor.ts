@@ -10,6 +10,7 @@ import { bell, clamp01, hump, inCubic, lerp, mixTint, outBack, outCubic, smooth 
 import { blink, part, spr } from "../parts";
 import { type Cell, LID } from "../reel";
 import { Rig } from "../rig";
+import { cut } from "../walled";
 import { light } from "./lights";
 import { blows, main, Pose } from "./pose";
 import { Ring, shock } from "./ring";
@@ -414,7 +415,7 @@ export class Actor {
     if (!s.visible) return;
     s.position.set(x, y);
     s.scale.set(lerp(from, to, outCubic(u)));
-    s.alpha = a * (1 - u) ** 2;
+    s.alpha = a * (1 - u) ** 2 * cut(x, s.width / 2); // not-look: half of it
   }
   /** what shines in the symbol itself, in its own colour, and the ring that runs out of the blow of its act */
   private lit(stay: number): void {
