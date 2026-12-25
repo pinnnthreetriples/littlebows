@@ -228,7 +228,7 @@ test("«НАБОР ЦЕЛИКОМ»: a text is read, only what changes is listed
   await field.fill(JSON.stringify(SET, null, 2));
   await expect(sheet.getByRole("alert")).toBeHidden();
   const list = [...[[0, 5, 40], [5, 15, 30], [10, 25, 20], [50, 60, 10]].flatMap(([was, to, chance], i) => [`Сектор ${i + 1}, звёзд${was} → ${to}`, `Сектор ${i + 1}, шанс, %${chance} → 25`]),
-    "Порог пополнений, звёзд200 → 210", "1 видео: шанс, %30 → 31", "Пусто: шанс, %20 → 19", "Насколько чаще, %180 → 200", "Видео игроку в неделю3 → 4"];
+    "Порог покупок, звёзд200 → 210", "1 видео: шанс, %30 → 31", "Пусто: шанс, %20 → 19", "Насколько чаще, %180 → 200", "Видео игроку в неделю3 → 4"];
   await expect(rows).toHaveText(list);
   await sheet.getByRole("button", { name: "ОТМЕНА" }).click();
   await expect(sheet).toHaveCount(0);

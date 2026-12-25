@@ -2,7 +2,7 @@
 // «Сапёр» with nothing to pay), the crown over a long scene, and made-up sums that follow the owner's own settings.
 import { test, expect, type Page } from "@playwright/test";
 import { LONG, list, open, sees, shows, start } from "./ownerList";
-import { errors, json, settle, stateBody, tapText, watch, withdrawBody } from "./tg";
+import { errors, json, settle, stateBody, tapText, TOPUP, watch, withdrawBody } from "./tg";
 
 const changes = (w: ReturnType<typeof watch>): string[] => w.api.filter((h) => h.method !== "GET").map((h) => `${h.method} ${h.path}`);
 const owners = (over: Parameters<typeof stateBody>[0] = {}) => stateBody({ admin: true, tries: 7, stars: 30, free: false, sapper: true, ...over });
@@ -10,7 +10,7 @@ const hat = (page: Page) => page.evaluate(() => (window as unknown as { __probe:
 
 test("screens: how to pay, one's own amount, one chest bought of three, «Сапёр» with nothing to pay", async ({ page }) => {
   test.slow();
-  const w = watch(page), errs = errors(page), state = owners();
+  const w = watch(page), errs = errors(page), state = owners({ topup: TOPUP });
   state.tries.methods = ["stars", "cryptobot"];
   await start(page, { lbPractice: "1" }, state);
   await list(page);

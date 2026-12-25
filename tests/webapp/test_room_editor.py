@@ -224,7 +224,7 @@ async def test_the_big_sectors_gate_is_read_and_saved_with_the_wheel(web: TestCl
     assert (saved["top_deposit"], saved["free_cap"]) == (500, 0)
     assert (await _put(web, _body() | {"top_deposit": 500})).status == 400  # both or none
     refused = await _put(web, _body() | {"top_deposit": -1, "free_cap": 350})
-    assert refused.status == 400 and "Порог пополнений" in (await refused.json())["message"]
+    assert refused.status == 400 and "Порог покупок" in (await refused.json())["message"]
     kept = await (await web.get(PATH, headers=auth(ADMIN))).json()
     assert (kept["top_deposit"], kept["free_cap"]) == (500, 0)
 

@@ -247,7 +247,7 @@
     "До вывода не хватает {count} ★": "Mancano {count} ★ per prelevare",
     "Окно вывода — целое число дней от 1 до {max}.": "La finestra di prelievo è un numero intero di giorni da 1 a {max}.",
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "Il minimo di prelievo è un numero intero di stelle da 1 a {max}.",
-    "Порог пополнений и потолок без пополнения — целые числа звёзд от 0 до {max}.": "La soglia di ricariche e il tetto senza ricariche sono numeri interi di stelle da 0 a {max}.",
+    "Порог покупок и потолок без покупок — целые числа звёзд от 0 до {max}.": "La soglia di acquisti e il tetto senza acquisti sono numeri interi di stelle da 0 a {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Il prelievo non è ancora disponibile: la finestra non è finita.",
     "Для вывода нужно не меньше {count} звёзд.": "Per prelevare servono almeno {count} stelle.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ Sono passati {days} g.\n\n",
