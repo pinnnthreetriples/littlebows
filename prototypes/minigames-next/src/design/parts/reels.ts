@@ -35,7 +35,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [136, 214], rl_cd_back: [136, 214], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
-  rl_bw_t0: [1102, 174], rl_bw_t1a: [572, 218], rl_bw_t1b: [578, 218], rl_bw_t1c: [808, 324], rl_bw_t2a: [1138, 265], rl_bw_t2b: [1023, 265], rl_bw_h0: [1351, 427], rl_bw_h1a: [826, 469], rl_bw_h1b: [833, 469], rl_bw_h1c: [1057, 574], rl_bw_h2a: [1393, 518], rl_bw_h2b: [1274, 518],
+  rl_bw_t0: [1102, 174], rl_bw_t1a: [572, 218], rl_bw_t1b: [578, 218], rl_bw_t1c: [808, 409], rl_bw_t2a: [1138, 265], rl_bw_t2b: [1023, 265], rl_bw_h0: [1351, 427], rl_bw_h1a: [826, 469], rl_bw_h1b: [833, 469], rl_bw_h1c: [1057, 658], rl_bw_h2a: [1393, 518], rl_bw_h2b: [1274, 518],
   rl_bw_crown: [355, 218], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360], rl_bw_star: [176, 167], rl_bw_ticket: [280, 241],
   rl_bw_f0: [260, 384], rl_bw_f1: [260, 384], rl_bw_f2: [260, 384], rl_bw_hat: [640, 627], rl_bw_g0: [300, 652], rl_bw_g1: [300, 652], rl_bw_drape: [440, 614], rl_bw_k0: [186, 292], rl_bw_k1: [186, 292], rl_bw_k2: [186, 292], rl_bw_horse: [400, 449], rl_bw_n0: [312, 312], rl_bw_n1: [258, 364],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
