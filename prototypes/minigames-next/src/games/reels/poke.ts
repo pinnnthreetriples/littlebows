@@ -1,4 +1,4 @@
-// A finger on a symbol of the resting reels: it hops out of its row and does its trick. Nothing is started or changed by it.
+// A finger on a symbol of the resting reels: it hops and does its small move, as in a line that calls (calls.ts). Nothing is started or changed by it.
 import { Container } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
@@ -18,7 +18,7 @@ export function pokes(stage: Stage, calm: () => boolean): Container {
     if (!one || now < till[c]) return;
     till[c] = now + HOP.s * 1000;
     haptic("tap");
-    stage.life.act(one, true);
+    stage.life.act(one, false);
     reels[c].take(HOP, 0, 1, c < reels.length / 2 ? 1 : -1, 1 << row);
   });
   return zone;
