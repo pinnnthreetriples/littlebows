@@ -322,8 +322,8 @@ export class Big extends Container {
     if (!whole) return;
     if (tier === 1) air.paper(B.paper.n[1]);
     if (tier === TOP || this.hasty || this.total === B.tiers[1]) this.settle(false);
-    else if (this.last === TOP) this.count.go(this.total - K.three.clicks, K.two.onward[1] + K.two.more * Math.log10(this.total / B.tiers[TOP]), K.pow);
-    else this.count.go(this.total * K.two.held, lerp(K.two.onward[0], K.two.onward[1], (this.total - B.tiers[1]) / (B.tiers[TOP] - B.tiers[1])), K.pow);
+    else if (this.last === TOP) this.count.go(this.total - K.three.clicks, K.two.onward[1] + K.two.more * Math.log10(this.total / B.tiers[TOP]), K.two.rise);
+    else this.count.go(this.total * K.two.held, lerp(K.two.onward[0], K.two.onward[1], (this.total - B.tiers[1]) / (B.tiers[TOP] - B.tiers[1])), K.two.rise);
   }
   /** the whole sum stands: its digits strike; `alone`: no word has struck with it, the blow is its own */
   private settle(alone: boolean): void {
@@ -768,7 +768,7 @@ export class Big extends Container {
     this.beat += dt * lerp(Q.hz[i], Q.fast[i], heat);
     if (this.beat < 1) return;
     this.beat -= 1;
-    this.thump = this.landed ? Q.stand : lerp(0.5, 1, heat); // not-look: a calm beat is half of a hot one
+    this.thump = this.landed ? Q.stand : lerp(Q.throws[i][0], Q.throws[i][1], heat);
     const hot = this.landed ? Q.after[i] : heat;
     this.light.swell(lerp(Q.light[0], Q.light[1], hot));
     this.light.ring(this.sumY(i), hot);
@@ -820,7 +820,7 @@ export class Big extends Container {
       if (this.act === "two" && this.struck === this.titles[1].length) {
         for (const w of this.titles[1]) w.pop(); // frame-ok: once a hundred
         this.light.swell(1);
-        this.h.quake(T2.quake);
+        this.h.quake(T2.quake * (1 + inQuad(count.share)));
       }
     }
     this.h.follow(v);
@@ -875,7 +875,7 @@ export class Big extends Container {
     air.k = this.k;
     if (bright && !this.held && (act !== "two" || this.t > K.two.tear)) coins.rain(dt, B.coins.rain.rate[i] * (landed ? 1 + this.gush : act === "two" ? 1 + B.coins.rain.climb * heat : 1));
     if (shown && i) close.rain(dt, B.close.every[i], half, true);
-    air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky - this.ups[i], this.sumY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? B.fire.climb : 0);
+    air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky - this.ups[i], this.sumY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? lerp(B.fire.climb[0], B.fire.climb[1], heat) : 0);
     if (shown && !this.held) air.burn(dt, i, this.sumY(i), this.sum.half * this.k);
     // a rocket has burst: what is left of the torn curtain flaps, the room lights up
     if (air.opened !== this.heard) {
