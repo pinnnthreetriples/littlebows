@@ -19,13 +19,23 @@ export function deal(names: readonly string[], seconds: Readonly<Record<string, 
   return out;
 }
 
+/** How long each test took on CI, by its name. */
+export const seconds = JSON.parse(readFileSync(new URL("./seconds.json", import.meta.url), "utf8")) as Record<string, number>;
+
+/** The tests of 20 seconds and more, as Playwright's `grep` sees them. They start first (playwright.bot.config.ts). */
+export const LONG_TESTS = new RegExp(
+  Object.keys(seconds)
+    .filter((n) => seconds[n]! >= 20)
+    .map((n) => n.replaceAll(" › ", " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|"),
+);
+
 /** «file.spec.ts › title» (Playwright lets no two tests have one); no line in it, that changes with every edit above the test. */
 const nameOf = (t: TestCase): string => t.titlePath().slice(2).join(" › ");
 
 export default class Deal implements Reporter {
   async preprocess({ config, suite, testRun }: { config: FullConfig; suite: Suite; testRun: TestRun }): Promise<void> {
     if (!config.shard) return;
-    const seconds = JSON.parse(readFileSync(new URL("./seconds.json", import.meta.url), "utf8")) as Record<string, number>;
     const tests = suite.allTests(), machine = deal(tests.map(nameOf), seconds, config.shard.total);
     testRun.skipSharding();
     let left = 0;

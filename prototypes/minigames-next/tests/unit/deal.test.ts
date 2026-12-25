@@ -1,6 +1,6 @@
 // The browser tests are dealt to CI's machines by their seconds (tests/bot/deal.ts): none left out, none twice, no machine much longer.
 import { describe, expect, it } from "vitest";
-import { deal } from "../bot/deal";
+import { deal, LONG_TESTS } from "../bot/deal";
 import seconds from "../bot/seconds.json";
 
 const names = Object.keys(seconds), took: Record<string, number> = seconds;
@@ -13,9 +13,12 @@ describe("the deal of the browser tests", () => {
     expect(new Set(dealt.values()).size).toBe(9);
     expect(deal([...all].reverse(), took, 9)).toEqual(dealt);
   });
-  it.each([4, 6, 9])("leaves no one of %i machines more than a minute longer than another", (machines) => {
+  it.each([4, 5, 6, 9])("leaves no one of %i machines more than a minute longer than another", (machines) => {
     const l = loads(deal(names, took, machines), machines);
     expect(Math.max(...l) - Math.min(...l)).toBeLessThan(60);
+  });
+  it("starts the tests of 20 seconds and more first, and only them", () => {
+    expect(names.filter((n) => LONG_TESTS.test(n.replaceAll(" › ", " ")))).toEqual(names.filter((n) => (took[n] ?? 0) >= 20));
   });
   it("works without any seconds: by number", () => {
     const l = [0, 0, 0];
