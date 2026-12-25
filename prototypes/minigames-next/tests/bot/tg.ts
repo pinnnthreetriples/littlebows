@@ -236,7 +236,8 @@ function drawnForPictures(ctx: BrowserContext): void {
 }
 
 /** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
- *  need every frame (`allFrames`), the frames over PW_FPS a second, the loading screen's picture and the game's own. */
+ *  need every frame (`allFrames`), the frames over PW_FPS a second, the loading screen's picture, the game's own and what is in its
+ *  picture files (tests/unit/pictures.test.ts unpacks each of them). */
 const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
 async function spare(page: Page): Promise<void> {
   const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
@@ -247,6 +248,8 @@ async function spare(page: Page): Promise<void> {
   await ctx.addInitScript(fewerFrames, 1000 / fps);
   await ctx.addInitScript(unpainted);
   await ctx.addInitScript(unseen);
+  // unpacking its 57 pictures was a fifth of what a start costs: tests/bot/serve.mjs gives even ones of the same sizes
+  await ctx.addCookies([{ name: "pictures", value: "blank", domain: "127.0.0.1", path: "/" }]);
   drawnForPictures(ctx);
 }
 /** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
