@@ -30,10 +30,10 @@ class Half extends Mesh<MeshGeometry> {
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
   }
   /** `reach`: how far the leading edge is drawn at a row (0..1); `wave`: how high the folds ripple; `lift`: the hem's rise; `press`: how the braid gives in a blow */
-  hang(reach: Float32Array, tall: number, t: number, wave: number, lift: number, press: number): void {
+  hang(reach: Float32Array, tall: number, t: number, wave: number, lift: number, press: number, least: number): void {
     const p = this.pos, from = this.side > 0 ? 0 : STAGE;
     for (let j = 0, o = 0; j < ROWS; j++) {
-      const v = (Math.floor(j / NY) + (j % NY) / (NY - 1)) / TILES, far = reach[j] * FULL, braid = Math.min(far, V.braidW * (1 - press)), cloth = far - braid, stir = wave * (V.waveTop + (1 - V.waveTop) * v);
+      const v = (Math.floor(j / NY) + (j % NY) / (NY - 1)) / TILES, full = reach[j] * FULL, seen = full < least ? 0 : 1, far = full * seen, braid = Math.min(far, V.braidW * (1 - press)), cloth = far - braid, stir = seen * wave * (V.waveTop + (1 - V.waveTop) * v);
       // what ripples in the cloth stirs its edge too
       const edge = Math.sin(v * V.slant * 2 - t * V.hz) * stir * V.edge * clamp01(1 - reach[j]);
       for (let i = 0; i < NX; i++, o += 2) {
@@ -65,6 +65,8 @@ export class Curtain extends Container {
   private t = 0;
   /** where the rail stands: 0 is open, 1 is shut */
   shut = 0;
+  /** nearer to its side than this a row of it is not seen, units */
+  private least = 0;
   /** how much of the dark under the arch and at the foot there is */
   gloom = 1;
   constructor() {
@@ -75,10 +77,10 @@ export class Curtain extends Container {
     this.eventMode = "none";
     this.visible = false;
   }
-  /** `wide`: how wide it hangs, units; the stage's width at least */
-  fit(top: number, bottom: number, wide: number = STAGE): void {
-    this.scale.x = Math.max(1, wide / STAGE); // not-look: as wide as the screen
-    this.position.set(MID * (1 - this.scale.x), top);
+  /** `beside`: there are pillars, and nothing hides its edge over them */
+  fit(top: number, bottom: number, beside = false): void {
+    this.least = beside ? V.least : 0;
+    this.y = top;
     this.tall = bottom - top;
     for (const s of this.shades) {
       s.y = this.tall / 2;
@@ -102,7 +104,7 @@ export class Curtain extends Container {
   }
   /** how far the halves stand apart in the middle of their height, units */
   get gap(): number {
-    return Math.max(0, (1 - this.reach[Math.floor(ROWS / 2)]) * 2 * FULL * this.scale.x);
+    return Math.max(0, (1 - this.reach[Math.floor(ROWS / 2)]) * 2 * FULL);
   }
   private drape(): void {
     const { at, speed, reach } = this, low = Math.abs(speed[LINKS - 1]), wave = Math.min(V.waveMost, V.idle + low * V.wave), lift = Math.min(V.liftMost, low * V.lift);
@@ -115,8 +117,8 @@ export class Curtain extends Container {
       reach[j] = Math.min(1, Math.max(0, x));
     }
     press = Math.min(V.pressMost, press * V.press);
-    this.halves[0].hang(reach, this.tall, this.t, wave, lift, press);
-    this.halves[1].hang(reach, this.tall, this.t, wave, lift, press);
+    this.halves[0].hang(reach, this.tall, this.t, wave, lift, press, this.least);
+    this.halves[1].hang(reach, this.tall, this.t, wave, lift, press, this.least);
     const edge = reach[Math.floor(ROWS / 2)] * FULL, a = clamp01(this.shut * 1.5 - 0.5) * V.dusk.a * this.gloom; // not-look: it comes when the curtain is half shut
     this.shades[0].x = edge;
     this.shades[1].x = STAGE - edge;

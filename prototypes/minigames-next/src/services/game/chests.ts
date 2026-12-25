@@ -51,13 +51,14 @@ export function saleSeen(): void {
   if (lastPlay && !saleIsHere()) seenPlay(lastPlay);
 }
 
-/** The player's choice of the sale's chests: «some» buys `chests` for one payment, «all» the three, «rest» all that are left after a purchase, «skip»
+/** The player's choice of the sale's chests: «one» buys `chest`, «all» the three, «rest» the other two after «one», «skip»
  * gives them up (the page closes them). `unit`: the tries of one video on the screen. Throws ApiError no_tries when the
- * player has fewer than it costs; a repeat is answered with the state as it is. The practice pays nothing. */
-export async function chooseSale(action: SaleAction, chests: readonly number[] = [], unit?: number): Promise<Sale> {
+ * player has fewer than it costs (the page opens the shop of tries and asks again); a repeat is answered with the state as it is. The
+ * practice pays nothing. */
+export async function chooseSale(action: SaleAction, chest: number | null, unit?: number): Promise<Sale> {
   const lastPlay = last();
-  if (saleIsHere() || !lastPlay) return fakeChoice(action, chests);
-  const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest: null, price: unit, ...(action === "some" ? { chests } : {}) });
+  if (saleIsHere() || !lastPlay) return fakeChoice(action, chest);
+  const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest, price: unit });
   wrote();
   seenPlay(lastPlay);
   if (r.tries !== undefined) setTries(r.tries);

@@ -3,7 +3,6 @@
 // is games/reels/stage.ts, how it is played games/reels/machine.ts, every number of the look design/parts/reels.ts.
 import { Container, Sprite, Texture } from "pixi.js";
 import { aheadAtRest, drawAhead, runAhead, type Step } from "../core/ahead";
-import { drawAll } from "../core/drawAll";
 import { acquire, addLazyBundles, drop, park, warm } from "../core/assets";
 import { coolLater, dropLater, fetchLater, putLater, sizeLater, sourceOf } from "../core/later";
 import type { Layout } from "../core/layout";
@@ -17,6 +16,8 @@ import { ease, time } from "../design/tokens";
 import { reelsLook } from "../design/parts/reels";
 import { couponLook } from "../design/parts/reelsCoupon";
 import { shellLook } from "../design/parts/shell";
+import { topLook } from "../design/parts/reelsTop";
+import { uiLook } from "../design/parts/ui";
 import { demoPeek, dropPieces, loadPiece, piecesOf } from "../games/chest/peek";
 import type { Piece } from "../ui/pixi/peekFilm";
 import { Acts } from "../games/reels/acts";
@@ -25,7 +26,6 @@ import { Film } from "../games/reels/film";
 import { statesLook } from "../design/parts/reelsStates";
 import { pageAhead } from "../games/reels/lights";
 import { lightAhead } from "../games/reels/win/lights";
-import { corners, crossAt, type Seat, seatOf } from "../games/reels/fit";
 import { Machine, type Note } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
 import { programsAhead } from "../games/reels/programs";
@@ -147,7 +147,7 @@ class Reels implements Scene {
     // what is painted by code needs none of the pictures: it is made while they are on their way
     const ahead = [...paints(), ...Film.ahead()];
     let here = false;
-    const come = addLazyBundles().then(() => Promise.all([acquire("reels", ID, undefined, true, true), acquire("sale", ID, undefined, true, true)])).finally(() => (here = true));
+    const come = addLazyBundles().then(() => acquire("reels", ID, undefined, true, true)).finally(() => (here = true));
     come.catch(() => undefined);
     // (a frame that sends a picture to the graphics card is long without it)
     for (; !here; await nextFrame()) runAhead(ahead, SLICE.least);
@@ -167,7 +167,7 @@ class Reels implements Scene {
     made.unshift(...this.machine.stage.words(), ...this.machine.stage.first());
     while (!runAhead(made, slice())) await nextFrame();
     const { falling, wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
-    await drawAll([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
+    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
     // a small picture that is in none of these (a digit of the price, the edge of a card) may be the first on its page: the page goes now, not in the middle of a show
     warm(openPages(PAGES));
     // and what stands there from the first frame: that frame sends nothing
@@ -219,7 +219,7 @@ class Reels implements Scene {
       warm([putLater(name)]);
     }
     const { sale, film, big, gears, coupon } = machine.stage;
-    await drawAll([...sale.layers, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
+    await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
     if (gone()) return;
     warm(openPages(PAGES)); // as in `prepare`
     this.due = false;
@@ -328,6 +328,29 @@ class Reels implements Scene {
     yield;
     yield* this.seating(layout());
   }
+  /** What the theatre can show is drawn once where nobody sees it, `ms` of it a frame: its pictures and letters are on the graphics card. */
+  private async warm(all: Container[], turn = (): Promise<unknown> => nextFrame().then(() => true), ms = (): number => 0): Promise<void> {
+    let end = performance.now() + ms();
+    const stand = new Container();
+    for (const c of all) {
+      const p = c.parent!, at = p.getChildIndex(c);
+      const hid: Container[] = [];
+      const show = (n: Container): void => {
+        if (!n.visible) hid.push(n);
+        n.visible = true;
+        for (const k of n.children) show(k);
+      };
+      show(c);
+      drawAhead(c, stand);
+      for (const n of hid) n.visible = false;
+      p.addChildAt(c, at);
+      if (performance.now() < end) continue;
+      if (!(await turn())) break;
+      end = performance.now() + ms();
+    }
+    stand.destroy();
+  }
+
   enter(): void {
     const touch = (e: Event): void => {
       this.machine.stage.wind.touch();
@@ -430,21 +453,20 @@ class Reels implements Scene {
     this.made = false;
     dropLater(LATER_SHEETS);
     drop("reels", ID);
-    drop("sale", ID);
   }
 
   // ---- the place ----
-  private fit(l: Layout): Seat {
-    const seat = seatOf(l);
-    this.s = seat.s;
-    return seat;
+  private fit(l: Layout): { x: number; y: number; h: number } {
+    const top = l.safe.top, foot = Math.max(0, l.safe.bottom - S.foot), h = l.height - top - foot;
+    this.s = Math.min(l.width, h * S.ratio) / S.w;
+    return { x: (l.width - S.w * this.s) / 2, y: top, h };
   }
   private place(l: Layout): void {
     for (const _ of this.seating(l));
   }
   private *seating(l: Layout): Generator<void, void> {
     this.seated = l;
-    const seat = this.fit(l), { x, y, h } = seat;
+    const { x, y, h } = this.fit(l), BK = topLook.back, one = (S.w * this.s) / BK.of;
     this.narrow = x <= 0;
     this.machine.stage.quake.seat(x, y, this.s);
     yield* this.machine.stage.seating(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
@@ -459,13 +481,15 @@ class Reels implements Scene {
         g.setSize(x > 0 ? BLEED - left : 0, to - from);
       }
     });
-    const at = corners(l, seat), cross = crossAt(l, seat);
-    this.arrowX = at.back;
-    this.helpX = at.across;
-    this.arrowY = at.y;
+    const side = Math.max(BK.x * one, uiLook.back.size / 2 + BK.air);
+    this.arrowX = l.rtl ? l.width - side : side;
+    this.helpX = l.width - this.arrowX;
+    this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
     this.still();
     this.machine.stage.coupon.seat((this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
-    this.machine.stage.sale.seat(cross.x, cross.y);
+    // the cross belongs to the discount's stage: on a wide screen it does not hang alone in the far corner
+    const { aside } = reelsLook.sale.cross, cross = (l.width - this.arrowX - x) / this.s;
+    this.machine.stage.sale.seat(Math.max(-aside, Math.min(S.w + aside, cross)), (this.arrowY - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }
 

@@ -6,9 +6,9 @@ import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
 import { bell, clamp01, lerp, outBack, outCubic } from "../../fx/curves";
-import type { Acts } from "../reels/acts";
+import type { Acts } from "./acts";
 import { PeekFilm, type Piece } from "../../ui/pixi/peekFilm";
-import { spr, stockPiece } from "../reels/parts";
+import { spr, stockPiece } from "./parts";
 
 const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take, B = C.bought, G = C.gone;
 export interface At { x: number; y: number }
@@ -34,6 +34,8 @@ export class Chest extends Container {
   private readonly lock: Sprite;
   private readonly card = new Container();
   private readonly peek = new PeekFilm(L.film.size / L.film.px, stockPiece());
+  private readonly cast: Sprite | null = null;
+  private readonly dark: number = 0;
   private turned = 0;
   /** s since the knocking began */
   private knock = Infinity;
@@ -41,6 +43,11 @@ export class Chest extends Container {
   /** s since the clapper in it threw the lid back */
   private peeping = Infinity;
   private pressed = false;
+  /** how much higher than its place its video hangs */
+  private high = 0;
+  /** how much farther out, how much smaller than laid out */
+  private out = 0;
+  private less = 1;
   /** it goes off the stage */
   private away = false;
   private t = Math.random() * Math.PI * 2;
@@ -50,7 +57,8 @@ export class Chest extends Container {
   private fell = false;
   /** where it stands on the stage */
   home: Place = { x: 0, y: 0, k: 1 };
-  constructor(private readonly acts: Acts) {
+  /** `front`: it stands before the others and throws a shadow on them */
+  constructor(private readonly acts: Acts, front: boolean) {
     super({ label: "chest" });
     const foot = (s: Sprite, y: number): Sprite => {
       s.anchor.set(0.5, 1);
@@ -82,9 +90,15 @@ export class Chest extends Container {
     this.leak.scale.set(Q.leak.kx, Q.leak.ky);
     // laid over, not added: another blend mode over each of the three cost two draw calls a chest
     this.peek.halo.blendMode = "normal";
-    this.peek.scale.set(L.film.px);
     this.card.addChild(this.peek);
     this.body.addChild(this.lining, foot(spr("rl_sc_box"), P.box), this.glow, this.heap, this.film, foot(spr("rl_sc_front"), 0), this.leak, this.lid, this.lock);
+    if (front) {
+      const [w, h, at, a] = C.chest.cast, cast = spr("rl_shade", 0, at);
+      cast.scale.set(w, h);
+      cast.alpha = this.dark = a;
+      this.cast = cast;
+      this.addChild(cast);
+    }
     this.addChild(under, this.body, this.card);
     const [x, y, w, h] = C.chest.hit;
     this.hitArea = new Rectangle(x, y, w, h);
@@ -112,8 +126,9 @@ export class Chest extends Container {
     this.lining.scale.y = Math.max(P.edge, inside / -Math.cos(P.swing));
   }
   shut(): void {
-    for (const p of this.children) p.alpha = 1;
-    this.card.x = 0;
+    for (const p of this.children) p.alpha = p === this.cast ? this.dark : 1;
+    this.card.x = this.high = this.out = 0;
+    this.less = 1;
     this.body.visible = true;
     this.body.pivot.y = 0;
     this.open = this.looks = this.away = false;
@@ -177,6 +192,10 @@ export class Chest extends Container {
     this.fell = true;
     this.acts.fromTo(this.scale, { x: k * L.wideK, y: k * L.flatK }, { x: k, y: k, duration: L.inS, ease: ease.spring, overwrite: true });
   }
+  /** its video hangs `units` higher, over what stands beside it, `out` farther aside, so much smaller */
+  raise(units: number, out: number, less: number): void {
+    this.acts.to(this, { high: units / this.home.k, out: out / this.home.k, less, duration: C.chest.upS, ease: ease.pop, overwrite: "auto" });
+  }
   /** the lid flies back, the video leaps out */
   private leap(side: number, wait: number): void {
     const A = this.acts, c = this.card, at = wait + L.lag;
@@ -186,7 +205,7 @@ export class Chest extends Container {
     c.visible = true;
     c.alpha = 0;
     A.to(c, { alpha: 1, duration: L.outS, delay: at, overwrite: true });
-    A.fromTo(c, { y: L.from, rotation: (side || 1) * L.spin }, { y: L.y, rotation: 0, duration: L.inS, delay: at, ease: ease.pop });
+    A.fromTo(c, { y: L.from, rotation: (side || 1) * L.spin }, { y: L.y, rotation: side * L.side, duration: L.inS, delay: at, ease: ease.pop });
     A.fromTo(c.scale, { x: 0, y: 0 }, { x: L.k, y: L.k, duration: L.inS, delay: at, ease: ease.pop, overwrite: true });
   }
   private sink(y: number): void {
@@ -209,6 +228,7 @@ export class Chest extends Container {
   fly(row: At, to: At, k: number, wait: number, up: number, merge: number): void {
     const c = this.card, h = this.home, U = B.up, M = B.merge, lean = Math.sign(row.x - to.x), big = (U.k * k) / h.k, small = big * M.k, at = up + M.at;
     this.acts.line({ delay: wait })
+      .to(this, { high: 0, out: 0, less: 1, duration: up, ease: ease.inOut, overwrite: "auto" }, 0)
       .to(c, { x: (row.x - h.x) / h.k, duration: up, ease: ease.inOut }, 0)
       .to(c, { y: (row.y - h.y) / h.k, rotation: lean * U.turn, duration: up, ease: ease.pop, overwrite: "auto" }, 0)
       .to(c.scale, { x: big, y: big, duration: up, ease: ease.out, overwrite: "auto" }, 0)
@@ -334,6 +354,8 @@ export class Chest extends Container {
   private swing(): void {
     if (!this.card.visible) return;
     this.peek.update(this.t);
-    this.card.pivot.y = L.bob * Math.sin(this.t * L.bobW);
+    // (a pivot moves the other way and grows with the video: from the chest it comes straight to that height)
+    this.card.pivot.set(-this.out / L.k, L.bob * Math.sin(this.t * L.bobW) + this.high / L.k);
+    this.peek.scale.set(L.film.px * this.less);
   }
 }

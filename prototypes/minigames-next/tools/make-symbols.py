@@ -10,7 +10,7 @@ Every symbol is laid of its parts, and its whole picture is those same parts whe
   rl_p_<id>_*    the parts that move (games/reels/rig.ts)
   rl_sh_<id>     what it throws on the cloth: a shadow in its colours; the best payers a faint light of their own round it
   rl_lit_<id>    its shape in white light, its rim brighter; the game tints it
-  rl_cf_<name>   a card of the great fan of a discount (games/sale/fan.ts); rl_tag: the small one the winners turn into; rl_cd_*: the cards that fly from the ribbon
+  rl_cf_<name>   a card of the great fan of a discount (games/reels/saleFan.ts); rl_tag: the small one the winners turn into; rl_cd_*: the cards that fly from the ribbon
                  of a launch (magic.ts); art/rl_bw_k*: those the big shows throw (then tools/make-show.py near). All of them are of one pack: the symbol's, stood upright
   rl_w_love, rl_w_bit: what flies off a heart, off the box: a small heart, a white bit of paper
 and design/parts/reelsParts.ts: how big each stands (units of the stage) and where its middle is from the middle of the symbol; the points of its outline for the star dust."""

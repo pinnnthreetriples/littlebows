@@ -26,9 +26,9 @@ async function everything(): Promise<void> {
   await game.askPlay(2, 5);
   game.applyWin({ index: 0, prize: SALE, play: null, paid: false, wallet: game.getWallet() });
   for (const a of ["one", "rest", "skip", "all", "sell"] as const) await refused(game.chooseChests(a, 1));
-  for (const a of ["some", "rest", "all", "skip"] as const) {
+  for (const a of ["one", "rest", "all", "skip"] as const) {
     game.saleOf(null, SALE);
-    await refused(game.chooseSale(a, [1]));
+    await refused(game.chooseSale(a, 1));
   }
   await game.choose([1, 2]);
   await refused(game.roomSpin());
@@ -79,8 +79,8 @@ describe("the demo", () => {
     expect(await game.chooseChests("all", null)).toMatchObject({ outcome: "all", tries: 7 });
     expect(await game.chooseChests("sell", null)).toMatchObject({ outcome: "sell", keys: 1 });
     expect(game.saleOf(null, SALE)).toMatchObject({ percent: 20, price: 3, unit: 2, state: "held" });
-    expect(await game.chooseSale("some", [1])).toMatchObject({ state: "rest", taken: [1], bought: 1, tries: 5 });
-    expect(await game.chooseSale("rest")).toMatchObject({ state: "done", taken: [0, 1, 2], tries: 1 });
+    expect(await game.chooseSale("one", 1)).toMatchObject({ state: "rest", taken: [1], bought: 1, tries: 5 });
+    expect(await game.chooseSale("rest", null)).toMatchObject({ state: "done", taken: [0, 1, 2], tries: 1 });
     await game.topup(100, "stars");
     await game.buyTries(5, "stars", 115);
     expect(numbers(), "the won stars were not touched").toMatchObject({ tries: 6, play: 105, out: 600 });
@@ -102,7 +102,7 @@ describe("the demo", () => {
     expect(await refused(game.spin())).toBe("no_tries");
     expect(await refused(game.chooseChests("all", null))).toBe("no_tries");
     game.saleOf(null, SALE);
-    expect(await refused(game.chooseSale("some", [0]))).toBe("no_tries");
+    expect(await refused(game.chooseSale("one", 0))).toBe("no_tries");
     for (const p of [game.topup(5, "stars"), game.buyTries(1, "stars", 25), game.withdraw()]) await expect(p).rejects.toMatchObject({ code: "refused", message: "Нет" });
     expect(await refused(game.takeGift("super"))).toBe("net");
     expect(numbers()).toMatchObject({ tries: 0, play: 10, out: 0 });
@@ -142,7 +142,7 @@ describe("the owner's practice", () => {
     expect(await game.enterRoom()).toBe(false);
     for (const a of ["one", "rest", "skip", "all", "sell"] as const) await game.chooseChests(a, 1);
     game.saleOf(null, SALE);
-    await game.chooseSale("all");
+    await game.chooseSale("all", null);
     await game.choose([1, 2]);
     game.withdrawSeen();
     expect(numbers()).toEqual(before);
@@ -163,7 +163,7 @@ describe("the owner's practice", () => {
     const won = await game.spin();
     expect(game.saleOf(won.play, won.prize)).toEqual(sale);
     server.answers["/api/play/sale"] = [{ body: { ...sale, state: "rest", chest: 1, bought: 1, tries: 11 } }];
-    await game.chooseSale("some", [1]);
+    await game.chooseSale("one", 1);
     expect([bodies("/api/play/sale").length, numbers().tries]).toEqual([1, 11]);
   });
 
@@ -175,7 +175,7 @@ describe("the owner's practice", () => {
     await game.setPractice(true);
     server.sent.length = 0;
     game.saleOf(null, SALE);
-    expect(await game.chooseSale("some", [1])).toMatchObject({ state: "rest", taken: [1] });
+    expect(await game.chooseSale("one", 1)).toMatchObject({ state: "rest", taken: [1] });
     expect(changing()).toEqual([]);
   });
 

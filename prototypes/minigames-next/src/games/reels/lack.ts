@@ -8,11 +8,11 @@ import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { bell, clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
-import { t as tr } from "../../services/i18n";
-import type { Acts } from "../reels/acts";
-import { Roll } from "../reels/digits";
-import { burst, part, spr } from "../reels/parts";
-import { GoldLine } from "./line";
+import { lacksWord, words } from "../../i18n/reels/ru";
+import type { Acts } from "./acts";
+import { Roll } from "./digits";
+import { Tries } from "./lettering";
+import { burst, part, spr } from "./parts";
 import { type Held, ticket } from "./till";
 
 const L = prizeLook.lack, H = L.head, O = L.goal, K = L.knock, [FROM, TO] = L.fill;
@@ -48,7 +48,7 @@ class Gold extends Mesh<MeshGeometry> {
 
 export class Lack extends Container implements Held {
   readonly wide = L.wide;
-  private readonly line: GoldLine;
+  private readonly line = new Tries(words.lacks, L.line.k, L.line.room, words.lacksOf);
   private readonly tube = new Container({ label: "tube" });
   private readonly gold = new Gold();
   private readonly glow = spr("rl_glow");
@@ -63,9 +63,8 @@ export class Lack extends Container implements Held {
   /** the attempts it shows */
   had = -1;
   /** `at`: a place of the tube on the stage */
-  constructor(private readonly h: { acts: Acts; sparks: Emitter }, private readonly at: (x: number, y: number) => { x: number; y: number }, onScreen: number) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter }, private readonly at: (x: number, y: number) => { x: number; y: number }) {
     super({ label: "lack" });
-    this.line = new GoldLine(tr("trio.needTries", { n: 1 }), L.line.k, L.line.room, onScreen); // not-look: any number, until it is known
     this.eventMode = "none";
     this.line.position.y = L.line.y;
     this.tube.position.y = L.tube.y;
@@ -102,7 +101,7 @@ export class Lack extends Container implements Held {
   }
   /** «НЕ ХВАТАЕТ 3 ПОПЫТОК» */
   private lacking(n: number): void {
-    this.line.text(tr("trio.needTries", { n }));
+    this.line.set(n, lacksWord(n));
   }
   /** Attempts have come: `had` of `need` now. True: they are enough, the tube is full. */
   async more(had: number, need: number): Promise<boolean> {

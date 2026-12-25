@@ -9,7 +9,7 @@ import { clamp01, springStep } from "../../fx/curves";
 import { ATLAS_RES } from "../../ui/pixi/atlas";
 import { capsule, type Frame } from "../../ui/pixi/frames";
 import { smooth } from "../../ui/pixi/smooth";
-import { middle } from "../reels/parts";
+import { middle } from "./parts";
 
 const T = prizeLook.till, F = T.fare, PX = reelsLook.sale.px, NEAR = 0.05; // not-look: units that nobody sees
 
