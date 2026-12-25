@@ -7,7 +7,8 @@ import { peekLook } from "../../design/parts/peek";
 import { trioLook } from "../../design/parts/trio";
 import { ease, palette, time } from "../../design/tokens";
 import { beam } from "../../fx/textures";
-import { brief, PeekFilm, piecesOf, popIn, type Piece } from "./peek";
+import { PeekFilm, type Piece, popIn } from "../../ui/pixi/peekFilm";
+import { brief, piecesOf } from "./peek";
 import type { Chest } from "./trioParts";
 import type { TrioLayout } from "./trioLayout";
 

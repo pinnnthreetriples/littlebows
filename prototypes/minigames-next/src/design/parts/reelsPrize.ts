@@ -157,8 +157,6 @@ export const prizeLook = /* @__PURE__ */ skinned({
   asks: { dark: 0.5, s: 0.22 },
   /** the payment takes longer: the button goes dim, s after the tap */
   button: { wait: 0.25 },
-  /** the blurred pieces of the videos on the stage are in its warm light */
-  film: 0xffd2a4,
   /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
   joy: {
     /** the light the videos fly into */

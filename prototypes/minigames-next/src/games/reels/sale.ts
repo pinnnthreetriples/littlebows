@@ -28,12 +28,12 @@ import { sameSize } from "../../ui/pixi/sticker";
 import type { Acts } from "./acts";
 import { Bought } from "./bought";
 import { Bulbs } from "./bulbs";
-import type { Piece } from "../chest/peek";
+import type { Piece } from "../../ui/pixi/peekFilm";
 import { Chest, KNOCK, OPENED, type Place, SLAM } from "./chest";
 import { Curtain } from "./curtain";
 import { beam, type Cut } from "./cut";
 import { Lack } from "./lack";
-import { burst, part, spr } from "./parts";
+import { burst, spr } from "./parts";
 import { Price } from "./price";
 import type { Hall } from "./saleHall";
 import { SaleLight } from "./saleLight";
@@ -707,7 +707,7 @@ export class Sale {
   private room(): void {
     const [a, mid, b] = this.chests, H = C.chest, any = a.looks || mid.looks || b.looks, k = this.plateK;
     const high = mid.looks && (a.looks || b.looks), less = high ? H.less : 1; // not-look: as laid out
-    const under = (this.asking || this.lacks ? this.now.y + this.tips.sure.height * k : this.sign.foot) + H.free, tall = part("rl_sc_card").height * C.look.k * less;
+    const under = (this.asking || this.lacks ? this.now.y + this.tips.sure.height * k : this.sign.foot) + H.free, tall = C.look.film.size * C.look.k * less;
     // how much higher a video may hang than it does by itself; below 0: how much it has to give way
     const free = (c: Chest): number => c.home.y + (C.look.y - tall / 2) * c.home.k - under, rise = Math.min(high ? H.up * k : 0, free(mid));
     mid.raise(mid.looks ? rise : 0, 0, less);

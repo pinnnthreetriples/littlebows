@@ -1,5 +1,5 @@
 // The show of a won video: the clappers of the line whirl into the middle one, it lifts its arm higher with each, holds its breath with the lamps and claps; it turns over at its place on
-// the reels, and on its back is a little window in the ruby frame where the video's moments run by as symbols on a reel. They stop on one of them; the window springs out to the middle of the
+// the reels, and on its back is a little film window where the video's moments run by as symbols on a reel. They stop on one of them; the window springs out to the middle of the
 // stage, the velvet shuts behind it, «ВИДЕО!» strikes over it and the choice stands, its last seconds struck in great numbers; then one of three ways out: it becomes the great clapper,
 // «ТВОЁ ВИДЕО!», or a key, that flies up into the counter in a feast of coins, or trembles and goes up in smoke: «НЕ УСПЕЛ!». The velvet opens on what stood behind it.
 // All of it is a function of time, and every part begins where the one before it stood: no value jumps.
@@ -9,7 +9,7 @@ import type { ArtName } from "../../../design/art";
 import type { Burst } from "../../../design/parts/reels";
 import { videoLook } from "../../../design/parts/reelsVideo";
 import { approach, bell, clamp01, hump, inCubic, lerp, mixTint, outBack, outCubic, ring, smooth, TAU } from "../../../fx/curves";
-import type { Piece } from "../../chest/peek";
+import type { Piece } from "../../../ui/pixi/peekFilm";
 import { type Flight, fly } from "../../../fx/particles";
 import { words } from "../../../i18n/reels/ru";
 import { Lettering } from "../lettering";
@@ -371,6 +371,7 @@ export class Show extends Container {
       this.kit.h.lamps(R.tick.lamps);
     }
     this.passed = whole;
+    this.window.run = this.moment;
     this.strip.show(this.frames, run, this.moment, speed / R.fast);
     this.echo.show(this.frames, run, this.moment, speed / R.fast);
   }
@@ -380,6 +381,7 @@ export class Show extends Container {
   }
   private draw(a: number, glint = 0, heat = 0, beat = 0): void {
     this.strip.alpha = a;
+    this.window.run = this.moment;
     this.strip.show(this.frames, R.frames, this.moment, 0);
     this.echo.show(this.frames, R.frames, this.moment, 0);
     this.window.lay(this.pose, a, glint, heat, beat);

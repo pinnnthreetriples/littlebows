@@ -18,7 +18,8 @@ import { couponLook } from "../design/parts/reelsCoupon";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { uiLook } from "../design/parts/ui";
-import { demoPeek, dropPieces, loadPiece, type Piece, piecesOf } from "../games/chest/peek";
+import { demoPeek, dropPieces, loadPiece, piecesOf } from "../games/chest/peek";
+import type { Piece } from "../ui/pixi/peekFilm";
 import { Acts } from "../games/reels/acts";
 import { ember } from "../games/reels/ember";
 import { Film } from "../games/reels/film";
@@ -555,11 +556,13 @@ class Reels implements Scene {
   private peeked = 0;
   private async pieces(show: ReelsPlay): Promise<void> {
     const { film, sale } = this.machine.stage, { machine } = this;
-    if (!show.peeks || (!show.video && !show.sale)) return;
+    // the demo has no videos: `&peek` shows its drawn ones over the chests too
+    const urls = show.peeks ?? (show.sale && demoPeek() ? Array.from({ length: reelsLook.sale.n }, () => null) : null);
+    if (!urls || (!show.video && !show.sale)) return;
     if (show.video) film.load([]);
     else sale.load([]);
     dropPieces();
-    const mine = ++this.peeked, got = await piecesOf(show.peeks);
+    const mine = ++this.peeked, got = await piecesOf(urls);
     if (!this.built || this.machine !== machine || mine !== this.peeked) return;
     warm(got.flatMap((p) => (p ? [p.frames[0].source] : [])));
     if (show.sale) sale.load(got);

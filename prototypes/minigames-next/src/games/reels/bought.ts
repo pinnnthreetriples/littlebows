@@ -79,7 +79,7 @@ export class Bought extends Container {
   place(x: number, y: number, k: number, roof: number): void {
     const U = B.up;
     this.k = k;
-    this.row = Math.max(y + U.dy * k, roof + (part("rl_sc_card").height / 2) * U.k * k + U.air * k);
+    this.row = Math.max(y + U.dy * k, roof + (reelsLook.sale.look.film.size / 2) * U.k * k + U.air * k);
     for (const c of [this.rays, this.flash, this.hoop]) c.position.set(x, y);
     this.prize.position.set(x, y);
     // what stands there already is as big as the stage is now

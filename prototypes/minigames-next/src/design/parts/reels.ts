@@ -31,7 +31,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_wa_rings: [2048, 1024],
   rl_sc_box: [661, 369], rl_sc_heap: [535, 236], rl_sc_front: [661, 266], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395],
   rl_sc_vbody: [513, 450], rl_sc_varm: [513, 220],
-  rl_fm_frame: [880, 960], rl_fm_timer: [236, 236],
+  rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [136, 214], rl_cd_back: [136, 214], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
@@ -41,7 +41,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_b0: [251, 318], rl_bw_b1: [251, 318], rl_bw_b2: [251, 318], rl_bw_b3: [251, 318], rl_bw_b4: [251, 318], rl_bw_b5: [251, 318], rl_bw_b6: [251, 318], rl_bw_b7: [251, 318], rl_bw_b8: [251, 318], rl_bw_b9: [251, 318], rl_bw_sm: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
-  rl_video: [260, 255], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [294, 260],
+  rl_video: [260, 255], rl_cut: [280, 40], rl_tag_minus: [165, 260], rl_tag_pct: [294, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
   rl_sl_x: [207, 260], rl_abc: [1340, 880], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
@@ -254,10 +254,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
   catch: { n: 8, percent: 5, ready: 1.62, time: 3, clockK: 12, over: 60, fly: { x: 585, y: 270 } },
   /** sparks: the glow thrown about (units a second) */
   spark: { art: "rl_glow", unit: 128, sizeMin: 0.6, sizeMax: 1.3, lifeMin: 0.4, lifeMax: 0.8, g: 160, lift: 0.6, fade: 3, drag: 1.6 },
-  /** the won video (its scene: reelsVideo.ts): the cuts it is shown in, the finger that leads it left (taken) or right (sold for a key), the hand that shows how */
+  /** the won video (its scene: reelsVideo.ts): the finger that leads it left (taken) or right (sold for a key), the hand that shows how */
   film: {
-    /** the pieces of the video, cut one after another: how long each is on, how much bigger than the screen it is and grows, how far it slides, the flash of a cut */
-    cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
     /** the white light everything blue is tinted from (the reels' own glow is gold) */
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
     /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone; how quickly the window comes after the finger, a s */
@@ -283,7 +281,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { /** the lower edge of the box's back and of the stars in it */ box: 0, heap: -170, lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, /** the lid falls shut */ shutS: 0.3, lag: 0.12, glow: 0.17, k: 1.75, screenW: 276, screenH: 180, y: -770, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, /** the lid falls shut */ shutS: 0.3, lag: 0.12, glow: 0.17, k: 1.75, /** its film window (ui/pixi/peekFilm.ts), units; so many of them are one px of it */ film: { size: 268, px: 2 }, y: -770, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
     take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.15, lagS: 0.12, wait: 0.74, /** their videos were out before the tap */ ready: 0.5 },
     /** The empty chests go into the blow: the lid slams, then the chest flies to where the videos meet, the middle one last; so small there, how it turns. One that was not bought jumps off the stage to its side: how far, how high, s, how it turns */

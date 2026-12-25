@@ -38,6 +38,8 @@ export const peekLook = {
     /** it comes: from `from` of its size, `t` s; it goes: `out` s */
     in: { from: 0.3, t: 0.4, rot: -8 }, out: { t: 0.25, to: 0.4 },
   },
+  /** a video without a piece in «Барабаны»: `n` blurred pictures of their own, `s` seconds each */
+  stock: { n: 5, s: 0.95 },
   /** on a card of the deck: the clapper turns over (`turn` s each half), its back is the window `k` × the card's width,
    *  at the clapper's place; it shows the whole piece, `show` s at least, then turns back. A tap that moved less than `slop` px shows it again.
    *  The card's light flashes `flash` at each turn; `sparks` glints fly at the turn's middle */

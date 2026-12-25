@@ -1,5 +1,5 @@
 // The show of a won video in «Барабаны» (games/reels/video/): the clappers of the line whirl into the middle one, which turns over at its place on the reels into a little window
-// in the ruby frame with a piece of the video; that leaps out before the velvet; its words, the six seconds, the three ways out. Units of the stage 1170 wide, times in s, turns in rad, shares
+// in the film window with a piece of the video; that leaps out before the velvet; its words, the six seconds, the three ways out. Units of the stage 1170 wide, times in s, turns in rad, shares
 // of the window 0..1. The window and its dial are laid out big and shown `place.k` of that.
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
@@ -72,17 +72,16 @@ export const videoLook = /* @__PURE__ */ skinned({
     /** it sways a little as it hangs there: rad, how quickly */
     sway: 0.2, swayHold: 0.07, swayHz: 2.6, nod: 0.6, blinks: 3, blinkS: 0.2,
   },
-  /** the window: the ruby frame of the videos over the chests, round a square (tools/make-video-frame.py) */
+  /** the window: the film window of every preview (parts/peek.ts `film`) */
   gate: {
-    grid: 6, power: 0.7, dust: 14, art: { w: 880, h: 960, x: 0, y: 0 },
+    grid: 6, power: 0.7, dust: 14, /** its side, units (its opening is `strip.open`); so many of them are one px of its painted parts */ size: 800, px: 3,
     /** The lamp behind the pictures, added to them: a dark one is never an empty square. A soft light and the same one so much wider: its colours, how strong; warmer and stronger as the time runs out */
     lamp: { heart: { tint: 0x7a50ff, a: 0.36, cut: 0.94 }, wide: { tint: 0x5a34d8, a: 0.46, cut: 0.5 }, /** a piece so bright (0..255) needs all of it, so bright `least` of it */ dark: [40, 120], least: 0.25, hot: 0xff3e6c, hotA: 0.5 },
     flood: { a: 0.45, from: 0.2, to: 0.95, stops: [[0, "rgba(255,255,255,.4)"], [1, "rgba(255,255,255,.95)"]] as Stops },
     shade: { from: 0.55, to: 1.35, stops: [[0, "rgba(20,4,50,0)"], [0.6, "rgba(20,4,50,.18)"], [1, "rgba(20,4,50,.6)"]] as Stops },
     glint: { w: 190, lean: 220, a: 0.5, s: 0.9, /** while the choice stands it comes again, s */ every: 2.2, stops: [[0, "rgba(255,255,255,0)"], [0.5, "rgba(255,250,235,.9)"], [1, "rgba(255,255,255,0)"]] as Stops },
-    /** the line of the time in the frame's enamel: the middle of its bars (half across, half down), how wide its light and its heart are; it runs under the rubies (their middles, so near none of it is seen, how softly
-     *  it goes in) and the scrolls; the spark at its end comes up in `sparkIn` of the time; the comet: a share of the way long, rounds a s */
-    line: { x: 392, y: 400, points: 128, halo: 84, haloA: 1.1, core: 22, gem: { x: 385, y: 397, r: 50, soft: 36, /** its light while its share of the time lasts; as the spark goes by */ glow: 1.7, a: 0.5, beat: 0.35, flash: 1.6, wide: 0.035, tint: 0xff3a6c }, scroll: { x: 196, soft: 30 }, white: 0xffdf8c, dye: 0.6, spark: 1.1, sparkIn: 0.02, beat: 0.35, calm: 0xffb648, warm: 0xff9a3a, hot: 0xff6a1e,
+    /** the line of the time on the window's rim: how wide its light and its heart are; the spark at its end comes up in `sparkIn` of the time; the comet: a share of the way long, rounds a s */
+    line: { points: 128, halo: 84, haloA: 1.1, core: 22, white: 0xffdf8c, dye: 0.6, spark: 1.1, sparkIn: 0.02, beat: 0.35, calm: 0xffb648, warm: 0xff9a3a, hot: 0xff6a1e,
       stops: [[0, "rgba(255,255,255,0)"], [0.25, "rgba(255,255,255,.12)"], [0.42, "rgba(255,255,255,.7)"], [0.5, "rgba(255,255,255,1)"], [0.58, "rgba(255,255,255,.7)"], [0.75, "rgba(255,255,255,.12)"], [1, "rgba(255,255,255,0)"]] as Stops,
       comet: { long: 0.4, wide: 60, dim: 0.25, hz: 1.1 } },
     stamp: { from: 0.15, clap: 0.78, key: 0.68, small: 0.7, ding: 0.1, clapTilt: -0.08, keyTilt: -0.6 },
