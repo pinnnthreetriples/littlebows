@@ -22,8 +22,6 @@ export const shellLook = {
   layout: { splitFrom: 1.15, gameMin: 240, inset: 12, gap: 12, air: 8, panel: { share: 1 / 3, min: 280, max: 440 } },
   /** the lost connection: how often it is tried again, how long the page's own address is waited for (ms) */
   down: { retryMs: 5000, reachMs: 8000 },
-  /** the head of a DOM page, drawn by the canvas under it: the ribbon's box (as uiLook.ribbon's) and its scale */
-  pageHead: { box: { w: 362, h: 140 }, scale: 0.74 },
   sheet: {
     /** the close ends by itself if no transitionend arrives */
     closeFallbackMs: 400,

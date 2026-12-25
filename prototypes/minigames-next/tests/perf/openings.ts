@@ -65,7 +65,7 @@ export type OpeningId = (typeof OPENINGS)[number]["id"];
 /** Windows and screens that were in the game before the check (2026-12-21) and have no driver yet. The list only shrinks: a file is
  *  taken out when its opening gets a driver. tests/unit/openings.test.ts holds the same list frozen, so nothing new hides here. */
 export const UNCHECKED: readonly string[] = [
-  "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts", "screens/samples.ts",
+  "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts",
   "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts",
   "screens/sheets/stake.ts", "screens/sheets/stakeIntro.ts", "screens/sheets/telegramOnly.ts", "screens/sheets/topup.ts",
   "screens/sheets/topupOwn.ts", "screens/sheets/payChoice.ts",

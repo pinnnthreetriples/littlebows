@@ -18,7 +18,7 @@ from shop_bot.handlers.admin.settings import OPTIONS
 from shop_bot.services import main_only
 
 SECTIONS_FOR_ALL = {
-    *("menu", "users", "order", "delivery_list", "samples", "notices", "scn"),
+    *("menu", "users", "order", "delivery_list", "notices", "scn"),
     *("broadcast", "repeat", "promo", "promow", "gprize"),
     *("screens", "editlang", "looks", "translate"),
     *("video_archive", "video_counts", "video_delivery", "video_sources", "video_starter"),

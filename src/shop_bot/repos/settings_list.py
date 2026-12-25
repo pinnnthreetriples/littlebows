@@ -175,7 +175,6 @@ KNOWN = (
     Known("edit_mode:", SWITCH),
     Known("edit_lang:", TEXT),
     Known("stats_text_only:", SWITCH),
-    Known("sample_wait:", JSON),  # the file a sample waits for (services/sample_intake.py)
     Known("look_style:", TEXT),
     Known("look_icon:", TEXT),
     Known("look_text:", TEXT),
