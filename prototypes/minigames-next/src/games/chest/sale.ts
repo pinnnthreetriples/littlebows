@@ -221,7 +221,6 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       if (done) {
         over = true;
         disarm();
-        tl.to(sum, { alpha: 0, duration: SM.sum.out, ease: ease.in }, 0);
       }
       peek?.hideChests(tl, 0, [...fresh]);
       // three open heaps side by side keep inside the grid only drawn together first

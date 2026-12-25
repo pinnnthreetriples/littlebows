@@ -76,7 +76,7 @@ export const saleLook = {
     focus: { scale: 1.12, lift: -4, inFor: time.medium2, outFor: time.long1, inEase: ease.out, outEase: ease.pop },
     /** the sign comes down on its chains */
     sign: { s: time.xlong2, ease: ease.pop },
-    /** the great number slams in, breathes, and leaves once nothing is left to buy */
+    /** the great number slams in, breathes, and leaves when the chests are gone */
     sum: { at: 0.32, from: 2.1, s: time.long1, breath: 0.022, hz: 2.1, out: time.medium3 },
     /** the cross pops in `crossAt` s into the entrance (it flips as the win window's: winLook.motion.close) */
     crossAt: 1,
