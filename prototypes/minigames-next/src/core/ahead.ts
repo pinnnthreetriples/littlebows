@@ -3,9 +3,9 @@
 // processor 4 times slower). Instead the window is cut into steps of a millisecond or two, and the steps run here: a few a frame, for
 // a small share of the frame, while something else is on the screen. The window then finds everything made.
 // How to use it: docs/CODE-RULES.md, «A new window or screen».
-import { Container, RenderTexture } from "pixi.js";
+import { RenderTexture, type Container } from "pixi.js";
 import { app } from "./app";
-import { fullPace, nextFrame, onFrame } from "./loop";
+import { fullPace, onFrame } from "./loop";
 import { activeScene, navBusy } from "./nav";
 import { probeHook } from "./probe";
 
@@ -57,27 +57,4 @@ export function drawAhead(node: Container, stand: Container): void {
   } finally {
     stand.removeChild(node);
   }
-}
-
-/** What a scene can show, hidden parts too, is drawn once where nobody sees it, `ms` of it a frame: its pictures and letters are on the graphics card. */
-export async function drawAll(all: Container[], turn = (): Promise<unknown> => nextFrame().then(() => true), ms = (): number => 0): Promise<void> {
-  let end = performance.now() + ms();
-  const stand = new Container();
-  for (const c of all) {
-    const p = c.parent!, at = p.getChildIndex(c);
-    const hid: Container[] = [];
-    const show = (n: Container): void => {
-      if (!n.visible) hid.push(n);
-      n.visible = true;
-      for (const k of n.children) show(k);
-    };
-    show(c);
-    drawAhead(c, stand);
-    for (const n of hid) n.visible = false;
-    p.addChildAt(c, at);
-    if (performance.now() < end) continue;
-    if (!(await turn())) break;
-    end = performance.now() + ms();
-  }
-  stand.destroy();
 }

@@ -2,7 +2,8 @@
 // with every window it can open, before the scene comes in, and is taken down with its pictures when the player goes. The theatre itself
 // is games/reels/stage.ts, how it is played games/reels/machine.ts, every number of the look design/parts/reels.ts.
 import { Container, Sprite, Texture } from "pixi.js";
-import { aheadAtRest, drawAhead, drawAll, runAhead, type Step } from "../core/ahead";
+import { aheadAtRest, drawAhead, runAhead, type Step } from "../core/ahead";
+import { drawAll } from "../core/drawAll";
 import { acquire, addLazyBundles, drop, park, warm } from "../core/assets";
 import { coolLater, dropLater, fetchLater, putLater, sizeLater, sourceOf } from "../core/later";
 import type { Layout } from "../core/layout";

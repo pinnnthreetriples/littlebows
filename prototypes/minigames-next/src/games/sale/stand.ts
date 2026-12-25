@@ -1,7 +1,8 @@
 // The discount's page (page.ts) on the screen of a game that has no theatre of its own, the wheel's and «Сапёр»: what the reels' stage gives it there (the hall, the sparks,
 // the blow that shakes it all, the running lamps) is here, and its pictures come and go with it. The page itself, its look and its words are the same everywhere.
 import { Container } from "pixi.js";
-import { drawAll, runAhead, type Step } from "../../core/ahead";
+import { runAhead, type Step } from "../../core/ahead";
+import { drawAll } from "../../core/drawAll";
 import { acquire, addLazyBundles, drop, warm } from "../../core/assets";
 import { dropLater, fetchLater, putLater, sizeLater } from "../../core/later";
 import type { Layout } from "../../core/layout";
