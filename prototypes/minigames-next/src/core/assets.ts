@@ -218,8 +218,10 @@ const bundleAliases = (bundle: string): string[] =>
   (manifest.bundles.find((b) => b.name === bundle)?.assets ?? []).map((a) => (Array.isArray(a.alias) ? a.alias[0] : a.alias) as string);
 
 /** Uploads a built scene's textures before it is first shown (only what is shown: a hidden part goes up with its
- *  first draw, so the home does not carry the stand's pictures it never draws). */
-export async function upload(root: Container): Promise<void> {
+ *  first draw, so the home does not carry the stand's pictures it never draws). `spread`: one picture a frame, for a scene made ready
+ *  under a motion that goes on (the way into the room sent 7 megapixels in the frame of the tap); a change of scenes waits for
+ *  its pictures under the cover, there every frame would only make it longer. */
+export async function upload(root: Container, spread = false): Promise<void> {
   const seen = new Set<TextureSource>();
   const walk = (c: Container): void => {
     if (!c.visible) return;
@@ -230,7 +232,7 @@ export async function upload(root: Container): Promise<void> {
   walk(root);
   for (const src of seen) {
     // what was parked goes back one per frame: the screen before it still stands and must not stop
-    if (parked.has(src)) await nextFrame();
+    if (parked.has(src) || (spread && !onGpu(src))) await nextFrame();
     putOnGpu(src);
   }
   parked.clear();
@@ -269,6 +271,7 @@ function putOnGpu(src: TextureSource): void {
     /* it goes up with its first draw instead */
   }
 }
+const onGpu = (src: TextureSource): boolean => Object.keys(src._gpuData).length > 0;
 export { spreadUpload };
 
 /** Pictures used now and then (the turbo's sheet): `warm` puts them on the GPU before they show (no hitch when they
