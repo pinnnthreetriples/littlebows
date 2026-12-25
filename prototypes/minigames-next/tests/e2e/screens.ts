@@ -163,7 +163,7 @@ const toWheel: Go = async (page, lang) => {
 /** the chests of a sale: the discount's window leads to them */
 const toSale: Go = async (page, lang) => {
   await tapWord(page, lang, "win.saleOpen");
-  await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => (await hook(page, "sale"))?.answers, { timeout: 60_000 }).toBe(true);
   await still(page, 3000);
 };
 const toTrio: Go = (page) => still(page, 4000);

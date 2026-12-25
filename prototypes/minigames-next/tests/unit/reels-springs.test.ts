@@ -6,7 +6,7 @@ import { digitsLook } from "../../src/design/parts/reelsDigits";
 import { gearsLook } from "../../src/design/parts/reelsGears";
 import { prizeLook } from "../../src/design/parts/reelsPrize";
 import { springStep } from "../../src/fx/curves";
-import { Till } from "../../src/games/reels/till";
+import { Till } from "../../src/games/sale/till";
 
 // its pictures need a browser; its springs do not
 vi.mock("../../src/ui/pixi/atlas", () => ({ ATLAS_RES: 1 }));

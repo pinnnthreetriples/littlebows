@@ -3,7 +3,7 @@
 import type { Container, Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { clamp01 } from "../../fx/curves";
-import { spr } from "./parts";
+import { spr } from "../reels/parts";
 
 export interface Row { readonly at: readonly (readonly [number, number, number])[]; readonly size: number; readonly glow: number; readonly base: number; readonly more: number; readonly flareS: number }
 

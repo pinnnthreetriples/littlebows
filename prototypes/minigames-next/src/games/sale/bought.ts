@@ -10,11 +10,11 @@ import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { bell, clamp01, lerp, outCubic } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
-import { words } from "../../i18n/reels/ru";
-import type { Acts } from "./acts";
+import { t as tr } from "../../services/i18n";
+import type { Acts } from "../reels/acts";
 import type { Chest } from "./chest";
-import { Tries } from "./lettering";
-import { burst, part, spr } from "./parts";
+import { Tries } from "./line";
+import { burst, part, spr } from "../reels/parts";
 
 const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors, K = Y.clap;
 /** s in which the videos rise and fall together; one alone is quicker */
@@ -25,7 +25,7 @@ export class Bought extends Container {
   /** behind the podium: the wheel of light */
   readonly rays = new Container({ label: "rays" });
   /** in the capsule: the attempts that are left */
-  readonly purse = new Tries(words.balance, B.purse.k, B.purse.room);
+  readonly purse: Tries;
   private readonly prize = new Container({ label: "prize" });
   private readonly count = new Container({ label: "count" });
   private readonly arm = spr("rl_sc_varm", K.x, K.y);
@@ -50,8 +50,9 @@ export class Bought extends Container {
   /** the middle of the row the videos stand in before they meet */
   private row = 0;
   private t = 0;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void, private readonly wave: (k: number) => void, private readonly blast: () => void) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void, private readonly wave: (k: number) => void, private readonly blast: () => void, onScreen: number) {
     super({ label: "bought" });
+    this.purse = new Tries(tr("sale.left"), B.purse.k, B.purse.room, onScreen);
     this.eventMode = this.rays.eventMode = "none";
     this.halo = spr("rl_glow", 0, 0, B.halo.k);
     this.halo.tint = B.halo.tint;

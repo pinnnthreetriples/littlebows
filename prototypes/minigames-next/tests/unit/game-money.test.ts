@@ -175,7 +175,7 @@ describe("a read of the state asked before a change and answered after it", () =
   const actions: Record<string, { path: string; body: Record<string, unknown>; ask: () => Promise<unknown>; won?: Record<string, unknown> }> = {
     "the room's spin": { path: "/api/room/spin", body: { spin_id: 1, prize_id: 1, index: 0, stars: 100, keys: 0, stars_balance: 200 }, ask: () => game.roomSpin() },
     "the chests' choice": { path: "/api/play/chest", body: { outcome: "all", chest: null, keys: 0, tries: 2 }, ask: () => game.chooseChests("all", null, 6), won: { chests: { count: 3, price: 6, left: 900 } } },
-    "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 3, unit: 2, state: "done", chest: 1, bought: 1, tries: 1 }, ask: () => game.chooseSale("one", 1, 2), won: { discount: 20 } },
+    "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 3, unit: 2, state: "done", chest: 1, bought: 1, tries: 1 }, ask: () => game.chooseSale("some", [1], 2), won: { discount: 20 } },
     "the deck's choice": { path: "/api/play/choose", body: { keys: 3 }, ask: () => game.choose([1, 2]), won: { held: true, cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] } },
     "the gift": { path: "/api/gift", body: { gifts: { ...GIFTS, spent: 1000 } }, ask: () => game.takeGift("super") },
     "the withdrawal": { path: "/api/withdraw", body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW }, ask: () => game.withdraw() },
@@ -250,20 +250,20 @@ describe("the chests of a discount", () => {
     expect(game.saleOf(p, { ...prize!, coupon: true })).toBeNull();
   });
 
-  it.each([["one", 2, 6], ["rest", null, 4], ["all", null, 2], ["skip", null, undefined]] as const)("«%s» is asked for the play and takes what the server says", async (action, chest, left) => {
+  it.each([["some", [2], 6], ["some", [0, 2], 4], ["rest", [], 4], ["all", [], 2], ["skip", [], undefined]] as const)("«%s» %j is asked for the play and takes what the server says", async (action, chests, left) => {
     const { play: p, prize } = await play({ discount: 20, sale, tries: 8 });
     game.saleOf(p, prize!);
-    const body = { ...sale, state: "rest", chest, bought: 1, ...(left === undefined ? {} : { tries: left }) };
+    const body = { ...sale, state: "rest", chest: chests.at(-1) ?? null, bought: 1, ...(left === undefined ? {} : { tries: left }) };
     server.answers["/api/play/sale"] = [{ body }];
-    expect(await game.chooseSale(action, chest, sale.unit)).toEqual(body);
-    expect(bodies("/api/play/sale")).toEqual([{ play_id: 7, action, chest, price: 2 }]);
+    expect(await game.chooseSale(action, chests, sale.unit)).toEqual(body);
+    expect(bodies("/api/play/sale")).toEqual([{ play_id: 7, action, chest: null, price: 2, ...(action === "some" ? { chests } : {}) }]);
     expect([game.getWallet().tries, ...accounts()]).toEqual([left ?? 8, 5, 70, 75]);
   });
 
   it("refused for want of tries nothing is spent", async () => {
     await play({ discount: 20, sale });
     server.answers["/api/play/sale"] = [{ status: 400, body: { error: "no_tries", message: "Не хватает" } }];
-    await expect(game.chooseSale("all", null, 2)).rejects.toMatchObject({ code: "no_tries" });
+    await expect(game.chooseSale("all", [], 2)).rejects.toMatchObject({ code: "no_tries" });
     expect(accounts()).toEqual([5, 70, 75]);
   });
 });

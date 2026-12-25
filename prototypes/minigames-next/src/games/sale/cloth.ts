@@ -3,7 +3,7 @@
 import { Mesh, MeshGeometry } from "pixi.js";
 import { marqueeLook } from "../../design/parts/reelsMarquee";
 import type { ArtName } from "../../design/art";
-import { part } from "./parts";
+import { part } from "../reels/parts";
 
 const L = marqueeLook.cloth, [NX, NY] = L.net;
 
