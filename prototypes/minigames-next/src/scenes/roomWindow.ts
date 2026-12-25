@@ -11,6 +11,7 @@ import { drawAhead, type Step } from "../core/ahead";
 import type { Layout } from "../core/layout";
 import { cue, musicUnder, sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
+import { stopTweens } from "../core/tweens";
 import { sheetsLook } from "../design/parts/sheets";
 import { lettersLook } from "../design/parts/letters";
 import { withdrawLook } from "../design/parts/withdraw";
@@ -431,7 +432,7 @@ export class WindowOpened extends Container {
     this.ended = true;
     this.tl.kill();
     this.shineCall?.kill();
-    gsap.killTweensOf([this.turn, ...this.lit]);
+    stopTweens(this.turn, ...this.lit);
     const all: Container[] = [];
     const walk = (c: Container): void => {
       all.push(c);
@@ -440,7 +441,7 @@ export class WindowOpened extends Container {
     // its parts are its own once the last step has put them in; before that they stand alone
     const parts: (Container | undefined)[] = [this, this.dim, this.core, this.words, this.medal, this.halo, this.rays, this.sunHold, this.coin, this.dial, this.star, this.wave, this.flash, this.shine, this.lampGlow, ...this.glints, this.ribbon, ...this.figures, this.num, this.day, this.date, this.goBtn];
     for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) walk(p);
-    for (const c of all) gsap.killTweensOf([c, c.scale, c.pivot]);
+    for (const c of all) stopTweens(c, c.scale, c.pivot);
     for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) p.destroy({ children: true, context: true });
   }
 }

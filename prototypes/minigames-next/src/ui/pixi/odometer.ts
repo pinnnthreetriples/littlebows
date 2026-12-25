@@ -5,6 +5,7 @@
 // so the counter ticking every frame costs no drawing.
 import gsap from "gsap";
 import { Container } from "pixi.js";
+import { stopTweens } from "../../core/tweens";
 import { stakingLook } from "../../design/parts/staking";
 import { ease } from "../../design/tokens";
 import { typeSet, type TextRole } from "../../design/type-set";
@@ -37,7 +38,7 @@ export class Odometer extends Container {
     const same = chars.length === this.cells.length && chars.every(([ch, r], i) => this.cells[i].role === r && DIGIT.test(ch) === DIGIT.test(this.cells[i].ch));
     if (!same) {
       for (const c of this.cells) {
-        gsap.killTweensOf([c.a, c.b]);
+        stopTweens(c.a, c.b);
         c.a.destroy();
         c.b.destroy();
       }
@@ -75,7 +76,7 @@ export class Odometer extends Container {
       // digit; a sticker that changed its text twice would draw every new one on a canvas of its own); the old one
       // leaves and becomes the spare
       const out = c.a, y = c.role === this.frac ? O.fracDy : 0, dy = typeSet[c.role].size * O.roll;
-      gsap.killTweensOf([out, c.b]);
+      stopTweens(out, c.b);
       const inn = new Sticker({ text: ch, role: c.role });
       inn.position.set(out.x, y);
       this.addChildAt(inn, this.getChildIndex(c.b));
@@ -91,7 +92,7 @@ export class Odometer extends Container {
     });
   }
   override destroy(options?: Parameters<Container["destroy"]>[0]): void {
-    for (const c of this.cells) gsap.killTweensOf([c.a, c.b]);
+    for (const c of this.cells) stopTweens(c.a, c.b);
     super.destroy(options);
   }
 }

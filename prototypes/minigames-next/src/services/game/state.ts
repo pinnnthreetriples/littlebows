@@ -53,8 +53,8 @@ export function isNewcomer(demoAsNew = false): boolean {
   if (DEMO) return demoAsNew && !past.played;
   return past.historyEmpty && !past.played && wallet.keys === 0 && wallet.won === 0;
 }
-/** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
- * server, the new game off for the player) — the ticker is then not shown. */
+/** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (the
+ * new game off for the player) — the ticker is then not shown. */
 export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
 
 /** The player's first name in the bot (the server's), if it said one. */

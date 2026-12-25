@@ -12,6 +12,7 @@ from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from tests.webapp.conftest import ADMIN, auth, open_game
+from tests.webapp.contract_shapes import check
 
 # (videos, weight): two «Пусто» and two «1 видео» among them.
 POOL = ((0, 10), (1, 20), (2, 5), (1, 30), (0, 15), (3, 20))
@@ -114,6 +115,7 @@ async def test_other_games_have_no_sector(
     game_id, _ = await open_game(sessionmaker, kind="dice", prizes=POOL)
     body = {"game_id": game_id, "tier_id": None, "request_id": "req-dice-01"}
     played = await (await web.post("/api/play", headers=auth(), json=body)).json()
+    check(played, "Play")
     assert played["sector"] is None and "dice" in played["params"]
 
 

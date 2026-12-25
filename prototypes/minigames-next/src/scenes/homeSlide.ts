@@ -10,6 +10,7 @@ import { Container, Rectangle, Sprite } from "pixi.js";
 import { isLoaded } from "../core/assets";
 import { sfx } from "../core/sound";
 import { haptic } from "../core/telegram";
+import { stopTweens } from "../core/tweens";
 import { ease, palette, touch } from "../design/tokens";
 import { slideLook } from "../design/parts/slide";
 import { homeLook as H } from "../design/parts/home";
@@ -521,6 +522,6 @@ export class NightSlide {
   dispose(): void {
     this.stopSpring();
     this.warmCall?.kill();
-    gsap.killTweensOf([this.ring, this.tag.pivot]);
+    stopTweens(this.ring, this.tag.pivot);
   }
 }

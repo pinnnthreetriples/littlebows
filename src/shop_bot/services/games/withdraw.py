@@ -17,7 +17,6 @@ first day: antifraud.py), pending (the stars asked for and not sent yet). A refu
 («not_ready») or BelowMin («below_min»)."""
 
 from datetime import datetime, timedelta
-from typing import Any
 
 from aiogram import Bot
 
@@ -28,6 +27,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import check_eligible, eligibility
 from shop_bot.services.games.pay_out import pay_out
+from shop_bot.services.games.shapes.room import RoomEntered, ServerWithdraw, Withdrawn
 from shop_bot.services.i18n import mark, t
 
 DAYS_KEY, MIN_KEY = "withdraw_days", "withdraw_min"
@@ -65,7 +65,7 @@ def _left(user: User, days: int, now: datetime) -> int | None:
     return max(0, -int(-(end - now).total_seconds() // 1))  # rounded up
 
 
-async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str, Any]:
+async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> ServerWithdraw:
     days, least = await limits(uow)
     left = None if user is None else _left(user, days, now)
     state = "none" if left is None else "run" if left > 0 else "ready"
@@ -106,7 +106,7 @@ def begin(user: User, now: datetime) -> bool:
     return True
 
 
-async def enter(uow: Uow, user_id: int, now: datetime) -> dict[str, Any]:
+async def enter(uow: Uow, user_id: int, now: datetime) -> RoomEntered:
     """The player opened the secret room: with a key and no window, a window starts now.
     Commits; `opened_now` is true only then."""
     user = await _locked(uow, user_id)
@@ -124,7 +124,7 @@ async def seen(uow: Uow, user_id: int) -> None:
         await uow.commit()
 
 
-async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> dict[str, Any]:
+async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> Withdrawn:
     user = await uow.users.get(user_id)
     return {
         "amount": amount,
@@ -135,7 +135,7 @@ async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> dict[st
 
 async def withdraw(
     uow: Uow, bot: Bot, config: Settings, user_id: int, request_id: str, now: datetime
-) -> dict[str, Any]:
+) -> Withdrawn:
     """Takes all the stars that can be taken out; a repeated `request_id` returns what it did and takes nothing
     more. Commits."""
     try:

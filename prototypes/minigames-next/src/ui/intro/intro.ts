@@ -13,6 +13,7 @@ import { probeHook } from "../../core/probe";
 import { haptic } from "../../core/telegram";
 import { freeRoom } from "../../core/layout";
 import { layout, onLayout } from "../../core/viewport";
+import { stopTweens } from "../../core/tweens";
 import { introLook } from "../../design/parts/intro";
 import { getRoom } from "../../services/game";
 import { markIntroDone } from "../../services/intro";
@@ -248,7 +249,7 @@ export class Intro {
     this.stops = [];
     probeHook("intro", null);
     this.tl?.kill();
-    gsap.killTweensOf([this.root, this.v, this.welcome, this.welcome.scale]);
+    stopTweens(this.root, this.v, this.welcome, this.welcome.scale);
     this.dropHand();
     this.welcome.still();
     this.lit.dispose();
