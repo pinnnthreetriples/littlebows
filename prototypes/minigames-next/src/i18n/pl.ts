@@ -16,7 +16,6 @@ const pl: Messages = {
   "feed.keys": "{n, plural, one {#\u00A0klucz} few {#\u00A0klucze} many {#\u00A0kluczy} other {#\u00A0klucza}}",
   "home.offerTitle": "RABAT −{pct}%",
   "home.offerTitle.short": "−{pct}%",
-  "home.dice": "KOŚCI",
   "home.mines": "SAPER",
   "home.reels": "BĘBNY",
   "home.soon": "Ta gra wkrótce się otworzy",

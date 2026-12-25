@@ -33,7 +33,7 @@ PAYS = [
     PayInfo("video", 1, "cryptobot", 0, 250, None, False),
     PayInfo("video", 1, "promo", 0, 0, "FREE", False),
 ]
-PLAYS = [PlayInfo("Кости", True, 2, 0, "Джекпот"), PlayInfo("Колесо удачи", False, 0, 1, None)]
+PLAYS = [PlayInfo("Сапёр", True, 2, 0, "Джекпот"), PlayInfo("Колесо удачи", False, 0, 1, None)]
 ITEMS = tuple(
     VideoItem(link_id or None, f"https://mega.nz/file/{n}#key", status, 3, "ошибка", AT)
     for n, (link_id, status) in enumerate(product((589, 0), [*STATES, None]), start=1)
@@ -43,7 +43,7 @@ ITEMS = tuple(
 def lines() -> list[str]:
     ids = (7, 589, 590, 591, 592, 593, 594, 0)
     return [
-        video_line(OrderRow(who, AT, ids, 412, source, "Кости"), TZ, BASE)[0]
+        video_line(OrderRow(who, AT, ids, 412, source, "Сапёр"), TZ, BASE)[0]
         for who, source in product(WHOS, SOURCES)
     ]
 

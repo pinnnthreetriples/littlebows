@@ -2,7 +2,7 @@
   "screens": {
     "main": "Choisissez une section dans le menu ci-dessous.",
     "welcome": "Voici une archive fermée de vidéos privées. À la Roue de la chance, tu peux gagner une vidéo gratuitement : ton premier essai est déjà à toi.",
-    "games": "🎡 Roue de la chance\n\nChaque jour, un essai gratuit ; les prix sont des vidéos de l'archive. Bientôt : dés et démineur.",
+    "games": "🎡 Roue de la chance\n\nChaque jour, un essai gratuit ; les prix sont des vidéos de l'archive. Bientôt : démineur.",
     "game_soon": "🛠 Maintenance en cours\n\nOn revient bientôt. Tes essais sont conservés.",
     "videos": "Choisissez la vidéo que vous souhaitez.",
     "videos_regular": "🎬 Acheter des vidéos\n\nNotre archive compte plus de 5000 vidéos uniques.\n\nAchetées ce mois-ci : {bought}\nEn stock : {stock}\nLivraison : dès que le paiement est validé\n\nChoisissez la quantité :",
@@ -165,7 +165,6 @@
     "Попыток в любой игре зоны удачи: {count}": "Essais pour tout jeu de la zone de chance : {count}",
     "Видео уже в чате с ботом": "Les vidéos sont déjà dans votre chat avec le bot",
     "Колесо удачи": "Roue de la chance",
-    "Кости": "Dés",
     "Сапёр": "Démineur",
     "Призы": "Prix",
     "Это доступно только администраторам.": "Réservé aux administrateurs.",

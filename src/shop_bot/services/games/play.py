@@ -25,9 +25,9 @@ from datetime import datetime, tzinfo
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
-from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.games import POOL_KINDS
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
@@ -39,7 +39,7 @@ from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.policy import BOUGHT, Odds
 from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
-from shop_bot.services.games.roll import animation, pick_prize
+from shop_bot.services.games.roll import pick_prize
 from shop_bot.services.games.scenarios import Scripted, played, scripted
 from shop_bot.services.games.spend import source_of, take
 from shop_bot.services.games.streak import Gift, columns, gift_for
@@ -156,9 +156,8 @@ def _draw(
         raise sold_out() from None
     if game.kind == sapper.KIND:
         return _Draw(game, tier, prize, sapper.reveal(pool, prize, usual.weights, rng))
-    index = pool.drawable.index(prize)  # the wheel stops on this sector
-    params = animation(game.kind, *pool.place(prize), rng, index)
-    return _Draw(game, tier, prize, params)
+    # the wheel stops on this sector
+    return _Draw(game, tier, prize, {"segment": pool.drawable.index(prize)})
 
 
 async def play(
@@ -208,7 +207,7 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
         return replace(await result_of(uow, known), replayed=True)
     game = await uow.games.game(request.game_id)
     user = await uow.users.get(request.user_id)
-    if game is None or user is None or game.kind == REELS:
+    if game is None or user is None or game.kind not in POOL_KINDS:
         raise _unavailable()
     if not await sapper.playable(uow, game, request.admin):
         raise _unavailable()

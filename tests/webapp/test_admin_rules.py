@@ -65,8 +65,7 @@ async def test_an_enabled_game_keeps_a_prize_with_videos_and_an_empty_one(
 ) -> None:
     """Only the mines are on: the pool still keeps its video and its «Пусто»."""
     games = await _games(web)
-    for kind in ("wheel", "dice"):
-        await _send(web, "PATCH", f"/api/admin/games/{games[kind]['id']}", {"enabled": False})
+    await _send(web, "PATCH", f"/api/admin/games/{games['wheel']['id']}", {"enabled": False})
     pool = await _shrink(web, sessionmaker, 3)  # «Пусто», 5 videos and 10 videos
     first, middle, second = pool["prizes"]
     await _send(web, "PATCH", f"/api/admin/prizes/{middle['id']}", {"discount": 25})

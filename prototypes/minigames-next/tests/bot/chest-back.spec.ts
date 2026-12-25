@@ -89,7 +89,7 @@ for (const gap of [60, 250])
     await backHome(page);
     await home(page);
     // the tiles come back after the wheel has gone small: `home` sees texts that stand still before that
-    await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
+    await expect.poll(sees(page, /^САПЁР$/), LONG).toBe(true);
     expect(w.count("/api/play")).toBe(1);
     expect(errs).toEqual([]);
   });

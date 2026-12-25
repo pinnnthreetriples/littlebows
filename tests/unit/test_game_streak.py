@@ -15,6 +15,7 @@ from shop_bot.services.games.history import history_json
 from shop_bot.services.games.limits import Moment
 from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.view import play_json
+from tests.sapper_on import sapper_on
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
 TODAY = date(2026, 11, 6)  # NOW's shop day
@@ -133,9 +134,9 @@ async def test_a_replayed_request_does_not_give_it_twice(uow: Uow) -> None:
 
 async def test_only_the_first_free_play_of_the_day_counts(uow: Uow) -> None:
     game_id, _tier = await _setup(uow, prizes=EMPTY_MOSTLY)
-    dice = await uow.games.game_by_kind("dice")
-    assert dice is not None
-    dice.enabled = True
+    mines = await uow.games.game_by_kind("mines")
+    assert mines is not None
+    await sapper_on(uow)
     tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)
@@ -144,7 +145,7 @@ async def test_only_the_first_free_play_of_the_day_counts(uow: Uow) -> None:
     await uow.commit()
     await _played_before(uow, game_id, 1, 2)
     assert (await _free_play(uow, game_id, "wheel")).streak == 1
-    second = await play(uow, USER, dice.id, "dice", NOW, _rng(), tz=UTC)
+    second = await play(uow, USER, mines.id, "mines", NOW, _rng(), tz=UTC)
     assert (second.free, second.streak) == (False, 0)  # it spends the try the streak gave
     assert await _bonus(uow) == 0
 

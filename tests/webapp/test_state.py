@@ -46,7 +46,7 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
     assert body["admin"] is False and body["lang"] == "ru" and body["offer"] is None
     assert body["reports"] is False and body["events"] is False
     assert body["recent_wins"] == []
-    assert [g["kind"] for g in body["games"]] == ["wheel", "dice"]  # «Сапёр» has a switch
+    assert [g["kind"] for g in body["games"]] == ["wheel"]  # «Сапёр» has a switch
     game = next(g for g in body["games"] if g["kind"] == "wheel")
     assert game["free_available"] is True and 0 < game["free_resets_in"] <= 86400
     (tier,) = game["tiers"]
@@ -81,15 +81,15 @@ async def test_every_game_shows_the_default_pool_with_rare_ten_videos_and_rare_t
         await sapper_on(uow)
         await uow.commit()
     body = await _state(web)
-    assert [g["kind"] for g in body["games"]] == ["wheel", "dice", "mines"]
+    assert [g["kind"] for g in body["games"]] == ["wheel", "mines"]
     wheel = body["games"][0]
     prizes = wheel["tiers"][0]["prizes"]
     assert [p["videos"] for p in prizes] == [0, 1, 1, 2, 2, 3, 5, 10, 0, 0]
     assert [p["tries"] for p in prizes][-3:] == [0, 1, 3]  # the newbies' scenarios play them
     assert [p["name"] for p in prizes][:2] == ["Пусто", "1 видео"]
     assert [round(p["chance"] * 100) for p in prizes] == [49, 22, 12, 6, 4, 3, 2, 1, 1, 1]
-    for game in body["games"][1:]:  # dice and mines: the same prizes with the same chances
-        assert game["tiers"] == wheel["tiers"], game["kind"]
+    # the mines: the same prizes with the same chances
+    assert body["games"][1]["tiers"] == wheel["tiers"]
 
 
 async def test_the_next_free_try_is_counted_to_midnight(

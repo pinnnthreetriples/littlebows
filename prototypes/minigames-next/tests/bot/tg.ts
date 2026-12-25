@@ -309,15 +309,14 @@ export const TEN = /^×\s?10$/;
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel; not the owner. */
-export function stateBody(over: { /** «Барабаны» are open to the player, a prize of theirs waits; not given: closed, nothing waits */ reels?: boolean; reelsWaits?: boolean; tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: ServerPack[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number }; topup?: typeof TOPUP | null } = {}) {
+export function stateBody(over: { /** «Барабаны» are open to the player, a prize of theirs waits; not given: closed, nothing waits */ reels?: boolean; reelsWaits?: boolean; tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: ServerPack[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number }; topup?: typeof TOPUP | null } = {}) {
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
-  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [structuredClone({ ...TIER, id: 3, sectors: HATS })] }] : [])];
+  const games = [game(1, "wheel", "Колесо фортуны"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [structuredClone({ ...TIER, id: 3, sectors: HATS })] }] : [])];
   games[0].free_available = over.free ?? true;
-  // «Кости»: its free try today (the default), used up, or turned off by the owner (not in the list)
+  // the free try of the games beside the wheel: there today (the default) or used up
   if (over.sideGames === "spent") games.slice(1).forEach((g) => (g.free_available = false));
-  if (over.sideGames === "off") games.splice(1);
   if (over.wheel === "none") games.shift();
   if (over.wheel === "empty") games[0].tiers = [];
   return {
@@ -453,7 +452,7 @@ export async function backHome(page: Page, timeout = 30_000): Promise<void> {
     if (p.depth() > 1 && !p.busy()) p.back();
     // out of the wheel's game the camera flies back with no change of scene: the home's tiles are out till it lands, and a look at
     // the texts before it starts finds them all standing
-    const find = (n: Node): Node | undefined => (n.label === "dice_sq" ? n : n.children.map(find).find(Boolean));
+    const find = (n: Node): Node | undefined => (n.label === "mines_sq" ? n : n.children.map(find).find(Boolean));
     return p.depth() === 1 && !p.busy() && (find(p.stage())?.alpha ?? 1) === 1;
   }), { timeout, intervals: [250], message: "back to the home, one back at a time" }).toBe(true);
 }
@@ -565,8 +564,8 @@ export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise
 export async function spinOnce(page: Page, asked: () => boolean): Promise<void> {
   // the home has no title ribbon any more: the wheel itself (the middle of a 390 × 844 screen, as tests/e2e/nav.spec.ts) enters the game
   await page.mouse.click(195, 376);
-  // wait for the home to go (its «КОСТИ» tile is gone)
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КОСТИ"), { timeout: 15_000 }).toBe(false);
+  // wait for the home to go (its «САПЁР» tile is gone)
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "САПЁР"), { timeout: 15_000 }).toBe(false);
   for (let i = 0; i < 8 && !asked(); i++) {
     await settle(page);
     const hub = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { wheel: { x: number; y: number } } | undefined } }).__probe.hook("spinShow")?.wheel);

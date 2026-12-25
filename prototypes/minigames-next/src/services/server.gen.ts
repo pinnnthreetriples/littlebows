@@ -260,7 +260,7 @@ export interface Play {
   rarity: number;
   params: PlayParams;
   /**
-   * The place in the tier's `sectors` of what was won; null: the dice, or a prize edited away since.
+   * The place in the tier's `sectors` of what was won; null: «Барабаны», or a prize edited away since.
    */
   sector: number | null;
   stars_balance: number;
@@ -365,13 +365,9 @@ export interface Sale {
  */
 export interface PlayParams {
   /**
-   * Only the wheel (services/games/roll.py): the prize's place in the tier's `prizes`.
+   * Only the wheel (services/games/play.py): the prize's place in the tier's `prizes`.
    */
   segment?: number;
-  /**
-   * Only the dice (services/games/roll.py): the two of them.
-   */
-  dice?: number[];
   /**
    * Only «Сапёр» (services/games/sapper.py): the sectors the hats show, in order (the last of a bomb
    * is its «Пусто»).

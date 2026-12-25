@@ -16,7 +16,6 @@ export const ru = {
   "feed.keys": "+{n, plural, one {#\u00A0ключ} few {#\u00A0ключа} many {#\u00A0ключей} other {#\u00A0ключа}}",
   "home.offerTitle": "СКИДКА −{pct}%",
   "home.offerTitle.short": "−{pct}%",
-  "home.dice": "КОСТИ",
   "home.mines": "САПЁР",
   "home.reels": "БАРАБАНЫ",
   "home.soon": "Эта игра скоро откроется",

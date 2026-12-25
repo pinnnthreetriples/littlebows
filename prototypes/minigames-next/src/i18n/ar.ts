@@ -16,7 +16,6 @@ const ar: Messages = {
   "feed.keys": "{n, plural, zero {#\u00A0مفتاح} one {مفتاح واحد} two {مفتاحان} few {#\u00A0مفاتيح} many {#\u00A0مفتاحًا} other {#\u00A0مفتاح}}",
   "home.offerTitle": "خصم −{pct}%",
   "home.offerTitle.short": "−{pct}%",
-  "home.dice": "النرد",
   "home.mines": "الألغام",
   "home.reels": "البكرات",
   "home.soon": "ستُفتح هذه اللعبة قريبًا",
