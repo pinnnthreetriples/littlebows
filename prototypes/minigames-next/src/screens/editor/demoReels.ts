@@ -37,7 +37,7 @@ function judged(b: Body): { prizes: ReelRow[]; verdict: Verdict } {
   const found = sides(prizes, settings.reels_gears_enabled), over = found.free.over || found.bought.over;
   const cap = { stars: settings.reels_week_stars_cap, videos: settings.reels_week_video_cap, tries: settings.reels_day_tries_cap } as Record<string, number>;
   const never = Object.fromEntries(prizes.filter((p) => p.free && cap[p.kind] && p.amount > cap[p.kind]).map((p) => [p.id, "cap" as const]));
-  return { prizes, verdict: { sides: found, refusal: over ? "Нельзя: билет отдавал бы больше разрешённого." : null, never, dollars: null } };
+  return { prizes, verdict: { sides: found, refusal: over ? "Нельзя: попытка отдавала бы больше разрешённого." : null, never, dollars: null } };
 }
 
 function report(days: number): ReelsReport {

@@ -14,7 +14,7 @@ export const REELS: Omit<ReelsState, "verdict" | "main_admin"> = {
   fund: -340,
   week: { free: 300, bought: 200, income: 5_000, given: 3_250 },
 };
-export const REFUSAL = "Нельзя: купленный билет вернул бы больше 85% своей цены.";
+export const REFUSAL = "Нельзя: купленная попытка вернула бы больше 85% своей цены.";
 /** what a bought ticket gives here: a percent of its price for each percent of «100 звёзд», and forty more */
 const back = (p: ReelRow[]): number => 0.4 + p.find((x) => x.id === 3)!.bought / 100_000;
 

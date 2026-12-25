@@ -103,7 +103,7 @@ export function newestOver(fresh: ReelSpins, had: ReelSpins | null): ReelSpins {
 const GIVES: Record<ReelKind, string> = {
   stars: "editor.reelsStars", videos: "editor.amtVideos", tries: "editor.reelsTickets", discount: "editor.amtDiscount", coupon: "editor.amtCoupon", empty: "editor.kindEmpty",
 };
-/** «5 звёзд», «1 видео», «3 билета», «Скидка 25 %», «Пусто». */
+/** «5 звёзд», «1 видео», «3 попытки», «Скидка 25 %», «Пусто». */
 export const givesOf = (p: { kind: ReelKind; amount: number }): string => tk(GIVES[p.kind], { n: p.amount });
 /** «Лошадь ×3», «Сердце ×4 в 2 ряда». */
 export const lineOf = (p: ReelRow): string => tk(p.rows > 1 ? "editor.reelsLineTwo" : "editor.reelsLine", { name: p.symbol ?? "?", n: p.length });

@@ -28,7 +28,7 @@ PRICE = "game_try_price_stars"
 MAX_FREE = 0.25
 LIMITS = {BOUGHT: cheapest(MAX_RTP), FREE: MAX_FREE}  # of a single try's price
 BIG_PACK = (
-    f"в самом большом наборе билет дешевле на {BEST_OFF}%, и там это уже {MAX_RTP * 100:.0f}%"
+    f"в самом большом наборе попытка дешевле на {BEST_OFF}%, и там это уже {MAX_RTP * 100:.0f}%"
 )
 SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
 # What a star is taken to be worth, in cents, where a dollar price is told beside the stars': by the
@@ -36,10 +36,11 @@ SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
 STAR_CENTS = int(DEFAULTS["game_try_price_cents"]) / int(DEFAULTS[PRICE])
 CHECKED = (PRICE, SWITCH, gears.SWITCH, fund.BIG_STARS)  # what the editors' checks read
 GENEROUS = {
-    BOUGHT: "Нельзя: в «Барабанах» купленный билет стал бы возвращать {share:.1f}% своей цены{gears}, "
-    f"а можно не больше {{limit:.0f}}%: {BIG_PACK}. Сначала уменьшите там призы или выключите игру.",
-    FREE: "Нельзя: в «Барабанах» бесплатный билет стал бы приносить {share:.1f}% цены билета{gears}, "
-    "а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
+    BOUGHT: "Нельзя: в «Барабанах» купленная попытка стала бы возвращать {share:.1f}% своей "
+    f"цены{{gears}}, а можно не больше {{limit:.0f}}%: {BIG_PACK}. Сначала уменьшите там призы или "
+    "выключите игру.",
+    FREE: "Нельзя: в «Барабанах» бесплатная попытка стала бы приносить {share:.1f}% цены "
+    "попытки{gears}, а можно не больше {limit:.0f}%. Сначала уменьшите там призы или выключите игру.",
 }
 ALL_CAUGHT = " (если всегда ловить все шестерёнки)"
 
