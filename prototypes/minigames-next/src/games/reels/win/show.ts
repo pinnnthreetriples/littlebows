@@ -446,8 +446,9 @@ export class WinShow {
     this.h.lamps(G.lamps);
     this.h.quake(G.quake[1]);
   }
-  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge; `plain`: the word strikes alone, no fountain, and nobody leaps */
-  crown(y: number, s: number, plain = false): void {
+  /** a good win's crown: its word strikes `s` s from now; `y`: the console's edge; `plain`: the word strikes alone, no fountain, and nobody leaps; `over`: where it stands, the winners under it step back */
+  crown(y: number, s: number, plain = false, over = Infinity): void {
+    for (let i = 0; i < this.live; i++) if (Math.abs(this.actors[i].y - over) < this.tall / 2) this.actors[i].under(); // not-look: its row
     this.word = s;
     this.plain = plain;
     this.desk = y;

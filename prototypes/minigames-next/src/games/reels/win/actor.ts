@@ -218,12 +218,20 @@ export class Actor {
   /** While the lines are shown one by one: is one of its own shown? If not it lies in the dark like those that have not won. `lag`: s until its dance begins anew, none: it goes on. */
   show(on: boolean, lag = -1): void {
     this.shown = on;
+    this.least = 0;
     this.alone = on && lag >= 0;
     if (lag < 0) return;
     this.again = this.beats > 0;
     this.since = this.t + lag;
     this.beats = 0;
   }
+  /** A word stands over it from now on: its gold steps back into the dusk, or gold would lie on gold. */
+  under(): void {
+    this.shown = false;
+    this.least = V.dusk.under;
+  }
+  /** no darker than this, 0..1 */
+  private least = 0;
   /** `lag` s from now it leaps, hangs, and slams */
   leap(lag: number): void {
     this.sprung = -lag;
@@ -260,8 +268,8 @@ export class Actor {
     if (this.back > -Infinity) this.back += dt;
     if (this.off >= 1 || this.back >= this.restS) return this.stop();
     if (this.back >= this.restS / 2) return this.home(cell);
-    if (this.seen !== +this.shown) {
-      this.seen = clamp01(this.seen + (this.shown ? dt : -dt) / V.tour.s);
+    if (this.seen !== (this.shown ? 1 : this.least)) {
+      this.seen = this.shown ? Math.min(1, this.seen + dt / V.tour.s) : Math.max(this.least, this.seen - dt / V.tour.s);
       if (this.seen === 1) this.fresh = false;
       this.body.tint = this.fresh ? N.white : mixTint(NIGHT, N.white, this.seen);
     }
