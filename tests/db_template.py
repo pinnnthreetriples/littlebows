@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from shop_bot.db.base import Base
 from shop_bot.db.models.content import Setting
-from shop_bot.db.session import make_sessionmaker
+from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.services import seed
 
 STAMP = datetime(2000, 1, 1)  # «now» while the template is seeded: each copy gets its own now
@@ -27,26 +27,36 @@ class _Stamped(datetime):
 
 
 def build(folder: Path) -> tuple[Path, Path]:
-    """The schema and the seeded file; seed's own clock reads STAMP meanwhile."""
+    """The schema and the seeded file."""
     schema, seeded = folder / "schema.db", folder / "seeded.db"
-    real = seed.datetime
-    seed.datetime = _Stamped
-    try:
-        asyncio.run(_build(schema, seeded))
-    finally:
-        seed.datetime = real
+    asyncio.run(_create(schema))
+    _to_wal(schema)
+    backup(schema, seeded)
+    fill(seeded)
     return schema, seeded
 
 
-async def _build(schema: Path, seeded: Path) -> None:
-    engine = create_async_engine(f"sqlite+aiosqlite:///{schema.as_posix()}")
+def fill(file: Path) -> None:
+    """Seeds `file` as the bot does, on the production engine: the foreign keys are checked.
+    Seed's own clock reads STAMP meanwhile."""
+    _to_wal(file)
+    real = seed.datetime
+    seed.datetime = _Stamped
+    try:
+        asyncio.run(_seed(file))
+    finally:
+        seed.datetime = real
+
+
+async def _create(file: Path) -> None:
+    engine = create_async_engine(f"sqlite+aiosqlite:///{file.as_posix()}")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     await engine.dispose()
-    _to_wal(schema)
-    backup(schema, seeded)
-    _to_wal(seeded)
-    engine = create_async_engine(f"sqlite+aiosqlite:///{seeded.as_posix()}")
+
+
+async def _seed(file: Path) -> None:
+    engine = make_engine(f"sqlite+aiosqlite:///{file.as_posix()}")
     async with make_sessionmaker(engine)() as session:
         await seed.seed(session)
     await engine.dispose()
