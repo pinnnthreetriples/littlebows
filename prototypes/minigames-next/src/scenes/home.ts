@@ -533,7 +533,8 @@ class Home implements Scene {
     const cam = Math.abs(want - this.bdCam) < CL.parallax.still ? want : approach(this.bdCam, want, CL.parallax.lag, dt);
     if (cam !== this.bdCam) this.bd.setCamera((this.bdCam = cam));
     if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
-    this.wheel.update(dt, t);
+    // half of a frame's work: not for a wheel nobody sees (the night slide; a deck or a chest that covers the page). A spin goes on
+    if ((this.page.renderable && this.wheel.root.visible) || S.spinning) this.wheel.update(dt, t);
     // home life
     this.heroHalo.alpha = (1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2))) * (nt?.dayShare ?? 1) * this.bd.aura;
     this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : H.life.haloFallback) * 1);
