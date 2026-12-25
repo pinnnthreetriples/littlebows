@@ -24,13 +24,14 @@
 |---|---|---|
 | `page_open` | игра начала грузиться | `platform`, `quality`, `tg_version` |
 | `assets_ready` | картинки загружены | `ms` |
-| `game_ready` | главный экран показан | `load_ms`, `quality`, `platform` |
+| `game_ready` | главный экран готов, экран загрузки начинает уходить | `load_ms`, `quality`, `platform` |
+| `game_shown` | экран загрузки ушёл: столько игрок ждал всего | `ms`, `first` (первый раз на этом телефоне; в первые дни после выкладки так отметятся и те, кто играл раньше), `quality`, `platform` |
 | `scene_view` | открылся экран | `scene`, `from` |
 | `game_start` / `game_finish` / `game_abort` | колесо, сапёр, комната | `game`, `paid`, `ms`, `prize` |
 | `reels_visit` | «Барабаны»: один заход целиком, когда игрок ушёл с экрана или свернул игру (если крутил) | `ms`, `spins`, `runs` (запусков), `fast` и `auto` (прокруток быстро и подряд), `taps`; билеты `free`/`bonus`/`bought`; прокрутки по призам `n_empty`/`n_stars`/`n_videos`/`n_tries`/`n_discount`/`n_coupon`; звёзды `cost` (заплачено) и `stars` (выиграно); `videos` и `tries` (выиграно); видео `kept`/`sold`/`burned`; мини-игра `bonus_offered`/`bonus_done`/`caught` |
 | `short_open` | открылось «не хватает» | `what` (stars/keys), `need` |
 | `webgl_context_lost` | пропала графика | `scene`, `restored` |
-| `perf_summary` | 1 сессия из 10, первое вращение | `fps_p95` (lt20…55_up), `quality` |
+| `perf_summary` | 1 сессия из 10: первый показ каждого экрана, у колеса первое вращение | `scene`, `quality`, `fps_p95` (lt20…55_up), `frames` (кадров всего), из них `over_18` (дольше 18,5 мс, мимо 60 в секунду) и `over_50` (дольше 50 мс, видно как рывок) |
 | `dead_tap` | 1 сессия из 10, тап в «пустое» место | `scene`, `x`, `y` (% экрана) |
 | `invoice_created` / `invoice_paid` | сервер: счёт создан или оплачен | `kind`, `method`, `stars`, `cents`, `discount_pct` |
 | `bot_start` | бот: /start (и слова «старт», «меню») | `came_from` (откуда пришёл, см. ниже), `new` (первый раз) |
@@ -44,7 +45,7 @@
 | `sale_choice` | сервер: игрок решил, что взять из трёх сундуков со скидкой | `action` (one/some/all/rest/skip), `percent` (скидка), `bought` и `paid_tries` — сколько видео и за сколько попыток взято по этой скидке всего |
 
 Открытая игра после выкладки сама берёт новую версию, пока игрок ничего не делает. Это не новое открытие: `page_open`,
-`assets_ready`, `game_ready` и `scene_view` главного экрана при таком перезапуске не приходят.
+`assets_ready`, `game_ready`, `game_shown` и `scene_view` главного экрана при таком перезапуске не приходят.
 
 Админы не шлют ни одного события: ни в боте, ни в игре, ни на сайте, если вошли там через Telegram. Гость сайта без входа
 считается игроком, даже если это админ. `screen_view` считает и повторное нажатие той же кнопки. Сообщения, которые бот шлёт
@@ -149,6 +150,13 @@
 
 Для разбора по одному вопросу:
 - **Trends** на `perf_summary` с разбивкой по `fps_p95` показывает, на скольких сессиях игра заметно тормозит;
+- доля рывков по экранам (**SQL**):
+  ```sql
+  select properties.scene, properties.quality, sum(toInt(properties.over_18)) / sum(toInt(properties.frames)) as late,
+    sum(toInt(properties.over_50)) / sum(toInt(properties.frames)) as stops, count() from events
+  where event = 'perf_summary' and timestamp > now() - interval 7 day group by 1, 2 order by 1, 2
+  ```
+- **Trends** на `game_shown`, свойство `ms` (медиана и p90) с разбивкой по `first` показывает, сколько ждут новые и вернувшиеся игроки;
 - **Trends** на `dead_tap` с фильтром `scene = home` показывает, куда игроки тапают зря. Координаты лучше смотреть таблицей (**SQL**):
   ```sql
   select properties.x, properties.y, count() from events

@@ -146,7 +146,7 @@ const uk: Messages = {
   "profile.won.short": "виграно",
   "profile.history": "ІСТОРІЯ",
   "profile.more": "ПОКАЗАТИ ЩЕ",
-  "profile.historyEmpty": "Тут з'являться поповнення та\u00A0виграші",
+  "profile.historyEmpty": "Тут з'являться спроби та\u00A0виграші",
   "profile.music": "Музика",
   "profile.sounds": "Звуки",
   "hist.topup": "Поповнення",

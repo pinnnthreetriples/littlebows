@@ -166,7 +166,7 @@ export const ru = {
   "profile.won.short": "выиграно",
   "profile.history": "ИСТОРИЯ",
   "profile.more": "ПОКАЗАТЬ ЕЩЁ",
-  "profile.historyEmpty": "Здесь появятся пополнения и\u00A0выигрыши",
+  "profile.historyEmpty": "Здесь появятся попытки и\u00A0выигрыши",
   "profile.music": "Музыка",
   "profile.sounds": "Звуки",
   "hist.topup": "Пополнение",

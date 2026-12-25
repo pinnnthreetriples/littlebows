@@ -32,6 +32,7 @@ from shop_bot.webapp import (
     peek_files,
     photo,
     static_files,
+    timing,
     tunnel,
 )
 from shop_bot.webapp.keys import (
@@ -63,7 +64,8 @@ def build_app(
     dp: Dispatcher | None = None,
 ) -> web.Application:
     """`dp` is the shop bot's dispatcher: with it the web version of the bot (/w/) is on."""
-    app = web.Application(middlewares=[api_guard])
+    app = web.Application(middlewares=[timing.timed, api_guard])
+    timing.install(app)
     app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
     app[REVEALS] = {}
     app[PHOTO_CACHE] = OrderedDict()

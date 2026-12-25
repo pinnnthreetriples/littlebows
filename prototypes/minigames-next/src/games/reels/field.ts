@@ -6,7 +6,7 @@ import { fieldLook } from "../../design/parts/reelsField";
 import { reelsLook } from "../../design/parts/reels";
 import { clamp01, lerp } from "../../fx/curves";
 import { Columns } from "./columns";
-import { bake, down, middle, spr } from "./parts";
+import { bake, blink, down, middle, spr } from "./parts";
 import { theme } from "./theme";
 
 const R = reelsLook, F = fieldLook, ROWS = 4, SEAMS = ROWS + 2;
@@ -41,14 +41,14 @@ export class Drum {
   constructor(i: number, cloths: Container, bars: Container, private readonly paper: Sprite) {
     const x = R.edges[i], w = R.edges[i + 1] - x;
     for (let k = 0; k < SEAMS; k++) {
-      const c = spr(theme.cloth, x), r = spr(theme.row, x);
+      const c = blink(theme.cloth, x), r = blink(theme.row, x);
       c.anchor.set(0);
       c.width = r.width = w;
       r.anchor.set(0, F.row.mid);
       this.wide = r.scale.y;
       cloths.addChild(c);
       if (theme.play) {
-        const p = spr(theme.play, x);
+        const p = blink(theme.play, x);
         p.anchor.set(0);
         p.width = w;
         p.visible = false;

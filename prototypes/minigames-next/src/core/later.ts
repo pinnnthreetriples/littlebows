@@ -2,6 +2,7 @@
 // placed at once; the pictures themselves come when the scene already stands (`fetchLater`), and go to the graphics card a sheet a
 // frame (`putLater`). Until then the frames lie on a blank source, which must not be drawn: the scene shows nothing of them before.
 import { Assets, ImageSource, Texture, type Spritesheet, type TextureSource, type UnresolvedAsset } from "pixi.js";
+import { app } from "./app";
 
 /** the blank a sheet's frames lie on, by the sheet's name: made once, filled at every visit */
 const blanks = new Map<string, Texture>();
@@ -43,10 +44,29 @@ export async function fetchLater(sheets: readonly string[]): Promise<void> {
     await come;
   }));
 }
+/** what a sheet or a single picture of a bundle lies on */
+export function sourceOf(name: string): TextureSource {
+  const a = Assets.get<Spritesheet | Texture>(name);
+  return a instanceof Texture ? a.source : a.textureSource;
+}
+function onCard(s: TextureSource): boolean {
+  for (const _ in s._gpuData) return true;
+  return false;
+}
+/** Off the graphics card with those of `all` that are not in `keep` and that nothing was drawn with for `ms`; their pixels stay in the memory. */
+export function coolLater(all: readonly string[], keep: readonly string[], ms: number): void {
+  // by the time of the last drawing: while the page is hidden nothing is drawn, and what stands there is not out of use
+  const { now } = app.renderer.gc;
+  for (const name of all) {
+    if (keep.includes(name)) continue;
+    const s = sourceOf(name);
+    if (onCard(s) && now - s._gcLastUsed > ms) s.unload();
+  }
+}
 /** A sheet's frames get their pixels: the source to put on the graphics card. */
 export function putLater(sheet: string): TextureSource {
   const from = Assets.get<Texture>(files.get(sheet)!.src).source, to: TextureSource = blankOf(sheet).source;
-  if (Object.keys(to._gpuData).length) console.error(`drawn before it came: the sheet «${sheet}» (its picture belongs on another one, src/design/art.ts)`);
+  if (onCard(to)) console.error(`drawn before it came: the sheet «${sheet}» (its picture belongs on another one, src/design/art.ts)`);
   to.resource = from.resource;
   to.alphaMode = from.alphaMode;
   to.uploadMethodId = from.uploadMethodId;

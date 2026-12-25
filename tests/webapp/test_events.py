@@ -96,6 +96,18 @@ async def test_a_number_out_of_its_range_is_dropped(
     assert analytics_events.events[0]["properties"]["y"] == 40
 
 
+async def test_the_speed_on_a_players_phone_is_kept(
+    web: TestClient, analytics_events: Recorder
+) -> None:
+    shown = {"ms": 3100, "first": True, "quality": "low", "platform": "android"}
+    look = {"scene": "room", "quality": "low", "fps_p95": "45_55", "frames": 900}
+    look |= {"over_18": 40, "over_50": 2}
+    sent = batch({"name": "game_shown", "props": shown}, {"name": "perf_summary", "props": look})
+    assert await post(web, sent) == 204
+    got = [event["properties"] for event in analytics_events.events]
+    assert got == [{**props, "source": "game", "lang": "ru"} for props in (shown, look)]
+
+
 async def test_unknown_events_and_junk_are_dropped(
     web: TestClient, analytics_events: Recorder
 ) -> None:

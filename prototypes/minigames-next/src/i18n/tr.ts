@@ -146,7 +146,7 @@ const tr: Messages = {
   "profile.won.short": "kazanılan",
   "profile.history": "GEÇMİŞ",
   "profile.more": "DAHA FAZLA",
-  "profile.historyEmpty": "Yüklemeler ve kazançlar burada görünür",
+  "profile.historyEmpty": "Çevirmeler ve kazançlar burada görünür",
   "profile.music": "Müzik",
   "profile.sounds": "Sesler",
   "hist.topup": "Yükleme",

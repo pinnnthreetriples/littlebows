@@ -146,7 +146,7 @@ const ar: Messages = {
   "profile.won.short": "الأرباح",
   "profile.history": "السجل",
   "profile.more": "عرض المزيد",
-  "profile.historyEmpty": "ستظهر هنا عمليات الشحن والأرباح",
+  "profile.historyEmpty": "ستظهر هنا المحاولات والأرباح",
   "profile.music": "الموسيقى",
   "profile.sounds": "الأصوات",
   "hist.topup": "شحن",

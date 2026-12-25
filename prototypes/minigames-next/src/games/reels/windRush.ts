@@ -1,18 +1,19 @@
 // The rush of «Тапай, заводи», behind the watch: gold that falls past with the streams, drifting motes at first, long threads at last, thickest along the bars and the sides, thin behind the
 // watch; every tap throws a swell of light down the streams. All of it runs at the pace of the hands: when the time stops it hangs in the air. A set number of sprites made ahead.
-import { Container, type Sprite } from "pixi.js";
+import type { Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { rushLook } from "../../design/parts/reelsRush";
 import { approach, clamp01, lerp, smooth } from "../../fx/curves";
+import { Flickers } from "../../fx/flicker";
 import { scaled } from "../../fx/particles";
-import { spr } from "./parts";
+import { blink } from "./parts";
 
 const T = rushLook.thread, F = rushLook.swell, S = rushLook.shift, WIDE = reelsLook.stage.w, LANES = T.lanes.length;
 interface Thread { s: Sprite; lane: readonly [number, number, number]; /** its head */ y: number; v: number; /** how thick it is */ k: number; /** how lit it is, 0..1: 0 while it waits */ on: number }
 interface Swell { s: Sprite; /** 0..1 of its way */ u: number; long: number; a: number }
 
-export class Rush extends Container {
+export class Rush extends Flickers {
   private readonly threads: Thread[] = [];
   private readonly swells: Swell[] = [];
   private swellAt = 0;
@@ -22,13 +23,13 @@ export class Rush extends Container {
   constructor() {
     super({ label: "windRush" });
     for (let i = 0; i < F.n; i++) {
-      const s = spr("rl_glow", WIDE / 2);
+      const s = blink("rl_glow", WIDE / 2);
       s.tint = F.tint;
       this.swells.push({ s, u: 1, long: 1, a: 0 });
       this.addChild(s);
     }
     for (let i = 0, n = scaled(T.n); i < n; i++) {
-      const s = spr("rl_fm_streak");
+      const s = blink("rl_fm_streak");
       s.anchor.x = gearsLook.gear.tail.ax;
       s.rotation = Math.PI / 2;
       s.tint = T.tints[i % T.tints.length];

@@ -1,6 +1,7 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
 import { prizeLook } from "../../design/parts/reelsPrize";
+import { lock } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
@@ -66,8 +67,8 @@ export interface MachineHost {
   /** `pressed`: a press on the emerald opens it, and may not be the last one; `need`: how many tries what he wanted costs */ shop: (pressed?: boolean, need?: number) => Promise<void>; /** the shop of the stars */ topup: () => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
-  /** the pictures of the rare shows: nothing if they are here, else when they will be */
-  scenery: () => Promise<void> | null;
+  /** the pictures of the rare shows: nothing if they are here, else when they will be; `show`: when those it needs are on the graphics card too (nothing: it needs none) */
+  scenery: (show?: ReelsPlay) => Promise<void> | null;
   /** the discount's stage came up or went */
   staged: (on: boolean) => void;
   /** the way back is not offered while the discount comes and stands */
@@ -85,7 +86,21 @@ export class Machine {
   private left = 0;
   private quick = false;
   private auto = false;
-  busy = false;
+  private runs = false;
+  private unlock: (() => void) | null = null;
+  /** from the press until the last of what it brought has been shown: the picture does not change its sharpness meanwhile (core/quality.ts) */
+  get busy(): boolean {
+    return this.runs;
+  }
+  set busy(on: boolean) {
+    this.runs = on;
+    if (on) this.unlock ??= lock(true);
+    else this.loose();
+  }
+  private loose(): void {
+    this.unlock?.();
+    this.unlock = null;
+  }
   /** what is counted for the owner */
   private readonly visit = new Visit();
   private skip: (() => void) | null = null;
@@ -128,6 +143,8 @@ export class Machine {
   /** how far each cell is from the heart of the win, 0..1: the dark goes in to it from the edges, the light comes back out of it */
   private readonly far = new Float32Array(R.cols.length * 8); // not-look: room for the cells of every reel
   private readonly tense = { on: false, tick: 0 };
+  /** the pictures of what comes are on their way to the graphics card */
+  private late: Promise<void> | null = null;
   /** what this spin gives, as soon as it is known */
   private shown: ReelsPlay | null = null;
   private pace: number = B.calm;
@@ -432,6 +449,8 @@ export class Machine {
     this.ahead(show);
     this.h.seen();
     while (!this.stage.landed) await this.acts.wait(F.rest);
+    this.late = this.h.scenery(show);
+    if (!this.h.scenery()) await this.onCard();
     await this.give(show);
   }
   /** he goes before he has seen what the spin brought; its stars are paid, the rest waits for him */
@@ -476,8 +495,8 @@ export class Machine {
         this.ahead(show);
       }
       // on a slow net the rare show's pictures may still be on their way: the reels run until they are here
-      const late = asks(show) || show.coupon || show.catch || show.stars >= F.big ? this.h.scenery() : null;
-      if (late) await Promise.race([late, this.acts.wait(F.patience)]);
+      this.late = this.h.scenery(show);
+      if (this.late) await Promise.race([this.late, this.acts.wait(F.patience)]);
     } catch (e) {
       wrong = e;
     }
@@ -589,11 +608,17 @@ export class Machine {
       this.mark();
       while (h.scenery()) await acts.wait(F.clear.look);
     }
+    await this.onCard();
     const tap = board.open(face, rows);
     this.mark();
     await tap;
     this.mark();
     return !asks(show) || !h.over();
+  }
+  /** before a board opens, not under it: the pictures of what comes are on the graphics card (he may be gone by then: `acts` waits for ever) */
+  private async onCard(): Promise<void> {
+    await this.late;
+    await this.acts.wait(0);
   }
   /** the reels in the dusk under a board, what has won in the light */
   private under(show: ReelsPlay): void {
@@ -1295,6 +1320,7 @@ export class Machine {
   /** the player has gone from the reels */
   quit(): void {
     this.dead = true;
+    this.loose();
     if (this.owed) this.h.paid((kept.stars = this.owed));
     this.h.seen();
     if (this.unseen) this.h.missed(this.unseen);

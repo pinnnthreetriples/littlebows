@@ -4,14 +4,14 @@
 import { Container, Sprite, Texture } from "pixi.js";
 import { aheadAtRest, drawAhead, runAhead, type Step } from "../core/ahead";
 import { acquire, addLazyBundles, drop, park, warm } from "../core/assets";
-import { dropLater, fetchLater, putLater, sizeLater } from "../core/later";
+import { coolLater, dropLater, fetchLater, putLater, sizeLater, sourceOf } from "../core/later";
 import type { Layout } from "../core/layout";
 import { nextFrame, onFrame, quietFor, setIdle } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
 import { probeHook } from "../core/probe";
 import { on as tgOn } from "../core/telegram";
 import { layout, onLayout } from "../core/viewport";
-import { LATER_SHEETS } from "../design/art";
+import { LATER_SHEETS, SHOW_ART } from "../design/art";
 import { ease, time } from "../design/tokens";
 import { reelsLook } from "../design/parts/reels";
 import { couponLook } from "../design/parts/reelsCoupon";
@@ -27,6 +27,7 @@ import { pageAhead } from "../games/reels/lights";
 import { lightAhead } from "../games/reels/win/lights";
 import { Machine, type Note } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
+import { programsAhead } from "../games/reels/programs";
 import { rehearsal } from "../games/reels/rehearsal";
 import { daysWord, triesWord, words } from "../i18n/reels/ru";
 import { openShop, openStars } from "../screens/sheets";
@@ -61,8 +62,14 @@ const slice = (): number => {
 const SHOWS = 4; // not-look: a share of the 16.7 ms frame
 /** what a frame gives to the rehearsal, ms */
 const REHEARSE = 2; // not-look: a share of the 16.7 ms frame
-/** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
-const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
+/** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s; they leave the card once nothing was drawn with them for `idle` ms */
+const LATER = { rest: 1.8, again: 2, idle: 1000 }; // not-look: the network's times
+const SHOWS_ART: readonly string[] = [...new Set(Object.values(SHOW_ART).flat())], NONE: readonly string[] = [];
+/** what this spin's shows are drawn with (`SHOW_ART`) */
+const artOf = (show: ReelsPlay): readonly string[] => {
+  const big = show.stars >= reelsLook.flow.big;
+  return (Object.keys(SHOW_ART) as (keyof typeof SHOW_ART)[]).flatMap((k) => ((k === "big" ? big : show[k]) ? SHOW_ART[k] : NONE));
+};
 /** the rules' window is made once nothing has moved for so long, ms */
 const RULES_REST = 2000; // not-look: longer than the way in
 /** the page's colour reaches so far over the screen's edge, units: it shakes with the theatre */
@@ -108,6 +115,8 @@ class Reels implements Scene {
   private stops: (() => void)[] = [];
   /** the pictures of the rare shows are here and drawn once */
   private made = false;
+  /** what the show that comes, or stands, is drawn with */
+  private art = NONE;
   /** a spin already waits for them */
   private hurry: (() => void) | null = null;
   /** a prize waits for them */
@@ -133,6 +142,7 @@ class Reels implements Scene {
 
   async prepare(): Promise<void> {
     this.tearDown();
+    void programsAhead();
     // what is painted by code needs none of the pictures: it is made while they are on their way
     const ahead = [...paints(), ...Film.ahead()];
     let here = false;
@@ -214,6 +224,15 @@ class Reels implements Scene {
     this.due = false;
     this.made = true;
   }
+  /** The pictures of the show that comes go to the graphics card, one a frame, while the reels still run or before its board opens. For every show at once they were 41 MiB of it all the visit. */
+  private async raise(): Promise<void> {
+    const { machine, art } = this;
+    for (const name of art) {
+      await nextFrame();
+      if (!this.made || this.machine !== machine) return;
+      warm([sourceOf(name)]);
+    }
+  }
   /** their pictures are here, not yet on the graphics card; asked for until they come */
   private async sheets(gone: () => boolean): Promise<void> {
     const { board } = this.machine.stage;
@@ -263,9 +282,11 @@ class Reels implements Scene {
       wallet: reelsWallet, pays: reelsPays, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), peeks: (show) => this.pieces(show),
       days: () => daysWord(getWithdraw().days), withdraw: () => void openWithdraw(), away: () => back(), failed: (e) => this.failed(e),
       shop: async (pressed, need) => void (await (pressed ? this.shop(need) : openShop())), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
-      scenery: () => {
+      scenery: (show) => {
+        if (show && !(this.art = artOf(show)).length) return null;
         this.urgent = !this.made;
         this.hurry?.();
+        if (show) return this.made ? this.raise() : this.scenery.then(() => this.raise());
         return this.made ? null : this.scenery;
       },
       staged: (on) => {
@@ -582,6 +603,8 @@ class Reels implements Scene {
     // counted in frames, not by the clock: a phone that draws few of them is still on its way in
     if (this.rested < LATER.rest && (this.rested += dt / 1000) >= LATER.rest) this.hurry?.();
     this.machine.step(dt);
+    if (!this.machine.busy) this.art = NONE;
+    if (this.made) coolLater(SHOWS_ART, this.art, LATER.idle);
     this.rules();
     this.still();
     this.show(0, !this.narrow || !stage.roofed);

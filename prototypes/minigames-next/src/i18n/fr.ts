@@ -146,7 +146,7 @@ const fr: Messages = {
   "profile.won.short": "gagné",
   "profile.history": "HISTORIQUE",
   "profile.more": "VOIR PLUS",
-  "profile.historyEmpty": "Les recharges et les gains apparaîtront ici",
+  "profile.historyEmpty": "Les tours et les gains apparaîtront ici",
   "profile.music": "Musique",
   "profile.sounds": "Sons",
   "hist.topup": "Recharge",
