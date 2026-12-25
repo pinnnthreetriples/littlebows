@@ -21,7 +21,7 @@ export const home = {
   revue: {},
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
-    stage: { back: 0x02061a, footColor: 0x1a0c14 },
+    stage: { back: 0x02061a, /** under the console, where the phone has its own line: its lower edge is as dark */ footColor: 0x030820 },
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, emerald: { tint: 0x8c1c40 } },
     console: {
       flash: { tint: 0x96220f }, asleep: 0xb4aed0,

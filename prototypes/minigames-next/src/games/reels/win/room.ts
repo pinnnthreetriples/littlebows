@@ -76,10 +76,12 @@ class Rays extends Mesh<MeshGeometry> {
       const beat = 0.5 + 0.5 * Math.sin(t * Y.hz * (0.7 + own(i, 1)) + TAU * own(i, 2)), a = (TAU * (i + own(i, 3) * 0.7)) / Y.n + t * Y.turn + Y.sway * Math.sin(t * own(i, 4) + i); // not-look: no two alike
       const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * (weak && i % 2 ? 0 : thin) * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
       for (let j = 0; j <= Y.steps; j++) {
-        const v = j / Y.steps, d = Math.min(from + len * v, (c > 0 ? W - x : x) / Math.max(Math.abs(c), 1e-3)), half = w * (0.12 + v); // not-look: narrow at the heart
+        const v = j / Y.steps, d = from + len * v, half = w * (0.12 + v); // not-look: narrow at the heart
         for (let e = -1; e <= 1; e++) {
-          pos[k++] = c * d - s * half * e;
-          pos[k++] = s * d + c * half * e;
+          // each edge of a ray goes back along it to the field's side by itself: cut square, its end was a slanting line over the last cells
+          const px = c * d - s * half * e, over = Math.max(0, px - (W - x), -x - px), back = Math.min(d, over / Math.max(Math.abs(c), 1e-3)); // not-look: a ray that stands upright
+          pos[k++] = Math.min(W - x, Math.max(-x, px - c * back));
+          pos[k++] = s * (d - back) + c * half * e;
         }
       }
     }

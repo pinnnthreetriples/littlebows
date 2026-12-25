@@ -103,9 +103,9 @@ export class Window extends Container {
     this.glint.alpha = G.glint.a * bell(glint);
     this.glint.lay(p, lerp(-1, 1, smooth(0, 1, glint)) * (T.open - G.glint.w), G.glint.lean);
   }
-  /** the choice the finger leads it to: `side`, how far 0..1, `ding`: a swell when it has been led far enough; `a`: its strength */
-  choice(p: Pose, side: -1 | 0 | 1, near: number, ding: number, a = 1): void {
-    this.dye(N.glass, side ? G.flood.a * near * a : 0);
+  /** the choice the finger leads it to: `side`, how far 0..1, `ding`: a swell when it has been led far enough; `a`: its strength; `own`: its colour is dyed here, else by who calls */
+  choice(p: Pose, side: -1 | 0 | 1, near: number, ding: number, a = 1, own = true): void {
+    if (own) this.dye(N.glass, side ? G.flood.a * near * a : 0);
     this.echo.alpha = T.echo * this.dim * a * (1 - T.echoLess * near);
     for (const d of [-1, 1] as const) { // frame-ok: two sides, a constant list
       const s = this.stamps[d], u = d === side ? clamp01((near - S.from) / (1 - S.from)) : 0;
