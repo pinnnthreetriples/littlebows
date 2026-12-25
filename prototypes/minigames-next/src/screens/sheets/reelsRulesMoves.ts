@@ -114,8 +114,8 @@ export class RulesMoves {
     this.turn = t;
     this.turnT = 0;
     [this.ry, this.rs, this.cy] = [t.ribbon.y, t.ribbon.scale.y, t.cross.y];
-    if (t.to < t.from) {
-      // back on the first page: its lines come again, at once
+    if (t.back) {
+      // its lines come again, at once
       this.rows.length = this.rowWays.length = 0;
       this.t = M.at;
     } else this.t = this.end;

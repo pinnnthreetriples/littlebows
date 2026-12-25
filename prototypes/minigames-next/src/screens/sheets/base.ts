@@ -52,8 +52,8 @@ export function aheadOf(dry: Sheet): Step[] {
   ];
 }
 
-/** the panel has just become another height for another page: its pieces, for who moves them */
-export interface Turned { from: number; to: number; body: Frame; ribbon: Container; cross: Container }
+/** the panel has just become another height for another page: its pieces, for who moves them; `back`: it is the first page again */
+export interface Turned { back: boolean; from: number; to: number; body: Frame; ribbon: Container; cross: Container }
 
 export interface SheetOpts {
   title: string;
@@ -434,7 +434,7 @@ export class Sheet {
     this.box.addChildAt(r, this.box.getChildIndex(this.cross));
     this.resize(h);
     pushOverlay("sheet", this.pageId, () => this.leavePage());
-    this.onTurn?.({ from, to: h, body: this.body!, ribbon: r, cross: this.cross });
+    this.onTurn?.({ back: false, from, to: h, body: this.body!, ribbon: r, cross: this.cross });
   }
 
   leavePage(): void {
@@ -450,7 +450,7 @@ export class Sheet {
     this.pageRibbon = null;
     this.ribbon.visible = true;
     this.resize(was.h);
-    this.onTurn?.({ from, to: was.h, body: this.body!, ribbon: this.ribbon, cross: this.cross });
+    this.onTurn?.({ back: true, from, to: was.h, body: this.body!, ribbon: this.ribbon, cross: this.cross });
   }
 
   /** The lines were laid out again (the sheet's state changed while it was open): the panel becomes `h` tall. */
