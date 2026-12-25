@@ -37,9 +37,9 @@ async function server(page: Page, play: number) {
 }
 const buyOwn = async (page: Page, n: number) => {
   await tapText(page, pack(n));
-  await comes(page, /^МОИ ЗВЁЗДЫ$/);
+  await comes(page, /^Мои звёзды$/);
   await settle(page);
-  await tapText(page, /^МОИ ЗВЁЗДЫ$/);
+  await tapText(page, /^Мои звёзды$/);
 };
 
 /** the three chests of a win, waiting for the choice; `answer`: what the server says to «ОТКРЫТЬ ВСЕ» */
