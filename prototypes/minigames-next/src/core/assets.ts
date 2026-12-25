@@ -80,6 +80,37 @@ async function loadBundle(bundle: string, onProgress?: (p: number) => void): Pro
   }
   return res;
 }
+// ---- what nobody waits for comes behind what somebody does ----
+// The home fetches the other screens' pictures while it rests, 4 MB of them on a first visit. All at once, they stood in the line before
+// «Сапёр» tapped 3 s later: 25 s till its window on a slow net, 7 s without them (measured 2026-12-25).
+let hurried = 0;
+let held: (() => void)[] = [];
+let line: Promise<unknown> = Promise.resolve();
+/** The player waits for what `load` brings: nothing new is fetched ahead till it is there */
+export async function hurry<T>(load: () => Promise<T>): Promise<T> {
+  hurried++;
+  try {
+    return await load();
+  } finally {
+    if (!--hurried) {
+      const go = held;
+      held = [];
+      for (const f of go) f();
+    }
+  }
+}
+/** Brings the files of these bundles into the memory one by one, after all that stands in the line already and only while the player waits
+ *  for nothing. Never rejects: whoever takes the bundle then (`acquire`) asks for what is missing and says so. Who needs one of them at once
+ *  does not wait for this: `acquire` does not stand in the line. */
+export function behind(...bundles: string[]): Promise<unknown> {
+  return (line = line.then(async () => {
+    for (const b of bundles) for (const alias of bundleAliases(b)) {
+      if (loaded.has(b)) break;
+      while (hurried) await new Promise<void>((r) => void held.push(r));
+      await Assets.load(alias).catch(() => undefined);
+    }
+  }));
+}
 function own(bundle: string, owner: string): Set<string> {
   let set = owners.get(bundle);
   if (!set) owners.set(bundle, (set = new Set()));
@@ -96,7 +127,7 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
   await going.get(bundle);
   try {
     if (!loaded.has(bundle)) {
-      const res = (await loadBundle(bundle, onProgress)) as Record<string, unknown>;
+      const res = await hurry(() => loadBundle(bundle, onProgress));
       loaded.add(bundle);
       offGpu.delete(bundle);
       if (spread) spreadOf(bundle, res);
@@ -163,6 +194,7 @@ export async function trim(keep = 2): Promise<void> {
 export function preload(bundle: string, delayS = 0, also: string[] = []): void {
   if (loaded.has(bundle)) return;
   const go = async () => {
+    await behind(bundle);
     if (loaded.has(bundle)) return;
     const res = (await loadBundle(bundle)) as Record<string, unknown>;
     loaded.add(bundle);
@@ -178,6 +210,7 @@ export function preload(bundle: string, delayS = 0, also: string[] = []): void {
  * `acquire(…, spread)` or `warm`, so the screen that fetches it carries no texture memory for it. Rejects when it did not come;
  * nothing is reported then: whoever needs it asks again with `acquire`, which does report. */
 export async function fetchAhead(bundle: string): Promise<void> {
+  await behind(bundle);
   if (loaded.has(bundle)) return;
   await loadBundle(bundle);
   if (loaded.has(bundle)) return;

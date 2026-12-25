@@ -1,6 +1,6 @@
 // What the home fetches and makes ahead once it rests (main.ts, `untilIdle`), a piece of its own: the start does not download it.
 import { aheadAtRest } from "../core/ahead";
-import { acquire, release } from "../core/assets";
+import { acquire, behind, release } from "../core/assets";
 import { cta } from "../design/tokens";
 import { reelsOpen, sapperOpen } from "../services/game";
 import { lampBakes, violetGlassSteps } from "../ui/pixi/lampButton";
@@ -38,6 +38,7 @@ const plateSteps = (): (() => void)[] => [
 /** What every sheet is made of: its frame, its button (three widths in the whole game, design/tokens.ts `cta`); and the two windows of the
  *  wallet, the first thing a player taps: the shop of tries (its small sheet of pictures stays on the graphics card) and the withdrawal's */
 async function sheetsAhead(): Promise<void> {
+  await behind("win", "shop");
   const [{ Sheet }, w, shop] = await Promise.all([import("./sheets/base"), import("./sheets/withdraw"), import("./sheets/shop"),
     acquire("win", "atRest", undefined, true), acquire("shop", "home", undefined, true)]);
   release("win", "atRest");

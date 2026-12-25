@@ -15,7 +15,7 @@ import { cue } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { fetchAhead, preload } from "../core/assets";
+import { fetchAhead, hurry, preload } from "../core/assets";
 import { ease, palette, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -393,7 +393,7 @@ class Home implements Scene {
     if (this.now.busy || this.now.mode !== "home" || navBusy()) return;
     this.now.busy = true;
     try {
-      await into();
+      await hurry(into);
     } catch (e) {
       console.error(e);
       noticeError(e);
