@@ -52,7 +52,8 @@ async function tapAtOnce(page: Page): Promise<void> {
 }
 /** The camera has come into the game: the wheel's middle no longer moves and is off its home place. */
 async function inGame(page: Page): Promise<void> {
-  const from = (await show(page))!.wheel.y;
+  // the home place was written down before the tap: a busy page would answer now only once the camera has arrived
+  const from = await page.evaluate(() => (window as unknown as Win).__rec[0].y);
   let last = from, still = 0;
   await expect.poll(async () => {
     const y = (await show(page))!.wheel.y;
