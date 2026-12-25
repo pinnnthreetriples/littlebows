@@ -63,9 +63,13 @@ function drawLess(k: number): void {
     return gl;
   } as typeof HTMLCanvasElement.prototype.getContext;
 }
-/** Fewer pixels in a context whose clock stays real (dims.spec.ts); `fast` does it by itself. */
+const lessened = new WeakSet<BrowserContext>();
+/** Fewer pixels in a context whose clock stays real (dims.spec.ts); `fast` does it by itself, and so does the bot's fake server
+ *  (tests/bot/tg.ts): a context that has both gets it once, a second `drawLess` cannot name the canvas's sides again and no game starts. */
 export async function less(ctx: BrowserContext): Promise<void> {
-  if (DRAW !== 1) await ctx.addInitScript(drawLess, DRAW);
+  if (DRAW === 1 || lessened.has(ctx)) return;
+  lessened.add(ctx);
+  await ctx.addInitScript(drawLess, DRAW);
 }
 
 /** Speeds up a context made by hand (browser.newContext); pages of the `page` fixture get it already. */
