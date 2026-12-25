@@ -198,6 +198,7 @@ export const ru = {
   "down.offText": "Скоро вернёмся. Твои попытки сохранятся.",
   "down.editor": "РЕДАКТОР",
   "down.auth": "Открой игру из\u00A0бота",
+  "down.turn": "Поверни экран вертикально",
   "down.boot": "Игра не\u00A0загрузилась",
   "sheet.close": "Закрыть",
   "hist.emptyTitle": "Пока пусто",

@@ -1,5 +1,5 @@
 // The loading screen's script, written into index.html as it is (tools/boot-page.ts puts its numbers in place of __BOOT__,
-// and src/boot/place.js in place of __PLACE__).
+// src/boot/place.js in place of __PLACE__ and src/boot/turn.js in place of __TURN__).
 // Plain old JavaScript: it runs before everything else and on every phone the game runs on. The game drives it through
 // window.lbBoot (src/ui/dom/down.ts): step(name, share of the step), done(where the home's foyer is), lost() and found()
 // (the connection is gone, and back: the lights go out under the «no connection» screen). The light: the portal's bulbs come on
@@ -7,6 +7,7 @@
 (function () {
   var D = __BOOT__;
   __PLACE__;
+  __TURN__;
   var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic");
   var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
   var leaving = false; // done() was called: the scene is fading out and will be removed
@@ -70,6 +71,9 @@
     box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
     pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
+  // the game's words in the player's language (tools/boot-page.ts `SAY`)
+  var c = tongue(), say = D.say[c] || D.say[c === "be" || c === "kk" ? "ru" : "en"];
+  standUp(document.getElementById("lb-turn"), say[3]);
   lay();
   var grown = new ResizeObserver(lay);
   grown.observe(root);
@@ -83,8 +87,6 @@
     root.classList.toggle("lost", on);
   }
   function stuck() {
-    var c = tongue();
-    var say = D.say[c] || D.say[c === "be" || c === "kk" ? "ru" : "en"];
     [].forEach.call(words.children, function (el, i) { el.textContent = say[i]; });
     if (c === "ar") words.dir = "rtl";
     stopped(true);

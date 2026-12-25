@@ -178,6 +178,7 @@ const uk: Messages = {
   "down.offText": "Скоро повернемося. Твої спроби збережуться.",
   "down.editor": "РЕДАКТОР",
   "down.auth": "Відкрий гру з\u00A0бота",
+  "down.turn": "Поверни екран вертикально",
   "down.boot": "Гра не\u00A0завантажилася",
   "sheet.close": "Закрити",
   "hist.emptyTitle": "Поки порожньо",

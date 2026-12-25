@@ -178,6 +178,7 @@ const nl: Messages = {
   "down.offText": "We zijn snel terug. Je spins blijven bewaard.",
   "down.editor": "EDITOR",
   "down.auth": "Open de spellen via de bot",
+  "down.turn": "Draai je scherm rechtop",
   "down.boot": "Het spel is niet geladen",
   "sheet.close": "Sluiten",
   "hist.emptyTitle": "Nog niets",

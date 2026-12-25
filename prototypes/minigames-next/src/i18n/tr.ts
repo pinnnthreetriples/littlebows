@@ -178,6 +178,7 @@ const tr: Messages = {
   "down.offText": "Yakında döneceğiz. Çevirmelerin korunuyor.",
   "down.editor": "EDİTÖR",
   "down.auth": "Oyunları bottan aç",
+  "down.turn": "Ekranı dikey çevir",
   "down.boot": "Oyun yüklenemedi",
   "sheet.close": "Kapat",
   "hist.emptyTitle": "Henüz boş",

@@ -23,11 +23,16 @@ function cssSafe(): Insets {
 /** The keyboard comes only for a field: with none in use a small visual viewport is one that has not heard of the new window yet. */
 const typing = (): boolean => !!document.activeElement?.matches("input, textarea");
 
+/** The device lies on its side and the screen that asks to turn it covers the game (src/boot/turn.js). */
+const lying = (): boolean => document.getElementById("lb-turn")?.hidden === false;
+
 function measure(): Layout | null {
   const vv = window.visualViewport;
-  const width = probe.clientWidth, height = probe.clientHeight;
+  let width = probe.clientWidth, height = probe.clientHeight;
   // the keyboard shrinks only the visual viewport
   keyboard = !!vv && typing() && vv.height < height * shellLook.viewport.keyboardRatio;
+  // opened lying: laid out as it will stand
+  if (lying()) [width, height] = [height, width];
   if (width < shellLook.viewport.minSize || height < shellLook.viewport.minSize) return null;
   const css = cssSafe(), t = tgInsets();
   const safe: Insets = { top: Math.max(css.top, t.top), right: Math.max(css.right, t.right), bottom: Math.max(css.bottom, t.bottom), left: Math.max(css.left, t.left) };
@@ -36,8 +41,9 @@ function measure(): Layout | null {
 
 function update(): void {
   const m = measure();
-  // the keyboard is up: the game keeps its geometry, only DOM inputs move (they sit in the visual viewport)
-  if (m && !keyboard) apply(m);
+  // the keyboard is up: the game keeps its geometry, only DOM inputs move (they sit in the visual viewport); it keeps the upright one
+  // while the device lies, so what is open in it waits as it was
+  if (m && !keyboard && !lying()) apply(m);
 }
 const SIDES = ["top", "right", "bottom", "left"] as const;
 /** A change of any side of the safe zone counts: a phone turned from its one side to the other keeps its size, and only the notch goes
@@ -70,6 +76,8 @@ export function initViewport(): Layout {
   // (a phone turned from its one side to the other: the same size, the notch across)
   addEventListener("resize", later);
   window.visualViewport?.addEventListener("resize", later);
+  // (some phones name the new way only after the window has its new size: the screen that asks to turn goes then, src/boot/turn.js)
+  globalThis.screen?.orientation?.addEventListener?.("change", later);
   tgOn("safeAreaChanged", later);
   tgOn("contentSafeAreaChanged", later);
   return current;
