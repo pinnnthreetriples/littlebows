@@ -6,7 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
-import { demo } from "./demo";
+import { DEMO, demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
 import { allFrames, homeAtRest } from "./tg";
@@ -454,7 +454,7 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
 });
 
 // The big win's own sheet is held back: the reels run until it comes, and only then stop on what they give.
-test("«Барабаны»: a rare show that comes before its pictures waits for them", async ({ page }) => {
+test("«Барабаны»: a rare show that comes before its pictures waits for them", DEMO, async ({ page }) => {
   let release = (): void => undefined;
   const held = new Promise<void>((done) => (release = done));
   await page.route(/assets\/reels\/grand-[^/]*\.webp$/, async (r) => {
@@ -475,7 +475,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
 
 // He goes while the reels still run: what the spin brought is not lost with it, it comes by itself when he is back.
 for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
-  test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, async ({ page }) => {
+  test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, DEMO, async ({ page }) => {
     await reelsScene(page, first);
     await tapLabel(page, "gem");
     await tapLabel(page, "back");
@@ -486,7 +486,7 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   });
 
 // Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
-test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", async ({ page }) => {
+test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 0);
   await tapLabel(page, "fast");
   await mark(page);
@@ -517,7 +517,7 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
 });
 
 // «Тапай, заводи»: tapped to the top, the storm, the dive into the stone. All of it is made with the scene.
-test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", async ({ page }) => {
+test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 4);
   await mark(page);
   const from = Date.now();
@@ -579,7 +579,7 @@ test("a gift whose window waits: its pictures leave the card with the home, come
 });
 
 for (const o of OPENINGS) {
-  test(`opening within its budget: ${o.id}`, async ({ page }) => {
+  test(`opening within its budget: ${o.id}`, o.id.startsWith("reels-") ? DEMO : {}, async ({ page }) => {
     const { open, over } = await DRIVERS[o.id](page);
     const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, the picture stood ${open.stoodMs} ms`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
