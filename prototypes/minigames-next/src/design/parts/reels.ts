@@ -314,7 +314,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15, /** another one in the same place: it is struck, s */ struck: { x: 1.05, y: 0.8 }, struckS: 0.5 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
-    enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks */ hook: 0.34, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
+    enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks while the velvet begins to part: before the first chest falls behind it */ hook: 0.08, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
     /** the sign is not empty while the velvet closes: its words burn, then it flies off as the velvet shuts */ burn: { goS: 0.24, waitS: 0.42, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const, home.reels);
