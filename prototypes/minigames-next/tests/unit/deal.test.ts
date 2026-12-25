@@ -17,9 +17,9 @@ describe("the deal of the browser tests", () => {
     const l = loads(deal(names, took, machines), machines);
     expect(Math.max(...l) - Math.min(...l)).toBeLessThan(60);
   });
-  it("gives the tests that need the demo to the two machines that have it", () => {
+  it("gives the tests that need the demo to the machine that has it", () => {
     const demo = new Set(names.filter((_, i) => i % 20 === 0)), dealt = deal(names, took, 5, demo);
-    expect(new Set([...demo].map((n) => dealt.get(n)))).toEqual(new Set([0, 1]));
+    expect(new Set([...demo].map((n) => dealt.get(n)))).toEqual(new Set([0]));
     expect(new Set(dealt.values()).size).toBe(5);
     expect(dealt.size).toBe(names.length);
   });

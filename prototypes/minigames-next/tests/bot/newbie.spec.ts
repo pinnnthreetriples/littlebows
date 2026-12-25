@@ -166,6 +166,8 @@ test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await seen(page, /^\+3 ПОПЫТКИ$/, 60_000);
+  // the balance comes in after the prize: on a slow machine everything held still for a moment between the two
+  await seen(page, /^Теперь\sпопыток:?$/);
   await settle(page);
   await shot(page, "win-tries");
   const all = await texts(page);
