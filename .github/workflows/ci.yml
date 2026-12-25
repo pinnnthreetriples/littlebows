@@ -248,26 +248,26 @@ jobs:
         working-directory: prototypes/minigames-next
     steps:
       # Every machine gets ready anew, so it takes only what its tests use: without the game's films (150 MB), and two packages with
-      # what they need instead of all (66 MB instead of 544). A test that needs more fails here with the name of the file. The first two
-      # machines also take the game's pictures and all the packages: they build the demo, for the tests marked with it (tests/bot/deal.ts).
+      # what they need instead of all (66 MB instead of 544). A test that needs more fails here with the name of the file. The first
+      # machine also takes the game's pictures and all the packages: it builds the demo, for the tests marked with it (tests/bot/deal.ts).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             prototypes/minigames-next/src
             prototypes/minigames-next/tests
             prototypes/minigames-next/tools
-            prototypes/minigames-next/${{ matrix.shard <= 2 && 'art' || 'src' }}
+            prototypes/minigames-next/${{ matrix.shard == 1 && 'art' || 'src' }}
             src/shop_bot/webapp/next
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
-          cache: ${{ matrix.shard <= 2 && 'npm' || '' }}
+          cache: ${{ matrix.shard == 1 && 'npm' || '' }}
           cache-dependency-path: prototypes/minigames-next/package-lock.json
-      - if: matrix.shard > 2
+      - if: matrix.shard > 1
         run: node tools/only.mjs @playwright/test sharp
       - run: npm ci --no-audit --no-fund
       - name: The demo, for the scenes the bot's build has not got yet (tests/bot/demo.ts)
-        if: matrix.shard <= 2
+        if: matrix.shard == 1
         run: node tools/build-assets.mjs && npx vite build --outDir dist-reels
       # The build the bot serves, not built again on every machine: the job `game` turns red when
       # it is not this source's build byte for byte.

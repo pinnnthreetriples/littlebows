@@ -10,14 +10,14 @@ import { SIDE, WIDE } from "../windows";
 import { bootLook } from "../../src/design/parts/boot";
 
 interface Box { x: number; y: number; w: number }
-/** The scene's place on the loading screen and on the home and the slide set between them, read in the page in the frame the game is up:
- *  the screen fades in a third of a second, less than two trips to a busy page take. */
-const places = (page: Page) => page.waitForFunction(() => {
-  if (document.body.dataset.error) throw new Error(document.body.dataset.error);
-  if (!document.documentElement.classList.contains("ready")) return null;
+/** the scene's place on the loading screen and on the home and the slide set between them, read in the frame the game says it is up: the
+ *  screen fades in a third of a second, and a second question to a busy page came when it was off */
+const places = async (page: Page) => (await page.waitForFunction(() => {
   const w = window as unknown as { lbBoot: { box(): Box }; __probe: { hook(n: string): Box } };
-  return { boot: w.lbBoot.box(), home: w.__probe.hook("foyer"), slide: document.querySelector<HTMLElement>("#lb-boot .pic")!.style.transform };
-}, null, { timeout: 60_000 }).then((h) => h.jsonValue() as Promise<{ boot: Box; home: Box; slide: string }>);
+  if (document.body.dataset.error) throw new Error(`the game did not start: ${document.body.dataset.error}`);
+  return document.documentElement.classList.contains("ready")
+    && { boot: w.lbBoot.box(), home: w.__probe.hook("foyer"), slide: document.querySelector<HTMLElement>("#lb-boot .pic")!.style.transform };
+}, null, { timeout: 60_000 }).then((h) => h.jsonValue())) as { boot: Box; home: Box; slide: string };
 const off = (a: Box, b: Box) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w));
 const mark = (page: Page, name: string) => page.evaluate((n) => performance.getEntriesByName(n)[0]?.startTime ?? -1, name);
 /** how far the first opening in a window may slide (px): the counted place is close, not exact */

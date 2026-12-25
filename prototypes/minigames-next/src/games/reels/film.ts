@@ -85,6 +85,12 @@ export class Film extends Container {
   get covers(): boolean {
     return this.visible && this.kit.shut;
   }
+  /** a press on the emerald: true once the velvet opens on the reels again, what is left of it is cut short */
+  hastens(): boolean {
+    if (!this.kit.open) return false;
+    this.scene.hurry();
+    return true;
+  }
   /** how far the arch's lamps are out, 0..1 */
   get gloom(): number {
     return this.visible ? this.scene.gloom : 0;
@@ -181,6 +187,7 @@ export class Film extends Container {
     this.shift = side * M.reach * on;
     hand.alpha = clamp01(t / M.fadeS) * (1 - clamp01((t - end) / M.fadeS));
     hand.position.set(mid.x + this.shift * M.lead, mid.y + M.y * k);
+    hand.rotation = M.turn + M.swing[side < 0 ? 0 : 1] * on;
   }
   private unlearn(): void {
     this.lesson = Infinity;

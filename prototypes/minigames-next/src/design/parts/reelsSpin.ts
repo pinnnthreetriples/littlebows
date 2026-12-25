@@ -18,22 +18,22 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the symbols are pressed as it draws back, drawn out as it is thrown */
     crouch: 0.07,
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
-    brakeS: 0.17, /** driven slower than this (cells a s) it holds its breath and does not begin to brake */ idle: 6, /** each reel harder than the one before */ strike: [0.32, 0.38, 0.45, 0.56], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
+    brakeS: 0.17, /** the strip comes to its place on the beat: it runs so much quicker or slower at the most on the last cells before the brake (a cell is a twenty-fifth of a second: without it the second reel could strike before the first) */ beat: 0.17, /** driven slower than this (cells a s) it holds its breath and does not begin to brake */ idle: 6, /** and never makes for its place sooner than so many s before its brake: it runs quicker by then than as it was told (the watch that nobody wound has just let it go) */ soon: 0.3, /** each reel harder than the one before */ strike: [0.32, 0.38, 0.45, 0.56], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, settle: 0.04, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0xbcaeea, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    smear: { from: 11, to: 22, settle: 0.04, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0xbcaeea, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long; but no more of it is left: a fast reel's symbols are read as it strikes */ outS: 0.045, blow: 0.5 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
-    hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
-    /** Nothing has come: every symbol drops its shoulders and leans, now left, now right, and springs up past its place, row after row, reel after reel: a wave that is over in a moment. `down`: the share of it that it sinks for; how far it sinks and springs up, units; how it spreads; how it leans, rad */
-    shrug: { /** so long after the last blow: the last reel has come to rest as its turn comes */ at: 0.17, s: 0.36, lag: 0.035, reel: 0.045, down: 0.5, y: 46, up: 48, x: 0.09, turn: 0.27, /** a bar of light runs up each reel as they spring up */ light: 0.6, /** its light sinks with it */ dim: 0.3 },
+    hop: { s: 0.22, down: 0.62, squash: 0.05, /** how high as each of the reels strikes, one farther off so much less; how much later one feels it than the one beside it: the last blow goes through all three all but at once */ up: [0, 13, 21, 36], far: 0.8, lag: [0, 0.05, 0.045, 0.022] },
+    /** Nothing has come, but the gears: how soon the symbols take it, reel after reel (their manners: reelsEndings.ts); after any loss a bar of light may run up each reel */
+    shrug: { at: 0.17, reel: 0.045, light: 0.6 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
-    dent: { x: 0.07, y: 0.125, foot: 0.36, w: 32, damp: 11, /** as deep as this at so many cells a s, at most `most` times it */ at: 11, most: 1.5 },
+    dent: { x: 0.07, y: 0.125, foot: 0.36, w: 32, damp: 11, /** the lowest is pressed first and hardest, the weight of the others comes down on it: s from row to row, how much of it each row takes, from under the picture up */ lag: 0.015, rows: [1.3, 1.3, 1.1, 0.95, 0.8, 0.8], /** as deep as this at so many cells a s, at most `most` times it */ at: 11, most: 1.5 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
     creep: { s: 1.03, quick: 0.45, way: 5, /** or so many cells for a second of it */ rate: 6.8, /** the share of it that it hangs still at the end, on top of it */ hold: 0.27, /** a pawl holds it back at every symbol and lets it slip: how much of its speed */ pawl: 0.6, v: 1.15, hang: 0.44, drop: 95, soft: 1, /** its smear (as `smear`): until it creeps nothing on it is read */ smear: { from: 6, to: 12 } },
   },
   /** The eye (games/reels/eye.ts): it leaps to the reels with the press (`k` nearer, in `s`) and is drawn back with them (`backS`: they are let go then); running it is so much nearer, slow and at `to` cells a s, and more
    *  with the clockwork's heat; the spring it hangs on: rad a s, how soon it is calm. A blow throws it down (each reel harder) and to its side, units, on a spring of its own, and `recoil` back. A win: how near it stays, how hard it
    *  leaps, the smallest and the full one. `tall`: from its middle to the nearer end of the screen */
-  eye: { press: { k: 0.038, s: 0.05, backS: 0.12 }, run: { k: [0.012, 0.034], from: 14, to: 30, heat: 0.005, /** and it creeps nearer all the while: so much a s, for so long */ creep: [0.005, 2] }, w: 26, damp: 0.42, kick: { y: [14, 18, 25, 40], x: 12, w: 34, damp: 0.3, rest: 0.4 }, recoil: 0.22, quick: 0.8, win: { k: [0.008, 0.032], leap: [0.35, 1.3] }, tall: 1150, rest: 0.0004 },
+  eye: { press: { k: 0.038, s: 0.05, backS: 0.12 }, run: { k: [0.012, 0.034], from: 14, to: 30, heat: 0.005, /** and it creeps nearer all the while: so much a s, for so long */ creep: [0.005, 2], /** how much of it is left as so many reels stand: it does not let go of them before the last one, and comes nearest to that; how far it leans to the reels that still run: 1: the screen's right edge stays where it is */ hold: [1, 0.96, 0.98, 1.16], lean: [0, 0, 0.3, 0.7], leanRate: 5 }, /** the wait for the last reel: as near at first and at the end, slower and slower to begin with; it holds its breath with the reel */ wait: { k: [0.006, 0.015], pow: 1.7, lean: 0.5 }, w: 26, damp: 0.42, kick: { y: [14, 18, 25, 40], x: 12, w: 34, damp: 0.3, rest: 0.4 }, recoil: 0.22, quick: 0.8, win: { k: [0.008, 0.032], leap: [0.35, 1.3] }, tall: 1150, rest: 0.0004 },
   /** seconds between the starts of neighbours */
   gap: { normal: 0.05, quick: 0.028 },
 
@@ -45,6 +45,8 @@ export const spinLook = /* @__PURE__ */ skinned({
     sparks: { n: 9, size: 0.45, v: 420, r: 30 },
     /** thrown about the stone: streaks of light */ streaks: { arts: ["rl_fm_streak"], vMin: 700, vMax: 2100, sizeMin: 120, sizeMax: 330, lifeMin: 0.16, lifeMax: 0.36, fade: 5, g: 900, drag: 3, align: true, aMin: -3.05, aMax: -0.1 }, n: 16,
   },
+  /** a reel is thrown down: the field kicks up by so many units, reel after reel harder; in the quick mode so much of it */
+  recoil: { up: [5, 6, 7, 9], quick: 0.7 },
   /** the foot of the reels over the console's edge: [x of the stage, units under the console's top] */
   foot: [104, 44, 44, 104],
   /** light that runs up a gold hoop: its size, how long, its tail */
@@ -92,7 +94,7 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** nothing has come: a breath of the lamps runs down from the arch's crown round to the emerald, which answers. How long it is on its way down one of the
    *  two, how long a lamp glows, the emerald's light */
-  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34, /** the ruby's one beat after it: when, how far it swells, up, back */ again: { at: 0.6, k: 1.1, s: 0.08, backS: 0.4 } },
+  sigh: { way: 0.24, s: 0.42, a: 0.8, gem: 0.34, gemS: 0.34, /** the ruby's one beat after it (when: reelsEndings.ts): how far it swells, up, back */ again: { k: 1.1, s: 0.08, backS: 0.4 } },
 
   /** three alike stand and the last reel still runs */
   tense: {

@@ -11,20 +11,24 @@ import { deskLook } from "../../design/parts/reelsDesk";
 import { ease } from "../../design/tokens";
 import { approach, mixTint } from "../../fx/curves";
 import type { Acts } from "./acts";
+import { shake } from "./nay";
 import { spr } from "./parts";
 
-const D = reelsLook.console, B = D.button, L = deskLook, P = L.plate, Z = L.bolt, A = L.auto, NEAR = 0.004; // not-look: a share that is as good as reached
+const D = reelsLook.console, B = D.button, L = deskLook, P = L.plate, Z = L.bolt, A = L.auto, N = L.nay, NEAR = 0.004; // not-look: a share that is as good as reached
 const ONE = { x: 1, y: 1 } as const; // not-look: its own size
 export type ButtonName = keyof typeof D.buttons;
 type Plates = Record<keyof typeof D.plates, Container>;
 const NAMES = Object.keys(D.buttons) as ButtonName[];
 interface Look { art?: ArtName; lit?: ArtName; sign?: ArtName; plate?: keyof Plates; lean?: number; x: number; y: number; zone: readonly [number, number, number, number] }
-interface Knob { /** what goes down */ key: Container; face: Sprite; /** the same burning */ lit: Sprite | null; sign: Sprite | null; glow: Sprite; /** the flash of the click */ click: Sprite; able: boolean; held: boolean }
+interface Knob { /** what goes down */ key: Container; face: Sprite; /** the same burning */ lit: Sprite | null; sign: Sprite | null; glow: Sprite; /** the flash of the click */ click: Sprite; able: boolean; held: boolean; /** how dull it is; what is left of its «no» */ dull: number; no: number }
 
-/** a press answers at the touch, the act comes with the lift; `look` says true if the hand has felt it already */
-export function pressing(c: Container, able: () => boolean, look: (down: boolean) => boolean | void, act: () => void): void {
+/** a press answers at the touch, the act comes with the lift; `look` says true if the hand has felt it already; `no`: it can do nothing now */
+export function pressing(c: Container, able: () => boolean, look: (down: boolean) => boolean | void, act: () => void, no?: () => void): void {
   c.on("pointerdown", (e: FederatedPointerEvent) => {
-    if (!able()) return haptic("tick");
+    if (!able()) {
+      no?.();
+      return haptic("tick");
+    }
     if (!look(true)) haptic("press");
     onCancel(e.pointerId, () => void (c.destroyed || look(false)));
   });
@@ -102,15 +106,18 @@ export class Knobs {
         this.acts.to(plate.scale, { x: down ? P.down : 1, y: down ? P.down : 1, duration, ease: how, overwrite: true });
         this.acts.to(plate, { y: K.y + (down ? P.fall : 0), duration, ease: how, overwrite: true });
       }
-      if (b.held && !down) this.clicked(name);
       b.held = down;
       this.paint(name);
     }, () => {
-      if (plus && this.of[name].able) this.turnOver(name);
+      // (a finger that has slid off has pressed nothing: no flash)
+      if (this.of[name].able) {
+        this.clicked(name);
+        this.answer(name, plus);
+      }
       act();
-    });
+    }, () => void (this.of[name].no = 1));
     this.all.addChild(hit);
-    this.of[name] = { key, face, lit, sign, glow, click, able: true, held: false };
+    this.of[name] = { key, face, lit, sign, glow, click, able: true, held: false, dull: 0, no: 0 };
   }
   /** it is let go: the light flashes over it and runs out from under its rim */
   private clicked(name: ButtonName): void {
@@ -120,15 +127,17 @@ export class Knobs {
   }
   /** the colour of its face and its sign: in the shade while it is held, dull while it can do nothing */
   private paint(name: ButtonName): void {
-    const { face, sign, able, held } = this.of[name];
+    const { face, sign, dull, held } = this.of[name];
     if (name === "fast" || name === "auto") return this.shade(name);
-    face.tint = held ? B.tint : able ? 0xffffff : B.dull; // not-look: no tint
-    if (sign) sign.tint = able ? 0xffffff : B.dullSign; // not-look: no tint
+    face.tint = held ? B.tint : mixTint(0xffffff, B.dull, dull); // not-look: from no tint
+    if (sign) sign.tint = mixTint(0xffffff, B.dullSign, dull); // not-look: from no tint
   }
-  /** the plus turns over: it has heard */
-  private turnOver(name: ButtonName): void {
+  /** it has heard: the plus turns over, the minus is drawn wide and springs back */
+  private answer(name: ButtonName, plus: boolean): void {
     const { sign } = this.of[name], T = L.plus;
     if (!sign) return;
+    if (name === "minus") return void this.acts.fromTo(sign.scale, { ...L.minus }, { ...ONE, duration: T.s, ease: T.ease, overwrite: true });
+    if (!plus) return;
     this.acts.fromTo(sign, { rotation: T.turn }, { rotation: 0, duration: T.s, ease: T.ease, overwrite: true });
     this.acts.fromTo(sign.scale, { x: T.k, y: T.k }, { ...ONE, duration: T.s, ease: ease.out, overwrite: true });
   }
@@ -139,13 +148,14 @@ export class Knobs {
     this.acts.fromTo(key.scale, { x: H.k, y: H.k }, { ...ONE, duration: H.s, ease: H.ease, overwrite: true });
     this.acts.fromTo(glow, { alpha: B.call }, { alpha: 0, duration: B.callS, overwrite: true, onComplete: () => void (this.inviting && this.beckon()) });
   }
-  /** a button that can do nothing now is dull and does not move under the finger */
+  /** a button that can do nothing now goes dull and only shakes its head under the finger; alive again, its sign hops */
   able(name: ButtonName, on: boolean): void {
-    const b = this.of[name];
+    const b = this.of[name], K = N.back;
     if (b.able === on) return;
     b.able = on;
-    this.paint(name);
-    if (b.sign) this.acts.to(b.sign, { alpha: on ? 1 : B.off, duration: B.offS, overwrite: "auto" });
+    if (!b.sign) return;
+    this.acts.to(b.sign, { alpha: on ? 1 : B.off, duration: B.offS, overwrite: "auto" });
+    if (on) this.acts.line({ delay: name === "plusB" ? K.lag : 0 }).to(b.sign.scale, { x: K.k, y: K.k, duration: K.upS, ease: ease.out, overwrite: true }).to(b.sign.scale, { ...ONE, duration: K.s, ease: ease.spring });
   }
   /** no tickets: the plus beside them breathes until there are some */
   invite(on: boolean): void {
@@ -177,11 +187,26 @@ export class Knobs {
       const { glow, click } = this.of[k];
       glow.visible = glow.alpha > 0;
       click.visible = click.alpha > 0;
+      this.feel(k, dt);
     }
     this.light("fast", this.fast, dt);
     this.light("auto", this.auto, dt);
     this.run(dt);
     this.crackle(dt);
+  }
+  /** it goes dull or comes alive; it shakes its head, the sign more than the glass it lies in */
+  private feel(name: ButtonName, dt: number): void {
+    const b = this.of[name], to = b.able ? 0 : 1;
+    if (b.dull !== to) {
+      const v = approach(b.dull, to, N.rate, dt);
+      b.dull = Math.abs(to - v) < NEAR ? to : v;
+      this.paint(name);
+    }
+    if (!b.no) return;
+    b.no = Math.max(0, b.no - dt / N.s);
+    const dx = N.x * shake(b.no);
+    b.key.x = D.buttons[name].x + dx * N.glass;
+    if (b.sign) b.sign.x = dx * (1 - N.glass);
   }
   private light(name: "fast" | "auto", on: boolean, dt: number): void {
     const was = this.bright[name], to = on ? 1 : 0;
@@ -191,8 +216,8 @@ export class Knobs {
     this.shade(name);
   }
   private shade(name: "fast" | "auto"): void {
-    const { face, lit, sign, held, able } = this.of[name], u = this.bright[name], S = able ? mixTint(L.face.sign.off, L.face.sign.on, u) : B.dullSign;
-    face.tint = held ? B.tint : able ? 0xffffff : B.dull; // not-look: no tint
+    const { face, lit, sign, held, dull } = this.of[name], u = this.bright[name], S = mixTint(mixTint(L.face.sign.off, L.face.sign.on, u), B.dullSign, dull);
+    face.tint = held ? B.tint : mixTint(0xffffff, B.dull, dull); // not-look: from no tint
     if (lit) {
       lit.alpha = u;
       lit.visible = u > 0;

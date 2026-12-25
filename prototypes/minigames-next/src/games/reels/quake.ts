@@ -27,12 +27,12 @@ export class Quake {
     this.s = s;
     this.put();
   }
-  /** A blow so strong (units, `quakeLook.at`): a weaker one does not cut into a stronger one that still rings. */
-  hit(a: number): void {
+  /** A blow so strong (units, `quakeLook.at`): a weaker one does not cut into a stronger one that still rings. `still`: how long it holds the picture, s. */
+  hit(a: number, still: number = a >= Q.stop.from ? Q.stop.s : 0): void {
     if (a <= this.left) return;
     this.a = a;
     this.t = 0;
-    if (a >= Q.stop.from) this.still = Q.stop.s;
+    if (still) this.still = still;
   }
   /** where the eye is now; it keeps the picture's edges out of sight by itself */
   look(near: number, dx: number, dy: number): void {
