@@ -16,7 +16,7 @@ import { cannon, confetti, Emitter, firework, fountain, popper, puff, salvo, sca
 import { blit, Painter, pixelsOf } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { StarLine } from "../../ui/pixi/starLine";
-import { isRtlText, letterSize, Sticker, warmStickers } from "../../ui/pixi/sticker";
+import { holdWide, isRtlText, letterSize, Sticker, warmStickers, wideSources } from "../../ui/pixi/sticker";
 import { plate } from "../../ui/pixi/frames";
 import { runAhead, type Step } from "../../core/ahead";
 import { onFrame, setWaiting } from "../../core/loop";
@@ -119,6 +119,7 @@ export class WinWindow {
    *  legible.px on the screen) */
   constructor(private info: WinInfo, private screenW: number, private screenH: number, from: HeroFrom, private stage = 1) {
     stopDuring?.();
+    keepWords();
     this.result = new Promise((r) => (this.resolve = r));
     const p = info.prize;
     this.miss = p.kind === "empty";
@@ -201,7 +202,15 @@ export class WinWindow {
     }
     this.entrance();
     this.stops.push(setWaiting(this.still));
-    if (p.kind === "video" || isSale(p)) void import("../chest/open").then((m) => m.openAhead(layout(), p)).then(({ steps, free }) => {
+    // the chest's own pictures once the window stands: asked for here, they went to the graphics card two frames into its show
+    if (p.kind === "video" || isSale(p)) this.tl.eventCallback("onComplete", () => {
+      this.tl.eventCallback("onComplete", null);
+      if (!this.done && !this.gone) this.askNext(p);
+    });
+  }
+
+  private askNext(p: Prize): void {
+    void import("../chest/open").then((m) => m.openAhead(layout(), p)).then(({ steps, free }) => {
       if (this.gone) return free();
       this.next = steps;
       this.freeNext = free;
@@ -702,6 +711,8 @@ export class WinWindow {
     this.next = [];
     this.freeNext?.();
     this.freeNext = null;
+    freeWords?.();
+    freeWords = null;
     this.disc?.dispose();
     for (const s of this.stops) s();
     this.tl.kill();
@@ -774,16 +785,19 @@ export function winAhead(info: WinInfo, stage: number): (() => void)[] {
   return [
     () => warm([roundRays(raysArt[toneOf(p)]).source]), () => warm([roundRays("winrays").source]),
     ...fineSteps(rigOf(p), heroFine(p, stage)),
-    () => gone(new Ribbon(titleOf(p), toneOf(p), 1, stage, true)),
-    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ ...VALUE, ...valueAt(p, firstOf(p)), shown: stage }))]),
+    () => (keepWords(), gone(new Ribbon(titleOf(p), toneOf(p), 1, stage, true))), () => warm(wideSources()),
+    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ ...VALUE, ...valueAt(p, firstOf(p)), shown: stage })), () => warm(wideSources())]),
     ...(p.kind === "video" || isSale(p) ? [() => gone(label(tr(p.kind === "video" ? "win.videosWait" : "win.saleWait"), "good", { shown: stage }))] : [() => gone(sharpPic("cx_base", W.layout.close.base)), () => gone(sharpPic("cx_x", W.layout.close.cross))]),
     ...(p.kind === "ticket" || p.kind === "stars" ? [() => gone(totalRow(info, stage))] : []),
     ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),
-    () => gone(mainButton(info, stage, () => {})),
+    () => gone(mainButton(info, stage, () => {})), () => warm(wideSources()),
   ];
 }
 
 let stopDuring: (() => void) | null = null;
+/** The window's title and numbers, too wide for the atlas, are kept from the piece that draws them ahead till the window is taken down */
+let freeWords: (() => void) | null = null;
+const keepWords = (): void => void (freeWords ??= holdWide());
 /** The pieces of the window that ends this spin, made while the wheel turns: made all at once they stopped the picture at the best
  *  moment, the wheel's stop (250 ms on a slow phone). One now and then: a turning wheel hides one late frame, not a row of them. */
 export async function winDuring(info: WinInfo, stage: number, owner: string): Promise<void> {
