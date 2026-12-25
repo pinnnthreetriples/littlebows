@@ -12,6 +12,7 @@ export const smooth = (a: number, b: number, v: number): number => {
 };
 export const outCubic = (u: number): number => 1 - Math.pow(1 - clamp01(u), 3);
 export const inCubic = (u: number): number => Math.pow(clamp01(u), 3);
+export const inQuad = (u: number): number => clamp01(u) ** 2;
 export const outQuad = (u: number): number => 1 - (1 - clamp01(u)) ** 2;
 export const outBack = (u: number, c: number = LK.outBack.k1): number => {
   const x = clamp01(u) - 1;
@@ -21,6 +22,8 @@ export const outBack = (u: number, c: number = LK.outBack.k1): number => {
 export const ring = (x: number, freq: number, damp: number): number => (x < 0 ? 0 : Math.exp(-x * damp) * Math.cos(x * freq));
 /** 0 → 1 → 0 over u in 0..1. */
 export const bell = (u: number): number => Math.sin(Math.PI * clamp01(u));
+/** 0 → 1 → 0 over u in 0..1, still at both ends: the speed does not jump where it begins and where it is over. */
+export const hump = (u: number): number => bell(u) ** 2;
 /** A sharp periodic flash: max(0, sin)^power. */
 export const flash = (phase: number, power: number): number => Math.pow(Math.max(0, Math.sin(phase)), power);
 /** Ease toward a target at a rate per second, frame-rate independent. */

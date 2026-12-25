@@ -4,6 +4,7 @@ import { tex } from "../core/assets";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
 import { palette, rgba } from "../design/tokens";
+import { DEMO } from "../services/api";
 import { sapperOpen } from "../services/game";
 import { t as tr } from "../services/i18n";
 import { notice } from "../ui/notice";
@@ -14,13 +15,19 @@ import { blit } from "../ui/pixi/painter";
 import { SizedPic } from "../ui/pixi/sizedPic";
 import { Sticker } from "../ui/pixi/sticker";
 import type { HomeFit } from "./homeFit";
+import { CardAnswer } from "./homeAnswer";
 
 /** what moves a part of the home by the clock while the home is on the screen */
 export interface HomeAnim { el: Container; fn: (t: number) => void }
 
+/** «Барабаны» is not in the bot's build yet: nothing of it is fetched or shown there */
+export const REELS = import.meta.env.MODE !== "bot";
+const REELS_NAME = "БАРАБАНЫ";
+type CardArt = "dice_sq" | "mines_sq" | "reels_sq";
+
 // A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked for the card's size
 // (instead of a mask and a translucent band on top every frame).
-const cardArt = (art: "dice_sq" | "mines_sq") => new SizedPic((c, w, h) => {
+const cardArt = (art: CardArt) => new SizedPic((c, w, h) => {
   c.beginPath();
   c.roundRect(0, 0, w, h, H.card.radius);
   c.clip();
@@ -35,37 +42,49 @@ const cardArt = (art: "dice_sq" | "mines_sq") => new SizedPic((c, w, h) => {
   c.fillStyle = g;
   c.fillRect(0, h - H.card.bandH, w, H.card.bandH);
 });
-interface Card { fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; nm: Sticker; soon: Container }
+interface Card { fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; nm: Sticker; soon: Container; answer: CardAnswer | null }
 
+/** What a tap on a tile opens; `free`: nothing else opens now; `waits`: something of the player's waits in «Сапёр» */
+type Opens = { free: () => boolean; sapper: () => Promise<void>; reels: () => Promise<void>; waits: () => boolean };
 /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
  *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. A closed «Сапёр» where something
- *  of the player's waits (`sapperWaits`) opens all the same. */
-export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[], openSapper: () => void, sapperWaits: () => boolean): void {
+ *  of the player's waits opens all the same. */
+export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[], open: Opens): void {
   const GC = H.gameCard, SN = GC.soon;
-  const mk = (art: "dice_sq" | "mines_sq", name: string, k: number, open?: () => void, mine?: () => boolean) => {
+  const mk = (art: CardArt, name: string, k: number, into?: () => Promise<void>, mine?: () => boolean) => {
     const c = new Container({ label: art });
     const fr = panel(GC.w, GC.h, GC.r);
     fr.label = "frame";
     const pic0 = new Sprite();
     pic0.label = art;
-    if (!open) pic0.tint = palette[SN.tint];
+    if (!into) pic0.tint = palette[SN.tint];
     const nm = new Sticker({ text: name, role: "head", letters: true, hot: true, layer: glow });
-    if (!open) nm.alpha = SN.nameAlpha;
+    if (!into) nm.alpha = SN.nameAlpha;
     const soon = new Container({ label: "soon" });
     const st = new Sticker({ text: tr("home.soonTag"), role: "btnS" });
     const sw = Math.max(SN.minW, Math.ceil(st.textWidth) + uiLook.tag.pad * 2);
     st.position.set(sw / 2, uiLook.tag.h / 2);
     soon.addChild(capsule(sw, uiLook.tag.h), st);
-    soon.visible = !open;
+    soon.visible = !into;
     c.addChild(fr, pic0, nm, soon);
-    (c as Container & { p?: Card }).p = { fr, pic0, art: cardArt(art), nm, soon };
-    pressable(c, open ?? (() => (mine?.() ? openSapper() : notice("soon", tr("home.soon"), c.getBounds()))), { scale: GC.pressScale });
+    const answer = into ? new CardAnswer(c, pic0) : null;
+    if (answer) c.addChild(answer.lights);
+    (c as Container & { p?: Card }).p = { fr, pic0, art: cardArt(art), nm, soon, answer };
+    pressable(c, into ? () => {
+      // a second tap while the scene loads opens nothing, and must not put out the answer to the first
+      if (!open.free()) return;
+      // the tap is answered at once: the game's scene is fetched and built meanwhile
+      answer?.start();
+      void into().finally(() => answer?.stop());
+    } : () => (mine?.() ? void open.sapper() : notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
     anims.push({ el: c, fn: (t) => {
       c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
     } });
     return c;
   };
-  games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? openSapper : undefined, sapperWaits));
+  // the reels stand in the demo alone until the server has them (services/reels.ts)
+  const first = REELS && DEMO ? mk("reels_sq", REELS_NAME, 0, open.reels) : mk("dice_sq", tr("home.dice"), 0);
+  games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined, open.waits));
 }
 
 /** The cards side by side from (`x`, `y`) of the page, each `w` × `h`; `mirror`: the first one on the right. */
@@ -81,5 +100,6 @@ export function layoutGames(games: Container, { x, y, w: gw, h: gh, mirror }: Ho
     const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
     p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
     p.soon.position.set(gw - p.soon.width - inset, inset);
+    p.answer?.place(gw, gh, card.x, card.y);
   });
 }

@@ -133,7 +133,7 @@ export const homeLook = {
   comp: {
     homeK: 0.4327, colMax: 398, bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, shortH: 600, cardMinShort: 76,
-    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
+    cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 6, nameLift: 26,
     /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it
      *  covered the dots of «Ё») */
     lowH: 90, soonLow: 1, nameLow: 3,
@@ -245,6 +245,9 @@ export const homeLook = {
     /** «Кости» and «Сапёр» are not in the new game yet (owner 2026-12-15): the picture dimmed by a tint, the name
      *  fainter, a «СКОРО» capsule `inset` inside the picture's top right corner, as wide as its word (at least minW) */
     soon: { tint: "dim5", nameAlpha: 0.75, minW: 64, inset: 6 },
+    /** a tap on a card that opens: it goes down to this size in so long, up to that one, back; its picture flashes and glows on; a light runs round the frame's four lamps (a lap, the
+     *  share of it a lamp comes up in, how far the lamps are from the edges, how big their light is) until the scene is there */
+    answer: { down: [0.93, 0.05], up: [1.05, 0.09], rest: 0.3, flash: { a: 0.9, s: 0.24, low: 0.06, high: 0.22 }, lap: 0.44, on: 0.2, inset: 11, size: 62, tint: 0xffe2a0 },
   },
   /** the wheel's camera: the game-mode height range and the tension grow */
   camera: {

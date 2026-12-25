@@ -1,4 +1,4 @@
-import asyncio
+import shutil
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,7 +17,6 @@ from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.db.models.shop import User as Account
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.main import build_dispatcher
-from shop_bot.services.seed import seed
 from shop_bot.webapp.server import build_app
 from shop_bot.webchat import files, setup
 from shop_bot.webchat.bot import WebBot, WebSession
@@ -26,6 +25,7 @@ from shop_bot.webchat.driver import Driver
 from shop_bot.webchat.hub import Hub
 from shop_bot.webchat.store import ChatStore
 from shop_bot.webchat.updates import person
+from tests import db_template
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
 
 WEB_USER = 5005
@@ -102,16 +102,23 @@ async def site(
         yield client
 
 
-@pytest.fixture
-async def migrated(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
-    """The database as production has it: built by the migrations, foreign keys enforced."""
-    url = f"sqlite+aiosqlite:///{(tmp_path / 'bot.db').as_posix()}"
+@pytest.fixture(scope="session")
+def migrated_file(
+    tmp_path_factory: pytest.TempPathFactory, migrations_once: None, statements_once: None
+) -> Path:
+    file = tmp_path_factory.mktemp("migrated") / "bot.db"
     config = Config(str(ALEMBIC_INI))
-    config.set_main_option("sqlalchemy.url", url)
-    await asyncio.to_thread(command.upgrade, config, "head")
-    engine = make_engine(url)
-    maker = make_sessionmaker(engine)
-    async with maker() as session:
-        await seed(session)
-    yield maker
+    config.set_main_option("sqlalchemy.url", f"sqlite+aiosqlite:///{file.as_posix()}")
+    command.upgrade(config, "head")
+    db_template.fill(file)
+    return file
+
+
+@pytest.fixture
+async def migrated(tmp_path: Path, migrated_file: Path) -> AsyncIterator[async_sessionmaker]:
+    """The database as production has it: built by the migrations, foreign keys enforced."""
+    file = shutil.copyfile(migrated_file, tmp_path / "bot.db")
+    engine = make_engine(f"sqlite+aiosqlite:///{file.as_posix()}")
+    await db_template.now_in_settings(engine)
+    yield make_sessionmaker(engine)
     await engine.dispose()

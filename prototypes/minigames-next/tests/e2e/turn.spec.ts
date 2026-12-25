@@ -29,7 +29,7 @@ const TURNS: [string, Size[]][] = [["upright, on its side and back", [UP, ON_SID
 /** a press on the wheel's middle: from the home into the game, there a spin */
 const press = async (page: Page) => ((p) => page.mouse.click(p.x, p.y))((await marks(page, ["wheel"])).wheel!);
 const depth = (page: Page) => probe<number>(page, "depth");
-const HOME = "q=low&lang=ru&bal=15&disc=50", PARTS = ["wheel", "ticketBadge", "starsChip", "triesChip", "offer", "dice_sq", "mines_sq", "body"];
+const HOME = "q=low&lang=ru&bal=15&disc=50", PARTS = ["wheel", "ticketBadge", "starsChip", "triesChip", "offer", "reels_sq", "mines_sq", "body"];
 /** the wheel stands square under its pointer */
 const square = async (page: Page) => expect.poll(async () => (await show(page)).askew, { timeout: 10_000, message: "the wheel stands on a sector's middle" }).toBeLessThan(0.01);
 const toDay = async (page: Page) => {
@@ -80,7 +80,7 @@ const SCENES: Scene[] = [
     state: (page) => depth(page),
   },
   {
-    id: "the night slide", parts: ["starsChip", "dice_sq", "mines_sq", "body", "door", "keyTag"],
+    id: "the night slide", parts: ["starsChip", "reels_sq", "mines_sq", "body", "door", "keyTag"],
     reach: async (page) => { const errors = await open(page, "q=low&lang=ru&keys=1&secret"); await nightSpot(page); return errors; },
     state: (page) => probe(page, "hook", "homeSlide"),
     // the wheel, away while the phone was turned, rolls back onto a sector's middle (looked at after one turn: a second one, back, would
@@ -226,7 +226,7 @@ for (const scene of SCENES)
 // ticket is in the panel or nowhere.
 for (const [first, then] of [[UP, ON_SIDE], [ON_SIDE, UP]] as const)
   test(`turned at the first step into the game, ${first.w}x${first.h} to ${then.w}x${then.h}: nothing of the home is left`, async ({ page }) => {
-    const LEAVE = ["top", "offer", "dice_sq", "mines_sq", "more"];
+    const LEAVE = ["top", "offer", "reels_sq", "mines_sq", "more"];
     await turnTo(page, first);
     const errors = await open(page, `${HOME}&gift=640`);
     await ticketIn(page);
