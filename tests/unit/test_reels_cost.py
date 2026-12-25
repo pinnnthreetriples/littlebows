@@ -64,8 +64,8 @@ async def _spins(maker: async_sessionmaker, name: str, times: int) -> int:
     return sum([await _spin(maker, f"{name}-{n:04}") for n in range(times)])
 
 
-async def _pack(maker: async_sessionmaker, count: int, charge: str) -> tuple[int, int]:
-    """A pack bought for real stars: (invoice, stars paid)."""
+async def _invoice(maker: async_sessionmaker, count: int) -> tuple[int, int]:
+    """A pack asked for and not paid yet: (invoice, its stars)."""
     until = datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=1)
     async with maker() as session:
         uow = Uow(session)
@@ -83,10 +83,19 @@ async def _pack(maker: async_sessionmaker, count: int, charge: str) -> tuple[int
         await uow.invoices.add(invoice)
         invoice.external_id, invoice.pay_url = f"stars:{invoice.id}", "x"
         await uow.commit()
-        number, stars = invoice.id, price.stars
+        return invoice.id, price.stars
+
+
+async def _pay(maker: async_sessionmaker, number: int, stars: int, charge: str) -> None:
     async with maker() as session:
         paid = payment(f"inv-{number}", charge, stars)
         await stars_paid(Uow(session), recording_bot(), CONFIG, paid, USER)
+
+
+async def _pack(maker: async_sessionmaker, count: int, charge: str) -> tuple[int, int]:
+    """A pack bought for real stars: (invoice, stars paid)."""
+    number, stars = await _invoice(maker, count)
+    await _pay(maker, number, stars, charge)
     return number, stars
 
 
@@ -118,6 +127,20 @@ async def test_a_pack_spent_in_the_reels_is_counted_once(filedb: async_sessionma
     _, stars = await _pack(filedb, 100, "charge-1")
     assert await _spins(filedb, "pack", 100) == stars == 1800
     assert await _fund(filedb) == 900
+
+
+async def test_an_older_invoice_paid_later_goes_after_the_pack_paid_first(
+    filedb: async_sessionmaker,
+) -> None:
+    await _shop(filedb)
+    older, much = await _invoice(filedb, 10)
+    younger, little = await _invoice(filedb, 5)
+    await _pay(filedb, younger, little, "charge-a")
+    assert await _spins(filedb, "first", 5) == little
+    await _pay(filedb, older, much, "charge-b")
+    async with filedb() as session:
+        assert await Uow(session).gifts.spent(USER) == little
+    assert await _spins(filedb, "second", 10) == much
 
 
 async def test_a_refunded_pack_leaves_the_fund(filedb: async_sessionmaker) -> None:
