@@ -20,7 +20,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
     brakeS: 0.17, /** the strip comes to its place on the beat: it runs so much quicker or slower at the most on the last cells before the brake (a cell is a twenty-fifth of a second: without it the second reel could strike before the first) */ beat: 0.17, /** driven slower than this (cells a s) it holds its breath and does not begin to brake */ idle: 6, /** each reel harder than the one before */ strike: [0.32, 0.38, 0.45, 0.56], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, settle: 0.04, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0xbcaeea, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    smear: { from: 11, to: 22, settle: 0.04, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xf8f4ff, calm: 0xbcaeea, lit: 0xffffff, /** its picture is so long, cells: its threads run in between those of its neighbours and leave no dark between them; a share of that where the smear begins */ most: 1.95, least: 0.55, /** a blow does not wipe it off: it settles in so long; but no more of it is left: a fast reel's symbols are read as it strikes */ outS: 0.045, blow: 0.5 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, /** how high as each of the reels strikes, one farther off so much less; how much later one feels it than the one beside it: the last blow goes through all three all but at once */ up: [0, 13, 21, 36], far: 0.8, lag: [0, 0.05, 0.045, 0.022] },
     /** Nothing has come, but the gears: how soon the symbols take it, reel after reel (their manners: reelsEndings.ts); after any loss a bar of light may run up each reel */
@@ -45,6 +45,8 @@ export const spinLook = /* @__PURE__ */ skinned({
     sparks: { n: 9, size: 0.45, v: 420, r: 30 },
     /** thrown about the stone: streaks of light */ streaks: { arts: ["rl_fm_streak"], vMin: 700, vMax: 2100, sizeMin: 120, sizeMax: 330, lifeMin: 0.16, lifeMax: 0.36, fade: 5, g: 900, drag: 3, align: true, aMin: -3.05, aMax: -0.1 }, n: 16,
   },
+  /** a reel is thrown down: the field kicks up by so many units, reel after reel harder; in the quick mode so much of it */
+  recoil: { up: [5, 6, 7, 9], quick: 0.7 },
   /** the foot of the reels over the console's edge: [x of the stage, units under the console's top] */
   foot: [104, 44, 44, 104],
   /** light that runs up a gold hoop: its size, how long, its tail */

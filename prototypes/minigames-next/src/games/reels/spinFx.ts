@@ -276,6 +276,7 @@ export class SpinFx {
     this.flare(this.rails[i], k);
     this.flare(this.rails[i + 1], k);
     this.lamps[i] = 1;
+    this.shake(-L.recoil.up[i] * (this.quick ? L.recoil.quick : 1), 0);
     if (!this.quick) burst(this.h.sparks, x, y, P.sparks);
   }
   private flash(i: number, k: number, tint: number): void {

@@ -157,8 +157,8 @@ export class Stage {
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
       // the quick mode's last blow stands for all four
-      const k = this.wind.brisk && i === ROWS - 1 ? spinLook.blow.chord.quake : this.wind.blow(i);
-      this.quake.hit(k);
+      const chord = this.wind.brisk && i === ROWS - 1, k = chord ? spinLook.blow.chord.quake : this.wind.blow(i);
+      this.quake.hit(k, chord ? quakeLook.stop.brief : undefined);
       this.eyes.blow(i, k / quakeLook.at.reels[i]);
       // the console it strikes gives under it, the later the reel the deeper
       if (k) (this.given = 0), (this.giveK = k * spinLook.blow.give);

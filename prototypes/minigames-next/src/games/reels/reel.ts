@@ -378,19 +378,12 @@ export class Reel {
         if (t < this.wait) return;
         this.from = this.pos;
         this.phase = "pull";
-        return;
-      case "pull": {
-        this.t += dt;
-        // drawn back like a spring, it trembles, and is let go
-        const P = this.brisk ? M.quick : M, u = clamp01(this.t / P.pullS), held = Math.max(0, this.t - P.pullS);
-        this.pos = this.from - P.pull * outQuad(u) - M.shiver * clamp01(held / M.holdS) * Math.sin(held * M.shiverHz);
-        this.press(M.crouch * outQuad(u));
-        if (held >= P.holdS && u >= 1) {
-          this.phase = "run";
-          this.t = 0;
-        }
+        // its turn comes between two frames: the four follow each other evenly, and the first one stirs in the frame of the press
+        this.pull(t - this.wait);
         break;
-      }
+      case "pull":
+        this.pull(this.t + dt);
+        break;
       case "run":
         this.run(dt, t, v, brake, creep);
         break;
@@ -417,10 +410,21 @@ export class Reel {
     this.haze = Math.max(this.phase === "run" ? smooth(SMEAR.ramp[0], SMEAR.ramp[1], this.ramp) : smooth(S.from, S.to, this.phase === "creep" ? this.even : this.vel), this.haze - dt / M.smear.outS);
     this.draw();
   }
+  /** drawn back like a spring for `t` s, it trembles, and is let go */
+  private pull(t: number): void {
+    const P = this.brisk ? M.quick : M, u = clamp01(t / P.pullS), held = Math.max(0, t - P.pullS);
+    this.t = t;
+    this.pos = this.from - P.pull * outQuad(u) - M.shiver * clamp01(held / M.holdS) * Math.sin(held * M.shiverHz);
+    this.press(M.crouch * outQuad(u));
+    if (t < P.pullS + P.holdS) return;
+    this.phase = "run";
+    this.t = t - P.pullS - P.holdS;
+  }
   /** the blow, `late` s ago */
   private struck(late: number): void {
     this.phase = "ring";
     this.t = late;
+    this.haze = Math.min(this.haze, M.smear.blow);
     this.pos = this.end;
     this.on.hit();
     this.ring();
