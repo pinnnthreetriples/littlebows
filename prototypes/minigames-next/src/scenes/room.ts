@@ -16,7 +16,7 @@ import { stageIn, type Layout } from "../core/layout";
 import { endShow, sfx } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic } from "../core/telegram";
-import { acquire, isLoaded, park, release, tex, warm } from "../core/assets";
+import { acquire, isLoaded, letGo, park, release, tex, warm } from "../core/assets";
 import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
@@ -154,6 +154,8 @@ class Room implements Scene {
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
     plugStars(starRigs);
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
+    // its glass is painted: the page with nothing else goes (the hub and the lamps on the other one are wanted later: «?», the windows)
+    letGo("night", (name) => name.startsWith("nw_sector_"));
     // isolate the wheel's per-frame rig/light visibility toggles from the room's render list (as at home)
     this.wheel.root.isRenderGroup = true;
     this.wheel.root.addChildAt(this.turbo.streaks, 2);

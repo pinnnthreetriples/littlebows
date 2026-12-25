@@ -1,7 +1,7 @@
 // Asset bundles with owner counting. A scene says acquire("wheel", "game:wheel") and release(...) when it leaves;
 // a bundle without owners stays cached until the texture budget needs the room (then Assets.unloadBundle).
 // The next scene's bundle is fetched in the background and uploaded to the GPU before it is shown (no first-frame hitch).
-import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
+import { Assets, Texture, type Container, type Spritesheet, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
 import { markLater } from "./later";
@@ -167,6 +167,25 @@ export function release(bundle: string, owner: string, offGpuNow = false): void 
   }
 }
 
+/** A decoded picture's pixels given back at once: left to the browser they went when it cared to (13 MiB of «Сапёр» long after him). Only for
+ *  what nothing draws again: the graphics card takes a closed one for an empty one and says nothing. */
+const closePixels = (pixels: unknown): void => {
+  if (typeof ImageBitmap !== "undefined" && pixels instanceof ImageBitmap) pixels.close();
+};
+/** Takes a bundle out of the memory, its decoded pictures with it. */
+async function unload(bundle: string): Promise<void> {
+  const pixels = [...sourcesOf(Assets.get(bundleAliases(bundle)) as Record<string, unknown>)].map((s) => [s, s.resource as unknown] as const);
+  await Assets.unloadBundle(bundle).catch(() => undefined);
+  for (const [src, p] of pixels) if (src.destroyed) closePixels(p);
+}
+/** The pages of a bundle's sheets that hold nothing but what was painted from once (`painted`: the wheel's glass, rim and hub, all baked
+ *  into its own pictures): their decoded pixels are not wanted again, 27 MiB for the day's wheel. A page with one other picture stays. */
+export function letGo(bundle: string, painted: (name: string) => boolean): void {
+  for (const v of Object.values(Assets.get(bundleAliases(bundle)) as Record<string, Partial<Spritesheet> | null>))
+    for (const sheet of v?.textures ? [v, ...(v.linkedSheets ?? [])] : [])
+      if (Object.keys(sheet.textures!).every(painted)) closePixels(sheet.textureSource!.resource);
+}
+
 /** A scene's own pictures, when it closes: off the GPU and out of the memory (they come back from the browser's cache). */
 export function drop(bundle: string, owner: string): void {
   release(bundle, owner, true);
@@ -174,7 +193,7 @@ export function drop(bundle: string, owner: string): void {
   order.splice(order.indexOf(bundle), 1);
   loaded.delete(bundle);
   offGpu.delete(bundle);
-  going.set(bundle, Assets.unloadBundle(bundle).catch(() => undefined).then(() => void going.delete(bundle)));
+  going.set(bundle, unload(bundle).then(() => void going.delete(bundle)));
 }
 /** bundles on their way out: who wants one back waits for that */
 const going = new Map<string, Promise<void>>();
@@ -184,7 +203,7 @@ export async function trim(keep = 2): Promise<void> {
   while (order.length > keep) {
     const b = order.shift()!;
     if (owners.get(b)?.size) continue;
-    await Assets.unloadBundle(b);
+    await unload(b);
     loaded.delete(b);
   }
 }
