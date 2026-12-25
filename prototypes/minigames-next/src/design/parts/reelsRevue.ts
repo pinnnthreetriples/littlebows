@@ -5,6 +5,9 @@ import { home } from "./reelsHome";
 export const revueLook = /* @__PURE__ */ skinned({
   /** the first one so long after the reels have come to rest, how long from one to the next; so long after an act its sparks still fly */
   first: 3, every: 6.5, tail: 0.7,
+  /** The symbols call (calls.ts), every other act: so long after the one before it began (the first about 8 s after the reels have come to rest, the next at 20 s). One of a kind is so much later than the
+   *  one before it, one of a line; the look at the ruby takes so many times as long as after a loss, and is answered at this share of it; how sharp the ruby's beat is, how hard, how long the act stands after it */
+  calls: { after: 5.2, kin: 0.07, line: 0.2, gaze: 1.35, look: 0.42, soft: 0.085, beat: 0.8, thump: 2, rest: 0.35 },
   /** a wave runs through the symbols, corner to corner: how high they hop, how long, from one to its neighbour */
   wave: { up: 50, s: 0.32, lag: 0.06, big: 0.09, over: 1.05 },
   /** The white glove leans out from under the arch between two reels, snaps its fingers, and a symbol whirls round and stands: where its fingers are (under the arch's foot), how big,

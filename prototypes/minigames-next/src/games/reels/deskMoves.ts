@@ -130,6 +130,9 @@ export class DeskMoves {
   /** how much of a row of spins is still to come: so many of the lamps stay alight; how far the watch is wound, lamps */
   private rowLeft = 1;
   wound = 0;
+  /** the row was changed: longer or shorter; s since */
+  private chose = 1;
+  private choseT = Infinity;
   /** how brightly each stone burns, 0..1 */
   readonly gems: Float32Array;
   private readonly lit: Float32Array;
@@ -239,12 +242,31 @@ export class DeskMoves {
     this.waves = 1 + Math.round(share * (M.wave.n - 1));
     this.waveIn = 0;
   }
-  /** nothing has come: the console hangs its head */
+  /** nothing has come: the console breathes out; it draws breath again by itself (`perk`) */
   lose(): void {
     this.mate?.lose();
     this.lossT = 0;
     for (let i = 0; i < REELS; i++) this.trains.to[i] += M.train.loss;
     this.rope.to[0] += M.rope.loss;
+  }
+  /** the breath comes back: the petals spring open from the foot up, the scrolls and the cloth are thrown on, light goes out from the ruby over the stones: «again?» */
+  private perk(): void {
+    const { petals, curls, at } = this, P = M.loss.perk, n = petals.n;
+    for (let i = 0; i < n; i++) petals.throw(i, P.petals, Math.min(i, n - i) * M.petals.lag);
+    for (let i = 0; i < curls.n; i++) curls.throw(i, -P.curls);
+    this.tassels.throw(0, P.cords);
+    this.valance.throw(0, P.cords);
+    this.rope.to[0] += P.rope;
+    for (let i = 0; i < REELS; i++) this.trains.to[i] += P.teeth;
+    for (let g = 0; g < this.lit.length; g++) this.light(g, 1, this.far(at.gems[g]));
+    this.mate?.tap(P.arch);
+  }
+  /** The row is made longer (`way` over 0): the lamps round the ruby light one after another, once round; shorter: they go out one after another, back. The petals wink with them, as a crown is wound. */
+  ripple(way: number): void {
+    const { petals } = this, n = petals.n, R = M.petals.ripple;
+    this.chose = way;
+    this.choseT = 0;
+    for (let i = 0; i < n; i++) petals.throw(i, R.v, ((way > 0 ? i : n - 1 - i) / n) * M.lamps.chose.s);
   }
   /** the spins of a row: `left` of `total` are still to come */
   row(total: number, left: number): void {
@@ -258,7 +280,7 @@ export class DeskMoves {
   /** `pace`: how fast the reels run, 0..1; `hits`: how many of them stand; `gone`: how much of the wait for the last one is over */
   step(dt: number, pace: number, hits: number, gone: number): void {
     this.clock += dt;
-    this.lossT += dt;
+    if (this.lossT < M.loss.s && (this.lossT += dt) >= M.loss.s && this.now === "loss") this.perk();
     if (this.waves && (this.waveIn -= dt) <= 0) this.wave();
     this.drive(dt, pace, hits);
     this.open(dt, gone);
@@ -376,7 +398,7 @@ export class DeskMoves {
   private shine(dt: number, gone: number): void {
     const A = M.lamps.arch, lost = this.now === "loss";
     this.dim = approach(this.dim, lost ? A.low : 1, lost ? A.rate : A.back, dt);
-    const { lamps, now } = this, L = M.lamps, n = lamps.length, t = (this.turned.lamps = (this.turned.lamps + L.hz[now] * dt) % 1), many = L.many[now];
+    const { lamps, now } = this, L = M.lamps, n = lamps.length, t = (this.turned.lamps = (this.turned.lamps + L.hz[now] * dt) % 1), many = L.many[now], round = (this.choseT += dt) / L.chose.s, choosing = now === "rest" && this.choseT < L.chose.s + L.chose.stay;
     for (let i = 0; i < n; i++) {
       const u = i / n;
       let to: number = L.low[now];
@@ -388,6 +410,7 @@ export class DeskMoves {
         const behind = (mod(t - u, 1 / many) * n) / L.tail;
         to = Math.max(to, 1 - behind);
       }
+      if (choosing) to = this.chose > 0 ? (u < round ? 1 : L.gone) : 1 - u <= round + 1 / n ? L.gone : 1; // not-look: from the last lamp back
       if (u >= this.rowLeft && now !== "wait" && now !== "win") to = L.gone;
       lamps[i] = approach(lamps[i], to, now === "loss" ? L.die : L.rate, dt);
     }
