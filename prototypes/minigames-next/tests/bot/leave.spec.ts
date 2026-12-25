@@ -271,7 +271,7 @@ test("the shop closed over the home before its invoice came: no invoice opens", 
 });
 
 test("the shop, paid, falls in full light, not greyed out", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));

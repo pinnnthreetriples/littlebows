@@ -238,25 +238,27 @@ function drawnForPictures(ctx: BrowserContext): void {
 /** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
  *  need every frame (`allFrames`), the frames over PW_FPS a second, the loading screen's picture, the game's own and what is in its
  *  picture files (tests/unit/pictures.test.ts unpacks each of them). */
-const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
-async function spare(page: Page): Promise<void> {
+const spared = new WeakSet<BrowserContext>();
+async function spare(page: Page, everyFrame = false, drawn = false): Promise<void> {
   const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
   if (spared.has(ctx)) return;
   spared.add(ctx);
   await less(ctx);
-  if (!fps || counted.has(ctx)) return;
-  await ctx.addInitScript(fewerFrames, 1000 / fps);
+  if (!fps || drawn) return;
+  if (!everyFrame) await ctx.addInitScript(fewerFrames, 1000 / fps);
   await ctx.addInitScript(unpainted);
   await ctx.addInitScript(unseen);
   // unpacking its 57 pictures was a fifth of what a start costs: tests/bot/serve.mjs gives even ones of the same sizes
   await ctx.addCookies([{ name: "pictures", value: "blank", domain: "127.0.0.1", path: "/" }]);
   drawnForPictures(ctx);
 }
-/** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
- *  short. Called before anything else. */
-export function allFrames(ctx: BrowserContext): void {
-  if (spared.has(ctx)) throw new Error("allFrames comes before installTelegram and mockServer: the pages of this context are held to fewer frames already");
-  counted.add(ctx);
+/** The pages of this context make as many frames as the machine can: for a test that measures them or looks at each one for something
+ *  short. `drawn` false: for a test that only counts what the game asks of the graphics card. All of it is asked, nothing is drawn, and
+ *  there are many more frames to count in. Awaited before anything else, the counter too (tests/perf/recorder.ts): put in later, it
+ *  stands before `unseen` and gets every call. */
+export async function allFrames(page: Page, drawn = true): Promise<void> {
+  if (spared.has(page.context())) throw new Error("allFrames comes before installTelegram and mockServer: the pages of this context are held to fewer frames already");
+  await spare(page, true, drawn);
 }
 
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */

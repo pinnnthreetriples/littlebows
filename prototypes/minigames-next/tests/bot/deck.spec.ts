@@ -52,7 +52,7 @@ test("409 TOO_LATE on the deck's choice: the server's message is shown, state re
 });
 
 test("a card let go and swiped at once keeps its choice's tag: the way back does not wipe it", async ({ page }) => {
-  allFrames(page.context());
+  await allFrames(page);
   await installTelegram(page);
   await mockServer(page);
   await page.route("**/api/plays/last", (r) => json(r, playBody()));
