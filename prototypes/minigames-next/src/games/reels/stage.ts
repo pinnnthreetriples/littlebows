@@ -295,6 +295,11 @@ export class Stage {
   words(): (() => void)[] {
     return [...this.wind.steps(), ...this.board.steps(this.sale.onScreen)];
   }
+  /** The code of a frame, run once before the first one: read and compiled for the first time it took 60 ms of the frame the reels come in with. Nothing moves by it. */
+  first(): (() => void)[] {
+    const still = 0;
+    return [() => this.wind.step(still), () => this.step(still), () => this.counter.step(still), () => this.life.step(still, false), () => this.desk.step(still)];
+  }
   /** What the rare shows still need, a small piece a step: the way in does not wait for them. The last step seats them. */
   steps(): (() => void)[] {
     return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), () => {

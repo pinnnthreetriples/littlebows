@@ -150,7 +150,7 @@ class Reels implements Scene {
     const { made, first, more } = rehearsal(to - from);
     this.first = first;
     this.more = more;
-    made.unshift(...this.machine.stage.words());
+    made.unshift(...this.machine.stage.words(), ...this.machine.stage.first());
     while (!runAhead(made, slice())) await nextFrame();
     const { wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
     await this.warm([wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
