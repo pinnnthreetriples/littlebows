@@ -1,11 +1,12 @@
-"""The daily comparison of the players' star balances with their ledger."""
+"""The daily comparison of the players' balances (stars, keys, tries) with their ledgers."""
 
 import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.content import Setting
-from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import payments_check, web_guests
@@ -86,3 +87,53 @@ async def test_a_damaged_memory_reads_as_an_empty_one(shop: Shop, raw: str) -> N
     await shop.add(Setting(key=payments_check.KEY, value=raw), User(id=OWNER, game_stars=5))
     await shop.check()
     assert len(shop.told) == 1
+
+
+async def test_keys_and_tries_off_their_ledger_are_told_once_apart_from_the_stars(
+    shop: Shop,
+) -> None:
+    await shop.add(
+        User(id=OWNER, game_stars=5, game_keys=2, game_tries=3, bonus_tries=4),
+        User(id=PAYER, game_keys=1, game_tries=1, bonus_tries=1),  # all right
+        TryKeyMove(user_id=OWNER, what="key", amount=3, kind="deck"),
+        TryKeyMove(user_id=OWNER, what="bonus", amount=4, kind="admin"),
+        *(
+            TryKeyMove(user_id=PAYER, what=what, amount=1, kind="opening")
+            for what in ("key", "bought", "bonus")
+        ),
+    )
+    await shop.check()
+    [message] = shop.told
+    assert "расхождений — 3." in message
+    assert f"Баланс игрока id {OWNER}: на счёте 5 ⭐, по истории 0 ⭐" in message
+    assert f"Баланс игрока id {OWNER}, ключи: на счёте 2, по истории 3" in message
+    assert f"Баланс игрока id {OWNER}, купленные попытки: на счёте 3, по истории 0" in message
+    await shop.check(DAY)
+    assert len(shop.told) == 1  # each is remembered under a key of its own
+    async with shop.maker() as session:
+        await session.execute(update(User).where(User.id == OWNER).values(game_keys=1))
+        await session.commit()
+    await shop.check(DAY)
+    assert len(shop.told) == 2 and "расхождений — 1." in shop.told[1]
+    assert "ключи: на счёте 1, по истории 3" in shop.told[1]
+
+
+@pytest.mark.parametrize("played", [True, False])
+async def test_keys_and_tries_of_a_merged_guest_are_not_told(shop: Shop, played: bool) -> None:
+    async with shop.maker() as session:
+        uow = Uow(session)
+        guest_id = await web_guests.new_guest(uow)
+        uow.add(User(id=OWNER))
+        if played:  # then the guest's won tries do not come along
+            uow.add(GamePlay(user_id=OWNER, game_id=1, free=False, request_id="r"))
+        await uow.flush()
+        for user_id in (OWNER, guest_id):
+            await uow.wallet.add_keys(user_id, 2, kind="deck")
+            await uow.users.add_tries(user_id, 3, bonus=False, kind="buy")
+            await uow.users.add_tries(user_id, 4, bonus=True, kind="prize")
+        assert await web_guests.merge(uow, guest_id, OWNER) is Merged.MOVED
+        await uow.commit()
+        user = await uow.users.get(OWNER)
+        assert user is not None and user.bonus_tries == (4 if played else 8)
+    await shop.check()
+    assert shop.told == []

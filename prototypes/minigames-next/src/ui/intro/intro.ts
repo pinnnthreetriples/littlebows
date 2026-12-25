@@ -11,6 +11,7 @@ import { onFrame } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { probeHook } from "../../core/probe";
 import { haptic } from "../../core/telegram";
+import { freeRoom } from "../../core/layout";
 import { layout, onLayout } from "../../core/viewport";
 import { introLook } from "../../design/parts/intro";
 import { getRoom } from "../../services/game";
@@ -106,7 +107,7 @@ export class Intro {
     this.size = { w: l.width, h: l.height, res };
     this.lit.resize(l.width, l.height, res);
     this.root.hitArea = new Rectangle(0, 0, l.width, l.height);
-    this.welcome.fit(l.width, l.safe.top + l.margin, l.height - l.safe.bottom - l.margin, l.margin);
+    this.welcome.fit(freeRoom(l, l.margin), l.arrange);
     this.card?.loose();
   }
 
@@ -125,7 +126,7 @@ export class Intro {
       const b = around(spot);
       if (card.moved(b)) {
         const l = layout();
-        card.place(b, spot, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
+        card.place(b, spot, freeRoom(l, I.card.edge));
         this.aim(b, l.width);
       }
     }

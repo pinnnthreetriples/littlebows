@@ -57,7 +57,7 @@ export class HomeTurbo {
   placeTapHint(): void {
     const f = this.fit();
     this.tapMade?.position.set(f.x + playLook.tap.x * f.s, f.y + playLook.tap.y * f.s);
-    this.tapMade?.scale.set(f.s);
+    this.tapMade?.fit(f.s);
   }
   /** the turbo meter: where the old #spin bar stood (stage 195, 620) */
   placeTurbo(): void {

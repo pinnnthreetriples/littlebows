@@ -12,7 +12,7 @@ const css = `
 .dm-screen{position:fixed;inset:0;z-index:var(--z-hud);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;color:var(--c-white);
   background:radial-gradient(${C.glowW}% ${C.glowH}% at ${C.glowX}% 0,var(--c-violet9),transparent ${C.glowEnd}%),linear-gradient(var(--c-violet13),var(--c-night4));
   font:var(--fw-body) var(--fs-body)/var(--lh-body) var(--ff-text);
-  padding:calc(var(--safe-top,0px) + var(--sp-3)) var(--sp-4) calc(var(--safe-bottom,0px) + ${C.screenPadBottom})}
+  padding:calc(var(--safe-top,0px) + var(--sp-3)) calc(var(--safe-right,0px) + var(--sp-4)) calc(var(--safe-bottom,0px) + ${C.screenPadBottom}) calc(var(--safe-left,0px) + var(--sp-4))}
 .dm-screen[hidden]{display:none}
 .dm-screen::-webkit-scrollbar,.dm-sheet ::-webkit-scrollbar{display:none}
 .dm-col{max-inline-size:var(--dm-col,${px(grid.tabletColumn)});margin-inline:auto;display:grid;gap:var(--sp-3)}

@@ -12,6 +12,7 @@ ANY = "*"  # the column's name is computed: `.values(**values)`, `.values({colum
 COLUMNS = {
     "User": {"game_stars", "game_stars_out", "bonus_tries", "game_tries", "game_keys"},
     "StarMove": {"amount"},
+    "TryKeyMove": {"amount"},
     "Invoice": {"status", "cents", "stars"},
     "StarsPayment": {"status", "total_amount"},
     "PromoCode": {
@@ -24,6 +25,7 @@ COLUMNS = {
 # of these words, unless `x` is called as in OTHERS. The columns of `users` have names of their own.
 WORDS = {
     "StarMove": {"StarMove"},
+    "TryKeyMove": {"TryKeyMove"},
     "Invoice": {"Invoice", "invoices", "invoice"},
     "StarsPayment": {"StarsPayment", "stars_payments"},
     "PromoCode": {"PromoCode", "promos", "promo"},
