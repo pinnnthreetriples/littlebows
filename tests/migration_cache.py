@@ -14,6 +14,7 @@ from shop_bot.db.migrate import ALEMBIC_INI
 from tests.db_template import backup
 
 Upgrade = Callable[..., None]
+Read = Callable[[Config], ScriptDirectory]
 
 
 def cached(folder: Path, real: Upgrade = command.upgrade) -> Upgrade:
@@ -33,6 +34,22 @@ def cached(folder: Path, real: Upgrade = command.upgrade) -> Upgrade:
             backup(target, folder / found.revision)
 
     return upgrade
+
+
+def scripts_once(real: Read = ScriptDirectory.from_config) -> Read:
+    """Alembic runs every file of alembic/versions anew for each command. Here a folder is read
+    once per process, and again as soon as a file in it is added, changed or removed."""
+    seen: dict[object, ScriptDirectory] = {}
+
+    def read(config: Config) -> ScriptDirectory:
+        script = real(config)  # reads no migration yet
+        folders = script.version_locations or [Path(script.dir, "versions")]
+        files = sorted(file for folder in folders for file in Path(folder).glob("*.py"))
+        stats = [(file, file.stat()) for file in files]
+        key = tuple((file, stat.st_mtime_ns, stat.st_size) for file, stat in stats)
+        return seen.setdefault(key, script)
+
+    return read
 
 
 def _empty_file(config: Config) -> Path | None:
