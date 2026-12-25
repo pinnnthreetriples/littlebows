@@ -48,7 +48,7 @@ import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
 import { Avatar } from "./homeAvatar";
-import { buildGames, layoutGames, REELS, type HomeAnim } from "./homeGames";
+import { bringTile, buildGames, cardsFor, layoutGames, type HomeAnim } from "./homeGames";
 import { bodyOutline, HOME_K, homeFit, tagEnds, tagK, type HomeFit } from "./homeFit";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
@@ -65,7 +65,7 @@ import { PageScroll } from "./homeScroll";
 import { HomeTurbo } from "./homeTurbo";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
-import { noticeError } from "../ui/notice";
+import { notice, noticeError } from "../ui/notice";
 import { skipWhenClear } from "../ui/pixi/clear";
 import { stage, type Staged } from "./stage";
 
@@ -214,11 +214,7 @@ class Home implements Scene {
     this.sheens.push(this.tick.tickSheen);
     this.buildHero();
     this.buildOffer();
-    buildGames(this.games, this.uiGlow, this.homeAnims, {
-      free: () => this.now.mode === "home" && !this.now.busy && !navBusy(), sapper: () => this.openSapper(), reels: () => this.openReels(),
-      // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
-      waits: () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines",
-    });
+    this.buildCards();
     this.buildGame();
     this.room = new HomeRoom({
       now: this.now,
@@ -289,6 +285,7 @@ class Home implements Scene {
         this.stale = true;
         return;
       }
+      this.syncCards();
       this.syncOffer();
       this.syncNumbers(true);
       this.syncMore();
@@ -359,13 +356,34 @@ class Home implements Scene {
     if (this.L && changed && this.now.mode === "home" && !this.now.busy) this.layoutAll(this.L);
   }
 
+  /** The games' cards: built with the home, and anew when a game was opened to this player or closed meanwhile. */
+  private buildCards(): boolean {
+    if (this.cards === cardsFor()) return false;
+    this.cards = cardsFor();
+    buildGames(this.games, this.uiGlow, this.homeAnims, {
+      free: () => this.now.mode === "home" && !this.now.busy && !navBusy(), sapper: () => this.openSapper(), reels: () => this.openReels(),
+      // (a round or an outcome of it waits: its tile lets him in, the game closed meanwhile or not)
+      waits: () => !!roundHere() || !!owedOfSapper() || heldGame() === "mines",
+    });
+    return true;
+  }
+  private cards = "";
+  private syncCards(): void {
+    bringTile(() => this.syncCards());
+    if (this.L && this.now.mode === "home" && !this.now.busy && this.buildCards()) this.layoutAll(this.L);
+  }
+
   /** «Сапёр» is a scene of its own, fetched at the first tap; «Барабаны» too. */
   private openSapper(): Promise<void> {
     return this.openGame(async () => (await import("./sapper")).goSapper());
   }
   private openReels(): Promise<void> {
     return this.openGame(async () => {
-      if (REELS) await (await import("./reels")).goReels();
+      // a visitor of the site plays in Telegram: he is told so before the game is fetched
+      if (telegramOnly()) return void openTelegramOnly("spin");
+      const [scene, { reelsEnter }] = await Promise.all([import("./reels"), import("../services/reels")]);
+      if ((await reelsEnter()) === "off") notice("alert", tr("reels.closed"));
+      else await scene.goReels();
     });
   }
   private async openGame(into: () => Promise<void>): Promise<void> {
@@ -378,6 +396,8 @@ class Home implements Scene {
       noticeError(e);
     } finally {
       this.now.busy = false;
+      // the way in may have learned that the game is closed; the card's own answer to the tap ends first
+      setTimeout(() => this.syncCards());
     }
   }
 
@@ -630,6 +650,7 @@ class Home implements Scene {
     this.covered = false;
     if (this.stale) {
       this.stale = false;
+      this.syncCards();
       this.syncOffer();
       this.syncNumbers(false);
       this.syncMore();
@@ -935,6 +956,8 @@ class Home implements Scene {
     this.gameUI.visible = false;
     this.ui.interactiveChildren = true;
     this.now.busy = false;
+    // a game opened or closed while he was at the wheel
+    this.syncCards();
   }
 
   private openStars(): void {

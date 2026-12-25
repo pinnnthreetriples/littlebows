@@ -14,7 +14,7 @@ export const words = {
   sale: "СКИДКА",
   only: "ТОЛЬКО СЕЙЧАС",
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
-  coupon: "СКИДКА НА СЛЕДУЮЩЕЕ ВИДЕО",
+  coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",
   // the main screen's own words for the same (sale.hint, sale.ask)
   hint: "Нажми на сундук — посмотри видео",
@@ -39,7 +39,60 @@ export const words = {
   alone: "К БАРАБАНАМ",
   stay: "ОСТАТЬСЯ",
   close: "ЗАКРЫТЬ",
+  /** the hint over chests whose videos have no piece to look at */
+  hintPrice: "Выбери сундук — увидишь цену",
+  // ---- what the machine says for itself (games/reels/states/board.ts): real text, never painted. `btns`: the green one, the violet one ----
+  boards: {
+    video: { title: "ТЕБЯ ЖДЁТ ВИДЕО", line: "На выбор будет 6 секунд", btns: ["ОТКРЫТЬ"] },
+    sale: { title: "ТЕБЯ ЖДЁТ СКИДКА", line: "Три сундука с видео за попытки", btns: ["ОТКРЫТЬ"] },
+    gears: { title: "ТЕБЯ ЖДУТ ШЕСТЕРЁНКИ", line: "Поймай их: шанс на приз вырастет", btns: ["ЛОВИТЬ"] },
+    coming: { title: "ПРИЗ ЖДЁТ", line: "Картинки грузятся, сейчас покажем", btns: [] },
+    many: { title: "5 ВИДЕО СРАЗУ!", line: "Выбери для всех, спешить не нужно", btns: ["ВСЕ В ЧАТ", "НА КЛЮЧИ"] },
+    over: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, попытка осталась у тебя", btns: ["НА ГЛАВНУЮ"] },
+    saved: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, шестерёнки сохранены", btns: ["НА ГЛАВНУЮ"] },
+    window: { title: "ОКНО ВЫВОДА ОТКРЫТО", line: "Вывод звёзд через {n}, условия внутри", btns: ["ПОДРОБНЕЕ"] },
+  },
+  /** «КАК ИГРАТЬ» (screens/sheets/reelsRules.ts); the lines with a number in them: `rulesText` */
+  rules: {
+    title: "КАК ИГРАТЬ", next: "ДАЛЬШЕ", go: "ИГРАТЬ", prizes: "ПРИЗЫ",
+    alike: "Три или четыре *одинаковые картинки* подряд от первого барабана — *приз*",
+    paid: "Самые крупные призы выпадают только с купленных попыток",
+  },
+  /** short messages over the reels and over the home */
+  notes: {
+    saleOver: "Скидка закончилась",
+    saleChanged: "Часть сундуков уже куплена, выбери из оставшихся",
+    soldElsewhere: "Видео уже отдано за ключ",
+    burnedElsewhere: "Время вышло, видео сгорело",
+    slow: "Связь слабая, попытка не пропадёт",
+    found: "Нашли твой прошлый спин",
+    other: "Приз уже в твоих числах",
+    stars: "«Барабаны»: +{n} ★",
+    tries: "«Барабаны»: +{n}",
+    coupon: "«Барабаны»: скидка {n} % ждёт на главном экране",
+  },
 } as const;
+/** which of the three forms the number asks for: 1 and 21 «попытка», 2 to 4 «попытки», the others and 11 to 14 «попыток» */
+const form = (n: number): 0 | 1 | 2 => { // not-look: the rule of the last two digits
+  const one = n % 10, teen = n % 100 > 10 && n % 100 < 20; // not-look: as above
+  return teen || !one || one > 4 ? 2 : one === 1 ? 0 : 1; // not-look: as above
+};
+/** the board of a discount that waits: so many of its chests are still shut */
+export const chestsLine = (left: number): string => words.boards.sale.line.replace("Три сундука", ["Один сундук", "Два сундука", "Три сундука"][left - 1] ?? "Три сундука");
+/** «21 день», «3 попытки» */
+export const daysWord = (n: number): string => `${n} ${["день", "дня", "дней"][form(n)]}`;
+export const triesWord = (n: number): string => `${n} ${["попытка", "попытки", "попыток"][form(n)]}`;
+export const rulesText = {
+  gears: (percent: number, all: number): string => `Лови *шестерёнки*: каждая прибавляет *${percent} %* к шансу следующего спина, а все ${all} — *точно приз*`,
+  video: (s: number): string => `Выпало видео — есть *${s} секунд*: забрать его или обменять на ключ`,
+};
+export const prizesWord = words.rules.prizes;
+interface Given { kind: string; amount: number; length: number; rows: number }
+const GIVES: Readonly<Record<string, (n: number) => string>> = {
+  stars: (n) => `${n.toLocaleString("ru-RU")} ★`, tries: (n) => triesWord(n).replace(" ", " "), videos: (n) => (n > 1 ? `${n} видео` : "видео"), discount: (n) => `видео со скидкой ${n} %`, coupon: (n) => `скидка ${n} % на покупку видео`,
+};
+/** «3 в ряд: 5 ★, 4 в ряд: 25 ★» */
+export const prizeLine = (all: readonly Given[]): string => all.map((p) => `${p.rows > 1 ? "две линии" : `${p.length} в ряд`}: ${GIVES[p.kind]?.(p.amount) ?? "приз"}`).join(", ");
 /** «не хватает» asks for the genitive: 1, 21, 101 of them are «попытки», all the others (2, 5, 11) «попыток» */
 export const lacksWord = (n: number): string => words.lacksOf[n % 10 === 1 && n % 100 !== 11 ? 0 : 1]; // not-look: the rule of the last two digits
 /** «+1 попытка», «+3 попытки», «+5 попыток»: which of the three words stands with a won number: 0 with 1, 21; 1 with 2 to 4, 22; 2 with 5 to 20, 11, 25 */

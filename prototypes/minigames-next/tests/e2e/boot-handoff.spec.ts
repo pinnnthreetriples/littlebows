@@ -41,10 +41,13 @@ for (const [w, h] of ALL.values())
 test("the home's parts come in after the loading screen has gone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("index.html?demo&q=low");
-  await ready(page);
+  // read in the page, in the frame the game is up: the screen fades in a third of a second, less than two trips to a busy page take
+  const up = await page.waitForFunction(() => (document.documentElement.classList.contains("ready") || document.body.dataset.error) && {
+    screen: !!document.getElementById("lb-boot"),
+    entrance: performance.getEntriesByName("lb-entrance").length,
+  }, null, { timeout: 60_000 }).then((h) => h.jsonValue());
   // under the screen the wheel waits at the start of its pop, the entrance has not begun
-  expect(await page.locator("#lb-boot").count(), "the screen is still up when the game is").toBe(1);
-  expect(await mark(page, "lb-entrance"), "no entrance under the screen").toBe(-1);
+  expect(up, "the screen is still up when the game is, and no entrance under it").toEqual({ screen: true, entrance: 0 });
   await page.waitForFunction(() => performance.getEntriesByName("lb-entrance").length > 0, null, { timeout: 15_000 });
   expect(await page.locator("#lb-boot").count(), "the screen is off the page").toBe(0);
   expect(await mark(page, "lb-entrance")).toBeGreaterThanOrEqual(await mark(page, "lb-cover-gone"));

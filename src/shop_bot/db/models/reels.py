@@ -94,8 +94,9 @@ class ReelSpin(Base):
     prize_id: Mapped[int | None] = mapped_column(Integer)  # may be deleted since
     kind: Mapped[str] = mapped_column(String(16))
     amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # The game stars the player really paid for this spin: 0 for a free or won try, and for a bought
-    # one that was itself won. What the big prizes may be paid from (reels/fund.py).
+    # The try's share of the stars paid with money for its pack: 0 for a free or won try, for a bought
+    # one that was itself won or bought with the game's stars, and once the pack was refunded. What
+    # the big prizes may be paid from (reels/fund.py).
     cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Its videos nobody chose about in time: neither the player's nor sold (games/deck.py).
     burned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

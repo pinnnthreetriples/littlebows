@@ -19,7 +19,9 @@ const R = sapperLook.rules;
 /** a swing from −1 to 1 and back in `period` s */
 export const wave = (t: number, period: number, lag = 0): number => Math.sin(((t + lag) / period) * Math.PI * 2);
 export type Icon = { node: Container; tick(t: number): void };
-export type RuleLine = readonly [make: () => Icon, key: Parameters<typeof tr>[0], vars?: Parameters<typeof tr>[1]];
+export type RuleLine = readonly [make: () => Icon, key: Parameters<typeof tr>[0] | (() => string), vars?: Parameters<typeof tr>[1]];
+/** a line's words: a key of the texts, or a scene's own (its texts come with it) */
+const said = ([, key, vars]: RuleLine): string => (typeof key === "function" ? key() : tr(key, vars));
 /** the main button's width in a sheet on the screen as it is now */
 export const ctaW = (): number => Sheet.ctaW(R.cta.w);
 
@@ -40,7 +42,7 @@ export class Rules {
   /** one line: its picture and its words (a link in them, «_правилам Telegram_», opens Telegram's rules on the 21 days) */
   line(i: number): void {
     if (this.made.length > i) return;
-    const [make, key, vars] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(tr(key, vars), openStarsRules);
+    const [make] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(said(this.lines[i]), openStarsRules);
     row.addChild(icon.node, words);
     this.made.push({ row, icon, words });
     this.rows.push(row);
@@ -166,7 +168,7 @@ export class RulesWindow {
    *  of the game itself, so the home can make them while it rests (screens/atRest.ts), and the scene only what is still missing (the
    *  scene's own «?» button is one of the pictures). */
   letters(q: Step[]): void {
-    const { title, tone, lines, cost, more } = this.o, texts = lines().map(([, key, vars]) => tr(key, vars));
+    const { title, tone, lines, cost, more } = this.o, texts = lines().map(said);
     if (cost) texts.push(cost());
     for (const text of texts) for (const w of wordsOf(text)) for (const p of w.pieces) q.push(() => warmWord(p.gold || p.link ? "hot" : "text", p.text));
     // a sheet that is never shown: its ribbon's letters are drawn with it, its frame's pictures a step each, then the button's
@@ -199,8 +201,8 @@ export class RulesWindow {
     this.kept?.destroy();
     this.kept = null;
   }
-  /** `go`: what the main button does */
-  async open(bundles: string[], go: (s: Sheet) => void): Promise<void> {
+  /** `go`: what the main button does; `shown`: the window is before the player */
+  async open(bundles: string[], go: (s: Sheet) => void, shown?: () => void): Promise<void> {
     const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles });
     // the scene made the lines ahead; opened without it (or before it had the time), they are made here, in one go
     const r = (this.kept ??= this.make());
@@ -211,6 +213,7 @@ export class RulesWindow {
     s.keep(...r.rows);
     s.tick(r.tick);
     s.present(h, r.rows);
+    shown?.();
     await s.done;
   }
 }

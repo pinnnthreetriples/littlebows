@@ -173,23 +173,25 @@ export function peekDown(kind: DownKind): void {
 }
 
 /** Does the page's own address answer? (a reload without a connection leaves the player with the browser's error page) */
-async function reach(): Promise<void> {
+export async function reach(): Promise<void> {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), shellLook.down.reachMs);
   const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store", signal: ctl.signal }).catch(() => null);
   clearTimeout(timer);
   if (!r || retryable(r.status)) throw new ApiError("network", "network");
 }
-let losing = false;
+let losing = false, hard = false;
 /** A piece of the page did not arrive (a lazy chunk, a bundle of pictures): the page starts over through /next/, once
  * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. Without a connection there is nothing to start over
- * from: the screen says so and the page starts over once it is back. */
-export function lostPiece(e?: unknown): void {
+ * from: the screen says so and the page starts over once it is back. `mild`: the game goes on without the piece. */
+export function lostPiece(e?: unknown, mild = false): void {
   if (e) console.error(e);
+  hard ||= !mild;
   if (losing) return; // several pieces are lost together
   losing = true;
   void untilUp(reach).then(() => {
-    losing = false;
-    if (!reloadOnce()) fatal("boot");
+    const needed = hard;
+    losing = hard = false;
+    if (!reloadOnce() && needed) fatal("boot");
   });
 }
 
@@ -199,6 +201,7 @@ export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
   try {
     return await job();
   } catch (first) {
+    if (fatalKind) return new Promise<T>(() => undefined); // the answer itself has ended the game (api.ts onFatal): its screen stays
     const s = build();
     return await new Promise<T>((resolve) => {
       let busy = false;
@@ -216,7 +219,9 @@ export async function untilUp<T>(job: () => Promise<T>): Promise<T> {
           auto(false);
           return fatal(kind, e);
         }
-        if (!fatalKind) show(s, kind, e);
+        // the page starts over from there (fatal): its button is not this one's any more
+        if (fatalKind) return auto(false);
+        show(s, kind, e);
         auto(kind === "net");
       };
       async function go(): Promise<void> {
