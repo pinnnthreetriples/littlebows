@@ -21,12 +21,12 @@ export function shock(): Texture {
 }
 
 function panel(): Texture {
-  const { w, h, r, stops } = F.panel;
+  const { w, h, r, stops, edge: [x, top, foot] } = F.panel;
   return bake("rl:winPanel", w, h, (c) => {
     const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, h / 2);
     for (const [o, color] of stops) g.addColorStop(o, color);
     c.beginPath();
-    c.roundRect(0, 0, w, h, r);
+    c.roundRect(x, top, w - 2 * x, h - top - foot, r);
     c.fillStyle = g;
     c.fill();
   });

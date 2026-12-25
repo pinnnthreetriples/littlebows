@@ -216,10 +216,10 @@ export class Kit {
     from.x = x;
     from.y = Math.max(top + P.edge, Math.min(floor - P.edge, y));
     goal.y = (top + floor + (P.up - P.down) * this.fit) / 2;
-    this.curtain.fit(top - over, floor + over);
+    this.curtain.fit(top - over, floor + Y.under);
     for (const s of [this.veil, this.edge]) {
-      s.position.set(W / 2, (top + floor) / 2);
-      s.setSize(W, h + 2 * over);
+      s.position.set(W / 2, (top - over + floor + Y.under) / 2);
+      s.setSize(W, h + over + Y.under);
     }
     this.write();
     this.settle();

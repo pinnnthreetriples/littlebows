@@ -11,7 +11,7 @@ export const watchLook = {
    *  snaps on; wound to the top it is let loose: rad a s, how soon */
   shell: { r: [258.5, 371.5] as Pair, segs: 14, clear: 3 / 1166, ruby: 0.3277, click: Math.PI / 6, spring: { stiff: 1300, damp: 24 }, loose: 15, loosen: 5, /** its rubies flash at a tap */ glint: { r: 317, k: [0.9, 2.1] as Pair, a: 1, s: 0.26 } },
   /** the neck it stands on; the crown with its ruby in it: a tap drives it down into the neck, flat, and it leaps out past its place; its ruby flares */
-  neck: { x: 0, y: -366.5 }, crown: { x: 0, y: -485, push: 66, flat: 0.2, wide: 0.12, spring: { stiff: 1150, damp: 17 }, flare: { y: -512, k: [0.32, 0.95] as Pair, a: 0.8, s: 0.22 } },
+  neck: { x: 0, y: -366.5 }, /** and the stem in it, a piece of the neck's own gold (`cut`: x, y, w, h, shares of its picture): seen only under the crown as that leaps out; `y`: its foot */ stem: { y: -404, w: 128, h: 36, cut: [0.336, 0.09, 0.336, 0.28] }, crown: { x: 0, y: -485, push: 66, flat: 0.2, wide: 0.12, spring: { stiff: 1150, damp: 17 }, flare: { y: -512, k: [0.32, 0.95] as Pair, a: 0.8, s: 0.22 } },
   /** the bow on its hinge: a tap throws it back (a share of its height, rad of its spring); where the chain holds it; the chain comes down out of the arch as the watch comes up: by so much, so late, and goes up again */
   ear: { hinge: -407, at: 410 / 424, v: [-7, -10] as Pair, spring: { stiff: 620, damp: 11 } }, bow: -568, chain: { drop: 560, from: 0.3 },
   /** the open middle; how it glows from within, at rest and at full speed */

@@ -78,9 +78,10 @@ vec4 works(float r, float a) {
   c.rgb = c.rgb * lit + vec3(1.0, 0.86, 0.55) * lum * lum * pow(g, 14.0) * uLit.x * 0.9;
   // a groove between two rings, and light that runs in it when it is wound
   float to = min(s - AT[i], AT[i + 1] - s) * LEN * px, run = a * sign(v) - uLit.z * (2.0 + 3.0 * abs(v)) + float(i) * 2.4;
-  c.rgb *= smoothstep(-0.6, 2.4, to);
   float comet = pow(0.5 + 0.5 * cos(run), 24.0) + 0.6 * pow(0.5 + 0.5 * cos(run * 2.0 + 1.0), 40.0), in_ = (AT[i + 1] - s) * LEN * r;
   c.rgb += LIGHT[i] * exp(-in_ / 7.0) * comet * smoothstep(0.35, 1.0, uLit.x + uLit.y) * 1.8 * c.a;
+  // (over its light too, and as wide on both sides: else the dark of one px is a row of dots)
+  c.rgb *= smoothstep(-1.6, 3.0, to);
   if (deep < 0.0) c.rgb *= uLit.w;
   return c;
 }`;
@@ -107,7 +108,7 @@ void main() {
   if (r < ${f(W.edge.hid - 20)}) discard;
   // a wave lifts the metal it passes: what stands on its crest is nearer to the eye and bright, the dark runs before it
   float one = r - uWave.x, two = r - uWave.z, up1 = uWave.y * crest(one), up2 = uWave.w * crest(two), high = up1 + up2, q = r - (one * up1 + two * up2) * ${f(W.wave.lift / W.wave.wide)}, out_ = q / E - 1.0;
-  vec4 c = q < E ? works(q, atan(vAt.y, vAt.x)) : vec4(0.0);
+  vec4 c = q < E ? works(q, atan(vAt.y, vAt.x)) * clamp((E - q) * uEye.x - 1.0, 0.0, 1.0) : vec4(0.0); // its own edge: the last px of the strip holds the first of its other end
   float trough = uWave.y * crest(one - ${f(W.wave.wide * 2.2)}) + uWave.w * crest(two - ${f(W.wave.wide * 2.2)});
   c.rgb *= (1.0 + vec3(${W.wave.light.map(f).join(", ")}) * min(high, 1.2)) * (1.0 - ${f(W.wave.dark)} * min(trough, 1.0));
   float shade = exp(-max(out_, 0.0) * 9.0) * 0.72, room = smoothstep(${f(W.room - 1)}, 0.1, out_);
