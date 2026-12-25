@@ -258,7 +258,7 @@ class Profile implements Scene {
       this.tiles[i].setW(tw);
     });
     this.soundCard.frame.resize(cw, L.sound.h);
-    this.sound.setW(cw);
+    this.sound.setW(cw, l.margin);
     if (was !== cw) {
       this.credits?.destroy({ children: true });
       this.by.inner.addChild((this.credits = musicCredits(cw)));

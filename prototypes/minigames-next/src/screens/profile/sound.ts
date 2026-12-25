@@ -19,11 +19,12 @@ export function musicCredits(w: number): Label {
   return c;
 }
 
-export interface SoundBlock { root: Container; setW(w: number): void; texts(): void }
+/** `side`: how far the words and the switches keep from the card's edge and its middle */
+export interface SoundBlock { root: Container; setW(w: number, side: number): void; texts(): void }
 /** `free`: the tap is a tap, not the end of a scroll */
 export function soundBlock(free: () => boolean): SoundBlock {
   const root = new Container({ label: "sound" });
-  let half = 0;
+  let half = 0, margin = 0;
   const halves = (["music", "effects"] as const).map((part: Part) => {
     const node = new Container({ label: part }), word: Label = label(" ", "row"), sw = new Toggle(soundOn(part));
     node.addChild(word, sw);
@@ -40,7 +41,7 @@ export function soundBlock(free: () => boolean): SoundBlock {
   });
   const place = (): void => halves.forEach(({ part, node, word, sw }, i) => {
     // (its origin is its middle: a press shrinks it in its place)
-    const end = half / 2 - S.side;
+    const end = half / 2 - margin;
     node.x = (i + 0.5) * half;
     sw.x = end - T.w / 2;
     word.text = tr(WORDS[part]);
@@ -50,8 +51,9 @@ export function soundBlock(free: () => boolean): SoundBlock {
   });
   return {
     root,
-    setW(w) {
+    setW(w, side) {
       half = w / 2;
+      margin = side;
       place();
     },
     texts: () => void (half && place()),

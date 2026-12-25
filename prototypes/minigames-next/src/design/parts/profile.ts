@@ -71,9 +71,9 @@ export const profileLook = {
       key: { w: 60, x: 0, y: 1 }, kglint: { w: 20, x: 18, y: -13, delay: -0.8 },
       coin: { w: 38, x: -3, y: 4 }, cstar: { w: 26, x: 13, y: 6 }, cglint: { w: 20, x: 20, y: -14, delay: -1.5 },
     },
-    /** «Музыка» and «Звуки»: one line of two halves, a word at the start of each and its switch at its end (`side` from the card's
-     *  edge and from its middle, the word at least `gap` off its switch) */
-    sound: { border: 14, h: 64, side: space[4], gap: space[1] },
+    /** «Музыка» and «Звуки»: one line of two halves, a word at the start of each and its switch at its end (the page's margin from the
+     *  card's edge and from its middle, the word at least `gap` off its switch) */
+    sound: { border: 14, h: 64, gap: space[1] },
     /** whose music it is (its licence asks for it): the last card of the page, `side` and `pad` from its edges to its small words */
     credits: { border: 14, side: space[5], pad: space[4], alpha: 0.75 },
     hist: {
