@@ -10,15 +10,12 @@ test("«Барабаны»: the stars open the withdrawal, not a shop the server
   await enter(page);
   await settle(page);
   // the touch zone of the plate is an empty container: it has no bounds of its own to be found by (`tapLabel`)
-  // (the words are kept from the very look that found the window: on a slow machine a second tap closes the one the first has opened)
   let said = "";
   await expect(async () => {
     await page.mouse.click(70, 768);
-    const seen = await texts(page);
-    expect(seen.length, "a window is open").toBeGreaterThan(3);
-    said = seen.map((t) => t.text).join(" | ");
-  }).toPass({ timeout: 40_000, intervals: [3000] });
+    // the same tap beside an open window closes it: the window has its time to come before another
+    await expect.poll(async () => (said = (await texts(page)).map((t) => t.text).join(" | ")), { timeout: 10_000 }).toMatch(/ВЫВОД|ПОПОЛНИТЬ/);
+  }).toPass({ timeout: 40_000 });
   expect(said).not.toContain("ПОПОЛНИТЬ");
-  expect(said).toContain("ВЫВОД");
   expect(wrong).toEqual([]);
 });
