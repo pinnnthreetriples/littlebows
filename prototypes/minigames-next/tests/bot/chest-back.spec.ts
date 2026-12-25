@@ -48,6 +48,13 @@ const backAtOnce = (page: Page) => page.waitForFunction(() => {
   return true;
 }, undefined, LONG);
 
+/** The wheel tapped until its game comes: for half a second after the home stands it takes no tap (the game before is still going) */
+const intoWheel = (page: Page) => expect.poll(async () => {
+  if ((await depth(page)) > 1) return true;
+  await page.mouse.click(195, 376);
+  return false;
+}, { ...LONG, intervals: [700] }).toBe(true);
+
 for (const gap of [60, 250])
   test(`two Backs ${gap} ms apart on a video's win window: its chest stands or waits, and the home works`, async ({ page }) => {
     test.slow();
@@ -67,13 +74,13 @@ for (const gap of [60, 250])
     if (!(await sees(page, /^ПРОДАТЬ$/)())) {
       await backHome(page);
       await home(page);
-      await page.mouse.click(195, 376);
+      await intoWheel(page);
     }
     await tapText(page, /^ПРОДАТЬ$/, 40_000);
     await tapText(page, /^К КОЛЕСУ$/, 40_000);
     await backHome(page);
     await home(page);
-    expect(await sees(page, /^КОСТИ$/)()).toBe(true);
+    await expect.poll(sees(page, /^КОСТИ$/), LONG).toBe(true);
     expect(w.count("/api/play")).toBe(1);
     expect(errs).toEqual([]);
   });
@@ -99,7 +106,7 @@ test("the chest's pictures are slow: a quick Back is passed over, a later one le
   await backHome(page);
   await home(page);
   await expect.poll(sees(page, /^ПРИЗ ЖДЁТ$/), { ...LONG, message: "the home says the prize waits" }).toBe(true);
-  await page.mouse.click(195, 376);
+  await intoWheel(page);
   await expect.poll(sees(page, /^ПРОДАТЬ$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(0);
   expect(errs).toEqual([]);
