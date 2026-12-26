@@ -8,7 +8,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.handlers.context import Ctx, open_view, view
 from shop_bot.handlers.user.closed import closed_screen
 from shop_bot.payments.errors import PaymentError
-from shop_bot.services import throttle
+from shop_bot.services import places, throttle
 from shop_bot.services.checkout import open_free, open_invoice, provider
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import check_crypto, deliver, telling
@@ -27,6 +27,7 @@ from shop_bot.services.pay_screen import invoice_screen as build_invoice_screen
 from shop_bot.services.payables import unpack_arg
 from shop_bot.services.purchases import KINDS, kind_by_code
 from shop_bot.services.render import Rendered
+from shop_bot.services.web_scope import in_web
 
 
 async def pay_screen(ctx: Ctx, kind_key: str, item: int) -> Rendered:
@@ -66,7 +67,8 @@ async def _pay(ctx: Ctx, method: str) -> Rendered:
         return closed
     throttle.cooldown("pay_new", ctx.user_id)
     invoice = await open_invoice(
-        ctx.uow, ctx.config, ctx.user_id, kind_key, item, method, ctx.stars_bot
+        *(ctx.uow, ctx.config, ctx.user_id, kind_key, item, method, ctx.stars_bot),
+        place=places.SITE if in_web() else places.BOT,
     )
     return await invoice_screen(ctx, invoice)
 

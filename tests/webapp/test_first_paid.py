@@ -82,12 +82,12 @@ async def test_the_owner_sets_it_within_its_ranges(web: TestClient) -> None:
 
 @pytest.fixture
 async def near_the_limit(web: TestClient, sessionmaker: async_sessionmaker) -> None:
-    """A bought play gives back 59 % of its price (0.4 keys, 37 stars each), a try of the biggest
+    """A bought play gives back 74 % of its price (0.4 keys, 46 stars each), a try of the biggest
     pack 82 %."""
     await open_game(sessionmaker, prizes=((1, 30), (5, 2), (0, 68)))
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.wallet.set_sectors([(37, 1)] * 4)
+        await uow.wallet.set_sectors([(46, 1)] * 4)
         await uow.settings.set("game_try_price_stars", "25")
         await uow.commit()
 
@@ -106,7 +106,7 @@ async def test_the_first_plays_keep_within_the_return_limit(web: TestClient) -> 
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("PUT", "/api/admin/room", {"sectors": [{"stars": 38, "weight": 1}] * 4}),
+        ("PUT", "/api/admin/room", {"sectors": [{"stars": 47, "weight": 1}] * 4}),
         ("PATCH", "/api/admin/prizes/{video}", {"paid_weight": 31}),
     ],
 )
@@ -124,7 +124,7 @@ async def test_the_wheel_and_the_room_are_judged_with_the_first_plays(
 
 
 async def test_the_return_asked_for_is_judged_with_the_first_plays(web: TestClient) -> None:
-    more = {"rtp": 60, "hit": 45}
+    more = {"rtp": 75, "hit": 45}
     await _send(web, "PUT", PAYOUT, {"rtp": 50, "hit": 45})
     await _send(web, "PUT", PAYOUT, {"first_plays": 5, "first_boost": 120})
     assert "Щедрые первые купленные попытки" in await _error(web, "PUT", PAYOUT, more)

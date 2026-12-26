@@ -14,6 +14,7 @@ from shop_bot.services.games import tries, tries_for_stars, wallet
 from shop_bot.services.games.spend import PRICE_CHANGED, PriceChanged
 from shop_bot.services.i18n import t
 from shop_bot.services.payables import price_of
+from shop_bot.services.places import game_place
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.api import BAD_REQUEST, PAY_METHODS, REQUEST_ID, _int, body_of
 from shop_bot.webapp.api_room import _open
@@ -41,8 +42,8 @@ async def _buy_for_stars(
 
 async def post_buy_tries(request: web.Request) -> web.Response:
     """The link to pay for a pack of tries with the chosen method; the page opens it inside
-    Telegram, and the tries arrive when the payment is settled. None are sold while the game they are
-    spent in is closed. A 100% promo code gives them at once: the link is empty. `price`: the stars
+    Telegram, and the tries arrive when the payment is settled. `place`: the screen it was asked for
+    from (services/places.py). None are sold while the game they are spent in is closed. A 100% promo code gives them at once: the link is empty. `price`: the stars
     the page shows for the pack; it costs more now: error "price_changed", no invoice. The method
     «wallet» pays with the game's stars and gives them at once, with no link too; the page names it by
     `request_id`, and a repeat takes nothing more."""
@@ -68,7 +69,8 @@ async def post_buy_tries(request: web.Request) -> web.Response:
         await complete(uow, app[BOT], app[CONFIG], invoice.id)
         return web.json_response({"url": "", "method": method})
     invoice = await open_invoice(
-        uow, app[CONFIG], user_id, tries.KEY, count, method, app[STARS].bot, _paid(body)
+        *(uow, app[CONFIG], user_id, tries.KEY, count, method, app[STARS].bot, _paid(body)),
+        place=game_place(body.get("place")),
     )
     return web.json_response({"url": invoice.pay_url, "method": method, "id": invoice.id})
 
@@ -84,7 +86,8 @@ async def post_topup(request: web.Request) -> web.Response:
     cooldown("web_topup", user_id)
     app = request.app
     invoice = await open_invoice(
-        uow, app[CONFIG], user_id, wallet.KEY, stars, method, app[STARS].bot, _paid(body)
+        *(uow, app[CONFIG], user_id, wallet.KEY, stars, method, app[STARS].bot, _paid(body)),
+        place=game_place(body.get("place")),
     )
     return web.json_response({"url": invoice.pay_url, "id": invoice.id})
 

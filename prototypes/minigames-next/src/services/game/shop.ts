@@ -36,11 +36,12 @@ const paidBills: number[] = [];
 export const billPaid = (id: number | undefined): void => void (id !== undefined && paidBills.push(id));
 const seenPaid = (): { paid?: number[] } => (paidBills.length ? { paid: paidBills } : {});
 
-/** `price`: what the page shows for them. `method` «wallet»: the game's own stars, the tries come with the answer. */
-export async function buyTries(count: number, method: string, price: number): Promise<Partial<Bill>> {
+/** `place`, here and in `topup`: where the purchase is asked for, for the owner's statistics (the bot's services/places.py: a word it does
+ *  not know is left out). `price`: what the page shows for them. `method` «wallet»: the game's own stars, the tries come with the answer. */
+export async function buyTries(count: number, method: string, price: number, place?: string): Promise<Partial<Bill>> {
   if (DEMO || inPractice()) return triesHere(count, method === "wallet" ? price : 0);
   try {
-    const r = await (method === "wallet" ? buyForOwn(count, price) : call<Bill>("/api/tries/buy", { count, method, price, ...seenPaid() }));
+    const r = await (method === "wallet" ? buyForOwn(count, price) : call<Bill>("/api/tries/buy", { count, method, price, ...(place && { place }), ...seenPaid() }));
     if (!r.url) await refresh().catch(() => undefined);
     return r;
   } catch (e) {
@@ -60,9 +61,9 @@ async function buyForOwn(count: number, price: number): Promise<Bill> {
     return ask();
   }
 }
-export async function topup(stars: number, method: string): Promise<Partial<Bill>> {
+export async function topup(stars: number, method: string, place?: string): Promise<Partial<Bill>> {
   if (DEMO || inPractice()) return topupHere(stars);
-  return call<Bill>("/api/wallet/topup", { stars, method, ...seenPaid() });
+  return call<Bill>("/api/wallet/topup", { stars, method, ...(place && { place }), ...seenPaid() });
 }
 /** The invoice is paid and what it is for is given, by the last read of the state. The numbers do not tell it: what came may be spent by
  *  then, and a gift grows them too. */

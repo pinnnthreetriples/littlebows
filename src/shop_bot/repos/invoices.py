@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.video_delivery import VideoDelivery
+from shop_bot.repos.invoice_places import Asked, asked
+from shop_bot.repos.span import Span
 from shop_bot.repos.stats import refunded
 
 # Money that really arrives is honoured even on an invoice that expired or was cancelled.
@@ -23,6 +25,10 @@ class InvoiceRepo:
         self.session.add(invoice)
         await self.session.flush()
         return invoice
+
+    async def asked(self, span: Span) -> list[Asked]:
+        """invoice_places.asked."""
+        return await asked(self.session, span)
 
     async def get(self, invoice_id: int) -> Invoice | None:
         return await self.session.get(Invoice, invoice_id)

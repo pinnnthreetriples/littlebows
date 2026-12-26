@@ -24,6 +24,7 @@ class Invoice(Base):
     __table_args__ = (
         Index("ix_invoices_user_id_status", "user_id", "status"),
         Index("ix_invoices_status_method", "status", "method"),
+        Index("ix_invoices_created", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -49,3 +50,5 @@ class Invoice(Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Set once the buyer's message with the goods went out: a lost one is sent again.
     notified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # The screen it was asked for from (services/places.py); None: unknown, or an older invoice.
+    place: Mapped[str | None] = mapped_column(String(16), default=None)

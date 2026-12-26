@@ -80,7 +80,7 @@ class ContextMiddleware(BaseMiddleware):
             data["edit_mode"] = editing
             record = await uow.users.get(user_id) if user is not None else None
             if self.reachable and not web and record is not None and record.blocked:
-                record.blocked = False  # they are back: their parked videos go out now
+                await uow.users.unblock(user_id)  # they are back: their parked videos go out now
                 await uow.commit()
             lang = record.lang if record is not None else None
             if is_admin:  # «🌐 Язык правки» wins for the admin's own screens, not for notices
