@@ -3,7 +3,7 @@ the others are paid with tries; the won stars are only to be taken out).
 
 One price for the three chests of a win (chests.py, chest_rest.py) and those of a «Скидка» sector
 (sale.py): the setting `video_price_tries`. The default is 3: a video was 60 stars, 2.4 tries of 25,
-and a try of a pack costs 18 to 23. The page sends the price it shows with every purchase (`shown`),
+and a try of a pack cost 18 to 23 then. The page sends the price it shows with every purchase (`shown`),
 so nobody pays another one: not after the owner changed it, not from a page opened before
 the prices were in tries."""
 

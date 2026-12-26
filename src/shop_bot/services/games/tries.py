@@ -25,9 +25,10 @@ from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 KEY = "game_tries"  # the promo scope too (services/promo.py SCOPES)
-# How many tries: the percent off (owner 2026-12-24: 5-6 packs, the biggest a whole chest). A bigger
-# percent makes every star paid return more: economics.py checks the return at the cheapest try.
-PACKS = {1: 0, 5: 8, 10: 12, 25: 16, 50: 20, 100: 28}
+# How many tries: the percent off (owner 2026-12-24: 5-6 packs, the biggest a whole chest; 2026-12-26: 10 %
+# at most). A bigger percent makes every star paid return more: economics.py checks the return at the
+# cheapest try.
+PACKS = {1: 0, 5: 3, 10: 5, 25: 6, 50: 8, 100: 10}
 BEST_OFF = max(PACKS.values())  # also the most a code or a discount takes off (`_payable`)
 FREE_MOST = 10  # the biggest pack there was when the 100% codes for the tries were made
 BAD_PACK = mark("Выбери пакет попыток из списка.")
@@ -90,7 +91,7 @@ async def terms_for(uow: Uow, user_id: int, cents: int, stars: int) -> dict[str,
 
 
 def pack_label(pack: dict[str, int]) -> str:
-    """«50 попыток — 1000 ⭐ ($20) · −20%»: the pack's button in the bot."""
+    """«50 попыток — 1150 ⭐ ($23) · −8%»: the pack's button in the bot."""
     form = PACK_ONE if pack["count"] == 1 else PACK_MANY
     label = t(form, count=pack["count"], stars=pack["stars"], price=usd(pack["cents"]))
     off = PACKS[pack["count"]]

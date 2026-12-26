@@ -77,7 +77,7 @@ async def test_buying_stars_opens_the_invoice_and_answers_with_its_link(
         "game_tries",
         5,
         "stars",
-        115,  # 8 % off five single ones
+        122,  # 3 % off five single ones
     )
 
 
@@ -90,7 +90,7 @@ async def test_the_pack_price_is_of_the_try_price_less_the_packs_percent(
         await session.commit()
     await paying.post("/api/tries/buy", headers=auth(), json={"count": 10, "method": "stars"})
     (invoice,) = await _invoices(sessionmaker)
-    assert invoice.stars == 352  # 12 % off ten of 40
+    assert invoice.stars == 380  # 5 % off ten of 40
 
 
 @respx.mock
@@ -238,15 +238,14 @@ async def _tries(web: TestClient) -> dict:
 async def test_the_packs_show_the_price_the_invoice_asks(
     paying: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    """The page names the price less a code (28 % at most) or the pack's own percent: never both off."""
+    """The page names the price less a code (10 % at most) or the pack's own percent: never both off."""
     await open_game(sessionmaker)
     await _tries(paying)  # the player exists
     await _code(sessionmaker, 50)
     tries = await _tries(paying)
     shown = {pack["count"]: pack["stars"] for pack in tries["packs"]}
-    assert (
-        shown == {1: 18, 5: 90, 10: 180, 25: 450, 50: 900, 100: 1800} and tries["price_stars"] == 25
-    )
+    assert shown == {1: 23, 5: 113, 10: 225, 25: 563, 50: 1125, 100: 2250}
+    assert tries["price_stars"] == 25
     await paying.post("/api/tries/buy", headers=auth(), json={"count": 5, "method": "stars"})
     (invoice,) = await _invoices(sessionmaker)
     assert invoice.stars == shown[5]
@@ -264,11 +263,11 @@ async def test_a_pack_that_costs_more_than_the_page_shows_is_not_billed(
         body = {"count": 5, "method": "stars", "price": shown}
         return await paying.post("/api/tries/buy", headers=auth(), json=body)
 
-    resp = await buy(114)
+    resp = await buy(121)
     assert resp.status == 409 and (await resp.json())["error"] == "price_changed"
     assert await _invoices(sessionmaker) == []
-    assert (await buy(115)).status == 200
-    assert (await buy(115)).status == 400  # a second tap in a row opens no second invoice
+    assert (await buy(122)).status == 200
+    assert (await buy(122)).status == 400  # a second tap in a row opens no second invoice
     # stars are another purchase, and a withdrawal is none: neither waits for the tries
     topup = {"stars": 100, "method": "stars"}
     assert (await paying.post("/api/wallet/topup", headers=auth(), json=topup)).status == 200

@@ -99,7 +99,8 @@ async def test_no_code_sells_a_try_below_the_price_the_limit_is_counted_from(
         asked = await _asked(uow, count, percent)
         assert asked >= tries.cheapest(STARS)
         assert richest / asked <= MAX_RTP + 0.001
-    assert await _asked(uow, count, 99) == pytest.approx(tries.cheapest(STARS), abs=0.2)
+    # a pack costs whole stars, rounded up: a single try is up to a star over, the others less
+    assert await _asked(uow, count, 99) == pytest.approx(tries.cheapest(STARS), abs=1 / count)
 
 
 async def _too_generous(uow: Uow) -> None:

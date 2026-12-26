@@ -255,18 +255,18 @@ async def test_the_gifts_are_saved_together_and_checked(
 async def test_a_wheel_past_the_new_limit_does_not_stop_the_other_settings(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    """A return of 69 % was fine before the big packs. It is judged when the save changes it: the
+    """A return of 80 % was fine before the big packs. It is judged when the save changes it: the
     withdrawal's days alone are not refused for it."""
     await open_game(sessionmaker, prizes=((1, 1), (0, 7)))  # 0.125 keys a play
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.wallet.set_sectors([(138, 1)] * 4)  # 17.25 of 25 stars back
+        await uow.wallet.set_sectors([(160, 1)] * 4)  # 20 of 25 stars back
         await uow.commit()
-    same = {"sectors": [{"stars": 138, "weight": 1}] * 4, "spin_price": 25}
+    same = {"sectors": [{"stars": 160, "weight": 1}] * 4, "spin_price": 25}
     days = {"withdraw_days": 14, "withdraw_min": 300}
     saved = await _put(web, same | days)
     assert saved.status == 200 and (await saved.json())["withdraw_days"] == 14
-    for change in ({"spin_price": 24}, {"sectors": [{"stars": 137, "weight": 1}] * 4}):
+    for change in ({"spin_price": 24}, {"sectors": [{"stars": 159, "weight": 1}] * 4}):
         refused = await _put(web, same | change)
         assert refused.status == 400
         assert "Самый большой набор" in (await refused.json())["message"]

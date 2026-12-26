@@ -125,8 +125,8 @@ async def _user(maker: async_sessionmaker) -> User:
 async def test_a_pack_spent_in_the_reels_is_counted_once(filedb: async_sessionmaker) -> None:
     await _shop(filedb)
     _, stars = await _pack(filedb, 100, "charge-1")
-    assert await _spins(filedb, "pack", 100) == stars == 1800
-    assert await _fund(filedb) == 900
+    assert await _spins(filedb, "pack", 100) == stars == 2250
+    assert await _fund(filedb) == 1125
 
 
 async def test_an_older_invoice_paid_later_goes_after_the_pack_paid_first(
@@ -171,9 +171,9 @@ async def test_a_try_bought_with_game_stars_adds_nothing(filedb: async_sessionma
 
 
 async def test_a_pack_after_star_tries_reaches_the_fund(filedb: async_sessionmaker) -> None:
-    await _shop(filedb, game_stars=115)
+    await _shop(filedb, game_stars=122)
     async with filedb() as session:
-        await tries_for_stars.buy(Uow(session), USER, 5, 115, "buy-req-03")
+        await tries_for_stars.buy(Uow(session), USER, 5, 122, "buy-req-03")
     assert await _spins(filedb, "early", 5) == 0
     _, stars = await _pack(filedb, 5, "charge-5")
     assert await _spins(filedb, "later", 5) == stars
@@ -214,7 +214,7 @@ async def test_never_more_than_was_paid_in_all(filedb: async_sessionmaker) -> No
         _, stars = await _pack(filedb, 5, f"mixed-{turn}")
         paid += stars
         async with filedb() as session:
-            await tries_for_stars.buy(Uow(session), USER, 5, 115, f"mixed-req-{turn}")
+            await tries_for_stars.buy(Uow(session), USER, 5, 122, f"mixed-req-{turn}")
         async with filedb() as session:
             uow = Uow(session)
             await uow.users.take_tries(USER, 3, kind="video", ref=1)

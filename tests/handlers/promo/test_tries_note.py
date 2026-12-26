@@ -14,16 +14,16 @@ async def test_the_wizard_tells_what_a_big_code_gives_on_the_packs_of_tries(admi
     await admin.say("half")
     for answer in ("50%", "➡️ Дальше", "10", "1 раз", "Без срока"):
         await admin.press(answer)
-    told = "Попытки в играх: скидка будет 28%, а не 50%"
+    told = "Попытки в играх: скидка будет 10%, а не 50%"
     assert "Скидка: 50%" in admin.text() and told in admin.text()
-    assert "больше 85% её цены. Пакет на 100 и так продаётся со скидкой 28%" in admin.text()
+    assert "больше 85% её цены. Пакет на 100 и так продаётся со скидкой 10%" in admin.text()
     await admin.press("✅ Создать")
     assert admin.text().startswith("🏷 Промокод HALF") and told in admin.text()
     await admin.press("✏️ Скидка")
     await admin.press("100%")
     assert "даром только пакеты до 10 попыток" in admin.text() and told not in admin.text()
     await admin.press("✏️ Скидка")
-    await admin.press("25%")
+    await admin.press("10%")
     assert "Попытки в играх:" not in admin.text()
     await admin.press("✏️ Скидка")
     await admin.press("50%")
@@ -42,4 +42,4 @@ async def test_an_automatic_notice_tells_it_too(admin: Chatter, sessionmaker) ->
         await uow.commit()
         item = notice.id
     await admin.press_data(adm("notices", "item", item))
-    assert "Попытки в играх: скидка будет 28%, а не 50%" in admin.text()
+    assert "Попытки в играх: скидка будет 10%, а не 50%" in admin.text()

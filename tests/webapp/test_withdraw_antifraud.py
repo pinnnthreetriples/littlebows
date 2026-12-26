@@ -267,10 +267,10 @@ def test_a_bought_try_counts_as_its_price_when_it_was_bought() -> None:
 
 
 def test_the_packs_discount_takes_nothing_from_the_wager() -> None:
-    """The chest of 100 tries costs 1800 instead of 2500: each counts as 25 (owner 2026-12-24)."""
-    chest = _activity((1800, 100, 28), paid_spins=100)
-    assert (chest.wagered_stars, chest.deposited_stars) == (2500, 1800)
-    assert _activity((525, 25, 16), paid_spins=1).wagered_stars == 25
+    """The chest of 100 tries costs 2250 instead of 2500: each counts as 25 (owner 2026-12-24)."""
+    chest = _activity((2250, 100, 10), paid_spins=100)
+    assert (chest.wagered_stars, chest.deposited_stars) == (2500, 2250)
+    assert _activity((588, 25, 6), paid_spins=1).wagered_stars == 25
 
 
 def test_a_later_cheaper_pack_takes_nothing_from_what_is_played() -> None:
