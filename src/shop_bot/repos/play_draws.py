@@ -1,4 +1,5 @@
-"""Writes how the wheel, «Сапёр» and the secret room drew (db/models/play_draws.py)."""
+"""Writes how the wheel, «Сапёр» and the secret room drew (db/models/play_draws.py);
+`stats` and `room_stats` read it for the owner's report."""
 
 from datetime import datetime
 
@@ -8,11 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.play_draws import GameConfig, GameRefusal, PlayDraw
+from shop_bot.repos.play_stats import PlayStatsRepo
+from shop_bot.repos.room_stats import RoomStatsRepo
 
 
 class PlayDrawRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+        self.stats = PlayStatsRepo(session)
+        self.room_stats = RoomStatsRepo(session)
 
     async def config(self, kind: str, digest: str, data: dict) -> int:
         """The id of these settings, written down when they are new. Under the play's writer lock:
