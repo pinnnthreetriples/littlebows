@@ -8,6 +8,8 @@ HOST="${SHOPBOT_HOST:-$(git config littlebows.host || true)}"
 KEY="${SHOPBOT_KEY:-$HOME/.ssh/gosputin_vps}"
 REPO="pinnnthreetriples/littlebows"
 APP=/opt/littlebows/app
+# The Python the bot runs on. A server with another one is moved to it by the next deploy.
+PYTHON=3.15
 ssh_() { ssh -o BatchMode=yes -i "$KEY" "$HOST" "$@"; }
 # Goes before what changes the server: two deploys at once would mix their code and backups. The
 # lock is an open file of the remote shell, so it is free again however that shell ends.
@@ -37,9 +39,10 @@ git -c core.autocrlf=false archive --format=tar "$sha" \
   | ssh_ "$LOCK; rm -rf /opt/littlebows/releases/$sha && mkdir -p /opt/littlebows/releases/$sha \
           && tar xf - -C /opt/littlebows/releases/$sha"
 
-ssh_ "$LOCK; exec bash -s -- $sha" <<'REMOTE'
+ssh_ "$LOCK; exec bash -s -- $sha $PYTHON" <<'REMOTE'
 set -euo pipefail
 sha=$1
+python=$2
 app=/opt/littlebows/app
 stamp=$(date +%Y%m%d-%H%M%S)
 keep=(--exclude=/.env --exclude=/data/ --exclude=/.venv/ --exclude=/DEPLOYED
@@ -54,6 +57,31 @@ with sqlite3.connect(sys.argv[1]) as src, sqlite3.connect(sys.argv[2]) as dst:
     src.backup(dst)
 PY
 
+# sync_in <code folder> <environment> <Python version> [uv options]: the packages of that code, put
+# there by the bot's user. uv makes the environment anew when it is of another Python version.
+sync_in() {
+  local code=$1 venv=$2 version=$3
+  shift 3
+  (cd "$code" && runuser -u littlebows -- env HOME=/opt/littlebows \
+    UV_PYTHON_INSTALL_DIR=/opt/littlebows/.python UV_PROJECT_ENVIRONMENT="$venv" \
+    /usr/local/bin/uv sync --frozen --no-dev --python "$version" -q "$@")
+}
+
+# A new Python is tried first in an environment of its own, while the bot works: that downloads it and
+# its packages, so the real change takes seconds, and one that does not install never touches the bot.
+was=$("$app/.venv/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+if [ "$was" != "$python" ]; then
+  echo "Python: $was -> $python"
+  trial=/opt/littlebows/venv-trial
+  rm -rf "$trial"
+  if ! sync_in "/opt/littlebows/releases/$sha" "$trial" "$python" --no-install-project; then
+    rm -rf "$trial"
+    echo "Python $python does not install on the server: this deploy did not touch the bot." >&2
+    exit 1
+  fi
+  rm -rf "$trial"
+fi
+
 # What the bot says of its parts (webapp/health.py), one flat line: `"part": true` or `false`.
 health() { curl -s --max-time 3 http://127.0.0.1:8081/healthz; }
 # The deploy requires the parts that are the bot's own: the database, the polling, the background job
@@ -66,12 +94,12 @@ working() {
   [[ $parts == *'"ok": '* && ! $parts =~ $failed ]]
 }
 
+# install <code folder> <Python version>
 # Called inside `if`, where set -e is off, so every step returns on failure itself.
 install() {
   rsync -a --delete "${keep[@]}" "$1/" "$app/" || return 1
   chown -R littlebows:littlebows "$app" || return 1
-  (cd "$app" && runuser -u littlebows -- env HOME=/opt/littlebows \
-    /usr/local/bin/uv sync --frozen --no-dev --inexact -q) || return 1
+  sync_in "$app" "$app/.venv" "$2" --inexact || return 1
   local since
   since=$(date "+%Y-%m-%d %H:%M:%S")
   systemctl restart littlebows || return 1
@@ -93,12 +121,13 @@ install() {
     && ! journalctl -u littlebows --since "$since" --no-pager | grep -q "Main process exited"
 }
 
-if install "/opt/littlebows/releases/$sha"; then
+if install "/opt/littlebows/releases/$sha" "$python"; then
   echo "$sha" > "$app/DEPLOYED"
   chown littlebows:littlebows "$app/DEPLOYED"
   ls -1dt /opt/littlebows/releases/*/ | tail -n +6 | xargs -r rm -rf
   (ls -1dt /opt/littlebows/backups/app-*/ 2>/dev/null || true) | tail -n +11 | xargs -r rm -rf
   (ls -1t /opt/littlebows/backups/app-*.db 2>/dev/null | grep -v '\.failed\.db$' || true) | tail -n +11 | xargs -r rm -f
+  echo "Python: $("$app/.venv/bin/python" -V)"
   echo "Live: $sha. Backup: $backup (+ .db)"
   if [[ $(health) == *'"stars": false'* ]]; then
     echo "WARNING: the Stars bot does not listen yet, Stars cannot be paid now. The bot keeps trying." >&2
@@ -113,7 +142,7 @@ else
   "$app/.venv/bin/python" "/opt/littlebows/releases/$sha/scripts/db_rollback.py" \
     "$app/data/bot.db" "$backup.db" >&2 \
     || echo "THE DATABASE ROLLBACK FAILED: $app/data/bot.db may not suit the old code, its backup is $backup.db" >&2
-  install "$backup" || true
+  install "$backup" "$was" || true
   exit 1
 fi
 REMOTE
