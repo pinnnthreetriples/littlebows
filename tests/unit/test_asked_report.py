@@ -90,10 +90,11 @@ async def test_a_play_counts_for_a_reminder_only_within_its_day(uow: Uow) -> Non
     await add_play(s, 1, sent - timedelta(seconds=1))  # before it
     await add_play(s, 1, sent + timedelta(hours=23, minutes=59))
     await add_play(s, 1, sent + timedelta(hours=1), free=False)  # the second play adds nothing
-    await add_play(s, 2, sent + timedelta(hours=24))  # too late
+    await add_play(s, 2, sent)  # at the very moment of it
+    await add_play(s, 3, sent + timedelta(hours=24))  # too late
     await add_play(s, ADMIN, sent + timedelta(hours=1))
     found = await report(uow, SPAN, DAYS, sent + timedelta(days=1))
-    assert (found.reminded, found.played, found.since) == (3, 1, sent)
+    assert (found.reminded, found.played, found.since) == (3, 2, sent)
     # Its day is not over yet: nothing is judged.
     early = await report(uow, SPAN, DAYS, sent + timedelta(hours=23))
     assert (early.reminded, early.played) == (0, 0)

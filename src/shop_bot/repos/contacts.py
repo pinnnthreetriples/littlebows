@@ -3,7 +3,7 @@
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, distinct, exists, func, insert, literal, select
+from sqlalchemy import case, delete, distinct, exists, func, insert, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.contacts import BACK, LEFT, REMINDED, ContactMove
@@ -43,7 +43,7 @@ class ContactRepo:
             GamePlay.created_at >= ContactMove.at,
             GamePlay.created_at < func.datetime(ContactMove.at, "+1 day"),
         )
-        stmt = select(func.count(), total(played)).where(
+        stmt = select(func.count(), total(case((played, 1), else_=0))).where(
             ContactMove.kind == REMINDED,
             ContactMove.at <= now - DAY,
             *span.bounds(ContactMove.at, ContactMove.user_id),
