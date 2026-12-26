@@ -19,9 +19,9 @@ from shop_bot.services.games import new_game
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import PlayResult, play
+from shop_bot.services.games.record import hats_opened
 from shop_bot.services.games.reels.spin import playable
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
-from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
 from shop_bot.services.games.streak import coupon_of
 from shop_bot.services.games.unseen import unseen_play_json
 from shop_bot.services.games.view import last_play_json, play_json, state
@@ -42,7 +42,7 @@ from shop_bot.webapp.keys import (
     UOW,
     USER_ID,
 )
-from shop_bot.webapp.refusals import refusal
+from shop_bot.webapp.refusals import PLAY, answer_refused
 from shop_bot.webapp.site_gate import telegram_only
 
 logger = logging.getLogger(__name__)
@@ -243,8 +243,8 @@ async def post_play(request: web.Request) -> web.Response:
             admin=request[IS_ADMIN],
             price=price,
         )
-    except (PriceChanged, NoTries, NoStars) as notice:
-        return refusal(notice)
+    except Exception as error:
+        return await answer_refused(request, error, PLAY, game_id)
     if not result.replayed:
         await _after_play(request, game_id, result)
     body = await play_json(uow, result, new_game=new)
@@ -257,7 +257,8 @@ async def post_play(request: web.Request) -> web.Response:
 
 async def post_shown(request: web.Request) -> web.Response:
     """The page has shown the prize: the videos of `order_id` may go to the chat now, and so may
-    the screen of the discount the play `play_id` won."""
+    the screen of the discount the play `play_id` won. `hats`: those opened in «Сапёр», for the
+    owner's statistics (services/games/record.py)."""
     body = await body_of(request)
     order_id = _int(body.get("order_id"), nullable=True)
     play_id = _int(body.get("play_id"), nullable=True)
@@ -267,6 +268,8 @@ async def post_shown(request: web.Request) -> web.Response:
         shown = request.app[REVEALS].get((request[USER_ID], key))
         if shown is not None:
             shown.set()
+    if play_id is not None:
+        await hats_opened(request[UOW], request[USER_ID], play_id, body.get("hats"))
     return web.json_response({"ok": True})
 
 

@@ -1,5 +1,6 @@
 // The sound as the game sees it. The part that plays (src/audio/engine.ts) comes once the home rests; until then, and wherever the
 // browser has no Web Audio, every call here does nothing.
+import type { Award } from "../audio/mix";
 import type { Engine, MusicUnder, Sfx } from "../audio/engine";
 import type { Prize } from "../design/catalog";
 import { soundLook } from "../design/parts/sound";
@@ -35,11 +36,27 @@ export async function fetchSound(): Promise<void> {
   engine?.at(place);
 }
 /** Plays `name` so that its blow is heard `hitIn` seconds from now. `rate`: higher and shorter over 1. */
-export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1): void => void engine?.play(name, hitIn, level, rate);
+export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0): void => void engine?.play(name, hitIn, level, rate, side);
+type Accent = keyof typeof soundLook.accents;
+const due: Partial<Record<Accent, number>> = {};
+/** Several animation marks can arrive in one frame when a show is skipped. */
+export function accent(name: Accent, pitch = 1, pan = 0): void {
+  const now = performance.now();
+  if (now < (due[name] ?? 0)) return;
+  const [sample, level, rate, spacing] = soundLook.accents[name];
+  due[name] = now + spacing;
+  sfx(sample, 0, level, pitch * rate, pan);
+}
+
+export const award = (stars = 0, rarity: Award = 0, videos = 0, quick = false): void => engine?.award(stars, rarity, videos, quick);
+export const reelBed = () => {
+  engine?.clearAward();
+  return engine?.reels();
+};
 /** Puts `name` on a show's timeline: its blow is heard as the show comes to `at`. It is asked for ahead, by its own rise and the phone's
  *  delay; a show made faster by the player keeps it on the picture. */
 export function cue(tl: gsap.core.Timeline, name: Sfx, at: number, level = 1, rate = 1): void {
-  const from = Math.max(0, at - (engine?.lead(name) ?? 0) / rate);
+  const from = Math.max(0, at - (engine?.lead(name, rate) ?? 0));
   tl.call(() => {
     let speed = 1;
     for (let t: gsap.core.Timeline | null = tl; t; t = t.parent as gsap.core.Timeline | null) speed *= t.timeScale();

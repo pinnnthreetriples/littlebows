@@ -1,6 +1,6 @@
 """The game's sounds: cuts, levels and packs them into src/audio/files (run by hand, after a recipe below changes).
 
-  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --music <folder of the six mp3> [--only effects,music]
+  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <folder of the six mp3> [--only effects,music]
 
 The recordings are not in the repository, which is public: the BOOM Library licence lets them sound inside the game and forbids handing
 them out as sounds. So every effect goes into ONE file, cut and mixed, and only that file is committed.
@@ -29,7 +29,6 @@ WISP, UI, RAW = "Boom Library Magic Wisp/Magic Wisp DS", "Casual_UI_DS", "Boom L
 # One ladder for the whole game: a button -24 < a tap on the wheel -19 < a stage -16 < the turbo, the stop -14 < a small win -13 < a big one
 # -11.5 < the jackpot, the blast -10.
 Cut = tuple
-PEG = -21.0
 EFFECTS: dict[str, list[Cut]] = {
     # the blows are sharp and mostly of the second pack (Casual_UI_DS), the air and the tails of the first (Magic Wisp)
     # everywhere: a button; "no"; a tick or a seal is stamped; a thing has come to its place; money has come; the screen flies by
@@ -177,21 +176,6 @@ def effect(packs: Path, cuts: list[Cut], echo: float | None) -> tuple[np.ndarray
     return np.tanh(out / 0.7) * 0.7, hit
 
 
-def tongue(i: int) -> tuple[np.ndarray, float]:
-    """The click of a peg: the springy plastic tongue of a prize wheel, one dry blow. Made here: the packs have none. Three, a little different."""
-    rng, k = np.random.default_rng(i + 1), 1 + (i - 1) * 0.04
-    n = int(0.09 * SR)
-    t = np.arange(n) / SR
-    noise = rng.standard_normal((n, 2)) * 0.3 + rng.standard_normal((n, 1)) * 0.7
-
-    def hum(hz: float, fall: float) -> np.ndarray:
-        return (np.sin(2 * np.pi * hz * k * t) * np.exp(-t / fall))[:, None]
-
-    x = hum(720, 0.008) + hum(1580, 0.005) * 0.8 + hum(2750, 0.003) * 0.5 + noise * np.exp(-t / 0.0015)[:, None] * 0.5
-    x = fades(x, 0.0006, 0.03)
-    return x * 10 ** ((PEG - heard(x)) / 20), 0.002
-
-
 def loop(packs: Path, w: tuple[str, str, float, float, float]) -> np.ndarray:
     """A loop: its end runs into its start by itself (what follows the end is mixed over the start)."""
     folder, name, start, length, db = w
@@ -211,27 +195,136 @@ def write(x: np.ndarray, name: str) -> None:
     ff(*src, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-fflags", "+bitexact", str(OUT / f"{name}.m4a"), data=raw)
 
 
-def pack(packs: Path) -> dict:
+# Four reels: a latch, a pawl, a felt-lined brake and the weight of the whole frame.
+REELS = {
+    "clutch": [(UI, "UIClick_CLICK-Chunky Monkey", 322, 12, 180, -17), (UI, "UIClick_CLICK-Shutter Pop", 258, 12, 250, -21, 32), (WISP, "DSGNWhsh_WHOOSH NEUTRAL-Boomerang", 610, 14, 360, -22, 48)],
+    "tooth": [(UI, "UIClick_CLICK-Woody", 117, 9, 85, -22), (UI, "UIMisc_MATCH-Tiny Tick", 292, 8, 80, -27, 11)],
+    "brake": [(UI, "UIClick_CLICK-Woody", 1732, 12, 155, -17), (UI, "UIMisc_MATCH-Align", 5275, 12, 140, -21, 16)],
+    "frame": [(UI, "UIMisc_MATCH-Building Blocks", 2715, 14, 225, -16), (UI, "UIClick_CLICK-Shutter Pop", 1543, 12, 185, -21, 26), (WISP, "MAGMisc_IMPACT NEUTRAL-Hidden Path", 4415, 16, 330, -19)],
+    "facet": [(UI, "UIMisc_MATCH-Crystal Drop", 103, 12, 345, -21), (UI, "UIMisc_MATCH-Pair Ping", 118, 10, 235, -24, 28)],
+    "line": [(UI, "UIMisc_MATCH-Heads or Tails", 248, 14, 490, -17), (WISP, "MAGSpel_CAST LIGHT-Enchanto", 12960, 14, 640, -18), (UI, "UIMisc_MATCH-Crystal Drop", 2698, 12, 430, -22, 84)],
+}
+
+
+def cylinders(packs: Path) -> np.ndarray:
+    """A stereo revolution bed. Staggered teeth over air, with a different accent on each shaft."""
+    x = loop(packs, (*WIND[:3], 1.6, -29))
+    # Keep the colour and stereo phase of the air, but spread its one loud gust
+    # around the loop. At full speed a repeated gust would mark every second.
+    spectrum = np.fft.rfft(x, axis=0)
+    phase = np.random.default_rng(25).uniform(-np.pi, np.pi, (len(spectrum) - 2, 1))
+    spectrum[1:-1] *= np.exp(1j * phase)
+    x = np.fft.irfft(spectrum, len(x), axis=0)
+    for j, hit in enumerate((117, 1732, 3172, 4567)):
+        tick, _ = cut(packs, (UI, "UIClick_CLICK-Woody", hit, 5, 58, -29))
+        tick *= [1 - j / 5, 0.4 + j / 5]
+        for i in range(40):
+            a = round(SR * (i * 0.04 + j * 0.009))
+            idx = (a + np.arange(len(tick))) % len(x)
+            x[idx] += tick * (1 if i % 5 == j else 0.52)
+    return x * 10 ** ((-23 - heard(x)) / 20)
+
+
+def studio_cuts(studio: Path, put) -> None:
+    """Original stereo foley takes and reward cues. Time marks below in ms."""
+    def sample(key, start, length, level, attack=0.001, tail=0.025):
+        x = read(studio / (key + ".wav"), start / 1000, length / 1000)
+        x = fades(high(x, 85), attack, tail)
+        return x * min(10 ** ((level - heard(x)) / 20), 0.71 / np.abs(x).max())
+
+    def layer(base, extra, delay):
+        k = round(delay * SR / 1000)
+        x = np.zeros((max(len(base), k + len(extra)), 2))
+        x[:len(base)] = base
+        x[k:k + len(extra)] += extra
+        return np.tanh(x / 0.84) * 0.84
+
+    def room(x):
+        # The same early reflections as the chest, stopped well before the next button.
+        return fades(hall(x, -24)[:len(x) + int(SR * 0.064)], 0.0006, 0.032)
+
+    # Separate performances, with a weaker return stroke. The long one belongs to the final peg.
+    for i, at in enumerate((175, 337, 1661, 3185, 4450)):
+        peg = sample("pawl", at - 6, 101, -22, tail=0.032)
+        knock = sample("pawl", (337, 1661, 3185, 4450, 175)[i] - 5, 59, -33)
+        put(f"tongue{i}", layer(peg, knock, 28 + i * 3), 0.006)
+    for i, at in enumerate((645, 1660, 2852, 4078)):
+        glass = sample("glass", at - 9, 202, -25, tail=0.07)
+        base = sample("pawl", (337, 1661, 3185, 4450)[i] - 8, 97, -25)
+        put(f"gem{i}", room(layer(base, glass, 8)), 0.008)
+    for i, at in enumerate((676, 4042, 4293)):
+        click = sample("latch", at - 8, 187, -18.5)
+        body = sample("pawl", (175, 1661, 337)[i] - 5, 114, -23)
+        put(f"latch{i}", room(layer(body, click, 4)), 0.005)
+    for i, at in enumerate((1083, 3013)):
+        card = sample("paper", at - 13, 188, -23)
+        put(f"card{i}", card, 0.013)
+
+    # Leave the cadence intact. Remove only silence, then roll off the tail into the gap.
+    for i, (key, length, db) in enumerate((
+        ("tiny", 1080, -22), ("gift", 1420, -21), ("large", 2260, -19),
+        ("grand", 3460, -18), ("jackpot", 5150, -17),
+    )):
+        x = sample(key, 0, length, db, attack=0.004, tail=length / 5000)
+        put(f"award{i}", x, 0)
+
+    # Four separate loops: neither the teeth nor the low bearing follow the paper exactly.
+    paper = read(studio / "reel.wav", 0.38, 4.3)
+    def circle(key, source, duration, level):
+        n, m = round(SR * duration), round(SR * 0.16)
+        x = source[:n].copy()
+        a = np.linspace(0, np.pi / 2, m)[:, None]
+        x[:m] = x[:m] * np.sin(a) + source[n:n+m] * np.cos(a)
+        x *= min(10 ** ((level - heard(x)) / 20), 0.58 / np.abs(x).max())
+        put_loop(key, x, put)
+
+    circle("ribbon", high(paper, 1900), 1.81, -27)
+    circle("axle", high(paper, 165) - high(paper, 1250), 2.17, -28)
+    circle("gear", high(paper, 600) - high(paper, 3200), 1.47, -28)
+    # Extract bearing noise without the repetitive shutter pulse.
+    bed = high(paper, 105) - high(paper, 610)
+    spectrum = np.fft.rfft(bed, axis=0)
+    spectrum[1:-1] *= np.exp(1j * np.random.default_rng(32).uniform(-np.pi, np.pi, (len(spectrum)-2, 1)))
+    circle("motor", np.fft.irfft(spectrum, len(bed), axis=0), 1.93, -34)
+
+
+def put_loop(name, x, put):
+    pad = SR // 10
+    put(name, np.vstack([x[-pad:], x, x[:pad]]), 0, pad)
+
+
+def pack(packs: Path, studio: Path) -> dict:
     """One file of all the effects, and where each of its sounds stands in it: [from s, length s, its hit s after its start]."""
     out, at, places = [np.zeros((int(FIRST * SR), 2))], FIRST, {}
     out[0][int(MARK * SR) : int(MARK * SR) + 48] = 0.8
 
-    def put(key: str, x: np.ndarray, hit: float) -> None:
+    def put(key: str, x: np.ndarray, hit: float, pad: int = 0) -> None:
         nonlocal at
-        places[key] = [round(at, 4), round(len(x) / SR, 4), round(hit, 4)]
+        places[key] = [round(at + pad / SR, 4), round((len(x) - 2 * pad) / SR, 4), round(hit, 4)]
         n = int(round((at + len(x) / SR + GAP) * SR)) - int(round(at * SR))
         out.append(np.vstack([x, np.zeros((n - len(x), 2))]))
         at += len(x) / SR + GAP
 
     for key, cuts in EFFECTS.items():
         put(key, *effect(packs, cuts, HALL.get(key)))
-    for i in range(3):
-        put(f"tongue{i}", *tongue(i))
-    # the loop is given with a piece of itself on both sides: no decoder's edge falls into it
-    w, pad = loop(packs, WIND), SR // 10
-    put("wind", np.vstack([w[-pad:], w, w[:pad]]), 0)
-    s = places["wind"]
-    places["wind"] = [round(s[0] + 0.1, 4), round(len(w) / SR, 4), 0]
+    # Four different takes of each button, used in changing order rather than pitch shifting one attack.
+    for i, (soft, deep, catch, click) in enumerate(zip(
+        (249, 1823, 3354, 4591), (103, 1414, 2741, 4060),
+        (212, 1554, 2862, 4073), (215, 1555, 2954, 4319),
+    )):
+        put(f"soft{i}", *effect(packs, [
+            (UI, "UIClick_CLICK-Playful", soft, 8, 112, -25),
+            (UI, "UIClick_CLICK-Classic", catch, 7, 76, -30, 8),
+        ], None))
+        put(f"velvet{i}", *effect(packs, [
+            (UI, "UIClick_CLICK-Plop Star", deep, 8, 156, -24),
+            (UI, "UIClick_CLICK-Tacky", click, 7, 86, -31, 11),
+        ], None))
+    put_loop("wind", loop(packs, WIND), put)
+    for key, cuts in REELS.items():
+        put(key, *effect(packs, cuts, {"frame": -21, "line": -17}.get(key)))
+    put_loop("roll", cylinders(packs), put)
+    studio_cuts(studio, put)
     write(np.vstack(out), "effects")
     return places
 
@@ -277,13 +370,14 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--packs", type=Path, required=True)
     p.add_argument("--music", type=Path, required=True)
+    p.add_argument("--studio", type=Path)
     p.add_argument("--only", default="effects,music")
     a = p.parse_args()
     only = a.only.split(",")
     OUT.mkdir(parents=True, exist_ok=True)
     places = OUT.parent / "places.json"
     with ThreadPoolExecutor(4) as ex:
-        effects = ex.submit(pack, a.packs) if "effects" in only else None
+        effects = ex.submit(pack, a.packs, a.studio or a.packs / "Studio") if "effects" in only else None
         tunes = [ex.submit(tune, a.music, t) for t in TUNES] if "music" in only else []
         if effects:
             places.write_text(json.dumps(effects.result(), indent=1) + "\n", newline="\n")

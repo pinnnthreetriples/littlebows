@@ -92,7 +92,7 @@ export class Slider extends Container {
     // (a quick finger passes many days: not every one is heard)
     if (e.timeStamp - this.said > soundLook.win.tick.every * 1000) {
       this.said = e.timeStamp;
-      sfx("count");
+      sfx("count", 0, 1, soundLook.slider.low + k * soundLook.slider.span);
     }
     this.onChange?.(v);
   }

@@ -2,6 +2,7 @@
 // a flare, two rings, the reels give a little), gold dust, the feast of the prize, the red at the edges in the last seconds, the two medals of the choice. The dark, the light and the
 // red are only told where to go: they come to it softly by themselves, so nothing jumps where one part of the show gives way to the next.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
+import { accent } from "../sound";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
@@ -295,6 +296,7 @@ export class Kit {
     this.met = true;
     this.h.quake(Y.quake);
     this.h.lamps(Y.lamps);
+    accent("film");
     haptic("land");
     for (let i = 0; i < Y.rows; i++) {
       const y = lerp(this.top, this.floor, (i + 0.5) / Y.rows); // not-look: the middle of each part
@@ -435,6 +437,7 @@ export class Kit {
       s.tint = color;
     }
     this.h.shake(B.shake.y * power, B.shake.s);
+    accent("boom");
     haptic("big");
     // it is seen in this very frame
     this.step(0);
@@ -566,6 +569,7 @@ export class Kit {
     this.part();
     this.wave(L.x, L.y, L.wave);
     this.h.quake(L.quake);
+    accent("reveal");
     haptic("win");
     this.h.landed(f);
   }

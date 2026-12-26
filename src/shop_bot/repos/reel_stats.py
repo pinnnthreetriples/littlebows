@@ -5,8 +5,9 @@ checks of the game: no number here counts them, nor any spin of the people in `w
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
-from sqlalchemy import ColumnElement, and_, case, distinct, exists, func, select, true
+from sqlalchemy import ColumnElement, Select, and_, case, distinct, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import WonDiscount
@@ -14,6 +15,8 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.reels import EMPTY, ReelConfig, ReelRefusal, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import PromoCode
+from shop_bot.repos import play_runs
+from shop_bot.repos.play_runs import total
 from shop_bot.repos.reels import pool_plays
 from shop_bot.repos.span import Span, others
 
@@ -56,20 +59,15 @@ class Videos:
     burned: int
 
 
-@dataclass(frozen=True)
-class Returned:
-    """`came` of the `players` whose first spin was long enough ago to tell."""
-
-    players: int
-    came: int
-
-
-def _sum(value) -> ColumnElement[int]:
-    return func.coalesce(func.sum(value), 0)
-
-
 def _won(kind: str) -> ColumnElement[int]:
-    return _sum(case((ReelSpin.kind == kind, ReelSpin.amount), else_=0))
+    return total(case((ReelSpin.kind == kind, ReelSpin.amount), else_=0))
+
+
+def _rows(without: frozenset[int]) -> Select[*tuple[Any, ...]]:
+    """The players' spins as play_runs.py reads them."""
+    lost = ReelSpin.kind == EMPTY
+    rows = play_runs.rows_of(ReelSpin.user_id, ReelSpin.play_id, ReelSpin.created_at, lost)
+    return rows.where(PLAYERS, *others(ReelSpin.user_id, without))
 
 
 class ReelStatsRepo:
@@ -82,8 +80,8 @@ class ReelStatsRepo:
                 ReelSpin.config_id,
                 ReelSpin.source,
                 func.count(),
-                _sum(case((ReelSpin.kind != EMPTY, 1), else_=0)),
-                _sum(ReelSpin.cost),
+                total(case((ReelSpin.kind != EMPTY, 1), else_=0)),
+                total(ReelSpin.cost),
                 _won("stars"),
                 _won("videos"),
                 _won("tries"),
@@ -119,11 +117,11 @@ class ReelStatsRepo:
         """`every`: how many gears a round has."""
         used = ReelSpin.round_of.is_not(None)
         stmt = select(
-            _sum(case((ReelSpin.offers.is_(True), 1), else_=0)),
-            _sum(case((used, 1), else_=0)),
-            _sum(case((used, ReelSpin.gears), else_=0)),
-            _sum(case((and_(used, ReelSpin.gears >= every), 1), else_=0)),
-            _sum(case((ReelSpin.added.is_(True), 1), else_=0)),
+            total(case((ReelSpin.offers.is_(True), 1), else_=0)),
+            total(case((used, 1), else_=0)),
+            total(case((used, ReelSpin.gears), else_=0)),
+            total(case((and_(used, ReelSpin.gears >= every), 1), else_=0)),
+            total(case((ReelSpin.added.is_(True), 1), else_=0)),
         ).where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
         return Gears(*(int(value) for value in (await self.session.execute(stmt)).one()))
 
@@ -153,10 +151,10 @@ class ReelStatsRepo:
         kept = func.coalesce(GamePlay.deck_kept, 0)
         stmt = (
             select(
-                _sum(case((ReelSpin.late.is_(False), kept), else_=0)),
-                _sum(case((ReelSpin.late.is_(True), kept), else_=0)),
-                _sum(GamePlay.deck_sold),
-                _sum(ReelSpin.burned),
+                total(case((ReelSpin.late.is_(False), kept), else_=0)),
+                total(case((ReelSpin.late.is_(True), kept), else_=0)),
+                total(GamePlay.deck_sold),
+                total(ReelSpin.burned),
             )
             .join(GamePlay, GamePlay.id == ReelSpin.play_id)
             .where(
@@ -171,7 +169,7 @@ class ReelStatsRepo:
         """The discounts that came as chests: (given, that sold anything, the tries paid; none for a
         chest from before the prices in tries)."""
         stmt = (
-            select(func.count(), _sum(func.min(SaleChest.bought, 1)), _sum(SaleChest.paid_tries))
+            select(func.count(), total(func.min(SaleChest.bought, 1)), total(SaleChest.paid_tries))
             .join(ReelSpin, ReelSpin.play_id == SaleChest.play_id)
             .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
         )
@@ -181,7 +179,7 @@ class ReelStatsRepo:
     async def coupons(self, span: Span) -> tuple[int, int]:
         """The 24-hour coupons: (given, used by a paid purchase)."""
         stmt = (
-            select(func.count(), _sum(func.min(func.coalesce(PromoCode.uses, 0), 1)))
+            select(func.count(), total(func.min(func.coalesce(PromoCode.uses, 0), 1)))
             .select_from(WonDiscount)
             .join(ReelSpin, ReelSpin.play_id == WonDiscount.play_id)
             .outerjoin(PromoCode, PromoCode.id == WonDiscount.promo_id)
@@ -194,41 +192,7 @@ class ReelStatsRepo:
         """The spins with no win in a row, within the span: (the longest run, the players who had
         one of `least` or more, those of them who stopped on it: their last spin of all ends it and
         was before `gone_before`)."""
-        wins = func.sum(case((ReelSpin.kind != EMPTY, 1), else_=0)).over(
-            partition_by=ReelSpin.user_id, order_by=ReelSpin.play_id
-        )
-        spins = (
-            select(ReelSpin.user_id, ReelSpin.play_id, ReelSpin.kind, wins.label("block"))
-            .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
-            .subquery()
-        )
-        runs = (
-            select(
-                spins.c.user_id, func.count().label("n"), func.max(spins.c.play_id).label("ends")
-            )
-            .where(spins.c.kind == EMPTY)
-            .group_by(spins.c.user_id, spins.c.block)
-            .subquery()
-        )
-        last = (
-            select(
-                ReelSpin.user_id,
-                func.max(ReelSpin.play_id).label("play_id"),
-                func.max(ReelSpin.created_at).label("at"),
-            )
-            .where(PLAYERS)
-            .group_by(ReelSpin.user_id)
-            .subquery()
-        )
-        long = runs.c.n >= least
-        left = and_(long, runs.c.ends == last.c.play_id, last.c.at < gone_before)
-        stmt = select(
-            func.coalesce(func.max(runs.c.n), 0),
-            func.count(distinct(case((long, runs.c.user_id)))),
-            func.count(distinct(case((left, runs.c.user_id)))),
-        ).join(last, last.c.user_id == runs.c.user_id)
-        longest, had, stopped = (await self.session.execute(stmt)).one()
-        return int(longest), int(had), int(stopped)
+        return await play_runs.dry(self.session, _rows(span.without), span, least, gone_before)
 
     async def returned(
         self,
@@ -236,20 +200,10 @@ class ReelStatsRepo:
         since: datetime,
         days: tuple[int, int],
         without: frozenset[int] = frozenset(),
-    ) -> Returned:
-        """The players whose first spin was after `since`: how many spun again from `days[0]` to
-        `days[1]` days after it (24 hours each), of those for whom that time has passed."""
-        first = self._first(without)
-        again = exists().where(
-            ReelSpin.user_id == first.c.user_id,
-            func.julianday(ReelSpin.created_at) >= func.julianday(first.c.at) + days[0],
-            func.julianday(ReelSpin.created_at) < func.julianday(first.c.at) + days[1],
-        )
-        stmt = select(func.count(), _sum(case((again, 1), else_=0))).where(
-            first.c.at >= since, first.c.at <= now - timedelta(days=days[1])
-        )
-        players, came = (await self.session.execute(stmt)).one()
-        return Returned(int(players), int(came))
+    ) -> tuple[int, int]:
+        """The players whose first spin was after `since`: (those for whom `days[1]` days have passed,
+        those of them who spun again)."""
+        return await play_runs.returned(self.session, _rows(without), now, since, days)
 
     async def other_games(
         self, now: datetime, since: datetime, days: int, without: frozenset[int] = frozenset()
@@ -262,8 +216,8 @@ class ReelStatsRepo:
         players = await self.session.scalar(select(func.count()).select_from(first).where(*chosen))
         stmt = (
             select(
-                _sum(case((apart < 0, 1), else_=0)),
-                _sum(case((apart >= 0, 1), else_=0)),
+                total(case((apart < 0, 1), else_=0)),
+                total(case((apart >= 0, 1), else_=0)),
             )
             .select_from(first)
             .join(GamePlay, GamePlay.user_id == first.c.user_id)

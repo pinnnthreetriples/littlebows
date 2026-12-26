@@ -616,7 +616,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
   expect((await reels(page))!.made).toBe(true);
 });
 
-// He goes while the reels still run: what the spin brought is not lost with it, it waits for a tap when he is back.
+// He goes while the reels still run: what the spin brought is not lost with it, it comes when he is back: a video by itself, a discount at a tap.
 for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, DEMO, async ({ page }) => {
     await reelsScene(page, first);
@@ -625,12 +625,12 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
     await expect.poll(async () => !(await reels(page)) && (await quiet(page)), { timeout: 60_000, message: "the home is back" }).toBe(true);
     await settle(page);
     await tapLabel(page, "reels_sq");
-    await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it calls without a press" }).toBe(flag === "film" ? "video" : "sale");
-    await tapBoard(page);
-    await expect.poll(async () => (flag === "film" ? (await reels(page))?.film : saleStands(page)), { timeout: 60_000, message: "it came at a tap" }).toBe(true);
+    await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it waits for no press" }).toBe(flag === "film" ? null : "sale");
+    if (flag === "sale") await tapBoard(page);
+    await expect.poll(async () => (flag === "film" ? (await reels(page))?.film : saleStands(page)), { timeout: 60_000, message: "it came" }).toBe(true);
   });
 
-// Every result one after another by themselves: a win, a video that goes up in smoke, the discount's page, the gears after the fourth spin, the big win.
+// Every result one after another by themselves: a win, a video that nobody chose about, the discount's page, the gears after the fourth spin, the big win.
 // The pictures of a rare show come with the spin that brings it (reelsSent.ts): once the reels stand nothing is sent, in none of the shows, to its end.
 test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
   await reelsScene(page, 0);
@@ -639,12 +639,8 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await mark(page);
   const from = Date.now();
   await tapLabel(page, "auto");
-  // nobody may be there: the row ends, the video waits for a tap; then he starts the next row
-  await expect.poll(async () => (await reels(page))!.board, { timeout: 60_000, message: "the video calls" }).toBe("video");
-  await tapBoard(page);
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
-  await expect.poll(async () => (await reels(page))!.quiet, { timeout: 60_000, message: "it is smoke, nothing spins on" }).toBe(true);
-  await tapLabel(page, "auto");
+  await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "nobody chose: it goes to the chat" }).toBe(false);
   await expect.poll(() => saleStands(page), { timeout: 90_000, message: "the discount opened" }).toBe(true);
   // its page stands: the cross asks, «Закрыть» gives it up
   await page.waitForTimeout(4000);

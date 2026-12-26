@@ -17,6 +17,9 @@ export function hatOpened(i: number): void {
   here.opened.push(i);
   here.over = here.opened.length >= here.play.reveal.length;
 }
+/** The hats opened in the play, by their places in order («481»), for the owner's statistics; undefined: it was not played on
+ *  this table (another game's, or a round shown again after the page was gone). */
+export const hatsOf = (playId: number): string | undefined => (here?.play.result.play?.play_id === playId && here.opened.length ? here.opened.join("") : undefined);
 /** The round leaves the table; tries it won are no longer kept back, and if its window was not up it is owed. */
 export function dropRound(): void {
   const play = here?.play.result.play;

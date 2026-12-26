@@ -13,7 +13,7 @@ import { activeScene, back, navBusy, popOverlay, pushOverlay } from "../core/nav
 import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import { stageIn, type Layout } from "../core/layout";
-import { endShow, sfx } from "../core/sound";
+import { accent, endShow, sfx } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic } from "../core/telegram";
 import { acquire, isLoaded, letGo, park, release, tex, warm } from "../core/assets";
@@ -469,6 +469,7 @@ class Room implements Scene {
     gsap.fromTo(g, { alpha: 1 }, { alpha: 0, duration: F.duration, ease: ease.out, onComplete: () => g.destroy() });
     gsap.fromTo(g.scale, { x: k, y: k }, { x: k * F.bump, y: k * F.bump, duration: F.duration, ease: ease.out });
     sparks(this.front, p.x, p.y, F.sparks);
+    accent("collect");
     haptic("tick");
   }
 
@@ -484,6 +485,7 @@ class Room implements Scene {
     const i = this.wheel.sectorAt(at);
     if (i === null) return;
     this.wheel.pick = pickSector("room", i) ?? -1;
+    accent(this.wheel.pick < 0 ? "back" : "sparkle");
     haptic("tick");
   }
 

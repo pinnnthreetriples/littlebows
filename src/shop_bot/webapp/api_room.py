@@ -14,7 +14,7 @@ from shop_bot.services.games import chest_rest, chests, new_game, sale
 from shop_bot.services.games.deck import choose, deliver
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.history import history_json, parse_cursor
-from shop_bot.services.games.room import NoKeys, spin
+from shop_bot.services.games.room import spin
 from shop_bot.services.games.spend import NoTries
 from shop_bot.services.games.video_price import PriceMoved
 from shop_bot.services.i18n import t
@@ -22,6 +22,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, _int, _offer, body_of
 from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, TASKS, UOW, USER_ID
+from shop_bot.webapp.refusals import ROOM, answer_refused
 
 logger = logging.getLogger(__name__)
 
@@ -144,9 +145,9 @@ async def post_spin(request: web.Request) -> web.Response:
     if known is None or known.user_id != user_id:  # a replay is answered, never throttled
         cooldown("web_room", user_id)
     try:
-        return web.json_response(await spin(uow, user_id, request_id))
-    except NoKeys as notice:  # the page tells to sell a video for a key
-        return web.json_response({"error": "no_keys", "message": str(notice)}, status=400)
+        return web.json_response(await spin(uow, user_id, request_id, admin=request[IS_ADMIN]))
+    except Exception as error:
+        return await answer_refused(request, error, ROOM, "room")
 
 
 async def get_history(request: web.Request) -> web.Response:

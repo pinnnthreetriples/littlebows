@@ -13,11 +13,14 @@ the owner's numbers; 0 in either means no such limit."""
 
 import random
 import secrets
+from collections.abc import Sequence
 
 from shop_bot import analytics
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.repos.uow import Uow
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import record
 from shop_bot.services.games.shapes.room import RoomSpin as SpinShape
 from shop_bot.services.games.shapes.state import ServerRoom
 from shop_bot.services.games.withdraw import begin, withdraw_json
@@ -42,6 +45,13 @@ async def wheel(uow: Uow) -> list[Sector]:
 TOP_DEPOSIT, FREE_CAP = "room_top_deposit", "room_free_cap"
 
 
+def small_only(sectors: Sequence[tuple[int, int]], cap: int) -> list[int]:
+    """The weights of the (stars, weight) `sectors` with those of over `cap` stars left out."""
+    small = [weight if stars <= cap else 0 for stars, weight in sectors]
+    # a wheel of big sectors alone stays as it is
+    return small if any(small) else [weight for _, weight in sectors]
+
+
 async def open_weights(uow: Uow, user_id: int, sectors: list[Sector]) -> list[int]:
     """The weight each sector is drawn with for this player. The list and its order never change,
     so a spin's index is the place the players' wheel shows."""
@@ -49,8 +59,7 @@ async def open_weights(uow: Uow, user_id: int, sectors: list[Sector]) -> list[in
     need, cap = await uow.settings.get_int(TOP_DEPOSIT), await uow.settings.get_int(FREE_CAP)
     if need <= 0 or cap <= 0 or await uow.wallet.paid_total(user_id) >= need:
         return usual
-    small = [weight if stars <= cap else 0 for _, stars, weight in sectors]
-    return small if any(small) else usual  # a wheel of big sectors alone stays as it is
+    return small_only([(stars, weight) for _, stars, weight in sectors], cap)
 
 
 async def room_json(uow: Uow) -> ServerRoom:
@@ -79,7 +88,12 @@ async def _body(uow: Uow, spin: RoomSpin, opened_now: bool = False) -> SpinShape
 
 
 async def spin(
-    uow: Uow, user_id: int, request_id: str, rng: random.Random | None = None
+    uow: Uow,
+    user_id: int,
+    request_id: str,
+    rng: random.Random | None = None,
+    *,
+    admin: bool = False,
 ) -> SpinShape:
     """One spin for one key; a repeated `request_id` returns the spin it made and charges
     nothing. Commits."""
@@ -88,6 +102,7 @@ async def spin(
         known = await uow.wallet.spin_by_request(request_id)
         if known is not None:
             if known.user_id != user_id:
+                suspicion.record(suspicion.FOREIGN, user_id)
                 raise Notice(t(SPIN_TAKEN))
             return await _body(uow, known)
         key = await uow.wallet.take_key(user_id, kind="room")
@@ -97,7 +112,15 @@ async def spin(
         weights = await open_weights(uow, user_id, sectors)
         prize_id, stars, _ = (rng or _RNG).choices(sectors, weights=weights)[0]
         made = await uow.wallet.add_spin(
-            RoomSpin(user_id=user_id, request_id=request_id, prize_id=prize_id, stars=stars)
+            RoomSpin(
+                user_id=user_id,
+                request_id=request_id,
+                prize_id=prize_id,
+                stars=stars,
+                config_id=await record.room_config(uow, sectors),
+                limited=weights != [weight for *_, weight in sectors],
+                admin=admin,
+            )
         )
         key.ref = made.id
         if stars > 0:

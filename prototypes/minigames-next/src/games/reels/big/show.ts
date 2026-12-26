@@ -2,6 +2,7 @@
 // a fountain of coins. The curtain shuts over it and is torn apart: «ВОТ ЭТО ДА!», word by word, in fireworks. The lamps die, a white glove gives the sign, white: «СУПЕРПРИЗ!», the circus.
 // Then the hat swallows it all and spits the number into the arch's counter, and the symbols turn over again. This is the director: what comes when. Everything is built ahead.
 import { Container, Rectangle, type Sprite } from "pixi.js";
+import { accent } from "../sound";
 import { haptic } from "../../../core/telegram";
 import { ONE, reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
@@ -227,6 +228,7 @@ export class Big extends Container {
     this.visible = this.over.visible = this.near.visible = true;
     this.go("in", 0);
     this.step(0);
+    accent("breath");
     haptic("win");
     return new Promise((done) => (this.done = done));
   }
@@ -313,6 +315,7 @@ export class Big extends Container {
     this.thump = 0;
     air.spray(x * size, at, H.streaks[tier] * k, words.length > 1 && !whole ? 1 / 2 : 1, tier > 0); // not-look: a short word is half as wide
     this.close.blow(at, whole ? B.close.blow[tier] : 1, tier > 0);
+    accent(whole ? "boom" : "lock");
     haptic(whole ? "big" : "land");
     if (!tier) return;
     coins.burst(side * B.cards.from, at, H.coins[tier] * k, true);
@@ -341,6 +344,7 @@ export class Big extends Container {
     this.shock(H.land);
     this.h.quake(SHAKE.win);
     this.h.lamps(1);
+    accent("land");
     haptic("big");
   }
   /** the last of its places has locked: the blow that makes it whole, out of the number itself */
@@ -356,6 +360,7 @@ export class Big extends Container {
     this.shock(H.land);
     this.h.quake(SHAKE.win);
     this.h.lamps(1);
+    accent("crown");
     haptic("big");
   }
   private shock(k: number): void {
@@ -371,6 +376,7 @@ export class Big extends Container {
       hat.press(B.hat.squash);
       this.h.quake(SHAKE.titles[0] * H.land);
       air.edge(hat.mouth - B.hat.mouth, H.streaks[0]);
+      accent("gear");
       haptic("land");
     }
     if (t > I.suck[0] && t < I.gulp) {
@@ -401,6 +407,7 @@ export class Big extends Container {
     this.shock(1);
     this.h.lamps(1);
     this.raise(0);
+    accent("reveal");
     haptic("big");
   }
   /** «ОТЛИЧНО!»: the fountain, the first part of the way */
@@ -442,6 +449,7 @@ export class Big extends Container {
     this.sum.move(1, false);
     this.sum.charge(K.two.tear / this.brisk);
     this.count.go(this.hasty || this.total === B.tiers[1] ? this.total - 1 : lerp(Math.max(this.count.v, B.tiers[1]), this.total, K.two.share), this.wordsS(1) + K.two.words, 1);
+    accent("throw");
     haptic("press");
   }
   /** s from the first word's throw to the last one's blow */
@@ -461,6 +469,7 @@ export class Big extends Container {
       light.begin(1);
       this.shock(1 / 2); // not-look: half of a blow
       this.h.quake(SHAKE.win / 2); // not-look: as above
+      accent("lock");
       haptic("land");
     }
     if (this.cue(T.tear)) {
@@ -476,6 +485,7 @@ export class Big extends Container {
       this.shock(1);
       this.h.quake(SHAKE.win);
       this.h.lamps(1);
+      accent("scatter");
       haptic("big");
     }
     if (this.cue(T.words)) this.raise(1);
@@ -500,6 +510,7 @@ export class Big extends Container {
     if (t) this.gloom = this.outs = 1;
     // in a hurry the words strike sooner than the sign would be given: all of the way is run by then, else the number would leap over half of it
     this.count.go(this.total - 1, this.hasty ? (K.three.words - this.t) / this.brisk + this.lastHit(TOP) : K.three.snap, 1 / K.pow);
+    accent("breath");
     haptic("press");
   }
   /** s from the throw of the first word of the show `i` to the blow of its last one, as quickly as it all goes now */
@@ -518,6 +529,7 @@ export class Big extends Container {
       coins.hush(dt, this.gloom > 0);
       if (this.cue(T.dark[0]) && !this.hasty) {
         this.h.quake(SHAKE.sum / 2); // not-look: half of a blow
+        accent("lock");
         haptic("land");
       }
     }
@@ -528,6 +540,7 @@ export class Big extends Container {
       air.spray(B.glove.x + x * this.k, glove + y * this.k, B.glove.streaks, 0);
       this.h.sparks.add({ art: "fx_glint", x: this.x + (B.glove.x + x) * this.k, y: this.y + glove + y * this.k, g: 0, size: B.glove.star, life: B.glove.starS, fade: 1 / B.glove.starS, vr: B.twinkle.turn }); // frame-ok: once
       this.h.quake(SHAKE.sum);
+      accent("gear");
       haptic("land");
     }
     if (this.cue(T.words)) this.raise(TOP);
@@ -557,6 +570,7 @@ export class Big extends Container {
     if (this.cue(T.laps)) {
       this.laps = 0;
       sum.beat();
+      accent("gleam");
       haptic("tick");
     }
     if (this.cue(T.crown + Crown.whole)) {
@@ -575,12 +589,14 @@ export class Big extends Container {
       air.fire(B.fire.salvo[TOP]);
       coins.jump(B.coins.cannon[TOP] / 2); // not-look: half of the sum's
       this.gush = 1;
+      accent("boom");
       haptic("big");
     }
     if (this.cue(T.ribbon)) {
       light.swell(1);
       sum.beat();
       this.h.quake(SHAKE.sum);
+      accent("lock");
       haptic("land");
     }
     if (this.cue(T.rear)) {
@@ -590,6 +606,7 @@ export class Big extends Container {
       light.swell(1);
       light.ring(B.horses.y * ky, 1);
       air.fire(B.fire.salvo[TOP] / 2); // not-look: half of a salvo
+      accent("land");
       haptic("land");
     }
     if (this.cue(T.turn)) {
@@ -600,6 +617,7 @@ export class Big extends Container {
       this.shock(H.land);
       this.h.quake(T.quake[0]);
       this.h.lamps(1);
+      accent("scatter");
       haptic("big");
     }
     // a breath: the light sinks, all that flies nearly stands, the number trembles
@@ -624,6 +642,7 @@ export class Big extends Container {
       this.shock(1);
       this.h.quake(T.quake[1]);
       this.h.lamps(1);
+      accent("crown");
       haptic("big");
     }
     if (this.cue(T.bow)) {
@@ -635,6 +654,7 @@ export class Big extends Container {
       coins.jump(B.coins.cannon[TOP] / 2); // not-look: half of a cannon
       this.h.quake(SHAKE.win);
       this.h.lamps(1);
+      accent("coins");
       haptic("land");
     }
     if (t > T.end) this.leave();
@@ -647,6 +667,7 @@ export class Big extends Container {
     this.light.swell(1);
     this.sum.beat();
     this.h.quake(SHAKE.sum * (i ? 1 : 1 / 2)); // not-look: the second one is harder
+    accent("flash");
     haptic("tick");
   }
   /** the hat comes once more, for all of it */
@@ -668,6 +689,7 @@ export class Big extends Container {
     }
     this.h.camera(0, 0, 0);
     this.h.field.visible = true;
+    accent("throw");
     haptic("press");
   }
   /** what goes in at `lag`, 0..1 */
@@ -694,6 +716,7 @@ export class Big extends Container {
       this.horses.hide();
       this.drapes.body.visible = false;
       this.ribbon.hide();
+      accent("seal");
       haptic("land");
     }
     if (this.cue(O.spit)) {
@@ -702,6 +725,7 @@ export class Big extends Container {
       sum.leave(this.lift);
       this.light.bang(0, B.sum.out.y * this.k, 1 / 2); // not-look: half of a blow
       this.coins.jet(hat.mouth, J.burst / 4, 1); // not-look: a few of them
+      accent("vanish");
       haptic("press");
     }
     const u = clamp01((t - O.spit) / O.fly), { tail } = this;
@@ -813,6 +837,7 @@ export class Big extends Container {
     if (!sum.on || this.act === "out" || this.landed) return;
     const { v } = count;
     if (sum.write(v)) {
+      accent("tick");
       haptic("tick");
       if (!this.gloom) this.air.hundred(this.sumY(this.level));
       // the words feel every hundred

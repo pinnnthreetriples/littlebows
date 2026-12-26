@@ -8,6 +8,7 @@ import { Container, Rectangle } from "pixi.js";
 import { app } from "../../core/app";
 import { freeRoom } from "../../core/layout";
 import { popOverlay, pushOverlay } from "../../core/nav";
+import { accent } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { layout } from "../../core/viewport";
 import { stopTweens } from "../../core/tweens";
@@ -162,6 +163,7 @@ export class Coach {
     markSapperIntroDone();
     if (this.step === 2) {
       popOverlay("sapperCoach");
+      accent("fall");
       haptic("press");
     }
     await this.out();

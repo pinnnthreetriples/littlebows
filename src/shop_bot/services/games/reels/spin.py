@@ -19,6 +19,7 @@ from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.reels import EMPTY, KIND, ReelPrize, ReelSpin
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import new_game
 from shop_bot.services.games.award import sold_out
@@ -146,7 +147,10 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
 async def _replay(uow: Uow, play: GamePlay, request: _Request) -> SpinResult:
     """The spin the request made already; another user's, or another game's play, is refused."""
     made, user = await uow.reels.spins.of_play(play.id), await uow.users.get(request.user_id)
-    if play.user_id != request.user_id or made is None or user is None:
+    if play.user_id != request.user_id:
+        suspicion.record(suspicion.FOREIGN, request.user_id)
+        raise Notice(_unavailable())
+    if made is None or user is None:
         raise Notice(_unavailable())
     await uow.refresh(user)  # the answer has the balances as they are now
     return replace(_result(play, made, request.utc), opened_now=_opened(user, made), replayed=True)

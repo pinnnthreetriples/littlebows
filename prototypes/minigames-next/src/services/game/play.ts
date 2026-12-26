@@ -10,6 +10,7 @@ import { better, getOffer, offerOf, setOffer } from "./offer";
 import { isAsking, last, ofSapper, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./plays";
 import { inPractice, spinsForNothing } from "./practice";
 import { isLost, paid, playKey, wrote } from "./requests";
+import { hatsOf } from "./round";
 import { refresh } from "./state";
 import { keepStreak } from "./streak";
 import { awaitChests, letGo, madeUnseen, seenPlay } from "./unseen";
@@ -111,7 +112,9 @@ export function applyWin(r: SpinResult): void {
     if (ofSapper(r.play)) void refresh().catch(() => undefined);
   }
   emit();
-  if (!r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
+  // held videos wait for the choice whatever is said here: a round of «Сапёр» tells its hats alone
+  const hats = hatsOf(r.play.play_id), order_id = r.play.held ? undefined : r.play.order_id;
+  if (!r.play.held || hats) call("/api/play/shown", { order_id, play_id: r.play.play_id, hats }).catch(() => undefined);
 }
 
 /** A play the server took whose window never came: this page plays it no more (the next look finds it owed and shows
