@@ -13,10 +13,14 @@ import { reelsBuyChests, reelsSale, reelsSaleClosed } from "../../services/reels
 import { openSale, saleAhead } from "../chest/sale";
 import { buyTries, type SaleShop } from "../chest/saleShop";
 
-const OWNER = "reelsSale", BUNDLES = ["win", "chest", "sale"], CHESTS = 3, EXIT = "sale.toReels"; // not-look: the server's own number of chests
+const OWNER = "reelsSale", BUNDLES = ["win", "chest", "sale"], CHESTS = 3, EXIT = "sale.toReels", AGAIN = 2000; // not-look: the server's own number of chests, the network's time
 
 /** The page's pictures come while the reels rest: into the memory only. They go to the graphics card when a spin brings a discount (`salePageAhead`). */
 export const salePictures = (): Promise<unknown> => Promise.all(BUNDLES.map((b) => acquire(b, OWNER, undefined, false, "quiet")));
+/** The same once the page is up: a discount is won, so on a lost connection they are asked for until they come, or he has gone. */
+async function surely(gone: () => boolean): Promise<void> {
+  while (!gone() && !(await salePictures().then(() => true, () => false))) await new Promise((done) => setTimeout(done, AGAIN));
+}
 export const dropSalePictures = (): void => BUNDLES.forEach((b) => release(b, OWNER, true));
 
 const stage = (): { w: number; h: number } => {
@@ -86,7 +90,7 @@ export function openSaleOver(root: Container, percent: number, peeks: SaleShop["
   const run = async (): Promise<number | null> => {
     try {
       const shaded = new Promise<void>((done) => void gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade, onComplete: done }));
-      const pictures = salePictures();
+      const pictures = surely(() => dropped);
       await Promise.race([shaded, left]);
       if (dropped) return null;
       draw(false);

@@ -200,6 +200,52 @@ test("«Скидка сгорит!»: Back and a tap beside the window both stay
   await buyChest(page, 0);
 });
 
+/** so many quick taps where the button stands */
+async function drum(page: Page, times: number): Promise<void> {
+  const at = (await hook<{ buttons: { x: number; y: number }[] }>(page, "sale"))!.buttons[0];
+  for (let i = 0; i < times; i++) await page.mouse.click(at.x, at.y, { delay: 20 });
+}
+
+test("a finger that goes on tapping buys what the button said, never the chests left", async ({ page }) => {
+  const { w, at } = await toSale(page, "paid", "stars", 9);
+  await openChest(page, 1);
+  await expect.poll(() => shows(page, "Забрать это")).toBe(true);
+  await page.waitForTimeout(800); // the button stands
+  await drum(page, 8);
+  await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(1);
+  expect(w.of("/api/play/sale").map((h) => h.body)).toMatchObject([{ action: "one", chest: 1 }]);
+  // two are left, he takes one: the button says the same words again
+  await buyChest(page, 0);
+  await drum(page, 3);
+  await page.waitForTimeout(300);
+  expect(w.of("/api/play/sale").map((h) => (h.body as { action: string }).action), "one at a time").toEqual(["one", "one"]);
+  expect(at.had).toBe(9 - 2 * SALE.unit);
+});
+
+test("a tap before the button is there buys nothing", async ({ page }) => {
+  const { w } = await toSale(page, "paid", "stars", 9);
+  await drum(page, 2); // the page has just come: its button is not seen yet
+  await page.waitForTimeout(300);
+  expect(asked(w)).toEqual([]);
+});
+
+test("closed after one purchase, the chests left are given back", async ({ page }) => {
+  const { w } = await toSale(page, "paid", "stars", 9);
+  await buyChest(page, 2);
+  await cross(page);
+  await expect.poll(() => w.of("/api/play/sale").map((h) => (h.body as { action: string }).action), { timeout: 10_000 }).toEqual(["one", "skip"]);
+  await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 10_000 }).toBe(false);
+});
+
+test("Back closes the page once all is bought", async ({ page }) => {
+  await toSale(page, "paid", "stars", 9);
+  await tapText(page, /^Забрать все$/);
+  await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
+  await page.waitForTimeout(3000); // the chests have opened
+  await page.evaluate(() => history.back());
+  await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 10_000 }).toBe(false);
+});
+
 test("a tap opens a chest and another one shuts it: nothing is paid to look, and the button takes the open ones alone", async ({ page }) => {
   const { w, at } = await toSale(page, "paid", "stars", 9);
   await openChest(page, 0);

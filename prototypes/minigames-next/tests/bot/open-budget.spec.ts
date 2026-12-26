@@ -208,7 +208,7 @@ async function putOff(page: Page): Promise<() => Promise<void>> {
   return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 
-interface ReelsReport { made: boolean; still: boolean; quiet: boolean; film: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
+interface ReelsReport { made: boolean; staged: boolean; still: boolean; quiet: boolean; film: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** the red page of the reels' discount, by what it says of itself (games/chest/sale.ts) */
 interface SalePage { asking: boolean; cross: { x: number; y: number }; buttons: { x: number; y: number; word: string }[] }
@@ -228,6 +228,7 @@ async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
 async function reelsReady(page: Page): Promise<void> {
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
   await expect.poll(async () => (await reels(page))!.made, { timeout: 60_000, message: "the pictures of the rare shows have come" }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.staged, { timeout: 60_000, message: "the page of a discount is made ahead" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the rules are made ahead" }).toBe(true);
   await settle(page);
 }
@@ -662,10 +663,11 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   console.log(`${line}; frames ${all.frames}, longest work ${all.jsMax} ms, over 16.7 ms ${all.jsOver16}, long tasks ${all.longMs} ms`);
   expect(all.frames, "frames were drawn").toBeGreaterThan(100);
   expect.soft(all.canvases, `${line}\ncanvases made while it is played`).toBe(0);
-  const { standing, crowd } = await sent(page);
+  const { standing, crowd, draws: own } = await sent(page);
   expect.soft(standing, `${line}\npictures sent while the reels stand or a show is on`).toEqual([]);
   expect.soft(crowd, `${line}\npictures sent in one frame of the running reels`).toBeLessThanOrEqual(1);
-  expect.soft(all.drawsMax, `${line}\ndraw calls of a frame`).toBeLessThanOrEqual(8);
+  expect.soft(own, `${line}\ndraw calls of a frame of the reels and their shows`).toBeGreaterThan(0);
+  expect.soft(own, `${line}\ndraw calls of a frame of the reels and their shows`).toBeLessThanOrEqual(8);
 });
 
 // «Тапай, заводи»: tapped to the top, the storm, the dive into the stone. All of it is made with the scene.

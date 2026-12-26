@@ -35,6 +35,19 @@ test("«Барабаны»: the chests that are left of a discount are bought on
   expect(wrong).toEqual([]);
 });
 
+test("«Барабаны»: the pictures of the discount's page do not come: it is asked for until they do, and he is not stuck", async ({ page }) => {
+  let blocked = true;
+  await server(page, { tries: 9, stars: 500, keys: 1 }, [reelsSale({}, { play_id: 494 })]);
+  await page.route(/assets\/sale\/[^/]*\.webp$/, (r) => (blocked ? r.abort() : r.continue()));
+  await enter(page);
+  await answerCall(page, "sale");
+  await page.waitForTimeout(5000);
+  expect(await sale(page), "nothing half drawn stands there").toBeFalsy();
+  blocked = false;
+  await saleStands(page);
+  expect((await sale(page))!.bought).toBe(0);
+});
+
 test("«Барабаны»: a video that waited and that nobody took goes to the chat, nothing burns", async ({ page }) => {
   const waits = [reelsVideos(1, { play_id: 490 })], w = watch(page);
   await server(page, { tries: 2, stars: 100, keys: 1 }, waits);

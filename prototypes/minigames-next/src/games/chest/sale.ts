@@ -111,7 +111,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   // a button for each number of videos there can be, the way out, «В чате» for each chest: made now, shown when their time comes
   const all = count - was.length, bars: Bar[] = [];
   for (let n = 1; n <= all; n++) {
-    bars[n] = buyBar(lay, full, unit, n, n === count, () => void act(wanted()));
+    bars[n] = buyBar(lay, full, unit, n, n === count, () => press(n));
     yield;
   }
   const start = bars[all], out = doneBar(lay, tk(shop.exit), () => finish());
@@ -178,7 +178,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     });
     for (const p of start.prices ?? []) p.play(tl, at);
     // the chests bought before the page was opened again open as it comes in
-    if (was.length) tl.add(() => land(), M.at.buttons);
+    if (was.length) tl.add(() => land(true), M.at.buttons);
     return tl;
   });
   /** a choice made while the entrance plays ends it where it was going */
@@ -186,7 +186,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
 
   // ---- the state: the open chests by the server's last word, the bar on the screen ----
   let shown: Bar | null = start;
-  let busy = false, waiting = false, closed = false, asking = false, armed = false, over = false, dark = false;
+  let busy = false, waiting = false, closed = false, asking = false, armed = false, over = false, dark = false, burned = false;
   const opened = new Set<number>();
   // they only wait for a tap (loops and tweens), but for a chest that opens: it moves by its own clock
   const settled = (c: (typeof row)[number]): boolean => c.rig.settled;
@@ -209,6 +209,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     if (closed || asking || busy || waiting || over || opened.has(i)) return;
     haptic("press");
     settle();
+    // the entrance it ended may have opened this very chest: bought before the page was opened again
+    if (opened.has(i)) return;
     const on = !looked.has(i);
     if (on) looked.add(i);
     else looked.delete(i);
@@ -235,8 +237,14 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     run(() => show(next, (swap = gsap.timeline())));
   }
 
+  /** The button for `n` videos buys what it says and nothing else: one that goes, or is not there yet, takes no tap (a second quick tap after a purchase would have bought the chests left). */
+  function press(n: number): void {
+    const want = wanted();
+    if (bars[n] !== shown || want.length !== n || shown.bar.alpha < SM.taps) return;
+    void act(want);
+  }
   async function act(chests: number[]): Promise<void> {
-    if (busy || waiting || closed || asking || over || !chests.length || chests.some((i) => opened.has(i))) return;
+    if (busy || waiting || closed || asking || over || dark || !chests.length || chests.some((i) => opened.has(i))) return;
     busy = true;
     haptic("press");
     settle();
@@ -263,7 +271,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       dimTags(SM.tagWait);
     });
     waiting = false;
-    if (closed) return;
+    if (closed || dark) return;
     pay?.setOff(false);
     dimTags(1);
     if (come && triesToPay() >= need) void act(chests);
@@ -272,8 +280,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   /** the prices of the chests still closed: they answer nothing while they are dim */
   const dimTags = (alpha: number): void => tags.forEach((g, i) => void (opened.has(i) || run(() => gsap.to(g.node, { alpha, duration: SM.tagOut, overwrite: "auto" }))));
 
-  /** the server's word: the chests it sold open with their pieces (their prices go), the ribbon names it, the way on comes */
-  function land(): void {
+  /** the server's word: the chests it sold open with their pieces (their prices go), the ribbon names it, the way on comes. `again`: they were bought before the page was opened again */
+  function land(again = false): void {
     const fresh = shop.taken().filter((i) => !opened.has(i));
     if (!fresh.length) return;
     fresh.forEach((i) => opened.add(i));
@@ -281,15 +289,12 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     swap?.progress(1);
     // whose windows are out stay, then sink into their chests
     const stayed = new Set(fresh.filter((i) => looked.delete(i) && peek?.has(i)));
-    // the bar goes only when it changes: that of a page opened again stays as it came
-    const stays = !done && shown === bars[wanted().length];
+    // the bar of a page opened again stays as it came; after a purchase it goes, even if the next one says the same
+    const stays = again;
     if (!stays) show(null, tl);
     const name = tk(done ? "trio.doneAll" : "trio.doneOne");
     if (title.title.text !== name) retitle(title, name, tl, lay.rk);
-    if (done) {
-      over = true;
-      disarm();
-    }
+    over = done;
     // three open heaps side by side keep inside the grid only drawn together first
     const together = fresh.length === count, k = Math.min(O.allK, (W - 2 * L.side) / (lay.rowW * O.openW));
     if (together) row.forEach((c, i) => tl.to(c.slot, { x: cx + (lay.at[i].x - cx) * k, duration: time.medium3, ease: ease.out }, 0));
@@ -322,6 +327,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       old.lamps.forEach((l) => lamps.delete(l));
     } }, 0);
     if (!next) return;
+    // it may still be on its way out
+    gsap.killTweensOf(next.bar);
     next.bar.visible = true;
     next.bar.alpha = 0;
     next.bar.y = M.buttonRise;
@@ -334,7 +341,6 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   function gone(): void {
     over = true;
     notice("alert", tk("trio.restGone"));
-    disarm();
     dimTags(0);
     shutAll();
     gsap.to(sum, { alpha: 0, duration: SM.sum.out, ease: ease.in });
@@ -371,7 +377,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   function burn(): void {
     if (!asking || closed) return;
     asking = false;
-    dark = true;
+    dark = burned = true;
     popOverlay("saleAsk");
     shop.leave();
     root.interactiveChildren = false;
@@ -406,8 +412,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   function close(): void {
     if (closed) return;
     closed = true;
-    // closed before the chests were bought: they go back now, not when the server's half hour runs out
-    if (!dark && !over) shop.leave();
+    // closed before all the chests were bought: the others go back now, not when the server's half hour runs out
+    if (!burned && !over) shop.leave();
     popOverlay("saleAsk");
     disarm();
     for (const stop of stops) stop();

@@ -37,8 +37,8 @@ import { dropReelsRules, openReelsRules, reelsRulesAhead, reelsRulesSources } fr
 import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
-import { getWallet, getWithdraw, onWallet, triesCome } from "../services/game";
-import { REELS_START, reelsCaught, reelsChance, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPays, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
+import { getWallet, getWithdraw, onWallet } from "../services/game";
+import { REELS_START, reelsCaught, reelsChance, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
 import { reach } from "../ui/dom/down";
@@ -303,9 +303,9 @@ class Reels implements Scene {
     });
     this.machine = new Machine({
       acts: this.acts, start: REELS_START, play: () => this.play(late), paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, gearsNext: reelsGearsNext, sale: reelsSale, discount: (show, covered) => this.discount(show, covered),
-      wallet: reelsWallet, pays: reelsPays, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), peeks: (show) => this.pieces(show),
+      wallet: reelsWallet, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), peeks: (show) => this.pieces(show),
       days: () => daysWord(getWithdraw().days), withdraw: () => void openWithdraw(), away: () => back(), failed: (e) => this.failed(e),
-      shop: async (pressed, need) => void (await (pressed ? this.shop(need) : openShop())), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
+      shop: async (pressed) => void (await (pressed ? this.shop() : openShop())), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
       scenery: (show) => {
         if (show && !(this.art = artOf(show)).length) return null;
         this.urgent = !this.made;
@@ -541,14 +541,12 @@ class Reels implements Scene {
     this.played = true;
     return show;
   }
-  /** `need`: the tickets of the chests he was buying; none: he came for a spin. */
-  private async shop(need = 0): Promise<void> {
+  /** He came for a spin and has no tickets. */
+  private async shop(): Promise<void> {
     this.asked = true;
-    shortOpened("tries", Math.max(1, need - reelsPays()));
-    const went = await openShop(need ? { need, from: "sale" } : {});
+    shortOpened("tries", 1);
+    await openShop();
     this.asked = false;
-    // a paid pack is on its way: nothing else is bought meanwhile
-    if (need && (went === "stars" || went === "wallet")) await triesCome(need);
   }
   /** The film is over at once; the server says a moment later what has come of it. */
   private async chosen(f: Fate): Promise<Fated> {
@@ -641,7 +639,7 @@ class Reels implements Scene {
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, made: this.made && this.staged, busy: this.machine.busy, quiet: this.machine.quiet, film: stage.film.visible, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
+      s: this.s, made: this.made, staged: this.staged, busy: this.machine.busy, quiet: this.machine.quiet, film: stage.film.visible, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
       grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars,
     };
   }

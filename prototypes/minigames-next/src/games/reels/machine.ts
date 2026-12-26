@@ -43,7 +43,6 @@ export interface MachineHost {
   start: ReelsPlay["grid"];
   wallet: () => { stars: number; tries: number };
   /** the tickets that a video can be paid with */
-  pays: () => number;
   play: () => Promise<ReelsPlay>;
   failed: (e: unknown) => void;
   paid: (stars: number) => void;
@@ -68,7 +67,7 @@ export interface MachineHost {
   /** the discount's prices by the server's own count and the chests bought of it already; its red page over the reels (`covered`: they are hidden
    *  now), which resolves with the chests bought */
   sale: (percent: number) => SaleTerms; discount: (show: ReelsPlay, covered: () => void) => Promise<number>;
-  /** `pressed`: a press on the emerald opens it, and may not be the last one; `need`: how many tries what he wanted costs */ shop: (pressed?: boolean, need?: number) => Promise<void>; /** the shop of the stars */ topup: () => void;
+  /** `pressed`: a press on the emerald opens it, and may not be the last one */ shop: (pressed?: boolean) => Promise<void>; /** the shop of the stars */ topup: () => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
   /** the pictures of the rare shows: nothing if they are here, else when they will be; `show`: when those it needs are on the graphics card too (nothing: it needs none) */

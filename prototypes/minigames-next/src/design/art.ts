@@ -35,7 +35,7 @@ export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, FILMED.sheet, GRAND.shee
 export const SHOW_ART = {
   video: [FILMED.sheet, CLOTH.sheet, GRAND.sheet],
   videos: [FILMED.sheet],
-  sale: [STAGED.sheet],
+  sale: [STAGED.sheet, GRAND.sheet],
   big: [GRAND.sheet, SHOW.sheet, CLOTH.sheet],
   catch: [GRAND.sheet, CLOTH.sheet],
   coupon: [STAGED.sheet, GRAND.sheet],

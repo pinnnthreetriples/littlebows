@@ -72,6 +72,8 @@ export const saleLook = {
     embers: { rate: 60, art: "pc_spark", tints: ["gold5", "orange4", "red2"], size: [5, 12], up: [70, 190], side: 46, life: [0.6, 1.3], sway: 26 },
   },
   motion: {
+    /** a bar of buttons takes a tap once it stands so clear: never one that goes, nor one he cannot read yet */
+    taps: 0.9,
     /** a bar of buttons swaps in `swap` s (the old one fades, the new one rises); the prices under the chests come in
      *  `tagIn` s, `tagStep` s apart, and go in `tagOut` s when theirs is bought. Their strikes go one at a time, left to
      *  right, then the total on the button (owner 2026-12-21: «с лево на право по очереди … и в конце зачёркивается на
