@@ -48,7 +48,7 @@ async def test_the_page_shows_the_table_and_what_it_gives(web: TestClient) -> No
     }
     assert shown["ranges"]["reels_fund_pct"] == [0, 100]
     assert shown["terms"] == {"price": 25, "cents": 50, "key_stars": pytest.approx(120.9)}
-    sides, limits = shown["verdict"]["sides"], {"free": 0.25, "bought": 0.612}
+    sides, limits = shown["verdict"]["sides"], {"free": 0.25, "bought": 0.765}
     for side, back, most in (("bought", 0.4309, 0.5475), ("free", 0.1337, 0.2248)):
         assert (sides[side]["limit"], sides[side]["over"]) == (limits[side], False)
         assert (sides[side]["back"], sides[side]["most"]) == pytest.approx((back, most), abs=1e-4)
@@ -112,7 +112,7 @@ async def test_a_refused_save_writes_nothing(
     row_of(body, shown, "stars", 5)["free"] += 10
     row_of(body, shown, "stars", 100)["bought"] = 30_000
     said = await _send(web, "POST", CHECK, body)
-    assert "61\N{NO-BREAK SPACE}%" in said["refusal"] and said["sides"]["bought"]["over"] is True
+    assert "76\N{NO-BREAK SPACE}%" in said["refusal"] and said["sides"]["bought"]["over"] is True
     assert said["sides"]["free"]["over"] is False
     assert await _error(web, "PUT", PATH, put_of(shown, body)) == said["refusal"]
     row_of(body, shown, "stars", 100)["bought"] = 100_000

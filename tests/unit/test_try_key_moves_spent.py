@@ -33,9 +33,9 @@ async def test_a_pack_for_the_stars_names_the_star_move(filedb: async_sessionmak
         uow = Uow(session)
         await uow.wallet.change(USER, 200, "topup")
         await uow.commit()
-    for shown in (114, 115, 115):  # another price, the purchase, the same request again
+    for shown in (121, 122, 122):  # another price, the purchase, the same request again
         async with filedb() as session:
-            if shown == 114:
+            if shown == 121:
                 with pytest.raises(PriceChanged):
                     await tries_for_stars.buy(Uow(session), USER, 5, shown, "request-1")
             else:

@@ -38,26 +38,24 @@ function holder(back: ArtName, front: ArtName, L: { w: number; y: number; front:
   return { parts: [b, tickets, f], tickets, back: b };
 }
 
-/** The picture of a pack of `count` tries for `room` px of height. Origin: its middle. */
-export function packArt(count: number, room: number): Live {
+/** The picture of a pack of `count` tries, whole inside `w` × `h`. Origin: the middle of what is drawn. */
+export function packArt(count: number, w: number, h: number): Live {
   const c = new Container({ label: "packArt" }) as Live;
-  let tickets: Tickets, box: number;
+  let tickets: Tickets;
   if (count >= 100) {
-    const L = A.chest, h = holder("ch_box", "ch_front", L), lid = pic("ch_lid", L.lid.w);
+    const L = A.chest, box = holder("ch_box", "ch_front", L), lid = pic("ch_lid", L.lid.w);
     lid.y = L.lid.y;
     lid.scale.y *= L.lid.squash;
-    c.addChild(lid, ...h.parts);
-    [tickets, box] = [h.tickets, L.box];
+    c.addChild(lid, ...box.parts);
+    tickets = box.tickets;
   } else if (count >= 25) { // not-look: which packs come in what
-    const big = count >= 50, L = big ? A.box : A.pouch, h = big ? holder("sh_box", "sh_box_front", L) : holder("sh_pouch", "sh_pouch_front", L); // not-look: which packs come in what
-    c.addChild(...h.parts);
-    [tickets, box] = [h.tickets, L.box];
-  } else {
-    const L = count >= 10 ? A.pile : count > 1 ? A.fan : A.ticket;
-    c.addChild((tickets = new Tickets(L.at)));
-    box = L.box;
-  }
-  c.scale.set(room / box);
+    const big = count >= 50, L = big ? A.box : A.pouch, box = big ? holder("sh_box", "sh_box_front", L) : holder("sh_pouch", "sh_pouch_front", L); // not-look: which packs come in what
+    c.addChild(...box.parts);
+    tickets = box.tickets;
+  } else c.addChild((tickets = new Tickets(count >= 10 ? A.pile.at : count > 1 ? A.fan.at : A.ticket.at)));
+  const b = c.getLocalBounds();
+  c.pivot.set(b.x + b.width / 2, b.y + b.height / 2);
+  c.scale.set(Math.min(w / b.width, h / b.height));
   c.tick = (t) => tickets.tick(t);
   return c;
 }

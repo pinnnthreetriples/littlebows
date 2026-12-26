@@ -56,8 +56,8 @@ function plan(s: Sheet): Plan {
     nt.destroy({ children: true });
     nt = null;
   }
-  // the ribbon's tails hang over the corners, where the cards of this row have their percent
-  if (flat) y += Math.max(0, Math.min(SH.flat.top, room(y) - least));
+  // the ribbon's tails hang over the corners of the first row
+  if (!nt) y += Math.max(0, Math.min(flat ? SH.clear.flat : SH.clear.hero, room(y) - least));
   const share = Math.max(0, Math.min(1, (room(y) - least) / (full - least))), slot = y, spots: Spot[] = [];
   for (const r of rows) {
     const w = (cw - SH.gap * (r.packs.length - 1)) / r.packs.length, h = Math.round(r.low + (r.h - r.low) * share);

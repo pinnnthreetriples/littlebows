@@ -194,11 +194,11 @@ async def test_only_the_final_combination_is_judged(
 
 
 async def test_the_first_plays_boost_is_judged_too(web: TestClient) -> None:
-    """15 % x 100 stars at 18 a play, the lowest price, give 83 % back; with the video 3 times as
-    often, 192 %."""
+    """15 % x 100 stars at 22.5 a play, the lowest price, give 67 % back; with the video 3 times as
+    often, 154 %."""
     before = await _now(web)
     said = await _error(web, "PUT", PATH, _set(100, 150, first_plays=1, first_boost=300))
-    assert said.startswith("Щедрые первые купленные попытки. ") and "192.3%" in said
+    assert said.startswith("Щедрые первые купленные попытки. ") and "153.8%" in said
     assert await _now(web) == before
     await _send(web, "PUT", PATH, _set(100, 150, first_plays=0, first_boost=300))  # it is off
 

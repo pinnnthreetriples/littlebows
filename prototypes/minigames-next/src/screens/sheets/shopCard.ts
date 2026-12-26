@@ -1,19 +1,18 @@
 // A card of the shop of tries: the pack's picture, how many tries, the price of as many single ones struck out, the percent it
-// saves, and the green button with the price. The whole card is one button. The chest (the biggest pack) has a card of its
-// own across the sheet: light behind it, its name, «ЛУЧШАЯ ЦЕНА», the percent on a hanging tag.
+// saves, and the green button with the price; each line has a room of its own. The whole card is one button. The chest (the biggest
+// pack) has a card of its own across the sheet: light behind it, its name, «ЛУЧШАЯ ЦЕНА», the percent beside the struck price.
 import { Container } from "pixi.js";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { uiLook } from "../../design/parts/ui";
-import { palette } from "../../design/tokens";
+import { legible, palette } from "../../design/tokens";
 import { BoxedLight } from "../../fx/boxedLight";
-import { D2R } from "../../fx/curves";
 import { glow, rays } from "../../fx/textures";
 import type { ServerPack } from "../../services/api";
 import { num } from "../../services/i18n";
 import { capsule, panel } from "../../ui/pixi/frames";
-import { pic, pressable } from "../../ui/pixi/kit";
+import { pressable } from "../../ui/pixi/kit";
 import { Price } from "../../ui/pixi/starLine";
-import { Sticker } from "../../ui/pixi/sticker";
+import { letterSize, Sticker } from "../../ui/pixi/sticker";
 import { strikeBar } from "../../ui/pixi/strike";
 import { tk } from "./flows";
 import { pill, PriceTag } from "./parts";
@@ -29,7 +28,7 @@ const shopRays = () => rays("shopChest", H.rays.tint, 1);
 const pctText = (p: ServerPack): string => `−${savedPct(p)}%`;
 
 /** Where the lines that change with the price stand. */
-interface Places { cx: number; was: number | null; btn: { y: number; w: number; h: number }; role: "num" | "numS" }
+interface Places { cx: number; was: number | null; btn: { y: number; w: number; h: number; pad: number }; role: "num" | "numS" }
 
 export class PackCard extends Container {
   private live: ((t: number) => void)[] = [];
@@ -38,8 +37,6 @@ export class PackCard extends Container {
   private sumsTick: ((t: number) => void) | null = null;
   private at: Places;
   private body = new Container();
-  /** the chest's card has room for all its lines */
-  private full = true;
 
   /** `hero`: the chest's card. The origin is its middle (it is pressed from there). */
   constructor(private pack: ServerPack, readonly w: number, readonly h: number, private hero: boolean, buy: () => void) {
@@ -104,28 +101,42 @@ export class PackCard extends Container {
     this.live.push((t) => c.tick(t));
     return c;
   }
-  private count(role: "num" | "big", x: number, y: number): void {
-    const n = new Sticker({ text: tk("home.triesBadge", { n: num(this.pack.count) }), role });
+  private count(role: "num" | "big", x: number, y: number, fit: number): void {
+    const n = new Sticker({ text: tk("home.triesBadge", { n: num(this.pack.count) }), role, fit });
     n.position.set(x, y);
     this.body.addChild(n);
   }
 
-  /** A usual card, from the bottom up: the button, the struck price (where there is room), the count over the foot of the picture. */
+  /** A usual card, from the bottom up: the button, the struck price (where there is room), the count, the picture in what is left. */
   private lay(): Places {
-    const { w, h } = this, cx = w / 2, B = C.btn, was = h >= C.was.from, side = h < C.side.under, bh = side ? C.side.btn : B.h;
-    let y = h - B.bottom - bh;
-    const btn = { y: y + bh / 2, w: w - 2 * B.side, h: bh };
+    const { w, h } = this, cx = w / 2, R = C.row, row = h < R.under, B = row ? R.btn : C.btn, side = row ? R.side : C.side, was = h >= C.was.from, inner = w - 2 * side;
+    let y = h - B.bottom - B.h;
+    const btn = { y: y + B.h / 2, w: w - 2 * B.side, h: B.h, pad: B.pad };
+    y -= C.gap;
+    const wasY = was ? y - C.was.h / 2 : null;
     if (was) y -= C.was.h;
-    const wasY = was ? y + C.was.h / 2 : null;
-    this.count("num", side ? cx + w * C.side.count : cx, y - C.count / 2);
-    const room = y - C.top - (side ? 0 : C.count - C.lap), art = this.add(packArt(this.pack.count, room));
-    art.position.set(side ? cx - w * C.side.art : cx, C.top + room / 2);
-    this.body.addChildAt(art, 1);
+    const top = row ? R.top : C.top;
+    if (row) {
+      const aw = inner * R.art, cw = inner - aw - R.gap, cy = (top + y) / 2;
+      this.picture(aw, y - top, side + aw / 2, cy);
+      this.count("num", w - side - cw / 2, cy, cw);
+    } else {
+      this.count("num", cx, y - C.count / 2, inner);
+      y -= C.count + C.gap;
+      this.picture(inner, y - top, cx, (top + y) / 2);
+    }
     return { cx, was: wasY, btn, role: "numS" };
+  }
+  /** the pack's picture, whole inside `w` × `h` round (x, y) */
+  private picture(w: number, h: number, x: number, y: number): void {
+    const art = this.add(packArt(this.pack.count, w, h));
+    art.position.set(x, y);
+    this.body.addChild(art);
   }
 
   private layHero(): Places {
-    const { w, h } = this, ax = w * H.art.x, ay = h * H.art.y, cx = w * H.words.x, ww = w * H.words.w, R = H.rays, G = H.glow;
+    const { w, h } = this, inner = w - 2 * H.side, ww = inner * H.words.w, aw = inner - ww - H.words.gap, cx = w - H.side - ww / 2, R = H.rays, G = H.glow;
+    const ax = H.side + aw / 2, ay = (H.top + h - H.bottom) / 2;
     // the light is cut to the card's glass by its own box, not by a mask (fx/boxedLight.ts)
     const fan = new BoxedLight(shopRays(), R.size, R.size), light = new BoxedLight(glow(), G.w, G.h);
     fan.alpha = R.alpha;
@@ -138,24 +149,29 @@ export class PackCard extends Container {
       this.body.addChild(l);
     }
     this.live.push((t) => (fan.turn = (t / R.spin) * Math.PI * 2));
-    const art = this.add(packArt(this.pack.count, h - C.top));
-    art.position.set(ax, ay);
-    this.body.addChild(art);
+    this.picture(aw, h - H.top - H.bottom, ax, ay);
     for (const g of H.glints) {
       const m = this.add(glintMark(g.size, g.lag));
       m.position.set(w * g.x, h * g.y);
       this.body.addChild(m);
     }
-    this.full = h >= H.full;
-    if (this.full) {
-      const name = new Sticker({ text: tk("shop.chest"), role: "head", fit: w * H.words.w });
-      name.position.set(cx, h * H.name.y);
-      // words too long for the column at the smallest letters are left out: the picture and the count say it
-      if (name.over) name.destroy();
-      else this.body.addChild(name);
-    }
-    this.count("big", cx, h * (this.full ? H.count : H.low.count));
-    return { cx, was: h * (this.full ? H.was : H.low.was), btn: { y: h * (this.full ? H.btn.y : H.low.btn), w: ww, h: this.full ? H.btn.h : C.btn.h }, role: "num" };
+    // the lines as one block; the name goes on a card too low for it, and the rest stand in the middle of the room
+    const room = h - H.top - H.bottom, whole = H.count.h + H.count.gap + H.was.h + H.was.gap + H.btn.h, low = room < whole;
+    const bh = low ? C.btn.h : H.btn.h, gap = low ? 0 : H.count.gap, wasGap = low ? 0 : H.was.gap;
+    const lines = H.count.h + gap + H.was.h + wasGap + bh, named = lines + H.name.h + H.name.gap;
+    const name = room >= named ? new Sticker({ text: tk("shop.chest"), role: "head", fit: ww }) : null;
+    // words too long for the column at the smallest letters are left out: the picture and the count say it
+    const full = !!name && !name.over;
+    let y = low ? (h - lines) / 2 : H.top + (room - (full ? named : lines)) / 2;
+    if (name && full) {
+      name.position.set(cx, y + H.name.h / 2);
+      this.body.addChild(name);
+      y += H.name.h + H.name.gap;
+    } else name?.destroy();
+    this.count("big", cx, y + H.count.h / 2, ww);
+    y += H.count.h + gap;
+    const was = y + H.was.h / 2;
+    return { cx, was, btn: { y: y + H.was.h + wasGap + bh / 2, w: ww, h: bh, pad: C.btn.pad }, role: "num" };
   }
 
   /** The price, the struck one and the percent. */
@@ -163,46 +179,53 @@ export class PackCard extends Container {
     const { cx, was, btn, role } = this.at, p = this.pack, off = savedPct(p), glass = pill(btn.w, btn.h, "jelly"), price = new Price(num(p.stars), role);
     glass.position.set(cx - btn.w / 2, btn.y - btn.h / 2);
     price.position.set(cx, btn.y);
-    price.scale.set(Math.min(1, (btn.w - 2 * C.btn.pad) / price.textWidth));
+    price.scale.set(Math.min(1, (btn.w - 2 * btn.pad) / price.textWidth));
     this.sums.addChild(glass, price);
     if (!off) return;
+    let old: Price | null = null;
     if (was !== null) {
-      const old = new Price(num(p.was_stars!), "numS");
+      old = new Price(num(p.was_stars!), "numS");
       old.addChild(strikeBar(old.textWidth));
-      old.alpha = SH.dim;
+      old.alpha = C.was.alpha;
       old.position.set(cx, was);
       this.sums.addChild(old);
     }
-    const tag = this.hero ? this.hanging(pctText(p)) : this.corner(pctText(p));
-    this.sums.addChild(tag);
+    const tag = new PriceTag(pctText(p));
     this.sumsTick = (t) => tag.tick(t);
-    if (this.hero && this.full) this.best(cx);
+    if (this.hero && old) this.beside(old, tag, btn.w);
+    else {
+      const T = SH.tag, row = this.h < C.row.under, { k, down } = row ? T.row : T, dx = T.side + (tag.w / 2) * k;
+      this.held(tag, k).position.set(row ? dx : this.w - dx, down);
+    }
+    if (this.hero) this.best();
   }
-  private corner(text: string): Live {
-    const T = SH.tag, tag = new PriceTag(text), k = this.w < this.h ? T.k : 1, box = new Container({ label: "off" }) as unknown as Live;
+  /** the percent at its size here (the tag breathes by its own scale) */
+  private held(tag: PriceTag, k: number): Container {
+    const box = new Container({ label: "off" });
     box.addChild(tag);
     box.scale.set(k);
-    box.position.set(this.w - T.right - (tag.w / 2) * k, T.up);
-    box.tick = (t) => tag.tick(t);
-    return box;
+    return this.sums.addChild(box);
   }
-  private hanging(text: string): Live {
-    const T = H.tag, tag = new Container({ label: "off" }) as Live, body = pic("pt_tag", T.w, 0.5, T.pivotY), pct = new Sticker({ text, role: "numS", fit: T.pct.fit });
-    pct.y = T.pct.y;
-    tag.addChild(body, pct);
-    tag.position.set(T.x, T.y);
-    tag.tick = (t) => (tag.rotation = T.deg * D2R * Math.sin((t / T.period) * Math.PI * 2));
-    return tag;
+  /** the struck price and the percent as one line, whole inside `w`; the percent alone where they would be too small to read */
+  private beside(old: Price, tag: PriceTag, w: number): void {
+    const O = H.off, tw = tag.w * O.k, all = old.textWidth + O.gap + tw, k = Math.min(1, w / all), left = old.x - (all * k) / 2;
+    if (letterSize("numS") * O.k * k < legible.px) {
+      this.held(tag, O.k).position.copyFrom(old.position);
+      return old.destroy({ children: true });
+    }
+    old.scale.set(k);
+    old.x = left + (old.textWidth * k) / 2;
+    this.held(tag, O.k * k).position.set(left + (all - tw / 2) * k, old.y);
   }
-  /** «ЛУЧШАЯ ЦЕНА» on the card's top edge, where its words stand in the room up to the card's side */
-  private best(cx: number): void {
-    const fit = 2 * (this.w - cx - H.best.pad), word = new Sticker({ text: tk("shop.best"), role: "btnS", fit });
+  /** «ЛУЧШАЯ ЦЕНА» in the middle of the card's top edge, clear of the ribbon's tails */
+  private best(): void {
+    const word = new Sticker({ text: tk("shop.best"), role: "btnS", fit: this.w - 2 * (H.best.side + H.best.pad) });
     if (word.over) return void word.destroy();
     const w = word.textWidth + 2 * H.best.pad, bg = capsule(w, uiLook.tag.h);
     bg.position.set(-w / 2, -uiLook.tag.h / 2);
     const c = new Container({ label: "best" });
     c.addChild(bg, word);
-    c.position.set(cx, H.best.y);
+    c.x = this.w / 2;
     this.sums.addChild(c);
   }
 }

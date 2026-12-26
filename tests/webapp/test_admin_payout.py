@@ -49,12 +49,12 @@ async def test_the_owner_sets_the_return_and_the_hit_rate(
 async def test_the_highest_return_offered_is_one_the_biggest_pack_can_bear(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    """Its tries cost 28 % less, so 85 % of what they cost is 61 % of a single try's price."""
+    """Its tries cost 10 % less, so 85 % of what they cost is 76 % of a single try's price."""
     await _wheel(sessionmaker)
     pool = (await _send(web, "GET", "/api/admin/editor", None))["pool"]
-    assert pool["payout"]["ranges"]["rtp"] == [10, 61]
-    assert "Отдача" in await _error(web, "PUT", PAYOUT, {"rtp": 62, "hit": 45})
-    await _send(web, "PUT", PAYOUT, {"rtp": 61, "hit": 45})
+    assert pool["payout"]["ranges"]["rtp"] == [10, 76]
+    assert "Отдача" in await _error(web, "PUT", PAYOUT, {"rtp": 77, "hit": 45})
+    await _send(web, "PUT", PAYOUT, {"rtp": 76, "hit": 45})
 
 
 async def test_a_wrong_or_unreachable_payout_changes_nothing(
