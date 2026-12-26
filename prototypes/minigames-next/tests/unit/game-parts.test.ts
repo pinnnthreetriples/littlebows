@@ -61,6 +61,6 @@ describe("the parts of services/reels.ts", () => {
   it("the made-up spins know nothing of the server's", () => {
     expect(from(REELS + "demo.ts").filter((x) => x.startsWith(REELS)).sort()).toEqual([REELS + "gears.ts", REELS + "map.ts"]);
     const taken = stripComments(readFileSync(join(SRC, REELS, "demo.ts"), "utf8")).match(/import \{([^}]*)\} from "\.\.\/game"/)?.[1].split(",").map((x) => x.trim()).sort();
-    expect(taken, "only the made-up player's numbers").toEqual(["demoGift", "getWallet", "reelsHere", "spinsForNothing"]);
+    expect(taken, "only the made-up player's numbers").toEqual(["chestsOf", "demoGift", "getWallet", "reelsHere", "spinsForNothing"]);
   });
 });

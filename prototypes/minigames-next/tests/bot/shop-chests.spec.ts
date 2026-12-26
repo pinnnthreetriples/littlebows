@@ -42,60 +42,62 @@ const buyOwn = async (page: Page, n: number) => {
   await tapText(page, /^Мои звёзды$/);
 };
 
-/** the three chests of a win, waiting for the choice; `answer`: what the server says to «ОТКРЫТЬ ВСЕ» */
-async function win(page: Page, play: number, answer?: () => { body: unknown; status: number } | null) {
+const ALL = { outcome: "one", chest: 0, keys: 0, tries: 0, rest: "taken", taken: [0, 1, 2] };
+/** the three chests of a win, waiting for the choice; `answer`: what the server says to «Забрать все» */
+async function win(page: Page, play: number, answer?: (action: string) => { body: unknown; status: number } | null) {
   const { w, state } = await server(page, play);
   await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, tries: 1, chests: { count: 3, price: PRICE, left: 840 } })));
   await page.route("**/api/play/chest", (r) => {
-    const said = answer?.();
+    const said = answer?.((r.request().postDataJSON() as { action: string }).action);
     if (said) return json(r, said.body, said.status);
     if (state.tries.balance < PRICE) return json(r, NO_TRIES, 400);
     state.tries.balance -= PRICE;
-    return json(r, { outcome: "all", chest: null, keys: 0, stars_balance: state.stars, tries: state.tries.balance, rest: null });
+    return json(r, { ...ALL, tries: state.tries.balance });
   });
   await openGame(page);
   await home(page);
-  await comes(page, /^Открыть все$/);
+  await comes(page, /^Забрать все$/);
   await page.waitForTimeout(1500);
-  await tapText(page, /^Открыть все$/);
-  return { w, state, outcome: async () => (await probe<{ outcome: string | null }>(page, "trio"))?.outcome ?? null };
+  await tapText(page, /^Забрать все$/);
+  return { w, state, bought: async () => (await probe<{ bought: number }>(page, "sale"))?.bought };
 }
 
-test("«ОТКРЫТЬ ВСЕ», five tries short: the pack of 5 is marked, and paid with the player's own stars the three open by themselves", async ({ page }) => {
-  const { w, state, outcome } = await win(page, 230);
+test("the chests of a won video, five tries short: the pack of 5 is marked, and paid with the player's own stars the three are taken by themselves", async ({ page }) => {
+  const { w, state, bought } = await win(page, 230);
   await comes(page, pack(100));
   await settle(page);
   expect(await marked(page)).toEqual(["×5"]);
   await buyOwn(page, 5);
-  await expect.poll(outcome, { timeout: 20_000 }).toBe("all");
+  await expect.poll(bought, { timeout: 20_000 }).toBe(3);
   expect(w.count("/api/tries/buy")).toBe(1);
   expect(w.count("/api/play/chest"), "the refused request and the one after the tries").toBe(2);
   expect(state.tries.balance).toBe(0);
   expect(state.wallet.play).toBe(230 - 115);
 });
 
-test("«ОТКРЫТЬ ВСЕ», a pack too small is bought: it says how many are still missing, the chests stand", async ({ page }) => {
-  const { w, outcome } = await win(page, 230);
+test("the chests of a won video, a pack too small is bought: it says how many are still missing, the chests stand", async ({ page }) => {
+  const { w, bought } = await win(page, 230);
   await comes(page, pack(100));
   await settle(page);
   await buyOwn(page, 1);
   await comes(page, /^Не хватает 4 попыток$/);
   await page.waitForTimeout(1500);
   expect(w.count("/api/play/chest"), "nothing is asked for again").toBe(1);
-  expect(await outcome()).toBeNull();
-  await tapText(page, /^Открыть все$/);
+  expect(await bought()).toBe(0);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(() => w.count("/api/play/chest"), { timeout: 10_000 }).toBe(2);
 });
 
-test("«ОТКРЫТЬ ВСЕ», the owner has changed the price: it is said, and the chests still stand", async ({ page }) => {
-  let changed = true;
-  const { w, outcome } = await win(page, 0, () => (changed ? { body: CHANGED, status: 409 } : { body: { outcome: "all", chest: null, keys: 0, stars_balance: 0, tries: 0, rest: null }, status: 200 }));
+// (what is not free costs another price now: the free one of those he wanted is his, the others are not taken for a price he has not seen)
+test("the chests of a won video, the owner has changed the price: the free one is his, for the others it is said", async ({ page }) => {
+  const FREE = { ...ALL, rest: "held", taken: [0], tries: 9 };
+  const { w, bought } = await win(page, 0, (action) => (action === "one" ? { body: FREE, status: 200 } : { body: CHANGED, status: 409 }));
+  await expect.poll(bought, { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(1500); // the button hears nothing for a moment after a purchase
+  await tapText(page, /^Забрать эти$/);
   await comes(page, /Цена изменилась/);
-  expect(await outcome()).toBeNull();
-  changed = false;
-  await tapText(page, /^Открыть все$/);
-  await expect.poll(outcome, { timeout: 20_000 }).toBe("all");
-  expect(w.count("/api/play/chest")).toBe(2);
+  expect(await bought()).toBe(1);
+  expect(w.of("/api/play/chest").map((h) => [h.body?.action, h.body?.price])).toEqual([["some", 6], ["one", undefined], ["some", 6]]);
 });
 
 /** the chests of a «Скидка» sector; `answer`: what the server says to a purchase */

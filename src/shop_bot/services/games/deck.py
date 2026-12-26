@@ -13,7 +13,7 @@ In «Барабаны» the page may also say that cards were `burn`ed: shown fo
 They leave the order as the sold ones do and give no key. Only the page can say so, on an open
 screen: a player who lost the connection or closed the game has a deck nobody answered, and it is
 delivered in full as above. He gains nothing by that, as he could have kept the videos anyway.
-The newbie's three chests are a held play too, settled by chests.py (late: the first video)."""
+The three chests of one won video are a held play too, settled by chests.py (late: the first video)."""
 
 import logging
 from datetime import datetime
@@ -86,13 +86,9 @@ async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
 
 
 async def _chosen(uow: Uow, play: GamePlay, now: datetime, *, late: bool) -> None:
-    """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time.
-    A spin of «Барабаны» writes it down and sends nothing: the page tells of the whole visit."""
-    spun = await uow.reels.spins.of_play(play.id)
-    if spun is not None:
-        spun.late = late
+    """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time."""
+    if not await record.chosen(uow, play.id, now, late=late):
         return
-    await record.chosen(uow, play.id, now, late=late)
     props = {"kept": play.deck_kept or 0, "sold": play.deck_sold or 0, "late": late}
     analytics.on_commit(uow, play.user_id, "deck_choice", props)
 

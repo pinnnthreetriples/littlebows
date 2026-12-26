@@ -24,7 +24,7 @@ async def _give(maker: async_sessionmaker, what: str, count: int) -> None:
 
 async def _open_all(maker: async_sessionmaker, play_id: int, shown: int) -> None:
     async with maker() as session:
-        await chests.choose(Uow(session), USER, play_id, "all", None, shown, NOW)
+        await chests.choose(Uow(session), USER, play_id, "all", [], shown, NOW)
 
 
 async def test_a_pack_for_the_stars_names_the_star_move(filedb: async_sessionmaker) -> None:

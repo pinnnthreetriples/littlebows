@@ -3,13 +3,11 @@
 import { Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
-import { peekLook } from "../../design/parts/peek";
 import { reelsLook, type Burst } from "../../design/parts/reels";
 import { Flicker } from "../../fx/flicker";
 import type { Emitter } from "../../fx/particles";
 import { scaled } from "../../fx/particles";
 import { atlasPiece } from "../../ui/pixi/atlas";
-import { FILM_CROP, type Piece } from "../../ui/pixi/peekFilm";
 
 const R = reelsLook, BAKE = R.stage.bake;
 type Stops = readonly (readonly [number, string])[];
@@ -29,22 +27,10 @@ export function part(name: ArtName): Texture {
   parts.set(name, t);
   return t;
 }
-/** What a film window shows of a video that has no piece of its own: the reels' blurred pictures (rl_frag*), one after another. */
-let stock: Piece | null = null;
-export function stockPiece(): Piece {
-  if (stock) return stock;
-  const V = peekLook.stock, each = Math.round(V.s * peekLook.sheet.fps), frames: Texture[] = [];
-  for (let i = 0; i < V.n; i++) {
-    const { source, frame: f } = part(`rl_frag${i}` as ArtName), w = f.height * FILM_CROP, t = new Texture({ source, frame: new Rectangle(f.x + (f.width - w) / 2, f.y, w, f.height) });
-    for (let k = 0; k < each; k++) frames.push(t);
-  }
-  return (stock = { frames, jumps: Uint8Array.from(frames, (_, i) => (i % each ? 0 : 1)), duration: frames.length / peekLook.sheet.fps });
-}
 /** The pictures are leaving the memory. */
 export function dropParts(): void {
-  for (const t of [...parts.values(), ...new Set(stock?.frames)]) t.destroy(false);
+  for (const t of parts.values()) t.destroy(false);
   parts.clear();
-  stock = null;
 }
 
 function put(s: Sprite, x: number, y: number, k: number): Sprite {
@@ -97,7 +83,7 @@ export function tapRing(): Texture {
 
 /** a soft white light, to be tinted */
 export function whiteLight(): Texture {
-  const L = R.film.light, r = L.r;
+  const L = R.light, r = L.r;
   return bake("rl:whiteLight", 2 * r, 2 * r, (c) => {
     const g = c.createRadialGradient(r, r, 0, r, r, r);
     for (const [o, color] of L.stops) g.addColorStop(o, color);

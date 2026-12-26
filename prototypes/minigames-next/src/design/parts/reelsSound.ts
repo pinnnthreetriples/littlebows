@@ -16,7 +16,7 @@ export const reelMix = {
     gear: ["clutch", 0.71, 0.8, 90], catch: ["take", 0.91, 1.14, 85],
     lock: ["brake", 0.76, 0.82, 75], throw: ["tap1", 0.67, 1.15, 90],
     paper: ["card0", 0.86, 1.08, 130], seal: ["stamp", 1, 0.94, 100],
-    film: ["clutch", 0.63, 1.3, 95], reveal: ["win1", 0.72, 1.07, 300],
+    reveal: ["win1", 0.72, 1.07, 300],
     scatter: ["salvo", 0.72, 1, 120], vanish: ["gone", 0.77, 1, 180],
   },
 } as const;

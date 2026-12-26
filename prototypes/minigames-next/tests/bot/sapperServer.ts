@@ -1,6 +1,7 @@
 // «Сапёр» and the wheel against a server that remembers the plays made, as the real one does: the balance has a play's won
 // tries at once, the last play (and a play by its id) follows the choices, a second paid play is one more in the list.
 import { expect, type Page } from "@playwright/test";
+import { buyChest, sale, saleGone, videoChests } from "./reelsPage";
 import { errors, installTelegram, json, mockServer, openGame, playBody, stateBody, stillness, tapText, texts, watch } from "./tg";
 
 export type Prize = "video" | "tries" | "sale" | "bomb" | "coupon";
@@ -101,7 +102,8 @@ export async function sapperServer(page: Page, over: { sapper?: Prize[]; wheel?:
   const chosen = () => {
     for (const p of s.made) if (p.chests) Object.assign(p, { held: false, chests: undefined });
   };
-  await page.route("**/api/play/chest", (r) => (chosen(), json(r, { outcome: "one", chest: 1, keys: 1, tries: s.tries, rest: null })));
+  const choose = videoChests(() => s.tries);
+  await page.route("**/api/play/chest", (r) => (chosen(), choose(r)));
   await page.route("**/api/play/sale", (r) => {
     const id = (r.request().postDataJSON() as { play_id: number }).play_id;
     const p = s.made.find((x) => x.play_id === id)!;
@@ -116,8 +118,6 @@ interface Node { label?: string; visible: boolean; children: Node[] }
 export interface Sapper { busy: boolean; win: boolean; quiet: boolean; hats: { x: number; y: number; state: string }[] }
 const hook = <T>(page: Page, name: string) => page.evaluate((n) => (window as unknown as Partial<Probe>).__probe?.hook(n), name) as Promise<T | undefined>;
 export const sapper = (page: Page) => hook<Sapper>(page, "sapper");
-export const trio = (page: Page) => hook<{ chests: { x: number; y: number }[]; outcome: string | null }>(page, "trio");
-export const sale = (page: Page) => hook<{ cross: { x: number; y: number }; tags: { shown: boolean }[]; asking: boolean }>(page, "sale");
 export const depth = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.depth());
 export const back = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.back());
 export const sees = (page: Page, re: RegExp) => async () => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
@@ -175,19 +175,11 @@ export async function open(page: Page, i: number): Promise<void> {
 export const winUp = (page: Page) => expect.poll(async () => (await sapper(page))?.win, LONG).toBe(true);
 /** the field is new: every hat closed, and the game before is over */
 export const fresh = (page: Page) => expect.poll(async () => ((s) => !s.busy && s.quiet && s.hats.every((h) => h.state === "closed"))((await sapper(page))!), LONG).toBe(true);
-/** the chests stand: one is taken (their entrance takes no tap: tapped until one does) */
-export async function chooseChest(page: Page): Promise<void> {
-  await expect.poll(async () => {
-    const t = await trio(page);
-    if (t && !t.outcome) await page.mouse.click(t.chests[1].x, t.chests[1].y);
-    return t?.outcome;
-  }, { ...LONG, intervals: [400] }).toBe("one");
-}
-/** one chest is taken, and their way out leads back */
+/** one chest of the won video is taken, and their way out leads back */
 export async function takeChest(page: Page, out: RegExp = /^К сапёру$/): Promise<void> {
-  await chooseChest(page);
+  await buyChest(page, 1);
   await tapText(page, out, 40_000);
-  await expect.poll(async () => !!(await trio(page)), LONG).toBe(false);
+  await saleGone(page);
 }
 /** a sale's chests stand with their prices; its cross, then «ЗАКРЫТЬ» */
 export async function closeSale(page: Page): Promise<void> {
@@ -195,5 +187,5 @@ export async function closeSale(page: Page): Promise<void> {
   const c = (await sale(page))!.cross;
   await page.mouse.click(c.x, c.y);
   await tapText(page, /^Закрыть$/i);
-  await expect.poll(async () => !!(await sale(page)), LONG).toBe(false);
+  await saleGone(page);
 }

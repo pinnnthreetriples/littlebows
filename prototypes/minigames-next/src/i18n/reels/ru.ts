@@ -6,11 +6,6 @@ export const words = {
   catchSure: "СЛЕДУЮЩАЯ ТОЧНО С ПРИЗОМ",
   big: ["ОТЛИЧНО!", "ВОТ ЭТО ДА!", "СУПЕРПРИЗ!"],
   // «ПОПЫТКА», «ПОПЫТКИ» and «ПОПЫТОК» are painted (rl_w_try*, tools/make-words.py): which of them, `triesForm`
-  // «ВИДЕО!», «ТВОЁ ВИДЕО!» and «ТВОЙ КЛЮЧ!» are painted (rl_vw_*, tools/make-words.py)
-  keep: "ЗАБРАТЬ",
-  sell: "НА КЛЮЧ",
-  // as the wheel says it of a video that was kept: «Видео придёт в чат» (trio.toChat)
-  toChat: "ПРИДЁТ В ЧАТ",
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
   coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",
@@ -28,13 +23,15 @@ export const words = {
   rules: {
     title: "КАК ИГРАТЬ", next: "Дальше", go: "Играть", prizes: "ПРИЗЫ",
     alike: "Три или четыре *одинаковые картинки* подряд от первого барабана — *приз*",
+    video: "Выпало видео — *сундук на выбор бесплатно*, или обменяй видео на ключ",
     paid: "Самые крупные призы выпадают только с купленных попыток",
   },
+  /** the board of several videos, when there is but one */
+  one: { title: "ТВОЁ ВИДЕО!", line: "Забери его в чат или обменяй на ключ", btns: ["В ЧАТ", "НА КЛЮЧ"] },
   /** short messages over the reels and over the home */
   notes: {
     saleOver: "Скидка закончилась",
     soldElsewhere: "Видео уже отдано за ключ",
-    burnedElsewhere: "Время вышло, видео сгорело",
     slow: "Связь слабая, попытка не пропадёт",
     found: "Нашли твой прошлый спин",
     other: "Приз уже в твоих числах",
@@ -55,7 +52,6 @@ export const daysWord = (n: number): string => `${n} ${["день", "дня", "�
 export const triesWord = (n: number): string => `${n} ${["попытка", "попытки", "попыток"][form(n)]}`;
 export const rulesText = {
   gears: (percent: number, all: number): string => `Лови *шестерёнки*: каждая прибавляет *${percent} %* к шансу следующего спина, а все ${all} — *точно приз*`,
-  video: (s: number): string => `Выпало видео — есть *${s} секунд*: забрать его или обменять на ключ`,
 };
 export const prizesWord = words.rules.prizes;
 interface Given { kind: string; amount: number; length: number; rows: number }

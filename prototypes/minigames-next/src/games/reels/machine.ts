@@ -9,16 +9,14 @@ import { endingsLook } from "../../design/parts/reelsEndings";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { seamsLook } from "../../design/parts/reelsSeams";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { boardLook } from "../../design/parts/reelsBoard";
 import { statesLook } from "../../design/parts/reelsStates";
 import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
 import { bell, clamp01, lerp, mixTint, smooth } from "../../fx/curves";
-import { asks, type Fated, type ReelsLine, type ReelsPlay, type SaleTerms } from "../../services/reels";
+import { asks, type Fate, type Fated, type ReelsLine, type ReelsPlay, type SaleTerms } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
-import type { Fate } from "./film";
 import type { Cell } from "./reel";
 import { greet } from "./greet";
 import { pokes } from "./poke";
@@ -60,13 +58,13 @@ export interface MachineHost {
   over: () => boolean;
   /** a short message over the reels; `missed`: he has gone before he saw what this spin brought */
   note: (n: Note) => void; missed: (show: ReelsPlay) => void;
-  /** the pieces of the won video, or of the chests' three, are on their way to the film and to the chests */
-  peeks: (show: ReelsPlay) => Promise<void>;
+  /** the reels run to a discount or to one video: the pieces of its chests and its page come */
+  comes: (show: ReelsPlay) => void;
   /** the days until the stars can be taken out, as a word; the window that tells of them; the way home */
   days: () => string; withdraw: () => void; away: () => void;
-  /** the discount's prices by the server's own count and the chests bought of it already; its red page over the reels (`covered`: they are hidden
-   *  now), which resolves with the chests bought */
-  sale: (percent: number) => SaleTerms; discount: (show: ReelsPlay, covered: () => void) => Promise<number>;
+  /** the discount's prices by the server's own count and the chests bought of it already; the red page of a discount or of one video over the
+   *  reels (`covered`: they are hidden now), which resolves with the chests that are his */
+  sale: (percent: number) => SaleTerms; page: (show: ReelsPlay, covered: () => void) => Promise<{ taken: number; sold: boolean }>;
   /** `pressed`: a press on the emerald opens it, and may not be the last one */ shop: (pressed?: boolean) => Promise<void>; /** the shop of the stars */ topup: () => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
@@ -162,8 +160,6 @@ export class Machine {
   private tries = 0;
   /** what the reels stand on came by itself, not after a press: it starts nothing before a tap */
   private waited = false;
-  /** the pieces of what was won come */
-  private pieces: Promise<void> | null = null;
   /** no prize can be given now: the emerald sleeps until he is back */
   private asleep = false;
   /** the reels have not stood on it yet: who goes now is told at the home what it brought */
@@ -179,7 +175,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
       coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => this.fade(0, F.dawn), taken: () => h.home() },
       touch: () => {
         const { wind } = this.stage, G = R.console;
@@ -301,12 +297,10 @@ export class Machine {
   }
   /** The emerald starts the row. While the reels run it ends the row after this spin (a single spin it winds), while a win is shown it hurries it. */
   press(): void {
-    const { wind, film, gears, board, desk } = this.stage;
+    const { wind, gears, board, desk } = this.stage;
     if (this.asleep) return desk.refuse();
     if (board.calls) return board.press();
-    // the velvet opens on the reels after a video: the press is for the next spin
-    if (film.visible && film.hastens()) return this.rowGoes() ? this.endRow() : void (this.again = true);
-    if (film.visible || gears.on || board.says === "many") return;
+    if (gears.on || board.says === "many") return;
     if (wind.on) return void (this.rowGoes() && !wind.slipped && this.endRow());
     if (wind.drumming) return;
     if (this.skip) {
@@ -442,7 +436,7 @@ export class Machine {
     this.shown = this.due = show;
     this.clear();
     this.mark();
-    this.pieces = this.h.peeks(show);
+    this.h.comes(show);
     this.ahead(show);
     this.h.seen();
     while (!this.stage.landed) await this.acts.wait(F.rest);
@@ -488,7 +482,7 @@ export class Machine {
     try {
       show = await asked;
       if (!this.dead) {
-        this.pieces = this.h.peeks(show);
+        this.h.comes(show);
         this.ahead(show);
       }
       // on a slow net the rare show's pictures may still be on their way: the reels run until they are here
@@ -551,15 +545,11 @@ export class Machine {
     this.unseen = null;
     if (show.late) this.tooLate(show);
     if (show.other) this.h.note("other");
-    // he may not be looking: a video that he does not choose about in time is not lost then
-    const mild = this.waited || this.auto || !!this.h.scenery();
-    if (!asks(show) || await this.called(show, show.video ? "film" : show.sale ? "sale" : null)) {
-      const cut = this.cut();
+    if (show.video && this.h.scenery()) await this.coming(show);
+    if (!asks(show) || await this.called(show, show.sale ? "sale" : null)) {
       if (show.lines.length) await this.celebrate(show);
-      if (show.video) await cut;
-      if (show.video) await this.video(show.lines[0], mild);
       if (show.videos) await this.many(show, show.videos);
-      if (show.sale) await this.discount(show);
+      if (show.sale || show.video) await this.page(show);
     } else {
       // it is the player's all the same, in the chat, or it is gone
       this.due = null;
@@ -582,17 +572,23 @@ export class Machine {
   }
   /** The words with a number in them are made while the reels still run, not in the frame their board opens. */
   private ahead(show: ReelsPlay): void {
-    const { board } = this.stage, { many, window } = words.boards;
+    const { board } = this.stage, { many, window } = words.boards, { one } = words;
     if (show.sale) board.write("sale", "line", chestsLine(R.sale.n - this.h.sale(show.sale).taken.length));
-    if (show.videos) board.write("many", "title", many.title.replace("5", String(show.videos)));
+    if (show.videos) {
+      // one comes so only from an archive too small for three chests
+      const { title, line, btns } = show.videos === 1 ? one : many;
+      board.write("many", "title", title.replace("5", String(show.videos)));
+      board.write("many", "line", line);
+      board.write("many", "main", btns[0]);
+      board.write("many", "other", btns[1]);
+    }
     if (show.opened) board.write("window", "line", window.line.replace("{n}", this.h.days()));
   }
-  /** A prize that came by itself, and one whose pictures are still on their way, wait for one tap. `film`: a video waits for its pictures alone, and needs no tap; null: nothing
-   *  is waited for. False: its time was over meanwhile. */
-  private async called(show: ReelsPlay, face: Face | "film" | null): Promise<boolean> {
+  /** A prize that came by itself, and one whose pictures are still on their way, wait for one tap; null: nothing is waited for. False: its time was over meanwhile. */
+  private async called(show: ReelsPlay, face: Face | null): Promise<boolean> {
     const { board, wind, win } = this.stage, { acts, h, laid } = this;
     if (!face || !(this.waited || h.scenery())) return true;
-    if (this.auto && face !== "film") this.stopRow();
+    if (this.auto) this.stopRow();
     const rows = show.lines.flatMap((l) => l.path.slice(0, l.n));
     // they have just stood: the beam strikes every winner first, no board comes over one that still turns
     if (laid) await acts.wait(Math.max(0, F.say - win.since));
@@ -602,24 +598,26 @@ export class Machine {
     if (!laid) this.under(show);
     this.again = false;
     // asked only now: the pictures may have come while it waited
-    if (h.scenery()) {
-      void board.open("coming", rows);
-      this.mark();
-      while (h.scenery()) await acts.wait(F.clear.look);
-    }
+    if (h.scenery()) await this.fetched(rows);
     await this.onCard();
-    if (face === "film") {
-      if (board.says) {
-        board.close();
-        await acts.wait(boardLook.outs.rolled.s);
-      }
-    } else {
-      const tap = board.open(face, rows);
-      this.mark();
-      await tap;
-    }
+    const tap = board.open(face, rows);
+    this.mark();
+    await tap;
     this.mark();
     return !asks(show) || !h.over();
+  }
+  /** its pictures are still on their way: a board says so till they are here */
+  private async fetched(rows: readonly number[]): Promise<void> {
+    void this.stage.board.open("coming", rows);
+    this.mark();
+    while (this.h.scenery()) await this.acts.wait(F.clear.look);
+  }
+  /** the same for a won video, which no board calls: its winners are struck first, and then it goes on by itself */
+  private async coming(show: ReelsPlay): Promise<void> {
+    if (this.laid) await this.acts.wait(Math.max(0, F.say - this.stage.win.since));
+    await this.fetched(show.lines.flatMap((l) => l.path.slice(0, l.n)));
+    await this.onCard();
+    this.stage.board.close();
   }
   /** before a board opens, not under it: the pictures of what comes are on the graphics card (he may be gone by then: `acts` waits for ever) */
   private async onCard(): Promise<void> {
@@ -914,16 +912,16 @@ export class Machine {
     if (hasty && !(this.early && going)) win.hurry();
     // all of them are seen to be struck before a big win takes them away
     if (!paid || (hasty && big)) await acts.wait(hasty ? winLook.beat.big : said);
-    if (show.sale) {
-      // the tags become one with the sum on it; the page will say it: the counter folds
+    if (show.sale || show.video) {
+      // what has won leaves for the page, which will say it: the counter folds
       counter.say([]);
       this.h.arrow(false);
       this.due = null;
-      stage.reveal.begin(show.sale, win);
+      stage.way.begin(show.sale ? "sale" : "video", win, this.quick || this.rowGoes());
       win.hand();
-      return stage.reveal.shown();
+      return stage.way.shut();
     }
-    if (show.video || show.videos) {
+    if (show.videos) {
       // it is said once it is his: until he has chosen the counter is folded
       counter.say([]);
       return acts.wait(F.video);
@@ -1236,48 +1234,6 @@ export class Machine {
     haptic(last ? "spinStart" : "tick");
     sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
-  /** the line goes and all the symbols step back a little: the video is alone in the light */
-  private settle(): void {
-    this.stage.win.hand();
-    this.won.clear();
-    this.bright = false;
-    this.fade(F.behind, F.offS);
-  }
-  /** it has flown into the counter, which says so */
-  private landed(f: "keep" | "sell"): void {
-    if (f === "sell") void this.sells(1);
-    else this.stage.counter.say(["video", "×", "1"]);
-    this.stage.counter.punch();
-    this.fade(0, F.dawn);
-    this.stage.desk.sleep(false);
-  }
-  /** it is smoke: the counter is empty, and the light comes back under the smoke */
-  private gone(): void {
-    this.stage.counter.set(0);
-    this.fade(0, F.dawn);
-    this.stage.desk.sleep(false);
-  }
-  /** `mild`: not chosen about in time, it is kept */
-  private async video(line: ReelsLine, mild: boolean): Promise<void> {
-    const { film, desk, reels, wind } = this.stage;
-    await wind.handsOff();
-    await this.clearView();
-    desk.sleep(true);
-    // one slip on the arrow would lose it
-    this.h.arrow(false);
-    this.due = null;
-    this.settle();
-    const around = reels.flatMap((r) => r.cells);
-    this.pace = B.win;
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), around, this.stage.deskY + R.field.floor, mild);
-    this.visit.fate(fate);
-    if (fate !== "sell") void this.h.fate(fate);
-    this.h.arrow(true);
-    desk.sleep(false);
-    this.clear();
-    this.revive();
-    this.pace = B.calm;
-  }
   /** A coupon: nothing is chosen and nobody waits for a finger; a tap hurries it. It is in the player's hands since the reels stood. */
   private async coupon(show: ReelsPlay): Promise<void> {
     const { coupon, counter, win, wind } = this.stage;
@@ -1318,29 +1274,31 @@ export class Machine {
     lamps.run(0);
     this.glad = 1;
   }
-  private async discount(show: ReelsPlay): Promise<void> {
-    const { reveal, desk, wind, counter, reels } = this.stage;
+  /** The red page: three chests of a discount, or those of one won video, whose first is free. */
+  private async page(show: ReelsPlay): Promise<void> {
+    const { way, desk, wind, counter, reels } = this.stage;
     await wind.handsOff();
     await this.clearView();
     desk.sleep(true);
     // one slip on the arrow would lose it
     this.h.arrow(false);
     this.due = null;
-    const had = this.h.sale(show.sale).taken.length;
+    // it waited for him, and nothing stands on the reels
+    if (!way.on) way.begin(show.sale ? "sale" : "video", null, this.quick);
+    const free = show.video ? 1 : this.h.sale(show.sale).taken.length, { taken, sold } = await this.h.page(show, () => this.clear());
     // a part of the row's tickets went into the chests: he starts the next row himself
-    if ((await this.h.discount(show, () => reveal.stop())) > had && this.rowGoes()) this.stopRow();
+    if (taken > free && this.rowGoes()) this.stopRow();
     counter.set(0);
     this.h.arrow(true);
     desk.sleep(false);
-    this.clear();
     this.revive();
     greet(reels, "sale");
+    if (show.video && (taken || sold)) {
+      this.visit.fate(sold ? "sell" : "keep");
+      counter.say(sold ? ["key", "×", "1"] : ["video", "×", ...String(taken)]);
+      counter.punch();
+    }
     this.pace = B.calm;
-  }
-  /** the video's own pieces are waited for a little: they came with the spin */
-  private async cut(): Promise<void> {
-    if (this.pieces) await Promise.race([this.pieces.catch(() => undefined), this.acts.wait(statesLook.piecesS)]);
-    this.pieces = null;
   }
   /** the player has gone from the reels */
   quit(): void {
@@ -1421,8 +1379,7 @@ export class Machine {
     s.gears.step(dt);
     s.board.step(dt);
     s.coupon.step(dt);
-    if (s.film.visible) s.film.step(dt);
-    s.reveal.step(dt);
+    s.way.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
     if (!this.busy && !this.left && this.h.waits() && this.h.free()) this.owes(); // frame-ok: once, when he is back

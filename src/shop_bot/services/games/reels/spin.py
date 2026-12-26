@@ -65,6 +65,7 @@ class _Request:
     tz: tzinfo
     admin: bool
     catch: Catch | None
+    chests: bool
 
     @property
     def utc(self) -> datetime:
@@ -110,10 +111,12 @@ async def spin(
     tz: tzinfo,
     admin: bool = False,
     catch: Catch | None = None,
+    chests: bool = False,
 ) -> SpinResult:
-    """One spin at `now` (naive shop time in `tz`); `catch`: the round of gears it uses. The try is
+    """One spin at `now` (naive shop time in `tz`); `catch`: the round of gears it uses; `chests`: the
+    page shows a win of one video as three chests (givers.py). The try is
     spent and the prize given in one transaction; when anything fails neither happens."""
-    request = _Request(user_id, request_id, now, tz, admin, catch)
+    request = _Request(user_id, request_id, now, tz, admin, catch, chests)
     try:
         await uow.video_starter.lock(user_id)
         async with buy_lock:
@@ -236,7 +239,8 @@ async def _settle(
     uow.add(made)
     await uow.flush()
     if prize.kind != EMPTY:
-        await GIVERS[prize.kind].give(Win(uow, user, row, prize.amount, request.utc))
+        won = Win(uow, user, row, prize.amount, request.utc, request.chests)
+        await GIVERS[prize.kind].give(won)
     made.offers = await gears.offer(uow, made, draw.shut.rules, held)
     await uow.flush()
     return replace(_result(row, made, request.utc), opened_now=_opened(user, made))

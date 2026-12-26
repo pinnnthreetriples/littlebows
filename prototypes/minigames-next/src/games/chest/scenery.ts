@@ -36,14 +36,13 @@ export class Scenery {
   private curtains: Container[] = [];
   private arch = new Container({ label: "arch" });
 
-  /** where the left and the right lamp point */
-  private aims: { x: number; y: number }[];
+  /** where the lamps point: the podium */
+  private readonly foot: { x: number; y: number };
 
   /** cx: the middle of the screen; foc: the card's centre; s: the card zone's scale; low: the plaque ends above this
-   *  (on a low screen its chains are drawn up under the arch); aims: where the lamps point (else the podium) */
-  constructor(cx: number, foc: { x: number; y: number }, s: number, low = Infinity, aims?: { x: number; y: number }[]) {
-    const floor = { x: foc.x, y: foc.y + S.podium.dy * s };
-    this.aims = aims ?? [floor, floor];
+   *  (on a low screen its chains are drawn up under the arch) */
+  constructor(cx: number, foc: { x: number; y: number }, s: number, low = Infinity) {
+    this.foot = { x: foc.x, y: foc.y + S.podium.dy * s };
     const lit = this.light;
     // the warm light behind the card
     const g = new Sprite(glow());
@@ -168,7 +167,7 @@ export class Scenery {
   update(t: number): void {
     const W = S.beam;
     this.beams.forEach((b, i) => {
-      const side = i ? 1 : -1, per = i ? W.periodR : W.periodL, { lamp, dx, dy } = this.lamps[i], aim = this.aims[i];
+      const side = i ? 1 : -1, per = i ? W.periodR : W.periodL, { lamp, dx, dy } = this.lamps[i], aim = this.foot;
       // as on the loading page: the lamp turns to its aim (swaying a little), the beam leaves the middle of its glass
       // and reaches past the aim, a pool of light lies where it falls; the glass moves as the lamp turns, so a few rounds
       const swing = side * W.sway * Math.sin((t / per) * TAU * 0.5) * D2R;

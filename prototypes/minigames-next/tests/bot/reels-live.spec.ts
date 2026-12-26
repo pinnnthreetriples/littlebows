@@ -3,26 +3,28 @@
 import { words } from "../../src/i18n/reels/ru";
 import { expect, type Route, test } from "@playwright/test";
 import { reelsSpin, reelsStars, reelsVideos } from "./reels";
-import { enter, enterAgain, reels, server, until, watchStar } from "./reelsPage";
-import { backHome, errors, json, settle, tapLabel, toasts, watch } from "./tg";
+import { enter, enterAgain, reels, sale, saleGone, saleStands, server, until, watchStar } from "./reelsPage";
+import { backHome, errors, json, settle, tapLabel, tapText, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
 
 test("«Барабаны»: a video that waited comes by itself, and a sold video gives its key when the server says so", async ({ page }) => {
   const has = { tries: 2, stars: 100, keys: 1 }, waits = [reelsVideos(1, { play_id: 490 })], wrong = errors(page), w = watch(page);
   await server(page, has, waits);
-  await page.route("**/api/play/choose", (r) => {
+  await page.route("**/api/play/chest", (r) => {
     waits.length = 0;
     has.keys = 2;
-    return json(r, { keys: 2, sold: 1, kept: 0 });
+    return json(r, { outcome: "sell", chest: null, keys: 2, tries: has.tries, rest: null, taken: [] });
   });
   await enter(page);
-  await until(page, (r) => r.film, "the video came for no press on the emerald");
-  await tapLabel(page, "sell", 60_000);
-  await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 60_000 }).toEqual([{ play_id: 490, sell: [1], burn: [] }]);
+  await saleStands(page);
+  await tapText(page, /^Продать$/, 60_000);
+  await expect.poll(() => w.of("/api/play/chest").map((h) => h.body), { timeout: 60_000 }).toEqual([{ play_id: 490, action: "sell", chest: null }]);
+  await tapText(page, /^К барабанам$/, 60_000);
+  await saleGone(page);
   await until(page, (r) => !r.busy, "the reels rest");
   expect(w.count("/api/reels/spin"), "for no ticket").toBe(0);
-  expect((await reels(page))!.film, "it came once").toBe(false);
+  expect(await sale(page), "it came once").toBeUndefined();
   expect(wrong).toEqual([]);
 });
 
@@ -38,10 +40,10 @@ test("«Барабаны»: he leaves during a slow spin and is back before its 
     await slow;
     return json(r, video);
   });
-  await page.route("**/api/play/choose", (r) => {
+  await page.route("**/api/play/chest", (r) => {
     waits.length = 0;
     has.keys = 2;
-    return json(r, { keys: 2, sold: 1, kept: 0 });
+    return json(r, { outcome: "sell", chest: null, keys: 2, tries: has.tries, rest: null, taken: [] });
   });
   await enter(page);
   await settle(page);
@@ -52,12 +54,15 @@ test("«Барабаны»: he leaves during a slow spin and is back before its 
   // the reels stand before him for a while: the list may have named the video, its own answer has not come yet
   await page.waitForTimeout(3000);
   answer();
-  await until(page, (r) => r.film, "the video comes");
-  await tapLabel(page, "sell", 60_000);
-  await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 60_000 }).toEqual([{ play_id: 495, sell: [1], burn: [] }]);
+  await saleStands(page);
+  await tapText(page, /^Продать$/, 60_000);
+  await expect.poll(() => w.of("/api/play/chest").map((h) => h.body), { timeout: 60_000 }).toEqual([{ play_id: 495, action: "sell", chest: null }]);
+  await tapText(page, /^К барабанам$/, 60_000);
+  await saleGone(page);
   await until(page, (r) => !r.busy, "the reels rest");
   await page.waitForTimeout(2000);
-  expect(await reels(page), "it came once").toMatchObject({ busy: false, film: false });
+  expect((await reels(page))!.busy).toBe(false);
+  expect(await sale(page), "it came once").toBeUndefined();
   // a request that gets no answer for ten seconds is sent again as it was
   expect(new Set(w.of("/api/reels/spin").map((h) => h.body!.request_id)).size, "one spin").toBe(1);
   // on a slow machine those ten seconds do pass: the spin was lost then, and he is told that it was found; nothing else is said

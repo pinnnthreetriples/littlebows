@@ -67,13 +67,15 @@ export function reelsGearsNext(): number | null {
   return n === 1 && !spinsForNothing() && getWallet().tries <= 1 ? 2 : n;
 }
 
-// ---- a won video ----
-/** The film is over. Never throws; the server's word is what counts, and it may be another than the player's. */
+// ---- won videos ----
+/** Several at once have one answer. Never throws; the server's word is what counts, and it may be another than the player's. */
 export async function reelsFate(f: answers.Fate): Promise<answers.Fated> {
   if (!here()) return answers.fate(f);
   if (f === "sell") demo.sold();
-  return f === "sell" ? "sold" : f === "keep" ? "kept" : "burned";
+  return f === "sell" ? "sold" : "kept";
 }
+/** The chests of one won video have his answer (games/chest/saleShop.ts asked the server). */
+export const reelsChosen = (): void => void (here() || answers.chosen());
 
 // ---- a won discount ----
 /** The prices of the discount on the screen, tickets, by the server's own count (`percent` is for the made-up ones), and the chests bought before. */

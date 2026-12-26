@@ -35,20 +35,18 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_sequence import NEVER
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import video_price
-from shop_bot.services.games.award import SOURCE, give_videos
+from shop_bot.services.games.award import give_videos
+from shop_bot.services.games.chest_rest import COUNT, bits, check, part, places, release
 from shop_bot.services.games.peek import addresses
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.video_starter import available, pick
-from shop_bot.services.videos import order_name
 
 logger = logging.getLogger(__name__)
-COUNT = 3
 SALE_TIMEOUT = timedelta(minutes=30)
 ONE, SOME, ALL, REST, SKIP = "one", "some", "all", "rest", "skip"
 ACTIONS = (ONE, SOME, ALL, REST, SKIP)
 HELD, RESTING = "held", "rest"  # and repos.sale.DONE
 GONE_NOW = mark("Предложение больше не действует.")
-BAD_CHEST = mark("Такого сундука нет.")
 
 
 async def start(uow: Uow, user: User, play: GamePlay, now: datetime) -> bool:
@@ -100,7 +98,7 @@ async def sale_json(uow: Uow, play: GamePlay, now: datetime) -> dict[str, Any]:
 
 def left(sale: SaleChest) -> list[int]:
     """The chests still offered, in order: the held order's videos are theirs, one each."""
-    return [n for n in range(COUNT) if not sale.taken >> n & 1]
+    return places(~sale.taken)
 
 
 async def _prices(uow: Uow, sale: SaleChest) -> tuple[int, int]:
@@ -120,7 +118,7 @@ def answer(sale: SaleChest, prices: tuple[int, int], tries: int | None = None) -
         "state": sale.state,
         "chest": sale.chest,
         "bought": sale.bought,
-        "taken": [n for n in range(COUNT) if sale.taken >> n & 1],
+        "taken": places(sale.taken),
     }
     if tries is not None:
         body["tries"] = tries
@@ -137,44 +135,25 @@ async def _pay(uow: Uow, sale: SaleChest, videos: int, shown: int | None) -> Non
     sale.bought += videos
 
 
-async def _deliver(uow: Uow, order: Order, now: datetime) -> None:
-    order.status = "delivered"
-    await uow.deliveries.release(order.id, now)
-
-
 async def _buy(
     uow: Uow, sale: SaleChest, held: Order, chests: Sequence[int], shown: int | None, now: datetime
 ) -> int | None:
     """The videos of these `chests` (any still offered, in any order) move to an order of their own,
     sent now, for one payment; the others stay held. The last ones send the held order itself. All
     or nothing: with one of them bought already it is a repeat, and nothing changes (None)."""
-    if not chests or len(set(chests)) < len(chests) or not set(chests) <= set(range(COUNT)):
-        raise Notice(t(BAD_CHEST))
-    if any(sale.taken >> chest & 1 for chest in chests):
+    check(chests)
+    if sale.taken & bits(chests):
         return None
     cards, free = await uow.deck.cards(held.id), left(sale)
     await _pay(uow, sale, len(chests), shown)
-    sale.taken |= sum(1 << chest for chest in chests)
+    sale.taken |= bits(chests)
     sale.chest = chests[-1]
     if len(cards) == len(chests):
-        await _deliver(uow, held, now)
+        await release(uow, held, now)
         sale.state, sale.settled_at = DONE, now
         return held.id
-    bought = await uow.orders.add(
-        Order(
-            user_id=sale.user_id,
-            product_name=order_name(len(chests)),
-            price_cents=0,
-            discount_cents=0,
-            total_cents=0,
-            status="pending",
-            content="",
-            source=SOURCE,
-        )
-    )
-    await uow.deck.split_off(held, bought, [cards[free.index(n)] for n in sorted(chests)], now)
-    held.product_name = order_name(len(cards) - len(chests))
-    await _deliver(uow, bought, now)
+    bought = await part(uow, held, [cards[free.index(n)] for n in sorted(chests)], now)
+    await release(uow, bought, now)
     sale.state = RESTING
     return bought.id
 
@@ -205,7 +184,7 @@ async def _act(
     if (action, sale.state) not in ((ALL, HELD), (REST, RESTING)):
         return None  # a repeat: answered as it stands
     await _pay(uow, sale, len(await uow.deck.cards(held.id)), shown)
-    await _deliver(uow, held, now)
+    await release(uow, held, now)
     sale.taken = (1 << COUNT) - 1
     sale.state, sale.settled_at = DONE, now
     return held.id

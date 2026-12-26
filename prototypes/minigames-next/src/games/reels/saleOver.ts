@@ -1,23 +1,21 @@
-// The discount over the reels: the red page of all the games (games/chest/sale.ts) on its wine shade over the whole screen, fitted as a deck of
-// videos is (games/chest/open.ts). What the shade covers is not drawn; then it goes, and the reels stand as they were.
-import gsap from "gsap";
-import { Container, Sprite, Texture } from "pixi.js";
+// A discount or one won video over the reels: the red page of all the games (games/chest/sale.ts) behind the wine curtain that has closed on them (saleWay.ts), fitted as a
+// deck of videos is (games/chest/open.ts). What is under the page is not drawn; the curtain closes over it again, and opens on the reels as they stood.
+import { Container, Rectangle } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { acquire, release, upload } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
 import { layout, onLayout } from "../../core/viewport";
-import { homeLook } from "../../design/parts/home";
 import { saleLook } from "../../design/parts/sale";
-import { palette } from "../../design/tokens";
-import { reelsBuyChests, reelsSale, reelsSaleClosed } from "../../services/reels";
+import { reelsBuyChests, reelsSale, reelsSaleClosed, type ReelsPlay } from "../../services/reels";
 import { openSale, saleAhead } from "../chest/sale";
-import { buyTries, type SaleShop } from "../chest/saleShop";
+import { buyTries, giftShop, type SaleShop } from "../chest/saleShop";
+import type { Way } from "./saleWay";
 
 const OWNER = "reelsSale", BUNDLES = ["win", "chest", "sale"], CHESTS = 3, EXIT = "sale.toReels", AGAIN = 2000; // not-look: the server's own number of chests, the network's time
 
-/** The page's pictures come while the reels rest: into the memory only. They go to the graphics card when a spin brings a discount (`salePageAhead`). */
+/** The page's pictures come while the reels rest: into the memory only. They go to the graphics card when a spin brings a discount or a video (`salePageAhead`). */
 export const salePictures = (): Promise<unknown> => Promise.all(BUNDLES.map((b) => acquire(b, OWNER, undefined, false, "quiet")));
-/** The same once the page is up: a discount is won, so on a lost connection they are asked for until they come, or he has gone. */
+/** The same once the page is up: it is won, so on a lost connection they are asked for until they come, or he has gone. */
 async function surely(gone: () => boolean): Promise<void> {
   while (!gone() && !(await salePictures().then(() => true, () => false))) await new Promise((done) => setTimeout(done, AGAIN));
 }
@@ -27,52 +25,60 @@ const stage = (): { w: number; h: number } => {
   const { zone } = layout();
   return { w: zone.w, h: zone.h };
 };
-/** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `percent`, while the reels rest: with numbers that stand for the real ones. With it,
- *  as the reels still run to a discount: its own numbers are written, and all it is drawn with goes to the graphics card, a picture a frame. */
-export function salePageAhead(percent?: number): Step[] {
-  const at = percent === undefined ? saleLook.sample : { percent, ...reelsSale(percent) };
-  const shop: SaleShop = {
-    percent: at.percent, full: at.full, unit: at.unit, count: CHESTS, exit: EXIT, taken: () => [],
-    buy: () => Promise.resolve("gone"), topup: () => Promise.resolve(false), leave: () => undefined,
+/** a discount that nobody has won: its numbers stand for the real ones */
+const SAMPLE: SaleShop = {
+  ...saleLook.sample, count: CHESTS, exit: EXIT, taken: () => [],
+  buy: () => Promise.resolve("gone"), topup: () => Promise.resolve(false), leave: () => undefined,
+};
+/** the same for one video, whose words and buttons are its own */
+const GIFT = giftShop({ count: CHESTS, price: 2 * saleLook.sample.full, left: 0 }, { exit: EXIT, rooms: false }); // not-look: the two others are priced
+/** what is made while the reels rest */
+export const samples = [SAMPLE, GIFT] as const;
+/** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `real`, while the reels rest: a sample. With it, as the reels still run
+ *  to what it sells: its own numbers are written, and all it is drawn with goes to the graphics card, a picture a frame. */
+export const salePageAhead = (shop: SaleShop, real = !samples.some((s) => s === shop)): Step[] => saleAhead(shop, stage(), real ? (root) => void upload(root, true) : undefined);
+
+/** What the page asks for this win: the chests of one video, or those of a discount. */
+export function shopOf({ sale: percent, peeks, chests, play }: ReelsPlay): SaleShop {
+  if (chests) return giftShop(chests, { exit: EXIT, rooms: false, play });
+  const { full, unit } = reelsSale(percent);
+  return {
+    percent, full, unit, count: CHESTS, peeks, exit: EXIT, topup: buyTries, leave: reelsSaleClosed,
+    taken: () => reelsSale(percent).taken,
+    buy: (want) => reelsBuyChests(want, unit * want.length),
   };
-  return saleAhead(shop, stage(), percent === undefined ? undefined : (root) => void upload(root, true));
 }
 
 export interface SaleOver {
-  /** the chests bought, once the reels stand bare again; null: it was dropped */
+  /** the chests that are his, once the reels stand bare again; null: it was dropped */
   bought: Promise<number | null>;
-  /** the scene goes: the page is off at once, and the discount waits on the server */
+  /** the scene goes: the page is off at once, and what was won waits on the server */
   drop: () => void;
 }
 
-/** `covered`: the shade hides the reels now. */
-export function openSaleOver(root: Container, percent: number, peeks: SaleShop["peeks"], covered: () => void): SaleOver {
+/** `way`: the curtain between the reels and the page, which has closed or is closing. `covered`: it hides the reels now. */
+export function openSaleOver(root: Container, sells: SaleShop, way: Way, covered: () => void): SaleOver {
   let leave!: () => void, dropped = false, told = false;
   const left = new Promise<void>((r) => (leave = r));
   // the server hears of the way out once, and not at all if the scene was taken away
   const tell = (): void => {
     if (told || dropped) return;
     told = true;
-    reelsSaleClosed();
+    sells.leave();
   };
-  const { full, unit } = reelsSale(percent);
-  const shop: SaleShop = {
-    percent, full, unit, count: CHESTS, peeks, exit: EXIT, topup: buyTries, leave: tell,
-    taken: () => reelsSale(percent).taken,
-    buy: (chests) => reelsBuyChests(chests, unit * chests.length),
-  };
+  const shop: SaleShop = { ...sells, leave: tell };
 
-  const page = new Container({ label: "saleOver" }), shade = new Sprite(Texture.WHITE), host = new Container({ label: "chestHost" });
-  shade.tint = palette[saleLook.back.dark];
-  // no tap reaches the reels through it
-  shade.eventMode = "static";
-  page.addChild(shade, host);
-  const under = root.children.filter((c) => c.renderable);
-  root.addChild(page);
+  const page = new Container({ label: "saleOver" }), host = new Container({ label: "chestHost" }), floor = new Container({ label: "saleFloor" }), area = new Rectangle();
+  // no tap reaches the reels through it. It lies under the page and is not its parent: all that is inside a part that hears taps hears them too, and the prices took those of their chests
+  floor.eventMode = "static";
+  floor.hitArea = area;
+  page.addChild(floor, host);
+  const under = root.children.filter((c) => c.renderable && c !== way.body);
+  root.addChildAt(page, root.getChildIndex(way.body));
   const size = stage();
   const fit = (l: Layout): void => {
-    shade.width = l.width;
-    shade.height = l.height;
+    area.width = l.width;
+    area.height = l.height;
     const { x, y, s } = stageIn(l.zone, size.w, size.h);
     host.scale.set(s);
     host.position.set(x, y);
@@ -89,26 +95,23 @@ export function openSaleOver(root: Container, percent: number, peeks: SaleShop["
 
   const run = async (): Promise<number | null> => {
     try {
-      const shaded = new Promise<void>((done) => void gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade, onComplete: done }));
       const pictures = surely(() => dropped);
-      await Promise.race([shaded, left]);
+      await Promise.race([way.shut(), left]);
       if (dropped) return null;
       draw(false);
       covered();
       await Promise.race([pictures, left]);
       if (dropped) return null;
-      const bought = await openSale(host, shop, size, left);
+      const bought = await openSale(host, shop, size, left, way);
       if (bought === null) return null;
       tell();
-      draw(true);
-      await gsap.to(shade, { alpha: 0, duration: saleLook.motion.leave });
       return dropped ? null : bought;
     } finally {
       draw(true);
-      gsap.killTweensOf(shade);
       stopFit();
       page.destroy({ children: true, context: true });
       dropSalePictures();
+      if (!dropped) way.part();
     }
   };
   return {

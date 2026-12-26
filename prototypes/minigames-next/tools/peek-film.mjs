@@ -77,18 +77,15 @@ for (const path of paths) {
     await cast.send("Page.startScreencast", { format: "jpeg", quality: 80, everyNthFrame: 1 });
   }
   if (kind === "trio") {
-    await page.waitForFunction(() => !!window.__probe.hook("trio"), null, { timeout: 30000 });
+    await page.waitForFunction(() => !!window.__probe.hook("sale"), null, { timeout: 30000 });
     await wait(2600);
     await shot("choose");
-    const pos = await page.evaluate(() => window.__probe.hook("trio").chests);
+    const pos = await page.evaluate(() => window.__probe.hook("sale").chests);
     await page.mouse.click(pos[1].x, pos[1].y);
     await burst(14, 400);
-    if (v === "1") {
-      await wait(800);
-      await shot("offer");
-      // no piece: no offer (the screen is as before)
-      if (await tap(page, /ЗАБРАТЬ/, 3000).then(() => true, () => false)) await burst(8, 450);
-    }
+    await wait(800);
+    await tap(page, /ЗАБРАТЬ/);
+    await burst(8, 450);
   } else {
     await tap(page, /^ОТКРЫТЬ СУНДУК$/);
     await burst(10, 300);

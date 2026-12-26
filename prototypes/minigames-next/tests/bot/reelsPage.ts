@@ -1,17 +1,17 @@
 // «Барабаны» in the page against a made-up server.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { reelsList } from "./reels";
-import { home, installTelegram, json, mockServer, openGame, stateBody, tapLabel, tapText } from "./tg";
+import { home, installTelegram, json, mockServer, NO_TRIES, openGame, stateBody, tapLabel, tapText } from "./tg";
 
-export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; film: boolean; stars: number; tickets: number; wallet: number }
+export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; stars: number; tickets: number; wallet: number }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
 /** what the scene says of itself; undefined: it is not there */
 export const reels = (page: Page): Promise<Report | undefined> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("reels"));
 export const until = (page: Page, what: (r: Report) => boolean, message: string): Promise<void> =>
   expect.poll(async () => what((await reels(page))!), { timeout: 60_000, message }).toBe(true);
 
-/** what the red page of a discount says of itself (games/chest/sale.ts); undefined: it is not there */
-export interface Sale { bought: number; looked: number[]; tags: { x: number; y: number; shown: boolean }[] }
+/** what the red page of the three chests says of itself (games/chest/sale.ts: a discount, one won video), in any of the games; undefined: it is not there */
+export interface Sale { state: string; title: string; bought: number; taken: number[]; looked: number[]; asking: boolean; cross: { x: number; y: number }; tags: { x: number; y: number; shown: boolean }[]; buttons: { word: string }[] }
 export const sale = (page: Page): Promise<Sale | undefined> => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): Sale | undefined } }).__probe.hook("sale"));
 export const saleStands = (page: Page): Promise<void> => expect.poll(async () => !!(await sale(page)), { timeout: 60_000, message: "the page of the discount" }).toBe(true);
 /** The chest is opened by its price, to look in. Tapped again until it is: the page takes no tap while it comes in. */
@@ -30,6 +30,21 @@ export async function buyChest(page: Page, i: number): Promise<void> {
   await openChest(page, i);
   await tapText(page, /^Забрать это$/, 60_000);
   await expect.poll(async () => (await sale(page))?.bought, { timeout: 60_000 }).toBe(had + 1);
+}
+/** The page is gone. */
+export const saleGone = (page: Page): Promise<void> => expect.poll(async () => !!(await sale(page)), { timeout: 60_000, message: "the page of the chests is gone" }).toBe(false);
+/** The chests of one won video on a server: the first is free, the two others cost 3 tries each, all the three can be sold for a key. What he has taken is remembered. */
+export function videoChests(tries: () => number, offer?: object): (r: Route) => Promise<void> {
+  let taken: number[] = [];
+  return (r) => {
+    const { action, chest, chests } = r.request().postDataJSON() as { action: string; chest: number | null; chests?: number[] };
+    if (action === "sell") return json(r, { outcome: "sell", chest: null, keys: 1, tries: tries(), rest: null, taken: [], offer });
+    if (action === "skip") return json(r, { outcome: "one", chest: taken[0] ?? null, keys: 0, tries: tries(), rest: "gone", taken });
+    const want = chests ?? [chest!], cost = 3 * (want.length - (taken.length ? 0 : 1));
+    if (tries() < cost) return json(r, NO_TRIES, 400);
+    taken = [...taken, ...want].sort();
+    return json(r, { outcome: "one", chest: taken[0], keys: 0, tries: tries() - cost, rest: taken.length === 3 ? "taken" : "held", taken, offer });
+  };
 }
 /** The player's numbers as the server has them (`last`: the number of his newest spin), and what waits for him: a test changes both, the state and the list
  *  say the same. */

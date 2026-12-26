@@ -103,7 +103,7 @@ async def test_the_report_of_a_week(uow: Uow) -> None:
         Drawn("videos", 2, {"bonus": (1, 0), "bought": (1, 0)}),
     ]
     assert (r.shut, r.refusals) == ({"cap": 1, "fund": 1}, {"no_tries": 2})
-    assert r.videos == Videos(kept=1, late=2, sold=0, burned=1)
+    assert r.videos == Videos(kept=1, late=2, sold=0, burned=1, tries=0)
 
 
 async def test_a_spin_is_compared_with_the_plan_wherever_its_try_came_from(uow: Uow) -> None:
