@@ -28,7 +28,7 @@
 | `game_shown` | экран загрузки ушёл: столько игрок ждал всего | `ms`, `first` (первый раз на этом телефоне; в первые дни после выкладки так отметятся и те, кто играл раньше), `quality`, `platform` |
 | `scene_view` | открылся экран | `scene`, `from` |
 | `game_start` / `game_finish` / `game_abort` | колесо, сапёр, комната | `game`, `paid`, `ms`, `prize` |
-| `reels_visit` | «Барабаны»: один заход целиком, когда игрок ушёл с экрана или свернул игру (если крутил) | `ms`, `spins`, `runs` (запусков), `fast` и `auto` (прокруток быстро и подряд), `taps`; билеты `free`/`bonus`/`bought`; прокрутки по призам `n_empty`/`n_stars`/`n_videos`/`n_tries`/`n_discount`/`n_coupon`; звёзды `cost` (заплачено) и `stars` (выиграно); `videos` и `tries` (выиграно); видео `kept`/`sold`/`burned`; мини-игра `bonus_offered`/`bonus_done`/`caught` |
+| `reels_visit` | «Барабаны»: один заход целиком, когда игрок ушёл с экрана или свернул игру (если крутил) | `ms`, `spins`, `runs` (запусков), `fast` и `auto` (прокруток быстро и подряд), `taps`; билеты `free`/`bonus`/`bought`; прокрутки по призам `n_empty`/`n_stars`/`n_videos`/`n_tries`/`n_discount`/`n_coupon`; звёзды `cost` (заплачено) и `stars` (выиграно); `videos` и `tries` (выиграно); видео `kept`/`sold`; мини-игра `bonus_offered`/`bonus_done`/`caught` |
 | `short_open` | открылось «не хватает» | `what` (stars/keys), `need` |
 | `webgl_context_lost` | пропала графика | `scene`, `restored` |
 | `perf_summary` | 1 сессия из 10: первый показ каждого экрана, у колеса первое вращение | `scene`, `quality`, `fps_p95` (lt20…55_up), `frames` (кадров всего), из них `over_18` (дольше 18,5 мс, мимо 60 в секунду) и `over_50` (дольше 50 мс, видно как рывок) |
@@ -41,7 +41,7 @@
 | `room_spin` | сервер: прокрутка колеса тайной комнаты за ключ | `stars` (выигрыш, 0 — пусто) |
 | `deck_choice` | сервер: игрок решил, какие видео из колоды оставить (кроме «Барабанов») | `kept`, `sold` (продано за ключи), `late` (не ответил вовремя) |
 | `reels_refused` | сервер: «Барабаны» не дали прокрутить | `reason` (nothing_to_win/price_changed/reels_off/gears_gone/refused/failed). Нехватку билетов и звёзд показывает `short_open` |
-| `chests_choice` | сервер: новичок выбрал в трёх сундуках | `outcome` (one/all/sell/late), `kept` (видео), `sold` (ключей) |
+| `chests_choice` | сервер: игрок, которому выпало одно видео, выбрал в трёх сундуках | `outcome` (one/all/sell/late), `kept` (видео), `sold` (ключей) |
 | `sale_choice` | сервер: игрок решил, что взять из трёх сундуков со скидкой | `action` (one/some/all/rest/skip), `percent` (скидка), `bought` и `paid_tries` — сколько видео и за сколько попыток взято по этой скидке всего |
 
 Открытая игра после выкладки сама берёт новую версию, пока игрок ничего не делает. Это не новое открытие: `page_open`,
@@ -141,7 +141,7 @@
 - **Начали крутить** (Funnel, окно 1 день): `game_ready` → `scene_view` (`scene = reels`) → `reels_visit`;
 - **Отдача** (Trends): две серии по `reels_visit`: сумма `cost` и сумма `stars`. Видео сюда не входят;
 - **Призы** (Trends): `reels_visit`, суммы `n_empty`, `n_stars`, `n_videos`, `n_tries`, `n_discount`, `n_coupon`;
-- **Видео** (Trends): `reels_visit`, суммы `kept`, `sold`, `burned`;
+- **Видео** (Trends): `reels_visit`, суммы `kept`, `sold`;
 - **Как крутят** (Trends): `reels_visit`, среднее `spins`, `taps` и `ms`;
 - **Вернулись** (Retention): старт и возврат `reels_visit`.
 

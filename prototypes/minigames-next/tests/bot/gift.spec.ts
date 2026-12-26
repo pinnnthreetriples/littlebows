@@ -47,6 +47,22 @@ test("to look is free; the first chest costs nothing, the two others their price
   expect(asked(w), "nothing is left to give back").toHaveLength(2);
 });
 
+test("the way out does nothing while a purchase is on its way: the videos paid for are his first", async ({ page }) => {
+  const w = await toGift(page);
+  await buyChest(page, 0);
+  await comes(page, "К колесу");
+  await page.waitForTimeout(1000); // the button hears nothing for a moment after a purchase
+  await page.route("**/api/play/chest", async (r) => {
+    await new Promise((go) => setTimeout(go, 2500));
+    await r.fallback();
+  });
+  await tapText(page, /^Забрать эти$/);
+  await expect.poll(() => asked(w).length).toBe(2);
+  await tapText(page, /^К колесу$/);
+  await expect.poll(async () => (await sale(page))?.taken, { timeout: 20_000, message: "the page stands, and all three are his" }).toEqual([0, 1, 2]);
+  expect(asked(w).map((b) => b?.action), "nothing was given back").toEqual(["some", "some"]);
+});
+
 test("sold: a key, and the way into the secret room beside the way back", async ({ page }) => {
   const w = await toGift(page);
   await tapText(page, /^Продать$/, 30_000);

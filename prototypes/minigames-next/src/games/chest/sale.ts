@@ -125,7 +125,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     yield;
   }
   const free = (): boolean => !!gift && !shop.taken().length, barOf = (n: number): Bar => (free() ? gifts : bars)[n];
-  const sell = gift ? underBar(lay, tk("trio.sell"), true, () => void sellIt()) : null, away = gift ? underBar(lay, tk(shop.exit), false, () => finish()) : null;
+  const sell = gift ? underBar(lay, tk("trio.sell"), true, () => void sellIt()) : null, away = gift ? underBar(lay, tk(shop.exit), false, () => void (busy || finish())) : null;
   let under: Bar | null = sell;
   if (gift) for (const [i, g] of tags.entries()) {
     g.price.landed();
@@ -302,7 +302,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     } finally {
       busy = false;
     }
-    if (!short) return;
+    // (the page may have been taken down while the server answered)
+    if (!short || closed || dark) return;
     // the shop of tries; the purchase goes on once they are there. Until then nothing else is bought (the button is dim), the cross still works
     const pay = [...(shown?.prices ? shown.lamps : []), ...(under === sell ? (sell?.lamps ?? []) : [])], dim = (on: boolean): void => pay.forEach((l) => l.setOff(on));
     const come = await shop.topup(need, () => {
@@ -573,6 +574,11 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     if (dark) return;
     dark = true;
     root.interactiveChildren = false;
+    if (gift?.room) {
+      // the way into the room begins over the page itself: it stands until `leave`
+      disarm();
+      return tell(shop.taken().length);
+    }
     run(() => gsap.to(root, { alpha: 0, duration: SM.leave, ease: ease.in, onComplete: end }));
   }
   let tell: (bought: number | null) => void = () => undefined;

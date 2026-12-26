@@ -1,5 +1,5 @@
 // What the discount's page (sale.ts) asks of the game it was won in: the same page stands over the wheel, «Сапёр» and the reels, and only
-// this differs. `playShop`: the discount of the last play, for the wheel and «Сапёр»; the reels have their own (scenes/reels.ts).
+// this differs. `playShop`: the discount of the last play, for the wheel and «Сапёр»; the reels have their own (games/reels/saleOver.ts).
 import { openShop } from "../../screens/sheets";
 import { ApiError, isUndecided, type ChestChoice, type Chests, type Sale } from "../../services/api";
 import { buySale, chooseChests, chooseSale, recount, triesCome, triesToPay } from "../../services/game";

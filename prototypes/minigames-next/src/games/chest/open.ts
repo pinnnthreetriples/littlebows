@@ -15,7 +15,7 @@ import { palette } from "../../design/tokens";
 import { saleLook } from "../../design/parts/sale";
 import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
-import type { Chests } from "../../services/api";
+import type { Chests, Sale } from "../../services/api";
 import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
@@ -43,14 +43,13 @@ export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; f
   return { steps, free: () => names.forEach((b) => release(b, owner, true)) };
 }
 
-/** One video won: the same page, its first chest free. Null: he left before he took any, and they wait for him on the server. */
-async function openGift(host: Container, trio: Chests, size: { w: number; h: number }, left: Promise<void>): Promise<ChestEnd["result"]> {
-  const shop = giftShop(trio);
-  await openSale(host, shop, size, left);
-  const { sold, room } = shop.gift!, kept = shop.taken().length;
-  if (!kept && !sold) return null;
-  const at = host.toGlobal({ x: size.w / 2, y: size.h / 2 }); // not-look: the middle of the page
-  return { kept, sold: +sold, keys: +sold, room, from: { x: at.x, y: at.y } };
+/** The red page of three chests, for a discount (`trio` null) or one video won, whose first chest is free. `seen`: its own way out closed it, not Back.
+ *  `result` is null when nothing was won or he left before he took any: a won video waits for him on the server then. */
+async function openRed(host: Container, sale: Sale | null, trio: Chests | null, size: { w: number; h: number }, left: Promise<void>): Promise<{ seen: boolean; result: ChestEnd["result"] }> {
+  const shop = trio ? giftShop(trio) : playShop(sale!), seen = (await openSale(host, shop, size, left)) !== null, kept = shop.taken().length;
+  if (!shop.gift || (!kept && !shop.gift.sold)) return { seen, result: null };
+  const { sold, room } = shop.gift, at = host.toGlobal({ x: size.w / 2, y: size.h / 2 }); // not-look: the middle of the page
+  return { seen, result: { kept, sold: +sold, keys: +sold, room, from: { x: at.x, y: at.y } } };
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), inside the safe zone; a night
@@ -132,16 +131,28 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     });
     made = true;
     if (sale) saleSeen();
-    if (sale) {
-      const bought = await openSale(host, playShop(sale), size, left);
-      // the page has gone dark: the game comes back out of it (Back took it away: at once)
-      uncover();
-      if (bought !== null) await gsap.to(shade, { alpha: 0, duration: saleLook.motion.leave });
-      return false;
+    if (sale || trio) {
+      const { seen, result } = await openRed(host, sale, trio, size, left);
+      if (trio && !result) leaveDeck(); // left undecided
+      if (!result?.room) {
+        // the page has gone dark: the game comes back out of it (Back took it away: at once)
+        uncover();
+        if (seen) await gsap.to(shade, { alpha: 0, duration: saleLook.motion.leave });
+        return false;
+      }
+      // it stands under the way into the room until that covers it
+      end = {
+        result,
+        dispose: () => {
+          host.visible = false;
+          leave();
+        },
+      };
+    } else {
+      end = await openChest(host, p, size, left);
+      if (!end.result) leaveDeck(); // left undecided
     }
-    end = trio ? { result: await openGift(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
     const r = end.result;
-    if (!r) leaveDeck(); // left undecided
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
     // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
     // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
@@ -165,6 +176,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     stopFit?.();
     popOverlay("deck");
     end?.dispose();
+    if (discount && end) await left; // the page takes itself down first
     host.destroy({ children: true, context: true });
     shade.destroy();
     release("chest", "chest");

@@ -13,7 +13,7 @@ In «Барабаны» the page may also say that cards were `burn`ed: shown fo
 They leave the order as the sold ones do and give no key. Only the page can say so, on an open
 screen: a player who lost the connection or closed the game has a deck nobody answered, and it is
 delivered in full as above. He gains nothing by that, as he could have kept the videos anyway.
-The newbie's three chests are a held play too, settled by chests.py (late: the first video)."""
+The three chests of one won video are a held play too, settled by chests.py (late: the first video)."""
 
 import logging
 from datetime import datetime
