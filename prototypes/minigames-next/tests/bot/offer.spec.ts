@@ -124,23 +124,30 @@ const rects = (page: Page) => page.evaluate(() => (window as unknown as { __prob
 
 test("the discount's time runs out on the home: the wheel grows into the plate's room, frame by frame", async ({ page }) => {
   await page.setViewportSize(LOW);
+  // the page's clock jumps when the test says so: on a slow machine a short discount ran out before the home had come
+  await page.addInitScript(() => {
+    const w = window as unknown as { __ahead: number }, now = performance.now.bind(performance);
+    w.__ahead = 0;
+    performance.now = () => now() + w.__ahead;
+  });
   await installTelegram(page);
-  await mockServer(page, stateBody({ offer: won(25, 12) }));
+  await mockServer(page, stateBody({ offer: won(25) }));
   await openGame(page);
   await home(page);
   await expect.poll(async () => !!(await rects(page)).plate, PLATE).toBe(true);
   await settle(page);
-  // the wheel's width in every frame from here until it has stood still a while after the plate went
+  // the wheel's width in every frame from here until it has stood still for a while after it grew
   const seen = await page.evaluate(() => new Promise<number[]>((done) => {
     const hook = (window as unknown as { __probe: { hook(n: string): Rects } }).__probe.hook, out: number[] = [];
-    let gone = 0;
-    const look = (t: number): void => {
-      const r = hook("homeRects");
-      out.push(r.wheel.w);
-      if (!r.plate) gone ||= t;
-      if (gone && t - gone > 1500) done(out);
+    let still = 0;
+    const look = (): void => {
+      const { w } = hook("homeRects").wheel;
+      still = w === out[out.length - 1] ? still + 1 : 0;
+      out.push(w);
+      if (w > out[0] && still > 20) done(out);
       else requestAnimationFrame(look);
     };
+    (window as unknown as { __ahead: number }).__ahead = 2 * 3600 * 1000;
     requestAnimationFrame(look);
   }));
   const first = seen[0], last = seen[seen.length - 1], grown = last - first;
