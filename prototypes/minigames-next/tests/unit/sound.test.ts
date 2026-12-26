@@ -6,7 +6,7 @@ import type { Engine } from "../../src/audio/engine";
 import { makeSpin, meets, pegAt } from "../../src/audio/wheel";
 import { spinLook } from "../../src/design/parts/spin";
 import { wheelLook } from "../../src/design/parts/wheel";
-import { soundLook } from "../../src/design/parts/sound";
+import { playback as soundLook } from "../../src/design/parts/audioGraph";
 
 const N = 10, STEP = (Math.PI * 2) / N, LATENCY = 0.05;
 /** slower than SLOW (rad/s) a peg bends the pointer and lets it go BENDS of a sector later: the click is heard then */

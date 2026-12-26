@@ -1,4 +1,4 @@
-import { studio as K } from "../design/parts/studio";
+import { mixer as K } from "../design/parts/audioGraph";
 import type { Sfx } from "./engine";
 
 export const awards = ["award0", "award1", "award2", "award3", "award4"] as const;

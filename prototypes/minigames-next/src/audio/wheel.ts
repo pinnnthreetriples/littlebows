@@ -1,8 +1,7 @@
 // The sound of one spin: the wind that flies round the head, a click for each peg, the player's taps.
 // The clicks follow the wheel's own timetable, not the frames: every frame asks where the wheel WILL be (`ahead`) and gives the clicks
 // of the next moments their exact times, so they stay even on a slow phone and are heard as the peg meets the pointer.
-import { soundLook as K } from "../design/parts/sound";
-import { studio } from "../design/parts/studio";
+import { mixer, playback as K } from "../design/parts/audioGraph";
 import { wheelLook } from "../design/parts/wheel";
 import { clamp01, lerp } from "../fx/curves";
 import type { Engine, Sfx } from "./engine";
@@ -49,7 +48,7 @@ export function meets(ahead: (s: number) => number, edge: number, span: number):
 
 export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) => number): SpinSound {
   const pegStep = (Math.PI * 2) / n;
-  const wind = E.wind(), axle = E.wind("axle"), bearing = studio.wheel;
+  const wind = E.wind(), axle = E.wind("axle"), bearing = mixer.wheel;
   let peg = -1;
   let passed = pegAt(S.theta, pegStep), clicks = 0, taps = 0, turn = 0, hot = false, last = false, hushed = false, lightLeft = 0, was = 1;
   /** how far the wind steps back for a blow (0: not at all), and how long it stays so and the plain taps are silent: the turbo's */

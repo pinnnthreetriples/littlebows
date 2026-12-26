@@ -10,9 +10,10 @@ import { prizeLevel, soundOn, type Part } from "../core/sound";
 import { on as tgOn } from "../core/telegram";
 import { grade, type Prize } from "../design/catalog";
 import { winLook } from "../design/parts/win";
-import { soundLook as K } from "../design/parts/sound";
+import { mixer, playback as K } from "../design/parts/audioGraph";
 import { reelMix } from "../design/parts/reelsSound";
 import { studio } from "../design/parts/studio";
+import { soundLook } from "../design/parts/sound";
 import { awards, Mix, rank, type Award, type Bed } from "./mix";
 import places from "./places.json";
 import { makeSpin, type SpinSound, type SpinState } from "./wheel";
@@ -258,12 +259,12 @@ export class Engine {
     const detail: readonly string[] = K.detail;
     if (detail.includes(name)) return this.voices.size < K.voices - K.reserve;
     if (this.voices.size < K.voices) return true;
-    const critical: readonly string[] = studio.critical;
+    const critical: readonly string[] = mixer.critical;
     if (!critical.includes(name)) return false;
     let victim: Voice | undefined, cost = Infinity;
     for (const v of this.voices) {
       if (critical.includes(v.name) || v === this.flourish || v === this.showing) continue;
-      const weight = detail.includes(v.name) ? 1 : studio.priority;
+      const weight = detail.includes(v.name) ? 1 : mixer.priority;
       const value = weight * v.level * Math.max(0, v.end - now);
       if (value < cost) { cost = value; victim = v; }
     }
@@ -273,7 +274,7 @@ export class Engine {
   }
 
   private spinLoad(): number {
-    const now = this.ctx?.currentTime ?? 0, F = studio.fatigue;
+    const now = this.ctx?.currentTime ?? 0, F = mixer.fatigue;
     this.strain = Math.min(1, this.strain * Math.exp(-Math.max(0, now - this.lastSpin - F.rest) / F.rest) + 1 / F.spins);
     this.lastSpin = now;
     return this.strain;
@@ -286,7 +287,7 @@ export class Engine {
       if (!hitIn) this.early = { name, level, rate, side, at: performance.now() };
       return null;
     }
-    const F = studio.fatigue, t = c.currentTime, target = t + Math.max(0, hitIn - this.latency);
+    const F = mixer.fatigue, t = c.currentTime, target = t + Math.max(0, hitIn - this.latency);
     if (name === "count" && Math.abs(target - this.lastTick) < F.tick) return null;
     if (name === "glow" && t - this.lastGlow < studio.room.interval) return null;
     if (!this.admit(name, t)) return null;
@@ -349,7 +350,7 @@ export class Engine {
   }
   /** Invoked by the visible reveal, never by the preloaded result or a loss. */
   award(stars: number, rarity: Award, videos: number, quick: boolean): void {
-    const c = this.ctx, A = studio.award;
+    const c = this.ctx, A = mixer.award;
     if (!this.on.music || !this.on.effects || !this.sounds || c?.state !== "running" || document.hidden || this.sleeping) return;
     const tier = rank(stars, rarity, videos);
     if (quick && tier < 3 && c.currentTime - this.lastAward < A.repeat * (1 + this.strain)) return;
@@ -377,7 +378,7 @@ export class Engine {
     const was = this.showing;
     if (was && this.ctx) {
       // the same show, told again now that its window is open: kept unless the window came late
-      if (was.name === name && Math.abs(was.hitAt + this.latency - this.ctx.currentTime - hitIn) < K.win.late) return;
+      if (was.name === name && Math.abs(was.hitAt + this.latency - this.ctx.currentTime - hitIn) < soundLook.win.late) return;
       this.fade(was);
     }
     this.showing = this.play(name, hitIn, level);
@@ -406,7 +407,7 @@ export class Engine {
     this.showing = null;
     // a blow still to come has nothing left on the screen to fall on; what has struck rings out
     for (const v of this.ahead) if (v.hitAt > this.ctx!.currentTime) this.fade(v);
-    this.under("rest", again ? K.win.again : 0);
+    this.under("rest", again ? soundLook.win.again : 0);
   }
 
   spin(S: SpinState, n: number, ahead: (s: number) => number): SpinSound {
@@ -418,7 +419,7 @@ export class Engine {
   reels(): Wind {
     const strain = this.spinLoad();
     const air = this.wind("roll"), paper = this.wind("ribbon"), axle = this.wind("axle");
-    const gear = this.wind("gear"), motor = this.wind("motor"), R = studio.reels;
+    const gear = this.wind("gear"), motor = this.wind("motor"), R = mixer.reels;
     return {
       set: (level, rate, bright) => {
         const rush = Math.min(1, rate / reelMix.roll.high), detail = level * (1 - strain * R.soften);
@@ -442,7 +443,7 @@ export class Engine {
   wind(bed: Bed = "wind"): Wind {
     const c = this.ctx;
     if (!c) return { set: () => {}, stop: () => {} };
-    const follow = studio.reels.follow[bed], coast = studio.reels.coast[bed];
+    const follow = mixer.reels.follow[bed], coast = mixer.reels.coast[bed];
     const W = K.wheel.wind, gain = c.createGain(), low = c.createBiquadFilter(), pan = bed === "wind" ? c.createPanner() : null;
     low.type = "lowpass";
     gain.gain.value = 0;
@@ -460,7 +461,7 @@ export class Engine {
       low.connect(dip).connect(pan).connect(channel);
     } else if ((bed === "gear" || bed === "ribbon") && c.createStereoPanner) {
       const side = c.createStereoPanner();
-      side.pan.value = bed === "gear" ? studio.reels.side : -studio.reels.side;
+      side.pan.value = bed === "gear" ? mixer.reels.side : -mixer.reels.side;
       low.connect(side).connect(channel);
     } else low.connect(channel);
     let src: AudioBufferSourceNode | null = null, speed = 1, muted = false;

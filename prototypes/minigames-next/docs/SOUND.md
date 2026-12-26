@@ -1,6 +1,7 @@
 # The game's sound
 
-Code: `src/audio/` (the player), `src/core/sound.ts` (what the game calls), `src/design/parts/sound.ts` (levels and times).
+Code: `src/audio/` (the player), `src/core/sound.ts` (what the game calls), `src/design/parts/sound.ts` (scene cues).
+Only the deferred engine imports `src/design/parts/audioGraph.ts` (playback, bus levels, motion and recovery times).
 The files in `src/audio/files/` are made by `tools/build-sound.py` from the packs and tunes below; the sources are not in the repository.
 
 Each piece is there twice: Opus in `.ogg`, and AAC in `.m4a` for what cannot decode the first (iPhones before iOS 18.4).
@@ -18,7 +19,7 @@ How it goes on without a seam (the owner, 2026-12-25: the music must never vanis
 - Let the last chord decay under the next entrance. Schedule the new source 2.25 s before the old one ends. Its exponential rise reaches
   95% after 1.1 s. Dampen the outgoing tail after 0.85 s, or 0.38 s for Carnivale, which holds its level longer.
 - The shipped Magic Escape Room excerpt measures -15 LUFS integrated. The other five are near -20 LUFS.
-  The playback trim in `music.magicGain` offsets that difference. Check both formats with FFmpeg `ebur128=peak=true` after replacing any files.
+  The playback trim in `playback.music.magicGain` offsets that difference. Check both formats with FFmpeg `ebur128=peak=true` after replacing any files.
 - Prefetch 18 s before the transition and normally schedule it 3 s ahead. If the next recording is missing 1.1 s before the join,
   repeat from the current buffer. A failed file moves to the end of the queue. Release the outgoing buffer when its source ends.
 - A tune's own quiet passages are lifted (`RIDE`): on a phone, under the game's sounds, 10 dB down is no music at all.
@@ -77,7 +78,7 @@ The builder writes both codecs and a shared timing index. At 48 kHz the stereo b
 
 `src/audio/mix.ts` routes every sample to UI, mechanics, ambience, rewards, cinema or stingers.
 Music retains its scene fader. Four separate gain nodes dip music, mechanics, ambience and reward impacts under a stinger.
-Adjust the depth, recovery, surfaces and prize thresholds in `src/design/parts/studio.ts`.
+Adjust the depth, recovery and prize thresholds in `src/design/parts/audioGraph.ts`. Keep UI materials in `src/design/parts/studio.ts`.
 Both profile switches must be on to hear a musical reward. Ordinary win impacts still play with music off.
 Call `award` once at the visible reveal. For stars the thresholds are 10, 50, 100 and 500.
 Other prizes use their rarity, with ten or more videos taking the top tier.
@@ -114,7 +115,7 @@ The source still counts in browser node telemetry until ended. Master peak round
 The rotation history builds to full effect across 50 spins. After 24 seconds at rest it decays exponentially.
 Only details, the paper and air, busy clicks and the frequency of minor auto awards soften. At full adaptation the detail trim is 27%.
 The counter rejects marks closer than 46 ms. The award duck holds for 64% of the scheduled interval, including lead, and is recalculated
-on a speed change. Closing the result releases it. Each layer has separate smoothing and release constants in studio.reels.
+on a speed change. Closing the result releases it. Each layer has separate smoothing and release constants in mixer.reels.
 The next use of a layer retires its previous tail quickly. A muted loop releases its source even if the animation keeps moving.
 If re-enabled during release it resumes after the old source ends, provided the controller still belongs to the scene.
 Page hiding drops pending and active hits. The suspended music and retained controllers can resume with the scene.
