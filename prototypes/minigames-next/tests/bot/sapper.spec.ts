@@ -45,6 +45,7 @@ test("a won game: one request, the hats in the server's order, the window with t
   await enter(page);
   for (const i of [8, 3, 0]) expect((await open(page, i)).win).toBe(false);
   expect((await open(page, 4)).win).toBe(true);
+  await expect.poll(() => w.of("/api/play/shown").map((h) => h.body?.hats), "the hats of held videos").toEqual(["8304"]);
   expect(w.of("/api/play").map((h) => ({ ...h.body, request_id: !!h.body?.request_id }))).toEqual([{ game_id: 3, tier_id: 3, request_id: true, deck: true }]);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "+3 видео"), { timeout: 10_000 }).toBe(true);
   await tapText(page, /^Открыть/);
@@ -58,7 +59,7 @@ test("the bomb: the window «не повезло», the server learns it was sho
   await enter(page);
   expect((await open(page, 4)).win).toBe(false);
   expect((await open(page, 5)).win).toBe(true);
-  await expect.poll(() => w.count("/api/play/shown")).toBe(1);
+  await expect.poll(() => w.of("/api/play/shown").map((h) => h.body?.hats)).toEqual(["45"]);
   await tapText(page, /^Играть ещё$/);
   await expect.poll(async () => (await state(page))!.hats.every((h) => h.state === "closed"), { timeout: 10_000 }).toBe(true);
   expect(w.count("/api/play"), "the next game is asked for at its first hat").toBe(1);

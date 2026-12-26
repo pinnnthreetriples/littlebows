@@ -3,16 +3,14 @@ import asyncio
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.handlers.admin import broadcast_send
 from shop_bot.repos.uow import Uow
 from shop_bot.services.broadcast import message_for
 from tests.handlers.harness import Chatter, RecordingSession
 
 
 async def _sent(admin: Chatter) -> list:
-    for _ in range(20):  # the broadcast runs in the background
-        await asyncio.sleep(0.05)
-        if any("Рассылка завершена" in (getattr(c, "text", "") or "") for c in admin.session.calls):
-            break
+    await asyncio.gather(*broadcast_send._tasks)  # it runs in the background, to its end
     return [c for c in admin.session.calls if type(c).__name__ == "CopyMessage"]
 
 

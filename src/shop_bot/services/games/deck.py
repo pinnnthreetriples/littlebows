@@ -29,6 +29,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import record
 from shop_bot.services.games.chests import settle_late
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.hold import BURN_AFTER, HOLD_TIMEOUT, waiting
@@ -84,13 +85,14 @@ async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
     return order
 
 
-async def _chosen(uow: Uow, play: GamePlay, *, late: bool) -> None:
+async def _chosen(uow: Uow, play: GamePlay, now: datetime, *, late: bool) -> None:
     """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time.
     A spin of «Барабаны» writes it down and sends nothing: the page tells of the whole visit."""
     spun = await uow.reels.spins.of_play(play.id)
     if spun is not None:
         spun.late = late
         return
+    await record.chosen(uow, play.id, now, late=late)
     props = {"kept": play.deck_kept or 0, "sold": play.deck_sold or 0, "late": late}
     analytics.on_commit(uow, play.user_id, "deck_choice", props)
 
@@ -156,7 +158,7 @@ async def choose(
             await _take_out(uow, order, play, gone)
         if play.deck_kept:
             await _release(uow, order, now)
-        await _chosen(uow, play, late=False)
+        await _chosen(uow, play, now, late=False)
         await uow.commit()
         await uow.refresh(user)
         return _answer(user.game_keys, play), True
@@ -201,7 +203,7 @@ async def _settle_one(uow: Uow, play_id: int, now: datetime) -> int | None:
     play.deck_sold, play.deck_kept = 0, play.videos_count if order is not None else 0
     if order is not None:
         await _release(uow, order, now)
-    await _chosen(uow, play, late=True)
+    await _chosen(uow, play, now, late=True)
     await uow.commit()
     return user_id
 
