@@ -49,7 +49,8 @@ class PlayDraw(Base):
 
 
 class GameRefusal(Base):
-    """How many plays of a `game` («wheel», «mines», «room») were refused on a `day` (shop time) for
+    """How many plays of a `game` («wheel», «mines», «room», or a withdrawal of stars:
+    «withdraw») were refused on a `day` (shop time) for
     a `reason` (webapp/refusals.py), as `reel_refusals` counts the spins of «Барабаны». No player is
     named."""
 

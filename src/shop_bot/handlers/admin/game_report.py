@@ -6,6 +6,7 @@ any of them is at most three presses from «Статистика»."""
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from shop_bot.handlers.admin import game_report_text as play_words
 from shop_bot.handlers.admin import room_report_text as room_words
@@ -18,6 +19,7 @@ from shop_bot.handlers.admin.stats_picture import Frame, counted_frame, dress, l
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.span import Span
 from shop_bot.services.cards.model import Card
 from shop_bot.services.funnel import local_day
 from shop_bot.services.games import edits, play_report, room_report
@@ -40,10 +42,20 @@ def report_cb(period: str, game: str, action: str = "list", page: int = 1, kind:
     return adm(SECTION, action, 0, page, f"{period}.{game}" + (f".{kind}" if kind else ""))
 
 
+def known_period(period: str) -> str:
+    """The report has no «Всего»: its last 30 days."""
+    return period if period in REPORT_PERIODS else "d30"
+
+
+def days_of(span: Span, now: datetime, tz: ZoneInfo) -> tuple[str, str]:
+    """The first and the last shop day of the span, both in it. `now`: naive UTC."""
+    last = span.until - timedelta(seconds=1) if span.until else now
+    return local_day(span.since or now, tz).isoformat(), local_day(last, tz).isoformat()
+
+
 def entry_row(period: str) -> list[BtnSpec]:
     """The buttons of «🎮 Игры» that open the report; «Всего» opens its last 30 days."""
-    known = period if period in REPORT_PERIODS else "d30"
-    return [cb(f"📈 {name}", report_cb(known, game)) for game, name in GAMES.items()]
+    return [cb(f"📈 {name}", report_cb(known_period(period), game)) for game, name in GAMES.items()]
 
 
 @dataclass(frozen=True)
@@ -214,10 +226,9 @@ async def _people(asked: Asked) -> Rendered:
 
 
 async def _refused(asked: Asked) -> Rendered:
-    uow, span, tz = asked.ctx.uow, asked.frame.span, asked.ctx.config.tz
-    first = local_day(span.since or asked.now, tz)
-    last = local_day(span.until - timedelta(seconds=1) if span.until else asked.now, tz)
-    refusals = await uow.play_draws.stats.refusals(asked.game, first.isoformat(), last.isoformat())
+    uow, span = asked.ctx.uow, asked.frame.span
+    days = days_of(span, asked.now, asked.ctx.config.tz)
+    refusals = await uow.play_draws.stats.refusals(asked.game, *days)
     if asked.game == ROOM:
         lines = play_words.listed(refusals, play_words.REFUSALS) or ["• отказов не было"]
         blocks = ["\n".join(["Не дали прокрутить", *lines])]

@@ -3,7 +3,7 @@
 that was not the day's free one; the data cannot tell whether that try was bought, won or given
 by an admin, so the screen does not say «платные». Money is in «Выручка». The filters are buttons
 that open a choice (the kind of play, the game, the period). Under them «📈 …» open the reports
-(game_report.py)."""
+(game_report.py) and «🧾 …» the invoices (asked_report.py)."""
 
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -22,6 +22,7 @@ from shop_bot.handlers.admin.admin_lists import (
     slice_of,
     when,
 )
+from shop_bot.handlers.admin.asked_report import entry_button
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.game_report import entry_row
@@ -109,6 +110,7 @@ async def _list(found: Listing, look: BtnSpec) -> Rendered:
         *pager(lambda n: found.call("list", n), where),
         *pairs(filters),
         entry_row(found.period),
+        [entry_button(found.period)],
         [cb("⬅️ Назад", adm("stats", value=found.period))],
     ]
     return panel(text, buttons)
