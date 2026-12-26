@@ -19,7 +19,7 @@ import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { uiLook } from "../design/parts/ui";
 import { demoPeek, dropPieces, piecesOf } from "../games/chest/peek";
-import { dropSalePictures, openSaleOver, salePageAhead, salePictures, shopOf, type SaleOver } from "../games/reels/saleOver";
+import { dropSalePictures, openSaleOver, salePageAhead, salePictures, samples, shopOf, type SaleOver } from "../games/reels/saleOver";
 import { Acts } from "../games/reels/acts";
 import { ember } from "../games/reels/ember";
 import { statesLook } from "../design/parts/reelsStates";
@@ -221,17 +221,17 @@ class Reels implements Scene {
     this.made = true;
     void this.theatre();
   }
-  /** The red page of a discount is made once ahead, last of all: its pictures come, its parts are made in the frames in which nothing moves. */
+  /** The red page of a discount, then that of one video, is made once ahead, last of all: its pictures come, its parts are made in the frames in which nothing moves. */
   private async theatre(): Promise<void> {
     const { machine } = this, gone = (): boolean => !this.built || this.machine !== machine;
     // no network: the page's own way in asks for them again
     if (!(await salePictures().then(() => true, () => false)) || gone()) return;
-    const steps = salePageAhead();
-    while (steps.length) {
-      await nextFrame();
-      if (gone()) return;
-      if (this.calm && !this.first.length && !this.more.length) runAhead(steps, SHOWS);
-    }
+    for (const shop of samples)
+      for (const steps = salePageAhead(shop); steps.length; ) {
+        await nextFrame();
+        if (gone()) return;
+        if (this.calm && !this.first.length && !this.more.length) runAhead(steps, SHOWS);
+      }
     this.staged = true;
   }
   /** The reels run to a discount or to one video: the page's numbers are written and its pictures go to the graphics card before they stand. */

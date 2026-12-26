@@ -30,9 +30,13 @@ const SAMPLE: SaleShop = {
   ...saleLook.sample, count: CHESTS, exit: EXIT, taken: () => [],
   buy: () => Promise.resolve("gone"), topup: () => Promise.resolve(false), leave: () => undefined,
 };
-/** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `shop`, while the reels rest: a sample. With it, as the reels still run
+/** the same for one video, whose words and buttons are its own */
+const GIFT = giftShop({ count: CHESTS, price: 2 * saleLook.sample.full, left: 0 }, { exit: EXIT, rooms: false }); // not-look: the two others are priced
+/** what is made while the reels rest */
+export const samples = [SAMPLE, GIFT] as const;
+/** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `real`, while the reels rest: a sample. With it, as the reels still run
  *  to what it sells: its own numbers are written, and all it is drawn with goes to the graphics card, a picture a frame. */
-export const salePageAhead = (shop?: SaleShop): Step[] => saleAhead(shop ?? SAMPLE, stage(), shop && ((root) => void upload(root, true)));
+export const salePageAhead = (shop: SaleShop, real = !samples.some((s) => s === shop)): Step[] => saleAhead(shop, stage(), real ? (root) => void upload(root, true) : undefined);
 
 /** What the page asks for this win: the chests of one video, or those of a discount. */
 export function shopOf({ sale: percent, peeks, chests, play }: ReelsPlay): SaleShop {
