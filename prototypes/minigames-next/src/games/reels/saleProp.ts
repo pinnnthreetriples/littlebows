@@ -17,7 +17,6 @@ export class Prop {
   private readonly fan = new Container({ label: "fan" });
   private readonly bar = spr("rl_clap_bar");
   private readonly cards: Sprite[] = F.cards.map((name) => spr(name, 0, 0, F.k));
-  private readonly pct = spr("rl_tag_pct", 0, F.sign, F.signK);
   /** its sign, on its own way; it is a light one: it flies over everything */
   readonly sign = spr("rl_tag_pct", 0, 0, F.signK);
   private kind: Won = "video";
@@ -28,7 +27,7 @@ export class Prop {
     low.position.set(x, y);
     this.bar.position.set(x, y);
     this.clapper.addChild(this.bar, low);
-    this.fan.addChild(...this.cards, this.pct);
+    this.fan.addChild(...this.cards, spr("rl_tag_pct", 0, F.sign, F.signK));
     this.body.addChild(this.clapper, this.fan);
     this.shade.alpha = P.shade.a;
     this.light.tint = P.light.tint;
@@ -43,18 +42,10 @@ export class Prop {
     const video = (this.kind = kind) === "video";
     this.clapper.visible = video;
     this.fan.visible = !video;
-    this.pct.visible = true;
     this.sign.texture = part(video ? "rl_clap_play" : "rl_tag_pct");
     this.beat(1);
   }
-  /** its own picture has no gold sign any more */
-  strip(): void {
-    this.pct.visible = false;
-  }
-  /** where its sign lies on it, and how big */
-  get signY(): number {
-    return this.kind === "video" ? C.play[1] : F.sign;
-  }
+  /** how big its sign lies on it */
   get signK(): number {
     return this.kind === "video" ? 1 : F.signK; // not-look: as it is drawn
   }

@@ -34,7 +34,7 @@ export const wayLook = {
   /** The beat before the shut cloth, `at` s after they set off; while the page's pictures are still on their way it comes again and again */
   beat: { at: 0.66, s: 0.26, /** the shares of it: the bar is wide open; it strikes */ open: 0.42, hit: 0.62, hold: 0.2, again: 1.5, sparks: 7, /** the light flares and the velvet shivers with it: how much, how fast that goes */ flare: 0.75, shiver: 16, off: 4.2 },
   /** the clapper in two: where the hinge is, where each part's own hinge is; how far the bar opens and how it strikes */
-  clapper: { hinge: [-81.5, -38.2] as P2, low: [0.1128, 0.1335] as P2, bar: [0.089, 0.8052] as P2, play: [-5.3, 46.8] as P2, open: -0.26, shut: 0.205, jump: 14 },
+  clapper: { hinge: [-81.5, -38.2] as P2, low: [0.1128, 0.1335] as P2, bar: [0.089, 0.8052] as P2, open: -0.26, shut: 0.205, jump: 14 },
   /** the fan of five cards with its «%» (as tools/make-symbols.py `fan` lays rl_tag): turns, how far from the pivot; how it shuts before it snaps open */
   fan: { cards: ["rl_cf_moon", "rl_cf_gear", "rl_cf_back", "rl_cf_back", "rl_cf_star"] as const satisfies readonly ArtName[], turns: [-0.92, 0.92, -0.47, 0.47, 0], k: 0.4301, r: 96, y: 58, sign: 22, signK: 0.4626, shut: 0.3, over: 1.16, jump: 14 },
   /** The cloth goes up: when each place's chest is there (left, middle, right), how long its fall takes, how far up it draws first, the end of the fall in which it turns edge-on; the sign, and the

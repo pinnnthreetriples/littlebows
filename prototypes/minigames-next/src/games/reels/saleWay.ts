@@ -61,8 +61,8 @@ export class Way implements Passage {
     this.tabs = new Tabs();
     for (let i = 0; i < MOST; i++) this.actors.push({ p: new Prop(), x: 0, y: 0, k: 1, turn: 0, nx: 0, ny: 0, nk: 1, place: 0, aside: 0, rx: 0, ry: 0, rk: 1, down: false, owed: 0, came: false });
     this.body.addChild(this.tabs);
-    for (const { p } of this.actors) this.body.addChild(p.shade, p.light);
-    this.body.addChild(...this.actors.map((a) => a.p.body), ...this.actors.map((a) => a.p.sign), this.fx);
+    // what is added to the picture lies together, then all the rest: four draw calls
+    this.body.addChild(...this.actors.map((a) => a.p.light), ...this.actors.map((a) => a.p.shade), ...this.actors.map((a) => a.p.body), ...this.actors.map((a) => a.p.sign), this.fx);
     this.tabs.fit(this.w, this.h);
   }
   /** the stage's corner and scale on the screen */
