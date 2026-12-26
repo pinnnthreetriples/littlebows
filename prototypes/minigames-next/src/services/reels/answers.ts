@@ -1,29 +1,26 @@
-// What the player answers to a prize of «Барабаны»: what becomes of a won video, which chests of a discount he buys. The server's answer decides
-// what has come of it, not what was asked.
+// What the player answers to a prize of «Барабаны»: what becomes of the won videos, which chests of a discount he buys (those of one won video:
+// games/chest/saleShop.ts). The server's answer decides what has come of it, not what was asked.
 import { ApiError, isUndecided, type Sale } from "../api";
 import { buyLost, buyReels, buySettled, choiceGivenUp, chooseReels, refresh, skipReels, triesToPay, untilBack } from "../game";
 import { answer, type Wait } from "./queue";
 import { acted, codeOf, list, onReels } from "./server";
 
-/** What the film ends with: kept, sold for a key, or its time ran out. */
-export type Fate = "keep" | "sell" | "gone";
-/** What came of it. «late»: the time to choose was over before the server heard of it, the video is in the chat. */
-export type Fated = "kept" | "sold" | "burned" | "late";
+/** What becomes of several videos: kept, or sold for keys. */
+export type Fate = "keep" | "sell";
+/** What came of it. «late»: the time to choose was over before the server heard of it, the videos are in the chat. */
+export type Fated = "kept" | "sold" | "late";
 /** a choice that does not get through is sent again so many times once the server is back; then the server's own time ends it */
 const ROUNDS = 6;
 
-/** Never throws: the film is over whatever comes. */
+/** Never throws: the choice is over whatever comes. */
 export async function fate(f: Fate): Promise<Fated> {
   const w = onReels(), play = w?.play;
   if (!w || !play?.held || !play.cards?.length) return "late";
   const all = play.cards.map((c) => c.id), sell = f === "sell" ? all : [];
-  // smoke takes the one video whose film has run out; several were not shown one by one, so none of them is taken away
-  const burn = f === "gone" && all.length === 1 ? all : [];
   answer(w.id);
   for (let n = 0; n < ROUNDS; n++) {
     try {
-      const r = await chooseReels(w.id, sell, burn);
-      return r.sold ? "sold" : r.kept ? "kept" : "burned";
+      return (await chooseReels(w.id, sell)).sold ? "sold" : "kept";
     } catch (e) {
       if (!isUndecided(e)) break;
     }
@@ -32,6 +29,14 @@ export async function fate(f: Fate): Promise<Fated> {
   choiceGivenUp(w.id);
   void refresh().catch(() => undefined);
   return "late";
+}
+
+// ---- one won video ----
+/** Its chests are his, or sold: it waits no more. */
+export function chosen(): void {
+  const w = onReels();
+  acted();
+  if (w) answer(w.id);
 }
 
 // ---- the discount ----

@@ -61,20 +61,22 @@ async def post_choose(request: web.Request) -> web.Response:
 
 
 async def post_chest(request: web.Request) -> web.Response:
-    """The newbie's choice of the chests: `action` «one» (with `chest` 0..2), «all» or «sell»;
-    after «one», «rest» (buy the two others) or «skip» (chest_rest.py). `price`: the tries «all» or
-    «rest» costs on the page."""
+    """The choice of the chests of a won video: `action` «one» (with `chest` 0..2), «some» (with
+    `chests`: one to three of them), «all» or «sell»; then, while others are left, «some» of them,
+    «rest» (all of them) or «skip» (chest_rest.py). `price`: the tries the action costs on the page."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
-    opened = _int(body.get("chest"), nullable=True)
+    picked = _picked(body, action)
     if play_id is None or action not in chests.ACTIONS + chest_rest.ACTIONS:
         raise Notice(t(BAD_REQUEST))
     shown = _int(body.get("price"), nullable=True)
     try:
         if action in chest_rest.ACTIONS:
-            return await _rest(request, play_id, action, shown)
-        answer, fresh = await chests.choose(uow, user_id, play_id, action, opened, shown, utc_now())
+            return web.json_response(await _rest(request, play_id, action, picked, shown))
+        answer, fresh = await chests.choose(uow, user_id, play_id, action, picked, shown, utc_now())
+        if action == chest_rest.SOME and not fresh and answer["rest"] == chest_rest.HELD:
+            answer = await _rest(request, play_id, action, picked, shown)
     except (NoTries, PriceMoved) as notice:
         return _unpaid(notice)
     if fresh:  # the kept videos go to the chat, then the newbie's offer
@@ -94,13 +96,26 @@ def _unpaid(notice: NoTries | PriceMoved) -> web.Response:
     return web.json_response({"error": "price_changed", "message": str(notice)}, status=409)
 
 
-async def _rest(request: web.Request, play_id: int, action: str, shown: int | None) -> web.Response:
+def _picked(body: dict[str, Any], action: Any) -> list[int]:
+    """The chests the page names: `chests` of «some», else the one `chest`, if any."""
+    if action != chest_rest.SOME:
+        one = _int(body.get("chest"), nullable=True)
+        return [] if one is None else [one]
+    named = body.get("chests")
+    if not isinstance(named, list):
+        raise Notice(t(BAD_REQUEST))
+    return [n for each in named if (n := _int(each)) is not None]
+
+
+async def _rest(
+    request: web.Request, play_id: int, action: str, picked: list[int], shown: int | None
+) -> dict[str, Any]:
     answer, sent = await chest_rest.choose(
-        request[UOW], request[USER_ID], play_id, action, shown, utc_now()
+        request[UOW], request[USER_ID], play_id, action, picked, shown, utc_now()
     )
-    if sent is not None:  # the two bought videos go to the chat
+    if sent is not None:  # the bought videos go to the chat
         _later(request, send_prize(request.app[BOT], request.app[MAKER], sent))
-    return web.json_response(answer)
+    return answer
 
 
 async def post_sale(request: web.Request) -> web.Response:
@@ -111,11 +126,9 @@ async def post_sale(request: web.Request) -> web.Response:
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
-    chest = _int(body.get("chest"), nullable=True)
-    picked = body.get("chests") if action == sale.SOME else [] if chest is None else [chest]
-    if play_id is None or action not in sale.ACTIONS or not isinstance(picked, list):
+    picked = _picked(body, action)
+    if play_id is None or action not in sale.ACTIONS:
         raise Notice(t(BAD_REQUEST))
-    picked = [n for one in picked if (n := _int(one)) is not None]
     try:
         shown = _int(body.get("price"), nullable=True)
         answer, sent = await sale.choose(uow, user_id, play_id, action, picked, shown, utc_now())

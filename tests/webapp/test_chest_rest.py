@@ -1,5 +1,5 @@
 """The video preview on the server: the pieces' addresses with the chests and the cards, the pieces
-themselves, and «Забрать оба» after the free chest (services/games/chest_rest.py, peek.py)."""
+themselves, and the chests left after the free one (services/games/chest_rest.py, peek.py)."""
 
 import asyncio
 from datetime import timedelta
@@ -59,7 +59,7 @@ async def pieces(maker: async_sessionmaker, folder: Path, skip: str = "") -> dic
     return made
 
 
-async def test_without_the_switch_the_page_gets_no_pieces_and_the_others_go_back(
+async def test_without_the_switch_the_page_gets_no_pieces_and_the_others_still_wait(
     web: TestClient, sessionmaker: async_sessionmaker, config: Settings
 ) -> None:
     body = await to_the_video(web, sessionmaker)
@@ -67,7 +67,7 @@ async def test_without_the_switch_the_page_gets_no_pieces_and_the_others_go_back
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     assert "peeks" not in last["chests"]
     answer = await (await pick(web, body["play_id"], "one", 0)).json()
-    assert answer["rest"] is None
+    assert (answer["rest"], answer["taken"]) == ("held", [0])
     lines, _, mine = await owned(sessionmaker, body["order_id"])
     assert len(lines) == 1 and mine == 1
     assert (
@@ -103,7 +103,6 @@ async def _rest_order(web: TestClient, maker: async_sessionmaker, play_id: int) 
     return chest.rest_order_id
 
 
-@pytest.mark.usefixtures("peek_on")
 async def test_after_the_free_chest_the_two_others_wait_and_can_be_bought(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -142,7 +141,6 @@ async def test_after_the_free_chest_the_two_others_wait_and_can_be_bought(
     assert (chest.paid_tries, chest.paid_bought) == (TWO, TWO)
 
 
-@pytest.mark.usefixtures("peek_on")
 async def test_skipped_or_unanswered_the_two_go_back_to_the_archive(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -157,7 +155,6 @@ async def test_skipped_or_unanswered_the_two_go_back_to_the_archive(
     assert late["rest"] == "gone" and await moves(sessionmaker) == []
 
 
-@pytest.mark.usefixtures("peek_on")
 async def test_an_offer_nobody_answered_ends_after_ten_minutes(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:

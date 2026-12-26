@@ -30,11 +30,18 @@ export interface Bill {
  */
 export interface ChestAnswer {
   /**
-   * "one" (a chest for free), "all" (the three: one free, two for
+   * "one" (a chest for free, another one for tries or none), "all" (the three: one free, two for
    * tries), "sell" (a key), "late" (time ran out).
    */
   outcome: "one" | "all" | "sell" | "late";
+  /**
+   * The free one.
+   */
   chest: number | null;
+  /**
+   * The chests that are his so far.
+   */
+  taken: number[];
   keys: number;
   /**
    * The balance now.
@@ -45,8 +52,8 @@ export interface ChestAnswer {
    */
   stars_balance: number;
   /**
-   * «ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once
-   * bought, "gone" once declined or over; null: not offered.
+   * The chests left after the first choice (services/games/chest_rest.py): "held" while they are offered,
+   * "taken" once all are bought, "gone" once declined or over; null: none left.
    */
   rest: ("held" | "taken" | "gone") | null;
   /**

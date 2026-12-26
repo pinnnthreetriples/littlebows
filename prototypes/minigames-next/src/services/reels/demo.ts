@@ -1,7 +1,7 @@
 // «Барабаны» with no server: the demo's written results, one after another. In the owner's practice they are shown too, so nothing real is
 // spent or won there (services/game/practice.ts); a made-up player pays and wins with his made-up numbers.
 import { ApiError, dev } from "../api";
-import { demoGift, getWallet, reelsHere, spinsForNothing } from "../game";
+import { chestsOf, demoGift, getWallet, reelsHere, spinsForNothing } from "../game";
 import { chanceOf } from "./gears";
 import { asks, drawable, type ReelsLine, type ReelsPlay, type ReelsPrize } from "./map";
 
@@ -76,12 +76,19 @@ function gears(show: ReelsPlay, more: boolean): boolean {
 let wanted = false;
 export const want = (): void => void (wanted = true);
 
+/** The three of one won video: the demo's, or with the pieces the owner sees in his practice. */
+function chests({ video }: ReelsPlay): Pick<ReelsPlay, "chests" | "peeks"> {
+  const three = video ? chestsOf(null, { kind: "video", n: 1, art: "" } as Prize) : null;
+  return three ? { chests: three, peeks: three.peeks } : {};
+}
+
 /** One spin: a try is spent. Throws ApiError no_tries. */
 export async function spin(): Promise<ReelsPlay> {
   sale = null;
   if (wanted) {
     wanted = false;
-    return SHOWS.find((s) => s.video) ?? SHOWS[0];
+    const show = SHOWS.find((s) => s.video) ?? SHOWS[0];
+    return { ...show, ...chests(show) };
   }
   if (!tickets()) throw new ApiError("no tries", "no_tries", 400);
   reelsHere({ tries: -1 });
@@ -92,7 +99,7 @@ export async function spin(): Promise<ReelsPlay> {
   // `?stars=700`: a win of stars in the demo is of so many
   const asked = Number(dev("stars"));
   // `drawable`: the server's grid goes through it too
-  return { ...show, grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: gears(show, more) };
+  return { ...show, ...chests(show), grid: drawable(show.grid), ...(asked && show.stars ? { stars: asked } : {}), catch: gears(show, more) };
 }
 /** What the last spin gave besides stars and videos, until the reels stand on it. */
 let unseen: ReelsPlay | null = null;

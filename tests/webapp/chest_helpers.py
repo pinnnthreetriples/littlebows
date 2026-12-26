@@ -53,9 +53,11 @@ async def pick(
     chest: int | None = None,
     user_id: int = PLAYER,
     price: int | None = TWO,
+    chests: object = None,
 ) -> ClientResponse:
-    """`price`: what the page shows for the two other videos."""
+    """`price`: what the page shows for the two other videos; `chests`: those of «some»."""
     body = {"play_id": play_id, "action": action, "chest": chest, "price": price}
+    body |= {} if chests is None else {"chests": chests}
     return await web.post("/api/play/chest", headers=auth(user_id), json=body)
 
 

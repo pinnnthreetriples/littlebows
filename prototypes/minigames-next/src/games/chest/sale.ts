@@ -291,26 +291,26 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     try {
       const r = await shop.buy(chests);
       short = r === "short";
-      if (!short && !closed) run(() => (r === "gone" && !shop.taken().some((i) => !opened.has(i)) ? gone() : land()));
+      if (!short && !closed) run(() => (gift?.sold ? sold() : r === "gone" && !shop.taken().some((i) => !opened.has(i)) ? gone() : land()));
     } catch (e) {
       noticeError(e);
       // a refusal: the way on. A failure of the server is none, nor another price: the discount stands, the next tap asks again
-      if (!isUndecided(e) && !(e instanceof Error && "code" in e && e.code === "price_changed") && !closed) run(() => gone());
+      if (!isUndecided(e) && !(e instanceof Error && "code" in e && e.code === "price_changed") && !closed) run(() => gone(true));
     } finally {
       busy = false;
     }
     if (!short) return;
     // the shop of tries; the purchase goes on once they are there. Until then nothing else is bought (the button is dim), the cross still works
-    const pay = shown?.prices ? shown.lamps[0] : null;
+    const pay = [...(shown?.prices ? shown.lamps : []), ...(under === sell ? (sell?.lamps ?? []) : [])], dim = (on: boolean): void => pay.forEach((l) => l.setOff(on));
     const come = await shop.topup(need, () => {
       waiting = true;
       if (closed) return;
-      pay?.setOff(true);
+      dim(true);
       dimTags(SM.tagWait);
     });
     waiting = false;
     if (closed || dark) return;
-    pay?.setOff(false);
+    dim(false);
     dimTags(1);
     if (come && triesToPay() >= need) void act(chests);
   }
@@ -336,7 +336,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       deaf = clock + SM.deaf;
       choose();
     }
-    const name = tk(done ? "trio.doneAll" : "trio.doneOne");
+    const name = tk(opened.size >= count ? "trio.doneAll" : "trio.doneOne");
+    if (gift && opened.size > 1) tl.add(() => write(tk("feed.videos", { n: opened.size })), O.tense + O.lock); // not-look: the sign says one from the first
     if (title.title.text !== name) retitle(title, name, tl, lay.rk);
     over = done;
     // three open heaps side by side keep inside the grid only drawn together first
@@ -352,6 +353,14 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       said(i, together ? k : 1, tl, burst + SM.tagOut);
     });
     if (done) tl.add(() => show(out, gsap.timeline()), together ? M.exitAllAt : M.exitAt);
+  }
+
+  /** the sign says something else */
+  function write(text: string): void {
+    sum.word.text = text;
+    sum.scale.set(saleLayout(W, H, measure(text, "win"), true).sum.k);
+    sum.alpha = 1;
+    slam(sum.word);
   }
 
   /** the button under the great one changes */
@@ -380,7 +389,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       if (!closed) run(() => (gift.sold ? sold() : land()));
     } catch (e) {
       noticeError(e);
-      if (!isUndecided(e) && !closed) run(() => gone());
+      if (!isUndecided(e) && !closed) run(() => gone(true));
     } finally {
       busy = false;
     }
@@ -390,10 +399,10 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     shutAll();
     dimTags(0);
     beneath(null);
-    const tl = gsap.timeline(), S = M.sell, { key, tick } = bigKey(lay, cx), ways = exits(lay, true, () => finish(), () => {
+    const tl = gsap.timeline(), S = M.sell, { key, tick } = bigKey(lay, cx), ways = gift!.rooms ? exits(lay, true, () => finish(), () => {
       gift!.room = true;
       finish();
-    });
+    }) : null;
     show(null, tl);
     retitle(title, tk("trio.doneKey"), tl, lay.rk);
     row.forEach((c, i) => {
@@ -401,23 +410,23 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       tl.to(c.slot, { alpha: O.dim, y: c.slot.y + S.sink, duration: O.fade }, 0);
       tl.to(c.slot.scale, { x: O.shrink, y: O.shrink, duration: O.fade, ease: ease.out }, 0);
     });
-    key.alpha = ways.ways.alpha = 0;
-    root.addChild(key, ways.ways);
+    key.alpha = 0;
+    root.addChild(key);
     // the sign says what he got instead
     tl.to(sum, { alpha: 0, duration: SM.sum.out, ease: ease.in }, 0);
     keyTick = tick;
-    ways.lamps.forEach((l) => lamps.add(l));
     tl.fromTo(key.scale, { x: S.keyFrom, y: S.keyFrom }, { ...UNIT, duration: time.long2, ease: ease.popStrong }, O.fade);
     tl.to(key, { alpha: 1, duration: time.medium1 }, O.fade);
     cue(tl, "take", O.fade + time.medium3);
     tl.add(() => {
-      sum.word.text = "+1";
-      sum.scale.set(saleLayout(W, H, measure("+1", "win"), true).sum.k);
-      sum.alpha = 1;
-      slam(sum.word);
+      write("+1");
       haptic("land");
       sparks(fx, key.x, key.y, SM.look.sparks, SM.look.power);
     }, O.fade + time.medium3);
+    if (!ways) return void tl.add(() => show(out, gsap.timeline()), M.exitAt);
+    ways.ways.alpha = 0;
+    root.addChild(ways.ways);
+    ways.lamps.forEach((l) => lamps.add(l));
     tl.fromTo(ways.ways, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.exitAt);
   }
 
@@ -455,14 +464,15 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     tl.to(next.bar, { alpha: 1, duration: SM.swap, ease: ease.out, onComplete: () => off(old) }, 0);
   }
 
-  /** the chests are gone (the server's time ran out, or a refusal): said, and the way on */
-  function gone(): void {
+  /** the chests are gone (the server's time ran out, or a refusal): said, unless he was `told` it in the server's own words, and the way on */
+  function gone(told = false): void {
     over = true;
     beneath(null);
-    notice("alert", tk("trio.restGone"));
+    if (!told) notice("alert", tk("trio.restGone"));
     dimTags(0);
     shutAll();
-    gsap.to(sum, { alpha: 0, duration: SM.sum.out, ease: ease.in });
+    // (a won video that is his stays on the sign)
+    if (!gift || !opened.size) gsap.to(sum, { alpha: 0, duration: SM.sum.out, ease: ease.in });
     show(out, gsap.timeline());
   }
 

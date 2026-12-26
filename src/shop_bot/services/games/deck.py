@@ -86,13 +86,9 @@ async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
 
 
 async def _chosen(uow: Uow, play: GamePlay, now: datetime, *, late: bool) -> None:
-    """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time.
-    A spin of «Барабаны» writes it down and sends nothing: the page tells of the whole visit."""
-    spun = await uow.reels.spins.of_play(play.id)
-    if spun is not None:
-        spun.late = late
+    """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time."""
+    if not await record.chosen(uow, play.id, now, late=late):
         return
-    await record.chosen(uow, play.id, now, late=late)
     props = {"kept": play.deck_kept or 0, "sold": play.deck_sold or 0, "late": late}
     analytics.on_commit(uow, play.user_id, "deck_choice", props)
 

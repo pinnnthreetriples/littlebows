@@ -110,31 +110,31 @@ function chestsHere(action: string): void {
   if (action === "sell") setCounts({ keys: wallet.keys + 1 });
   emit();
 }
-type ChestAction = "one" | "some" | "all" | "sell" | "rest" | "skip";
+export type ChestAction = "one" | "some" | "sell" | "skip";
 /** the chests a made-up player has taken of the three on the screen: the first is free, the others one price each */
 let mine: number[] = [];
-function takeHere(action: ChestAction, chest: number | null, chests: readonly number[], price: number, pays: boolean): number[] {
+function takeHere(action: ChestAction, chests: readonly number[], price: number, pays: boolean): number[] {
   if (action === "sell" || action === "skip") return mine;
-  const left = [0, 1, 2].filter((i) => !mine.includes(i)), want = action === "one" ? (chest === null ? [] : [chest]) : action === "some" ? left.filter((i) => chests.includes(i)) : left;
+  const want = chests.filter((i) => !mine.includes(i));
   if (pays) payTries((price / 2) * (want.length - (mine.length ? 0 : 1)));
   return (mine = [...mine, ...want].sort((a, b) => a - b));
 }
-export function practiceChoice(action: ChestAction, chest: number | null, chests: readonly number[] = []): ChestChoice {
-  const taken = takeHere(action, chest, chests, chestsPrice(), pretending());
+export function practiceChoice(action: ChestAction, chests: readonly number[]): ChestChoice {
+  // the owner himself pays nothing
+  const taken = takeHere(action, chests, chestsPrice(), pretending());
   if (pretending()) chestsHere(action);
-  // the owner himself pays nothing: «all» and «rest» open as if the stars were there; the two others wait when there are pieces
-  return answerHere(action, chest, taken);
+  return answerHere(action, taken);
 }
-export function demoChoice(action: ChestAction, chest: number | null, chests: readonly number[] = []): ChestChoice {
-  const taken = takeHere(action, chest, chests, DEMO_CHESTS.price, true);
+export function demoChoice(action: ChestAction, chests: readonly number[]): ChestChoice {
+  const taken = takeHere(action, chests, DEMO_CHESTS.price, true);
   chestsHere(action);
   sessionStorage.setItem("lbDemoTrioDone", "1");
-  return answerHere(action, chest, taken);
+  return answerHere(action, taken);
 }
-function answerHere(action: ChestAction, chest: number | null, taken: number[]): ChestChoice {
-  const rest = action === "skip" ? "gone" : action === "sell" ? null : taken.length === 3 ? "taken" : "held", outcome = action === "all" || action === "sell" ? action : "one";
+function answerHere(action: ChestAction, taken: number[]): ChestChoice {
+  const rest = action === "skip" ? "gone" : action === "sell" ? null : taken.length === 3 ? "taken" : "held", outcome = action === "sell" ? action : "one";
   if (rest !== "held") mine = [];
-  return { outcome, chest, keys: wallet.keys, tries: triesToPay(), rest, taken };
+  return { outcome, chest: taken[0] ?? null, keys: wallet.keys, tries: triesToPay(), rest, taken };
 }
 
 // ---- the chests of a «Скидка» sector (server: services/games/sale.py) ----

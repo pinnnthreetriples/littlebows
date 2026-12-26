@@ -2,7 +2,7 @@
 import type { Prize } from "../../design/catalog";
 import { DEMO, once, type ChestAnswer, type ChestChoice, type Chests, type Play, type Sale, type SaleAction } from "../api";
 import { answered } from "./deck";
-import { demoChests, demoChoice, fakeChoice, noSaleHere, practiceChests, practiceChoice, saleHere, saleIsHere } from "./madeUp";
+import { type ChestAction, demoChests, demoChoice, fakeChoice, noSaleHere, practiceChests, practiceChoice, saleHere, saleIsHere } from "./madeUp";
 import { offerOf, setOffer } from "./offer";
 import { last } from "./plays";
 import { inPractice } from "./practice";
@@ -18,16 +18,16 @@ export function chestsOf(play: Play | null, prize: Prize): Chests | null {
   return play?.chests ?? null;
 }
 
-/** The newbie's choice of the chests; after «one», «rest» (buy the two others) or «skip». `price`: the tries «all» or
- * «rest» costs on the screen (the server takes no other). Throws ApiError no_tries when the player has fewer (the page opens the
- * shop of tries and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
-export async function chooseChests(action: "one" | "some" | "all" | "sell" | "rest" | "skip", chest: number | null, price?: number, chests: readonly number[] = []): Promise<ChestChoice> {
-  if (inPractice()) return practiceChoice(action, chest, chests);
-  const lastPlay = last();
-  if (DEMO || !lastPlay) return demoChoice(action, chest, chests);
-  const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest, price, ...(action === "some" ? { chests } : {}) });
+/** The choice of the chests: «some» of them (`chests`; the first he ever takes is free, the others cost `price` together on the screen, the server takes
+ * no other), «one» (the first of `chests`, free), «sell» all for a key, «skip»: the others go back. `play`: a spin of the reels, else the last play. Throws
+ * ApiError no_tries when the player has fewer (the page opens the shop of tries and asks again); a repeat is answered with the choice already made, so
+ * the answer may differ from the ask. */
+export async function chooseChests(action: ChestAction, { chests = [], price, play = last()?.play_id }: { chests?: readonly number[]; price?: number; play?: number } = {}): Promise<ChestChoice> {
+  if (inPractice()) return practiceChoice(action, chests);
+  if (DEMO || play === undefined) return demoChoice(action, chests);
+  const r = await once<ChestAnswer>("/api/play/chest", { play_id: play, action, chest: action === "one" ? chests[0] : null, price, ...(action === "some" ? { chests } : {}) });
   wrote();
-  answered(lastPlay.play_id);
+  answered(play);
   setCounts({ keys: r.keys - hidden.keys });
   setTries(r.tries);
   // the scenario's offer comes with the choice: the lobby's badge is there on the way back

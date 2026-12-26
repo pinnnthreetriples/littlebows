@@ -14,7 +14,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.game_discount import grant
-from shop_bot.services.games import sale
+from shop_bot.services.games import chests, sale
 from shop_bot.services.games.award import give_videos
 from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.games.policy import BOUGHT
@@ -31,6 +31,7 @@ class Win:
     play: GamePlay
     amount: int
     at: datetime
+    chests: bool = False  # the page shows one video as three chests
 
 
 @dataclass(frozen=True)
@@ -51,12 +52,16 @@ async def _stars(win: Win) -> None:
 
 
 async def _videos(win: Win) -> None:
-    """Held for the player's choice to sell or keep them, exactly as a deck play (deck.py)."""
+    """Held for the player's choice to sell or keep them, exactly as a deck play (deck.py); one video
+    comes as three chests (chests.py)."""
     hold_until = win.at + HOLD_TIMEOUT
-    order, _ = await give_videos(win.uow, win.user, win.amount, hold_until=hold_until)
+    trio = await chests.three(win.uow, win.user.id) if win.chests and win.amount == 1 else None
+    order, _ = await give_videos(win.uow, win.user, win.amount, hold_until=hold_until, chosen=trio)
     if order is not None:
         win.play.order_id, win.play.videos_count = order.id, win.amount
         win.play.held_at = win.at
+    if trio:
+        await chests.hold(win.uow, win.play)
 
 
 async def _tries(win: Win) -> None:

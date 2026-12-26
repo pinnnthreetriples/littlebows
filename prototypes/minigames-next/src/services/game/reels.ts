@@ -21,7 +21,7 @@ const sameAgain = (e: unknown): boolean => isUndecided(e) || (e instanceof ApiEr
  *  back what is not seen and tells the rest. Throws ApiError (ReelsRefusal). */
 export function askReels(gears: { round: number; caught: number } | null, fits: (p: Play) => void): Promise<Play> {
   return alone(async () => {
-    const res = await paid<Play>(SPIN, () => ({ request_id: requestId(), pay: null, price: null, ...gears }), SPIN, sameAgain);
+    const res = await paid<Play>(SPIN, () => ({ request_id: requestId(), pay: null, price: null, chests: true, ...gears }), SPIN, sameAgain);
     fits(res);
     took(res, false, true);
     setTries(res.tries);
@@ -46,10 +46,10 @@ export function reelsTold(stars: number, rest: boolean): void {
 }
 
 const chooseKey = (play: number): string => `/api/play/choose:${play}`;
-/** The videos of a spin: `sell` go for keys, `burn` were shown for their time without a choice, the others are kept. The answer says what came
- *  of it (made already, it says that). Asked again after a lost answer, it is the same choice. */
-export async function chooseReels(play: number, sell: number[], burn: number[]): Promise<DeckAnswer> {
-  const r = await paid<DeckAnswer>("/api/play/choose", () => ({ play_id: play, sell, burn }), chooseKey(play));
+/** The videos of a spin: `sell` go for keys, the others are kept. The answer says what came of it (made already, it says that). Asked again after
+ *  a lost answer, it is the same choice. */
+export async function chooseReels(play: number, sell: number[]): Promise<DeckAnswer> {
+  const r = await paid<DeckAnswer>("/api/play/choose", () => ({ play_id: play, sell }), chooseKey(play));
   wrote();
   setCounts({ keys: r.keys - hidden.keys });
   emit();

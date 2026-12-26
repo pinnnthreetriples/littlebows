@@ -1,5 +1,5 @@
-// The discount over the reels: the red page of all the games (games/chest/sale.ts) on its wine shade over the whole screen, fitted as a deck of
-// videos is (games/chest/open.ts). What the shade covers is not drawn; then it goes, and the reels stand as they were.
+// A discount or one won video over the reels: the red page of all the games (games/chest/sale.ts) on its wine shade over the whole screen, fitted as a
+// deck of videos is (games/chest/open.ts). What the shade covers is not drawn; then it goes, and the reels stand as they were.
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
 import type { Step } from "../../core/ahead";
@@ -9,15 +9,15 @@ import { layout, onLayout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { saleLook } from "../../design/parts/sale";
 import { palette } from "../../design/tokens";
-import { reelsBuyChests, reelsSale, reelsSaleClosed } from "../../services/reels";
+import { reelsBuyChests, reelsSale, reelsSaleClosed, type ReelsPlay } from "../../services/reels";
 import { openSale, saleAhead } from "../chest/sale";
-import { buyTries, type SaleShop } from "../chest/saleShop";
+import { buyTries, giftShop, type SaleShop } from "../chest/saleShop";
 
 const OWNER = "reelsSale", BUNDLES = ["win", "chest", "sale"], CHESTS = 3, EXIT = "sale.toReels", AGAIN = 2000; // not-look: the server's own number of chests, the network's time
 
-/** The page's pictures come while the reels rest: into the memory only. They go to the graphics card when a spin brings a discount (`salePageAhead`). */
+/** The page's pictures come while the reels rest: into the memory only. They go to the graphics card when a spin brings a discount or a video (`salePageAhead`). */
 export const salePictures = (): Promise<unknown> => Promise.all(BUNDLES.map((b) => acquire(b, OWNER, undefined, false, "quiet")));
-/** The same once the page is up: a discount is won, so on a lost connection they are asked for until they come, or he has gone. */
+/** The same once the page is up: it is won, so on a lost connection they are asked for until they come, or he has gone. */
 async function surely(gone: () => boolean): Promise<void> {
   while (!gone() && !(await salePictures().then(() => true, () => false))) await new Promise((done) => setTimeout(done, AGAIN));
 }
@@ -27,40 +27,44 @@ const stage = (): { w: number; h: number } => {
   const { zone } = layout();
   return { w: zone.w, h: zone.h };
 };
-/** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `percent`, while the reels rest: with numbers that stand for the real ones. With it,
- *  as the reels still run to a discount: its own numbers are written, and all it is drawn with goes to the graphics card, a picture a frame. */
-export function salePageAhead(percent?: number): Step[] {
-  const at = percent === undefined ? saleLook.sample : { percent, ...reelsSale(percent) };
-  const shop: SaleShop = {
-    percent: at.percent, full: at.full, unit: at.unit, count: CHESTS, exit: EXIT, taken: () => [],
-    buy: () => Promise.resolve("gone"), topup: () => Promise.resolve(false), leave: () => undefined,
+/** a discount that nobody has won: its numbers stand for the real ones */
+const SAMPLE: SaleShop = {
+  ...saleLook.sample, count: CHESTS, exit: EXIT, taken: () => [],
+  buy: () => Promise.resolve("gone"), topup: () => Promise.resolve(false), leave: () => undefined,
+};
+/** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `shop`, while the reels rest: a sample. With it, as the reels still run
+ *  to what it sells: its own numbers are written, and all it is drawn with goes to the graphics card, a picture a frame. */
+export const salePageAhead = (shop?: SaleShop): Step[] => saleAhead(shop ?? SAMPLE, stage(), shop && ((root) => void upload(root, true)));
+
+/** What the page asks for this win: the chests of one video, or those of a discount. */
+export function shopOf({ sale: percent, peeks, chests, play }: ReelsPlay): SaleShop {
+  if (chests) return giftShop(chests, { exit: EXIT, rooms: false, play });
+  const { full, unit } = reelsSale(percent);
+  return {
+    percent, full, unit, count: CHESTS, peeks, exit: EXIT, topup: buyTries, leave: reelsSaleClosed,
+    taken: () => reelsSale(percent).taken,
+    buy: (want) => reelsBuyChests(want, unit * want.length),
   };
-  return saleAhead(shop, stage(), percent === undefined ? undefined : (root) => void upload(root, true));
 }
 
 export interface SaleOver {
-  /** the chests bought, once the reels stand bare again; null: it was dropped */
+  /** the chests that are his, once the reels stand bare again; null: it was dropped */
   bought: Promise<number | null>;
-  /** the scene goes: the page is off at once, and the discount waits on the server */
+  /** the scene goes: the page is off at once, and what was won waits on the server */
   drop: () => void;
 }
 
 /** `covered`: the shade hides the reels now. */
-export function openSaleOver(root: Container, percent: number, peeks: SaleShop["peeks"], covered: () => void): SaleOver {
+export function openSaleOver(root: Container, sells: SaleShop, covered: () => void): SaleOver {
   let leave!: () => void, dropped = false, told = false;
   const left = new Promise<void>((r) => (leave = r));
   // the server hears of the way out once, and not at all if the scene was taken away
   const tell = (): void => {
     if (told || dropped) return;
     told = true;
-    reelsSaleClosed();
+    sells.leave();
   };
-  const { full, unit } = reelsSale(percent);
-  const shop: SaleShop = {
-    percent, full, unit, count: CHESTS, peeks, exit: EXIT, topup: buyTries, leave: tell,
-    taken: () => reelsSale(percent).taken,
-    buy: (chests) => reelsBuyChests(chests, unit * chests.length),
-  };
+  const shop: SaleShop = { ...sells, leave: tell };
 
   const page = new Container({ label: "saleOver" }), shade = new Sprite(Texture.WHITE), host = new Container({ label: "chestHost" });
   shade.tint = palette[saleLook.back.dark];

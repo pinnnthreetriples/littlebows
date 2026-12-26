@@ -11,6 +11,8 @@ import { backWords } from "./from";
 /** One video won: any chest is free, the first one he takes; the others cost their price, and the video can be sold for a key instead. */
 export interface Gift {
   sell: () => Promise<unknown>;
+  /** the way into the secret room is offered with the key */
+  rooms: boolean;
   /** he sold it */
   sold: boolean;
   /** he goes on into the secret room with his key */
@@ -39,45 +41,38 @@ export interface SaleShop {
   leave: () => void;
 }
 
-/** One video won (chests.py): the page of the discount with its first chest free. */
-export function giftShop(chests: Chests): SaleShop {
+/** One video won (services/games/chests.py): the page of the discount with its first chest free. `play`: the one it was won with, if it is not the last. */
+export function giftShop(chests: Chests, { exit, rooms, play }: Pick<SaleShop, "exit"> & Pick<Gift, "rooms"> & { play?: number } = { exit: backWords().full, rooms: true }): SaleShop {
   const unit = chests.price / (chests.count - 1); // the two others are what the server prices
   let taken: readonly number[] = [], over = false;
+  // a choice whose answer was lost may be known only now: what the server says is what is shown
   const say = (r: ChestChoice): void => {
-    const all = Array.from({ length: chests.count }, (_, i) => i);
-    taken = r.taken ?? (r.outcome === "all" || r.rest === "taken" ? all : r.chest === null ? [] : [r.chest]);
+    taken = r.taken;
     over = r.rest !== "held";
+    gift.sold = r.outcome === "sell";
   };
-  const gift: Gift = {
-    sold: false, room: false,
-    sell: async () => {
-      const r = await chooseChests("sell", null);
-      say(r);
-      gift.sold = r.outcome === "sell";
-    },
-  };
+  const gift: Gift = { sold: false, room: false, rooms, sell: async () => say(await chooseChests("sell", { play })) };
   return {
-    percent: 0, full: unit, unit, count: chests.count, peeks: chests.peeks, exit: backWords().full, taken: () => taken, topup: buyTries, gift,
+    percent: 0, full: unit, unit, count: chests.count, peeks: chests.peeks, exit, taken: () => taken, topup: buyTries, gift,
     over: () => over,
     buy: async (want) => {
       const cost = unit * (want.length - (taken.length ? 0 : 1));
       try {
-        const left = chests.count - taken.length;
-        if (want.length === left) say(await chooseChests(taken.length ? "rest" : "all", null, cost));
-        else if (!taken.length && want.length === 1) say(await chooseChests("one", want[0]));
-        else say(await chooseChests("some", null, cost, want));
+        say(await chooseChests("some", { chests: want, price: cost, play }));
       } catch (e) {
-        if (e instanceof ApiError && e.code === "no_tries") {
+        const code = e instanceof ApiError ? e.code : undefined;
+        if (code === "no_tries") {
           await recount(cost);
           return "short";
         }
-        if (isUndecided(e) || (e instanceof ApiError && e.code === "price_changed")) throw e;
-        return "gone";
+        // his free chest was taken by a tap whose answer was lost, so these cost more than the page shows: asked for one again, the server only says what is his
+        if (code !== "price_changed" || taken.length) throw e;
+        say(await chooseChests("one", { chests: want, play }));
       }
       return want.every((c) => taken.includes(c)) ? "bought" : over ? "gone" : "changed";
     },
     // nothing taken yet: the chests wait on the server
-    leave: () => void (!taken.length || over || chooseChests("skip", null).catch(() => undefined)),
+    leave: () => void (!taken.length || over || chooseChests("skip", { play }).catch(() => undefined)),
   };
 }
 
