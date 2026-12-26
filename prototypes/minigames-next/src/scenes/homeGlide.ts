@@ -6,66 +6,56 @@ import type { Container, Sprite } from "pixi.js";
 import type { Layout } from "../core/layout";
 import { homeLook as H } from "../design/parts/home";
 import { ease, time } from "../design/tokens";
-import { lerp, smooth } from "../fx/curves";
 import type { Stand } from "../games/wheel/fit";
 import type { Backdrop } from "../ui/pixi/backdrop";
 import type { HomeFit } from "./homeFit";
 
-export interface GlideParts { halo: Sprite; ticket: Container; cards: Container; gifts: Container; plate: Container; backdrop: Backdrop }
-
 export class HomeGlide {
   /** where the home's wheel stands in this frame */
   readonly wheel: Stand = { x: 0, y: 0, k: 1 };
-  private way = { k: 1 };
-  private tween: gsap.core.Tween | null = null;
-  private was!: HomeFit;
-  private to!: HomeFit;
+  private way: gsap.core.Timeline | null = null;
+  private fit!: HomeFit;
   private l!: Layout;
-  /** the plate is new: it comes in once the wheel and the cards have left its place */
-  private fades = false;
 
-  constructor(private parts: GlideParts) {}
+  constructor(private halo: Sprite, private ticket: Container, private cards: Container, private gifts: Container, private plate: Container, private backdrop: Backdrop) {}
 
-  /** Everything stands where the layout `to` has it, a way not gone yet is dropped. */
-  put(to: HomeFit, l: Layout): void {
-    this.tween?.kill();
-    this.tween = null;
-    this.was = this.to = to;
+  /** Everything stands where the layout `fit` has it. */
+  put(fit: HomeFit, l: Layout): void {
+    this.end();
+    this.fit = fit;
     this.l = l;
-    this.way.k = 1;
-    this.step();
-    this.fades = false;
+    Object.assign(this.wheel, fit.hero.wheel);
+    this.ticket.position.copyFrom(fit.ticket);
+    this.ticket.scale.set(fit.ticket.s);
+    this.gifts.position.copyFrom(fit.gifts);
+    this.light();
   }
 
-  /** From the layout `was` to the one just put; `fades`: with a plate that was not there. */
-  from(was: HomeFit, fades: boolean): void {
-    this.was = was;
-    this.fades = fades;
-    this.way.k = 0;
-    this.step();
-    this.tween = gsap.to(this.way, { k: 1, duration: time.long3, ease: ease.inOut, onUpdate: this.step, onComplete: () => (this.tween = null) });
+  /** From the layout `was` to the one just put; `fresh`: with a plate that was not there, it comes in once its place is free. */
+  from({ hero, ticket: { x, y, s }, cards, gifts }: HomeFit, fresh: boolean): void {
+    const duration = time.long3, at = duration * H.offerBar.fadeFrom;
+    this.way = gsap.timeline({ defaults: { duration, ease: ease.inOut }, onUpdate: this.light })
+      .from(this.wheel, { ...hero.wheel }, 0)
+      .from(this.ticket, { x, y }, 0)
+      .from(this.ticket.scale, { x: s, y: s }, 0)
+      // the cards are laid out in their row: the row as a whole is so far from its place
+      .from(this.cards, { y: cards.y - this.fit.cards.y }, 0)
+      .from(this.gifts, { y: gifts.y }, 0);
+    if (fresh) this.way.from(this.plate, { alpha: 0, duration: duration - at }, at);
+    this.light();
   }
 
   /** At once at the end of the way. */
   end(): void {
-    this.tween?.progress(1);
+    this.way?.progress(1);
+    this.way = null;
   }
 
-  private step = (): void => {
-    const { was, to, l } = this, { k } = this.way, { halo, ticket, cards, gifts, plate, backdrop } = this.parts, a = was.hero, b = to.hero, w = this.wheel;
-    w.x = lerp(a.wheel.x, b.wheel.x, k);
-    w.y = lerp(a.wheel.y, b.wheel.y, k);
-    w.k = lerp(a.wheel.k, b.wheel.k, k);
-    const hero = lerp(a.k, b.k, k);
-    halo.position.set(lerp(a.halo.x, b.halo.x, k), lerp(a.halo.y, b.halo.y, k));
-    halo.width = halo.height = H.layout.haloRef * H.layout.haloK * hero;
-    ticket.position.set(lerp(was.ticket.x, to.ticket.x, k), lerp(was.ticket.y, to.ticket.y, k));
-    ticket.scale.set(lerp(was.ticket.s, to.ticket.s, k));
-    // the cards are laid out in their row: the row as a whole is so far from its place
-    cards.y = lerp(was.cards.y - to.cards.y, 0, k);
-    gifts.position.set(to.gifts.x, lerp(was.gifts.y, to.gifts.y, k));
-    if (this.fades) plate.alpha = smooth(H.offerBar.fadeFrom, 1, k);
-    // the backdrop is focused on the wheel
-    backdrop.resize(l.width, l.height, w.x, w.y - H.comp.bdLift, hero, l.arrange === "stack");
+  /** The light behind the wheel and the backdrop, focused on it, go with it. */
+  private light = (): void => {
+    const { wheel: w, halo, l } = this, { k, wheel, halo: h } = this.fit.hero, u = w.k / wheel.k;
+    halo.position.set(w.x + (h.x - wheel.x) * u, w.y + (h.y - wheel.y) * u);
+    halo.width = halo.height = H.layout.haloRef * H.layout.haloK * k * u;
+    this.backdrop.resize(l.width, l.height, w.x, w.y - H.comp.bdLift, k * u, l.arrange === "stack");
   };
 }

@@ -244,7 +244,7 @@ class Home implements Scene {
       enterGame: () => this.enterGame(),
     });
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
-    this.glide = new HomeGlide({ halo: this.heroHalo, ticket: this.badge, cards: this.games, gifts: this.more, plate: this.offer, backdrop: this.bd });
+    this.glide = new HomeGlide(this.heroHalo, this.badge, this.games, this.more, this.offer, this.bd);
     this.more.sync();
     this.uiGlow.attach(...this.sheens, ...this.tick.tickLampsOn);
     this.lesson = new HomeIntro(this.now, this.root, this.wheel, this.badge, () => this.fit.ticket.stays, this.room);
