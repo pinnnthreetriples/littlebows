@@ -10,13 +10,14 @@ POST /api/withdraw/seen  {} -> {}: the window of the last day was shown in the g
 from aiohttp import web
 
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import antifraud, withdraw
+from shop_bot.services.games import withdraw
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, body_of
 from shop_bot.webapp.api_room import _open
 from shop_bot.webapp.keys import BOT, CONFIG, UOW, USER_ID
+from shop_bot.webapp.refusals import WITHDRAW, answer_refused
 
 
 async def post_enter(request: web.Request) -> web.Response:
@@ -37,14 +38,8 @@ async def post_withdraw(request: web.Request) -> web.Response:
     app = request.app
     try:
         answer = await withdraw.withdraw(uow, app[BOT], app[CONFIG], user_id, request_id, utc_now())
-    except withdraw.NotReady as notice:
-        return web.json_response({"error": "not_ready", "message": str(notice)}, status=400)
-    except withdraw.BelowMin as notice:
-        return web.json_response({"error": "below_min", "message": str(notice)}, status=400)
-    except antifraud.DepositRequired as notice:
-        return web.json_response({"error": "deposit_required", "message": str(notice)}, status=400)
-    except antifraud.WagerRequired as notice:
-        return web.json_response({"error": "wager_required", "message": str(notice)}, status=400)
+    except Exception as error:
+        return await answer_refused(request, error, WITHDRAW, "withdraw")
     return web.json_response(answer)
 
 

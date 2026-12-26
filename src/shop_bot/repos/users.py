@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.room import BONUS, BOUGHT, TryKeyMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.contacts import ContactRepo
 from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 from shop_bot.services.identity import GUEST_MIN
 
@@ -12,6 +13,7 @@ class UserRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.try_key_moves = TryKeyMoveRepo(session)
+        self.contacts = ContactRepo(session)
 
     async def get(self, user_id: int) -> User | None:
         return await self.session.get(User, user_id)
@@ -27,7 +29,8 @@ class UserRepo:
             return user, True
         user.username = username
         user.first_name = first_name
-        user.blocked = False
+        if user.blocked:
+            await self.unblock(user_id)
         return user, False
 
     async def find(self, query: str) -> User | None:
@@ -56,12 +59,14 @@ class UserRepo:
 
     async def mark_blocked(self, user_ids: list[int]) -> None:
         if user_ids:
+            await self.contacts.moved(user_ids, blocked=True)
             await self.session.execute(
                 update(User).where(User.id.in_(user_ids)).values(blocked=True)
             )
 
     async def unblock(self, user_id: int) -> None:
         """The user can be written to again: their waiting videos go out at once."""
+        await self.contacts.moved([user_id], blocked=False)
         await self.session.execute(
             update(User).where(User.id == user_id, User.blocked.is_(True)).values(blocked=False)
         )

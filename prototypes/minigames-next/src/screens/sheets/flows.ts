@@ -3,6 +3,7 @@ import { sfx } from "../../core/sound";
 import { openInvoice, openLink, tg } from "../../core/telegram";
 import { wording, type Bill } from "../../services/api";
 import { billPaid, buyTries, onWallet, payBegun, settled, topup, watchWallet as watch } from "../../services/game";
+import { sceneNow } from "../../services/events";
 import { t, type Key } from "../../services/i18n";
 import { notice } from "../../ui/notice";
 import type { Sheet } from "./base";
@@ -79,12 +80,12 @@ export async function pay(url: string, bill: Pick<Bill, "id">, what: Bought): Pr
 }
 
 /** Buys `n` tries for `price` stars (what the sheet says: the server refuses when they cost more now) by `method` on an open sheet, which
- *  closes once the player has paid (CryptoBot: once its invoice is opened). `went`: the player went to pay; `no`: a refusal's words, which
- *  stand in the sheet. */
-export async function runTries(n: number, sheet: Sheet, method: PayMethod, price: number): Promise<{ went: boolean; no?: string }> {
+ *  closes once the player has paid (CryptoBot: once its invoice is opened). `from`: the place it is asked for from, when the scene on
+ *  screen does not say it. `went`: the player went to pay; `no`: a refusal's words, which stand in the sheet. */
+export async function runTries(n: number, sheet: Sheet, method: PayMethod, price: number, from?: string): Promise<{ went: boolean; no?: string }> {
   sheet.busy(true);
   try {
-    const r = await buyTries(n, method, price);
+    const r = await buyTries(n, method, price, from ?? sceneNow());
     if (r.url && sheet.isClosed) return { went: false }; // closed before the answer: no invoice comes over another screen
     if (!r.url) paid(n);
     else if (method === "cryptobot") payCrypto(r.url, r, n);
@@ -109,11 +110,11 @@ function payCrypto(url: string, bill: Pick<Bill, "id">, what: Bought): void {
 }
 
 /** The pay flow of a top-up of `n` stars by `method` on an open sheet; the sheet closes when it is paid (CryptoBot:
- * when its invoice is opened). True: the player went to pay. */
-export async function runTopup(n: number, sheet: Sheet, method: PayMethod): Promise<boolean> {
+ * when its invoice is opened). `from`: see runTries. True: the player went to pay. */
+export async function runTopup(n: number, sheet: Sheet, method: PayMethod, from?: string): Promise<boolean> {
   sheet.busy(true);
   try {
-    const r = await topup(n, method);
+    const r = await topup(n, method, from ?? sceneNow());
     if (r.url && sheet.isClosed) return false; // closed before the answer: no invoice comes over another screen
     if (!r.url) paid("stars");
     else if (method === "cryptobot") payCrypto(r.url, r, "stars");

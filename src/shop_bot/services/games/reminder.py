@@ -75,6 +75,7 @@ async def _deliver(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | No
         screen = await reminder_screen(uow, tick.url, balance=balance)
     try:
         await send_screen(bot, user_id, screen)
+        await uow.users.contacts.reminded(user_id)
     except RetryLater as error:
         await asyncio.sleep(min(error.retry_after, 30))
         return False

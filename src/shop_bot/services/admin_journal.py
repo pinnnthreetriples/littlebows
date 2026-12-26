@@ -90,10 +90,11 @@ async def person(uow: Uow, user_id: int) -> str:
 
 
 async def trim_journal(uow: Uow, now: datetime) -> None:
-    """Once a day (and after a start) the rows older than KEEP go."""
+    """Once a day (and after a start) the rows older than KEEP go, those of contact_moves too."""
     global _trimmed
     if _trimmed == now.date():
         return
     await uow.admin_actions.forget_before(now - KEEP)
+    await uow.users.contacts.forget_before(now - KEEP)
     await uow.commit()
     _trimmed = now.date()
