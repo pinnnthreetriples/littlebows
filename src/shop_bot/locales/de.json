@@ -47,7 +47,9 @@
     "luck_profile": "🍀 Glückszone",
     "stars_topup": "⭐ Wie viele Sterne aufladen?",
     "withdraw_ready": "✅ Sterne können ausgezahlt werden",
-    "web_play": "🎡 Dein Spiel ist bereit!\n\nTippe auf den Button unten, um das Glücksrad direkt in Telegram zu öffnen."
+    "web_play": "🎡 Dein Spiel ist bereit!\n\nTippe auf den Button unten, um das Glücksrad direkt in Telegram zu öffnen.",
+    "pay_tries": "Wählen Sie die Zahlungsmethode. Nach der Zahlung beginnt die Ausgabe automatisch.",
+    "pay_account": "Die Versuche kommen sofort."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -84,7 +86,9 @@
     "💸 Вывести": "💸 Auszahlen",
     "▶️ Играть": "▶️ Spielen",
     "🎡 Играть": "🎡 Spielen",
-    "🎁 Получить видео бесплатно": "🎁 Gratis-Video holen"
+    "🎁 Получить видео бесплатно": "🎁 Gratis-Video holen",
+    "💰 Оплатить со счёта": "💰 Vom Guthaben zahlen",
+    "✅ Купить": "✅ Kaufen"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Sie haben diesen Gutscheincode bereits verwendet.",
@@ -251,17 +255,23 @@
     "Для вывода нужно не меньше {count} звёзд.": "Für die Auszahlung braucht man mindestens {count} Sterne.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} T. sind vergangen.\n\n",
     "Играть можно только в Telegram.": "Spielen ist nur in Telegram möglich.",
-    "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Spiele noch für {need} ⭐, um auszuzahlen.",
+    "Для вывода нужно сыграть в играх ещё на {need} ⭐. Считаются только попытки, купленные за деньги.": "Spiele noch für {need} ⭐, um auszuzahlen. Es zählen nur Versuche, die mit Geld gekauft wurden.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Dein Auszahlungsantrag über {amount} ⭐ wurde abgelehnt — die Sterne wurden deinem Konto gutgeschrieben.",
     "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Auszahlung von {amount} ⭐ genehmigt — die Sterne wurden gesendet.",
     "⭐ Платёж на {amount} ⭐ дошёл, но этот счёт уже оплачен или закрыт. Администратор уже знает и разберётся.": "⭐ Deine Zahlung über {amount} ⭐ ist angekommen, aber diese Rechnung ist bereits bezahlt oder geschlossen. Der Administrator weiß Bescheid und kümmert sich darum.",
-    "До подарка осталось потратить звёзд: {count}.": "Noch auszugebende Sterne bis zum Geschenk: {count}.",
+    "До подарка осталось потратить звёзд: {count}. Считаются только попытки, купленные за деньги.": "Noch auszugebende Sterne bis zum Geschenk: {count}. Es zählen nur Drehungen, die mit Geld gekauft wurden.",
     "Этот подарок сейчас недоступен.": "Dieses Geschenk ist gerade nicht verfügbar.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "Das Geschenk wird noch zusammengestellt. Es geht nicht verloren, schau später wieder vorbei.",
     "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Geschenke: Ziele von 0 bis {max} Sterne, Videos von 1 bis {videos}.",
     "Не хватает попыток. Купи ещё, и видео твоё.": "Zu wenige Versuche. Kauf mehr, und das Video gehört dir.",
     "Цена видео изменилась. Закрой игру и открой её снова.": "Der Preis des Videos hat sich geändert. Schließ das Spiel und öffne es neu.",
     "Звёзды больше не продаются: играй и открывай видео за попытки.": "Sterne werden nicht mehr verkauft: Spiel und öffne Videos mit Versuchen.",
-    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту.": "Für eine Auszahlung musst du mindestens einmal Versuche gekauft haben."
+    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту. Купленные со счёта не считаются.": "Für eine Auszahlung musst du mindestens einmal Versuche mit Telegram Stars oder Krypto gekauft haben. Vom Guthaben gekaufte zählen nicht.",
+    "Оплата со счёта сейчас недоступна. Выбери другой способ оплаты.": "Zahlen vom Guthaben ist gerade nicht möglich. Wähle eine andere Zahlungsmethode.",
+    "{label} · не хватает {count} ⭐": "{label} · es fehlen {count} ⭐",
+    "Не хватает {count} ⭐. Выбери набор поменьше или другой способ оплаты.": "Es fehlen {count} ⭐. Wähle ein kleineres Paket oder eine andere Zahlungsmethode.",
+    "Спишем со счёта: {count} ⭐": "Vom Guthaben abgebucht: {count} ⭐",
+    "Останется: {count} ⭐": "Danach übrig: {count} ⭐",
+    "Скидка и промокод со счёта не действуют.": "Rabatt und Promocode gelten nicht für das Guthaben."
   }
 }

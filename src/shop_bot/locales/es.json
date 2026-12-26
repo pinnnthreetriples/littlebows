@@ -47,7 +47,9 @@
     "luck_profile": "🍀 Zona de suerte",
     "stars_topup": "⭐ ¿Cuántas estrellas recargar?",
     "withdraw_ready": "✅ Ya puedes retirar tus estrellas",
-    "web_play": "🎡 ¡Tu juego está listo!\n\nPulsa el botón de abajo para abrir la ruleta de la suerte directamente en Telegram."
+    "web_play": "🎡 ¡Tu juego está listo!\n\nPulsa el botón de abajo para abrir la ruleta de la suerte directamente en Telegram.",
+    "pay_tries": "Elige un método de pago. Tras el pago, la entrega comienza automáticamente.",
+    "pay_account": "Los intentos llegan al instante."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -84,7 +86,9 @@
     "💸 Вывести": "💸 Retirar",
     "▶️ Играть": "▶️ Jugar",
     "🎡 Играть": "🎡 Jugar",
-    "🎁 Получить видео бесплатно": "🎁 Conseguir vídeo gratis"
+    "🎁 Получить видео бесплатно": "🎁 Conseguir vídeo gratis",
+    "💰 Оплатить со счёта": "💰 Pagar con el saldo",
+    "✅ Купить": "✅ Comprar"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Ya has usado este código promocional.",
@@ -251,17 +255,23 @@
     "Для вывода нужно не меньше {count} звёзд.": "Para retirar hacen falta al menos {count} estrellas.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ Han pasado {days} d.\n\n",
     "Играть можно только в Telegram.": "Solo se puede jugar en Telegram.",
-    "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Juega por {need} ⭐ más para poder retirar.",
+    "Для вывода нужно сыграть в играх ещё на {need} ⭐. Считаются только попытки, купленные за деньги.": "Juega por {need} ⭐ más para poder retirar. Solo cuentan los intentos comprados con dinero.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Tu solicitud de retiro de {amount} ⭐ fue rechazada — las estrellas se devolvieron a tu saldo.",
     "✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.": "✅ Retiro de {amount} ⭐ aprobado — las estrellas se han enviado.",
     "⭐ Платёж на {amount} ⭐ дошёл, но этот счёт уже оплачен или закрыт. Администратор уже знает и разберётся.": "⭐ Tu pago de {amount} ⭐ ha llegado, pero esta factura ya está pagada o cerrada. El administrador ya lo sabe y lo resolverá.",
-    "До подарка осталось потратить звёзд: {count}.": "Estrellas que faltan por gastar para el regalo: {count}.",
+    "До подарка осталось потратить звёзд: {count}. Считаются только попытки, купленные за деньги.": "Estrellas que faltan por gastar para el regalo: {count}. Solo cuentan los intentos comprados con dinero.",
     "Этот подарок сейчас недоступен.": "Este regalo no está disponible ahora.",
     "Подарок ещё собирается. Он никуда не денется, загляни позже.": "El regalo aún se está preparando. No se perderá, vuelve más tarde.",
     "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Regalos: metas de 0 a {max} estrellas, vídeos de 1 a {videos}.",
     "Не хватает попыток. Купи ещё, и видео твоё.": "No tienes suficientes intentos. Compra más y el video es tuyo.",
     "Цена видео изменилась. Закрой игру и открой её снова.": "El precio del video ha cambiado. Cierra el juego y vuelve a abrirlo.",
     "Звёзды больше не продаются: играй и открывай видео за попытки.": "Ya no se venden estrellas: juega y abre videos con intentos.",
-    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту.": "Para retirar, debes haber comprado intentos al menos una vez."
+    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту. Купленные со счёта не считаются.": "Para retirar, debes haber comprado intentos con Telegram Stars o cripto al menos una vez. Los comprados con el saldo no cuentan.",
+    "Оплата со счёта сейчас недоступна. Выбери другой способ оплаты.": "El pago con el saldo no está disponible ahora. Elige otro método de pago.",
+    "{label} · не хватает {count} ⭐": "{label} · faltan {count} ⭐",
+    "Не хватает {count} ⭐. Выбери набор поменьше или другой способ оплаты.": "Te faltan {count} ⭐. Elige un paquete más pequeño u otro método de pago.",
+    "Спишем со счёта: {count} ⭐": "Se descontará del saldo: {count} ⭐",
+    "Останется: {count} ⭐": "Quedará: {count} ⭐",
+    "Скидка и промокод со счёта не действуют.": "El descuento y el código promocional no se aplican al saldo."
   }
 }

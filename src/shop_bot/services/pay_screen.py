@@ -8,8 +8,11 @@ from shop_bot.config import Settings
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
+from shop_bot.services import account_pay
 from shop_bot.services.checkout import method_is_on
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import tries
+from shop_bot.services.games.tries_for_stars import offered
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import minutes_left
 from shop_bot.services.payables import pay_arg, price_of
@@ -25,6 +28,7 @@ INVOICE = "pay_invoice"
 PAY_GO = "pay_go"
 NO_METHODS = mark("Оплата сейчас недоступна. Загляни позже.")
 STARS_BUTTON, CRYPTO_BUTTON, CHECK_BUTTON = "sys:pay_stars", "sys:pay_crypto", "sys:pay_check"
+ACCOUNT_BUTTON = f"sys:{account_pay.BUTTON}"
 FREE_BUTTON, PROMO_BUTTON, CLEAR_BUTTON = "sys:pay_free", "sys:promo_enter", "sys:promo_clear"
 NOT_YET = mark("Оплата ещё не поступила. Если оплата уже прошла, подожди пару минут.")
 CLOSED = mark("Срок счёта истёк. Выбери способ оплаты ещё раз.")
@@ -43,17 +47,21 @@ async def payment_screen(
     admin: bool = False,
 ) -> Rendered:
     """What `item` is, its prices (struck out and new ones under a promo code) and the ways to
-    pay; a free item gets «🎁 Получить бесплатно» instead. A Notice when it cannot be bought."""
+    pay; a free item gets «🎁 Получить бесплатно» instead. The tries have a screen of their own, with
+    one way more, the player's account. A Notice when it cannot be bought."""
     kind = KINDS[kind_key]
     payable = await quote_for(uow, user_id, kind_key, item)
     price = await price_of(uow, user_id, payable)
     stars_on = await method_is_on(uow, config, "stars", stars_bot)
     crypto_on = await method_is_on(uow, config, "cryptobot", stars_bot)
-    if not (stars_on or crypto_on or price.free):
+    of_tries = kind_key == tries.KEY
+    account_on = of_tries and not price.free and await offered(uow, user_id)
+    if not (stars_on or crypto_on or price.free or account_on):
         raise Notice(t(NO_METHODS))
     # A typed code can be removed; the personal discount cannot, but a bigger code can be typed.
     applied = price.discount.code is not None and not price.discount.personal
     shown = {
+        ACCOUNT_BUTTON: account_on,
         STARS_BUTTON: stars_on and not price.free,
         CRYPTO_BUTTON: crypto_on and not price.free,
         FREE_BUTTON: price.free,
@@ -61,15 +69,16 @@ async def payment_screen(
         CLEAR_BUTTON: applied,
     }
     head, entities = price_head(payable, price)
-    return await compose(
+    screen = await compose(
         uow,
-        PAY,
+        account_pay.WAYS if of_tries else PAY,
         arg=pay_arg(kind, item),
         head=f"{head}\n\n",
         head_entities=entities,
         hide=frozenset(action for action, on in shown.items() if not on),
         admin=admin,
     )
+    return await account_pay.told_short(uow, user_id, item, screen) if account_on else screen
 
 
 def _minutes_word(n: int) -> str:
