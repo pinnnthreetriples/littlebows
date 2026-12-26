@@ -2,7 +2,7 @@
 // there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
 import { expect, type Page, test } from "@playwright/test";
 import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
-import { enter, enterAgain, reels, server, tapBoard, until } from "./reelsPage";
+import { enter, enterAgain, reels, sale, server, tapBoard, until } from "./reelsPage";
 import { backHome, downShown, errors, home, json, openGame, settle, stateBody, tapLabel, tapText, texts, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
@@ -145,7 +145,8 @@ test("too late: a video and a discount whose time is over are told of, each in i
   await until(page, (r) => !r.busy, "the reels rest");
   await tapLabel(page, "gem");
   await told(page, "Скидка закончилась");
-  expect(await reels(page)).toMatchObject({ film: false, sale: false });
+  expect(await reels(page)).toMatchObject({ film: false });
+  expect(await sale(page), "no page of chests").toBeUndefined();
 });
 
 test("kept here, sold on another device: he is told what came of it", async ({ page }) => {

@@ -11,13 +11,13 @@ from shop_bot import sentry
 from shop_bot.db.models.shop import User
 from shop_bot.repos.day_visits import GAME
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admin_journal, admins, day_visits
+from shop_bot.services import admin_journal, admins, day_visits, suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import web_session
-from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
+from shop_bot.webapp.auth import BadSignature, InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.events import PATH as EVENTS_PATH
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
 
@@ -57,6 +57,12 @@ def _web_user(request: web.Request, bot_token: str) -> tuple[WebUser, int | None
         return WebUser(claims.user_id, "", None, None), claims.version
     init_data = header[len(SCHEME) :] if header.startswith(SCHEME) else ""
     return validate_init_data(init_data, bot_token), None
+
+
+def _count_forged(error: InitDataError) -> None:
+    """An expired or a missing signature is an honest page's; a wrong one is told to the admins."""
+    if isinstance(error, BadSignature):
+        suspicion.record(suspicion.UNSIGNED)
 
 
 def _refused(error: str, message: str, status: int) -> web.Response:
@@ -139,7 +145,8 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
     token = app[CONFIG].bot_token.get_secret_value()
     try:
         web_user, version = _web_user(request, token)
-    except InitDataError:
+    except InitDataError as error:
+        _count_forged(error)
         return _refused("unauthorized", UNAUTHORIZED, 401)
     async with app[MAKER]() as session:
         uow = Uow(session)

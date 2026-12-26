@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 
 from shop_bot.handlers.admin import (  # noqa: F401
+    asked_report,
     backup,
     broadcast,
     button_inputs,
@@ -11,7 +12,9 @@ from shop_bot.handlers.admin import (  # noqa: F401
     delivery_list,
     game_inputs,
     game_prizes,
+    game_report,
     games,
+    linked,
     looks,
     menu,
     notice_inputs,

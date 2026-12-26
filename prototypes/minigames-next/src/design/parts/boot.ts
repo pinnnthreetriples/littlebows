@@ -9,7 +9,7 @@ export const bootLook = {
   pic: { w: 922, h: 1652 },
   /** a phone where Telegram gives the game the whole screen: its buttons and the clock's strip cover 66–105 px of the top, by the phone.
    *  The scene of a window not opened in yet is hung for this much of it (src/boot/place.js), so a first opening slides under 18 px on
-   *  any of them (tests/unit/boot-place.test.ts); after that it hangs where the home had it: `keep` */
+   *  any of them, up to about 40 with a discount (tests/unit/boot-place.test.ts); after that it hangs where the home had it: `keep` */
   wholeTop: 80,
   /** where the home had the scene the last time, kept by the loading screen under this name for the same window size;
    *  the two places closer than `near` px are one place (no slide at the end); a kept place farther than `far` px from

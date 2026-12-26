@@ -39,11 +39,6 @@ test("«Барабаны»: the pictures of the rare shows are on the graphics c
   await page.goto(`${await demo()}?demo&tr=20&bal=1240&q=low&reels=4`);
   await home(page);
   await settle(page);
-  // what the home makes ahead as it rests stays on the card too (the light of the shop's card, 0.6 MiB): on a slow machine it was made between two visits, and counted as theirs
-  await expect.poll(() => page.evaluate(() => {
-    const hook = (n: string) => (window as unknown as { __probe: { hook(n: string): { made?: boolean; left?: number } | undefined } }).__probe.hook(n);
-    return hook("shop")?.made === true && hook("ahead")?.left === 0;
-  }), { timeout: 60_000, message: "the home has made its windows ahead" }).toBe(true);
   const rest: number[] = [];
   for (let visit = 0; visit < 4; visit++) {
     await enterAgain(page);

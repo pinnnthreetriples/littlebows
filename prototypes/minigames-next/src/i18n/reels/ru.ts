@@ -14,8 +14,6 @@ export const words = {
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
   coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",
-  /** the way out of the discount (games/sale/): its other words are the whole game's, sale.* */
-  alone: "К БАРАБАНАМ",
   // ---- what the machine says for itself (games/reels/states/board.ts): real text, never painted. `btns`: the green one, the violet one ----
   boards: {
     sale: { title: "ТЕБЯ ЖДЁТ СКИДКА", line: "Три сундука с видео за попытки", btns: ["ОТКРЫТЬ"] },

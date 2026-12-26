@@ -61,11 +61,11 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
         "price_stars": 25,
         "packs": [
             {"count": 1, "cents": 50, "stars": 25, "was_stars": 25, "wallet_stars": 25},
-            {"count": 5, "cents": 230, "stars": 115, "was_stars": 125, "wallet_stars": 115},
-            {"count": 10, "cents": 440, "stars": 220, "was_stars": 250, "wallet_stars": 220},
-            {"count": 25, "cents": 1050, "stars": 525, "was_stars": 625, "wallet_stars": 525},
-            {"count": 50, "cents": 2000, "stars": 1000, "was_stars": 1250, "wallet_stars": 1000},
-            {"count": 100, "cents": 3600, "stars": 1800, "was_stars": 2500, "wallet_stars": 1800},
+            {"count": 5, "cents": 243, "stars": 122, "was_stars": 125, "wallet_stars": 122},
+            {"count": 10, "cents": 475, "stars": 238, "was_stars": 250, "wallet_stars": 238},
+            {"count": 25, "cents": 1175, "stars": 588, "was_stars": 625, "wallet_stars": 588},
+            {"count": 50, "cents": 2300, "stars": 1150, "was_stars": 1250, "wallet_stars": 1150},
+            {"count": 100, "cents": 4500, "stars": 2250, "was_stars": 2500, "wallet_stars": 2250},
         ],
         "methods": [],  # this app has neither a Stars bot nor CryptoBot
     }

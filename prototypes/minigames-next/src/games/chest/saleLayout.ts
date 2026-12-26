@@ -1,0 +1,52 @@
+// Where everything of the discount's page stands, for any window: the hanging sign with its ribbon and the number, the chests on their podium with a price on each, the great button at
+// the foot; what is left over lies between them. Pure numbers, no drawing. What the newbie's chests share with it (stage, rig, moves) reads the same fields: trioLayout.ts.
+import { saleLook } from "../../design/parts/sale";
+import { trioLook } from "../../design/parts/trio";
+import type { Box, TrioLayout } from "./trioLayout";
+
+const L = saleLook.layout, C = L.chest, T = trioLook.layout, R = T.chest, P = T.podium;
+
+export interface SaleLayout extends TrioLayout {
+  /** the share of its full size everything has on this screen */
+  u: number;
+  /** the hanging sign: the top of its picture, its size, its scale; `ribbonY`: the middle of its ribbon's title */
+  sign: { y: number; w: number; h: number; k: number };
+  sum: { y: number; k: number };
+  /** the price buttons: their middles, their size */
+  tags: Box[];
+}
+
+/** `sumWide`: how wide the great number is at zoom 1 */
+export function saleLayout(W: number, H: number, sumWide: number): SaleLayout {
+  const cx = W / 2, u = Math.max(L.of.least, Math.min(L.of.most, W / L.of.w, H / L.of.h)), grid = W - 2 * L.side;
+  // the foot
+  const B = L.button, h = Math.max(B.minH, B.h * u), w = Math.min(grid, B.w * Math.max(1, u)), foot = H < B.lowAt ? B.footLow : B.foot * u;
+  const all: Box = { x: cx, y: H - foot - h / 2, w, h }, upper: Box = { ...all, y: all.y - h };
+  // the sign: its crown under the screen's top, the ribbon and the number in it
+  const N = L.sign, signW = Math.min(W - 2 * N.side, N.w * u), signH = signW * N.ratio, k = signW / N.w, crownH = N.crown.w * k * N.crown.ratio;
+  const signY = N.top + crownH - N.crown.sink * k, headFoot = signY + signH + L.ribbon.foot * u;
+  // the row: as wide as the grid gives, or as high as is left
+  const tagH = Math.max(L.tag.minH, L.tag.h * u), gap = C.gap * u, per = 2 + C.mid;
+  const over = (c: number): number => { // the row's drawn width → the podium's scale
+    return ((c * R.wK * per + 2 * gap) * L.podium.wK) / P.w;
+  };
+  const tall = (c: number): number => c * C.mid * (R.topK + R.baseK) + (P.stand + P.below) * over(c);
+  const room = all.y - h / 2 - headFoot;
+  let c = Math.min(C.max, (grid - 2 * L.podium.edge - 2 * gap) / (R.wK * per));
+  // (its height grows straight with its size)
+  const fixed = tall(0), slope = tall(1) - fixed;
+  c = Math.max(C.min, Math.min(c, (room - 2 * L.air.least - fixed) / slope));
+  const free = Math.max(0, room - tall(c)), above = Math.min(L.air.most * u, free * L.air.head), below = Math.min(L.air.most * u, free - above), spare = free - above - below;
+  // the rest lets the sign down on its chains
+  const top = signY + spare;
+  const m = c * C.mid, dx = ((c + m) * R.wK) / 2 + gap, rowW = c * R.wK * per + 2 * gap, pk = over(c);
+  const base = headFoot + spare + above + m * (R.topK + R.baseK);
+  const sizes = [c, m, c], at = sizes.map((s, i) => ({ x: cx + (i - 1) * dx, y: base - s * R.baseK }));
+  const podium = { x: cx, y: base + P.stand * pk, k: pk }, tagY = base - L.tag.up * u;
+  const tagW = Math.min(Math.max(L.tag.minW, L.tag.w * u), dx - L.tag.between);
+  return {
+    u, rk: N.ribbon.k * k, ribbonY: top + N.ribbon.y * signH, hintY: 0, sizes, at, base, rowW, podium, sell: all, all, exits: { upper, lower: all }, resultY: tagY,
+    sign: { y: top, w: signW, h: signH, k },
+    sum: { y: top + N.sum.y * signH, k: Math.min((N.sum.w * signW) / (sumWide * N.sum.zoom), (N.sum.h * signH) / N.sum.cap) }, tags: at.map(({ x }) => ({ x, y: tagY, w: tagW, h: tagH })),
+  };
+}

@@ -23,7 +23,18 @@ SECTIONS_FOR_ALL = {
     *("screens", "editlang", "looks", "translate"),
     *("video_archive", "video_counts", "video_delivery", "video_sources", "video_starter"),
     *("videos_cloud", "vpeek", "vs_gift"),
-    *("stats", "st_act", "st_came", "st_cash", "st_fun", "st_fwho", "st_game", "st_new"),
+    *(
+        "stats",
+        "st_act",
+        "st_came",
+        "st_cash",
+        "st_fun",
+        "st_fwho",
+        "st_game",
+        "st_new",
+        "st_rep",
+        "st_ask",
+    ),
     *("st_promo", "st_scn", "st_site", "st_vid"),
 }
 INPUTS_FOR_ALL = {

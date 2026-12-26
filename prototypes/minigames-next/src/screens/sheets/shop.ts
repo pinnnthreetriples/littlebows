@@ -56,8 +56,8 @@ function plan(s: Sheet): Plan {
     nt.destroy({ children: true });
     nt = null;
   }
-  // the ribbon's tails hang over the corners, where the cards of this row have their percent
-  if (flat) y += Math.max(0, Math.min(SH.flat.top, room(y) - least));
+  // the ribbon's tails hang over the corners of the first row
+  if (!nt) y += Math.max(0, Math.min(flat ? SH.clear.flat : SH.clear.hero, room(y) - least));
   const share = Math.max(0, Math.min(1, (room(y) - least) / (full - least))), slot = y, spots: Spot[] = [];
   for (const r of rows) {
     const w = (cw - SH.gap * (r.packs.length - 1)) / r.packs.length, h = Math.round(r.low + (r.h - r.low) * share);
@@ -89,8 +89,9 @@ export const shopSpare = new Spare<Laid>({
 probeHook("shop", () => ({ made: shopSpare.made }));
 
 /** `need`: the tries of what the player was buying when they ran short. `money`: only a purchase with money helps (the withdrawal asks for
- *  one), so the player's own stars are no way to pay. `ways`: the owner's list of screens opens it on the choice of how to pay. */
-export interface ShopOpts { need?: number; money?: boolean; ways?: boolean }
+ *  one), so the player's own stars are no way to pay. `from`: see runTries
+ *  (flows.ts). `ways`: the owner's list of screens opens it on the choice of how to pay. */
+export interface ShopOpts { need?: number; money?: boolean; ways?: boolean; from?: string }
 
 /** Answers how the player went to pay; null: the shop was closed without it. */
 export async function openShop(o: ShopOpts = {}): Promise<PayMethod | null> {
@@ -101,7 +102,7 @@ export async function openShop(o: ShopOpts = {}): Promise<PayMethod | null> {
   const buy = async (count: number, method: PayMethod, price: number): Promise<void> => {
     if (running) return;
     running = true;
-    if ((await runTries(count, s, method, price)).went) went = method;
+    if ((await runTries(count, s, method, price, o.from)).went) went = method;
     running = false;
   };
   const cards = laid.cards.map((card, i) => {

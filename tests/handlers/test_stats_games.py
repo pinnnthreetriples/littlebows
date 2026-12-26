@@ -115,6 +115,7 @@ async def test_the_filters_are_buttons_that_open_a_choice_with_the_current_one_t
         "🎮 Игра: Все",
         "📅 Период: Сегодня",
         "📄 Текстом",
+        *("📈 Колесо", "📈 Сапёр", "📈 Ключи", "🧾 Счета и игроки"),
         "⬅️ Назад",
         "🏠 Админка",
     ]

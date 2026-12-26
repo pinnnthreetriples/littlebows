@@ -11,11 +11,12 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.reels import ReelConfig, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import User
-from shop_bot.repos.reel_stats import Gears, Returned, Videos
+from shop_bot.repos.reel_stats import Gears, Videos
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.plan import PerSpin, Returned
 from shop_bot.services.games.reels import fund
 from shop_bot.services.games.reels import spin as spin_module
-from shop_bot.services.games.reels.report import Drawn, PerSpin, Report, Tries, report
+from shop_bot.services.games.reels.report import Drawn, Report, Tries, report
 from tests.reels_setup import NOW, USER, count, past, prize, run, setup
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)

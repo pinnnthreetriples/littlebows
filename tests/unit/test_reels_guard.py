@@ -17,7 +17,7 @@ from tests.reels_setup import no_prizes
 from tests.webapp.contract_shapes import GAME
 
 FREE_OVER = "[Бб]есплатная.* 25%"
-BOUGHT_OVER = "купленная.* 61%"
+BOUGHT_OVER = "купленная.* 76%"
 PRICE = 25
 
 

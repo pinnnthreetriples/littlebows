@@ -1,7 +1,7 @@
 # The numbers of the reels: python3 tools/make-sum.py [part ...]   (numpy, Pillow). They are the numbers of the whole app (lettering.py: the rule of ui/pixi/sticker.ts, out of src/design).
 #   win: rl_bw_d0..9, the number of a win (games/reels/numerals.ts); rl_bw_b0..9, the wide soft shadow the app gives letters that stand over what runs: it lies behind all of them; rl_bw_sm, a digit
 #   that runs too fast to be read; rl_ct_plus, rl_ct_pct, the signs beside them in «Лови шестерёнки»
-#   sale: rl_tag_d0..9, rl_tag_minus, rl_tag_pct, rl_sl_x: the sum of a discount and its prices
+#   sale: rl_tag_d0..9, rl_tag_minus, rl_tag_pct: the sum of a discount
 #   strips: rl_dw, the counter's and the video clock's (0..9 − % + ×), rl_dl, the console's (0..9 ×), side by side in one picture each
 # A box of a win or of the sale is 207x260 units with the number's middle 13.5 over its own; a shadow's box is bigger by PAD. It prints how wide each digit is: reels.ts `digit.wide`, reelsDesk.ts `digit.wide`.
 import pathlib
@@ -19,7 +19,7 @@ PAD = (22, 12, 22, 46)
 WIDE = {"d": 92, "b": 64, "tag": 104}
 # the box, units, and the picture, css px
 SIGNS = {"rl_ct_plus": ("+", 172, 76), "rl_ct_pct": ("%", 322, 92)}
-TAGS = {"rl_tag_minus": ("−", 165, 66), "rl_tag_pct": ("%", 294, 126), "rl_sl_x": ("×", 207, 104)}
+TAGS = {"rl_tag_minus": ("−", 165, 66), "rl_tag_pct": ("%", 294, 126)}
 
 
 def across(ch, size=SIZE):

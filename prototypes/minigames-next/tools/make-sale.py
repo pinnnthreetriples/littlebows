@@ -1,8 +1,5 @@
-# The discount's stage of «Барабаны» in white enamel, silk and pale old gold: python3 tools/make-sale.py [name ...]   (numpy, Pillow, scipy, opencv)
-# It reads the violet and ruby pictures as they were at the commit WAS, so it can be run again. What it makes, all in art/:
-#   rl_sc_box, rl_sc_lid, rl_sc_open, rl_sc_lock, rl_sl_tube, rl_cut: the same things, recoloured;
-#   rl_sc_btn, rl_sc_btns (dark glass with embers under it), rl_sc_btnd (cognac glass); rl_velvet: the curtain, honey; rl_sc_video: the clapper of a purchase; rl_sl_cross;
-# The sign, the podium and the hall are made by make-marquee.py and make-discount.py.
+# The velvet of the shows of «Барабаны» and the ribbon of a won video's buttons, in white silk and pale old gold: python3 tools/make-sale.py [name ...]   (numpy, Pillow, scipy)
+# It reads the violet pictures as they were at the commit WAS, so it can be run again, and writes art/rl_velvet.png and art/rl_sc_btn2.png. The home's skin of them: tools/make-home.py.
 import io
 import pathlib
 import subprocess
@@ -122,105 +119,6 @@ def night(a, k=1.9, add=0.0):
     return ramp(np.clip(light(a) * k + add, 0, 1), NIGHT)
 
 
-# ---- the chest ----
-def chest():
-    a = was("rl_sc_box")
-    v = violet(a)
-    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    mouth = blur((y < 104) * 1.0, 1)  # its inside
-    shield = blur(((np.abs(x - 330) < 82) & (y > 128) & (y < 300)) * 1.0, 1)
-    white = enamel(a, v * (y >= 104) * 1.0)
-    dark = ramp(np.clip(light(a) * 2.6 + 0.1, 0, 0.8), CLOTH)
-    k = np.clip(mouth, 0, 1)[..., None]
-    c = white * (1 - k) + dark * k
-    k = shield[..., None]
-    c = c * (1 - k) + night(a, 2.2) * k
-    put(a, v, c)
-    stones(a)
-    save(a, "rl_sc_box")
-
-    a = was("rl_sc_lid")
-    v = violet(a)
-    put(a, v, enamel(a, v, 0.74, 22, 12))
-    stones(a)
-    save(a, "rl_sc_lid")
-
-    a = was("rl_sc_open")
-    v, l = violet(a), light(a)
-    m = v > 0.5
-    lo, hi = np.percentile(l[m], [2, 98])
-    put(a, v, ramp(np.clip(0.16 + 0.7 * np.clip((l - lo) / (hi - lo), 0, 1) ** 0.75 - 0.25 * np.exp(-edt(m) / 14), 0, 1), SILK))
-    stones(a)
-    save(a, "rl_sc_open")
-
-    a = was("rl_sc_lock")
-    put(a, violet(a), night(a, 2.4))
-    stones(a)
-    save(a, "rl_sc_lock")
-
-
-# ---- the window of what is missing, the clapper ----
-def window():
-    a = was("rl_sl_tube")
-    put(a, violet(a), night(a, 1.5))
-    save(a, "rl_sl_tube")
-
-    a = was("rl_cut")
-    r, g = a[..., 0], a[..., 1]
-    red = np.clip((r - g * 1.6 - 10) / 40, 0, 1)
-    lum = np.clip(r / 255, 0, 1)
-    put(a, red, ramp(np.clip(lum * 1.1 - 0.05, 0, 1), [(0, "#7a2c04"), (0.5, "#d96a0c"), (0.85, "#ff9d2e"), (1, "#ffe2a0")]))
-    save(a, "rl_cut")
-
-
-# ---- buttons ----
-def buttons():
-    for name, glass in (("rl_sc_btn", True), ("rl_sc_btns", True), ("rl_sc_btnd", False)):
-        a = was(name)
-        m = binary_fill_holes(violet(a) > 0.5)
-        v = np.maximum(violet(a), blur(m * 1.0, 0.6) * m)
-        h, w = v.shape
-        d = edt(m)
-        ys = np.where(m.any(1))[0]
-        u = (np.mgrid[0:h, 0:w][0] - ys[0]) / (ys[-1] - ys[0])
-        shine = np.exp(-(((u - 0.19) / 0.08) ** 2)) * smooth(d, 14, 40)
-        x = np.mgrid[0:h, 0:w][1]
-        glow = np.exp(-(((x - w / 2) / (w * 0.32)) ** 2)) * smooth(u, 0.35, 1.05)
-        if glass:
-            # dark as the window of the price, with embers under it: the gold letters burn on it
-            c = ramp(np.clip(0.3 - 0.2 * smooth(u, 0.1, 0.55) + 0.62 * glow + 0.7 * shine - 0.2 * np.exp(-d / 7), 0, 1), EMBER)
-        else:
-            c = ramp(np.clip(0.29 - 0.15 * smooth(u, 0.2, 0.55) + 0.2 * smooth(u, 0.6, 1) + 0.24 * shine - 0.3 * np.exp(-d / 6), 0, 1), GLASS)
-        put(a, v, c)
-        stones(a)
-        save(a, name)
-    a = was("cx_base")
-    v = np.maximum(violet(a), ruby(a))
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    v = np.maximum(v, np.clip((b - g * 1.05 - 4) / 12, 0, 1))
-    l = np.clip(light(a) * 1.0, 0, 1)
-    m = v > 0.5
-    lo, hi = np.percentile(l[m], [2, 99])
-    put(a, v, ramp(np.clip(0.3 + 0.72 * (l - lo) / (hi - lo), 0, 1), GLASS))
-    # the cross itself, cream in a brown edge
-    x = Image.fromarray(np.uint8(was("cx_x"))).resize((round(a.shape[1] * 0.42),) * 2, Image.LANCZOS)
-    k = np.asarray(x).astype(float)[..., 3] / 255
-    p = (a.shape[0] - k.shape[0]) // 2
-    k = np.pad(k, ((p, a.shape[0] - k.shape[0] - p), (p, a.shape[1] - k.shape[1] - p)))
-    n = a.shape[0] / 180
-    put(a, np.clip(blur(np.roll(k, round(4 * n), 0), 4 * n) * 0.9, 0, 1), np.array([70, 28, 4.0]))
-    put(a, np.clip(blur(k, 2.2 * n) * 4, 0, 1), np.array([92, 40, 6.0]))
-    yy = np.linspace(-1, 1, a.shape[0])[:, None] * np.ones((1, a.shape[1]))
-    put(a, k, ramp(0.86 - 0.5 * yy, SILK))
-    save(a, "rl_sl_cross")
-    a = was("rl_fm_video")
-    v = np.maximum(violet(a), ruby(a))
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    v = np.maximum(v, np.clip((b - g * 1.05 - 4) / 12, 0, 1))
-    put(a, v, ramp(np.clip((r * 0.5 + g * 0.3 + b * 0.45) / 255, 0, 1.3), HONEY))
-    save(a, "rl_sc_video")
-
-
 # ---- the cloth ----
 def velvet():
     a = was("rl_velvet")
@@ -299,7 +197,7 @@ def ribbon():
     save(over(np.dstack([np.broadcast_to(FAN.DARK, (h, w, 3)), k]), im), "rl_sc_btn2")
 
 
-JOBS = {"ribbon": ribbon, "chest": chest, "window": window, "buttons": buttons, "velvet": velvet}
+JOBS = {"ribbon": ribbon, "velvet": velvet}
 if __name__ == "__main__":
     for job in sys.argv[1:] or JOBS:
         JOBS[job]()

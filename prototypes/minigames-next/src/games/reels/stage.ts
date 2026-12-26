@@ -4,6 +4,7 @@ import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { ease } from "../../design/tokens";
 import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
+import { layout } from "../../core/viewport";
 import { reelsLook, type Sym } from "../../design/parts/reels";
 import { archLook } from "../../design/parts/reelsArch";
 import type { Moment } from "../../design/parts/reelsDeskMoves";
@@ -16,7 +17,6 @@ import { quakeLook } from "../../design/parts/reelsQuake";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, clamp01, lerp, mixTint, outBack } from "../../fx/curves";
-import type { Purchase } from "../../services/reels";
 import type { Acts } from "./acts";
 import { ArchRig } from "./archRig";
 import { Big } from "./big/show";
@@ -41,13 +41,10 @@ import { bake, down, middle } from "./parts";
 import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
-import { words as reelsWords } from "../../i18n/reels/ru";
-import { Sale } from "../sale/page";
-import { Hall } from "../sale/hall";
+import { Reveal } from "./saleReveal";
 import { Board } from "./states/board";
 import { feels } from "./states/boardMoves";
 import { Sky } from "./sky";
-import { ticketBakes } from "../sale/till";
 import { Walled, walls } from "./walled";
 import { Wind } from "./wind";
 import { Rush } from "./windRush";
@@ -64,8 +61,6 @@ export interface StageHost {
   hit: (i: number) => void; tense: () => void;
   /** a blow of a win: the lamps blaze, how much */
   lamps: (k: number) => void;
-  /** the velvet of the discount is shut over the reels for the last time */
-  hidden: () => void;
   /** a tap on the reels, or on the big win over them, while a win is shown */
   hurry: () => void;
   /** the won video, or the key it was sold for, has flown into the counter */
@@ -73,7 +68,7 @@ export interface StageHost {
   /** a won coupon */
   coupon: Pick<CouponHost, "blown" | "sealed" | "goes" | "taken">;
   /** nobody chose: it goes up in smoke */
-  gone: () => void; topup: (need: number) => Promise<boolean>; buy: (chests: readonly number[], price: number) => Promise<Purchase>; taken: () => readonly number[]; balance: () => number;
+  gone: () => void;
 }
 
 /** a flat rectangle: one white pixel stretched */
@@ -86,7 +81,7 @@ function plain(color: number): Sprite {
 
 /** its parts while it is put together (`Stage.parts`); afterwards nobody may put another thing in their place */
 interface Parts {
-  tally: Tally; counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; sale: Sale;
+  tally: Tally; counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; reveal: Reveal;
   coupon: Coupon; spin: SpinFx; tense: TenseFx; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; film: Film; life: Life; endings: Endings; board: Board;
 }
 export class Stage {
@@ -106,7 +101,8 @@ export class Stage {
   readonly desk!: Desk;
   readonly wind!: Wind;
   readonly film!: Film;
-  readonly sale!: Sale;
+  /** a won discount: the three tags become one great sum */
+  readonly reveal!: Reveal;
   readonly big!: Big;
   readonly gears!: Catch;
   readonly coupon!: Coupon;
@@ -160,9 +156,6 @@ export class Stage {
   private readonly posts = new Posts();
   private readonly archBody = new Container({ label: "arch" });
   readonly arch!: ArchRig;
-  /** the console stands (0) or has sunk under the screen (1); how far that is */
-  private down = 0;
-  private depth = 0;
   private hidden = false;
   cell = 1;
   /** where the console begins (its box) */
@@ -229,13 +222,7 @@ export class Stage {
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
     yield;
-    for (const step of ticketBakes()) {
-      step();
-      yield;
-    }
-    const hall = new Hall();
-    yield;
-    this.sale = new Sale({ hall, exit: () => reelsWords.alone, acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: on.buy, taken: on.taken, topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare), cloak: (on) => this.cloak(on) });
+    this.reveal = new Reveal({ sparks: this.sparks, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps });
     yield;
     this.coupon = new Coupon({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, camera: (k, x, y) => this.nearer(k, x, y), ...on.coupon });
     yield;
@@ -281,7 +268,7 @@ export class Stage {
     yield;
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
     yield;
-    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => !!this.board.says || this.film.visible || this.big.visible || this.sale.on || this.gears.on || this.coupon.on });
+    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => !!this.board.says || this.film.visible || this.big.visible || this.gears.on || this.coupon.on });
     yield;
     this.endings = new Endings({ reels: this.reels, act: (c) => void this.life.act(c, false), solo: () => this.life.shrugOff(), breeze: (at) => this.spin.breeze(at), thud: (k) => this.quake.hit(k), call: (at) => {
       this.pulse(at);
@@ -290,15 +277,19 @@ export class Stage {
     this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
-    lights.addChildAt(this.sale.runs, 0);
-    lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
+    lights.addChild(this.reveal.lights, this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.reveal.back, this.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
   /** The words the machine says for itself, a small piece a step: a prize may wait for him as he comes in. And the clockwork's paints, once it has its place. */
   words(): (() => void)[] {
-    return [...this.wind.steps(), ...this.board.steps(this.sale.onScreen)];
+    return [...this.wind.steps(), ...this.board.steps(this.onScreen)];
+  }
+  /** screen px in one px of the machine's own texts (`R.sale.px`), by the window as it is */
+  private get onScreen(): number {
+    const { width, height, safe } = layout();
+    return (R.sale.px * Math.min(width, (height - safe.top - safe.bottom) * R.stage.ratio)) / W;
   }
   /** The code of a frame, run once before the first one: read and compiled for the first time it took 60 ms of the frame the reels come in with. Nothing moves by it. */
   first(): (() => void)[] {
@@ -307,7 +298,7 @@ export class Stage {
   }
   /** What the rare shows still need, a small piece a step: the way in does not wait for them. The last step seats them. */
   steps(): (() => void)[] {
-    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), () => {
+    return [() => this.reveal.make(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), () => {
       this.whole = true;
       this.seats();
     }];
@@ -320,7 +311,7 @@ export class Stage {
     return Math.abs(this.up) < 0.001 && this.archBody.visible && this.archBody.alpha === 1; // not-look: no crack, all of it
   }
   get floored(): boolean {
-    return Math.abs(this.drop) < 0.001 && this.down === 0 && this.low.visible; // not-look: as above
+    return Math.abs(this.drop) < 0.001; // not-look: as above
   }
   /** where the reels stand from edge to edge and nothing behind them is seen: from the arch's foot to the console, units */
   get solid(): { from: number; to: number } {
@@ -354,10 +345,9 @@ export class Stage {
     this.sky.place(over, h + foot, wide);
     this.posts.place(h + foot, top, this.deskY, wide);
     this.drums.columns.ends = !walls(this.posts.visible);
-    this.depth = h + foot - this.deskY + R.sink.more;
     this.quake.tall = h;
     this.room = quakeLook.foot.room + foot;
-    this.sunk = this.down;
+    this.settle();
     this.foot.y = C.h * C.k - 1;
     this.foot.height = foot + quakeLook.foot.more;
     yield;
@@ -366,7 +356,7 @@ export class Stage {
     this.seats = () => {
       this.gears.place(top, this.deskY, h);
       if (!this.whole) return;
-      this.sale.place(top, h, foot, over);
+      this.reveal.place(top, h);
       this.big.place(top, this.deskY + C.over, wide);
     };
     this.seats();
@@ -378,24 +368,6 @@ export class Stage {
     this.win.place(this.cell, this.posts.visible);
     this.tally.place(top, this.cell);
     this.magic.place(top, this.deskY, C.gem.x * C.k, this.deskY + C.gem.y * C.k);
-  }
-  /** the discount's own sign stands in the arch's place; when it goes the console comes back */
-  private strip(bare: boolean): void {
-    this.sky.warm = bare ? 1 : 0;
-    if (!bare) this.sink(false);
-  }
-  /** the discount's velvet hangs over the arch: it goes out under it, or is there again behind the shut velvet and its lamps come back as that opens */
-  private cloak(on: boolean): void {
-    const { archBody: body, arch: { lamps, lights } } = this, all = [body, lamps, lights];
-    for (const c of all) c.visible = true;
-    if (!on) body.alpha = lamps.alpha = 1;
-    this.acts.to(on ? all : lights, { alpha: on ? 0 : 1, duration: R.sale.sign.archS, ease: on ? ease.in : ease.out, overwrite: true, onComplete: () => {
-      for (const c of all) c.visible = !on;
-    } });
-  }
-  /** the console goes down out of sight, or comes back */
-  sink(on: boolean): void {
-    this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
   }
   // ---- a press ----
   /** The ruby is squeezed and bursts, the console gives under it, the theatre jolts, the magic flies round and lets the reels go. `brief`: a row's spin or a quick one: shorter, lighter. */
@@ -571,24 +543,16 @@ export class Stage {
   }
   set lowered(v: number) {
     this.drop = v;
-    this.sunk = this.down;
-  }
-  get sunk(): number {
-    return this.down;
-  }
-  set sunk(v: number) {
-    this.down = v;
     this.settle();
-    this.low.visible = this.desk.lights.visible = v < 1;
   }
   /** how far it may go under the screen's edge, units */
   private room: number = quakeLook.foot.room;
-  /** where the console stands now: sunk, on its way in, giving under a press */
+  /** where the console stands now: on its way in, giving under a press */
   private settle(): void {
     const G = spinLook.press.give, t = this.given, give = t < G.s ? this.giveK * G.y * Math.exp(-t * G.damp) * Math.sin(t * G.w) * (1 - t / G.s) : 0;
     // what would push it under the screen's edge is held back, softly: the reels strike into it, it stands
     const under = this.quake.dip + give, held = under > 0 ? under - this.room * (1 - Math.exp(-under / this.room)) : 0;
-    this.low.y = this.desk.lights.y = this.deskY + this.down * this.depth + this.drop * R.entry.desk + give - held * (1 - this.down);
+    this.low.y = this.desk.lights.y = this.deskY + this.drop * R.entry.desk + give - held;
     // what flies out of the ruby leaves it wherever the console is now
     this.spin.air.y = this.magic.body.y = this.low.y - this.deskY;
   }
@@ -631,12 +595,12 @@ export class Stage {
     this.arch.step(dt, now, this.wind.pace, this.wind.stops.hits, 1 - this.darkened * archLook.dusk);
     this.sky.step(dt);
     this.field.y = this.spin.sag;
-    this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.film.visible || this.sale.on || this.gears.on || this.coupon.blown, this.tense.on ? this.tense.gone : -1);
-    // the reels rest while the discount's scenery, or the velvet of the gears or of the video, stands before them
-    const covered = this.sale.covers || this.gears.covers || this.film.covers;
+    this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.film.visible || this.gears.on || this.coupon.blown, this.tense.on ? this.tense.gone : -1);
+    // the reels rest while the velvet of the gears or of the video stands before them
+    const covered = this.gears.covers || this.film.covers;
     if (covered !== this.hidden) {
       this.field.visible = !(this.hidden = covered);
-      if (!covered) greet(this.reels, this.film.visible ? "film" : this.gears.on ? "gears" : "sale");
+      if (!covered) greet(this.reels, this.film.visible ? "film" : "gears");
     }
     if (this.eyed && !covered) this.eye();
     if (!this.spot || this.tense.on) return;

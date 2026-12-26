@@ -213,19 +213,20 @@ export const tagK = (s: number, t: TicketWords): number => legibleScale(s, t.tag
 
 /** The first screen under the ticker (portrait): the hero (wheel, the ticket at its foot), the
  * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least `comp.gap` under the hero's foot
- * (and no plate: the cards come up to its place). Else the gaps give way first (the room over the wheel, the gap
- * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
- * comp.minK of the size the window's width gives it and on down to comp.floorK of it; at the floor the plate and the
- * cards stay under the hero with the usual gaps, partly or wholly below the fold (the page scrolls). The floor gives way
- * only as far as the hero itself would leave the window. Nothing overlaps: the plate (the cards, with no plate) always
- * starts `comp.gap` under the hero's foot. */
+ * (with no plate the hero has its room too; once the wheel is as wide as the window lets it, the cards come up). Else
+ * the gaps give way first (the room over the wheel, the gap between the plate and the cards, the peek of the section
+ * below the cards), then the wheel gets smaller, down to comp.minK of the size the window's width gives it and on down
+ * to comp.floorK of it; at the floor the plate and the cards stay under the hero with the usual gaps, partly or wholly
+ * below the fold (the page scrolls). The floor gives way only as far as the hero itself would leave the window. Nothing
+ * overlaps: the plate (the cards, with no plate) always starts `comp.gap` under the hero's foot. */
 function stack(top: number, bottom: number, gh: number, kw: number, plate: boolean, words: TicketWords): { k: number; compTop: number; oy: number; gy: number } {
   const C = H.comp, T = C.tight;
   // the cards bob up this much
   const bob = 2 * H.games.bob;
   // as drawn for 390 × 844: the cards at the bottom, the plate over them, the hero in the rest
   const gy0 = bottom - gh, oy0 = gy0 - C.cardGap - H.offerBar.h;
-  const hh = Math.max(C.heroMin, oy0 - C.gap - top);
+  // (no plate: its room is the hero's, down to the cards at the bottom, less their bob)
+  const hh = Math.max(C.heroMin, (plate ? oy0 : gy0 - bob) - C.gap - top);
   const k0 = Math.min(kw, hh / C.refH);
   // the crown stands `heroGap` under the ticker (owner 2026-12-15: an empty strip was left there); the height that frees
   // goes to the gaps under the hero, which come out equal

@@ -15,11 +15,12 @@ import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
 import { bell, clamp01, lerp, mixTint, smooth } from "../../fx/curves";
-import { asks, type Fated, type Purchase, type ReelsLine, type ReelsPlay, type SaleTerms } from "../../services/reels";
+import { asks, type Fated, type ReelsLine, type ReelsPlay, type SaleTerms } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
 import type { Cell } from "./reel";
+import { greet } from "./greet";
 import { pokes } from "./poke";
 import { Stage } from "./stage";
 import type { Face } from "./states/board";
@@ -42,7 +43,6 @@ export interface MachineHost {
   start: ReelsPlay["grid"];
   wallet: () => { stars: number; tries: number };
   /** the tickets that a video can be paid with */
-  pays: () => number;
   play: () => Promise<ReelsPlay>;
   failed: (e: unknown) => void;
   paid: (stars: number) => void;
@@ -64,16 +64,15 @@ export interface MachineHost {
   peeks: (show: ReelsPlay) => Promise<void>;
   /** the days until the stars can be taken out, as a word; the window that tells of them; the way home */
   days: () => string; withdraw: () => void; away: () => void;
-  /** the discount's prices by the server's own count and the chests bought of it already; a purchase of these chests; it is closed */
-  sale: (percent: number) => SaleTerms; buy: (chests: readonly number[], price: number) => Promise<Purchase>; saleClosed: () => void;
-  /** `pressed`: a press on the emerald opens it, and may not be the last one; `need`: how many tries what he wanted costs */ shop: (pressed?: boolean, need?: number) => Promise<void>; /** the shop of the stars */ topup: () => void;
+  /** the discount's prices by the server's own count and the chests bought of it already; its red page over the reels (`covered`: they are hidden
+   *  now), which resolves with the chests bought */
+  sale: (percent: number) => SaleTerms; discount: (show: ReelsPlay, covered: () => void) => Promise<number>;
+  /** `pressed`: a press on the emerald opens it, and may not be the last one */ shop: (pressed?: boolean) => Promise<void>; /** the shop of the stars */ topup: () => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
   /** the pictures of the rare shows: nothing if they are here, else when they will be; `show`: when those it needs are on the graphics card too (nothing: it needs none) */
   scenery: (show?: ReelsPlay) => Promise<void> | null;
-  /** the discount's stage came up or went */
-  staged: (on: boolean) => void;
-  /** the way back is not offered while the discount comes and stands */
+  /** the way back is not offered while the discount comes */
   arrow: (on: boolean) => void;
   /** a won coupon has flown into the way back: it waits on the main screen */
   home: () => void;
@@ -180,12 +179,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, taken: () => h.sale(0).taken, topup: (need) => h.shop(true, need).then(() => false), balance: h.pays, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
-        h.saleClosed();
-        this.clear();
-        // its buttons wait until the discount has gone: a finger that still drums on «ГОТОВО» would open the shop, whose plus rises under it
-        this.stage.desk.wake();
-      },
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
       coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => this.fade(0, F.dawn), taken: () => h.home() },
       touch: () => {
         const { wind } = this.stage, G = R.console;
@@ -234,7 +228,6 @@ export class Machine {
     }
     if (!this.flying) this.stars = w.stars;
     this.tries = w.tries;
-    void this.stage.sale.funds();
     if (!this.busy && !this.left) this.showPack();
     else this.mark();
   }
@@ -308,12 +301,12 @@ export class Machine {
   }
   /** The emerald starts the row. While the reels run it ends the row after this spin (a single spin it winds), while a win is shown it hurries it. */
   press(): void {
-    const { wind, sale, film, gears, board, desk } = this.stage;
+    const { wind, film, gears, board, desk } = this.stage;
     if (this.asleep) return desk.refuse();
     if (board.calls) return board.press();
     // the velvet opens on the reels after a video: the press is for the next spin
     if (film.visible && film.hastens()) return this.rowGoes() ? this.endRow() : void (this.again = true);
-    if (sale.on || film.visible || gears.on || board.says === "many") return;
+    if (film.visible || gears.on || board.says === "many") return;
     if (wind.on) return void (this.rowGoes() && !wind.slipped && this.endRow());
     if (wind.drumming) return;
     if (this.skip) {
@@ -566,7 +559,7 @@ export class Machine {
       if (show.video) await cut;
       if (show.video) await this.video(show.lines[0], mild);
       if (show.videos) await this.many(show, show.videos);
-      if (show.sale) await this.discount(show.sale);
+      if (show.sale) await this.discount(show);
     } else {
       // it is the player's all the same, in the chat, or it is gone
       this.due = null;
@@ -922,13 +915,13 @@ export class Machine {
     // all of them are seen to be struck before a big win takes them away
     if (!paid || (hasty && big)) await acts.wait(hasty ? winLook.beat.big : said);
     if (show.sale) {
-      // the tags become one with the sum on it; the sign will say it: the counter folds
+      // the tags become one with the sum on it; the page will say it: the counter folds
       counter.say([]);
       this.h.arrow(false);
       this.due = null;
-      stage.sale.born(show.sale, win);
+      stage.reveal.begin(show.sale, win);
       win.hand();
-      return stage.sale.shown();
+      return stage.reveal.shown();
     }
     if (show.video || show.videos) {
       // it is said once it is his: until he has chosen the counter is folded
@@ -1325,22 +1318,23 @@ export class Machine {
     lamps.run(0);
     this.glad = 1;
   }
-  private async discount(percent: number): Promise<void> {
-    const { sale, desk, wind, counter } = this.stage;
+  private async discount(show: ReelsPlay): Promise<void> {
+    const { reveal, desk, wind, counter, reels } = this.stage;
     await wind.handsOff();
     await this.clearView();
     desk.sleep(true);
-    this.stage.sink(true);
-    this.h.staged(true);
-    const terms = this.h.sale(percent), had = terms.taken.length;
+    // one slip on the arrow would lose it
+    this.h.arrow(false);
+    this.due = null;
+    const had = this.h.sale(show.sale).taken.length;
     // a part of the row's tickets went into the chests: he starts the next row himself
-    if (await sale.open(percent, terms) > had && this.rowGoes()) this.stopRow();
+    if ((await this.h.discount(show, () => reveal.stop())) > had && this.rowGoes()) this.stopRow();
     counter.set(0);
-    this.h.staged(false);
     this.h.arrow(true);
     desk.sleep(false);
     this.clear();
     this.revive();
+    greet(reels, "sale");
     this.pace = B.calm;
   }
   /** the video's own pieces are waited for a little: they came with the spin */
@@ -1428,7 +1422,7 @@ export class Machine {
     s.board.step(dt);
     s.coupon.step(dt);
     if (s.film.visible) s.film.step(dt);
-    s.sale.step(dt);
+    s.reveal.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
     if (!this.busy && !this.left && this.h.waits() && this.h.free()) this.owes(); // frame-ok: once, when he is back
@@ -1455,7 +1449,6 @@ export class Machine {
     // the arch's word burns with a win alone; at rest and after a loss it is only gold
     this.glad = Math.max(0, this.glad - dt / R.arch.sign.gladS);
     this.stage.arch.burn(dt, this.stage.big.visible ? 1 : clamp01(Math.max(win.glory * R.arch.sign.glory, this.glad)) * low);
-    this.stage.sale.shine(this.clock, this.blaze);
   }
   /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */
   private sighs(i: number): number {

@@ -129,22 +129,29 @@ describe("the gift of days in a row", () => {
 });
 
 describe("a payment", () => {
+  const ask = { topup: (place?: string) => game.topup(100, "stars", place), buyTries: (place?: string) => game.buyTries(100, "stars", 2500, place) };
   it.each([["topup", "/api/wallet/topup", { stars: 100, method: "stars" }], ["buyTries", "/api/tries/buy", { count: 100, method: "stars", price: 2500 }]] as const)(
     "%s refused says the server's words, changes no number and is not sent again", async (name, path, body) => {
       server.answers[path] = [{ status: 400, body: { error: "too_many", message: "Не сейчас" } }];
-      await expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ message: "Не сейчас", code: "too_many", said: true });
+      await expect(ask[name]()).rejects.toMatchObject({ message: "Не сейчас", code: "too_many", said: true });
       expect(bodies(path)).toEqual([body]);
       expect([...accounts(), game.getWallet().tries]).toEqual([30, 70, 100, 0]);
       expect(game.unsettled()).toBe(false);
       server.answers[path] = [{ body: { url: "https://pay.example/1" } }];
-      expect(await game[name](100, "stars", 2500)).toEqual({ url: "https://pay.example/1" });
+      expect(await ask[name]()).toEqual({ url: "https://pay.example/1" });
       expect(accounts(), "the stars come with the payment, not with its link").toEqual([30, 70, 100]);
     });
+
+  it.each([["topup", "/api/wallet/topup"], ["buyTries", "/api/tries/buy"]] as const)("%s tells the server the place it is asked for from", async (name, path) => {
+    server.answers[path] = [{ body: { url: "https://pay.example/1" } }];
+    await ask[name]("withdraw");
+    expect(bodies(path)).toEqual([expect.objectContaining({ place: "withdraw" })]);
+  });
 
   it.each([["topup", "/api/wallet/topup"], ["buyTries", "/api/tries/buy"]] as const)("%s without an answer is not sent again by itself: that would be a second invoice", async (name, path) => {
     vi.useFakeTimers();
     server.answers[path] = [{ status: 503 }];
-    const lost = expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ status: 503 });
+    const lost = expect(ask[name]()).rejects.toMatchObject({ status: 503 });
     await vi.advanceTimersByTimeAsync(9000);
     await lost;
     expect(bodies(path)).toHaveLength(1);
@@ -184,7 +191,7 @@ describe("a read of the state asked before a change and answered after it", () =
   const actions: Record<string, { path: string; body: Record<string, unknown>; ask: () => Promise<unknown>; won?: Record<string, unknown> }> = {
     "the room's spin": { path: "/api/room/spin", body: { spin_id: 1, prize_id: 1, index: 0, stars: 100, keys: 0, stars_balance: 200 }, ask: () => game.roomSpin() },
     "the chests' choice": { path: "/api/play/chest", body: { outcome: "all", chest: null, keys: 0, tries: 2 }, ask: () => game.chooseChests("all", null, 6), won: { chests: { count: 3, price: 6, left: 900 } } },
-    "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 3, unit: 2, state: "done", chest: 1, bought: 1, tries: 1 }, ask: () => game.chooseSale("some", [1], 2), won: { discount: 20 } },
+    "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 3, unit: 2, state: "done", chest: 1, bought: 1, tries: 1 }, ask: () => game.chooseSale("one", 1, 2), won: { discount: 20 } },
     "the deck's choice": { path: "/api/play/choose", body: { keys: 3 }, ask: () => game.choose([1, 2]), won: { held: true, cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] } },
     "the gift": { path: "/api/gift", body: { gifts: { ...GIFTS, spent: 1000 } }, ask: () => game.takeGift("super") },
     "the withdrawal": { path: "/api/withdraw", body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW }, ask: () => game.withdraw() },
@@ -259,20 +266,37 @@ describe("the chests of a discount", () => {
     expect(game.saleOf(p, { ...prize!, coupon: true })).toBeNull();
   });
 
-  it.each([["some", [2], 6], ["some", [0, 2], 4], ["rest", [], 4], ["all", [], 2], ["skip", [], undefined]] as const)("«%s» %j is asked for the play and takes what the server says", async (action, chests, left) => {
+  it.each([["one", 2, 6], ["rest", null, 4], ["all", null, 2], ["skip", null, undefined]] as const)("«%s» is asked for the play and takes what the server says", async (action, chest, left) => {
     const { play: p, prize } = await play({ discount: 20, sale, tries: 8 });
     game.saleOf(p, prize!);
-    const body = { ...sale, state: "rest", chest: chests.at(-1) ?? null, bought: 1, ...(left === undefined ? {} : { tries: left }) };
+    const body = { ...sale, state: "rest", chest, bought: 1, ...(left === undefined ? {} : { tries: left }) };
     server.answers["/api/play/sale"] = [{ body }];
-    expect(await game.chooseSale(action, chests, sale.unit)).toEqual(body);
-    expect(bodies("/api/play/sale")).toEqual([{ play_id: 7, action, chest: null, price: 2, ...(action === "some" ? { chests } : {}) }]);
+    expect(await game.chooseSale(action, chest, sale.unit)).toEqual(body);
+    expect(bodies("/api/play/sale")).toEqual([{ play_id: 7, action, chest, price: 2 }]);
     expect([game.getWallet().tries, ...accounts()]).toEqual([left ?? 8, 5, 70, 75]);
+  });
+
+  it("«some» names its chests, and is asked for only while more are left than he buys", async () => {
+    const { play: p, prize } = await play({ discount: 20, sale, tries: 8 });
+    const all = game.saleOf(p, prize!)!;
+    server.answers["/api/play/sale"] = [{ body: { ...sale, state: "rest", chest: 2, bought: 2, taken: [0, 2], tries: 4 } }, { body: { ...sale, state: "done", chest: 1, bought: 3, taken: [0, 1, 2], tries: 2 } }];
+    const two = await game.buySale(all, [0, 2]);
+    expect([two.taken, game.getWallet().tries]).toEqual([[0, 2], 4]);
+    await game.buySale(two, [1]);
+    const some = { play_id: 7, action: "some", chest: null, chests: [0, 2], price: 2 };
+    expect(bodies("/api/play/sale")).toEqual([some, { play_id: 7, action: "one", chest: 1, price: 2 }]);
+    expect(game.getWallet().tries).toBe(2);
+    server.sent.length = 0;
+    server.answers["/api/play/sale"] = [{ body: two }, { body: two }];
+    await game.buySale(all, [0, 1, 2]);
+    await game.buySale({ ...all, state: "rest", taken: [1] }, [0, 2]);
+    expect(bodies("/api/play/sale").map((b) => b.action), "all that are left: no names").toEqual(["all", "rest"]);
   });
 
   it("refused for want of tries nothing is spent", async () => {
     await play({ discount: 20, sale });
     server.answers["/api/play/sale"] = [{ status: 400, body: { error: "no_tries", message: "Не хватает" } }];
-    await expect(game.chooseSale("all", [], 2)).rejects.toMatchObject({ code: "no_tries" });
+    await expect(game.chooseSale("all", null, 2)).rejects.toMatchObject({ code: "no_tries" });
     expect(accounts()).toEqual([5, 70, 75]);
   });
 });
@@ -422,6 +446,19 @@ describe("a win", () => {
     game.applyWin(spun);
     expect([game.getWallet().tries, game.getOffer()?.pct]).toEqual([2, 20]);
     expect(bodies("/api/play/shown")).toEqual([{ order_id: 4, play_id: 7 }]);
+  });
+
+  it("of «Сапёр» tells the hats in the order they opened, held videos too, and never those of another play", async () => {
+    server.answers["/api/play"] = [{ body: playBody({ order_id: 4, held: true }) }, { body: playBody({ play_id: 8, order_id: 5 }) }];
+    const round = await game.spin();
+    const [video] = game.getSectors().map((s) => s.prize);
+    game.putRound({ reveal: [video, video, video], bomb: false, result: round });
+    for (const hat of [4, 8, 4, 1]) game.hatOpened(hat);
+    game.applyWin(round);
+    const other = await game.spin();
+    game.applyWin(other);
+    expect(bodies("/api/play/shown")).toEqual([{ play_id: 7, hats: "481" }, { order_id: 5, play_id: 8 }]);
+    game.dropRound();
   });
 
   it("leaves the tries of a state read since the play: those bought meanwhile are in it", async () => {

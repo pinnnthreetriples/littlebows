@@ -7,16 +7,14 @@ from shop_bot.handlers.admin.reels_common import amount_text, percent, reel_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.reel_stats import Returned
 from shop_bot.services import admins
+from shop_bot.services.games.plan import DRY, PerSpin, Returned
 from shop_bot.services.games.reels.draw import EMPTY
 from shop_bot.services.games.reels.gears import ALL
 from shop_bot.services.games.reels.report import (
     DAYS,
-    DRY,
     OTHER_DAYS,
     Drawn,
-    PerSpin,
     Report,
     report,
 )

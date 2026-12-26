@@ -9,6 +9,7 @@ ledger's row keeps how many tries they gave (`ref`) and the page's `request_id`:
 answer asks again, and pays once."""
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.spend import NO_STARS, PRICE_CHANGED, NoStars, PriceChanged
 from shop_bot.services.games.tries import quote
@@ -30,6 +31,7 @@ async def buy(uow: Uow, user_id: int, count: int, shown: int | None, request_id:
         known = await uow.wallet.move_by_request(request_id)
         if known is not None:
             if known.user_id != user_id:
+                suspicion.record(suspicion.FOREIGN, user_id)
                 raise Notice(t(TAKEN))
             await uow.rollback()  # done before: the writer lock goes at once
             return

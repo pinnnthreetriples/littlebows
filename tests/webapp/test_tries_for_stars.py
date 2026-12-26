@@ -12,7 +12,7 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.uow import Uow
-from shop_bot.services import throttle
+from shop_bot.services import suspicion, throttle
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, user_row
@@ -55,9 +55,9 @@ async def test_the_stars_to_play_with_buy_a_pack_at_once(
 ) -> None:
     await give(sessionmaker, stars=640, out=500)
     had = await _accounts(sessionmaker)
-    assert await buy(5, 115) == (200, {"url": "", "method": "wallet"})
-    assert await _accounts(sessionmaker) == (had[0] + 5, had[1], 25, 500)
-    assert (await moves(sessionmaker))[-1] == ("tries", -115, 5)
+    assert await buy(5, 122) == (200, {"url": "", "method": "wallet"})
+    assert await _accounts(sessionmaker) == (had[0] + 5, had[1], 18, 500)
+    assert (await moves(sessionmaker))[-1] == ("tries", -122, 5)
 
 
 async def test_the_won_stars_buy_nothing(buy: Buy, sessionmaker: async_sessionmaker) -> None:
@@ -88,9 +88,9 @@ async def test_the_request_whose_answer_was_lost_is_paid_once(
     await give(sessionmaker, stars=500, out=0)
     had = await _accounts(sessionmaker)
     for _ in range(3):
-        assert await buy(5, 115, "the-same-req-1") == (200, {"url": "", "method": "wallet"})
-    assert await _accounts(sessionmaker) == (had[0] + 5, had[1], 385, 0)
-    assert await moves(sessionmaker) == [("tries", -115, 5)]
+        assert await buy(5, 122, "the-same-req-1") == (200, {"url": "", "method": "wallet"})
+    assert await _accounts(sessionmaker) == (had[0] + 5, had[1], 378, 0)
+    assert await moves(sessionmaker) == [("tries", -122, 5)]
 
 
 async def test_a_request_is_its_players_own_and_has_a_name(
@@ -100,6 +100,7 @@ async def test_a_request_is_its_players_own_and_has_a_name(
     assert (await buy(1, 25, "the-same-req-1"))[0] == 200
     status, body = await buy(1, 25, "the-same-req-1", PLAYER + 1)
     assert (status, body["message"]) == (400, "Этот запрос уже использован.")
+    assert suspicion._seen[(suspicion.FOREIGN, PLAYER + 1)].count == 1  # the admins are told
     for bad in ("", "short", 12345678, "x" * 65):
         assert (await buy(1, 25, bad))[0] == 400
     assert (await _accounts(sessionmaker))[2] == 475
@@ -118,10 +119,10 @@ async def test_the_players_discount_is_not_for_his_own_stars(
         await session.commit()
     state = await (await web.get("/api/state", headers=auth())).json()
     five = next(pack for pack in state["tries"]["packs"] if pack["count"] == 5)
-    assert (five["stars"], five["wallet_stars"]) == (90, 115)
-    assert (await buy(5, 90))[0] == 409
-    assert (await buy(5, 115))[0] == 200
-    assert (await _accounts(sessionmaker))[2] == 85
+    assert (five["stars"], five["wallet_stars"]) == (113, 122)
+    assert (await buy(5, 113))[0] == 409
+    assert (await buy(5, 122))[0] == 200
+    assert (await _accounts(sessionmaker))[2] == 78
     assert (await user_row(sessionmaker)).promo_code == "TRIES"
 
 
@@ -175,20 +176,20 @@ async def _played(maker: async_sessionmaker, plays: int) -> None:
 
 async def test_the_stars_count_as_played_once(buy: Buy, sessionmaker: async_sessionmaker) -> None:
     """The tries' plays add nothing more."""
-    await give(sessionmaker, stars=115, out=0)
-    assert (await buy(5, 115))[0] == 200
+    await give(sessionmaker, stars=122, out=0)
+    assert (await buy(5, 122))[0] == 200
     async with sessionmaker() as session:  # stars that were given are no payment
         assert (await Uow(session).antifraud.activity(PLAYER)).deposited_stars == 0
-    assert await _counted(sessionmaker) == (115, 115)
+    assert await _counted(sessionmaker) == (122, 122)
     await _played(sessionmaker, 5)
-    assert await _counted(sessionmaker) == (115, 115)
+    assert await _counted(sessionmaker) == (122, 122)
 
 
 async def test_buying_for_stars_takes_nothing_from_what_was_counted(
     buy: Buy, sessionmaker: async_sessionmaker
 ) -> None:
     """Five tries bought with money are played: five more for stars add their price to them."""
-    await give(sessionmaker, stars=115, out=0)
+    await give(sessionmaker, stars=122, out=0)
     async with sessionmaker() as session:
         session.add(
             Invoice(
@@ -205,5 +206,5 @@ async def test_buying_for_stars_takes_nothing_from_what_was_counted(
         await session.commit()
     await _played(sessionmaker, 5)
     assert await _counted(sessionmaker) == (125, 125)
-    assert (await buy(5, 115))[0] == 200
-    assert await _counted(sessionmaker) == (240, 240)
+    assert (await buy(5, 122))[0] == 200
+    assert await _counted(sessionmaker) == (247, 247)

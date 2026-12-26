@@ -171,9 +171,8 @@ for (const [prize, gap] of [["video", 60], ["video", 250], ["sale", 60], ["tries
         }
         await takeChest(page);
       } else if (prize === "sale") {
-        // (its page is made whole before it shows: on a slow machine longer than the wait above)
-        await expect.poll(async () => !!(await sale(page)), { ...LONG, message: "a discount's chests are not given up unseen" }).toBe(true);
-        await closeSale(page);
+        if (await sale(page)) await closeSale(page);
+        else throw new Error("a discount's chests are not given up unseen");
       }
       await fresh(page);
       await open(page, 4); // a new game

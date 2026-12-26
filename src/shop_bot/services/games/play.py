@@ -25,13 +25,15 @@ from datetime import datetime, tzinfo
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.play_draws import PlayDraw
 from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.games import POOL_KINDS
 from shop_bot.repos.uow import Uow
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
-from shop_bot.services.games import chests, first_paid, sale, sapper, stoploss
+from shop_bot.services.games import chests, first_paid, record, sale, sapper, stoploss
 from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -81,6 +83,7 @@ class _Draw:
     tier: GameTier
     prize: GamePrize
     params: dict[str, Any]
+    how: PlayDraw | None = None  # its odds, for the statistics (record.py)
 
 
 @dataclass(frozen=True)
@@ -202,6 +205,8 @@ async def play(
 async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayResult:
     known = await uow.games.play_by_request(request.request_id)
     if known is not None:
+        if known.user_id != request.user_id:
+            suspicion.record(suspicion.FOREIGN, request.user_id)
         if (known.user_id, known.game_id) != (request.user_id, request.game_id):
             raise _unavailable()
         return replace(await result_of(uow, known), replayed=True)
@@ -225,6 +230,7 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
         found = await stoploss.bought_weights(uow, pool.drawable, odds.weights, moment.utc)
         odds = Odds(await first_paid.bought_weights(uow, user.id, pool.drawable, found))
     draw = _draw(game, tier, pool, odds, usual, rng)
+    draw = replace(draw, how=await record.drawn(uow, pool, odds, request.admin))
     paid = await take(uow, user.id, source, stars)
     spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc, paid)
     spent = replace(spent, deck=request.deck)
@@ -277,6 +283,7 @@ async def _settle(
     await uow.flush()
     if spent.paid is not None:
         spent.paid.ref = row.id
+    record.keep(uow, row.id, draw.how)
     if row.tries_count > 0:
         bonus = spent.source != BOUGHT
         await uow.users.add_tries(user.id, row.tries_count, bonus=bonus, kind="prize", ref=row.id)
