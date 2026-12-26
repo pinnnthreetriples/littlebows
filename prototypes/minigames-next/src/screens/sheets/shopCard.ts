@@ -4,7 +4,7 @@
 import { Container } from "pixi.js";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { uiLook } from "../../design/parts/ui";
-import { palette } from "../../design/tokens";
+import { legible, palette } from "../../design/tokens";
 import { BoxedLight } from "../../fx/boxedLight";
 import { glow, rays } from "../../fx/textures";
 import type { ServerPack } from "../../services/api";
@@ -12,7 +12,7 @@ import { num } from "../../services/i18n";
 import { capsule, panel } from "../../ui/pixi/frames";
 import { pressable } from "../../ui/pixi/kit";
 import { Price } from "../../ui/pixi/starLine";
-import { Sticker } from "../../ui/pixi/sticker";
+import { letterSize, Sticker } from "../../ui/pixi/sticker";
 import { strikeBar } from "../../ui/pixi/strike";
 import { tk } from "./flows";
 import { pill, PriceTag } from "./parts";
@@ -28,7 +28,7 @@ const shopRays = () => rays("shopChest", H.rays.tint, 1);
 const pctText = (p: ServerPack): string => `−${savedPct(p)}%`;
 
 /** Where the lines that change with the price stand. */
-interface Places { cx: number; was: number | null; btn: { y: number; w: number; h: number }; role: "num" | "numS" }
+interface Places { cx: number; was: number | null; btn: { y: number; w: number; h: number; pad: number }; role: "num" | "numS" }
 
 export class PackCard extends Container {
   private live: ((t: number) => void)[] = [];
@@ -109,17 +109,17 @@ export class PackCard extends Container {
 
   /** A usual card, from the bottom up: the button, the struck price (where there is room), the count, the picture in what is left. */
   private lay(): Places {
-    const { w, h } = this, cx = w / 2, B = C.btn, R = C.row, row = h < R.under, was = h >= C.was.from, bh = row ? R.btn : B.h, inner = w - 2 * C.side;
-    let y = h - (row ? R.bottom : B.bottom) - bh;
-    const btn = { y: y + bh / 2, w: w - 2 * B.side, h: bh };
+    const { w, h } = this, cx = w / 2, R = C.row, row = h < R.under, B = row ? R.btn : C.btn, side = row ? R.side : C.side, was = h >= C.was.from, inner = w - 2 * side;
+    let y = h - B.bottom - B.h;
+    const btn = { y: y + B.h / 2, w: w - 2 * B.side, h: B.h, pad: B.pad };
     y -= C.gap;
     const wasY = was ? y - C.was.h / 2 : null;
     if (was) y -= C.was.h;
     const top = row ? R.top : C.top;
     if (row) {
       const aw = inner * R.art, cw = inner - aw - R.gap, cy = (top + y) / 2;
-      this.picture(aw, y - top, C.side + aw / 2, cy);
-      this.count("num", w - C.side - cw / 2, cy, cw);
+      this.picture(aw, y - top, side + aw / 2, cy);
+      this.count("num", w - side - cw / 2, cy, cw);
     } else {
       this.count("num", cx, y - C.count / 2, inner);
       y -= C.count + C.gap;
@@ -171,7 +171,7 @@ export class PackCard extends Container {
     this.count("big", cx, y + H.count.h / 2, ww);
     y += H.count.h + gap;
     const was = y + H.was.h / 2;
-    return { cx, was, btn: { y: y + H.was.h + wasGap + bh / 2, w: ww, h: bh }, role: "num" };
+    return { cx, was, btn: { y: y + H.was.h + wasGap + bh / 2, w: ww, h: bh, pad: C.btn.pad }, role: "num" };
   }
 
   /** The price, the struck one and the percent. */
@@ -179,7 +179,7 @@ export class PackCard extends Container {
     const { cx, was, btn, role } = this.at, p = this.pack, off = savedPct(p), glass = pill(btn.w, btn.h, "jelly"), price = new Price(num(p.stars), role);
     glass.position.set(cx - btn.w / 2, btn.y - btn.h / 2);
     price.position.set(cx, btn.y);
-    price.scale.set(Math.min(1, (btn.w - 2 * C.btn.pad) / price.textWidth));
+    price.scale.set(Math.min(1, (btn.w - 2 * btn.pad) / price.textWidth));
     this.sums.addChild(glass, price);
     if (!off) return;
     let old: Price | null = null;
@@ -206,9 +206,13 @@ export class PackCard extends Container {
     box.scale.set(k);
     return this.sums.addChild(box);
   }
-  /** the struck price and the percent as one line, whole inside `w` */
+  /** the struck price and the percent as one line, whole inside `w`; the percent alone where they would be too small to read */
   private beside(old: Price, tag: PriceTag, w: number): void {
     const O = H.off, tw = tag.w * O.k, all = old.textWidth + O.gap + tw, k = Math.min(1, w / all), left = old.x - (all * k) / 2;
+    if (letterSize("numS") * O.k * k < legible.px) {
+      this.held(tag, O.k).position.copyFrom(old.position);
+      return old.destroy({ children: true });
+    }
     old.scale.set(k);
     old.x = left + (old.textWidth * k) / 2;
     this.held(tag, O.k * k).position.set(left + (all - tw / 2) * k, old.y);

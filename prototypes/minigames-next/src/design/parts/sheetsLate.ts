@@ -9,36 +9,36 @@ export const sheetsLateLook = {
     note: { gap: space[6] },
     /** the rows from the top: the chest across the sheet, two middle packs, three small ones; `h` a row's height, `low` the least it
      *  may come down to on a low screen (all of them by the same share); `gap` between the cards and the rows */
-    rows: [{ cols: 1, h: 164, low: 110 }, { cols: 2, h: 192, low: 88 }, { cols: 3, h: 144, low: 84 }],
+    rows: [{ cols: 1, h: 164, low: 110 }, { cols: 2, h: 190, low: 88 }, { cols: 3, h: 150, low: 84 }],
     /** a phone on its side: the chest is a card as the others are */
     flat: { rows: [{ cols: 3, h: 144, low: 76 }, { cols: 3, h: 144, low: 76 }] },
     /** with no note the first row stands lower, off the ribbon's tails: under the chest's card, and under the cards with the percent in the corner */
-    clear: { hero: 8, flat: 30 },
+    clear: { hero: 14, flat: 30 },
     gap: space[3], bottom: 2, border: 11,
     /** the pack that covers what the player was short of: the rays behind it (their size in cards, how bright, their turn, how far inside
      *  the sheet's edge they end), its swell */
     mark: { size: 2.1, alpha: 0.9, spin: time.turn2, inset: 12, swell: 0.05, period: time.loop2 },
-    /** a card's lines from its bottom, each in a room of its own, none over another: the green price button (`side`: off the card's
+    /** a card's lines from its bottom, each line of words in a room of its own: the green price button (`side`: off the card's
      *  sides), the struck price (it goes on a card lower than `was.from`), the count; the picture has the rest, `top` under the card's
      *  edge and `side` off its sides. On a card lower than `row.under` the picture and the count stand side by side (`art`: the
-     *  picture's share of the room, `gap` between them) and the lines stand closer */
+     *  picture's share of the room, `gap` between them) and all stands closer to the edges */
     card: {
-      top: space[4], side: space[3], btn: { h: 34, side: 9, bottom: space[3], pad: 7 }, was: { h: 20, from: 176, alpha: 0.75 }, count: 24, gap: space[1],
-      row: { under: 108, top: 10, btn: 30, bottom: 10, art: 0.46, gap: 2 }, press: 0.97,
+      top: 18, side: space[3], btn: { h: 34, side: 9, bottom: space[3], pad: 7 }, was: { h: 20, from: 176, alpha: 0.75 }, count: 24, gap: space[1],
+      row: { under: 108, top: 10, side: 7, btn: { h: 30, side: 7, bottom: 10, pad: 4 }, art: 0.42, gap: 2 }, press: 0.97,
     },
     /** the percent on a card's top right corner: its middle `down` from the top edge, `side` off the card's side; `k`: its size. `row`: on a card
-     *  whose count stands beside the picture, in the left corner, off the count */
-    tag: { down: 3, side: 4, k: 0.8, row: { down: 0, k: 0.76 } },
+     *  whose count stands beside the picture, in the left corner: over the picture's top, never over the count */
+    tag: { down: 6, side: 4, k: 0.8, row: { down: 0, k: 0.76 } },
     /** a pack there is no way to pay for: how dim */
     dim: 0.6,
     /** the chest's card: the picture in the left part, the words' column in the right one (`w`: its share of the room inside `side`, `gap`
      *  between the two); the column's lines from the bottom: the button, the struck price with the percent beside it, the count, the name. On
      *  a card too low for them the lines stand close, with a usual card's button */
     hero: {
-      side: space[4], top: space[4], bottom: space[3], words: { w: 0.52, gap: space[3] },
+      side: space[4], top: space[4], bottom: space[3], words: { w: 0.56, gap: space[2] },
       btn: { h: 40 }, was: { h: 22, gap: space[1] }, count: { h: 34, gap: space[1] }, name: { h: 20, gap: space[2] },
-      /** the percent beside the struck price: its size, the room between them */
-      off: { k: 0.8, gap: 6 },
+      /** the percent beside the struck price: its size, the room between them; where both would be too small to read the percent stands alone */
+      off: { k: 0.8, gap: space[1] },
       rays: { size: 330, tint: "gold4", alpha: 0.3, spin: time.turn2, inset: 6 },
       glow: { w: 230, h: 190, tint: "gold5", alpha: 0.4 },
       /** «ЛУЧШАЯ ЦЕНА» in the middle of the card's top edge, between the ribbon's tails (`side`: how far they come over the card) */
