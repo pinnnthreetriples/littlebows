@@ -1,11 +1,10 @@
-// The pieces of the discount's page (games/chest/sale.ts) that the newbie's trio does not have: the price buttons under the chests, the great button of each moment
+// The pieces of the discount's page (games/chest/sale.ts) that the newbie's trio does not have: the price buttons on the chests, the great button of each moment
 // (their price turns into the discounted one: salePrice.ts) and the cross. Look: design/parts/sale.ts.
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
 import { uiLook } from "../../design/parts/ui";
 import { winLook } from "../../design/parts/win";
-import { touch } from "../../design/tokens";
 import { pill } from "../../screens/sheets/parts";
 import { screenHit } from "../../ui/pixi/hit";
 import { pressable, sharpPic } from "../../ui/pixi/kit";
@@ -37,19 +36,19 @@ export function doneBar(lay: SaleLayout, word: string, fn: () => void): Bar {
   return bar("saleDone", b);
 }
 
-/** the price under one chest: a tap buys it */
+/** the price on one chest: a tap buys it */
 export interface Tag { node: Container; price: SwapPrice }
-/** a button under each chest, the full price on it turning into the discounted one */
+/** a button over each chest's feet, the full price on it turning into the discounted one */
 export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i: number) => void): Tag[] {
   return lay.tags.map(({ x, y, w, h }, i) => {
     const price = new SwapPrice(full, unit), node = new Container({ label: `saleTag-${i}` });
-    const back = pill(w, h, "cap");
+    const back = pill(w, h, "jelly");
     back.position.set(-w / 2, -h / 2);
     price.node.scale.set(Math.min(1.25, (w - 2 * uiLook.tag.pad) / price.w)); // not-look: the numbers grow with their button
     node.addChild(back, price.node);
     node.position.set(x, y);
     pressable(node, () => onTap(i));
-    screenHit(node, { x: -w / 2, y: -h / 2, w, h }, { x: S.tag.between / 2, y: [S.tag.gap, touch.gap] });
+    screenHit(node, { x: -w / 2, y: -h / 2, w, h }, { x: S.tag.between / 2, y: S.tag.reach });
     return { node, price };
   });
 }

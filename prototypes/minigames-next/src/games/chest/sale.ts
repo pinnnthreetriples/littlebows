@@ -1,5 +1,5 @@
 // The discount's page, one for the wheel, «Сапёр» and the reels: three ruby chests with videos at the won discount, here and now only. The great «−25%» hangs over them on a sign, under its ribbon. A tap on a
-// chest shows its blurred piece over it (nothing is paid to look); the price button under a chest buys that one (any, in any order: owner 2026-12-21, «"только это" это какое?»), the great
+// chest shows its blurred piece over it (nothing is paid to look); the price on a chest buys that one (any, in any order: owner 2026-12-21, «"только это" это какое?»), the great
 // button all that are left. Each price shows the full one struck out and the discounted one landing. Too few tries: the shop of tries, and the purchase goes on once they are there. The cross
 // (and Back) asks «Скидка сгорит!» while nothing is bought (saleAsk.ts); closed, the discount burns before his eyes and the chests go back (no timer: the server only keeps them half an hour
 // for a page that never says). The bought videos go to the chat and never into a deck: they cannot be sold for keys. The server decides, and its answer is what is shown.
@@ -57,7 +57,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     const off = tk("sale.sum", { n: shop.percent }), lay = saleLayout(W, H, measure(off, "win"));
 
     // ---- the stage, the number and its ribbon, the ruby chests with their prices, the button, the cross ----
-    const hall = new SaleBack(lay, W, H), rays = raysBehind(lay, cx), sign = new SaleSign(cx, lay), podium = new Podium(cx, lay.podium.y, lay.podium.k);
+    const hall = new SaleBack(lay, W, H), rays = raysBehind(lay, cx), sign = new SaleSign(cx, lay), podium = new Podium(cx, lay.podium.y, lay.podium.k, "sale_podium");
     rays.tint = palette[saleLook.back.rays];
     hall.place(layout());
     const stopFit = onLayout((l) => hall.place(l));

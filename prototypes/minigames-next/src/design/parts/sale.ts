@@ -1,18 +1,18 @@
 // The discount's page (games/chest/sale.ts), the same over the wheel, «Сапёр» and the reels: the red carnival stage of the newbie's chests (design/parts/trio.ts gives its podium, its
 // chests and their moves), the hanging sign with its ribbon and the great «−25%», three ruby chests, a price button under each and «Забрать все 3». Leaving it asks first (`ask`): the discount
 // burns, and it does (`burn`). Every value that the trio does not give lives here. Sizes in screen px (the band between the notch and the home bar); seconds.
-import { ease, time } from "../tokens";
+import { cta, ease, time } from "../tokens";
 
 export const saleLook = {
-  /** What is behind it all (games/chest/saleBack.ts): an empty theatre at night in wine and gold (owner 2026-12-26: «задний фон полностью переделай»), never the night's blue */
+  /** What is behind it all (games/chest/saleBack.ts): an empty dark theatre in gold light with wine curtains and a wine podium (owner 2026-12-26: «сильно много красного», «4 как было», «подиум винный»): red is left to what is sold; never the night's blue */
   back: {
     dark: "ink7",
     /** the turning rays behind the chests are dimmer than the trio's: the balconies show through them */
-    rays: "orange7",
+    rays: "gold3",
     /** the hall's picture covers the screen, its floor's edge (`floor` of its height) at the podium's foot */
     hall: { floor: 0.637, under: 4 },
     /** the light in the middle of the hall breathes: its place and size as shares of the picture's width and height */
-    heart: { x: 0.5, y: 0.47, w: 0.8, h: 0.4, tint: "orange7", alpha: 0.4, sway: 0.18, hz: 0.55 },
+    heart: { x: 0.5, y: 0.47, w: 0.8, h: 0.4, tint: "gold3", alpha: 0.4, sway: 0.18, hz: 0.55 },
     /** the balconies' lamps (left half, shares of the picture): they flicker, each by itself */
     lamps: { at: [[0.036, 0.328], [0.13, 0.369], [0.229, 0.403], [0.04, 0.429], [0.132, 0.45], [0.229, 0.469], [0.036, 0.519], [0.128, 0.523], [0.229, 0.535]], size: 34, tint: "orange3", alpha: 0.75, dip: 0.6, hz: [0.5, 1.3] },
     /** a curtain at each side, down to `foot` px (at u = 1) under the floor's edge: its net, the ripple that runs down it (px), its slow draw inwards */
@@ -39,10 +39,13 @@ export const saleLook = {
     /** the row: the middle chest `mid` × a side one, `gap` between two as drawn, never bigger than `max`, never smaller than `min` */
     chest: { mid: 1.14, gap: 8, max: 168, min: 64, light: "red5" },
     podium: { wK: 1.1, edge: 6 },
-    /** the price button under each chest: under the podium's rim by `gap`; `w` at u = 1, never wider than the chests' step less `between` */
-    tag: { w: 104, h: 48, minH: 46, gap: 6, between: 10 },
-    /** the great button: `foot` from the screen's bottom (`footLow` on a low one) */
-    button: { w: 350, h: 72, minH: 56, foot: 40, footLow: 14, lowAt: 600 },
+    /** the price on each chest (owner 2026-12-26: «цена в попытках должна быть почти на сундуках»): the shop's green price pill over the chest's feet, its middle `up` px above the floor
+     *  they stand on; `w` at u = 1, never under `minW`, never wider than the chests' step less `between`; a finger has `reach` px more over and under it */
+    tag: { w: 80, h: 34, minW: 62, minH: 28, up: 6, between: 14, reach: 12 },
+    /** the outcome's line («Видео в чате») under the podium's rim: its height, the gap over it */
+    said: { h: 24, gap: 10 },
+    /** the great button: the design system's `wide` one and the pocket of its price; `foot` from the screen's bottom (`footLow` on a low one) */
+    button: { w: cta.wide.w + 28, h: 66, minH: 56, foot: 40, footLow: 14, lowAt: 600 },
     /** what is left over is shared: `head` of it over the chests, the rest over the button; more than `most` px at either is given to the top */
     air: { head: 0.32, most: 90, least: 4 },
     /** the cross at the top right (the win window's): its middle `inset` px in from the right, `top` px down; the base and

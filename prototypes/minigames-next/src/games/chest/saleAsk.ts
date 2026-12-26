@@ -3,6 +3,7 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
+import { stopTweens } from "../../core/tweens";
 import { ease, palette } from "../../design/tokens";
 import type { Emitter } from "../../fx/particles";
 import { panel } from "../../ui/pixi/frames";
@@ -52,7 +53,7 @@ export class SaleAsk extends Container {
   private readonly k: number;
   open(): void {
     const { body, veil, sum, k } = this;
-    gsap.killTweensOf([body, body.scale, veil, sum]);
+    stopTweens(body, body.scale, veil, sum);
     this.visible = true;
     this.interactiveChildren = true;
     body.alpha = 1;
@@ -67,7 +68,7 @@ export class SaleAsk extends Container {
     const { body, veil, sum, k } = this;
     this.interactiveChildren = false;
     sum.sparks = 0;
-    gsap.killTweensOf([body, body.scale, veil]);
+    stopTweens(body, body.scale, veil);
     gsap.to(veil, { alpha: 0, duration: M.outS, ease: ease.out });
     gsap.to(body.scale, { x: k * M.from, y: k * M.from, duration: M.outS, ease: ease.in });
     gsap.to(body, { alpha: 0, duration: M.outS, ease: ease.in, onComplete: () => {

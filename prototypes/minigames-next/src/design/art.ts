@@ -144,7 +144,7 @@ export const art = {
   bg_far: big("bg_far.jpg", "home", 640),
   bg_frame: big("bg_frame.png", "home", 640),
   // the discount's page (games/chest/saleBack.ts), a bundle of its own: the hall with its balconies, one curtain (the right one is it mirrored). ChatGPT, 2026-12-26
-  sale_hall: big("sale_hall.png", "sale", 923), sale_drape: big("sale_drape.png", "sale", 640), sale_sign: big("sale_sign.png", "sale", 344),
+  sale_hall: big("sale_hall.png", "sale", 923), sale_drape: big("sale_drape.png", "sale", 640), sale_sign: big("sale_sign.png", "sale", 344), sale_podium: big("sale_podium.png", "sale", 400),
   bg_curtain: big("bg_curtain.jpg", "home", 640), // the home's closed curtain (tools/polish/bg-key-stage.py)
   bg_portal: big("bg_portal.png", "home", 640), // the home's gold portal, pillars and stage, keyed
   bg_glow: a("bg_glow.png", "home", 64),

@@ -14,9 +14,10 @@ export class Podium extends Container {
   private readonly bulbs = new Bulbs(S.bulbs.podium.period);
   /** what shines on it */
   readonly shine: Container[] = [this.glow, this.bulbs.on];
-  constructor(x: number, y: number, s: number) {
+  /** `art`: its picture (the discount's has a wine top) */
+  constructor(x: number, y: number, s: number, art: "sc_podium" | "sale_podium" = "sc_podium") {
     super({ label: "podium" });
-    const { glow: g, bulbs } = this, pod = pic("sc_podium", S.podium.w * s), pw = pod.width, ph = pod.height, x0 = x - pw / 2, y0 = y - ph / 2;
+    const { glow: g, bulbs } = this, pod = pic(art, S.podium.w * s), pw = pod.width, ph = pod.height, x0 = x - pw / 2, y0 = y - ph / 2;
     pod.position.set(x, y);
     g.anchor.set(0.5);
     g.blendMode = "add";
