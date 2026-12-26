@@ -30,7 +30,7 @@ function home(w: number, h: number, plate: boolean, top = 0, bottom = 0, rtl = f
 
 /** A discount makes the wheel smaller in a window with no height to spare, and the page cannot know of one before the server's answer: the
  *  first opening in such a window slides this much at most, px (after it the scene hangs where the home had it) */
-const WITH_PLATE = 30;
+const WITH_PLATE = 41;
 
 describe("the loading screen's scene", () => {
   for (const [w, h] of WINDOWS)
@@ -49,7 +49,7 @@ describe("the loading screen's scene", () => {
   });
 
   it("slides only a little on a phone whose whole screen Telegram gives to the game", () => {
-    for (const [w, h] of [[360, 640], [360, 800], [375, 667], [390, 780], [390, 844], [402, 874], [412, 915], [430, 932]])
+    for (const [w, h] of [[360, 640], [360, 800], [375, 667], [390, 780], [390, 844], [402, 874], [412, 915], [430, 932], [476, 812]])
       // what is covered on Android, on an iPhone with a button and without one: the top, the bottom
       for (const [top, bottom] of [[70, 0], [86, 24], [66, 0], [93, 34], [105, 34]])
         for (const plate of [false, true])

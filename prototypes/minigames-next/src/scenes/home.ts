@@ -57,6 +57,7 @@ import { Ticker } from "./homeTicker";
 import { Ticket } from "./homeTicket";
 import { HomeAsk } from "./homeAsk";
 import { HomeGifts } from "./homeGifts";
+import { HomeGlide } from "./homeGlide";
 import { HomeIntro } from "./homeIntro";
 import { HomeNow, type Mode } from "./homeNow";
 import { HomeRoom } from "./homeRoom";
@@ -104,6 +105,7 @@ class Home implements Scene {
   private hero = new Container({ label: "hero" });
   private heroHalo = new Sprite();
   private badge!: Ticket;
+  private glide!: HomeGlide;
   private heroTap = new Container({ label: "heroTap" });
   // wheel
   private wheel!: WheelView;
@@ -242,10 +244,11 @@ class Home implements Scene {
       enterGame: () => this.enterGame(),
     });
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
+    this.glide = new HomeGlide({ halo: this.heroHalo, ticket: this.badge, cards: this.games, gifts: this.more, plate: this.offer, backdrop: this.bd });
     this.more.sync();
     this.uiGlow.attach(...this.sheens, ...this.tick.tickLampsOn);
     this.lesson = new HomeIntro(this.now, this.root, this.wheel, this.badge, () => this.fit.ticket.stays, this.room);
-    this.days = new HomeGifts({ now: this.now, wallet: this.wallet, gameWallet: this.gameWallet, gameBack: this.gameBack, room: this.room, offer: this.offer, syncOffer: () => this.syncOffer() });
+    this.days = new HomeGifts({ now: this.now, wallet: this.wallet, gameWallet: this.gameWallet, gameBack: this.gameBack, room: this.room, offer: this.offer, syncOffer: () => this.syncOffer(true) });
     this.play = new HomePlay({
       now: this.now, wheel: this.wheel, late: this.late, days: this.days, fx: this.fx,
       front: this.front, root: this.root, page: this.page, gameUI: this.gameUI, hud: this.hud, gameBack: this.gameBack,
@@ -291,9 +294,10 @@ class Home implements Scene {
         return;
       }
       this.syncCards();
-      this.syncOffer();
       this.syncNumbers(true);
       this.syncMore();
+      // the last: another layout after it would cut its glide short
+      this.syncOffer();
       if (this.room.nightDue) this.room.maybeNight();
     });
     // the night slide comes a moment after the home shows: its pictures must not hold up the home's own (the demo's
@@ -354,12 +358,19 @@ class Home implements Scene {
   /** The plate follows the player's discount (on every reading of the server's data, and when its time runs out): its
    * percent, its clock, the line of what it is for (only for the regular videos, the scope "video"); no discount, no
    * plate, and the home closes up the place it took. */
-  private syncOffer(): void {
-    const o: Offer | null = getOffer();
-    // the plate came or went, or its words changed: the home lays itself out again (in the game it does so on the way back)
-    const changed = this.offer.set(o, hms(o ? offerLeft(o) : 0));
-    if (this.L && changed && this.now.mode === "home" && !this.now.busy) this.layoutAll(this.L);
+  private syncOffer(atOnce = false): void {
+    const o: Offer | null = getOffer(), had = this.offer.has;
+    // the plate came or went, or its words changed: the home lays itself out again (in the game it does so on the way back). While it is
+    // busy that waits (`frame`), but for a gift on its way to the plate (`atOnce`): the plate's place is needed now
+    if (this.offer.set(o, hms(o ? offerLeft(o) : 0))) this.offerMoved = true;
+    if (!this.L || !this.offerMoved || this.now.mode !== "home" || (this.now.busy && !atOnce)) return;
+    const was = this.fit;
+    this.layoutAll(this.L);
+    // (beside a panel the wheel keeps its size, only the panel is laid out anew; a gift's plate is shown by the gift)
+    if (this.L.arrange === "stack") this.glide.from(was, !had && this.offer.has && !atOnce);
   }
+  /** the plate came or went and the home is not laid out for it yet */
+  private offerMoved = false;
 
   /** The games' cards: built with the home, and anew when a game was opened to this player or closed meanwhile. */
   private buildCards(): boolean {
@@ -443,6 +454,7 @@ class Home implements Scene {
     // turned on the way into the game: the home's parts have left at once, they would fly by the old window's places
     this.leaving?.progress(1);
     this.L = l;
+    this.offerMoved = false;
     const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     const words = this.badge.ticketWords(), W = l.width, Hh = l.height;
     const f = (this.fit = homeFit(l, { ticker: this.tick.tickOn || practice, plate: this.offer.has, gifts: this.more.count }, words, this.badge.everWords(getWallet())));
@@ -461,22 +473,17 @@ class Home implements Scene {
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(f.plate.x), Math.round(f.plate.y));
     this.offer.layout(f.plate.w, f.ticket.stays);
-    this.more.position.set(gifts.x, gifts.y);
     const sectionH = this.more.layout(gifts.w, gifts.cols, l.rtl, gifts.alike);
     this.scroll.reach(gifts.fold ? Math.max(0, gifts.y + sectionH + l.safe.bottom - Hh) : 0);
     // the hero
     this.heroK = hero.k;
-    this.heroHalo.position.set(hero.halo.x, hero.halo.y);
-    this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * hero.k;
-    this.badge.position.set(ticket.x, ticket.y);
-    this.badge.scale.set(ticket.s);
+    // the wheel, its light, the ticket, the cards' row, the gifts, the backdrop
+    this.glide.put(f, l);
     this.room.layout({ W, H: Hh, cx: hero.wheel.x, s: hero.wheel.k, rtl: l.rtl, ...f.night });
     this.badge.badgeTag.scale.set(tagK(ticket.s, words));
     this.badge.keepTag(ticket.end);
     this.badge.shapeTicket();
     this.heroTap.hitArea = new Rectangle(hero.x, hero.y, hero.w, hero.h);
-    // backdrop focused on the wheel
-    this.bd.resize(W, Hh, hero.wheel.x, hero.wheel.y - H.comp.bdLift, hero.k, l.arrange === "stack");
     // the wheel's game
     if (this.wheel.stand) this.wheel.stand.cut = wheel.cut;
     this.burstGlow.width = this.burstGlow.height = H.layout.burstSize * wheel.u;
@@ -537,7 +544,7 @@ class Home implements Scene {
     // the camera's move in draws back first (k < 0 for a moment): the wheel's place follows it, everything else stays in 0..1
     const qm = this.q.k, q = Math.max(0, qm);
     // wheel placement: home ⇄ game camera
-    const z = Math.max(0, S.z), hp = this.fit.hero.wheel, { idle, near, u: gs } = this.fit.wheel;
+    const z = Math.max(0, S.z), hp = this.glide.wheel, { idle, near, u: gs } = this.fit.wheel;
     const camK = lerp(idle.k, near.k, S.z), camY = lerp(idle.y, near.y, S.z), gx = lerp(idle.x, near.x, S.z);
     const tense = 1 + H.camera.tense * S.tense + S.punch;
     const shX = S.shake * H.shake.ampX * Math.sin(H.shake.freqX * t) * gs, shY = S.shake * H.shake.ampY * Math.sin(H.shake.freqY * t + H.shake.phaseY) * gs;
@@ -635,9 +642,9 @@ class Home implements Scene {
     const sec = Math.floor(t);
     if (sec !== this.lastSec) {
       this.lastSec = sec;
-      if (this.ui.visible && this.offer.has) {
+      if (this.ui.visible && (this.offer.has || this.offerMoved)) {
         const o = getOffer();
-        if (o) this.offer.setClock(hms(offerLeft(o)));
+        if (o && !this.offerMoved) this.offer.setClock(hms(offerLeft(o)));
         else this.syncOffer();
       }
     }
@@ -673,9 +680,9 @@ class Home implements Scene {
     if (this.stale) {
       this.stale = false;
       this.syncCards();
-      this.syncOffer();
       this.syncNumbers(false);
       this.syncMore();
+      this.syncOffer();
       this.room.maybeNight();
     }
     this.bd.sleeping = false;
@@ -854,7 +861,7 @@ class Home implements Scene {
     // has no place or size of its own (the wheel inside it has): nothing else may set them while this plays
     const pop = { k: E.wheel.from }, hold = this.wheelHolder;
     const grow = (): void => {
-      const p = this.fit.hero.wheel;
+      const p = this.glide.wheel;
       hold.scale.set(pop.k);
       hold.position.set(p.x * (1 - pop.k), p.y * (1 - pop.k));
     };
@@ -907,6 +914,7 @@ class Home implements Scene {
     if (turboPiece()) this.late.readyGame();
     this.now.busy = this.now.entering = true;
     this.now.mode = "game";
+    this.glide.end();
     // the home's parts are on their way out: none of them takes a tap till it is back
     this.ui.interactiveChildren = false;
     this.scroll.v = 0;

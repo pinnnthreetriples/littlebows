@@ -214,12 +214,11 @@ export const tagK = (s: number, t: TicketWords): number => legibleScale(s, t.tag
 /** The first screen under the ticker (portrait): the hero (wheel, the ticket at its foot), the
  * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least `comp.gap` under the hero's foot
  * (with no plate the hero has its room too; once the wheel is as wide as the window lets it, the cards come up). Else
- * the gaps give way first (the room over the wheel, the gap
- * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
- * comp.minK of the size the window's width gives it and on down to comp.floorK of it; at the floor the plate and the
- * cards stay under the hero with the usual gaps, partly or wholly below the fold (the page scrolls). The floor gives way
- * only as far as the hero itself would leave the window. Nothing overlaps: the plate (the cards, with no plate) always
- * starts `comp.gap` under the hero's foot. */
+ * the gaps give way first (the room over the wheel, the gap between the plate and the cards, the peek of the section
+ * below the cards), then the wheel gets smaller, down to comp.minK of the size the window's width gives it and on down
+ * to comp.floorK of it; at the floor the plate and the cards stay under the hero with the usual gaps, partly or wholly
+ * below the fold (the page scrolls). The floor gives way only as far as the hero itself would leave the window. Nothing
+ * overlaps: the plate (the cards, with no plate) always starts `comp.gap` under the hero's foot. */
 function stack(top: number, bottom: number, gh: number, kw: number, plate: boolean, words: TicketWords): { k: number; compTop: number; oy: number; gy: number } {
   const C = H.comp, T = C.tight;
   // the cards bob up this much
