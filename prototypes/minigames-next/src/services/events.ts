@@ -123,6 +123,8 @@ export function flush(): void {
 }
 
 /** A scene came on screen (core/nav.ts; the home's wheel game, which is the home's own mode). */
+/** The scene on screen, by its word in the analytics. */
+export const sceneNow = (): string => here;
 export function sceneViewed(scene: string): void {
   if (!SCENES.has(scene) || scene === here) return;
   track("scene_view", { scene, from: here });

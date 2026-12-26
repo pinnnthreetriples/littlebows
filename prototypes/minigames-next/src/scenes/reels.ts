@@ -527,7 +527,7 @@ class Reels implements Scene {
   private async shop(need = 0): Promise<void> {
     this.asked = true;
     shortOpened("tries", Math.max(1, need - reelsPays()));
-    const went = await openShop(need ? { need } : {});
+    const went = await openShop(need ? { need, from: "sale" } : {});
     this.asked = false;
     // a paid pack is on its way: nothing else is bought meanwhile
     if (need && (went === "stars" || went === "wallet")) await triesCome(need);

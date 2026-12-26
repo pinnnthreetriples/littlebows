@@ -54,18 +54,19 @@ def test_the_bigger_the_pack_the_cheaper_its_try() -> None:
 
 
 async def test_a_pack_costs_the_try_price_times_the_count_less_its_percent(uow: Uow) -> None:
-    stars = {1: 25, 5: 115, 10: 220, 25: 525, 50: 1000, 100: 1800}
+    stars = {1: 25, 5: 122, 10: 238, 25: 588, 50: 1150, 100: 2250}
+    cents = {1: 50, 5: 243, 10: 475, 25: 1175, 50: 2300, 100: 4500}
     for count in PACKS:
         payable = await quote(uow, count)
         assert (payable.kind, payable.item) == ("game_tries", count)
         price = own_price(payable)
-        assert (price.cents, price.stars) == (stars[count] * 2, stars[count])
+        assert (price.cents, price.stars) == (cents[count], stars[count])
     await uow.settings.set("game_try_price_cents", "30")
     await uow.settings.set("game_try_price_stars", "12")
     again = own_price(await quote(uow, 5))
-    assert (again.cents, again.stars) == (138, 56)
+    assert (again.cents, again.stars) == (146, 59)
     listed = await terms(uow)
-    ten = {"count": 10, "cents": 264, "stars": 106, "was_stars": 120, "wallet_stars": 106}
+    ten = {"count": 10, "cents": 285, "stars": 114, "was_stars": 120, "wallet_stars": 114}
     assert listed["packs"][2] == ten
     assert (listed["price_cents"], listed["price_stars"]) == (30, 12)
 
@@ -111,20 +112,20 @@ async def _with_code(uow: Uow, percent: int) -> str:
 @pytest.mark.parametrize(
     ("percent", "count", "stars", "used"),
     [
-        (20, 5, 100, True),  # of the full 125, not of the pack's 115
-        (50, 1, 18, True),  # no code takes off more than the biggest pack does: 28 %
-        (50, 5, 90, True),
-        (50, 100, 1800, False),
-        (99, 50, 900, True),
+        (7, 5, 117, True),  # of the full 125, not of the pack's 122
+        (50, 1, 23, True),  # no code takes off more than the biggest pack does: 10 %
+        (50, 5, 113, True),
+        (50, 100, 2250, False),
+        (99, 50, 1125, True),
         (
-            25,
+            9,
             100,
-            1800,
+            2250,
             False,
-        ),  # the pack's own 28 % is better: the code stays for another purchase
-        (28, 100, 1800, False),
+        ),  # the pack's own 10 % is better: the code stays for another purchase
+        (10, 100, 2250, False),
         (100, 10, 0, True),
-        (100, 25, 525, False),  # a code for a small gift gives no chest of tries
+        (100, 25, 588, False),  # a code for a small gift gives no chest of tries
     ],
 )
 async def test_a_code_and_the_packs_own_percent_do_not_add_up(
@@ -139,11 +140,11 @@ async def test_a_code_and_the_packs_own_percent_do_not_add_up(
 
 
 async def test_the_payment_screen_names_the_percent_that_is_really_taken_off(uow: Uow) -> None:
-    """A code of 50 % on ten tries: 28 % of 250 stars, and the screen says 28 %, not 50 %."""
+    """A code of 50 % on ten tries: 10 % of 250 stars, and the screen says 10 %, not 50 %."""
     await _with_code(uow, 50)
     payable = await quote(uow, 10)
     text, _ = price_head(payable, await price_of(uow, USER, payable))
-    assert "250 180" in text and "TRY50: −28%" in text
+    assert "250 225" in text and "TRY50: −10%" in text
 
 
 async def test_a_code_for_videos_only_does_not_touch_tries(uow: Uow) -> None:
@@ -154,7 +155,7 @@ async def test_a_code_for_videos_only_does_not_touch_tries(uow: Uow) -> None:
     user.promo_code = "VID"
     await uow.commit()
     price = await price_of(uow, USER, await quote(uow, 5))
-    assert (price.cents, price.stars, price.discount.code) == (230, 115, None)
+    assert (price.cents, price.stars, price.discount.code) == (243, 122, None)
 
 
 async def test_a_free_code_gives_the_tries_without_a_payment(uow: Uow) -> None:

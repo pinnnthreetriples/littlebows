@@ -64,7 +64,7 @@ async def test_the_return_is_checked_at_the_biggest_packs_price(
     assert max(PACKS.values()) == BEST_OFF
     async with sessionmaker() as session:
         uow = Uow(session)
-        assert await cheapest_stars(uow) == 18  # 100 tries for 1800
+        assert await cheapest_stars(uow) == 22.5  # 100 tries for 2250
         pool = list(await uow.games.prizes((await uow.games.tiers())[0].id))
         room = [(s.stars, s.weight) for s in await uow.wallet.sectors()]
         at_25 = paid_rtp(pool, room, 25)

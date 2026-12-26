@@ -1,10 +1,12 @@
 """«💎 Полный доступ» for the buyer: the list, a tariff, paying with Stars or CryptoBot."""
 
+import pytest
 import respx
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.handlers.user import pay
 from shop_bot.services.jobs import tick
 from tests.handlers.cryptobot_fake import FakeCryptoBot
 from tests.handlers.harness import USER_ID, Chatter
@@ -174,3 +176,19 @@ async def test_a_tariff_paused_after_the_invoice_was_opened_is_still_given(
     await payer.pre_checkout("inv-1", 100)
     await payer.pay_stars("inv-1", 100, "charge-1")
     assert len([text for text in _replies(client) if LINK in text]) == 1
+
+
+@pytest.mark.parametrize("site", [False, True])
+async def test_an_invoice_of_a_chat_knows_the_bot_from_the_site(
+    client: Chatter,
+    sessionmaker: async_sessionmaker,
+    monkeypatch: pytest.MonkeyPatch,
+    site: bool,
+) -> None:
+    await sell(sessionmaker, 1)
+    await know_user(sessionmaker)
+    await _open(client)
+    await client.press("Тариф 1")
+    monkeypatch.setattr(pay, "in_web", lambda: site)
+    await client.press(STARS)
+    assert [row.place for row in await invoices(sessionmaker)] == ["site" if site else "bot"]

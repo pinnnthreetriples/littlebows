@@ -233,7 +233,7 @@ function withdrawOn(s: Sheet, o: Opts): Laid {
       : pays ? button(tk(closed ? "wd.buyTries" : "wd.topup"), undefined, false, () => {
         s.close();
         // paid: the window comes back and says what is left (its lines follow the numbers)
-        void (closed ? openShop({ money: w.needDeposit }) : openTopup()).then((went) => went && void openWithdraw(o));
+        void (closed ? openShop({ money: w.needDeposit, from: "withdraw" }) : openTopup(0, false, "withdraw")).then((went) => went && void openWithdraw(o));
       })
       : mode === "done" ? button(tk("deck.toWheel"), tk("deck.toWheel.short"), false, () => {
         if (performance.now() - doneAt < W.done.lock * 1000) return;
