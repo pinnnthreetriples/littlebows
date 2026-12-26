@@ -184,7 +184,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       }
       if (!short) return;
       // the shop of tries; the purchase goes on once they are there
-      const had = triesToPay(), paid = await openShop({ need: short });
+      const had = triesToPay(), paid = await openShop({ need: short, from: "sale" });
       if (closed || (paid !== "stars" && paid !== "wallet")) return;
       // the paid tries are on their way: nothing else is bought meanwhile (the button is dim), the cross still works
       const pay = shown?.prices ? shown.lamps[shown.lamps.length - 1] : null;

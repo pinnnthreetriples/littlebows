@@ -129,22 +129,29 @@ describe("the gift of days in a row", () => {
 });
 
 describe("a payment", () => {
+  const ask = { topup: (place?: string) => game.topup(100, "stars", place), buyTries: (place?: string) => game.buyTries(100, "stars", 2500, place) };
   it.each([["topup", "/api/wallet/topup", { stars: 100, method: "stars" }], ["buyTries", "/api/tries/buy", { count: 100, method: "stars", price: 2500 }]] as const)(
     "%s refused says the server's words, changes no number and is not sent again", async (name, path, body) => {
       server.answers[path] = [{ status: 400, body: { error: "too_many", message: "Не сейчас" } }];
-      await expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ message: "Не сейчас", code: "too_many", said: true });
+      await expect(ask[name]()).rejects.toMatchObject({ message: "Не сейчас", code: "too_many", said: true });
       expect(bodies(path)).toEqual([body]);
       expect([...accounts(), game.getWallet().tries]).toEqual([30, 70, 100, 0]);
       expect(game.unsettled()).toBe(false);
       server.answers[path] = [{ body: { url: "https://pay.example/1" } }];
-      expect(await game[name](100, "stars", 2500)).toEqual({ url: "https://pay.example/1" });
+      expect(await ask[name]()).toEqual({ url: "https://pay.example/1" });
       expect(accounts(), "the stars come with the payment, not with its link").toEqual([30, 70, 100]);
     });
+
+  it.each([["topup", "/api/wallet/topup"], ["buyTries", "/api/tries/buy"]] as const)("%s tells the server the place it is asked for from", async (name, path) => {
+    server.answers[path] = [{ body: { url: "https://pay.example/1" } }];
+    await ask[name]("withdraw");
+    expect(bodies(path)).toEqual([expect.objectContaining({ place: "withdraw" })]);
+  });
 
   it.each([["topup", "/api/wallet/topup"], ["buyTries", "/api/tries/buy"]] as const)("%s without an answer is not sent again by itself: that would be a second invoice", async (name, path) => {
     vi.useFakeTimers();
     server.answers[path] = [{ status: 503 }];
-    const lost = expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ status: 503 });
+    const lost = expect(ask[name]()).rejects.toMatchObject({ status: 503 });
     await vi.advanceTimersByTimeAsync(9000);
     await lost;
     expect(bodies(path)).toHaveLength(1);
