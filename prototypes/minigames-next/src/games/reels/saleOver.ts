@@ -64,11 +64,11 @@ export function openSaleOver(root: Container, sells: SaleShop, way: Way, covered
   };
   const shop: SaleShop = { ...sells, leave: tell };
 
-  const page = new Container({ label: "saleOver" }), host = new Container({ label: "chestHost" }), area = new Rectangle();
-  // no tap reaches the reels through it
-  page.eventMode = "static";
-  page.hitArea = area;
-  page.addChild(host);
+  const page = new Container({ label: "saleOver" }), host = new Container({ label: "chestHost" }), floor = new Container({ label: "saleFloor" }), area = new Rectangle();
+  // no tap reaches the reels through it. It lies under the page and is not its parent: all that is inside a part that hears taps hears them too, and the prices took those of their chests
+  floor.eventMode = "static";
+  floor.hitArea = area;
+  page.addChild(floor, host);
   const under = root.children.filter((c) => c.renderable && c !== way.body);
   root.addChildAt(page, root.getChildIndex(way.body));
   const size = stage();
