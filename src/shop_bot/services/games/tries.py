@@ -91,7 +91,7 @@ async def terms_for(uow: Uow, user_id: int, cents: int, stars: int) -> dict[str,
 
 
 def pack_label(pack: dict[str, int]) -> str:
-    """«50 попыток — 1000 ⭐ ($20) · −20%»: the pack's button in the bot."""
+    """«50 попыток — 1150 ⭐ ($23) · −8%»: the pack's button in the bot."""
     form = PACK_ONE if pack["count"] == 1 else PACK_MANY
     label = t(form, count=pack["count"], stars=pack["stars"], price=usd(pack["cents"]))
     off = PACKS[pack["count"]]
