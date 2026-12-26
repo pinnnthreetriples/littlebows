@@ -8,6 +8,7 @@ import { accent, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { fountain, sparks, type Emitter } from "../../fx/particles";
 import type { Ribbon } from "../../ui/pixi/ribbon";
+import { turnUp } from "./passage";
 import type { Chest } from "./trioParts";
 
 const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst;
@@ -60,15 +61,18 @@ export function retitle(title: Ribbon, text: string, tl: gsap.core.Timeline, k: 
 export interface Entering { rays: Sprite; title: Ribbon; row: Chest[]; bar: Container; rk: number }
 
 /** The screen comes in; each chest then sways, pushed into `sways` in the order 0, 2, 1 (`swayOf`). `run` keeps what it
- *  starts in the screen's gsap context. */
-export function enter(e: Entering, run: (fn: () => void) => void, sways: gsap.core.Tween[]): gsap.core.Timeline {
+ *  starts in the screen's gsap context. `falls`: when each chest is there, if something else brings it (passage.ts). */
+export function enter(e: Entering, run: (fn: () => void) => void, sways: gsap.core.Tween[], falls?: readonly number[]): gsap.core.Timeline {
   const tl = gsap.timeline();
   tl.to(e.rays, { alpha: L.rays.shown, duration: time.long3 }, 0);
   tl.from(e.title.scale, { x: e.rk * M.chestIn.from, y: e.rk * M.chestIn.from, duration: time.long2, ease: ease.popStrong }, M.at.ribbon);
   [0, 2, 1].forEach((i, n) => {
-    const c = e.row[i], at = M.at.chests + n * M.at.stagger;
-    tl.from(c.slot, { y: c.slot.y + M.chestIn.dy, alpha: 0, duration: time.long1, ease: ease.pop }, at);
-    tl.from(c.slot.scale, { x: M.chestIn.from, y: M.chestIn.from, duration: time.long2, ease: ease.spring }, at);
+    const c = e.row[i], at = falls ? falls[i] : M.at.chests + n * M.at.stagger;
+    if (falls) turnUp(tl, c, at);
+    else {
+      tl.from(c.slot, { y: c.slot.y + M.chestIn.dy, alpha: 0, duration: time.long1, ease: ease.pop }, at);
+      tl.from(c.slot.scale, { x: M.chestIn.from, y: M.chestIn.from, duration: time.long2, ease: ease.spring }, at);
+    }
     tl.add(() => run(() => void sways.push(gsap.to(c.rig, { y: -M.bob.dy, rotation: M.bob.tilt, duration: M.bob.t, ease: ease.wave, yoyo: true, repeat: -1, delay: n * M.bob.lag }))), at);
   });
   tl.fromTo(e.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.at.buttons);

@@ -8,7 +8,7 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import { layout, onLayout } from "../../core/viewport";
 import type { Step } from "../../core/ahead";
-import { onFrame, setWaiting } from "../../core/loop";
+import { nextFrame, onFrame, setWaiting } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { probeHook } from "../../core/probe";
 import { accent, cue } from "../../core/sound";
@@ -30,6 +30,7 @@ import { measure } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
+import type { Passage } from "./passage";
 import { SaleAsk } from "./saleAsk";
 import { saleLayout } from "./saleLayout";
 import { Podium } from "./podium";
@@ -53,11 +54,18 @@ export interface SalePage {
   /** it was made only for its pictures: nobody sees it */
   drop: () => void;
 }
-/** The page made and shown at once (its pictures are in the caches by then: `saleAhead`). */
-export function openSale(host: Container, shop: SaleShop, size: Size, leave: Promise<void>): Promise<number | null> {
-  const parts = makeSale(shop, size);
-  let part = parts.next();
-  while (!part.done) part = parts.next();
+/** what one frame gives to a page made behind a passage, ms */
+const SLICE = 2.5; // not-look: a share of the 16.7 ms frame
+/** The page made and shown at once (its pictures are in the caches by then: `saleAhead`). `passage`: something hides it meanwhile and brings it (passage.ts): it is made a few parts a frame then. */
+export async function openSale(host: Container, shop: SaleShop, size: Size, leave: Promise<void>, passage?: Passage): Promise<number | null> {
+  const parts = makeSale(shop, size, passage);
+  let part = parts.next(), since = performance.now();
+  for (; !part.done; part = parts.next()) {
+    if (!passage || performance.now() - since < SLICE) continue;
+    await nextFrame();
+    since = performance.now();
+  }
+  if (passage) await Promise.race([passage.ready(), leave]);
   return part.value.enter(host, leave);
 }
 /** Ahead of the discount: a page nobody sees is made, a part a step, and taken down. What its parts bake and write (pictures at their size, words, glass, rays) stays in the shared caches, and the
@@ -74,7 +82,7 @@ export function saleAhead(shop: SaleShop, size: Size, made: (root: Container) =>
   return q;
 }
 
-function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> {
+function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<void, SalePage, void> {
   const W = size.w, H = size.h, cx = W / 2, { count, full, unit, gift } = shop;
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
@@ -176,10 +184,16 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   const sways: gsap.core.Tween[] = [];
   let entrance: gsap.core.Timeline | null = null;
   const comeIn = (): gsap.core.Timeline => run(() => {
-    const tl = enter({ rays, title, row, bar: start.bar, rk: lay.rk }, run, sways);
-    const S = SM.sum, k = lay.sum.k;
-    sign.enter();
-    tl.add(hall.enter(), 0);
+    const tl = enter({ rays, title, row, bar: start.bar, rk: lay.rk }, run, sways, passage?.at.chests);
+    const S = { ...SM.sum, ...(passage && { at: passage.at.sum }) }, k = lay.sum.k;
+    if (passage) {
+      hall.drawn = 1;
+      tl.add(sign.enter(), passage.at.sign);
+      passage.enter(tl, { root, places: [...lay.at.map(({ x, y }, i) => ({ x, y, w: lay.sizes[i] * L.chest.wK })), { x: cx, y: lay.sum.y, w: lay.sign.w }] });
+    } else {
+      sign.enter();
+      tl.add(hall.enter(), 0);
+    }
     tl.fromTo(sum, { alpha: 0 }, { alpha: 1, duration: S.s / 2, ease: ease.out, immediateRender: false }, S.at);
     tl.fromTo(sum.scale, { x: k * S.from, y: k * S.from }, { x: k * UNIT.x, y: k * UNIT.y, duration: S.s, ease: ease.pop, immediateRender: false }, S.at);
     tl.add(() => haptic("press"), S.at + S.s / 2);
@@ -519,7 +533,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     run(() => {
       question?.shut();
       for (const s of sways) s.kill();
-      const cold = [0, 0, 0], tl = gsap.timeline({ onComplete: () => finish(true) }), F = BN.flames, E = BN.embers, C = BN.chests, P = BN.lamps;
+      const cold = [0, 0, 0], tl = gsap.timeline(), F = BN.flames, E = BN.embers, C = BN.chests, P = BN.lamps;
       tl.to(sum, { alpha: 1, duration: BN.at }, 0);
       tl.fromTo(sum, { heat: 0 }, { heat: 1, duration: F.inS, ease: ease.out }, BN.at);
       tl.fromTo(sum, { burnt: 0 }, { burnt: 1, duration: BN.s, ease: BN.ease }, BN.at);
@@ -539,10 +553,15 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
         tl.to(c.light, { alpha: 0, duration: C.s }, C.at + i * C.step);
         tl.to(c.slot, { y: `+=${C.sink}`, duration: C.s, ease: ease.in }, C.at + i * C.step);
       });
-      tl.to(root, { alpha: 0, duration: BN.out.s, ease: ease.in }, BN.out.at);
+      tl.add(() => goes(BN.out.s, () => finish(true)), BN.out.at);
     });
   }
 
+  /** it goes off the screen in its own way */
+  function goes(s: number, gone: () => void): void {
+    if (passage) void passage.leave().then(gone);
+    else run(() => gsap.to(root, { alpha: 0, duration: s, ease: ease.in, onComplete: gone }));
+  }
   function close(): void {
     if (closed) return;
     closed = true;
@@ -560,6 +579,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   function finish(now = false): void {
     if (closed) return;
     const end = (): void => {
+      if (closed) return;
       close();
       // (what `close` puts back is not seen again)
       root.visible = false;
@@ -569,7 +589,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     if (dark) return;
     dark = true;
     root.interactiveChildren = false;
-    run(() => gsap.to(root, { alpha: 0, duration: SM.leave, ease: ease.in, onComplete: end }));
+    goes(SM.leave, end);
   }
   let tell: (bought: number | null) => void = () => undefined;
   return {

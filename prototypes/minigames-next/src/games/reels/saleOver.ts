@@ -1,17 +1,15 @@
-// A discount or one won video over the reels: the red page of all the games (games/chest/sale.ts) on its wine shade over the whole screen, fitted as a
-// deck of videos is (games/chest/open.ts). What the shade covers is not drawn; then it goes, and the reels stand as they were.
-import gsap from "gsap";
-import { Container, Sprite, Texture } from "pixi.js";
+// A discount or one won video over the reels: the red page of all the games (games/chest/sale.ts) behind the wine curtain that has closed on them (saleWay.ts), fitted as a
+// deck of videos is (games/chest/open.ts). What is under the page is not drawn; the curtain closes over it again, and opens on the reels as they stood.
+import { Container, Rectangle } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { acquire, release, upload } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
 import { layout, onLayout } from "../../core/viewport";
-import { homeLook } from "../../design/parts/home";
 import { saleLook } from "../../design/parts/sale";
-import { palette } from "../../design/tokens";
 import { reelsBuyChests, reelsSale, reelsSaleClosed, type ReelsPlay } from "../../services/reels";
 import { openSale, saleAhead } from "../chest/sale";
 import { buyTries, giftShop, type SaleShop } from "../chest/saleShop";
+import type { Way } from "./saleWay";
 
 const OWNER = "reelsSale", BUNDLES = ["win", "chest", "sale"], CHESTS = 3, EXIT = "sale.toReels", AGAIN = 2000; // not-look: the server's own number of chests, the network's time
 
@@ -54,8 +52,8 @@ export interface SaleOver {
   drop: () => void;
 }
 
-/** `covered`: the shade hides the reels now. */
-export function openSaleOver(root: Container, sells: SaleShop, covered: () => void): SaleOver {
+/** `way`: the curtain between the reels and the page, which has closed or is closing. `covered`: it hides the reels now. */
+export function openSaleOver(root: Container, sells: SaleShop, way: Way, covered: () => void): SaleOver {
   let leave!: () => void, dropped = false, told = false;
   const left = new Promise<void>((r) => (leave = r));
   // the server hears of the way out once, and not at all if the scene was taken away
@@ -66,17 +64,17 @@ export function openSaleOver(root: Container, sells: SaleShop, covered: () => vo
   };
   const shop: SaleShop = { ...sells, leave: tell };
 
-  const page = new Container({ label: "saleOver" }), shade = new Sprite(Texture.WHITE), host = new Container({ label: "chestHost" });
-  shade.tint = palette[saleLook.back.dark];
+  const page = new Container({ label: "saleOver" }), host = new Container({ label: "chestHost" }), area = new Rectangle();
   // no tap reaches the reels through it
-  shade.eventMode = "static";
-  page.addChild(shade, host);
-  const under = root.children.filter((c) => c.renderable);
-  root.addChild(page);
+  page.eventMode = "static";
+  page.hitArea = area;
+  page.addChild(host);
+  const under = root.children.filter((c) => c.renderable && c !== way.body);
+  root.addChildAt(page, root.getChildIndex(way.body));
   const size = stage();
   const fit = (l: Layout): void => {
-    shade.width = l.width;
-    shade.height = l.height;
+    area.width = l.width;
+    area.height = l.height;
     const { x, y, s } = stageIn(l.zone, size.w, size.h);
     host.scale.set(s);
     host.position.set(x, y);
@@ -93,26 +91,23 @@ export function openSaleOver(root: Container, sells: SaleShop, covered: () => vo
 
   const run = async (): Promise<number | null> => {
     try {
-      const shaded = new Promise<void>((done) => void gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade, onComplete: done }));
       const pictures = surely(() => dropped);
-      await Promise.race([shaded, left]);
+      await Promise.race([way.shut(), left]);
       if (dropped) return null;
       draw(false);
       covered();
       await Promise.race([pictures, left]);
       if (dropped) return null;
-      const bought = await openSale(host, shop, size, left);
+      const bought = await openSale(host, shop, size, left, way);
       if (bought === null) return null;
       tell();
-      draw(true);
-      await gsap.to(shade, { alpha: 0, duration: saleLook.motion.leave });
       return dropped ? null : bought;
     } finally {
       draw(true);
-      gsap.killTweensOf(shade);
       stopFit();
       page.destroy({ children: true, context: true });
       dropSalePictures();
+      if (!dropped) way.part();
     }
   };
   return {

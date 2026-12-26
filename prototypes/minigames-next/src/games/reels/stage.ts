@@ -40,7 +40,7 @@ import { bake, down, middle } from "./parts";
 import { Posts } from "./posts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
-import { Reveal } from "./saleReveal";
+import { Way } from "./saleWay";
 import { Board } from "./states/board";
 import { feels } from "./states/boardMoves";
 import { Sky } from "./sky";
@@ -76,7 +76,7 @@ function plain(color: number): Sprite {
 
 /** its parts while it is put together (`Stage.parts`); afterwards nobody may put another thing in their place */
 interface Parts {
-  tally: Tally; counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; reveal: Reveal;
+  tally: Tally; counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; way: Way;
   coupon: Coupon; spin: SpinFx; tense: TenseFx; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; life: Life; endings: Endings; board: Board;
 }
 export class Stage {
@@ -95,8 +95,8 @@ export class Stage {
   readonly counter!: Counter;
   readonly desk!: Desk;
   readonly wind!: Wind;
-  /** a won discount: the three tags become one great sum */
-  readonly reveal!: Reveal;
+  /** from a won discount or video to the red page and back; its body lies over the theatre and over the page (scenes/reels.ts) */
+  readonly way!: Way;
   readonly big!: Big;
   readonly gears!: Catch;
   readonly coupon!: Coupon;
@@ -216,7 +216,7 @@ export class Stage {
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
     yield;
-    this.reveal = new Reveal({ sparks: this.sparks, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps });
+    this.way = new Way();
     yield;
     this.coupon = new Coupon({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, camera: (k, x, y) => this.nearer(k, x, y), ...on.coupon });
     yield;
@@ -269,8 +269,8 @@ export class Stage {
     this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
-    lights.addChild(this.reveal.lights, this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.big, this.gears.veil, arch, this.arch.lamps, this.reveal.back, this.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
+    lights.addChild(this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
+    this.root.addChild(this.field, this.wind.zone, over, this.big, this.gears.veil, arch, this.arch.lamps, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
@@ -290,7 +290,7 @@ export class Stage {
   }
   /** What the rare shows still need, a small piece a step: the way in does not wait for them. The last step seats them. */
   steps(): (() => void)[] {
-    return [() => this.reveal.make(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), () => {
+    return [() => this.way.make(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), () => {
       this.whole = true;
       this.seats();
     }];
@@ -348,7 +348,6 @@ export class Stage {
     this.seats = () => {
       this.gears.place(top, this.deskY, h);
       if (!this.whole) return;
-      this.reveal.place(top, h);
       this.big.place(top, this.deskY + C.over, wide);
     };
     this.seats();
