@@ -21,11 +21,11 @@ export function chestsOf(play: Play | null, prize: Prize): Chests | null {
 /** The newbie's choice of the chests; after «one», «rest» (buy the two others) or «skip». `price`: the tries «all» or
  * «rest» costs on the screen (the server takes no other). Throws ApiError no_tries when the player has fewer (the page opens the
  * shop of tries and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
-export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "skip", chest: number | null, price?: number): Promise<ChestChoice> {
-  if (inPractice()) return practiceChoice(action, chest);
+export async function chooseChests(action: "one" | "some" | "all" | "sell" | "rest" | "skip", chest: number | null, price?: number, chests: readonly number[] = []): Promise<ChestChoice> {
+  if (inPractice()) return practiceChoice(action, chest, chests);
   const lastPlay = last();
-  if (DEMO || !lastPlay) return demoChoice(action, chest);
-  const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest, price });
+  if (DEMO || !lastPlay) return demoChoice(action, chest, chests);
+  const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest, price, ...(action === "some" ? { chests } : {}) });
   wrote();
   answered(lastPlay.play_id);
   setCounts({ keys: r.keys - hidden.keys });

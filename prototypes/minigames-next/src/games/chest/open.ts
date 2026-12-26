@@ -15,14 +15,14 @@ import { palette } from "../../design/tokens";
 import { saleLook } from "../../design/parts/sale";
 import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
+import type { Chests } from "../../services/api";
 import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
 import { chestAhead, openChest, type ChestEnd } from "./scene";
 import { openSale, saleAhead } from "./sale";
-import { playShop } from "./saleShop";
-import { openTrio } from "./trio";
+import { giftShop, playShop } from "./saleShop";
 
 const stageOf = ({ zone }: Layout): { w: number; h: number } => ({ w: zone.w, h: zone.h });
 
@@ -37,10 +37,20 @@ let waits = 0;
  *  an opened chest owns them by then, and they stay. */
 export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
   const owner = `chestAhead${++waits}`;
-  const size = stageOf(L), sale = saleOf(last(), p), names = sale ? ["chest", "sale"] : ["chest"];
+  const size = stageOf(L), sale = saleOf(last(), p), trio = chestsOf(last(), p), names = sale || trio ? ["chest", "sale"] : ["chest"];
   await Promise.all(names.map((b) => (b === "sale" ? saleArt(owner) : acquire(b, owner, undefined, true))));
-  const steps = sale ? saleAhead(playShop(sale), size) : chestsOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, size.w, size.h);
+  const steps = sale || trio ? saleAhead(sale ? playShop(sale) : giftShop(trio!), size) : chestAhead(last()?.cards?.length || p.n, size.w, size.h);
   return { steps, free: () => names.forEach((b) => release(b, owner, true)) };
+}
+
+/** One video won: the same page, its first chest free. Null: he left before he took any, and they wait for him on the server. */
+async function openGift(host: Container, trio: Chests, size: { w: number; h: number }, left: Promise<void>): Promise<ChestEnd["result"]> {
+  const shop = giftShop(trio);
+  await openSale(host, shop, size, left);
+  const { sold, room } = shop.gift!, kept = shop.taken().length;
+  if (!kept && !sold) return null;
+  const at = host.toGlobal({ x: size.w / 2, y: size.h / 2 }); // not-look: the middle of the page
+  return { kept, sold: +sold, keys: +sold, room, from: { x: at.x, y: at.y } };
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), inside the safe zone; a night
@@ -65,7 +75,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   };
   setTeleScene("chest");
   musicUnder("room");
-  const shade = new Sprite(Texture.WHITE), discount = !!saleOf(last(), p);
+  const shade = new Sprite(Texture.WHITE), discount = !!saleOf(last(), p) || !!chestsOf(last(), p);
   // the discount's page is wine-red all round, never the night's blue (owner 2026-12-26)
   shade.tint = palette[discount ? saleLook.back.dark : "night5"];
   shade.width = L.width;
@@ -130,7 +140,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       if (bought !== null) await gsap.to(shade, { alpha: 0, duration: saleLook.motion.leave });
       return false;
     }
-    end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
+    end = trio ? { result: await openGift(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
     const r = end.result;
     if (!r) leaveDeck(); // left undecided
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in

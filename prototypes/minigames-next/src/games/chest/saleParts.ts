@@ -14,7 +14,7 @@ import { tk } from "./common";
 import type { SaleLayout } from "./saleLayout";
 import { SwapPrice } from "./salePrice";
 import type { Box } from "./trioLayout";
-import { pocketButton } from "./trioParts";
+import { keyLine, pocketButton } from "./trioParts";
 
 const S = saleLook.layout;
 
@@ -27,31 +27,51 @@ const bar = (label: string, b: LampButton, prices?: SwapPrice[]): Bar => {
   return { bar: c, lamps: [b], prices };
 };
 /** «Забрать все», of what is left «Забрать эти» or, of the last one, «Забрать это» (owner 2026-12-26), with its price in the button's pocket */
-export function buyBar(lay: SaleLayout, full: number, unit: number, left: number, first: boolean, fn: () => void): Bar {
+export function buyBar(lay: SaleLayout, full: number, unit: number, left: number, first: boolean, fn: () => void, n = left): Bar {
   const price = new SwapPrice(full * left, unit * left), key = first ? "sale.all" : "sale.rest";
-  return bar("saleBuy", pocketButton(tk(key, { n: left }), lay.all, false, price, fn, tk(`${key}.short`)), [price]);
+  return bar("saleBuy", pocketButton(tk(key, { n }), lay.all, false, price, fn, tk(`${key}.short`)), [price]);
+}
+/** The same for a won video whose first chest is still free: one of the three costs nothing (no pocket), the others `unit` each. */
+export function giftBar(lay: SaleLayout, unit: number, n: number, first: boolean, fn: () => void): Bar {
+  if (n > 1) return buyBar(lay, unit, unit, n - 1, first, fn, n);
+  const { x, y, w, h } = lay.all, b = new LampButton(tk("sale.rest", { n }), w, { onTap: fn, h });
+  b.position.set(x, y);
+  return bar("saleBuy", b);
+}
+/** the violet button under the great one: «Продать» with the key it gives, then the way out */
+export function underBar(lay: SaleLayout, word: string, key: boolean, fn: () => void): Bar {
+  const { x, y, w, h } = lay.exits.lower;
+  if (key) return bar("saleUnder", pocketButton(word, lay.exits.lower, true, keyLine(), fn));
+  const b = new LampButton(word, w, { violet: true, onTap: fn, h });
+  b.position.set(x, y);
+  return bar("saleUnder", b);
 }
 /** nothing is left to buy: the way out */
 export function doneBar(lay: SaleLayout, word: string, fn: () => void): Bar {
-  const { x, y, w, h } = lay.all, b = new LampButton(word, w, { onTap: fn, h });
+  const { x, y, w, h } = lay.exits.lower, b = new LampButton(word, w, { onTap: fn, h });
   b.position.set(x, y);
   return bar("saleDone", b);
 }
 
 /** the price on one chest: a tap opens the chest, as one on the chest itself */
-export interface Tag { node: Container; price: SwapPrice }
-/** a button over each chest's feet, the full price on it turning into the discounted one */
-export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i: number) => void): Tag[] {
+export interface Tag { node: Container; price: SwapPrice; free: Sticker | null }
+/** a button over each chest's feet, the full price on it turning into the discounted one; `free`: the word that stands there while the chest costs nothing */
+export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i: number) => void, free?: string): Tag[] {
   return lay.tags.map(({ x, y, w, h }, i) => {
     const price = new SwapPrice(full, unit), node = new Container({ label: `saleTag-${i}` });
     const back = plate(w, h, S.tag.plate);
     back.position.set(-w / 2, -h / 2);
     price.node.scale.set(Math.min(1.25, (w - 2 * uiLook.tag.pad) / price.w)); // not-look: the numbers grow with their button
     node.addChild(back, price.node);
+    const word = free ? new Sticker({ text: free, role: "hot" }) : null;
+    if (word) {
+      word.scale.set(Math.min(1, (w - 2 * S.said.pad) / word.textWidth)); // not-look: never bigger than it is written
+      node.addChild(word);
+    }
     node.position.set(x, y);
     pressable(node, () => onTap(i));
     screenHit(node, { x: -w / 2, y: -h / 2, w, h }, { x: S.tag.between / 2, y: S.tag.reach });
-    return { node, price };
+    return { node, price, free: word };
   });
 }
 

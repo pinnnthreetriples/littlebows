@@ -75,7 +75,7 @@ export function priceLine(value: number): Line {
   const p = new Price(num(value), "numS", { tries: true });
   return { node: p, w: p.textWidth };
 }
-function keyLine(): Line {
+export function keyLine(): Line {
   const n = new Sticker({ text: "+1", role: "numS" }), k = pic("nt_key", KEY.key.w), w = n.textWidth + KEY.key.gap + KEY.key.w, c = new Container({ label: "reward" });
   n.x = -w / 2 + n.textWidth / 2;
   k.x = w / 2 - KEY.key.w / 2;

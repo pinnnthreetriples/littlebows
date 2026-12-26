@@ -2,6 +2,7 @@
 // the foot; what is left over lies between them. Pure numbers, no drawing. What the newbie's chests share with it (stage, rig, moves) reads the same fields: trioLayout.ts.
 import { saleLook } from "../../design/parts/sale";
 import { trioLook } from "../../design/parts/trio";
+import { uiLook } from "../../design/parts/ui";
 import type { Box, TrioLayout } from "./trioLayout";
 
 const L = saleLook.layout, C = L.chest, T = trioLook.layout, R = T.chest, P = T.podium;
@@ -16,12 +17,13 @@ export interface SaleLayout extends TrioLayout {
   tags: Box[];
 }
 
-/** `sumWide`: how wide the great number is at zoom 1 */
-export function saleLayout(W: number, H: number, sumWide: number): SaleLayout {
+/** `sumWide`: how wide the great number is at zoom 1; `two`: a second button stands under the great one (a won video: «Продать», then the way out) */
+export function saleLayout(W: number, H: number, sumWide: number, two = false): SaleLayout {
   const cx = W / 2, u = Math.max(L.of.least, Math.min(L.of.most, W / L.of.w, H / L.of.h)), grid = W - 2 * L.side;
   // the foot
   const B = L.button, h = Math.max(B.minH, B.h * u), w = Math.min(grid, B.w * Math.max(1, u)), foot = H < B.lowAt ? B.footLow : B.foot * u;
-  const all: Box = { x: cx, y: H - foot - h / 2, w, h }, upper: Box = { ...all, y: all.y - h };
+  // (two frames stand `between` apart: a button's box is taller than its gold frame)
+  const lower: Box = { x: cx, y: H - foot - h / 2, w, h }, upper: Box = { ...lower, y: lower.y - h * uiLook.lampButton.frame.h - B.between }, all = two ? upper : lower;
   // the sign: its crown under the screen's top, the ribbon and the number in it
   const N = L.sign, signW = Math.min(W - 2 * N.side, N.w * u), signH = signW * N.ratio, k = signW / N.w, crownH = N.crown.w * k * N.crown.ratio;
   const signY = N.top + crownH - N.crown.sink * k, headFoot = signY + signH + L.ribbon.foot * u;
@@ -43,9 +45,9 @@ export function saleLayout(W: number, H: number, sumWide: number): SaleLayout {
   const base = headFoot + spare + above + m * (R.topK + R.baseK);
   const sizes = [c, m, c], at = sizes.map((s, i) => ({ x: cx + (i - 1) * dx, y: base - s * R.baseK }));
   const podium = { x: cx, y: base + P.stand * pk, k: pk }, tagY = base - L.tag.up * u;
-  const tagW = Math.min(Math.max(L.tag.minW, L.tag.w * u), dx - L.tag.between);
+  const tagW = Math.min(Math.max(L.tag.minW, (two ? L.tag.wide : L.tag.w) * u), dx - (two ? L.tag.near : L.tag.between));
   return {
-    u, rk: N.ribbon.k * k, ribbonY: top + N.ribbon.y * signH, hintY: 0, sizes, at, base, rowW, podium, sell: all, all, exits: { upper, lower: all }, resultY: tagY,
+    u, rk: N.ribbon.k * k, ribbonY: top + N.ribbon.y * signH, hintY: 0, sizes, at, base, rowW, podium, sell: lower, all, exits: { upper, lower }, resultY: tagY,
     sign: { y: top, w: signW, h: signH, k },
     sum: { y: top + N.sum.y * signH, k: Math.min((N.sum.w * signW) / (sumWide * N.sum.zoom), (N.sum.h * signH) / N.sum.cap) }, tags: at.map(({ x }) => ({ x, y: tagY, w: tagW, h: tagH })),
   };

@@ -11,7 +11,7 @@ import type { Step } from "../../core/ahead";
 import { onFrame, setWaiting } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { probeHook } from "../../core/probe";
-import { accent } from "../../core/sound";
+import { accent, cue } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { peekLook } from "../../design/parts/peek";
 import { saleLook } from "../../design/parts/sale";
@@ -24,6 +24,7 @@ import { triesToPay } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
+import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { measure } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
@@ -33,12 +34,12 @@ import { SaleAsk } from "./saleAsk";
 import { saleLayout } from "./saleLayout";
 import { Podium } from "./podium";
 import { SaleBack } from "./saleBack";
-import { type Bar, buyBar, cross, doneBar, priceTags, saidTag } from "./saleParts";
+import { type Bar, buyBar, cross, doneBar, giftBar, priceTags, saidTag, underBar } from "./saleParts";
 import { SwapPrice } from "./salePrice";
 import type { SaleShop } from "./saleShop";
 import { SaleSign } from "./saleSign";
 import { SaleSum } from "./saleSum";
-import { chests as makeChests, raysBehind } from "./trioParts";
+import { bigKey, chests as makeChests, exits, raysBehind } from "./trioParts";
 import { TrioPeek } from "./trioPeek";
 
 const L = trioLook.layout, M = trioLook.motion, O = M.open, PK = peekLook.trio, SL = saleLook.layout, SM = saleLook.motion, BN = saleLook.burn;
@@ -74,7 +75,7 @@ export function saleAhead(shop: SaleShop, size: Size, made: (root: Container) =>
 }
 
 function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> {
-  const W = size.w, H = size.h, cx = W / 2, { count, full, unit } = shop;
+  const W = size.w, H = size.h, cx = W / 2, { count, full, unit, gift } = shop;
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
     let r!: T;
@@ -82,14 +83,14 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     return r;
   };
   const root = new Container({ label: "sale" }), fx = new Emitter(), embers = new Emitter(true);
-  const off = tk("sale.sum", { n: shop.percent }), lay = saleLayout(W, H, measure(off, "win"));
+  const off = gift ? tk("feed.videos", { n: 1 }) : tk("sale.sum", { n: shop.percent }), lay = saleLayout(W, H, measure(off, "win"), !!gift);
 
   // ---- the stage, the number and its ribbon, the ruby chests with their prices, the button, the cross ----
   const hall = new SaleBack(lay, W, H), rays = raysBehind(lay, cx), sign = new SaleSign(cx, lay), podium = new Podium(cx, lay.podium.y, lay.podium.k, "sale_podium");
   rays.tint = palette[saleLook.back.rays];
   hall.place(layout());
   yield;
-  const title = new Ribbon(tk("sale.word"), SL.ribbon.tone, lay.rk);
+  const title = new Ribbon(tk(gift ? "trio.title" : "sale.word"), SL.ribbon.tone, lay.rk);
   title.scale.set(lay.rk);
   title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
   title.position.set((Ribbon.mid.x - L.ribbon.w / 2) * lay.rk, lay.ribbonY - lay.sign.y);
@@ -102,7 +103,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   let peek: TrioPeek | null = null;
   for (const c of row) c.rig.s.bare = c.rig.s.calm = true;
   yield;
-  const tags = priceTags(lay, full, unit, (i) => look(i));
+  const tags = priceTags(lay, full, unit, (i) => look(i), gift ? tk("home.free") : undefined);
   // a page opened again after a purchase begins with what is left
   const was = shop.taken(), left = (): number[] => ALL.slice(0, count).filter((i) => !shop.taken().includes(i));
   // the chests he has opened to look: the button takes these, or all that are left while none is open (owner 2026-12-26)
@@ -116,25 +117,41 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     if (n < all) for (const p of bars[n].prices ?? []) p.landed();
     yield;
   }
-  const start = bars[all], out = doneBar(lay, tk(shop.exit), () => finish());
+  // a won video: while its first chest is free the buttons ask one price less, and under them stands «Продать», later the way out
+  const gifts: Bar[] = [];
+  if (gift) for (let n = 1; n <= count; n++) {
+    gifts[n] = giftBar(lay, unit, n, n === count, () => press(n));
+    for (const p of gifts[n].prices ?? []) p.landed();
+    yield;
+  }
+  const free = (): boolean => !!gift && !shop.taken().length, barOf = (n: number): Bar => (free() ? gifts : bars)[n];
+  const sell = gift ? underBar(lay, tk("trio.sell"), true, () => void sellIt()) : null, away = gift ? underBar(lay, tk(shop.exit), false, () => finish()) : null;
+  let under: Bar | null = sell;
+  if (gift) for (const [i, g] of tags.entries()) {
+    g.price.landed();
+    if (!was.includes(i)) g.price.node.visible = false;
+  }
+  const start = barOf(all), out = doneBar(lay, tk(shop.exit), () => finish());
   const notes = lay.tags.map((box) => saidTag(tk("sale.inChat"), box));
   yield;
-  const question = new SaleAsk(W, H, shop.percent, stay, () => burn());
+  const question = gift ? null : new SaleAsk(W, H, shop.percent, stay, () => burn());
   yield;
   // (its × turns from now on: no part is left after it, so a page given up half made leaves nothing running)
   const x = run(() => cross(W, () => ask()));
   // the words the ribbon will say are written once
-  title.ahead([tk("trio.doneOne"), tk("trio.doneAll"), tk("sale.burnt")]);
-  const lamps = new Set<LampButton>(start.lamps);
+  title.ahead([tk("trio.doneOne"), tk("trio.doneAll"), tk(gift ? "trio.doneKey" : "sale.burnt")]);
+  const lamps = new Set<LampButton>([...start.lamps, ...(sell?.lamps ?? [])]);
   // the ribbon over the number: its flames rise behind the cloth
   sign.addChild(sum, title);
   root.addChild(hall, rays, podium, row[0].slot, row[2].slot, row[1].slot);
-  root.addChild(...tags.map((g) => g.node), ...notes, sign, ...bars.flatMap((b) => b.bar), out.bar, x.node, question, embers);
-  for (const c of [...notes, ...bars.flatMap((b) => b.bar), out.bar]) c.visible = c === start.bar;
+  const every = [...gifts, ...bars, sell, away, out].flatMap((b) => (b ? [b.bar] : []));
+  root.addChild(...tags.map((g) => g.node), ...notes, sign, ...every, x.node, ...(question ? [question] : []), embers);
+  for (const c of [...notes, ...every]) c.visible = c === start.bar || c === sell?.bar;
+  if (sell) sell.bar.alpha = 0;
   start.bar.alpha = x.node.alpha = sum.alpha = 0;
   for (const g of tags) g.node.alpha = 0;
 
-  let clock = 0;
+  let clock = 0, keyTick: ((t: number) => void) | null = null;
   const frame = (dt: number, now: number): void => {
     const t = now / 1000;
     clock += dt / 1000;
@@ -146,7 +163,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     title.update(t);
     sum.update(t, dt);
     sum.word.scale.set(UNIT.x + SM.sum.breath * Math.sin(clock * SM.sum.hz));
-    question.update(t);
+    question?.update(t);
+    keyTick?.(t);
     peek?.update(t);
     fx.step(dt);
     embers.step(dt);
@@ -163,6 +181,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     tl.fromTo(sum.scale, { x: k * S.from, y: k * S.from }, { x: k * UNIT.x, y: k * UNIT.y, duration: S.s, ease: ease.pop, immediateRender: false }, S.at);
     tl.add(() => haptic("press"), S.at + S.s / 2);
     tl.to(x.node, { alpha: 1, duration: time.medium3 }, SM.crossAt);
+    if (sell) tl.fromTo(sell.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.at.buttons + SM.tagStep);
     // the prices come under their chests with the button; then one at a time, left to right, each steps forward, is
     // struck and turns into the discounted one, and last the total on the button
     const F = SM.focus, step = SwapPrice.lands + SM.beat;
@@ -171,6 +190,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       if (was.includes(i)) return;
       const { node } = g, y = node.y;
       tl.to(node, { alpha: 1, duration: SM.tagIn, ease: ease.out }, M.at.buttons + i * SM.tagStep);
+      if (gift) return;
       tl.to(node.scale, { x: F.scale, y: F.scale, duration: F.inFor, ease: F.inEase }, at - F.inFor);
       tl.to(node, { y: y + F.lift, duration: F.inFor, ease: F.inEase }, at - F.inFor);
       g.price.play(tl, at);
@@ -204,7 +224,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     state: over ? "done" : opened.size ? "rest" : "held", bought: shop.taken().length, taken: shop.taken(), looked: [...looked], asking, title: title.title.text,
     chests: row.map((c) => c.slot.getGlobalPosition()),
     tags: tags.map((g) => ({ ...g.node.getGlobalPosition(), shown: g.node.visible && g.node.alpha > 0 })),
-    buttons: (asking ? question.lamps : (shown?.lamps ?? [])).map((b) => ({ ...b.getGlobalPosition(), w: b.w, h: b.h, word: b.word.text })),
+    buttons: (asking && question ? question.lamps : [...(shown?.lamps ?? []), ...(under?.lamps ?? [])]).map((b) => ({ ...b.getGlobalPosition(), w: b.w, h: b.h, word: b.word.text })),
     cross: x.node.getGlobalPosition(),
   });
 
@@ -228,6 +248,17 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     gsap.to(row[i].rig.s, { ajar: on ? 1 : 0, duration: on ? SM.look.inS : SM.look.outS, ease: on ? ease.pop : ease.in, overwrite: true }); // not-look: open, shut
     peek?.look(i, on);
   }
+  /** which chest is the free one now: the first he looks into, any of them while he has not; none once he has taken it */
+  function reprice(): void {
+    if (!gift) return;
+    const first = free() ? [...looked][0] : -1;
+    tags.forEach(({ price, free: word }, i) => {
+      const now = free() && (first === undefined || first === i);
+      if (!word || word.visible === now) return;
+      word.visible = now;
+      price.node.visible = !now;
+    });
+  }
   /** what he looked into and did not buy is shut again */
   function shutAll(): void {
     for (const i of looked) ajar(i, false);
@@ -236,7 +267,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   /** the button for as many videos as he wants now */
   let swap: gsap.core.Timeline | null = null;
   function choose(): void {
-    const next = bars[wanted().length];
+    reprice();
+    const next = barOf(wanted().length);
     if (next === shown) return;
     swap?.progress(1);
     run(() => show(next, (swap = gsap.timeline())));
@@ -246,7 +278,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   function press(n: number): void {
     if (clock < deaf) return void (deaf = clock + SM.deaf);
     const want = wanted();
-    if (bars[n] !== shown || want.length !== n || shown.bar.alpha < SM.taps) return;
+    if (barOf(n) !== shown || want.length !== n || shown.bar.alpha < SM.taps) return;
     void act(want);
   }
   async function act(chests: number[]): Promise<void> {
@@ -254,7 +286,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     busy = true;
     haptic("press");
     settle();
-    const need = unit * chests.length;
+    const need = unit * (chests.length - (free() ? 1 : 0)); // not-look: the free one
     let short = false;
     try {
       const r = await shop.buy(chests);
@@ -291,12 +323,16 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     const fresh = shop.taken().filter((i) => !opened.has(i));
     if (!fresh.length) return;
     fresh.forEach((i) => opened.add(i));
-    const tl = gsap.timeline(), done = opened.size >= count;
+    const tl = gsap.timeline(), done = opened.size >= count || !!shop.over?.();
     swap?.progress(1);
     // whose windows are out stay, then sink into their chests
     const stayed = new Set(fresh.filter((i) => looked.delete(i) && peek?.has(i)));
-    if (done) show(null, tl);
-    else if (!again) {
+    if (gift) beneath(done ? null : away);
+    if (done) {
+      show(null, tl);
+      // the others went back
+      if (opened.size < count) dimTags(0);
+    } else if (!again) {
       deaf = clock + SM.deaf;
       choose();
     }
@@ -316,6 +352,73 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       said(i, together ? k : 1, tl, burst + SM.tagOut);
     });
     if (done) tl.add(() => show(out, gsap.timeline()), together ? M.exitAllAt : M.exitAt);
+  }
+
+  /** the button under the great one changes */
+  function beneath(next: Bar | null): void {
+    const old = under;
+    if (old === next) return;
+    under = next;
+    if (old) {
+      old.lamps.forEach((l) => lamps.delete(l));
+      gsap.to(old.bar, { alpha: 0, duration: SM.swap, ease: ease.in, onComplete: () => void (old.bar.visible = false) });
+    }
+    if (!next) return;
+    next.bar.visible = true;
+    next.lamps.forEach((l) => lamps.add(l));
+    gsap.fromTo(next.bar, { alpha: 0 }, { alpha: 1, duration: SM.swap, ease: ease.out });
+  }
+
+  /** «Продать»: the chests stay shut and sink, the key comes up in their middle, and the way on leads into the secret room too */
+  async function sellIt(): Promise<void> {
+    if (!gift || busy || waiting || closed || over || dark || !free()) return;
+    busy = true;
+    haptic("press");
+    settle();
+    try {
+      await gift.sell();
+      if (!closed) run(() => (gift.sold ? sold() : land()));
+    } catch (e) {
+      noticeError(e);
+      if (!isUndecided(e) && !closed) run(() => gone());
+    } finally {
+      busy = false;
+    }
+  }
+  function sold(): void {
+    over = true;
+    shutAll();
+    dimTags(0);
+    beneath(null);
+    const tl = gsap.timeline(), S = M.sell, { key, tick } = bigKey(lay, cx), ways = exits(lay, true, () => finish(), () => {
+      gift!.room = true;
+      finish();
+    });
+    show(null, tl);
+    retitle(title, tk("trio.doneKey"), tl, lay.rk);
+    row.forEach((c, i) => {
+      swayOf(sways, i)?.kill();
+      tl.to(c.slot, { alpha: O.dim, y: c.slot.y + S.sink, duration: O.fade }, 0);
+      tl.to(c.slot.scale, { x: O.shrink, y: O.shrink, duration: O.fade, ease: ease.out }, 0);
+    });
+    key.alpha = ways.ways.alpha = 0;
+    root.addChild(key, ways.ways);
+    // the sign says what he got instead
+    tl.to(sum, { alpha: 0, duration: SM.sum.out, ease: ease.in }, 0);
+    keyTick = tick;
+    ways.lamps.forEach((l) => lamps.add(l));
+    tl.fromTo(key.scale, { x: S.keyFrom, y: S.keyFrom }, { ...UNIT, duration: time.long2, ease: ease.popStrong }, O.fade);
+    tl.to(key, { alpha: 1, duration: time.medium1 }, O.fade);
+    cue(tl, "take", O.fade + time.medium3);
+    tl.add(() => {
+      sum.word.text = "+1";
+      sum.scale.set(saleLayout(W, H, measure("+1", "win"), true).sum.k);
+      sum.alpha = 1;
+      slam(sum.word);
+      haptic("land");
+      sparks(fx, key.x, key.y, SM.look.sparks, SM.look.power);
+    }, O.fade + time.medium3);
+    tl.fromTo(ways.ways, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.exitAt);
   }
 
   /** a bought chest says where its video is, in the place of its price (`k`: how near the chests stand together) */
@@ -355,6 +458,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   /** the chests are gone (the server's time ran out, or a refusal): said, and the way on */
   function gone(): void {
     over = true;
+    beneath(null);
     notice("alert", tk("trio.restGone"));
     dimTags(0);
     shutAll();
@@ -366,7 +470,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   function ask(): void {
     if (closed || asking || dark) return;
     if (busy) return arm();
-    if (over || opened.size) return finish();
+    // a won video waits for him: there is nothing to ask
+    if (over || opened.size || !question) return finish();
     settle();
     disarm();
     asking = true;
@@ -382,7 +487,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     asking = false;
     popOverlay("saleAsk");
     run(() => {
-      question.shut();
+      question?.shut();
       gsap.to(sum, { alpha: 1, duration: SM.swap, ease: ease.out, overwrite: "auto" });
     });
     arm();
@@ -398,7 +503,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     root.interactiveChildren = false;
     haptic("big");
     run(() => {
-      question.shut();
+      question?.shut();
       for (const s of sways) s.kill();
       const cold = [0, 0, 0], tl = gsap.timeline({ onComplete: () => finish(true) }), F = BN.flames, E = BN.embers, C = BN.chests, P = BN.lamps;
       tl.to(sum, { alpha: 1, duration: BN.at }, 0);
@@ -460,7 +565,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       hall.place(layout());
       if (shop.peeks?.some(Boolean) || demoPeek()) {
         peek = new TrioPeek(row, lay, { peeks: shop.peeks?.map((p) => p ?? "") }, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
-        root.addChildAt(peek.layer, root.getChildIndex(question));
+        root.addChildAt(peek.layer, root.getChildIndex(question ?? embers));
       }
       stops.push(onLayout((l) => hall.place(l)), onFrame(frame), setWaiting(still));
       entrance = comeIn();

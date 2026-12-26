@@ -45,11 +45,11 @@ export const saleLook = {
     podium: { wK: 1.1, edge: 6 },
     /** the price on each chest (owner 2026-12-26: «цена в попытках должна быть почти на сундуках»): the dark pocket with a fine gold rim a price has in a button (`plate`; the green pill was refused the same day, the great button alone is green) over the chest's feet, its middle `up` px above the floor
      *  they stand on; `w` at u = 1, never under `minW`, never wider than the chests' step less `between`; a finger has `reach` px more over and under it */
-    tag: { w: 72, h: 30, minW: 58, minH: 26, up: 6, between: 14, reach: 14, plate: { fill: "ink5", alpha: 0.82, rim: "gold5", rimW: 1.5 } },
+    tag: { w: 72, /** with a word on it («Бесплатно») */ wide: 86, h: 30, minW: 58, minH: 26, up: 6, between: 14, reach: 14, /** the row's tags with a word stand nearer */ near: 6, plate: { fill: "ink5", alpha: 0.82, rim: "gold5", rimW: 1.5 } },
     /** «В чате» on a bought chest: the price's own box and plate without the rim: nothing to press; from its end to the letters */
     said: { pad: space[2], plate: { fill: "ink5", alpha: 0.6 } },
-    /** the great button: the design system's width of a purchase (`cta.wide`), the height of the newbie's two with a price in their pocket; `foot` from the screen's bottom (`footLow` on a low one) */
-    button: { w: cta.wide.w, h: trioLook.layout.buttons.h, minH: 60, foot: 30, footLow: 14, lowAt: 600 },
+    /** the great button: the design system's width of a purchase (`cta.wide`), the height of the newbie's two with a price in their pocket; `foot` from the screen's bottom (`footLow` on a low one); `between` two gold frames */
+    button: { between: space[2], w: cta.wide.w, h: trioLook.layout.buttons.h, minH: 60, foot: 30, footLow: 14, lowAt: 600 },
     /** what is left over is shared: `head` of it over the chests, as much over the button; more than `most` px at either is given to the top */
     air: { head: 0.5, most: 72, least: 4 },
     /** the cross at the top right (the win window's): its middle `inset` px in from the right, `top` px down; the base and

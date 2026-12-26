@@ -1,15 +1,25 @@
 // What the discount's page (sale.ts) asks of the game it was won in: the same page stands over the wheel, «Сапёр» and the reels, and only
 // this differs. `playShop`: the discount of the last play, for the wheel and «Сапёр»; the reels have their own (scenes/reels.ts).
 import { openShop } from "../../screens/sheets";
-import { ApiError, isUndecided, type Sale } from "../../services/api";
-import { buySale, chooseSale, recount, triesCome, triesToPay } from "../../services/game";
+import { ApiError, isUndecided, type ChestChoice, type Chests, type Sale } from "../../services/api";
+import { buySale, chooseChests, chooseSale, recount, triesCome, triesToPay } from "../../services/game";
 import type { Key } from "../../services/i18n";
 import type { Purchase } from "../../services/reels";
 import { sayShort } from "./common";
 import { backWords } from "./from";
 
+/** One video won: any chest is free, the first one he takes; the others cost their price, and the video can be sold for a key instead. */
+export interface Gift {
+  sell: () => Promise<unknown>;
+  /** he sold it */
+  sold: boolean;
+  /** he goes on into the secret room with his key */
+  room: boolean;
+}
+
 export interface SaleShop {
   percent: number;
+  gift?: Gift;
   /** one video in tries, without the discount and with it */
   full: number; unit: number;
   count: number;
@@ -23,8 +33,52 @@ export interface SaleShop {
   buy: (chests: readonly number[]) => Promise<Purchase>;
   /** The shop of tries, `need` for what was chosen; true: they are here, and the purchase goes on by itself. `paid`: he has paid, they are on their way. */
   topup: (need: number, paid: () => void) => Promise<boolean>;
+  /** nothing more can be taken, though chests are left (a won video's others went back) */
+  over?: () => boolean;
   /** what he did not buy goes back */
   leave: () => void;
+}
+
+/** One video won (chests.py): the page of the discount with its first chest free. */
+export function giftShop(chests: Chests): SaleShop {
+  const unit = chests.price / (chests.count - 1); // the two others are what the server prices
+  let taken: readonly number[] = [], over = false;
+  const say = (r: ChestChoice): void => {
+    const all = Array.from({ length: chests.count }, (_, i) => i);
+    taken = r.taken ?? (r.outcome === "all" || r.rest === "taken" ? all : r.chest === null ? [] : [r.chest]);
+    over = r.rest !== "held";
+  };
+  const gift: Gift = {
+    sold: false, room: false,
+    sell: async () => {
+      const r = await chooseChests("sell", null);
+      say(r);
+      gift.sold = r.outcome === "sell";
+    },
+  };
+  return {
+    percent: 0, full: unit, unit, count: chests.count, peeks: chests.peeks, exit: backWords().full, taken: () => taken, topup: buyTries, gift,
+    over: () => over,
+    buy: async (want) => {
+      const cost = unit * (want.length - (taken.length ? 0 : 1));
+      try {
+        const left = chests.count - taken.length;
+        if (want.length === left) say(await chooseChests(taken.length ? "rest" : "all", null, cost));
+        else if (!taken.length && want.length === 1) say(await chooseChests("one", want[0]));
+        else say(await chooseChests("some", null, cost, want));
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "no_tries") {
+          await recount(cost);
+          return "short";
+        }
+        if (isUndecided(e) || (e instanceof ApiError && e.code === "price_changed")) throw e;
+        return "gone";
+      }
+      return want.every((c) => taken.includes(c)) ? "bought" : over ? "gone" : "changed";
+    },
+    // nothing taken yet: the chests wait on the server
+    leave: () => void (!taken.length || over || chooseChests("skip", null).catch(() => undefined)),
+  };
 }
 
 /** Tries bought in the shop of tries, for any of the games. */

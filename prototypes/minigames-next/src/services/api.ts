@@ -156,7 +156,7 @@ export const requestId = (): string =>
 /** What the server answers: described in Python (src/shop_bot/services/games/shapes), the types are made from there. */
 export type * from "./server.gen";
 /** What the page reads of the server's answer: the stars in it are for the pages opened before the prices in tries. */
-export type ChestChoice = Omit<import("./server.gen").ChestAnswer, "stars_balance">;
+export type ChestChoice = Omit<import("./server.gen").ChestAnswer, "stars_balance"> & { taken?: number[] };
 /** What the player may ask of a sale's chests (POST /api/play/sale). «some»: several chests at once (`chests`), all of them or none. */
 export type SaleAction = "one" | "all" | "rest" | "skip" | "some";
 /** Why a spin of «Барабаны» was refused, nothing spent (`ApiError.code`): `reels_off` closed to this player, `nothing_to_win` no prize can be
