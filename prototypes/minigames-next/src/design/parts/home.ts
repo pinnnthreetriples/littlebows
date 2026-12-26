@@ -191,6 +191,8 @@ export const homeLook = {
   offerBar: {
     w: 358, h: 60, tagSize: 41, tagAnchorY: 0.08, ringSize: 19, ringY: -2, pctSize: 22, pctY: 30,
     tagDeg: 7, tagPeriod: 2.6, pctBase: 1.04, pctAmp: 0.04, pctPeriod: 1.2, pressScale: 0.98,
+    /** a plate that comes to a player who looks on: from this share of the wheel's and the cards' way out of its place it fades in */
+    fadeFrom: 0.6,
   },
   /** idle life: rays, the halo breath, the vignette */
   life2: {

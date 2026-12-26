@@ -43,15 +43,15 @@ const look = (): string => createHash("sha256").update(JSON.stringify(placeData(
 /** The numbers `scenePlace` of src/boot/place.js counts by: the picture's, the window's and the home's own. */
 export function placeData() {
   const St = backdropLook.stage, L = shellLook.layout;
-  const { homeK, pointerUp, colMax, gap, cardGap, bottomInset, bottomExtra, heroMin, refW, refH, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift } = homeLook.comp;
+  const { homeK, pointerUp, colMax, gap, bottomInset, bottomExtra, heroMin, refW, refH, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift } = homeLook.comp;
   return {
     w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, arch: St.arch,
     splitFrom: L.splitFrom, gameMin: L.gameMin, inset: L.inset, air: L.air, panel: L.panel, lowBelow: grid.lowBelow, narrowBelow: grid.narrowBelow, margin: grid.margin, marginNarrow: grid.marginNarrow, gutter: grid.gutter,
     // the wheel's outline as scenes/homeFit.ts has it (`SHAPE`)
     wheel: { rim: wheelLook.geometry.ro, crown: pointerUp / homeK, foot: pedestalLook.layout.footBelowRim, footLow: wheelLook.beside.footLow, grow: homeLook.camera.tense },
     home: {
-      colMax, gap, cardGap, bottomInset, bottomExtra, heroMin, refW, refH, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift,
-      barH: homeLook.starsChip.h, tickerH: homeLook.tickerBar.h, plateH: homeLook.offerBar.h, peek: homeLook.panel.peek,
+      colMax, gap, bottomInset, bottomExtra, heroMin, refW, refH, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift,
+      barH: homeLook.starsChip.h, tickerH: homeLook.tickerBar.h, bob: 2 * homeLook.games.bob, peek: homeLook.panel.peek,
     },
   };
 }
