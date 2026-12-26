@@ -94,7 +94,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   title.scale.set(lay.rk);
   title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
   title.position.set((Ribbon.mid.x - L.ribbon.w / 2) * lay.rk, lay.ribbonY - lay.sign.y);
-  const sum = new SaleSum(off, SL.sign.sum.zoom, W, BN.flames, embers);
+  const sum = new SaleSum(off, SL.sign.sum.zoom, BN.flames, embers);
   sum.y = lay.sum.y - lay.sign.y;
   sum.scale.set(lay.sum.k);
   yield;
@@ -103,7 +103,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   let peek: TrioPeek | null = null;
   for (const c of row) c.rig.s.bare = c.rig.s.calm = true;
   yield;
-  const tags = priceTags(lay, full, unit, (i) => look(i), gift ? tk("home.free") : undefined);
+  const tags = priceTags(lay, full, unit, gift ? tk("home.free") : undefined);
   // a page opened again after a purchase begins with what is left
   const was = shop.taken(), left = (): number[] => ALL.slice(0, count).filter((i) => !shop.taken().includes(i));
   // the chests he has opened to look: the button takes these, or all that are left while none is open (owner 2026-12-26)
@@ -325,7 +325,10 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   function land(again = false): void {
     const fresh = shop.taken().filter((i) => !opened.has(i));
     if (!fresh.length) return;
-    fresh.forEach((i) => opened.add(i));
+    fresh.forEach((i) => {
+      opened.add(i);
+      row[i].slot.eventMode = "none"; // nothing is left to tap on it
+    });
     const tl = gsap.timeline(), done = opened.size >= count || !!shop.over?.();
     swap?.progress(1);
     // whose windows are out stay, then sink into their chests
@@ -410,6 +413,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     show(null, tl);
     retitle(title, tk("trio.doneKey"), tl, lay.rk);
     row.forEach((c, i) => {
+      c.slot.eventMode = "none";
       swayOf(sways, i)?.kill();
       tl.to(c.slot, { alpha: O.dim, y: c.slot.y + S.sink, duration: O.fade }, 0);
       tl.to(c.slot.scale, { x: O.shrink, y: O.shrink, duration: O.fade, ease: ease.out }, 0);

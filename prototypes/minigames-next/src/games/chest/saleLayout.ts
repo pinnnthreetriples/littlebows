@@ -22,8 +22,8 @@ export interface SaleLayout {
   /** the hanging sign: the top of its picture, its size, its scale; `ribbonY`: the middle of its ribbon's title */
   sign: { y: number; w: number; h: number; k: number };
   sum: { y: number; k: number };
-  /** the price buttons: their middles, their size */
-  tags: Box[];
+  /** the prices: their middles, their size; `foot`: how far down a finger finds the chest its price stands on */
+  tags: Box[]; foot: number;
 }
 
 /** `sumWide`: how wide the great number is at zoom 1; `two`: a second button stands under the great one (a won video: «Продать», then the way out), beside it in a low wide window */
@@ -34,15 +34,16 @@ export function saleLayout(W: number, H: number, sumWide: number, two = false): 
   // (two frames stand `between` apart: a button's box is taller than its gold frame)
   const row = two && H < B.lowAt && grid >= 2 * B.w + B.between, side = row ? (w + B.between) / 2 : 0;
   const lower: Box = { x: cx + side, y: H - foot - h / 2, w, h }, all: Box = two ? { ...lower, x: cx - side, y: row ? lower.y : lower.y - h * uiLook.lampButton.frame.h - B.between } : lower;
-  // the sign: its crown under the screen's top, the ribbon and the number in it
-  const N = L.sign, signW = Math.min(W - 2 * N.side, N.w * u), signH = signW * N.ratio, k = signW / N.w, crownH = N.crown.w * k * N.crown.ratio;
-  const signY = N.top + crownH - N.crown.sink * k, headFoot = signY + signH + L.ribbon.foot * u;
   // the row: as wide as the grid gives, or as high as is left
   const tagH = Math.max(L.tag.minH, L.tag.h * u), gap = C.gap * u, per = 2 + C.mid;
   const over = (c: number): number => { // the row's drawn width → the podium's scale
     return ((c * R.wK * per + 2 * gap) * L.podium.wK) / P.w;
   };
   const tall = (c: number): number => c * C.mid * (R.topK + R.baseK) + (P.stand + P.below) * over(c);
+  // the sign: its crown under the screen's top, the ribbon and the number in it; on a low window it gives way to the smallest chests
+  const N = L.sign, crownK = N.crown.w * N.crown.ratio - N.crown.sink, left = all.y - h / 2 - N.top - L.ribbon.foot * u - 2 * L.air.least - tall(C.min);
+  const k = Math.min((W - 2 * N.side) / N.w, u, Math.max(N.least, left / (N.w * N.ratio + crownK))), signW = N.w * k, signH = signW * N.ratio;
+  const signY = N.top + crownK * k, headFoot = signY + signH + L.ribbon.foot * u;
   const room = all.y - h / 2 - headFoot;
   let c = Math.min(C.max, (grid - 2 * L.podium.edge - 2 * gap) / (R.wK * per));
   // (its height grows straight with its size)
@@ -61,5 +62,6 @@ export function saleLayout(W: number, H: number, sumWide: number, two = false): 
     u, rk: N.ribbon.k * k, ribbonY: top + N.ribbon.y * signH, sizes, at, rowW, podium, all, lower,
     sign: { y: top, w: signW, h: signH, k },
     sum: { y: top + N.sum.y * signH, k: Math.min((N.sum.w * signW) / (sumWide * N.sum.zoom), (N.sum.h * signH) / N.sum.cap) }, tags: at.map(({ x }) => ({ x, y: tagY, w: tagW, h: tagH })),
+    foot: Math.min(tagY + tagH / 2 + L.tag.reach, all.y - h / 2),
   };
 }

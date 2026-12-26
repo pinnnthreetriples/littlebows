@@ -7,7 +7,6 @@ import { legible } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 import { winLook } from "../../design/parts/win";
 import { plate } from "../../ui/pixi/frames";
-import { screenHit } from "../../ui/pixi/hit";
 import { pressable, sharpPic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { num } from "../../services/i18n";
@@ -63,8 +62,8 @@ function costless(free: string, room: number): Container {
   word.destroy();
   return new Price(num(0), "numS", { tries: true });
 }
-/** a button over each chest's feet, the full price on it turning into the discounted one; `free`: the word that stands there while the chest costs nothing; a price of 0 where it could not be read */
-export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i: number) => void, free?: string): Tag[] {
+/** a plate over each chest's feet (the chest hears the taps on it: trioParts.ts), the full price on it turning into the discounted one; `free`: the word that stands there while the chest costs nothing; a price of 0 where it could not be read */
+export function priceTags(lay: SaleLayout, full: number, unit: number, free?: string): Tag[] {
   return lay.tags.map(({ x, y, w, h }, i) => {
     const price = new SwapPrice(full, unit), node = new Container({ label: `saleTag-${i}` });
     const back = plate(w, h, S.tag.plate);
@@ -74,8 +73,6 @@ export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i
     const word = free ? costless(free, w - 2 * S.said.pad) : null;
     if (word) node.addChild(word);
     node.position.set(x, y);
-    pressable(node, () => onTap(i));
-    screenHit(node, { x: -w / 2, y: -h / 2, w, h }, { x: S.tag.between / 2, y: S.tag.reach });
     return { node, price, free: word };
   });
 }

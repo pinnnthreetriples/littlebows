@@ -46,8 +46,9 @@ export function chests(lay: SaleLayout, tap: (i: number) => void, pressable: (c:
     light.alpha = C.light.alpha;
     const rig = new ChestRig(size, C.glint, C.glintAt);
     slot.addChild(light, rig);
-    const w = size * C.wK * C.hitK, top = size * C.topK;
-    pressable(slot, () => tap(i), { x: -w / 2, y: -top, w, h: top + size * C.baseK });
+    // one zone for the chest and the price on it
+    const w = Math.max(size * C.wK * C.hitK, lay.tags[i].w), top = size * C.topK;
+    pressable(slot, () => tap(i), { x: -w / 2, y: -top, w, h: top + lay.foot - lay.at[i].y });
     return { slot, rig, light, size };
   });
 }
