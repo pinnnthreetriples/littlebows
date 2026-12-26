@@ -16,6 +16,7 @@ from aiohttp.test_utils import TestServer
 
 SCRIPTS = Path(__file__).parents[2] / "scripts"
 BASH = shutil.which("bash")
+PYTHON = "3.15"  # the one deploy.sh puts on the server
 pytestmark = pytest.mark.skipif(BASH is None, reason="needs bash and curl")
 
 UP = {"db": True, "bot": True, "stars": True, "jobs": True, "videos": True}
@@ -26,7 +27,8 @@ STUBS = {
     "git": 'case "$*" in *archive*) cat "$STUB_ROOT/new.tar";; *rev-parse*) echo newsha;; '
     '*next.source*) cat "$STUB_ROOT/next.source";; esac',
     "chown": "",
-    "runuser": "",
+    # the bot's user only ever runs uv: the calls are written down, a test may make them fail
+    "runuser": 'echo "$*" >> "$STUB_ROOT/uv.log"; [ ! -e "$STUB_ROOT/uv.fails" ]',
     "systemctl": 'echo "$*" >> "$STUB_ROOT/systemctl.log"',
     "journalctl": "",
     "sleep": "exec python-of-the-test -c 'import time; time.sleep(0.05)'",
@@ -51,6 +53,25 @@ class Server:
     def code(self) -> str:
         return (self.root / "app" / "VERSION").read_text().strip()
 
+    def synced(self) -> list[tuple[str, str]]:
+        """Every `uv sync`: the environment and the Python version it was for."""
+        log = self.root / "uv.log"
+        calls = [line.split() for line in log.read_text().splitlines()] if log.exists() else []
+        return [
+            (
+                next(w for w in words if w.startswith("UV_PROJECT_ENVIRONMENT=")).split("/")[-1],
+                words[words.index("--python") + 1],
+            )
+            for words in calls
+        ]
+
+    def python(self, version: str) -> None:
+        """The version the server's environment says it has; other calls go to the test's Python."""
+        _stub(
+            self.root / "app" / ".venv" / "bin" / "python",
+            f'case "$*" in *version_info*) echo {version};; *) exec python-of-the-test "$@";; esac',
+        )
+
     def restarts(self) -> int:
         log = self.root / "systemctl.log"
         return log.read_text().count("restart") if log.exists() else 0
@@ -71,7 +92,6 @@ def server(tmp_path: Path) -> Server:
         (root / folder).mkdir(parents=True)
     (root / "app" / "VERSION").write_text("old")
     (root / "app" / "DEPLOYED").write_text("oldsha\n")
-    _stub(root / "app" / ".venv" / "bin" / "python", 'exec python-of-the-test "$@"')
     new = tmp_path / "new"
     (new / "scripts").mkdir(parents=True)
     (new / "VERSION").write_text("new")
@@ -87,7 +107,9 @@ def server(tmp_path: Path) -> Server:
     _stub(tmp_path / "deploy_bot_api.sh", "")
     _stub(tmp_path / "game_source.sh", '[ "$1" = newsha ] && echo sources')
     (root / "next.source").write_text("sources\n")
-    return Server(root)
+    server = Server(root)
+    server.python(PYTHON)
+    return server
 
 
 def site(server: Server, parts: Callable[[str], dict[str, bool]]) -> web.Application:
@@ -183,6 +205,37 @@ async def test_a_silent_stars_bot_is_a_warning(server: Server) -> None:
     assert code == 0, out
     assert "Stars" in out and "Live: newsha" in out
     assert (server.live, server.restarts()) == ("newsha", 1)
+
+
+async def test_the_same_python_is_not_tried_again(server: Server) -> None:
+    code, out = await deploy(server, lambda _: UP)
+    assert code == 0, out
+    assert server.synced() == [(".venv", PYTHON)]
+
+
+async def test_a_new_python_is_tried_beside_the_bot_first(server: Server) -> None:
+    server.python("3.13")
+    code, out = await deploy(server, lambda _: UP)
+    assert code == 0, out
+    assert f"3.13 -> {PYTHON}" in out
+    assert server.synced() == [("venv-trial", PYTHON), (".venv", PYTHON)]
+
+
+async def test_a_python_that_does_not_install_leaves_the_bot_alone(server: Server) -> None:
+    server.python("3.13")
+    (server.root / "uv.fails").touch()
+    code, out = await deploy(server, lambda _: UP)
+    assert code == 1
+    assert "did not touch the bot" in out
+    assert (server.live, server.code, server.restarts()) == ("oldsha", "old", 0)
+
+
+async def test_a_rollback_brings_the_old_python_back(server: Server) -> None:
+    server.python("3.13")
+    code, _ = await deploy(server, lambda version: {**UP, "bot": version == "old"})
+    assert code == 1
+    assert server.synced() == [("venv-trial", PYTHON), (".venv", PYTHON), (".venv", "3.13")]
+    assert (server.live, server.code, server.restarts()) == ("oldsha", "old", 2)
 
 
 @pytest.mark.skipif(NO_FLOCK, reason="needs flock")
