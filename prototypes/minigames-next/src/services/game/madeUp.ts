@@ -105,36 +105,23 @@ function payTries(n: number): void {
   if (triesToPay() < n) throw new ApiError(t("trio.needTries", { n: n - triesToPay() }), "no_tries", 400);
   setCounts({ tries: wallet.tries - n });
 }
-/** What the choice costs or brings, counted on the page (the demo, a made-up player). */
-function chestsHere(action: string): void {
-  if (action === "sell") setCounts({ keys: wallet.keys + 1 });
-  emit();
-}
 export type ChestAction = "one" | "some" | "sell" | "skip";
-/** the chests a made-up player has taken of the three on the screen: the first is free, the others one price each */
+/** the chests taken of the three on the screen: the first is free, the others one price each */
 let mine: number[] = [];
-function takeHere(action: ChestAction, chests: readonly number[], price: number, pays: boolean): number[] {
-  if (action === "sell" || action === "skip") return mine;
-  const want = chests.filter((i) => !mine.includes(i));
-  if (pays) payTries((price / 2) * (want.length - (mine.length ? 0 : 1)));
-  return (mine = [...mine, ...want].sort((a, b) => a - b));
-}
-export function practiceChoice(action: ChestAction, chests: readonly number[]): ChestChoice {
-  // the owner himself pays nothing
-  const taken = takeHere(action, chests, chestsPrice(), pretending());
-  if (pretending()) chestsHere(action);
-  return answerHere(action, taken);
-}
-export function demoChoice(action: ChestAction, chests: readonly number[]): ChestChoice {
-  const taken = takeHere(action, chests, DEMO_CHESTS.price, true);
-  chestsHere(action);
-  sessionStorage.setItem("lbDemoTrioDone", "1");
-  return answerHere(action, taken);
-}
-function answerHere(action: ChestAction, taken: number[]): ChestChoice {
-  const rest = action === "skip" ? "gone" : action === "sell" ? null : taken.length === 3 ? "taken" : "held", outcome = action === "sell" ? action : "one";
+/** The choice counted on the page (the demo, the practice); the owner himself pays and gets nothing. */
+export function choiceHere(action: ChestAction, chests: readonly number[]): ChestChoice {
+  const sell = action === "sell", own = spinsForNothing();
+  if (sell && !own) setCounts({ keys: wallet.keys + 1 });
+  if (!sell && action !== "skip") {
+    const want = chests.filter((i) => !mine.includes(i));
+    if (!own) payTries((chestsPrice() / 2) * (want.length - (mine.length ? 0 : 1)));
+    mine = [...mine, ...want].sort();
+  }
+  emit();
+  if (DEMO) sessionStorage.setItem("lbDemoTrioDone", "1");
+  const taken = mine, rest = sell ? null : action === "skip" ? "gone" : taken.length === 3 ? "taken" : "held";
   if (rest !== "held") mine = [];
-  return { outcome, chest: taken[0] ?? null, keys: wallet.keys, tries: triesToPay(), rest, taken };
+  return { outcome: sell ? action : "one", chest: taken[0] ?? null, keys: wallet.keys, tries: triesToPay(), rest, taken };
 }
 
 // ---- the chests of a «Скидка» sector (server: services/games/sale.py) ----

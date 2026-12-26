@@ -2,8 +2,7 @@
 // it acts on nothing that is gone (no sheet over another screen, no error), and the room holds Back until its spin is over, as
 // the wheel does. The chests also believe the server when the tries were spent on another device.
 import { test, expect, type Page } from "@playwright/test";
-import sharp from "sharp";
-import { peekLook } from "../../src/design/parts/peek";
+import { openChest, sale, saleGone } from "./reelsPage";
 import { allFrames, BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 type Probe = { hook(n: string): unknown; back(): void; depth(): number; busy(): boolean };
@@ -30,75 +29,53 @@ function late() {
 /** the late answer has come and its work is done: measures that nothing follows, a fixed wait on purpose */
 const quiet = (page: Page) => page.waitForTimeout(2500);
 
-async function toTrio(page: Page, tries = 2, peeks?: string[]) {
+async function toTrio(page: Page, tries = 2) {
   const w = watch(page);
   await installTelegram(page);
   await mockServer(page, stateBody({ tries }));
-  await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840, peeks } })));
+  await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840 } })));
   await openGame(page);
   await home(page);
-  await expect.poll(() => has(page, "Открыть все"), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => has(page, "Забрать все"), { timeout: 40_000 }).toBe(true);
   await page.waitForTimeout(1500);
   return w;
 }
-const tapChest = async (page: Page) => {
-  const c = (await hook<{ chests: Spot[] }>(page, "trio"))!.chests[0];
-  await page.mouse.click(c.x, c.y);
-};
-const trioGone = (page: Page) => expect.poll(async () => !!(await hook(page, "trio")), { timeout: 10_000 }).toBe(false);
+const ONE = { outcome: "one", chest: 0, keys: 0, tries: 10, rest: "held", taken: [0] };
 
-test("the newbie's chests: Back before a chest's answer, and the answer opens nothing and says nothing", async ({ page }) => {
+test("one won video: Back while the free chest's answer is on its way is passed over; it opens, and Back then leaves", async ({ page }) => {
   const errs = errors(page), answer = late();
   const w = await toTrio(page);
-  await page.route("**/api/play/chest", async (r) => (await answer.sent, json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, rest: null })));
-  await tapChest(page);
+  await page.route("**/api/play/chest", async (r) => {
+    if ((r.request().postDataJSON() as { action: string }).action === "skip") return json(r, { ...ONE, rest: "gone" });
+    await answer.sent;
+    return json(r, ONE);
+  });
+  await openChest(page, 0);
+  await tapText(page, /^Забрать это$/);
   await expect.poll(() => w.count("/api/play/chest")).toBe(1);
   await back(page);
-  await trioGone(page);
+  await page.waitForTimeout(1000);
+  expect(await sale(page), "the page holds till it knows").toMatchObject({ bought: 0 });
   answer.send();
+  await expect.poll(async () => (await sale(page))?.bought, { timeout: 15_000 }).toBe(1);
+  await back(page);
+  await saleGone(page);
   await quiet(page);
+  expect(w.of("/api/play/chest").map((h) => h.body?.action), "the two others go back").toEqual(["some", "skip"]);
   expect(await toasts(page)).toEqual([]);
   expect(errs).toEqual([]);
 });
 
-test("the newbie's chests: Back before «ОТКРЫТЬ ВСЕ» is refused, and no shop comes over the wheel", async ({ page }) => {
-  const answer = late();
-  const w = await toTrio(page);
-  await page.route("**/api/play/chest", async (r) => (await answer.sent, json(r, NO_TRIES, 400)));
-  await tapText(page, /^Открыть все$/);
-  await expect.poll(() => w.count("/api/play/chest")).toBe(1);
+test("one won video: left with nothing chosen it stays his: nothing is given up, and no shop comes over the wheel", async ({ page }) => {
+  const w = await toTrio(page), errs = errors(page);
+  await openChest(page, 1);
   await back(page);
-  await trioGone(page);
-  answer.send();
+  await saleGone(page);
   await quiet(page);
+  expect(w.count("/api/play/chest")).toBe(0);
   expect(await has(page, "ПОПЫТКИ")).toBe(false);
+  expect(errs).toEqual([]);
 });
-
-for (const [name, body, status] of [["taken", { outcome: "one", chest: 0, keys: 0, stars_balance: 30, tries: 4, rest: "taken" }, 200], ["refused", NO_TRIES, 400]] as const)
-  test(`the newbie's two others: Back before «ЗАБРАТЬ ВСЕ» is ${name}, and nothing follows`, async ({ page }) => {
-    const S = peekLook.sheet, answer = late(), errs = errors(page);
-    const sheet = await sharp({ create: { width: S.cell * S.cols, height: S.cell * Math.ceil(S.frames / S.cols), channels: 3, background: "#777" } }).webp().toBuffer();
-    await page.route("**/next/peek/**", (r) => r.fulfill({ status: 200, contentType: "image/webp", body: sheet }));
-    const w = await toTrio(page, 10, [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`));
-    await page.route("**/api/play/chest", async (r) => {
-      const { action } = r.request().postDataJSON() as { action: string };
-      if (action === "one") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, tries: 10, rest: "held" });
-      if (action === "skip") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, tries: 10, rest: "gone" });
-      await answer.sent;
-      return json(r, body, status);
-    });
-    await tapChest(page);
-    await tapText(page, /^Забрать все$/, 30_000);
-    await expect.poll(() => w.of("/api/play/chest").map((h) => h.body?.action)).toEqual(["one", "rest"]);
-    await back(page);
-    await trioGone(page);
-    answer.send();
-    await quiet(page);
-    expect(await has(page, "ПОПЫТКИ")).toBe(false);
-    expect(await toasts(page)).toEqual([]);
-    // the browser's own line about the 400 is not the game's
-    expect(errs.filter((e) => !/400/.test(e))).toEqual([]);
-  });
 
 /** Closes the shop of tries and waits: how many times the purchase was asked for by then. */
 async function closeShop(page: Page): Promise<void> {
@@ -108,11 +85,11 @@ async function closeShop(page: Page): Promise<void> {
   await quiet(page);
 }
 
-test("the newbie's chests, the tries spent on another device: the closed shop does not come back", async ({ page }) => {
+test("one won video, the tries spent on another device: the closed shop does not come back", async ({ page }) => {
   const w = await toTrio(page, 10);
   await page.route("**/api/state", (r) => json(r, stateBody({ tries: 0 })));
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
-  await tapText(page, /^Открыть все$/);
+  await tapText(page, /^Забрать все$/);
   await closeShop(page);
   expect(w.count("/api/play/chest")).toBe(1);
   expect(await has(page, "ПОПЫТКИ")).toBe(false);
@@ -233,7 +210,7 @@ test("a purchase refused after the shop was closed: no error", async ({ page }) 
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { error: "notice", message: "Попробуйте позже." }, 400)));
-  await tapText(page, /^Открыть все$/);
+  await tapText(page, /^Забрать все$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await back(page);
@@ -247,7 +224,7 @@ test("the shop closed before its invoice came: no invoice opens over the chests"
   const w = await toTrio(page), answer = late();
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, id: BILL, method: "stars" })));
-  await tapText(page, /^Открыть все$/);
+  await tapText(page, /^Забрать все$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await back(page);
@@ -279,7 +256,7 @@ test("the shop, paid, falls in full light, not greyed out", async ({ page }) => 
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_TRIES, 400));
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
-  await tapText(page, /^Открыть все$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(() => has(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
   // every light the sheet's lines are given, and the one they go with. Not frame by frame: a busy machine draws none while the server
   // answers, nor any of a fall this short

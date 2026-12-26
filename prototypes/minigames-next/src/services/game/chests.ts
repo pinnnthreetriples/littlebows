@@ -2,7 +2,7 @@
 import type { Prize } from "../../design/catalog";
 import { DEMO, once, type ChestAnswer, type ChestChoice, type Chests, type Play, type Sale, type SaleAction } from "../api";
 import { answered } from "./deck";
-import { type ChestAction, demoChests, demoChoice, fakeChoice, noSaleHere, practiceChests, practiceChoice, saleHere, saleIsHere } from "./madeUp";
+import { type ChestAction, choiceHere, demoChests, fakeChoice, noSaleHere, practiceChests, saleHere, saleIsHere } from "./madeUp";
 import { offerOf, setOffer } from "./offer";
 import { last } from "./plays";
 import { inPractice } from "./practice";
@@ -23,8 +23,7 @@ export function chestsOf(play: Play | null, prize: Prize): Chests | null {
  * ApiError no_tries when the player has fewer (the page opens the shop of tries and asks again); a repeat is answered with the choice already made, so
  * the answer may differ from the ask. */
 export async function chooseChests(action: ChestAction, { chests = [], price, play = last()?.play_id }: { chests?: readonly number[]; price?: number; play?: number } = {}): Promise<ChestChoice> {
-  if (inPractice()) return practiceChoice(action, chests);
-  if (DEMO || play === undefined) return demoChoice(action, chests);
+  if (inPractice() || DEMO || play === undefined) return choiceHere(action, chests);
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: play, action, chest: action === "one" ? chests[0] : null, price, ...(action === "some" ? { chests } : {}) });
   wrote();
   answered(play);

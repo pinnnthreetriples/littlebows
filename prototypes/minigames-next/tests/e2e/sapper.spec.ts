@@ -90,13 +90,11 @@ test("the deck won here: its way out is «К САПЁРУ», and it comes back t
   await press(page, "Открыть сундук", "Открыть");
   await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.deck, null, { timeout: 30_000 });
   const words = async () => (await texts(page)).map((t) => t.text.replace(/\s+/g, " "));
-  // a newbie's deck is three chests (games/chest/trio.ts): the free one is opened, its way out is then the only button
-  type Trio = { chests: { x: number; y: number }[] };
-  await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
-  await expect.poll(async () => (await words()).includes("Открыть все"), { timeout: 20_000 }).toBe(true);
+  // one video is three chests (games/chest/sale.ts): sold, the ways out are the room and the field
+  await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("sale"), null, { timeout: 30_000 });
+  await expect.poll(async () => (await words()).includes("Продать"), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(1500);
-  const c = (await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio") as Trio)).chests[1];
-  await page.mouse.click(c.x, c.y);
+  await press(page, "Продать");
   await expect.poll(async () => (await words()).includes("К сапёру"), { timeout: 30_000 }).toBe(true);
   expect(await words()).not.toContain("К колесу");
   await press(page, "К сапёру");

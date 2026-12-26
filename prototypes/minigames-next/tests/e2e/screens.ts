@@ -29,8 +29,7 @@ interface Hooks {
   roomHub: Point;
   portalFrame: Point & { w: number; h: number; diving: boolean };
   sapper: { coach: { step: number } | null; busy: boolean; quiet: boolean; win: boolean; hats: Point[] };
-  trio: { chests: Point[]; outcome: string | null };
-  sale: { chests: Point[]; cross: Point; asking: boolean };
+  sale: { chests: Point[]; cross: Point; asking: boolean; buttons: Point[] };
   intro: { step: number; win: number; card: unknown; spot: (Point & { w: number; h: number }) | null };
 }
 declare const __probe: { texts(): TextReport[]; taps(): (Point & { label: string; w: number; h: number })[]; hook<N extends keyof Hooks>(name: N): Hooks[N] | undefined; busy(): boolean; stage(): Node; freeze(ms: number | null): void };
@@ -166,10 +165,19 @@ const toSale: Go = async (page, lang) => {
   await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 30_000 }).toBe(true);
   await still(page, 3000);
 };
-const toTrio: Go = (page) => still(page, 4000);
-/** a chosen chest is open and its words are in */
-const trioDone = async (page: Page, lang: Lang, title: string): Promise<void> => {
-  await expect.poll(async () => (await hook(page, "trio"))?.outcome, { timeout: 30_000 }).not.toBe(null);
+/** one won video waits on the same page */
+const toTrio: Go = async (page) => {
+  await expect.poll(async () => (await hook(page, "sale"))?.buttons.length, { timeout: 30_000 }).toBeGreaterThan(1);
+  await still(page, 4000);
+};
+/** its button `i` is pressed (`open`: after a look into a chest), and the page says `title` */
+const trioDone = async (page: Page, lang: Lang, i: number, title: string, open = false): Promise<void> => {
+  await toTrio(page, lang);
+  if (open) {
+    await click(page, (await hook(page, "sale"))!.chests[1]);
+    await still(page, 1500);
+  }
+  await click(page, (await hook(page, "sale"))!.buttons[i]);
   await shows(page, lang, title);
   await still(page, 2500);
 };
@@ -330,9 +338,9 @@ export const SCREENS: Screen[] = [
     await still(page, 4000);
   }),
   at("chest", "trio", "trio=1", toTrio),
-  at("chest", "trio-one", "trio=1", async (page, lang) => { await toTrio(page, lang); await click(page, (await hook(page, "trio"))!.chests[1]); await trioDone(page, lang, "trio.doneOne"); }),
-  at("chest", "trio-all", "trio=1&tr=10", async (page, lang) => { await toTrio(page, lang); await tapWord(page, lang, "trio.all"); await trioDone(page, lang, "trio.doneAll"); }),
-  at("chest", "trio-sold", "trio=1&keys=0", async (page, lang) => { await toTrio(page, lang); await tapWord(page, lang, "trio.sell"); await trioDone(page, lang, "trio.doneKey"); }),
+  at("chest", "trio-one", "trio=1", (page, lang) => trioDone(page, lang, 0, "trio.doneOne", true)),
+  at("chest", "trio-all", "trio=1&tr=10", (page, lang) => trioDone(page, lang, 0, "trio.doneAll")),
+  at("chest", "trio-sold", "trio=1&keys=0", (page, lang) => trioDone(page, lang, 1, "trio.doneKey")),
   at("chest", "sale", "show=2", toSale),
   at("chest", "sale-ask", "show=2", async (page, lang) => { await toSale(page, lang); await click(page, (await hook(page, "sale"))!.cross); await shows(page, lang, "sale.stay"); }),
 
