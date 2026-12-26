@@ -26,13 +26,14 @@ export interface SaleLayout {
   tags: Box[];
 }
 
-/** `sumWide`: how wide the great number is at zoom 1; `two`: a second button stands under the great one (a won video: «Продать», then the way out) */
+/** `sumWide`: how wide the great number is at zoom 1; `two`: a second button stands under the great one (a won video: «Продать», then the way out), beside it in a low wide window */
 export function saleLayout(W: number, H: number, sumWide: number, two = false): SaleLayout {
   const cx = W / 2, u = Math.max(L.of.least, Math.min(L.of.most, W / L.of.w, H / L.of.h)), grid = W - 2 * L.side;
   // the foot
   const B = L.button, h = Math.max(B.minH, B.h * u), w = Math.min(grid, B.w * Math.max(1, u)), foot = H < B.lowAt ? B.footLow : B.foot * u;
   // (two frames stand `between` apart: a button's box is taller than its gold frame)
-  const lower: Box = { x: cx, y: H - foot - h / 2, w, h }, all: Box = two ? { ...lower, y: lower.y - h * uiLook.lampButton.frame.h - B.between } : lower;
+  const row = two && H < B.lowAt && grid >= 2 * B.w + B.between, side = row ? (w + B.between) / 2 : 0;
+  const lower: Box = { x: cx + side, y: H - foot - h / 2, w, h }, all: Box = two ? { ...lower, x: cx - side, y: row ? lower.y : lower.y - h * uiLook.lampButton.frame.h - B.between } : lower;
   // the sign: its crown under the screen's top, the ribbon and the number in it
   const N = L.sign, signW = Math.min(W - 2 * N.side, N.w * u), signH = signW * N.ratio, k = signW / N.w, crownH = N.crown.w * k * N.crown.ratio;
   const signY = N.top + crownH - N.crown.sink * k, headFoot = signY + signH + L.ribbon.foot * u;
@@ -50,7 +51,8 @@ export function saleLayout(W: number, H: number, sumWide: number, two = false): 
   const free = Math.max(0, room - tall(c)), above = Math.min(L.air.most * u, free * L.air.head), below = Math.min(L.air.most * u, free - above), spare = free - above - below;
   // the rest lets the sign down on its chains
   const top = signY + spare;
-  const m = c * C.mid, dx = ((c + m) * R.wK) / 2 + gap, rowW = c * R.wK * per + 2 * gap, pk = over(c);
+  // (the smallest chests stand wider apart, for a price under each)
+  const m = c * C.mid, dx = Math.max(((c + m) * R.wK) / 2 + gap, L.tag.minW + L.tag.between), rowW = 2 * dx + c * R.wK, pk = (rowW * L.podium.wK) / P.w;
   const base = headFoot + spare + above + m * (R.topK + R.baseK);
   const sizes = [c, m, c], at = sizes.map((s, i) => ({ x: cx + (i - 1) * dx, y: base - s * R.baseK }));
   const podium = { x: cx, y: base + P.stand * pk, k: pk }, tagY = base - L.tag.up * u;

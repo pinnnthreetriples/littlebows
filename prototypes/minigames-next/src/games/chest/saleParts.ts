@@ -3,17 +3,19 @@
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
+import { legible } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 import { winLook } from "../../design/parts/win";
 import { plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { pressable, sharpPic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
-import { Sticker } from "../../ui/pixi/sticker";
+import { num } from "../../services/i18n";
+import { Price } from "../../ui/pixi/starLine";
+import { letterSize, Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
-import type { SaleLayout } from "./saleLayout";
+import type { Box, SaleLayout } from "./saleLayout";
 import { SwapPrice } from "./salePrice";
-import type { Box } from "./saleLayout";
 import { keyLine, pocketButton } from "./trioParts";
 
 const S = saleLook.layout;
@@ -54,8 +56,14 @@ export function doneBar(lay: SaleLayout, word: string, fn: () => void): Bar {
 }
 
 /** the price on one chest: a tap opens the chest, as one on the chest itself */
-export interface Tag { node: Container; price: SwapPrice; free: Sticker | null }
-/** a button over each chest's feet, the full price on it turning into the discounted one; `free`: the word that stands there while the chest costs nothing */
+export interface Tag { node: Container; price: SwapPrice; free: Container | null }
+function costless(free: string, room: number): Container {
+  const word = new Sticker({ text: free, role: "hot" }), k = Math.min(1, room / word.textWidth);
+  if (letterSize("hot") * k >= legible.px) return word.scale.set(k), word;
+  word.destroy();
+  return new Price(num(0), "numS", { tries: true });
+}
+/** a button over each chest's feet, the full price on it turning into the discounted one; `free`: the word that stands there while the chest costs nothing; a price of 0 where it could not be read */
 export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i: number) => void, free?: string): Tag[] {
   return lay.tags.map(({ x, y, w, h }, i) => {
     const price = new SwapPrice(full, unit), node = new Container({ label: `saleTag-${i}` });
@@ -63,11 +71,8 @@ export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i
     back.position.set(-w / 2, -h / 2);
     price.node.scale.set(Math.min(1.25, (w - 2 * uiLook.tag.pad) / price.w)); // not-look: the numbers grow with their button
     node.addChild(back, price.node);
-    const word = free ? new Sticker({ text: free, role: "hot" }) : null;
-    if (word) {
-      word.scale.set(Math.min(1, (w - 2 * S.said.pad) / word.textWidth)); // not-look: never bigger than it is written
-      node.addChild(word);
-    }
+    const word = free ? costless(free, w - 2 * S.said.pad) : null;
+    if (word) node.addChild(word);
     node.position.set(x, y);
     pressable(node, () => onTap(i));
     screenHit(node, { x: -w / 2, y: -h / 2, w, h }, { x: S.tag.between / 2, y: S.tag.reach });
