@@ -61,7 +61,7 @@ Use the normal `pressable` tap on standard buttons. A sale chest has its own woo
 
 The four shafts share five layers (air, ribbon, axle, gear and motor). Each layer runs at its own rate. The gear and ribbon sit on opposite sides of the stereo field.
 The mix follows the actual speed in cells per second. It recedes as each shaft locks and fades at the last impact or on exit.
-The last slow symbols and the pulse come from the picture itself. A hand stop plays one common impact for the grouped shafts.
+The last slow symbols and the pulse come from the picture itself. A hand stop plays one common impact for the grouped shafts. The embedded return stroke is later on the heavier latches.
 
 - Edit the recordings and timings in `REELS`, `cylinders` and `studio_cuts` in `tools/build-sound.py`. Both original packs are required to rebuild effects.
 - Set gain, pitch, stereo position and repeat limits in `src/design/parts/reelsSound.ts`. The invisible rehearsal uses `silently` and must never consume an audible cue.
@@ -81,8 +81,49 @@ Adjust the depth, recovery, surfaces and prize thresholds in `src/design/parts/s
 Both profile switches must be on to hear a musical reward. Ordinary win impacts still play with music off.
 Call `award` once at the visible reveal. For stars the thresholds are 10, 50, 100 and 500.
 Other prizes use their rarity, with ten or more videos taking the top tier.
-Quick spins shorten the lower tiers and suppress repeats inside 1.35 seconds.
+Quick spins shorten the lower tiers and suppress repeats for 1.35–2.7 seconds. The two largest tiers bypass that suppression.
 
 Run `npm test` for the mock audio clock, release of reel layers, accelerated reveals, profile switches and repeated taps.
 For a listening pass, compare the same spin in stereo and mono, including the last two latches and the prize attack.
 Check both codecs, a skipped result and a return to the lobby before the decay finishes.
+
+## Dynamics and lifetime
+
+The 76 entries in the stereo effects bank share a timing index in seconds. The first channel contains an alignment marker at 50 ms.
+The 60 ms packing gap is outside the indexed regions. Loop cuts include 100 ms of wrapped audio on either side before encoding.
+Keep both codecs and the JSON from the same run. A single 48 kHz decode now occupies 30,782,960 bytes in Chrome.
+Separating five award cues would save about 5 MiB until the first win, at the cost of a second download on the reveal path.
+Always verify that the effects-only build leaves the six songs unchanged.
+
+| Action | Source | Control |
+| --- | --- | --- |
+| Crystal down and wind | Four layered glass, pawl and latch takes | ReelSound.touch and tap, dense strikes ease below 160 ms |
+| First turn to peak | Five continuous layers, shared across the four shafts | reelMix.roll maps 25 to unity and 58 to 1.76. The airflow rises quadratically. Gear detail recedes as the motor takes over. |
+| Brake and stand | brake or frame with latch | Stereo by column, common slam in the centre. The last shaft ends the bed. |
+| Wheel | Rotating wind, axle, five pawls | The shaft carries through taps. The forward predictor selects a different recording at the next divider. Keep the separate pointer tremble locked to the visual cycle. |
+| Chest | stamp, hinge, chest | A latch and folded paper move at the lock marker. Reduce later lids in a group. |
+| Hat | felt, wand, hat | First two follow the column even before the result arrives. The reveal and bomb still follow the server outcome. |
+| Room | glow | A single reflection on selection, at least 14 seconds apart. No ambient timer or new idle loop. |
+| Sale | debit, coin | The shared sale plays debit only on a bought response. Skipping its entrance skips price accents. Keep errors, pending states and previews outside this path. |
+
+The 16 one-shot slots exclude music, continuous sources and short release tails. Three slots are reserved against detail floods.
+When full, critical sounds may displace a non-critical voice. The cost is proportional to its gain and remaining time, with extra weight
+on regular voices. A show and its musical phrase are protected. Retiring a voice removes it from the schedule before fading its source.
+The source still counts in browser node telemetry until ended. Master peak rounding now approaches 0.82.
+
+The rotation history builds to full effect across 50 spins. After 24 seconds at rest it decays exponentially.
+Only details, the paper and air, busy clicks and the frequency of minor auto awards soften. At full adaptation the detail trim is 27%.
+The counter rejects marks closer than 46 ms. The award duck holds for 64% of the scheduled interval, including lead, and is recalculated
+on a speed change. Closing the result releases it. Each layer has separate smoothing and release constants in studio.reels.
+The next use of a layer retires its previous tail quickly. A muted loop releases its source even if the animation keeps moving.
+If re-enabled during release it resumes after the old source ends, provided the controller still belongs to the scene.
+Page hiding drops pending and active hits. The suspended music and retained controllers can resume with the scene.
+
+### Release checks
+
+Run npm test, npm run build:bot, npm run perf and the bot Playwright cases for reels-live, spin, after-spin, sale-tries,
+chest-back, sapper and sapper-return. Keep dist-bot unchanged while a browser is reading its hashed chunks.
+Force an Opus network failure to exercise AAC. Count distinct ended sources after the last fade. Compare whole recordings through the
+WaveShaper output at the same loudness, then check a mono fold and a simulated small speaker. Keep raw library files out of git.
+For the future soundtrack, first map bars, keys and phrase endings of original stems. Give the reveal an immediate unpitched impact
+and align only its harmonic continuation to the score. Preserve the fallback join and both switches.

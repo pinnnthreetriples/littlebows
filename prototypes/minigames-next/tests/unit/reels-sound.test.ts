@@ -36,6 +36,18 @@ describe("reel effects", () => {
     expect(bed.stop).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps accelerating past 40 cells per second and falls silent at zero", () => {
+    const sound = new ReelSound();
+    sound.start(false, false);
+    sound.turn(40, 1, false, false);
+    sound.turn(reelsLook.wind.peak, 1, false, false);
+    sound.turn(0, 1, false, false);
+    const [fast, peak, idle] = bed.set.mock.calls;
+    expect(peak[1]).toBeGreaterThan(fast[1]);
+    expect(idle[0]).toBe(0);
+    sound.stop();
+  });
+
   it("a common slam has one impact, ending a spin early releases its loop", () => {
     const sound = new ReelSound();
     sound.start(true, true);

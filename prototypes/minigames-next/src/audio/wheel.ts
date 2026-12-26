@@ -50,6 +50,7 @@ export function meets(ahead: (s: number) => number, edge: number, span: number):
 export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) => number): SpinSound {
   const pegStep = (Math.PI * 2) / n;
   const wind = E.wind(), axle = E.wind("axle"), bearing = studio.wheel;
+  let peg = -1;
   let passed = pegAt(S.theta, pegStep), clicks = 0, taps = 0, turn = 0, hot = false, last = false, hushed = false, lightLeft = 0, was = 1;
   /** how far the wind steps back for a blow (0: not at all), and how long it stays so and the plain taps are silent: the turbo's */
   let back = 0, held = 0, nearLeft = 0;
@@ -72,7 +73,9 @@ export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) 
       while ((to - passed) * way > 0) {
         const edge = ((way > 0 ? passed + 1 + lets : passed) + 0.5) * pegStep;
         passed += way;
-        E.play(PEGS[clicks++ % PEGS.length], meets(ahead, edge, span), lerp(lerp(W.peg.slow, W.peg.fast, Math.sqrt(k)), W.last.level, end), lerp(1, W.last.rate, end), Math.sin(clicks) * W.peg.sweep * k);
+        peg = (peg + 1 + Math.floor(Math.random() * (PEGS.length - (peg < 0 ? 0 : 1)))) % PEGS.length;
+        clicks++;
+        E.play(PEGS[peg], meets(ahead, edge, span), lerp(lerp(W.peg.slow, W.peg.fast, Math.sqrt(k)), W.last.level, end), lerp(1, W.last.rate, end), Math.sin(clicks) * W.peg.sweep * k);
       }
       if (last && !hushed && (lightLeft -= dt) < W.still) {
         hushed = true;
@@ -87,7 +90,7 @@ export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) 
       if (held > 0) held -= dt;
       else back *= Math.exp(-dt / D.back.over);
       turn += dt * Math.PI * 2 * (hot ? D.turbo : lerp(D.turns[0], D.turns[1], e));
-      axle.set(bearing.axle * k * (1 - back), bearing.low + k * bearing.lift, bearing.dark + k * bearing.open, 0);
+      axle.set(bearing.axle * Math.sqrt(k) * (1 - back * bearing.inertia), bearing.low + k * bearing.lift, bearing.dark + k * bearing.open, 0);
       wind.set(D.level * (1 - back) * k ** D.power * (1 + D.near * Math.cos(turn)), lerp(D.rate[0], D.rate[1], (k + e) / 2), D.bright[0] * (D.bright[1] / D.bright[0]) ** ((k + e) / 2), turn);
     },
     launch(peak) {
@@ -120,7 +123,7 @@ export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) 
       }
     },
     stands: (lightIn) => {
-      E.play("latch0", lightIn, bearing.final);
+      E.play("latch2", lightIn + bearing.release, bearing.final);
       E.play("stop", lightIn, bearing.return);
     },
     land: () => {

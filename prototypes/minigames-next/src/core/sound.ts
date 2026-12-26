@@ -12,19 +12,21 @@ let place: MusicUnder = "rest";
 /** The player's two switches (screens/profile/sound.ts), kept on the phone. */
 export type Part = "music" | "effects";
 const OFF = { music: "lbMusicOff", effects: "lbSoundOff" } as const;
+const session: Partial<Record<Part, boolean>> = {};
 export function soundOn(part: Part): boolean {
   try {
-    return localStorage.getItem(OFF[part]) !== "1";
+    return session[part] ?? (localStorage.getItem(OFF[part]) !== "1");
   } catch {
-    return true;
+    return session[part] ?? true;
   }
 }
 export function turnSound(part: Part, on: boolean): void {
   try {
     if (on) localStorage.removeItem(OFF[part]);
     else localStorage.setItem(OFF[part], "1");
+    delete session[part];
   } catch {
-    // a phone that keeps nothing: it holds until the game is closed
+    session[part] = on; // storage blocked: keep the switch and its label in sync
   }
   engine?.turn(part, on);
 }
@@ -48,6 +50,7 @@ export function accent(name: Accent, pitch = 1, pan = 0): void {
   sfx(sample, 0, level, pitch * rate, pan);
 }
 
+export const clearAward = (): void => engine?.clearAward();
 export const award = (stars = 0, rarity: Award = 0, videos = 0, quick = false): void => engine?.award(stars, rarity, videos, quick);
 export const reelBed = () => {
   engine?.clearAward();
@@ -55,13 +58,13 @@ export const reelBed = () => {
 };
 /** Puts `name` on a show's timeline: its blow is heard as the show comes to `at`. It is asked for ahead, by its own rise and the phone's
  *  delay; a show made faster by the player keeps it on the picture. */
-export function cue(tl: gsap.core.Timeline, name: Sfx, at: number, level = 1, rate = 1): void {
+export function cue(tl: gsap.core.Timeline, name: Sfx, at: number, level = 1, rate = 1, side = 0): void {
   const from = Math.max(0, at - (engine?.lead(name, rate) ?? 0));
   tl.call(() => {
     let speed = 1;
     for (let t: gsap.core.Timeline | null = tl; t; t = t.parent as gsap.core.Timeline | null) speed *= t.timeScale();
     // (by the show's own clock: after a long frame it is past `from` already)
-    sfx(name, (at - tl.time()) / speed, level, rate);
+    sfx(name, (at - tl.time()) / speed, level, rate, side);
   }, [], from);
 }
 /** How loud a prize of a rank is told: the big wins of stars are all of one rank, so their own size tells them apart. */

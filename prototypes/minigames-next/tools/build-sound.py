@@ -21,7 +21,7 @@ import numpy as np
 
 SR = 48000
 OUT = Path(__file__).resolve().parent.parent / "src" / "audio" / "files"
-MARK, FIRST, GAP = 0.05, 0.2, 0.08
+MARK, FIRST, GAP = 0.05, 0.2, 0.06
 WISP, UI, RAW = "Boom Library Magic Wisp/Magic Wisp DS", "Casual_UI_DS", "Boom Library Magic Wisp/Magic Wisp CK"
 
 # name: (folder, file, hit in the file ms, before the hit ms, after it ms, loudness dB[, where this one's hit stands from the sound's own ms]);
@@ -249,23 +249,38 @@ def studio_cuts(studio: Path, put) -> None:
         knock = sample("pawl", (337, 1661, 3185, 4450, 175)[i] - 5, 59, -33)
         put(f"tongue{i}", layer(peg, knock, 28 + i * 3), 0.006)
     for i, at in enumerate((645, 1660, 2852, 4078)):
-        glass = sample("glass", at - 9, 202, -25, tail=0.07)
+        glass = sample("glass", at - 9, 248, -23, tail=0.11)
         base = sample("pawl", (337, 1661, 3185, 4450)[i] - 8, 97, -25)
-        put(f"gem{i}", room(layer(base, glass, 8)), 0.008)
+        put(f"gem{i}", room(layer(layer(base, glass, 3), sample("latch", 668, 77, -33), 32 + 4 * i)), 0.008)
     for i, at in enumerate((676, 4042, 4293)):
         click = sample("latch", at - 8, 187, -18.5)
         body = sample("pawl", (175, 1661, 337)[i] - 5, 114, -23)
-        put(f"latch{i}", room(layer(body, click, 4)), 0.005)
+        put(f"latch{i}", room(layer(body, click, 13 + 5 * i)), 0.005)
     for i, at in enumerate((1083, 3013)):
-        card = sample("paper", at - 13, 188, -23)
+        card = sample("paper", at - 13, 188, -23) * (1 if i == 0 else 0.55)
         put(f"card{i}", card, 0.013)
+
+    # A slow flex of wood under the moving latch, lined with paper.
+    flex = sample("paper", 2998, 380, -30, tail=0.17)
+    catch = sample("latch", 4034, 292, -24, tail=0.1)
+    put("hinge", room(layer(flex, catch, 57)), 0.013)
+    # Soft, folded cloth for the hats. No metal or glass until the wand lands.
+    cloth = sample("paper", 1070, 156, -26, tail=0.08)
+    put("felt", room(layer(cloth, sample("pawl", 331, 68, -32), 4)), 0.01)
+    # Low diffuse reflections for the secret room, excited by glass and paper.
+    air = sample("paper", 3000, 1250, -36, attack=0.19, tail=0.52)
+    ring = sample("glass", 1650, 880, -35, attack=0.09, tail=0.44)
+    put("glow", hall(layer(air, ring, 125), -12), 0)
 
     # Leave the cadence intact. Remove only silence, then roll off the tail into the gap.
     for i, (key, length, db) in enumerate((
-        ("tiny", 1080, -22), ("gift", 1420, -21), ("large", 2260, -19),
+        ("tiny", 1080, -22), ("gift", 1420, -23), ("large", 2260, -17),
         ("grand", 3460, -18), ("jackpot", 5150, -17),
     )):
         x = sample(key, 0, length, db, attack=0.004, tail=length / 5000)
+        # Narrow only the very wide finales. Preserve centre energy on a mono phone.
+        if i >= 3:
+            x = 0.8 * x + 0.2 * x.mean(axis=1, keepdims=True)
         put(f"award{i}", x, 0)
 
     # Four separate loops: neither the teeth nor the low bearing follow the paper exactly.
@@ -306,7 +321,13 @@ def pack(packs: Path, studio: Path) -> dict:
         at += len(x) / SR + GAP
 
     for key, cuts in EFFECTS.items():
-        put(key, *effect(packs, cuts, HALL.get(key)))
+        x, hit = effect(packs, cuts, HALL.get(key))
+        # Ease the repeated counter and the brightest bursts around 3 kHz.
+        cut_db = {"count": 3, "blast": 3, "chest": 2, "stage2": 2, "turbo": 2, "win3": 1.5}.get(key)
+        if cut_db:
+            band = high(x, 1900) - high(x, 5100)
+            x -= (1 - 10 ** (-cut_db / 20)) * band
+        put(key, x, hit)
     # Four different takes of each button, used in changing order rather than pitch shifting one attack.
     for i, (soft, deep, catch, click) in enumerate(zip(
         (249, 1823, 3354, 4591), (103, 1414, 2741, 4060),

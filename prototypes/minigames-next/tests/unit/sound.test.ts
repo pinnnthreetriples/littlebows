@@ -58,6 +58,12 @@ describe("the wheel's clicks", () => {
     const late = got.filter((g, i) => Math.abs(g - want[i]) > 0.003);
     expect(late.length).toBeLessThanOrEqual(1);
   });
+  it("keeps the same divider count through fifty slowdowns", () => {
+    const expected = releases(slowing, 6).length;
+    for (let i = 0; i < 50; i++) {
+      expect(clicks(slowing, 6, () => 1 / (24 + i))).toHaveLength(expected);
+    }
+  });
   it("clicks once more when the wheel falls back over a divider", () => {
     const back = (t: number): number => (0.52 - 0.42 * Math.min(1, Math.max(0, t - 0.4) / 0.5)) * STEP;
     expect(clicks(back, 1.2, () => 1 / 60)).toHaveLength(1);
@@ -94,7 +100,7 @@ describe("on a sound card", () => {
   async function engine() {
     const card = { t: 1, look: () => {}, srcs: [] as { started: number; offset?: number; stopped: number | null; buffer?: { duration: number } }[] };
     const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, setValueCurveAtTime() {} });
-    const node = () => ({ gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: <T>(to: T): T => to });
+    const node = () => ({ disconnect() {}, gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: <T>(to: T): T => to });
     class Card {
       state = "running"; outputLatency = LATENCY; baseLatency = 0;
       get currentTime() { return card.t; }
@@ -133,6 +139,79 @@ describe("on a sound card", () => {
     expect(card.srcs).toHaveLength(n + 5);
     reels.stop();
     expect(card.srcs.slice(n).every(s => s.stopped !== null)).toBe(true);
+  });
+
+  it("mute during rotation retires every layer, rapid unmute cannot double the motor", async () => {
+    const { e, card } = await engine();
+    const n = card.srcs.length, bed = e.reels();
+    bed.set(1, 1, 1200, 0);
+    e.turn("effects", false);
+    e.turn("effects", true);
+    expect(card.srcs).toHaveLength(n + 5);
+    for (const source of card.srcs.slice(n)) {
+      expect(source.stopped).not.toBeNull();
+      (source as unknown as { onended(): void }).onended();
+    }
+    expect(card.srcs).toHaveLength(n + 10);
+    bed.stop();
+    expect(card.srcs.slice(n).every(s => s.stopped !== null)).toBe(true);
+  });
+
+  it("softens sustained runs, recovers after rest and keeps rare wins during auto", async () => {
+    const { e, card } = await engine();
+    const first = e.play("gem0")!.level;
+    for (let i = 0; i < 100; i++) {
+      const bed = e.reels();
+      bed.set(1, 1, 1200, 0);
+      bed.stop();
+      card.t += 3;
+    }
+    expect(card.srcs.filter(s => s.stopped !== null)).toHaveLength(500);
+    expect(e.play("gem0")!.level).toBeLessThan(first);
+    e.award(1, 0, 0, true);
+    card.t += 0.2;
+    e.award(500, 0, 0, true);
+    expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award4[0] - 0.05);
+    card.t += 200;
+    expect(e.play("gem0")!.level).toBeCloseTo(first);
+  });
+
+  it("a full card yields a quiet peg to an error, and counts do not pile up", async () => {
+    const { e, card } = await engine();
+    const quiet = e.play("tongue1", 0, 0.01)!;
+    for (let i = 0; i < soundLook.voices; i++) e.play("tongue0");
+    for (let i = 0; i < soundLook.reserve; i++) e.play("brake");
+    expect(e.play("deny")).not.toBeNull();
+    expect(quiet.src).toMatchObject({ stopped: card.t });
+    card.t += 2;
+    for (const source of card.srcs) if (source.offset !== undefined) (source as unknown as { onended(): void }).onended();
+    expect(e.play("count")).not.toBeNull();
+    expect(e.play("count")).toBeNull();
+  });
+
+  it("restarting cuts short the old coast, even when the previous scene is gone", async () => {
+    const { e, card } = await engine();
+    const first = e.reels();
+    first.stop();
+    const motor = card.srcs.at(-1)!;
+    const coast = motor.stopped!;
+    card.t += 0.04;
+    const second = e.reels();
+    expect(motor.stopped).toBeLessThan(coast);
+    first.stop();
+    expect(card.srcs.at(-1)!.stopped).toBeNull();
+    second.stop();
+  });
+
+  it("profile switches survive denied storage in the open session", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new Error("blocked"); }, removeItem() {} });
+    const { soundOn, turnSound } = await import("../../src/core/sound");
+    for (const part of ["music", "effects"] as const) {
+      turnSound(part, false);
+      expect(soundOn(part)).toBe(false);
+      turnSound(part, true);
+      expect(soundOn(part)).toBe(true);
+    }
   });
 
   it("reserves long musical tails for the largest prizes", () => {

@@ -20,16 +20,16 @@ export const soundLook = {
   voices: 16,
   /** Leave room for a stop, award or error when pegs and counters are dense. */
   reserve: 3,
-  detail: ["count", "tongue0", "tongue1", "tongue2", "tongue3", "tongue4", "tooth", "facet", "tap0", "tap1", "tap2"],
+  detail: ["count", "glow", "soft0", "velvet0", "card0", "tap", "tongue0", "tongue1", "tongue2", "tongue3", "tongue4", "tooth", "facet", "tap0", "tap1", "tap2"],
   retryMax: 30000,
   /** Effect, gain, rate, minimum spacing in ms. Keep surface motion behind button attacks. */
   accents: {
-    felt: ["card0", 0.48, 0.86, 85], draw: ["tap0", 0.53, 0.78, 180],
+    felt: ["felt", 0.8, 0.86, 85], draw: ["tap0", 0.53, 0.78, 180],
     lift: ["tap1", 0.36, 1.12, 120], fall: ["tap0", 0.27, 0.88, 120],
     page: ["tap2", 0.3, 1.22, 90], back: ["tap2", 0.3, 0.92, 90],
     wood: ["tooth", 0.65, 0.85, 60], clasp: ["brake", 0.68, 1, 85],
     curtain: ["leaves", 0.46, 1.12, 200], sign: ["frame", 0.74, 0.91, 140],
-    price: ["stamp", 0.92, 1.09, 120], coin: ["money", 0.78, 1, 150],
+    debit: ["money", 0.68, 0.79, 150], price: ["stamp", 0.92, 1.09, 120], coin: ["money", 0.78, 1, 150],
     blade: ["tooth", 0.48, 1.28, 52], tally: ["count", 0.96, 1, 55],
     open: ["chest", 0.67, 1.08, 110], sparkle: ["facet", 0.66, 1, 90],
     light: ["line", 0.78, 1, 170], collect: ["take", 0.76, 1.08, 90],
@@ -41,7 +41,7 @@ export const soundLook = {
    *  everything back so long, to look ahead (the Web Audio standard's own number) */
   limiter: { threshold: -3, knee: 2, ratio: 20, attack: 0.002, release: 0.12, looks: 0.006 },
   /** a peak over `from` is rounded off, none goes over `to` (1: the phone's full scale) */
-  peaks: { from: 0.6, to: 0.89 },
+  peaks: { from: 0.6, to: 0.82 },
   /** Codec overshoot reaches +0.9 dBTP on isolated bursts. Leave room before the shared limiter. */
   effects: 0.82,
   /** Even a decoded silent boundary can have a few samples of pre-echo. */
@@ -70,11 +70,11 @@ export const soundLook = {
     /** the speed (rad/s) taken as full */
     full: 26,
     /** a click for each peg that meets the pointer: quieter the faster they come; looked for this far ahead of what is heard */
-    peg: { slow: 0.98, fast: 0.28, ahead: 0.07, sweep: 0.5, jump: 12 },
+    peg: { slow: 0.98, fast: 0.235, ahead: 0.07, sweep: 0.28, jump: 12 },
     /** thrown by the finger: it flies up at once, its blow so much later */
     thrown: 0.12,
     /** the wheel runs out, slower than `below` (rad/s): every next click is heavier and a little lower, down to these at the stop */
-    last: { below: 5, level: 1.5, rate: 0.85 },
+    last: { below: 5, level: 1.26, rate: 0.82 },
     /** stopped on a border, the pointer trembles there before it falls to one side: it clicks with it, from `first` s after the stop, quiet
      *  and each a little louder; known `ahead` s before */
     near: { first: 0.03, clicks: 5, level: 0.35, louder: 0.06, rate: 1.12, ahead: 0.05 },
@@ -82,7 +82,7 @@ export const soundLook = {
     still: 0.8,
     /** the wind flies round the head: louder, brighter and faster with the wheel. `turns` a second: by the meter, not by the speed (the
      *  speed stops growing after the fifth tap), so every tap is heard; `near`: how much louder it is in front */
-    wind: { level: 0.9, power: 0.8, rate: [0.8, 1.5], bright: [500, 9000], turns: [0.5, 2.4], turbo: 3.2, near: 0.5, radius: 1.1, ear: 0.25, follow: 0.05, end: 0.3,
+    wind: { level: 0.9, power: 0.8, rate: [0.8, 1.5], bright: [500, 9000], turns: [0.5, 2.4], turbo: 3.2, near: 0.5, radius: 1.1, ear: 0.25,
       /** it steps back for a tap and comes again `over` so many seconds; for the turbo further, until `held` s after its blow */
       back: { tap: 0.5, turbo: 0.85, over: 0.09, held: 0.3 },
       /** the wind makes room where the clicks sound */
@@ -94,5 +94,5 @@ export const soundLook = {
    *  has its sound told again; `again`: the music waits this long for the next spin before it comes up; `rises`: so long after the last
    *  blow the music answers it, under the paper and the lights; `stars`: a win of stars of the highest rank is as loud as it is big (from so
    *  many stars); `salvo`: the fireworks' heights; `tick`: the number runs up, not oftener than `every` s, `higher` by its end */
-  win: { slam: [0.9, 1, 0.8, 1], late: 0.06, again: 2.5, stars: [[500, 1], [200, 0.85], [0, 0.75]], rises: 0.1, salvo: [1, 1.12, 0.92, 1.06], tick: { every: 0.05, level: 1.5, higher: 0.4 } },
+  win: { slam: [0.9, 1, 0.8, 1], late: 0.06, again: 2.5, stars: [[500, 1], [200, 0.85], [0, 0.75]], rises: 0.1, salvo: [1, 1.12, 0.92, 1.06], tick: { every: 0.065, level: 1.18, higher: 0.4 } },
 } as const;

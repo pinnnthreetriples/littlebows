@@ -20,6 +20,7 @@ export class ReelSound {
   private bed: ReturnType<typeof reelBed>;
   private level = 1;
   private startIndex = 0;
+  private contact = 0;
   private lastPace = 0;
   private lastGain = -1;
 
@@ -35,13 +36,22 @@ export class ReelSound {
 
   turn(speed: number, remaining: number, held: boolean, back: boolean): void {
     if (!this.bed) return;
-    const R = K.roll, pace = Math.max(R.low, Math.min(R.high, speed / reelsLook.wind.base));
+    const R = K.roll, W = reelsLook.wind;
+    const pace = speed <= W.base ? Math.max(R.low, speed / W.base)
+      : 1 + (R.high - 1) * Math.min(1, (speed - W.base) / (W.peak - W.base));
     const level = held ? R.held : R.left + (1 - R.left) * remaining;
-    const gain = back ? 0 : R.level * level * this.level;
+    const load = Math.min(1, Math.max(0, speed / reelsLook.wind.base));
+    const gain = back ? 0 : R.level * level * this.level * Math.sqrt(load);
     if (gain === this.lastGain && Math.abs(pace - this.lastPace) < R.change) return;
     this.lastGain = gain;
     this.lastPace = pace;
     this.bed.set(gain, pace, held ? R.dark : R.bright * pace, 0);
+  }
+
+  touch(): void {
+    const R = studio.reels;
+    sfx(R.gems[this.contact], 0, R.click, K.tap.low);
+    this.contact = (this.contact + 1) % R.gems.length;
   }
 
   tap(lamp: number): void {
@@ -55,7 +65,7 @@ export class ReelSound {
     if (common !== false) {
       const M = studio.reels, level = this.level * S.gain[i], pan = common ? 0 : S.side[i];
       sfx(last || common ? "frame" : "brake", 0, level * M.weight, common ? 1 : S.rate[i], pan);
-      sfx(last || common ? "latch2" : M.catches[(i + this.startIndex) % M.catches.length], 0, level * M.impact, S.rate[i], pan);
+      sfx(last || common ? "latch2" : M.catches[(i + this.startIndex) % M.catches.length], last || common ? M.finish : M.return, level * M.impact, S.rate[i], pan);
     }
     if (last) this.stop();
   }

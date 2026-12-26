@@ -8,6 +8,7 @@ type Bus = keyof typeof K.bus;
 
 // Each new sample must have a destination. The two user switches stay downstream.
 const route = {
+  hinge: "mechanics", felt: "ui", glow: "ambience",
   soft0: "ui", soft1: "ui", soft2: "ui", soft3: "ui",
   velvet0: "ui", velvet1: "ui", velvet2: "ui", velvet3: "ui",
   tap: "ui", deny: "ui", stamp: "ui", press: "ui", count: "ui", card0: "ui", card1: "ui",
