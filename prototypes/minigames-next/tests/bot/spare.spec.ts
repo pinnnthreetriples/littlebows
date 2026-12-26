@@ -67,6 +67,50 @@ test("the prices changed after the shop was made: it opens with the ones of now"
   await comes(page, /^1\s?777$/);
 });
 
+/** Watches how solid each pack is drawn from now on: `groupAlpha` is what the last frame was drawn with. */
+const watchPacks = (page: Page) => page.evaluate(() => {
+  type Drawn = { label?: string; groupAlpha: number; children?: Drawn[] };
+  const w = window as unknown as { __probe: { stage(): Drawn }; __packs: number[][] };
+  const find = (n: Drawn): Drawn[] => (n.label === "pack" ? [n] : (n.children ?? []).flatMap(find));
+  let packs: Drawn[] = [];
+  w.__packs = [];
+  const look = () => {
+    if (!packs.length) packs = find(w.__probe.stage());
+    if (packs.length) w.__packs.push(packs.map((p) => p.groupAlpha));
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+
+// The shop asks for the prices of now as it opens. A quick answer (Telegram Desktop) came while the last row was still fading in, and
+// made each pack whole for a frame: the row blinked (owner 2026-12-26).
+for (const wait of [350, 500, 650])
+  test(`the prices come ${wait} ms after the shop opens: no pack blinks`, async ({ page }) => {
+    await installTelegram(page);
+    const state = stateBody({ tries: 2, free: false });
+    await mockServer(page, state);
+    await openGame(page);
+    await homeAtRest(page);
+    await ready(page, "shop");
+    let answered = 0;
+    await page.route("**/api/state", async (r) => {
+      await new Promise((go) => setTimeout(go, wait));
+      await json(r, state);
+      answered++;
+    });
+    await watchPacks(page);
+    await page.mouse.click(SHOP, TOP);
+    await comes(page, /^×\s?100$/);
+    await expect.poll(() => answered, { message: "the shop asked for the prices" }).toBeGreaterThan(0);
+    await settle(page);
+    const all = await page.evaluate(() => (window as unknown as { __packs: number[][] }).__packs);
+    // until the first frame that draws them the packs say 1, as any part never drawn does
+    const frames = all.slice(all.findIndex((f) => f.some((a) => a < 1)));
+    expect(frames.at(-1), "every pack stands whole").toEqual(Array(6).fill(1));
+    const blinks = frames.flatMap((f, i) => f.flatMap((a, k) => (i && a < frames[i - 1][k] - 0.01 ? [`pack ${k + 1}: ${frames[i - 1][k].toFixed(2)} → ${a.toFixed(2)}`] : [])));
+    expect(blinks, "a pack coming in never fades back").toEqual([]);
+  });
+
 test("the withdrawal made ahead: the bar fills up on the screen, the button takes the stars out", async ({ page }) => {
   const errs = errors(page), w = watch(page);
   await installTelegram(page);
