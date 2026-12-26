@@ -1,5 +1,5 @@
 import { rehearsing } from "../../core/telegram";
-import { musicUnder, reelBed, sfx } from "../../core/sound";
+import { earliestHit, musicUnder, reelBed, sfx } from "../../core/sound";
 import { reelsLook } from "../../design/parts/reels";
 import { studio } from "../../design/parts/studio";
 import { reelMix as K } from "../../design/parts/reelsSound";
@@ -65,7 +65,7 @@ export class ReelSound {
     if (common !== false) {
       const M = studio.reels, level = this.level * S.gain[i], pan = common ? 0 : S.side[i];
       sfx(last || common ? "frame" : "brake", 0, level * M.weight, common ? 1 : S.rate[i], pan);
-      sfx(last || common ? "latch2" : M.catches[(i + this.startIndex) % M.catches.length], last || common ? M.finish : M.return, level * M.impact, S.rate[i], pan);
+      sfx(last || common ? "latch2" : M.catches[(i + this.startIndex) % M.catches.length], earliestHit() + (last || common ? M.finish : M.return), level * M.impact, S.rate[i], pan);
     }
     if (last) this.stop();
   }

@@ -19,7 +19,7 @@ export const playback = {
   voices: 16,
   /** Leave room for a stop, award or error when pegs and counters are dense. */
   reserve: 3,
-  detail: ["count", "glow", "soft0", "velvet0", "card0", "tap", "tongue0", "tongue1", "tongue2", "tongue3", "tongue4", "tooth", "facet", "tap0", "tap1", "tap2"],
+  detail: ["count", "glow", "soft0", "soft1", "soft2", "soft3", "velvet0", "velvet1", "velvet2", "velvet3", "card0", "card1", "tap", "tongue0", "tongue1", "tongue2", "tongue3", "tongue4", "tooth", "facet", "tap0", "tap1", "tap2"],
   retryMax: 30000,
   /** only for what is too loud together: a limiter that works all the time makes the small as loud as the big. `looks`: it holds
    *  everything back so long, to look ahead (the Web Audio standard's own number) */

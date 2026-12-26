@@ -1,4 +1,4 @@
-// What plays: one AudioContext, one file with all the effects, the tunes one after another. Levels and times: design/parts/sound.ts;
+// What plays: one AudioContext, one file with all the effects, the tunes one after another. Levels and times: design/parts/audioGraph.ts;
 // how the files are made: tools/build-sound.py; whose music it is: docs/SOUND.md.
 //  - The context is made at the first touch (no browser plays before one) and sleeps while the page is not seen.
 //  - The effects are decoded before that touch, so that the touch itself is heard; what is asked while the context wakes is played as it has.
@@ -103,7 +103,6 @@ export class Engine {
   private voices = new Set<Voice>();
   private lastSpin = -Infinity;
   private strain = 0;
-  private lastTick = -Infinity;
   private lastGem = -Infinity;
   private lastGlow = -Infinity;
   private showing: Voice | null = null;
@@ -150,6 +149,9 @@ export class Engine {
     if (!c) return 0;
     return K.limiter.looks + (c.outputLatency ? Math.min(K.latency.most, c.outputLatency + (c.baseLatency || 0)) : K.latency.unknown);
   }
+
+  /** Earliest audible impact, including the rise of an immediate sound. */
+  get earliest(): number { return this.latency + K.head; }
 
   private wake(): void {
     if (document.hidden) return;
@@ -274,7 +276,7 @@ export class Engine {
   }
 
   private spinLoad(): number {
-    const now = this.ctx?.currentTime ?? 0, F = mixer.fatigue;
+    const now = performance.now() / 1000, F = mixer.fatigue;
     this.strain = Math.min(1, this.strain * Math.exp(-Math.max(0, now - this.lastSpin - F.rest) / F.rest) + 1 / F.spins);
     this.lastSpin = now;
     return this.strain;
@@ -287,12 +289,11 @@ export class Engine {
       if (!hitIn) this.early = { name, level, rate, side, at: performance.now() };
       return null;
     }
-    const F = mixer.fatigue, t = c.currentTime, target = t + Math.max(0, hitIn - this.latency);
-    if (name === "count" && Math.abs(target - this.lastTick) < F.tick) return null;
+    // Rest and repeat intervals include time spent with the audio context suspended.
+    const F = mixer.fatigue, t = performance.now() / 1000;
     if (name === "glow" && t - this.lastGlow < studio.room.interval) return null;
-    if (!this.admit(name, t)) return null;
+    if (!this.admit(name, c.currentTime)) return null;
     if (name === "glow") this.lastGlow = t;
-    if (name === "count") this.lastTick = target;
     if (name.startsWith("gem")) {
       level *= 1 - F.pressure * Math.max(0, 1 - (t - this.lastGem) / F.rapid);
       this.lastGem = t;
@@ -304,11 +305,22 @@ export class Engine {
     // the same sound over and over: never quite the same
     const vary = (K.vary as Partial<Record<Sfx, number>>)[name];
     if (vary) rate *= 1 + (Math.random() * 2 - 1) * vary;
+    return this.schedule(name, hitIn, level, rate, side);
+  }
+
+  /** A hurried voice already has its slot, take, pitch and fatigue adjustment. */
+  private schedule(name: Sfx, hitIn: number, level: number, rate: number, side: number): Voice | null {
+    const c = this.ctx!;
     const [at, len, hit] = places[name];
     const now = c.currentTime, hitAt = now + Math.max(K.head, hitIn - this.latency);
+    if (name === "count") {
+      for (const v of this.voices) {
+        if (v.name === name && Math.abs(hitAt - v.hitAt) < mixer.fatigue.tick) return null;
+      }
+    }
     const when = Math.max(now, hitAt - hit / rate), skip = Math.max(0, hit - (hitAt - when) * rate);
     const src = c.createBufferSource(), gain = c.createGain();
-    src.buffer = b;
+    src.buffer = this.sounds;
     src.playbackRate.value = rate;
     // started inside the file, it must not click
     const end = when + (len - skip) / rate;
@@ -353,13 +365,14 @@ export class Engine {
     const c = this.ctx, A = mixer.award;
     if (!this.on.music || !this.on.effects || !this.sounds || c?.state !== "running" || document.hidden || this.sleeping) return;
     const tier = rank(stars, rarity, videos);
-    if (quick && tier < 3 && c.currentTime - this.lastAward < A.repeat * (1 + this.strain)) return;
+    const now = performance.now() / 1000;
+    if (quick && tier < 3 && now - this.lastAward < A.repeat * (1 + this.strain)) return;
     const name = awards[quick && tier < 3 ? 0 : tier];
     this.clearAward();
     const voice = this.play(name, this.latency + A.lead[tier], quick && tier < 3 ? A.quick : 1);
     if (!voice) return;
     this.flourish = voice;
-    this.lastAward = c.currentTime;
+    this.lastAward = now;
     this.mix.focus(c.currentTime, voice.end - c.currentTime);
   }
   clearAward(): void {
@@ -385,11 +398,13 @@ export class Engine {
   }
   /** The show goes on `speed` times faster: what is on its way jumps nearer to its blow. */
   hurry(speed: number): void {
-    for (const v of [...this.ahead]) {
-      const left = v.hitAt - this.ctx!.currentTime;
-      if (left <= 0) continue;
-      this.fade(v);
-      const near = this.play(v.name, (left + this.latency) / speed, v.level, v.rate, v.side);
+    const c = this.ctx;
+    if (!c || c.state !== "running" || this.sleeping || document.hidden || !this.on.effects) return;
+    const now = c.currentTime, pending = [...this.ahead].filter(v => v.hitAt > now);
+    for (const v of pending) this.fade(v);
+    for (const v of pending) {
+      const left = v.hitAt - now;
+      const near = this.schedule(v.name, (left + this.latency) / speed, v.level, v.rate, v.side);
       if (v === this.showing) this.showing = near;
       if (v === this.flourish) {
         this.flourish = near;
@@ -401,7 +416,6 @@ export class Engine {
   /** `again`: the next spin is on its way, the music must not come up for a moment before it */
   endShow(again: boolean): void {
     this.early = null;
-    this.lastTick = -Infinity;
     this.clearAward();
     if (this.showing) this.fade(this.showing);
     this.showing = null;
@@ -523,8 +537,8 @@ export class Engine {
       },
       stop: () => {
         if (!this.winds.delete(loop)) return;
-        gain.gain.setTargetAtTime(0, c.currentTime, coast / 4);
         if (!muted && src) {
+          gain.gain.setTargetAtTime(0, c.currentTime, coast / 4);
           this.tails[bed]?.();
           this.tails[bed] = retire;
           src.stop(c.currentTime + coast * 2);
@@ -555,7 +569,7 @@ export class Engine {
     if (!on) this.clearAward();
     this.on[part] = on;
     if (!on && part === "music") this.next = null;
-    if (!on && part === "effects") { this.early = null; this.lastTick = -Infinity; }
+    if (!on && part === "effects") this.early = null;
     const c = this.ctx;
     if (!c) return;
     this.doors[part].gain.setTargetAtTime(on ? 1 : 0, c.currentTime, on ? K.edge : K.out);

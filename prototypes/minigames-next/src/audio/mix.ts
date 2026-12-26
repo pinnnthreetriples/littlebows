@@ -50,7 +50,7 @@ export class Mix {
   variation(name: Sfx): Sfx {
     if (name !== "soft0" && name !== "velvet0" && name !== "card0") return name;
     const list = takes[name], last = this.previous[name];
-    const next = (last + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    const next = (last + 1 + Math.floor(Math.random() * (last < 0 ? list.length : list.length - 1))) % list.length;
     this.previous[name] = next;
     return list[next];
   }

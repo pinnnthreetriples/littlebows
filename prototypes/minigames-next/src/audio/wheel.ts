@@ -82,7 +82,11 @@ export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) 
       }
       const N = W.near;
       if (nearLeft > 0 && (nearLeft -= dt) <= E.latency + N.ahead) {
-        for (let i = 0; i < N.clicks; i++) E.play(PEGS[clicks++ % PEGS.length], nearLeft + N.first + i * SHAKE, N.level + i * N.louder, N.rate);
+        for (let i = 0; i < N.clicks; i++) {
+          peg = (peg + 1) % PEGS.length;
+          clicks++;
+          E.play(PEGS[peg], nearLeft + N.first + i * SHAKE, N.level + i * N.louder, N.rate);
+        }
         nearLeft = 0;
       }
       const D = W.wind, e = hot ? 1 : S.energy;
@@ -122,7 +126,7 @@ export function makeSpin(E: Engine, S: SpinState, n: number, ahead: (s: number) 
       }
     },
     stands: (lightIn) => {
-      E.play("latch2", lightIn + bearing.release, bearing.final);
+      E.play("latch2", Math.max(lightIn, E.earliest) + bearing.release, bearing.final);
       E.play("stop", lightIn, bearing.return);
     },
     land: () => {

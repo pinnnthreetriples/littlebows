@@ -50,6 +50,7 @@ export function accent(name: Accent, pitch = 1, pan = 0): void {
   sfx(sample, 0, level, pitch * rate, pan);
 }
 
+export const earliestHit = (): number => engine?.earliest ?? 0;
 export const clearAward = (): void => engine?.clearAward();
 export const award = (stars = 0, rarity: Award = 0, videos = 0, quick = false): void => engine?.award(stars, rarity, videos, quick);
 export const reelBed = () => {

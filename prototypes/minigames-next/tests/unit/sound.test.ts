@@ -6,7 +6,7 @@ import type { Engine } from "../../src/audio/engine";
 import { makeSpin, meets, pegAt } from "../../src/audio/wheel";
 import { spinLook } from "../../src/design/parts/spin";
 import { wheelLook } from "../../src/design/parts/wheel";
-import { playback as soundLook } from "../../src/design/parts/audioGraph";
+import { mixer, playback as soundLook } from "../../src/design/parts/audioGraph";
 
 const N = 10, STEP = (Math.PI * 2) / N, LATENCY = 0.05;
 /** slower than SLOW (rad/s) a peg bends the pointer and lets it go BENDS of a sector later: the click is heard then */
@@ -89,6 +89,15 @@ describe("the wheel's clicks", () => {
     heard.forEach((h, i) => expect(Math.abs(h - (1 + first + i * shake))).toBeLessThan(0.02));
     expect(first + (count - 1) * shake).toBeLessThan(spinLook.decay.nearHold);
   });
+  it("keeps the wheel release after the stop even when the light is already on", () => {
+    const play = vi.fn(), earliest = 0.12;
+    const E = { earliest, wind: () => ({}), play } as unknown as Engine;
+    const spin = makeSpin(E, { theta: 0, omega: 0, energy: 0 }, N, () => 0);
+    for (const delay of [0, 0.3]) {
+      spin.stands(delay);
+      expect(play).toHaveBeenCalledWith("latch2", Math.max(earliest, delay) + mixer.wheel.release, mixer.wheel.final);
+    }
+  });
   it("finds the moment on both ways", () => {
     expect(meets((s) => s * 2, 0.1, 0.12)).toBeCloseTo(0.05, 3);
     expect(meets((s) => -s * 2, -0.1, 0.12)).toBeCloseTo(0.05, 3);
@@ -98,8 +107,8 @@ describe("the wheel's clicks", () => {
 describe("on a sound card", () => {
   /** an engine on a card that only writes down what was started and stopped */
   async function engine() {
-    const card = { t: 1, look: () => {}, srcs: [] as { started: number; offset?: number; stopped: number | null; buffer?: { duration: number } }[] };
-    const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, setValueCurveAtTime() {} });
+    const card = { t: 1, rest: 0, targets: [] as number[], ramps: [] as number[], look: () => {}, srcs: [] as { started: number; offset?: number; stopped: number | null; buffer?: { duration: number } }[] };
+    const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime(value: number) { if (value) card.ramps.push(value); }, setTargetAtTime(_value: number, _at: number, time: number) { card.targets.push(time); }, cancelScheduledValues() {}, setValueCurveAtTime() {} });
     const node = () => ({ disconnect() {}, gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: <T>(to: T): T => to });
     class Card {
       state = "running"; outputLatency = LATENCY; baseLatency = 0;
@@ -113,6 +122,7 @@ describe("on a sound card", () => {
       }
       decodeAudioData = async () => ({ sampleRate: 1, getChannelData: () => [1], duration: 60 });
     }
+    vi.stubGlobal("performance", { now: () => (card.t + card.rest) * 1000 });
     vi.stubGlobal("document", { hidden: false, addEventListener() {}, createElement: () => ({ canPlayType: () => "" }) });
     vi.stubGlobal("window", {});
     vi.stubGlobal("addEventListener", () => undefined);
@@ -127,6 +137,51 @@ describe("on a sound card", () => {
     return { e, card };
   }
   afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the fast mute envelope when the motor stops immediately after mute", async () => {
+    const { e, card } = await engine();
+    const motor = e.wind("motor");
+    motor.set(1, 1, 1200, 0);
+    e.turn("effects", false);
+    motor.stop();
+    expect(card.targets.at(-1)).toBe(soundLook.edge);
+  });
+
+  it("counts time away even while the audio clock is frozen", async () => {
+    const { e, card } = await engine();
+    for (let i = 0; i < mixer.fatigue.spins; i++) e.reels().stop();
+    expect(e.play("tap")!.level).toBeLessThan(1);
+    expect(e.play("glow")).toBeTruthy();
+    e.award(1, 0, 0, true);
+    card.rest = 300;
+    expect(e.play("tap")!.level).toBeCloseTo(1);
+    expect(e.play("glow")).toBeTruthy();
+    const n = card.srcs.length;
+    e.award(1, 0, 0, true);
+    expect(card.srcs).toHaveLength(n + 1);
+  });
+
+  it("keeps the reserve closed to every UI take", async () => {
+    const { e } = await engine();
+    for (let i = 0; i < soundLook.voices; i++) e.play("soft0");
+    for (const name of ["soft3", "velvet2", "card1"] as const) expect(e.play(name)).toBeNull();
+  });
+
+  it("reschedules each impact once without repeating fatigue or pitch variation", async () => {
+    const { e, card } = await engine();
+    const tick = e.play("count", e.latency + 0.06)!;
+    const gem = e.play("gem1", 0.5)!;
+    const hat = e.play("hat", 0.6)!;
+    expect(e.play("count", e.latency + 0.3)).toBeTruthy();
+    expect(e.play("count", e.latency + 0.061)).toBeNull();
+    card.ramps.length = 0;
+    const n = card.srcs.length;
+    e.hurry(1.5);
+    expect(card.srcs).toHaveLength(n + 4);
+    expect(tick.src).toMatchObject({ stopped: card.t });
+    expect(card.srcs[n + 2]).toMatchObject({ playbackRate: { value: hat.rate } });
+    expect(card.ramps[1]).toBe(gem.level);
+  });
 
   it("starts muted reels only on demand and releases all five layers", async () => {
     const { e, card } = await engine();

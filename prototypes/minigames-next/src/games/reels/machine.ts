@@ -363,7 +363,10 @@ export class Machine {
     win.together();
     if (this.busy && !this.skip) this.wish(false);
     if (wind.drumming) return;
-    this.skip?.();
+    if (this.skip) {
+      clearAward();
+      this.skip();
+    }
     this.again = was;
   }
   /** `greeted`: the reels have just greeted him after a prize's own scene */
