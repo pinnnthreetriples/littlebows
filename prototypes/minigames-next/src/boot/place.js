@@ -19,10 +19,11 @@ function scenePlace(D, w, h, top, rtl) {
     cx = rtl ? w - m - gw / 2 : m + gw / 2;
     cy = (top + D.air + h - (low ? H.peek : D.air) + W.crown * u) / 2;
   } else {
-    // the wheel's box from `y` down
+    // the wheel's box from `y` down, as with no discount: a first opening has none, later the page is
+    // hung where the home had it (loader.js)
     var y = top + D.inset + H.barH + H.gap + (low ? 0 : H.tickerH + H.gap), k = Math.min(w - 2 * m, H.colMax) / H.refW;
     var card = Math.max(h < H.shortH ? H.cardMinShort : H.cardMin, Math.min(H.cardMax, h * H.cardShare));
-    var room = Math.max(H.heroMin, h - H.bottomInset - H.bottomExtra - card - H.cardGap - H.plateH - H.gap - y);
+    var room = Math.max(H.heroMin, h - H.bottomInset - H.bottomExtra - card - H.bob - H.gap - y);
     cy = y + H.wheelY * Math.max(H.floorK * k, Math.min(k, room / H.refH));
   }
   cy -= H.bdLift;
