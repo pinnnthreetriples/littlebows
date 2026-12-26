@@ -5,7 +5,7 @@
 import { Container, MeshPlane, Sprite } from "pixi.js";
 import { ribbonTone, type RibbonTone } from "../../design/catalog";
 import { tex } from "../../core/assets";
-import { Sticker } from "./sticker";
+import { Sticker, type StickerOpts } from "./sticker";
 import { pic } from "./kit";
 import { uiLook } from "../../design/parts/ui";
 
@@ -33,6 +33,7 @@ export class Ribbon extends Container {
   private stars: Sprite[] = [];
   private starGlow: Sprite[] = [];
   title: Sticker;
+  private readonly look: Omit<StickerOpts, "text">;
   private slots: { x: number; y: number; r: number }[] = [];
   /** 0..1: how far the tails and stars are out (entrance) */
   tailK = 1;
@@ -65,9 +66,15 @@ export class Ribbon extends Container {
       g.blendMode = "add";
       this.starGlow.push(g);
     }
-    this.title = new Sticker({ text, role: "ribbon", ink: T, zoom: 1 / k, shown, fit: FACE.max, letters: true, hot });
+    this.look = { role: "ribbon", ink: T, zoom: 1 / k, shown, fit: FACE.max, letters: true, hot };
+    this.title = new Sticker({ text, ...this.look });
     this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow);
     this.layoutTitle();
+  }
+
+  /** Words it will say later are drawn now: a change of them then draws nothing. */
+  ahead(words: readonly string[]): void {
+    for (const text of words) new Sticker({ text, ...this.look }).destroy();
   }
 
   setText(text: string): void {

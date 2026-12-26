@@ -38,7 +38,7 @@ export function doneBar(lay: SaleLayout, word: string, fn: () => void): Bar {
   return bar("saleDone", b);
 }
 
-/** the price on one chest: a tap buys it */
+/** the price on one chest: a tap opens the chest, as one on the chest itself */
 export interface Tag { node: Container; price: SwapPrice }
 /** a button over each chest's feet, the full price on it turning into the discounted one */
 export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i: number) => void): Tag[] {

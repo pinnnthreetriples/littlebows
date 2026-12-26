@@ -6,7 +6,7 @@
 //   for real money: play, deck, chests, reels, shop, gifts, withdraw, each asking the server through api.ts or requests (nothing lost, nothing paid twice);
 //   for nothing: demo, practice and practiceSwitch (the owner's mode), madeUp (what plays and payments come to in both);
 //   sync (when the server is read), history, links.
-export { chestsOf, chooseChests, chooseSale, saleOf, saleSeen } from "./game/chests";
+export { buySale, chestsOf, chooseChests, chooseSale, saleOf, saleSeen } from "./game/chests";
 export { checkHeld, choose, deckLeft, deckWaits, heldGame, leaveDeck, owedOfSapper, owedPlay, owedWheel, takeHeld, takeOwed } from "./game/deck";
 export { demoKeys } from "./game/demo";
 export { takeGift } from "./game/gifts";

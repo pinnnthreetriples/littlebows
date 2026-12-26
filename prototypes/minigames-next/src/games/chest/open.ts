@@ -20,7 +20,7 @@ import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
 import { chestAhead, openChest, type ChestEnd } from "./scene";
-import { openSale } from "./sale";
+import { openSale, saleAhead } from "./sale";
 import { playShop } from "./saleShop";
 import { openTrio } from "./trio";
 
@@ -34,9 +34,10 @@ let waits = 0;
  *  an opened chest owns them by then, and they stay. */
 export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
   const owner = `chestAhead${++waits}`;
-  await acquire("chest", owner, undefined, true);
-  const { w, h } = stageOf(L);
-  return { steps: chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h), free: () => release("chest", owner, true) };
+  const size = stageOf(L), sale = saleOf(last(), p), names = sale ? ["chest", "sale"] : ["chest"];
+  await Promise.all(names.map((b) => acquire(b, owner, undefined, true)));
+  const steps = sale ? saleAhead(playShop(sale), size) : chestsOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, size.w, size.h);
+  return { steps, free: () => names.forEach((b) => release(b, owner, true)) };
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), inside the safe zone; a night

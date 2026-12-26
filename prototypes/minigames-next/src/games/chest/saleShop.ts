@@ -2,7 +2,7 @@
 // this differs. `playShop`: the discount of the last play, for the wheel and «Сапёр»; the reels have their own (scenes/reels.ts).
 import { openShop } from "../../screens/sheets";
 import { ApiError, isUndecided, type Sale } from "../../services/api";
-import { chooseSale, recount, triesCome, triesToPay } from "../../services/game";
+import { buySale, chooseSale, recount, triesCome, triesToPay } from "../../services/game";
 import type { Key } from "../../services/i18n";
 import type { Purchase } from "../../services/reels";
 import { sayShort } from "./common";
@@ -45,9 +45,8 @@ export function playShop(sale: Sale): SaleShop {
   return {
     percent: sale.percent, full: sale.price, unit: sale.unit, count, peeks: sale.peeks, exit: backWords().full, taken, topup: buyTries,
     buy: async (chests) => {
-      const one = chests.length === 1, action = one ? "one" : now.state === "rest" ? "rest" : "all";
       try {
-        now = { ...now, ...(await chooseSale(action, one ? chests[0] : null, sale.unit)) };
+        now = { ...now, ...(await buySale({ ...now, unit: sale.unit }, chests)) };
       } catch (e) {
         if (e instanceof ApiError && e.code === "no_tries") {
           await recount(sale.unit * chests.length);

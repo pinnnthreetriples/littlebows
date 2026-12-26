@@ -2,21 +2,37 @@
 // videos is (games/chest/open.ts). What the shade covers is not drawn; then it goes, and the reels stand as they were.
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
-import { acquire, release } from "../../core/assets";
+import type { Step } from "../../core/ahead";
+import { acquire, release, upload } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
 import { layout, onLayout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { saleLook } from "../../design/parts/sale";
 import { palette } from "../../design/tokens";
 import { reelsBuyChests, reelsSale, reelsSaleClosed } from "../../services/reels";
-import { openSale } from "../chest/sale";
+import { openSale, saleAhead } from "../chest/sale";
 import { buyTries, type SaleShop } from "../chest/saleShop";
 
-const OWNER = "reelsSale", BUNDLES = ["win", "chest", "sale"], CHESTS = 3; // not-look: the server's own number of chests
+const OWNER = "reelsSale", BUNDLES = ["win", "chest", "sale"], CHESTS = 3, EXIT = "sale.toReels"; // not-look: the server's own number of chests
 
-/** The page's pictures: asked for as the spin's answer says there is a discount, so the page does not wait for them. */
-export const salePictures = (): Promise<unknown> => Promise.all(BUNDLES.map((b) => acquire(b, OWNER, undefined, true)));
+/** The page's pictures come while the reels rest: into the memory only. They go to the graphics card when a spin brings a discount (`salePageAhead`). */
+export const salePictures = (): Promise<unknown> => Promise.all(BUNDLES.map((b) => acquire(b, OWNER, undefined, false, "quiet")));
 export const dropSalePictures = (): void => BUNDLES.forEach((b) => release(b, OWNER, true));
+
+const stage = (): { w: number; h: number } => {
+  const { zone } = layout();
+  return { w: zone.w, h: zone.h };
+};
+/** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `percent`, while the reels rest: with numbers that stand for the real ones. With it,
+ *  as the reels still run to a discount: its own numbers are written, and all it is drawn with goes to the graphics card, a picture a frame. */
+export function salePageAhead(percent?: number): Step[] {
+  const at = percent === undefined ? saleLook.sample : { percent, ...reelsSale(percent) };
+  const shop: SaleShop = {
+    percent: at.percent, full: at.full, unit: at.unit, count: CHESTS, exit: EXIT, taken: () => [],
+    buy: () => Promise.resolve("gone"), topup: () => Promise.resolve(false), leave: () => undefined,
+  };
+  return saleAhead(shop, stage(), percent === undefined ? undefined : (root) => void upload(root, true));
+}
 
 export interface SaleOver {
   /** the chests bought, once the reels stand bare again; null: it was dropped */
@@ -37,7 +53,7 @@ export function openSaleOver(root: Container, percent: number, peeks: SaleShop["
   };
   const { full, unit } = reelsSale(percent);
   const shop: SaleShop = {
-    percent, full, unit, count: CHESTS, peeks, exit: "sale.toReels", topup: buyTries, leave: tell,
+    percent, full, unit, count: CHESTS, peeks, exit: EXIT, topup: buyTries, leave: tell,
     taken: () => reelsSale(percent).taken,
     buy: (chests) => reelsBuyChests(chests, unit * chests.length),
   };
@@ -49,7 +65,7 @@ export function openSaleOver(root: Container, percent: number, peeks: SaleShop["
   page.addChild(shade, host);
   const under = root.children.filter((c) => c.renderable);
   root.addChild(page);
-  const L = layout(), size = { w: L.zone.w, h: L.zone.h };
+  const size = stage();
   const fit = (l: Layout): void => {
     shade.width = l.width;
     shade.height = l.height;
@@ -57,7 +73,7 @@ export function openSaleOver(root: Container, percent: number, peeks: SaleShop["
     host.scale.set(s);
     host.position.set(x, y);
   };
-  fit(L);
+  fit(layout());
   const stopFit = onLayout(fit);
   const draw = (on: boolean): void => {
     for (const c of under) {

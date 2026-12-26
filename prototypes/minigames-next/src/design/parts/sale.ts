@@ -6,6 +6,8 @@ import { trioLook } from "./trio";
 import { uiLook } from "./ui";
 
 export const saleLook = {
+  /** the numbers of a page made ahead of any discount (games/reels/saleOver.ts): the usual ones; nobody sees them */
+  sample: { percent: 25, full: 3, unit: 2 },
   /** What is behind it all (games/chest/saleBack.ts): an empty dark theatre in gold light with wine curtains and a wine podium (owner 2026-12-26: «сильно много красного», «4 как было», «подиум винный»): red is left to what is sold; never the night's blue */
   back: {
     dark: "ink7",
@@ -86,6 +88,9 @@ export const saleLook = {
     crossAt: 1,
     /** the page goes as it closes with something bought */
     leave: time.medium4,
+    /** a tap throws a chest's lid back in `inS` s with a few sparks, its video leaps out of it, its middle `lift` × the chest's size
+     *  over the chest's (clear of the sign's ruby); another tap shuts it in `outS` s */
+    look: { inS: time.long1, outS: time.medium2, lift: 0.68, sparks: 10, power: 0.7 },
     /** the price in a buying button's pocket (games/chest/salePrice.ts), `after` s once its bar has risen: a line strikes
      *  the full price in `line` s, it dims to `dim` and hops to `hop`; `hold` s later it sinks `sink` px shrinking to
      *  `shrink` and fades, and `landAt` s after that the discounted price slams in (fading in for `inFor`), its star

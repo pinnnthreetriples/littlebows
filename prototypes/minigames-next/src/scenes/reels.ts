@@ -19,7 +19,7 @@ import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { uiLook } from "../design/parts/ui";
 import { demoPeek, dropPieces, loadPiece, piecesOf } from "../games/chest/peek";
-import { dropSalePictures, openSaleOver, salePictures, type SaleOver } from "../games/reels/saleOver";
+import { dropSalePictures, openSaleOver, salePageAhead, salePictures, type SaleOver } from "../games/reels/saleOver";
 import type { Piece } from "../ui/pixi/peekFilm";
 import { Acts } from "../games/reels/acts";
 import { ember } from "../games/reels/ember";
@@ -117,6 +117,8 @@ class Reels implements Scene {
   private stops: (() => void)[] = [];
   /** the pictures of the rare shows are here and drawn once */
   private made = false;
+  /** the page of the discount is made ahead */
+  private staged = false;
   /** what the show that comes, or stands, is drawn with */
   private art = NONE;
   /** a spin already waits for them */
@@ -196,7 +198,7 @@ class Reels implements Scene {
   private async bring(): Promise<void> {
     const { machine } = this, gone = (): boolean => !this.built || this.machine !== machine;
     this.rested = 0;
-    this.urgent = this.due = this.made = false;
+    this.urgent = this.due = this.made = this.staged = false;
     const come = this.sheets(gone);
     await new Promise<void>((done) => (this.hurry = done));
     if (gone()) return;
@@ -225,6 +227,26 @@ class Reels implements Scene {
     warm(openPages(PAGES)); // as in `prepare`
     this.due = false;
     this.made = true;
+    void this.theatre();
+  }
+  /** The red page of a discount is made once ahead, last of all: its pictures come, its parts are made in the frames in which nothing moves. */
+  private async theatre(): Promise<void> {
+    const { machine } = this, gone = (): boolean => !this.built || this.machine !== machine;
+    // no network: the page's own way in asks for them again
+    if (!(await salePictures().then(() => true, () => false)) || gone()) return;
+    const steps = salePageAhead();
+    while (steps.length) {
+      await nextFrame();
+      if (gone()) return;
+      if (this.calm && !this.first.length && !this.more.length) runAhead(steps, SHOWS);
+    }
+    this.staged = true;
+  }
+  /** The reels run to a discount: the page's numbers are written and its pictures go to the graphics card before they stand. */
+  private async discountComes(percent: number): Promise<void> {
+    const { machine } = this;
+    if (!(await salePictures().then(() => true, () => false))) return;
+    for (const steps = salePageAhead(percent); steps.length && this.built && this.machine === machine; await nextFrame()) runAhead(steps, REHEARSE);
   }
   /** The pictures of the show that comes go to the graphics card, one a frame, while the reels still run or before its board opens. For every show at once they were 41 MiB of it all the visit. */
   private async raise(): Promise<void> {
@@ -552,8 +574,7 @@ class Reels implements Scene {
   private peeked = 0;
   private async pieces(show: ReelsPlay): Promise<void> {
     const { film } = this.machine.stage, { machine } = this;
-    // the red page of a discount does not wait for its pictures: they are asked for while the reels still run
-    if (show.sale) void salePictures().catch(() => undefined);
+    if (show.sale) void this.discountComes(show.sale);
     // the demo has no videos: `&peek` shows its drawn ones over the chests too
     const urls = show.peeks ?? (show.sale && demoPeek() ? Array.from({ length: reelsLook.sale.n }, () => null) : null);
     if (!urls || (!show.video && !show.sale)) return;
@@ -620,7 +641,7 @@ class Reels implements Scene {
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, film: stage.film.visible, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
+      s: this.s, made: this.made && this.staged, busy: this.machine.busy, quiet: this.machine.quiet, film: stage.film.visible, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
       grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars,
     };
   }
