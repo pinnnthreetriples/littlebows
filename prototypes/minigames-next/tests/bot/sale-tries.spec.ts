@@ -2,6 +2,7 @@
 // The server shows them late (the first read of the state after the payment is still the old one), as it does for real: the
 // demo gives them at once and hid that the page asked the wallet once, too early, and gave the purchase up.
 import { test, expect, type Page } from "@playwright/test";
+import { saleLook } from "../../src/design/parts/sale";
 import { buyChest, openChest, videoChests } from "./reelsPage";
 import { BILL, INVOICE_URL, NO_TRIES, TEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch, type InvoiceOutcome } from "./tg";
 
@@ -222,8 +223,28 @@ test("a finger that goes on tapping buys what the button said, never the chests 
 });
 
 test("a tap before the button is there buys nothing", async ({ page }) => {
+  // the page itself taps, in every frame until the button has come in: the two taps of the test came after that on a busy machine, and
+  // bought all three (CI 2026-12-26)
+  await page.addInitScript((seen) => {
+    interface Node { label?: string; visible: boolean; alpha: number; children: Node[] }
+    const w = window as unknown as { __early: number; __probe?: { stage(): Node; hook(n: string): { buttons: { x: number; y: number }[] } | undefined } };
+    w.__early = 0;
+    const find = (n: Node, is: (n: Node) => boolean): Node | undefined => (is(n) ? n : n.children.map((c) => find(c, is)).find(Boolean));
+    const look = (): void => {
+      const at = w.__probe?.hook("sale")?.buttons[0], cv = document.querySelector("canvas");
+      if (at && cv) {
+        const bar = find(w.__probe!.stage(), (n) => n.label === "saleBuy" && n.visible);
+        if (!bar || bar.alpha >= seen) return;
+        for (const [type, buttons] of [["pointerdown", 1], ["pointerup", 0]] as const)
+          cv.dispatchEvent(new PointerEvent(type, { clientX: at.x, clientY: at.y, buttons, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+        w.__early++;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, saleLook.motion.taps);
   const { w } = await toSale(page, "paid", "stars", 9);
-  await drum(page, 2); // the page has just come: its button is not seen yet
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __early: number }).__early), "taps before the button is seen").toBeGreaterThan(1);
   await page.waitForTimeout(300);
   expect(asked(w)).toEqual([]);
 });
