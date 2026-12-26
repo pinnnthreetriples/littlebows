@@ -19,8 +19,8 @@ export interface SaleLayout {
   all: Box; lower: Box;
   /** the ribbon's scale */
   rk: number; ribbonY: number;
-  /** the hanging sign: the top of its picture, its size, its scale; `ribbonY`: the middle of its ribbon's title */
-  sign: { y: number; w: number; h: number; k: number };
+  /** the hanging sign: the top of its picture, its size, its scale, whether there is room for its crown; `ribbonY`: the middle of its ribbon's title */
+  sign: { y: number; w: number; h: number; k: number; crown: boolean };
   sum: { y: number; k: number };
   /** the prices: their middles, their size; `foot`: how far down a finger finds the chest its price stands on */
   tags: Box[]; foot: number;
@@ -40,9 +40,10 @@ export function saleLayout(W: number, H: number, sumWide: number, two = false): 
     return ((c * R.wK * per + 2 * gap) * L.podium.wK) / P.w;
   };
   const tall = (c: number): number => c * C.mid * (R.topK + R.baseK) + (P.stand + P.below) * over(c);
-  // the sign: its crown under the screen's top, the ribbon and the number in it; on a low window it gives way to the smallest chests
-  const N = L.sign, crownK = N.crown.w * N.crown.ratio - N.crown.sink, left = all.y - h / 2 - N.top - L.ribbon.foot * u - 2 * L.air.least - tall(C.min);
-  const k = Math.min((W - 2 * N.side) / N.w, u, Math.max(N.least, left / (N.w * N.ratio + crownK))), signW = N.w * k, signH = signW * N.ratio;
+  // the sign: its crown under the screen's top, the ribbon and the number in it. On a low window it gives way to the smallest chests: first its crown goes, then it shrinks
+  const N = L.sign, most = Math.min((W - 2 * N.side) / N.w, u), left = all.y - h / 2 - N.top - L.ribbon.foot * u - 2 * L.air.least - tall(C.min);
+  const tallK = N.w * N.ratio, seatK = N.crown.w * N.crown.ratio - N.crown.sink, crown = left >= (tallK + seatK) * most, crownK = crown ? seatK : 0;
+  const k = Math.min(most, Math.max(N.least, left / (tallK + crownK))), signW = N.w * k, signH = signW * N.ratio;
   const signY = N.top + crownK * k, headFoot = signY + signH + L.ribbon.foot * u;
   const room = all.y - h / 2 - headFoot;
   let c = Math.min(C.max, (grid - 2 * L.podium.edge - 2 * gap) / (R.wK * per));
@@ -60,7 +61,7 @@ export function saleLayout(W: number, H: number, sumWide: number, two = false): 
   const tagW = Math.min(Math.max(L.tag.minW, (two ? L.tag.wide : L.tag.w) * u), dx - (two ? L.tag.near : L.tag.between));
   return {
     u, rk: N.ribbon.k * k, ribbonY: top + N.ribbon.y * signH, sizes, at, rowW, podium, all, lower,
-    sign: { y: top, w: signW, h: signH, k },
+    sign: { y: top, w: signW, h: signH, k, crown },
     sum: { y: top + N.sum.y * signH, k: Math.min((N.sum.w * signW) / (sumWide * N.sum.zoom), (N.sum.h * signH) / N.sum.cap) }, tags: at.map(({ x }) => ({ x, y: tagY, w: tagW, h: tagH })),
     foot: Math.min(tagY + tagH / 2 + L.tag.reach, all.y - h / 2),
   };
