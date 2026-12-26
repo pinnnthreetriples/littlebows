@@ -87,9 +87,10 @@ export class PackCard extends Container {
       this.sums.scale.set(k);
     });
   }
-  /** a pack that can be paid for; one that cannot is dim and answers nothing */
+  /** A pack that can be paid for; one that cannot is dim and answers nothing. What is on the card gets dim, not the card: its own alpha
+   *  is the sheet's while it comes in, and the server's answer in the middle of that made the last row blink. */
   set able(on: boolean) {
-    this.alpha = on ? 1 : SH.dim;
+    this.body.alpha = this.sums.alpha = on ? 1 : SH.dim;
     this.eventMode = on ? "static" : "none";
   }
   tick(t: number): void {

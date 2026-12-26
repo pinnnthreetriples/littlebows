@@ -41,7 +41,20 @@ export const SHOW_ART = {
   coupon: [STAGED.sheet, GRAND.sheet],
 } as const;
 
-export const art = {
+/** The frames that stretch: all the running game reads of this file's lists (`artDef`). The lists themselves are the build's, so the start's
+ *  script leaves them out: whatever makes them is marked pure. */
+const FRAMES = {
+  bt_frame: { slice: [420, 0, 420, 0], srcW: 1000 },
+  bt_rim: { slice: [138, 0, 138, 0], srcW: 795 },
+  bt_glass: { slice: [109, 109, 109, 109], srcW: 737 },
+  gl_gold: { slice: [109, 109, 109, 109], srcW: 737 },
+  gl_pink: { slice: [109, 109, 109, 109], srcW: 737 },
+  button2: { slice: [204, 204, 204, 204], srcW: 1000 },
+  panel: { slice: [150, 150, 150, 150], srcW: 1100 },
+  bt_pill: { slice: [346, 0, 346, 0], srcW: 2149 },
+} satisfies Record<string, Pick<ArtDef, "slice" | "srcW">>;
+
+export const art = /* @__PURE__ */ (() => ({
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
   fx_glint: a("fx_glint.webp", "core", 90),
   fx_star: a("fx_star.webp", "core", 60),
@@ -55,13 +68,13 @@ export const art = {
   bt_next: a("bt_next.webp", "core", 60),
   bt_back: a("bt_back.webp", "core", 60), // the discount plate's arrow button (made to match the close and plus buttons)
   bt_off: a("bt_off.webp", "core", 24),
-  bt_frame: a("bt_frame.webp", "core", 360, { slice: [420, 0, 420, 0], srcW: 1000 }), // the button's gold frame with stars (tools/make-frames.mjs)
-  bt_rim: a("bt_rim.webp", "core", 360, { slice: [138, 0, 138, 0], srcW: 795 }), // the small buttons' thin gold rim (tools/make-rim.mjs)
-  bt_glass: a("bt_glass.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
-  gl_gold: a("gl_gold.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
-  gl_pink: a("gl_pink.webp", "core", 320, { slice: [109, 109, 109, 109], srcW: 737 }),
-  button2: a("button2.webp", "core", 300, { slice: [204, 204, 204, 204], srcW: 1000, brand: true }),
-  panel: a("panel.webp", "core", 300, { slice: [150, 150, 150, 150], srcW: 1100, brand: true }),
+  bt_frame: a("bt_frame.webp", "core", 360, FRAMES.bt_frame), // the button's gold frame with stars (tools/make-frames.mjs)
+  bt_rim: a("bt_rim.webp", "core", 360, FRAMES.bt_rim), // the small buttons' thin gold rim (tools/make-rim.mjs)
+  bt_glass: a("bt_glass.webp", "core", 320, FRAMES.bt_glass),
+  gl_gold: a("gl_gold.webp", "core", 320, FRAMES.gl_gold),
+  gl_pink: a("gl_pink.webp", "core", 320, FRAMES.gl_pink),
+  button2: a("button2.webp", "core", 300, { ...FRAMES.button2, brand: true }),
+  panel: a("panel.webp", "core", 300, { ...FRAMES.panel, brand: true }),
   cx_base: a("cx_base.webp", "core", 56, { brand: true }),
   cx_x: a("cx_x.webp", "core", 44),
   rd_green: a("rd_green.webp", "core", 100),
@@ -202,7 +215,7 @@ export const art = {
   bt_choice_violet: a("bt_choice_violet.webp", "chest", 180),
   bt_choice_blue: a("bt_choice_blue.webp", "chest", 180),
   bt_medal: a("bt_medal.webp", "chest", 100),
-  bt_pill: a("bt_pill.webp", "chest", 130, { slice: [346, 0, 346, 0], srcW: 2149 }),
+  bt_pill: a("bt_pill.webp", "chest", 130, FRAMES.bt_pill),
   env_back: a("env_back.webp", "chest", 210),
   env_front: a("env_front.webp", "chest", 210),
   env_flap_open: a("env_flap_open.webp", "chest", 210),
@@ -311,9 +324,9 @@ export const art = {
   sp_spark1: a("sp_spark1.webp", "sapper", 16), sp_spark2: a("sp_spark2.webp", "sapper", 12), sp_spark3: a("sp_spark3.webp", "sapper", 14), sp_spark4: a("sp_spark4.webp", "sapper", 16),
   sp_ribbon1: a("sp_ribbon1.webp", "sapper", 20), sp_ribbon2: a("sp_ribbon2.webp", "sapper", 20), sp_ribbon3: a("sp_ribbon3.webp", "sapper", 20), sp_ribbon4: a("sp_ribbon4.webp", "sapper", 20),
   sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
-} satisfies Record<string, ArtDef>;
+}) satisfies Record<string, ArtDef>)();
 
-/** The pictures of «Барабаны». Apart from `art`, which is in the start's script: only the asset build reads this list. */
+/** The pictures of «Барабаны». Only the asset build reads this list. */
 export const reelsArt = /* @__PURE__ */ (() => ({
   // ---- «Барабаны» (scenes/reels.ts): the arch with the counter, the console, the eight symbols (`_b`: smeared, for the reels at speed), the velvet and the pieces of a preview. How big each stands on the 1170-wide stage: design/parts/reels.ts `size`.
   // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
@@ -440,8 +453,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
 }) satisfies Record<string, ArtDef>)();
 
 /** The layers of the wheel's star prizes of 30+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
- *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Apart from `art`, which is in the
- *  start's script: only the asset build reads this list. */
+ *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Only the asset build
+ *  reads this list. */
 const starSheet = <K extends string>(max: Record<K, number>): Record<K, ArtDef> =>
   Object.fromEntries(Object.entries<number>(max).map(([k, m]) => [k, a(`${k}.webp`, "night", m, { sheet: "stars8" })])) as Record<K, ArtDef>;
 export const starArt = /* @__PURE__ */ starSheet({
@@ -453,7 +466,7 @@ export const starArt = /* @__PURE__ */ starSheet({
 export type StarArtName = keyof typeof starArt;
 
 export type ArtName = keyof typeof art | keyof typeof reelsArt;
-/** a picture's entry in the start's list; none for «Барабаны», whose pictures have no 9-slice */
-export const artDef = (name: ArtName): ArtDef | undefined => (art as Partial<Record<ArtName, ArtDef>>)[name];
+/** how a picture stretches; none for one that has no 9-slice */
+export const artDef = (name: ArtName): Pick<ArtDef, "slice" | "srcW"> | undefined => (FRAMES as Partial<Record<ArtName, Pick<ArtDef, "slice" | "srcW">>>)[name];
 /** the source pictures (the game's own copy: the PNG master where one exists, else the WebP/JPG) */
 export const SOURCE_DIR = "art";
