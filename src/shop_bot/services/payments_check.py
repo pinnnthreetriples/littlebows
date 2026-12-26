@@ -221,13 +221,25 @@ async def _payments(
 
 
 async def _balances(uow: Uow) -> list[Problem]:
+    off_ledger = await uow.wallet.off_ledger()
     stars_off = [
         Problem(
             f"balance:{user_id}",
             f"Баланс игрока id {user_id}: на счёте {stars} ⭐, по истории {ledger} ⭐",
             mark=str(stars - ledger),
         )
-        for user_id, stars, ledger in await uow.wallet.off_ledger()
+        for user_id, stars, ledger in off_ledger
+    ]
+    told = {user_id for user_id, *_ in off_ledger}  # one line about a player's stars is enough
+    accounts_off = [
+        Problem(
+            f"balance:out:{user_id}",
+            f"Баланс игрока id {user_id}: на счёте {stars} ⭐, а вывести можно {out} ⭐, хотя звёзд "
+            "он не покупал",
+            mark=str(stars - out),
+        )
+        for user_id, stars, out in await uow.wallet.off_accounts()
+        if user_id not in told
     ]
     others_off = [
         Problem(
@@ -237,7 +249,7 @@ async def _balances(uow: Uow) -> list[Problem]:
         )
         for user_id, what, count, ledger in await uow.wallet.try_key_moves.off_ledger()
     ]
-    return stars_off + others_off
+    return stars_off + accounts_off + others_off
 
 
 def _text(problems: list[Problem]) -> str:

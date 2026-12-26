@@ -1038,7 +1038,7 @@
           "type": "integer"
         },
         "wallet_stars": {
-          "description": "The price in the game's own stars.",
+          "description": "The price in the stars of the player's account: no code or discount of his takes off it.",
           "type": "integer"
         }
       },
@@ -1610,11 +1610,15 @@
           "type": "array"
         },
         "methods": {
-          "description": "The ways to pay that are on, in the order the page offers them.",
+          "description": "The ways to pay with money that are on, in the order the page offers them.",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "account": {
+          "description": "The stars of `wallet` pay for a pack too, at its `wallet_stars`: the first way the page offers\n(services/games/tries_for_stars.py; the owner's switch; never on the site).",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1622,21 +1626,22 @@
         "price_cents",
         "price_stars",
         "packs",
-        "methods"
+        "methods",
+        "account"
       ],
       "title": "ServerTries",
       "type": "object"
     },
     "ServerWallet": {
       "additionalProperties": false,
-      "description": "The two accounts of the player's stars (owner 2026-12-19).",
+      "description": "The two accounts of the player's stars (owner 2026-12-19). A pack of tries is bought from both\ntogether, those only to play with first.",
       "properties": {
         "play": {
-          "description": "Topped up and free stars: they play, never staked or taken out.",
+          "description": "Topped up and free stars of old: they play, never staked or taken out.",
           "type": "integer"
         },
         "out": {
-          "description": "Won in the games, the staking's income and a stake come back: taken out by the withdrawal's window.",
+          "description": "Won in the games or given by them: taken out by the withdrawal's window.",
           "type": "integer"
         }
       },

@@ -100,7 +100,7 @@ async def test_closed_a_player_reads_that_the_game_opens_soon(
     # and the payment screens of both, with their ways to pay
     screens = ("tries:0", "tries_buy:5", "offer_tries:0", "stars_topup:0", "stars_pack:100")
     goods = (pay_arg(tries.KIND, 5), pay_arg(wallet.KIND, 100))
-    ways = ("pay_methods", "pay_stars", "pay_crypto", "pay_free")
+    ways = ("pay_methods", "pay_stars", "pay_crypto", "pay_free", "pay_account", "pay_account_buy")
     for old in (*screens, *(f"{way}:{arg}" for way in ways for arg in goods)):
         await client.press_data(f"s:{old}")
         assert client.text().startswith("🛠 Идут технические работы"), old

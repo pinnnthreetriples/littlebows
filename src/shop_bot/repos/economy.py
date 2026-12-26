@@ -72,6 +72,14 @@ class EconomyRepo:
         )
         return int(await self.session.scalar(stmt) or 0)
 
+    async def from_account(self, span: Span) -> tuple[int, int]:
+        """(tries, stars) of the packs of tries bought from the players' accounts: no money."""
+        stmt = select(
+            func.coalesce(func.sum(StarMove.ref), 0), func.coalesce(func.sum(-StarMove.amount), 0)
+        ).where(StarMove.kind == "tries", *span.bounds(StarMove.created_at, StarMove.user_id))
+        tries, stars = (await self.session.execute(stmt)).one()
+        return int(tries or 0), int(stars or 0)
+
     async def keys_sold(self, span: Span) -> tuple[int, int]:
         """The keys got for videos sold from the plays of the span: (pool games', all)."""
         pool = case((pool_plays(), GamePlay.deck_sold), else_=0)

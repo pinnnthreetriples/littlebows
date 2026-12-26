@@ -82,7 +82,7 @@ class ServerPack(TypedDict):
     was_stars: int
     """What as many single tries cost."""
     wallet_stars: int
-    """The price in the game's own stars."""
+    """The price in the stars of the player's account: no code or discount of his takes off it."""
 
 
 @with_config(STRICT)
@@ -93,7 +93,10 @@ class ServerTries(TypedDict):
     price_stars: int
     packs: list[ServerPack]
     methods: list[str]
-    """The ways to pay that are on, in the order the page offers them."""
+    """The ways to pay with money that are on, in the order the page offers them."""
+    account: bool
+    """The stars of `wallet` pay for a pack too, at its `wallet_stars`: the first way the page offers
+    (services/games/tries_for_stars.py; the owner's switch; never on the site)."""
 
 
 @with_config(STRICT)
@@ -108,12 +111,13 @@ class ServerReminder(TypedDict):
 
 @with_config(STRICT)
 class ServerWallet(TypedDict):
-    """The two accounts of the player's stars (owner 2026-12-19)."""
+    """The two accounts of the player's stars (owner 2026-12-19). A pack of tries is bought from both
+    together, those only to play with first."""
 
     play: int
-    """Topped up and free stars: they play, never staked or taken out."""
+    """Topped up and free stars of old: they play, never staked or taken out."""
     out: int
-    """Won in the games, the staking's income and a stake come back: taken out by the withdrawal's window."""
+    """Won in the games or given by them: taken out by the withdrawal's window."""
 
 
 @with_config(STRICT)

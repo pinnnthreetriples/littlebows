@@ -35,7 +35,9 @@ SUPER_GOAL, SUPER_VIDEOS = "gift_super_stars", "gift_super_videos"
 FULL_GOAL, FULL_TARIFF = "gift_full_stars", "gift_full_tariff"
 SETTINGS = (SUPER_GOAL, SUPER_VIDEOS, FULL_GOAL, FULL_TARIFF)
 
-NOT_YET = mark("До подарка осталось потратить звёзд: {count}.")
+NOT_YET = mark(
+    "До подарка осталось потратить звёзд: {count}. Считаются только попытки, купленные за деньги."
+)
 GONE = mark("Этот подарок сейчас недоступен.")
 SHORT = mark("Подарок ещё собирается. Он никуда не денется, загляни позже.")
 

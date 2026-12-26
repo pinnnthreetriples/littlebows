@@ -36,6 +36,11 @@ class User(Base):
     # in `try_key_moves` (db/models/room.py).
     bonus_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # How many of `game_tries` were bought from the account of won stars and what was paid for these
+    # (services/games/tries_for_stars.py). They are spent last (repos/users.py), and a spin of
+    # «Барабаны» keeps the stars of the one it took (`ReelSpin.returned`).
+    account_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    account_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The secret room (services/games/room.py): a key per sold prize video pays for one spin of
     # its star wheel; the stars are the player's in-game wallet, every change of it has a row in
     # `star_moves` (db/models/room.py).
@@ -43,8 +48,8 @@ class User(Base):
     game_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Two accounts in that wallet (the owner, 2026-12-19: «то, что пополнил человек, нельзя вывести,
     # можно только то, что выиграл»): `game_stars_out` of the `game_stars` were won or given and can
-    # be taken out, the rest (bought, or given by the older rule) is only to play with. Never above
-    # `game_stars`; a bet spends the stars to play with first (repos/wallet.py).
+    # be taken out or buy tries, the rest (bought, or given by the older rule) is only to play with.
+    # Never above `game_stars`; a purchase spends the stars to play with first (repos/wallet.py).
     game_stars_out: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The stars withdrawal's window (services/games/withdraw.py): when the first entry into the
     # secret room with a key started it (None: no window), the day-21 window was shown in the

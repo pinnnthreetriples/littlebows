@@ -21,6 +21,7 @@ from shop_bot.repos.antifraud import PlayerActivity
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.games import pay_out as pay_out_mod
+from shop_bot.services.games import tries_for_stars
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.games.pay_out import ban_button, reject_button, sent_button
 from shop_bot.services.games.profile import withdrawal
@@ -146,6 +147,8 @@ async def test_pair_matching_avoids_single_ua_false_positive_and_flags_pair_and_
         await session.commit()
     await give(sessionmaker, keys=1, stars=700)
     await deposit(sessionmaker, stars=50, wager=1400)
+    async with sessionmaker() as session:
+        await tries_for_stars.buy(Uow(session), PLAYER, 5, 122, "from-account-1")
     await window(sessionmaker, DAYS + 1)
     resp = await web.post(
         "/api/withdraw", headers={**auth(PLAYER), **shared_pair}, json={"request_id": "af-req-0001"}
@@ -154,6 +157,7 @@ async def test_pair_matching_avoids_single_ua_false_positive_and_flags_pair_and_
     [msg] = _sent(bot, ADMIN)
     text = msg.text or ""
     assert "💳 Пополнил: ⭐ 50 · Отыграл: ⭐ 1400" in text
+    assert "🎟 Со счёта куплено попыток: 5 за ⭐ 122\n📱 Связи (IP+устр.): 1" in text
     assert "📱 Связи (IP+устр.): 1 · из них выводили: 1" in text
     assert "совпадение IP+устр. (1 акк.)" in text and "связанные уже выводили (1 акк.)" in text
     markup = msg.reply_markup

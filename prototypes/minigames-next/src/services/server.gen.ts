@@ -636,7 +636,7 @@ export interface ServerPack {
    */
   was_stars: number;
   /**
-   * The price in the game's own stars.
+   * The price in the stars of the player's account: no code or discount of his takes off it.
    */
   wallet_stars: number;
 }
@@ -834,20 +834,26 @@ export interface ServerTries {
   price_stars: number;
   packs: ServerPack[];
   /**
-   * The ways to pay that are on, in the order the page offers them.
+   * The ways to pay with money that are on, in the order the page offers them.
    */
   methods: string[];
+  /**
+   * The stars of `wallet` pay for a pack too, at its `wallet_stars`: the first way the page offers
+   * (services/games/tries_for_stars.py; the owner's switch; never on the site).
+   */
+  account: boolean;
 }
 /**
- * The two accounts of the player's stars (owner 2026-12-19).
+ * The two accounts of the player's stars (owner 2026-12-19). A pack of tries is bought from both
+ * together, those only to play with first.
  */
 export interface ServerWallet {
   /**
-   * Topped up and free stars: they play, never staked or taken out.
+   * Topped up and free stars of old: they play, never staked or taken out.
    */
   play: number;
   /**
-   * Won in the games, the staking's income and a stake come back: taken out by the withdrawal's window.
+   * Won in the games or given by them: taken out by the withdrawal's window.
    */
   out: number;
 }

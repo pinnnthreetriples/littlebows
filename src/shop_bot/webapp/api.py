@@ -48,7 +48,7 @@ from shop_bot.webapp.site_gate import telegram_only
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 PLAY_ID = re.compile(r"[0-9]{1,18}")  # always fits the database's integer
-PAY_METHODS = ("stars", "cryptobot")  # in the order the page offers them
+PAY_METHODS = ("cryptobot", "stars")  # in the order the page offers them
 BAD_REQUEST = mark("Некорректный запрос.")
 
 
@@ -78,6 +78,7 @@ async def get_state(request: web.Request) -> web.Response:
     body["tries"]["methods"] = [
         m for m in PAY_METHODS if await method_is_on(uow, config, m, stars_bot)
     ]
+    body["tries"]["account"] &= not request[ON_SITE]  # nothing is bought there: middleware.py
     body["offer"] = await _offer(request)
     admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
     payload: dict[str, Any] = {**body, "admin": admin, "lang": current()}

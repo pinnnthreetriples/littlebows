@@ -22,7 +22,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import GameStats
 from shop_bot.services import admins
-from shop_bot.services.games import editor, new_game, streak
+from shop_bot.services.games import editor, new_game, streak, tries_for_stars
 from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.economics import check_live_rtp, economics
 from shop_bot.services.games.limits import Moment
@@ -61,10 +61,14 @@ async def list_panel(ctx: Ctx) -> Rendered:
     hour = await reminder_hour(ctx.uow)
     bonus = await ctx.uow.settings.get_bool(editor.STREAK)
     fresh = await ctx.uow.settings.get_bool(new_game.SWITCH)
+    account = await ctx.uow.settings.get_bool(tries_for_stars.SWITCH)
     main = admins.is_main(ctx.config, ctx.user_id)
     if main:  # another admin reads the prices in the text
         rows.append([cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))])
         rows.append([cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))])
+        rows.append(
+            [cb(f"💰 Попытки со счёта: {'вкл' if account else 'выкл'}", game_cb("account"))]
+        )
     rows += [
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
         [cb(f"🕚 Время напоминания: с {hour}:00", game_cb("remind_hour"))],
@@ -87,6 +91,8 @@ async def list_panel(ctx: Ctx) -> Rendered:
         "Москве; дальше он покупает попытки. "
         "Приз — число видео из архива или 🎟 дополнительная попытка.\n\n"
         f"Попытка: ⭐ {stars} · {usd(cents)}. Наборы: 1, 5, 10, 25, 50 и 100, чем больше, тем дешевле.\n"
+        f"💰 Попытки со счёта: {'можно' if account else 'нельзя'} купить за выигранные и подаренные "
+        "звёзды. Для вывода и подарков такая покупка не считается.\n"
         f"Напоминание «🍀 Бесплатная попытка снова доступна» приходит один раз в день, с {hour}:00 "
         "по Москве, тем, кто уже играл и сегодня ещё не играл бесплатно; каждый может отключить "
         "его у себя. Текст напоминания — в «🎨 Тексты и кнопки».\n"
@@ -230,7 +236,12 @@ async def get_game(ctx: Ctx, game_id: int) -> Game:
 
 
 # The owner's switches on the «🍀 Зона удачи» screen: action -> the setting it turns on and off.
-SWITCHES = {"remind": editor.REMINDER, "streak": editor.STREAK, "new_game": new_game.SWITCH}
+SWITCHES = {
+    "remind": editor.REMINDER,
+    "streak": editor.STREAK,
+    "new_game": new_game.SWITCH,
+    "account": tries_for_stars.SWITCH,
+}
 
 
 async def _questions(ctx: Ctx) -> dict[str, tuple[str, str]]:

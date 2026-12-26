@@ -14,7 +14,7 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import gifts, sapper, tries, wallet
+from shop_bot.services.games import gifts, sapper, tries, tries_for_stars, wallet
 from shop_bot.services.games import new_game as switch
 from shop_bot.services.games.chests import chests_json
 from shop_bot.services.games.daily import day_of, free_json
@@ -56,6 +56,7 @@ SETTINGS = (
     "luck_reminder_enabled",
     wallet.PACKS_KEY,
     wallet.TOPUP_KEY,
+    tries_for_stars.SWITCH,
     *gifts.SETTINGS,
     *sapper.SWITCHES,  # with the new game's
     REELS,
@@ -177,6 +178,7 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
         "tries": {
             "balance": user.tries_balance if user else 0,
             **await terms_for(uow, user_id, *prices),
+            "account": tries_for_stars.his_own(user_id) and cfg[tries_for_stars.SWITCH] == "1",
         },
         "reminder": {
             "on": bool(user and user.luck_reminder),

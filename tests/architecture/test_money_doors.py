@@ -28,6 +28,8 @@ ALLOWED: dict[str, dict[str, str]] = {
     "User.game_keys": {"repos/wallet.py": "the door", "services/web_guests.py": MERGE},
     "User.game_tries": {"repos/users.py": "the door", "services/web_guests.py": MERGE},
     "User.bonus_tries": {"repos/users.py": "the door", "services/web_guests.py": MERGE},
+    "User.account_tries": {"repos/users.py": "the door"},  # a guest has none: nothing to merge
+    "User.account_stars": {"repos/users.py": "the door"},
     "User.*": {"repos/users.py": "the door: one of the two columns of tries"},
     "StarMove.amount": {"repos/wallet.py": "the door"},
     "TryKeyMove.amount": {"repos/try_key_moves.py": "the door"},

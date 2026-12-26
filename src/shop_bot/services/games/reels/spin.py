@@ -223,7 +223,7 @@ async def _settle(
         prize_id=prize.id,
         kind=prize.kind,
         amount=prize.amount,
-        cost=await spent.cost(uow, user.id),
+        **await spent.price(uow, user.id),
         admin=request.admin,
         config_id=draw.config_id,
         shut=draw.shut.reasons(spent.source),

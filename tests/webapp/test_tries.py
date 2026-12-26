@@ -192,7 +192,7 @@ async def test_the_state_lists_the_payment_methods_that_are_on(
     await open_game(sessionmaker)
     assert await _methods(web) == []
     assert await _methods(paying) == ["stars"]
-    assert await _methods(both) == ["stars", "cryptobot"]
+    assert await _methods(both) == ["cryptobot", "stars"]
     async with sessionmaker() as session:
         await Uow(session).settings.set("stars_enabled", "0")
         await session.commit()

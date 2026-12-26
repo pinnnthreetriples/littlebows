@@ -118,6 +118,8 @@ KNOWN = (
     Known("game_try_price_cents", NUMBER, "50", 1, 10_000_000),
     # also what a play costs in game stars (the room's spin_price)
     Known("game_try_price_stars", NUMBER, "25", 1, 100_000),
+    # tries are bought from the account of won stars too (games/tries_for_stars.py)
+    Known("tries_account_enabled", SWITCH, "1"),
     # the game stars a player can buy (games/wallet.py)
     Known("game_star_packs", NUMBERS, "50,100,250,500", 1, 10_000),
     Known("video_peek_enabled", SWITCH),  # services/games/peek.py
