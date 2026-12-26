@@ -56,6 +56,8 @@ export class Film extends Container {
   /** where a finger counts: the field; the winning cells */
   private readonly area = new Rectangle(0, reelsLook.top, reelsLook.stage.w, 0);
   private cells: readonly Cell[] = [];
+  /** it is born out of the crystal ball, here (gala/orb.ts): the clappers are in it already; null: they clap together on the reels */
+  private born: { readonly x: number; readonly y: number } | null = null;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; gone: () => void; shake: (y: number, s: number) => void; quake: (a: number) => void; lamps: (k: number) => void; run: () => void; /** the console's half-dark, 0..1 */ desk: (k: number) => void; camera: (k: number, x: number, y: number) => void }) {
     super({ label: "film" });
     this.hitArea = this.area;
@@ -103,10 +105,11 @@ export class Film extends Container {
   }
 
   /** The show, then the choice; `cells`: the winning ones; `around`: all that stand on the reels; `floor`: where the console begins; `mild`: without a choice it is kept. Resolves with what became of the video. */
-  show(cells: readonly Cell[], around: readonly Cell[], floor: number, mild: boolean): Promise<Fate> {
+  show(cells: readonly Cell[], around: readonly Cell[], floor: number, mild: boolean, born: { readonly x: number; readonly y: number } | null = null): Promise<Fate> {
     const { top } = reelsLook, c = this.choice;
     this.late = mild ? "keep" : "gone";
     this.cells = cells;
+    this.born = born;
     this.area.height = floor - top;
     c.left = V.think;
     c.dx = c.near = c.side = c.u = c.ding = this.moved = this.shift = this.caught = 0;
@@ -116,9 +119,10 @@ export class Film extends Container {
     this.lesson = Infinity;
     this.hand.visible = false;
     this.visible = true;
-    this.kit.begin(top, floor, cells[MID].x, cells[MID].y, around);
+    const { x, y } = born ?? cells[MID];
+    this.kit.begin(top, floor, x, y, around);
     this.second(V.think);
-    this.scene.begin(cells, this.pieces[this.turn++ % this.pieces.length] ?? null);
+    this.scene.begin(cells, this.pieces[this.turn++ % this.pieces.length] ?? null, !!born);
     this.h.desk(V.desk);
     accent("film");
     haptic("press");
@@ -127,7 +131,7 @@ export class Film extends Container {
   /** The field has another height now (`floor`: where the console begins; the cells stand in their new places): all of it stands anew, the time runs on. */
   place(floor: number): void {
     if (!this.visible) return;
-    const { top } = reelsLook, { x, y } = this.cells[MID];
+    const { top } = reelsLook, { x, y } = this.born ?? this.cells[MID];
     this.area.height = floor - top;
     this.kit.seat(top, floor, x, y);
     this.scene.place();

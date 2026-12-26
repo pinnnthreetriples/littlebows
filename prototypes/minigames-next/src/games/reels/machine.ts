@@ -6,6 +6,7 @@ import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
+import { galaLook } from "../../design/parts/reelsGala";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { seamsLook } from "../../design/parts/reelsSeams";
 import { spinLook } from "../../design/parts/reelsSpin";
@@ -20,6 +21,7 @@ import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
 import type { Cell } from "./reel";
+import { type Gala, grand } from "./gala/gala";
 import { greet } from "./greet";
 import { pokes } from "./poke";
 import { Stage } from "./stage";
@@ -180,7 +182,11 @@ export class Machine {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
       press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
-      coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => this.fade(0, F.dawn), taken: () => h.home() },
+      coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => {
+        this.stage.gala.close();
+        this.fade(0, F.dawn);
+      }, taken: () => h.home() },
+      gala: { come: (n) => this.counts(n), home: () => this.stage.counter.punch() },
       touch: () => {
         const { wind } = this.stage, G = R.console;
         this.asks?.kill();
@@ -646,9 +652,17 @@ export class Machine {
     const { board, counter, desk, wind } = this.stage;
     await wind.handsOff();
     await this.clearView();
+    desk.sleep(true);
+    const { gala } = this;
+    if (gala) {
+      // each of them is seen, and is his, before anything is asked
+      this.settle();
+      this.skip = () => gala.hurry();
+      await gala.pour([...new Set(show.lines.flatMap((l) => l.path.slice(0, l.n).map((r, c) => this.stage.reels[c].row(r))))], n, this.quick);
+      this.skip = null;
+    }
     counter.say(["video", "×", ...String(n)]);
     this.cheer(1);
-    desk.sleep(true);
     const sell = (await board.open("many", show.lines.flatMap((l) => l.path.slice(0, l.n)))) === "other";
     this.due = null;
     this.visit.fate(sell ? "sell" : "keep", n);
@@ -657,6 +671,15 @@ export class Machine {
     desk.sleep(false);
     this.clear();
     this.revive();
+  }
+  /** so many videos have come out of the ball */
+  private counts(n: number): void {
+    this.stage.counter.say(["video", "×", ...String(n)]);
+    this.stage.counter.punch();
+  }
+  /** The hall of the great gifts: not before its pictures are here. */
+  private get gala(): Gala | null {
+    return this.h.scenery() ? null : this.stage.gala;
   }
   /** The key is his when the server says so: until then the counter does not. */
   private async sells(n: number): Promise<void> {
@@ -865,6 +888,7 @@ export class Machine {
     stage.board.close();
     stage.tally.stop();
     stage.tickets.stop();
+    stage.gala.close();
     stage.win.leave();
     this.fade(0, F.offS);
     for (const r of stage.reels)
@@ -982,6 +1006,8 @@ export class Machine {
       flock.rush();
     };
     counter.say([]);
+    const gala = stars >= galaLook.stars.from ? this.gala : null, big = grand(stars);
+    gala?.stars(tally.at.x, y, big);
     const whole = tally.count(stars, y, s, k, win.hue, win.ring);
     if (hasty) tally.hurry();
     else flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n, y), () => tally.tap(), tally.at, T.pour);
@@ -990,6 +1016,7 @@ export class Machine {
     haptic("big");
     win.lights(tally.at.x, y, lerp(L.streaks[0], L.streaks[1], k), tally.half);
     win.coins(tally.at.x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
+    gala?.paid(stars, big);
     const crowned = stars >= T.crown.from;
     stage.quake.hit(crowned ? T.crown.first : lerp(L.quake[0], L.quake[1], k));
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
@@ -1001,12 +1028,20 @@ export class Machine {
     }
     await this.hold((crowned ? T.crown.stand : lerp(T.stand[0], T.stand[1], k)) * row);
     await this.worded();
+    gala?.close();
     await this.bank(stars, T.hold * row);
   }
   /** Attempts are won: each watch throws its ticket, they clap together into the ones that are his, their sum is struck in beside them with its word, and one after another they strike the console. */
   private async admit(show: ReelsPlay, n: number, hasty: boolean): Promise<void> {
-    const { stage } = this, { tickets, tally, win, counter, lamps, quake } = stage, G = ticketsLook, C = G.clap, i = n > 1 ? 1 : 0, whole = this.quick || hasty, pace = this.quick ? G.quick : hasty ? G.hasty : this.rowGoes() ? G.row : 1, at = this.nook(show), y = tally.level(at), row = this.quick ? tallyLook.small.quick[1] : this.rowGoes() ? tallyLook.row : 1;
+    const { stage } = this, { tickets, tally, win, counter, lamps, quake } = stage, G = ticketsLook, C = G.clap, i = n > 1 ? 1 : 0, whole = this.quick || hasty, pace = this.quick ? G.quick : hasty ? G.hasty : this.rowGoes() ? G.row : 1, gala = whole ? null : this.gala, at = gala ? tally.asks(gala.tries(galaLook.watch.power[i])) : this.nook(show), y = tally.level(at), row = this.quick ? tallyLook.small.quick[1] : this.rowGoes() ? tallyLook.row : 1;
     counter.say([]);
+    tickets.solemn = gala ? galaLook.watch.wheel : 1;
+    tickets.spins = gala && (() => {
+      // the winners have given their tickets: they step back into the dark
+      win.leave();
+      for (const c of this.won) c.calm();
+      gala.circle();
+    });
     const met = tickets.gather(n, win.winners, y, stage.reels[0].rest(0), pace);
     this.skip = () => {
       win.spill();
@@ -1021,11 +1056,13 @@ export class Machine {
     this.skip = () => (brief = true);
     accent("boom");
     haptic("big");
+    gala?.strike(galaLook.watch.power[i]);
     quake.hit(C.quake[i] * (this.quick ? quakeLook.quick : 1));
     win.lights(MID, y, C.streaks[i], 0);
     win.coins(MID, y, C.gears[i], 0);
     this.blaze = Math.max(this.blaze, C.lamps);
-    await this.acts.wait(G.ram.after[i] / pace);
+    await this.acts.wait((gala ? galaLook.watch.after[i] : G.ram.after[i]) / pace);
+    gala?.sum();
     const strikes = tally.tries(n, at, G.sum.share[i], win.hue, win.ring, G.ram.room[i]), word = at - tallyLook.crown.y;
     // the quick mode has time for one blow: the word strikes with the number
     if (this.quick) tally.crown(word, G.ram.s);
@@ -1041,6 +1078,8 @@ export class Machine {
     if (i) lamps.run(tallyLook.crown.strike + tallyLook.crown.lamps);
     await this.hold(brief ? F.glance : G.sum.stand[i] * row);
     await this.worded();
+    gala?.close();
+    if (gala) win.recall();
     await this.home(n);
   }
   /** A finger was quicker than the word over the sum: it strikes at once and is seen, a blow never comes of nothing. */
@@ -1119,6 +1158,7 @@ export class Machine {
     accent("gleam");
     haptic("land");
     win.lights(x, y, P.streaks, tally.half);
+    this.stage.gala.hall.wink("stars", x, y, small ? galaLook.wink.power : 1);
     // a sum that found no free row is no small one: it strikes as hard as when it has run up
     const L = tallyLook.last, k = win.share;
     if (!small) win.coins(x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
@@ -1269,7 +1309,11 @@ export class Machine {
     this.settle();
     const around = reels.flatMap((r) => r.cells);
     this.pace = B.win;
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), around, this.stage.deskY + R.field.floor, mild);
+    const cells = reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), { gala } = this;
+    this.skip = () => gala?.hurry();
+    const born = gala && await gala.birth(cells, this.quick);
+    this.skip = null;
+    const fate = await film.show(cells, around, this.stage.deskY + R.field.floor, mild, born);
     this.visit.fate(fate);
     if (fate !== "sell") void this.h.fate(fate);
     this.h.arrow(true);
@@ -1306,6 +1350,7 @@ export class Machine {
     for (const c of this.won) c.calm();
     this.won.clear();
     this.fade(1, F.offS);
+    this.gala?.voucher(this.stage.coupon.mid);
     this.stage.desk.moves.win(1);
     this.glad = 1;
   }
@@ -1314,6 +1359,7 @@ export class Machine {
     const { counter, lamps } = this.stage;
     counter.say(["−", ...String(percent), "%"]);
     counter.punch();
+    this.gala?.sealed(this.stage.coupon.roof, this.quick);
     lamps.flare(1);
     lamps.run(0);
     this.glad = 1;
@@ -1421,6 +1467,7 @@ export class Machine {
     s.gears.step(dt);
     s.board.step(dt);
     s.coupon.step(dt);
+    s.gala.step(dt);
     if (s.film.visible) s.film.step(dt);
     s.reveal.step(dt);
     s.sparks.step(ms);
