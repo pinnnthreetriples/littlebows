@@ -34,7 +34,7 @@ export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, FILMED.sheet, GRAND.shee
  *  tests/bot/reels-memory.spec.ts plays them all: a picture that is missing here is sent in the middle of the show */
 export const SHOW_ART = {
   video: [FILMED.sheet, CLOTH.sheet, GRAND.sheet],
-  videos: [FILMED.sheet],
+  videos: [FILMED.sheet, GRAND.sheet],
   sale: [STAGED.sheet, GRAND.sheet],
   big: [GRAND.sheet, SHOW.sheet, CLOTH.sheet],
   catch: [GRAND.sheet, CLOTH.sheet],
@@ -400,6 +400,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_heart: a("rl_sh_heart.png", "reels", 50, DRUMS), rl_lit_heart: a("rl_lit_heart.png", "reels", 106, DRUMS),
   rl_sh_jester: a("rl_sh_jester.png", "reels", 50, DRUMS), rl_lit_jester: a("rl_lit_jester.png", "reels", 105, DRUMS),
   rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
+  rl_go_sky: a("rl_go_sky.png", "reels", 170, FILMED), rl_go_glass: a("rl_go_glass.png", "reels", 170, FILMED), // the crystal ball a video is born from (tools/make-gala.py)
   // «ВИДЕО!», «ТВОЁ ВИДЕО!», «ТВОЙ КЛЮЧ!», «НЕ УСПЕЛ!» (tools/make-words.py)
   rl_vw_0: a("rl_vw_0.png", "reels", 362, FILMED), rl_vw_1: a("rl_vw_1.png", "reels", 353, FILMED), rl_vw_2: a("rl_vw_2.png", "reels", 342, FILMED), rl_vw_3: a("rl_vw_3.png", "reels", 284, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
