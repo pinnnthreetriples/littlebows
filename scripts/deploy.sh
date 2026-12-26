@@ -9,7 +9,9 @@ KEY="${SHOPBOT_KEY:-$HOME/.ssh/gosputin_vps}"
 REPO="pinnnthreetriples/littlebows"
 APP=/opt/littlebows/app
 # The Python the bot runs on. A server with another one is moved to it by the next deploy.
-PYTHON=3.15
+PYTHON=3.15.3
+# The uv that downloads that Python: the server's own one knows only the versions older than itself.
+PYTHON_UV=0.13.17
 ssh_() { ssh -o BatchMode=yes -i "$KEY" "$HOST" "$@"; }
 # Goes before what changes the server: two deploys at once would mix their code and backups. The
 # lock is an open file of the remote shell, so it is free again however that shell ends.
@@ -39,10 +41,11 @@ git -c core.autocrlf=false archive --format=tar "$sha" \
   | ssh_ "$LOCK; rm -rf /opt/littlebows/releases/$sha && mkdir -p /opt/littlebows/releases/$sha \
           && tar xf - -C /opt/littlebows/releases/$sha"
 
-ssh_ "$LOCK; exec bash -s -- $sha $PYTHON" <<'REMOTE'
+ssh_ "$LOCK; exec bash -s -- $sha $PYTHON $PYTHON_UV" <<'REMOTE'
 set -euo pipefail
 sha=$1
 python=$2
+python_uv=$3
 app=/opt/littlebows/app
 stamp=$(date +%Y%m%d-%H%M%S)
 keep=(--exclude=/.env --exclude=/data/ --exclude=/.venv/ --exclude=/DEPLOYED
@@ -57,24 +60,31 @@ with sqlite3.connect(sys.argv[1]) as src, sqlite3.connect(sys.argv[2]) as dst:
     src.backup(dst)
 PY
 
+# uv as the bot's user, in the current folder; `env` takes the variables given before the program.
+as_bot() {
+  runuser -u littlebows -- env HOME=/opt/littlebows \
+    UV_PYTHON_INSTALL_DIR=/opt/littlebows/.python "$@"
+}
+
 # sync_in <code folder> <environment> <Python version> [uv options]: the packages of that code, put
 # there by the bot's user. uv makes the environment anew when it is of another Python version.
 sync_in() {
   local code=$1 venv=$2 version=$3
   shift 3
-  (cd "$code" && runuser -u littlebows -- env HOME=/opt/littlebows \
-    UV_PYTHON_INSTALL_DIR=/opt/littlebows/.python UV_PROJECT_ENVIRONMENT="$venv" \
+  (cd "$code" && as_bot UV_PROJECT_ENVIRONMENT="$venv" \
     /usr/local/bin/uv sync --frozen --no-dev --python "$version" -q "$@")
 }
 
 # A new Python is tried first in an environment of its own, while the bot works: that downloads it and
 # its packages, so the real change takes seconds, and one that does not install never touches the bot.
-was=$("$app/.venv/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+was=$("$app/.venv/bin/python" -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])')
 if [ "$was" != "$python" ]; then
   echo "Python: $was -> $python"
   trial=/opt/littlebows/venv-trial
   rm -rf "$trial"
-  if ! sync_in "/opt/littlebows/releases/$sha" "$trial" "$python" --no-install-project; then
+  if ! (cd "$app" && as_bot /usr/local/bin/uv tool run -q "uv@$python_uv" \
+      python install -q --no-bin "$python") \
+    || ! sync_in "/opt/littlebows/releases/$sha" "$trial" "$python" --no-install-project; then
     rm -rf "$trial"
     echo "Python $python does not install on the server: this deploy did not touch the bot." >&2
     exit 1
