@@ -243,7 +243,7 @@ const fr: Messages = {
   "sale.all": "Tout prendre",
   "sale.all.short": "Tout",
   "sale.rest": "{n, plural, one {Prendre celle-ci} other {Prendre celles-ci}}",
-  "sale.rest.short": "{n, plural, one {Celle-ci} other {Celles-ci}}",
+  "sale.rest.short": "Prendre",
   "sale.close": "Fermer",
   "sale.stay": "Rester",
   "hist.chests": "Coffres du débutant",

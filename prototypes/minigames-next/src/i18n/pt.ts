@@ -243,7 +243,7 @@ const pt: Messages = {
   "sale.all": "Levar todos",
   "sale.all.short": "Todos",
   "sale.rest": "{n, plural, one {Levar este} other {Levar estes}}",
-  "sale.rest.short": "{n, plural, one {Este} other {Estes}}",
+  "sale.rest.short": "Levar",
   "sale.close": "Fechar",
   "sale.stay": "Ficar",
   "hist.chests": "Baús de novato",

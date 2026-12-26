@@ -147,6 +147,7 @@ test("CryptoBot: tries that come later buy nothing by themselves", async ({ page
 test("«Забрать эти» after one chest with too few tries: paid, the two are bought", async ({ page }) => {
   const { w } = await toSale(page, "paid", "stars", 3);
   await buyChest(page, 0);
+  await page.waitForTimeout(1000); // the button hears nothing for a moment after a purchase
   await tapText(page, /^Забрать эти$/);
   await tapText(page, TEN);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);

@@ -263,7 +263,7 @@ export const ru = {
   "sale.all": "Забрать все",
   "sale.all.short": "Все",
   "sale.rest": "{n, plural, one {Забрать это} other {Забрать эти}}",
-  "sale.rest.short": "{n, plural, one {Это} other {Эти}}",
+  "sale.rest.short": "Забрать",
   "sale.close": "Закрыть",
   "sale.stay": "Остаться",
   "hist.chests": "Сундуки с видео",

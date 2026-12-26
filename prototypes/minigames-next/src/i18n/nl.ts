@@ -243,7 +243,7 @@ const nl: Messages = {
   "sale.all": "Alles nemen",
   "sale.all.short": "Alles",
   "sale.rest": "{n, plural, one {Deze nemen} other {Deze nemen}}",
-  "sale.rest.short": "{n, plural, one {Deze} other {Deze}}",
+  "sale.rest.short": "Nemen",
   "sale.close": "Sluiten",
   "sale.stay": "Blijven",
   "hist.chests": "Kisten voor nieuwkomers",

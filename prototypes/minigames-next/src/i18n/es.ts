@@ -243,7 +243,7 @@ const es: Messages = {
   "sale.all": "Llevar todos",
   "sale.all.short": "Todos",
   "sale.rest": "{n, plural, one {Llevar este} other {Llevar estos}}",
-  "sale.rest.short": "{n, plural, one {Este} other {Estos}}",
+  "sale.rest.short": "Llevar",
   "sale.close": "Cerrar",
   "sale.stay": "Quedarme",
   "hist.chests": "Cofres de novato",

@@ -27,8 +27,8 @@ export class TrioPeek {
   private readonly looked = new Set<number>();
   readonly ready: Promise<void>;
 
-  /** `lift` (the discount's page, where a chest is looked into): a window is made as its piece comes, not at the tap, and stands so high over its chest */
-  constructor(private row: Chest[], private lay: TrioLayout, info: { peeks?: string[] }, private lift = 0) {
+  /** `lift` (the discount's page, where a chest is looked into): a window is made as its piece comes, not at the tap, and stands so high over its chest, its top never above `top` */
+  constructor(private row: Chest[], private lay: TrioLayout, info: { peeks?: string[] }, private lift = 0, private top = 0) {
     // each piece counts as soon as it has come (a slow one does not hold the others back)
     this.ready = piecesOf(row.map((_, i) => info.peeks?.[i] || null), (i, p) => {
       this.pieces[i] = p;
@@ -56,7 +56,7 @@ export class TrioPeek {
       f.scale.set(IN.from);
       f.rotation = IN.rot * D2R;
     }
-    gsap.to(f, { y: -c.size * this.lift, alpha: 1, rotation: 0, duration: IN.t, ease: ease.pop, overwrite: true });
+    gsap.to(f, { y: Math.max(-c.size * this.lift, this.top + f.size / 2 - c.slot.y), alpha: 1, rotation: 0, duration: IN.t, ease: ease.pop, overwrite: true });
     gsap.to(f.scale, { ...trioLook.motion.unit, duration: IN.t, ease: ease.pop, overwrite: true });
   }
   private sink(i: number): void {
@@ -65,12 +65,12 @@ export class TrioPeek {
     gsap.to(f, { y: 0, alpha: 0, duration: OUT.t, ease: ease.in, overwrite: true, onComplete: () => void (f.visible = false) });
     gsap.to(f.scale, { x: OUT.to, y: OUT.to, duration: OUT.t, ease: ease.in, overwrite: true });
   }
-  /** A chest is bought while its window is out: it stays for the player to see, then sinks into the chest (the video goes to the chat). False: no window is out. */
+  /** A chest is bought while its window is out: it sinks into the chest before that bursts open at `at` (the video goes to the chat). False: no window is out. */
   take(tl: gsap.core.Timeline, i: number, at: number): boolean {
     const f = this.at[i], out = this.looked.delete(i);
     if (!f || !out) return false;
-    tl.to(f, { y: 0, alpha: 0, duration: time.long1, ease: ease.in, onComplete: () => void (f.visible = false) }, at + P.show);
-    tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: time.long1, ease: ease.in }, at + P.show);
+    tl.to(f, { y: 0, alpha: 0, duration: OUT.t, ease: ease.in, onComplete: () => void (f.visible = false) }, at - OUT.t);
+    tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: OUT.t, ease: ease.in }, at - OUT.t);
     return true;
   }
 

@@ -243,7 +243,7 @@ const it: Messages = {
   "sale.all": "Prendi tutti",
   "sale.all.short": "Tutti",
   "sale.rest": "{n, plural, one {Prendi questo} other {Prendi questi}}",
-  "sale.rest.short": "{n, plural, one {Questo} other {Questi}}",
+  "sale.rest.short": "Prendi",
   "sale.close": "Chiudi",
   "sale.stay": "Resta",
   "hist.chests": "Forzieri del principiante",

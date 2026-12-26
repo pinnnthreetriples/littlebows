@@ -243,7 +243,7 @@ const tr: Messages = {
   "sale.all": "Hepsini al",
   "sale.all.short": "Hepsi",
   "sale.rest": "{n, plural, one {Bunu al} other {Bunları al}}",
-  "sale.rest.short": "{n, plural, one {Bunu} other {Bunları}}",
+  "sale.rest.short": "Al",
   "sale.close": "Kapat",
   "sale.stay": "Kal",
   "hist.chests": "Yeni oyuncu sandıkları",

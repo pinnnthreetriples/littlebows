@@ -243,7 +243,7 @@ const en: Messages = {
   "sale.all": "Take all",
   "sale.all.short": "All",
   "sale.rest": "{n, plural, one {Take this one} other {Take these}}",
-  "sale.rest.short": "{n, plural, one {This one} other {These}}",
+  "sale.rest.short": "Take",
   "sale.close": "Close",
   "sale.stay": "Stay",
   "hist.chests": "Newbie chests",

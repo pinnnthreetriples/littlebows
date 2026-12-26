@@ -243,7 +243,7 @@ const ar: Messages = {
   "sale.all": "خذ الكل",
   "sale.all.short": "الكل",
   "sale.rest": "{n, plural, one {خذ هذا} other {خذ هذه}}",
-  "sale.rest.short": "{n, plural, one {هذا} other {هذه}}",
+  "sale.rest.short": "خذ",
   "sale.close": "إغلاق",
   "sale.stay": "البقاء",
   "hist.chests": "صناديق المبتدئ",

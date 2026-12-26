@@ -100,7 +100,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   const row = makeChests(lay, (i) => look(i), (c, fn, hit) => pressable(c, fn, { hit }));
   for (const c of row) c.light.tint = palette[SL.chest.light];
   let peek: TrioPeek | null = null;
-  for (const c of row) c.rig.s.bare = true;
+  for (const c of row) c.rig.s.bare = c.rig.s.calm = true;
   yield;
   const tags = priceTags(lay, full, unit, (i) => look(i));
   // a page opened again after a purchase begins with what is left
@@ -112,6 +112,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   const all = count - was.length, bars: Bar[] = [];
   for (let n = 1; n <= all; n++) {
     bars[n] = buyBar(lay, full, unit, n, n === count, () => press(n));
+    // the full price is struck once, as the page comes in: on the bars that come later the discounted one stands
+    if (n < all) for (const p of bars[n].prices ?? []) p.landed();
     yield;
   }
   const start = bars[all], out = doneBar(lay, tk(shop.exit), () => finish());
@@ -186,6 +188,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
 
   // ---- the state: the open chests by the server's last word, the bar on the screen ----
   let shown: Bar | null = start;
+  /** the page's clock when the button hears again after a purchase */
+  let deaf = 0;
   let busy = false, waiting = false, closed = false, asking = false, armed = false, over = false, dark = false, burned = false;
   const opened = new Set<number>();
   // they only wait for a tap (loops and tweens), but for a chest that opens: it moves by its own clock
@@ -211,6 +215,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     settle();
     // the entrance it ended may have opened this very chest: bought before the page was opened again
     if (opened.has(i)) return;
+    deaf = 0;
     const on = !looked.has(i);
     if (on) looked.add(i);
     else looked.delete(i);
@@ -239,6 +244,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
 
   /** The button for `n` videos buys what it says and nothing else: one that goes, or is not there yet, takes no tap (a second quick tap after a purchase would have bought the chests left). */
   function press(n: number): void {
+    if (clock < deaf) return void (deaf = clock + SM.deaf);
     const want = wanted();
     if (bars[n] !== shown || want.length !== n || shown.bar.alpha < SM.taps) return;
     void act(want);
@@ -289,9 +295,11 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     swap?.progress(1);
     // whose windows are out stay, then sink into their chests
     const stayed = new Set(fresh.filter((i) => looked.delete(i) && peek?.has(i)));
-    // the bar of a page opened again stays as it came; after a purchase it goes, even if the next one says the same
-    const stays = again;
-    if (!stays) show(null, tl);
+    if (done) show(null, tl);
+    else if (!again) {
+      deaf = clock + SM.deaf;
+      choose();
+    }
     const name = tk(done ? "trio.doneAll" : "trio.doneOne");
     if (title.title.text !== name) retitle(title, name, tl, lay.rk);
     over = done;
@@ -300,13 +308,14 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     if (together) row.forEach((c, i) => tl.to(c.slot, { x: cx + (lay.at[i].x - cx) * k, duration: time.medium3, ease: ease.out }, 0));
     (together ? [1, 0, 2] : fresh).forEach((i, n) => {
       const c = row[i], at = n * O.each, burst = at + O.tense + O.lock;
+      // a chest that is his shines gold
+      c.light.tint = palette[SL.chest.won];
       burstOpen(c, n, at, tl, together ? k : Math.min(1, fitsOpen(c, c.slot.x, W)), fx, () => swayOf(sways, i)?.kill());
       tl.to(tags[i].node, { alpha: 0, duration: SM.tagOut, ease: ease.in, onComplete: () => void (tags[i].node.visible = false) }, at);
       if (!stayed.has(i) || !peek?.take(tl, i, burst)) peek?.ownShow(tl, i, burst + PK.ownAt, together ? PK.own / 2 : PK.own);
       said(i, together ? k : 1, tl, burst + SM.tagOut);
     });
     if (done) tl.add(() => show(out, gsap.timeline()), together ? M.exitAllAt : M.exitAt);
-    else if (!stays) tl.add(choose, O.tense + O.lock);
   }
 
   /** a bought chest says where its video is, in the place of its price (`k`: how near the chests stand together) */
@@ -318,23 +327,29 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     tl.fromTo(node, { alpha: 0, y: y + M.hintRise }, { alpha: 1, y, duration: time.long1, ease: ease.pop, immediateRender: false }, when);
   }
 
-  /** the bar on the screen goes, `next` (if any) rises in its place */
+  /** the bar on the screen goes. `next` comes over it, on the same place: only what is written changes; with nothing under it, it rises */
   function show(next: Bar | null, tl: gsap.core.Timeline): void {
     const old = shown;
     shown = next;
-    if (old) tl.to(old.bar, { alpha: 0, duration: SM.swap, ease: ease.in, onComplete: () => {
-      old.bar.visible = false;
-      old.lamps.forEach((l) => lamps.delete(l));
-    } }, 0);
+    const off = (b: Bar): void => {
+      b.bar.visible = false;
+      b.lamps.forEach((l) => lamps.delete(l));
+    };
+    if (old && !next) tl.to(old.bar, { alpha: 0, duration: SM.swap, ease: ease.in, onComplete: () => off(old) }, 0);
     if (!next) return;
     // it may still be on its way out
     gsap.killTweensOf(next.bar);
     next.bar.visible = true;
     next.bar.alpha = 0;
-    next.bar.y = M.buttonRise;
     next.lamps.forEach((l) => lamps.add(l));
-    tl.to(next.bar, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop }, SM.swap);
-    for (const p of next.prices ?? []) p.play(tl, SM.swap + SM.strike.after);
+    if (!old) {
+      next.bar.y = M.buttonRise;
+      tl.to(next.bar, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop }, 0);
+      return;
+    }
+    next.bar.y = 0;
+    if (root.getChildIndex(next.bar) < root.getChildIndex(old.bar)) root.swapChildren(next.bar, old.bar);
+    tl.to(next.bar, { alpha: 1, duration: SM.swap, ease: ease.out, onComplete: () => off(old) }, 0);
   }
 
   /** the chests are gone (the server's time ran out, or a refusal): said, and the way on */
@@ -444,7 +459,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       host.addChild(root, fx);
       hall.place(layout());
       if (shop.peeks?.some(Boolean) || demoPeek()) {
-        peek = new TrioPeek(row, lay, { peeks: shop.peeks?.map((p) => p ?? "") }, SM.look.lift);
+        peek = new TrioPeek(row, lay, { peeks: shop.peeks?.map((p) => p ?? "") }, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
         root.addChildAt(peek.layer, root.getChildIndex(question));
       }
       stops.push(onLayout((l) => hall.place(l)), onFrame(frame), setWaiting(still));

@@ -243,7 +243,7 @@ const de: Messages = {
   "sale.all": "Alle nehmen",
   "sale.all.short": "Alle",
   "sale.rest": "{n, plural, one {Dieses nehmen} other {Diese nehmen}}",
-  "sale.rest.short": "{n, plural, one {Dieses} other {Diese}}",
+  "sale.rest.short": "Nehmen",
   "sale.close": "Schliessen",
   "sale.stay": "Bleiben",
   "hist.chests": "Truhen für Neue",

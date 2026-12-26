@@ -145,8 +145,8 @@ export const chestLook = {
       ruby: { alpha: 0.15, amp: 0.7, size: 40, min: 0.6, range: 0.5 },
     },
     /** thrown back only to look in: the share of the way after which the lid stands behind the box; the padlock is gone after `lock` of it, `lockDrop` lower;
-     *  how strong the light out of the box is */
-    ajar: { behind: 0.35, lock: 0.3, lockDrop: 18, column: 0.55 },
+     *  how strong the light out of the box is; the heap is seen after `heap` of the way */
+    ajar: { behind: 0.35, heap: 0.4, lock: 0.3, lockDrop: 18, column: 0.55 },
     open: {
       raysTurnK: 0.53,
       /** the light column grows over `t` s (overshoot c), then pulses */

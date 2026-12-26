@@ -29,7 +29,7 @@ const bar = (label: string, b: LampButton, prices?: SwapPrice[]): Bar => {
 /** «Забрать все», of what is left «Забрать эти» or, of the last one, «Забрать это» (owner 2026-12-26), with its price in the button's pocket */
 export function buyBar(lay: SaleLayout, full: number, unit: number, left: number, first: boolean, fn: () => void): Bar {
   const price = new SwapPrice(full * left, unit * left), key = first ? "sale.all" : "sale.rest";
-  return bar("saleBuy", pocketButton(tk(key, { n: left }), lay.all, false, price, fn, tk(`${key}.short`, { n: left })), [price]);
+  return bar("saleBuy", pocketButton(tk(key, { n: left }), lay.all, false, price, fn, tk(`${key}.short`)), [price]);
 }
 /** nothing is left to buy: the way out */
 export function doneBar(lay: SaleLayout, word: string, fn: () => void): Bar {

@@ -55,10 +55,12 @@ export interface RigState {
   ajar: number;
   /** nothing else shows what is in it: a clapper looks out of the ajar chest */
   bare: boolean;
+  /** shut, it keeps its lid down (its glint, crown stone and lock go on) */
+  calm: boolean;
 }
 
 export class ChestRig extends Container {
-  readonly s: RigState = { tense: false, lock: 0, open: false, born: 0, ajar: 0, bare: false };
+  readonly s: RigState = { tense: false, lock: 0, open: false, born: 0, ajar: 0, bare: false, calm: false };
   /** distance from the rig's centre to the bottom of the box, in stage px (the scene pivots on it) */
   readonly base: number;
   private k: number;
@@ -128,8 +130,9 @@ export class ChestRig extends Container {
     // it leaves the box's front first, then stands behind it
     if (a > A.behind) lid();
     P(p.box, 0, R.base, 0, 1, 1, 0.5, 1);
-    P(p.heap, 0, H.y + H.drop * (1 - a), 0, 0.5 + 0.5 * a, 0.5 + 0.5 * a, 0.5, 1);
-    if (s.bare) {
+    // under a lid that is almost down there is nothing of it to see: it would hang out under the box
+    if (a > A.heap) P(p.heap, 0, H.y + H.drop * (1 - a), 0, 0.5 + 0.5 * a, 0.5 + 0.5 * a, 0.5, 1);
+    if (s.bare && a > A.heap) {
       const CL = O.clapper, [, y, turn, k] = O.clappers[O.clappers.length - 1];
       c.save();
       c.translate(0, (y + CL.rise * (1 - a) - CL.bob * Math.sin(t * CL.bobHz)) * K);
@@ -175,10 +178,12 @@ export class ChestRig extends Container {
     if (!this.over) glint(0, C.glint.y);
     const bx = kf(u, KEYS.sqX), by = kf(u, KEYS.sqY);
     P(p.box, 0, R.base, 0, bx, by, 0.5, 1);
-    P(p.lid, C.lid.x, C.lid.y + kf(u, KEYS.lidY), kf(u, KEYS.lidR) * D2R, 1, 1, C.lid.px, C.lid.py);
+    // where a chest is looked into, a lid that lifts by itself would read as one he has opened
+    const lifts = s.calm && !s.tense ? 0 : 1;
+    P(p.lid, C.lid.x, C.lid.y + kf(u, KEYS.lidY) * lifts, kf(u, KEYS.lidR) * lifts * D2R, 1, 1, C.lid.px, C.lid.py);
     P(p.front, 0, R.base, 0, bx, by, 0.5, 1);
     const cs = u > C.crownPop.from && u < C.crownPop.to ? kf(u, KEYS.crownPop) : 1;
-    P(p.crown, 0, C.crownY + kf(u, KEYS.crY), kf(u, KEYS.crR) * D2R, cs, cs);
+    P(p.crown, 0, C.crownY + kf(u, KEYS.crY) * lifts, kf(u, KEYS.crR) * lifts * D2R, cs, cs);
     const f = s.lock;
     if (f < 1) {
       const LK = C.lock;

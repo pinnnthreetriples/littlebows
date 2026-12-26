@@ -41,7 +41,7 @@ export const saleLook = {
     /** the ribbon's words keep to the design system's ribbon; `foot`: what the sign leaves under itself */
     ribbon: { tone: "legend", foot: 8 },
     /** the row: the middle chest `mid` × a side one, `gap` between two as drawn, never bigger than `max`, never smaller than `min` */
-    chest: { mid: 1.14, gap: 8, max: 168, min: 64, light: "red5" },
+    chest: { mid: 1.14, gap: 8, max: 168, min: 64, light: "red5", won: "gold4" },
     podium: { wK: 1.1, edge: 6 },
     /** the price on each chest (owner 2026-12-26: «цена в попытках должна быть почти на сундуках»): the dark pocket with a fine gold rim a price has in a button (`plate`; the green pill was refused the same day, the great button alone is green) over the chest's feet, its middle `up` px above the floor
      *  they stand on; `w` at u = 1, never under `minW`, never wider than the chests' step less `between`; a finger has `reach` px more over and under it */
@@ -72,8 +72,8 @@ export const saleLook = {
     embers: { rate: 60, art: "pc_spark", tints: ["gold5", "orange4", "red2"], size: [5, 12], up: [70, 190], side: 46, life: [0.6, 1.3], sway: 26 },
   },
   motion: {
-    /** a bar of buttons takes a tap once it stands so clear: never one that goes, nor one he cannot read yet */
-    taps: 0.9,
+    /** a bar of buttons takes a tap once it stands so clear: never one that goes, nor one he cannot read yet; and none for `deaf` s after a purchase: a finger that goes on tapping buys nothing more */
+    taps: 0.9, deaf: 0.8,
     /** a bar of buttons swaps in `swap` s (the old one fades, the new one rises); the prices under the chests come in
      *  `tagIn` s, `tagStep` s apart, and go in `tagOut` s when theirs is bought. Their strikes go one at a time, left to
      *  right, then the total on the button (owner 2026-12-21: «с лево на право по очереди … и в конце зачёркивается на
@@ -91,8 +91,8 @@ export const saleLook = {
     /** the page goes as it closes with something bought */
     leave: time.medium4,
     /** a tap throws a chest's lid back in `inS` s with a few sparks, its video leaps out of it, its middle `lift` × the chest's size
-     *  over the chest's (clear of the sign's ruby); another tap shuts it in `outS` s */
-    look: { inS: time.long1, outS: time.medium2, lift: 0.68, sparks: 10, power: 0.7 },
+     *  over the chest's, on a low screen lower: `clear` px under the sign; another tap shuts it in `outS` s */
+    look: { inS: time.long1, outS: time.medium2, lift: 0.68, clear: space[2], sparks: 10, power: 0.7 },
     /** the price in a buying button's pocket (games/chest/salePrice.ts), `after` s once its bar has risen: a line strikes
      *  the full price in `line` s, it dims to `dim` and hops to `hop`; `hold` s later it sinks `sink` px shrinking to
      *  `shrink` and fades, and `landAt` s after that the discounted price slams in (fading in for `inFor`), its star

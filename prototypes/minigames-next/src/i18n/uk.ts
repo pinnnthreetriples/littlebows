@@ -243,7 +243,7 @@ const uk: Messages = {
   "sale.all": "Забрати всі",
   "sale.all.short": "Всі",
   "sale.rest": "{n, plural, one {Забрати це} other {Забрати ці}}",
-  "sale.rest.short": "{n, plural, one {Це} other {Ці}}",
+  "sale.rest.short": "Забрати",
   "sale.close": "Закрити",
   "sale.stay": "Залишитися",
   "hist.chests": "Скрині новачка",
