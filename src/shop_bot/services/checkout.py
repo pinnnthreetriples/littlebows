@@ -199,10 +199,12 @@ async def open_invoice(
     method: str,
     stars_bot: Bot | None = None,
     paid: frozenset[int] = frozenset(),
+    place: str | None = None,
 ) -> Invoice:
     """An invoice with a payment link for `item` of `kind`, paid by `method`; a Notice for the
     buyer when it cannot be made (the item is gone, the method is off, the provider is down).
-    `paid`: the invoices his page saw paid, whose money may not have reached the server yet."""
+    `paid`: the invoices his page saw paid, whose money may not have reached the server yet.
+    `place`: the screen it is asked for from (places.py); the same invoice shown again keeps the first."""
     payable = await quote_for(uow, user_id, kind, item)
     client = await ensure_available(uow, config, method, stars_bot)
     price = await price_of(uow, user_id, payable)
@@ -217,7 +219,9 @@ async def open_invoice(
         return twin
     released = await _release_oldest(uow, user_id)
     minutes = await lifetime(uow, kind, method)
-    invoice = await _issue(uow, _new_invoice(user_id, kind, item, method, price, minutes))
+    invoice = _new_invoice(user_id, kind, item, method, price, minutes)
+    invoice.place = place
+    await _issue(uow, invoice)
     await hold(uow, invoice)
     try:
         invoice.external_id, invoice.pay_url = await _open_at_provider(

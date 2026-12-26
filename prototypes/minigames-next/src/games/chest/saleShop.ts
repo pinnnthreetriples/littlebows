@@ -29,7 +29,7 @@ export interface SaleShop {
 
 /** Tries bought in the shop of tries, for any of the games. */
 export async function buyTries(need: number, paid: () => void): Promise<boolean> {
-  const had = triesToPay(), way = await openShop({ need });
+  const had = triesToPay(), way = await openShop({ need, from: "sale" });
   if (way !== "stars" && way !== "wallet") return false;
   paid();
   const come = await triesCome(need);
