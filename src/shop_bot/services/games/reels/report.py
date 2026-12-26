@@ -16,23 +16,30 @@ it; the owner's page (page.py) only the Figures, and the rest, long to count, is
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
-from math import sqrt
 
 from shop_bot.db.models.reels import ReelPrize
-from shop_bot.repos.reel_stats import Gears, Group, Returned, Videos
+from shop_bot.repos.reel_stats import Gears, Group, Videos
 from shop_bot.repos.span import Span
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.plan import (
+    COHORT,
+    DRY,
+    GONE,
+    Batch,
+    Mean,
+    PerSpin,
+    Returned,
+    per_spin,
+    spread,
+    stray,
+)
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels.economics import average
 from shop_bot.services.games.reels.snapshot import FIELDS
 
 DAYS = (1, 7, 30)
-DRY = 5  # so many spins with no win in a row are a long run
-GONE = timedelta(days=1)  # a player with no spin for so long has stopped
-COHORT = timedelta(days=30)
 OTHER_DAYS = 7
-SURE = 1.96  # standard deviations: 95 of 100 fall within
 
 
 @dataclass(frozen=True)
@@ -42,20 +49,6 @@ class Tries:
     stars: int = 0
     videos: int = 0
     tries: int = 0
-
-
-@dataclass(frozen=True)
-class PerSpin:
-    """What one bought spin gives on average."""
-
-    worth: float  # in stars, a video at what a key of the secret room gave on average then
-    tries: float  # won
-    price: float  # of a try then, in stars
-
-    @property
-    def rate(self) -> float | None:
-        """The share of the price that comes back, the won tries played out; None: they never end."""
-        return self.worth / (1 - self.tries) / self.price if self.tries < 1 else None
 
 
 @dataclass(frozen=True)
@@ -138,44 +131,25 @@ def _bought(groups: list[Group]) -> list[Group]:
     return [g for g in groups if g.source == BOUGHT]
 
 
-def _spread(config: _Config) -> float:
-    """The variance of what a bought spin of this table gives, a won try at what it gives on average."""
+def _mean(config: _Config) -> Mean:
+    """What a bought spin of this table gives, a won try at what it gives on average."""
     one = average(config.prizes, BOUGHT)
+    worth = one.stars + one.videos * config.key_stars
     if one.tries >= 1:
-        return 0.0
-    mean = (one.stars + one.videos * config.key_stars) / (1 - one.tries)
-    worth = {"stars": 1.0, "videos": config.key_stars, "tries": mean}
-    given = [prize.amount * worth.get(prize.kind, 0.0) for prize in config.prizes]
-    return sum(c * v * v for c, v in zip(one.chances, given, strict=True)) - mean * mean
+        return Mean(worth, one.tries, 0.0)
+    whole = worth / (1 - one.tries)
+    each = {"stars": 1.0, "videos": config.key_stars, "tries": whole}
+    given = [prize.amount * each.get(prize.kind, 0.0) for prize in config.prizes]
+    return Mean(worth, one.tries, spread(one.chances, given, whole))
 
 
-def _stray(
-    groups: list[Group], configs: dict[int | None, _Config], plan: PerSpin | None
-) -> float | None:
-    if plan is None or plan.tries >= 1:
-        return None
-    bought = [g for g in _bought(groups) if g.config_id in configs]
-    total = sum(_spread(configs[g.config_id]) * g.spins for g in bought)
-    return SURE * sqrt(max(total, 0)) / sum(g.spins for g in bought) / (1 - plan.tries) / plan.price
-
-
-def _per_spin(
-    groups: list[Group], configs: dict[int | None, _Config]
-) -> tuple[PerSpin | None, PerSpin | None]:
-    """(the fact, the plan) of a bought spin; each table's plan counts by the spins made under it."""
-    bought = [g for g in _bought(groups) if g.config_id in configs]
-    spins = sum(g.spins for g in bought)
-    if not spins:
-        return None, None
-    price = sum(configs[g.config_id].price * g.spins for g in bought) / spins
-    fact = PerSpin(_worth(bought, configs) / spins, sum(g.tries for g in bought) / spins, price)
-    worth = tries = 0.0
-    for g in bought:
-        config = configs[g.config_id]
-        one = average(config.prizes, BOUGHT)
-        worth += (one.stars + one.videos * config.key_stars) * g.spins
-        tries += one.tries * g.spins
-    return fact, PerSpin(worth / spins, tries / spins, price)
+def _batches(groups: list[Group], configs: dict[int | None, _Config]) -> list[Batch]:
+    """The bought spins, by the settings they were made by."""
+    return [
+        Batch(g.spins, _worth([g], configs), g.tries, config.price, _mean(config))
+        for g in _bought(groups)
+        if (config := configs.get(g.config_id)) is not None
+    ]
 
 
 def _expected(
@@ -213,14 +187,15 @@ async def money_of(uow: Uow, span: Span) -> tuple[list[Group], float, float]:
 async def figures(uow: Uow, span: Span) -> Figures:
     groups = await uow.reels.stats.groups(span)
     configs = await _configs(uow, groups)
-    fact, plan = _per_spin(groups, configs)
+    batches = _batches(groups, configs)
+    fact, plan = per_spin(batches)
     return Figures(
         players=await uow.reels.stats.players(span),
         tries=_tries(groups),
         cost=sum(g.cost for g in groups),
         fact=fact,
         plan=plan,
-        stray=_stray(groups, configs, plan),
+        stray=stray(batches, plan),
         prizes=_drawn(await uow.reels.stats.drawn(span), _expected(groups, configs)),
     )
 
@@ -243,8 +218,8 @@ async def report(
         chests=await stats.chests(span),
         coupons=await stats.coupons(span),
         dry=await stats.dry(span, DRY, utc - GONE),
-        next_day=await stats.returned(utc, since, (1, 2), without),
-        week=await stats.returned(utc, since, (1, 7), without),
+        next_day=Returned(*await stats.returned(utc, since, (1, 2), without)),
+        week=Returned(*await stats.returned(utc, since, (1, 7), without)),
         other_games=await stats.other_games(utc, since, OTHER_DAYS, without),
         gears=await stats.gears(span, gears.ALL),
     )

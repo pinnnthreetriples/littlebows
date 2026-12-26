@@ -13,6 +13,7 @@ the owner's numbers; 0 in either means no such limit."""
 
 import random
 import secrets
+from collections.abc import Sequence
 
 from shop_bot import analytics
 from shop_bot.db.models.room import RoomSpin
@@ -44,6 +45,13 @@ async def wheel(uow: Uow) -> list[Sector]:
 TOP_DEPOSIT, FREE_CAP = "room_top_deposit", "room_free_cap"
 
 
+def small_only(sectors: Sequence[tuple[int, int]], cap: int) -> list[int]:
+    """The weights of the (stars, weight) `sectors` with those of over `cap` stars left out."""
+    small = [weight if stars <= cap else 0 for stars, weight in sectors]
+    # a wheel of big sectors alone stays as it is
+    return small if any(small) else [weight for _, weight in sectors]
+
+
 async def open_weights(uow: Uow, user_id: int, sectors: list[Sector]) -> list[int]:
     """The weight each sector is drawn with for this player. The list and its order never change,
     so a spin's index is the place the players' wheel shows."""
@@ -51,8 +59,7 @@ async def open_weights(uow: Uow, user_id: int, sectors: list[Sector]) -> list[in
     need, cap = await uow.settings.get_int(TOP_DEPOSIT), await uow.settings.get_int(FREE_CAP)
     if need <= 0 or cap <= 0 or await uow.wallet.paid_total(user_id) >= need:
         return usual
-    small = [weight if stars <= cap else 0 for _, stars, weight in sectors]
-    return small if any(small) else usual  # a wheel of big sectors alone stays as it is
+    return small_only([(stars, weight) for _, stars, weight in sectors], cap)
 
 
 async def room_json(uow: Uow) -> ServerRoom:

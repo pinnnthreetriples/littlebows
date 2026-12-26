@@ -11,6 +11,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     delivery_list,
     game_inputs,
     game_prizes,
+    game_report,
     games,
     linked,
     looks,
