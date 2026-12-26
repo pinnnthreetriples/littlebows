@@ -5,7 +5,7 @@ import { reelsList } from "../bot/reels";
 import { bodies, fresh, type Game, open, server } from "./game-server";
 
 export type Reels = typeof import("../../src/services/reels");
-export const SPIN = "/api/reels/spin", LIST = "/api/reels", CHOOSE = "/api/play/choose", SALE = "/api/play/sale";
+export const SPIN = "/api/reels/spin", LIST = "/api/reels", CHOOSE = "/api/play/choose", CHEST = "/api/play/chest", SALE = "/api/play/sale";
 export let game: Game, reels: Reels;
 
 const tries = (balance: number) => ({ balance, price_stars: 25, packs: [], methods: [] });

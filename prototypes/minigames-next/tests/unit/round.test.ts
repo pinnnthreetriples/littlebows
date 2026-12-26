@@ -335,7 +335,7 @@ describe("the chests that wait", () => {
 
   it.each([
     ["the deck", "/api/play/choose", { keys: 2 }, () => game.choose([1])],
-    ["the chests", "/api/play/chest", { outcome: "one", chest: 0, keys: 1, tries: 3 }, () => game.chooseChests("one", 0)],
+    ["the chests", "/api/play/chest", { outcome: "one", chest: 0, keys: 1, tries: 3 }, () => game.chooseChests("one", { chests: [0] })],
   ] as const)("are gone once the choice of %s is answered", async (_, path, body, choose) => {
     lastSays(deck);
     await reload();

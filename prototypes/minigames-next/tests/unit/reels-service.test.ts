@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reelsClosed, reelsGears, reelsList, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, REFUSED, refusal, saleBody } from "../bot/reels";
 import { bodies, changing, server, stateBody } from "./game-server";
-import { asked, CHOOSE, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, SPIN, start, take } from "./reels-game";
+import { asked, CHEST, CHOOSE, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, SPIN, start, take } from "./reels-game";
 
 setUp();
 
@@ -11,7 +11,7 @@ describe("a spin", () => {
   it("is asked for one ticket; its stars stand in the wallet when they have flown there", async () => {
     server.answers[SPIN] = [{ body: reelsStars(50) }];
     const show = await reels.reelsPlay();
-    expect(bodies(SPIN)).toEqual([{ request_id: expect.any(String), pay: null, price: null }]);
+    expect(bodies(SPIN)).toEqual([{ request_id: expect.any(String), pay: null, price: null, chests: true }]);
     expect(show).toMatchObject({ stars: 50, kind: "stars" });
     expect(numbers()).toEqual({ tries: 4, stars: 100, play: 30, out: 70, keys: 1 });
     reels.reelsSeen();
@@ -216,9 +216,7 @@ describe("a spin whose answer was lost", () => {
     // the reels he left pay nothing and put nothing away; those before him have not shown it yet, so the numbers do not tell of it
     reels.reelsPaid((await left).stars);
     expect(game.getWallet().stars).toBe(100);
-    server.answers[CHOOSE] = [{ body: { keys: 2, sold: 1, kept: 0 } }];
-    expect(await reels.reelsFate("sell")).toBe("sold");
-    expect(bodies(CHOOSE)[0]).toMatchObject({ play_id: 500 });
+    reels.reelsChosen();
     expect(take()).toMatchObject({ play: 510, stars: 50 });
     expect(game.getWallet().stars).toBe(100);
     reels.reelsPaid(50);
@@ -264,8 +262,9 @@ describe("the way in", () => {
     server.usual[LIST] = reelsList({ waits: [reelsVideos(1), reelsSale({}, { play_id: 503 })], gears: { round: 502, all: 8, step: 5 } });
     expect(await reels.reelsEnter()).toBe("in");
     expect(take()).toMatchObject({ play: 500, video: true });
-    server.answers[CHOOSE] = [{ body: { keys: 1, sold: 0, kept: 1 } }];
-    expect(await reels.reelsFate("keep")).toBe("kept");
+    server.answers[CHEST] = [{ body: { outcome: "one", chest: 0, keys: 1, tries: 5, rest: "taken", taken: [0, 1, 2] } }];
+    await game.chooseChests("some", { chests: [0, 1, 2], price: 6, play: 500 });
+    reels.reelsChosen();
     expect(take()).toMatchObject({ play: 502, catch: true, lines: [], video: false });
     reels.reelsCaught(3);
     expect(take()).toMatchObject({ play: 503, sale: 25 });
@@ -273,7 +272,7 @@ describe("the way in", () => {
     // an older list comes back: nothing of it is shown again
     await reels.reelsReturn(() => false);
     expect(reels.reelsWaits()).toBeNull();
-    expect(changing()).toEqual([CHOOSE]);
+    expect(changing()).toEqual([CHEST]);
     expect(game.getWallet().tries).toBe(5);
   });
   it("he left the prize before he saw it: it waits, and its stars are his", async () => {
@@ -398,38 +397,56 @@ describe("the return to the app", () => {
   });
 });
 
-describe("a won video", () => {
-  const won = async (n = 1): Promise<void> => {
-    server.answers[SPIN] = [{ body: reelsVideos(n) }];
+describe("one won video", () => {
+  it("its chests are the spin's own, wherever he played since; chosen, it waits no more", async () => {
+    server.answers[SPIN] = [{ body: reelsVideos(1) }];
+    expect(await reels.reelsPlay()).toMatchObject({ play: 500, video: true, chests: { count: 3, price: 6 } });
+    server.sent.length = 0;
+    server.answers[CHEST] = [{ body: { outcome: "one", chest: 2, keys: 1, tries: 1, rest: "held", taken: [0, 2] } }];
+    expect(await game.chooseChests("some", { chests: [0, 2], price: 3, play: 500 })).toMatchObject({ taken: [0, 2], tries: 1 });
+    expect(bodies(CHEST)).toEqual([{ play_id: 500, action: "some", chest: null, chests: [0, 2], price: 3 }]);
+    expect(game.getWallet().tries).toBe(1);
+    reels.reelsChosen();
+    server.usual[LIST] = reelsList({ waits: [reelsVideos(1)] });
+    await reels.reelsReturn(() => false);
+    expect(reels.reelsWaits(), "an older list does not bring it back").toBeNull();
+  });
+  it("left without a choice it waits for him with its chests", async () => {
+    server.answers[SPIN] = [{ body: reelsVideos(1) }];
+    reels.reelsKeep(await reels.reelsPlay());
+    expect(take()).toMatchObject({ play: 500, video: true, chests: { count: 3 } });
+  });
+});
+
+describe("several won videos", () => {
+  const won = async (): Promise<void> => {
+    server.answers[SPIN] = [{ body: reelsVideos(5) }];
     await reels.reelsPlay();
   };
-  it("kept, sold, burned: the server hears of each, and a key is counted when it says so", async () => {
-    for (const [fate, body, keys, came] of [
-      ["keep", { play_id: 500, sell: [], burn: [] }, { keys: 1, sold: 0, kept: 1 }, "kept"],
-      ["sell", { play_id: 500, sell: [1], burn: [] }, { keys: 2, sold: 1, kept: 0 }, "sold"],
-      ["gone", { play_id: 500, sell: [], burn: [1] }, { keys: 2, sold: 0, kept: 0 }, "burned"],
-    ] as const) {
+  const ALL = [1, 2, 3, 4, 5];
+  it("kept, sold: the server hears of each, and the keys are counted when it says so", async () => {
+    for (const [fate, sell, answered, came] of [["keep", [], { keys: 1, sold: 0, kept: 5 }, "kept"], ["sell", ALL, { keys: 6, sold: 5, kept: 0 }, "sold"]] as const) {
       await won();
       server.sent.length = 0;
       let answer = (): void => undefined;
-      server.answers[CHOOSE] = [{ body: keys, wait: new Promise((r) => (answer = r)) }];
+      server.answers[CHOOSE] = [{ body: answered, wait: new Promise((r) => (answer = r)) }];
       const before = game.getWallet().keys, end = reels.reelsFate(fate);
       expect(game.getWallet().keys).toBe(before);
       expect(game.unsettled()).toBe(true);
       answer();
       expect(await end).toBe(came);
-      expect(bodies(CHOOSE)).toEqual([body]);
-      expect(game.getWallet().keys).toBe(keys.keys);
+      expect(bodies(CHOOSE)).toEqual([{ play_id: 500, sell }]);
+      expect(game.getWallet().keys).toBe(answered.keys);
       expect(game.unsettled()).toBe(false);
     }
   });
   it("chosen already on another device: the first choice is what came of it", async () => {
     await won();
-    server.answers[CHOOSE] = [{ body: { keys: 1, sold: 0, kept: 1 } }];
+    server.answers[CHOOSE] = [{ body: { keys: 1, sold: 0, kept: 5 } }];
     expect(await reels.reelsFate("sell")).toBe("kept");
     expect(game.getWallet().keys).toBe(1);
   });
-  it("the time was over: the video is in the chat, no key", async () => {
+  it("the time was over: the videos are in the chat, no key", async () => {
     await won();
     server.answers[CHOOSE] = [{ status: 400, body: { error: "notice", message: "Время выбора вышло: видео уже отправлены в чат." } }];
     expect(await reels.reelsFate("sell")).toBe("late");
@@ -438,26 +455,13 @@ describe("a won video", () => {
   });
   it("a lost answer: the same choice is sent when the server is back", async () => {
     await won();
-    server.answers[CHOOSE] = [lost, { body: { keys: 2, sold: 1, kept: 0 } }];
+    server.answers[CHOOSE] = [lost, { body: { keys: 6, sold: 5, kept: 0 } }];
     const end = reels.reelsFate("sell");
     await pass(1);
     expect(await end).toBe("sold");
     const [a, b] = bodies(CHOOSE);
     expect(b).toEqual(a);
-    expect(game.getWallet().keys).toBe(2);
-  });
-  it("several videos: sold together, and never burned unseen", async () => {
-    await won(5);
-    server.answers[CHOOSE] = [{ body: { keys: 1, sold: 0, kept: 5 } }];
-    expect(await reels.reelsFate("gone")).toBe("kept");
-    expect(bodies(CHOOSE)).toEqual([{ play_id: 500, sell: [], burn: [] }]);
-  });
-  it("today's call of the scene sells it", async () => {
-    await won();
-    server.answers[CHOOSE] = [{ body: { keys: 2, sold: 1, kept: 0 } }];
-    void reels.reelsFate("sell");
-    await pass(0);
-    expect(bodies(CHOOSE)).toEqual([{ play_id: 500, sell: [1], burn: [] }]);
+    expect(game.getWallet().keys).toBe(6);
   });
 });
 

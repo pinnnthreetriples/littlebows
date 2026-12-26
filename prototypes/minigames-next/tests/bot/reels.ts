@@ -28,8 +28,10 @@ export function reelsSpin(reels: Body = {}, over: Body = {}): Body {
 export const reelsStars = (n: number, over: Body = {}): Body =>
   reelsSpin({ grid: three("s1"), lines: LINE, kind: "stars", amount: n }, { stars_balance: 100 + n, withdraw: { state: "run", left: 1_814_400, days: 21, min: 50, available: 0, ask: false, need_deposit: false, wager_left: 0, pending: 0 }, opened_now: true, ...over });
 export const reelsTries = (n: number, over: Body = {}): Body => reelsSpin({ grid: three("s5"), lines: LINE, kind: "tries", amount: n }, { won_tries: n, tries: 4 + n, ...over });
+/** one video comes as three chests, several as the cards of one choice */
 export const reelsVideos = (n: number, over: Body = {}): Body =>
-  reelsSpin({ grid: three("s8"), lines: LINE, kind: "videos", amount: n }, { videos: n, order_id: 70, held: true, cards: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Видео №${i + 1}`, peek: n === 1 ? "/api/peek/a.jpg" : null })), ...over });
+  reelsSpin({ grid: three("s8"), lines: LINE, kind: "videos", amount: n }, { videos: n, order_id: 70, held: true, ...(n === 1 ? { chests: { count: 3, price: 6, left: 900, peeks: ["/api/peek/a.jpg", "", "/api/peek/c.jpg"] } } : { cards: reelsCards(n) }), ...over });
+export const reelsCards = (n: number): Body[] => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Видео №${i + 1}`, peek: null }));
 export const saleBody = (over: Body = {}): Body => ({ percent: 25, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], ...over });
 export const reelsSale = (sale: Body = {}, over: Body = {}): Body =>
   reelsSpin({ grid: three("s6"), lines: LINE, kind: "discount", amount: 25 }, { discount: 25, order_id: 71, sale: { ...saleBody(sale), count: 3, peeks: ["/api/peek/a.jpg", "", "/api/peek/c.jpg"] }, ...over });

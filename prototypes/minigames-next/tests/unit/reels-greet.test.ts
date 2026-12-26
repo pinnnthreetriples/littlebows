@@ -1,4 +1,4 @@
-// The way back from a prize's own scene to the reels (games/reels/greet.ts): before it they stood there dead for half a second after a video, longer after a discount.
+// The way back from a prize's own scene to the reels (games/reels/greet.ts): before it they stood there dead after a discount.
 import { describe, expect, it } from "vitest";
 import { seamsLook } from "../../src/design/parts/reelsSeams";
 import { greet } from "../../src/games/reels/greet";
@@ -13,7 +13,7 @@ const waits = (after: keyof typeof G.at): number[] => {
 
 describe("the reels greet the player as the velvet opens", () => {
   it("from the middle out, as the cloth goes", () => {
-    for (const after of ["film", "sale", "gears"] as const) {
+    for (const after of ["sale", "gears"] as const) {
       const [a, b, c, d] = waits(after);
       expect(Math.max(b, c)).toBeLessThan(Math.min(a, d));
     }
