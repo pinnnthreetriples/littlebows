@@ -16,7 +16,7 @@ const DRUMS = { sheet: "drums" };
 const ACTS = { sheet: "acts" };
 /** the console, a page of its own: with the symbols beside it the two would not fit one */
 const DESK = { sheet: "desk" };
-/** the fan and the great sum of a won discount, the coupon's figures and plate: a sheet of their own, so that the reels stay on one page */
+/** the way from the reels to the red page (the wine curtain, the clapper and the cards in parts), the coupon's figures and plate: a sheet of their own, so that the reels stay on one page */
 const STAGED = { sheet: "reveal" };
 /** the velvet of the shows, as big as the stage: alone, or it takes a second page */
 const CLOTH = { sheet: "cloth" };
@@ -31,7 +31,8 @@ export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, GRAND.sheet, SHOW.sheet]
 /** What each rare show is drawn with besides the sheets any spin needs, by what the spin's answer calls it: it lies on the graphics card for that show alone (scenes/reels.ts `raise`).
  *  tests/bot/reels-memory.spec.ts plays them all: a picture that is missing here is sent in the middle of the show */
 export const SHOW_ART = {
-  sale: [STAGED.sheet, GRAND.sheet],
+  sale: [STAGED.sheet],
+  video: [STAGED.sheet],
   big: [GRAND.sheet, SHOW.sheet, CLOTH.sheet],
   catch: [GRAND.sheet, CLOTH.sheet],
   coupon: [STAGED.sheet, GRAND.sheet],
@@ -376,8 +377,11 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_wa_rings: big("rl_wa_rings.png", "reels", 1024), // the rings of the clockwork behind the watch, unrolled (tools/make-works.py)
   // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold
   rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 126, STAGED),
-  // the cards of the great fan of a discount (tools/make-symbols.py), the gold letters
-  rl_cf_star: a("rl_cf_star.png", "reels", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 242, STAGED), rl_abc: a("rl_abc.png", "reels", 378, GRAND),
+  // the way to the red page (tools/make-way.py): one half of its curtain, the clapper of a video in two and its triangle; the cards of a discount's fan (tools/make-symbols.py)
+  rl_wine: a("rl_wine.png", "reels", 440, STAGED), rl_clap_low: a("rl_clap_low.png", "reels", 100, STAGED), rl_clap_bar: a("rl_clap_bar.png", "reels", 92, STAGED), rl_clap_play: a("rl_clap_play.png", "reels", 44, STAGED),
+  rl_cf_star: a("rl_cf_star.png", "reels", 84, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 82, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 86, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 86, STAGED),
+  // the gold letters
+  rl_abc: a("rl_abc.png", "reels", 378, GRAND),
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own

@@ -1,5 +1,7 @@
 // The three chests of the red page (games/chest/sale.ts): how they are drawn, their podium, the rays behind them, the pocket of a button, the key of a sold video, and how all of it
 // moves. Where they stand: design/parts/sale.ts. Sizes in screen px (the chest scene's band between the notch and the home bar); seconds.
+import { ease, time } from "../tokens";
+
 export const trioLook = {
   layout: {
     /** the grid's margin at both sides; the ribbon's own box */
@@ -31,6 +33,8 @@ export const trioLook = {
     at: { ribbon: 0.1, chests: 0.3, stagger: 0.12, buttons: 0.9 },
     /** a chest drops in from this high, at this scale */
     chestIn: { dy: -40, from: 0.6 },
+    /** a chest that something else has brought (games/chest/passage.ts): it opens out from edge-on, sits down so heavily, springs up */
+    fall: { from: { x: 0.04, y: 1.12 }, squash: { x: 1.16, y: 0.8 }, inS: time.short3, inEase: ease.out, s: time.long3, ease: ease.spring },
     /** the idle sway, one chest after another: up and down, a tilt (rad), one swing's time, the lag between chests */
     bob: { dy: 5, tilt: 0.05, t: 0.9, lag: 0.3 },
     /** the rig's own idle loop (a shake and a glint, time.loop6 long) runs a third of it apart from chest to chest: the

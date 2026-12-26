@@ -545,6 +545,7 @@ export class Machine {
     this.unseen = null;
     if (show.late) this.tooLate(show);
     if (show.other) this.h.note("other");
+    if (show.video && this.h.scenery()) await this.coming(show);
     if (!asks(show) || await this.called(show, show.sale ? "sale" : null)) {
       if (show.lines.length) await this.celebrate(show);
       if (show.videos) await this.many(show, show.videos);
@@ -590,17 +591,26 @@ export class Machine {
     if (!laid) this.under(show);
     this.again = false;
     // asked only now: the pictures may have come while it waited
-    if (h.scenery()) {
-      void board.open("coming", rows);
-      this.mark();
-      while (h.scenery()) await acts.wait(F.clear.look);
-    }
+    if (h.scenery()) await this.fetched(rows);
     await this.onCard();
     const tap = board.open(face, rows);
     this.mark();
     await tap;
     this.mark();
     return !asks(show) || !h.over();
+  }
+  /** its pictures are still on their way: a board says so till they are here */
+  private async fetched(rows: readonly number[]): Promise<void> {
+    void this.stage.board.open("coming", rows);
+    this.mark();
+    while (this.h.scenery()) await this.acts.wait(F.clear.look);
+  }
+  /** the same for a won video, which no board calls: its winners are struck first, and then it goes on by itself */
+  private async coming(show: ReelsPlay): Promise<void> {
+    if (this.laid) await this.acts.wait(Math.max(0, F.say - this.stage.win.since));
+    await this.fetched(show.lines.flatMap((l) => l.path.slice(0, l.n)));
+    await this.onCard();
+    this.stage.board.close();
   }
   /** before a board opens, not under it: the pictures of what comes are on the graphics card (he may be gone by then: `acts` waits for ever) */
   private async onCard(): Promise<void> {
@@ -895,16 +905,16 @@ export class Machine {
     if (hasty && !(this.early && going)) win.hurry();
     // all of them are seen to be struck before a big win takes them away
     if (!paid || (hasty && big)) await acts.wait(hasty ? winLook.beat.big : said);
-    if (show.sale) {
-      // the tags become one with the sum on it; the page will say it: the counter folds
+    if (show.sale || show.video) {
+      // what has won leaves for the page, which will say it: the counter folds
       counter.say([]);
       this.h.arrow(false);
       this.due = null;
-      stage.reveal.begin(show.sale, win);
+      stage.way.begin(show.sale ? "sale" : "video", win, this.quick || this.rowGoes());
       win.hand();
-      return stage.reveal.shown();
+      return stage.way.shut();
     }
-    if (show.video || show.videos) {
+    if (show.videos) {
       // it is said once it is his: until he has chosen the counter is folded
       counter.say([]);
       return acts.wait(F.video);
@@ -1259,20 +1269,21 @@ export class Machine {
   }
   /** The red page: three chests of a discount, or those of one won video, whose first is free. */
   private async page(show: ReelsPlay): Promise<void> {
-    const { reveal, desk, wind, counter, reels } = this.stage;
+    const { way, desk, wind, counter, reels } = this.stage;
     await wind.handsOff();
     await this.clearView();
     desk.sleep(true);
     // one slip on the arrow would lose it
     this.h.arrow(false);
     this.due = null;
-    const free = show.video ? 1 : this.h.sale(show.sale).taken.length, { taken, sold } = await this.h.page(show, () => reveal.stop());
+    // it waited for him, and nothing stands on the reels
+    if (!way.on) way.begin(show.sale ? "sale" : "video", null, this.quick);
+    const free = show.video ? 1 : this.h.sale(show.sale).taken.length, { taken, sold } = await this.h.page(show, () => this.clear());
     // a part of the row's tickets went into the chests: he starts the next row himself
     if (taken > free && this.rowGoes()) this.stopRow();
     counter.set(0);
     this.h.arrow(true);
     desk.sleep(false);
-    this.clear();
     this.revive();
     greet(reels, "sale");
     if (show.video && (taken || sold)) {
@@ -1361,7 +1372,7 @@ export class Machine {
     s.gears.step(dt);
     s.board.step(dt);
     s.coupon.step(dt);
-    s.reveal.step(dt);
+    s.way.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
     if (!this.busy && !this.left && this.h.waits() && this.h.free()) this.owes(); // frame-ok: once, when he is back

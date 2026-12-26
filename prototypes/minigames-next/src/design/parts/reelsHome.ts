@@ -59,7 +59,6 @@ export const home = {
   },
   prize: {
     curtain: { dusk: { tint: 0x03062a } },
-    born: { dusk: { tint: 0x04082e }, fan: { shade: { tint: 0x0a0644 } } },
   },
   wind: {
     veil: { color: 0x090a46 }, pool: { color: 0x070838 },

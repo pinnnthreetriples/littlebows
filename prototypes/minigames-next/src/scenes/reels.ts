@@ -168,7 +168,7 @@ class Reels implements Scene {
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
     drawAhead(root, stand);
-    this.root.addChild(root);
+    this.root.addChildAt(root, 0); // not-look: under the way to the red page
     await nextFrame();
     stand.destroy();
   }
@@ -213,8 +213,8 @@ class Reels implements Scene {
       if (!(await turn())) return;
       warm([putLater(name)]);
     }
-    const { reveal, big, gears, coupon } = machine.stage;
-    await this.warm([reveal.back, reveal.body, reveal.lights, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
+    const { way, big, gears, coupon } = machine.stage;
+    await this.warm([way.body, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
     if (gone()) return;
     warm(openPages(PAGES)); // as in `prepare`
     this.due = false;
@@ -333,7 +333,7 @@ class Reels implements Scene {
       this.perches.push(perch);
     }
     this.machine.stage.root.addChild(...this.perches);
-    this.root.addChild(this.machine.stage.root);
+    this.root.addChild(this.machine.stage.root, this.machine.stage.way.body);
     this.built = true;
     yield;
     yield* this.seating(layout());
@@ -481,6 +481,7 @@ class Reels implements Scene {
     const { x, y, h } = this.fit(l), BK = topLook.back, one = (S.w * this.s) / BK.of;
     this.narrow = x <= 0;
     this.machine.stage.quake.seat(x, y, this.s);
+    this.machine.stage.way.place(l, x, y, this.s);
     yield* this.machine.stage.seating(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
     const { from, to } = this.machine.stage.solid, left = -x / this.s, over = y / this.s, wide = l.width / this.s, foot = (l.height - y) / this.s;
@@ -593,7 +594,7 @@ class Reels implements Scene {
   /** The red page stands over the reels (it takes Back itself); resolves with what is his. A scene that went meanwhile never hears. */
   private page: SaleOver | null = null;
   private async pageOf(show: ReelsPlay, covered: () => void): Promise<{ taken: number; sold: boolean }> {
-    const shop = shopOf(show), page = (this.page = openSaleOver(this.root, shop, covered)), taken = await page.bought, sold = !!shop.gift?.sold;
+    const shop = shopOf(show), page = (this.page = openSaleOver(this.root, shop, this.machine.stage.way, covered)), taken = await page.bought, sold = !!shop.gift?.sold;
     // (closed without a choice, a won video waits on the server: it is here again at his next way in)
     if (show.video && (sold || shop.taken().length)) reelsChosen();
     return taken === null ? new Promise<never>(() => undefined) : { taken, sold };
