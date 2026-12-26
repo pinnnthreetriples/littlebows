@@ -244,10 +244,8 @@ async def test_the_packs_show_the_price_the_invoice_asks(
     await _code(sessionmaker, 50)
     tries = await _tries(paying)
     shown = {pack["count"]: pack["stars"] for pack in tries["packs"]}
-    assert (
-        shown == {1: 23, 5: 113, 10: 225, 25: 563, 50: 1125, 100: 2250}
-        and tries["price_stars"] == 25
-    )
+    assert shown == {1: 23, 5: 113, 10: 225, 25: 563, 50: 1125, 100: 2250}
+    assert tries["price_stars"] == 25
     await paying.post("/api/tries/buy", headers=auth(), json={"count": 5, "method": "stars"})
     (invoice,) = await _invoices(sessionmaker)
     assert invoice.stars == shown[5]
