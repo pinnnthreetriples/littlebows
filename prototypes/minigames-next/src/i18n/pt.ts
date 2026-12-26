@@ -236,7 +236,7 @@ const pt: Messages = {
   "sale.word": "Desconto",
   "sale.sum": "−{n}%",
   "sale.askTitle": "Vai queimar!",
-  "sale.askLine": "Fechar mesmo? Não dá para recuperar",
+  "sale.askLine": "Fechar mesmo? Não volta mais",
   "sale.burnt": "Queimado",
   "sale.inChat": "No chat",
   "sale.toReels": "Aos rolos",

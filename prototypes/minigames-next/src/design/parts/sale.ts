@@ -1,8 +1,9 @@
 // The discount's page (games/chest/sale.ts), the same over the wheel, «Сапёр» and the reels: the red carnival stage of the newbie's chests (design/parts/trio.ts gives its podium, its
 // chests and their moves), the hanging sign with its ribbon and the great «−25%», three ruby chests, the price on each and «Забрать все». Leaving it asks first (`ask`): the discount
 // burns, and it does (`burn`). Every value that the trio does not give lives here. Sizes in screen px (the band between the notch and the home bar); seconds.
-import { cta, ease, space, time } from "../tokens";
+import { cta, ease, space, time, touch } from "../tokens";
 import { trioLook } from "./trio";
+import { uiLook } from "./ui";
 
 export const saleLook = {
   /** What is behind it all (games/chest/saleBack.ts): an empty dark theatre in gold light with wine curtains and a wine podium (owner 2026-12-26: «сильно много красного», «4 как было», «подиум винный»): red is left to what is sold; never the night's blue */
@@ -53,21 +54,20 @@ export const saleLook = {
      *  the cross pictures' widths, the tap box */
     close: { inset: 12, top: 10, half: 22, base: 44, cross: 20, hit: 52 },
   },
-  /** «Скидка сгорит!»: the panel, at most `w` wide, with the burning number half out of its top (px of the panel; it grows with u, never under 1 × `least`) */
+  /** «Скидка сгорит!» (owner 2026-12-26: no fire here, the gaps of the design system): one column as wide as a sheet's button (`cta.main`), its rows one under another, the panel
+   *  as tall as they are. `pad`: from the panel's edge to the column, on all four sides alike; `after`: the gap under the number, the title, the line; `between` the two buttons'
+   *  gold frames. The frame is as tall as a finger needs (`touch.min`): a button's box is that much taller (uiLook.lampButton.frame.h) */
   ask: {
-    w: 330, h: 316, side: 14, border: 22, veil: "ink7", veilAlpha: 0.84,
-    sum: { y: 48, zoom: 1.5, flames: { w: 300, h: 190, foot: 32 } }, title: 122, line: 153, pad: 26,
-    stay: { w: 278, h: 66, y: 204 }, close: { w: 278, h: 66, y: 266 },
-    /** how far the number is charred while it is asked: it breathes between the two */
-    char: { from: 0.1, to: 0.2, s: 1.7 }, tongues: 0.62, light: { tint: "orange5", w: 1.5, h: 1.5, alpha: 0.5 },
-    motion: { inS: time.long2, from: 0.82, outS: time.medium2, lightS: time.long4 },
+    column: cta.main.w, pad: space[10], side: space[3], border: 22, veil: "ink7", veilAlpha: 0.84, zoom: 1.5,
+    after: { sum: space[6], title: space[2], line: space[6] }, between: space[2], button: touch.min / uiLook.lampButton.frame.h,
+    motion: { inS: time.long2, from: 0.82, outS: time.medium2 },
   },
   /** The discount burns after «Закрыть»: the number from its feet up with tongues round it, the lamps go out and the chests with them, the ribbon says it, the stage goes dark */
   burn: {
     at: 0.12, s: 0.95, ease: "power1.in", flames: { w: 330, h: 230, foot: 26, inS: 0.22, outAt: 0.75, outS: 0.4 },
-    word: 0.42, lamps: { at: 0.45, s: 0.45, tint: "red9" }, chests: { at: 0.4, step: 0.07, s: 0.45, tint: "red9", sink: 8 }, tags: 0.2, out: { at: 1.4, s: 0.32 },
+    light: { tint: "orange5", w: 1.5, h: 1.5, alpha: 0.5 }, word: 0.42, lamps: { at: 0.45, s: 0.45, tint: "red9" }, chests: { at: 0.4, step: 0.07, s: 0.45, tint: "red9", sink: 8 }, tags: 0.2, out: { at: 1.4, s: 0.32 },
     /** sparks that fly off the burning number: so many a second, from its width; their colours, sizes, speeds and lives */
-    embers: { rate: 60, calm: 14, art: "pc_spark", tints: ["gold5", "orange4", "red2"], size: [5, 12], up: [70, 190], side: 46, life: [0.6, 1.3], sway: 26 },
+    embers: { rate: 60, art: "pc_spark", tints: ["gold5", "orange4", "red2"], size: [5, 12], up: [70, 190], side: 46, life: [0.6, 1.3], sway: 26 },
   },
   motion: {
     /** a bar of buttons swaps in `swap` s (the old one fades, the new one rises); the prices under the chests come in

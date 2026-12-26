@@ -236,7 +236,7 @@ const nl: Messages = {
   "sale.word": "Korting",
   "sale.sum": "−{n}%",
   "sale.askTitle": "De korting verbrandt!",
-  "sale.askLine": "Toch sluiten? Je krijgt hem niet terug",
+  "sale.askLine": "Sluiten? Je krijgt hem niet terug",
   "sale.burnt": "Verbrand",
   "sale.inChat": "In chat",
   "sale.toReels": "Naar de rollen",

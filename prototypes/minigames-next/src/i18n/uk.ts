@@ -236,7 +236,7 @@ const uk: Messages = {
   "sale.word": "Знижка",
   "sale.sum": "−{n}%",
   "sale.askTitle": "Знижка згорить!",
-  "sale.askLine": "Точно закрити? Повернути її не можна",
+  "sale.askLine": "Точно закрити? Вороття немає",
   "sale.burnt": "Згоріла",
   "sale.inChat": "У чаті",
   "sale.toReels": "До барабанів",

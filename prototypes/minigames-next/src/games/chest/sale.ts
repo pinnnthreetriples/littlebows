@@ -76,7 +76,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     const was = shop.taken(), left = (): number[] => ALL.slice(0, count).filter((i) => !shop.taken().includes(i));
     const start = buyBar(lay, full, unit, count - was.length, !was.length, () => void act(left()));
     const x = run(() => cross(W, () => ask()));
-    const question = new SaleAsk(W, H, shop.percent, embers, stay, () => burn());
+    const question = new SaleAsk(W, H, shop.percent, stay, () => burn());
     const lamps = new Set<LampButton>(start.lamps);
     // the ribbon over the number: its flames rise behind the cloth
     sign.addChild(sum, title);
@@ -100,7 +100,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       title.update(t);
       sum.update(t, dt);
       sum.word.scale.set(UNIT.x + SM.sum.breath * Math.sin(clock * SM.sum.hz));
-      question.update(t, dt);
+      question.update(t);
       peek?.update(t);
       fx.step(dt);
       embers.step(dt);

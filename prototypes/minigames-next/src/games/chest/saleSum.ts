@@ -1,4 +1,4 @@
-// The great «−25%» of the discount: on the page's sign, and in the window that asks whether to give it up. It can catch fire (fx/burn.ts): the tongues rise behind it, its
+// The great «−25%» of the discount: on the page's sign. It can catch fire (fx/burn.ts): the tongues rise behind it, its
 // letters char from their feet up and are gone, sparks fly off. Look: design/parts/sale.ts.
 import { Container, Sprite } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
@@ -25,7 +25,7 @@ export class SaleSum extends Container {
     this.letters = new Burn(this.word);
     this.flames = new Flames(fire.w, fire.h);
     this.flames.y = fire.foot;
-    const G = saleLook.ask.light;
+    const G = saleLook.burn.light;
     this.light.anchor.set(0.5);
     this.light.blendMode = "add";
     this.light.tint = palette[G.tint];
@@ -52,7 +52,7 @@ export class SaleSum extends Container {
   set heat(k: number) {
     this.flames.k = k;
     this.flames.visible = k > 0 && Burn.able;
-    this.light.alpha = k * saleLook.ask.light.alpha;
+    this.light.alpha = k * saleLook.burn.light.alpha;
     this.light.visible = k > 0;
   }
   update(t: number, dt: number): void {

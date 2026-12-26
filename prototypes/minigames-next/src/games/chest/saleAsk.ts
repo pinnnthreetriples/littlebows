@@ -1,84 +1,76 @@
-// «Скидка сгорит!»: the window over the discount's page before it is given up. The number itself burns out of the top of the panel; what is lost is said in one line; to stay is the
-// green button, the first one. A tap beside the panel and Back both stay. Look: design/parts/sale.ts `ask`.
+// «Скидка сгорит!»: the window over the discount's page before it is given up. The number, what happens to it, one line under it; to stay is the green button, the first one. A tap
+// beside the panel and Back both stay. One column, every gap from the spacing scale: design/parts/sale.ts `ask`.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { saleLook } from "../../design/parts/sale";
 import { stopTweens } from "../../core/tweens";
+import { saleLook } from "../../design/parts/sale";
+import { uiLook } from "../../design/parts/ui";
 import { ease, palette } from "../../design/tokens";
-import type { Emitter } from "../../fx/particles";
+import { typeSet } from "../../design/type-set";
+import { note } from "../../screens/sheets/parts";
 import { panel } from "../../ui/pixi/frames";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
-import { SaleSum } from "./saleSum";
 
 const A = saleLook.ask, M = A.motion;
+/** the height of capitals `px` tall in name: the gaps are measured between the letters themselves */
+const caps = (px: number): number => 2 * uiLook.sticker.midK * px; // not-look: both halves
 
 export class SaleAsk extends Container {
   readonly lamps: LampButton[];
   private readonly veil = new Sprite(Texture.WHITE);
   private readonly body = new Container({ label: "askBody" });
-  private readonly sum: SaleSum;
-  constructor(W: number, H: number, percent: number, fx: Emitter, stay: () => void, close: () => void) {
+  private readonly k: number;
+  constructor(W: number, H: number, percent: number, stay: () => void, close: () => void) {
     super({ label: "saleAsk" });
-    const { veil, body } = this, k = Math.min(1, (W - 2 * A.side) / A.w), top = -A.h / 2, fit = A.w - 2 * A.pad;
+    const { veil, body } = this, fit = A.column, w = fit + 2 * A.pad, k = (this.k = Math.min(1, (W - 2 * A.side) / w));
     // over the notch and the home bar too
     veil.tint = palette[A.veil];
     veil.setSize(3 * W, 3 * H); // not-look: more than the screen
     veil.position.set(-W, -H);
     veil.eventMode = "static";
     veil.on("pointertap", stay);
-    const frame = panel(A.w, A.h, A.border), title = new Sticker({ text: tk("sale.askTitle"), role: "big", fit, shown: k }), line = new Sticker({ text: tk("sale.askLine"), role: "name", fit, shown: k });
-    frame.position.set(-A.w / 2, top);
-    title.y = top + A.title;
-    line.y = top + A.line;
-    this.sum = new SaleSum(tk("sale.sum", { n: percent }), A.sum.zoom, fit, A.sum.flames, fx);
-    this.sum.y = top + A.sum.y;
-    const lamp = (text: string, b: { w: number; h: number; y: number }, violet: boolean, fn: () => void): LampButton => {
-      const l = new LampButton(text, b.w, { violet, h: b.h, shown: k, onTap: fn });
-      l.y = top + b.y;
-      return l;
-    };
-    this.lamps = [lamp(tk("sale.stay"), A.stay, false, stay), lamp(tk("sale.close"), A.close, true, close)];
-    body.addChild(frame, this.sum, title, line, ...this.lamps);
+    const sum = new Sticker({ text: tk("sale.sum", { n: percent }), role: "win", zoom: A.zoom, fit, shown: k }), title = new Sticker({ text: tk("sale.askTitle"), role: "big", fit, shown: k });
+    const line = note(tk("sale.askLine"), fit), lamp = (text: string, violet: boolean, onTap: () => void) => new LampButton(text, fit, { violet, h: A.button, shown: k, onTap });
+    this.lamps = [lamp(tk("sale.stay"), false, stay), lamp(tk("sale.close"), true, close)];
+    const frame = A.button * uiLook.lampButton.frame.h, rows: [Container, number, number][] = [
+      [sum, caps(typeSet.win.size * A.zoom), A.after.sum], [title, caps(typeSet.big.size), A.after.title], [line, line.height, A.after.line], [this.lamps[0], frame, A.between], [this.lamps[1], frame, 0],
+    ];
+    const h = rows.reduce((sumH, [, own, gap]) => sumH + own + gap, 2 * A.pad), back = panel(w, h, A.border);
+    back.position.set(-w / 2, -h / 2);
+    let y = A.pad - h / 2;
+    for (const [node, own, gap] of rows) {
+      node.y = y + own / 2;
+      y += own + gap;
+    }
+    body.addChild(back, sum, title, line, ...this.lamps);
     body.position.set(W / 2, H / 2);
     body.scale.set(k);
     // a finger on the panel itself is no tap beside it
     body.eventMode = "static";
-    body.hitArea = new Rectangle(-A.w / 2, top, A.w, A.h);
-    this.k = k;
+    body.hitArea = new Rectangle(-w / 2, -h / 2, w, h);
     this.addChild(veil, body);
     this.visible = false;
   }
-  private readonly k: number;
   open(): void {
-    const { body, veil, sum, k } = this;
-    stopTweens(body, body.scale, veil, sum);
+    const { body, veil, k } = this;
+    stopTweens(body, body.scale, veil);
     this.visible = true;
     this.interactiveChildren = true;
     body.alpha = 1;
-    sum.sparks = saleLook.burn.embers.calm;
-    sum.burnt = 0;
     gsap.fromTo(veil, { alpha: 0 }, { alpha: A.veilAlpha, duration: M.outS, ease: ease.out });
     gsap.fromTo(body.scale, { x: k * M.from, y: k * M.from }, { x: k, y: k, duration: M.inS, ease: ease.pop });
-    gsap.fromTo(sum, { heat: 0 }, { heat: A.tongues, duration: M.lightS, ease: ease.out });
-    gsap.to(sum, { burnt: A.char.from, duration: M.lightS, ease: ease.out, onComplete: () => void gsap.to(sum, { burnt: A.char.to, duration: A.char.s, ease: ease.wave, yoyo: true, repeat: -1 }) });
   }
   shut(): void {
-    const { body, veil, sum, k } = this;
+    const { body, veil, k } = this;
     this.interactiveChildren = false;
-    sum.sparks = 0;
     stopTweens(body, body.scale, veil);
     gsap.to(veil, { alpha: 0, duration: M.outS, ease: ease.out });
     gsap.to(body.scale, { x: k * M.from, y: k * M.from, duration: M.outS, ease: ease.in });
-    gsap.to(body, { alpha: 0, duration: M.outS, ease: ease.in, onComplete: () => {
-      gsap.killTweensOf(sum);
-      this.visible = false;
-    } });
+    gsap.to(body, { alpha: 0, duration: M.outS, ease: ease.in, onComplete: () => void (this.visible = false) });
   }
-  update(t: number, dt: number): void {
-    if (!this.visible) return;
-    this.sum.update(t, dt);
-    for (const l of this.lamps) l.update(t);
+  update(t: number): void {
+    if (this.visible) for (const l of this.lamps) l.update(t);
   }
 }
