@@ -1,4 +1,4 @@
-// A deck of won videos on the screen of any game: the night shade, the chest (or a newbie's three), Back, and the way from its
+// A deck of won videos on the screen of any game: the night shade, the chest (or the red page's three), Back, and the way from its
 // summary into the secret room. The wheel's home and «Сапёр» open it here; what stood behind it is theirs.
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
@@ -119,8 +119,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       leaveDeck();
       return false;
     }
-    // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), a «Скидка» sector as three
-    // ruby ones at the discount (sale.ts), else the deck's chest
+    // one video and a «Скидка» sector come as three ruby chests on the red page (sale.ts), else the deck's chest
     const size = stageOf(L), trio = chestsOf(last(), p), sale = saleOf(last(), p);
     // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window
     // dragged on a computer, a phone turned) gets it scaled to fit and centred, the shade over all of it

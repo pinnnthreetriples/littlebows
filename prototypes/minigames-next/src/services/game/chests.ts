@@ -10,7 +10,7 @@ import { wrote } from "./requests";
 import { seenPlay } from "./unseen";
 import { emit, hidden, setCounts, setTries, triesToPay, wallet } from "./wallet";
 
-// ---- the newbie's three chests (server: services/games/chests.py) ----
+// ---- the three chests of one won video (server: services/games/chests.py) ----
 /** The chests of this play (a win of one video, every time: owner 2026-12-17), or null: the cards as usual. */
 export function chestsOf(play: Play | null, prize: Prize): Chests | null {
   if (inPractice()) return practiceChests(prize);

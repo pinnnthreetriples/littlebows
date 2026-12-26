@@ -1,4 +1,4 @@
-// The pieces of the discount's page (games/chest/sale.ts) that the newbie's trio does not have: the price buttons on the chests, the great button of each moment
+// The pieces of the discount's page (games/chest/sale.ts): the price buttons on the chests, the great button of each moment
 // (their price turns into the discounted one: salePrice.ts) and the cross. Look: design/parts/sale.ts.
 import gsap from "gsap";
 import { Container } from "pixi.js";
@@ -13,7 +13,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
 import type { SaleLayout } from "./saleLayout";
 import { SwapPrice } from "./salePrice";
-import type { Box } from "./trioLayout";
+import type { Box } from "./saleLayout";
 import { keyLine, pocketButton } from "./trioParts";
 
 const S = saleLook.layout;
@@ -40,15 +40,15 @@ export function giftBar(lay: SaleLayout, unit: number, n: number, first: boolean
 }
 /** the violet button under the great one: «Продать» with the key it gives, then the way out */
 export function underBar(lay: SaleLayout, word: string, key: boolean, fn: () => void): Bar {
-  const { x, y, w, h } = lay.exits.lower;
-  if (key) return bar("saleUnder", pocketButton(word, lay.exits.lower, true, keyLine(), fn));
+  const { x, y, w, h } = lay.lower;
+  if (key) return bar("saleUnder", pocketButton(word, lay.lower, true, keyLine(), fn));
   const b = new LampButton(word, w, { violet: true, onTap: fn, h });
   b.position.set(x, y);
   return bar("saleUnder", b);
 }
 /** nothing is left to buy: the way out */
 export function doneBar(lay: SaleLayout, word: string, fn: () => void): Bar {
-  const { x, y, w, h } = lay.exits.lower, b = new LampButton(word, w, { onTap: fn, h });
+  const { x, y, w, h } = lay.lower, b = new LampButton(word, w, { onTap: fn, h });
   b.position.set(x, y);
   return bar("saleDone", b);
 }

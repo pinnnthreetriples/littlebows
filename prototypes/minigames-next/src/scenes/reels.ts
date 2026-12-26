@@ -18,12 +18,10 @@ import { couponLook } from "../design/parts/reelsCoupon";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { uiLook } from "../design/parts/ui";
-import { demoPeek, dropPieces, loadPiece, piecesOf } from "../games/chest/peek";
-import { dropSalePictures, openSaleOver, salePageAhead, salePictures, type SaleOver } from "../games/reels/saleOver";
-import type { Piece } from "../ui/pixi/peekFilm";
+import { demoPeek, dropPieces, piecesOf } from "../games/chest/peek";
+import { dropSalePictures, openSaleOver, salePageAhead, salePictures, shopOf, type SaleOver } from "../games/reels/saleOver";
 import { Acts } from "../games/reels/acts";
 import { ember } from "../games/reels/ember";
-import { Film } from "../games/reels/film";
 import { statesLook } from "../design/parts/reelsStates";
 import { pageAhead } from "../games/reels/lights";
 import { lightAhead } from "../games/reels/win/lights";
@@ -38,7 +36,7 @@ import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
 import { getWallet, getWithdraw, onWallet } from "../services/game";
-import { REELS_START, reelsCaught, reelsChance, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
+import { REELS_START, reelsCaught, reelsChance, reelsChosen, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
 import { reach } from "../ui/dom/down";
@@ -50,10 +48,6 @@ import { helpButton } from "../ui/pixi/help";
 import { pic } from "../ui/pixi/kit";
 
 const ID = "reels", S = reelsLook.stage;
-/** how many different videos the window shows in turn, with the dull one */
-const PIECES = 3;
-/** the demo's piece that is not shown here: a figure in brown light, the reels are all gold and purple */
-const DULL = 1;
 /** what one frame of the making gives to it, ms: `least`, and what the home under it has left of `frame`; one that is late already gives a part of the next one's time too: a step a frame made the way in longer */
 const SLICE = { least: 6, frame: 12, late: { least: 14, frame: 34 } }; // not-look: shares of one 16.7 ms frame and of two
 const slice = (): number => {
@@ -148,7 +142,7 @@ class Reels implements Scene {
     this.tearDown();
     void programsAhead();
     // what is painted by code needs none of the pictures: it is made while they are on their way
-    const ahead = [...paints(), ...Film.ahead()];
+    const ahead = paints();
     let here = false;
     const come = addLazyBundles().then(() => acquire("reels", ID, undefined, true, true)).finally(() => (here = true));
     come.catch(() => undefined);
@@ -157,9 +151,7 @@ class Reels implements Scene {
     await come;
     sizeLater(LATER_SHEETS);
     this.fit(layout());
-    // the window's moments: until the server sends the video's own piece, the reels' own pictures, as the players see them; `&peek`: the drawn ones of the demo (never in the bot's build)
-    const pieces = import.meta.env.MODE !== "bot" && demoPeek() ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
-    const parts = this.build(pieces);
+    const parts = this.build();
     const part = (): void => void (parts.next().done || ahead.push(part));
     ahead.push(part);
     while (!runAhead(ahead, slice())) await nextFrame();
@@ -221,8 +213,8 @@ class Reels implements Scene {
       if (!(await turn())) return;
       warm([putLater(name)]);
     }
-    const { reveal, film, big, gears, coupon } = machine.stage;
-    await this.warm([reveal.back, reveal.body, reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
+    const { reveal, big, gears, coupon } = machine.stage;
+    await this.warm([reveal.back, reveal.body, reveal.lights, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
     if (gone()) return;
     warm(openPages(PAGES)); // as in `prepare`
     this.due = false;
@@ -242,11 +234,11 @@ class Reels implements Scene {
     }
     this.staged = true;
   }
-  /** The reels run to a discount: the page's numbers are written and its pictures go to the graphics card before they stand. */
-  private async discountComes(percent: number): Promise<void> {
+  /** The reels run to a discount or to one video: the page's numbers are written and its pictures go to the graphics card before they stand. */
+  private async pageComes(show: ReelsPlay): Promise<void> {
     const { machine } = this;
     if (!(await salePictures().then(() => true, () => false))) return;
-    for (const steps = salePageAhead(percent); steps.length && this.built && this.machine === machine; await nextFrame()) runAhead(steps, REHEARSE);
+    for (const steps = salePageAhead(shopOf(show)); steps.length && this.built && this.machine === machine; await nextFrame()) runAhead(steps, REHEARSE);
   }
   /** The pictures of the show that comes go to the graphics card, one a frame, while the reels still run or before its board opens. For every show at once they were 41 MiB of it all the visit. */
   private async raise(): Promise<void> {
@@ -290,7 +282,7 @@ class Reels implements Scene {
     }
   }
   /** The theatre, a part at a time (`Machine.parts`), then each thing takes its place. */
-  private *build(pieces: Piece[]): Generator<void, void> {
+  private *build(): Generator<void, void> {
     /** `?late=6` in the demo: every answer comes so many seconds later */
     const late = Number(dev("late"));
     this.alone = this.kept = false;
@@ -302,8 +294,8 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: () => this.play(late), paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, gearsNext: reelsGearsNext, sale: reelsSale, discount: (show, covered) => this.discount(show, covered),
-      wallet: reelsWallet, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), peeks: (show) => this.pieces(show),
+      acts: this.acts, start: REELS_START, play: () => this.play(late), paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, gearsNext: reelsGearsNext, sale: reelsSale, page: (show, covered) => this.pageOf(show, covered),
+      wallet: reelsWallet, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), comes: (show) => this.comes(show),
       days: () => daysWord(getWithdraw().days), withdraw: () => void openWithdraw(), away: () => back(), failed: (e) => this.failed(e),
       shop: async (pressed) => void (await (pressed ? this.shop() : openShop())), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
       scenery: (show) => {
@@ -343,7 +335,6 @@ class Reels implements Scene {
     this.machine.stage.root.addChild(...this.perches);
     this.root.addChild(this.machine.stage.root);
     this.built = true;
-    this.machine.stage.film.load(pieces);
     yield;
     yield* this.seating(layout());
   }
@@ -548,13 +539,12 @@ class Reels implements Scene {
     await openShop();
     this.asked = false;
   }
-  /** The film is over at once; the server says a moment later what has come of it. */
+  /** The choice is made at once; the server says a moment later what has come of it. */
   private async chosen(f: Fate): Promise<Fated> {
     const came = await reelsFate(f);
     // another device was quicker, or the server's time ended before this page's
     if (came === "late" || (f !== "keep" && came === "kept")) this.note("late");
     else if (f !== "sell" && came === "sold") notice("alert", words.notes.soldElsewhere);
-    else if (f !== "gone" && came === "burned") notice("alert", words.notes.burnedElsewhere);
     return came;
   }
   private note(n: Note): void {
@@ -568,20 +558,18 @@ class Reels implements Scene {
     else if (tries) notice("tries", N.tries.replace("{n}", triesWord(tries)));
     else if (coupon) notice("done", N.coupon.replace("{n}", String(coupon)));
   }
-  /** The blurred pieces of what was won, while the reels still run: into the film, or a piece into each chest. The ones before them go. */
+  /** What the red page needs, while the reels still run: a blurred piece for each chest. The ones before them go. */
   private peeked = 0;
-  private async pieces(show: ReelsPlay): Promise<void> {
-    const { film } = this.machine.stage, { machine } = this;
-    if (show.sale) void this.discountComes(show.sale);
+  private async comes(show: ReelsPlay): Promise<void> {
+    if (!show.sale && !show.video) return;
+    void this.pageComes(show);
     // the demo has no videos: `&peek` shows its drawn ones over the chests too
-    const urls = show.peeks ?? (show.sale && demoPeek() ? Array.from({ length: reelsLook.sale.n }, () => null) : null);
-    if (!urls || (!show.video && !show.sale)) return;
-    if (show.video) film.load([]);
+    const { machine } = this, urls = show.peeks?.length ? show.peeks : demoPeek() ? Array.from({ length: reelsLook.sale.n }, () => null) : null;
+    if (!urls) return;
     dropPieces();
     const mine = ++this.peeked, got = await piecesOf(urls);
     if (!this.built || this.machine !== machine || mine !== this.peeked) return;
     warm(got.flatMap((p) => (p ? [p.frames[0].source] : [])));
-    if (show.video && !film.visible) film.load(got.filter((p) => p !== null));
   }
   private failed(e: unknown): void {
     if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
@@ -602,11 +590,13 @@ class Reels implements Scene {
     notice("alert", t("reels.closed"));
     back();
   }
-  /** The red page of the discount stands over the reels (it takes Back itself); resolves with the chests bought. A scene that went meanwhile never hears. */
+  /** The red page stands over the reels (it takes Back itself); resolves with what is his. A scene that went meanwhile never hears. */
   private page: SaleOver | null = null;
-  private async discount({ sale, peeks }: ReelsPlay, covered: () => void): Promise<number> {
-    const page = (this.page = openSaleOver(this.root, sale, peeks, covered)), bought = await page.bought;
-    return bought ?? new Promise<never>(() => undefined);
+  private async pageOf(show: ReelsPlay, covered: () => void): Promise<{ taken: number; sold: boolean }> {
+    const shop = shopOf(show), page = (this.page = openSaleOver(this.root, shop, covered)), taken = await page.bought, sold = !!shop.gift?.sold;
+    // (closed without a choice, a won video waits on the server: it is here again at his next way in)
+    if (show.video && (sold || shop.taken().length)) reelsChosen();
+    return taken === null ? new Promise<never>(() => undefined) : { taken, sold };
   }
 
   // ---- every frame ----
@@ -639,7 +629,7 @@ class Reels implements Scene {
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, made: this.made, staged: this.staged, busy: this.machine.busy, quiet: this.machine.quiet, film: stage.film.visible, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
+      s: this.s, made: this.made, staged: this.staged, busy: this.machine.busy, quiet: this.machine.quiet, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
       grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars,
     };
   }

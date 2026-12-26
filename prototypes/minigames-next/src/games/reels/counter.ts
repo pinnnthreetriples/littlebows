@@ -107,7 +107,7 @@ export class Counter extends Container {
       glass.addChild(g);
       this.slots.push({ bg, glass: g, open, from: open, goal: open, t: 1, x: 0, glyph: BLANK, drop: 1, old: BLANK, lit: false, rot: 0, v: 0, swing: C.settle.s });
     }
-    this.icons = { video: spr("rl_fm_video"), key: spr("nt_key") };
+    this.icons = { video: spr("rl_video"), key: spr("nt_key") };
     this.flare.position.set(C.x, C.y);
     this.flare.blendMode = "add";
     this.flare.visible = false;

@@ -1,4 +1,4 @@
-// The moves the three chests' screens share (the newbie's trio.ts and the sale's sale.ts): a chest bursts open, the
+// The moves of the three chests' page (sale.ts): it comes in, a chest bursts open, the
 // ribbon's word turns to the outcome. Look: design/parts/trio.ts.
 import gsap from "gsap";
 import type { Container, Sprite } from "pixi.js";
@@ -8,7 +8,6 @@ import { accent, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { fountain, sparks, type Emitter } from "../../fx/particles";
 import type { Ribbon } from "../../ui/pixi/ribbon";
-import type { Scenery } from "./scenery";
 import type { Chest } from "./trioParts";
 
 const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst;
@@ -57,13 +56,12 @@ export function retitle(title: Ribbon, text: string, tl: gsap.core.Timeline, k: 
   tl.fromTo(title.scale, { x: k, y: k }, { x: k * O.grow, y: k * O.grow, duration: R.pop / 2, yoyo: true, repeat: 1, immediateRender: false }, R.at + R.out);
 }
 
-/** what comes in, in this order: the stage and its rays, the ribbon (at scale `rk`), the chests, the hint (to `hintY`), the bar */
-export interface Entering { scenery: Pick<Scenery, "show">; rays: Sprite; title: Ribbon; row: Chest[]; hint: Container; bar: Container; rk: number; hintY: number }
+/** what comes in, in this order: the rays, the ribbon (at scale `rk`), the chests, the bar */
+export interface Entering { rays: Sprite; title: Ribbon; row: Chest[]; bar: Container; rk: number }
 
 /** The screen comes in; each chest then sways, pushed into `sways` in the order 0, 2, 1 (`swayOf`). `run` keeps what it
  *  starts in the screen's gsap context. */
 export function enter(e: Entering, run: (fn: () => void) => void, sways: gsap.core.Tween[]): gsap.core.Timeline {
-  e.scenery.show(M.stageIn);
   const tl = gsap.timeline();
   tl.to(e.rays, { alpha: L.rays.shown, duration: time.long3 }, 0);
   tl.from(e.title.scale, { x: e.rk * M.chestIn.from, y: e.rk * M.chestIn.from, duration: time.long2, ease: ease.popStrong }, M.at.ribbon);
@@ -73,7 +71,6 @@ export function enter(e: Entering, run: (fn: () => void) => void, sways: gsap.co
     tl.from(c.slot.scale, { x: M.chestIn.from, y: M.chestIn.from, duration: time.long2, ease: ease.spring }, at);
     tl.add(() => run(() => void sways.push(gsap.to(c.rig, { y: -M.bob.dy, rotation: M.bob.tilt, duration: M.bob.t, ease: ease.wave, yoyo: true, repeat: -1, delay: n * M.bob.lag }))), at);
   });
-  tl.fromTo(e.hint, { alpha: 0, y: e.hintY + M.hintRise }, { alpha: 1, y: e.hintY, duration: time.long1, ease: ease.pop, immediateRender: false }, M.at.hint);
   tl.fromTo(e.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.at.buttons);
   return tl;
 }

@@ -3,7 +3,7 @@
 // ones, «Забрать это», «эти», or all that are left while none is open. Each price shows the full one struck out and the discounted one landing. Too few tries: the shop of tries, and the purchase goes on once they are there. The cross
 // (and Back) asks «Скидка сгорит!» while nothing is bought (saleAsk.ts); closed, the discount burns before his eyes and the chests go back (no timer: the server only keeps them half an hour
 // for a page that never says). The bought videos go to the chat and never into a deck: they cannot be sold for keys. The server decides, and its answer is what is shown.
-// What differs from game to game is asked of its shop (saleShop.ts). Stage and moves: the newbie's trio (trioParts.ts, moves.ts); where all stands: saleLayout.ts; the rest: saleParts.ts.
+// What differs from game to game is asked of its shop (saleShop.ts). A won video comes to the same page: its first chest is free, and under the great button stands «Продать» (`gift`). Chests and moves: trioParts.ts, moves.ts; where all stands: saleLayout.ts; the rest: saleParts.ts.
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { layout, onLayout } from "../../core/viewport";
@@ -151,6 +151,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   start.bar.alpha = x.node.alpha = sum.alpha = 0;
   for (const g of tags) g.node.alpha = 0;
 
+  /** the ways on after a sale */
+  let ways: ReturnType<typeof exits> | null = null;
   let clock = 0, keyTick: ((t: number) => void) | null = null;
   const frame = (dt: number, now: number): void => {
     const t = now / 1000;
@@ -171,11 +173,12 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     rays.rotation += (dt / 1000 / L.rays.turn) * Math.PI * 2;
   };
 
-  const sways: gsap.core.Tween[] = [], nothing = new Container();
+  const sways: gsap.core.Tween[] = [];
   let entrance: gsap.core.Timeline | null = null;
   const comeIn = (): gsap.core.Timeline => run(() => {
-    const tl = enter({ scenery: { show: () => void sign.enter() }, rays, title, row, hint: nothing, bar: start.bar, rk: lay.rk, hintY: 0 }, run, sways);
+    const tl = enter({ rays, title, row, bar: start.bar, rk: lay.rk }, run, sways);
     const S = SM.sum, k = lay.sum.k;
+    sign.enter();
     tl.add(hall.enter(), 0);
     tl.fromTo(sum, { alpha: 0 }, { alpha: 1, duration: S.s / 2, ease: ease.out, immediateRender: false }, S.at);
     tl.fromTo(sum.scale, { x: k * S.from, y: k * S.from }, { x: k * UNIT.x, y: k * UNIT.y, duration: S.s, ease: ease.pop, immediateRender: false }, S.at);
@@ -224,7 +227,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     state: over ? "done" : opened.size ? "rest" : "held", bought: shop.taken().length, taken: shop.taken(), looked: [...looked], asking, title: title.title.text,
     chests: row.map((c) => c.slot.getGlobalPosition()),
     tags: tags.map((g) => ({ ...g.node.getGlobalPosition(), shown: g.node.visible && g.node.alpha > 0 })),
-    buttons: (asking && question ? question.lamps : [...(shown?.lamps ?? []), ...(under?.lamps ?? [])]).map((b) => ({ ...b.getGlobalPosition(), w: b.w, h: b.h, word: b.word.text })),
+    buttons: (asking && question ? question.lamps : [...(shown?.lamps ?? []), ...(under?.lamps ?? []), ...(ways?.lamps ?? [])]).map((b) => ({ ...b.getGlobalPosition(), w: b.w, h: b.h, word: b.word.text })),
     cross: x.node.getGlobalPosition(),
   });
 
@@ -399,7 +402,8 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     shutAll();
     dimTags(0);
     beneath(null);
-    const tl = gsap.timeline(), S = M.sell, { key, tick } = bigKey(lay, cx), ways = gift!.rooms ? exits(lay, true, () => finish(), () => {
+    const tl = gsap.timeline(), S = M.sell, { key, tick } = bigKey(lay, cx);
+    ways = gift!.rooms ? exits(lay, () => finish(), () => {
       gift!.room = true;
       finish();
     }) : null;
@@ -574,7 +578,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       host.addChild(root, fx);
       hall.place(layout());
       if (shop.peeks?.some(Boolean) || demoPeek()) {
-        peek = new TrioPeek(row, lay, { peeks: shop.peeks?.map((p) => p ?? "") }, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
+        peek = new TrioPeek(row, lay, shop.peeks, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
         root.addChildAt(peek.layer, root.getChildIndex(question ?? embers));
       }
       stops.push(onLayout((l) => hall.place(l)), onFrame(frame), setWaiting(still));

@@ -1,8 +1,7 @@
-// The discount's page (games/chest/sale.ts), the same over the wheel, «Сапёр» and the reels: the red carnival stage of the newbie's chests (design/parts/trio.ts gives its podium, its
+// The discount's page (games/chest/sale.ts), the same over the wheel, «Сапёр» and the reels: the red carnival stage of three chests (design/parts/trio.ts gives its podium, its
 // chests and their moves), the hanging sign with its ribbon and the great «−25%», three ruby chests, the price on each and «Забрать все». Leaving it asks first (`ask`): the discount
 // burns, and it does (`burn`). Every value that the trio does not give lives here. Sizes in screen px (the band between the notch and the home bar); seconds.
 import { cta, ease, space, time, touch } from "../tokens";
-import { trioLook } from "./trio";
 import { uiLook } from "./ui";
 
 export const saleLook = {
@@ -49,7 +48,7 @@ export const saleLook = {
     /** «В чате» on a bought chest: the price's own box and plate without the rim: nothing to press; from its end to the letters */
     said: { pad: space[2], plate: { fill: "ink5", alpha: 0.6 } },
     /** the great button: the design system's width of a purchase (`cta.wide`), the height of the newbie's two with a price in their pocket; `foot` from the screen's bottom (`footLow` on a low one); `between` two gold frames */
-    button: { between: space[2], w: cta.wide.w, h: trioLook.layout.buttons.h, minH: 60, foot: 30, footLow: 14, lowAt: 600 },
+    button: { between: space[2], w: cta.wide.w, h: 76, minH: 60, foot: 30, footLow: 14, lowAt: 600 },
     /** what is left over is shared: `head` of it over the chests, as much over the button; more than `most` px at either is given to the top */
     air: { head: 0.5, most: 72, least: 4 },
     /** the cross at the top right (the win window's): its middle `inset` px in from the right, `top` px down; the base and

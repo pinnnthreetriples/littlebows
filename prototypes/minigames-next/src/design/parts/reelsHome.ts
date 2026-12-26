@@ -22,7 +22,7 @@ export const home = {
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
     stage: { back: 0x02061a, /** under the console, where the phone has its own line: its lower edge is as dark */ footColor: 0x030820 },
-    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, emerald: { tint: 0x8c1c40 } },
+    /** the ring that runs out from a tap */ wind: { ring: { color: "#7a6cff" }, emerald: { tint: 0x8c1c40 } },
     console: {
       flash: { tint: 0x96220f }, asleep: 0xb4aed0,
     },
@@ -39,13 +39,6 @@ export const home = {
       box: { fill: { 0: { 1: "#0a0838" }, 1: { 1: "#2e1c94" }, 2: { 1: "#0a0838" } }, rim: { color: "6,4,40" } },
       ember: { stops: [[0, [0, 0, 0]], [0.2, [22, 14, 74]], [0.42, [62, 38, 170]], [0.62, [116, 82, 234]], [0.82, [154, 124, 255]], [1, [228, 220, 255]]] },
     },
-  },
-  video: {
-    /** the light behind the film is violet; what is warm is the rim and the line that runs in it */ colors: { gold: 0x9a8cff, ember: 0xff3e6c, glass: 0x24107a, lilac: 0xb9b0ff }, back: { a: 0.75, beams: { a: 0.6 } },
-    blow: { flash: { a: 0.36 }, hoop: { a: 0.5 } }, veil: { color: 0x060a34 },
-    edge: { stops: [[0, "rgba(224,29,76,0)"], [0.45, "rgba(224,29,76,.07)"], [1, "rgba(224,29,76,.42)"]] },
-    gate: { flood: { a: 0.24 }, shade: { stops: [[0, "rgba(16,8,70,0)"], [0.6, "rgba(16,8,70,.1)"], [1, "rgba(10,6,56,.34)"]] } },
-    gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },

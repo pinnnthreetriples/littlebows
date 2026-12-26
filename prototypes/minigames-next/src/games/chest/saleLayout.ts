@@ -1,15 +1,24 @@
 // Where everything of the discount's page stands, for any window: the hanging sign with its ribbon and the number, the chests on their podium with a price on each, the great button at
-// the foot; what is left over lies between them. Pure numbers, no drawing. What the newbie's chests share with it (stage, rig, moves) reads the same fields: trioLayout.ts.
+// the foot; what is left over lies between them. Pure numbers, no drawing.
 import { saleLook } from "../../design/parts/sale";
 import { trioLook } from "../../design/parts/trio";
 import { uiLook } from "../../design/parts/ui";
-import type { Box, TrioLayout } from "./trioLayout";
 
 const L = saleLook.layout, C = L.chest, T = trioLook.layout, R = T.chest, P = T.podium;
 
-export interface SaleLayout extends TrioLayout {
+/** a part's middle and size */
+export interface Box { x: number; y: number; w: number; h: number }
+export interface SaleLayout {
   /** the share of its full size everything has on this screen */
   u: number;
+  /** the chests' sizes (rig units → px), centres; the row's drawn width */
+  sizes: number[]; at: { x: number; y: number }[]; rowW: number;
+  /** the podium's centre and scale */
+  podium: { x: number; y: number; k: number };
+  /** the great button; the one under it (the same place, if there is none) */
+  all: Box; lower: Box;
+  /** the ribbon's scale */
+  rk: number; ribbonY: number;
   /** the hanging sign: the top of its picture, its size, its scale; `ribbonY`: the middle of its ribbon's title */
   sign: { y: number; w: number; h: number; k: number };
   sum: { y: number; k: number };
@@ -23,7 +32,7 @@ export function saleLayout(W: number, H: number, sumWide: number, two = false): 
   // the foot
   const B = L.button, h = Math.max(B.minH, B.h * u), w = Math.min(grid, B.w * Math.max(1, u)), foot = H < B.lowAt ? B.footLow : B.foot * u;
   // (two frames stand `between` apart: a button's box is taller than its gold frame)
-  const lower: Box = { x: cx, y: H - foot - h / 2, w, h }, upper: Box = { ...lower, y: lower.y - h * uiLook.lampButton.frame.h - B.between }, all = two ? upper : lower;
+  const lower: Box = { x: cx, y: H - foot - h / 2, w, h }, all: Box = two ? { ...lower, y: lower.y - h * uiLook.lampButton.frame.h - B.between } : lower;
   // the sign: its crown under the screen's top, the ribbon and the number in it
   const N = L.sign, signW = Math.min(W - 2 * N.side, N.w * u), signH = signW * N.ratio, k = signW / N.w, crownH = N.crown.w * k * N.crown.ratio;
   const signY = N.top + crownH - N.crown.sink * k, headFoot = signY + signH + L.ribbon.foot * u;
@@ -47,7 +56,7 @@ export function saleLayout(W: number, H: number, sumWide: number, two = false): 
   const podium = { x: cx, y: base + P.stand * pk, k: pk }, tagY = base - L.tag.up * u;
   const tagW = Math.min(Math.max(L.tag.minW, (two ? L.tag.wide : L.tag.w) * u), dx - (two ? L.tag.near : L.tag.between));
   return {
-    u, rk: N.ribbon.k * k, ribbonY: top + N.ribbon.y * signH, hintY: 0, sizes, at, base, rowW, podium, sell: lower, all, exits: { upper, lower }, resultY: tagY,
+    u, rk: N.ribbon.k * k, ribbonY: top + N.ribbon.y * signH, sizes, at, rowW, podium, all, lower,
     sign: { y: top, w: signW, h: signH, k },
     sum: { y: top + N.sum.y * signH, k: Math.min((N.sum.w * signW) / (sumWide * N.sum.zoom), (N.sum.h * signH) / N.sum.cap) }, tags: at.map(({ x }) => ({ x, y: tagY, w: tagW, h: tagH })),
   };

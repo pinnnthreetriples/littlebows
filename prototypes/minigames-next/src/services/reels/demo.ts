@@ -78,7 +78,7 @@ export const want = (): void => void (wanted = true);
 
 /** The three of one won video: the demo's, or with the pieces the owner sees in his practice. */
 function chests({ video }: ReelsPlay): Pick<ReelsPlay, "chests" | "peeks"> {
-  const three = video ? chestsOf(null, { kind: "video", n: 1, art: "" } as Prize) : null;
+  const three = video ? chestsOf(null, { kind: "video", n: 1, rarity: 0 }) : null;
   return three ? { chests: three, peeks: three.peeks } : {};
 }
 

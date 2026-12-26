@@ -1,6 +1,5 @@
-// The film window of a blurred preview (look: design/parts/peek.ts `film`), the ONE look of a preview in the whole game: the deck's card, the chests of the
-// wheel and «Сапёр», the chests of «Барабаны» and its window «ВИДЕО!» (which turns in space and takes only the painted parts, `filmParts`). What is shown in it
-// comes from games/chest/peek.ts.
+// The film window of a blurred preview (look: design/parts/peek.ts `film`), the ONE look of a preview in the whole game: the deck's card, the chests of
+// every game. What is shown in it comes from games/chest/peek.ts.
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { peekLook } from "../../design/parts/peek";
 import { ease, palette, rgba } from "../../design/tokens";
@@ -74,12 +73,12 @@ function rimTex(s: number, rim: number): Side[] {
 }
 
 /** The painted parts of a window `s` px square: its rim, the strip in `phases` steps of a hole; how thick the rim is, how big the strip */
-export function filmParts(s: number): { rim: Side[]; strips: Texture[]; edge: number; w: number; h: number } {
+function filmParts(s: number): { rim: Side[]; strips: Texture[]; edge: number; w: number; h: number } {
   const edge = Math.max(F.rimMin, s * F.rimK), w = s * F.stripK, h = s - 2 * edge;
   return { rim: rimTex(s, edge), strips: stripTex(w, h, s * F.pitchK), edge, w, h };
 }
 /** which of the strip's steps is seen `run` frames into the piece: it steps on early in a frame, then stands */
-export const filmPhase = (run: number): number => {
+const filmPhase = (run: number): number => {
   const n = Math.floor(run);
   return (n * F.phases + Math.min(F.phases - 1, Math.floor(((run - n) * F.phases) / F.stepK))) % F.phases;
 };
