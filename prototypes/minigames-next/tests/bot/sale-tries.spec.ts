@@ -54,11 +54,11 @@ async function toSale(page: Page, invoice: InvoiceOutcome, method: "stars" | "cr
   await saleOpen(page);
   return s;
 }
-/** «Забрать все 3», the payment, and the sheet gone while the server still shows no tries: the chests wait. */
+/** «Забрать все», the payment, and the sheet gone while the server still shows no tries: the chests wait. */
 async function toWaiting(page: Page, invoice: InvoiceOutcome = "paid") {
   const s = await toSale(page, invoice);
   s.at.hold = true;
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await tapText(page, TEN);
   await expect.poll(() => s.w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
@@ -79,9 +79,9 @@ async function release(page: Page, s: { w: ReturnType<typeof watch>; at: { hold:
 }
 const asked = (w: ReturnType<typeof watch>) => w.of("/api/play/sale").map((h) => [h.body?.action, h.body?.chest]);
 
-test("«Забрать все 3» with too few tries: paid, the three are bought with no second tap", async ({ page }) => {
+test("«Забрать все» with too few tries: paid, the three are bought with no second tap", async ({ page }) => {
   const { w } = await toSale(page, "paid");
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await tapText(page, TEN);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
   expect(asked(w), "the refused request and the one after the tries").toEqual([["all", null], ["all", null]]);
@@ -89,7 +89,7 @@ test("«Забрать все 3» with too few tries: paid, the three are bought
 
 test("the price under a chest with too few tries: paid, that very chest is bought", async ({ page }) => {
   const { w } = await toSale(page, "paid");
-  await tapText(page, /^Забрать все 3$/); // the bar stands still: so do the prices under the chests
+  await tapText(page, /^Забрать все$/); // the bar stands still: so do the prices under the chests
   await expect.poll(() => w.count("/api/play/sale"), { timeout: 10_000 }).toBe(1);
   await page.waitForTimeout(800);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
@@ -105,7 +105,7 @@ test("the price under a chest with too few tries: paid, that very chest is bough
 test("a purchase after the offer ran out: it says so, and the way on", async ({ page }) => {
   const { w } = await toSale(page, "paid");
   await page.route("**/api/play/sale", (r) => json(r, { ...SALE, state: "done", tries: 3 }));
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(async () => (await toasts(page)).join(" ").replace(/\s+/g, " "), { timeout: 15_000 }).toContain("Предложение больше не действует");
   await tapText(page, /^К колесу$/);
   await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 10_000 }).toBe(false);
@@ -114,7 +114,7 @@ test("a purchase after the offer ran out: it says so, and the way on", async ({ 
 
 test("the payment is cancelled: nothing is asked again and the button works", async ({ page }) => {
   const { w } = await toSale(page, "cancelled");
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await page.waitForTimeout(800);
@@ -122,13 +122,13 @@ test("the payment is cancelled: nothing is asked again and the button works", as
   // measures that nothing is sent by itself: a fixed wait on purpose
   await page.waitForTimeout(2500);
   expect(w.count("/api/play/sale")).toBe(1);
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(() => w.count("/api/play/sale"), { timeout: 10_000 }).toBe(2);
 });
 
 test("CryptoBot: tries that come later buy nothing by themselves", async ({ page }) => {
   const { w, at } = await toSale(page, "paid", "cryptobot");
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await page.waitForTimeout(800);
@@ -138,17 +138,17 @@ test("CryptoBot: tries that come later buy nothing by themselves", async ({ page
   await expect.poll(() => w.count("/api/state"), { timeout: 10_000 }).toBeGreaterThan(before);
   await page.waitForTimeout(1500);
   expect(w.count("/api/play/sale")).toBe(1);
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
 });
 
-test("«Забрать ещё 2» after one chest with too few tries: paid, the two are bought", async ({ page }) => {
+test("«Забрать эти» after one chest with too few tries: paid, the two are bought", async ({ page }) => {
   const { w } = await toSale(page, "paid", "stars", 3);
   await page.waitForTimeout(3000); // the prices have come in under the chests
   const tag = (await hook<SaleHook>(page, "sale"))!.tags[0];
   await page.mouse.click(tag.x, tag.y);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(1);
-  await tapText(page, /^Забрать ещё 2$/);
+  await tapText(page, /^Забрать эти$/);
   await tapText(page, TEN);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
   expect(asked(w)).toEqual([["one", 0], ["rest", null], ["rest", null]]);
@@ -171,7 +171,7 @@ test("the tries come while «точно закрыть?» is asked: nothing is b
   await release(page, s);
   expect(asked(s.w)).toEqual([["all", null]]);
   await tapText(page, /^Остаться$/);
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
   expect(asked(s.w)).toEqual([["all", null], ["all", null]]);
 });
@@ -205,13 +205,13 @@ test("«Скидка сгорит!»: Back and a tap beside the window both stay
 
 test("the tries never come: no tap buys twice meanwhile, then the button works again", async ({ page }) => {
   const s = await toWaiting(page);
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   expect(s.w.count("/api/play/sale"), "a tap while the tries are waited for").toBe(1);
   // the watch reads the wallet 8 times over ~15 s
   await page.waitForTimeout(16_000);
   expect(s.w.count("/api/play/sale")).toBe(1);
   s.at.paid = false;
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(() => s.w.count("/api/play/sale"), { timeout: 10_000 }).toBe(2);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
 });
@@ -230,7 +230,7 @@ test("the invoice opened in the chat is paid later than the page waits: nothing 
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await release(page, s);
   expect(s.w.count("/api/play/sale")).toBe(1);
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
 });
 
@@ -252,7 +252,7 @@ test("the sale won in «Сапёр»: paid, the three are bought with no second 
   }
   await tapText(page, /^Открыть сундуки$/, 30_000);
   await saleOpen(page);
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await tapText(page, TEN);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
   expect(asked(w)).toEqual([["all", null], ["all", null]]);
@@ -307,7 +307,7 @@ async function earlierPayment(page: Page, s: { w: ReturnType<typeof watch>; at: 
 
 test("the sale: an earlier payment comes after the next shop was closed unpaid, and buys nothing by itself", async ({ page }) => {
   const s = await toWaiting(page, "failed");
-  await earlierPayment(page, s, /^Забрать все 3$/);
+  await earlierPayment(page, s, /^Забрать все$/);
   expect(asked(s.w)).toEqual([["all", null], ["all", null]]);
 });
 

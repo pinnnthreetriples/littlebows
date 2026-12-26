@@ -1,7 +1,8 @@
 // The discount's page (games/chest/sale.ts), the same over the wheel, «Сапёр» and the reels: the red carnival stage of the newbie's chests (design/parts/trio.ts gives its podium, its
-// chests and their moves), the hanging sign with its ribbon and the great «−25%», three ruby chests, a price button under each and «Забрать все 3». Leaving it asks first (`ask`): the discount
+// chests and their moves), the hanging sign with its ribbon and the great «−25%», three ruby chests, the price on each and «Забрать все». Leaving it asks first (`ask`): the discount
 // burns, and it does (`burn`). Every value that the trio does not give lives here. Sizes in screen px (the band between the notch and the home bar); seconds.
-import { cta, ease, time } from "../tokens";
+import { cta, ease, space, time } from "../tokens";
+import { trioLook } from "./trio";
 
 export const saleLook = {
   /** What is behind it all (games/chest/saleBack.ts): an empty dark theatre in gold light with wine curtains and a wine podium (owner 2026-12-26: «сильно много красного», «4 как было», «подиум винный»): red is left to what is sold; never the night's blue */
@@ -42,12 +43,12 @@ export const saleLook = {
     /** the price on each chest (owner 2026-12-26: «цена в попытках должна быть почти на сундуках»): the shop's green price pill over the chest's feet, its middle `up` px above the floor
      *  they stand on; `w` at u = 1, never under `minW`, never wider than the chests' step less `between`; a finger has `reach` px more over and under it */
     tag: { w: 80, h: 34, minW: 62, minH: 28, up: 6, between: 14, reach: 12 },
-    /** the outcome's line («Видео в чате») under the podium's rim: its height, the gap over it */
-    said: { h: 24, gap: 10 },
-    /** the great button: the design system's `wide` one and the pocket of its price; `foot` from the screen's bottom (`footLow` on a low one) */
-    button: { w: cta.wide.w + 28, h: 66, minH: 56, foot: 40, footLow: 14, lowAt: 600 },
-    /** what is left over is shared: `head` of it over the chests, the rest over the button; more than `most` px at either is given to the top */
-    air: { head: 0.32, most: 90, least: 4 },
+    /** «В чате» on a bought chest: the price's own box, a dark plate as the pocket of a price in a button; from its end to the letters */
+    said: { pad: space[2] },
+    /** the great button: the design system's width of a purchase (`cta.wide`), the height of the newbie's two with a price in their pocket; `foot` from the screen's bottom (`footLow` on a low one) */
+    button: { w: cta.wide.w, h: trioLook.layout.buttons.h, minH: 60, foot: 30, footLow: 14, lowAt: 600 },
+    /** what is left over is shared: `head` of it over the chests, as much over the button; more than `most` px at either is given to the top */
+    air: { head: 0.5, most: 72, least: 4 },
     /** the cross at the top right (the win window's): its middle `inset` px in from the right, `top` px down; the base and
      *  the cross pictures' widths, the tap box */
     close: { inset: 12, top: 10, half: 22, base: 44, cross: 20, hit: 52 },

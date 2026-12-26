@@ -78,7 +78,7 @@ test("«Барабаны»: too few tries for the chests: the shop, and closed w
   const shop = async (): Promise<boolean> => (await texts(page)).some((t) => t.text === "ПОПЫТКИ");
   for (let n = 0; n < 2; n++) {
     await expect(async () => {
-      if (!(await shop())) await tapText(page, /^Забрать все 3$/, 5000);
+      if (!(await shop())) await tapText(page, /^Забрать все$/, 5000);
       await expect.poll(shop, { timeout: 3000, message: `the shop is open, time ${n + 1}` }).toBe(true);
     }).toPass({ timeout: 60_000 });
     await settle(page);

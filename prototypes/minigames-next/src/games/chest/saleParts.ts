@@ -3,15 +3,19 @@
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
+import { trioLook } from "../../design/parts/trio";
 import { uiLook } from "../../design/parts/ui";
 import { winLook } from "../../design/parts/win";
 import { pill } from "../../screens/sheets/parts";
+import { plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { pressable, sharpPic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
+import { Sticker } from "../../ui/pixi/sticker";
 import { tk } from "./common";
 import type { SaleLayout } from "./saleLayout";
 import { SwapPrice } from "./salePrice";
+import type { Box } from "./trioLayout";
 import { pocketButton } from "./trioParts";
 
 const S = saleLook.layout;
@@ -24,7 +28,7 @@ const bar = (label: string, b: LampButton, prices?: SwapPrice[]): Bar => {
   c.addChild(b);
   return { bar: c, lamps: [b], prices };
 };
-/** «Забрать все 3», after one was bought «Забрать ещё 2»: what is left, with its price in the button's pocket */
+/** «Забрать все», of what is left «Забрать эти» or, of the last one, «Забрать это» (owner 2026-12-26), with its price in the button's pocket */
 export function buyBar(lay: SaleLayout, full: number, unit: number, left: number, first: boolean, fn: () => void): Bar {
   const price = new SwapPrice(full * left, unit * left), key = first ? "sale.all" : "sale.rest";
   return bar("saleBuy", pocketButton(tk(key, { n: left }), lay.all, false, price, fn, tk(`${key}.short`, { n: left })), [price]);
@@ -51,6 +55,14 @@ export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i
     screenHit(node, { x: -w / 2, y: -h / 2, w, h }, { x: S.tag.between / 2, y: S.tag.reach });
     return { node, price };
   });
+}
+
+/** «В чате» on a bought chest, in the place of its price */
+export function saidTag(text: string, { w, h }: Box): Container {
+  const P = trioLook.layout.pocket, c = new Container({ label: "saleSaid" }), bg = plate(w, h, { fill: P.fill, alpha: P.alpha, rim: P.rim, rimW: P.rimW });
+  bg.position.set(-w / 2, -h / 2);
+  c.addChild(bg, new Sticker({ text, role: "hot", fit: w - 2 * S.said.pad }));
+  return c;
 }
 
 /** the win window's cross at the top right of a screen `W` wide; its × flips now and then */

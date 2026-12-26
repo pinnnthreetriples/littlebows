@@ -23,7 +23,7 @@ import { notice, noticeError } from "../../ui/notice";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { measure, Sticker } from "../../ui/pixi/sticker";
+import { measure } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
@@ -31,7 +31,7 @@ import { SaleAsk } from "./saleAsk";
 import { saleLayout } from "./saleLayout";
 import { Podium } from "./podium";
 import { SaleBack } from "./saleBack";
-import { type Bar, buyBar, cross, doneBar, priceTags } from "./saleParts";
+import { type Bar, buyBar, cross, doneBar, priceTags, saidTag } from "./saleParts";
 import { SwapPrice } from "./salePrice";
 import type { SaleShop } from "./saleShop";
 import { SaleSign } from "./saleSign";
@@ -140,7 +140,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
     const settle = () => void (entrance?.progress(1).kill(), (entrance = null));
 
     // ---- the state: the open chests by the server's last word, the bar on the screen ----
-    let shown: Bar | null = start, result: Sticker | null = null;
+    let shown: Bar | null = start;
     let busy = false, waiting = false, closed = false, asking = false, armed = false, over = false, dark = false;
     const looked = new Set<number>(), opened = new Set<number>();
     // they only wait for a tap (loops and tweens), but for a chest that opens: it moves by its own clock
@@ -216,7 +216,7 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
       const tl = gsap.timeline(), done = opened.size >= count, again = !done && shown === start && opened.size === was.length;
       // the bar goes only when it changes: that of a page opened again stays as it came
       if (!again) show(null, tl);
-      const name = tk(fresh.length === count ? "trio.doneAll" : "trio.doneOne");
+      const name = tk(done ? "trio.doneAll" : "trio.doneOne");
       if (title.title.text !== name) retitle(title, name, tl, lay.rk);
       if (done) {
         over = true;
@@ -231,20 +231,19 @@ export function openSale(host: Container, shop: SaleShop, size: { w: number; h: 
         burstOpen(c, n, at, tl, together ? k : Math.min(1, fitsOpen(c, c.slot.x, W)), fx, () => swayOf(sways, i)?.kill());
         tl.to(tags[i].node, { alpha: 0, duration: SM.tagOut, ease: ease.in, onComplete: () => void (tags[i].node.visible = false) }, at);
         peek?.ownShow(tl, i, burst + PK.ownAt, together ? PK.own / 2 : PK.own);
-        if (!together) said(tk("sale.inChat"), lay.tags[i].x, lay.at[1].x - lay.at[0].x, tl, burst + SM.tagOut);
+        said(i, together ? k : 1, tl, burst + SM.tagOut);
       });
-      if (together) said(tk("trio.toChatAll", { n: fresh.length }), cx, W - 2 * L.side, tl, M.resultAllAt);
       const next = done ? doneBar(lay, tk(shop.exit), () => finish()) : again ? null : buyBar(lay, full, unit, count - opened.size, false, () => void act(left()));
       if (next) tl.add(() => show(next, gsap.timeline()), together ? M.exitAllAt : done ? M.exitAt : O.tense + O.lock);
     }
 
-    /** the outcome in the place of the prices: under one chest, or one line for the three */
-    function said(text: string, at: number, fit: number, tl: gsap.core.Timeline, when: number): void {
-      result = new Sticker({ text, role: "hot", fit });
-      result.position.set(at, lay.resultY);
-      result.alpha = 0;
-      root.addChildAt(result, root.getChildIndex(sign));
-      tl.fromTo(result, { alpha: 0, y: lay.resultY + M.hintRise }, { alpha: 1, y: lay.resultY, duration: time.long1, ease: ease.pop, immediateRender: false }, when);
+    /** a bought chest says where its video is, in the place of its price (`k`: how near the chests stand together) */
+    function said(i: number, k: number, tl: gsap.core.Timeline, when: number): void {
+      const { x, y } = lay.tags[i], node = saidTag(tk("sale.inChat"), lay.tags[i]);
+      node.position.set(cx + (x - cx) * k, y);
+      node.alpha = 0;
+      root.addChildAt(node, root.getChildIndex(sign));
+      tl.fromTo(node, { alpha: 0, y: y + M.hintRise }, { alpha: 1, y, duration: time.long1, ease: ease.pop, immediateRender: false }, when);
     }
 
     /** the bar on the screen goes, `next` (if any) rises in its place */

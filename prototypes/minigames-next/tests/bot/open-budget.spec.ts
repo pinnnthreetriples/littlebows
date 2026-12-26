@@ -403,7 +403,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     // on a slow machine the chests take a while to come in
     await page.waitForTimeout(5000);
     await markAtOpening(page, 1, "", "sale.bought");
-    await tapText(page, /^Забрать все 3$/, 60_000);
+    await tapText(page, /^Забрать все$/, 60_000);
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, 4 * SPAN, FRAMES);
     return { open, over: open.drawsMax - alone };
