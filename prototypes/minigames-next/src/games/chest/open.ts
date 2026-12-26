@@ -3,7 +3,7 @@
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
 import type { Step } from "../../core/ahead";
-import { acquire, release } from "../../core/assets";
+import { acquire, addLazyBundles, release } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
 import { endShow, musicUnder } from "../../core/sound";
 import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
@@ -26,6 +26,9 @@ import { openTrio } from "./trio";
 
 const stageOf = ({ zone }: Layout): { w: number; h: number } => ({ w: zone.w, h: zone.h });
 
+/** The discount's own pictures (games/chest/saleBack.ts): the start does not know of them. */
+const saleArt = (owner: string): Promise<void> => addLazyBundles().then(() => acquire("sale", owner, undefined, true));
+
 /** each waiting window holds the chest's pictures under a name of its own (the next window may come before the last is gone) */
 let waits = 0;
 /** While the window of a won video waits for its tap (games/wheel/win.ts): the chest's pictures come (asked for by the tap, they came
@@ -35,7 +38,7 @@ let waits = 0;
 export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
   const owner = `chestAhead${++waits}`;
   const size = stageOf(L), sale = saleOf(last(), p), names = sale ? ["chest", "sale"] : ["chest"];
-  await Promise.all(names.map((b) => acquire(b, owner, undefined, true)));
+  await Promise.all(names.map((b) => (b === "sale" ? saleArt(owner) : acquire(b, owner, undefined, true))));
   const steps = sale ? saleAhead(playShop(sale), size) : chestsOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, size.w, size.h);
   return { steps, free: () => names.forEach((b) => release(b, owner, true)) };
 }
@@ -100,7 +103,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   pushOverlay("modal", "deck", onBack);
   try {
     // the chest draws with the win pictures too (after a reload they are not loaded yet)
-    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true), ...(discount ? [acquire("sale", "chest", undefined, true)] : [])]);
+    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true), ...(discount ? [saleArt("chest")] : [])]);
     if (!(await Promise.race([pictures.then(() => true), left.then(() => false)]))) {
       // left before the chests came: nobody saw them, so they wait, a discount's too (no «skip» is sent)
       leaveDeck();
