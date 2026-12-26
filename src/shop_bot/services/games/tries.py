@@ -25,9 +25,10 @@ from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
 KEY = "game_tries"  # the promo scope too (services/promo.py SCOPES)
-# How many tries: the percent off (owner 2026-12-24: 5-6 packs, the biggest a whole chest). A bigger
-# percent makes every star paid return more: economics.py checks the return at the cheapest try.
-PACKS = {1: 0, 5: 8, 10: 12, 25: 16, 50: 20, 100: 28}
+# How many tries: the percent off (owner 2026-12-24: 5-6 packs, the biggest a whole chest; 2026-12-26: 10 %
+# at most). A bigger percent makes every star paid return more: economics.py checks the return at the
+# cheapest try.
+PACKS = {1: 0, 5: 3, 10: 5, 25: 6, 50: 8, 100: 10}
 BEST_OFF = max(PACKS.values())  # also the most a code or a discount takes off (`_payable`)
 FREE_MOST = 10  # the biggest pack there was when the 100% codes for the tries were made
 BAD_PACK = mark("Выбери пакет попыток из списка.")

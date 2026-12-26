@@ -77,7 +77,7 @@ async def test_prizes_are_added_shown_and_the_game_is_turned_on(
     assert "🐴 Лошадь ×3 → 5 ⭐ · 9% / куп. 9%" in admin.buttons()
     assert "Пусто · 91% / куп. 91%" in admin.buttons()
     assert "Возвращает 1.8% цены попытки (0.4 ⭐), если все шестерёнки есть" in admin.text()
-    assert "можно не больше 61.2%" in admin.text() and "можно не больше 25%" in admin.text()
+    assert "можно не больше 76.5%" in admin.text() and "можно не больше 25%" in admin.text()
     await admin.press("✅ Включить")
     assert "нужен купон" in admin.alerts()[-1]  # what the gears need
     await admin.press("⚙️ Шестерёнки: включены")
@@ -104,7 +104,7 @@ async def test_a_refused_number_writes_nothing_and_can_be_typed_again(
     await admin.press("❤️ Сердце ×4 в 2 ряда")
     await admin.say("0")
     await admin.say("91")
-    assert "а можно не больше 61%" in admin.text()
+    assert "а можно не больше 76%" in admin.text()
     assert len(await _prizes(sessionmaker)) == 1
     await admin.say("0")
     assert "Купленные попытки: вес 0" in admin.text()
