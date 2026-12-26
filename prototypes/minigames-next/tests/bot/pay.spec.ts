@@ -109,6 +109,8 @@ for (const screen of ["topup", "shop"] as const) {
       await expect.poll(() => w.count(S.path), { timeout: 10_000 }).toBeGreaterThan(0);
       await page.waitForTimeout(1500);
       expect(w.of(S.path).map((h) => h.body?.method)).toEqual([method]);
+      // the owner's statistics know the screen it was asked for from
+      expect(w.of(S.path)[0].body?.place).toBe(screen === "topup" ? "profile" : "home");
     });
 
   for (const how of ["the cross", "Telegram's Back"] as const)

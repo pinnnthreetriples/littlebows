@@ -10,11 +10,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.repos.games import POOL_KINDS
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.antifraud import DepositRequired, WagerRequired
 from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.reels.gears import GearsGone
 from shop_bot.services.games.reels.spin import NothingToWin, ReelsOff
 from shop_bot.services.games.room import NoKeys
 from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
+from shop_bot.services.games.withdraw import BelowMin, NotReady
 from shop_bot.services.throttle import TooOften
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, UOW
 
@@ -33,6 +35,12 @@ SPIN: Known = PLAY | {
     TooOften: ("too_often", 429),
 }
 ROOM: Known = {NoKeys: ("no_keys", 400)}  # the page tells to sell a video for a key
+WITHDRAW: Known = {
+    NotReady: ("not_ready", 400),
+    BelowMin: ("below_min", 400),
+    DepositRequired: ("deposit_required", 400),
+    WagerRequired: ("wager_required", 400),
+}
 
 
 def refusal(notice: Notice, known: Known = PLAY) -> web.Response:
@@ -63,9 +71,9 @@ async def tally(request: web.Request, write: Callable[[], Awaitable[None]]) -> N
 async def answer_refused(
     request: web.Request, error: Exception, known: Known, game: int | str
 ) -> web.Response:
-    """Counts a play of the wheel, «Сапёр» (`game`: its id) or the secret room («room») that was not
-    made, and answers it when it is one of the `known`; what is not is raised again, for
-    middleware.py."""
+    """Counts a play of the wheel, «Сапёр» (`game`: its id) or the secret room («room»), or a
+    withdrawal («withdraw»), that was not made, and answers it when it is one of the `known`; what is
+    not is raised again, for middleware.py."""
 
     async def write() -> None:
         uow, name = request[UOW], game
