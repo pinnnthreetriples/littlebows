@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { stopTweens } from "../../core/tweens";
 import { saleLook } from "../../design/parts/sale";
+import { trioLook } from "../../design/parts/trio";
 import { uiLook } from "../../design/parts/ui";
 import { ease, palette } from "../../design/tokens";
 import { typeSet } from "../../design/type-set";
@@ -59,7 +60,7 @@ export class SaleAsk extends Container {
     this.interactiveChildren = true;
     body.alpha = 1;
     gsap.fromTo(veil, { alpha: 0 }, { alpha: A.veilAlpha, duration: M.outS, ease: ease.out });
-    gsap.fromTo(body.scale, { x: M.from, y: M.from }, { x: 1, y: 1, duration: M.inS, ease: ease.pop });
+    gsap.fromTo(body.scale, { x: M.from, y: M.from }, { ...trioLook.motion.unit, duration: M.inS, ease: ease.pop });
   }
   shut(): void {
     const { body, veil } = this;
