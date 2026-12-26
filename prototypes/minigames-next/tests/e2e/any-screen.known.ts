@@ -8,7 +8,7 @@ export const KNOWN: Record<string, string> = {
   "win-stars": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 600x600 844x390-notch-left 844x390-notch-right",
   deck: "640x360 667x375 844x390 844x330 932x430 844x390-notch-left 844x390-notch-right",
   "deck-summary": "640x360 667x375 844x390 844x330 844x390-notch-left 844x390-notch-right",
-  trio: "640x360 667x375 844x330 844x390-notch-left 844x390-notch-right",
+  trio: "844x330",
   sapper: "640x360 667x375 844x330 844x390-notch-left 844x390-notch-right",
   "sapper-mid": "640x360 667x375 844x330 844x390-notch-left 844x390-notch-right",
   "sapper-bomb": "640x360 667x375 844x390 844x330 932x430 278x743 320x480 360x640 600x600 844x390-notch-left 844x390-notch-right",
