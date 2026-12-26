@@ -4,7 +4,7 @@
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { topLook as T, topSize } from "../../design/parts/reelsTop";
-import { bell, clamp01, lerp, mixTint, TAU } from "../../fx/curves";
+import { bell, clamp01, lerp, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
 import { part, spr } from "./parts";
 import { pillared, Wings } from "./wings";
@@ -18,7 +18,7 @@ export class Sky {
   readonly body = new Container({ label: "sky" });
   /** with the other lights */
   readonly dust = new Container({ label: "skyDust" });
-  /** beside the pillars of a wide screen: over all that goes on behind them, under the arch (stage.ts); the room's light tints it, the discount's the cloth in it */
+  /** beside the pillars of a wide screen: over all that goes on behind them, under the arch (stage.ts); the room's light tints it */
   readonly wings = new Container({ label: "skyWings" });
   private readonly cloth = new Wings();
   /** what of the painting lies over the reels then */
@@ -29,9 +29,6 @@ export class Sky {
   private over = 0;
   private wide: number = W;
   private clock = 0;
-  /** the discount's honey light on it: 0..1 now, and where it goes */
-  private honey = 0;
-  warm = 0;
   /** `lamps`: the arch's, from its left end to its right one */
   constructor(private readonly lamps: readonly Sprite[]) {
     // each is the mirror of the one before it
@@ -102,11 +99,6 @@ export class Sky {
     for (let i = 0; i < this.halves.length; i++) {
       const h = this.halves[i];
       h.lit.alpha = clamp01(this.glow[h.side > 0 ? 1 : 0] + L.breath * Math.sin(this.clock * L.breathHz * TAU * 0.5 + h.side * L.apart)); // not-look: half a turn
-    }
-    if (this.honey !== this.warm) {
-      const d = dt / T.honey.s;
-      this.honey += Math.max(-d, Math.min(d, this.warm - this.honey));
-      this.cloth.tint = this.body.tint = mixTint(0xffffff, T.honey.tint, this.honey); // not-look: no tint
     }
     this.float(dt);
   }

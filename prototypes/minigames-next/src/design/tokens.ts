@@ -27,7 +27,7 @@ const drawn = {
   violet1: 0xeadcff, violet2: 0xd9c4ff, violet3: 0xbfa8ee, violet4: 0xa59cc8, violet5: 0x8a45ee,
   violet6: 0x6a6190, violet7: 0x8a2cf5, violet8: 0x6b4a9c, violet9: 0x6a35d8, violet10: 0x7a1fb0,
   violet11: 0x5c1e96, violet12: 0x36295f, violet13: 0x54107a, violet14: 0x3a108a, violet15: 0x2a2446, violet16: 0x320a6e,
-  ink1: 0x501400, ink2: 0x5a0018, ink3: 0x1d1438, ink4: 0x3c0028, ink5: 0x280046, ink6: 0x140028,
+  ink1: 0x501400, ink2: 0x5a0018, ink3: 0x1d1438, ink4: 0x3c0028, ink5: 0x280046, ink6: 0x140028, ink7: 0x1e0410,
   blue1: 0x5a5284, blue2: 0x0b3d8c, blue3: 0x06224f, blue4: 0x1c1836, blue5: 0x5aa0ff,
   night1: 0xb78aff, night2: 0x7827bc, night3: 0x351578, night4: 0x191052, night5: 0x09072b,
   /** the velvet behind the hats of «Сапёр» */

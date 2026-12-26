@@ -2,17 +2,19 @@
 // owner's choice, 18.12): after the free chest its own piece plays over it; then the two others crack open, each shows its
 // piece above it, and «ЗАБРАТЬ ВСЕ» takes them for the price of «ОТКРЫТЬ ВСЕ» (server: services/games/chest_rest.py).
 // A chest whose video has no piece shows nothing new. The server sends the pieces in the chests' order: `Chests.peeks`.
+import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { peekLook } from "../../design/parts/peek";
 import { trioLook } from "../../design/parts/trio";
 import { ease, palette, time } from "../../design/tokens";
+import { D2R } from "../../fx/curves";
 import { beam } from "../../fx/textures";
 import { PeekFilm, type Piece, popIn } from "../../ui/pixi/peekFilm";
 import { brief, piecesOf } from "./peek";
 import type { Chest } from "./trioParts";
 import type { TrioLayout } from "./trioLayout";
 
-const P = peekLook.trio, L = trioLook.layout, OUT = peekLook.film.out;
+const P = peekLook.trio, L = trioLook.layout, IN = peekLook.film.in, OUT = peekLook.film.out;
 
 export class TrioPeek {
   readonly layer = new Container({ label: "trioPeek" });
@@ -21,11 +23,55 @@ export class TrioPeek {
   private at: (PeekFilm | null)[] = [null, null, null];
   private own: PeekFilm[] = [];
   private leaks: Sprite[] = [];
+  /** the chests he looks into now (the discount's page): their windows are out, or come out once the piece is here */
+  private readonly looked = new Set<number>();
   readonly ready: Promise<void>;
 
-  constructor(private row: Chest[], private lay: TrioLayout, info: { peeks?: string[] }) {
+  /** `lift` (the discount's page, where a chest is looked into): a window is made as its piece comes, not at the tap, and stands so high over its chest, its top never above `top` */
+  constructor(private row: Chest[], private lay: TrioLayout, info: { peeks?: string[] }, private lift = 0, private top = 0) {
     // each piece counts as soon as it has come (a slow one does not hold the others back)
-    this.ready = piecesOf(row.map((_, i) => info.peeks?.[i] || null), (i, p) => void (this.pieces[i] = p)).then(() => undefined);
+    this.ready = piecesOf(row.map((_, i) => info.peeks?.[i] || null), (i, p) => {
+      this.pieces[i] = p;
+      const f = lift && !row[i].slot.destroyed ? this.chestFilm(i) : null;
+      if (f) f.visible = false;
+      if (this.looked.has(i)) this.rise(i);
+    }).then(() => undefined);
+  }
+
+  /** a chest he looks into: its window leaps out and stays, or sinks back */
+  look(i: number, on: boolean): void {
+    if (on) {
+      this.looked.add(i);
+      this.rise(i);
+    } else if (this.looked.delete(i)) this.sink(i);
+  }
+  private rise(i: number): void {
+    const f = this.at[i], c = this.row[i];
+    if (!f || c.slot.destroyed) return;
+    c.rig.s.bare = false;
+    if (!f.visible) {
+      f.start();
+      f.visible = true;
+      f.y = f.alpha = 0;
+      f.scale.set(IN.from);
+      f.rotation = IN.rot * D2R;
+    }
+    gsap.to(f, { y: Math.max(-c.size * this.lift, this.top + f.size / 2 - c.slot.y), alpha: 1, rotation: 0, duration: IN.t, ease: ease.pop, overwrite: true });
+    gsap.to(f.scale, { ...trioLook.motion.unit, duration: IN.t, ease: ease.pop, overwrite: true });
+  }
+  private sink(i: number): void {
+    const f = this.at[i];
+    if (!f) return;
+    gsap.to(f, { y: 0, alpha: 0, duration: OUT.t, ease: ease.in, overwrite: true, onComplete: () => void (f.visible = false) });
+    gsap.to(f.scale, { x: OUT.to, y: OUT.to, duration: OUT.t, ease: ease.in, overwrite: true });
+  }
+  /** A chest is bought while its window is out: it sinks into the chest before that bursts open at `at` (the video goes to the chat). False: no window is out. */
+  take(tl: gsap.core.Timeline, i: number, at: number): boolean {
+    const f = this.at[i], out = this.looked.delete(i);
+    if (!f || !out) return false;
+    tl.to(f, { y: 0, alpha: 0, duration: OUT.t, ease: ease.in, onComplete: () => void (f.visible = false) }, at - OUT.t);
+    tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: OUT.t, ease: ease.in }, at - OUT.t);
+    return true;
   }
 
   /** the pieces have all come, or `P.wait` s have passed (a tapped chest waits for them before it opens) */

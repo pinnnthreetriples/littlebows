@@ -51,14 +51,21 @@ export function saleSeen(): void {
   if (lastPlay && !saleIsHere()) seenPlay(lastPlay);
 }
 
-/** The player's choice of the sale's chests: «one» buys `chest`, «all» the three, «rest» the other two after «one», «skip»
+/** Buys these chests of the sale as it stands `now`, all of them or none: one, some of those that are left, or all of those. */
+export function buySale(now: Sale, chests: readonly number[]): Promise<Sale> {
+  const { count = 3, taken = [], state, unit } = now; // not-look: the server's own number of chests
+  if (chests.length === 1) return chooseSale("one", chests[0], unit);
+  if (chests.length < count - taken.length) return chooseSale("some", null, unit, chests);
+  return chooseSale(state === "rest" ? "rest" : "all", null, unit);
+}
+/** The player's choice of the sale's chests: «one» buys `chest`, «some» the ones named in `chests`, «all» the three, «rest» the other two after «one», «skip»
  * gives them up (the page closes them). `unit`: the tries of one video on the screen. Throws ApiError no_tries when the
  * player has fewer than it costs (the page opens the shop of tries and asks again); a repeat is answered with the state as it is. The
  * practice pays nothing. */
-export async function chooseSale(action: SaleAction, chest: number | null, unit?: number): Promise<Sale> {
+export async function chooseSale(action: SaleAction, chest: number | null, unit?: number, chests: readonly number[] = []): Promise<Sale> {
   const lastPlay = last();
-  if (saleIsHere() || !lastPlay) return fakeChoice(action, chest);
-  const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest, price: unit });
+  if (saleIsHere() || !lastPlay) return fakeChoice(action, chest, chests);
+  const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest, price: unit, ...(action === "some" ? { chests } : {}) });
   wrote();
   seenPlay(lastPlay);
   if (r.tries !== undefined) setTries(r.tries);

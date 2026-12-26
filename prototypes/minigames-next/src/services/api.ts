@@ -157,8 +157,7 @@ export const requestId = (): string =>
 export type * from "./server.gen";
 /** What the page reads of the server's answer: the stars in it are for the pages opened before the prices in tries. */
 export type ChestChoice = Omit<import("./server.gen").ChestAnswer, "stars_balance">;
-/** What the player may ask of a sale's chests (POST /api/play/sale). «some»: several chests at once (`chests`), all of them or none; only
- *  «Барабаны» ask for it. */
+/** What the player may ask of a sale's chests (POST /api/play/sale). «some»: several chests at once (`chests`), all of them or none. */
 export type SaleAction = "one" | "all" | "rest" | "skip" | "some";
 /** Why a spin of «Барабаны» was refused, nothing spent (`ApiError.code`): `reels_off` closed to this player, `nothing_to_win` no prize can be
  *  given now, `too_often` within half a second, `gears_gone` the round of the caught gears is not his to use any more. */

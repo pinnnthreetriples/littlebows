@@ -12,6 +12,7 @@ import { onLayout } from "../../core/viewport";
 import type { Prize } from "../../design/catalog";
 import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
+import { saleLook } from "../../design/parts/sale";
 import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
 import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
@@ -19,7 +20,8 @@ import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
 import { chestAhead, openChest, type ChestEnd } from "./scene";
-import { openSale } from "./sale";
+import { openSale, saleAhead } from "./sale";
+import { playShop } from "./saleShop";
 import { openTrio } from "./trio";
 
 const stageOf = ({ zone }: Layout): { w: number; h: number } => ({ w: zone.w, h: zone.h });
@@ -32,9 +34,10 @@ let waits = 0;
  *  an opened chest owns them by then, and they stay. */
 export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
   const owner = `chestAhead${++waits}`;
-  await acquire("chest", owner, undefined, true);
-  const { w, h } = stageOf(L);
-  return { steps: chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h), free: () => release("chest", owner, true) };
+  const size = stageOf(L), sale = saleOf(last(), p), names = sale ? ["chest", "sale"] : ["chest"];
+  await Promise.all(names.map((b) => acquire(b, owner, undefined, true)));
+  const steps = sale ? saleAhead(playShop(sale), size) : chestsOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, size.w, size.h);
+  return { steps, free: () => names.forEach((b) => release(b, owner, true)) };
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), inside the safe zone; a night
@@ -59,8 +62,9 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   };
   setTeleScene("chest");
   musicUnder("room");
-  const shade = new Sprite(Texture.WHITE);
-  shade.tint = palette.night5;
+  const shade = new Sprite(Texture.WHITE), discount = !!saleOf(last(), p);
+  // the discount's page is wine-red all round, never the night's blue (owner 2026-12-26)
+  shade.tint = palette[discount ? saleLook.back.dark : "night5"];
   shade.width = L.width;
   shade.height = L.height;
   const host = new Container({ label: "chestHost" });
@@ -96,7 +100,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   pushOverlay("modal", "deck", onBack);
   try {
     // the chest draws with the win pictures too (after a reload they are not loaded yet)
-    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
+    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true), ...(discount ? [acquire("sale", "chest", undefined, true)] : [])]);
     if (!(await Promise.race([pictures.then(() => true), left.then(() => false)]))) {
       // left before the chests came: nobody saw them, so they wait, a discount's too (no «skip» is sent)
       leaveDeck();
@@ -116,11 +120,16 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     });
     made = true;
     if (sale) saleSeen();
-    end = sale
-      ? { result: await openSale(host, sale, size, left), dispose: () => undefined }
-      : trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
+    if (sale) {
+      const bought = await openSale(host, playShop(sale), size, left);
+      // the page has gone dark: the game comes back out of it (Back took it away: at once)
+      uncover();
+      if (bought !== null) await gsap.to(shade, { alpha: 0, duration: saleLook.motion.leave });
+      return false;
+    }
+    end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
     const r = end.result;
-    if (!r && !sale) leaveDeck(); // left undecided (a discount's chests go when they are left)
+    if (!r) leaveDeck(); // left undecided
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
     // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
     // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
@@ -148,6 +157,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     shade.destroy();
     release("chest", "chest");
     release("win", "chest");
+    if (discount) release("sale", "chest");
     setDeckFrom("wheel");
     if (!entered) endShow();
   }

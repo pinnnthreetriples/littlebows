@@ -33,13 +33,17 @@ export function stage(lay: TrioLayout, cx: number): { scenery: Scenery; rays: Sp
   const toMid = (p: { x: number; y: number }) => ({ x: p.x + (lay.at[1].x - p.x) * C.aim, y: p.y + (lay.at[1].y - p.y) * C.aim });
   const scenery = new Scenery(cx, { x: cx, y: lay.podium.y - S.podium.dy * k }, k, Infinity, [toMid(lay.at[0]), toMid(lay.at[2])]);
   scenery.plaque.visible = false;
+  return { scenery, rays: raysBehind(lay, cx) };
+}
+/** the rays that turn behind the row, still clear */
+export function raysBehind(lay: TrioLayout, cx: number): Sprite {
   const R = L.rays, ry = new Sprite(rays(R.key, R.color, R.alpha, R.on, R.period, R.tex));
   ry.anchor.set(0.5);
   ry.blendMode = "add";
   ry.width = ry.height = lay.rowW * R.k;
   ry.position.set(cx, lay.at[1].y);
   ry.alpha = 0;
-  return { scenery, rays: ry };
+  return ry;
 }
 
 export interface Chest { slot: Container; rig: ChestRig; light: Sprite; size: number }

@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper" | "shop" | "reels" | "reelsTile";
+export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper" | "shop" | "reels" | "reelsTile" | "sale";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -16,9 +16,9 @@ const DRUMS = { sheet: "drums" };
 const ACTS = { sheet: "acts" };
 /** the console, a page of its own: with the symbols beside it the two would not fit one */
 const DESK = { sheet: "desk" };
-/** the discount's stage: a sheet of its own, so that the reels stay on one page */
-const STAGED = { sheet: "sale" };
-/** its velvet, as big as the stage: alone, or it takes a second page as big as the whole of the discount */
+/** the fan and the great sum of a won discount, the coupon's figures and plate: a sheet of their own, so that the reels stay on one page */
+const STAGED = { sheet: "reveal" };
+/** the velvet of the shows, as big as the stage: alone, or it takes a second page */
 const CLOTH = { sheet: "cloth" };
 /** the rare video of «Барабаны»: its film, window, clapper and key on a sheet of their own */
 const FILMED = { sheet: "film" };
@@ -35,7 +35,7 @@ export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, FILMED.sheet, GRAND.shee
 export const SHOW_ART = {
   video: [FILMED.sheet, CLOTH.sheet, GRAND.sheet],
   videos: [FILMED.sheet],
-  sale: [STAGED.sheet, CLOTH.sheet, GRAND.sheet, FILMED.sheet, "rl_sc_back", "rl_sc_floor"],
+  sale: [STAGED.sheet, GRAND.sheet],
   big: [GRAND.sheet, SHOW.sheet, CLOTH.sheet],
   catch: [GRAND.sheet, CLOTH.sheet],
   coupon: [STAGED.sheet, GRAND.sheet],
@@ -143,6 +143,8 @@ export const art = {
   // picture's size, laid on it), and a soft white glow that code tints and adds; sizes are the home's memory budget
   bg_far: big("bg_far.jpg", "home", 640),
   bg_frame: big("bg_frame.png", "home", 640),
+  // the discount's page (games/chest/saleBack.ts), a bundle of its own: the hall with its balconies, one curtain (the right one is it mirrored). ChatGPT, 2026-12-26
+  sale_hall: big("sale_hall.png", "sale", 923), sale_drape: big("sale_drape.png", "sale", 640), sale_sign: big("sale_sign.png", "sale", 344), sale_podium: big("sale_podium.png", "sale", 400),
   bg_curtain: big("bg_curtain.jpg", "home", 640), // the home's closed curtain (tools/polish/bg-key-stage.py)
   bg_portal: big("bg_portal.png", "home", 640), // the home's gold portal, pillars and stage, keyed
   bg_glow: a("bg_glow.png", "home", 64),
@@ -362,19 +364,13 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_velvet: a("rl_velvet.png", "reels", 600, CLOTH), rl_smoke: a("rl_smoke.png", "reels", 110),
   rl_frag0: a("rl_frag0.png", "reels", 148, FILMED), rl_frag1: a("rl_frag1.png", "reels", 148, FILMED), rl_frag2: a("rl_frag2.png", "reels", 148, FILMED),
   rl_frag3: a("rl_frag3.png", "reels", 148, FILMED), rl_frag4: a("rl_frag4.png", "reels", 148, FILMED),
-  // the chest of a discount, layer by layer (tools/make-chest.py)
-  rl_sc_box: a("rl_sc_box.png", "reels", 210, STAGED), rl_sc_heap: a("rl_sc_heap.png", "reels", 170, STAGED), rl_sc_front: a("rl_sc_front.png", "reels", 210, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 210, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 194, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 58, STAGED),
-  // the discount's stage: the sign with its crest and capsule, the podium, the curtains, swags and tie-backs (tools/make-marquee.py)
-  rl_sc_sign: a("rl_sc_sign.png", "reels", 360, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_cap: a("rl_sc_cap.png", "reels", 310, STAGED), rl_sc_crest: a("rl_sc_crest.png", "reels", 72, STAGED), rl_sc_gem: a("rl_sc_gem.png", "reels", 35, STAGED),
-  rl_sc_tassel: a("rl_sc_tassel.png", "reels", 76, STAGED), rl_sc_star: a("rl_sc_star.png", "reels", 28, STAGED), rl_sc_swag: a("rl_sc_swag.png", "reels", 188, STAGED), rl_sc_tie: a("rl_sc_tie.png", "reels", 48, STAGED), rl_sc_rope: a("rl_sc_rope.png", "reels", 300, STAGED),
+  rl_sc_cap: a("rl_sc_cap.png", "reels", 310, STAGED), // the coupon's violet capsule (tools/make-marquee.py)
   rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS),
   rl_wa_rings: big("rl_wa_rings.png", "reels", 1024), // the rings of the clockwork behind the watch, unrolled (tools/make-works.py)
-  rl_sc_back: big("rl_sc_back.png", "reels", 714), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
-  rl_sc_vbody: a("rl_sc_vbody.png", "reels", 200, STAGED), rl_sc_varm: a("rl_sc_varm.png", "reels", 200, STAGED), // the big clapper of the bought videos and its arm (tools/make-discount.py)
-  // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold; the cut through the old price
-  rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 126, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED),
-  // the cards of the great fan of a discount (tools/make-symbols.py), the board of the price
-  rl_cf_star: a("rl_cf_star.png", "reels", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 242, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 378, GRAND), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "reels", 420, STAGED),
+  // three alike that give a video or a discount: the violet clapper, a small fan of cards with «%», «−25 %» in gold
+  rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 234, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 126, STAGED),
+  // the cards of the great fan of a discount (tools/make-symbols.py), the gold letters
+  rl_cf_star: a("rl_cf_star.png", "reels", 238, STAGED), rl_cf_back: a("rl_cf_back.png", "reels", 234, STAGED), rl_cf_moon: a("rl_cf_moon.png", "reels", 242, STAGED), rl_cf_gear: a("rl_cf_gear.png", "reels", 242, STAGED), rl_abc: a("rl_abc.png", "reels", 378, GRAND),
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own

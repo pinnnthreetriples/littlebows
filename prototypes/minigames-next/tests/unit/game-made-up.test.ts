@@ -176,6 +176,8 @@ describe("the owner's practice", () => {
     server.sent.length = 0;
     game.saleOf(null, SALE);
     expect(await game.chooseSale("one", 1)).toMatchObject({ state: "rest", taken: [1] });
+    expect(await game.chooseSale("some", null, 3, [0, 1]), "one of them is his already").toMatchObject({ state: "rest", taken: [1] });
+    expect(await game.chooseSale("some", null, 3, [2, 0])).toMatchObject({ state: "done", taken: [0, 1, 2] });
     expect(changing()).toEqual([]);
   });
 

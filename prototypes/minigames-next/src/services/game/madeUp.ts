@@ -143,12 +143,13 @@ export function saleHere(prize: Prize): Sale {
   return fakeSale;
 }
 /** the server's rule (services/games/sale.py) for the demo and the practice: any chest still offered, in any order */
-export function fakeChoice(action: SaleAction, chest: number | null): Sale {
+export function fakeChoice(action: SaleAction, chest: number | null, chests: readonly number[] = []): Sale {
   const s: Omit<Sale, "taken"> & Partial<Pick<Sale, "taken">> = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
   const count = s.count ?? 3, taken = s.taken ?? [], open = s.state !== "done";
   const left = Array.from({ length: count }, (_, i) => i).filter((i) => !taken.includes(i));
   const one = action === "one" && open && chest !== null && left.includes(chest);
-  const bought = one ? [chest] : (action === "all" && s.state === "held") || (action === "rest" && s.state === "rest") ? left : [];
+  const some = action === "some" && open && chests.length > 0 && chests.every((c) => left.includes(c));
+  const bought = one ? [chest] : some ? [...chests] : (action === "all" && s.state === "held") || (action === "rest" && s.state === "rest") ? left : [];
   const n = bought.length;
   if (n && !spinsForNothing()) payTries(s.unit * n);
   const now = [...taken, ...bought].sort((a, b) => a - b);

@@ -117,7 +117,7 @@ async function sale(page: Page, play: number, answer?: () => { body: unknown; st
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await tapText(page, /^Открыть сундуки$/, 60_000);
-  await tapText(page, /^Забрать все 3$/, 60_000);
+  await tapText(page, /^Забрать все$/, 60_000);
   return { w, state, bought: async () => (await probe<{ bought: number }>(page, "sale"))?.bought };
 }
 
@@ -138,7 +138,7 @@ test("the chests of a discount, the owner has changed the price: it is said, and
   await comes(page, /Цена изменилась/);
   expect(await bought()).toBe(0);
   changed = false;
-  await tapText(page, /^Забрать все 3$/);
+  await tapText(page, /^Забрать все$/);
   await expect.poll(bought, { timeout: 20_000 }).toBe(3);
   expect(w.count("/api/play/sale")).toBe(2);
 });

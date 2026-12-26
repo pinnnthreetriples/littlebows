@@ -276,6 +276,23 @@ describe("the chests of a discount", () => {
     expect([game.getWallet().tries, ...accounts()]).toEqual([left ?? 8, 5, 70, 75]);
   });
 
+  it("«some» names its chests, and is asked for only while more are left than he buys", async () => {
+    const { play: p, prize } = await play({ discount: 20, sale, tries: 8 });
+    const all = game.saleOf(p, prize!)!;
+    server.answers["/api/play/sale"] = [{ body: { ...sale, state: "rest", chest: 2, bought: 2, taken: [0, 2], tries: 4 } }, { body: { ...sale, state: "done", chest: 1, bought: 3, taken: [0, 1, 2], tries: 2 } }];
+    const two = await game.buySale(all, [0, 2]);
+    expect([two.taken, game.getWallet().tries]).toEqual([[0, 2], 4]);
+    await game.buySale(two, [1]);
+    const some = { play_id: 7, action: "some", chest: null, chests: [0, 2], price: 2 };
+    expect(bodies("/api/play/sale")).toEqual([some, { play_id: 7, action: "one", chest: 1, price: 2 }]);
+    expect(game.getWallet().tries).toBe(2);
+    server.sent.length = 0;
+    server.answers["/api/play/sale"] = [{ body: two }, { body: two }];
+    await game.buySale(all, [0, 1, 2]);
+    await game.buySale({ ...all, state: "rest", taken: [1] }, [0, 2]);
+    expect(bodies("/api/play/sale").map((b) => b.action), "all that are left: no names").toEqual(["all", "rest"]);
+  });
+
   it("refused for want of tries nothing is spent", async () => {
     await play({ discount: 20, sale });
     server.answers["/api/play/sale"] = [{ status: 400, body: { error: "no_tries", message: "Не хватает" } }];
