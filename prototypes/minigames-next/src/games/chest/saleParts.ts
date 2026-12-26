@@ -3,10 +3,8 @@
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
-import { trioLook } from "../../design/parts/trio";
 import { uiLook } from "../../design/parts/ui";
 import { winLook } from "../../design/parts/win";
-import { pill } from "../../screens/sheets/parts";
 import { plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { pressable, sharpPic } from "../../ui/pixi/kit";
@@ -46,7 +44,7 @@ export interface Tag { node: Container; price: SwapPrice }
 export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i: number) => void): Tag[] {
   return lay.tags.map(({ x, y, w, h }, i) => {
     const price = new SwapPrice(full, unit), node = new Container({ label: `saleTag-${i}` });
-    const back = pill(w, h, "jelly");
+    const back = plate(w, h, S.tag.plate);
     back.position.set(-w / 2, -h / 2);
     price.node.scale.set(Math.min(1.25, (w - 2 * uiLook.tag.pad) / price.w)); // not-look: the numbers grow with their button
     node.addChild(back, price.node);
@@ -59,7 +57,7 @@ export function priceTags(lay: SaleLayout, full: number, unit: number, onTap: (i
 
 /** «В чате» on a bought chest, in the place of its price */
 export function saidTag(text: string, { w, h }: Box): Container {
-  const P = trioLook.layout.pocket, c = new Container({ label: "saleSaid" }), bg = plate(w, h, { fill: P.fill, alpha: P.alpha, rim: P.rim, rimW: P.rimW });
+  const c = new Container({ label: "saleSaid" }), bg = plate(w, h, S.said.plate);
   bg.position.set(-w / 2, -h / 2);
   c.addChild(bg, new Sticker({ text, role: "hot", fit: w - 2 * S.said.pad }));
   return c;

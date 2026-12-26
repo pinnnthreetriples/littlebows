@@ -40,11 +40,11 @@ export const saleLook = {
     /** the row: the middle chest `mid` × a side one, `gap` between two as drawn, never bigger than `max`, never smaller than `min` */
     chest: { mid: 1.14, gap: 8, max: 168, min: 64, light: "red5" },
     podium: { wK: 1.1, edge: 6 },
-    /** the price on each chest (owner 2026-12-26: «цена в попытках должна быть почти на сундуках»): the shop's green price pill over the chest's feet, its middle `up` px above the floor
+    /** the price on each chest (owner 2026-12-26: «цена в попытках должна быть почти на сундуках»): the dark pocket with a fine gold rim a price has in a button (`plate`; the green pill was refused the same day, the great button alone is green) over the chest's feet, its middle `up` px above the floor
      *  they stand on; `w` at u = 1, never under `minW`, never wider than the chests' step less `between`; a finger has `reach` px more over and under it */
-    tag: { w: 80, h: 34, minW: 62, minH: 28, up: 6, between: 14, reach: 12 },
-    /** «В чате» on a bought chest: the price's own box, a dark plate as the pocket of a price in a button; from its end to the letters */
-    said: { pad: space[2] },
+    tag: { w: 72, h: 30, minW: 58, minH: 26, up: 6, between: 14, reach: 14, plate: { fill: "ink5", alpha: 0.82, rim: "gold5", rimW: 1.5 } },
+    /** «В чате» on a bought chest: the price's own box and plate without the rim: nothing to press; from its end to the letters */
+    said: { pad: space[2], plate: { fill: "ink5", alpha: 0.6 } },
     /** the great button: the design system's width of a purchase (`cta.wide`), the height of the newbie's two with a price in their pocket; `foot` from the screen's bottom (`footLow` on a low one) */
     button: { w: cta.wide.w, h: trioLook.layout.buttons.h, minH: 60, foot: 30, footLow: 14, lowAt: 600 },
     /** what is left over is shared: `head` of it over the chests, as much over the button; more than `most` px at either is given to the top */
