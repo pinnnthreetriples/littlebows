@@ -572,9 +572,16 @@ export class Machine {
   }
   /** The words with a number in them are made while the reels still run, not in the frame their board opens. */
   private ahead(show: ReelsPlay): void {
-    const { board } = this.stage, { many, window } = words.boards;
+    const { board } = this.stage, { many, window } = words.boards, { one } = words;
     if (show.sale) board.write("sale", "line", chestsLine(R.sale.n - this.h.sale(show.sale).taken.length));
-    if (show.videos) board.write("many", "title", many.title.replace("5", String(show.videos)));
+    if (show.videos) {
+      // one comes so only from an archive too small for three chests
+      const { title, line, btns } = show.videos === 1 ? one : many;
+      board.write("many", "title", title.replace("5", String(show.videos)));
+      board.write("many", "line", line);
+      board.write("many", "main", btns[0]);
+      board.write("many", "other", btns[1]);
+    }
     if (show.opened) board.write("window", "line", window.line.replace("{n}", this.h.days()));
   }
   /** A prize that came by itself, and one whose pictures are still on their way, wait for one tap; null: nothing is waited for. False: its time was over meanwhile. */

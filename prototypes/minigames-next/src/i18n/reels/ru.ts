@@ -26,6 +26,8 @@ export const words = {
     video: "Выпало видео — *сундук на выбор бесплатно*, или обменяй видео на ключ",
     paid: "Самые крупные призы выпадают только с купленных попыток",
   },
+  /** the board of several videos, when there is but one */
+  one: { title: "ТВОЁ ВИДЕО!", line: "Забери его в чат или обменяй на ключ", btns: ["В ЧАТ", "НА КЛЮЧ"] },
   /** short messages over the reels and over the home */
   notes: {
     saleOver: "Скидка закончилась",

@@ -107,8 +107,8 @@ export class Board extends Container {
     ];
   }
   /** The words with a number in them, before the board is asked for. */
-  write(face: Face, part: "title" | "line", text: string): void {
-    const word = this.faces[face][part];
+  write(face: Face, part: "title" | "line" | "main" | "other", text: string): void {
+    const f = this.faces[face], word = part === "main" ? f.lamps[0].word : part === "other" ? f.lamps[1].word : f[part];
     if (word.text !== text) word.text = text;
   }
   /** what it says now (null: it is not there) */
