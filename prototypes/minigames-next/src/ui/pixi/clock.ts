@@ -2,9 +2,11 @@
 // a width or a position, so the clock neither breathes nor shifts. The display face has no tabular figures (its «1» is half
 // as wide as its «0»), so one cell is the mean width of the digits that are wide («1» sits in the middle of it with a little
 // air, the wide ones touch by their outlines) and a colon has a narrow cell of its own (its width and the outline's): no gaps «0 1:23:13».
-import { Container } from "pixi.js";
+import { Container, type TextureSource } from "pixi.js";
+import { warm } from "../../core/assets";
 import { uiLook } from "../../design/parts/ui";
 import { typeSet, type TextRole } from "../../design/type-set";
+import { sourcesOf } from "./kit";
 import { measure, Sticker, strokeW } from "./sticker";
 
 /** everything a cell ever shows */
@@ -57,11 +59,16 @@ export class DigitClock extends Container {
   }
   /** Every picture its cells ever show, a step each: drawn into the shared pictures' page now, a cell then only swaps to it. Without
    *  this each digit was drawn in the second it first showed, and the whole 1024 px page went to the graphics card again (measured
-   *  2026-12-21: one to three pages, 1–3 MP, in the frames a window with a clock opened, then one more for every new digit). */
+   *  2026-12-21: one to three pages, 1–3 MP, in the frames a window with a clock opened, then one more for every new digit).
+   *  The page goes to the graphics card with them: when the one before it is full, a digit begins on a page that nothing on the screen
+   *  is drawn from, and the whole of it was sent in the frame that first showed the digit (CI 2026-12-25, «sapper-almost»). */
   warmSteps(): (() => void)[] {
     return [...CELLS].map((ch) => () => {
       const c = new Sticker({ text: ch, role: this.role });
       c.shrinkTo(this.size);
+      const page = new Set<TextureSource>();
+      sourcesOf(c, page);
+      warm([...page]);
       c.destroy({ children: true });
     });
   }
