@@ -5,7 +5,7 @@ import { Container, Sprite, Texture } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { acquire, addLazyBundles, release } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
-import { endShow, musicUnder } from "../../core/sound";
+import { endShow, musicUnder, soundFor } from "../../core/sound";
 import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
 import { setScene as setTeleScene } from "../../core/telemetry";
 import { onLayout } from "../../core/viewport";
@@ -65,6 +65,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   };
   setTeleScene("chest");
   musicUnder("room");
+  soundFor("chest", true);
   const shade = new Sprite(Texture.WHITE), discount = !!saleOf(last(), p);
   // the discount's page is wine-red all round, never the night's blue (owner 2026-12-26)
   shade.tint = palette[discount ? saleLook.back.dark : "night5"];
@@ -162,6 +163,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     release("win", "chest");
     if (discount) release("sale", "chest");
     setDeckFrom("wheel");
+    soundFor("", true);
     if (!entered) endShow();
   }
 }

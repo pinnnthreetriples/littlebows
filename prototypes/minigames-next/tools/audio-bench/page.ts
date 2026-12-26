@@ -1,0 +1,223 @@
+// The page of the sound's bench (run.mjs): the game's own engine and reel sound, driven by the same events every time.
+// `game/` is the src folder of the version under test, so an older checkout is measured by this same code.
+//  - virtual: an OfflineAudioContext stands in for the card and stops every 1/60 s for a frame of the game's code. The clock, the timers and
+//    Math.random are the bench's, so two runs give the same samples: for the A/B null test, the counts and the cost of rendering.
+//  - live: the real AudioContext in real time (run.mjs reads the processor and the memory of the browser's processes).
+import { played, scenarios, type Rig } from "./scenarios";
+
+const RATE = 48000, FRAME = 1 / 60, QUANTUM = 128 / RATE;
+const real = { now: performance.now.bind(performance), timeout: window.setTimeout.bind(window), random: Math.random };
+
+export interface Counts { nodes: Record<string, number>; params: Record<string, number>; started: number; ended: number; decodes: number; fetched: number; requests: number }
+const zero = (): Counts => ({ nodes: {}, params: {}, started: 0, ended: 0, decodes: 0, fetched: 0, requests: 0 });
+let counts = zero();
+const add = (o: Record<string, number>, k: string): void => void (o[k] = (o[k] ?? 0) + 1);
+/** every decoded buffer still alive, and those that left (the browser's memory of a buffer goes with its last holder) */
+const buffers: { ref: WeakRef<AudioBuffer>; bytes: number }[] = [];
+let pending = 0, decodeMs = 0;
+/** where the run is: the runner starts one that stands still over again */
+const at = (stage: string): void => void ((window as unknown as { benchAt: string }).benchAt = stage);
+
+function held(): { n: number; bytes: number } {
+  let n = 0, bytes = 0;
+  for (const b of buffers) if (b.ref.deref()) { n++; bytes += b.bytes; }
+  return { n, bytes };
+}
+
+/** counts what is asked of Web Audio; the calls themselves go on as they were */
+function watch(): void {
+  const P = AudioParam.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+  for (const k of ["setTargetAtTime", "setValueAtTime", "linearRampToValueAtTime", "exponentialRampToValueAtTime", "cancelScheduledValues"]) {
+    const was = P[k];
+    P[k] = function (this: AudioParam, ...a: unknown[]) { add(counts.params, k); return was.apply(this, a); };
+  }
+  const C = BaseAudioContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+  for (const k of Object.getOwnPropertyNames(C)) {
+    if (!/^create/.test(k) || k === "createBuffer") continue;
+    const was = C[k];
+    C[k] = function (this: BaseAudioContext, ...a: unknown[]) { add(counts.nodes, k.slice(6)); return was.apply(this, a); };
+  }
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...a: [number?, number?, number?]) {
+    counts.started++;
+    this.addEventListener("ended", () => void counts.ended++, { once: true });
+    start.apply(this, a);
+  };
+  const decode = BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData = async function (this: BaseAudioContext, data: ArrayBuffer) {
+    pending++;
+    counts.decodes++;
+    const t = real.now();
+    try {
+      const b = await decode.call(this, data);
+      buffers.push({ ref: new WeakRef(b), bytes: b.length * b.numberOfChannels * 4 });
+      return b;
+    } finally {
+      decodeMs += real.now() - t;
+      pending--;
+    }
+  };
+  const get = window.fetch.bind(window);
+  window.fetch = async (...a: Parameters<typeof fetch>) => {
+    pending++;
+    counts.requests++;
+    try {
+      const r = await get(...a), body = await r.arrayBuffer();
+      counts.fetched += body.byteLength;
+      return new Response(body, { status: r.status });
+    } finally {
+      pending--;
+    }
+  };
+}
+
+/** what was asked for has come, and what waited for it has run */
+async function settled(): Promise<void> {
+  for (let quiet = 0; quiet < 3;) {
+    await new Promise<void>((r) => void real.timeout(r, 0));
+    quiet = pending ? 0 : quiet + 1;
+  }
+}
+
+function seeded(seed: number): () => number {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface Options { music: boolean; effects: boolean; seed: number }
+
+async function load(o: Options): Promise<Rig> {
+  localStorage.setItem("lbIntro.done", "1");
+  for (const [k, on] of [["lbMusicOff", o.music], ["lbSoundOff", o.effects]] as const) on ? localStorage.removeItem(k) : localStorage.setItem(k, "1");
+  const [sound, reels] = await Promise.all([import("game/core/sound"), import("game/games/reels/sound")]);
+  await sound.fetchSound();
+  return { sound, ReelSound: reels.ReelSound, accent: reels.accent };
+}
+
+async function virtual(name: string, o: Options): Promise<unknown> {
+  const S = scenarios[name], frames = Math.round(S.seconds / FRAME);
+  watch();
+  Math.random = seeded(o.seed);
+  // --- the clock and the timers
+  let ctx: OfflineAudioContext | null = null, before = 1;
+  const seconds = (): number => before + (ctx?.currentTime ?? 0);
+  performance.now = () => seconds() * 1000;
+  let ids = 1;
+  const timers = new Map<number, { at: number; every: number; fn: () => void }>();
+  const later = (every: boolean) => (fn: () => void, ms = 0) => (timers.set(ids, { at: seconds() + ms / 1000, every: every ? ms / 1000 : 0, fn }), ids++);
+  Object.assign(window, { setTimeout: later(false), setInterval: later(true), clearTimeout: (i: number) => timers.delete(i), clearInterval: (i: number) => timers.delete(i) });
+  const tick = (): void => {
+    for (const [i, t] of timers) {
+      if (t.at > seconds()) continue;
+      if (t.every) t.at += t.every;
+      else timers.delete(i);
+      t.fn();
+    }
+  };
+  // --- the card
+  let running = true;
+  const suspendAt = OfflineAudioContext.prototype.suspend, go = OfflineAudioContext.prototype.resume;
+  (window as unknown as { AudioContext: unknown }).AudioContext = function () {
+    ctx = new OfflineAudioContext(2, Math.ceil((S.seconds + 0.2) * RATE), RATE);
+    Object.defineProperties(ctx, {
+      state: { get: () => (running ? "running" : "suspended") }, outputLatency: { value: 0.02 }, baseLatency: { value: 0.01 },
+      resume: { value: async () => void (running = true) }, suspend: { value: async () => void (running = false) },
+    });
+    return ctx;
+  };
+  at("load");
+  const rig = await load(o);
+  await settled();
+  dispatchEvent(new Event("pointerup")); // the first touch opens the card
+  if (!ctx) throw new Error("no context: the engine did not open at the first touch");
+  const c = ctx as OfflineAudioContext;
+  await settled();
+  const play = played(name, rig), logic = new Float64Array(frames);
+  let render = 0, peak = held().bytes, live = 0;
+  const first = held();
+  counts = { ...zero(), decodes: counts.decodes, fetched: counts.fetched, requests: counts.requests };
+  at("start");
+  const page = window as unknown as { benchStart(): Promise<void>; benchStop(): Promise<void> };
+  await page.benchStart();
+  const stop = suspendAt.call(c, 0);
+  const whole = c.startRendering();
+  await stop;
+  for (let f = 0; f < frames; f++) {
+    if (f % 60 === 0) at(`frame ${f}`);
+    const t = real.now();
+    tick();
+    play(f * FRAME, FRAME);
+    logic[f] = real.now() - t;
+    await settled1();
+    if (f % 30 === 0) { peak = Math.max(peak, held().bytes); live = Math.max(live, counts.started - counts.ended); }
+    // (a stop falls on whole render quanta)
+    const next = suspendAt.call(c, Math.ceil(((f + 1) * FRAME) / QUANTUM) * QUANTUM), r = real.now();
+    void go.call(c);
+    await next;
+    render += real.now() - r;
+  }
+  at("end");
+  void go.call(c);
+  const out = await whole;
+  await page.benchStop();
+  await settled();
+  (window as unknown as { gc?: () => void }).gc?.();
+  await settled();
+  const kept = held();
+  logic.sort();
+  const share = (p: number): number => logic[Math.min(frames - 1, Math.floor(frames * p))];
+  let sum = 0;
+  for (const x of logic) sum += x;
+  // (the longest is only counted: its recording would not fit in the memory twice)
+  if (S.seconds < 700) {
+    const pcm = new Float32Array(out.length * 2), l = out.getChannelData(0), r = out.getChannelData(1);
+    for (let i = 0; i < out.length; i++) { pcm[i * 2] = l[i]; pcm[i * 2 + 1] = r[i]; }
+    // (in pieces: the browser's debugger repeats what is posted as text)
+    for (let i = 0; i < pcm.length; i += 4e6) await fetch(`/__pcm?name=${name}`, { method: "POST", body: new Blob([pcm.subarray(i, i + 4e6)]) });
+  }
+  return { name, seconds: S.seconds, frames, renderMs: render, logicMs: { sum, p50: share(0.5), p95: share(0.95), p99: share(0.99), max: share(1) }, counts, decodeMs,
+    buffers: { first: first.bytes, peak, after: kept.bytes, n: kept.n }, liveMost: live, left: counts.started - counts.ended };
+}
+/** between two frames: only what was asked for is waited for */
+async function settled1(): Promise<void> {
+  if (pending) return settled();
+  await null;
+}
+
+async function live(name: string, o: Options): Promise<unknown> {
+  const S = scenarios[name];
+  watch();
+  Math.random = seeded(o.seed);
+  const t0 = real.now(), rig = await load(o);
+  while (pending) await new Promise<void>((r) => void real.timeout(r, 20));
+  const ready = real.now() - t0;
+  dispatchEvent(new Event("pointerup"));
+  await new Promise<void>((r) => void real.timeout(r, 500));
+  const gc = (window as unknown as { gc?: () => void }).gc;
+  counts = { ...zero(), decodes: counts.decodes, fetched: counts.fetched, requests: counts.requests };
+  await (window as unknown as { benchStart(): Promise<void> }).benchStart();
+  const play = played(name, rig), begun = real.now();
+  let last = begun, peak = 0, logic = 0, n = 0;
+  await new Promise<void>((done) => {
+    const frame = (): void => {
+      const now = real.now(), t = (now - begun) / 1000;
+      if (t >= S.seconds) return done();
+      play(t, (now - last) / 1000);
+      last = now;
+      logic += real.now() - now;
+      if (n++ % 60 === 0) { peak = Math.max(peak, held().bytes); }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await (window as unknown as { benchStop(): Promise<void> }).benchStop();
+  gc?.();
+  await new Promise<void>((r) => void real.timeout(r, 300));
+  return { name, ready, seconds: S.seconds, frames: n, logicMs: logic, counts, decodeMs, buffers: { peak, after: held().bytes } };
+}
+
+Object.assign(window, { benchHeld: held, bench: { virtual, live, names: Object.keys(scenarios) } });

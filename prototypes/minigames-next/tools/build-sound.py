@@ -1,26 +1,30 @@
 """The game's sounds: cuts, levels and packs them into src/audio/files (run by hand, after a recipe below changes).
 
-  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <folder of the six mp3> [--only effects,music]
+  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <folder of the six mp3> --whole <folder> [--only effects,music]
+
+`--whole` keeps the whole files (the bank, the tunes, places.json) between runs, outside the repository; tools/cut-sound.py then cuts them
+into what the game loads.
 
 The recordings are not in the repository, which is public: the BOOM Library licence lets them sound inside the game and forbids handing
-them out as sounds. So every effect goes into ONE file, cut and mixed, and only that file is committed.
+them out as sounds. So the effects go cut and mixed into ONE file, and only the parts of it, each of many sounds, are committed.
 Music: CC BY 4.0, credits in docs/SOUND.md.
 
 Every file is written twice, .ogg (Opus) and .m4a (AAC): iPhones before iOS 18.4 cannot decode Ogg.
 A decoder may add or cut some silence at the start (AAC does): each file of effects starts with a mark at MARK s, and the game counts
-its times from where it finds it (src/audio/engine.ts).
+its times from where it finds it (src/audio/files.ts).
 """
 
 import argparse
 import json
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 SR = 48000
-OUT = Path(__file__).resolve().parent.parent / "src" / "audio" / "files"
+OUT = Path()  # `--whole`
 MARK, FIRST, GAP = 0.05, 0.2, 0.06
 WISP, UI, RAW = "Boom Library Magic Wisp/Magic Wisp DS", "Casual_UI_DS", "Boom Library Magic Wisp/Magic Wisp CK"
 
@@ -388,15 +392,18 @@ def tune(folder: Path, name: str) -> None:
 
 
 def main() -> None:
+    global OUT
     p = argparse.ArgumentParser()
     p.add_argument("--packs", type=Path, required=True)
     p.add_argument("--music", type=Path, required=True)
     p.add_argument("--studio", type=Path)
+    p.add_argument("--whole", type=Path, required=True)
     p.add_argument("--only", default="effects,music")
     a = p.parse_args()
     only = a.only.split(",")
+    OUT = a.whole
     OUT.mkdir(parents=True, exist_ok=True)
-    places = OUT.parent / "places.json"
+    places = OUT / "places.json"
     with ThreadPoolExecutor(4) as ex:
         effects = ex.submit(pack, a.packs, a.studio or a.packs / "Studio") if "effects" in only else None
         tunes = [ex.submit(tune, a.music, t) for t in TUNES] if "music" in only else []
@@ -406,6 +413,7 @@ def main() -> None:
             t.result()
     for f in sorted(OUT.iterdir()):
         print(f"{f.name:28} {f.stat().st_size / 1024:7.0f} KiB")
+    subprocess.run([sys.executable, Path(__file__).with_name("cut-sound.py"), OUT], check=True)
 
 
 if __name__ == "__main__":

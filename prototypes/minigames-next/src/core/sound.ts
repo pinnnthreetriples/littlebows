@@ -7,7 +7,7 @@ import { soundLook } from "../design/parts/sound";
 import type { SpinSound, SpinState } from "../audio/wheel";
 
 let engine: Engine | null = null;
-let place: MusicUnder = "rest";
+let place: MusicUnder = "rest", scene = "home", over = "";
 
 /** The player's two switches (screens/profile/sound.ts), kept on the phone. */
 export type Part = "music" | "effects";
@@ -36,6 +36,14 @@ export async function fetchSound(): Promise<void> {
   const { startEngine } = await import("../audio/engine");
   engine ??= startEngine();
   engine?.at(place);
+  soundFor(scene);
+  soundFor(over, true);
+}
+/** The player is on his way to a place with sounds of its own (audio/bank.ts), or to what opens over it (`above`; "": it has closed). */
+export function soundFor(where: string, above = false): void {
+  if (above) over = where;
+  else scene = where;
+  engine?.need(where, above);
 }
 /** Plays `name` so that its blow is heard `hitIn` seconds from now. `rate`: higher and shorter over 1. */
 export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0): void => void engine?.play(name, hitIn, level, rate, side);

@@ -6,7 +6,7 @@ import { ease, palette, role, time, touch } from "../design/tokens";
 import { shellLook } from "../design/parts/shell";
 import { layers } from "./app";
 import { setScene } from "./telemetry";
-import { endShow, musicAt, sfx } from "./sound";
+import { endShow, musicAt, sfx, soundFor } from "./sound";
 import { backButton, haptic } from "./telegram";
 import { nextFrame, setRenderPaused } from "./loop";
 import { upload } from "./assets";
@@ -154,6 +154,7 @@ export function popOverlay(id: string): void {
 export async function ready(id: string, params?: unknown): Promise<void> {
   const s = scenes.get(id);
   if (!s) return;
+  soundFor(id);
   await s.prepare?.(params);
   if (s.root) await upload(s.root, true).catch(() => undefined);
 }
@@ -213,11 +214,13 @@ async function through(from: Scene, to: Scene): Promise<void> {
 async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<void> {
   const from = active, broken: unknown[] = [];
   if (from?.root && from !== to) from.root.interactiveChildren = false;
+  soundFor(to.id);
   try {
     await to.prepare?.(params);
   } catch (why) {
     // its pictures did not come: he stays where he is, and is heard there
     if (from?.root) from.root.interactiveChildren = true;
+    if (from) soundFor(from.id);
     throw why;
   }
   if (to.root && !to.root.parent) {

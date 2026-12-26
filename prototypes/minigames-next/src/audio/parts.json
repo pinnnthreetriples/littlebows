@@ -1,0 +1,11 @@
+{
+ "core": ["tap", "deny", "stamp", "take", "money", "swing", "press", "tap0", "tap1", "tap2", "count", "lock", "soft0", "soft1", "soft2", "soft3", "velvet0", "velvet1", "velvet2", "velvet3", "tooth", "brake", "gem0", "gem1", "card0", "card1"],
+ "show": ["slam", "crown", "win1", "salvo", "miss", "gone", "reveal", "frame", "facet", "line"],
+ "spin": ["stage1", "stage2", "turbo", "tongue1", "latch2", "axle"],
+ "wheel": ["launch", "stop", "wind", "tongue0", "tongue2", "tongue3", "tongue4"],
+ "reels": ["clutch", "roll", "gem2", "gem3", "latch0", "latch1", "ribbon", "gear", "motor"],
+ "prize": ["win2", "win3", "award0", "award1", "award2", "award3", "award4"],
+ "chest": ["chestLand", "chest", "hinge"],
+ "room": ["leaves", "tunnel", "arrive", "glow"],
+ "sapper": ["wand", "hat", "blast", "felt"]
+}

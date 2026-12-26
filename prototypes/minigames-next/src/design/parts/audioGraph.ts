@@ -11,10 +11,20 @@ export const playback = {
   wakes: 300,
   /** a file that did not come is asked for again after this, then after twice as long, and so on, ms */
   again: 2000,
+  /** and one that does not come at all is given up after this, ms */
+  patience: 40000,
+  /** a part of the effects nobody needs any more stays decoded so long (from one game to another and back), and so long once they have been
+   *  turned off, ms */
+  grace: 45000, keep: 3000,
+  /** the phone's sound says it runs, but its clock has stood for this long: it is started anew, ms */
+  stuck: 2500,
   /** how much higher or lower (a share) a sound that comes again and again is each time */
   vary: { tongue1: 0.035, tooth: 0.035, brake: 0.025, clutch: 0.035, frame: 0.025, tap: 0.03, press: 0.03, tap0: 0.04, tap1: 0.04, tap2: 0.04, stop: 0.02, slam: 0.02, hat: 0.04, gone: 0.04 },
   /** a sound stopped before its end goes out over this */
   out: 0.12,
+  /** A bed of a turning wheel or drum is moved again only once it is further than this from where it goes: a share of it, and so much
+   *  whatever it is (level: 0.1 dB; x, z: a degree round the head). Its speed is always exact: the loops must not drift */
+  near: { level: [0.01, 0], rate: [0, 0], bright: [0.01, 0], x: [0, 0.02], y: [0, 0], z: [0, 0.02] },
   /** sounds at once at most */
   voices: 16,
   /** Leave room for a stop, award or error when pegs and counters are dense. */
@@ -36,6 +46,9 @@ export const playback = {
      *  (tools/build-sound.py): the next one comes in there, over `change`, under the last chord. It is read `readAhead` s before its
      *  moment and given to the phone `sure` s before it */
     first: 2.5, change: 1.1, over: 2.25, readAhead: 18, sure: 3,
+    /** A tune is decoded piece by piece (tools/cut-sound.py), each `lead` s before it is heard; over `join` one gives way to the next, both
+     *  playing the same music. `soon`: what is to start at once is asked for this much later */
+    lead: 6, join: 0.01, soon: 0.01,
     /** Integrated level of Magic Escape Room is -15 LUFS, the others -20. */
     magicGain: 10 ** (-5 / 20),
     /** Seconds after the incoming cue before damping the previous tail, then its time constant.

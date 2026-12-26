@@ -1,7 +1,9 @@
 // The wheel's clicks: one for each peg, at the moment it meets the pointer, however uneven the frames are.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rank } from "../../src/audio/mix";
+import parts from "../../src/audio/parts.json";
 import places from "../../src/audio/places.json";
+import tunes from "../../src/audio/tunes.json";
 import type { Engine } from "../../src/audio/engine";
 import { makeSpin, meets, pegAt } from "../../src/audio/wheel";
 import { spinLook } from "../../src/design/parts/spin";
@@ -105,13 +107,15 @@ describe("the wheel's clicks", () => {
 });
 
 describe("on a sound card", () => {
+  const TUNE = new RegExp(Object.keys(tunes).join("|"));
   /** an engine on a card that only writes down what was started and stopped */
   async function engine() {
-    const card = { t: 1, rest: 0, targets: [] as number[], ramps: [] as number[], look: () => {}, srcs: [] as { started: number; offset?: number; stopped: number | null; buffer?: { duration: number } }[] };
+    const card = { t: 1, rest: 0, targets: [] as number[], ramps: [] as number[], look: () => {}, srcs: [] as { started: number; offset?: number; stopped: number | null; buffer?: { duration: number; tune: boolean } }[] };
     const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime(value: number) { if (value) card.ramps.push(value); }, setTargetAtTime(_value: number, _at: number, time: number) { card.targets.push(time); }, cancelScheduledValues() {}, setValueCurveAtTime() {} });
     const node = () => ({ disconnect() {}, gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: <T>(to: T): T => to });
     class Card {
       state = "running"; outputLatency = LATENCY; baseLatency = 0;
+      suspend = async () => {}; resume = async () => {};
       get currentTime() { return card.t; }
       createBiquadFilter = () => ({ ...node(), frequency: param() });
       createGain = node; createDynamicsCompressor = node; createWaveShaper = node;
@@ -120,7 +124,8 @@ describe("on a sound card", () => {
         card.srcs.push(s);
         return s;
       }
-      decodeAudioData = async () => ({ sampleRate: 1, getChannelData: () => [1], duration: 60 });
+      // (the effects' files are given empty, the tunes' are not)
+      decodeAudioData = async (data: ArrayBuffer) => ({ sampleRate: 1, getChannelData: () => [1], duration: 60, tune: data.byteLength > 0 });
     }
     vi.stubGlobal("performance", { now: () => (card.t + card.rest) * 1000 });
     vi.stubGlobal("document", { hidden: false, addEventListener() {}, createElement: () => ({ canPlayType: () => "" }) });
@@ -129,10 +134,15 @@ describe("on a sound card", () => {
     vi.stubGlobal("navigator", { userActivation: { hasBeenActive: true } });
     vi.stubGlobal("AudioContext", Card);
     vi.stubGlobal("OfflineAudioContext", Card);
-    vi.stubGlobal("fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+    vi.stubGlobal("fetch", async (url: string) => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(TUNE.test(url) ? 4e6 : 0) }));
     vi.stubGlobal("setInterval", (look: () => void) => ((card.look = look), 0));
     vi.resetModules();
     const e = (await import("../../src/audio/engine")).startEngine()!;
+    // every part of the effects is here, as if the player had just been everywhere
+    for (const where of ["sapper", "reels", "room"]) e.need(where, false);
+    const { open } = (e as unknown as { bank: { open: Map<string, unknown> } }).bank;
+    await vi.waitFor(() => expect(open.size).toBe(Object.keys(parts).length));
+    await vi.waitFor(() => expect(card.srcs.some((s) => s.buffer?.tune)).toBe(true));
     await vi.waitFor(() => expect(e.play("tap")).not.toBeNull());
     return { e, card };
   }
@@ -226,7 +236,7 @@ describe("on a sound card", () => {
     e.award(1, 0, 0, true);
     card.t += 0.2;
     e.award(500, 0, 0, true);
-    expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award4[0] - 0.05);
+    expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award4[3] - 0.05);
     card.t += 200;
     expect(e.play("gem0")!.level).toBeCloseTo(first);
   });
@@ -278,7 +288,7 @@ describe("on a sound card", () => {
   it.each(["music", "effects"] as const)("the %s switch also cancels a hurried fanfare", async part => {
     const { e, card } = await engine();
     e.award(50, 0, 0, false);
-    expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award2[0] - 0.05);
+    expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award2[3] - 0.05);
     e.hurry(2);
     const near = card.srcs.at(-1)!;
     expect(near.stopped).toBeNull();
@@ -301,7 +311,7 @@ describe("on a sound card", () => {
       card.t += 0.5;
       e.award(50, 0, 0, true);
       expect(card.srcs).toHaveLength(n + 2);
-      expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award0[0] - 0.05);
+      expect(card.srcs.at(-1)?.offset).toBeCloseTo(places.award0[3] - 0.05);
       card.t += 4.5;
       for (const source of card.srcs.slice(n)) (source as unknown as { onended(): void }).onended();
     }
@@ -345,20 +355,33 @@ describe("on a sound card", () => {
     const { e } = await engine();
     expect(e.lead("reveal", 2)).toBeCloseTo(places.reveal[2] / 2 + soundLook.latency.most + soundLook.limiter.looks);
   });
+  /** the tune that plays, and the moments pass for it as they do in the game: a look a second */
+  const playing = (e: Engine) => (e as unknown as { tunes: { tune: { at: number; ends: number; track: unknown } } }).tunes.tune;
+  async function pass(card: { t: number; look(): void }, until: number): Promise<void> {
+    while (card.t < until) {
+      card.t = Math.min(until, card.t + 1);
+      card.look();
+      await new Promise((r) => setTimeout(r));
+    }
+  }
   it("a stalled download reuses the current recording exactly once at the planned join", async () => {
     const { e, card } = await engine(), M = soundLook.music;
-    const first = card.srcs.find((s) => s.started === 1 && s.offset === undefined)!;
-    const due = first.started + first.buffer!.duration - M.over;
+    const was = playing(e), due = was.ends - M.over;
     vi.stubGlobal("fetch", () => new Promise(() => {}));
+    await pass(card, due - M.sure + 0.5);
     const n = card.srcs.length;
+    await pass(card, due - M.fallback - 0.1);
+    expect(card.srcs).toHaveLength(n);
     card.t = due - M.fallback / 2;
     card.look();
     card.look();
     expect(card.srcs).toHaveLength(n + 1);
-    expect(card.srcs[n].buffer).toBe(first.buffer);
+    const again = playing(e);
+    expect(again).not.toBe(was);
+    expect(again.track).toBe(was.track);
     expect(card.srcs[n].started).toBeCloseTo(due);
     e.turn("music", false);
-    expect(first.stopped).not.toBeNull();
+    expect(card.srcs[n - 1].stopped).not.toBeNull();
     expect(card.srcs[n].stopped).not.toBeNull();
     card.t += 60;
     card.look();
@@ -372,23 +395,18 @@ describe("on a sound card", () => {
     expect(e.play("tap")).not.toBeNull();
   });
   it("the next tune is given to the phone ahead and comes in as the one before comes to its rest; that one is not cut", async () => {
-    const { card } = await engine(), M = soundLook.music, seconds = 60;
-    const tunes = () => card.srcs.filter((s) => s.buffer?.duration === seconds && s.started && s.offset === undefined);
-    const first = await vi.waitFor(() => {
-      card.look();
-      return tunes().find((s) => s.started === 1)!;
-    });
-    const due = first.started + seconds - M.over, had = card.srcs.length;
-    card.t = due - M.readAhead + 0.5;
-    card.look();
-    await new Promise((r) => setTimeout(r));
-    card.look();
-    expect(card.srcs).toHaveLength(had);
+    const { e, card } = await engine(), M = soundLook.music, first = playing(e);
+    expect(first.at).toBeGreaterThanOrEqual(1);
+    const due = first.ends - M.over;
+    await pass(card, due - M.sure - 0.1);
+    const had = card.srcs.length;
+    expect(playing(e)).toBe(first);
     card.t = due - M.sure + 0.5;
     card.look();
     expect(card.srcs).toHaveLength(had + 1);
+    expect(playing(e).track).not.toBe(first.track);
     expect(card.srcs[had].started).toBeCloseTo(due, 6);
-    expect(first.stopped).toBeNull();
+    expect(card.srcs.filter((s) => s.buffer?.tune).every((s) => s.stopped === null)).toBe(true);
   });
 });
 

@@ -11,7 +11,7 @@ import { isSleeping, nextFrame, onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
-import { cue } from "../core/sound";
+import { cue, soundFor } from "../core/sound";
 import { gameBar, type GameBar } from "./gameBar";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
@@ -677,6 +677,7 @@ class Home implements Scene {
   private stale = false;
   enter(params?: unknown): void {
     this.covered = false;
+    if (this.now.mode === "game") soundFor("wheel");
     if (this.stale) {
       this.stale = false;
       this.syncCards();
@@ -914,6 +915,7 @@ class Home implements Scene {
     if (turboPiece()) this.late.readyGame();
     this.now.busy = this.now.entering = true;
     this.now.mode = "game";
+    soundFor("wheel");
     this.glide.end();
     // the home's parts are on their way out: none of them takes a tap till it is back
     this.ui.interactiveChildren = false;
@@ -984,6 +986,7 @@ class Home implements Scene {
     if (this.now.mode === "home" || this.now.busy || this.wheel.S.spinning || this.now.win) return;
     this.now.busy = true;
     this.now.mode = "home";
+    soundFor("home");
     setTeleScene("home");
     sceneViewed("home");
     popOverlay("wheelGame");
