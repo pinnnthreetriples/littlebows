@@ -80,3 +80,55 @@ test("the owner's own cut goes only after a question; the page asks for one vide
   await expect(save(page)).toBeEnabled({ timeout: 15_000 });
   expect(w.count("/api/admin/peeks/2")).toBe(1);
 });
+
+test("deleting a video asks first, handles refusal, and moves to the next video", async ({ page }) => {
+  const server = await studio(page);
+  const delBtn = page.getByRole("button", { name: "УДАЛИТЬ ВИДЕО ИЗ КАНАЛА" });
+  await expect(delBtn).toBeVisible();
+  // cancel keeps the video
+  await delBtn.click();
+  await page.getByRole("button", { name: "ОТМЕНА" }).click();
+  await expect(label(page)).toHaveText("Видео №3 (1 из 3)");
+  expect(server.deletes).toEqual([]);
+  // server refusal shows error and stays on video
+  server.failDelete = "Видео сейчас в очереди доставки покупателю.";
+  await delBtn.click();
+  await page.getByRole("button", { name: "УДАЛИТЬ НАВСЕГДА" }).click();
+  await expect(page.locator(".pk-panel .dm-err")).toHaveText(server.failDelete, { timeout: 15_000 });
+  await expect(label(page)).toHaveText("Видео №3 (1 из 3)");
+  // confirmed delete removes it and opens the next video
+  server.failDelete = "";
+  await delBtn.click();
+  await page.getByRole("button", { name: "УДАЛИТЬ НАВСЕГДА" }).click();
+  await expect(label(page)).toHaveText("Видео №2 (1 из 2)", { timeout: 15_000 });
+  expect(server.deletes).toEqual([3]);
+});
+
+test("delete button is hidden when the video cannot be deleted", async ({ page }) => {
+  await adminServer(page);
+  const server = await peekServer(page);
+  server.items[0].can_delete = false;
+  await openGame(page);
+  await home(page);
+  await openStudio(page);
+  await expect(label(page)).toHaveText("Видео №3 (1 из 3)");
+  await expect(save(page)).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "УДАЛИТЬ ВИДЕО ИЗ КАНАЛА" })).toBeHidden();
+});
+
+test("deleting the last remaining video shows empty state and hides delete button", async ({ page }) => {
+  await adminServer(page);
+  const server = await peekServer(page);
+  server.items = [server.items[0]];
+  await openGame(page);
+  await home(page);
+  await openStudio(page);
+  await expect(label(page)).toHaveText("Видео №3 (1 из 1)");
+  await expect(save(page)).toBeEnabled({ timeout: 15_000 });
+  const delBtn = page.getByRole("button", { name: "УДАЛИТЬ ВИДЕО ИЗ КАНАЛА" });
+  await delBtn.click();
+  await page.getByRole("button", { name: "УДАЛИТЬ НАВСЕГДА" }).click();
+  await expect(label(page)).toHaveText("—", { timeout: 15_000 });
+  await expect(delBtn).toBeHidden();
+  expect(server.deletes).toEqual([3]);
+});

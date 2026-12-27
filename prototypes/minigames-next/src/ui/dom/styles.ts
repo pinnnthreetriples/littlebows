@@ -32,8 +32,11 @@ const css = `
 .dm-btn:active{transform:scale(${C.pressScale})}
 .dm-btn.violet{background:linear-gradient(var(--c-violet5),var(--c-violet9) ${C.violetMid}%,var(--c-violet14));color:var(--c-white);
   box-shadow:${ring("var(--c-violet3)")},inset 0 ${px(C.btnGloss[0])} ${px(C.btnGloss[1])} rgb(var(--rgb-white) / ${C.violetGlossAlpha}),${drop(C.btnDrop)}}
+.dm-btn.danger{background:linear-gradient(var(--c-red6),var(--c-red8) ${C.violetMid}%,var(--c-red11));color:var(--c-white);
+  box-shadow:${ring("var(--c-red3)")},inset 0 ${px(C.btnGloss[0])} ${px(C.btnGloss[1])} rgb(var(--rgb-white) / ${C.violetGlossAlpha}),${drop(C.btnDrop)}}
 .dm-btn.gold{background:linear-gradient(var(--c-gold4),var(--c-gold9) ${C.goldMid}%,var(--c-gold10));color:var(--c-orange9)}
 .dm-btn.wide{inline-size:100%}
+.dm-btn[hidden]{display:none}
 .dm-btn[disabled],.dm-busy .dm-btn{opacity:${C.busyOpacity};pointer-events:none}
 .dm-icon{inline-size:var(--tap);block-size:var(--tap);padding:0;border-radius:${C.iconRound}%;flex:none;
   background:linear-gradient(var(--c-violet5),var(--c-violet14));color:var(--c-white);

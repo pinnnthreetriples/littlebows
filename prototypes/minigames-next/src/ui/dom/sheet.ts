@@ -32,8 +32,8 @@ let seq = 0;
 
 export const ui = (): HTMLElement => document.getElementById("ui") ?? document.body;
 
-/** A jelly button: `kind` green (default), violet, gold. */
-export function button(label: string, kind: "" | "violet" | "gold" = "", wide = true): HTMLButtonElement {
+/** A jelly button: `kind` green (default), violet, gold, danger. */
+export function button(label: string, kind: "" | "violet" | "gold" | "danger" = "", wide = true): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
   b.className = `dm-btn ${kind} ${wide ? "wide" : ""}`.trim();

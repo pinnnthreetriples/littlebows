@@ -82,22 +82,28 @@ function wholeSet(method: Method, next: EconomySet): SetAnswer {
 }
 
 const DEMO_PEEKS: PeekItem[] = JSON.parse(
-  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":4,"frames":30,"error":"В демо-режиме видео с сервера недоступно."}]',
+  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"can_delete":true,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":4,"frames":30,"can_delete":true,"error":"В демо-режиме видео с сервера недоступно."}]',
 ) as PeekItem[];
 
 function demoPeeks(method: Method, path: string, b: Record<string, unknown>): unknown {
-  const counts = {
+  const counts = () => ({
     total: DEMO_PEEKS.length,
     manual: DEMO_PEEKS.filter((x) => x.state === "ready" && x.manual).length,
     auto: DEMO_PEEKS.filter((x) => x.state === "ready" && !x.manual).length,
     missing: DEMO_PEEKS.filter((x) => x.state !== "ready" && x.state !== "off").length,
     off: DEMO_PEEKS.filter((x) => x.state === "off").length,
-  };
+  });
   if (method === "GET" && (path.endsWith("/peeks") || path.includes("/peeks?"))) {
-    return { filter: "all", ids: DEMO_PEEKS.map((x) => x.id), counts, limits: DEFAULT_LIMITS };
+    return { filter: "all", ids: DEMO_PEEKS.map((x) => x.id), counts: counts(), limits: DEFAULT_LIMITS };
   }
   const id = Number(path.split("/")[4]);
-  const found = DEMO_PEEKS.find((x) => x.id === id) ?? DEMO_PEEKS[0];
+  const at = DEMO_PEEKS.findIndex((x) => x.id === id);
+  if (method === "DELETE") {
+    if (at >= 0) DEMO_PEEKS.splice(at, 1);
+    return { deleted: true, counts: counts() };
+  }
+  const found = DEMO_PEEKS[at >= 0 ? at : 0];
+  if (!found) throw new Error("Видео не найдено в архиве.");
   if (method === "POST") {
     const cut = path.endsWith("/cut");
     found.manual = cut;
@@ -106,7 +112,7 @@ function demoPeeks(method: Method, path: string, b: Record<string, unknown>): un
     found.clips = (b.clips as PeekItem["clips"]) ?? [];
     return { cutting: false };
   }
-  return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts };
+  return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts: counts() };
 }
 
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {

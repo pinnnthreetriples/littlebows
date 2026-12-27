@@ -8,12 +8,12 @@ export interface Question {
   show(text: string, then: () => void): void;
 }
 
-export function ask(o: { title: string; no: string; yes: string }): Question {
+export function ask(o: { title: string; no: string; yes: string; danger?: boolean }): Question {
   return {
     show(text, then) {
       const body = el("div", "ed-ask");
       const stay = button(o.no);
-      const go = button(o.yes, "violet");
+      const go = button(o.yes, o.danger ? "danger" : "violet");
       body.append(el("p", "dm-note", text), stay, go);
       const sheet = openSheet({ title: o.title, body });
       stay.addEventListener("click", () => sheet.close());

@@ -198,8 +198,11 @@ export interface PeekItem {
   clips: PeekClip[]; blur: number; frames: number; error: string;
   /** the server still fetches the video, still cuts its piece; why the last cut failed ("": it did not) */
   preparing: boolean; cutting: boolean; cut_error: string;
+  /** whether the server lets this admin delete the video from the main channel */
+  can_delete?: boolean;
   counts: PeekCounts;
 }
+export interface PeekDeleteAnswer { deleted: boolean; counts: PeekCounts }
 
 /** what a prize gives, without its weights */
 type Gives = Pick<Prize, "videos" | "tries" | "discount"> & { coupon?: boolean };

@@ -43,6 +43,7 @@ FOR_ALL = {
     ("PUT", "/api/admin/set"),  # chances and limits, no price (test_economy_set.py)
     ("POST", "/api/admin/peeks/{link_id}/cut"),
     ("POST", "/api/admin/peeks/{link_id}/action"),
+    ("DELETE", "/api/admin/peeks/{link_id}"),
     ("POST", "/api/admin/scenarios"),
     ("PATCH", "/api/admin/scenarios/{scenario_id}"),
     ("POST", "/api/admin/scenarios/{scenario_id}/copy"),
