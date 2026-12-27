@@ -492,6 +492,12 @@ export const ru = {
   "editor.pkDropTitle": "УБРАТЬ НАРЕЗКУ?",
   "editor.pkDropText": "Твои отрезки этого видео пропадут.",
   "editor.pkDropYes": "УБРАТЬ",
+  "editor.pkDeleteVideo": "УДАЛИТЬ ВИДЕО ИЗ КАНАЛА",
+  "editor.pkDeleting": "УДАЛЯЮ ВИДЕО…",
+  "editor.pkDeleteTitle": "УДАЛИТЬ ВИДЕО?",
+  "editor.pkDeleteText": "Видео №{id} будет безвозвратно удалено из основного канала, архива и превью. Вернуть его не получится.",
+  "editor.pkDeleteYes": "УДАЛИТЬ НАВСЕГДА",
+  "editor.pkDeleted": "Видео удалено из канала",
   "editor.pkPrev": "Предыдущее видео",
   "editor.pkNext": "Следующее видео",
 } as const;

@@ -52,6 +52,7 @@ ACTIONS = {
     "sample_edit": "изменён пробник",
     "sample_delete": "удалён пробник",
     "peek_edit": "изменено превью видео",
+    "video_delete": "удалено видео из канала",
 }
 
 Show = Callable[[str], str]

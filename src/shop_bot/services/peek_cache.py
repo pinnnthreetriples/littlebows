@@ -109,6 +109,14 @@ def _drop_entry(root: Path, link_id: int) -> None:
         (root / f"{link_id}{suffix}").unlink(missing_ok=True)
 
 
+def drop_cached(peeks_dir: Path, link_id: int) -> bool:
+    """Removes cached source files for `link_id` unless pinned or locked; True if dropped."""
+    if _is_active(link_id, None):
+        return False
+    _drop_entry(cache_root(peeks_dir), link_id)
+    return True
+
+
 def prune_cache(peeks_dir: Path, keep: int | None = None, now: float | None = None) -> None:
     """Drops expired cache entries and trims LRU entries past CACHE_MAX_FILES / CACHE_MAX_BYTES."""
     root = cache_root(peeks_dir)
