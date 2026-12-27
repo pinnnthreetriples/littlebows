@@ -121,6 +121,7 @@ async def delete_peek(request: web.Request) -> web.Response:
         request.app[CHANNEL_DELETER],
         request[USER_ID],
         _id(request, "link_id"),
+        bot=request.app[BOT],
     )
     return web.json_response({"deleted": True, "counts": counts})
 
@@ -209,6 +210,7 @@ async def _lifecycle(app: web.Application) -> AsyncIterator[None]:
     peek_cache.clear_cache(app[CONFIG].peeks_dir)
     sweeper = asyncio.create_task(app[PEEK_JOBS].sweep())
     deleter = app[CHANNEL_DELETER]
+    await deleter.load_from_db(app[MAKER])
     warm_task = asyncio.create_task(deleter.warm()) if deleter.configured else None
     yield
     if warm_task is not None:

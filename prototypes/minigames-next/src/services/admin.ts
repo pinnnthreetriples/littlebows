@@ -14,6 +14,7 @@ export const GAMES_PATH = "/api/admin/games";
 export const SETTINGS_PATH = "/api/admin/settings";
 export const SCENARIOS_PATH = "/api/admin/scenarios";
 export const PEEKS_PATH = "/api/admin/peeks";
+export const DELETER_PATH = "/api/admin/deleter";
 export const ECONOMY_PATH = "/api/admin/economy";
 export const SET_PATH = "/api/admin/set";
 
@@ -203,6 +204,53 @@ export interface PeekItem {
   counts: PeekCounts;
 }
 export interface PeekDeleteAnswer { deleted: boolean; counts: PeekCounts }
+
+export type DeleterSource = "db" | "env" | "none";
+export type DeleterStep = "code" | "password";
+export type DeleterChannelCode = "ok" | "no_channel" | "not_in_channel" | "no_rights" | "bad_session" | "error";
+export interface DeleterAccount {
+  tg_user_id: number;
+  username: string;
+  name: string;
+  phone_mask: string;
+  connected_at: string;
+  last_error: string;
+}
+export interface DeleterPending {
+  step: DeleterStep;
+  phone_mask: string;
+  expires_in: number;
+}
+export interface DeleterChannelStatus {
+  ok: boolean;
+  code: DeleterChannelCode;
+  message: string;
+}
+export interface DeleterState {
+  main_admin: boolean;
+  api_ready?: boolean;
+  source?: DeleterSource;
+  account?: DeleterAccount | null;
+  pending?: DeleterPending | null;
+  channel_status?: DeleterChannelStatus | null;
+}
+export interface DeleterStartAnswer {
+  step: "code";
+  phone_mask: string;
+  expires_in: number;
+}
+export type DeleterVerifyAnswer =
+  | { connected: true; account: DeleterAccount; channel_status: DeleterChannelStatus | null }
+  | { connected: false; step: "password"; phone_mask: string; expires_in: number };
+export interface DeleterCheckAnswer {
+  channel_status: DeleterChannelStatus | null;
+  account: DeleterAccount | null;
+  source: DeleterSource;
+}
+export interface DeleterDisconnectAnswer {
+  ok: boolean;
+  source: "env" | "none";
+}
 
 /** what a prize gives, without its weights */
 type Gives = Pick<Prize, "videos" | "tries" | "discount"> & { coupon?: boolean };

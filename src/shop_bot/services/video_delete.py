@@ -12,10 +12,14 @@ Three-phase flow so no SQLite writer lock is held during the MTProto network cal
 """
 
 import asyncio
+import json
 import logging
+import time
+from collections import deque
 from collections.abc import Coroutine
 from typing import Any
 
+from aiogram import Bot
 from sqlalchemy import update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -23,6 +27,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.videos import VideoLink
+from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_busy import (
     BusyReason,
@@ -34,8 +39,9 @@ from shop_bot.repos.video_busy import (
 from shop_bot.repos.video_channel_sources import read_channels
 from shop_bot.repos.video_removal import VideoRemovalBlocked, protect_starter_items
 from shop_bot.repos.video_roles import REGULAR, role_of
-from shop_bot.services import admin_journal
-from shop_bot.services.channel_deleter import NOT_CONFIGURED, ChannelDeleter
+from shop_bot.services import admin_journal, admins
+from shop_bot.services.channel_deleter import BAD_SESSION, NOT_CONFIGURED, ChannelDeleter
+from shop_bot.services.channel_deleter_types import ACCOUNT_KEY, load_account_dict
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.peek import file_of
 from shop_bot.services.peek_jobs import PeekJobs
@@ -43,6 +49,10 @@ from shop_bot.services.peek_studio import GONE
 
 logger = logging.getLogger(__name__)
 ACTION = "video_delete"
+MASS_DELETE_LIMIT = 10
+MASS_DELETE_WINDOW = 300.0
+_delete_times: dict[int, deque[float]] = {}
+_last_alert: dict[int, float] = {}
 CUTTING = "Превью этого видео сейчас нарезается: подожди пару секунд и повтори."
 NOT_REGULAR = "Удалять можно только видео из основного канала."
 NO_MAIN_CHANNEL = "Основной канал видео не настроен."
@@ -176,6 +186,47 @@ async def _finalize(
     raise AssertionError("unreachable")  # pragma: no cover
 
 
+async def _record_bad_session(maker: async_sessionmaker) -> None:
+    """Persists `BAD_SESSION` error on the stored DB deleter account without breaking errors."""
+    try:
+        async with maker() as session:
+            repo = SettingsRepo(session)
+            stored = load_account_dict(await repo.get(ACCOUNT_KEY))
+            if stored is None:
+                return
+            stored["last_error"] = BAD_SESSION
+            stored["channel_status"] = {"ok": False, "code": "bad_session", "message": BAD_SESSION}
+            await repo.set(ACCOUNT_KEY, json.dumps(stored, ensure_ascii=False))
+            await session.commit()
+    except Exception as err:
+        logger.warning("Failed to persist deleter bad_session status: %s", type(err).__name__)
+
+
+async def _maybe_alert_mass_delete(bot: Bot | None, config: Settings, admin_id: int) -> None:
+    """Notifies the main admin if another admin deletes >10 videos in 5 minutes (5m cooldown)."""
+    if admins.is_main(config, admin_id):
+        return
+    now = time.monotonic()
+    history = _delete_times.setdefault(admin_id, deque())
+    while history and now - history[0] >= MASS_DELETE_WINDOW:
+        history.popleft()
+    history.append(now)
+    if len(history) <= MASS_DELETE_LIMIT:
+        return
+    if now - _last_alert.get(admin_id, -MASS_DELETE_WINDOW) < MASS_DELETE_WINDOW:
+        return
+    _last_alert[admin_id] = now
+    if bot is None or config.main_admin_id is None:
+        return
+    try:
+        await bot.send_message(
+            config.main_admin_id,
+            f"⚠️ Админ {admin_id} удалил {len(history)} видео из канала за 5 минут.",
+        )
+    except Exception as err:
+        logger.warning("Failed to send mass-delete alert: %s", type(err).__name__)
+
+
 async def delete_video(
     uow: Uow,
     maker: async_sessionmaker,
@@ -184,6 +235,8 @@ async def delete_video(
     deleter: ChannelDeleter,
     admin_id: int,
     link_id: int,
+    *,
+    bot: Bot | None = None,
 ) -> dict[str, int]:
     """Deletes `link_id` from the main channel, deactivates it, cleans peeks, and returns counts."""
     if not deleter.configured:
@@ -191,12 +244,22 @@ async def delete_video(
     jobs.begin_delete(link_id)
     try:
         posts = await _reserve(uow, jobs, link_id)
+        gen = deleter.generation
         try:
             await jobs.stop_prepare(link_id)
             await deleter.delete_posts(posts)
-        except BaseException:
+        except BaseException as err:
             await _run_shielded(_restore(maker, link_id))
+            if (
+                isinstance(err, Notice)
+                and str(err) == BAD_SESSION
+                and deleter.source == "db"
+                and deleter.generation == gen
+            ):
+                await _run_shielded(_record_bad_session(maker))
             raise
-        return await _run_shielded(_finalize(maker, config, jobs, admin_id, link_id))
+        counts = await _run_shielded(_finalize(maker, config, jobs, admin_id, link_id))
+        await _maybe_alert_mass_delete(bot, config, admin_id)
+        return counts
     finally:
         jobs.end_delete(link_id)

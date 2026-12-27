@@ -2,7 +2,7 @@
 // ?lock in the address makes it answer 403 (the «Только для владельца» plate); ?down makes the first answers fail (the retry screen).
 import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
-import type { EconomyReport, EditorState, Limit, Method, PeekItem, Pool, Prize, RoomState } from "../../services/admin";
+import type { DeleterState, EconomyReport, EditorState, Limit, Method, PeekItem, Pool, Prize, RoomState } from "../../services/admin";
 import { DEFAULT_LIMITS } from "../../services/peekClips";
 import type { EconomySet, SetAnswer } from "../../services/economySet";
 import { demoReels } from "./demoReels";
@@ -115,6 +115,70 @@ function demoPeeks(method: Method, path: string, b: Record<string, unknown>): un
   return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts: counts() };
 }
 
+const DEMO_DELETER = JSON.parse(
+  '{"main_admin":true,"api_ready":true,"source":"none","account":null,"pending":null,"channel_status":null,"expires":300,"uid":900123456}',
+) as DeleterState & { expires: number; uid: number };
+const demoAccount = () => ({
+  tg_user_id: DEMO_DELETER.uid,
+  username: "tech_deleter",
+  name: "Tech Account",
+  phone_mask: DEMO_DELETER.pending?.phone_mask || "+7 •••• 1234",
+  connected_at: "2026-12-28T01:00:00Z",
+  last_error: "",
+});
+const demoChannelOk = () => ({ ok: true, code: "ok" as const, message: "" });
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return `+${digits.slice(0, 1) || "7"} •••• ${digits.slice(-4) || "0000"}`; // not-look: phone mask format
+}
+function demoDeleter(method: Method, path: string, b: Record<string, unknown>): unknown {
+  if (method === "GET" && path.endsWith("/deleter")) {
+    const { main_admin, api_ready, source, account, pending, channel_status } = DEMO_DELETER;
+    return copy({ main_admin, api_ready, source, account, pending, channel_status });
+  }
+  if (method === "POST" && path.endsWith("/deleter/start")) {
+    const phone = String(b.phone ?? "").trim();
+    if (!phone) refuse("Введи номер телефона.");
+    DEMO_DELETER.pending = { step: "code", phone_mask: maskPhone(phone), expires_in: DEMO_DELETER.expires };
+    return copy(DEMO_DELETER.pending);
+  }
+  if (method === "POST" && path.endsWith("/deleter/verify")) {
+    const pending = DEMO_DELETER.pending;
+    if (!pending) return refuse("Нет активного входа.");
+    if (!String(b.code ?? "").trim()) refuse("Неверный код.");
+    const next = { ...pending, step: "password" as const };
+    DEMO_DELETER.pending = next;
+    return { connected: false, step: "password", phone_mask: next.phone_mask, expires_in: next.expires_in };
+  }
+  if (method === "POST" && path.endsWith("/deleter/password")) {
+    if (!DEMO_DELETER.pending) refuse("Нет активного входа.");
+    if (!String(b.password ?? "")) refuse("Неверный пароль.");
+    DEMO_DELETER.account = demoAccount();
+    DEMO_DELETER.source = "db";
+    DEMO_DELETER.pending = null;
+    DEMO_DELETER.channel_status = demoChannelOk();
+    return copy({ connected: true, account: DEMO_DELETER.account, channel_status: DEMO_DELETER.channel_status });
+  }
+  if (method === "POST" && path.endsWith("/deleter/cancel")) {
+    DEMO_DELETER.pending = null;
+    return { ok: true };
+  }
+  if (method === "POST" && path.endsWith("/deleter/check")) {
+    if (DEMO_DELETER.source === "none") {
+      return { channel_status: { ok: false, code: "bad_session", message: "Аккаунт для удаления из канала не настроен." }, account: null, source: "none" };
+    }
+    DEMO_DELETER.channel_status = demoChannelOk();
+    return copy({ channel_status: DEMO_DELETER.channel_status, account: DEMO_DELETER.account, source: DEMO_DELETER.source });
+  }
+  if (method === "DELETE" && path.endsWith("/deleter")) {
+    DEMO_DELETER.account = null;
+    DEMO_DELETER.source = "none";
+    DEMO_DELETER.channel_status = null;
+    return { ok: true, source: "none" };
+  }
+  return refuse("Неизвестный вызов");
+}
+
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {
   await new Promise((go) => setTimeout(go, editorLook.demoMs));
   if (failures > 0 && method === "GET") {
@@ -130,6 +194,7 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (path.endsWith("/set")) return wholeSet(method, body as EconomySet) as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
   if (path.includes("/peeks")) return demoPeeks(method, path, (body ?? {}) as Record<string, unknown>) as T;
+  if (path.includes("/deleter")) return demoDeleter(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.endsWith("/settings")) return settings(b) as T;
   if (path.includes("/games/")) return { game: copy(Object.assign(REST.games[0], b)) } as T;
   if (method === "PUT" && path.endsWith("/room")) {
