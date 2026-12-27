@@ -90,6 +90,7 @@ bash scripts/deploy.sh
 The script refuses anything but `origin/main` with green CI and a build of its own sources of the game. On the server it backs up the
 code and `data/bot.db`, syncs the code, runs `uv sync`, restarts `littlebows` and writes the
 commit to `/opt/littlebows/app/DEPLOYED`. If the bot does not come up it puts the old code back.
+The server's Python version is `PYTHON` in the script: change it there, the next deploy moves the server to it.
 
 If GitHub fails in the middle of a merge, the commit can land on `main` while the pull request
 stays open and no CI runs for it. Do not merge it again and do not push to `main`: close the pull
