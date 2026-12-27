@@ -7,7 +7,9 @@ import { allFrames, HASH, home, homeAtRest, installTelegram, json, mockServer, Q
 
 const BUILDS = { before: 5191, after: 5192 }, TIMES = Number(process.env.TIMES) || 5, CPU = Number(process.env.CPU) || 1, NET = process.env.NET;
 if (!Number.isInteger(TIMES) || TIMES < 1 || CPU < 1 || (NET && NET !== "slow")) throw new Error("Use TIMES=1 or more, CPU=1 or more, NET=slow or unset");
-const OUT = new URL("../../audio-performance/benchmarks/", import.meta.url), NAME = `game${CPU > 1 ? `-cpu${CPU}` : ""}${NET ? `-${NET}` : ""}.json`;
+const ENTER = Number(process.env.ENTER_MS ?? 0);
+if (!Number.isInteger(ENTER) || ENTER < 0) throw new Error("ENTER_MS must be a nonnegative integer");
+const OUT = new URL("../../audio-performance/benchmarks/", import.meta.url), NAME = `game${CPU > 1 ? `-cpu${CPU}` : ""}${NET ? `-${NET}` : ""}${ENTER ? `-enter${ENTER}` : ""}.json`;
 const PARTS = /\/(effects|core|show|spin|wheel|reels|prize|chest|room|sapper)-[\w-]{8}\.(ogg|m4a)$/;
 type Row = Record<string, number>;
 const got: Record<string, Record<string, Row[]>> = { before: { wheel: [], reels: [] }, after: { wheel: [], reels: [] } };
@@ -150,6 +152,12 @@ async function visit(page: Page, build: keyof typeof BUILDS, game: "wheel" | "re
   row["first source scheduled since navigation, ms"] = sound.firstStart;
   row["first source scheduled relative to touch, ms"] = sound.firstStart - sound.touched;
   await settle(page);
+  if (ENTER) {
+    // Compare the same instant after visual readiness, regardless of which build decoded the first sound earlier.
+    const deadline = row["ready, ms"] + ENTER;
+    if (await page.evaluate(() => performance.now()) > deadline) throw new Error("Missed entry deadline. Increase ENTER_MS");
+    await page.waitForFunction((t) => performance.now() >= t, deadline, { polling: "raf" });
+  }
   const m0 = await tab();
   if (game === "reels") {
     await tapLabel(page, "reels_sq");
@@ -158,6 +166,7 @@ async function visit(page: Page, build: keyof typeof BUILDS, game: "wheel" | "re
       return !!p.hook("reels") && !p.busy();
     }, null, { polling: "raf" });
     row["opens, ms"] = await page.evaluate(() => performance.now() - window.__watch.tap);
+    row["ready to entry, ms"] = await page.evaluate(() => window.__watch.tap) - row["ready, ms"];
     Object.assign(row, await frames(page, "opening"));
     await settle(page);
     await tapLabel(page, "gem");
@@ -170,6 +179,7 @@ async function visit(page: Page, build: keyof typeof BUILDS, game: "wheel" | "re
       return !p.busy() && !p.hook("spinShow").busy && !p.texts().some((t) => t.text === "Сапёр");
     }, null, { polling: "raf" });
     row["opens, ms"] = await page.evaluate(() => performance.now() - window.__watch.tap);
+    row["ready to entry, ms"] = await page.evaluate(() => window.__watch.tap) - row["ready, ms"];
     Object.assign(row, await frames(page, "opening"));
     await settle(page);
     const hub = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { wheel: { x: number; y: number } } } }).__probe.hook("spinShow").wheel);
@@ -179,6 +189,7 @@ async function visit(page: Page, build: keyof typeof BUILDS, game: "wheel" | "re
     await page.waitForTimeout(9000);
   }
   Object.assign(row, await frames(page, "spin"));
+  row["ready to first touch, ms"] = sound.touched - row["ready, ms"];
   const m1 = await tab();
   row["main thread, s"] = m1.TaskDuration - m0.TaskDuration;
   row["elapsed, s"] = m1.Timestamp - m0.Timestamp;
