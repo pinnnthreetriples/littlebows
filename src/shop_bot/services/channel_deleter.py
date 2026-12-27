@@ -1,76 +1,35 @@
 """MTProto channel post deleter backed by a dedicated technical user account (Telethon).
 
 Telegram Bot API forbids deleting messages older than 48 hours even for channel administrators.
-With `TG_API_ID`, `TG_API_HASH`, and `TG_USER_SESSION` set in `.env`, this service uses MTProto
-(`channels.DeleteMessages`) to remove posts of any age from the main video channel.
+The MTProto session comes either from the encrypted DB setting (`deleter_session`, set via the
+Mini App) or, as fallback, from `TG_USER_SESSION` in `.env`.
 """
 
 import asyncio
-import binascii
 import logging
-import struct
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from typing import Any
 
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from telethon import TelegramClient
-from telethon.errors import (
-    AuthKeyDuplicatedError,
-    AuthKeyInvalidError,
-    AuthKeyUnregisteredError,
-    ChannelBannedError,
-    ChannelIdInvalidError,
-    ChannelInvalidError,
-    ChannelPrivateError,
-    ChatAdminRequiredError,
-    FloodWaitError,
-    MessageDeleteForbiddenError,
-    RPCError,
-    SessionExpiredError,
-    SessionRevokedError,
-    UserBannedInChannelError,
-    UserDeactivatedBanError,
-    UserDeactivatedError,
-)
+from telethon.errors import FloodWaitError, RPCError
 from telethon.sessions import StringSession
 
 from shop_bot.config import Settings
+from shop_bot.repos.settings import SettingsRepo
+from shop_bot.services import channel_deleter_types as cdt
+from shop_bot.services import secret_box
+from shop_bot.services.channel_deleter_types import (
+    BAD_SESSION,
+    DELETE_TIMEOUT,
+    NOT_CONFIGURED,
+    RightsStatus,
+)
 from shop_bot.services.errors import Notice
 
 logger = logging.getLogger(__name__)
-DELETE_TIMEOUT = 8.0  # stays under the Mini App's 10 s fetch abort timeout
-NOT_CONFIGURED = "Аккаунт для удаления из канала не настроен (TG_USER_SESSION в .env)."
-BAD_SESSION = "Сессия Telegram для удаления недействительна. Авторизуй аккаунт заново."
-NO_CHANNEL = (
-    "Аккаунт для удаления не состоит в основном канале. "
-    "Добавь его админом с правом удалять сообщения."
-)
-NO_RIGHTS = (
-    "У аккаунта нет прав на удаление сообщений в канале. Включи ему право «Удаление сообщений»."
-)
-NO_ACCESS = "У аккаунта нет доступа к каналу. Добавь его администратором."
-TRY_LATER = "Не удалось удалить пост в Telegram. Попробуй чуть позже."
-
-BAD_SESSION_ERRORS = (
-    AuthKeyDuplicatedError,
-    AuthKeyInvalidError,
-    AuthKeyUnregisteredError,
-    SessionExpiredError,
-    SessionRevokedError,
-    UserDeactivatedBanError,
-    UserDeactivatedError,
-)
-NO_RIGHTS_ERRORS = (ChatAdminRequiredError, MessageDeleteForbiddenError)
-NO_ACCESS_ERRORS = (
-    ChannelBannedError,
-    ChannelIdInvalidError,
-    ChannelInvalidError,
-    ChannelPrivateError,
-    UserBannedInChannelError,
-)
-BAD_STRING_SESSION_ERRORS = (ValueError, struct.error, binascii.Error)
-DISCONNECT_TIMEOUT = 2.0
 
 
 def _default_client(session_str: str, api_id: int, api_hash: str) -> Any:
@@ -106,7 +65,7 @@ async def _resolve_entity(client: Any, chat_ref: int | str) -> Any:
     try:
         return await client.get_input_entity(chat_ref)
     except ValueError as err:
-        raise Notice(NO_CHANNEL) from err
+        raise Notice(cdt.NO_CHANNEL) from err
 
 
 class ChannelDeleter:
@@ -117,16 +76,74 @@ class ChannelDeleter:
         config: Settings,
         client_factory: Callable[[str, int, str], Any] = _default_client,
     ) -> None:
+        self._config = config
         self._api_id = config.tg_api_id
         self._api_hash = config.tg_api_hash.get_secret_value() if config.tg_api_hash else ""
-        self._session = config.tg_user_session.get_secret_value() if config.tg_user_session else ""
+        self._env_session = (
+            config.tg_user_session.get_secret_value() if config.tg_user_session else ""
+        )
+        self._db_session = ""
+        self._db_decrypt_error = ""
+        self._session = self._env_session
+        self._generation = 0
         self._factory = client_factory
         self._client: Any = None
         self._lock = asyncio.Lock()
 
     @property
+    def generation(self) -> int:
+        return self._generation
+
+    @property
+    def api_ready(self) -> bool:
+        return bool(self._api_id and self._api_hash)
+
+    @property
+    def source(self) -> str:
+        return "db" if self._db_session else ("env" if self._env_session else "none")
+
+    @property
+    def db_decrypt_error(self) -> str:
+        return self._db_decrypt_error
+
+    @property
     def configured(self) -> bool:
-        return bool(self._api_id and self._api_hash and self._session)
+        return bool(self.api_ready and self._session)
+
+    def _apply_db(self, db_session: str, decrypt_error: str = "") -> None:
+        self._db_session = db_session
+        self._db_decrypt_error = decrypt_error
+        self._session = db_session or self._env_session
+        self._generation += 1
+
+    async def load_from_db(self, maker: async_sessionmaker) -> None:
+        """Loads and decrypts `deleter_session` from DB, falling back to `.env` if absent/bad."""
+        async with maker() as session:
+            token = await SettingsRepo(session).get(cdt.SESSION_KEY)
+        async with self._lock:
+            await self._reset_client()
+            if not token:
+                self._apply_db("")
+                return
+            try:
+                plain = secret_box.decrypt(token, secret_box.derive_key(self._config))
+            except (secret_box.SecretKeyMissing, secret_box.DecryptError) as err:
+                logger.warning("Failed to decrypt stored deleter session: %s", type(err).__name__)
+                self._apply_db("", cdt.DECRYPT_FAILED)
+                return
+            self._apply_db(plain)
+
+    async def set_session(self, session_str: str) -> None:
+        """Activates a DB-backed session under lock, replacing any previous client."""
+        async with self._lock:
+            await self._reset_client()
+            self._apply_db(session_str)
+
+    async def clear_session(self) -> None:
+        """Clears the DB-backed session under lock and falls back to `.env` if configured."""
+        async with self._lock:
+            await self._reset_client()
+            self._apply_db("")
 
     async def _ensure_client(self) -> Any:
         if self._client is None:
@@ -134,7 +151,7 @@ class ChannelDeleter:
                 raise Notice(NOT_CONFIGURED)
             try:
                 self._client = self._factory(self._session, self._api_id, self._api_hash)
-            except BAD_STRING_SESSION_ERRORS as err:
+            except cdt.BAD_STRING_SESSION_ERRORS as err:
                 raise Notice(BAD_SESSION) from err
         if not self._client.is_connected():
             await self._client.connect()
@@ -147,7 +164,7 @@ class ChannelDeleter:
         client, self._client = self._client, None
         if client is not None:
             with suppress(Exception):
-                await asyncio.wait_for(client.disconnect(), timeout=DISCONNECT_TIMEOUT)
+                await asyncio.wait_for(client.disconnect(), timeout=cdt.DISCONNECT_TIMEOUT)
 
     async def warm(self) -> None:
         """Best-effort startup warm-up so the first deletion resolves private channels fast."""
@@ -156,13 +173,74 @@ class ChannelDeleter:
         try:
             async with self._lock:
                 try:
-                    client = await asyncio.wait_for(self._ensure_client(), timeout=DELETE_TIMEOUT)
-                    await asyncio.wait_for(client.get_dialogs(), timeout=DELETE_TIMEOUT)
+                    t = min(DELETE_TIMEOUT, 4.0)
+                    client = await asyncio.wait_for(self._ensure_client(), timeout=t)
+                    await asyncio.wait_for(client.get_dialogs(), timeout=t)
                 except Exception:
                     await self._reset_client()
                     raise
         except Exception as err:
-            logger.warning("Channel deleter warm-up failed: %s", err)
+            logger.warning("Channel deleter warm-up failed: %s", type(err).__name__)
+
+    async def _check_rights_locked(self, main_channel: int | str) -> RightsStatus:
+        client = await self._ensure_client()
+        entity = await _resolve_entity(client, main_channel)
+        perms = await client.get_permissions(entity, "me")
+        if getattr(perms, "is_creator", False) or getattr(perms, "delete_messages", False):
+            return RightsStatus(True, "ok", cdt.RIGHTS_OK)
+        return RightsStatus(False, "no_rights", cdt.NO_RIGHTS)
+
+    async def _rights_error(self, err: Exception) -> RightsStatus:
+        if isinstance(err, Notice):
+            return cdt.notice_to_status(str(err))
+        if isinstance(err, FloodWaitError):
+            return RightsStatus(False, "error", cdt.flood_msg(err.seconds))
+        for exc_types, code, message, reset in (
+            (cdt.BAD_SESSION_ERRORS, "bad_session", BAD_SESSION, True),
+            (cdt.NO_RIGHTS_ERRORS, "no_rights", cdt.NO_RIGHTS, False),
+            (cdt.NO_ACCESS_ERRORS, "not_in_channel", cdt.NO_ACCESS, False),
+            ((TimeoutError, OSError), "error", cdt.CHECK_FAILED, True),
+        ):
+            if isinstance(err, exc_types):
+                if reset:
+                    await self._reset_client()
+                if code == "error":
+                    logger.warning("MTProto rights check failed: %s", type(err).__name__)
+                return RightsStatus(False, code, message)
+        logger.warning("MTProto rights check failed: %s", type(err).__name__)
+        return RightsStatus(False, "error", cdt.CHECK_FAILED)
+
+    async def check_rights(self, main_channel: int | str | None) -> RightsStatus:
+        """Checks live MTProto authorization and delete rights in `main_channel`."""
+        if not self.configured:
+            return RightsStatus(False, "bad_session", NOT_CONFIGURED)
+        if not main_channel:
+            return RightsStatus(False, "no_channel", cdt.NO_CHANNEL_CFG)
+        async with self._lock:
+            try:
+                return await asyncio.wait_for(
+                    self._check_rights_locked(main_channel), timeout=DELETE_TIMEOUT
+                )
+            except (Notice, RPCError, TimeoutError, OSError) as err:
+                return await self._rights_error(err)
+            except asyncio.CancelledError:
+                await self._reset_client()
+                raise
+
+    async def disconnect_and_logout(self) -> None:
+        """Best-effort Telegram `log_out()` and clears the DB-backed session under lock."""
+        async with self._lock:
+            try:
+                if self.api_ready and self._db_session:
+                    with suppress(Exception):
+                        await asyncio.wait_for(self._logout_locked(), timeout=4.0)
+            finally:
+                await self._reset_client()
+                self._apply_db("")
+
+    async def _logout_locked(self) -> None:
+        client = await self._ensure_client()
+        await client.log_out()
 
     async def _delete_grouped(self, grouped: dict[int | str, list[int]]) -> int:
         try:
@@ -172,7 +250,7 @@ class ChannelDeleter:
                 entity = await _resolve_entity(client, chat_ref)
                 deleted += _affected(await client.delete_messages(entity, msg_ids))
             return deleted
-        except BAD_SESSION_ERRORS as err:
+        except cdt.BAD_SESSION_ERRORS as err:
             await self._reset_client()
             raise Notice(BAD_SESSION) from err
 
@@ -195,17 +273,15 @@ class ChannelDeleter:
             return await asyncio.wait_for(self._delete_locked(grouped), timeout=DELETE_TIMEOUT)
         except Notice:
             raise
-        except NO_RIGHTS_ERRORS as err:
-            raise Notice(NO_RIGHTS) from err
-        except NO_ACCESS_ERRORS as err:
-            raise Notice(NO_ACCESS) from err
+        except cdt.NO_RIGHTS_ERRORS as err:
+            raise Notice(cdt.NO_RIGHTS) from err
+        except cdt.NO_ACCESS_ERRORS as err:
+            raise Notice(cdt.NO_ACCESS) from err
         except FloodWaitError as err:
-            raise Notice(
-                f"Telegram ограничил частоту запросов: подожди {err.seconds} сек."
-            ) from err
+            raise Notice(cdt.flood_msg(err.seconds)) from err
         except (TimeoutError, OSError, RPCError) as err:
-            logger.warning("MTProto channel delete failed: %s", err)
-            raise Notice(TRY_LATER) from err
+            logger.warning("MTProto channel delete failed: %s", type(err).__name__)
+            raise Notice(cdt.TRY_LATER) from err
 
     async def close(self) -> None:
         async with self._lock:

@@ -9,6 +9,7 @@ the page asks for the video again until it is neither (services/peek_jobs.py).
 """
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from pathlib import Path
@@ -28,6 +29,7 @@ from shop_bot.webapp.admin_api import BAD, ID_DIGITS, _id, _known
 from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import BOT, CHANNEL_DELETER, CONFIG, MAKER, PEEK_JOBS, UOW, USER_ID
 
+logger = logging.getLogger(__name__)
 MEDIA = "/media/peek-src/"
 MEDIA_TTL = 1800
 PURPOSE = b"peek-src:"
@@ -121,6 +123,7 @@ async def delete_peek(request: web.Request) -> web.Response:
         request.app[CHANNEL_DELETER],
         request[USER_ID],
         _id(request, "link_id"),
+        bot=request.app[BOT],
     )
     return web.json_response({"deleted": True, "counts": counts})
 
@@ -209,6 +212,10 @@ async def _lifecycle(app: web.Application) -> AsyncIterator[None]:
     peek_cache.clear_cache(app[CONFIG].peeks_dir)
     sweeper = asyncio.create_task(app[PEEK_JOBS].sweep())
     deleter = app[CHANNEL_DELETER]
+    try:
+        await deleter.load_from_db(app[MAKER])
+    except Exception as err:
+        logger.warning("Failed to load deleter session from DB at startup: %s", type(err).__name__)
     warm_task = asyncio.create_task(deleter.warm()) if deleter.configured else None
     yield
     if warm_task is not None:

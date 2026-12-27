@@ -32,6 +32,12 @@ WITH_PRICES = {("PATCH", SETTINGS), ("PUT", ROOM)}
 MAIN_ONLY = {  # the whole of it (test_admin_reels.py); the second only judges a draft
     ("PUT", "/api/admin/reels"),
     ("POST", "/api/admin/reels/check"),
+    ("POST", "/api/admin/deleter/start"),
+    ("POST", "/api/admin/deleter/verify"),
+    ("POST", "/api/admin/deleter/password"),
+    ("POST", "/api/admin/deleter/cancel"),
+    ("POST", "/api/admin/deleter/check"),
+    ("DELETE", "/api/admin/deleter"),
 }
 FOR_ALL = {
     ("POST", "/api/admin/prizes"),

@@ -46,10 +46,13 @@ class Settings(BaseSettings):
 
     # MTProto user account for deleting old (>48 h) posts from the main video channel
     # (services/channel_deleter.py). TG_API_ID / TG_API_HASH are shared with deploy/bot-api/.
-    # Empty TG_USER_SESSION turns channel deletion off.
+    # Empty TG_USER_SESSION turns channel deletion off unless connected in the Mini App.
     tg_api_id: int | None = None
     tg_api_hash: SecretStr | None = None
     tg_user_session: SecretStr | None = None
+    # Key used to encrypt the MTProto session stored in DB (services/secret_box.py).
+    # Falls back to TG_API_HASH when empty.
+    deleter_secret_key: SecretStr | None = None
 
     # «Я не робот» of the web chat's sign-in (Cloudflare Turnstile, webchat/human.py): the
     # widget's public key and its secret. Either empty: the check is off.
@@ -113,6 +116,7 @@ class Settings(BaseSettings):
         "tg_api_id",
         "tg_api_hash",
         "tg_user_session",
+        "deleter_secret_key",
         mode="before",
     )
     @classmethod

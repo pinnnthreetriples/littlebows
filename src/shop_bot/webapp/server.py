@@ -12,6 +12,7 @@ from shop_bot.config import Settings
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp import (
     admin_api,
+    admin_deleter,
     admin_economy,
     admin_peeks,
     admin_practice,
@@ -80,6 +81,7 @@ def build_app(
     admin_room.add_routes(app)
     admin_economy.add_routes(app)
     admin_peeks.add_routes(app)
+    admin_deleter.add_routes(app)
     admin_reels.add_routes(app)
     admin_practice.add_routes(app)
     admin_scenarios.add_routes(app)

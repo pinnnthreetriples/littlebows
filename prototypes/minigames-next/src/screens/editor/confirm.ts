@@ -17,7 +17,12 @@ export function ask(o: { title: string; no: string; yes: string; danger?: boolea
       body.append(el("p", "dm-note", text), stay, go);
       const sheet = openSheet({ title: o.title, body });
       stay.addEventListener("click", () => sheet.close());
+      let fired = false;
       go.addEventListener("click", () => {
+        if (fired) return;
+        fired = true;
+        stay.disabled = true;
+        go.disabled = true;
         sheet.close();
         then();
       });
