@@ -58,6 +58,7 @@ export class Bank {
   private missed = new Map<Pack, { times: number; until: number }>();
   private scene = "home";
   private over = "";
+  private needed = HOME;
   private busy = false;
   private off = -Infinity;
   /** the parts no place needs yet may be downloaded too (after the first tune) */
@@ -77,16 +78,21 @@ export class Bank {
   need(where: string, over: boolean): void {
     // (what he leaves may still ring, and he may turn back at once)
     const now = performance.now();
-    if (this.on()) for (const p of this.needs()) this.asked.set(p, now);
+    if (this.on()) for (const p of this.needed) this.asked.set(p, now);
     if (over) this.over = where;
     else this.scene = where;
+    const scene = NEEDS[this.scene] ?? HOME, sheet = NEEDS[this.over];
+    this.needed = sheet ? [...new Set([...scene, ...sheet])] : scene;
     void this.fill();
   }
   /** Now and then: what is missing is asked for again, what nobody needs any more goes. `now`: without waiting (the page is left). */
   look(now = false): void {
     if (!this.on()) {
       // (a switch turned off and on again at once finds everything in its place)
-      if (now || performance.now() - this.off > K.keep) this.open.clear();
+      if (now || performance.now() - this.off > K.keep) {
+        this.open.clear();
+        this.asked.clear();
+      }
       return void this.fill();
     }
     if (now) this.asked.clear();
@@ -96,14 +102,12 @@ export class Bank {
   /** The effects have been turned off: soon nothing is held decoded. */
   left(): void {
     this.off = performance.now();
-    this.asked.clear();
-  }
-
-  private needs(): Pack[] {
-    return [...new Set([...(NEEDS[this.scene] ?? HOME), ...(NEEDS[this.over] ?? [])])];
+    // A brief mute must not evict the previous screen on the next sweep. Keep only what was
+    // already decoded, with its original expiry. Never restart an unfulfilled cue on unmute.
+    for (const p of this.asked.keys()) if (!this.open.has(p)) this.asked.delete(p);
   }
   private wants(p: Pack): boolean {
-    return performance.now() - (this.asked.get(p) ?? -Infinity) < K.grace || this.needs().includes(p);
+    return performance.now() - (this.asked.get(p) ?? -Infinity) < K.grace || this.needed.includes(p);
   }
   private due(p: Pack): boolean {
     return performance.now() >= (this.missed.get(p)?.until ?? 0);
@@ -133,8 +137,10 @@ export class Bank {
   private next(): Pack | undefined {
     // (the switch is in the profile: turned on there, it is heard at once)
     if (!this.on()) return this.scene === "profile" && !this.raw.has("core") && this.due("core") ? "core" : undefined;
-    return [...this.needs(), ...ALL].find((p) => !this.open.has(p) && this.wants(p) && this.due(p))
-      ?? (this.ahead ? ALL.find((p) => !this.raw.has(p) && this.due(p)) : undefined);
+    for (const p of this.needed) if (!this.open.has(p) && this.due(p)) return p;
+    for (const p of ALL) if (!this.open.has(p) && this.wants(p) && this.due(p)) return p;
+    if (this.ahead) for (const p of ALL) if (!this.raw.has(p) && this.due(p)) return p;
+    return undefined;
   }
   private async read(p: Pack, raw: Raw): Promise<true | undefined> {
     const wanted = (): boolean => this.on() && this.wants(p);

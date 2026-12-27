@@ -1,6 +1,6 @@
 # Сравнение звука LittleBows
 
-[Итог и таблицы](report/README.md) · [Графики](report/graphs.svg) · [Как повторить](../docs/AUDIO-BENCHMARK.md) · [Архитектура](../docs/AUDIO-PERFORMANCE.md)
+[Финальные замеры CPU](report/CPU.md) · [Первый аудит и таблицы](report/README.md) · [Графики](report/graphs.svg) · [Как повторить](../docs/AUDIO-BENCHMARK.md) · [Архитектура](../docs/AUDIO-PERFORMANCE.md)
 
 ## Послушать
 

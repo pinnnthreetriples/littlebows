@@ -477,6 +477,44 @@ describe("with the switches off", () => {
     reels.stop();
     expect(b.nodes).toHaveLength(n);
   });
+  it("a brief mute keeps a recent game's decoded sounds until the original deadline", async () => {
+    const e = await b.start();
+    e.need("wheel", false);
+    await b.settle();
+    e.need("home", false);
+    await b.pass(10);
+    e.turn("effects", false);
+    await b.pass(1);
+    e.turn("effects", true);
+    await b.pass(2);
+    expect(held(e)).toContain("wheel");
+    await b.pass(K.grace / 1000 - 11);
+    expect(held(e)).toEqual(["core"]);
+    expect(b.decoded.filter((f) => f.startsWith("wheel."))).toHaveLength(1);
+  });
+  it("a quick mute does not revive a requested effect still being decoded", async () => {
+    const e = await b.start();
+    let finish!: () => void;
+    b.holds.sapper = new Promise<void>((r) => (finish = r));
+    expect(e.play("hat")).toBeNull();
+    e.turn("effects", false);
+    e.turn("effects", true);
+    finish();
+    await b.settle();
+    expect(held(e)).toEqual(["core"]);
+    expect(b.decoded.filter((f) => f.startsWith("sapper."))).toHaveLength(1);
+  });
+  it("a sustained mute forgets the recent game when effects come back", async () => {
+    const e = await b.start();
+    e.need("reels", false);
+    await b.settle();
+    e.need("home", false);
+    e.turn("effects", false);
+    await b.pass(K.keep / 1000 + 2);
+    e.turn("effects", true);
+    await b.settle();
+    expect(held(e)).toEqual(["core"]);
+  });
   it("turned off they are let go, but not in the first moments", async () => {
     const e = await b.start();
     e.turn("effects", false);
@@ -700,6 +738,18 @@ describe("a sound that waits for its part", () => {
     await come(0.1);
     expect(since(from)).toHaveLength(2);
     expect(since(from).some((n) => n.length > places.stop[1] * 0.9)).toBe(true);
+  });
+  it("an on-time stop keeps its entire attack even far into the session", async () => {
+    const e = await b.start();
+    e.need("wheel", false);
+    await b.settle();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    b.t = 1800;
+    const from = b.nodes.length;
+    e.play("stop", 1);
+    const [src] = since(from);
+    expect(src.length).toBe(places.stop[1]);
+    expect(src.to[0].gain.log[1][2]).toBeCloseTo(src.at + K.boundary, 8);
   });
   it("a stop can replace an ordinary pending sound even when every slot is taken", async () => {
     const { e, from, come } = await without("wheel", "wheel");

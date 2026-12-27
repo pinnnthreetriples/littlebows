@@ -20,8 +20,10 @@ const { values: a } = parseArgs({ options: {
   codec: { type: "string", default: "ogg" }, times: { type: "string", default: "1" }, music: { type: "string", default: "" }, effects: { type: "string", default: "1" }, cpu: { type: "string", default: "1" },
   out: { type: "string", default: path.join(GAME, "audio-performance") }, seed: { type: "string", default: "7" },
   trace: { type: "boolean" }, counts: { type: "boolean" },
-  every: { type: "string", default: "15" }, rate: { type: "string", default: "48000" },
+  hz: { type: "string", default: "0" }, every: { type: "string", default: "15" }, rate: { type: "string", default: "48000" },
 } });
+if (a.hz !== "0" && (a.mode !== "live" || !["30", "60"].includes(a.hz))) throw new Error("--hz 30 or 60 requires --mode live");
+
 /** only what is heard with the music is played with it: a null test of an effect must not hold a tune */
 const WITH_MUSIC = ["idle", "tunes", "switches", "cycles1000", "session"];
 
@@ -36,7 +38,7 @@ await build({
 const hash = createHash("sha256");
 for (const file of readdirSync(path.join(dist, "assets")).sort()) hash.update(file).update(readFileSync(path.join(dist, "assets", file)));
 const bundle = hash.digest("hex");
-const variant = `${a.trace ? "-trace" : ""}${+a.rate === 48000 ? "" : "-" + a.rate}${+a.seed === 7 ? "" : "-seed" + a.seed}${+a.cpu > 1 ? `-x${a.cpu}` : ""}${a.music !== "" ? `-m${a.music}` : ""}${a.effects === "0" ? "-e0" : ""}`;
+const variant = `${+a.hz ? "-hz" + a.hz : ""}${a.trace ? "-trace" : ""}${+a.rate === 48000 ? "" : "-" + a.rate}${+a.seed === 7 ? "" : "-seed" + a.seed}${+a.cpu > 1 ? `-x${a.cpu}` : ""}${a.music !== "" ? `-m${a.music}` : ""}${a.effects === "0" ? "-e0" : ""}`;
 const dir = path.join(a.out, a.tag);
 const file = path.join(dir, `${a.mode}-${a.codec}${variant}.json`);
 const old = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
@@ -61,12 +63,12 @@ const server = createServer((req, res) => {
   }
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const URL0 = `http://127.0.0.1:${server.address().port}/?rate=${a.rate}&counts=${a.counts ? 1 : 0}`;
+const URL0 = `http://127.0.0.1:${server.address().port}/?rate=${a.rate}&hz=${a.hz}&counts=${a.counts ? 1 : 0}`;
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: ["--js-flags=--expose-gc", "--enable-precise-memory-info", "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--disable-background-timer-throttling"] });
 const root = await browser.newBrowserCDPSession();
 const git = (dir) => { try { return execSync("git rev-parse --short=9 HEAD", { cwd: dir, stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "copy"; } };
-const report = { bundle, when: new Date().toISOString(), tree: path.basename(path.resolve(a.tree, "../..")), commit: git(a.tree), mode: a.mode, codec: a.codec, cpuThrottle: +a.cpu, seed: +a.seed,
+const report = { bundle, when: new Date().toISOString(), tree: path.basename(path.resolve(a.tree, "../..")), commit: git(a.tree), mode: a.mode, hz: +a.hz, codec: a.codec, cpuThrottle: +a.cpu, seed: +a.seed,
   browser: browser.version(), node: process.version, os: `${platform()} ${release()}`, processor: cpus()[0].model.trim(), cores: cpus().length, rate: +a.rate, channels: 2, runs: {} };
 
 function wav(name, data) {

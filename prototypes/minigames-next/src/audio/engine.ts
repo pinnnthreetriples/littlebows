@@ -315,7 +315,9 @@ export class Engine {
         if (v.name === name && Math.abs(hitAt - v.hitAt) < mixer.fatigue.tick) return null;
       }
     }
-    const when = Math.max(now, hitAt - hit / rate), skip = Math.max(0, hit - (hitAt - when) * rate);
+    const when = Math.max(now, hitAt - hit / rate);
+    // Subtracting two large clock readings can invent a fractional skip and trigger the longer cut-in fade.
+    const skip = when > now ? 0 : Math.max(0, hit - (hitAt - now) * rate);
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = from.buffer;
     src.playbackRate.value = rate;

@@ -14,6 +14,8 @@ let counts = zero();
 const add = (o: Record<string, number>, k: string): void => void (o[k] = (o[k] ?? 0) + 1);
 /** every decoded buffer still alive, and those that left (the browser's memory of a buffer goes with its last holder) */
 const buffers: { ref: WeakRef<AudioBuffer>; bytes: number }[] = [];
+// Read the byte length before decodeAudioData detaches its argument. Match it to the asset sizes in the report.
+const byBytes: Record<number, { count: number; ms: number; seconds: number }> = {};
 let pending = 0, decodeMs = 0;
 /** where the run is: the runner starts one that stands still over again */
 const at = (stage: string): void => void ((window as unknown as { benchAt: string }).benchAt = stage);
@@ -47,13 +49,18 @@ function watch(): void {
   BaseAudioContext.prototype.decodeAudioData = async function (this: BaseAudioContext, data: ArrayBuffer) {
     pending++;
     counts.decodes++;
+    const stat = byBytes[data.byteLength] ??= { count: 0, ms: 0, seconds: 0 };
+    stat.count++;
     const t = real.now();
     try {
       const b = await decode.call(this, data);
+      stat.seconds += b.duration;
       buffers.push({ ref: new WeakRef(b), bytes: b.length * b.numberOfChannels * 4 });
       return b;
     } finally {
-      decodeMs += real.now() - t;
+      const elapsed = real.now() - t;
+      stat.ms += elapsed;
+      decodeMs += elapsed;
       pending--;
     }
   };
@@ -181,14 +188,19 @@ async function virtual(name: string, o: Options): Promise<unknown> {
   const share = (p: number): number => logic[Math.min(frames - 1, Math.floor(frames * p))];
   let sum = 0;
   for (const x of logic) sum += x;
-  // (the longest is only counted: its recording would not fit in the memory twice)
-  if (S.seconds < 700 && new URLSearchParams(location.search).get("counts") !== "1") {
-    const pcm = new Float32Array(out.length * 2), l = out.getChannelData(0), r = out.getChannelData(1);
-    for (let i = 0; i < out.length; i++) { pcm[i * 2] = l[i]; pcm[i * 2 + 1] = r[i]; }
-    // (in pieces: the browser's debugger repeats what is posted as text)
-    for (let i = 0; i < pcm.length; i += 4e6) await real.fetch(`/__pcm?name=${name}`, { method: "POST", body: new Blob([pcm.subarray(i, i + 4e6)]) });
+  // Interleave a chunk at a time after the CPU sample. A second full copy of the 20-minute recording can exhaust the tab.
+  if ((S.seconds < 700 || name === "session") && new URLSearchParams(location.search).get("counts") !== "1") {
+    const l = out.getChannelData(0), r = out.getChannelData(1), framesPerChunk = 2e6;
+    const pcm = new Float32Array(2 * Math.min(out.length, framesPerChunk));
+    for (let start = 0; start < out.length; start += framesPerChunk) {
+      at(`writing frame ${start}`);
+      const n = Math.min(out.length - start, framesPerChunk);
+      for (let i = 0; i < n; i++) { pcm[i * 2] = l[start + i]; pcm[i * 2 + 1] = r[start + i]; }
+      const response = await real.fetch(`/__pcm?name=${name}`, { method: "POST", body: new Blob([pcm.subarray(0, n * 2)]) });
+      if (!response.ok) throw new Error("Could not save the recording of " + name);
+    }
   }
-  return { name, checkpoints, seconds: S.seconds, frames, renderMs: render, logicMs: { sum, p50: share(0.5), p95: share(0.95), p99: share(0.99), max: share(1) }, counts, decodeMs,
+  return { name, checkpoints, seconds: S.seconds, frames, renderMs: render, logicMs: { sum, p50: share(0.5), p95: share(0.95), p99: share(0.99), max: share(1) }, counts, decodeMs, byBytes,
     buffers: { first: first.bytes, peak, after: kept.bytes, n: kept.n }, liveMost: live, left: counts.started - counts.ended };
 }
 /** between two frames: only what was asked for is waited for */
@@ -210,6 +222,8 @@ async function live(name: string, o: Options): Promise<unknown> {
   // Keep setup counts: the first source may start before measurement and end during it.
   await (window as unknown as { benchStart(): Promise<void> }).benchStart();
   const play = played(name, rig), begun = real.now();
+  // Keep the game clock independent of the monitor. Skip late ticks instead of replaying a queue.
+  const hz = Number(new URLSearchParams(location.search).get("hz"));
   let last = begun, peak = 0, logic = 0, n = 0;
   await new Promise<void>((done) => {
     const frame = (): void => {
@@ -219,14 +233,19 @@ async function live(name: string, o: Options): Promise<unknown> {
       last = now;
       logic += real.now() - now;
       if (n++ % 60 === 0) { peak = Math.max(peak, held().bytes); }
-      requestAnimationFrame(frame);
+      schedule();
     };
-    requestAnimationFrame(frame);
+    const schedule = (): void => {
+      if (!hz) return void requestAnimationFrame(frame);
+      const elapsed = real.now() - begun, next = Math.floor(elapsed * hz / 1000) + 1;
+      real.timeout(frame, Math.ceil(next * 1000 / hz - elapsed));
+    };
+    schedule();
   });
   await (window as unknown as { benchStop(): Promise<void> }).benchStop();
   gc?.();
   await new Promise<void>((r) => void real.timeout(r, 300));
-  return { name, ready, seconds: S.seconds, frames: n, logicMs: logic, counts, decodeMs, buffers: { peak, after: held().bytes } };
+  return { name, ready, seconds: S.seconds, frames: n, logicMs: logic, counts, decodeMs, byBytes, buffers: { peak, after: held().bytes } };
 }
 
 /** Isolate audio startup. A new tab in the same browser context reuses the HTTP cache. */
