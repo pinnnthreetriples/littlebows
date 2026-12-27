@@ -5,8 +5,8 @@
 //  - live: the real AudioContext in real time (run.mjs reads the processor and the memory of the browser's processes).
 import { played, scenarios, type Rig } from "./scenarios";
 
-const RATE = 48000, FRAME = 1 / 60, QUANTUM = 128 / RATE;
-const real = { now: performance.now.bind(performance), timeout: window.setTimeout.bind(window), random: Math.random };
+const RATE = +(new URLSearchParams(location.search).get("rate") ?? 48000), FRAME = 1 / 60, QUANTUM = 128 / RATE;
+const real = { fetch: window.fetch.bind(window), now: performance.now.bind(performance), timeout: window.setTimeout.bind(window), random: Math.random };
 
 export interface Counts { nodes: Record<string, number>; params: Record<string, number>; started: number; ended: number; decodes: number; fetched: number; requests: number }
 const zero = (): Counts => ({ nodes: {}, params: {}, started: 0, ended: 0, decodes: 0, fetched: 0, requests: 0 });
@@ -122,6 +122,7 @@ async function virtual(name: string, o: Options): Promise<unknown> {
   let running = true;
   const suspendAt = OfflineAudioContext.prototype.suspend, go = OfflineAudioContext.prototype.resume;
   (window as unknown as { AudioContext: unknown }).AudioContext = function () {
+    if (ctx) return ctx;
     ctx = new OfflineAudioContext(2, Math.ceil((S.seconds + 0.2) * RATE), RATE);
     Object.defineProperties(ctx, {
       state: { get: () => (running ? "running" : "suspended") }, outputLatency: { value: 0.02 }, baseLatency: { value: 0.01 },
@@ -133,13 +134,16 @@ async function virtual(name: string, o: Options): Promise<unknown> {
   const rig = await load(o);
   await settled();
   dispatchEvent(new Event("pointerup")); // the first touch opens the card
+  // With both switches off no device opens. Use a silent clock for the script, also when a switch opens the engine later.
+  if (!ctx && !o.effects && !o.music) new AudioContext();
   if (!ctx) throw new Error("no context: the engine did not open at the first touch");
   const c = ctx as OfflineAudioContext;
   await settled();
   const play = played(name, rig), logic = new Float64Array(frames);
+  const checkpoints: Record<number, unknown> = {};
   let render = 0, peak = held().bytes, live = 0;
   const first = held();
-  counts = { ...zero(), decodes: counts.decodes, fetched: counts.fetched, requests: counts.requests };
+  // Keep setup counts: the first source may start before measurement and end during it.
   at("start");
   const page = window as unknown as { benchStart(): Promise<void>; benchStop(): Promise<void> };
   await page.benchStart();
@@ -154,6 +158,11 @@ async function virtual(name: string, o: Options): Promise<unknown> {
     logic[f] = real.now() - t;
     await settled1();
     if (f % 30 === 0) { peak = Math.max(peak, held().bytes); live = Math.max(live, counts.started - counts.ended); }
+    if (name === "cycles1000" && f % (240 * 60) === 0 && f) {
+      (window as unknown as { gc?: () => void }).gc?.();
+      await settled();
+      checkpoints[f / 144] = { ...held(), started: counts.started, ended: counts.ended };
+    }
     // (a stop falls on whole render quanta)
     const next = suspendAt.call(c, Math.ceil(((f + 1) * FRAME) / QUANTUM) * QUANTUM), r = real.now();
     void go.call(c);
@@ -173,13 +182,13 @@ async function virtual(name: string, o: Options): Promise<unknown> {
   let sum = 0;
   for (const x of logic) sum += x;
   // (the longest is only counted: its recording would not fit in the memory twice)
-  if (S.seconds < 700) {
+  if (S.seconds < 700 && new URLSearchParams(location.search).get("counts") !== "1") {
     const pcm = new Float32Array(out.length * 2), l = out.getChannelData(0), r = out.getChannelData(1);
     for (let i = 0; i < out.length; i++) { pcm[i * 2] = l[i]; pcm[i * 2 + 1] = r[i]; }
     // (in pieces: the browser's debugger repeats what is posted as text)
-    for (let i = 0; i < pcm.length; i += 4e6) await fetch(`/__pcm?name=${name}`, { method: "POST", body: new Blob([pcm.subarray(i, i + 4e6)]) });
+    for (let i = 0; i < pcm.length; i += 4e6) await real.fetch(`/__pcm?name=${name}`, { method: "POST", body: new Blob([pcm.subarray(i, i + 4e6)]) });
   }
-  return { name, seconds: S.seconds, frames, renderMs: render, logicMs: { sum, p50: share(0.5), p95: share(0.95), p99: share(0.99), max: share(1) }, counts, decodeMs,
+  return { name, checkpoints, seconds: S.seconds, frames, renderMs: render, logicMs: { sum, p50: share(0.5), p95: share(0.95), p99: share(0.99), max: share(1) }, counts, decodeMs,
     buffers: { first: first.bytes, peak, after: kept.bytes, n: kept.n }, liveMost: live, left: counts.started - counts.ended };
 }
 /** between two frames: only what was asked for is waited for */
@@ -198,7 +207,7 @@ async function live(name: string, o: Options): Promise<unknown> {
   dispatchEvent(new Event("pointerup"));
   await new Promise<void>((r) => void real.timeout(r, 500));
   const gc = (window as unknown as { gc?: () => void }).gc;
-  counts = { ...zero(), decodes: counts.decodes, fetched: counts.fetched, requests: counts.requests };
+  // Keep setup counts: the first source may start before measurement and end during it.
   await (window as unknown as { benchStart(): Promise<void> }).benchStart();
   const play = played(name, rig), begun = real.now();
   let last = begun, peak = 0, logic = 0, n = 0;
@@ -220,4 +229,24 @@ async function live(name: string, o: Options): Promise<unknown> {
   return { name, ready, seconds: S.seconds, frames: n, logicMs: logic, counts, decodeMs, buffers: { peak, after: held().bytes } };
 }
 
-Object.assign(window, { benchHeld: held, bench: { virtual, live, names: Object.keys(scenarios) } });
+/** Isolate audio startup. A new tab in the same browser context reuses the HTTP cache. */
+async function startup(o: Options) {
+  watch();
+  Math.random = seeded(o.seed);
+  const t = real.now();
+  let first = 0;
+  const decode = BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData = async function (data: ArrayBuffer) {
+    const b = await decode.call(this, data);
+    first ||= real.now() - t;
+    return b;
+  };
+  await load(o);
+  await settled();
+  const audio = performance.getEntriesByType("resource").filter((r) => /\.(ogg|m4a)$/.test(r.name)) as PerformanceResourceTiming[];
+  return { first, total: real.now() - t, decodeMs, counts, buffers: held(), transfers: audio.map((r) => ({
+    file: r.name.split("/").pop(), bytes: r.encodedBodySize, transferred: r.transferSize, end: r.responseEnd - t,
+  })) };
+}
+
+Object.assign(window, { benchHeld: held, bench: { virtual, live, startup, names: Object.keys(scenarios) } });

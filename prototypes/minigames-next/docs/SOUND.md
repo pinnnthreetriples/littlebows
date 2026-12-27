@@ -2,7 +2,9 @@
 
 Code: `src/audio/` (the player), `src/core/sound.ts` (what the game calls), `src/design/parts/sound.ts` (scene cues).
 Only the deferred engine imports `src/design/parts/audioGraph.ts` (playback, bus levels, motion and recovery times).
-The files in `src/audio/files/` are made by `tools/build-sound.py` from the packs and tunes below; the sources are not in the repository.
+The whole files are made by `tools/build-sound.py` from the packs and tunes below; the sources are not in the repository. `tools/cut-sound.py`
+cuts them, without encoding again, into what the game loads (`src/audio/files/`). What is held in memory and when: `docs/AUDIO-PERFORMANCE.md`;
+how two versions are compared: `docs/AUDIO-BENCHMARK.md`.
 
 Each piece is there twice: Opus in `.ogg`, and AAC in `.m4a` for what cannot decode the first (iPhones before iOS 18.4).
 
@@ -21,18 +23,20 @@ How it goes on without a seam (the owner, 2026-12-25: the music must never vanis
 - The shipped Magic Escape Room excerpt measures -15 LUFS integrated. The other five are near -20 LUFS.
   The playback trim in `playback.music.magicGain` offsets that difference. Check both formats with FFmpeg `ebur128=peak=true` after replacing any files.
 - Prefetch 18 s before the transition and normally schedule it 3 s ahead. If the next recording is missing 1.1 s before the join,
-  repeat from the current buffer. A failed file moves to the end of the queue. Release the outgoing buffer when its source ends.
+  repeat the current tune. A failed file moves to the end of the queue.
+- A tune is decoded in pieces of 8 s, each about 6 s before it is heard (`src/audio/tunes.ts`), and joined by 10 ms of the same samples on
+  both sides. A piece is let go when it has sounded. The outgoing tune keeps only what is left of it.
 - A tune's own quiet passages are lifted (`RIDE`): on a phone, under the game's sounds, 10 dB down is no music at all.
 - Under a show the music steps back (`music.under`), to half at the least, and no step is quicker than `music.move`. No silence before a blow.
 - The page left and come back to: all the sound goes and comes softly (`sleep`, `wake`).
 
 ## Effects
 
-The effects combine original foley and musical cues with BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into one file (`effects`). The
+The effects combine original foley and musical cues with BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into nine files (`src/audio/parts.json`). The
 BOOM licence allows sounds inside a game and forbids handing them out as sounds: never commit the packs' own files or a sound on its own.
 
-`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <folder of the tunes>` makes every file again
-(`--only effects`: the effects alone); each sound's recipe (which take, from where, how loud, in how many layers) is in it.
+`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <folder of the tunes> --whole <empty folder>` makes every file again
+and cuts it (`--only effects`: the effects alone). Keep the whole files: a new cut starts from them. Each sound's recipe (which take, from where, how loud, in how many layers) is in it.
 
 The effects bus runs at 0.82 before the shared limiter. Encoded bursts can overshoot full scale on decode.
 Keep three of the sixteen voices available when the active sounds are mostly pegs, taps and counters.
@@ -72,9 +76,11 @@ The last slow symbols and the pulse come from the picture itself. A hand stop pl
 ## Studio sources and mix
 
 Keep the ten original WAV takes together outside git. The effects-only command is
-`python tools/build-sound.py --packs <packs> --studio <takes> --music . --only effects` with NumPy and FFmpeg installed.
+`python tools/build-sound.py --packs <packs> --studio <takes> --whole <folder of the whole files> --only effects` with NumPy and FFmpeg installed.
+For music alone use `--only music --music <tunes> --whole <folder>`. Keep `effects.ogg` and `effects.m4a` in that folder for the timing marks.
+Run `python tools/cut-sound.py <folder> --check` to verify both formats without overwriting the game files.
 The recordings are pawl, latch, reel, glass and paper. The musical cues are tiny, gift, large, grand and jackpot.
-The builder writes both codecs and a shared timing index. At 48 kHz the stereo bank occupies about 29 MiB decoded.
+The builder writes both codecs and a timing index. All nine parts decoded take about 30 MiB; the home holds 3.5 of them.
 
 `src/audio/mix.ts` routes every sample to UI, mechanics, ambience, rewards, cinema or stingers.
 Music retains its scene fader. Four separate gain nodes dip music, mechanics, ambience and reward impacts under a stinger.
@@ -90,10 +96,10 @@ Check both codecs, a skipped result and a return to the lobby before the decay f
 
 ## Dynamics and lifetime
 
-The 76 entries in the stereo effects bank share a timing index in seconds. The first channel contains an alignment marker at 50 ms.
-The 60 ms packing gap is outside the indexed regions. Loop cuts include 100 ms of wrapped audio on either side before encoding.
-Keep both codecs and the JSON from the same run. A single 48 kHz decode now occupies 30,782,960 bytes in Chrome.
-Separating five award cues would save about 5 MiB until the first win, at the cost of a second download on the reveal path.
+The 76 effects lie in nine parts. `places.json` holds, for each: its start in the part's `.ogg`, its length, its blow, its start in the `.m4a`,
+all in seconds from the marker, which every part has at 50 ms of the first channel. The 60 ms packing gap is outside the indexed regions.
+Loop cuts include 100 ms of wrapped audio on either side before encoding. Keep both codecs and the three JSON files from the same run.
+A new sound goes into a part of `parts.json` that its screen holds (`NEEDS` in `src/audio/bank.ts`): `tests/unit/sound-memory.test.ts` fails otherwise.
 Always verify that the effects-only build leaves the six songs unchanged.
 
 | Action | Source | Control |

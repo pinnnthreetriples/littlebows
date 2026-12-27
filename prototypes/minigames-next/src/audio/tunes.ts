@@ -44,7 +44,9 @@ export class Tunes {
   /** the one before it, until it has rung out */
   private leaving: Tune | null = null;
   private next: Recording | null = null;
-  private reading = false;
+  private reading: Promise<void> | null = null;
+  private request: AbortController | null = null;
+  private release = new Map<AudioBufferSourceNode, () => void>();
   private missed = 0;
   private notBefore = 0;
 
@@ -53,10 +55,16 @@ export class Tunes {
 
   /** The music is off: no tune is fetched or held. */
   stop(): void {
+    this.request?.abort();
+    this.request = this.reading = null;
     const c = this.ctx();
     // (their own gain: turned on again at once, the next tune must not bring them back)
     if (c) for (const was of [this.tune, this.leaving]) {
       if (!was) continue;
+      if (!was.srcs.size) {
+        was.gain.disconnect();
+        continue;
+      }
       was.gain.gain.cancelScheduledValues(c.currentTime);
       was.gain.gain.setTargetAtTime(0, c.currentTime, K.out);
       for (const src of was.srcs) src.stop(c.currentTime + K.out * 6); // not-look: it is silent by then
@@ -64,14 +72,27 @@ export class Tunes {
     this.tune = this.leaving = this.next = null;
   }
 
+  /** The page is silent already. A suspended clock cannot finish a fade or deliver its ended event. */
+  quiet(): void {
+    for (const [src, done] of this.release) {
+      if (this.tune?.srcs.has(src) || this.leaving?.srcs.has(src)) continue;
+      src.stop(0);
+      done();
+    }
+  }
+
   /** The first tune, read ahead of the first touch. */
   async start(): Promise<void> {
     if (!this.tune) await this.read();
   }
   /** Reads the tune that comes next: every one is heard before any comes again, and never the same twice in a row. */
-  async read(): Promise<void> {
-    if (this.reading || this.next || !this.on() || performance.now() < this.notBefore) return;
-    this.reading = true;
+  read(): Promise<void> {
+    if (this.reading) return this.reading;
+    if (this.next || !this.on() || performance.now() < this.notBefore) return Promise.resolve();
+    this.request = new AbortController();
+    return (this.reading = this.fetch(this.request.signal));
+  }
+  private async fetch(signal: AbortSignal): Promise<void> {
     try {
       if (this.order.length < 2) {
         const rest = TUNES.map((_, i) => i).filter((i) => !this.order.includes(i));
@@ -86,7 +107,8 @@ export class Tunes {
         const r: Recording = { track, data, aac, first: null };
         r.first = await this.piece(r, 0);
         return r;
-      });
+      }, { signal });
+      if (signal.aborted) return;
       this.missed = 0;
       // turned off meanwhile: nothing is held
       if (!this.on()) return;
@@ -94,11 +116,12 @@ export class Tunes {
       this.order.shift();
       this.turn();
     } catch (e) {
+      if (signal.aborted) return;
       // One broken file must not block the rest of the playlist.
       this.order.push(this.order.shift()!);
       this.miss(e);
     } finally {
-      this.reading = false;
+      if (!signal.aborted) this.request = this.reading = null;
     }
   }
 
@@ -120,14 +143,15 @@ export class Tunes {
     this.next = null;
     const { track, data, aac, first } = incoming;
     // (what is asked for at this very moment begins a little later than it says, and the pieces after it would not fit)
-    const at = Math.max(t + M.soon, due), gain = c.createGain();
+    // (and on a whole sample: between two the browser would work out every one anew from its neighbours, and the highs go)
+    const at = Math.round(Math.max(t + M.soon, due) * c.sampleRate) / c.sampleRate, gain = c.createGain();
     gain.connect(this.out());
     gain.gain.value = 0;
     gain.gain.setValueAtTime(0, at);
     gain.gain.setTargetAtTime(M.level * (track.trim ?? 1), at, (was && was.ends > t ? M.change : M.first) / 3);
     if (was) was.first = null;
     if (was && was.ends > at) {
-      const tail = track === was.track && was.track.held ? M.tail.held : was.track.held ? M.tail.held : M.tail.normal;
+      const tail = was.track.held ? M.tail.held : M.tail.normal;
       was.gain.gain.setTargetAtTime(0, at + tail, M.tail.fall);
       this.leaving = was;
     }
@@ -181,11 +205,13 @@ export class Tunes {
     const last = starts + SEG >= tune.ends, ends = last ? tune.ends : starts + SEG + M.join;
     // (one that came late begins where the tune is by then)
     const at = k && starts < c.currentTime ? c.currentTime + M.soon : starts;
-    if (at >= ends) return;
+    if (at >= ends) return this.over(tune);
     const src = c.createBufferSource(), gain = c.createGain(), g = gain.gain;
     src.buffer = p.buffer;
     src.connect(gain).connect(tune.gain);
     if (k) {
+      // (an event may fall a sample after the source it belongs to: till then a new gain is 1, and that one sample clicks)
+      g.value = 0;
       g.setValueAtTime(0, at);
       g.linearRampToValueAtTime(1, at + M.join);
     }
@@ -194,7 +220,8 @@ export class Tunes {
       g.linearRampToValueAtTime(0, ends);
     }
     tune.srcs.add(src);
-    src.onended = () => {
+    const done = (): void => {
+      this.release.delete(src);
       src.onended = null;
       // its samples go now, not when the source is collected
       src.buffer = null;
@@ -203,6 +230,8 @@ export class Tunes {
       tune.srcs.delete(src);
       this.over(tune);
     };
+    this.release.set(src, done);
+    src.onended = done;
     src.start(at, p.from + at - starts, ends - at);
   }
 }

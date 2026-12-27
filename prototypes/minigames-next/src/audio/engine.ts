@@ -24,6 +24,8 @@ export type MusicUnder = keyof typeof K.music.under;
 const LOOK_MS = 1000; // not-look: how often the tunes and the parts are looked at
 const WHOLE = 0.5; // not-look: the ends of the curve everything goes through are twice the full scale
 
+/** the sound of a show, of a prize: there is one of each at a time, and it goes with what it tells of */
+type Role = "show" | "award";
 interface Voice { end: number; when: number; src: AudioBufferSourceNode; gain: GainNode; hitAt: number; name: Sfx; level: number; rate: number; side: number }
 /** Sets a parameter on its way to a value; one that is there already, or as near as nobody hears, is left alone. */
 type Glide = (what: keyof typeof K.near, param: AudioParam, value: number) => void;
@@ -59,7 +61,7 @@ export class Engine {
   /** asked for before the context is there or while it wakes up (the very first touch): the last one is played as it has */
   private early: { name: Sfx; level: number; rate: number; side: number; at: number } | null = null;
   /** asked for before their part of the effects had come: played as it does, if their blow (`at`, ms) is not long past by then */
-  private coming: { name: Sfx; level: number; rate: number; side: number; at: number }[] = [];
+  private coming: { name: Sfx; level: number; rate: number; side: number; at: number; as?: Role }[] = [];
   private bank = new Bank(() => this.on.effects, () => this.ctx, () => this.came());
   private tunes = new Tunes(() => this.on.music, () => this.ctx, () => this.music);
   private voices = new Set<Voice>();
@@ -121,8 +123,10 @@ export class Engine {
   private wake(): void {
     if (document.hidden || !(this.on.music || this.on.effects)) return;
     if (!this.ctx) return this.open();
-    this.clock.seen = performance.now();
-    if (this.ctx.state !== "running" || this.halted) this.resume();
+    // (a finger on a sound that stands does not make it go: the watch over its clock runs on)
+    const rests = this.ctx.state !== "running" || this.halted;
+    if (rests || this.sleeping) this.clock.seen = performance.now();
+    if (rests) this.resume();
     if (!this.sleeping) return;
     clearTimeout(this.sleeping);
     this.sleeping = 0;
@@ -136,6 +140,7 @@ export class Engine {
     this.halted = true;
     // (woken before it had stopped: some browsers forget that)
     void this.ctx!.suspend().then(() => { if (!this.halted) this.resume(); }, () => undefined);
+    this.tunes.quiet();
     this.bank.look(true);
   }
   /** After a call or with other headphones an iPhone says "running" while its clock stands: stopped and started, it goes again. */
@@ -168,10 +173,18 @@ export class Engine {
   /** A part of the effects has come. */
   private came(): void {
     this.flushEarly();
-    const now = performance.now();
-    for (const e of this.coming.splice(0)) {
-      if (now - e.at < K.wakes) this.play(e.name, Math.max(0, e.at - now) / 1000, e.level, e.rate, e.side);
-    }
+    const now = performance.now(), here: typeof this.coming = [], still: typeof this.coming = [];
+    for (const e of this.coming) if (now - e.at < K.wakes) (this.bank.find(e.name) ? here : still).push(e);
+    this.coming = still;
+    // (clicks that should have been heard by now would all fall on one moment: the last is enough)
+    const click = (e: typeof here[number]): boolean => e.at < now && !e.as && (K.detail as readonly string[]).includes(e.name);
+    const last = here.filter(click).pop();
+    here.forEach((e) => {
+      if (e !== last && click(e)) return;
+      const voice = this.play(e.name, Math.max(0, e.at - now) / 1000, e.level, e.rate, e.side);
+      if (e.as === "show") this.showing = voice;
+      else if (e.as === "award" && voice) this.crown(voice);
+    });
     for (const w of this.winds) w.retune();
   }
   /** The player is on his way to a place with sounds of its own (bank.ts). */
@@ -248,7 +261,8 @@ export class Engine {
     return this.strain;
   }
 
-  play(name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0): Voice | null {
+  /** `as`: whose it is, if it has to wait for its part. */
+  play(name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0, as?: Role): Voice | null {
     const c = this.ctx;
     if (!this.on.effects || this.sleeping || document.hidden) return null;
     const here = this.bank.find(name);
@@ -257,7 +271,18 @@ export class Engine {
       return null;
     }
     if (!here) {
-      if (this.coming.length < K.voices) this.coming.push({ name, level, rate, side, at: performance.now() + hitIn * 1000 });
+      const now = performance.now();
+      this.coming = this.coming.filter((e) => now - e.at < K.wakes);
+      const detail: readonly string[] = K.detail, critical: readonly string[] = mixer.critical;
+      if (detail.includes(name) && this.coming.length >= K.voices - K.reserve) return null;
+      if (this.coming.length >= K.voices) {
+        if (!as && !critical.includes(name)) return null;
+        let i = this.coming.findIndex((e) => detail.includes(e.name));
+        if (i < 0) i = this.coming.findIndex((e) => !e.as && !critical.includes(e.name));
+        if (i < 0) return null;
+        this.coming.splice(i, 1);
+      }
+      this.coming.push({ name, level, rate, side, at: now + hitIn * 1000, as });
       return null;
     }
     // Rest and repeat intervals include time spent with the audio context suspended.
@@ -337,20 +362,28 @@ export class Engine {
   }
   /** Invoked by the visible reveal, never by the preloaded result or a loss. */
   award(stars: number, rarity: Award, videos: number, quick: boolean): void {
-    const c = this.ctx, A = mixer.award;
-    if (!this.on.music || !this.on.effects || c?.state !== "running" || document.hidden || this.sleeping) return;
+    const A = mixer.award;
+    if (!this.on.music || !this.on.effects || this.ctx?.state !== "running" || document.hidden || this.sleeping) return;
     const tier = rank(stars, rarity, videos);
     const now = performance.now() / 1000;
     if (quick && tier < 3 && now - this.lastAward < A.repeat * (1 + this.strain)) return;
     const name = awards[quick && tier < 3 ? 0 : tier];
     this.clearAward();
-    const voice = this.play(name, this.latency + A.lead[tier], quick && tier < 3 ? A.quick : 1);
-    if (!voice) return;
+    const voice = this.play(name, this.latency + A.lead[tier], quick && tier < 3 ? A.quick : 1, 1, 0, "award");
+    if (voice) this.crown(voice);
+  }
+  private crown(voice: Voice): void {
+    const t = this.ctx!.currentTime;
     this.flourish = voice;
-    this.lastAward = now;
-    this.mix.focus(c.currentTime, voice.end - c.currentTime);
+    this.lastAward = performance.now() / 1000;
+    this.mix.focus(t, voice.end - t);
+  }
+  /** What waits as this is not wanted any more. */
+  private drop(as: Role): void {
+    this.coming = this.coming.filter((e) => e.as !== as);
   }
   clearAward(): void {
+    this.drop("award");
     if (!this.flourish) return;
     this.fade(this.flourish);
     this.flourish = null;
@@ -363,19 +396,23 @@ export class Engine {
   }
   show(name: Sfx, hitIn: number, level = 1): void {
     this.under(name === "miss" ? "spin" : "show");
-    const was = this.showing;
+    const was = this.showing, waits = this.coming.find((e) => e.as === "show");
+    if (waits?.name === name && Math.abs((waits.at - performance.now()) / 1000 - hitIn) < soundLook.win.late) return;
+    this.drop("show");
     if (was && this.ctx) {
       // the same show, told again now that its window is open: kept unless the window came late
       if (was.name === name && Math.abs(was.hitAt + this.latency - this.ctx.currentTime - hitIn) < soundLook.win.late) return;
       this.fade(was);
     }
-    this.showing = this.play(name, hitIn, level);
+    this.showing = this.play(name, hitIn, level, 1, 0, "show");
   }
   /** The show goes on `speed` times faster: what is on its way jumps nearer to its blow. */
   hurry(speed: number): void {
     const c = this.ctx;
     if (!c || c.state !== "running" || this.sleeping || document.hidden || !this.on.effects) return;
     const now = c.currentTime, pending = [...this.ahead].filter(v => v.hitAt > now);
+    const ms = performance.now();
+    for (const e of this.coming) if (e.at > ms) e.at = ms + (e.at - ms) / speed;
     for (const v of pending) this.fade(v);
     for (const v of pending) {
       const left = v.hitAt - now;

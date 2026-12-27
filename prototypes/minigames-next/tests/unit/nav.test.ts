@@ -27,7 +27,12 @@ vi.mock("../../src/core/telemetry", () => ({ setScene: () => undefined }));
 vi.mock("../../src/core/telegram", () => ({ backButton: () => undefined, haptic: () => undefined }));
 const music = vi.hoisted(() => [] as string[]);
 const sounds = vi.hoisted(() => [] as string[]);
-vi.mock("../../src/core/sound", () => ({ sfx: () => undefined, musicAt: (w: string) => void music.push(`at ${w}`), endShow: () => void music.push("show over"), soundFor: (w: string) => void sounds.push(w) }));
+const heard = vi.hoisted(() => ({ at: "home" }));
+vi.mock("../../src/core/sound", () => ({ sfx: () => undefined, musicAt: (w: string) => void music.push(`at ${w}`), endShow: () => void music.push("show over"), soundFor: (w: string) => {
+  const was = heard.at;
+  sounds.push((heard.at = w));
+  return was;
+} }));
 vi.mock("../../src/core/loop", () => ({ nextFrame: () => Promise.resolve(), setRenderPaused: () => undefined }));
 vi.mock("../../src/core/assets", () => ({ upload: () => Promise.resolve() }));
 vi.mock("../../src/core/viewport", () => ({ layout: () => ({ width: 390, height: 844 }) }));
@@ -279,5 +284,13 @@ describe("the music", () => {
     sounds.length = 0;
     await play(nav.go("soundLost").catch(() => undefined));
     expect(sounds).toEqual(["soundLost", "soundRoom"]);
+    // the wheel's game is the home's own scene, with a place of its own: he is still in it
+    heard.at = "wheel";
+    await play(nav.go("soundLost").catch(() => undefined));
+    expect(heard.at).toBe("wheel");
+    await play(nav.ready("soundRoom"));
+    expect(heard.at).toBe("wheel");
+    await play(nav.ready("soundLost").catch(() => undefined));
+    expect(heard.at).toBe("wheel");
   });
 });

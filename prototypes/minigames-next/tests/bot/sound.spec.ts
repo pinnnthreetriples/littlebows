@@ -1,5 +1,6 @@
 // The sound in the real game: only what the screen can play is held decoded, a game's sounds are there as it opens, the music goes on through
 // all of it, and the page can be left and come back to any number of times (docs/AUDIO-PERFORMANCE.md).
+import { readdirSync, statSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { backHome, errors, go, home, homeAtRest, installTelegram, mockServer, openGame, stateBody, tapLabel } from "./tg";
 
@@ -8,7 +9,16 @@ declare global { interface Window { __sound: { look(): Heard; hide(on: boolean):
 
 /** Watches what is decoded and played. A file is known by the bytes it was cut from. */
 async function listen(page: Page, off: string[] = []): Promise<void> {
-  await page.addInitScript((off) => {
+  // serve.mjs sends chunked bodies. Match the whole buffer before it is sliced, also for a streamed download.
+  const assets = new URL("../../dist-bot/assets/", import.meta.url), sizes: Record<number, string> = {};
+  for (const name of readdirSync(assets)) {
+    const file = /^([\w-]+?)-[\w-]{8}\.(?:ogg|m4a)$/.exec(name)?.[1];
+    if (!file) continue;
+    const bytes = statSync(new URL(name, assets)).size;
+    expect(sizes[bytes], `unique audio file size for ${name}`).toBeUndefined();
+    sizes[bytes] = file;
+  }
+  await page.addInitScript(({ off, sizes }) => {
     for (const k of off) localStorage.setItem(k, "1");
     const files: string[] = [], names = new WeakMap<ArrayBuffer, string>(), decoded: { file: string; mib: number; ref: WeakRef<AudioBuffer> }[] = [];
     let ctx: AudioContext | null = null, made = 0, started = 0, hidden = false;
@@ -17,23 +27,17 @@ async function listen(page: Page, off: string[] = []): Promise<void> {
       const r = await get(...a), file = /([\w-]+?)-[\w-]{8}\.(?:ogg|m4a)/.exec(String(a[0] instanceof Request ? a[0].url : a[0]))?.[1];
       if (!file) return r;
       files.push(file);
-      const read = r.arrayBuffer.bind(r);
-      r.arrayBuffer = async () => {
-        const data = await read();
-        names.set(data, file);
-        return data;
-      };
       return r;
     };
     const cut = ArrayBuffer.prototype.slice;
     ArrayBuffer.prototype.slice = function (...a) {
-      const piece = cut.apply(this, a), name = names.get(this);
+      const piece = cut.apply(this, a), name = names.get(this) ?? sizes[this.byteLength];
       if (name) names.set(piece, name);
       return piece;
     };
     const decode = BaseAudioContext.prototype.decodeAudioData;
     BaseAudioContext.prototype.decodeAudioData = async function (data: ArrayBuffer) {
-      const file = names.get(data) ?? "?", b = await decode.call(this, data);
+      const file = names.get(data) ?? sizes[data.byteLength] ?? "?", b = await decode.call(this, data);
       decoded.push({ file, mib: (b.length * b.numberOfChannels * 4) / 1048576, ref: new WeakRef(b) });
       return b;
     };
@@ -51,7 +55,7 @@ async function listen(page: Page, off: string[] = []): Promise<void> {
         document.dispatchEvent(new Event("visibilitychange"));
       },
     };
-  }, off);
+  }, { off, sizes });
 }
 const look = (page: Page): Promise<Heard> => page.evaluate(() => window.__sound.look());
 const EFFECTS = ["core", "show", "spin", "wheel", "reels", "prize", "chest", "room", "sapper"];
@@ -80,6 +84,7 @@ test("each screen holds its own sounds, the music goes on through all of them, a
   await homeAtRest(page);
   // the home's own part and a tune; the others are downloaded, not decoded
   await expect.poll(async () => new Set((await look(page)).files).size, { timeout: 60_000 }).toBeGreaterThanOrEqual(EFFECTS.length + 1);
+  expect((await look(page)).decoded.map((d) => d.file)).not.toContain("?");
   expect(effects(await look(page))).toEqual(["core"]);
   await touch(page);
   await expect.poll(async () => (await look(page)).state).toBe("running");
@@ -100,10 +105,11 @@ test("each screen holds its own sounds, the music goes on through all of them, a
   await page.waitForTimeout(500);
   expect((await look(page)).time).toBeGreaterThan(t);
   expect((await look(page)).made, "one sound card").toBe(1);
+  expect((await look(page)).decoded.map((d) => d.file)).not.toContain("?");
   expect(bad).toEqual([]);
 });
 
-test("fifty returns to the page: it sounds after each, on one sound card", async ({ page }) => {
+test("fifty visibility changes and fifty page returns: it sounds after each, on one sound card", async ({ page }) => {
   const bad = errors(page);
   await installTelegram(page);
   await mockServer(page);
@@ -113,7 +119,7 @@ test("fifty returns to the page: it sounds after each, on one sound card", async
   await expect.poll(async () => (await look(page)).files.length, { timeout: 60_000 }).toBeGreaterThan(1);
   await touch(page);
   await expect.poll(async () => (await look(page)).state).toBe("running");
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 100; i++) {
     await page.evaluate((i) => {
       if (i % 2) window.__sound.hide(true);
       else dispatchEvent(new PageTransitionEvent("pagehide"));
@@ -129,6 +135,7 @@ test("fifty returns to the page: it sounds after each, on one sound card", async
   const t = (await look(page)).time;
   await expect.poll(async () => (await look(page)).time).toBeGreaterThan(t);
   expect((await look(page)).made).toBe(1);
+  expect((await look(page)).decoded.map((d) => d.file)).not.toContain("?");
   expect(bad).toEqual([]);
 });
 

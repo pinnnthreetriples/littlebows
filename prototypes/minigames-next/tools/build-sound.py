@@ -2,8 +2,8 @@
 
   uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <folder of the six mp3> --whole <folder> [--only effects,music]
 
-`--whole` keeps the whole files (the bank, the tunes, places.json) between runs, outside the repository; tools/cut-sound.py then cuts them
-into what the game loads.
+`--whole` keeps the whole files (the bank, the tunes, places.json) between runs outside the repository. tools/cut-sound.py cuts the
+selected group into what the game loads. For --only music, keep effects.ogg and effects.m4a in that folder for the timing marks.
 
 The recordings are not in the repository, which is public: the BOOM Library licence lets them sound inside the game and forbids handing
 them out as sounds. So the effects go cut and mixed into ONE file, and only the parts of it, each of many sounds, are committed.
@@ -394,14 +394,20 @@ def tune(folder: Path, name: str) -> None:
 def main() -> None:
     global OUT
     p = argparse.ArgumentParser()
-    p.add_argument("--packs", type=Path, required=True)
-    p.add_argument("--music", type=Path, required=True)
+    p.add_argument("--packs", type=Path)
+    p.add_argument("--music", type=Path)
     p.add_argument("--studio", type=Path)
     p.add_argument("--whole", type=Path, required=True)
-    p.add_argument("--only", default="effects,music")
+    p.add_argument("--only", choices=("effects", "music", "effects,music", "music,effects"), default="effects,music")
     a = p.parse_args()
     only = a.only.split(",")
     OUT = a.whole
+    if "effects" in only and not a.packs:
+        p.error("building effects requires --packs")
+    if "music" in only and not a.music:
+        p.error("building music requires --music")
+    if a.only == "music" and not all((OUT / name).is_file() for name in ("effects.ogg", "effects.m4a")):
+        p.error("--only music requires effects.ogg and effects.m4a in --whole for the timing marks")
     OUT.mkdir(parents=True, exist_ok=True)
     places = OUT / "places.json"
     with ThreadPoolExecutor(4) as ex:
@@ -413,7 +419,7 @@ def main() -> None:
             t.result()
     for f in sorted(OUT.iterdir()):
         print(f"{f.name:28} {f.stat().st_size / 1024:7.0f} KiB")
-    subprocess.run([sys.executable, Path(__file__).with_name("cut-sound.py"), OUT], check=True)
+    subprocess.run([sys.executable, Path(__file__).with_name("cut-sound.py"), OUT, "--only", a.only], check=True)
 
 
 if __name__ == "__main__":

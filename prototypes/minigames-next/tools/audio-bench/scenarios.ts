@@ -210,5 +210,17 @@ export const scenarios: Record<string, Scenario> = {
   ])) },
   // every tune and every join between them
   tunes: { seconds: 470, play: () => () => {} },
-  cycles1000: cycles(1000, 1.6),
+  // (a spin of the wheel needs up to 2.3 s to land: one cut short never lets its beds go, which the game cannot do)
+  cycles1000: cycles(1000, 2.4),
+  // Twenty real minutes, including a rest at home every minute and changes of both switches.
+  session: { seconds: 1200, play: (r) => again(20, 60, (i) => together(
+    played("wheel", r),
+    from(17, 30, () => played("reels", r)),
+    from(30, 46, () => played("screens", r)),
+    script([
+      [19, () => r.sound.turnSound("effects", false)], [20, () => r.sound.turnSound("effects", true)],
+      [46, () => { r.sound.soundFor?.("", true); r.sound.soundFor?.("home"); }],
+      ...(i % 4 === 2 ? [[48, () => r.sound.turnSound("music", false)], [51, () => r.sound.turnSound("music", true)]] as [number, () => void][] : []),
+    ]),
+  ), 0) },
 };

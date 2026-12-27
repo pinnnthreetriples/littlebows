@@ -114,6 +114,7 @@ describe("on a sound card", () => {
     const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime(value: number) { if (value) card.ramps.push(value); }, setTargetAtTime(_value: number, _at: number, time: number) { card.targets.push(time); }, cancelScheduledValues() {}, setValueCurveAtTime() {} });
     const node = () => ({ disconnect() {}, gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: <T>(to: T): T => to });
     class Card {
+      sampleRate = 48000;
       state = "running"; outputLatency = LATENCY; baseLatency = 0;
       suspend = async () => {}; resume = async () => {};
       get currentTime() { return card.t; }
@@ -405,7 +406,7 @@ describe("on a sound card", () => {
     card.look();
     expect(card.srcs).toHaveLength(had + 1);
     expect(playing(e).track).not.toBe(first.track);
-    expect(card.srcs[had].started).toBeCloseTo(due, 6);
+    expect(card.srcs[had].started).toBe(Math.round(due * 48000) / 48000);
     expect(card.srcs.filter((s) => s.buffer?.tune).every((s) => s.stopped === null)).toBe(true);
   });
 });

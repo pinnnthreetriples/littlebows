@@ -4,7 +4,7 @@
 import { playback as K } from "../design/parts/audioGraph";
 import type { Sfx } from "./engine";
 import type { Bed } from "./mix";
-import { decode, type File, load, zero } from "./files";
+import { decode, type File, load, type Raw, zero } from "./files";
 import parts from "./parts.json";
 import places from "./places.json";
 import chestM4a from "./files/chest.m4a?url";
@@ -41,13 +41,13 @@ export const NEEDS: Partial<Record<string, readonly Pack[]>> = {
   reels: ["core", "reels", "spin", "show", "prize"],
   sapper: ["core", "sapper", "show", "prize"],
   chest: ["core", "chest", "show", "prize", "room"],
+  streak: ["core", "prize"],
 };
 const packOf = {} as Record<Sfx | Bed, Pack>;
 for (const p of ALL) for (const name of parts[p]) packOf[name as Sfx] = p;
 
 /** A part that can be played: where its time 0 is, by which column of places.json it is read. */
 export interface Open { buffer: AudioBuffer; zero: number; column: 0 | 3 }
-interface Raw { data: ArrayBuffer; aac: boolean }
 
 export class Bank {
   private open = new Map<Pack, Open>();
@@ -115,9 +115,7 @@ export class Bank {
     try {
       for (let p = this.next(); p; p = this.next()) {
         try {
-          const raw = this.raw.get(p);
-          if (raw) await this.read(p, raw);
-          else await load(FILES[p], (data, aac) => this.read(p!, { data, aac }));
+          await load(FILES[p], (data, aac) => this.read(p!, { data, aac }), { raw: this.raw.get(p) });
           this.missed.delete(p);
         } catch (e) {
           // every next try comes twice as late: a phone that cannot play a file must not download it every second
@@ -126,6 +124,7 @@ export class Bank {
           this.raw.delete(p);
           console.warn("sound:", p, e);
         }
+        if (this.open.has(p)) this.came();
       }
     } finally {
       this.busy = false;
@@ -137,17 +136,14 @@ export class Bank {
     return [...this.needs(), ...ALL].find((p) => !this.open.has(p) && this.wants(p) && this.due(p))
       ?? (this.ahead ? ALL.find((p) => !this.raw.has(p) && this.due(p)) : undefined);
   }
-  private async read(p: Pack, raw: Raw): Promise<void> {
+  private async read(p: Pack, raw: Raw): Promise<true | undefined> {
     const wanted = (): boolean => this.on() && this.wants(p);
-    if (wanted()) {
-      // (what is decoded is taken away from its owner)
-      const buffer = await decode(this.ctx(), raw.data.slice(0));
-      if (wanted()) {
-        this.open.set(p, { buffer, zero: zero(buffer), column: raw.aac ? 3 : 0 });
-        this.came();
-      }
-    }
     this.raw.set(p, raw);
+    if (!wanted()) return undefined;
+    // The decoder takes ownership of the bytes it receives.
+    const buffer = await decode(this.ctx(), raw.data.slice(0), true);
+    if (wanted()) this.open.set(p, { buffer, zero: zero(buffer), column: raw.aac ? 3 : 0 });
+    return true;
   }
 }
 

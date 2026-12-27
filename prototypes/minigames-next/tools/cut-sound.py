@@ -1,6 +1,6 @@
 """Cuts the whole files of tools/build-sound.py into what the game loads: nothing is encoded again, whole packets are copied.
 
-  uv run --no-project --with numpy python tools/cut-sound.py <folder with effects.ogg/.m4a, the tunes and places.json> [--check]
+  uv run --no-project --with numpy python tools/cut-sound.py <folder with effects.ogg/.m4a, the tunes and places.json> [--only effects,music] [--check]
 
 Why: a decoded second takes 375 KiB. The bank whole took 29 MiB on every screen and a tune up to 36, two of them as one gave way to the next.
  - effects: one file for each part of src/audio/parts.json (what is played together), with src/audio/places.json saying where each sound is.
@@ -187,10 +187,13 @@ def zero(x: np.ndarray) -> int:
     return int(np.argmax(np.abs(x[:, 0]) > 0.3)) - round(0.05 * SR)
 
 
-def check(whole: Path) -> None:
-    db = lambda v: 20 * np.log10(max(float(v), 1e-12))  # noqa: E731
+def db(v: float) -> float:
+    return 20 * np.log10(max(float(v), 1e-12))
+
+
+def check_effects(whole: Path) -> None:
     was, now = json.loads((whole / "places.json").read_text()), json.loads((AUDIO / "places.json").read_text())
-    parts, told = json.loads((AUDIO / "parts.json").read_text()), json.loads((AUDIO / "tunes.json").read_text())
+    parts = json.loads((AUDIO / "parts.json").read_text())
     for ext in ("ogg", "m4a"):
         a, worst = decode((whole / f"effects.{ext}").read_bytes()), []
         za = zero(a)
@@ -203,6 +206,11 @@ def check(whole: Path) -> None:
                 worst.append((db(np.abs(a[i : i + n] - b[j : j + n]).max()), db(np.sqrt(np.mean((a[i : i + n] - b[j : j + n]) ** 2))) - db(np.sqrt(np.mean(a[i : i + n] ** 2))), k))
         worst.sort(reverse=True)
         print(f"  {ext}: the largest differences (peak dBFS, dB to the sound):", [(k, round(p, 1), round(r, 1)) for p, r, k in worst[:5]])
+
+
+def check_tunes(whole: Path) -> None:
+    told = json.loads((AUDIO / "tunes.json").read_text())
+    for ext in ("ogg", "m4a"):
         for name, t in told.items():
             a, data = decode((whole / f"{name}.{ext}").read_bytes()), (OUT / f"{name}.{ext}").read_bytes()
             step, most = OPUS if ext == "ogg" else AAC, 0.0
@@ -220,11 +228,17 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("whole", type=Path)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--only", choices=("effects", "music", "effects,music", "music,effects"), default="effects,music")
     o = p.parse_args()
-    if not o.check:
-        effects(o.whole)
-        tunes(o.whole)
-    check(o.whole)
+    only = o.only.split(",")
+    if "effects" in only:
+        if not o.check:
+            effects(o.whole)
+        check_effects(o.whole)
+    if "music" in only:
+        if not o.check:
+            tunes(o.whole)
+        check_tunes(o.whole)
 
 
 if __name__ == "__main__":

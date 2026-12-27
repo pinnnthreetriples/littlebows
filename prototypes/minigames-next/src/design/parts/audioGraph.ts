@@ -11,8 +11,8 @@ export const playback = {
   wakes: 300,
   /** a file that did not come is asked for again after this, then after twice as long, and so on, ms */
   again: 2000,
-  /** and one that does not come at all is given up after this, ms */
-  patience: 40000,
+  /** and one of which nothing more has come for this long is given up, ms */
+  patience: 20000,
   /** a part of the effects nobody needs any more stays decoded so long (from one game to another and back), and so long once they have been
    *  turned off, ms */
   grace: 45000, keep: 3000,

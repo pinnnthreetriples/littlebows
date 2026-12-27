@@ -39,11 +39,14 @@ export async function fetchSound(): Promise<void> {
   soundFor(scene);
   soundFor(over, true);
 }
-/** The player is on his way to a place with sounds of its own (audio/bank.ts), or to what opens over it (`above`; "": it has closed). */
-export function soundFor(where: string, above = false): void {
+/** The player is on his way to a place with sounds of its own (audio/bank.ts), or to what opens over it (`above`; "": it has closed).
+ *  Gives back where he was. */
+export function soundFor(where: string, above = false): string {
+  const was = above ? over : scene;
   if (above) over = where;
   else scene = where;
   engine?.need(where, above);
+  return was;
 }
 /** Plays `name` so that its blow is heard `hitIn` seconds from now. `rate`: higher and shorter over 1. */
 export const sfx = (name: Sfx, hitIn = 0, level = 1, rate = 1, side = 0): void => void engine?.play(name, hitIn, level, rate, side);

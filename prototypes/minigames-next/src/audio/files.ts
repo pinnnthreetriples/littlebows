@@ -6,40 +6,90 @@ export type File = readonly [ogg: string, m4a: string];
 /** where the mark a file starts with was put, s; how loud a sample of it is at least */
 const MARK = 0.05, MARK_LEVEL = 0.3; // not-look: written by tools/build-sound.py
 const RATE = 48000; // not-look: the files' own rate
-/** taken back once a phone that promised to decode Opus has failed to: it would download both files of every sound */
-let opus = !!document.createElement("audio").canPlayType('audio/ogg; codecs="opus"');
+/** `opus` is taken back once a phone that promised to decode it has failed to, and never could (`proven`): it would download both files of
+ *  every sound */
+let proven = false, opus = !!document.createElement("audio").canPlayType('audio/ogg; codecs="opus"');
 
-async function bytes(url: string): Promise<ArrayBuffer> {
-  const gone = new AbortController(), late = setTimeout(() => gone.abort(), K.patience);
+export interface Raw { data: ArrayBuffer; aac: boolean }
+
+async function bytes(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const gone = new AbortController();
+  const abort = (): void => gone.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort);
+  let late: ReturnType<typeof setTimeout> | undefined;
+  // (a slow network is no reason to begin again: only one that gives nothing at all)
+  const wait = (): void => {
+    clearTimeout(late);
+    late = setTimeout(() => gone.abort(), K.patience);
+  };
+  wait();
   try {
     const r = await fetch(url, { signal: gone.signal });
     if (!r.ok) throw new Error(`sound ${r.status}`);
-    return await r.arrayBuffer();
+    if (!r.body) return await r.arrayBuffer();
+    const got: Uint8Array[] = [];
+    let size = 0;
+    for (const from = r.body.getReader(); ;) {
+      const { done, value } = await from.read();
+      if (done) break;
+      wait();
+      got.push(value);
+      size += value.length;
+    }
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const part of got) {
+      all.set(part, at);
+      at += part.length;
+    }
+    return all.buffer;
   } finally {
+    signal?.removeEventListener("abort", abort);
     clearTimeout(late);
   }
 }
 
-/** Fetches a file and gives it to `read`; one that did not come or could not be read has its AAC instead. */
-export async function load<T>(file: File, read: (data: ArrayBuffer, aac: boolean) => Promise<T>): Promise<T> {
+/** Fetches a file and gives it to `read`; one that is not there or could not be read has its AAC instead (not one the network stopped giving:
+ *  the AAC is bigger still). */
+export async function load<T>(file: File, read: (data: ArrayBuffer, aac: boolean) => Promise<T>, { raw, signal }: { raw?: Raw; signal?: AbortSignal } = {}): Promise<T> {
+  const check = (): void => {
+    if (signal?.aborted) throw new DOMException("cancelled", "AbortError");
+  };
+  if (raw?.aac) return read(raw.data, true);
+  let failed = false;
   if (opus) {
-    const data = await bytes(file[0]).catch(() => null);
+    const data = raw?.data ?? await bytes(file[0], signal).catch((e: unknown) => {
+      if ((e as Error)?.name === "AbortError") throw e;
+      return null;
+    });
     if (data) {
+      check();
       try {
-        return await read(data, false);
-      } catch {
-        const got = await read(await bytes(file[1]), true);
-        opus = false;
+        const got = await read(data, false);
+        // A prefetch without decoding returns undefined and tells us nothing about the decoder.
+        if (got !== undefined) proven = true;
         return got;
+      } catch {
+        failed = true;
       }
     }
   }
-  return read(await bytes(file[1]), true);
+  check();
+  const aac = await bytes(file[1], signal);
+  check();
+  const got = await read(aac, true);
+  if (failed && got !== undefined) opus = proven;
+  return got;
 }
 
-/** (not by the context that plays: there is none before the first touch) */
-export const decode = (ctx: AudioContext | null, data: ArrayBuffer): Promise<AudioBuffer> =>
-  (ctx ?? new OfflineAudioContext(2, 1, RATE)).decodeAudioData(data);
+// Reuse one decoder before first touch. Keep the effects at their recorded rate even after the device opens:
+// resampling to 44.1 kHz before changing pitch cost up to 2.6 dB in the 12–20 kHz band.
+let offline: OfflineAudioContext | undefined;
+export const decode = (ctx: AudioContext | null, data: ArrayBuffer, original = false): Promise<AudioBuffer> => {
+  const card = ctx && (!original || ctx.sampleRate === RATE) ? ctx : (offline ??= new OfflineAudioContext(2, 1, RATE));
+  return card.decodeAudioData(data);
+};
 
 /** Where the file's own time 0 is in what the browser decoded: a decoder adds or cuts some silence at the start. */
 export function zero(b: AudioBuffer): number {
