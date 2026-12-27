@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="765" viewBox="0 0 960 765" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Память и автоматизация звука LittleBows</title>
+<desc id="d">На главной объём звуковых буферов упал с 55,78 до 9,57 МиБ. На тысяче циклов объём колеблется без устойчивого роста. Число операций с параметрами снизилось на 42 и 54 процента.</desc>
+<rect x="0" y="0" width="960" height="765" rx="16" fill="#f6f8fa"/>
+<text x="36" y="49" font-size="29" font-weight="700" fill="#183044" text-anchor="start">Звук LittleBows</text>
+<rect x="670" y="33" width="15" height="15" rx="4" fill="#66758b"/>
+<text x="694" y="47" font-size="17" font-weight="600" fill="#183044" text-anchor="start">До</text>
+<rect x="791" y="33" width="15" height="15" rx="4" fill="#087a68"/>
+<text x="815" y="47" font-size="17" font-weight="600" fill="#183044" text-anchor="start">После</text>
+<rect x="24" y="77" width="912" height="235" rx="12" fill="white"/>
+<text x="46" y="112" font-size="20" font-weight="650" fill="#183044" text-anchor="start">Буферы в игре, МиБ</text>
+<text x="46" y="159" font-size="15" font-weight="500" fill="#183044" text-anchor="start">Главная</text>
+<rect x="148" y="137" width="231.49" height="15" rx="3" fill="#66758b"/>
+<text x="386.49" y="150" font-size="14" font-weight="600" fill="#66758b" text-anchor="start">55,78</text>
+<rect x="148" y="157" width="39.72" height="15" rx="3" fill="#087a68"/>
+<text x="194.72" y="170" font-size="14" font-weight="600" fill="#087a68" text-anchor="start">9,57</text>
+<text x="46" y="215" font-size="15" font-weight="500" fill="#183044" text-anchor="start">Колесо</text>
+<rect x="148" y="193" width="231.49" height="15" rx="3" fill="#66758b"/>
+<text x="386.49" y="206" font-size="14" font-weight="600" fill="#66758b" text-anchor="start">55,78</text>
+<rect x="148" y="213" width="101.05" height="15" rx="3" fill="#087a68"/>
+<text x="256.05" y="226" font-size="14" font-weight="600" fill="#087a68" text-anchor="start">24,35</text>
+<text x="46" y="271" font-size="15" font-weight="500" fill="#183044" text-anchor="start">Барабаны</text>
+<rect x="148" y="249" width="231.49" height="15" rx="3" fill="#66758b"/>
+<text x="386.49" y="262" font-size="14" font-weight="600" fill="#66758b" text-anchor="start">55,78</text>
+<rect x="148" y="269" width="116.57" height="15" rx="3" fill="#087a68"/>
+<text x="271.57" y="282" font-size="14" font-weight="600" fill="#087a68" text-anchor="start">28,09</text>
+<text x="505" y="112" font-size="20" font-weight="650" fill="#183044" text-anchor="start">Вызовы AudioParam, тыс.</text>
+<text x="505" y="170" font-size="15" font-weight="500" fill="#183044" text-anchor="start">Колесо × 10</text>
+<rect x="631" y="148" width="232.36" height="15" rx="3" fill="#66758b"/>
+<text x="870.36" y="161" font-size="14" font-weight="600" fill="#66758b" text-anchor="start">55,99</text>
+<rect x="631" y="168" width="135.33" height="15" rx="3" fill="#087a68"/>
+<text x="773.33" y="181" font-size="14" font-weight="600" fill="#087a68" text-anchor="start">32,61</text>
+<text x="505" y="252" font-size="15" font-weight="500" fill="#183044" text-anchor="start">Барабаны × 20</text>
+<rect x="631" y="230" width="161.48" height="15" rx="3" fill="#66758b"/>
+<text x="799.48" y="243" font-size="14" font-weight="600" fill="#66758b" text-anchor="start">38,91</text>
+<rect x="631" y="250" width="73.58" height="15" rx="3" fill="#087a68"/>
+<text x="711.58" y="263" font-size="14" font-weight="600" fill="#087a68" text-anchor="start">17,73</text>
+<rect x="24" y="328" width="912" height="400" rx="12" fill="white"/>
+<text x="46" y="366" font-size="21" font-weight="650" fill="#183044" text-anchor="start">Объём буферов после сборки мусора, МиБ</text>
+<text x="46" y="395" font-size="16" font-weight="400" fill="#183044" text-anchor="start">Колесо и барабаны по очереди, музыка включена. Замер каждые 100 циклов.</text>
+<rect x="84" y="658" width="828" height="1" rx="0" fill="#dce3e9"/>
+<text x="72" y="663" font-size="14" font-weight="400" fill="#53677b" text-anchor="end">0</text>
+<rect x="84" y="605.5" width="828" height="1" rx="0" fill="#dce3e9"/>
+<text x="72" y="610.5" font-size="14" font-weight="400" fill="#53677b" text-anchor="end">30</text>
+<rect x="84" y="553" width="828" height="1" rx="0" fill="#dce3e9"/>
+<text x="72" y="558" font-size="14" font-weight="400" fill="#53677b" text-anchor="end">60</text>
+<rect x="84" y="500.5" width="828" height="1" rx="0" fill="#dce3e9"/>
+<text x="72" y="505.5" font-size="14" font-weight="400" fill="#53677b" text-anchor="end">90</text>
+<rect x="84" y="448" width="828" height="1" rx="0" fill="#dce3e9"/>
+<text x="72" y="453" font-size="14" font-weight="400" fill="#53677b" text-anchor="end">120</text>
+<text x="92" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">100</text>
+<text x="179" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">200</text>
+<text x="266" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">300</text>
+<text x="353" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">400</text>
+<text x="440" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">500</text>
+<text x="527" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">600</text>
+<text x="614" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">700</text>
+<text x="701" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">800</text>
+<text x="788" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">900</text>
+<text x="875" y="683" font-size="14" font-weight="400" fill="#53677b" text-anchor="middle">1000</text>
+<polyline fill="none" stroke-width="3" stroke="#66758b" points="92,492 179,455.4 266,459.7 353,443.2 440,518.1 527,508.5 614,448.8 701,481.8 788,506 875,504.2"/>
+<circle r="5" fill="#66758b" cx="92" cy="492">
+<title>100 циклов · 94,85 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="179" cy="455.4">
+<title>200 циклов · 115,8 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="266" cy="459.7">
+<title>300 циклов · 113,31 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="353" cy="443.2">
+<title>400 циклов · 122,74 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="440" cy="518.1">
+<title>500 циклов · 79,94 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="527" cy="508.5">
+<title>600 циклов · 85,43 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="614" cy="448.8">
+<title>700 циклов · 119,52 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="701" cy="481.8">
+<title>800 циклов · 100,71 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="788" cy="506">
+<title>900 циклов · 86,88 МиБ</title>
+</circle>
+<circle r="5" fill="#66758b" cx="875" cy="504.2">
+<title>1000 циклов · 87,91 МиБ</title>
+</circle>
+<text x="890" y="509.2" font-size="15" font-weight="650" fill="#66758b" text-anchor="start">87,91</text>
+<polyline fill="none" stroke-width="3" stroke="#087a68" points="92,591.1 179,566.4 266,581.6 353,581.6 440,571.9 527,592.3 614,603.3 701,603.3 788,580.7 875,603.3"/>
+<circle r="5" fill="#087a68" cx="92" cy="591.1">
+<title>100 циклов · 38,24 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="179" cy="566.4">
+<title>200 циклов · 52,35 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="266" cy="581.6">
+<title>300 циклов · 43,65 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="353" cy="581.6">
+<title>400 циклов · 43,65 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="440" cy="571.9">
+<title>500 циклов · 49,2 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="527" cy="592.3">
+<title>600 циклов · 37,53 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="614" cy="603.3">
+<title>700 циклов · 31,23 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="701" cy="603.3">
+<title>800 циклов · 31,23 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="788" cy="580.7">
+<title>900 циклов · 44,19 МиБ</title>
+</circle>
+<circle r="5" fill="#087a68" cx="875" cy="603.3">
+<title>1000 циклов · 31,23 МиБ</title>
+</circle>
+<text x="890" y="608.3" font-size="15" font-weight="650" fill="#087a68" text-anchor="start">31,23</text>
+<text x="480" y="712" font-size="15" font-weight="400" fill="#53677b" text-anchor="middle">Завершено циклов</text>
+<text x="37" y="752" font-size="14" font-weight="400" fill="#53677b" text-anchor="start">Chrome 148  •  Opus, 48 кГц  •  Верхние панели показывают медианы пяти запусков.</text>
+</svg>

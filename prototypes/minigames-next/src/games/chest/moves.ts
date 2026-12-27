@@ -4,6 +4,7 @@ import gsap from "gsap";
 import type { Container, Sprite } from "pixi.js";
 import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
+import { studio } from "../../design/parts/studio";
 import { accent, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { fountain, sparks, type Emitter } from "../../fx/particles";
@@ -32,6 +33,7 @@ export function burstOpen(c: Chest, nth: number, at: number, tl: gsap.core.Timel
   tl.to(c.rig.s, { lock: 1, duration: O.lock, ease: ease.out }, at + O.tense);
   const burst = at + O.tense + O.lock;
   cue(tl, "stamp", at + O.tense, Sn.lock);
+  cue(tl, "hinge", at + O.tense, nth ? studio.chest.next : studio.chest.hinge, studio.chest.speed);
   cue(tl, "chest", burst, nth ? Sn.next : Sn.first, 1 + nth * Sn.higher);
   tl.add(() => {
     musicUnder("show");

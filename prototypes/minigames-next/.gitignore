@@ -12,3 +12,8 @@ docs/shots/
 docs/parity/old/
 docs/parity/new/
 dist-*/
+
+# the sound bench (tools/audio-bench): recordings and raw numbers stay on the machine
+audio-performance/*
+!audio-performance/README.md
+!audio-performance/report/

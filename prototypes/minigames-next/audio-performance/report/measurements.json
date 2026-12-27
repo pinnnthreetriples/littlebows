@@ -1,0 +1,1455 @@
+{
+ "base": "4d641490a",
+ "engine": "760d31b94",
+ "environment": {
+  "browser": "148.0.7778.217",
+  "node": "v24.11.0",
+  "os": "win32 10.0.26300",
+  "processor": "AMD Ryzen 7 5700X 8-Core Processor",
+  "cores": 16,
+  "seed": 7,
+  "rate": 48000,
+  "channels": 2
+ },
+ "order": [
+  "before",
+  "after"
+ ],
+ "gameColumns": [
+  "min",
+  "median",
+  "max"
+ ],
+ "game": {
+  "before": {
+   "wheel": {
+    "ready, ms": [979.6,1077.4,2277.5],
+    "effects before the first is ready, KiB": [948.762,948.762,948.762],
+    "first sound decoded, ms": [1489.3,1606.5,2985],
+    "audio completed, KiB": [1487.521,1582.778,1603.632],
+    "effects downloaded, KiB": [948.762,948.762,948.762],
+    "audio requests at the home": [2,2,2],
+    "decoding at the home, ms": [776.9,1022.7,1394.5],
+    "AudioBuffer at the home, MiB": [52.062,55.784,57.239],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [1489.7,1606.8,3001.5],
+    "first source scheduled relative to touch, ms": [-4700.7,-4567.2,-4248.5],
+    "opens, ms": [1337.6,1341.9,1345.1],
+    "opening over 16.67 ms": [26,27,28],
+    "opening over 33.33 ms": [0,0,1],
+    "opening over 50 ms": [0,0,1],
+    "opening intervals": [77,80,80],
+    "opening missed at 60 Hz (estimate)": [0,0,3],
+    "opening fps": [58.333,60.351,60.611],
+    "opening p95": [20.1,20.1,20.22],
+    "opening p99": [20.2,20.421,33.348],
+    "opening over 25 ms, %": [0,0,2.532],
+    "spin over 16.67 ms": [184,186,191],
+    "spin over 33.33 ms": [0,0,2],
+    "spin over 50 ms": [0,0,0],
+    "spin intervals": [544,547,547],
+    "spin missed at 60 Hz (estimate)": [0,2,5],
+    "spin fps": [59.682,60.012,60.044],
+    "spin p95": [20.1,20.1,20.2],
+    "spin p99": [20.2,20.3,24.855],
+    "spin over 25 ms, %": [0,0.183,0.368],
+    "main thread, s": [2.131,2.252,2.493],
+    "elapsed, s": [10.798,10.828,10.838],
+    "main thread, %": [19.682,20.796,23.084],
+    "scripts, s": [1.646,1.744,1.943],
+    "AudioBuffer in the game, MiB": [52.062,55.784,57.239],
+    "JS heap, MiB": [32.407,32.456,32.643],
+    "long tasks": [4,5,7],
+    "sounds started": [80,80,80]
+   },
+   "reels": {
+    "ready, ms": [901.4,1060.2,1389.3],
+    "effects before the first is ready, KiB": [948.762,948.762,948.762],
+    "first sound decoded, ms": [1272.9,1507,2195.3],
+    "audio completed, KiB": [1487.521,1582.778,1603.632],
+    "effects downloaded, KiB": [948.762,948.762,948.762],
+    "audio requests at the home": [2,2,2],
+    "decoding at the home, ms": [695.2,887.1,1441.3],
+    "AudioBuffer at the home, MiB": [52.062,55.784,57.239],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [1273.2,1577.6,2195.8],
+    "first source scheduled relative to touch, ms": [-4637.5,-4424.5,-4215.3],
+    "opens, ms": [1026,1113.8,1437.6],
+    "opening over 16.67 ms": [23,26,27],
+    "opening over 33.33 ms": [3,3,4],
+    "opening over 50 ms": [0,0,3],
+    "opening intervals": [56,61,69],
+    "opening missed at 60 Hz (estimate)": [7,10,22],
+    "opening fps": [48.76,55.204,57.016],
+    "opening p95": [30.06,31.025,35.1],
+    "opening p99": [40.1,43.3,118.14],
+    "opening over 25 ms, %": [7.246,10.714,16.393],
+    "spin over 16.67 ms": [60,81,82],
+    "spin over 33.33 ms": [0,2,2],
+    "spin over 50 ms": [0,1,2],
+    "spin intervals": [191,244,247],
+    "spin missed at 60 Hz (estimate)": [0,7,13],
+    "spin fps": [59.627,61.269,63.243],
+    "spin p95": [20.1,20.1,20.2],
+    "spin p99": [20.31,28.007,30.208],
+    "spin over 25 ms, %": [0,2.024,2.049],
+    "main thread, s": [2.031,2.576,2.796],
+    "elapsed, s": [5.119,6.06,6.394],
+    "main thread, %": [37.768,42.505,43.729],
+    "scripts, s": [0.97,1.322,1.354],
+    "AudioBuffer in the game, MiB": [52.062,55.784,57.239],
+    "JS heap, MiB": [43.078,44.015,44.159],
+    "long tasks": [4,5,6],
+    "sounds started": [19,19,19]
+   }
+  },
+  "after": {
+   "wheel": {
+    "ready, ms": [964.4,1113.8,1243.2],
+    "effects before the first is ready, KiB": [130.89,130.89,130.89],
+    "first sound decoded, ms": [1048.3,1266.3,1402.9],
+    "audio completed, KiB": [1594.272,1704.854,1725.808],
+    "effects downloaded, KiB": [1000.999,1000.999,1000.999],
+    "audio requests at the home": [10,10,10],
+    "decoding at the home, ms": [99.6,126,243.4],
+    "AudioBuffer at the home, MiB": [9.573,9.573,9.573],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [1048.9,1271.4,1403.5],
+    "first source scheduled relative to touch, ms": [-4974.8,-4803,-4518.6],
+    "opens, ms": [1338,1340.5,1352.5],
+    "opening over 16.67 ms": [26,27,29],
+    "opening over 33.33 ms": [0,0,0],
+    "opening over 50 ms": [0,0,0],
+    "opening intervals": [79,80,80],
+    "opening missed at 60 Hz (estimate)": [0,0,1],
+    "opening fps": [60.071,60.15,60.606],
+    "opening p95": [20.005,20.1,20.205],
+    "opening p99": [20.121,20.386,24.821],
+    "opening over 25 ms, %": [0,0,0],
+    "spin over 16.67 ms": [185,185,187],
+    "spin over 33.33 ms": [0,0,1],
+    "spin over 50 ms": [0,0,1],
+    "spin intervals": [539,547,548],
+    "spin missed at 60 Hz (estimate)": [0,1,10],
+    "spin fps": [59.101,59.989,60.032],
+    "spin p95": [20.1,20.1,20.11],
+    "spin p99": [20.2,20.2,20.462],
+    "spin over 25 ms, %": [0,0.182,0.371],
+    "main thread, s": [2.139,2.213,2.494],
+    "elapsed, s": [10.807,10.855,10.898],
+    "main thread, %": [19.732,20.383,23.009],
+    "scripts, s": [1.619,1.694,1.951],
+    "AudioBuffer in the game, MiB": [24.353,24.353,24.353],
+    "JS heap, MiB": [31.253,31.581,31.932],
+    "long tasks": [4,5,6],
+    "sounds started": [82,82,82]
+   },
+   "reels": {
+    "ready, ms": [916.6,1006.8,1348.7],
+    "effects before the first is ready, KiB": [130.89,130.89,130.89],
+    "first sound decoded, ms": [1018.6,1109.6,1477.4],
+    "audio completed, KiB": [1594.272,1704.854,1725.808],
+    "effects downloaded, KiB": [1000.999,1000.999,1000.999],
+    "audio requests at the home": [10,10,10],
+    "decoding at the home, ms": [100.8,136.2,228.2],
+    "AudioBuffer at the home, MiB": [9.573,9.573,9.573],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [1019.2,1110.2,1478.3],
+    "first source scheduled relative to touch, ms": [-5796.3,-4938.9,-4777.8],
+    "opens, ms": [970.1,1133.1,1278.6],
+    "opening over 16.67 ms": [19,25,30],
+    "opening over 33.33 ms": [2,4,4],
+    "opening over 50 ms": [0,0,1],
+    "opening intervals": [56,64,70],
+    "opening missed at 60 Hz (estimate)": [5,9,11],
+    "opening fps": [54.931,57.143,59.266],
+    "opening p95": [29.9,33.86,34.335],
+    "opening p99": [35.136,38.889,42.389],
+    "opening over 25 ms, %": [7.143,11.429,15.625],
+    "spin over 16.67 ms": [59,80,86],
+    "spin over 33.33 ms": [0,2,2],
+    "spin over 50 ms": [0,0,2],
+    "spin intervals": [189,244,251],
+    "spin missed at 60 Hz (estimate)": [1,6,9],
+    "spin fps": [60.396,61.823,63.123],
+    "spin p95": [20.1,20.2,20.2],
+    "spin p99": [20.311,25,27.979],
+    "spin over 25 ms, %": [0.526,0.797,2.869],
+    "main thread, s": [1.942,2.49,2.694],
+    "elapsed, s": [4.898,6.005,6.259],
+    "main thread, %": [39.652,43.968,44.661],
+    "scripts, s": [0.972,1.208,1.421],
+    "AudioBuffer in the game, MiB": [24.939,28.094,28.094],
+    "JS heap, MiB": [43.996,44.764,49.344],
+    "long tasks": [4,5,5],
+    "sounds started": [20,21,21]
+   }
+  }
+ },
+ "virtualColumns": [
+  "name",
+  "starts",
+  "ends",
+  "paramCalls",
+  "nodes",
+  "firstMiB",
+  "peakMiB",
+  "afterMiB"
+ ],
+ "short": [
+  [
+   [
+    "idle",
+    2,
+    1,
+    7,
+    21,
+    48.36,
+    74.79,
+    55.78
+   ],
+   [
+    "taps",
+    500,
+    500,
+    2002,
+    1017,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "wheel",
+    102,
+    102,
+    6505,
+    322,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "wheelTurbo",
+    311,
+    311,
+    8151,
+    946,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "wheelBorder",
+    108,
+    108,
+    7087,
+    334,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "reels",
+    14,
+    14,
+    2707,
+    60,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "reelsPeak",
+    25,
+    25,
+    1191,
+    93,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "reelsQuick",
+    70,
+    70,
+    1756,
+    232,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "reelsStops",
+    14,
+    14,
+    2662,
+    60,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "reelsSlam",
+    8,
+    8,
+    1933,
+    40,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "winSmall",
+    14,
+    14,
+    60,
+    45,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "winMiddle",
+    20,
+    20,
+    84,
+    57,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "winBig",
+    26,
+    26,
+    108,
+    69,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "winMost",
+    35,
+    35,
+    144,
+    87,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "winVideo",
+    20,
+    20,
+    84,
+    57,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "winsRow",
+    137,
+    137,
+    3481,
+    331,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "screens",
+    15,
+    15,
+    68,
+    47,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "mixed",
+    355,
+    355,
+    10698,
+    1050,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "switches",
+    94,
+    93,
+    6259,
+    287,
+    48.36,
+    217.3,
+    55.78
+   ]
+  ],
+  [
+   [
+    "idle",
+    10,
+    8,
+    41,
+    39,
+    6.42,
+    29.93,
+    9.77
+   ],
+   [
+    "taps",
+    500,
+    500,
+    2002,
+    1017,
+    3.46,
+    3.46,
+    3.46
+   ],
+   [
+    "wheel",
+    102,
+    102,
+    3400,
+    322,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "wheelTurbo",
+    311,
+    311,
+    4847,
+    946,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "wheelBorder",
+    108,
+    108,
+    3591,
+    334,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "reels",
+    14,
+    14,
+    1037,
+    60,
+    3.46,
+    21.78,
+    21.78
+   ],
+   [
+    "reelsPeak",
+    25,
+    25,
+    738,
+    93,
+    3.46,
+    21.78,
+    21.78
+   ],
+   [
+    "reelsQuick",
+    70,
+    70,
+    1271,
+    232,
+    3.46,
+    21.78,
+    21.78
+   ],
+   [
+    "reelsStops",
+    14,
+    14,
+    1032,
+    60,
+    3.46,
+    21.78,
+    21.78
+   ],
+   [
+    "reelsSlam",
+    8,
+    8,
+    778,
+    40,
+    3.46,
+    21.78,
+    21.78
+   ],
+   [
+    "winSmall",
+    14,
+    14,
+    60,
+    45,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "winMiddle",
+    20,
+    20,
+    84,
+    57,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "winBig",
+    26,
+    26,
+    108,
+    69,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "winMost",
+    35,
+    35,
+    144,
+    87,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "winVideo",
+    20,
+    20,
+    84,
+    57,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "winsRow",
+    137,
+    137,
+    2236,
+    331,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "screens",
+    15,
+    15,
+    68,
+    47,
+    3.46,
+    21.12,
+    21.12
+   ],
+   [
+    "mixed",
+    355,
+    355,
+    6784,
+    1050,
+    3.46,
+    30.49,
+    30.49
+   ],
+   [
+    "switches",
+    97,
+    95,
+    3278,
+    306,
+    6.42,
+    51.36,
+    27.31
+   ]
+  ]
+ ],
+ "stress100": [
+  [
+   [
+    "wheels100",
+    5674,
+    5674,
+    333812,
+    16755,
+    29.36,
+    29.36,
+    29.36
+   ],
+   [
+    "reels100",
+    1574,
+    1574,
+    116383,
+    4825,
+    29.36,
+    29.36,
+    29.36
+   ]
+  ],
+  [
+   [
+    "wheels100",
+    5674,
+    5674,
+    200188,
+    16755,
+    3.46,
+    21.2,
+    21.2
+   ],
+   [
+    "reels100",
+    1574,
+    1574,
+    55629,
+    4825,
+    3.46,
+    21.78,
+    21.78
+   ]
+  ]
+ ],
+ "cycles1000": [
+  {
+   "checkpointsEvery100MiB": [94.85,115.8,113.31,122.74,79.94,85.43,119.52,100.71,86.88,87.91],
+   "peakMiB": 166.21,
+   "after6sMiB": 94.85,
+   "counts": {
+    "nodes": {
+     "DynamicsCompressor": 1,
+     "WaveShaper": 1,
+     "Gain": 12382,
+     "BufferSource": 12367,
+     "BiquadFilter": 4000,
+     "Panner": 500,
+     "StereoPanner": 7500
+    },
+    "params": {
+     "cancelScheduledValues": 3169,
+     "setTargetAtTime": 600156,
+     "setValueAtTime": 17701,
+     "linearRampToValueAtTime": 17668
+    },
+    "started": 12367,
+    "ended": 12366,
+    "decodes": 35,
+    "fetched": 24530486,
+    "requests": 35
+   }
+  },
+  {
+   "checkpointsEvery100MiB": [38.24,52.35,43.65,43.65,49.2,37.53,31.23,31.23,44.19,31.23],
+   "peakMiB": 79.84,
+   "after6sMiB": 34.18,
+   "counts": {
+    "nodes": {
+     "DynamicsCompressor": 1,
+     "WaveShaper": 1,
+     "Gain": 12714,
+     "BufferSource": 12666,
+     "BiquadFilter": 4000,
+     "Panner": 500,
+     "StereoPanner": 7500
+    },
+    "params": {
+     "cancelScheduledValues": 3169,
+     "setTargetAtTime": 391186,
+     "setValueAtTime": 18300,
+     "linearRampToValueAtTime": 18267
+    },
+    "started": 12666,
+    "ended": 12664,
+    "decodes": 339,
+    "fetched": 27105040,
+    "requests": 43
+   }
+  }
+ ],
+ "roundColumns": [
+  "rendererSeconds",
+  "logicMs",
+  "logicMedianMs",
+  "logicP95Ms",
+  "logicP99Ms",
+  "logicMaxMs",
+  "paramCalls",
+  "nodes",
+  "starts",
+  "ends"
+ ],
+ "wheels10": [
+  [
+   [5.253,448.6,0,0.3,0.9,4.3,55986,4087,1365,1365],
+   [5.128,345.4,0,0.2,0.5,2.7,55986,4087,1365,1365],
+   [5.292,381.4,0,0.3,0.6,2.7,55986,4087,1365,1365],
+   [5.344,485.5,0,0.2,1.1,8.8,55986,4087,1365,1365],
+   [5.363,436.8,0,0.3,0.7,5.2,55986,4087,1365,1365]
+  ],
+  [
+   [5.122,451,0,0.3,0.7,3,32607,4087,1365,1365],
+   [4.996,404.1,0,0.3,0.6,2.4,32607,4087,1365,1365],
+   [4.728,363.9,0,0.2,0.5,5.8,32607,4087,1365,1365],
+   [4.918,421.1,0,0.3,0.7,2.8,32607,4087,1365,1365],
+   [4.665,372.9,0,0.2,0.7,3.9,32607,4087,1365,1365]
+  ]
+ ],
+ "reels20": [
+  [
+   [4.109,179.7,0,0.1,0.5,4.1,38909,1207,390,390],
+   [4.025,150.5,0,0.1,0.4,3.4,38909,1207,390,390],
+   [4.141,169.6,0,0.1,0.5,2.7,38909,1207,390,390],
+   [4.09,230.2,0,0.1,0.6,16.8,38909,1207,390,390],
+   [4.093,169.5,0,0.1,0.4,2.3,38909,1207,390,390]
+  ],
+  [
+   [3.916,172.2,0,0.1,0.5,3,17730,1207,390,390],
+   [3.773,165.9,0,0.1,0.4,2.6,17730,1207,390,390],
+   [3.891,188.2,0,0.1,0.5,4.5,17730,1207,390,390],
+   [3.762,167,0,0.1,0.5,2.8,17730,1207,390,390],
+   [3.806,152.5,0,0.1,0.4,2.6,17730,1207,390,390]
+  ]
+ ],
+ "networkColumns": [
+  "link",
+  "cache",
+  "before",
+  "after"
+ ],
+ "networkRound": [
+  "firstDecodeMs",
+  "totalMs",
+  "transferredBytes"
+ ],
+ "network": [
+  [
+   "local",
+   "cold",
+   [
+    [423.4,523.8,1457175],
+    [469.8,729.5,1457175],
+    [449.2,469.1,1457175],
+    [336.4,824.6,1457175],
+    [366.2,881.9,1457175]
+   ],
+   [
+    [249.2,393.6,1561812],
+    [103.8,180.9,1561812],
+    [91.9,175.3,1561812],
+    [200.7,277.1,1561812],
+    [64,114.4,1561812]
+   ]
+  ],
+  [
+   "local",
+   "warm",
+   [
+    [316.3,552.6,0],
+    [290.4,693.4,0],
+    [371.7,711.6,0],
+    [369.6,807.3,0],
+    [597,735.8,0]
+   ],
+   [
+    [103.5,161.4,0],
+    [111,212.9,0],
+    [100.3,152.9,0],
+    [76.4,114.7,0],
+    [101.6,148.7,0]
+   ]
+  ],
+  [
+   "slow",
+   "cold",
+   [
+    [6269.7,8853.4,1457175],
+    [6021.6,8742.2,1457175],
+    [6151.5,9034,1457175],
+    [5990.1,8766.9,1457175],
+    [6096.2,8923,1457175]
+   ],
+   [
+    [2121.2,10160.8,1561812],
+    [2141.5,10063.5,1561812],
+    [2127.4,12782.3,1561812],
+    [2136.4,10029.4,1561812],
+    [2177.1,10146.5,1561812]
+   ]
+  ],
+  [
+   "slow",
+   "warm",
+   [
+    [939.6,1130.1,0],
+    [837.8,1213.4,0],
+    [947.3,1112.7,0],
+    [993,1086.5,0],
+    [898.2,1266.7,0]
+   ],
+   [
+    [663,708.3,0],
+    [663.1,712.1,0],
+    [687.9,738.9,0],
+    [654.5,689.5,0],
+    [688.8,744.5,0]
+   ]
+  ]
+ ],
+ "liveColumns": [
+  "musicAndEffects",
+  "scene",
+  "before",
+  "after"
+ ],
+ "liveSample": [
+  "afterMiB",
+  "starts",
+  "requests",
+  "rendererSeconds",
+  "browserPrivatePeakMiB",
+  "rendererPrivatePeakMiB",
+  "processSumPeakMiB"
+ ],
+ "live": [
+  [
+   "m1",
+   "wheel",
+   [48.36,103,2,2.459,48.5,154.4,328.8],
+   [27.51,106,10,2.598,47.3,137.2,311.8]
+  ],
+  [
+   "m1",
+   "reels",
+   [48.36,15,2,0.914,50.6,101.9,279.2],
+   [28.09,17,10,1.153,49,73.6,249.1]
+  ],
+  [
+   "m1-e0",
+   "wheel",
+   [48.36,1,2,1.806,44.8,149.9,333.1],
+   [6.31,4,1,1.552,46.1,62.1,230.6]
+  ],
+  [
+   "m1-e0",
+   "reels",
+   [48.36,1,2,0.801,46.9,102.7,287.6],
+   [6.31,3,1,0.708,47.7,54.4,228.3]
+  ],
+  [
+   "m0",
+   "wheel",
+   [29.36,102,1,1.999,48.1,130.1,307],
+   [21.2,102,9,2.414,47.6,114,285.3]
+  ],
+  [
+   "m0",
+   "reels",
+   [29.36,14,1,0.96,47.7,81.8,252.2],
+   [21.78,14,9,0.991,47.7,76.3,264.6]
+  ],
+  [
+   "m0-e0",
+   "wheel",
+   [29.36,0,1,1.962,46.5,127.2,306.4],
+   [0,0,0,0.802,46.4,45.9,219.2]
+  ],
+  [
+   "m0-e0",
+   "reels",
+   [29.36,0,1,0.727,48.7,85.3,265.2],
+   [0,0,0,0.538,48.3,45.7,219.4]
+  ]
+ ],
+ "throttling": [4,6],
+ "throttledColumns": [
+  "name",
+  "starts",
+  "ends",
+  "logicP99Ms",
+  "rendererSeconds"
+ ],
+ "throttled": [
+  [
+   [
+    [
+     "wheel",
+     102,
+     102,
+     7.200000002980232,
+     1.498
+    ],
+    [
+     "reels",
+     14,
+     14,
+     2.0999999940395355,
+     0.406
+    ]
+   ],
+   [
+    [
+     "wheel",
+     102,
+     102,
+     2.1000000089406967,
+     1.826
+    ],
+    [
+     "reels",
+     14,
+     14,
+     1.7999999970197678,
+     0.684
+    ]
+   ]
+  ],
+  [
+   [
+    [
+     "wheel",
+     102,
+     102,
+     3.7000000029802322,
+     1.543
+    ],
+    [
+     "reels",
+     14,
+     14,
+     3,
+     0.372
+    ]
+   ],
+   [
+    [
+     "wheel",
+     102,
+     102,
+     3.7999999970197678,
+     1.838
+    ],
+    [
+     "reels",
+     14,
+     14,
+     5.200000002980232,
+     0.78
+    ]
+   ]
+  ]
+ ],
+ "session": [
+  {
+   "tag": "ref-real",
+   "seconds": 1200,
+   "peakMiB": 123.44,
+   "afterMiB": 76.25,
+   "started": 2740,
+   "ended": 2739,
+   "processPeaksMiB": [47.2,248,420],
+   "samplesSecondsAndMiB": [
+    [0,48.36],
+    [32,74.79],
+    [62,74.79],
+    [92,74.79],
+    [122,91.64],
+    [152,91.64],
+    [182,59],
+    [212,59],
+    [242,86.88],
+    [272,86.88],
+    [302,86.88],
+    [332,109.59],
+    [362,52.06],
+    [392,79.94],
+    [422,48.36],
+    [452,74.79],
+    [482,74.79],
+    [512,55.78],
+    [542,85.43],
+    [572,59],
+    [602,94.85],
+    [632,94.85],
+    [662,93.09],
+    [692,93.09],
+    [722,83.67],
+    [752,83.67],
+    [782,106.37],
+    [812,78.49],
+    [842,97.5],
+    [872,48.36],
+    [902,97.01],
+    [932,123.44],
+    [962,74.79],
+    [992,74.79],
+    [1022,52.06],
+    [1052,52.06],
+    [1082,79.94],
+    [1112,57.24],
+    [1142,120.97],
+    [1172,57.24]
+   ],
+   "decodeCount": 24,
+   "automation": 545060,
+   "cpuSeconds": {
+    "browser": 1.737,
+    "renderer": 98.297,
+    "GPU": 34.997,
+    "network.mojom.NetworkService": 0.242,
+    "storage.mojom.StorageService": 0.037,
+    "audio.mojom.AudioService": 5.589
+   }
+  },
+  {
+   "tag": "real",
+   "seconds": 1200,
+   "peakMiB": 50.88,
+   "afterMiB": 35.19,
+   "started": 2889,
+   "ended": 2887,
+   "processPeaksMiB": [49.7,171.3,344.5],
+   "samplesSecondsAndMiB": [
+    [0,9.57],
+    [33,36.62],
+    [63,36.8],
+    [93,36.82],
+    [123,36.6],
+    [153,48.68],
+    [183,39.76],
+    [213,45.53],
+    [243,39.76],
+    [273,36.82],
+    [303,36.8],
+    [333,47.05],
+    [363,36.8],
+    [393,47.73],
+    [423,36.8],
+    [453,45.53],
+    [483,39.95],
+    [514,49.38],
+    [544,39.76],
+    [574,45.33],
+    [604,39.95],
+    [634,47.05],
+    [664,36.8],
+    [694,33.67],
+    [724,43.11],
+    [754,34.37],
+    [784,43.11],
+    [814,33.47],
+    [844,39.95],
+    [874,33.47],
+    [904,39.76],
+    [934,38.26],
+    [964,36.8],
+    [994,33.67],
+    [1024,40.3],
+    [1054,45.53],
+    [1084,39.76],
+    [1114,33.67],
+    [1144,36.8],
+    [1174,48.68]
+   ],
+   "decodeCount": 273,
+   "automation": 204156,
+   "cpuSeconds": {
+    "browser": 2.219,
+    "renderer": 128.682,
+    "GPU": 43.58,
+    "network.mojom.NetworkService": 0.286,
+    "storage.mojom.StorageService": 0.045,
+    "audio.mojom.AudioService": 7.66
+   }
+  }
+ ],
+ "slowGameThreeRounds": {
+  "before": {
+   "wheel": {
+    "ready, ms": [29450.6,29460.1,29902.1],
+    "effects before the first is ready, KiB": [0,0,0],
+    "first sound decoded, ms": [41035,42713.1,43457.1],
+    "audio completed, KiB": [1422.437,1582.778,1582.778],
+    "effects downloaded, KiB": [948.762,948.762,948.762],
+    "audio requests at the home": [2,2,2],
+    "decoding at the home, ms": [94.3,168.7,214.9],
+    "AudioBuffer at the home, MiB": [48.363,55.784,55.784],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [41035.1,42713.7,43457.4],
+    "first source scheduled relative to touch, ms": [-4654.4,-2889.5,-2859.3],
+    "opens, ms": [1337.6,1340.7,1342.5],
+    "opening over 16.67 ms": [26,27,27],
+    "opening over 33.33 ms": [0,0,0],
+    "opening over 50 ms": [0,0,0],
+    "opening intervals": [79,79,79],
+    "opening missed at 60 Hz (estimate)": [0,0,0],
+    "opening fps": [59.848,59.853,60.076],
+    "opening p95": [20.01,20.1,20.1],
+    "opening p99": [20.1,20.1,20.122],
+    "opening over 25 ms, %": [0,0,0],
+    "spin over 16.67 ms": [182,182,184],
+    "spin over 33.33 ms": [0,0,1],
+    "spin over 50 ms": [0,0,0],
+    "spin intervals": [546,546,547],
+    "spin missed at 60 Hz (estimate)": [1,1,2],
+    "spin fps": [60,60.001,60.011],
+    "spin p95": [20.075,20.1,20.1],
+    "spin p99": [20.1,20.1,20.1],
+    "spin over 25 ms, %": [0.183,0.183,0.183],
+    "main thread, s": [1.205,1.226,1.34],
+    "elapsed, s": [10.793,10.793,10.805],
+    "main thread, %": [11.161,11.35,12.412],
+    "scripts, s": [0.876,0.902,0.98],
+    "AudioBuffer in the game, MiB": [48.363,55.784,55.784],
+    "JS heap, MiB": [27.343,27.345,27.453],
+    "long tasks": [1,2,2],
+    "sounds started": [80,80,80]
+   },
+   "reels": {
+    "ready, ms": [29446.4,29529.2,29603.1],
+    "effects before the first is ready, KiB": [0,0,0],
+    "first sound decoded, ms": [43000.6,43405.7,46109.1],
+    "audio completed, KiB": [1582.778,1603.632,1766.638],
+    "effects downloaded, KiB": [948.762,948.762,948.762],
+    "audio requests at the home": [2,2,2],
+    "decoding at the home, ms": [148.7,149.4,177.7],
+    "AudioBuffer at the home, MiB": [35.852,55.784,57.239],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [43000.8,43405.9,46109.3],
+    "first source scheduled relative to touch, ms": [-2838.8,-2691.9,-1367.9],
+    "opens, ms": [24459.6,24781.2,24937],
+    "opening over 16.67 ms": [491,498,504],
+    "opening over 33.33 ms": [1,2,5],
+    "opening over 50 ms": [0,0,1],
+    "opening intervals": [1466,1479,1484],
+    "opening missed at 60 Hz (estimate)": [3,10,18],
+    "opening fps": [59.35,59.936,59.972],
+    "opening p95": [20.1,20.1,20.1],
+    "opening p99": [20.1,20.1,20.3],
+    "opening over 25 ms, %": [0.068,0.202,0.406],
+    "spin over 16.67 ms": [80,80,82],
+    "spin over 33.33 ms": [0,0,1],
+    "spin over 50 ms": [0,0,1],
+    "spin intervals": [236,241,241],
+    "spin missed at 60 Hz (estimate)": [0,2,3],
+    "spin fps": [59.148,60.1,60.101],
+    "spin p95": [20.1,20.1,20.1],
+    "spin p99": [20.1,20.1,20.2],
+    "spin over 25 ms, %": [0,0.415,0.424],
+    "main thread, s": [4.071,4.326,4.736],
+    "elapsed, s": [29.353,29.71,29.815],
+    "main thread, %": [13.653,14.739,15.94],
+    "scripts, s": [2.425,2.71,2.918],
+    "AudioBuffer in the game, MiB": [55.784,57.239,65.209],
+    "JS heap, MiB": [41.042,41.162,42.145],
+    "long tasks": [1,2,3],
+    "sounds started": [19,19,19]
+   }
+  },
+  "after": {
+   "wheel": {
+    "ready, ms": [29326.9,29394.1,29535.3],
+    "effects before the first is ready, KiB": [130.89,130.89,130.89],
+    "first sound decoded, ms": [35295.4,35475.5,35580.8],
+    "audio completed, KiB": [130.89,130.89,130.89],
+    "effects downloaded, KiB": [130.89,130.89,130.89],
+    "audio requests at the home": [1,1,1],
+    "decoding at the home, ms": [21,26.5,27.7],
+    "AudioBuffer at the home, MiB": [3.462,3.462,3.462],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [41401.3,41510.5,41539.3],
+    "first source scheduled relative to touch, ms": [5381.9,5414.5,5676.5],
+    "opens, ms": [1337.3,1340.5,1344.8],
+    "opening over 16.67 ms": [26,27,27],
+    "opening over 33.33 ms": [0,0,0],
+    "opening over 50 ms": [0,0,0],
+    "opening intervals": [79,79,80],
+    "opening missed at 60 Hz (estimate)": [0,0,0],
+    "opening fps": [59.844,59.925,60.076],
+    "opening p95": [20,20.1,20.1],
+    "opening p99": [20.1,20.1,20.1],
+    "opening over 25 ms, %": [0,0,0],
+    "spin over 16.67 ms": [182,183,184],
+    "spin over 33.33 ms": [0,0,1],
+    "spin over 50 ms": [0,0,0],
+    "spin intervals": [546,546,547],
+    "spin missed at 60 Hz (estimate)": [1,2,2],
+    "spin fps": [59.869,60.012,60.034],
+    "spin p95": [20,20.1,20.1],
+    "spin p99": [20.1,20.1,20.1],
+    "spin over 25 ms, %": [0.183,0.183,0.366],
+    "main thread, s": [1.233,1.296,1.716],
+    "elapsed, s": [10.791,10.799,10.804],
+    "main thread, %": [11.429,12.001,15.887],
+    "scripts, s": [0.847,0.908,1.189],
+    "AudioBuffer in the game, MiB": [27.508,27.508,27.508],
+    "JS heap, MiB": [28.152,28.18,28.19],
+    "long tasks": [1,1,2],
+    "sounds started": [75,76,80]
+   },
+   "reels": {
+    "ready, ms": [29444.5,29448.3,29554],
+    "effects before the first is ready, KiB": [130.89,130.89,130.89],
+    "first sound decoded, ms": [35472.3,35493.5,35543.1],
+    "audio completed, KiB": [130.89,130.89,130.89],
+    "effects downloaded, KiB": [130.89,130.89,130.89],
+    "audio requests at the home": [1,1,1],
+    "decoding at the home, ms": [21.3,21.7,41.1],
+    "AudioBuffer at the home, MiB": [3.462,3.462,3.462],
+    "running before touch": [1,1,1],
+    "touch to the sound card running, ms": [0,0,0],
+    "first source scheduled since navigation, ms": [41386,41652.5,43179.8],
+    "first source scheduled relative to touch, ms": [5363.9,5580.1,7138.1],
+    "opens, ms": [28385.3,29044.5,29177.5],
+    "opening over 16.67 ms": [569,583,585],
+    "opening over 33.33 ms": [3,3,3],
+    "opening over 50 ms": [0,0,0],
+    "opening intervals": [1699,1739,1747],
+    "opening missed at 60 Hz (estimate)": [4,5,7],
+    "opening fps": [59.887,59.894,59.911],
+    "opening p95": [20.1,20.1,20.1],
+    "opening p99": [20.1,20.1,20.1],
+    "opening over 25 ms, %": [0.172,0.173,0.235],
+    "spin over 16.67 ms": [79,81,82],
+    "spin over 33.33 ms": [0,0,0],
+    "spin over 50 ms": [0,0,0],
+    "spin intervals": [239,240,241],
+    "spin missed at 60 Hz (estimate)": [0,1,1],
+    "spin fps": [59.95,60.003,60.052],
+    "spin p95": [20.1,20.1,20.1],
+    "spin p99": [20.1,20.1,20.162],
+    "spin over 25 ms, %": [0,0,0],
+    "main thread, s": [4.399,4.643,5.238],
+    "elapsed, s": [33.252,33.918,34.04],
+    "main thread, %": [13.228,13.688,15.389],
+    "scripts, s": [2.634,2.894,3.207],
+    "AudioBuffer in the game, MiB": [24.939,24.939,28.094],
+    "JS heap, MiB": [41.058,41.991,42.275],
+    "long tasks": [1,1,2],
+    "sounds started": [23,23,24]
+   }
+  }
+ },
+ "sameEntryMs": 21000,
+ "sameEntryColumns": [
+  "ready to entry, ms",
+  "opens, ms",
+  "first sound decoded, ms",
+  "sounds started"
+ ],
+ "sameEntryRuns": [
+  {
+   "wheel": [
+    [21010.6,1338.2,41540.4,80],
+    [21006.3,1339.4,43212.3,80]
+   ],
+   "reels": [
+    [21170,25355.2,43633.3,19],
+    [21170,24867.3,43299.5,19]
+   ]
+  },
+  {
+   "wheel": [
+    [21005,1342.3,35673.3,83],
+    [21005.9,1340.2,35411.2,83]
+   ],
+   "reels": [
+    [21168.4,25496.4,35372.9,24],
+    [21175.9,25211.2,35489.6,24]
+   ]
+  }
+ ],
+ "qualityColumns": [
+  "LUFS before",
+  "LUFS after",
+  "Peak before",
+  "Peak after",
+  "residual peak",
+  "residual RMS",
+  "shift ms",
+  "click flags",
+  "attacks before",
+  "attacks after"
+ ],
+ "quality": {
+  "release": {
+   "idle": [-19.9,-19.9,-5.19,-5.19,-1.25,-19.93,10,1229,2,2],
+   "mixed": [-19.5,-19.5,-1.97,-1.97,-34.23,-79.75,0,0,74,74],
+   "reels": [-22.5,-22.5,-3.2,-3.2,-61.34,-83.32,0,0,5,5],
+   "reelsPeak": [-21.2,-21.2,-4.34,-4.34,-60.94,-81.14,0,0,6,6],
+   "reelsQuick": [-22.3,-22.3,-5.08,-5.08,-61.83,-87.85,0,0,8,9],
+   "reelsSlam": [-23,-23,-4.88,-4.89,-61.34,-83.91,0,0,1,1],
+   "reelsStops": [-22.6,-22.6,-3.33,-3.33,-61.34,-86.21,0,0,3,3],
+   "screens": [-17,-17,-2.13,-2.13,-132.45,-185.34,0,0,9,9],
+   "switches": [-23.2,-23.2,-4.39,-3.35,-5.24,-25.17,10,214,26,23],
+   "taps": [-22.3,-22.3,-3.47,-3.47,-132.45,-168.87,0,0,523,523],
+   "wheel": [-23.5,-23.5,-3.26,-3.26,-51.73,-80.43,0,0,51,51],
+   "wheelBorder": [-23.6,-23.6,-3.45,-3.45,-51.73,-80.69,0,0,62,62],
+   "wheelTurbo": [-18.7,-18.7,-2.36,-2.36,-35.3,-72.62,0,0,22,22],
+   "winBig": [-17.5,-17.5,-3.41,-3.41,-200,-200,0,0,21,21],
+   "winMiddle": [-17.8,-17.8,-3.49,-3.49,-200,-200,0,0,26,26],
+   "winMost": [-15.1,-15.1,-2.5,-2.5,-132.45,-170.49,0,0,12,12],
+   "winSmall": [-16.8,-16.8,-3.49,-3.49,-200,-200,0,0,11,11],
+   "winsRow": [-17.2,-17.2,-2.5,-2.5,-50.39,-87.34,0,0,86,86],
+   "winVideo": [-17.8,-17.8,-3.49,-3.49,-200,-200,0,0,26,26]
+  },
+  "release-44": {
+   "mixed": [-19.8,-19.8,-2.01,-2.01,-33.94,-78.62,0,0,74,74],
+   "reels": [-22.5,-22.5,-3.51,-3.51,-61.62,-83.26,0,0,5,5],
+   "reelsPeak": [-21.2,-21.2,-3.93,-3.93,-61.62,-81.09,0,0,4,4],
+   "wheel": [-23.8,-23.8,-3.41,-3.41,-49.63,-80.21,0,0,46,46]
+  },
+  "check-aac": {
+   "mixed": [-19.7,-19.7,-2.1,-2.1,-18.99,-58.15,0,3,74,74],
+   "reels": [-22.6,-22.6,-4.19,-4.19,-18.99,-54.97,0,1,4,4],
+   "reelsPeak": [-21.3,-21.3,-4.53,-4.53,-18.98,-54.75,0,1,6,6],
+   "wheel": [-23.6,-23.6,-3.14,-3.14,-21.67,-64.66,0,1,51,51],
+   "wheelTurbo": [-19,-19,-2.81,-2.81,-21.67,-64.4,0,0,22,22],
+   "winMost": [-15.4,-15.4,-2.42,-2.42,-132.45,-171.82,0,0,13,13]
+  },
+  "checked-music": {
+   "tunes": [-19.9,-19.9,-4.14,-4.14,-57.92,-107.1,0.021,0,55,55]
+  }
+ },
+ "checks": {
+  "unit": 947,
+  "desktopGpu": {
+   "passed": 448,
+   "failed": [
+    "streak-gift"
+   ],
+   "limitFrames": 600,
+   "recheckBase": [633,637,650],
+   "recheckAfter": [632,638,637]
+  },
+  "softwareWebGL": {
+   "passed": [
+    "streak-gift"
+   ]
+  }
+ },
+ "localPerf": [
+  {
+   "q": "high",
+   "resolution": 2,
+   "cold": {
+    "s": 3.805,
+    "kb": 2737,
+    "n": 39,
+    "per": {
+     "html": 10,
+     "woff2": 118,
+     "javascript": 322,
+     "webp": 2280,
+     "json": 7,
+     "plain": 0
+    }
+   },
+   "after9": {
+    "kb": 8298,
+    "n": 115,
+    "per": {
+     "html": 10,
+     "woff2": 118,
+     "javascript": 469,
+     "webp": 5798,
+     "json": 11,
+     "plain": 0,
+     "octet-stream": 1891
+    }
+   },
+   "restHome": {
+    "raf": 30,
+    "render": 30
+   },
+   "restProfile": {
+    "raf": 30,
+    "render": 30
+   },
+   "homeMiB": 96.74,
+   "second": {
+    "s": 0.492,
+    "kb": 4,
+    "n": 5,
+    "per": {
+     "html": 0,
+     "json": 4,
+     "plain": 0
+    }
+   }
+  },
+  {
+   "q": "low",
+   "resolution": 2,
+   "cold": {
+    "s": 2.879,
+    "kb": 2743,
+    "n": 36,
+    "per": {
+     "html": 10,
+     "woff2": 118,
+     "javascript": 306,
+     "webp": 2301,
+     "json": 7,
+     "plain": 0
+    }
+   },
+   "after9": {
+    "kb": 7951,
+    "n": 115,
+    "per": {
+     "html": 10,
+     "woff2": 118,
+     "javascript": 469,
+     "webp": 5820,
+     "json": 11,
+     "plain": 0,
+     "octet-stream": 1522
+    }
+   },
+   "restHome": {
+    "raf": 30,
+    "render": 30
+   },
+   "restProfile": {
+    "raf": 30,
+    "render": 30
+   },
+   "homeMiB": 95.04,
+   "second": {
+    "s": 0.475,
+    "kb": 4,
+    "n": 5,
+    "per": {
+     "html": 0,
+     "json": 4,
+     "plain": 0
+    }
+   }
+  }
+ ]
+}

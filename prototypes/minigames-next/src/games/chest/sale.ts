@@ -14,6 +14,7 @@ import { probeHook } from "../../core/probe";
 import { accent } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { peekLook } from "../../design/parts/peek";
+import { soundLook } from "../../design/parts/sound";
 import { saleLook } from "../../design/parts/sale";
 import { trioLook } from "../../design/parts/trio";
 import { ease, palette, time } from "../../design/tokens";
@@ -97,7 +98,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
   sum.y = lay.sum.y - lay.sign.y;
   sum.scale.set(lay.sum.k);
   yield;
-  const row = makeChests(lay, (i) => look(i), (c, fn, hit) => pressable(c, fn, { hit }));
+  const row = makeChests(lay, (i) => look(i), (c, fn, hit) => pressable(c, fn, { hit, surface: "paper" }));
   for (const c of row) c.light.tint = palette[SL.chest.light];
   let peek: TrioPeek | null = null;
   for (const c of row) c.rig.s.bare = c.rig.s.calm = true;
@@ -161,7 +162,10 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     tl.add(hall.enter(), 0);
     tl.fromTo(sum, { alpha: 0 }, { alpha: 1, duration: S.s / 2, ease: ease.out, immediateRender: false }, S.at);
     tl.fromTo(sum.scale, { x: k * S.from, y: k * S.from }, { x: k * UNIT.x, y: k * UNIT.y, duration: S.s, ease: ease.pop, immediateRender: false }, S.at);
-    tl.add(() => haptic("press"), S.at + S.s / 2);
+    tl.add(() => {
+      haptic("press");
+      if (entrance === tl) accent("sign");
+    }, S.at + S.s / 2);
     tl.to(x.node, { alpha: 1, duration: time.medium3 }, SM.crossAt);
     // the prices come under their chests with the button; then one at a time, left to right, each steps forward, is
     // struck and turns into the discounted one, and last the total on the button
@@ -174,6 +178,9 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
       tl.to(node.scale, { x: F.scale, y: F.scale, duration: F.inFor, ease: F.inEase }, at - F.inFor);
       tl.to(node, { y: y + F.lift, duration: F.inFor, ease: F.inEase }, at - F.inFor);
       g.price.play(tl, at);
+      tl.add(() => {
+        if (entrance === tl) accent("price", 1 + (i - 1) * soundLook.sale.pitch, (i - 1) * soundLook.sale.pan);
+      }, at + SwapPrice.lands);
       tl.to(node.scale, { ...UNIT, duration: F.outFor, ease: F.outEase }, at + SwapPrice.lands);
       tl.to(node, { y, duration: F.outFor, ease: F.outEase }, at + SwapPrice.lands);
       at += step;
@@ -184,7 +191,11 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     return tl;
   });
   /** a choice made while the entrance plays ends it where it was going */
-  const settle = () => void (entrance?.progress(1).kill(), (entrance = null));
+  const settle = (): void => {
+    const old = entrance;
+    entrance = null; // skip price accents when all remaining marks are crossed at once
+    old?.progress(1).kill();
+  };
 
   // ---- the state: the open chests by the server's last word, the bar on the screen ----
   let shown: Bar | null = start;
@@ -259,6 +270,7 @@ function* makeSale(shop: SaleShop, size: Size): Generator<void, SalePage, void> 
     try {
       const r = await shop.buy(chests);
       short = r === "short";
+      if (!closed && r === "bought") accent("debit");
       if (!short && !closed) run(() => (r === "gone" && !shop.taken().some((i) => !opened.has(i)) ? gone() : land()));
     } catch (e) {
       noticeError(e);

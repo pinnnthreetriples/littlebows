@@ -1,4 +1,4 @@
-import { studio as K } from "../design/parts/studio";
+import { mixer as K } from "../design/parts/audioGraph";
 import type { Sfx } from "./engine";
 
 export const awards = ["award0", "award1", "award2", "award3", "award4"] as const;
@@ -8,6 +8,7 @@ type Bus = keyof typeof K.bus;
 
 // Each new sample must have a destination. The two user switches stay downstream.
 const route = {
+  hinge: "mechanics", felt: "ui", glow: "ambience",
   soft0: "ui", soft1: "ui", soft2: "ui", soft3: "ui",
   velvet0: "ui", velvet1: "ui", velvet2: "ui", velvet3: "ui",
   tap: "ui", deny: "ui", stamp: "ui", press: "ui", count: "ui", card0: "ui", card1: "ui",
@@ -49,7 +50,7 @@ export class Mix {
   variation(name: Sfx): Sfx {
     if (name !== "soft0" && name !== "velvet0" && name !== "card0") return name;
     const list = takes[name], last = this.previous[name];
-    const next = (last + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    const next = (last + 1 + Math.floor(Math.random() * (last < 0 ? list.length : list.length - 1))) % list.length;
     this.previous[name] = next;
     return list[next];
   }
