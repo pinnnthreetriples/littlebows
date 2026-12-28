@@ -20,6 +20,7 @@ export interface DeleterMockOptions {
   failStart?: string;
   failVerify?: string;
   failPassword?: string;
+  verify502AfterConnect?: boolean;
 }
 
 export interface DeleterMock {
@@ -36,6 +37,7 @@ export interface DeleterMock {
     failStart: string;
     failVerify: string;
     failPassword: string;
+    verify502AfterConnect: boolean;
   };
   calls: { method: string; path: string; body: Record<string, unknown> }[];
 }
@@ -55,6 +57,7 @@ export async function deleterServer(page: Page, opts: DeleterMockOptions = {}): 
       failStart: opts.failStart ?? "",
       failVerify: opts.failVerify ?? "",
       failPassword: opts.failPassword ?? "",
+      verify502AfterConnect: opts.verify502AfterConnect ?? false,
     },
     calls: [],
   };
@@ -103,6 +106,12 @@ export async function deleterServer(page: Page, opts: DeleterMockOptions = {}): 
     if (method === "POST" && path.endsWith("/verify")) {
       if (me.state.failVerify) return fail(r, me.state.failVerify);
       const mask = me.state.pending?.phone_mask ?? "+7 •••• 4567";
+      if (me.state.verify502AfterConnect) {
+        me.state.account = makeAccount(mask);
+        me.state.source = "db";
+        me.state.pending = null;
+        return r.fulfill({ status: 502, contentType: "text/plain", body: "Bad Gateway" });
+      }
       if (me.state.needs2fa) {
         me.state.pending = { step: "password", phone_mask: mask, expires_in: 240 };
         return json(r, { connected: false, ...me.state.pending });

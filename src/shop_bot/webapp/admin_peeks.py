@@ -215,6 +215,7 @@ async def _lifecycle(app: web.Application) -> AsyncIterator[None]:
     try:
         await deleter.load_from_db(app[MAKER])
     except Exception as err:
+        deleter.mark_load_error()
         logger.warning("Failed to load deleter session from DB at startup: %s", type(err).__name__)
     warm_task = asyncio.create_task(deleter.warm()) if deleter.configured else None
     yield

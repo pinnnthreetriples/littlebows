@@ -136,3 +136,35 @@ test("deleter block is completely hidden when main_admin is false", async ({ pag
   expect(await shows(page, /АККАУНТ ДЛЯ УДАЛЕНИЯ/)).toBe(false);
   expect(await shows(page, /^ПОДКЛЮЧИТЬ АККАУНТ$/)).toBe(false);
 });
+
+test("source env with bad_session still shows connect button and connects", async ({ page }) => {
+  await openPeeksTab(page, {
+    source: "env",
+    channelOk: false,
+    channelCode: "bad_session",
+    channelMessage: "Не удалось расшифровать сохранённую сессию. Подключи аккаунт заново.",
+    needs2fa: false,
+  });
+  await expect.poll(() => shows(page, /^ПОДКЛЮЧИТЬ АККАУНТ$/), { timeout: 10_000 }).toBe(true);
+  await tapText(page, /^ПОДКЛЮЧИТЬ АККАУНТ$/);
+  await page.locator("input[type='tel']").fill("+79991234567");
+  await page.getByRole("button", { name: "ОТПРАВИТЬ КОД" }).click();
+  await page.locator("input[inputmode='numeric']").fill("12345");
+  await page.getByRole("button", { name: "ПОДТВЕРДИТЬ КОД" }).click();
+  await expect(page.locator(".dm-sheet")).toHaveCount(0);
+  await expect.poll(() => shows(page, /^@tech_acc$/), { timeout: 10_000 }).toBe(true);
+});
+
+test("verify 502 after server connected recovers via syncServerState", async ({ page }) => {
+  await openPeeksTab(page, {
+    source: "none",
+    pending: { step: "code", phone_mask: "+7 •••• 4567", expires_in: 240 },
+    verify502AfterConnect: true,
+  });
+  await expect.poll(() => shows(page, /^ПРОДОЛЖИТЬ ВХОД$/), { timeout: 10_000 }).toBe(true);
+  await tapText(page, /^ПРОДОЛЖИТЬ ВХОД$/);
+  await page.locator("input[inputmode='numeric']").fill("12345");
+  await page.getByRole("button", { name: "ПОДТВЕРДИТЬ КОД" }).click();
+  await expect(page.locator(".dm-sheet")).toHaveCount(0);
+  await expect.poll(() => shows(page, /^@tech_acc$/), { timeout: 10_000 }).toBe(true);
+});

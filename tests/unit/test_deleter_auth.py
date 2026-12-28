@@ -63,6 +63,7 @@ def _fake_client(
         ),
         sign_in=AsyncMock(side_effect=sign_in_side_effect),
         get_me=AsyncMock(return_value=me),
+        log_out=AsyncMock(),
     )
 
 
@@ -138,6 +139,7 @@ async def test_login_with_2fa_and_wrong_attempts_limit(sessionmaker: async_sessi
         uow = Uow(session)
         step = await auth.verify(uow, deleter, ADMIN, RAW_CODE)
         assert step["connected"] is False and step["step"] == "password"
+        assert step["expires_in"] == int(deleter_auth.TTL)
         with pytest.raises(Notice, match="Неверный пароль"):
             await auth.password(uow, deleter, ADMIN, "bad-pass")
         done = await auth.password(uow, deleter, ADMIN, RAW_PASS)
@@ -190,6 +192,7 @@ async def test_rate_limit_max_attempts_bot_rejection_and_expiry(
         with pytest.raises(Notice, match="не бот"):
             await auth2.verify(Uow(session), deleter, ADMIN, RAW_CODE)
     assert deleter.source == "none"
+    bot_client.log_out.assert_awaited_once()
 
     # Expired code / flood wait / invalid phone
     exp_client = _fake_client(sign_in_side_effect=PhoneCodeExpiredError(None))
@@ -261,4 +264,5 @@ async def test_complete_clears_session_on_commit_error_and_get_me_timeout(
         with pytest.raises(Notice, match="Не удалось получить данные"):
             await auth2.verify(Uow(session), deleter, ADMIN, RAW_CODE)
     assert deleter.source == "none"
+    timeout_client.log_out.assert_awaited_once()
     timeout_client.disconnect.assert_awaited_once()

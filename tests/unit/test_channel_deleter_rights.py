@@ -16,12 +16,14 @@ from telethon.errors import (
 
 from shop_bot.config import Settings
 from shop_bot.repos.settings import SettingsRepo
+from shop_bot.services import channel_deleter_types as cdt
 from shop_bot.services import secret_box
 from shop_bot.services.channel_deleter import ChannelDeleter
 from shop_bot.services.channel_deleter_types import (
     SESSION_KEY,
     mask_phone,
     parse_channel_ref,
+    public_account,
 )
 from tests.handlers.harness import TEST_TOKEN
 
@@ -221,3 +223,26 @@ async def test_cancel_cleans_up_logout_and_check_rights() -> None:
         await t2
     assert d2._client is None
     c2.disconnect.assert_awaited()
+
+
+async def test_check_rights_lock_timeout_load_error_and_public_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("shop_bot.services.channel_deleter.DELETE_TIMEOUT", 0.05)
+    d = ChannelDeleter(_cfg(env_session="s"), client_factory=lambda *_: _client())
+    await d._lock.acquire()
+    try:
+        res = await d.check_rights(-1001)
+    finally:
+        d._lock.release()
+    assert res.ok is False and res.code == "error"
+
+    d.mark_load_error()
+    assert d.db_load_error == cdt.LOAD_FAILED
+    await d.set_session("db-sess")
+    assert d.db_load_error == ""
+
+    pub = public_account({"tg_user_id": None, "username": None, "name": "Ok"})
+    assert (
+        pub is not None and pub["tg_user_id"] == 0 and pub["username"] == "" and pub["name"] == "Ok"
+    )

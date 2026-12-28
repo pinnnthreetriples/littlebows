@@ -1,9 +1,13 @@
 """Shared constants, status types, and helpers for the MTProto channel deleter."""
 
+import asyncio
 import binascii
 import json
 import re
 import struct
+from collections.abc import Coroutine
+from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
@@ -24,6 +28,8 @@ from telethon.errors import (
     UserDeactivatedError,
 )
 
+from shop_bot.services.errors import Notice
+
 SESSION_KEY = "deleter_session"
 ACCOUNT_KEY = "deleter_account"
 DELETE_TIMEOUT = 8.0  # stays under the Mini App's 10 s fetch abort timeout
@@ -34,6 +40,10 @@ API_MISSING = "Не заданы TG_API_ID / TG_API_HASH в .env."
 BAD_SESSION = "Сессия Telegram для удаления недействительна. Авторизуй аккаунт заново."
 DECRYPT_FAILED = (
     "Не удалось расшифровать сохранённую сессию (возможно, сменился ключ). Подключи аккаунт заново."
+)
+LOAD_FAILED = (
+    "Не удалось загрузить сохранённую сессию из БД при запуске. "
+    "Перезапусти бота или подключи аккаунт заново."
 )
 NO_CHANNEL_CFG = "Основной канал видео не настроен."
 NO_CHANNEL = (
@@ -117,7 +127,10 @@ def public_account(stored: dict[str, Any] | None) -> dict[str, Any] | None:
     """Returns only the public account fields defined in the API contract."""
     if stored is None:
         return None
-    return {key: stored.get(key, "" if key != "tg_user_id" else 0) for key in PUBLIC_ACCOUNT_KEYS}
+    return {
+        key: (0 if key == "tg_user_id" else "") if stored.get(key) is None else stored[key]
+        for key in PUBLIC_ACCOUNT_KEYS
+    }
 
 
 def flood_msg(seconds: int) -> str:
@@ -134,8 +147,6 @@ def notice_to_status(text: str) -> RightsStatus:
 
 def normalize_phone(raw: str) -> str:
     """Strips formatting characters and validates E.164-like `+` + 7..15 ASCII digits."""
-    from shop_bot.services.errors import Notice
-
     cleaned = re.sub(r"[\s().-]", "", raw)
     if not PHONE_RE.fullmatch(cleaned):
         raise Notice("Введи номер в международном формате, например +79991234567.")
@@ -152,8 +163,6 @@ def mask_phone(phone: str) -> str:
 
 
 def normalize_code(raw: str) -> str:
-    from shop_bot.services.errors import Notice
-
     cleaned = re.sub(r"[\s-]", "", raw)
     if not CODE_RE.fullmatch(cleaned):
         raise Notice("Введи цифровой код подтверждения из Telegram.")
@@ -167,3 +176,47 @@ def iso_now() -> str:
 def account_name(me: Any) -> str:
     parts = (getattr(me, "first_name", "") or "", getattr(me, "last_name", "") or "")
     return " ".join(part for part in parts if part).strip()
+
+
+async def run_shielded[T](coro: Coroutine[Any, Any, T]) -> T:
+    """Runs `coro` to completion even if the caller's task is cancelled repeatedly."""
+    task = asyncio.create_task(coro)
+    cancelled: asyncio.CancelledError | None = None
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError as err:
+            cancelled = err
+    result = task.result()
+    if cancelled is not None:
+        raise cancelled
+    return result
+
+
+async def disconnect_quiet(client: Any) -> None:
+    if client is not None:
+        with suppress(Exception):
+            await asyncio.wait_for(client.disconnect(), timeout=DISCONNECT_TIMEOUT)
+
+
+async def logout_and_disconnect(client: Any) -> None:
+    """Best-effort Telegram `log_out()` followed by `disconnect()`."""
+    if client is None:
+        return
+    try:
+        with suppress(Exception):
+            await asyncio.wait_for(client.log_out(), timeout=4.0)
+    finally:
+        await disconnect_quiet(client)
+
+
+@dataclass
+class PendingAuth:
+    admin_id: int
+    client: Any
+    phone: str
+    phone_mask: str
+    phone_code_hash: str
+    step: str
+    expires_at: float
+    attempts: int = 0

@@ -68,13 +68,13 @@ export const writesOnWay = (): boolean => writing.size > 0;
 let served = "";
 export const servedBuild = (): string => served;
 
-export function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
-  const p = ask<T>(path, body, method);
+export function call<T>(path: string, body?: unknown, method?: string, timeoutMs?: number): Promise<T> {
+  const p = ask<T>(path, body, method, timeoutMs);
   return (method ?? (body === undefined ? "GET" : "POST")) === "GET" ? p : written(p);
 }
-async function ask<T>(path: string, body?: unknown, method?: string): Promise<T> {
+async function ask<T>(path: string, body?: unknown, method?: string, timeoutMs = 10_000): Promise<T> {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 10_000);
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const r = await fetch(apiUrl(path), {
       method: method ?? (body === undefined ? "GET" : "POST"),
