@@ -10,6 +10,7 @@ import { archLook } from "../../design/parts/reelsArch";
 import type { Moment } from "../../design/parts/reelsDeskMoves";
 import { Lamps } from "./lamps";
 import { Magic } from "./magic";
+import { PeekTease } from "./peekTease";
 import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
 import { fieldLook } from "../../design/parts/reelsField";
@@ -57,8 +58,8 @@ export interface StageHost {
   press: () => void; touch: () => boolean; button: (b: ButtonName) => void;
   /** a row of spins that the emerald would end */
   rowGoes: () => boolean;
-  /** the reel `i` has struck its place; three alike stand and the last one still runs */
-  hit: (i: number) => void; tense: () => void;
+  /** the reel `i` has struck its place; three alike stand and the last one still runs; two gift symbols stand on reels 1–2 */
+  hit: (i: number) => void; tense: () => void; pairTense?: () => void;
   /** a blow of a win: the lamps blaze, how much */
   lamps: (k: number) => void;
   /** a tap on the reels, or on the big win over them, while a win is shown */
@@ -80,7 +81,7 @@ function plain(color: number): Sprite {
 /** its parts while it is put together (`Stage.parts`); afterwards nobody may put another thing in their place */
 interface Parts {
   tally: Tally; counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; way: Way;
-  coupon: Coupon; gala: Gala; spin: SpinFx; tense: TenseFx; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; life: Life; endings: Endings; board: Board;
+  coupon: Coupon; gala: Gala; spin: SpinFx; tense: TenseFx; peekTease: PeekTease; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; life: Life; endings: Endings; board: Board;
 }
 export class Stage {
   /** A group of its own: a blow moves one matrix on the graphics card, not the 3000 objects under it (Pixi walks the hidden ones too: a quarter
@@ -112,14 +113,18 @@ export class Stage {
   readonly tally!: Tally;
   /** the attempts of a win: out of the watches, beside their sum, into the console */
   readonly tickets!: Tickets;
-  /** the light and the weight of a spin; the wait for the fourth reel */
+  /** the light and the weight of a spin; the wait for the fourth reel; live video previews flipping inside matching video cells */
   readonly spin!: SpinFx;
   readonly tense!: TenseFx;
+  readonly peekTease!: PeekTease;
   /** what the ruby lets out as it is pressed; what the lamps play */
   readonly magic!: Magic;
   readonly lamps!: Lamps;
   /** how much the last reel's paper is kept in the light when the others go dark */
   spot = 0;
+  /** soft pulse while two gift symbols wait for the third reel */
+  pairWait = false;
+  private pairT = 0;
   private dusk = 0xffffff; // not-look: no tint
   /** how the theatre lives while nobody spins */
   readonly life!: Life;
@@ -218,7 +223,7 @@ export class Stage {
     yield;
     this.wind = new Wind({
       watch, works, rush, acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, over, lights, quake: (a) => this.quake.hit(a),
-      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
+      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, pairTense: on.pairTense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
     yield;
     this.way = new Way();
@@ -228,6 +233,7 @@ export class Stage {
     this.gala = new Gala({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, run: () => this.lamps.run(0), wound: () => this.tickets.wound, ...on.gala });
     yield;
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
+    this.peekTease = new PeekTease(this.sparks);
     yield;
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => {
       accent("pulse");
@@ -243,7 +249,7 @@ export class Stage {
     yield;
     this.shaft.anchor.set(0);
     this.shaft.visible = this.pit.visible = false;
-    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
+    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.peekTease.body, this.spin.over, this.drums.shade, this.pit, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.board = new Board(feels(this));
     yield;
@@ -362,6 +368,7 @@ export class Stage {
     yield;
     this.board.place(top, this.deskY);
     this.spin.place(top, this.deskY);
+    this.peekTease.place(this.cell);
     this.tense.place(top, this.deskY, low, this.posts.visible);
     this.win.place(this.cell, this.posts.visible);
     this.tally.place(top, this.cell);
@@ -579,9 +586,17 @@ export class Stage {
     this.lamps.flow = this.wind.flow;
     this.spin.lone = this.tense.lone;
     this.spin.push = this.tense.push;
-    this.darken(this.tense.room);
+    const PT = spinLook.peekTease, live = this.peekTease.count, tense3 = live >= 3 && this.tense.on;
+    const tension = tense3 ? 0.25 + 0.75 * this.tense.gone : 0; // not-look: starts trembling at once, climbs to 1
+    const roomDark = Math.max(this.tense.room, tense3 ? lerp(PT.room3[0], PT.room3[1], this.tense.gone) : live >= 2 ? PT.room2 : 0);
+    const peekZoom = tense3 ? lerp(PT.zoom3[0], PT.zoom3[1], this.tense.gone) : live >= 2 ? PT.zoom2 : 0;
+    this.darken(roomDark);
     this.silk();
-    this.spin.step(dt, this.tense.beat, this.tense.on);
+    this.pairT = this.pairWait ? this.pairT + dt : 0;
+    const PB = spinLook.hope.pairBeat, pairPulse = this.pairWait ? PB.amp * (0.5 + 0.5 * Math.sin(this.pairT * PB.hz * Math.PI * 2)) : 0; // not-look: 0..1 wave
+    const beat = this.tense.on ? this.tense.beat : pairPulse;
+    this.spin.step(dt, beat, this.tense.on || this.pairWait);
+    this.peekTease.step(dt, beat, tension, tense3 ? this.tense.push : 0);
     this.magic.step(dt);
     this.seek(dt);
     this.lamps.wait = this.tense.on ? this.tense.gone : -1;
@@ -592,7 +607,7 @@ export class Stage {
     this.arch.step(dt, now, this.wind.pace, this.wind.stops.hits, 1 - this.darkened * archLook.dusk);
     this.sky.step(dt);
     this.field.y = this.spin.sag;
-    this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.gears.on || this.coupon.blown, this.tense.on ? this.tense.gone : -1);
+    this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.gears.on || this.coupon.blown, this.tense.on ? this.tense.gone : -1, peekZoom);
     // the reels rest while the velvet of the gears stands before them
     const covered = this.gears.covers;
     if (covered !== this.hidden) {

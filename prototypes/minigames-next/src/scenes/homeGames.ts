@@ -39,11 +39,13 @@ async function fetchTile(): Promise<boolean> {
     return false;
   }
 }
-/** `then`: once it has come. Asked for once a page, and again only after it failed. */
-export function bringTile(then?: () => void): void {
-  if (tileHere || !reelsOpen()) return;
+/** `then`: once it has come. Asked for once a page, and again only after it failed. Resolves with whether it is here. */
+export function bringTile(then?: () => void): Promise<boolean> {
+  if (tileHere) return Promise.resolve(true);
+  if (!reelsOpen()) return Promise.resolve(false);
   tile ??= fetchTile();
   if (then) void tile.then((come) => come && then());
+  return tile;
 }
 /** what the cards were built for: another answer, and they are built anew */
 export const cardsFor = (): string => [reelsCard(), reelsCard() && reelsPreview(), sapperOpen()].join();

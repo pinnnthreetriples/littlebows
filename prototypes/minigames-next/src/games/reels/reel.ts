@@ -214,6 +214,8 @@ export class Reel {
   private readonly own: number;
   private end = -1;
   private target: readonly Sym[] | null = null;
+  private teaser: Sym | null = null;
+  private teaserRow = -1;
   private top = 0;
   private cell = 1;
   private readonly side: number;
@@ -364,9 +366,16 @@ export class Reel {
   aim(target: readonly Sym[]): void {
     this.target = target;
   }
+  /** near-miss teaser: place `sym` just outside the stopped window so it visibly flashes past right before landing */
+  tease(sym: Sym | null, row = -1): void {
+    this.teaser = sym;
+    this.teaserRow = row;
+  }
   /** Off after `wait` s, to stand on its aim when `step` is told to brake. */
   start(wait: number): void {
     this.target = null;
+    this.teaser = null;
+    this.teaserRow = -1;
     this.wait = wait;
     this.end = -1;
     this.trim = 1;
@@ -490,6 +499,11 @@ export class Reel {
   private goal(n: number): void {
     this.more(n - 1);
     this.write(n, this.target!);
+    if (this.teaser && this.teaserRow >= 0 && this.target![this.teaserRow] !== this.teaser) {
+      // One cell below bottom row (just scrolled out) and one cell above top row (peeks during creep/overshoot): never touches the 4 landed cells
+      this.tape[back(n - 1)] = this.teaser;
+      this.tape[back(n + ROWS)] = this.teaser;
+    }
     this.end = n;
   }
   /** The last way of a wait: slower and slower for `s` seconds until it all but stands just over its place. */

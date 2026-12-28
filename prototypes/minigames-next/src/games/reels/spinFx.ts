@@ -367,6 +367,10 @@ export class SpinFx {
     o.held = held;
     o.out = 0;
   }
+  /** gently releases every held hope glow so it fades out cleanly */
+  fadeHopes(): void {
+    for (let i = 0; i < this.hopes.length; i++) this.hopes[i].held = false;
+  }
   /** the light of a win has come for this one: it lets it go */
   pass(cell: Cell): void {
     for (let i = 0; i < this.hopes.length; i++) if (this.hopes[i].cell === cell) this.hopes[i].held = false;
@@ -584,9 +588,9 @@ export class SpinFx {
       o.rays.scale.set(H.rays * grow * k * less);
       o.rays.rotation = this.clock * H.turn + i;
       // it burns lower and higher with the heart of the wait
-      o.halo.alpha = a * lerp(H.low, H.high, this.fuel);
+      o.halo.alpha = a * lerp(H.low, H.high, Math.max(this.fuel, o.held ? beat : 0));
       o.rays.alpha = a * H.rayA;
-      const F = H.flush, lit = back > 0 ? beat * lerp(F.a[0], F.a[1], Math.min(1, this.push)) : 0;
+      const F = H.flush, lit = back > 0 ? beat * lerp(F.a[0], F.a[1], Math.min(1, this.push)) : o.held ? beat * F.a[0] : 0;
       o.flush.visible = lit > 0;
       if (lit > 0) {
         o.flush.position.set(c.x, o.y);

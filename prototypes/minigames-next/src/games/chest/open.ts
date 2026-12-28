@@ -16,12 +16,13 @@ import { saleLook } from "../../design/parts/sale";
 import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
 import type { Chests, Sale } from "../../services/api";
-import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
+import { chestsOf, inPractice, last, leaveDeck, practiceNow, practiceReady, saleOf, saleSeen } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
 import { chestAhead, openChest, type ChestEnd } from "./scene";
 import { openSale, saleAhead } from "./sale";
+import { piecesOf } from "./peek";
 import { giftShop, playShop } from "./saleShop";
 
 const stageOf = ({ zone }: Layout): { w: number; h: number } => ({ w: zone.w, h: zone.h });
@@ -38,6 +39,8 @@ let waits = 0;
 export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
   const owner = `chestAhead${++waits}`;
   const size = stageOf(L), sale = saleOf(last(), p), trio = chestsOf(last(), p), names = sale || trio ? ["chest", "sale"] : ["chest"];
+  const peeks = sale?.peeks ?? trio?.peeks;
+  if (peeks?.some(Boolean)) void piecesOf(peeks).catch(() => undefined);
   await Promise.all(names.map((b) => (b === "sale" ? saleArt(owner) : acquire(b, owner, undefined, true))));
   const steps = sale || trio ? saleAhead(sale ? playShop(sale) : giftShop(trio!), size) : chestAhead(last()?.cards?.length || p.n, size.w, size.h);
   return { steps, free: () => names.forEach((b) => release(b, owner, true)) };
@@ -119,6 +122,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       leaveDeck();
       return false;
     }
+    if (inPractice() && !practiceNow().peeks.length) await Promise.race([practiceReady(), left]);
     // one video and a «Скидка» sector come as three ruby chests on the red page (sale.ts), else the deck's chest
     const size = stageOf(L), trio = chestsOf(last(), p), sale = saleOf(last(), p);
     // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window

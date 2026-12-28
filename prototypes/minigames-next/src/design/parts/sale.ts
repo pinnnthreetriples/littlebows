@@ -31,11 +31,11 @@ export const saleLook = {
      *  wide at u = 1, never nearer than `side` to the screen's edges; the crown on its seat, `sink` px into it, `top` px under the screen's top. In shares of its picture: the ribbon's middle,
      *  the number's middle, its widest and the height of its digits; the chains; the bulbs' sockets (the left half, from the top's middle round to the foot's), a socket's size, how many lights run round, how bright a bulb rests; the stones */
     sign: {
-      w: 340, /** its smallest scale (a low window) */ least: 0.52, side: 12, top: 5, ratio: 0.715, seat: 0.01, crown: { w: 82, ratio: 0.9375, sink: 4 }, chain: { w: 8, x: 0.24, foot: 0.1, lap: 0.975 },
-      ribbon: { y: 0.232, k: 0.97 }, sum: { y: 0.632, w: 0.56, h: 0.29, zoom: 1.42, cap: 58 },
-      bulb: { size: 0.026, period: 2.4, trains: 3, idle: 0.06 },
-      sockets: [[0.4667, 0.1012], [0.4016, 0.1053], [0.3379, 0.1134], [0.2742, 0.1275], [0.2135, 0.1538], [0.1556, 0.1923], [0.1136, 0.251], [0.102, 0.332], [0.1194, 0.415], [0.1252, 0.5], [0.1208, 0.583], [0.1035, 0.666], [0.1252, 0.7348], [0.1758, 0.7814], [0.2337, 0.8138], [0.2945, 0.834], [0.3553, 0.8482], [0.4117, 0.8704]],
-      stones: { list: [{ x: 0.5, y: 0.885, w: 0.24 }, { x: 0.5, y: -0.07, w: 0.2 }], tint: "red5", alpha: 0.6, hz: 0.45 },
+      w: 340, /** its smallest scale (a low window) */ least: 0.52, side: 12, top: 5, ratio: 0.736, seat: 0.025, crown: { w: 82, ratio: 0.9375, sink: 6 }, chain: { w: 8, x: 0.24, foot: 0.14, lap: 0.975 },
+      ribbon: { y: 0.195, k: 0.96, arcR: 0.88, fit: 0.58 }, sum: { y: 0.585, w: 0.56, h: 0.3, zoom: 1.42, cap: 58 },
+      bulb: { size: 0.026, period: 2.4, trains: 2, idle: 0.08 },
+      sockets: [[0.127, 0.512], [0.12, 0.592], [0.105, 0.674], [0.127, 0.742], [0.175, 0.788], [0.236, 0.818], [0.296, 0.838], [0.356, 0.854], [0.413, 0.87]],
+      stones: { list: [{ x: 0.5, y: 0.885, w: 0.24 }, { x: 0.5, y: -0.06, w: 0.2 }], tint: "red5", alpha: 0.6, hz: 0.45 },
     },
     /** the ribbon's words keep to the design system's ribbon; `foot`: what the sign leaves under itself */
     ribbon: { tone: "legend", foot: 8 },

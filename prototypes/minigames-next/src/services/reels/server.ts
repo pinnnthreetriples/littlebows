@@ -164,6 +164,9 @@ export const list = (): NonNullable<typeof reading> => (reading ??= read().final
 /** what can be won, by the server's last word (a closed game says nothing of it) */
 let table: ReelsPrize[] = [];
 export const prizes = (): readonly ReelsPrize[] => table;
+/** blurred preview addresses for the reels' near-miss video flip (empty when video previews are off) */
+let peeks: string[] = [];
+export const teasePeeks = (): readonly string[] => peeks;
 /** a list that the page's own deeds have overtaken is asked for anew, but he may spin faster than the lists come */
 const READS = 3;
 async function read(): Promise<{ open: boolean; plays: Play[] }> {
@@ -174,6 +177,7 @@ async function read(): Promise<{ open: boolean; plays: Play[] }> {
   } while (at !== deeds && ++n < READS);
   const old = at !== deeds;
   if (r.prizes.length) table = prizesOf(r.prizes);
+  if (r.tease_peeks) peeks = r.tease_peeks;
   const all = r.waits.flatMap((p) => {
     try {
       fits(p);

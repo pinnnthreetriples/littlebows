@@ -15,9 +15,9 @@ const SHOWS: readonly ReelsPlay[] = [
   { ...NONE, grid: rows("orb hat watch heart", "seven orb horse cards", "cards heart orb hat", "watch horse seven jester"), video: true, lines: [line("0123", 3)] },
   { ...NONE, grid: rows("watch hat heart horse", "jester heart seven orb", "cards horse watch hat", "orb cards cards seven"), sale: 25, lines: [line("2332", 3)] },
   { ...NONE, grid: rows("watch hat cards heart", "jester horse watch horse", "horse orb horse jester", "hat heart seven watch"), stars: 50, lines: [line("2121", 4)] },
-  { ...NONE, grid: rows("watch hat cards horse", "jester heart seven orb", "hat cards watch heart", "orb horse jester seven"), lines: [] },
+  { ...NONE, grid: rows("watch hat cards horse", "orb orb seven cards", "hat cards watch heart", "jester horse heart seven"), lines: [] },
   { ...NONE, grid: rows("hat heart watch cards", "seven seven seven seven", "seven seven seven seven", "jester orb horse hat"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
-  { ...NONE, grid: rows("orb seven horse heart", "cards watch jester hat", "heart orb cards seven", "hat horse watch jester"), lines: [] },
+  { ...NONE, grid: rows("cards seven horse heart", "orb cards jester hat", "heart hat horse seven", "hat horse watch jester"), lines: [] },
   { ...NONE, grid: rows("heart watch cards seven", "watch orb watch jester", "hat seven horse watch", "horse cards heart orb"), tries: 3, lines: [line("1012", 4)] },
   { ...NONE, grid: rows("seven orb heart watch", "jester cards jester hat", "horse jester seven cards", "heart watch hat orb"), coupon: 20, lines: [line("1212", 3)] },
   { ...NONE, grid: rows("cards heart orb hat", "horse seven hat heart", "watch watch watch jester", "orb hat cards seven"), tries: 1, lines: [line("2222", 3)] },
@@ -76,10 +76,12 @@ function gears(show: ReelsPlay, more: boolean): boolean {
 let wanted = false;
 export const want = (): void => void (wanted = true);
 
-/** The three of one won video: the demo's, or with the pieces the owner sees in his practice. */
-function chests({ video }: ReelsPlay): Pick<ReelsPlay, "chests" | "peeks"> {
-  const three = video ? chestsOf(null, { kind: "video", n: 1, rarity: 0 }) : null;
-  return three ? { chests: three, peeks: three.peeks } : {};
+/** The three of one won video or a won discount: the demo's, or with the real blurred pieces the owner sees in his practice. */
+function chests({ video, sale }: ReelsPlay): Pick<ReelsPlay, "chests" | "peeks"> {
+  if (!video && !sale) return {};
+  const three = chestsOf(null, { kind: "video", n: 1, rarity: 0 });
+  if (video) return three ? { chests: three, peeks: three.peeks } : {};
+  return three?.peeks?.length ? { peeks: three.peeks } : {};
 }
 
 /** One spin: a try is spent. Throws ApiError no_tries. */

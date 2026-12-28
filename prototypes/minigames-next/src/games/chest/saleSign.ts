@@ -3,15 +3,59 @@
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
+import { ribbonTone, type RibbonTone } from "../../design/catalog";
 import { saleLook } from "../../design/parts/sale";
 import { palette } from "../../design/tokens";
 import { TAU } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import { pic } from "../../ui/pixi/kit";
+import { onArc } from "../../ui/pixi/ribbon";
+import { Sticker, type StickerOpts } from "../../ui/pixi/sticker";
 import { Bulbs } from "./bulbs";
 import type { SaleLayout } from "./saleLayout";
 
 const L = saleLook.layout.sign, M = saleLook.motion.sign;
+
+/** The arched game-font title laid straight onto the integrated crimson banner of `sale_sign` (same Unbounded font & arc as Ribbon, without a second floating cloth). */
+export class SignTitle extends Container {
+  readonly title: Sticker;
+  private readonly look: Omit<StickerOpts, "text">;
+  private readonly arcR: number;
+  private said: string;
+  constructor(text: string, tone: RibbonTone, k: number, signW: number, short?: string) {
+    super({ label: "signTitle" });
+    this.said = text;
+    this.arcR = (L.ribbon.arcR * signW) / k;
+    this.look = { role: "ribbon", ink: ribbonTone[tone], zoom: 1 / k, fit: (L.ribbon.fit * signW) / k, letters: true };
+    this.title = new Sticker({ text, short, ...this.look });
+    this.addChild(this.title);
+    this.layoutTitle();
+  }
+  ahead(words: readonly (readonly [text: string, short?: string])[]): void {
+    for (const [text, short] of words) new Sticker({ text, short, ...this.look }).destroy();
+  }
+  setText(text: string, short?: string): void {
+    if (text === this.said) return;
+    this.said = text;
+    this.title.say(text, short);
+    this.layoutTitle();
+  }
+  private layoutTitle(): void {
+    const parts = this.title.parts;
+    const along = parts.length <= 1 ? [0] : parts.map((p) => p.x);
+    const slots = onArc(along, this.arcR);
+    for (let i = 0; i < parts.length; i++) {
+      const sl = slots[i];
+      if (!sl) continue;
+      parts[i].x = sl.x;
+      parts[i].y = sl.y;
+      parts[i].rotation = sl.r;
+    }
+  }
+  update(_t: number): void {
+    // static inside the sculpted frame; hook kept for SalePage's frame loop
+  }
+}
 
 export class SaleSign extends Container {
   private readonly bulbs = new Bulbs(L.bulb.period, L.bulb.idle);

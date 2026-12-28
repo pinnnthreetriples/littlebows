@@ -48,8 +48,8 @@ export interface WindHost extends Clockwork {
   camera: (k: number, x: number, y: number) => void;
   /** the emerald ends the row now (it does not wind) */
   rowGoes: () => boolean;
-  /** three alike stand on a line and the last reel still runs; a tap has cut its wait short */
-  tense: () => void; hastened: () => void;
+  /** three alike stand on a line and the last reel still runs; two gift symbols stand on reels 1–2 and the third reel runs; a tap has cut the wait short */
+  tense: () => void; pairTense?: () => void; hastened: () => void;
   /** a tap on the reels while a win is shown on them */
   hurry: () => void;
 }
@@ -88,9 +88,10 @@ export class Wind {
   /** when each reel brakes; whose the touches are */
   readonly stops = new Stops();
   private readonly drum = new Drumming();
-  /** the result is known; the last reel's own speed */
+  /** the result is known; the last and third reels' own speeds during anticipation */
   private aimed = false;
   private lastV = 0;
+  private midV = 0;
   private full = false;
   private back = false;
   private dimmed = false;
@@ -245,10 +246,10 @@ export class Wind {
     this.zone.eventMode = "static";
     return new Promise((done) => (this.done = done));
   }
-  /** The result has come: the reels may brake. `tense`: how much longer the last one runs. */
-  aim(tense: number): void {
+  /** The result has come: the reels may brake. `tense`: how much longer the last one runs; `midTense`: how much longer the third one runs. */
+  aim(tense: number, midTense = 0): void {
     this.aimed = true;
-    this.stops.wait(tense);
+    this.stops.wait(tense, midTense);
   }
   /** there is nothing to wind any more and he taps: the reels are to stop */
   private slam(): void {
@@ -256,6 +257,7 @@ export class Wind {
   }
   /** a wait that has begun is cut short */
   private hasten(): void {
+    this.h.reels[ALL - 2].hurry(CREEP.quick);
     if (!this.stops.tense) return;
     this.h.reels[ALL - 1].hurry(CREEP.quick);
     this.h.hastened();
@@ -442,12 +444,14 @@ export class Wind {
     // a share of what the watch held falls into each reel as it strikes; the last one is not waited for with it
     if (this.full) for (let i = 0; i < reels.length; i++) this.fx.due(i, i < stops.hits ? 0 : stops.at(i, this.brake) - (i === last ? stops.tense : 0) + spinLook.reel.brakeS - this.t);
     const held = stops.tense > 0 && stops.hits === last, creep = stops.tense ? (this.quick || stops.thrown ? CREEP.quick : CREEP.s) : 0;
+    const midHeld = stops.midTense > 0 && stops.hits === last - 1, midCreep = stops.midTense && !this.quick && !stops.thrown ? CREEP.pair : 0;
     this.lastV = held ? approach(this.lastV, W.tense.v, W.tense.rate, dt) : this.v;
-    this.sound.turn(this.lastV, (ALL - stops.hits) / ALL, held, this.back);
+    this.midV = midHeld ? approach(this.midV, W.tense.pairV, W.tense.rate, dt) : this.v;
+    this.sound.turn(held ? this.lastV : midHeld ? this.midV : this.v, (ALL - stops.hits) / ALL, held || midHeld, this.back);
     let still = true;
     for (let i = 0; i < reels.length; i++) {
-      const end = i === last;
-      reels[i].step(dt, this.t, end ? this.lastV : this.v, stops.at(i, this.brake), end ? creep : 0);
+      const end = i === last, mid = i === last - 1;
+      reels[i].step(dt, this.t, end ? this.lastV : mid ? this.midV : this.v, stops.at(i, this.brake), end ? creep : mid ? midCreep : 0);
       still &&= reels[i].still;
     }
     if (still) this.over();
@@ -491,6 +495,7 @@ export class Wind {
   struck(): void {
     const { stops } = this;
     if (stops.struck(this.t)) this.hasten();
+    if (stops.hits === ALL - 2 && stops.midTense) this.h.pairTense?.();
     if (stops.hits === ALL - 1 && stops.tense) this.h.tense();
   }
   /** a reel stands: it takes a quarter of the winding, a wound row only blinks; the same before a win and before nothing */

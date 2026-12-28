@@ -11,7 +11,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.reels import ReelSpin
 from shop_bot.db.models.scenarios import NewbieChest
+from shop_bot.db.models.video_peek import VideoPeek
+from shop_bot.db.models.videos import VideoLink
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import peek
 from shop_bot.services.games.deck import _settle_one
 from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.services.lifetime import utc_now
@@ -105,3 +109,20 @@ async def test_a_page_from_before_them_and_a_bigger_win_get_cards(
     assert "chests" not in body and len(body["cards"]) == amount
     async with sessionmaker() as session:
         assert await session.get(NewbieChest, body["play_id"]) is None
+
+
+async def test_get_reels_returns_tease_peeks_when_previews_are_ready(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await shop(sessionmaker, prize("stars", 7))
+    monkeypatch.setitem(settings.DEFAULTS, peek.SWITCH, "1")
+    async with sessionmaker() as session:
+        link = VideoLink(url="https://t.me/c/123456/99")
+        session.add(link)
+        await session.flush()
+        session.add(VideoPeek(link_id=link.id, state="ready", token="T" * 22))
+        await session.commit()
+    body = await (await web.get("/api/reels", headers=auth())).json()
+    assert len(body["tease_peeks"]) == 1 and "T" * 22 in body["tease_peeks"][0]

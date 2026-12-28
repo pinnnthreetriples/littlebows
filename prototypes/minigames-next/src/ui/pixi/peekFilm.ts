@@ -74,7 +74,7 @@ function rimTex(s: number, rim: number): Side[] {
 
 /** The painted parts of a window `s` px square: its rim, the strip in `phases` steps of a hole; how thick the rim is, how big the strip */
 function filmParts(s: number): { rim: Side[]; strips: Texture[]; edge: number; w: number; h: number } {
-  const edge = Math.max(F.rimMin, s * F.rimK), w = s * F.stripK, h = s - 2 * edge;
+  const edge = Math.max(F.rimMin, s * F.rimK), w = s * F.stripK, h = Math.max(1, s - 2 * edge - 1); // not-look: 1px inset inside rim
   return { rim: rimTex(s, edge), strips: stripTex(w, h, s * F.pitchK), edge, w, h };
 }
 /** which of the strip's steps is seen `run` frames into the piece: it steps on early in a frame, then stands */
@@ -201,10 +201,10 @@ export class PeekFilm extends Container {
       this.frame(n);
       this.flick.alpha = F.flicker.lo + Math.random() * (F.flicker.hi - F.flicker.lo);
     }
-    // the strips run: the holes step on with every phase of a frame, the film jumps between the moments
+    // the strips run: the holes step on with every phase of a frame, and clip cuts jolt softly inward without crossing the gold rim
     this.left.texture = this.right.texture = this.holes[filmPhase(run)];
     const j = this.jumpAt < 0 ? 1 : (t - this.jumpAt) / F.jumpT;
-    this.inner.y = j < 1 ? -this.size * F.jumpK * (1 - outCubic(j)) : 0;
+    this.inner.scale.y = j < 1 ? 1 - F.jumpK * (1 - outCubic(j)) : 1;
     if (j < 1) this.flick.alpha = Math.max(this.flick.alpha, F.flash * (1 - j));
   }
 }

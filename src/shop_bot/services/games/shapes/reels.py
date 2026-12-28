@@ -1,6 +1,6 @@
 """The screen of «Барабаны»; a spin's own answer is a Play (play.py)."""
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from pydantic import with_config
 
@@ -56,3 +56,5 @@ class ServerReels(TypedDict):
     gears are switched off, or the reels closed."""
     last: str | None
     """The request_id of the player's newest spin; null: none yet."""
+    tease_peeks: NotRequired[list[str]]
+    """Up to four ready blurred preview addresses for the reels' near-miss video flip (empty when video previews are off)."""
