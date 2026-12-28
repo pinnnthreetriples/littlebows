@@ -93,6 +93,9 @@ export class Tickets {
   private need = 0;
   private out = 0;
   private pace = 1;
+  /** they whirl round the great watch (gala/watch.ts): so much longer; told as the wheel sets off */
+  solemn = 1;
+  spins: (() => void) | null = null;
   private fast = 1;
   /** s since: it began; all of them hang; they are drawn together; they clapped; the sum has rammed them; they set off; the last one is home */
   private t = NEVER;
@@ -190,6 +193,10 @@ export class Tickets {
     for (const h of this.hoops) h.visible = false;
     this.body.visible = this.shine.visible = false;
   }
+  /** how far the wheel is, 0..1: whole, and shut as they clap */
+  get wound(): number {
+    return this.drawn < NEVER ? clamp01(this.drawn / W.s) : this.stood < NEVER ? 1 : 0;
+  }
   private of(p: Pair): number {
     return p[this.won > 1 ? 1 : 0];
   }
@@ -221,7 +228,7 @@ export class Tickets {
     if (up && this.hung === NEVER) this.hung = 0;
     this.hung += dt;
     if (this.drawn === NEVER && (this.hung >= H.s && this.hung < NEVER || this.t > H.patience)) this.wheel();
-    this.drawn += dt;
+    this.drawn += dt / this.solemn;
     const u = this.drawn < NEVER ? this.drawn / W.s : 0;
     if (u >= 1) return this.clap();
     for (let i = 0; i < this.out; i++) if (this.small[i].t >= 0) this.flies(this.small[i], u, dt);
@@ -230,6 +237,7 @@ export class Tickets {
   /** all of them hang: each has its spoke, the nearest one in the order they are round the middle now */
   private wheel(): void {
     this.drawn = 0;
+    this.spins?.();
     const { small, out, mid, y } = this;
     let base = 0;
     for (let i = 0; i < out; i++) {

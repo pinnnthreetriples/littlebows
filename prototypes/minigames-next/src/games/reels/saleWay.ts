@@ -100,12 +100,12 @@ export class Way implements Passage {
     return this.phase !== "off";
   }
 
-  /** What has won sets off, the curtain closes. `win`: what stands on the reels; null: nothing does, and it comes down from over the screen. */
-  begin(kind: Won, win: WinShow | null, brisk: boolean): void {
+  /** What has won sets off, the curtain closes. `win`: what stands on the reels; null: the clappers fly from the ball, or from above on a return. */
+  begin(kind: Won, win: WinShow | null, brisk: boolean, born?: { x: number; y: number }): void {
     const { actors } = this;
     this.kind = kind;
     this.n = win ? win.prizes((i, x, y, k, turn) => this.set(i, x + this.left, y + this.top, k, turn)) : PLACES;
-    if (!win) for (let i = 0; i < PLACES; i++) this.set(i, this.w / 2, P.above, 1, 0); // not-look: the middle of the screen, its own size
+    if (!win) for (let i = 0; i < PLACES; i++) this.set(i, born ? born.x + this.left : this.w / 2, born ? born.y + this.top : P.above, 1, 0); // not-look: the middle of the screen, its own size
     for (let i = 0; i < MOST; i++) {
       const { p } = actors[i];
       p.become(kind);

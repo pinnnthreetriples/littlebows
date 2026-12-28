@@ -18,6 +18,8 @@ const ACTS = { sheet: "acts" };
 const DESK = { sheet: "desk" };
 /** the way from the reels to the red page (the wine curtain, the clapper and the cards in parts), the coupon's figures and plate: a sheet of their own, so that the reels stay on one page */
 const STAGED = { sheet: "reveal" };
+/** the crystal ball and the video cards, shared by the single and multiple wins */
+const FILMED = { sheet: "film" };
 /** the velvet of the shows, as big as the stage: alone, or it takes a second page */
 const CLOTH = { sheet: "cloth" };
 /** «Лови шестерёнки» and «Завод»: the jewelled gears, the clock's ring, the signs, the glove */
@@ -27,12 +29,13 @@ const GRAND = { sheet: "grand" };
 /** the three shows of a big win: the hat, the curtain, the light they stand in, the cards, the horses, the largest letters */
 const SHOW = { sheet: "show" };
 /** the sheets of «Барабаны» that no first spin waits for: they come when the reels already stand (core/later.ts) */
-export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, GRAND.sheet, SHOW.sheet] as const;
+export const LATER_SHEETS = [STAGED.sheet, FILMED.sheet, CLOTH.sheet, GRAND.sheet, SHOW.sheet] as const;
 /** What each rare show is drawn with besides the sheets any spin needs, by what the spin's answer calls it: it lies on the graphics card for that show alone (scenes/reels.ts `raise`).
  *  tests/bot/reels-memory.spec.ts plays them all: a picture that is missing here is sent in the middle of the show */
 export const SHOW_ART = {
   sale: [STAGED.sheet],
-  video: [STAGED.sheet],
+  video: [STAGED.sheet, FILMED.sheet],
+  videos: [FILMED.sheet, GRAND.sheet],
   big: [GRAND.sheet, SHOW.sheet, CLOTH.sheet],
   catch: [GRAND.sheet, CLOTH.sheet],
   coupon: [STAGED.sheet, GRAND.sheet],
@@ -397,6 +400,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_watch: a("rl_sh_watch.png", "reels", 50, DRUMS), rl_lit_watch: a("rl_lit_watch.png", "reels", 106, DRUMS),
   rl_sh_heart: a("rl_sh_heart.png", "reels", 50, DRUMS), rl_lit_heart: a("rl_lit_heart.png", "reels", 106, DRUMS),
   rl_sh_jester: a("rl_sh_jester.png", "reels", 50, DRUMS), rl_lit_jester: a("rl_lit_jester.png", "reels", 105, DRUMS),
+  rl_go_sky: a("rl_go_sky.png", "reels", 170, FILMED), rl_go_glass: a("rl_go_glass.png", "reels", 170, FILMED), // the crystal ball a video is born from (tools/make-gala.py)
+  rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED),
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),
   rl_cd_star: a("rl_cd_star.png", "reels", 96, DRUMS), rl_cd_back: a("rl_cd_back.png", "reels", 96, DRUMS), // the cards that fly in the magic of the launch (tools/make-symbols.py)
   rl_gv_a: a("rl_gv_a.png", "reels", 160, DRUMS), rl_gv_b: a("rl_gv_b.png", "reels", 160, DRUMS), // the glove before and after it snaps its fingers (tools/make-glove.py, make-crisp.py)

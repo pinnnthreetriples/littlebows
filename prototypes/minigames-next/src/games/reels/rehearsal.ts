@@ -17,6 +17,7 @@ import { Lamps } from "./lamps";
 import { Magic } from "./magic";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
+import { galaAhead } from "./rehearsalGala";
 import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
 import { WinShow } from "./win/show";
@@ -170,6 +171,11 @@ class Hall {
     const quiet = (s: Step): Step => () => silently(s);
     return { spin: this.spins([...SYMBOLS, ...SYMBOLS].slice(from, from + COLS)).map(quiet), win: this.wins(n).map(quiet) };
   }
+  /** the hall of the great gifts: the tries, five videos, a great sum */
+  gala(queue: Step[], dt: number): void {
+    const { sparks, coins, reels } = this;
+    galaAhead(queue, { sparks, coins, cells: reels.map((r) => r.row(0)), top: R.top, low: R.top + COLS * this.cell, dt });
+  }
   /** it is taken down, a piece a step */
   gone(): Step[] {
     const { win, spin, tense, tally, flock, field } = this;
@@ -178,7 +184,7 @@ class Hall {
   }
 }
 
-/** `made`: the hall is put together and the emerald pressed, before the way in; `first`: a spin and a win on one line, for the one his first spin may bring; `more`: for when the reels rest, the acts of all the other symbols, and the hall is
+/** `made`: the hall is put together and the emerald pressed, before the way in; `first`: a spin and a win on one line, for the one his first spin may bring; `more`: for when the reels rest, the hall of the great gifts, the acts of all the other symbols, and the hall is
  *  taken down. Each ends before the next begins. */
 export function rehearsal(tall: number): { made: Step[]; first: Step[]; more: Step[] } {
   let hall!: Hall;
@@ -193,6 +199,6 @@ export function rehearsal(tall: number): { made: Step[]; first: Step[]; more: St
     made.push(...spin.splice(0, P.head));
     first.push(...spin, ...win);
   });
-  more.push(act(1, many), act(1 + many, many), act(1 + 2 * many, 1), () => void more.unshift(...hall.gone()));
+  more.push(() => hall.gala(more, rough), act(1, many), act(1 + many, many), act(1 + 2 * many, 1), () => void more.unshift(...hall.gone()));
   return { made, first, more };
 }

@@ -8,6 +8,7 @@ import { fieldSize } from "./reelsField";
 import { symbolSize } from "./reelsParts";
 import { archSize } from "./reelsArch";
 import { couponSize } from "./reelsCoupon";
+import { galaSize } from "./reelsGala";
 import { topSize } from "./reelsTop";
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
@@ -20,7 +21,7 @@ export type Sym = (typeof SYMBOLS)[number];
 /** of the pieces whose size the scene counts with */
 const counted = { rl_sc_cap: [930, 176], rl_sc_btn2: [1064, 196] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
-  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize, ...archSize, ...couponSize,
+  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize, ...archSize, ...couponSize, ...galaSize,
   rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
@@ -36,7 +37,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_b0: [251, 318], rl_bw_b1: [251, 318], rl_bw_b2: [251, 318], rl_bw_b3: [251, 318], rl_bw_b4: [251, 318], rl_bw_b5: [251, 318], rl_bw_b6: [251, 318], rl_bw_b7: [251, 318], rl_bw_b8: [251, 318], rl_bw_b9: [251, 318], rl_bw_sm: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
-  rl_video: [260, 255], rl_tag_minus: [165, 260], rl_tag_pct: [294, 260],
+  rl_fm_video: [480, 533], rl_video: [260, 255], rl_tag_minus: [165, 260], rl_tag_pct: [294, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
   rl_abc: [1340, 880],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
