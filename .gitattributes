@@ -5,3 +5,5 @@ prototypes/** export-ignore
 src/shop_bot/webapp/next/** -text
 # `git archive` (the deploy) writes the commit into it: the release of the error reports (shop_bot/sentry.py).
 src/shop_bot/REVISION export-subst
+# Git Bash reads these directly on Windows, including the scripts called by deploy.sh.
+*.sh text eol=lf
