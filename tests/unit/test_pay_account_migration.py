@@ -14,7 +14,7 @@ from shop_bot.services.seed import seed
 from shop_bot.services.seed_data import SCREENS
 from tests.unit.test_heleket_button_migration import _config
 
-BEFORE, REVISION = "zt1contacts", "zu1payaccount"
+BEFORE, REVISION = "zu1chesttaken", "zu1payaccount"
 OURS = ("pay_tries", "pay_account")
 SCREEN = (
     "SELECT id, title, text, texts, photo_file_id, media_caption_above FROM screens WHERE key = ?"

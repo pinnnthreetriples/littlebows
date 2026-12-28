@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "zu1payaccount"
-down_revision = "zt1contacts"
+down_revision = "zu1chesttaken"
 branch_labels = None
 depends_on = None
 
