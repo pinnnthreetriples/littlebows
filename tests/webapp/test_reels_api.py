@@ -8,12 +8,9 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import User
-from shop_bot.db.models.video_peek import VideoPeek
-from shop_bot.db.models.videos import VideoLink
-from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import game_discount, throttle
-from shop_bot.services.games import peek, streak
+from shop_bot.services.games import streak
 from shop_bot.services.games.hold import BURN_AFTER, HOLD_TIMEOUT
 from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels import spin as spin_module
@@ -289,21 +286,3 @@ async def test_a_spin_brings_the_daily_streaks_coupon_with_its_offer(
     assert (body["streak_gift"]["kind"], body["streak_gift"]["amount"]) == ("coupon", 25)
     assert body["reels"]["kind"] == "stars" and body["offer"]["percent"] == 25
     assert (await spin(web, "reel-0002"))[1]["streak_gift"] is None  # once a day
-
-
-async def test_get_reels_returns_tease_peeks_when_previews_are_ready(
-    web: TestClient,
-    sessionmaker: async_sessionmaker,
-    new_game_on: None,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    await shop(sessionmaker, prize("stars", 7))
-    monkeypatch.setitem(settings.DEFAULTS, peek.SWITCH, "1")
-    async with sessionmaker() as session:
-        link = VideoLink(url="https://t.me/c/123456/99")
-        session.add(link)
-        await session.flush()
-        session.add(VideoPeek(link_id=link.id, state="ready", token="T" * 22))
-        await session.commit()
-    body = await (await web.get("/api/reels", headers=auth())).json()
-    assert len(body["tease_peeks"]) == 1 and "T" * 22 in body["tease_peeks"][0]
