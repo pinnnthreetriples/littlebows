@@ -49,10 +49,10 @@ export function burstOpen(c: Chest, nth: number, at: number, tl: gsap.core.Timel
 }
 
 /** the ribbon (at scale `k`) names the outcome: its word shrinks away, the new one pops in, the ribbon swells once */
-export function retitle(title: Ribbon, text: string, tl: gsap.core.Timeline, k: number): void {
+export function retitle(title: Ribbon, [text, short]: readonly [text: string, short?: string], tl: gsap.core.Timeline, k: number): void {
   const R = M.retitle;
   tl.to(title.title.scale, { x: 0, y: 0, duration: R.out, ease: ease.in }, R.at);
-  tl.add(() => title.setText(text), R.at + R.out);
+  tl.add(() => title.setText(text, short), R.at + R.out);
   tl.fromTo(title.title.scale, { x: 0, y: 0 }, { ...M.unit, duration: R.pop, ease: ease.popStrong, immediateRender: false }, R.at + R.out);
   tl.fromTo(title.scale, { x: k, y: k }, { x: k * O.grow, y: k * O.grow, duration: R.pop / 2, yoyo: true, repeat: 1, immediateRender: false }, R.at + R.out);
 }

@@ -5,7 +5,7 @@
 // for a page that never says). The bought videos go to the chat and never into a deck: they cannot be sold for keys. The server decides, and its answer is what is shown.
 // What differs from game to game is asked of its shop (saleShop.ts). A won video comes to the same page: its first chest is free, and under the great button stands «Продать» (`gift`). Chests and moves: trioParts.ts, moves.ts; where all stands: saleLayout.ts; the rest: saleParts.ts.
 import gsap from "gsap";
-import { Container } from "pixi.js";
+import { Container, RenderLayer } from "pixi.js";
 import { layout, onLayout } from "../../core/viewport";
 import type { Step } from "../../core/ahead";
 import { nextFrame, onFrame, setWaiting } from "../../core/loop";
@@ -26,6 +26,7 @@ import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
+import { Sheen } from "../../ui/pixi/sheen";
 import { measure } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
@@ -98,7 +99,9 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   rays.tint = palette[saleLook.back.rays];
   hall.place(layout());
   yield;
-  const title = new Ribbon(tk(gift ? "trio.title" : "sale.word"), SL.ribbon.tone, lay.rk);
+  // what the ribbon says, and shorter where a small one has no room for it
+  const both = (key: string): [string, string] => [tk(key), tk(`${key}.short`)];
+  const title = gift ? new Ribbon(tk("trio.title"), SL.ribbon.tone, lay.rk, undefined, undefined, tk("trio.title.short")) : new Ribbon(tk("sale.word"), SL.ribbon.tone, lay.rk);
   title.scale.set(lay.rk);
   title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
   title.position.set((Ribbon.mid.x - L.ribbon.w / 2) * lay.rk, lay.ribbonY - lay.sign.y);
@@ -147,13 +150,18 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   // (its × turns from now on: no part is left after it, so a page given up half made leaves nothing running)
   const x = run(() => cross(W, () => ask()));
   // the words the ribbon will say are written once
-  title.ahead([tk("trio.doneOne"), tk("trio.doneAll"), tk(gift ? "trio.doneKey" : "sale.burnt")]);
+  title.ahead([[tk("trio.doneOne")], both("trio.doneAll"), gift ? both("trio.doneKey") : [tk("sale.burnt")]]);
   const lamps = new Set<LampButton>([...start.lamps, ...(sell?.lamps ?? [])]);
   // the ribbon over the number: its flames rise behind the cloth
   sign.addChild(sum, title);
   root.addChild(hall, rays, podium, row[0].slot, row[2].slot, row[1].slot);
   const every = [...gifts, ...bars, sell, away, out].flatMap((b) => (b ? [b.bar] : []));
-  root.addChild(...tags.map((g) => g.node), ...notes, sign, ...every, x.node, ...(question ? [question] : []), embers);
+  // all that shines under the buttons is drawn together, then all that shines over them: two buttons cost no more draw calls than one (games/reels/states/board.ts)
+  const lowLight = new RenderLayer(), highLight = new RenderLayer(), buttons = [...gifts, ...bars, sell, away, out].flatMap((b) => b?.lamps ?? []);
+  root.addChild(...tags.map((g) => g.node), ...notes, sign, lowLight, ...every, highLight, x.node, ...(question ? [question] : []), embers);
+  const shine = buttons.flatMap((b) => b.children.filter((c) => c.blendMode === "add")), lows = buttons.map((b) => b.children[0]);
+  lowLight.attach(...lows);
+  for (const run of [false, true]) highLight.attach(...shine.filter((c) => !lows.includes(c) && c instanceof Sheen === run));
   for (const c of [...notes, ...every]) c.visible = c === start.bar || c === sell?.bar;
   if (sell) sell.bar.alpha = 0;
   start.bar.alpha = x.node.alpha = sum.alpha = 0;
@@ -357,9 +365,9 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       deaf = clock + SM.deaf;
       choose();
     }
-    const name = tk(opened.size >= count ? "trio.doneAll" : "trio.doneOne");
+    const name: [string, string?] = opened.size >= count ? both("trio.doneAll") : [tk("trio.doneOne")];
     if (gift && opened.size > 1) tl.add(() => write(tk("feed.videos", { n: opened.size })), O.tense + O.lock); // not-look: the sign says one from the first
-    if (title.title.text !== name) retitle(title, name, tl, lay.rk);
+    if (title.title.text !== name[0]) retitle(title, name, tl, lay.rk);
     over = done;
     // three open heaps side by side keep inside the grid only drawn together first
     const together = fresh.length === count, k = Math.min(O.allK, (W - 2 * L.side) / (lay.rowW * O.openW));
@@ -426,7 +434,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       finish();
     }) : null;
     show(null, tl);
-    retitle(title, tk("trio.doneKey"), tl, lay.rk);
+    retitle(title, both("trio.doneKey"), tl, lay.rk);
     row.forEach((c, i) => {
       c.slot.eventMode = "none";
       swayOf(sways, i)?.kill();
@@ -550,7 +558,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       if (peek) tl.to(peek.layer, { alpha: 0, duration: BN.tags }, 0);
       shutAll();
       accent("fall");
-      tl.add(() => retitle(title, tk("sale.burnt"), gsap.timeline(), lay.rk), BN.word - M.retitle.at);
+      tl.add(() => retitle(title, [tk("sale.burnt")], gsap.timeline(), lay.rk), BN.word - M.retitle.at);
       tl.to(hall, { lit: 0, duration: P.s, ease: ease.in }, P.at);
       tl.to([rays, ...sign.shine, ...podium.shine], { alpha: 0, duration: P.s, ease: ease.in }, P.at);
       row.forEach((c, i) => {
