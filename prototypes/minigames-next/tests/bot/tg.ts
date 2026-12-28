@@ -309,7 +309,7 @@ export const TEN = /^×\s?10$/;
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel; not the owner. */
-export function stateBody(over: { /** «Барабаны» are open to the player, a prize of theirs waits; not given: closed, nothing waits */ reels?: boolean; reelsWaits?: boolean; tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: ServerPack[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number }; topup?: typeof TOPUP | null } = {}) {
+export function stateBody(over: { /** «Барабаны» are open to the player, a prize of theirs waits; not given: closed, nothing waits */ reels?: boolean; reelsWaits?: boolean; tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: ServerPack[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number }; topup?: typeof TOPUP | null; /** tries are bought from the account of the stars too (the owner's switch, on by itself); not given: off, and a tap on a pack goes straight to Telegram's stars */ account?: boolean } = {}) {
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
@@ -322,7 +322,7 @@ export function stateBody(over: { /** «Барабаны» are open to the playe
   return {
     games,
     free_available: over.free ?? true, free_resets_in: 39954,
-    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? PACKS, methods: ["stars"] },
+    tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? PACKS, methods: ["stars"], account: over.account ?? false },
     keys: over.keys ?? 1,
     stars: wallet.play + wallet.out,
     wallet,

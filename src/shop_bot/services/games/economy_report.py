@@ -3,7 +3,9 @@ N days, counted from what really happened (repos/economy.py), next to the plan t
 on its other tabs (economics.py).
 
 - `money`: `bought` is what the players paid for tries (the packs, at what they were sold for) and,
-  while it was open, for the top-up; `payers` the players who paid. `spent` is the plays on bought
+  while it was open, for the top-up; `payers` the players who paid. `account_tries` and
+  `account_stars` are the tries bought with won stars and what they took: no money, in none of the
+  figures about it (their plays are in `spent`). `spent` is the plays on bought
   tries at a try's price (`turnover`), `chest_tries` the tries paid for the videos of a win's
   chests, `won` the stars won in the room and in «Барабаны», every game together, `taken` those
   taken out. `return` is won / spent (the return the wheel is set by, whatever the packs'
@@ -97,6 +99,7 @@ async def report_json(
     taken = await eco.paid_out(span)
     held, held_out = await eco.balances(without)
     payers = await eco.payers(span)
+    account_tries, account_stars = await eco.from_account(span)
     spins, stars = await eco.room(span)
     discounts_won, discounts_used = await eco.discounts(span)
     sale = await uow.sale.totals(span)
@@ -107,6 +110,8 @@ async def report_json(
             "payers": payers.all,
             "new_payers": payers.new,
             "repeat_payers": payers.repeat,
+            "account_tries": account_tries,
+            "account_stars": account_stars,
             "spent": spent,
             "chest_tries": (await uow.chests.totals(span)).tries,
             "won": won,

@@ -10,7 +10,10 @@ from collections.abc import Iterator
 ANY = "*"  # the column's name is computed: `.values(**values)`, `.values({column: …})`
 
 COLUMNS = {
-    "User": {"game_stars", "game_stars_out", "bonus_tries", "game_tries", "game_keys"},
+    "User": {
+        *("game_stars", "game_stars_out", "bonus_tries", "game_tries", "game_keys"),
+        *("account_tries", "account_stars"),
+    },
     "StarMove": {"amount"},
     "TryKeyMove": {"amount"},
     "Invoice": {"status", "cents", "stars"},

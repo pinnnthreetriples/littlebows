@@ -126,8 +126,12 @@ async def deliver(uow: Uow, invoice: Invoice) -> None:
 
 
 async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = False) -> Rendered:
-    user = await uow.users.get(invoice.user_id)
-    tail = t("Попыток на счёте: {count}", count=user.tries_balance if user else invoice.item)
+    return await added_screen(uow, invoice.user_id, admin)
+
+
+async def added_screen(uow: Uow, user_id: int, admin: bool = False) -> Rendered:
+    user = await uow.users.get(user_id)
+    tail = t("Попыток на счёте: {count}", count=user.tries_balance if user else 0)
     return await compose(uow, "tries_bought", tail=tail, admin=admin)
 
 

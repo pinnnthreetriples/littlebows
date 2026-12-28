@@ -70,6 +70,7 @@
   "state.stars": "number",
   "state.topup": "null",
   "state.tries": "object",
+  "state.tries.account": "boolean",
   "state.tries.balance": "number",
   "state.tries.methods": "array",
   "state.tries.methods[]": "string",

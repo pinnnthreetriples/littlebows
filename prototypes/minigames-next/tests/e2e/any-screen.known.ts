@@ -17,7 +17,7 @@ export const KNOWN: Record<string, string> = {
   "sapper-almost": "640x360 667x375 844x390 844x330 932x430 320x480 844x390-notch-left 844x390-notch-right",
   "room-rules": "640x360 667x375 844x330 278x743 844x390-notch-left 844x390-notch-right",
   "room-rules-2": "844x330",
-  "room-window": "640x360 667x375 844x390 844x330 844x390-notch-left 844x390-notch-right",
+  "room-window": "640x360 667x375 844x330 844x390-notch-left 844x390-notch-right",
   "room-lure": "640x360 667x375 844x390 844x330 278x743 844x390-notch-left 844x390-notch-right",
   "room-no-key": "640x360 667x375 844x390 844x330 844x390-notch-left 844x390-notch-right",
   shop: "278x743",

@@ -29,7 +29,7 @@ async def _balance(shop: Shop, stars: int) -> None:
 async def test_a_balance_off_by_one_star_is_told_once(shop: Shop) -> None:
     await shop.add(
         User(id=OWNER, game_stars=99),
-        User(id=PAYER, game_stars=30),
+        User(id=PAYER, game_stars=30, game_stars_out=30),
         User(id=3),  # never had a star
         User(id=4),  # had some and spent them all
         StarMove(user_id=OWNER, amount=150, kind="topup"),
@@ -59,6 +59,28 @@ async def test_a_difference_that_changed_or_came_back_is_told_again(shop: Shop) 
     await _balance(shop, 7)
     await shop.check(DAY)
     assert len(shop.told) == 3
+
+
+async def test_stars_that_should_be_taken_out_and_cannot_are_told(shop: Shop) -> None:
+    """Of the stars the games give every one can be taken out: a gap means a wrong move of the second
+    account. The bought ones are only to play with, and what is left of them the ledger does not tell."""
+    await shop.add(
+        User(id=OWNER, game_stars=60, game_stars_out=50),
+        User(id=PAYER, game_stars=70, game_stars_out=30),  # bought some: a gap is right
+        User(id=3, game_stars=25, game_stars_out=25),
+        User(id=4, game_stars=9),  # wrong altogether: one line about it, not two
+        StarMove(user_id=OWNER, amount=182, kind="reelwin"),
+        StarMove(user_id=OWNER, amount=-122, kind="tries"),
+        StarMove(user_id=PAYER, amount=100, kind="topup"),
+        StarMove(user_id=PAYER, amount=-30, kind="spin"),
+        StarMove(user_id=3, amount=50, kind="streak"),
+        StarMove(user_id=3, amount=-25, kind="tries"),
+    )
+    await shop.check()
+    [message] = shop.told
+    assert "расхождений — 2." in message
+    assert f"Баланс игрока id {OWNER}: на счёте 60 ⭐, а вывести можно 50 ⭐" in message
+    assert "Баланс игрока id 4: на счёте 9 ⭐, по истории 0 ⭐" in message
 
 
 async def test_the_balances_are_checked_while_telegram_is_down(shop: Shop) -> None:

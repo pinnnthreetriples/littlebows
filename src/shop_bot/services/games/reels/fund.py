@@ -1,9 +1,12 @@
 """The fuse of the big star prizes of «Барабаны»: they are paid only out of the stars spent there.
 
-The fund is `reels_fund_pct` percent of the stars players paid for its spins (`ReelSpin.cost`: only a
-bought try costs any, and one bought with the game's stars costs none, spent.py), minus the stars its
-bought tries won, big prizes or not. What free and won tries win is held by the caps (limits.py) and
-does not drain it: with many of them it would never fill.
+The fund is `reels_fund_pct` percent of the stars its bought tries were bought for, minus the stars they
+won, big prizes or not. A try is bought with money (`ReelSpin.cost`) or from the player's account
+(`ReelSpin.returned`): a won star left the fund when it was won, so one that comes back for a try fills
+it as a paid one does; otherwise the more players play on what they won, the emptier the fund. Neither
+counts twice: a spin took one try, and each try has its share of its own pack (spent.py). What free and
+won tries win is held by the caps (limits.py) and does not drain it: with many of them it would never
+fill.
 A prize of stars of `reels_big_stars` or more is big: only a bought try can draw it, and only while the
 fund covers the whole of it, the spin's own cost not counted. Admins' spins count in nothing."""
 
@@ -40,8 +43,8 @@ async def _threshold(uow: Uow) -> int:
 async def raw(uow: Uow) -> int:
     """The fund as it adds up: below 0 while the bought tries have won more than their share."""
     pct = min(max(await uow.settings.get_int(FUND_PCT), 0), 100)
-    paid, paid_out = await uow.reels.spins.money(BOUGHT)
-    return paid * pct // 100 - paid_out
+    spent, paid_out = await uow.reels.spins.money(BOUGHT)
+    return spent * pct // 100 - paid_out
 
 
 async def big_open(uow: Uow) -> BigPrizes:

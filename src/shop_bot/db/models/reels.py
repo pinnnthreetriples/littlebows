@@ -81,7 +81,7 @@ class ReelSpin(Base):
     __table_args__ = (
         Index("ix_reel_spins_created", "created_at"),
         # all that the fund adds up (repos/reels.py `money`), so the rows themselves are not read
-        Index("ix_reel_spins_fund", "source", "admin", "kind", "amount", "cost"),
+        Index("ix_reel_spins_fund", "source", "admin", "kind", "amount", "cost", "returned"),
     )
 
     play_id: Mapped[int] = mapped_column(
@@ -95,9 +95,12 @@ class ReelSpin(Base):
     kind: Mapped[str] = mapped_column(String(16))
     amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The try's share of the stars paid with money for its pack: 0 for a free or won try, for a bought
-    # one that was itself won or bought with the game's stars, and once the pack was refunded. What
-    # the big prizes may be paid from (reels/fund.py).
+    # one that was itself won or bought from the account, and once the pack was refunded. What the big
+    # prizes may be paid from (reels/fund.py).
     cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The same share of a pack bought from the account: won stars that came back to the game. They fill
+    # the fund like paid ones, but are no money: the owner's reports of it leave them out.
+    returned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Its videos nobody chose about in time: neither the player's nor sold (games/deck.py).
     burned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The videos went to the chat because nobody chose in time, not because the player kept them.

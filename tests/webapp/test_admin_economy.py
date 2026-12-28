@@ -53,7 +53,8 @@ async def _seed(maker: async_sessionmaker) -> None:
     """Three players. This week: 300 stars bought in two top-ups (one player's first, the other's
     third) and a pack of a hundred tries for 1800 (the third's first payment, before it a refunded
     one), five plays on bought tries, two chests that sold videos for 6 and 4 tries, 150 stars won
-    with one key, 500 taken out. Ten days ago: one more top-up, one more play."""
+    with one key, four tries bought with a hundred of the won ones, 500 taken out. Ten days ago: one
+    more top-up, one more play, one more try from the account; the admin's own one is not counted."""
     now = utc_now()
     week, old = now - timedelta(days=2), now - timedelta(days=10)
     async with maker() as session:
@@ -82,12 +83,14 @@ async def _seed(maker: async_sessionmaker) -> None:
             (OTHER, 100, "topup", week),
             (OTHER, 50, "topup", old),
             (OTHER, 50, "topup", old),
-            (PLAYER, -100, "tries", week),
+            (PLAYER, -100, "tries", week, 4),
+            (PLAYER, -25, "tries", old, 1),
+            (ADMIN, -25, "tries", week, 1),
             (PLAYER, 150, "win", week),
             (PLAYER, -500, "withdraw", week),
         ]
-        for user, amount, kind, at in moves:
-            uow.add(StarMove(user_id=user, amount=amount, kind=kind, created_at=at))
+        for user, amount, kind, at, *ref in moves:
+            uow.add(StarMove(user_id=user, amount=amount, kind=kind, created_at=at, ref=sum(ref)))
         plays = [
             _play(game.id, 1, week, videos_count=1),
             _play(game.id, 2, week, tries_count=1),
@@ -132,6 +135,8 @@ async def test_the_week_is_counted_from_what_happened(
         "payers": 3,
         "new_payers": 2,
         "repeat_payers": 1,
+        "account_tries": 4,  # apart from the money: neither in «bought» nor in «payers»
+        "account_stars": 100,
         "spent": 125,
         "chest_tries": 6,
         "won": 150,

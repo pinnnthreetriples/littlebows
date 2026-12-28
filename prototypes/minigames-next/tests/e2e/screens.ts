@@ -75,11 +75,12 @@ async function tapPart(page: Page, label: string): Promise<void> {
   await still(page, 1500);
 }
 /** the word under this key as it may be drawn (a small window has the short one, a hint is in capitals) */
-const spelled = (lang: Lang, key: string): string[] => [MESSAGES[lang][key], MESSAGES[lang][`${key}.short`] ?? ""].map((s) => flat(s).toLowerCase());
+// Match the game's capitalisation (ui/pixi/sticker.ts), including Turkish i → İ and ı → I.
+const spelled = (lang: Lang, key: string): string[] => [MESSAGES[lang][key], MESSAGES[lang][`${key}.short`] ?? ""].filter(Boolean).map((s) => flat(s).toLocaleUpperCase(lang));
 /** whether a text is that word */
 const isWord = (lang: Lang, key: string): ((t: TextReport) => boolean) => {
   const same = spelled(lang, key);
-  return (t) => same.includes(flat(t.text).toLowerCase());
+  return (t) => same.includes(flat(t.text).toLocaleUpperCase(lang));
 };
 /** waits for a word by its key and taps it (the one on the top layer: a sheet may repeat a word of the page under it) */
 async function tapWord(page: Page, lang: Lang, key: string): Promise<void> {
@@ -93,9 +94,9 @@ async function tapWord(page: Page, lang: Lang, key: string): Promise<void> {
  *  a low window: its letters are inside by a hair on one machine and past the edge on another (a line of the text over it more), and
  *  a player taps the part he sees. Where less of it is left than half of the smallest zone there is nothing to tap: the test fails. */
 async function tapSeen(page: Page, lang: Lang, key: string): Promise<void> {
-  const { width, height } = page.viewportSize()!, ends = spelled(lang, key).filter(Boolean).map((s) => `«${s}»`);
+  const { width, height } = page.viewportSize()!, ends = spelled(lang, key).map((s) => `«${s}»`);
   const seen = async () => {
-    const z = (await page.evaluate(() => __probe.taps())).find((t) => ends.some((e) => flat(t.label).toLowerCase().endsWith(e)));
+    const z = (await page.evaluate(() => __probe.taps())).find((t) => ends.some((e) => flat(t.label).toLocaleUpperCase(lang).endsWith(e)));
     if (!z) return null;
     const x = Math.max(0, z.x), y = Math.max(0, z.y), w = Math.min(width, z.x + z.w) - x, h = Math.min(height, z.y + z.h) - y;
     return Math.min(w, h) < touch.min / 2 ? null : { x: x + w / 2, y: y + h / 2 };
@@ -215,6 +216,15 @@ const toVault: Go = async (page, lang) => {
 const toProfile: Go = async (page, lang) => {
   await tapPart(page, "avatar");
   await shows(page, lang, "profile.title");
+};
+/** the shop, the pack of ten, how to pay for it (the pack's card is found by its count: the word of it is a picture's) */
+const toPay: Go = async (page, lang) => {
+  await tapPart(page, "triesChip");
+  await shows(page, lang, "shop.title");
+  const ten = async () => ((t) => (t ? { x: t.x + t.w / 2, y: t.y + t.h / 2 } : null))((await texts(page)).find((t) => !t.off && t.layer > 0 && /^[×x]\s?10$/.test(flat(t.text))));
+  await expect.poll(async () => !!(await ten()), { timeout: 30_000, message: "the pack of ten in the shop" }).toBe(true);
+  await click(page, await onScreen(page, ten, "the pack of ten"));
+  await shows(page, lang, "sheets.payWith");
 };
 const tutorial = (n: number): Go => async (page, lang) => {
   const step = (k: number) => expect.poll(async () => ((h) => h?.step === k && h.win === 1 && !!h.card)(await hook(page, "intro")), { timeout: 30_000, message: `the tutorial's step ${k}` }).toBe(true);
@@ -365,6 +375,10 @@ export const SCREENS: Screen[] = [
   }),
 
   at("pages", "shop", "bal=15&disc=50", async (page, lang) => { await tapPart(page, "triesChip"); await shows(page, lang, "shop.title"); }),
+  // how to pay for a pack: the account covers it, it does not, and the page that asks once more before it is taken
+  at("pages", "pay", "play=0&out=600", toPay),
+  at("pages", "pay-short", "play=0&out=100", toPay),
+  at("pages", "pay-sure", "play=0&out=600", async (page, lang) => { await toPay(page, lang); await tapWord(page, lang, "sheets.viaAccount"); await still(page, 2000); }),
   at("pages", "offer", "bal=15&disc=50", async (page, lang) => { await tapPart(page, "offer"); await shows(page, lang, "offer.title"); }),
   at("pages", "profile", "bal=15&disc=50", toProfile),
   at("pages", "profile-lower", "bal=15&disc=50", async (page, lang) => { await toProfile(page, lang); await toEnd(page); }),
@@ -377,7 +391,7 @@ export const SCREENS: Screen[] = [
     await probe(page, "go", "profile");
     await tapWord(page, lang, "wd.title");
     await shows(page, lang, "wd.title", true);
-    const link = flat(MESSAGES[lang]["wd.terms"]).split(" ")[0].toLowerCase(), at = async () => (await texts(page)).find((t) => t.layer > 0 && flat(t.text).toLowerCase() === link);
+    const link = flat(MESSAGES[lang]["wd.terms"]).split(" ")[0].toLocaleUpperCase(lang), at = async () => (await texts(page)).find((t) => t.layer > 0 && flat(t.text).toLocaleUpperCase(lang) === link);
     await expect.poll(async () => !!(await at()), { timeout: 30_000, message: `«${link}» under the button` }).toBe(true);
     await click(page, await onScreen(page, async () => ((t) => (t ? { x: t.x + t.w / 2, y: t.y + t.h / 2 } : null))(await at()), link));
     await still(page, 2500);

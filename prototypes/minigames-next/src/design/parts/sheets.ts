@@ -1,7 +1,7 @@
 // The bottom sheets (old ds sheet.css + shell/home/sheets.css + funnel/sheets.css): the shared sheet base and
 // its common pieces (the look of each sheet: sheetsLate.ts; design system). Sizes are CSS px at the 390 phone;
 // the old CSS numbers are kept as they were.
-import { ease, space, time } from "../tokens";
+import { cta, ease, space, time } from "../tokens";
 
 export const sheetsLook = {
   /** a scale back to normal */
@@ -79,16 +79,32 @@ export const sheetsLook = {
   /** a prize rig drawn small (the almost rows): the box the rig is drawn in, the "at rest" time */
   rig: { box: 160, rest: 99 },
 
-  /** the window «чем платишь» inside the pay sheet: two equal rows (the coin or the star, the word), `gap` between them,
+  /** the window «чем платишь» inside the pay sheet: equal rows (the coin or the star, the word), `gap` between them,
    *  `top` over them (the ribbon's stars hang there), `bottom` under them; the picture stands `pad` from the row's end, the word `gap` after it */
   payChoice: {
     /** `sumGap`: from the word to what the way takes, at the row's end */
     row: { h: 62, gap: 12, icon: 40, pad: 16, wordGap: 8, slack: 10, sumGap: 8, sum: "num", eps: 0.01, press: 0.97 },
     /** the same where a word would have to shrink beside its sum */
     tight: { icon: 32, pad: 9, wordGap: 6, slack: 0, sum: "numS" },
-    top: 34, bottom: 8,
+    /** a screen too low for all the rows (a phone on its side): lower ones, closer */
+    low: { h: 52, gap: 8 },
+    /** the sum under the word, where there is no room beside it: the word goes up to the round corner and keeps off it */
+    under: { slack: 9 },
+    /** a row with a line under its word: where they stand, of the height */
+    two: { word: 0.33, line: 0.7 },
+    /** too few stars on the account: how dim the row is; it swells for a moment when it is tapped */
+    short: { alpha: 0.5, deny: { pop: 1.04, duration: time.long1 } },
+    /** `air`: more over the rows where the screen has it, so that they stand clear of the ribbon's tails */
+    top: 34, air: 10, bottom: 8,
     /** the rows come in one after another */
     in: { rise: 14, step: 0.06, duration: time.medium3 },
+  },
+  /** the last step of a purchase from the account, a page after the pay window: the picture of what is bought, how many tries, a plate with two
+   *  sums (a line `h` tall, the words `pad` from the plate's side, `gap` from a word to its sum at least; `beside`: its share of the width where the count stands beside it), a
+   *  note, the button. `lock`: s the button takes no tap after the page has come (the second tap of a double one) */
+  paySure: {
+    art: { w: 170, h: 96, gap: space[2] }, count: { h: 34, gap: space[4] }, line: { h: 32, pad: space[4], padY: space[1], gap: space[2] }, beside: 0.66, note: { gap: space[3] },
+    cta: { ...cta.main, top: space[2], bottom: -8 }, lock: 0.45,
   },
   ease: { pick: ease.spring, pop: ease.pop, out: ease.out },
 } as const;

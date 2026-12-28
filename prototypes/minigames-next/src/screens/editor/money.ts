@@ -65,6 +65,7 @@ export function buildMoney(width: number, host: Host): Tab {
     page.group(col, tk("editor.moneyStars"), (c, rw) => {
       c.put(infoRow(rw, tk("editor.moneyBought"), num(m.bought)));
       c.put(infoRow(rw, tk("editor.moneyPayers"), tk("editor.moneyPayersOf", { n: m.payers, a: m.new_payers, b: m.repeat_payers })));
+      c.put(infoRow(rw, tk("editor.moneyAccount"), tk("editor.moneyAccountOf", { n: num(m.account_tries), s: num(m.account_stars) })));
       c.put(infoRow(rw, tk("editor.moneySpent"), num(m.spent)));
       c.put(infoRow(rw, tk("editor.moneyChests"), num(m.chest_tries)));
       c.put(infoRow(rw, tk("editor.moneyWon"), num(m.won)));

@@ -1,27 +1,31 @@
 // «НЕТ ПОПЫТОК» / «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened when no try is left and the stars to play with
-// (old ones: the won and the given ones are only to be taken out) do not cover a spin. «ПОЧТИ ХВАТАЕТ» only when they cover at least `near` of
+// (old ones: the won and the given ones pay for tries, not for a spin) do not cover a spin. «ПОЧТИ ХВАТАЕТ» only when they cover at least `near` of
 // the cheapest buy, else an honest «НЕТ ПОПЫТОК» (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). What is on it and how it looks: almostLead.ts (owner
 // 2026-12-18). The pack of five wears «ВЫГОДНО» only when a try in it costs less than one alone.
-// A tap buys what the card says for the price it says (owner 2026-12-24: «5 попыток» for 125 opened an invoice of 250 and gave stars);
+// A tap asks how to pay (payChoice.ts) and buys what the card says for the price it says (owner 2026-12-24: «5 попыток» for 125 opened an invoice of 250 and gave stars);
 // one try the stars cover just closes the sheet (the spin is the player's next tap).
 import type { Container } from "pixi.js";
 import { warm } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { DEMO } from "../../services/api";
-import { freeLeft, getWallet, methods, packs } from "../../services/game";
+import { freeLeft, getWallet, packs } from "../../services/game";
 import { warmLetters } from "../../ui/pixi/kit";
 import { violetGlassSteps } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
 import { runTries, tk } from "./flows";
 import { layAlmostIn, type Ask, type Buy } from "./almostLead";
+import { RigIcon } from "./parts";
+import { ownFor, payTap, waysOf, type PayMethod } from "./payChoice";
+import type { Own } from "./paySure";
+import { ownPrice } from "./shopCard";
 
 const K = sheetsLook, A = sheetsLateLook.almost;
 
 /** what the sheet is about: the buys, what the player has, how far from the cheapest he is */
 function planOf(need: number): { need: number; have: number; buys: Buy[]; short: boolean; near: boolean } {
   const wallet = getWallet();
-  const have = wallet.play; // the won and the given ones are only to be taken out
+  const have = wallet.play; // the won and the given ones pay for tries, not for a spin
   // the packs' own prices: the player's discount is in them, as in the invoice
   const pack = (n: number): number => packs().find((p) => p.count === n)?.stars ?? n * (need > 0 ? need : wallet.price);
   const one = DEMO ? A.demoTry1 : pack(1), five = DEMO ? A.demoTry5 : pack(K.bigPack);
@@ -71,13 +75,20 @@ export function almostAhead(need: number, q: (() => void)[]): void {
 function* build(s: Sheet, plan: Plan): Generator<void, { h: number; rows: Container[] }> {
   const rows: Container[] = [];
   const ticks: ((t: number) => void)[] = [];
-  const act = async (b: Buy): Promise<void> => {
-    if (b.count === 1 && getWallet().play >= getWallet().price) return s.close();
-    const { no } = await runTries(b.count, s, methods().includes("stars") ? "stars" : "cryptobot", b.price);
+  const buy = async (b: Buy, method: PayMethod, price: number): Promise<void> => {
+    const { no } = await runTries(b.count, s, method, price);
     // refused, and the prices are others now: the window comes again with them, the refusal's words in it
     if (no && !s.isClosed && planOf(plan.need).buys.some((n, i) => n.price !== plan.buys[i].price)) void openAlmost(plan.need, no);
   };
-  const ask: Ask = { ...plan, act: (b) => void act(b) };
+  const own = (b: Buy): Own | null => {
+    const pack = packs().find((p) => p.count === b.count);
+    return pack ? ownFor(ownPrice(pack)) : null;
+  };
+  const act = (b: Buy): void => {
+    if (b.count === 1 && getWallet().play >= getWallet().price) return s.close();
+    payTap(s, waysOf, (m, price) => void buy(b, m, price), () => ({ stars: b.price, own: own(b), count: b.count, art: (_w, h) => new RigIcon(b.rig, h) }))();
+  };
+  const ask: Ask = { ...plan, act };
   const y = yield* layAlmostIn(s, ask, rows, ticks);
   s.tick((t) => {
     for (const f of ticks) f(t);

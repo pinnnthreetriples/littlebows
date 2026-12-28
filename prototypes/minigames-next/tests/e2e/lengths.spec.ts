@@ -15,7 +15,7 @@ const OUT = process.env.LENGTHS_OUT;
 if (OUT) mkdirSync(OUT, { recursive: true });
 
 const WORDY = [
-  "win-video", "win-tries", "win-discount", "win-miss", "shop", "offer", "profile", "topup", "wheel-stars", "almost-3", "almost-22",
+  "win-video", "win-tries", "win-discount", "win-miss", "shop", "pay", "pay-short", "pay-sure", "offer", "profile", "topup", "wheel-stars", "almost-3", "almost-22",
   "deck", "deck-summary", "room", "room-lure", "room-no-key", "trio",
 ];
 

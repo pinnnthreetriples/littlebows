@@ -118,6 +118,7 @@ SETTINGS: dict[str, tuple[str, Show | None]] = {
     "premium_default_stock": ("Тираж нового выпуска", _plain),
     "game_try_price_cents": ("Цена попытки", _dollars),
     "game_try_price_stars": ("Цена попытки", _stars),
+    "tries_account_enabled": ("Попытки со счёта", _switch),
     "game_star_packs": ("Пакеты игровых звёзд", _plain),
     "stoploss_enabled": ("Недельная поправка шансов", _switch),
     "stoploss_min_plays": ("Игр в неделю для поправки", _plain),

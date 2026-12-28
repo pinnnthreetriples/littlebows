@@ -18,6 +18,7 @@ from shop_bot.db.models.room import Payout
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.tariffs import FullAccessTariff
 from shop_bot.handlers.admin.common import AdminInput, adm
+from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
 
 HELPER, ADDED = 77, 78  # an admin from .env who is not the first one; one added in the bot
@@ -225,6 +226,19 @@ async def test_the_other_admins_keep_the_rest(
     assert settings["luck_reminder_enabled"] == "0"
     assert tariff is not None and (tariff.enabled, tariff.name) == (False, "Новый")
     assert user is not None and user.banned
+
+
+async def test_only_the_main_admin_opens_and_closes_the_payment_from_the_account(
+    helper: Chatter, main: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    for chatter, kept in ((helper, "1"), (main, "0")):
+        await chatter.press_data(adm("games"))
+        assert ("💰 Попытки со счёта: вкл" in chatter.buttons()) is (chatter is main)
+        assert "💰 Попытки со счёта: можно" in chatter.text()
+        await chatter.press_data(adm("games", "account"))
+        async with sessionmaker() as session:
+            assert await Uow(session).settings.get("tries_account_enabled") == kept
+    assert any(PAYMENT in alert for alert in helper.alerts())
 
 
 async def test_with_no_admin_ids_nobody_is_main_and_nothing_breaks(

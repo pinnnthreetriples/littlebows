@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
@@ -14,8 +14,9 @@ from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 # days in a row (owner 2026-12-25: every star the games give can be taken out) or a refunded
 # withdrawal adds to them, a withdrawal takes from them and never from the stars to play with.
 OUT_KINDS = frozenset({"win", "reelwin", "streak", "withdraw", "wd_back"})
-# Spent from the stars to play with alone (owner 2026-12-24: the won ones are only to be taken out).
-PLAY_KINDS = frozenset({"spin", "tries"})
+# Spent from the stars to play with alone: a play is never paid with the won ones at once. They buy a
+# pack of tries («tries», owner 2026-12-26), or are taken out.
+PLAY_KINDS = frozenset({"spin"})
 
 # The plays paid from the wallet at once: a row «spin» each. The tries of a row «tries» are not among
 # them: they are played later, and which of the bought tries a play spent is not kept.
@@ -55,7 +56,7 @@ class WalletRepo:
 
         The account follows the kind: OUT_KINDS move the stars that can be taken out; any other
         kind adds stars to play with, or takes those first and the ones to take out after them (a
-        refund); PLAY_KINDS never take the won ones.
+        pack of tries, a refund); PLAY_KINDS never take the won ones.
 
         `told` False: `on_move` does not hear of it («Барабаны» tell of a whole visit at once)."""
         total = User.game_stars + amount
@@ -203,6 +204,21 @@ class WalletRepo:
         )
         rows = (await self.session.execute(stmt)).all()
         return [(user_id, stars, int(moved)) for user_id, stars, moved in rows]
+
+    async def off_accounts(self) -> list[tuple[int, int, int]]:
+        """The players who have stars only to play with and never bought any: (user id, stars, of them to
+        take out). Every star the games give can be taken out (OUT_KINDS), a purchase of tries takes
+        from both accounts, and the balances from before that rule were made even (migration
+        zq1giftstarsout), so without a «topup» the two are always equal. For a player who has one
+        the ledger does not tell what was left of it: he is not looked at."""
+        topped = exists().where(StarMove.user_id == User.id, StarMove.kind == "topup")
+        stmt = (
+            select(User.id, User.game_stars, User.game_stars_out)
+            .where(User.game_stars != User.game_stars_out, ~topped)
+            .order_by(User.id)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return [(user_id, stars, out) for user_id, stars, out in rows]
 
     async def paid_total(self, user_id: int) -> int:
         """The Stars the player really paid in all: delivered invoices of any kind (stars, tries,

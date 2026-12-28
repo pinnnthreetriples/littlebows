@@ -24,14 +24,15 @@ class GiftRepo:
         return gift
 
     async def spent(self, user_id: int) -> int:
-        """The stars the player's plays cost: the plays and the tries paid from the wallet, and the
-        tries bought with money and already played, each at what it was bought for, the first paid
-        first. A pack pays only for plays made after it was paid: those before it were on tries it
-        has nothing to do with (won ones, those bought with the game's stars)."""
+        """The stars the player's plays cost: the plays paid from the wallet at once, and the tries
+        bought with money and already played, each at what it was bought for, the first paid first.
+        A pack pays only for plays made after it was paid: those before it were on tries it has
+        nothing to do with (won ones). Tries bought from the account cost nothing here: their stars
+        were won, and the same ones going round would fetch the gifts (games/tries_for_stars.py)."""
         moves = (StarMove.user_id == user_id, StarMove.amount < 0)
         stars = await self.session.scalar(
             select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
-                *moves, StarMove.kind.in_(("spin", "tries"))
+                *moves, StarMove.kind == "spin"
             )
         )
         plays = select(func.count(GamePlay.id)).where(

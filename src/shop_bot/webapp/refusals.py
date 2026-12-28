@@ -16,6 +16,7 @@ from shop_bot.services.games.reels.gears import GearsGone
 from shop_bot.services.games.reels.spin import NothingToWin, ReelsOff
 from shop_bot.services.games.room import NoKeys
 from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
+from shop_bot.services.games.tries_for_stars import AccountOff
 from shop_bot.services.games.withdraw import BelowMin, NotReady
 from shop_bot.services.throttle import TooOften
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, UOW
@@ -26,6 +27,12 @@ PLAY: Known = {
     PriceChanged: ("price_changed", 409),  # the page reads the price again
     NoTries: ("no_tries", 400),  # it offers to buy tries
     NoStars: ("no_stars", 400),
+}
+# A pack of tries bought from the player's account: nothing is taken, and the page reads its numbers again.
+ACCOUNT: Known = {
+    PriceChanged: ("price_changed", 409),
+    NoStars: ("no_stars", 400),
+    AccountOff: ("account_off", 409),
 }
 # «Барабаны» tell the page more. 409: it reads GET /api/reels again.
 SPIN: Known = PLAY | {

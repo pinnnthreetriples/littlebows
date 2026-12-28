@@ -1,5 +1,6 @@
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import ColumnElement, case, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.room import BONUS, BOUGHT, TryKeyMove
@@ -7,6 +8,20 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.contacts import ContactRepo
 from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 from shop_bot.services.identity import GUEST_MIN
+
+
+def _account_left(taken: int) -> dict[InstrumentedAttribute[int], ColumnElement[int]]:
+    """What becomes of the tries bought from the account when `taken` bought ones are spent: they are the
+    last to go, and with each goes its share of the stars paid for them, so that no star and no try is
+    counted twice however the player gets rid of them."""
+    left = User.game_tries - taken
+    more = User.account_tries > left  # some of those go too
+    return {
+        User.account_tries: case((more, left), else_=User.account_tries),
+        User.account_stars: case(
+            (more, User.account_stars * left // User.account_tries), else_=User.account_stars
+        ),
+    }
 
 
 class UserRepo:
@@ -93,15 +108,30 @@ class UserRepo:
             await self.session.refresh(user)  # the row changed behind the loaded object's back
 
     async def add_tries(
-        self, user_id: int, count: int, *, bonus: bool, kind: str, ref: int | None = None
+        self,
+        user_id: int,
+        count: int,
+        *,
+        bonus: bool,
+        kind: str,
+        ref: int | None = None,
+        account_stars: int = 0,
     ) -> None:
         """Adds game tries, won or gifted ones (`bonus`) or bought ones, and writes the ledger row
-        (`kind`, `ref`: TryKeyMove). One statement, so parallel additions never lose one."""
+        (`kind`, `ref`: TryKeyMove). One statement, so parallel additions never lose one.
+        `account_stars`: what the player's account paid for these bought ones."""
         column = User.bonus_tries if bonus else User.game_tries
+        account_tries = count if account_stars else 0
         result = await self.session.execute(
             update(User)
             .where(User.id == user_id)
-            .values({column: column + count})
+            .values(
+                {
+                    column: column + count,
+                    User.account_tries: User.account_tries + account_tries,
+                    User.account_stars: User.account_stars + account_stars,
+                }
+            )
             .execution_options(synchronize_session=False)
         )
         if getattr(result, "rowcount", 0) == 1:
@@ -126,7 +156,7 @@ class UserRepo:
             result = await self.session.execute(
                 update(User)
                 .where(User.id == user_id, column > 0)
-                .values({column: column - 1})
+                .values({column: column - 1, **(_account_left(1) if what == BOUGHT else {})})
                 .execution_options(synchronize_session=False)
             )
             if getattr(result, "rowcount", 0) == 1:
@@ -147,7 +177,13 @@ class UserRepo:
         result = await self.session.execute(
             update(User)
             .where(User.id == user_id, User.bonus_tries >= won, User.game_tries >= count - won)
-            .values(bonus_tries=User.bonus_tries - won, game_tries=User.game_tries - (count - won))
+            .values(
+                {
+                    User.bonus_tries: User.bonus_tries - won,
+                    User.game_tries: User.game_tries - (count - won),
+                    **_account_left(count - won),
+                }
+            )
             .execution_options(synchronize_session=False)
         )
         done = getattr(result, "rowcount", 0) == 1
@@ -173,7 +209,7 @@ class UserRepo:
         result = await self.session.execute(
             update(User)
             .where(User.id == user_id, User.game_tries >= taken)
-            .values(game_tries=User.game_tries - taken)
+            .values({User.game_tries: User.game_tries - taken, **_account_left(taken)})
             .execution_options(synchronize_session=False)
         )
         done = getattr(result, "rowcount", 0) == 1

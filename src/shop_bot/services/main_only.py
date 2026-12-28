@@ -46,7 +46,10 @@ SECTIONS: dict[str, str | dict[str, str]] = {
     "settings": {"stars_bot": STARS_BOT},  # and the actions on a key of SETTINGS
     "video_prices": {"set": PRICES},
     "tariffs": {"stars": PRICES, "cents": PRICES},
-    "games": dict.fromkeys(("price_stars", "price_usd", "chests_price", "chests_set"), PRICES),
+    "games": {
+        **dict.fromkeys(("price_stars", "price_usd", "chests_price", "chests_set"), PRICES),
+        "account": PAYMENT,
+    },
     "videos": {"premium_on": PREMIUM_SALES, "premium_off": PREMIUM_SALES},
     "premium": {
         **dict.fromkeys(("name", "text", "stars", "cents", "stock", "more"), PREMIUM),

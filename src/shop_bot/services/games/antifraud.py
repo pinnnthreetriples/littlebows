@@ -20,17 +20,20 @@ WAGER_MAX = 20
 HIGH_RATIO = 5  # flag a player whose payouts in all are over 5x their lifetime deposits
 BIG_TOPUP = 1000  # stars paid within HOLD in all: Telegram may still take them back, better to wait
 DEPOSIT_REQUIRED = mark(
-    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту."
+    "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту. "
+    "Купленные со счёта не считаются."
 )
-WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
+WAGER_REQUIRED = mark(
+    "Для вывода нужно сыграть в играх ещё на {need} ⭐. Считаются только попытки, купленные за деньги."
+)
 # Instead of the two above, in Russian only (the owner, 2026-12-25): the other languages go on counting
 # stars, so it has no translation and is not marked for one.
 TRIES_LEFT = "Тебе осталось сыграть {count} {word}."
 
 
 class DepositRequired(Notice):
-    """Player has never bought tries (or, before, stars) with money: tries bought with the stars of the
-    daily streak are no payment (error "deposit_required")."""
+    """Player has never bought tries (or, before, stars) with money: tries bought with the stars of his
+    account are no payment (error "deposit_required")."""
 
 
 class WagerRequired(Notice):
@@ -46,6 +49,7 @@ class Dossier:
     same_pair_users: int
     linked_payout_users: int
     reasons: tuple[str, ...]
+    from_account: tuple[int, int] = (0, 0)  # (tries, stars) bought with won stars: no deposit
 
     @property
     def suspicious(self) -> bool:
@@ -90,10 +94,10 @@ async def tries_left(uow: Uow, need_deposit: bool, wager_left: int) -> int:
 
 
 def tries_word(n: int) -> str:
-    """The Russian plural of «купленную попытку»."""
+    """The Russian plural of «попытку, купленную за деньги»: those bought from the account do not count."""
     if n % 100 in range(11, 15) or n % 10 in (0, 5, 6, 7, 8, 9):
-        return "купленных попыток"
-    return "купленную попытку" if n % 10 == 1 else "купленные попытки"
+        return "попыток, купленных за деньги"
+    return "попытку, купленную за деньги" if n % 10 == 1 else "попытки, купленные за деньги"
 
 
 def still_asked(need_deposit: bool, wager_left: int, tries: int) -> tuple[str, dict[str, object]]:
@@ -151,7 +155,14 @@ async def build_dossier(uow: Uow, user_id: int) -> Dossier:
         same_pair_users=linked.same_pair_users,
         linked_payout_users=linked.linked_payout_users,
         reasons=tuple(reasons),
+        from_account=await uow.antifraud.from_account(user_id),
     )
+
+
+def _from_account(dossier: Dossier) -> list[str]:
+    """Without it the paid spins would look paid with money."""
+    tries, stars = dossier.from_account
+    return [f"🎟 Со счёта куплено попыток: {tries} за ⭐ {stars}"] if tries else []
 
 
 def format_dossier(dossier: Dossier) -> str:
@@ -159,6 +170,7 @@ def format_dossier(dossier: Dossier) -> str:
     lines = [
         f"💳 Пополнил: ⭐ {dossier.deposited_stars} · Отыграл: ⭐ {dossier.wagered_stars}",
         f"🎰 Спинов: {dossier.paid_spins} платн. / {dossier.free_spins} беспл.",
+        *_from_account(dossier),
         f"📱 Связи (IP+устр.): {dossier.same_pair_users} · из них выводили: {dossier.linked_payout_users}",
     ]
     if dossier.suspicious:

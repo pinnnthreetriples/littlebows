@@ -18,9 +18,9 @@ pytestmark = pytest.mark.usefixtures("new_game_on")
 
 def test_the_tries_follow_russian_plurals() -> None:
     forms = {
-        "купленную попытку": (1, 21, 101),
-        "купленные попытки": (2, 3, 4, 22, 104),
-        "купленных попыток": (5, 10, 11, 12, 14, 20, 40, 111, 112),
+        "попытку, купленную за деньги": (1, 21, 101),
+        "попытки, купленные за деньги": (2, 3, 4, 22, 104),
+        "попыток, купленных за деньги": (5, 10, 11, 12, 14, 20, 40, 111, 112),
     }
     for word, numbers in forms.items():
         assert {tries_word(n) for n in numbers} == {word}
@@ -61,12 +61,16 @@ async def _lang(maker: async_sessionmaker, lang: str) -> None:
         await session.commit()
 
 
+DEPOSIT = (
+    "You need to have bought tries with Telegram Stars or crypto at least once to withdraw. "
+    "Tries bought from the balance do not count."
+)
+WAGER = "Play games for {} ⭐ more to withdraw. Only tries bought with money count."
+
+
 @pytest.mark.parametrize(
     ("bought", "error", "english"),
-    [
-        (False, "deposit_required", "You need to have bought tries at least once to withdraw."),
-        (True, "wager_required", "Play games for 1200 ⭐ more to withdraw."),
-    ],
+    [(False, "deposit_required", DEPOSIT), (True, "wager_required", WAGER.format(1200))],
 )
 async def test_a_refusal_counts_tries_in_russian_only(
     web: TestClient, sessionmaker: async_sessionmaker, bought: bool, error: str, english: str
@@ -76,7 +80,7 @@ async def test_a_refusal_counts_tries_in_russian_only(
     if bought:
         await deposit(sessionmaker)
     await window(sessionmaker, DAYS + 1)
-    assert await _refusal(web) == (error, "Тебе осталось сыграть 48 купленных попыток.")
+    assert await _refusal(web) == (error, "Тебе осталось сыграть 48 попыток, купленных за деньги.")
     await _lang(sessionmaker, "en")
     assert await _refusal(web) == (error, english)
 
@@ -92,7 +96,7 @@ async def test_a_purchase_alone_is_one_try(
     await window(sessionmaker, DAYS + 1)
     assert await _refusal(web) == (
         "deposit_required",
-        "Тебе осталось сыграть 1 купленную попытку.",
+        "Тебе осталось сыграть 1 попытку, купленную за деньги.",
     )
 
 
@@ -109,6 +113,6 @@ def test_the_bots_profile_still_counts_stars_in_english() -> None:
     with using("en"):
         text, entities = withdrawal_line(Withdrawal(opened=True, wager_left=900, tries_left=36))
         asked, _ = withdrawal_line(Withdrawal(opened=True, need_deposit=True, tries_left=1))
-    assert text == "Play games for 900 ⭐ more to withdraw."
+    assert text == WAGER.format(900)
     assert [(e.type, e.offset, e.length) for e in entities] == [("bold", 15, 3)]
-    assert asked == "You need to have bought tries at least once to withdraw."
+    assert asked == DEPOSIT

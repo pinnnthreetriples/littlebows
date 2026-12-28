@@ -74,7 +74,8 @@ async def test_the_player_sees_won_and_bought_as_one_balance(uow: Uow) -> None:
     body = await state(uow, USER, NOW)
     assert body["tries"]["balance"] == 5
     assert set(body) == {"games", "tries", "reminder", "recent_wins"}
-    assert set(body["tries"]) == {"balance", "price_cents", "price_stars", "packs"}
+    assert set(body["tries"]) == {"balance", "price_cents", "price_stars", "packs", "account"}
+    assert body["tries"]["account"] is True
     game = next(g for g in body["games"] if g["id"] == game_id)
     prize = game["tiers"][0]["prizes"][0]
     assert set(prize) == {

@@ -134,11 +134,11 @@ class ReelRepo:
         return [SpinRow(row[0], row[1], Who(*row[2:5]), *row[5:]) for row in rows]
 
     async def money(self, source: str) -> tuple[int, int]:
-        """(stars really paid for the tries of this `source`, stars they won). An admin's spins are
-        his checks of the game: they count in neither. Read from the index alone, but every spin of
-        the source ever made is in the sum."""
+        """(stars the tries of this `source` were bought for, with money or from the account; stars
+        they won). An admin's spins are his checks of the game: they count in neither. Read from the
+        index alone, but every spin of the source ever made is in the sum."""
         mine = ReelSpin.source == source, ReelSpin.admin.is_(False)
-        paid = select(func.coalesce(func.sum(ReelSpin.cost), 0)).where(*mine)
+        paid = select(func.coalesce(func.sum(ReelSpin.cost + ReelSpin.returned), 0)).where(*mine)
         won = select(func.coalesce(func.sum(ReelSpin.amount), 0)).where(
             *mine, ReelSpin.kind == "stars"
         )

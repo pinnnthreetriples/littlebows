@@ -23,6 +23,8 @@ const SH = sheetsLateLook.shop, C = SH.card, H = SH.hero;
 
 /** the whole percent a pack saves over as many single tries */
 export const savedPct = (p: ServerPack): number => (p.was_stars && p.was_stars > p.stars ? Math.round((1 - p.stars / p.was_stars) * 100) : 0);
+/** the price from the player's account: no discount of his is off it */
+export const ownPrice = (p: ServerPack): number => p.wallet_stars ?? p.stars;
 /** the fan of light behind the chest and behind the marked pack: one picture */
 const shopRays = () => rays("shopChest", H.rays.tint, 1);
 const pctText = (p: ServerPack): string => `−${savedPct(p)}%`;
@@ -39,7 +41,7 @@ export class PackCard extends Container {
   private body = new Container();
 
   /** `hero`: the chest's card. The origin is its middle (it is pressed from there). */
-  constructor(private pack: ServerPack, readonly w: number, readonly h: number, private hero: boolean, buy: () => void) {
+  constructor(public pack: ServerPack, readonly w: number, readonly h: number, private hero: boolean, buy: () => void) {
     super({ label: "pack" });
     this.pivot.set(w / 2, h / 2);
     this.body.addChild(panel(w, h, SH.border));
@@ -47,14 +49,6 @@ export class PackCard extends Container {
     this.addChild(this.body, this.sums);
     this.say();
     pressable(this, buy, { scale: C.press, hit: { x: 0, y: 0, w, h } });
-  }
-  /** the price the card says now */
-  get price(): number {
-    return this.pack.stars;
-  }
-  /** its price in the game's own stars: no discount of the player's is off it */
-  get own(): number {
-    return this.pack.wallet_stars ?? this.pack.stars;
   }
   /** another price came while the sheet is open (a discount began or ended) */
   reprice(pack: ServerPack): void {

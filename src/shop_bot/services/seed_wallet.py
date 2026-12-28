@@ -30,6 +30,31 @@ WALLET_SCREENS: dict[str, dict] = {
         "text": "✅ Звёзды можно вывести",
         "rows": [[b("💸 Вывести", "sys:stars_withdraw", "primary")]],
     },
+    # The tries' own payment screen: the account of won stars first (services/games/tries_for_stars.py),
+    # then the two ways of «pay», which is the screen of everything else. The migration zu1payaccount
+    # made it of the owner's «pay» for the databases that existed.
+    "pay_tries": {
+        "title": "Оплата попыток",
+        "text": "Выбери способ оплаты. После оплаты выдача начнётся автоматически.",
+        "rows": [
+            [b("💰 Оплатить со счёта", "sys:pay_account", "success")],
+            [b("💲 Оплатить CryptoBot", "sys:pay_crypto", "primary")],
+            [b("⭐ Оплатить звёздами", "sys:pay_stars", "success")],
+            [b("🎁 Получить бесплатно", "sys:pay_free", "success")],
+            [b("🏷 Ввести промокод", "sys:promo_enter")],
+            [b("✖️ Убрать промокод", "sys:promo_clear")],
+            [back("⬅️ Назад", "sys:pay_back")],
+        ],
+    },
+    # What is taken and what is left stand above the text (services/account_pay.py).
+    "pay_account": {
+        "title": "Оплата попыток: со счёта",
+        "text": "Попытки придут сразу.",
+        "rows": [
+            [b("✅ Купить", "sys:pay_account_buy", "success")],
+            [back("⬅️ Другой способ", "sys:pay_methods")],
+        ],
+    },
     "stars_bought": {
         "title": "Звёзды куплены",
         "text": "✅ Звёзды зачислены на игровой счёт!",
