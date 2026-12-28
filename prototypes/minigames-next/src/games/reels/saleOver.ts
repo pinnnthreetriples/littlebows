@@ -53,6 +53,8 @@ export function shopOf({ sale: percent, peeks, chests, play }: ReelsPlay): SaleS
 export interface SaleOver {
   /** the chests that are his, once the reels stand bare again; null: it was dropped */
   bought: Promise<number | null>;
+  /** The unchosen videos are back in the player's pool. Does not hold up the curtain. */
+  readonly released: void | Promise<unknown>;
   /** the scene goes: the page is off at once, and what was won waits on the server */
   drop: () => void;
 }
@@ -60,12 +62,13 @@ export interface SaleOver {
 /** `way`: the curtain between the reels and the page, which has closed or is closing. `covered`: it hides the reels now. */
 export function openSaleOver(root: Container, sells: SaleShop, way: Way, covered: () => void): SaleOver {
   let leave!: () => void, dropped = false, told = false;
+  let released: void | Promise<unknown>;
   const left = new Promise<void>((r) => (leave = r));
   // the server hears of the way out once, and not at all if the scene was taken away
   const tell = (): void => {
     if (told || dropped) return;
     told = true;
-    sells.leave();
+    released = sells.leave();
   };
   const shop: SaleShop = { ...sells, leave: tell };
 
@@ -119,6 +122,7 @@ export function openSaleOver(root: Container, sells: SaleShop, way: Way, covered
   };
   return {
     bought: run(),
+    get released() { return released; },
     drop: () => {
       dropped = true;
       // the scene destroys what it holds: the page takes itself down when it has heard

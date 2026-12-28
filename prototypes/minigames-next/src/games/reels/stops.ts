@@ -4,6 +4,10 @@ import { reelsLook } from "../../design/parts/reels";
 
 const W = reelsLook.wind, ALL = reelsLook.cols.length, LAST = ALL - 1;
 
+/** A brisk spin skips both kinds of third-reel anticipation. The last reel has its own timing. */
+export const pairDelay = (quick: boolean, pair: boolean, orbLine: boolean): number =>
+  quick ? 0 : pair ? W.tense.pair : orbLine ? W.tense.pairHit : 0;
+
 export class Stops {
   /** s after the first one; s of the spin at the latest, once a tap has thrown it down */
   private readonly after = new Float32Array(ALL);

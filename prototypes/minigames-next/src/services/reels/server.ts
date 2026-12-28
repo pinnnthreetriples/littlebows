@@ -1,5 +1,6 @@
 // «Барабаны» against the server: a spin and one whose answer was lost, what waits for the player, the way in and the return to the app. What he
 // answers to a prize is in answers.ts. The numbers and the requests are kept by services/game.
+import { PREVIEW_COLS } from "../../design/parts/reels";
 import { ApiError, call, isUndecided, type Play, type ServerReels } from "../api";
 import { askReels, onReturn, reelsHold, reelsLost, reelsTold, refresh, netBack, streakGift, unseenStreak } from "../game";
 import { REELS_START } from "./demo";
@@ -166,7 +167,13 @@ let table: ReelsPrize[] = [];
 export const prizes = (): readonly ReelsPrize[] => table;
 /** blurred preview addresses for the reels' near-miss video flip (empty when video previews are off) */
 let peeks: string[] = [];
-export const teasePeeks = (): readonly string[] => peeks;
+let notifyPeeks: ((urls: readonly string[]) => void) | null = null;
+/** The first list may arrive after entry. Later lists can withdraw the previous previews. */
+export function watchPeeks(show: (urls: readonly string[]) => void): () => void {
+  notifyPeeks = show;
+  show(peeks);
+  return () => { if (notifyPeeks === show) notifyPeeks = null; };
+}
 /** a list that the page's own deeds have overtaken is asked for anew, but he may spin faster than the lists come */
 const READS = 3;
 async function read(): Promise<{ open: boolean; plays: Play[] }> {
@@ -177,7 +184,11 @@ async function read(): Promise<{ open: boolean; plays: Play[] }> {
   } while (at !== deeds && ++n < READS);
   const old = at !== deeds;
   if (r.prizes.length) table = prizesOf(r.prizes);
-  if (r.tease_peeks) peeks = r.tease_peeks;
+  if (!old) {
+    // Older servers can still send a fourth sheet. Discard it before any image is loaded.
+    peeks = r.tease_peeks?.slice(0, PREVIEW_COLS) ?? [];
+    notifyPeeks?.(peeks);
+  }
   const all = r.waits.flatMap((p) => {
     try {
       fits(p);
@@ -243,6 +254,7 @@ const PATIENCE_MS = 4000;
 /** «off»: the reels are closed to this player and nothing waits for him there. */
 export async function enter(): Promise<"in" | "off"> {
   visits++;
+  peeks = [];
   shown = null;
   tellAll();
   return closed(await Promise.race([look().catch(quiet), pause(PATIENCE_MS)]));

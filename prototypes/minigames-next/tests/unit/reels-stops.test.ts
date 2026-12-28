@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { reelsLook } from "../../src/design/parts/reels";
 import { Drumming } from "../../src/games/reels/drumming";
-import { Stops } from "../../src/games/reels/stops";
+import { pairDelay, Stops } from "../../src/games/reels/stops";
 
 const W = reelsLook.wind, B = W.beats, G = W.guard, PLAIN = 1, all = (s: Stops, brake: number): number[] => [0, 1, 2, 3].map((i) => s.at(i, brake));
 const made = (x = PLAIN, tense = 0): Stops => {
@@ -18,6 +18,19 @@ const at = (i: number): number => B.at[i] * W.gap;
 const near = (a: number[], b: number[]): void => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 4));
 
 describe("the stops of the reels", () => {
+  it("a pair adds no delay in turbo, and leaves the last reel's own wait intact", () => {
+    for (const hit of [false, true]) {
+      const s = made(), last = hit ? W.tense.quick : 0;
+      s.wait(last, pairDelay(true, !hit, hit));
+      near(all(s, 1), all(made(PLAIN, last), 1));
+      s.wait(last, pairDelay(false, !hit, hit));
+      const extra = hit ? W.tense.pairHit : W.tense.pair;
+      near(all(s, 1), [1, 1 + at(1), 1 + at(2) + extra, 1 + at(3) + extra + last]);
+      s.slam(1);
+      s.struck(1);
+      expect(s.midTense).toBe(0);
+    }
+  });
   it("one after another, now and then two as one or the last one late", () => {
     near(all(made(), 1), [1, 1 + at(1), 1 + at(2), 1 + at(3)]);
     // each one is waited for longer than the one before, and the whole of it is no longer than an even beat

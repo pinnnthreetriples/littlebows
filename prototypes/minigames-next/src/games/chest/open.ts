@@ -16,7 +16,7 @@ import { saleLook } from "../../design/parts/sale";
 import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
 import type { Chests, Sale } from "../../services/api";
-import { chestsOf, inPractice, last, leaveDeck, practiceNow, practiceReady, saleOf, saleSeen } from "../../services/game";
+import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
@@ -122,7 +122,6 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       leaveDeck();
       return false;
     }
-    if (inPractice() && !practiceNow().peeks.length) await Promise.race([practiceReady(), left]);
     // one video and a «Скидка» sector come as three ruby chests on the red page (sale.ts), else the deck's chest
     const size = stageOf(L), trio = chestsOf(last(), p), sale = saleOf(last(), p);
     // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window

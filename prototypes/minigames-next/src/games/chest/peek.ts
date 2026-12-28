@@ -1,8 +1,8 @@
 // The blurred preview of a won video («предпоказ», design/parts/peek.ts): a few moments of the very video the player won,
 // blurred by the bot, played in the film window of ui/pixi/peekFilm.ts: here its pieces are loaded and cut. The bot cuts them out of the video itself
 // (services/peek_queue.py) and the server sends their addresses with the cards and the chests (`peek`, `peeks`) while the
-// owner's switch «Предпоказ видео» is on. A video without its piece shows what it always showed (the clapper, the closed
-// chest). The demo's `&peek` shows drawn stand-ins instead (lab/peekDemo.ts, never in the bot's build).
+// owner's switch «Предпоказ видео» is on. A chest without its piece keeps the animated cover.
+// The demo's `&peek` shows drawn stand-ins instead (lab/peekDemo.ts, never in the bot's build).
 import { Assets, Rectangle, Texture } from "pixi.js";
 import { peekLook } from "../../design/parts/peek";
 import { dev, DEMO } from "../../services/api";
@@ -38,7 +38,7 @@ function loadPiece(url: string | null | undefined): Promise<Piece | null> {
   if (!url) return Promise.resolve(null);
   let p = pieces.get(url);
   if (!p) {
-    p = Assets.load<Texture>(url).then((tex) => cut(tex, url), () => null);
+    p = Assets.load<Texture>(url).then((tex) => cut(tex, url)).catch(() => null);
     pieces.set(url, p);
   }
   return p;
@@ -52,7 +52,10 @@ export async function piecesOf(urls: readonly (string | null | undefined)[], eac
 }
 
 /** The screen that showed them is gone: their sheets leave the memory (a deck of ten is ten sheets) */
-export function dropPieces(): void {
-  for (const url of pieces.keys()) void Assets.unload(url).catch(() => undefined);
-  pieces.clear();
+export function dropPieces(keep: readonly (string | null)[] = []): void {
+  for (const url of pieces.keys()) {
+    if (keep.includes(url)) continue;
+    pieces.delete(url);
+    void Assets.unload(url).catch(() => undefined);
+  }
 }

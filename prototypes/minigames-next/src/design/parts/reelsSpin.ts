@@ -101,7 +101,8 @@ export const spinLook = /* @__PURE__ */ skinned({
     dim2: 0.76, dim3: 1, dimS: 0.22, clearS: 0.26,
     night: { dusk: 0x160a38, dim: 0x261a48 },
     zoom2: 0.024, zoom3: [0.04, 0.068], room2: 0.34, room3: [0.65, 0.92],
-    pushX: [-18, 12, 46, 0],
+    pushX: [-18, 12, 46],
+    sparkFan: { angle: -Math.PI * 0.42, spread: 1.15, drag: 1.8 },
     /** when 3 video preview plates are locked and waiting for reel 4: tight, subtle nervous shiver in stage units & rad */
     shiver: { xy: [1.2, 3.2], rot: [0.004, 0.013], hz: 36, hzY: 45, hzR: 29 },
     backS: 0.26,

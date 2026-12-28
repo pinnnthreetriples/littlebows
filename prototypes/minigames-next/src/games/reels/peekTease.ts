@@ -3,7 +3,7 @@
 // as the surrounding reels dim into focus. On a near-miss (3rd/4th reel fails to align), the preview cards shudder, fold shut in 3D,
 // and swoop upward-right with golden sparks while the crystal orbs cleanly flip back in — zero duplicate symbols, zero wireframe boxes.
 import { Container, type Sprite } from "pixi.js";
-import { ONE, reelsLook } from "../../design/parts/reels";
+import { ONE, PREVIEW_COLS as COLS, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { bell, clamp01, lerp, outCubic, outQuad, TAU } from "../../fx/curves";
 import { type Emitter, scaled } from "../../fx/particles";
@@ -11,7 +11,7 @@ import { PeekFilm, type Piece } from "../../ui/pixi/peekFilm";
 import { spr } from "./parts";
 import type { Cell } from "./reel";
 
-const PT = spinLook.peekTease, M = PT.miss, SH = PT.shiver, TP = spinLook.tense.push, N = spinLook.colors, COLS = reelsLook.cols.length, EDGES = reelsLook.edges;
+const PT = spinLook.peekTease, M = PT.miss, SH = PT.shiver, TP = spinLook.tense.push, N = spinLook.colors, EDGES = reelsLook.edges;
 const OFF = -1;
 type Phase = "off" | "in" | "play" | "miss" | "back";
 
@@ -34,11 +34,14 @@ export class PeekTease {
   /** Lives inside Stage.field right over `cells`, so dimmed symbols sit behind the glowing video previews. */
   readonly body = new Container({ label: "peekTease" });
   private readonly slots: Slot[];
-  private pieces: (Piece | null)[] = [null, null, null, null];
+  private readonly pieces = new Array<Piece | null>(COLS).fill(null);
+  private readonly spark = { art: "rl_glow" as const, x: 0, y: 0, vx: 0, vy: 0, g: M.g, drag: PT.sparkFan.drag, vr: 0, size: 0, life: 0, fade: M.sparkFade, tint: 0 };
   private cardSize = 220; // not-look: replaced by place() before first spin
   private clock = 0;
 
   constructor(private readonly sparks: Emitter) {
+    // Two previews can both open and fly off before the first sparks have faded.
+    sparks.reserve(this.spark.art, scaled(M.sparks) * Math.max(COLS, 2 * 2));
     this.body.eventMode = "none";
     this.body.visible = false;
     this.slots = Array.from({ length: COLS }, () => {
@@ -67,25 +70,26 @@ export class PeekTease {
   /** Binds loaded blurred video preview pieces (lazy — never runs during open-budget without peeks). */
   setPieces(list: readonly (Piece | null)[]): void {
     const ready = list.filter((p): p is Piece => p !== null);
-    if (!ready.length) return;
     for (let i = 0; i < COLS; i++) {
-      const piece = list[i] ?? ready[i % ready.length];
-      if (piece === this.pieces[i] && this.slots[i].film) continue;
+      const piece = list[i] ?? (ready.length ? ready[i % ready.length] : null);
+      if (piece === this.pieces[i]) continue;
       this.pieces[i] = piece;
       this.mountFilm(i, piece);
     }
   }
 
-  private mountFilm(i: number, piece: Piece): void {
+  private mountFilm(i: number, piece: Piece | null): void {
     const s = this.slots[i];
     if (s.film) {
       s.card.removeChild(s.film);
       s.film.destroy({ children: true });
+      s.film = null;
     }
+    s.badge.visible = !piece;
+    if (!piece) return;
     const film = new PeekFilm(this.cardSize, piece);
     s.card.addChild(film);
     s.film = film;
-    s.badge.visible = false;
   }
 
   /** How many preview cards are currently live (`in` without queued miss, or `play`). */
@@ -191,9 +195,17 @@ export class PeekTease {
   }
 
   private burstSparks(x: number, y: number): void {
+    const p = this.spark, fan = PT.sparkFan;
+    p.x = x;
+    p.y = y;
     for (let k = 0, m = scaled(M.sparks); k < m; k++) {
-      const a = -Math.PI * 0.42 + (Math.random() - 0.5) * 1.15, v = lerp(M.sparkV[0], M.sparkV[1], Math.random()); // not-look: fan up-right
-      this.sparks.add({ art: "rl_glow", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: M.g, drag: 1.8, vr: 0, size: lerp(M.sparkSize[0], M.sparkSize[1], Math.random()), life: lerp(M.sparkLife[0], M.sparkLife[1], Math.random()), fade: M.sparkFade, tint: k % 2 ? spinLook.jewel.orb : N.gold }); // not-look: light drag
+      const a = fan.angle + (Math.random() - 0.5) * fan.spread, v = lerp(M.sparkV[0], M.sparkV[1], Math.random());
+      p.vx = Math.cos(a) * v;
+      p.vy = Math.sin(a) * v;
+      p.size = lerp(M.sparkSize[0], M.sparkSize[1], Math.random());
+      p.life = lerp(M.sparkLife[0], M.sparkLife[1], Math.random());
+      p.tint = k % 2 ? spinLook.jewel.orb : N.gold;
+      this.sparks.add(p);
     }
   }
 
@@ -209,7 +221,7 @@ export class PeekTease {
       if (s.phase === "off") continue;
       any = true;
       if (s.card.visible && s.film) s.film.update(this.clock);
-      const baseX = i < COLS - 1 ? s.x - PT.pushX[i] * back : s.x;
+      const baseX = s.x - PT.pushX[i] * back;
       if (s.phase === "play") {
         let ox = 0, oy = 0, rot = 0;
         if (tension > 0) {

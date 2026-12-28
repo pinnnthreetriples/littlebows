@@ -1,4 +1,4 @@
-// Particles (old ds/particles.js): one pool of sprites per emitter layer, stepped by the frame clock. Recipes: sparks,
+// Particles (old ds/particles.js): one pool of sprites and their motion per emitter layer, stepped by the frame clock. Recipes: sparks,
 // fountain of coins, confetti paper, firework, dust puff, cannon. The quality level scales how many are made.
 import { Container, Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../design/art";
@@ -24,7 +24,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class Emitter extends Container {
   private live: P[] = [];
-  private free: Sprite[] = [];
+  private free: P[] = [];
   private t = 0;
   /** `steady`: a scene that draws much else in the same group: its sparks come and go without the group being made anew, all of them are hidden only while none is in the air */
   constructor(public additive = false, private readonly steady = false) {
@@ -35,25 +35,38 @@ export class Emitter extends Container {
   get count(): number {
     return this.live.length;
   }
-  private take(t: Texture): Sprite {
-    const s = this.free.pop() ?? (this.steady ? new Flicker() : new Sprite());
+  private make(t: Texture): P {
+    const s = this.steady ? new Flicker() : new Sprite();
     s.texture = t;
     s.anchor.set(0.5);
     if (this.additive) s.blendMode = "add";
-    s.visible = true;
-    if (!s.parent) this.addChild(s);
-    return s;
+    s.visible = false;
+    this.addChild(s);
+    return {
+      s, x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 0, rot: 0, vr: 0, flip: 0, vf: 0, flipY: false,
+      life: 0, max: 0, delay: 0, sway: 0, phase: 0, fade: 0, size: 0, tint: 0, align: false, alpha: 0, grow: 0, least: 0,
+    };
   }
+  /** Prepare a burst while the scene is built, without starting particles or consuming random draws. */
+  reserve(art: ArtName, count: number): void {
+    const t = tex(art), target = Math.min(F.max, count);
+    while (this.free.length + this.live.length < target) this.free.push(this.make(t));
+  }
+  /** Copy all fields, including defaults. Callers may reuse a single recipe for the whole burst. */
   add(o: Partial<P> & { art: ArtName; x: number; y: number; size: number }): void {
     if (this.live.length >= F.max) return;
-    const s = this.take(tex(o.art));
-    this.live.push({
-      s, x: o.x, y: o.y, vx: o.vx ?? 0, vy: o.vy ?? 0, g: o.g ?? F.base.g, drag: o.drag ?? 0, rot: o.rot ?? Math.random() * F.base.turn, vr: o.vr ?? rnd(F.base.spinMin, F.base.spinMax),
-      flip: o.flip ?? 0, vf: o.vf ?? 0, flipY: o.flipY ?? false, life: o.life ?? 1, max: o.life ?? 1, delay: o.delay ?? 0, sway: o.sway ?? 0,
-      phase: o.phase ?? Math.random() * F.base.turn, fade: o.fade ?? F.base.fade, size: o.size, tint: o.tint ?? palette.white, align: o.align ?? false, alpha: o.alpha ?? 1, grow: o.grow ?? 0, least: o.least ?? 0,
-    });
-    s.tint = o.tint ?? palette.white;
-    s.visible = false;
+    const t = tex(o.art), p = this.free.pop() ?? this.make(t);
+    p.s.texture = t;
+    p.x = o.x; p.y = o.y; p.vx = o.vx ?? 0; p.vy = o.vy ?? 0;
+    p.g = o.g ?? F.base.g; p.drag = o.drag ?? 0;
+    p.rot = o.rot ?? Math.random() * F.base.turn; p.vr = o.vr ?? rnd(F.base.spinMin, F.base.spinMax);
+    p.flip = o.flip ?? 0; p.vf = o.vf ?? 0; p.flipY = o.flipY ?? false;
+    p.life = p.max = o.life ?? 1; p.delay = o.delay ?? 0; p.sway = o.sway ?? 0;
+    p.phase = o.phase ?? Math.random() * F.base.turn; p.fade = o.fade ?? F.base.fade;
+    p.size = o.size; p.tint = o.tint ?? palette.white; p.align = o.align ?? false;
+    p.alpha = o.alpha ?? 1; p.grow = o.grow ?? 0; p.least = o.least ?? 0;
+    p.s.tint = p.tint;
+    this.live.push(p);
     this.renderable = true;
   }
   step(dt: number): void {
@@ -68,7 +81,7 @@ export class Emitter extends Container {
       p.life -= d;
       if (p.life <= 0) {
         p.s.visible = false;
-        this.free.push(p.s);
+        this.free.push(p);
         this.live[i] = this.live[this.live.length - 1];
         this.live.pop();
         continue;
@@ -108,7 +121,7 @@ export class Emitter extends Container {
   clear(): void {
     for (const p of this.live) {
       p.s.visible = false;
-      this.free.push(p.s);
+      this.free.push(p);
     }
     this.live.length = 0;
   }

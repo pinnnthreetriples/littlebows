@@ -30,7 +30,7 @@ import { Sheen } from "../../ui/pixi/sheen";
 import { measure } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
-import { demoPeek, dropPieces } from "./peek";
+import { dropPieces } from "./peek";
 import type { Passage } from "./passage";
 import { SaleAsk } from "./saleAsk";
 import { saleLayout } from "./saleLayout";
@@ -109,9 +109,9 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   yield;
   const row = makeChests(lay, (i) => look(i), (c, fn, hit) => pressable(c, fn, { hit, surface: "paper" }));
   for (const c of row) c.light.tint = palette[SL.chest.light];
-  let peek: TrioPeek | null = null;
   for (const c of row) c.rig.s.bare = c.rig.s.calm = true;
   yield;
+  const peek = new TrioPeek(row, lay, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
   const tags = priceTags(lay, full, unit, gift ? tk("home.free") : undefined);
   // a page opened again after a purchase begins with what is left
   const was = shop.taken(), left = (): number[] => ALL.slice(0, count).filter((i) => !shop.taken().includes(i));
@@ -181,7 +181,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     sum.word.scale.set(UNIT.x + SM.sum.breath * Math.sin(clock * SM.sum.hz));
     question?.update(t);
     keyTick?.(t);
-    peek?.update(t);
+    peek.update(t);
     fx.step(dt);
     embers.step(dt);
     rays.rotation += (dt / 1000 / L.rays.turn) * Math.PI * 2;
@@ -254,6 +254,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   const disarm = () => void (armed && ((armed = false), popOverlay("sale")));
   const report = (): Record<string, unknown> => ({
     state: over ? "done" : opened.size ? "rest" : "held", bought: shop.taken().length, taken: shop.taken(), looked: [...looked], asking, title: title.title.text,
+    canBuy: clock >= deaf && !busy && !waiting && !closed && !asking && !over && !dark && accepts(wanted().length),
     chests: row.map((c) => c.slot.getGlobalPosition()),
     tags: tags.map((g) => ({ ...g.node.getGlobalPosition(), shown: g.node.visible && g.node.alpha > 0 })),
     buttons: (asking && question ? question.lamps : [...(shown?.lamps ?? []), ...(under?.lamps ?? []), ...(ways?.lamps ?? [])]).map((b) => ({ ...b.getGlobalPosition(), w: b.w, h: b.h, word: b.word.text })),
@@ -278,7 +279,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   }
   function ajar(i: number, on: boolean): void {
     gsap.to(row[i].rig.s, { ajar: on ? 1 : 0, duration: on ? SM.look.inS : SM.look.outS, ease: on ? ease.pop : ease.in, overwrite: true }); // not-look: open, shut
-    peek?.look(i, on);
+    peek.look(i, on);
   }
   /** which chest is the free one now: the first he looks into, any of them while he has not; none once he has taken it */
   function reprice(): void {
@@ -307,10 +308,13 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   }
 
   /** The button for `n` videos buys what it says and nothing else: one that goes, or is not there yet, takes no tap (a second quick tap after a purchase would have bought the chests left). */
+  function accepts(n: number): boolean {
+    return !!shown && barOf(n) === shown && shown.bar.alpha >= SM.taps;
+  }
   function press(n: number): void {
     if (clock < deaf) return void (deaf = clock + SM.deaf);
     const want = wanted();
-    if (barOf(n) !== shown || want.length !== n || shown.bar.alpha < SM.taps) return;
+    if (want.length !== n || !accepts(n)) return;
     void act(want);
   }
   async function act(chests: number[]): Promise<void> {
@@ -363,7 +367,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     const tl = gsap.timeline(), done = opened.size >= count || !!shop.over?.();
     swap?.progress(1);
     // whose windows are out stay, then sink into their chests
-    const stayed = new Set(fresh.filter((i) => looked.delete(i) && peek?.has(i)));
+    const stayed = new Set(fresh.filter((i) => looked.delete(i)));
     if (gift) beneath(done ? null : away);
     if (done) {
       show(null, tl);
@@ -386,7 +390,8 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       c.light.tint = palette[SL.chest.won];
       burstOpen(c, n, at, tl, together ? k : Math.min(1, fitsOpen(c, c.slot.x, W)), fx, () => swayOf(sways, i)?.kill());
       tl.to(tags[i].node, { alpha: 0, duration: SM.tagOut, ease: ease.in, onComplete: () => void (tags[i].node.visible = false) }, at);
-      if (!stayed.has(i) || !peek?.take(tl, i, burst)) peek?.ownShow(tl, i, burst + PK.ownAt, together ? PK.own / 2 : PK.own);
+      if (stayed.has(i)) peek.take(tl, i, burst);
+      else peek.ownShow(tl, i, burst + PK.ownAt, together ? PK.own / 2 : PK.own);
       said(i, together ? k : 1, tl, burst + SM.tagOut);
     });
     if (done) tl.add(() => show(out, gsap.timeline()), together ? M.exitAllAt : M.exitAt);
@@ -563,7 +568,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       tl.add(() => void (sum.sparks = 0), BN.at + BN.s);
       tl.to([x.node, shown!.bar], { alpha: 0, duration: BN.tags, ease: ease.in }, 0);
       tags.forEach((g, i) => tl.to(g.node, { alpha: 0, duration: BN.tags, ease: ease.in }, C.at + i * C.step));
-      if (peek) tl.to(peek.layer, { alpha: 0, duration: BN.tags }, 0);
+      tl.to(peek.layer, { alpha: 0, duration: BN.tags }, 0);
       shutAll();
       accent("fall");
       tl.add(() => retitle(title, [tk("sale.burnt")], gsap.timeline(), lay.rk), BN.word - M.retitle.at);
@@ -595,6 +600,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     x.flip.kill();
     killDeep(root, gsap);
     ctx.revert();
+    peek.close();
     dropPieces();
   }
   function finish(now = false): void {
@@ -622,6 +628,8 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     root,
     enter: async (host, leave) => {
       host.addChild(root, fx);
+      root.addChildAt(peek.layer, root.getChildIndex(question ?? embers));
+      void peek.load(shop.peeks);
       hall.place(layout());
       if (passage) {
         // Draw the first frame and prepare the moves under the closed curtain. Its rise used to do both at once.
@@ -637,10 +645,6 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
         entrance.play();
       } else {
         entrance = comeIn();
-      }
-      if (shop.peeks?.some(Boolean) || demoPeek()) {
-        peek = new TrioPeek(row, lay, shop.peeks, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
-        root.addChildAt(peek.layer, root.getChildIndex(question ?? embers));
       }
       stops.push(onLayout((l) => hall.place(l)), onFrame(frame), setWaiting(still));
       arm();

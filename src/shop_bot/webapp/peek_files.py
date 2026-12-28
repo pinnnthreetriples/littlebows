@@ -1,8 +1,7 @@
 """The blurred pieces of the videos (services/games/peek.py) for the game page.
 
-A piece's name is a random word the page learns only with a card or a chest it was dealt, so the
-address cannot be guessed. A piece taken away by the owner, or any piece while the switch is off,
-is not found."""
+The page learns random tokens from cards, chests and reels. Recheck the video even for an
+old token. Inactive, premium and withdrawn pieces are unavailable, as are all pieces while off."""
 
 import re
 

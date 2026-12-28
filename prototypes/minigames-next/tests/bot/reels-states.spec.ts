@@ -271,7 +271,7 @@ const tiles = (page: Page) => page.evaluate(() => {
   return row.children.map((c) => find(c, "frame")!.getBounds()).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })).sort((a, b) => a.x - b.x);
 });
 
-test("the picture of the reels' card does not come: the game starts without it, no page starts over, «САПЁР» stands alone", async ({ page }) => {
+test("the picture of the reels' card does not come: both games stay on the same page and the reels still open", async ({ page }) => {
   await server(page, player());
   let asked = 0;
   await page.route(/assets\/reelsTile\//, (r) => (asked++, r.abort()));
@@ -282,8 +282,11 @@ test("the picture of the reels' card does not come: the game starts without it, 
   await page.waitForTimeout(5000);
   expect(await page.evaluate(() => (window as unknown as { __old?: boolean }).__old), "the same page").toBe(true);
   await says(page, "Сапёр");
-  expect((await texts(page)).map((t) => t.text)).not.toContain("Барабаны");
-  expect(await tiles(page)).toHaveLength(1);
+  await says(page, "Барабаны");
+  expect(await tiles(page)).toHaveLength(2);
+  await expect(downShown(page)).toBeHidden();
+  await enterAgain(page);
+  expect(await page.evaluate(() => (window as unknown as { __old?: boolean }).__old), "the same page after entry").toBe(true);
   await expect(downShown(page)).toBeHidden();
 });
 

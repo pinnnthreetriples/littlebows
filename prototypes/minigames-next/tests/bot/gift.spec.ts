@@ -3,7 +3,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
-import { buyChest, openChest, sale, saleGone, saleStands, videoChests } from "./reelsPage";
+import { buyChest, openChest, readyToBuy, sale, saleGone, saleStands, videoChests } from "./reelsPage";
 import { backHome, home, installTelegram, json, mockServer, openGame, playBody, tapText, texts, watch } from "./tg";
 
 const PIECES = [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`), S = peekLook.sheet;
@@ -25,15 +25,24 @@ async function toGift(page: Page, { tries = 9, offer, peeks }: { tries?: number;
   return w;
 }
 
+function films(page: Page, label: "peek" | "peekCover") {
+  return page.evaluate((kind) => {
+    interface Node { label?: string; visible: boolean; alpha: number; children: Node[] }
+    const count = (n: Node): number => (!n.visible || !n.alpha ? 0 : (n.label === kind ? 1 : 0) + n.children.reduce((s, c) => s + count(c), 0));
+    return count((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
+  }, label);
+}
+
 test("to look is free; the first chest costs nothing, the two others their price, and all three are his", async ({ page }) => {
   const w = await toGift(page);
   await openChest(page, 2);
+  await expect.poll(() => films(page, "peekCover")).toBe(1);
   expect(asked(w), "only looked at").toEqual([]);
   await tapText(page, /^Забрать это$/);
   await expect.poll(async () => (await sale(page))?.taken, { timeout: 20_000 }).toEqual([2]);
   await expect.poll(async () => (await sale(page))?.title, { timeout: 20_000 }).toBe("ТВОЁ ВИДЕО");
   await comes(page, "К колесу");
-  await page.waitForTimeout(1000); // the button hears nothing for a moment after a purchase
+  await readyToBuy(page);
   await tapText(page, /^Забрать эти$/);
   await expect.poll(async () => (await sale(page))?.taken, { timeout: 20_000 }).toEqual([0, 1, 2]);
   await expect.poll(async () => (await sale(page))?.title, { timeout: 20_000 }).toBe("ВСЕ ТВОИ");
@@ -51,7 +60,7 @@ test("the way out does nothing while a purchase is on its way: the videos paid f
   const w = await toGift(page);
   await buyChest(page, 0);
   await comes(page, "К колесу");
-  await page.waitForTimeout(1000); // the button hears nothing for a moment after a purchase
+  await readyToBuy(page);
   await page.route("**/api/play/chest", async (r) => {
     await new Promise((go) => setTimeout(go, 2500));
     await r.fallback();
@@ -97,17 +106,14 @@ test("a slow phone: the pieces are asked for side by side and once, and a chest 
     await slow;
     await r.fulfill({ status: 200, contentType: "image/webp", body });
   });
-  /** how many pieces play over the chests */
-  const plays = () => page.evaluate(() => {
-    interface Node { label?: string; visible: boolean; alpha: number; children: Node[] }
-    const count = (n: Node): number => (!n.visible || !n.alpha ? 0 : (n.label === "peek" ? 1 : 0) + n.children.reduce((s, c) => s + count(c), 0));
-    return count((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
-  });
+  const plays = () => films(page, "peek");
   await toGift(page, { peeks: PIECES });
   await openChest(page, 0);
+  await expect.poll(() => films(page, "peekCover")).toBe(1);
   expect([pieces, await plays()]).toEqual([3, 0]);
   send();
   await expect.poll(plays, { timeout: 20_000, message: "its piece" }).toBe(1);
+  expect(await films(page, "peekCover")).toBe(0);
   await openChest(page, 1);
   await expect.poll(plays, { timeout: 20_000, message: "the piece of the next one" }).toBe(2);
   expect(pieces, "each of them once").toBe(3);

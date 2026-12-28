@@ -3,7 +3,7 @@
 // demo gives them at once and hid that the page asked the wallet once, too early, and gave the purchase up.
 import { test, expect, type Page } from "@playwright/test";
 import { saleLook } from "../../src/design/parts/sale";
-import { buyChest, openChest, videoChests } from "./reelsPage";
+import { buyChest, openChest, readyToBuy, videoChests } from "./reelsPage";
 import { BILL, INVOICE_URL, NO_TRIES, TEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch, type InvoiceOutcome } from "./tg";
 
 const SALE = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
@@ -146,7 +146,7 @@ test("CryptoBot: tries that come later buy nothing by themselves", async ({ page
 test("«Забрать эти» after one chest with too few tries: paid, the two are bought", async ({ page }) => {
   const { w } = await toSale(page, "paid", "stars", 3);
   await buyChest(page, 0);
-  await page.waitForTimeout(1000); // the button hears nothing for a moment after a purchase
+  await readyToBuy(page);
   await tapText(page, /^Забрать эти$/);
   await tapText(page, TEN);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
@@ -347,7 +347,7 @@ async function toRest(page: Page, invoice: InvoiceOutcome) {
   await openGame(page);
   await home(page);
   await buyChest(page, 0);
-  await page.waitForTimeout(1000); // the button hears nothing for a moment after a purchase
+  await readyToBuy(page);
   await tapText(page, /^Забрать эти$/, 30_000);
   return { w, at, asked: () => w.of("/api/play/chest").map((h) => h.body?.chests) };
 }

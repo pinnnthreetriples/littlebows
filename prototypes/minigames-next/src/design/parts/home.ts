@@ -131,6 +131,7 @@ export const homeLook = {
     /** the one card of the row: the part of the picture's height it shows and where that starts, and how many times wider the picture is drawn
      *  for its edges to fill the sides */
     alone: { share: 0.33, top: 0.18, stretch: 60 },
+    pending: { top: "violet9", bottom: "ink5", icon: 0.48, gap: 0.26, y: 0.34 },
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 496 hero box (no title ribbon over the wheel: the pointer's top, `pointerUp` over the rim's top, is the box's top; the rim is the box's whole width), the 390 x 700 game stage */
   comp: {

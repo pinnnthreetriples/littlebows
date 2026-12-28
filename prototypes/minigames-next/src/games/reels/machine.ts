@@ -23,6 +23,7 @@ import { type Gala, grand } from "./gala/gala";
 import { greet } from "./greet";
 import { pokes } from "./poke";
 import { Stage } from "./stage";
+import { pairDelay } from "./stops";
 import type { Face } from "./states/board";
 import { chestsLine, words } from "../../i18n/reels/ru";
 import { theme } from "./theme";
@@ -769,11 +770,7 @@ export class Machine {
     return best;
   }
   private pairStrainS(show: ReelsPlay, quick: boolean): number {
-    const T = R.wind.tense;
-    if (this.pairWait) return quick ? T.pairQuick : T.pair;
-    // Also give reel 2 a crisp anticipation beat when 2 video orbs are about to become 3, so the 2 live previews visibly play before the 3rd lands!
-    if (!quick && this.waits.some((l) => show.grid[l.path[0]][0] === "orb")) return T.pairHit;
-    return 0;
+    return pairDelay(quick, !!this.pairWait, this.waits.some((l) => show.grid[l.path[0]][0] === "orb"));
   }
   private strainPair(): void {
     if (this.stage.wind.brisk) return;

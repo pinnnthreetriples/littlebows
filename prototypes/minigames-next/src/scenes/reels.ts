@@ -13,7 +13,7 @@ import { on as tgOn } from "../core/telegram";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS, SHOW_ART } from "../design/art";
 import { ease, time } from "../design/tokens";
-import { reelsLook } from "../design/parts/reels";
+import { PREVIEW_COLS, reelsLook } from "../design/parts/reels";
 import { couponLook } from "../design/parts/reelsCoupon";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
@@ -35,8 +35,8 @@ import { dropReelsRules, openReelsRules, reelsRulesAhead, reelsRulesSources } fr
 import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
-import { getWallet, getWithdraw, onWallet } from "../services/game";
-import { REELS_START, reelsCaught, reelsChance, reelsChosen, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsTeasePeeks, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
+import { getWallet, getWithdraw, inPractice, onWallet, practicePeeks, practiceReady } from "../services/game";
+import { REELS_START, reelsCaught, reelsChance, reelsChosen, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsTeasePeeks, reelsWaits, reelsWallet, reelsWant, renewTeasePeeks, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
 import { reach } from "../ui/dom/down";
@@ -389,16 +389,30 @@ class Reels implements Scene {
     void this.teach();
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
     void this.rehearse();
-    void this.loadTeasePeeks();
+    this.prizePeeks = false;
+    this.stops.push(reelsTeasePeeks(this.loadTeasePeeks));
   }
+  private prizePeeks = false;
   /** Loads blurred video previews for the reels' near-miss video card flip (lazy, after enter, never during prepare/open-budget). */
-  private async loadTeasePeeks(): Promise<void> {
-    const { machine } = this, urls = reelsTeasePeeks();
-    const list = urls.some(Boolean) ? urls : demoPeek() ? [null, null, null, null] : null;
+  private loadTeasePeeks = async (urls: readonly string[]): Promise<void> => {
+    if (this.prizePeeks) return;
+    const { machine } = this, mine = ++this.peeked;
+    const list = urls.some(Boolean) ? urls : demoPeek() ? new Array<null>(PREVIEW_COLS).fill(null) : null;
+    machine.stage.peekTease.setPieces([]);
+    dropPieces(list ?? []);
     if (!list) return;
     const got = await piecesOf(list).catch(() => null);
-    if (!got || !this.built || this.machine !== machine) return;
+    if (!got || !this.built || this.machine !== machine || mine !== this.peeked) return;
     machine.stage.peekTease.setPieces(got);
+  };
+  private async renewPeeks(released?: void | Promise<unknown>): Promise<void> {
+    const mine = ++this.peeked;
+    this.prizePeeks = true;
+    this.machine.stage.peekTease.setPieces([]);
+    await released;
+    if (!this.built || mine !== this.peeked) return;
+    this.prizePeeks = false;
+    renewTeasePeeks(this.loadTeasePeeks);
   }
   /** nothing stands over the reels, and the page is before him */
   private free(): boolean {
@@ -453,6 +467,7 @@ class Reels implements Scene {
   }
   private tearDown(): void {
     if (!this.built) return;
+    this.peeked++;
     this.built = false;
     this.first = [];
     this.more = [];
@@ -548,13 +563,20 @@ class Reels implements Scene {
   }
   /** The choice is made at once; the server says a moment later what has come of it. */
   private async chosen(f: Fate): Promise<Fated> {
+    const { machine } = this;
     const came = await reelsFate(f);
+    if (!this.built || this.machine !== machine) return came;
     // another device was quicker, or the server's time ended before this page's
     if (came === "late" || (f !== "keep" && came === "kept")) this.note("late");
-    else if (f !== "sell" && came === "sold") notice("alert", words.notes.soldElsewhere);
+    else {
+      void this.renewPeeks();
+      if (f !== "sell" && came === "sold") notice("alert", words.notes.soldElsewhere);
+    }
     return came;
   }
   private note(n: Note): void {
+    // Expired prizes skip the chest page, so there is no page close to release their films.
+    if (this.built && (n === "late" || n === "saleOver")) void this.renewPeeks();
     if (n === "late") notice("alert", t("reels.late"));
     else notice(n === "saleOver" ? "alert" : n === "slow" ? "net" : "done", words.notes[n]);
   }
@@ -569,12 +591,22 @@ class Reels implements Scene {
   private peeked = 0;
   private async comes(show: ReelsPlay): Promise<void> {
     if (!show.sale && !show.video) return;
+    this.prizePeeks = true;
+    const mine = ++this.peeked;
     void this.pageComes(show);
     // the demo has no videos: `&peek` shows its drawn ones over the chests too
-    const { machine } = this, urls = show.peeks?.length ? show.peeks : demoPeek() ? Array.from({ length: reelsLook.sale.n }, () => null) : null;
-    if (!urls) return;
-    dropPieces();
-    const mine = ++this.peeked, got = await piecesOf(urls);
+    const { machine } = this;
+    let urls: readonly (string | null)[] | undefined = show.peeks;
+    if (inPractice() && !urls?.some(Boolean)) {
+      await practiceReady();
+      if (!this.built || this.machine !== machine || mine !== this.peeked || !inPractice()) return;
+      urls = practicePeeks(PREVIEW_COLS);
+    }
+    if (demoPeek()) urls = new Array<null>(PREVIEW_COLS).fill(null);
+    machine.stage.peekTease.setPieces([]);
+    dropPieces(urls ?? []);
+    if (!urls?.length) return;
+    const got = await piecesOf(urls);
     if (!this.built || this.machine !== machine || mine !== this.peeked) return;
     machine.stage.peekTease.setPieces(got);
     await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
@@ -601,9 +633,13 @@ class Reels implements Scene {
   /** The red page stands over the reels (it takes Back itself); resolves with what is his. A scene that went meanwhile never hears. */
   private page: SaleOver | null = null;
   private async pageOf(show: ReelsPlay, covered: () => void): Promise<{ taken: number; sold: boolean }> {
+    // The page unloads its sheets on close. Detach the films before that can happen.
+    this.peeked++;
+    this.machine.stage.peekTease.setPieces([]);
     const shop = shopOf(show), page = (this.page = openSaleOver(this.root, shop, this.machine.stage.way, covered)), taken = await page.bought, sold = !!shop.gift?.sold;
     // (closed without a choice, a won video waits on the server: it is here again at his next way in)
     if (show.video && (sold || shop.taken().length)) reelsChosen();
+    if (taken !== null && this.built && this.page === page) void this.renewPeeks(page.released);
     return taken === null ? new Promise<never>(() => undefined) : { taken, sold };
   }
 

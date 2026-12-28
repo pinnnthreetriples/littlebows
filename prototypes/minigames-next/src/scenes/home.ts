@@ -385,11 +385,7 @@ class Home implements Scene {
   }
   private cards = "";
   private syncCards(): void {
-    // the picture comes when it comes: the entrance goes on to its end first, a new layout would cut it short
-    bringTile(async () => {
-      await this.enterTl;
-      this.syncCards();
-    });
+    void bringTile();
     const were = this.games.children.length;
     if (!this.L || this.now.mode !== "home" || this.now.busy || !this.buildCards()) return;
     this.layoutAll(this.L);

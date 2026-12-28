@@ -1,8 +1,9 @@
 // «Барабаны» and the server: the scene takes everything it asks or tells from here. The server decides what a spin brings and what comes of an
 // answer (services/reels/server.ts, answers.ts); in the demo and in the owner's practice the page makes it up (demo.ts).
 //   reels/map: what the server says and what the reels show of it; reels/queue: what waits for the player; reels/gears: the caught gears.
+import { PREVIEW_COLS } from "../design/parts/reels";
 import { DEMO } from "./api";
-import { getWallet, inPractice, practicePeeks, reelsTold, spinsForNothing, triesToPay, type Wallet } from "./game";
+import { getWallet, inPractice, practicePeeks, practiceReady, reelsTold, spinsForNothing, triesToPay, type Wallet } from "./game";
 import * as answers from "./reels/answers";
 import * as demo from "./reels/demo";
 import { caughtNow, chanceOf } from "./reels/gears";
@@ -88,10 +89,26 @@ export async function reelsBuyChests(chests: readonly number[], price: number): 
   return demo.buy(chests, price) ? "bought" : "short";
 }
 /** The discount is closed: the chests that are left go back. */
-export const reelsSaleClosed = (): void => void (here() || answers.closed());
+export const reelsSaleClosed = (): Promise<void> | void => here() ? undefined : answers.closed();
 
 /** Blurred preview addresses for the reels' near-miss video flip (practice mode uses real admin peeks, real mode uses GET /api/reels `tease_peeks`). */
-export const reelsTeasePeeks = (): readonly string[] => (inPractice() ? practicePeeks(4) : DEMO ? [] : server.teasePeeks());
+export function reelsTeasePeeks(show: (urls: readonly string[]) => void): () => void {
+  if (!here()) return server.watchPeeks(show);
+  const urls = inPractice() ? practicePeeks(PREVIEW_COLS) : [];
+  show(urls);
+  let active = true;
+  if (inPractice() && !urls.some(Boolean)) void practiceReady().then(() => {
+    if (!active || !inPractice()) return;
+    const ready = practicePeeks(PREVIEW_COLS);
+    if (ready.some(Boolean)) show(ready);
+  });
+  return () => { active = false; };
+}
+export function renewTeasePeeks(show: (urls: readonly string[]) => void): void {
+  if (here()) return show(inPractice() ? practicePeeks(PREVIEW_COLS) : []);
+  server.acted();
+  reelsPrizesAnew();
+}
 
 /** The demo's button asks for a won video: the next spin brings it, for no ticket. */
 export const reelsWant = demo.want;

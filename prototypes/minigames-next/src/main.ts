@@ -77,8 +77,8 @@ async function main(): Promise<void> {
   });
   // the server is asked at once, while the pictures and fonts load
   const loaded = untilUp(load);
-  // starts as soon as /api/state is known; awaited briefly before the home is built so both game cards stand together on the first frame
-  const tile = Promise.all([listed, loaded]).then(() => bringTile(), () => false);
+  // The card has its final place and a local cover even if the picture arrives after boot.
+  void Promise.all([listed, loaded]).then(() => bringTile(), () => false);
   bootStep("gl");
   await bootNap();
   initViewport();
@@ -92,8 +92,6 @@ async function main(): Promise<void> {
   await bootNap();
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await Promise.all([pictures, loaded]);
-  // wait briefly for the ~15 KB reels tile while the loading screen still covers the page (never hangs boot on a dead CDN)
-  await Promise.race([tile, new Promise<void>((r) => setTimeout(r, 1200))]); // not-look: network wait ms before showing home without the reels tile
   track("assets_ready", { ms: ms(), quality: q });
   await bootNap();
   bootStep("home");
