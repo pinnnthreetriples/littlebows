@@ -36,7 +36,7 @@ import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
 import { getWallet, getWithdraw, onWallet } from "../services/game";
-import { REELS_START, reelsCaught, reelsChance, reelsChosen, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
+import { REELS_START, reelsCaught, reelsChance, reelsChosen, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsTeasePeeks, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
 import { reach } from "../ui/dom/down";
@@ -389,6 +389,16 @@ class Reels implements Scene {
     void this.teach();
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
     void this.rehearse();
+    void this.loadTeasePeeks();
+  }
+  /** Loads blurred video previews for the reels' near-miss video card flip (lazy, after enter, never during prepare/open-budget). */
+  private async loadTeasePeeks(): Promise<void> {
+    const { machine } = this, urls = reelsTeasePeeks();
+    const list = urls.some(Boolean) ? urls : demoPeek() ? [null, null, null, null] : null;
+    if (!list) return;
+    const got = await piecesOf(list).catch(() => null);
+    if (!got || !this.built || this.machine !== machine) return;
+    machine.stage.peekTease.setPieces(got);
   }
   /** nothing stands over the reels, and the page is before him */
   private free(): boolean {
@@ -566,6 +576,7 @@ class Reels implements Scene {
     dropPieces();
     const mine = ++this.peeked, got = await piecesOf(urls);
     if (!this.built || this.machine !== machine || mine !== this.peeked) return;
+    machine.stage.peekTease.setPieces(got);
     await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
   }
   private failed(e: unknown): void {

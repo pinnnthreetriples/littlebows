@@ -17,7 +17,7 @@ export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from ".
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { applyWin, askPlay, breakOff, nextSpin, playLost, roomSpin, roomSpinLost, spin, spinForStars } from "./game/play";
 export { deckChoices, last, prizeOfPlay, saveDeckChoice, type SpinResult } from "./game/plays";
-export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, pretending, spinsForNothing, type Pretend } from "./game/practice";
+export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, practiceLoad, practiceNow, practicePeeks, practiceReady, practiceShuffle, pretending, spinsForNothing, type Pretend } from "./game/practice";
 export { alwaysNewcomer, setAlwaysNewcomer, setPractice, setPretend } from "./game/practiceSwitch";
 export { askReels, buyLost, buyReels, buySettled, choiceGivenUp, chooseReels, reelsHold, reelsLost, reelsTold, skipReels } from "./game/reels";
 export { payBegun } from "./game/requests";

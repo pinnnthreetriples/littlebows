@@ -2,7 +2,7 @@
 // answer (services/reels/server.ts, answers.ts); in the demo and in the owner's practice the page makes it up (demo.ts).
 //   reels/map: what the server says and what the reels show of it; reels/queue: what waits for the player; reels/gears: the caught gears.
 import { DEMO } from "./api";
-import { getWallet, inPractice, reelsTold, spinsForNothing, triesToPay, type Wallet } from "./game";
+import { getWallet, inPractice, practicePeeks, reelsTold, spinsForNothing, triesToPay, type Wallet } from "./game";
 import * as answers from "./reels/answers";
 import * as demo from "./reels/demo";
 import { caughtNow, chanceOf } from "./reels/gears";
@@ -89,6 +89,9 @@ export async function reelsBuyChests(chests: readonly number[], price: number): 
 }
 /** The discount is closed: the chests that are left go back. */
 export const reelsSaleClosed = (): void => void (here() || answers.closed());
+
+/** Blurred preview addresses for the reels' near-miss video flip (practice mode uses real admin peeks, real mode uses GET /api/reels `tease_peeks`). */
+export const reelsTeasePeeks = (): readonly string[] => (inPractice() ? practicePeeks(4) : DEMO ? [] : server.teasePeeks());
 
 /** The demo's button asks for a won video: the next spin brings it, for no ticket. */
 export const reelsWant = demo.want;

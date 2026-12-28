@@ -28,7 +28,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
     dent: { x: 0.07, y: 0.125, foot: 0.36, w: 32, damp: 11, /** the lowest is pressed first and hardest, the weight of the others comes down on it: s from row to row, how much of it each row takes, from under the picture up */ lag: 0.015, rows: [1.3, 1.3, 1.1, 0.95, 0.8, 0.8], /** as deep as this at so many cells a s, at most `most` times it */ at: 11, most: 1.5 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
-    creep: { s: 1.03, quick: 0.45, way: 5, /** or so many cells for a second of it */ rate: 6.8, /** the share of it that it hangs still at the end, on top of it */ hold: 0.27, /** a pawl holds it back at every symbol and lets it slip: how much of its speed */ pawl: 0.6, v: 1.15, hang: 0.44, drop: 95, soft: 1, /** its smear (as `smear`): until it creeps nothing on it is read */ smear: { from: 6, to: 12 } },
+    creep: { s: 1.03, quick: 0.45, pair: 0.85, way: 5, /** or so many cells for a second of it */ rate: 6.8, /** the share of it that it hangs still at the end, on top of it */ hold: 0.27, /** a pawl holds it back at every symbol and lets it slip: how much of its speed */ pawl: 0.6, v: 1.15, hang: 0.44, drop: 95, soft: 1, /** its smear (as `smear`): until it creeps nothing on it is read */ smear: { from: 6, to: 12 } },
   },
   /** The eye (games/reels/eye.ts): it leaps to the reels with the press (`k` nearer, in `s`) and is drawn back with them (`backS`: they are let go then); running it is so much nearer, slow and at `to` cells a s, and more
    *  with the clockwork's heat; the spring it hangs on: rad a s, how soon it is calm. A blow throws it down (each reel harder) and to its side, units, on a spring of its own, and `recoil` back. A win: how near it stays, how hard it
@@ -90,6 +90,22 @@ export const spinLook = /* @__PURE__ */ skinned({
     low: 0.62, high: 1, pair: 0.72, pairS: 0.95, rate: 9, inS: 0.12, outS: 0.28, breath: 0.07,
     /** with every beat of the wait the symbol shines in its own colour: how big, how strong at first and at last */ flush: { k: 2.9, a: [0.16, 0.5] },
     leap: { at: 0.07, s: 0.46, up: 58, upMore: 30, /** one in the top row has the counter over it: it comes down so far instead */ down1: 70, k: 0.16, kMore: 0.08, squash: 0.12, down: 0.72, lag: 0.05 }, glint: { k: 1.1, s: 0.34 },
+    /** pulse and spotlight dim while two matching high-value symbols wait for the third reel */
+    pairBeat: { hz: 4.2, amp: 1, dim: 0.68, dimS: 0.2, clearS: 0.28 },
+    /** glow strength on reels 0–1 as a potential gift line builds */
+    build: { one: 0.8, two: 1, plain: 0.5 },
+  },
+  /** Video-orb 3D multi-spin flip into a live blurred video preview plate (`games/reels/peekTease.ts`): card size as share of cell, fallback clapper scale, 3D flip duration & odd half-turns (`spins: 5` = 2.5 full revolutions), pop peak, beat pulse, 2-orb vs 3-orb focus dimming, deep focus night tint, camera zoom, room darken, 4th-reel step-aside (positive = left, negative = inward from left edge), 3-orb gentle trembling excitement, miss shudder + spin-and-fly-away, flip-back */
+  peekTease: {
+    sizeK: 0.88, badgeK: 0.82, flipS: 0.72, spins: 5, lag: 0.08, peak: 1.08, pulse: 0.035, swell3: 0.04,
+    dim2: 0.76, dim3: 1, dimS: 0.22, clearS: 0.26,
+    night: { dusk: 0x160a38, dim: 0x261a48 },
+    zoom2: 0.024, zoom3: [0.04, 0.068], room2: 0.34, room3: [0.65, 0.92],
+    pushX: [-18, 12, 46, 0],
+    /** when 3 video preview plates are locked and waiting for reel 4: tight, subtle nervous shiver in stage units & rad */
+    shiver: { xy: [1.2, 3.2], rot: [0.004, 0.013], hz: 36, hzY: 45, hzR: 29 },
+    backS: 0.26,
+    miss: { minShow: 0.42, holdS: 0.14, rock: 0.08, s: 0.74, spins: 3, minX: 0.08, vx: 420, vy: -760, g: 520, turn: 0.38, shrink: 0.32, lag: 0.07, backAt: 0.16, backS: 0.24, sparks: 10, sparkV: [280, 820], sparkSize: [38, 86], sparkLife: [0.28, 0.54], sparkFade: 2.8 },
   },
 
   /** nothing has come: a breath of the lamps runs down from the arch's crown round to the emerald, which answers. How long it is on its way down one of the

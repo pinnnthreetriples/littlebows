@@ -8,9 +8,12 @@ import { studio } from "../../design/parts/studio";
 import { accent, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { fountain, sparks, type Emitter } from "../../fx/particles";
-import type { Ribbon } from "../../ui/pixi/ribbon";
+import type { Sticker } from "../../ui/pixi/sticker";
 import { turnUp } from "./passage";
 import type { Chest } from "./trioParts";
+
+/** A title node on the sign (either a waving Ribbon or the integrated arched SignTitle). */
+export interface TitleNode extends Container { title: Sticker; setText(text: string, short?: string): void }
 
 const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst;
 
@@ -50,8 +53,8 @@ export function burstOpen(c: Chest, nth: number, at: number, tl: gsap.core.Timel
   tl.fromTo(c.light.scale, { x: lk * X.flashK, y: lk * X.flashK }, { x: lk, y: lk, duration: time.xlong2, ease: ease.out }, burst);
 }
 
-/** the ribbon (at scale `k`) names the outcome: its word shrinks away, the new one pops in, the ribbon swells once */
-export function retitle(title: Ribbon, [text, short]: readonly [text: string, short?: string], tl: gsap.core.Timeline, k: number): void {
+/** the title (at scale `k`) names the outcome: its word shrinks away, the new one pops in, the title swells once */
+export function retitle(title: TitleNode, [text, short]: readonly [text: string, short?: string], tl: gsap.core.Timeline, k: number): void {
   const R = M.retitle;
   tl.to(title.title.scale, { x: 0, y: 0, duration: R.out, ease: ease.in }, R.at);
   tl.add(() => title.setText(text, short), R.at + R.out);
@@ -59,8 +62,8 @@ export function retitle(title: Ribbon, [text, short]: readonly [text: string, sh
   tl.fromTo(title.scale, { x: k, y: k }, { x: k * O.grow, y: k * O.grow, duration: R.pop / 2, yoyo: true, repeat: 1, immediateRender: false }, R.at + R.out);
 }
 
-/** what comes in, in this order: the rays, the ribbon (at scale `rk`), the chests, the bar */
-export interface Entering { rays: Sprite; title: Ribbon; row: Chest[]; bar: Container; rk: number }
+/** what comes in, in this order: the rays, the title (at scale `rk`), the chests, the bar */
+export interface Entering { rays: Sprite; title: TitleNode; row: Chest[]; bar: Container; rk: number }
 
 /** The screen comes in; each chest then sways, pushed into `sways` in the order 0, 2, 1 (`swayOf`). `run` keeps what it
  *  starts in the screen's gsap context. `falls`: when each chest is there, if something else brings it (passage.ts). */

@@ -10,6 +10,8 @@ export class Stops {
   private readonly cut = new Float32Array(ALL);
   /** how much longer the last one runs: three alike stand on a line */
   tense = 0;
+  /** how much longer the third reel runs: two gift symbols stand on reels 1–2 */
+  midTense = 0;
   /** the last one comes later than its turn */
   lags = false;
   /** how many have struck */
@@ -21,7 +23,7 @@ export class Stops {
   /** a new spin; `free`: its beat may vary */
   start(gap: number, free: boolean): void {
     this.cut.fill(Infinity);
-    this.tense = this.hits = 0;
+    this.tense = this.midTense = this.hits = 0;
     this.wants = this.thrown = false;
     this.beat(gap, free);
   }
@@ -32,16 +34,17 @@ export class Stops {
     for (let i = 0; i < ALL; i++) this.after[i] = (pair ? Math.max(0, B.at[i] - B.at[1]) : B.at[i]) * gap;
     if (this.lags) this.after[LAST] += B.lateS;
   }
-  /** what the last one is waited for; without a wait it may lag */
-  wait(s: number): void {
+  /** what the last one (and optionally the third reel) is waited for; without a wait it may lag */
+  wait(s: number, mid = 0): void {
     this.tense = s;
-    if (!s || !this.lags) return;
+    this.midTense = mid;
+    if ((!s && !mid) || !this.lags) return;
     this.lags = false;
     this.after[LAST] -= W.beats.lateS;
   }
   /** when the reel `i` brakes, if the first one does at `brake` */
   at(i: number, brake: number): number {
-    return Math.min(this.cut[i], brake + this.after[i] + (i === LAST ? this.tense : 0));
+    return Math.min(this.cut[i], brake + this.after[i] + (i >= LAST - 1 ? this.midTense : 0) + (i === LAST ? this.tense : 0));
   }
   /** It has struck its place at `t`. True if a tap that came before throws the rest down now. */
   struck(t: number): boolean {
@@ -55,6 +58,7 @@ export class Stops {
     const S = W.slam;
     this.thrown = true;
     this.lags = false;
+    this.midTense = 0;
     this.from = this.hits;
     for (let i = this.hits; i < ALL; i++) this.cut[i] = t + (i - this.hits) * S.gap;
     if (this.tense) this.cut[LAST] += this.hits === LAST ? S.wait : W.tense.quick;

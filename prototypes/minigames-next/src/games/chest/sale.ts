@@ -26,7 +26,6 @@ import { notice, noticeError } from "../../ui/notice";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
-import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sheen } from "../../ui/pixi/sheen";
 import { measure } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
@@ -40,7 +39,7 @@ import { SaleBack } from "./saleBack";
 import { type Bar, buyBar, cross, doneBar, giftBar, priceTags, saidTag, underBar } from "./saleParts";
 import { SwapPrice } from "./salePrice";
 import type { SaleShop } from "./saleShop";
-import { SaleSign } from "./saleSign";
+import { SaleSign, SignTitle } from "./saleSign";
 import { SaleSum } from "./saleSum";
 import { bigKey, chests as makeChests, exits, raysBehind } from "./trioParts";
 import { TrioPeek } from "./trioPeek";
@@ -99,12 +98,11 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   rays.tint = palette[saleLook.back.rays];
   hall.place(layout());
   yield;
-  // what the ribbon says, and shorter where a small one has no room for it
+  // what the sculpted banner says, and shorter where a small one has no room for it
   const both = (key: string): [string, string] => [tk(key), tk(`${key}.short`)];
-  const title = gift ? new Ribbon(tk("trio.title"), SL.ribbon.tone, lay.rk, undefined, undefined, tk("trio.title.short")) : new Ribbon(tk("sale.word"), SL.ribbon.tone, lay.rk);
+  const title = gift ? new SignTitle(tk("trio.title"), SL.ribbon.tone, lay.rk, lay.sign.w, tk("trio.title.short")) : new SignTitle(tk("sale.word"), SL.ribbon.tone, lay.rk, lay.sign.w);
   title.scale.set(lay.rk);
-  title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
-  title.position.set((Ribbon.mid.x - L.ribbon.w / 2) * lay.rk, lay.ribbonY - lay.sign.y);
+  title.position.set(0, lay.ribbonY - lay.sign.y);
   const sum = new SaleSum(off, SL.sign.sum.zoom, BN.flames, embers);
   sum.y = lay.sum.y - lay.sign.y;
   sum.scale.set(lay.sum.k);

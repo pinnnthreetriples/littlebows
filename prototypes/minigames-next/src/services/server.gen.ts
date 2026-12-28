@@ -672,6 +672,10 @@ export interface ServerReels {
    * The request_id of the player's newest spin; null: none yet.
    */
   last: string | null;
+  /**
+   * Up to four ready blurred preview addresses for the reels' near-miss video flip (empty when video previews are off).
+   */
+  tease_peeks?: string[];
 }
 /**
  * What can be won, by which line, and how often (services/games/reels/view.py).

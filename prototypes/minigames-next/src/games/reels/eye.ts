@@ -42,8 +42,8 @@ export class Eye {
   leap(k: number): void {
     this.speed += lerp(E.win.leap[0], E.win.leap[1], k);
   }
-  /** `drive`: how fast the reels run, cells a s; `heat`: how hard they are wound; `win`: how much of a win's light stands, 0..1, `share`: how big it is; `aside`: something else has the stage; `wait`: how much of the wait for the last reel is over, below 0: there is none */
-  step(dt: number, drive: number, heat: number, win: number, share: number, aside: boolean, wait = -1): void {
+  /** `drive`: how fast the reels run, cells a s; `heat`: how hard they are wound; `win`: how much of a win's light stands, 0..1, `share`: how big it is; `aside`: something else has the stage; `wait`: how much of the wait for the last reel is over, below 0: there is none; `zoom`: extra cinema zoom during video preview anticipation */
+  step(dt: number, drive: number, heat: number, win: number, share: number, aside: boolean, wait = -1, zoom = 0): void {
     this.t += dt;
     const back = E.press.s + E.press.backS, runs = this.t !== OFF && this.hits < ALL;
     // the press and the draw back are one move with the reels: a function of the time
@@ -54,7 +54,7 @@ export class Eye {
     } else {
       // the last one brakes under it: it does not step back before the blow
       this.rush = this.hits === ALL - 1 ? Math.max(this.rush, smooth(E.run.from, E.run.to, drive)) : smooth(E.run.from, E.run.to, drive);
-      const R = E.run, run = !runs ? 0 : wait >= 0 ? lerp(E.wait.k[0], E.wait.k[1], wait ** E.wait.pow) : (lerp(R.k[0], R.k[1], this.rush) + R.heat * heat + R.creep[0] * Math.min(this.t, R.creep[1])) * R.hold[this.hits], to = aside ? 0 : Math.max(run, win > 0 ? win * lerp(E.win.k[0], E.win.k[1], share) : 0);
+      const R = E.run, run = !runs ? 0 : wait >= 0 ? lerp(E.wait.k[0], E.wait.k[1], wait ** E.wait.pow) : (lerp(R.k[0], R.k[1], this.rush) + R.heat * heat + R.creep[0] * Math.min(this.t, R.creep[1])) * R.hold[this.hits], to = aside ? 0 : Math.max(run, zoom, win > 0 ? win * lerp(E.win.k[0], E.win.k[1], share) : 0);
       for (let s = Math.min(dt, STEP * 8); s > 0; s -= STEP) { // not-look: never more than eight
         const h = Math.min(s, STEP);
         this.speed += ((to - this.near) * E.w * E.w - 2 * E.damp * E.w * this.speed) * h;
@@ -62,7 +62,7 @@ export class Eye {
       }
     }
     this.swing(dt);
-    this.lean = approach(this.lean, !runs || aside ? 0 : wait >= 0 ? E.wait.lean : E.run.lean[this.hits], E.run.leanRate, dt);
+    this.lean = approach(this.lean, !runs || aside || zoom > 0 ? 0 : wait >= 0 ? E.wait.lean : E.run.lean[this.hits], E.run.leanRate, dt);
     if (this.near < E.rest && Math.abs(this.speed) < E.rest && this.near > -E.rest && !runs && !win) this.near = this.speed = 0;
     // as near as it must be for the edges to stay out of sight
     const x = this.x - MID * this.lean * Math.max(0, this.near), room = Math.max(Math.abs(x) / MID, Math.abs(this.y) / E.tall);

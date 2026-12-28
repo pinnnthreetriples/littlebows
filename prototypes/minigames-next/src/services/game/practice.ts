@@ -44,13 +44,24 @@ export function pickSector(w: "wheel" | "room", i: number): number | null {
   picks[w] = picks[w] === i ? null : i;
   return picks[w];
 }
-export async function practiceLoad(): Promise<void> {
+let loading: Promise<void> | null = null;
+export function practiceLoad(): Promise<void> {
   if (DEMO) {
     practiceInfo = { ...practiceInfo, video_stars: DEMO_VIDEO_STARS };
-    return;
+    return Promise.resolve();
   }
-  const got = await call<Partial<PracticeInfo>>("/api/admin/practice").catch(() => null);
-  if (got) practiceInfo = { peeks: got.peeks ?? [], chest_price: got.chest_price ?? 0, video_stars: got.video_stars ?? 0 };
+  const req = call<Partial<PracticeInfo>>("/api/admin/practice").catch(() => null).then((got) => {
+    if (got) practiceInfo = { peeks: got.peeks ?? [], chest_price: got.chest_price ?? 0, video_stars: got.video_stars ?? 0 };
+  }).finally(() => {
+    if (loading === req) loading = null;
+  });
+  return (loading = req);
+}
+/** Waits for the practice's blurred pieces if they are still on their way (e.g. restored on startup before a chest opens). */
+export function practiceReady(): Promise<void> {
+  if (!practice || DEMO) return Promise.resolve();
+  if (loading) return loading;
+  return practiceInfo.peeks.length ? Promise.resolve() : practiceLoad();
 }
 export function practiceShuffle(): void {
   const p = [...practiceInfo.peeks];

@@ -72,6 +72,11 @@ def _taken(cells: dict[Cell, str], cell: Cell) -> set[str]:
     return {symbol for found in shared if len(found) == 1 for symbol in found if symbol}
 
 
+# High-value symbols (video, discount, jackpot) that tease on reels 1-2 during some losing spins
+_TEASE_SYMBOLS: tuple[str, ...] = ("s8", "s8", "s6", "s4")
+_TEASE_CHANCE = 0.28
+
+
 def grid(symbol: str | None, length: int, rows: int, rng: random.Random) -> Grid:
     """A picture with `symbol` on exactly `rows` lines, `length` long, and no other line. Without
     a symbol it is a losing picture, and `length` and `rows` mean nothing."""
@@ -81,6 +86,13 @@ def grid(symbol: str | None, length: int, rows: int, rng: random.Random) -> Grid
             raise ValueError(f"no such winning line: {symbol!r}")
         paths = _winning(length, rows, rng)
     cells = {(path[col], col): symbol for path in paths for col in range(length) if symbol}
+    # Some losing spins place a 2-reel high-value near-miss on a valid path (col 2 cannot match it
+    # because `_taken` forbids completing any 3-in-a-line).
+    if symbol is None and rng.random() < _TEASE_CHANCE:
+        tease_path = rng.choice(PATHS)
+        tease_sym = rng.choice(_TEASE_SYMBOLS)
+        cells[(tease_path[0], 0)] = tease_sym
+        cells[(tease_path[1], 1)] = tease_sym
     # where a line of 3 would go on: its own symbol there would make it a line of 4
     ends = {(path[3], 3) for path in paths if length < SIZE}
     for cell in _THROUGH:

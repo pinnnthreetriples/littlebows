@@ -4,7 +4,7 @@ import { lock } from "../../core/quality";
 import { award, clearAward, musicUnder, sfx } from "../../core/sound";
 import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
-import { reelsLook } from "../../design/parts/reels";
+import { reelsLook, type Sym } from "../../design/parts/reels";
 import { endingsLook } from "../../design/parts/reelsEndings";
 import { galaLook } from "../../design/parts/reelsGala";
 import { quakeLook } from "../../design/parts/reelsQuake";
@@ -31,6 +31,13 @@ import { onward } from "./wish";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
 const SURE = 100; // not-look: per cent
+/** Exact 10 paylines of «Барабаны» (services/games/reels/grid.py PATHS) for detecting 2-reel gift teases. */
+const PATHS: readonly (readonly [number, number, number, number])[] = [
+  [0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3],
+  [0, 1, 2, 3], [3, 2, 1, 0], [1, 0, 0, 1], [2, 3, 3, 2], [1, 2, 1, 2], [2, 1, 2, 1],
+];
+/** Gift/prize symbols whose landing flips like a card and builds anticipation (priority: video orb > discount cards > jackpot seven). */
+const TEASE_RANK: Partial<Record<Sym, number>> = { orb: 3, cards: 2, seven: 1 };
 
 /** What the player chose, what his last spin stands on and the stars it brought if he did not wait for them: it is all there when he comes back to
  *  the reels. `opened`: won stars have begun the days until the withdrawal, and he was not told of it yet. (The chance the gears gave for the next spin is the host's: it outlives the page.) */
@@ -177,7 +184,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), hit: (i) => this.struck(i), tense: () => this.strain(), pairTense: () => this.strainPair(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
       coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => {
         this.stage.gala.close();
         this.fade(0, F.dawn);
@@ -513,11 +520,19 @@ export class Machine {
     reels.forEach((r, i) => r.aim(show ? show.grid.map((g) => g[i]) : was[i]));
     this.shown = show;
     this.asking = Infinity;
+    this.pairWait = null;
+    this.stage.pairWait = false;
+    this.stage.peekTease.clear();
     if (show) {
       kept.grid = show.grid;
       // what waited for him was counted in the visit that brought it
       if (!ready) this.visit.spin(show, !next, quick, next || this.auto);
       this.waits = show.lines.filter((l) => l.n >= R.cols.length - 1);
+      this.pairWait = this.findPairWait(show);
+      // Near-miss tape teaser: when reel 2 or reel 3 misses a teased gift symbol, flash that symbol right next to the stopped window
+      if (this.pairWait) reels[2].tease(this.pairWait.sym, this.pairWait.path[2]);
+      const miss4 = this.waits.find((l) => l.n === R.cols.length - 1);
+      if (miss4) reels[3].tease(show.grid[miss4.path[0]][0], miss4.path[3]);
       this.owed = show.stars;
       this.due = this.unseen = show;
       if (show.opened) kept.opened = true;
@@ -528,7 +543,7 @@ export class Machine {
       else desk.row(this.total, this.left);
       this.mark();
     }
-    wind.aim(show ? this.strainS(show, quick) : 0);
+    wind.aim(show ? this.strainS(show, quick) : 0, show ? this.pairStrainS(show, quick) : 0);
     await over;
     this.pace = B.calm;
     counter.burns = 0;
@@ -732,10 +747,52 @@ export class Machine {
     this.mark();
   }
 
-  // ---- three alike, and the fourth reel still runs ----
+  // ---- three alike, and the fourth reel still runs (plus two gift symbols waiting for the third reel) ----
   private waits: readonly ReelsLine[] = [];
+  /** 2 matching gift symbols on reels 0–1 along a valid payline that miss on reel 2 (near-miss anticipation + video preview flip & fly-away) */
+  private pairWait: { readonly path: readonly [number, number, number, number]; readonly sym: Sym } | null = null;
   /** how long the wait lasts */
   private strained = 0;
+  private findPairWait(show: ReelsPlay): { readonly path: readonly [number, number, number, number]; readonly sym: Sym } | null {
+    // Only tease reel 2 on spins that do not already have a 3-in-a-row line forming
+    if (this.waits.length) return null;
+    let best: { readonly path: readonly [number, number, number, number]; readonly sym: Sym } | null = null;
+    let bestRank = 0;
+    for (const path of PATHS) {
+      const a = show.grid[path[0]][0], b = show.grid[path[1]][1], c = show.grid[path[2]][2];
+      const rank = a === b && c !== a ? (TEASE_RANK[a] ?? 0) : 0;
+      if (rank > bestRank) {
+        bestRank = rank;
+        best = { path, sym: a };
+      }
+    }
+    return best;
+  }
+  private pairStrainS(show: ReelsPlay, quick: boolean): number {
+    const T = R.wind.tense;
+    if (this.pairWait) return quick ? T.pairQuick : T.pair;
+    // Also give reel 2 a crisp anticipation beat when 2 video orbs are about to become 3, so the 2 live previews visibly play before the 3rd lands!
+    if (!quick && this.waits.some((l) => show.grid[l.path[0]][0] === "orb")) return T.pairHit;
+    return 0;
+  }
+  private strainPair(): void {
+    if (this.stage.wind.brisk) return;
+    const { reels } = this.stage, PT = spinLook.peekTease, PB = spinLook.hope.pairBeat;
+    const show = this.shown, orbWin = show ? this.waits.find((l) => show.grid[l.path[0]][0] === "orb") : null;
+    const target = this.pairWait ? this.pairWait : orbWin ? { path: orbWin.path, sym: "orb" as Sym } : null;
+    if (!target) return;
+    this.stage.pairWait = true;
+    // Spotlight the 2 matched gift symbols AND the creeping 3rd reel while dimming the background into focus
+    this.won.clear();
+    this.won.add(reels[0].row(target.path[0]));
+    this.won.add(reels[1].row(target.path[1]));
+    for (const c of reels[2].cells) this.won.add(c);
+    this.bright = false;
+    this.fade(target.sym === "orb" ? PT.dim2 : PB.dim, target.sym === "orb" ? PT.dimS : PB.dimS);
+    this.stage.pulse();
+    accent("breath");
+    haptic("tick");
+  }
   private strainS(show: ReelsPlay, quick: boolean): number {
     const T = R.wind.tense;
     if (!this.waits.length) return 0;
@@ -747,15 +804,16 @@ export class Machine {
     }
     return this.strained = s;
   }
-  /** The reel `i` has struck: what may still make a line lights up and leaps, the last one ends the wait. */
+  /** The reel `i` has struck: when 2+ video orbs align they flip into live video preview plates in a dimmed spotlight; on a miss they fold and fly away. */
   private struck(i: number): void {
-    const { reels, spin } = this.stage, show = this.shown, last = R.cols.length - 1;
+    const { reels, spin, peekTease } = this.stage, show = this.shown, last = R.cols.length - 1;
     const { wind } = this.stage;
     wind.sound.strike(i, wind.stops.common(i));
     // light, light, light, then heavier; the heaviest is for a line that is whole
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
     this.stage.desk.moves.struck(i, this.stage.wind.brisk ? 0.6 : 1); // not-look: the quick mode strikes more softly
     if (i === last) {
+      this.stage.pairWait = false;
       musicUnder("rest");
       this.stage.lamps.chasing = false;
       this.stage.counter.burns = 0;
@@ -779,21 +837,83 @@ export class Machine {
       return;
     }
     if (i === last - 1 && this.stage.wind.stops.lags) this.stage.pulse();
-    if (!show || !i || this.stage.wind.brisk) return;
-    const up = (c: number, r: number, more: number, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, false, wait);
+    if (!show || this.stage.wind.brisk) return;
+    const up = (c: number, r: number, more: number, held: boolean, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, held, wait);
+    const BL = spinLook.hope.build, PT = spinLook.peekTease;
+    if (i === 0) {
+      // Stage 1: if reel 0 lands a video orb, spin-flip it into a live preview WITHOUT dimming or slowing down (light hook!)
+      const orbWin = this.waits.find((l) => show.grid[l.path[0]][0] === "orb");
+      const row = orbWin ? orbWin.path[0] : this.pairWait?.sym === "orb" ? this.pairWait.path[0] : show.grid.findIndex((r) => r[0] === "orb");
+      if (row >= 0) peekTease.flip(0, reels[0].row(row), reels[0].rest(row), 0);
+      return;
+    }
     if (i === 1) {
-      // two alike side by side: the lines that are coming, else any pair
-      for (const l of this.waits) {
-        up(0, l.path[0], 0, 0);
-        up(1, l.path[1], 0, spinLook.hope.leap.lag);
+      // Stage 2: if 2 video orbs align on reels 0–1, reel 1 also flips into a live preview while background dims and reel 2 slows down
+      const orbWin = this.waits.find((l) => show.grid[l.path[0]][0] === "orb");
+      if (orbWin) {
+        peekTease.flip(0, reels[0].row(orbWin.path[0]), reels[0].rest(orbWin.path[0]), 0);
+        peekTease.flip(1, reels[1].row(orbWin.path[1]), reels[1].rest(orbWin.path[1]), 0);
+        this.won.clear();
+        this.won.add(reels[0].row(orbWin.path[0]));
+        this.won.add(reels[1].row(orbWin.path[1]));
+        for (const c of reels[2].cells) this.won.add(c);
+        this.bright = false;
+        this.fade(PT.dim2, PT.dimS);
+        return;
       }
-      if (this.waits.length) return;
+      if (this.pairWait?.sym === "orb") {
+        const { path } = this.pairWait;
+        peekTease.flip(0, reels[0].row(path[0]), reels[0].rest(path[0]), 0);
+        peekTease.flip(1, reels[1].row(path[1]), reels[1].rest(path[1]), 0);
+        return;
+      }
+      // Reel 1 did not extend a Stage-1 single video orb: fold & fly away quietly without dimming or miss audio
+      if (peekTease.active) peekTease.miss();
+      if (this.waits.length) {
+        for (const l of this.waits) {
+          up(0, l.path[0], BL.plain, false, 0);
+          up(1, l.path[1], BL.plain, false, spinLook.hope.leap.lag);
+        }
+        return;
+      }
+      if (this.pairWait) {
+        const { path } = this.pairWait;
+        up(0, path[0], BL.two, true, 0);
+        up(1, path[1], BL.two, true, spinLook.hope.leap.lag);
+        return;
+      }
       const near = (r: number, q: number): boolean => show.grid[r][0] === show.grid[q][1] && Math.abs(r - q) < 2;
       let r = 0, q = 0;
       while (r < R.cols.length && !near(r, q)) if (++q === R.cols.length) (q = 0), r++;
       if (r === R.cols.length) return;
-      up(0, r, 0, 0);
-      up(1, q, 0, spinLook.hope.leap.lag);
+      up(0, r, 0, false, 0);
+      up(1, q, 0, false, spinLook.hope.leap.lag);
+      return;
+    }
+    if (i === 2) {
+      // Reel 2 hit a 3rd video orb: keep deep dimmed focus, flip reel 2 into a 3rd live video preview plate, and let all 3 tremble + zoom in as reel 3 enters full fire-frame anticipation!
+      const orbWin = this.waits.find((l) => show.grid[l.path[0]][0] === "orb");
+      if (orbWin) {
+        this.stage.pairWait = false;
+        peekTease.flip(2, reels[2].row(orbWin.path[2]), reels[2].rest(orbWin.path[2]), 0);
+        this.won.clear();
+        for (let c = 0; c < 3; c++) this.won.add(reels[c].row(orbWin.path[c]));
+        this.bright = false;
+        this.fade(PT.dim3, PT.dimS);
+        return;
+      }
+      if (this.stage.pairWait) {
+        this.stage.pairWait = false;
+        this.won.clear();
+        this.fade(0, PT.clearS);
+      }
+      // Reel 2 missed our 2-reel anticipation: video preview plates shudder, fold shut, and fly away while crystal orbs flip cleanly back in!
+      if (this.pairWait) {
+        if (peekTease.miss()) {
+          accent("miss");
+          haptic("tick");
+        } else spin.fadeHopes();
+      }
     }
   }
   /** what stands on a line burns and beats, the rest sinks into the night, the last reel is framed in fire */
@@ -804,13 +924,15 @@ export class Machine {
     this.tense.tick = 0;
     this.pace = B.win;
     this.won.clear();
-    for (const l of this.waits)
+    for (const l of this.waits) {
+      const orbTease = this.shown?.grid[l.path[0]][0] === "orb" && !quick;
       for (let c = 0; c < last; c++) {
         const cell = reels[c].row(l.path[c]);
         if (this.won.has(cell)) continue;
         this.won.add(cell);
-        spin.hope(cell, reels[c].rest(l.path[c]), 1, true, c * spinLook.hope.leap.lag);
+        if (!orbTease) spin.hope(cell, reels[c].rest(l.path[c]), 1, true, c * spinLook.hope.leap.lag);
       }
+    }
     this.stage.spot = 1;
     this.bright = false;
     this.fade(L.others, L.dimS);
@@ -828,6 +950,8 @@ export class Machine {
     this.tense.on = false;
     spin.release();
     const full = this.waits.filter((l) => l.n > last);
+    // Cleanly flip any active video preview cards back into their winning orbs right as the celebration takes over
+    if (this.stage.peekTease.active) this.stage.peekTease.restore();
     // their light stays until the beam of the win takes each of them
     for (const l of full) {
       this.won.add(reels[last].row(l.path[last]));
@@ -853,6 +977,7 @@ export class Machine {
   // ---- what it gave ----
   /** what has not won goes dark, 0 to 1 */
   private get night(): { readonly dusk: number; readonly dim: number } {
+    if (this.stage.peekTease.count >= 2) return spinLook.peekTease.night;
     return this.big && theme.grand ? theme.grand : theme;
   }
   get shade(): number {
@@ -887,6 +1012,7 @@ export class Machine {
   /** the lines and what stood on them are gone */
   private clear(): void {
     const { stage } = this;
+    stage.peekTease.clear();
     stage.life.hush();
     stage.board.close();
     stage.tally.stop();
@@ -902,6 +1028,7 @@ export class Machine {
   /** The beam sets off along the lines, what has not won goes into the dark. */
   private lay(show: ReelsPlay): void {
     const { stage } = this;
+    stage.peekTease.clear();
     this.sets = false;
     this.laid = stage.win.begin(show.lines, show.tries ? ticketsLook.worth[show.tries > 1 ? 1 : 0] : show.stars, show.video || show.videos ? "video" : show.sale ? "sale" : show.tries ? "tries" : show.coupon ? "coupon" : "stars", stage.cell, this.quick);
     stage.desk.moves.win(stage.win.strength);
