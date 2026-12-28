@@ -89,7 +89,9 @@ for (const screen of ["topup", "shop"] as const) {
   test(`${screen}: with both ways on, the button opens the pay window and asks the server nothing`, async ({ page }) => {
     const w = await payScreen(page, screen);
     await expect.poll(() => visible(page, WORDS.crypto), { timeout: 10_000 }).toBe(true);
-    expect(await visible(page, WORDS.stars)).toBe(true);
+    // The rows enter one after another. Check both together once the second has appeared.
+    await expect.poll(() => visible(page, WORDS.stars), { timeout: 10_000 }).toBe(true);
+    expect(await visible(page, WORDS.crypto)).toBe(true);
     // the cross is the way back, there is no «НАЗАД» button (owner 2026-12-16)
     expect(await cross(page)).not.toBeNull();
     expect(await visible(page, /^НАЗАД$/)).toBe(false);
