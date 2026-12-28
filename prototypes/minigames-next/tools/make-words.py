@@ -56,10 +56,11 @@ def word(name):
     first = ROOM + edge + size
     tail = L.tail(lines[-1], size)
     row = [(at, first + i * LINE * size) for i, t in enumerate(lines) for at in [[(ch, (across - L.wide(t, size)) / 2 + x) for ch, x in L.places(t, size)[0]]]]
+    bot = max(ROOM, int(np.ceil((L.TIGHT["dy"] + L.TIGHT["blur"] * 1.5) * size)))
     a = None
     for at, base in reversed(row):
         # the upper line lies over the lower one
-        b = L.paint(at, size, (across, first + (len(lines) - 1) * LINE * size + deep + edge + ROOM + tail), base, S, soft=True)
+        b = L.paint(at, size, (across, first + (len(lines) - 1) * LINE * size + deep + edge + bot + tail), base, S, soft=True)
         a = b if a is None else np.asarray(Image.alpha_composite(L.image(a), L.image(b)), np.float32)
     save(a, picture(name), tail)
 
@@ -100,8 +101,9 @@ def thrown(name):
     row, cuts, wide = spread(THROWN[name][0], size)
     edge, deep = L.outline(size)
     base = ROOM + edge + size
+    bot = max(ROOM, int(np.ceil((L.TIGHT["dy"] + L.TIGHT["blur"] * 1.5) * size)))
     tail = L.tail(THROWN[name][0], size)
-    tall = base + deep + edge + ROOM + tail
+    tall = base + deep + edge + bot + tail
     a = np.zeros((round(tall * S), round(wide * S), 4), np.float32)
     ends = [0, *(round(c * S) for c in cuts), a.shape[1]]
     # each by itself: its shadow ends softly where it is cut

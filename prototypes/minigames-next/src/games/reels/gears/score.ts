@@ -132,7 +132,7 @@ export class SumRow extends Container {
   }
   write(v: number, plus: boolean): void {
     const n = v >= 100 ? 3 : v >= TEN ? 2 : 1, WIDE = reelsLook.digit.wide;
-    let all = (plus ? D.plus : 0) + D.pct;
+    let all = (plus ? D.plus + D.gap : 0) + D.pct;
     for (let i = 0, x = v; i < n; i++, x = Math.floor(x / TEN)) all += WIDE[x % TEN] + D.gap;
     this.wide = all;
     for (let r = 0; r < 2; r++) {
