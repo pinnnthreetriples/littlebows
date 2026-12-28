@@ -105,11 +105,11 @@ async function settle(on: Open, chests: readonly number[]): Promise<Purchase | "
   return r;
 }
 /** The player has closed the discount: what he did not buy goes back. A purchase in doubt is not asked for again, the numbers say what came of it. */
-export function closed(): void {
+export async function closed(): Promise<void> {
   const on = current();
   if (!on) return;
   const { id } = on.of, doubt = buyLost(id);
   answer(id);
   if (doubt) buySettled(id);
-  if (on.now.state !== "done") void skipReels(id).then(() => (doubt ? refresh() : undefined)).catch(() => undefined);
+  if (on.now.state !== "done") await skipReels(id).then(() => (doubt ? refresh() : undefined)).catch(() => undefined);
 }

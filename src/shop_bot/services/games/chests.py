@@ -7,7 +7,7 @@ Every play in the new game (a deck play, play.py) whose prize is one video, and 
 choice. A newbie's video step (scenarios.py) takes three 🎁 videos of the beginners' archive
 (video_starter.pick_gifts); any other play, or a step with fewer than three of them, takes three
 videos as a purchase would (video_starter.pick: when the player has had every video, the ones he got longest ago come
-again). Only an archive of fewer than three videos in all gives its one video as a card.
+again). Fewer than three videos in the current pool give one video as a card.
 
 `choose` settles the choice in one transaction, once (a repeat returns the answer given):
 «one» — the chest's video is the player's for free;
@@ -39,8 +39,7 @@ from shop_bot.services.games.peek import addresses, on
 from shop_bot.services.games.scenarios import VIDEO, Scripted
 from shop_bot.services.games.shapes.play import Chests
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.video_starter import available, pick_gifts
-from shop_bot.services.video_starter import pick as pick_videos
+from shop_bot.services.video_starter import pick_choices, pick_gifts
 from shop_bot.services.videos import order_name
 
 ONE, ALL, SELL, LATE = "one", "all", "sell", "late"
@@ -67,12 +66,8 @@ async def pick(
 
 
 async def three(uow: Uow, user_id: int) -> list[VideoLink] | None:
-    """Three videos as a purchase would take them; None: the archive has fewer."""
-    try:
-        await available(uow, user_id, COUNT)  # writes nothing: fewer than three, the one video
-    except Notice:
-        return None
-    return await pick_videos(uow, user_id, COUNT)
+    """Three videos from the current pool, or the one-card fallback."""
+    return await pick_choices(uow, user_id, COUNT)
 
 
 async def hold(uow: Uow, play: GamePlay) -> None:

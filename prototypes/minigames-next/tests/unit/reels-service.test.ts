@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reelsClosed, reelsGears, reelsList, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, REFUSED, refusal, saleBody } from "../bot/reels";
 import { bodies, changing, server, stateBody } from "./game-server";
-import { asked, CHEST, CHOOSE, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, SPIN, start, take } from "./reels-game";
+import { asked, CHEST, CHOOSE, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, slow, SPIN, start, take } from "./reels-game";
 
 setUp();
 
@@ -620,6 +620,42 @@ describe("the owner's practice", () => {
     await start();
     await game.setPractice(true);
     server.sent.length = 0;
+  });
+  it("shares a slow practice request and updates only the open reels", async () => {
+    const path = "/api/admin/practice", peeks = ["a.webp", "b.webp", "c.webp"];
+    await game.practiceReady();
+    expect(asked(path)).toBe(0);
+    const { answer, come } = slow({ peeks });
+    server.answers[path] = [answer];
+    const req = game.practiceLoad();
+    expect(game.practiceLoad()).toBe(req);
+    const closed = vi.fn(), open = vi.fn();
+    reels.reelsTeasePeeks(closed)();
+    const stop = reels.reelsTeasePeeks(open);
+    await come();
+    await req;
+    expect(asked(path)).toBe(1);
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenLastCalledWith(peeks);
+    stop();
+  });
+  it("retries a lost practice response once for all the windows, and accepts an empty list", async () => {
+    const path = "/api/admin/practice";
+    server.answers[path] = [{ status: 502, body: {} }, { body: { peeks: [] } }];
+    await game.practiceLoad();
+    await Promise.all([game.practiceReady(), game.practiceReady()]);
+    await game.practiceReady();
+    expect(asked(path)).toBe(2);
+  });
+  it("uses the three practice previews once each, including after a chest closes", async () => {
+    const peeks = ["a.webp", "b.webp", "c.webp"], seen: (readonly string[])[] = [];
+    server.usual["/api/admin/practice"] = { peeks, chest_price: 120, video_stars: 90 };
+    await game.practiceLoad();
+    const show = (urls: readonly string[]) => seen.push(urls);
+    const stop = reels.reelsTeasePeeks(show);
+    reels.renewTeasePeeks(show);
+    expect(seen).toEqual([peeks, peeks]);
+    stop();
   });
   it("nothing is asked, spent or won by the owner himself, whatever he does", async () => {
     const before = numbers();

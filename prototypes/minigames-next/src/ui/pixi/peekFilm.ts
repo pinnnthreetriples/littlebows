@@ -1,6 +1,7 @@
 // The film window of a blurred preview (look: design/parts/peek.ts `film`), the ONE look of a preview in the whole game: the deck's card, the chests of
 // every game. What is shown in it comes from games/chest/peek.ts.
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { tex } from "../../core/assets";
 import { peekLook } from "../../design/parts/peek";
 import { ease, palette, rgba } from "../../design/tokens";
 import { D2R, TAU, outCubic } from "../../fx/curves";
@@ -108,7 +109,7 @@ export class PeekFilm extends Container {
   private inH: number;
 
   constructor(readonly size: number, private shown: Piece | null) {
-    super({ label: "peek" });
+    super({ label: shown ? "peek" : "peekCover" });
     const s = size, { rim, strips: holes, w: sw, h: inner } = filmParts(s);
     this.inH = inner;
     this.halo.anchor.set(0.5);
@@ -121,8 +122,10 @@ export class PeekFilm extends Container {
     back.position.set(-s / 2, -s / 2);
     this.clipW = inner - 2 * sw;
     this.pic.anchor.set(0.5);
-    this.pic.width = this.clipW;
-    this.pic.height = inner;
+    if (!shown) {
+      this.pic.texture = tex("ic_video");
+      this.pic.setSize(this.clipW, this.clipW);
+    }
     this.holes = holes;
     const strip = (x: number) => {
       const st = new Sprite(this.holes[0]);
@@ -160,9 +163,12 @@ export class PeekFilm extends Container {
     this.frame(0);
   }
 
-  /** the piece it plays (a card's comes after the card was drawn) */
-  set piece(p: Piece | null) {
+  /** Replace the cover in place, even when its entrance has already played. */
+  set piece(p: Piece) {
     this.shown = p;
+    this.label = "peek";
+    this.start();
+    this.frame(0);
   }
 
   /** the piece's loop duration in seconds */

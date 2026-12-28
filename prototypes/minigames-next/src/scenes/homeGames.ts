@@ -1,5 +1,4 @@
-// THE GAME CARDS of the home, «Барабаны» and «Сапёр»: their pictures, the dimmed look of a game still to come, their places. While «Барабаны» have
-// no card (closed to the player, or its picture has not come) «Сапёр» has the whole row.
+// The home gives «Сапёр» the whole row only when «Барабаны» is closed to this player.
 import gsap from "gsap";
 import { Container, type RenderLayer, Sprite } from "pixi.js";
 import { acquire, addLazyBundles, tex } from "../core/assets";
@@ -23,32 +22,31 @@ export interface HomeAnim { el: Container; fn: (t: number) => void }
 
 /** the admin's own tag on a game the players do not see yet: Russian, as everything that is for him alone */
 const PREVIEW = "видишь только ты";
-/** The picture of the reels' card is asked for only where they are open, and the start of the game does not wait for it: until it is here, and when it
- *  does not come, «Сапёр» stands alone. */
+/** The local cover is already tappable while the picture loads. */
 let tile: Promise<boolean> | null = null, tileHere = false;
-const reelsCard = (): boolean => tileHere && reelsOpen();
 async function fetchTile(): Promise<boolean> {
   try {
     await addLazyBundles();
     // «quiet»: a card is no reason to start the page over, let alone to stop the game
     await acquire("reelsTile", "app", undefined, false, "quiet");
-    return (tileHere = true);
+    tileHere = true;
+    arts.get("reels_sq")?.repaint();
+    return true;
   } catch {
     // the next look at the cards asks for it again
     tile = null;
     return false;
   }
 }
-/** `then`: once it has come. Asked for once a page, and again only after it failed. Resolves with whether it is here. */
-export function bringTile(then?: () => void): Promise<boolean> {
+/** Asked for once a page, and again only after it failed. */
+export function bringTile(): Promise<boolean> {
   if (tileHere) return Promise.resolve(true);
   if (!reelsOpen()) return Promise.resolve(false);
   tile ??= fetchTile();
-  if (then) void tile.then((come) => come && then());
   return tile;
 }
 /** what the cards were built for: another answer, and they are built anew */
-export const cardsFor = (): string => [reelsCard(), reelsCard() && reelsPreview(), sapperOpen()].join();
+export const cardsFor = (): string => [reelsOpen(), reelsOpen() && reelsPreview(), sapperOpen()].join();
 type CardArt = "mines_sq" | "reels_sq";
 
 // A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked for the card's size
@@ -62,11 +60,21 @@ const paintArt = (art: CardArt) => (c: CanvasRenderingContext2D, w: number, h: n
   c.beginPath();
   c.roundRect(0, 0, w, h, H.card.radius);
   c.clip();
+  if (art === "reels_sq" && !tileHere) {
+    const p = H.card.pending, g = c.createLinearGradient(0, 0, 0, h), size = Math.min(w * p.gap, h * p.icon);
+    g.addColorStop(0, rgba(p.top));
+    g.addColorStop(1, rgba(p.bottom));
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    for (let i = -1; i <= 1; i++) blit(c, "rb_star", w / 2 + w * p.gap * i - size / 2, h * p.y - size / 2, size, size);
+    return;
+  }
+  const wide = alone && art === "mines_sq";
   const src = tex(art);
   const L = H.card.alone, cover = Math.max((w + H.card.bleed) / src.width, (h + H.card.bleed) / src.height);
-  const s = alone ? Math.min(cover, h / (src.height * L.share)) : cover;
+  const s = wide ? Math.min(cover, h / (src.height * L.share)) : cover;
   const pw = src.width * s, phh = src.height * s, x = w / 2 - pw / 2;
-  const y = alone ? -phh * L.top : (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY;
+  const y = wide ? -phh * L.top : (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY;
   if (x > 0) {
     // the edges: the picture drawn so wide that only its first (its last) pixels are in the tile
     blit(c, art, 0, y, pw * L.stretch, phh);
@@ -138,7 +146,7 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     return c;
   };
   // open to this player, or closed again while a prize he won there still waits for his answer
-  if (reelsCard()) games.addChild(mk("reels_sq", tr("home.reels"), 0, open.reels, reelsPreview() ? PREVIEW : ""));
+  if (reelsOpen()) games.addChild(mk("reels_sq", tr("home.reels"), 0, open.reels, reelsPreview() ? PREVIEW : ""));
   games.addChild(mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined, undefined, open.waits));
 }
 

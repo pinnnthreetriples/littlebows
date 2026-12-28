@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { server } from "./reelsPage";
 import { errors, home, openGame, watch } from "./tg";
 
-interface Node { label?: string; children?: Node[] }
+interface Node { label?: string; children?: Node[]; x: number; texture?: { source: { resource: HTMLCanvasElement } } }
 /** the game cards of the home, in their order */
 const cards = (page: Page): Promise<string> => page.evaluate(() => {
   const all = (n: Node): string[] => [...(n.label === "reels_sq" || n.label === "mines_sq" ? [n.label] : []), ...(n.children ?? []).flatMap(all)];
@@ -12,6 +12,14 @@ const cards = (page: Page): Promise<string> => page.evaluate(() => {
   return [...new Set(all((window as unknown as { __probe: { stage(): Node } }).__probe.stage()))].join();
 });
 const BOTH = "reels_sq,mines_sq";
+
+/** The frame and the neighbouring card keep their places when the local cover is repainted. */
+const row = (page: Page) => page.evaluate(() => {
+  const find = (n: Node): Node | undefined => n.children?.some((c) => c.label === "mines_sq") && n.children.some((c) => c.label === "reels_sq") ? n : n.children?.map(find).find(Boolean);
+  const games = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())!.children!;
+  const art = games[0].children!.find((c) => c.label === "reels_sq")!.texture!.source.resource;
+  return { x: games.map((c) => c.x), width: art.width, image: art.toDataURL() };
+});
 
 test("the picture of «Барабаны» comes after the home: their card is there at once, the server is not asked again", async ({ page }) => {
   const wrong = errors(page), w = watch(page);
@@ -24,10 +32,12 @@ test("the picture of «Барабаны» comes after the home: their card is th
   });
   await openGame(page);
   await home(page);
-  expect(await cards(page), "«Сапёр» alone meanwhile").toBe("mines_sq");
+  expect(await cards(page), "both places are reserved before the picture arrives").toBe(BOTH);
+  const before = await row(page);
   const asked = w.count("/api/state");
   come();
-  await expect.poll(() => cards(page), { timeout: 10_000, message: "the card came with its picture" }).toBe(BOTH);
+  await expect.poll(async () => (await row(page)).image !== before.image, { timeout: 10_000 }).toBe(true);
+  expect(await row(page)).toMatchObject({ x: before.x, width: before.width });
   expect(w.count("/api/state"), "not by the home's next look at the server").toBe(asked);
   expect(wrong).toEqual([]);
 });
@@ -63,11 +73,13 @@ test("the picture of «Барабаны» did not load: it is asked for again wh
   await openGame(page);
   await failed;
   await home(page);
-  expect(await cards(page), "«Сапёр» alone, and the game goes on").toBe("mines_sq");
+  expect(await cards(page), "a failed image leaves both games available").toBe(BOTH);
+  const before = await row(page);
   net = true;
   await expect(async () => {
     // back from the background (scenes/home.ts `returned`; not heard twice within 3 s)
     await page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
-    await expect.poll(() => cards(page), { timeout: 4000 }).toBe(BOTH);
+    await expect.poll(async () => (await row(page)).image !== before.image, { timeout: 4000 }).toBe(true);
   }).toPass({ timeout: 20_000 });
+  expect(await row(page)).toMatchObject({ x: before.x, width: before.width });
 });

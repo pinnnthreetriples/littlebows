@@ -4,21 +4,25 @@
 // sector a wheel stops on (a tap on it; another tap: chance again). Only the owner may switch it on; the numbers the page
 // shows meanwhile are its own, and the server's come back when it is switched off.
 // Here: whether it is on, what it shows, the made-up player on the screen. It is switched in practiceSwitch.ts, what its plays do is in madeUp.ts.
-import { call, DEMO, type GiftState, type WithdrawState } from "../api";
+import { ApiError, call, DEMO, type GiftState, type WithdrawState } from "../api";
 import { muteEvents } from "../events";
 import { t } from "../i18n";
 import { DEMO_VIDEO_STARS } from "./demo";
 
 let practice = false;
 export function switchPractice(on: boolean): void {
+  if (!on && practice) {
+    loading = null;
+    retry = false;
+    practiceInfo = { peeks: [], chest_price: 0, video_stars: 0 };
+  }
   practice = on;
   muteEvents(on);
 }
 /** The server no longer calls the player the owner (state.ts `refresh`). */
 export function practiceGone(): void {
-  practice = false;
+  switchPractice(false);
   pretend = null;
-  muteEvents(false);
 }
 /** what the practice asks the server for: real blurred pieces, the chests' price, the shop's price of one video in stars */
 type PracticeInfo = { peeks: string[]; chest_price: number; video_stars: number };
@@ -45,23 +49,28 @@ export function pickSector(w: "wheel" | "room", i: number): number | null {
   return picks[w];
 }
 let loading: Promise<void> | null = null;
+let retry = false;
 export function practiceLoad(): Promise<void> {
   if (DEMO) {
     practiceInfo = { ...practiceInfo, video_stars: DEMO_VIDEO_STARS };
     return Promise.resolve();
   }
-  const req = call<Partial<PracticeInfo>>("/api/admin/practice").catch(() => null).then((got) => {
-    if (got) practiceInfo = { peeks: got.peeks ?? [], chest_price: got.chest_price ?? 0, video_stars: got.video_stars ?? 0 };
+  if (loading) return loading;
+  const req = call<Partial<PracticeInfo>>("/api/admin/practice").then((got) => {
+    if (loading !== req || !practice) return;
+    retry = false;
+    practiceInfo = { peeks: got.peeks ?? [], chest_price: got.chest_price ?? 0, video_stars: got.video_stars ?? 0 };
+  }).catch((e: unknown) => {
+    if (loading === req) retry = e instanceof ApiError && e.code === "network";
   }).finally(() => {
     if (loading === req) loading = null;
   });
   return (loading = req);
 }
-/** Waits for the practice's blurred pieces if they are still on their way (e.g. restored on startup before a chest opens). */
-export function practiceReady(): Promise<void> {
-  if (!practice || DEMO) return Promise.resolve();
-  if (loading) return loading;
-  return practiceInfo.peeks.length ? Promise.resolve() : practiceLoad();
+/** Retry a failed connection in the background. An empty list is a valid answer, even across openings. */
+export async function practiceReady(): Promise<void> {
+  if (loading) await loading;
+  if (practice && retry) await practiceLoad();
 }
 export function practiceShuffle(): void {
   const p = [...practiceInfo.peeks];

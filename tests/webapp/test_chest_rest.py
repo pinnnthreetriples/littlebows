@@ -86,7 +86,10 @@ async def test_the_chests_carry_their_pieces_in_order_and_the_pieces_are_served(
     assert last["chests"]["peeks"] == [made[lines[0]], "", made[lines[2]]]
     resp = await web.get(made[lines[0]])
     assert resp.status == 200 and resp.headers["Content-Type"] == "image/webp"
-    assert resp.headers["Cache-Control"] == "private, max-age=86400"
+    assert resp.headers["Cache-Control"] == "private, no-cache"
+    headers = {"If-None-Match": resp.headers["ETag"]}
+    cached = await web.get(made[lines[0]], headers=headers)
+    assert cached.status == 304 and cached.headers["Cache-Control"] == "private, no-cache"
     assert (await web.get(peek.address(TOKEN.format("z")))).status == 404  # never made
     assert (await web.get(f"{peek.PATH}..%2F..%2Fbot.webp")).status == 404
     async with sessionmaker() as session:
@@ -94,6 +97,7 @@ async def test_the_chests_carry_their_pieces_in_order_and_the_pieces_are_served(
             row.state = "off"  # the owner took the pieces away
         await session.commit()
     assert (await web.get(made[lines[0]])).status == 404
+    assert (await web.get(made[lines[0]], headers=headers)).status == 404
 
 
 async def _rest_order(web: TestClient, maker: async_sessionmaker, play_id: int) -> int:

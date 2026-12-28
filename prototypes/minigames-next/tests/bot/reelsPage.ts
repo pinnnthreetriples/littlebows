@@ -11,9 +11,10 @@ export const until = (page: Page, what: (r: Report) => boolean, message: string)
   expect.poll(async () => what((await reels(page))!), { timeout: 60_000, message }).toBe(true);
 
 /** what the red page of the three chests says of itself (games/chest/sale.ts: a discount, one won video), in any of the games; undefined: it is not there */
-export interface Sale { state: string; title: string; bought: number; taken: number[]; looked: number[]; asking: boolean; cross: { x: number; y: number }; tags: { x: number; y: number; shown: boolean }[]; buttons: { word: string }[] }
+export interface Sale { state: string; title: string; bought: number; taken: number[]; looked: number[]; asking: boolean; canBuy: boolean; cross: { x: number; y: number }; tags: { x: number; y: number; shown: boolean }[]; buttons: { word: string }[] }
 export const sale = (page: Page): Promise<Sale | undefined> => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): Sale | undefined } }).__probe.hook("sale"));
 export const saleStands = (page: Page): Promise<void> => expect.poll(async () => !!(await sale(page)), { timeout: 60_000, message: "the page of the discount" }).toBe(true);
+export const readyToBuy = (page: Page) => expect.poll(async () => (await sale(page))?.canBuy, { timeout: 30_000, message: "the remaining chests can be bought" }).toBe(true);
 /** The chest is opened by its price, to look in. Tapped again until it is: the page takes no tap while it comes in. */
 export async function openChest(page: Page, i: number): Promise<void> {
   await saleStands(page);

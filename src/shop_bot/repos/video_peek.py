@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
+from shop_bot.repos.video_roles import premium, regular
 
 TRIES = 3  # a video that failed this often is left without a piece
 FILTERS = ("all", "auto", "manual", "missing", "off")
@@ -41,8 +42,15 @@ class VideoPeekRepo:
 
     async def pieces(self, link_ids: list[int]) -> dict[int, PieceRow]:
         """The made pieces' (token, frames, clips) by video id."""
-        stmt = select(VideoPeek.link_id, VideoPeek.token, VideoPeek.frames, VideoPeek.clips).where(
-            VideoPeek.link_id.in_(link_ids), VideoPeek.state == "ready"
+        stmt = (
+            select(VideoPeek.link_id, VideoPeek.token, VideoPeek.frames, VideoPeek.clips)
+            .join(VideoLink)
+            .where(
+                VideoLink.active,
+                ~premium(),
+                VideoPeek.link_id.in_(link_ids),
+                VideoPeek.state == "ready",
+            )
         )
         return {
             link_id: (token, frames, clips)
@@ -50,11 +58,21 @@ class VideoPeekRepo:
             if token
         }
 
-    async def some_ready_pieces(self, limit: int) -> list[PieceRow]:
-        """Up to `limit` made pieces' (token, frames, clips) in a random order."""
+    async def some_ready_pieces(
+        self, limit: int, *, starter_ids: list[int] | None = None
+    ) -> list[PieceRow]:
+        """Sample the regular archive or just the remaining videos of a starter plan."""
+        pool = regular() if starter_ids is None else VideoLink.id.in_(starter_ids)
         stmt = (
             select(VideoPeek.token, VideoPeek.frames, VideoPeek.clips)
-            .where(VideoPeek.state == "ready", VideoPeek.token.is_not(None))
+            .join(VideoLink)
+            .where(
+                VideoLink.active,
+                ~premium(),
+                pool,
+                VideoPeek.state == "ready",
+                VideoPeek.token.is_not(None),
+            )
             .order_by(func.random())
             .limit(limit)
         )
@@ -66,7 +84,13 @@ class VideoPeekRepo:
 
     async def shown(self, token: str) -> bool:
         """The piece of this name is made and not taken away."""
-        stmt = select(VideoPeek.link_id).where(VideoPeek.token == token, VideoPeek.state == "ready")
+        stmt = (
+            select(VideoPeek.link_id)
+            .join(VideoLink)
+            .where(
+                VideoLink.active, ~premium(), VideoPeek.token == token, VideoPeek.state == "ready"
+            )
+        )
         return await self.session.scalar(stmt) is not None
 
     async def keep(self, link_id: int) -> VideoPeek:

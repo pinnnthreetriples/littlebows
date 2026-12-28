@@ -94,7 +94,7 @@ async def get_reels(request: web.Request) -> web.Response:
     on = await playable(uow, request[IS_ADMIN])
     left = await gears.spins_left(uow, user_id) if on else None
     waiting = await waits(uow, user_id, utc_now())
-    pieces = await uow.peeks.some_ready_pieces(4) if on and await peek.on(uow) else []
+    pieces = await peek.reel_previews(uow, user_id) if on else []
     return web.json_response(
         {
             "open": on,
@@ -104,7 +104,7 @@ async def get_reels(request: web.Request) -> web.Response:
             "gears": await gears_json(uow, user_id) if on else None,
             "gears_next": left,
             "last": await uow.reels.spins.last_request(user_id),
-            **({"tease_peeks": [peek.address(*p) for p in pieces]} if pieces else {}),
+            **({"tease_peeks": pieces} if pieces else {}),
         }
     )
 

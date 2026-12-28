@@ -6,6 +6,26 @@ import { bodies, playBody, server } from "./game-server";
 import { asked, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, slow, SPIN, start, take } from "./reels-game";
 
 setUp();
+
+it("late previews replace the empty list and a later withdrawal clears them", async () => {
+  const urls = ["/next/peek/new.webp"], seen: (readonly string[])[] = [];
+  const { answer, come } = slow(reelsList({ tease_peeks: urls }));
+  server.answers[LIST] = [answer];
+  const way = reels.reelsEnter();
+  await pass(4);
+  expect(await way).toBe("in");
+  const stop = reels.reelsTeasePeeks((pieces) => seen.push(pieces));
+  expect(seen).toEqual([[]]);
+  await come();
+  expect(seen).toEqual([[], urls]);
+  reels.reelsPrizesAnew();
+  await pass(0);
+  expect(seen).toEqual([[], urls, []]);
+  stop();
+  reels.reelsPrizesAnew();
+  await pass(0);
+  expect(seen).toHaveLength(3);
+});
 const offered = { gears: reelsGears({ offered: true }) }, all = { round: 500, all: 8, step: 5 };
 
 describe("he left during a slow spin and is back before its answer", () => {

@@ -60,6 +60,14 @@ async def test_a_marked_video_the_player_has_is_not_given_again(sessionmaker) ->
     assert await gift(sessionmaker) == STARTER[1:2]  # the usual next video
 
 
+async def test_a_mark_outside_the_offer_cannot_replace_a_starter_video(sessionmaker) -> None:
+    await setup(sessionmaker, count=3)
+    await mark(sessionmaker, STARTER[4])
+    assert await gift(sessionmaker) == STARTER[:1]
+    assert await gift(sessionmaker) == STARTER[1:2]
+    assert await buy(sessionmaker) == STARTER[2:3]
+
+
 async def test_a_buyer_whose_offer_ended_gets_a_marked_video_they_lack(sessionmaker) -> None:
     await setup(sessionmaker, count=2)
     await buy(sessionmaker, count=2)

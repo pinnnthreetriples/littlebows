@@ -11,15 +11,11 @@ from shop_bot.services.i18n import t
 async def selection(uow: Uow, user_id: int, count: int) -> tuple[list[VideoLink], int]:
     links, position = await uow.video_starter.candidate(user_id)
     chosen = links[:count]
-    if position < 0 or any(not link.active for link in chosen):
+    if position < 0 or any(not link.active for link in chosen) or not verified(links):
         raise Notice(t("Видео пока нет в наличии. Загляни позже."))
-    if not verified(links):
-        raise Notice(t("Видео пока нет в наличии. Загляни позже."))
-    return links, min(count, len(chosen))
-
-
-async def available(uow: Uow, user_id: int, count: int) -> None:
-    _, starter_count = await selection(uow, user_id, count)
+    starter_count = len(chosen)
+    if starter_count == count:
+        return links, starter_count
     stock = await uow.videos.count(user_id)
     if stock + starter_count < count:
         if not stock + starter_count:
@@ -30,18 +26,42 @@ async def available(uow: Uow, user_id: int, count: int) -> None:
                 count=stock + starter_count,
             )
         )
+    return links, starter_count
+
+
+async def available(uow: Uow, user_id: int, count: int) -> None:
+    await selection(uow, user_id, count)
 
 
 async def pick(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
     # Serialize the snapshot and cursor even when called outside the invoice claim path.
     await uow.video_starter.lock(user_id)
-    await available(uow, user_id, count)
     links, starter_count = await selection(uow, user_id, count)
-    ordinary = await uow.videos.pick(user_id, count - starter_count)
+    return await _allocate(uow, user_id, count, links, starter_count)
+
+
+async def _allocate(
+    uow: Uow, user_id: int, count: int, links: list[VideoLink], starter_count: int
+) -> list[VideoLink]:
+    ordinary = (
+        await uow.videos.pick(user_id, count - starter_count) if count > starter_count else []
+    )
     if len(ordinary) + starter_count != count:
         raise Notice(t("Видео пока нет в наличии. Загляни позже."))
     await uow.video_starter.reserve(user_id, links, starter_count)
     return links[:starter_count] + ordinary
+
+
+async def pick_choices(uow: Uow, user_id: int, count: int) -> list[VideoLink] | None:
+    """Any chest can be taken first, so a set must come from one pool."""
+    await uow.video_starter.lock(user_id)
+    try:
+        links, starters = await selection(uow, user_id, count)
+    except Notice:
+        return None
+    if 0 < starters < count:
+        return None
+    return await _allocate(uow, user_id, count, links, starters)
 
 
 async def pick_gift(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
@@ -49,42 +69,52 @@ async def pick_gift(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
     the player has not got (nor has waiting in their plan), then the rest as `pick` gives them.
     A player still on the beginners' offer gets their plan with the 🎁 video first, so the offer
     goes on after it. Nothing marked, or every marked video theirs already: just `pick`."""
-    gifts = await _gifts_left(uow, user_id)
+    gifts, plan = await _gifts_left(uow, user_id)
     if not gifts:
         return await pick(uow, user_id, count)
     gift = secrets.choice(gifts)
-    await _gift_first(uow, user_id, gift, {gift.id})
+    await _reserve_gifts(uow, user_id, plan, [gift])
     rest = await pick(uow, user_id, count - 1) if count > 1 else []
     return [gift, *rest]
 
 
 async def pick_gifts(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
     """`count` different 🎁 videos the player has not got (the newbie's chests,
-    games/chests.py), the first of them taken as `pick_gift` takes its one; none (an empty list,
+    games/chests.py), held together until the choice; none (an empty list,
     nothing reserved) when the beginners' archive has fewer."""
-    gifts = await _gifts_left(uow, user_id)
+    gifts, plan = await _gifts_left(uow, user_id)
     if len(gifts) < count:
         return []
     chosen = secrets.SystemRandom().sample(gifts, count)
     if not verified(chosen):  # two marks on the same file: not three different videos
         return []
-    await _gift_first(uow, user_id, chosen[0], {link.id for link in chosen})
+    await _reserve_gifts(uow, user_id, plan, chosen)
     return chosen
 
 
-async def _gifts_left(uow: Uow, user_id: int) -> list[VideoLink]:
+async def _gifts_left(uow: Uow, user_id: int) -> tuple[list[VideoLink], list[VideoLink]]:
     await uow.video_starter.lock(user_id)
-    taken = await uow.video_starter.taken_ids(user_id)
-    return [g for g in await uow.video_starter.gifts() if g.id not in taken and verified([g])]
-
-
-async def _gift_first(uow: Uow, user_id: int, gift: VideoLink, skip: set[int]) -> None:
-    """A player still on the beginners' offer gets their plan with `gift` first and without the
-    `skip` videos, so the offer goes on after it and never repeats them."""
     links, position = await uow.video_starter.candidate(user_id)
-    if position == 0 and links and not await uow.video_starter.has_plan(user_id):
-        queue = [gift, *(link for link in links if link.id not in skip)][: len(links)]
-        await uow.video_starter.reserve(user_id, queue, 1)
+    if position < 0 or not verified(links) or (links and await uow.video_starter.has_plan(user_id)):
+        return [], []  # a started plan already has its order
+    allowed = {link.id for link in links}
+    taken = await uow.video_starter.taken_ids(user_id)
+    gifts = [
+        g
+        for g in await uow.video_starter.gifts()
+        if (not allowed or g.id in allowed) and g.id not in taken and verified([g])
+    ]
+    return gifts, links
+
+
+async def _reserve_gifts(
+    uow: Uow, user_id: int, plan: list[VideoLink], chosen: list[VideoLink]
+) -> None:
+    """Keep every held gift in the snapshot so give_back can restore the ones declined."""
+    if plan:
+        held = {link.id for link in chosen}
+        queue = [*chosen, *(link for link in plan if link.id not in held)]
+        await uow.video_starter.reserve(user_id, queue, len(chosen))
 
 
 def verified(links: list[VideoLink]) -> bool:

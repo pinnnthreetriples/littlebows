@@ -21,16 +21,21 @@ async def _plan_left(maker: async_sessionmaker) -> list[str]:
 
 
 @pytest.mark.parametrize(("action", "chest", "kept"), [("one", 1, [1]), ("sell", None, [])])
+@pytest.mark.parametrize("gifts", [0, 3])
 async def test_the_videos_not_kept_come_next(
     web: TestClient,
     sessionmaker: async_sessionmaker,
     action: str,
     chest: int | None,
     kept: list[int],
+    gifts: int,
 ) -> None:
-    body = await to_the_video(web, sessionmaker, gifts=0)
+    body = await to_the_video(web, sessionmaker, gifts=gifts)
     held, _, _ = await owned(sessionmaker, body["order_id"])
-    assert held == STARTER[:3]  # the offer's first three, in its order
+    if gifts:
+        assert set(held) == set(STARTER[:3])
+    else:
+        assert held == STARTER[:3]  # the offer's first three, in its order
     assert (await pick(web, body["play_id"], action, chest)).status == 200
     if kept:  # the two others wait for him until he leaves the page
         assert await _plan_left(sessionmaker) == STARTER[3:5]

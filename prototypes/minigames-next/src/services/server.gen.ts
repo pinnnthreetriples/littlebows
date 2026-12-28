@@ -673,7 +673,7 @@ export interface ServerReels {
    */
   last: string | null;
   /**
-   * Up to four ready blurred preview addresses for the reels' near-miss video flip (empty when video previews are off).
+   * Up to three ready preview addresses for the first three reels. Omitted when none are available or previews are off.
    */
   tease_peeks?: string[];
 }

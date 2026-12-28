@@ -39,7 +39,7 @@ from shop_bot.services.games.award import give_videos
 from shop_bot.services.games.chest_rest import COUNT, bits, check, part, places, release
 from shop_bot.services.games.peek import addresses
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.video_starter import available, pick
+from shop_bot.services.video_starter import pick_choices
 
 logger = logging.getLogger(__name__)
 SALE_TIMEOUT = timedelta(minutes=30)
@@ -53,12 +53,8 @@ async def start(uow: Uow, user: User, play: GamePlay, now: datetime) -> bool:
     """Makes the chests of `play` (a «Скидка» sector won, `now` UTC; the caller commits). False:
     they cannot be made, and the play gives its coupon instead."""
     price = await video_price.price(uow)
-    try:
-        await available(uow, user.id, COUNT)  # writes nothing: fewer than three, no chests
-    except Notice:
-        return False
-    links = await pick(uow, user.id, COUNT)
-    if len(links) < COUNT:
+    links = await pick_choices(uow, user.id, COUNT)
+    if not links:
         return False
     order, _ = await give_videos(uow, user, COUNT, hold_until=NEVER, chosen=links)
     if order is None:

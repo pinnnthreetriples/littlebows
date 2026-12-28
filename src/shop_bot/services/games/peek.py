@@ -12,6 +12,7 @@ from typing import Any
 
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
+from shop_bot.services.video_starter import verified
 
 SWITCH = "video_peek_enabled"
 PATH = "/next/peek/"
@@ -55,6 +56,18 @@ async def addresses(uow: Uow, links: list[VideoLink]) -> list[str]:
         return [""] * len(links)
     made = await uow.peeks.pieces([link.id for link in links])
     return [address(*made[link.id]) if link.id in made else "" for link in links]
+
+
+async def reel_previews(uow: Uow, user_id: int) -> list[str]:
+    """Sample without starting or advancing the offer. Never fill missing pieces from another pool."""
+    if not await on(uow):
+        return []
+    links, position = await uow.video_starter.candidate(user_id)
+    if position < 0 or not verified(links):
+        return []
+    ids = [link.id for link in links] if links else None
+    pieces = await uow.peeks.some_ready_pieces(3, starter_ids=ids)
+    return [address(*piece) for piece in pieces]
 
 
 def file_of(peeks_dir: Path, token: str) -> Path:

@@ -38,7 +38,7 @@ export interface SaleShop {
   /** nothing more can be taken, though chests are left (a won video's others went back) */
   over?: () => boolean;
   /** what he did not buy goes back */
-  leave: () => void;
+  leave: () => void | Promise<unknown>;
 }
 
 /** One video won (services/games/chests.py): the page of the discount with its first chest free. `play`: the one it was won with, if it is not the last. */
@@ -72,7 +72,7 @@ export function giftShop(chests: Chests, { exit, rooms, play }: Pick<SaleShop, "
       return want.every((c) => taken.includes(c)) ? "bought" : over ? "gone" : "changed";
     },
     // nothing taken yet: the chests wait on the server
-    leave: () => void (!taken.length || over || chooseChests("skip", { play }).catch(() => undefined)),
+    leave: () => !taken.length || over ? undefined : chooseChests("skip", { play }).catch(() => undefined),
   };
 }
 
