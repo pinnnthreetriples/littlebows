@@ -20,6 +20,7 @@ import { acquire, isLoaded, letGo, park, release, tex, warm } from "../core/asse
 import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
+import { studio } from "../design/parts/studio";
 import { soundLook } from "../design/parts/sound";
 import { haloNight, ring, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
@@ -486,6 +487,7 @@ class Room implements Scene {
     if (i === null) return;
     this.wheel.pick = pickSector("room", i) ?? -1;
     accent(this.wheel.pick < 0 ? "back" : "sparkle");
+    if (this.wheel.pick >= 0) sfx("glow", 0, studio.room.gain, 1, studio.room.side);
     haptic("tick");
   }
 

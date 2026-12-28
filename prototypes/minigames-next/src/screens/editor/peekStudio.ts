@@ -10,7 +10,7 @@ import { editorLook } from "../../design/parts/editor";
 import { peekLook } from "../../design/parts/peek";
 import {
   admin, PEEKS_PATH, wording,
-  type PeekClip, type PeekCounts, type PeekFilter, type PeekItem, type PeekLimits, type PeeksList,
+  type PeekClip, type PeekCounts, type PeekDeleteAnswer, type PeekFilter, type PeekItem, type PeekLimits, type PeeksList,
 } from "../../services/admin";
 import { isRetryable } from "../../services/api";
 import {
@@ -230,8 +230,10 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   const subActions = el("div", "pk-sub-actions");
   const autoBtn = button(tk("editor.pkResetAuto"), "violet");
   const hideBtn = button(tk("editor.pkHide"), "violet");
+  const delVideoBtn = button(tk("editor.pkDeleteVideo"), "danger");
+  delVideoBtn.hidden = true;
   subActions.append(autoBtn, hideBtn);
-  actions.append(saveBtn, subActions);
+  actions.append(saveBtn, subActions, delVideoBtn);
 
   panel.append(timeline.el, clipMeta, tools, sliderRow, err.root, actions);
   wrap.append(top, filterBar, nav, stageRow, panel);
@@ -359,6 +361,9 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
     spliceBtn.disabled = !playable || !clips.length;
     autoBtn.disabled = !item;
     hideBtn.disabled = !item || item.state === "off";
+    const canDel = !!item?.can_delete;
+    delVideoBtn.hidden = !canDel;
+    delVideoBtn.disabled = busy || !canDel;
     blurVal.textContent = one(blur);
     blurInput.value = String(blur);
     applyBlurPreview();
@@ -601,6 +606,54 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   };
   autoBtn.addEventListener("click", () => act("auto", "editor.pkResetDone"));
   hideBtn.addEventListener("click", () => act("off", "editor.pkHiddenDone"));
+
+  const removeVideo = async (targetId: number, expectedSeq: number): Promise<void> => {
+    if (closed || busy || expectedSeq !== reqSeq || !item || item.id !== targetId || !item.can_delete) return;
+    const seq = ++reqSeq;
+    err.show(null);
+    stopSplice();
+    video.pause();
+    setBusy(true);
+    delVideoBtn.textContent = tk("editor.pkDeleting");
+    let deleted = false;
+    try {
+      const res = await admin<PeekDeleteAnswer>("DELETE", `${PEEKS_PATH}/${targetId}`);
+      counts = res.counts;
+      if (closed) {
+        onCounts?.(res.counts);
+        return;
+      }
+      if (seq !== reqSeq) return;
+      ids = ids.filter((x) => x !== targetId);
+      kept = looks();
+      showToast(tk("editor.pkDeleted"));
+      deleted = true;
+    } catch (e) {
+      if (!closed && seq === reqSeq) err.show(wording(e));
+    } finally {
+      delVideoBtn.textContent = tk("editor.pkDeleteVideo");
+      if (!closed && seq === reqSeq) {
+        setBusy(false);
+        if (!deleted) syncControls();
+      }
+    }
+    if (deleted && !closed && seq === reqSeq) {
+      await loadVideo(Math.min(index, Math.max(0, ids.length - 1)));
+    }
+  };
+
+  delVideoBtn.addEventListener("click", () => {
+    if (!item || !item.can_delete || busy) return;
+    haptic("press");
+    const targetId = item.id;
+    const expectedSeq = reqSeq;
+    ask({
+      title: tk("editor.pkDeleteTitle"),
+      no: tk("editor.cancel"),
+      yes: tk("editor.pkDeleteYes"),
+      danger: true,
+    }).show(tk("editor.pkDeleteText", { id: targetId }), () => void removeVideo(targetId, expectedSeq));
+  });
 
   const onResize = (): void => {
     measureStage();

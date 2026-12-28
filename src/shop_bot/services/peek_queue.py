@@ -125,6 +125,9 @@ async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:
         link = await uow.peeks.next_link(utc_now())
         if link is None:
             return False
+        fresh = await session.get(VideoLink, link.id, populate_existing=True)
+        if fresh is None or not fresh.active:
+            return True
         row = await uow.peeks.keep(link.id)
         row.state, row.error = "failed", "not finished"
         row.attempts += 1

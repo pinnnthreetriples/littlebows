@@ -16,6 +16,7 @@ import type { Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
 import { onFrame, setWaiting } from "../../core/loop";
 import { settings } from "../../core/quality";
+import { studio } from "../../design/parts/studio";
 import { accent, award, cue, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { stopTweens } from "../../core/tweens";
@@ -293,6 +294,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     set(rig.s, { lock: M.lockStart }, O.lock, op);
     op.to(rig.s, { lock: 1, duration: time.xlong3, ease: ease.out }, O.lock);
     cue(op, "stamp", O.lock, M.lockSound);
+    cue(op, "hinge", O.lock, studio.chest.hinge, studio.chest.speed);
     call(O.lock, () => sparks(fx, X, Y + M.burstSparksSmall.dy, M.burstSparksSmall.n, M.burstSparksSmall.k), op);
     // burst: the chest opens
     cue(op, "chest", O.burst);

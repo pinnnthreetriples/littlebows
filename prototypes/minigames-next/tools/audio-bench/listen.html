@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Звук: до и после</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 800px; padding: 36px 20px; color: #f6f1e9; background: #14161c; font: 16px/1.45 system-ui, sans-serif }
+  h1 { font-size: clamp(27px, 5vw, 38px); letter-spacing: -.03em; margin: 4px 0 }
+  h2 { font-size: 18px; margin: 26px 0 10px }
+  small { color: #edc784; font-weight: 700; letter-spacing: .13em }
+  p { color: #c0c5d2; margin: 10px 0 }
+  button { font: inherit; min-height: 44px; font-weight: 550; padding: 9px 14px; border: 1px solid #444953; border-radius: 10px; background: #242833; color: inherit; cursor: pointer }
+  button:hover { border-color: #edc784 }
+  button[aria-pressed=true] { background: #edc784; border-color: #edc784; color: #14161c }
+  button:focus-visible { outline: 2px solid #91dacf; outline-offset: 2px }
+  #list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(285px,100%),1fr)); gap: 7px }
+  #list button { text-align: left }
+  #ways { display: flex; flex-wrap: wrap; gap: 8px }
+  section { position: sticky; top: 0; background: #14161c; padding: 12px 0 5px; border-bottom: 1px solid #444953 }
+  progress { width: 100%; height: 8px; margin: 16px 0 0; accent-color: #91dacf }
+  #says { min-height: 1.45em; color: #91dacf }
+</style>
+<small>LITTLEBOWS · A/B</small>
+<h1>Звук до и после оптимизации</h1>
+<p>Выберите сцену и переключайте версии на ходу. «Разница ×10» усиливает разницу между записями. Убавьте громкость перед прослушиванием.</p>
+<section>
+<div id="ways"></div>
+<progress id="at" max="1" value="0" aria-label="Место в записи"></progress>
+<p id="says" role="status">Выберите сцену ниже.</p>
+</section>
+<h2>Игровые сцены</h2>
+<div id="list"></div>
+<p>Для слепой проверки послушайте X и Y и нажмите «Это новая версия» на выбранном варианте. После ответа версии перемешиваются.</p>
+<script type="module">
+const $ = (id) => document.getElementById(id), WAYS = { a: "До", b: "После", d: "Разница ×10", x: "Вслепую: X", y: "Вслепую: Y" };
+let generation = 0, ctx, playing = [], gains = {}, way = "a", swap = false, from = 0, long = 1, right = 0, asked = 0;
+const heard = () => (way === "x" ? (swap ? "b" : "a") : way === "y" ? (swap ? "a" : "b") : way);
+function press() {
+  for (const b of $("ways").children) if (b.dataset.way) b.setAttribute("aria-pressed", b.dataset.way === way);
+  for (const [k, g] of Object.entries(gains)) g.gain.setTargetAtTime(k === heard() ? 1 : 0, ctx.currentTime, 0.004);
+}
+async function play(id, button) {
+  const ticket = ++generation;
+  ctx ??= new AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  if (ticket !== generation) return;
+  playing.forEach((s) => s.stop());
+  playing = [];
+  $("says").textContent = "Загружается…";
+  const [a, b] = await Promise.all(["a", "b"].map(async (v) => ctx.decodeAudioData(await (await fetch(`/${v}/${id}.wav`)).arrayBuffer())));
+  if (ticket !== generation) return;
+  if (a.length !== b.length) throw new Error("У записей разная длина");
+  const d = ctx.createBuffer(2, a.length, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const o = d.getChannelData(c), x = a.getChannelData(c), y = b.getChannelData(c); for (let i = 0; i < o.length; i++) o[i] = (y[i] - x[i]) * 10; }
+  from = ctx.currentTime + 0.1; long = a.duration; swap = Math.random() < 0.5; gains = {};
+  for (const [k, buffer] of Object.entries({ a, b, d })) {
+    const s = new AudioBufferSourceNode(ctx, { buffer, loop: true }), g = (gains[k] = new GainNode(ctx, { gain: 0 }));
+    s.connect(g).connect(ctx.destination); s.start(from); playing.push(s);
+  }
+  for (const x of $("list").children) x.setAttribute("aria-pressed", x === button);
+  $("says").textContent = "";
+  press();
+}
+for (const [id, name] of await (await fetch("/cases.json")).json()) {
+  const b = Object.assign(document.createElement("button"), { textContent: name });
+  b.onclick = () => {
+    const work = play(id, b), ticket = generation;
+    work.catch((e) => { if (generation === ticket) $("says").textContent = "Не удалось загрузить запись. " + e.message; });
+  };
+  $("list").append(b);
+}
+if (!$("list").childElementCount) $("says").textContent = "В выбранных папках нет пар записей.";
+for (const [k, name] of Object.entries(WAYS)) {
+  const b = Object.assign(document.createElement("button"), { textContent: name, onclick: () => { way = k; if (ctx) press(); } });
+  b.dataset.way = k;
+  $("ways").append(b);
+}
+const guess = Object.assign(document.createElement("button"), { textContent: "Это новая версия", onclick: () => {
+  if (way !== "x" && way !== "y") return void ($("says").textContent = "Сначала выберите X или Y.");
+  if (!playing.length) return void ($("says").textContent = "Сначала включите сцену.");
+  asked++; if (heard() === "b") right++;
+  $("says").textContent = `${heard() === "b" ? "Верно" : "Нет, это прежняя"}. Угадано ${right} из ${asked}.`;
+  swap = Math.random() < 0.5; press();
+} });
+$("ways").append(guess, Object.assign(document.createElement("button"), { textContent: "Стоп", onclick: () => {
+  generation++;
+  playing.forEach((s) => s.stop());
+  playing = [];
+  gains = {};
+  $("at").value = 0;
+  $("says").textContent = "Остановлено";
+  for (const x of $("list").children) x.setAttribute("aria-pressed", "false");
+} }));
+press();
+setInterval(() => { if (playing.length) $("at").value = (Math.max(0, ctx.currentTime - from) % long) / long; }, 100);
+</script>

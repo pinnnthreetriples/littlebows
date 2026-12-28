@@ -30,6 +30,7 @@ import { Eye } from "./eye";
 import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
+import { Gala, type GalaHost } from "./gala/gala";
 import { hoist } from "./hoist";
 import { greet } from "./greet";
 import { Life } from "./life";
@@ -67,6 +68,8 @@ export interface StageHost {
   landed: (f: "keep" | "sell") => void;
   /** a won coupon */
   coupon: Pick<CouponHost, "blown" | "sealed" | "goes" | "taken">;
+  /** several won videos: so many are there; so many have flown into the counter */
+  gala: Pick<GalaHost, "come" | "home">;
   /** nobody chose: it goes up in smoke */
   gone: () => void;
 }
@@ -82,7 +85,7 @@ function plain(color: number): Sprite {
 /** its parts while it is put together (`Stage.parts`); afterwards nobody may put another thing in their place */
 interface Parts {
   tally: Tally; counter: Counter; arch: ArchRig; drums: Field; reels: Reel[]; tickets: Tickets; win: WinShow; desk: Desk; bulbs: Sprite[]; marquee: Marquee; wind: Wind; reveal: Reveal;
-  coupon: Coupon; spin: SpinFx; tense: TenseFx; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; film: Film; life: Life; endings: Endings; board: Board;
+  coupon: Coupon; gala: Gala; spin: SpinFx; tense: TenseFx; magic: Magic; lamps: Lamps; flock: Flock; big: Big; gears: Catch; film: Film; life: Life; endings: Endings; board: Board;
 }
 export class Stage {
   /** A group of its own: a blow moves one matrix on the graphics card, not the 3000 objects under it (Pixi walks the hidden ones too: a quarter
@@ -106,6 +109,8 @@ export class Stage {
   readonly big!: Big;
   readonly gears!: Catch;
   readonly coupon!: Coupon;
+  /** the hall a won gift comes out in */
+  readonly gala!: Gala;
   readonly flock!: Flock;
   /** what the machine says for itself: a prize waits, the prizes are over */
   readonly board!: Board;
@@ -226,6 +231,8 @@ export class Stage {
     yield;
     this.coupon = new Coupon({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, camera: (k, x, y) => this.nearer(k, x, y), ...on.coupon });
     yield;
+    this.gala = new Gala({ sparks: this.sparks, coins: this.coins, quake: (a) => this.quake.hit(a), lamps: on.lamps, run: () => this.lamps.run(0), wound: () => this.tickets.wound, ...on.gala });
+    yield;
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     yield;
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), beat: () => {
@@ -268,7 +275,7 @@ export class Stage {
     yield;
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
     yield;
-    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => !!this.board.says || this.film.visible || this.big.visible || this.gears.on || this.coupon.on });
+    this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => !!this.board.says || this.film.visible || this.big.visible || this.gears.on || this.coupon.on || this.gala.on });
     yield;
     this.endings = new Endings({ reels: this.reels, act: (c) => void this.life.act(c, false), solo: () => this.life.shrugOff(), breeze: (at) => this.spin.breeze(at), thud: (k) => this.quake.hit(k), call: (at) => {
       this.pulse(at);
@@ -277,8 +284,8 @@ export class Stage {
     this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
-    lights.addChild(this.reveal.lights, this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.reveal.back, this.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
+    lights.addChild(this.reveal.lights, this.coupon.lights, this.gala.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
+    this.root.addChild(this.field, this.wind.zone, over, this.gala.hall.dark, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.reveal.back, this.reveal.body, this.coupon.back, this.gala.back, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, this.gala.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.board, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
@@ -298,7 +305,7 @@ export class Stage {
   }
   /** What the rare shows still need, a small piece a step: the way in does not wait for them. The last step seats them. */
   steps(): (() => void)[] {
-    return [() => this.reveal.make(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), () => {
+    return [() => this.reveal.make(), ...this.big.steps(), ...this.gears.steps(), ...this.coupon.steps(), ...this.gala.steps(), () => {
       this.whole = true;
       this.seats();
     }];
@@ -353,6 +360,7 @@ export class Stage {
     yield;
     this.wind.place(top, this.deskY + C.over - top);
     this.coupon.place(top, this.deskY);
+    this.gala.place(top, this.deskY);
     this.seats = () => {
       this.gears.place(top, this.deskY, h);
       if (!this.whole) return;
@@ -613,7 +621,7 @@ export class Stage {
     if (this.tense.on) return "wait";
     if (wind.storms) return "storm";
     if (wind.on && !wind.struckAll) return wind.winds ? "wind" : "run";
-    if (this.win.glory > 0 || this.big.visible || this.coupon.on) return "win";
+    if (this.win.glory > 0 || this.big.visible || this.coupon.on || this.gala.on) return "win";
     return desk.moves.sad ? "loss" : desk.calls ? "rest" : "none";
   }
   /** the eye comes `k` nearer to a place on the reels: it stays where it is, the rest moves away from it */

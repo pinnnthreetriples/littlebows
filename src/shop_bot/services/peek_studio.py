@@ -184,6 +184,8 @@ def item_json(
     video_url: str | None = None,
     strip_url: str | None = None,
     peek_url: str | None = None,
+    *,
+    can_delete: bool = False,
 ) -> dict[str, Any]:
     """Serializes one archive video's preview state for the Mini App peek editor."""
     state = row.state if row else "pending"
@@ -204,4 +206,5 @@ def item_json(
         "blur": row.blur if row and row.blur is not None else peek_cut.BLUR,
         "frames": row.frames if row and row.frames is not None else (24 if shown_peek else 0),
         "error": (prep.error if prep and prep.error else (row.error if row else "")),
+        "can_delete": can_delete,
     }

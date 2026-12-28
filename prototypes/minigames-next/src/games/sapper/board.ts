@@ -4,6 +4,7 @@
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import type { Rect } from "../../core/layout";
+import { studio } from "../../design/parts/studio";
 import { accent, cue, hurryShow, musicUnder } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
@@ -158,10 +159,11 @@ export class Board {
     this.hasty = false;
     h.state = "busy";
     const tl = this.timeline();
-    accent("felt");
+    const pan = (2 * h.col / (L.grid.cols - 1) - 1) * studio.board.side;
+    accent("felt", 1, pan);
     h.press(tl);
     this.wand.touch(tl, 0, h);
-    cue(tl, "wand", L.wand.contact, L.sound.wand);
+    cue(tl, "wand", L.wand.contact, L.sound.wand, 1, pan);
     await new Promise<void>((r) => void tl.call(() => {
       haptic("tap");
       r();

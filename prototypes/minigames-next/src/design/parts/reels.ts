@@ -8,6 +8,7 @@ import { fieldSize } from "./reelsField";
 import { symbolSize } from "./reelsParts";
 import { archSize } from "./reelsArch";
 import { couponSize } from "./reelsCoupon";
+import { galaSize } from "./reelsGala";
 import { topSize } from "./reelsTop";
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
@@ -20,7 +21,7 @@ export type Sym = (typeof SYMBOLS)[number];
 /** of the pieces whose size the scene counts with */
 const counted = { rl_sc_cap: [930, 176], rl_sc_btn2: [1064, 196] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
-  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize, ...archSize, ...couponSize,
+  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize, ...archSize, ...couponSize, ...galaSize,
   rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],

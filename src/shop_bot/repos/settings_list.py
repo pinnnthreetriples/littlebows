@@ -85,6 +85,8 @@ KNOWN = (
     Known("video_starter_count", NUMBER, "5", 1, 1000),
     Known("video_starter_enabled", SWITCH, "0"),
     Known("video_cloud_folder", TEXT),  # what «🔄 Обновить» reads again
+    Known("deleter_session", TEXT, secret=True),  # encrypted MTProto session (secret_box.py)
+    Known("deleter_account", JSON),  # public info & last rights check of the deleter account
     # Hidden in the admins' journal, but no secret: the backup keeps it, without the password.
     Known("mailru_login", TEXT),
     Known("mailru_app_password", TEXT, secret=True),

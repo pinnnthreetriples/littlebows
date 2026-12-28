@@ -8,6 +8,7 @@ import { runAhead, drawAhead, type Step } from "../../core/ahead";
 import { acquire, release, warm } from "../../core/assets";
 import { onFrame } from "../../core/loop";
 import { probeHook } from "../../core/probe";
+import { soundFor } from "../../core/sound";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { streakLook } from "../../design/parts/streak";
@@ -258,9 +259,11 @@ export async function openStreak(now: Streak, land: Landing): Promise<boolean> {
   await acquire(PICS, id, undefined, true);
   release(PICS, AHEAD);
   try {
+    soundFor("streak", true);
     return await openWindow(now, land);
   } finally {
     release(PICS, id, true);
+    soundFor("", true);
   }
 }
 async function openWindow(now: Streak, land: Landing): Promise<boolean> {

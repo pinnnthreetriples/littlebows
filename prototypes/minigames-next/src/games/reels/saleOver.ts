@@ -5,6 +5,7 @@ import { Container, Sprite, Texture } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { acquire, release, upload } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
+import { soundFor } from "../../core/sound";
 import { layout, onLayout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { saleLook } from "../../design/parts/sale";
@@ -88,6 +89,7 @@ export function openSaleOver(root: Container, percent: number, peeks: SaleShop["
   };
 
   const run = async (): Promise<number | null> => {
+    soundFor("chest", true);
     try {
       const shaded = new Promise<void>((done) => void gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade, onComplete: done }));
       const pictures = surely(() => dropped);
@@ -107,6 +109,7 @@ export function openSaleOver(root: Container, percent: number, peeks: SaleShop["
       draw(true);
       gsap.killTweensOf(shade);
       stopFit();
+      soundFor("", true);
       page.destroy({ children: true, context: true });
       dropSalePictures();
     }
