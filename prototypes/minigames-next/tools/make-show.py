@@ -95,10 +95,13 @@ def words():
     for name, (text, cap) in WORDS.items():
         size = cap / L.CAP
         edge, deep = L.outline(size)
-        room, base, tail = edge + 26, edge + size, L.tail(text, size)
-        im = L.image(L.paint([(ch, room + x) for ch, x in L.places(text, size)[0]], size, (L.wide(text, size) + 2 * room, base + deep + room + tail), base, FINER, soft=True))
+        room_x = edge + max(26, int(np.ceil(L.TIGHT["blur"] * 1.5 * size)))
+        room_b = edge + max(26, int(np.ceil((L.TIGHT["dy"] + L.TIGHT["blur"] * 1.5) * size)))
+        base, tail = edge + size, L.tail(text, size)
+        im = L.image(L.paint([(ch, room_x + x) for ch, x in L.places(text, size)[0]], size, (L.wide(text, size) + 2 * room_x, base + deep + room_b + tail), base, FINER, soft=True))
         box = im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox()
         top, low = L.level(im, box, tail * FINER)
+        top, low = max(0, top - 2 * FINER), min(im.height, low + 2 * FINER)
         im = im.crop((box[0], top, box[2], low))
         night(save(small(im, im.width / FINER, im.height / FINER), name), name.replace("_t", "_h"))
 
@@ -222,6 +225,76 @@ def ticket():
     lined(im.crop(im.getchannel("A").point(lambda v: 255 * (v > 127)).getbbox()), 280, "rl_bw_ticket")
 
 
+def arch_win():
+    """«WIN» on the arch and its burning twin: exact boxes and pin offsets from design/parts/reelsArch.ts"""
+    text, size, top_pad = "WIN", 104, 1.5
+    row, _ = L.places(text, size)
+    a, b = L.ink("W", size)[0], row[-1][1] + L.ink("N", size)[1]
+    cx = -(a + b) / 2
+    edge, deep = L.outline(size)
+    win_w, win_h, win_pin = 301, 100, (0.5168 * 301, 0.7617 * 100)
+    lit_w, lit_h, lit_pin = 375, 165, (0.5 * 375, 0.7135 * 165)
+    base_win = top_pad + edge + L.CAP * size
+    base_lit = lit_pin[1] + (base_win - win_pin[1])
+
+    # Paint on a padded buffer so edge-mode shadow blur never clamps; then taper only the shadow before the 301x100 frame edge.
+    pe_w = 30
+    w_buf = (win_w + 2 * pe_w, win_h + 2 * pe_w)
+    w_row = [(ch, pe_w + win_pin[0] + cx + x) for ch, x in row]
+    w_fill = L._stroked(w_row, size, w_buf, pe_w + base_win, FINER, 0)
+    w_line = np.maximum(L._stroked(w_row, size, w_buf, pe_w + base_win, FINER, edge), w_fill)
+    w_side = w_line.copy()
+    for i in range(1, round(deep * FINER) + 1):
+        w_side[i:] = np.maximum(w_side[i:], w_line[:-i])
+    w_sh = L._shadow(w_line, deep, size, FINER, L.RULE["dressed"]["shadow"], proportional=True)
+    yy = np.arange(w_sh.shape[0])[:, None] - pe_w * FINER
+    xx = np.arange(w_sh.shape[1])[None, :] - pe_w * FINER
+    w_sh *= np.clip((win_h * FINER - 1 - yy) / (7 * FINER), 0, 1) * np.clip((win_w * FINER - 1 - xx) / (6 * FINER), 0, 1)
+    w_out = np.zeros((*w_fill.shape, 4), np.float32)
+    L._over(w_out, L.rgb("ink6"), w_sh)
+    L._over(w_out, L.rgb(L.GOLD["under"]), w_side)
+    L._over(w_out, L.rgb(L.GOLD["stroke"]), w_line)
+    w_stops = [(i / max(1, len(L.GOLD["fill"]) - 1), L.INKS[c]) for i, c in enumerate(L.GOLD["fill"])]
+    wy = ((np.arange(len(w_fill)) + 0.5) / FINER - (pe_w + base_win)) / size
+    wv = np.clip((wy + L.RULE["fillTop"]) / (L.RULE["fillTop"] + L.RULE["fillBottom"]), 0, 1)
+    L._over(w_out, ramp(wv, w_stops)[:, None], w_fill)
+    if len(L.GOLD["fill"]) > 1:
+        gl = L.RULE["dressed"]["gloss"]
+        gloss = np.clip((-gl["bottom"] - wy) / (L.RULE["fillTop"] - gl["bottom"]), 0, 1) * gl["alpha"]
+        L._over(w_out, L.rgb("white"), gloss[:, None] * w_fill)
+    w_out[..., 3] *= 255
+    win_im = L.shrunk(L.image(w_out[pe_w * FINER:(pe_w + win_h) * FINER, pe_w * FINER:(pe_w + win_w) * FINER]), win_w, win_h)
+
+    # Heated golden marquee glow covering the full 3D extrusion depth so no calm bronze rim peeks out underneath.
+    pe_l = 24
+    l_buf = (lit_w + 2 * pe_l, lit_h + 2 * pe_l)
+    l_row = [(ch, pe_l + lit_pin[0] + cx + x) for ch, x in row]
+    l_fill = L._stroked(l_row, size, l_buf, pe_l + base_lit, FINER, 0)
+    l_line = np.maximum(L._stroked(l_row, size, l_buf, pe_l + base_lit, FINER, edge * 1.12), l_fill)
+    l_side = l_line.copy()
+    for i in range(1, round(deep * FINER) + 1):
+        l_side[i:] = np.maximum(l_side[i:], l_line[:-i])
+    l_out = np.zeros((*l_fill.shape, 4), np.float32)
+    bloom = on(blur(l_side, 13.0 * FINER) * 0.85 + blur(l_side, 5.5 * FINER) * 0.72)
+    L._over(l_out, np.array([255, 110, 10], np.float32), bloom)
+    L._over(l_out, np.array([216, 74, 0], np.float32), l_side)
+    L._over(l_out, np.array([255, 140, 0], np.float32), l_line)
+    l_stops = [(0.0, "#fffce0"), (0.48, "#ffe26a"), (1.0, "#ff9e14")]
+    ly = ((np.arange(len(l_fill)) + 0.5) / FINER - (pe_l + base_lit)) / size
+    lv = np.clip((ly + L.RULE["fillTop"]) / (L.RULE["fillTop"] + L.RULE["fillBottom"]), 0, 1)
+    L._over(l_out, ramp(lv, l_stops)[:, None], l_fill)
+    l_gloss = np.clip((-0.42 - ly) / (L.RULE["fillTop"] - 0.42), 0, 1) * 0.32
+    L._over(l_out, np.array([255, 255, 240], np.float32), l_gloss[:, None] * l_fill)
+    l_out[..., 3] *= 255
+    lit_im = L.shrunk(L.image(l_out[pe_l * FINER:(pe_l + lit_h) * FINER, pe_l * FINER:(pe_l + lit_w) * FINER]), lit_w, lit_h)
+
+    home = ART / "home"
+    home.mkdir(exist_ok=True)
+    for im, name in ((win_im, "rl_ar_win"), (lit_im, "rl_ar_lit")):
+        im.save(home / f"{name}.png", optimize=True)
+        print(f"  {name}: [{im.width}, {im.height}],")
+
+
 def lined(im, w, name):
     """an icon of the app `w` units wide with the numbers' dark line round it; brought down once, softly, so that its edge is no saw"""
     im = im.convert("RGBa")
@@ -231,9 +304,10 @@ def lined(im, w, name):
     a = np.pad(np.asarray(big).astype(float), ((pad, pad), (pad, pad), (0, 0)))
     line_ = on(blur(far(a[..., 3] <= 127, 24) * -1.0, 0.8) + 7 * k)[..., None]
     drop = np.roll(line_, 3 * k, 0)
-    rgb = a[..., :3] + np.array([26, 12, 58]) * line_ * (1 - a[..., 3:4] / 255)
+    bronze = L.rgb(L.GOLD["under"])
+    rgb = a[..., :3] + bronze * line_ * (1 - a[..., 3:4] / 255)
     whole = on(np.maximum(line_, drop) + a[..., 3:4] / 255)
-    rgb += np.array([10, 4, 30]) * on(whole - np.maximum(line_, a[..., 3:4] / 255))
+    rgb += (bronze * 0.45) * on(whole - np.maximum(line_, a[..., 3:4] / 255))
     out = Image.fromarray(np.uint8(np.clip(np.dstack([rgb, whole * 255]), 0, 255)), "RGBa").convert("RGBA")
     save(small(out, w, w * out.height / out.width), name)
 
@@ -250,7 +324,7 @@ def near():
         save(small(out, out.width * 0.4, out.height * 0.4), f"rl_bw_n{i}")
 
 
-PARTS = {"star": star, "ticket": ticket, "words": words, "fans": fans, "cut": cut, "near": near}
+PARTS = {"star": star, "ticket": ticket, "words": words, "arch_win": arch_win, "fans": fans, "cut": cut, "near": near}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

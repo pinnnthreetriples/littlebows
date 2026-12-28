@@ -55,7 +55,7 @@ export class Scores extends Container {
     this.part(i, roof);
   }
   private write(p: Pop, v: number): void {
-    const { plus, nums, pct } = p, ten = v >= TEN, d = v % TEN, WIDE = reelsLook.digit.wide, tens = Math.floor(v / TEN), a = plus.width, b = ten ? WIDE[tens] + D.gap : 0, c = WIDE[d], e = pct.width, all = a + b + c + e + 2 * S.gap;
+    const { plus, nums, pct } = p, ten = v >= TEN, d = v % TEN, WIDE = reelsLook.digit.wide, tens = Math.floor(v / TEN), a = D.plus * S.plus, b = ten ? WIDE[tens] + D.gap : 0, c = WIDE[d], e = D.pct * S.pct, all = a + b + c + e + 2 * S.gap;
     p.v = v;
     p.half = all / 2;
     plus.x = -all / 2 + a / 2;
@@ -132,7 +132,7 @@ export class SumRow extends Container {
   }
   write(v: number, plus: boolean): void {
     const n = v >= 100 ? 3 : v >= TEN ? 2 : 1, WIDE = reelsLook.digit.wide;
-    let all = (plus ? D.plus : 0) + D.pct;
+    let all = (plus ? D.plus + D.gap : 0) + D.pct;
     for (let i = 0, x = v; i < n; i++, x = Math.floor(x / TEN)) all += WIDE[x % TEN] + D.gap;
     this.wide = all;
     for (let r = 0; r < 2; r++) {

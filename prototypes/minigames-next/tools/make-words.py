@@ -56,10 +56,11 @@ def word(name):
     first = ROOM + edge + size
     tail = L.tail(lines[-1], size)
     row = [(at, first + i * LINE * size) for i, t in enumerate(lines) for at in [[(ch, (across - L.wide(t, size)) / 2 + x) for ch, x in L.places(t, size)[0]]]]
+    bot = max(ROOM, int(np.ceil((L.TIGHT["dy"] + L.TIGHT["blur"] * 1.5) * size)))
     a = None
     for at, base in reversed(row):
         # the upper line lies over the lower one
-        b = L.paint(at, size, (across, first + (len(lines) - 1) * LINE * size + deep + edge + ROOM + tail), base, S, soft=True)
+        b = L.paint(at, size, (across, first + (len(lines) - 1) * LINE * size + deep + edge + bot + tail), base, S, soft=True)
         a = b if a is None else np.asarray(Image.alpha_composite(L.image(a), L.image(b)), np.float32)
     save(a, picture(name), tail)
 
@@ -100,8 +101,9 @@ def thrown(name):
     row, cuts, wide = spread(THROWN[name][0], size)
     edge, deep = L.outline(size)
     base = ROOM + edge + size
+    bot = max(ROOM, int(np.ceil((L.TIGHT["dy"] + L.TIGHT["blur"] * 1.5) * size)))
     tail = L.tail(THROWN[name][0], size)
-    tall = base + deep + edge + ROOM + tail
+    tall = base + deep + edge + bot + tail
     a = np.zeros((round(tall * S), round(wide * S), 4), np.float32)
     ends = [0, *(round(c * S) for c in cuts), a.shape[1]]
     # each by itself: its shadow ends softly where it is cut
@@ -115,8 +117,9 @@ def thrown(name):
     print(f"  size {size:.0f}; cuts: {[round(e / a.shape[1], 4) for e in ends[1:-1]]}")
     im = L.image(a)
     box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
+    pad = 2 * S
     top, low = L.level(im, box, tail * S)
-    put(im.crop((0, top, im.width, low)), name)
+    put(im.crop((0, max(0, top - pad), im.width, min(im.height, low + pad))), name)
     if "_w" in name:
         shape(name)
 
@@ -141,7 +144,7 @@ def picture(name):
 
 def alphabet():
     """rl_abc: every letter and digit in a box of its own, two px a unit, the middle of the room it takes in a line in the middle of the box; it prints the boxes for design/parts/reelsAbc.ts"""
-    text, across, top, tall, air = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789%!?:", 1340, 40, 176, 12  # the capital's top so far under the box's; clear round its ink
+    text, across, top, tall, air = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789%!?:", 1360, 35, 176, 15  # the capital's top so far under the box's; clear round its ink
     size, s, x, y, rows = 90 / L.CAP, 4, 0, 0, []
     for ch in text:
         (a, b), room = L.ink(ch, size), L.wide(ch, size)
@@ -157,8 +160,9 @@ def alphabet():
     for _, x, y, *_, im in rows:
         sheet.paste(im, (x * 2, y * 2))
     sheet.save(ART / "rl_abc.png", optimize=True)
+    print(f'  recipe: "{L.recipe_hash()}",')
     print("\n".join(f'  "{ch}": [{x}, {y}, {box}, {room}],' for ch, x, y, box, room, _ in rows))
-    print(f"rl_abc: [{sheet.width // 2}, {sheet.height // 2}]", flush=True)
+    print(f"rl_abc: [{sheet.width // 2}, {sheet.height // 2}] mid={top + 45}", flush=True)
 
 
 def save(a, name, tail):
@@ -166,8 +170,9 @@ def save(a, name, tail):
     box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
     # the middle of the letters stays the middle of the picture across
     side = min(box[0], im.width - box[2])
+    pad = 2 * S
     top, low = L.level(im, box, tail * S)
-    put(im.crop((side, top, im.width - side, low)), name)
+    put(im.crop((side, max(0, top - pad), im.width - side, min(im.height, low + pad))), name)
     if name.startswith("rl_ct_"):
         shape(name)
 

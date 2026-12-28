@@ -104,7 +104,7 @@ export class Card extends Container {
   /** `percent`: what is stamped on it, none of it yet */
   write(percent: number): void {
     const digits = String(percent), M = S.w, WIDE = reelsLook.digit.wide;
-    let all = M.minus + M.pct;
+    let all = M.minus + M.gap / 2 + M.pct;
     for (const d of digits) all += WIDE[+d] + M.gap;
     let x = -all / 2;
     this.k = Math.min(S.k, S.room / all);
@@ -116,6 +116,7 @@ export class Card extends Container {
       x += wide;
     };
     put(0, "rl_tag_minus", M.minus);
+    x += M.gap / 2;
     for (let i = 0; i < digits.length; i++) put(i + 1, `rl_tag_d${digits[i]}` as ArtName, WIDE[+digits[i]] + M.gap);
     put(this.used - 1, "rl_tag_pct", M.pct);
     this.fold(0);
