@@ -48,10 +48,11 @@ export const spr = (name: ArtName, x = 0, y = 0, k = 1): Sprite => middle(part(n
 export function bake(key: string, w: number, h: number, paint: Paint, inset = 0): Texture {
   let t = baked.get(key);
   if (t) return t;
+  // A small strip in a gap on the home's atlas keeps that whole page on the GPU during every spin.
   const p = atlasPiece(w / BAKE, h / BAKE, (c) => {
     c.scale(1 / BAKE, 1 / BAKE);
     paint(c);
-  });
+  }, undefined, true);
   const f = p.frame, e = inset / BAKE;
   t = new Texture({ source: p.source, frame: new Rectangle(f.x + e, f.y + e, f.width - 2 * e, f.height - 2 * e), orig: new Rectangle(0, 0, w, h) });
   baked.set(key, t);

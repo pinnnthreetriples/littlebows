@@ -244,7 +244,8 @@ class Reels implements Scene {
   private async raise(): Promise<void> {
     const { machine, art } = this;
     for (const name of art) {
-      await nextFrame();
+      // nextFrame's 50 ms fallback can send two sheets in one slow frame. Hidden reels can wait.
+      await new Promise<number>((done) => requestAnimationFrame(done));
       if (!this.made || this.machine !== machine) return;
       warm([sourceOf(name)]);
     }
