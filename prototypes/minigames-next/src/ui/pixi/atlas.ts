@@ -144,11 +144,12 @@ function flush(pg: Page): void {
 }
 
 /** A place for a piece of W0×H0 device px; null when it is larger than the largest page. */
-function place(W0: number, H0: number, res: number): { p: Page; x: number; y: number } | null {
+function place(W0: number, H0: number, res: number, recentFirst: boolean): { p: Page; x: number; y: number } | null {
   if (W0 > BIG || H0 > BIG) return null;
   const size = W0 > SIZE || H0 > SIZE ? BIG : SIZE;
   const W = Math.min(size, W0 + GAP), H = Math.min(size, H0 + GAP);
-  for (const p of pages) {
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[recentFirst ? pages.length - 1 - i : i];
     if (p.res !== res || p.size !== size) continue;
     const at = fit(p, W, H);
     if (at) {
@@ -181,10 +182,10 @@ function solo(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void
 
 /** Draws a piece w×h (CSS px) into the atlas; `paint` gets a context in CSS px with (0,0) at the piece's corner.
  *  `res`: device px per CSS px (text asks for the screen's own, which on Low is finer than the art's); pieces of one
- *  `res` share pages. */
-export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, res = ATLAS_RES): Texture {
+ *  `res` share pages. With `recentFirst` a scene fills its newest pages before using holes in the previous scene's. */
+export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, res = ATLAS_RES, recentFirst = false): Texture {
   const W = Math.max(1, Math.ceil(w * res)), H = Math.max(1, Math.ceil(h * res));
-  const at = place(W, H, res);
+  const at = place(W, H, res, recentFirst);
   if (!at) return solo(w, h, paint, res);
   const { p, x, y } = at;
   used += W * H;

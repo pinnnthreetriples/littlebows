@@ -6,10 +6,9 @@ import logging
 import time
 from collections import deque
 from collections.abc import Callable
-from contextlib import suppress
-from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from telethon import TelegramClient
 from telethon.errors import (
     FloodWaitError,
@@ -24,34 +23,35 @@ from telethon.errors import (
 from telethon.sessions import StringSession
 
 from shop_bot.config import Settings
+from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_journal, secret_box
 from shop_bot.services.channel_deleter import ChannelDeleter
 from shop_bot.services.channel_deleter_types import (
     ACCOUNT_KEY,
     API_MISSING,
-    DISCONNECT_TIMEOUT,
     SESSION_KEY,
+    PendingAuth,
     account_name,
+    disconnect_quiet,
     flood_msg,
     iso_now,
+    load_account_dict,
+    logout_and_disconnect,
     mask_phone,
     normalize_code,
     normalize_phone,
     parse_channel_ref,
     public_account,
+    run_shielded,
 )
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from shop_bot.services.errors import Notice
 
 logger = logging.getLogger(__name__)
-TTL = 300.0
-MIN_START_INTERVAL = 30.0
-MAX_STARTS_PER_HOUR = 5
-HOUR = 3600.0
-MAX_ATTEMPTS = 5
-AUTH_TIMEOUT = 15.0
-CONNECT_ACTION = "deleter_connect"
+TTL, MIN_START_INTERVAL, MAX_STARTS_PER_HOUR, HOUR = 300.0, 30.0, 5, 3600.0
+MAX_ATTEMPTS, AUTH_TIMEOUT = 5, 10.0
+CONNECT_ACTION, DISCONNECT_ACTION = "deleter_connect", "deleter_disconnect"
 
 
 def _default_client(session_str: str, api_id: int, api_hash: str) -> Any:
@@ -65,22 +65,13 @@ def _default_client(session_str: str, api_id: int, api_hash: str) -> Any:
     )
 
 
-async def _disconnect(client: Any) -> None:
-    if client is not None:
-        with suppress(Exception):
-            await asyncio.wait_for(client.disconnect(), timeout=DISCONNECT_TIMEOUT)
-
-
-@dataclass
-class PendingAuth:
-    admin_id: int
-    client: Any
-    phone: str
-    phone_mask: str
-    phone_code_hash: str
-    step: str
-    expires_at: float
-    attempts: int = 0
+async def _clear_deleter_db(maker: async_sessionmaker, admin_id: int, label: str) -> None:
+    async with maker() as session:
+        uow = Uow(session)
+        await uow.settings.set(SESSION_KEY, "")
+        await uow.settings.set(ACCOUNT_KEY, "")
+        admin_journal.note(uow, admin_id, DISCONNECT_ACTION, label)
+        await uow.commit()
 
 
 class DeleterAuth:
@@ -110,7 +101,7 @@ class DeleterAuth:
     async def _drop_pending(self, admin_id: int) -> None:
         pending = self._pending.pop(admin_id, None)
         if pending is not None:
-            await _disconnect(pending.client)
+            await disconnect_quiet(pending.client)
 
     async def _active(self, admin_id: int, step: str) -> PendingAuth:
         pending = self._pending.get(admin_id)
@@ -157,21 +148,17 @@ class DeleterAuth:
             try:
                 await asyncio.wait_for(client.connect(), timeout=AUTH_TIMEOUT)
                 sent = await asyncio.wait_for(client.send_code_request(phone), timeout=AUTH_TIMEOUT)
-            except FloodWaitError as err:
-                await _disconnect(client)
-                raise Notice(flood_msg(err.seconds)) from err
-            except PhoneNumberInvalidError as err:
-                await _disconnect(client)
-                raise Notice("Неверный номер телефона Telegram.") from err
-            except PhoneNumberBannedError as err:
-                await _disconnect(client)
-                raise Notice("Этот номер заблокирован в Telegram.") from err
-            except (RPCError, TimeoutError, OSError) as err:
-                await _disconnect(client)
-                logger.warning("Deleter auth start failed: %s", type(err).__name__)
-                raise Notice("Не удалось отправить код в Telegram. Попробуй позже.") from err
-            except BaseException:
-                await _disconnect(client)
+            except BaseException as err:
+                await disconnect_quiet(client)
+                if isinstance(err, FloodWaitError):
+                    raise Notice(flood_msg(err.seconds)) from err
+                if isinstance(err, PhoneNumberInvalidError):
+                    raise Notice("Неверный номер телефона Telegram.") from err
+                if isinstance(err, PhoneNumberBannedError):
+                    raise Notice("Этот номер заблокирован в Telegram.") from err
+                if isinstance(err, RPCError | TimeoutError | OSError):
+                    logger.warning("Deleter auth start failed: %s", type(err).__name__)
+                    raise Notice("Не удалось отправить код в Telegram. Попробуй позже.") from err
                 raise
             self._pending[admin_id] = PendingAuth(
                 admin_id, client, phone, masked, str(sent.phone_code_hash), "code", now + TTL
@@ -195,15 +182,18 @@ class DeleterAuth:
             if me is None or getattr(me, "bot", False):
                 raise Notice("Нужен обычный пользовательский аккаунт Telegram, а не бот.")
             session_str = str(client.session.save())
+            token = secret_box.encrypt(session_str, secret_box.derive_key(self._config))
         except (RPCError, TimeoutError, OSError) as err:
+            await run_shielded(logout_and_disconnect(client))
             logger.warning("Deleter auth get_me failed: %s", type(err).__name__)
             raise Notice("Не удалось получить данные аккаунта. Начни заново.") from err
-        finally:
-            await _disconnect(client)
-        try:
-            token = secret_box.encrypt(session_str, secret_box.derive_key(self._config))
         except secret_box.SecretKeyMissing as err:
+            await run_shielded(logout_and_disconnect(client))
             raise Notice(API_MISSING) from err
+        except BaseException:
+            await run_shielded(logout_and_disconnect(client))
+            raise
+        await disconnect_quiet(client)
         await deleter.set_session(session_str)
         try:
             ref = parse_channel_ref(await uow.settings.get(CHANNEL_KEY))
@@ -222,7 +212,7 @@ class DeleterAuth:
             admin_journal.note(uow, admin_id, CONNECT_ACTION, f"id {stored['tg_user_id']}")
             await uow.commit()
         except BaseException:
-            await deleter.clear_session()
+            await run_shielded(deleter.disconnect_and_logout())
             raise
         return {
             "connected": True,
@@ -246,12 +236,12 @@ class DeleterAuth:
                 )
             except SessionPasswordNeededError:
                 pending.step, pending.attempts = "password", 0
-                remaining = max(0, int(pending.expires_at - time.monotonic()))
+                pending.expires_at = time.monotonic() + TTL
                 return {
                     "connected": False,
                     "step": "password",
                     "phone_mask": pending.phone_mask,
-                    "expires_in": remaining,
+                    "expires_in": int(TTL),
                 }
             except PhoneCodeExpiredError as err:
                 await self._drop_pending(admin_id)
@@ -285,6 +275,20 @@ class DeleterAuth:
                 logger.warning("Deleter auth 2FA failed: %s", type(err).__name__)
                 raise Notice("Не удалось войти по паролю. Начни заново.") from err
             return await self._complete(uow, deleter, admin_id, pending)
+
+    async def disconnect(
+        self, maker: async_sessionmaker, deleter: ChannelDeleter, admin_id: int
+    ) -> str:
+        async with self._lock:
+            async with maker() as session:
+                stored = load_account_dict(await SettingsRepo(session).get(ACCOUNT_KEY))
+            uid = stored.get("tg_user_id") if stored else None
+            label = f"id {uid}" if uid else "аккаунт"
+            try:
+                await deleter.disconnect_and_logout()
+            finally:
+                await run_shielded(_clear_deleter_db(maker, admin_id, label))
+            return deleter.source
 
     async def cancel(self, admin_id: int) -> None:
         async with self._lock:

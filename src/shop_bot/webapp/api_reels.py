@@ -18,7 +18,8 @@ GET  /api/reels       -> {open, prizes[]: kind, amount, symbol (s1 to s8), lengt
                       last: the request_id of his latest spin, closed or not (null: none), by which a
                       page whose answer was lost knows whether that spin was made}
 POST /api/reels/spin  {request_id, round, caught (0 to 8): the round of gears this spin uses, both or
-                      neither}: a spin takes a try, never the game's stars
+                      neither, chests: true from a page that shows one video as three chests (a page
+                      opened before them gets it as a card)}: a spin takes a try, never the game's stars
                       -> the body of /api/play (view.play_json) with `reels`: grid (4 rows of 4
                       symbols, top to bottom), lines[]: path (the row on each reel) and n (3 or 4
                       reels from the first; grid.py), kind (empty, stars, videos, tries, discount, coupon),
@@ -34,7 +35,8 @@ POST /api/reels/spin  {request_id, round, caught (0 to 8): the round of gears th
                       again, with the balances of now
 
 Won videos wait for the player's choice (`held`, `cards`: /api/play/choose, whose `burn` names
-those shown for choice_seconds with no choice: deck.py), a discount's chests come as
+those shown for choice_seconds with no choice: deck.py), one of them as `chests`
+(/api/play/chest), a discount's chests come as
 `sale` (/api/play/sale), a coupon as `offer`. The refusals are in refusals.py."""
 
 from datetime import datetime
@@ -136,6 +138,7 @@ async def post_spin(request: web.Request) -> web.Response:
             tz=request.app[CONFIG].tz,
             admin=request[IS_ADMIN],
             catch=catch,
+            chests=body.get("chests") is True,
         )
     except Exception as error:  # what is not answered here is answered by middleware.py
         await _count_refusal(request, now, reason_of(error, SPIN))

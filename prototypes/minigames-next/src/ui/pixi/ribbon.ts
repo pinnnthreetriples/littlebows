@@ -42,8 +42,9 @@ export class Ribbon extends Container {
   private said: string;
   /** `k`: the scale the ribbon is drawn at: its title is the same size on the screen on a big ribbon and on a small one;
    *  `shown`: the scale of the stage it stands on (sticker.ts); `hot`: its letters flash (letters.ts `stamp`: the win window's),
-   *  so their glowing twins are drawn too: a picture twice as big in the atlas, which never gives a page back */
-  constructor(text: string, public tone: RibbonTone = "legend", k = 1, shown = 1, hot = false) {
+   *  so their glowing twins are drawn too: a picture twice as big in the atlas, which never gives a page back;
+   *  `short`: the shorter wording that a small ribbon says where the full one would be squeezed too hard (sticker.ts) */
+  constructor(text: string, public tone: RibbonTone = "legend", k = 1, shown = 1, hot = false, short?: string) {
     super({ label: "ribbon" });
     this.said = text;
     const T = ribbonTone[tone];
@@ -67,23 +68,23 @@ export class Ribbon extends Container {
       this.starGlow.push(g);
     }
     this.look = { role: "ribbon", ink: T, zoom: 1 / k, shown, fit: FACE.max, letters: true, hot };
-    this.title = new Sticker({ text, ...this.look });
+    this.title = new Sticker({ text, short, ...this.look });
     this.addChild(...this.tails, this.band, ...this.stars, this.title, ...this.starGlow);
     this.layoutTitle();
   }
 
   /** Words it will say later are drawn now: a change of them then draws nothing. */
-  ahead(words: readonly string[]): void {
-    for (const text of words) new Sticker({ text, ...this.look }).destroy();
+  ahead(words: readonly (readonly [text: string, short?: string])[]): void {
+    for (const [text, short] of words) new Sticker({ text, short, ...this.look }).destroy();
   }
 
-  setText(text: string): void {
+  setText(text: string, short?: string): void {
     // the same words: the letters keep their places on the arc. Laying them out again would read the arc places as the
     // rest ones and push the title along the band on every call (owner 2026-12-14: «ПРОФИЛЬ» flew off the ribbon after
     // a few visits to the profile)
     if (text === this.said) return;
     this.said = text;
-    this.title.text = text;
+    this.title.say(text, short);
     this.layoutTitle();
   }
 

@@ -6,10 +6,9 @@ from typing import Any
 
 from aiohttp import web
 
-from shop_bot.services import admin_journal, admins, main_only
+from shop_bot.services import admins, main_only
 from shop_bot.services.channel_deleter_types import (
     ACCOUNT_KEY,
-    SESSION_KEY,
     load_account_dict,
     parse_channel_ref,
     public_account,
@@ -19,9 +18,7 @@ from shop_bot.services.deleter_auth import DeleterAuth
 from shop_bot.services.errors import Notice
 from shop_bot.webapp.admin_api import BAD, _known
 from shop_bot.webapp.api import body_of
-from shop_bot.webapp.keys import CHANNEL_DELETER, CONFIG, DELETER_AUTH, UOW, USER_ID
-
-DISCONNECT_ACTION = "deleter_disconnect"
+from shop_bot.webapp.keys import CHANNEL_DELETER, CONFIG, DELETER_AUTH, MAKER, UOW, USER_ID
 
 
 def _require_main(request: web.Request) -> None:
@@ -41,6 +38,7 @@ def _status_payload(
     decrypt_error: str,
     stored: dict[str, Any] | None,
     pending: dict[str, Any] | None,
+    load_error: str = "",
 ) -> dict[str, Any]:
     if deleter_source == "db":
         account = public_account(stored)
@@ -48,6 +46,9 @@ def _status_payload(
     elif decrypt_error:
         account = None
         status = {"ok": False, "code": "bad_session", "message": decrypt_error}
+    elif load_error:
+        account = None
+        status = {"ok": False, "code": "error", "message": load_error}
     else:
         account = None
         status = None
@@ -69,7 +70,12 @@ async def get_deleter(request: web.Request) -> web.Response:
     stored = load_account_dict(await uow.settings.get(ACCOUNT_KEY))
     pending = await request.app[DELETER_AUTH].pending_status(request[USER_ID])
     payload = _status_payload(
-        deleter.source, deleter.api_ready, deleter.db_decrypt_error, stored, pending
+        deleter.source,
+        deleter.api_ready,
+        deleter.db_decrypt_error,
+        stored,
+        pending,
+        deleter.db_load_error,
     )
     return web.json_response(payload)
 
@@ -121,13 +127,15 @@ async def check_deleter(request: web.Request) -> web.Response:
     uow = request[UOW]
     deleter = request.app[CHANNEL_DELETER]
     main_ch = parse_channel_ref(await uow.settings.get(CHANNEL_KEY))
+    gen = deleter.generation
     status = await deleter.check_rights(main_ch)
-    stored = load_account_dict(await uow.settings.get(ACCOUNT_KEY))
+    stored = load_account_dict(await uow.settings.get(ACCOUNT_KEY, fresh=True))
     account: dict[str, Any] | None = None
     if deleter.source == "db" and stored is not None:
-        stored["last_error"] = "" if status.ok else status.message
-        stored["channel_status"] = status.to_dict()
-        await uow.settings.set(ACCOUNT_KEY, json.dumps(stored, ensure_ascii=False))
+        if deleter.generation == gen:
+            stored["last_error"] = "" if status.ok else status.message
+            stored["channel_status"] = status.to_dict()
+            await uow.settings.set(ACCOUNT_KEY, json.dumps(stored, ensure_ascii=False))
         account = public_account(stored)
     return web.json_response(
         {"channel_status": status.to_dict(), "account": account, "source": deleter.source}
@@ -136,20 +144,10 @@ async def check_deleter(request: web.Request) -> web.Response:
 
 async def delete_deleter(request: web.Request) -> web.Response:
     _require_main(request)
-    uow = request[UOW]
-    deleter = request.app[CHANNEL_DELETER]
-    auth = request.app[DELETER_AUTH]
-    async with auth._lock:
-        stored = load_account_dict(await uow.settings.get(ACCOUNT_KEY))
-        label = f"id {stored['tg_user_id']}" if stored and stored.get("tg_user_id") else "аккаунт"
-        try:
-            await deleter.disconnect_and_logout()
-        finally:
-            await uow.settings.set(SESSION_KEY, "")
-            await uow.settings.set(ACCOUNT_KEY, "")
-            admin_journal.note(uow, request[USER_ID], DISCONNECT_ACTION, label)
-            await uow.commit()
-    return web.json_response({"ok": True, "source": deleter.source})
+    source = await request.app[DELETER_AUTH].disconnect(
+        request.app[MAKER], request.app[CHANNEL_DELETER], request[USER_ID]
+    )
+    return web.json_response({"ok": True, "source": source})
 
 
 async def _lifecycle(app: web.Application) -> AsyncIterator[None]:

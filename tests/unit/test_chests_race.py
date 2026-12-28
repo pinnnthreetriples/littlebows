@@ -41,17 +41,19 @@ async def _chests(maker: async_sessionmaker, tries: int) -> int:
     return play_id
 
 
-async def _tap(maker: async_sessionmaker, play_id: int, action: str, chest: int | None) -> object:
+async def _tap(maker: async_sessionmaker, play_id: int, action: str, picked: list[int]) -> object:
     async with maker() as session:
         try:
-            return await chests.choose(Uow(session), PLAYER, play_id, action, chest, TWO, utc_now())
+            return await chests.choose(
+                Uow(session), PLAYER, play_id, action, picked, TWO, utc_now()
+            )
         except Notice as notice:
             return notice
 
 
 async def test_two_taps_on_open_all_charge_once(filedb: async_sessionmaker) -> None:
     play_id = await _chests(filedb, 15)
-    results = await asyncio.gather(*(_tap(filedb, play_id, "all", None) for _ in range(2)))
+    results = await asyncio.gather(*(_tap(filedb, play_id, "all", []) for _ in range(2)))
     assert sorted(fresh for _, fresh in results) == [False, True]  # type: ignore[misc]
     async with filedb() as session:
         user = await session.get(User, PLAYER)
@@ -61,7 +63,7 @@ async def test_two_taps_on_open_all_charge_once(filedb: async_sessionmaker) -> N
 async def test_open_one_and_sell_at_once_settle_one_of_them(filedb: async_sessionmaker) -> None:
     play_id = await _chests(filedb, 0)
     results = await asyncio.gather(
-        _tap(filedb, play_id, "one", 2), _tap(filedb, play_id, "sell", None)
+        _tap(filedb, play_id, "one", [2]), _tap(filedb, play_id, "sell", [])
     )
     outcomes = {answer["outcome"] for answer, _ in results}  # type: ignore[misc]
     assert len(outcomes) == 1

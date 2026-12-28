@@ -32,5 +32,8 @@ async def test_the_videos_not_kept_come_next(
     held, _, _ = await owned(sessionmaker, body["order_id"])
     assert held == STARTER[:3]  # the offer's first three, in its order
     assert (await pick(web, body["play_id"], action, chest)).status == 200
+    if kept:  # the two others wait for him until he leaves the page
+        assert await _plan_left(sessionmaker) == STARTER[3:5]
+        assert (await pick(web, body["play_id"], "skip")).status == 200
     back = [url for n, url in enumerate(held) if n not in kept]
     assert await _plan_left(sessionmaker) == [*back, *STARTER[3:5]]

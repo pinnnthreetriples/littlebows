@@ -117,19 +117,19 @@ for (const [i, name] of NAMES.entries())
     expect(errors).toEqual([]);
   });
 
-test("the home is as bright after the newbie's three chests as before them", async ({ page }) => {
+test("the home is as bright after one won video's three chests as before them", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "q=low&tr=5");
   await page.waitForTimeout(1500);
   const before = await brightness(page);
   const errors = await open(page, "q=low&tr=5&trio=1&keys=0");
-  await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("sale"), null, { timeout: 30_000 });
   await page.waitForTimeout(3000);
-  // a chest is picked, then the way back home
-  await page.mouse.click(195, 430);
+  // sold, then the way back home
+  await press(page, "Продать");
   await page.waitForTimeout(4000);
   await home(page, 1);
-  await page.waitForFunction(() => !(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => !(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("sale"), null, { timeout: 30_000 });
   await page.waitForTimeout(2000);
   expect(await wheelAlpha(page)).toBe(1);
   const after = await brightness(page);

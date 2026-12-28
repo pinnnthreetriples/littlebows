@@ -16,8 +16,6 @@ import json
 import logging
 import time
 from collections import deque
-from collections.abc import Coroutine
-from typing import Any
 
 from aiogram import Bot
 from sqlalchemy import update
@@ -41,7 +39,7 @@ from shop_bot.repos.video_removal import VideoRemovalBlocked, protect_starter_it
 from shop_bot.repos.video_roles import REGULAR, role_of
 from shop_bot.services import admin_journal, admins
 from shop_bot.services.channel_deleter import BAD_SESSION, NOT_CONFIGURED, ChannelDeleter
-from shop_bot.services.channel_deleter_types import ACCOUNT_KEY, load_account_dict
+from shop_bot.services.channel_deleter_types import ACCOUNT_KEY, load_account_dict, run_shielded
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.peek import file_of
 from shop_bot.services.peek_jobs import PeekJobs
@@ -96,21 +94,6 @@ async def can_delete(uow: Uow, link: VideoLink, *, configured: bool = True) -> b
         return False
     _, error = await _posts_for_main(uow, link)
     return not error
-
-
-async def _run_shielded[T](coro: Coroutine[Any, Any, T]) -> T:
-    """Runs `coro` to completion even if the caller's task is cancelled repeatedly."""
-    task = asyncio.create_task(coro)
-    cancelled: asyncio.CancelledError | None = None
-    while not task.done():
-        try:
-            await asyncio.shield(task)
-        except asyncio.CancelledError as err:
-            cancelled = err
-    result = task.result()
-    if cancelled is not None:
-        raise cancelled
-    return result
 
 
 async def _reserve(uow: Uow, jobs: PeekJobs, link_id: int) -> list[ChannelPost]:
@@ -186,13 +169,13 @@ async def _finalize(
     raise AssertionError("unreachable")  # pragma: no cover
 
 
-async def _record_bad_session(maker: async_sessionmaker) -> None:
+async def _record_bad_session(maker: async_sessionmaker, deleter: ChannelDeleter, gen: int) -> None:
     """Persists `BAD_SESSION` error on the stored DB deleter account without breaking errors."""
     try:
         async with maker() as session:
             repo = SettingsRepo(session)
             stored = load_account_dict(await repo.get(ACCOUNT_KEY))
-            if stored is None:
+            if stored is None or deleter.source != "db" or deleter.generation != gen:
                 return
             stored["last_error"] = BAD_SESSION
             stored["channel_status"] = {"ok": False, "code": "bad_session", "message": BAD_SESSION}
@@ -215,7 +198,6 @@ async def _maybe_alert_mass_delete(bot: Bot | None, config: Settings, admin_id: 
         return
     if now - _last_alert.get(admin_id, -MASS_DELETE_WINDOW) < MASS_DELETE_WINDOW:
         return
-    _last_alert[admin_id] = now
     if bot is None or config.main_admin_id is None:
         return
     try:
@@ -223,6 +205,7 @@ async def _maybe_alert_mass_delete(bot: Bot | None, config: Settings, admin_id: 
             config.main_admin_id,
             f"⚠️ Админ {admin_id} удалил {len(history)} видео из канала за 5 минут.",
         )
+        _last_alert[admin_id] = now
     except Exception as err:
         logger.warning("Failed to send mass-delete alert: %s", type(err).__name__)
 
@@ -249,16 +232,16 @@ async def delete_video(
             await jobs.stop_prepare(link_id)
             await deleter.delete_posts(posts)
         except BaseException as err:
-            await _run_shielded(_restore(maker, link_id))
+            await run_shielded(_restore(maker, link_id))
             if (
                 isinstance(err, Notice)
                 and str(err) == BAD_SESSION
                 and deleter.source == "db"
                 and deleter.generation == gen
             ):
-                await _run_shielded(_record_bad_session(maker))
+                await run_shielded(_record_bad_session(maker, deleter, gen))
             raise
-        counts = await _run_shielded(_finalize(maker, config, jobs, admin_id, link_id))
+        counts = await run_shielded(_finalize(maker, config, jobs, admin_id, link_id))
         await _maybe_alert_mass_delete(bot, config, admin_id)
         return counts
     finally:

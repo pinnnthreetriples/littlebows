@@ -157,7 +157,7 @@ async def test_the_three_chests_are_sold_for_one_key(
         assert (await _page(uow, play_id))["chests"]["count"] == 3
 
         for _ in range(2):  # a second tap gives nothing more
-            await chests.choose(uow, TG, play_id, "sell", None, None, NOW)
+            await chests.choose(uow, TG, play_id, "sell", [], None, NOW)
 
         assert await _has(uow) == (STARS + GIFT, 1, ["cancelled"], 0)
 

@@ -13,7 +13,6 @@ import types
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, label
 from scipy.ndimage import distance_transform_edt as edt
 from scipy.ndimage import gaussian_filter as blur
 
@@ -29,7 +28,6 @@ ENAMEL = [(0, "#0a0430"), (0.2, "#1c0b63"), (0.42, "#371a9e"), (0.6, "#4f2bc4"),
 NIGHT = [(0, "#02031a"), (0.35, "#0a0d42"), (0.7, "#1b2478"), (1, "#4458c8")]
 NAVY = [(0, "#01030f"), (0.25, "#071033"), (0.5, "#10205a"), (0.75, "#23408f"), (1, "#6f92e0")]
 RUBY = [(0, "#3c0014"), (0.3, "#9a0830"), (0.63, "#e01d4c"), (0.98, "#ff7f9c"), (1.38, "#fff0f3")]
-GLASS_R = 0.862  # how far the glass of a medal goes to its gold rim, a share of its half
 GOLD = [(0, "#4a1c04"), (0.3, "#b9650c"), (0.55, "#f3a81c"), (0.8, "#ffd451"), (1, "#fff4b8")]
 INK = np.array([14, 5, 44.0])  # the dark round a letter and under a thing: indigo, where the honey has brown
 
@@ -156,12 +154,6 @@ def sky():
         save(b, name)
 
 
-def polygon(shape, points, soft=0.7):
-    im = Image.new("L", (shape[1] * 2, shape[0] * 2), 0)
-    ImageDraw.Draw(im).polygon([(x * 2, y * 2) for x, y in points], fill=255)
-    return blur(np.asarray(im.resize((shape[1], shape[0]), Image.LANCZOS)) / 255, soft)
-
-
 def box(shape, x0, y0, x1, y1, r, soft=1.0):
     im = Image.new("L", (shape[1] * 2, shape[0] * 2), 0)
     ImageDraw.Draw(im).rounded_rectangle([x0 * 2, y0 * 2, x1 * 2, y1 * 2], r * 2, fill=255)
@@ -281,11 +273,6 @@ def sale():
     # so dark that the small gold letters stand on it, a light only along its rim
     m.SILK = [(0, "#041444"), (0.4, "#0d347e"), (0.62, "#1446a0"), (0.98, "#1f63c4"), (1, "#3a86e4")]
     m.ribbon()
-    # the clapper is the violet one it was made of
-    a = was("rl_fm_video")
-    put(a, violet(a), ramp(on(lum(a) * 1.35 + 0.05), ENAMEL))
-    save(a, "rl_fm_video")
-
 
 def cooled(*names):
     """the soft shade round a painted thing, brown or maroon in the older pictures, is indigo"""
@@ -317,40 +304,9 @@ def frames():
 
 
 def film():
-    for name in ("rl_video", "rl_fm_clap_body", "rl_fm_timer", "rl_fm_keep"):
-        a = was(name)
-        put(a, violet(a), ramp(on(lum(a) * 2.1 + 0.02), ENAMEL))
-        save(a, name)
-    # the medal of the sale: a clean crimson glass under the key, one soft light on it as on the blue one
-    a = was("rl_fm_sell")
-    y, x = grid(a)
-    n = a.shape[0] / 2
-    q = np.hypot(x - n + 0.5, y - n + 0.5) / n
-    r, g, b = rgb(a)
-    l = lum(a)
-    gold = ((b < r * 0.42) & (l > 0.3)) | ((b > g * 1.5 + 30) & (b > 70))
-    # the old smear of light lay along the upper left of the star
-    smear = polygon(a.shape[:2], [(50, 240), (70, 234), (91, 120), (108, 103), (208, 77), (234, 77), (234, 36), (100, 36), (36, 120)], 0) > 0.5
-    key = binary_fill_holes(binary_closing(gold & (q < 0.8) & ~smear, iterations=3)) & ~smear
-    parts, count = label(key)
-    size = np.bincount(parts.ravel())
-    size[0] = 0
-    key = parts == size.argmax() if count else key
-    key = binary_dilation(key, iterations=1)
-    glass_k = on((GLASS_R - q) * n) * (1 - blur(key * 1.0, 0.8))
-    u = (y - n) / n
-    v = 0.4 + 0.1 * u - 0.22 * smooth(q, 0.62, GLASS_R) + 0.16 * np.exp(-(((q - 0.7) / 0.1) ** 2)) * smooth(u, 0.1, 0.7)
-    c = ramp(on(v), [(0, "#3c0014"), (0.25, "#7a0626"), (0.5, "#b00d38"), (0.8, "#e0305c"), (1, "#ff8ba4")])
-    put(a, glass_k, c)
-    # the key's shade
-    put(a, glass_k * blur(np.roll(key, (7, 4), (0, 1)) * 1.0, 6) * 0.5, np.array([52, 0, 20.0]))
-    turn = np.degrees(np.arctan2(x - n, n - y))
-    moon = np.exp(-(((q - 0.775) / 0.034) ** 2)) * np.exp(-(((turn + 36) / 27) ** 4))
-    put(a, glass_k * blur(moon, 1.5) * 0.85, np.array([255, 214, 226.0]))
-    save(a, "rl_fm_sell")
-    a = was("rl_vs_flare")
-    put(a, violet(a), a[..., :3] * [0.58, 1.05, 1])
-    save(a, "rl_vs_flare")
+    a = was("rl_video")
+    put(a, violet(a), ramp(on(lum(a) * 2.1 + 0.02), ENAMEL))
+    save(a, "rl_video")
 
 
 def rays():

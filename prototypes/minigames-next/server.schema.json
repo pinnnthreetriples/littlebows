@@ -28,7 +28,7 @@
       "description": "POST /api/play/chest: the player's choice of the three chests.",
       "properties": {
         "outcome": {
-          "description": "\"one\" (a chest for free), \"all\" (the three: one free, two for\ntries), \"sell\" (a key), \"late\" (time ran out).",
+          "description": "\"one\" (a chest for free, another one for tries or none), \"all\" (the three: one free, two for\ntries), \"sell\" (a key), \"late\" (time ran out).",
           "enum": [
             "one",
             "all",
@@ -45,7 +45,15 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The free one."
+        },
+        "taken": {
+          "description": "The chests that are his so far.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
         },
         "keys": {
           "type": "integer"
@@ -72,7 +80,7 @@
               "type": "null"
             }
           ],
-          "description": "«ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): \"held\" while offered, \"taken\" once\nbought, \"gone\" once declined or over; null: not offered."
+          "description": "The chests left after the first choice (services/games/chest_rest.py): \"held\" while they are offered,\n\"taken\" once all are bought, \"gone\" once declined or over; null: none left."
         },
         "offer": {
           "anyOf": [
@@ -89,6 +97,7 @@
       "required": [
         "outcome",
         "chest",
+        "taken",
         "keys",
         "tries",
         "stars_balance",

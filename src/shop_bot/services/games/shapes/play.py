@@ -195,17 +195,20 @@ class ChestAnswer(TypedDict):
     """POST /api/play/chest: the player's choice of the three chests."""
 
     outcome: Literal["one", "all", "sell", "late"]
-    """"one" (a chest for free), "all" (the three: one free, two for
+    """"one" (a chest for free, another one for tries or none), "all" (the three: one free, two for
     tries), "sell" (a key), "late" (time ran out)."""
     chest: int | None
+    """The free one."""
+    taken: list[int]
+    """The chests that are his so far."""
     keys: int
     tries: int
     """The balance now."""
     stars_balance: int
     """Read by a page opened before the prices were in tries."""
     rest: Literal["held", "taken", "gone"] | None
-    """«ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once
-    bought, "gone" once declined or over; null: not offered."""
+    """The chests left after the first choice (services/games/chest_rest.py): "held" while they are offered,
+    "taken" once all are bought, "gone" once declined or over; null: none left."""
     offer: NotRequired[ServerOffer | None]
     """Not after «rest» and «skip»."""
 

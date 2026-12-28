@@ -25,8 +25,8 @@ export const useTransport = (next: Transport | null): void => {
 };
 
 /** One call: resolves to the server's JSON; rejects with an ApiError carrying `status` and the server's own words. */
-export function admin<T>(method: Method, path: string, body?: unknown): Promise<T> {
-  return transport ? transport<T>(method, path, body) : call<T>(path, body, method);
+export function admin<T>(method: Method, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
+  return transport ? transport<T>(method, path, body) : call<T>(path, body, method, timeoutMs);
 }
 
 /** The owner is told the server's own words (its refusals are in Russian), or that there is no connection. */

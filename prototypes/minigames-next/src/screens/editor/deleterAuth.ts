@@ -5,6 +5,7 @@ import {
   admin, DELETER_PATH, wording,
   type DeleterStartAnswer, type DeleterState, type DeleterVerifyAnswer,
 } from "../../services/admin";
+import { ApiError } from "../../services/api";
 import { installEditorStyles } from "../../ui/dom/editorStyles";
 import { el, errBox, tk } from "../../ui/dom/parts";
 import { button, openSheet } from "../../ui/dom/sheet";
@@ -12,6 +13,7 @@ import { notice } from "../../ui/notice";
 
 export type DeleterAuthStep = "phone" | "code" | "password";
 type ConnectedAnswer = Extract<DeleterVerifyAnswer, { connected: true }>;
+const AUTH_TIMEOUT_MS = 32_000;
 
 export interface DeleterAuthOptions {
   step: DeleterAuthStep;
@@ -166,16 +168,38 @@ export function openDeleterAuth(o: DeleterAuthOptions): void {
     cancelBtn.hidden = !hasPending;
   }
 
-  async function syncDroppedPending(): Promise<void> {
+  async function syncServerState(): Promise<"done" | "synced" | "reset" | "same"> {
     try {
       const state = await admin<DeleterState>("GET", DELETER_PATH);
-      if (isGone() || state.pending !== null) return;
-      hasPending = false;
-      dirty = true;
-      step = "phone";
-      render();
+      if (isGone()) return "done";
+      if (state.source === "db") {
+        finishConnected();
+        return "done";
+      }
+      if (state.pending !== null && state.pending !== undefined) {
+        if (step !== state.pending.step) {
+          phoneMask = state.pending.phone_mask;
+          expiresIn = state.pending.expires_in;
+          expiresAt = Date.now() + expiresIn * 1000;
+          hasPending = true;
+          dirty = true;
+          step = state.pending.step;
+          render();
+          activeInput?.focus({ preventScroll: true });
+          return "synced";
+        }
+        return "same";
+      }
+      if (step !== "phone") {
+        hasPending = false;
+        dirty = true;
+        step = "phone";
+        render();
+        return "reset";
+      }
+      return "same";
     } catch {
-      // Keep the current error visible if refresh fails.
+      return "same";
     }
   }
 
@@ -187,7 +211,7 @@ export function openDeleterAuth(o: DeleterAuthOptions): void {
       if (!phone) return err.show(tk("editor.dlPhoneRequired"));
       setBusy(true);
       try {
-        const res = await admin<DeleterStartAnswer>("POST", `${DELETER_PATH}/start`, { phone });
+        const res = await admin<DeleterStartAnswer>("POST", `${DELETER_PATH}/start`, { phone }, AUTH_TIMEOUT_MS);
         phoneMask = res.phone_mask;
         expiresIn = res.expires_in;
         expiresAt = Date.now() + expiresIn * 1000;
@@ -198,7 +222,13 @@ export function openDeleterAuth(o: DeleterAuthOptions): void {
         render();
         activeInput?.focus({ preventScroll: true });
       } catch (e) {
-        if (!isGone()) err.show(wording(e));
+        if (!isGone()) {
+          if (!(e instanceof ApiError && e.said)) {
+            const s = await syncServerState();
+            if (s === "done" || s === "synced") return;
+          }
+          if (!isGone()) err.show(wording(e));
+        }
       } finally {
         setBusy(false);
       }
@@ -210,7 +240,7 @@ export function openDeleterAuth(o: DeleterAuthOptions): void {
       if (!code) return err.show(tk("editor.dlCodeRequired"));
       setBusy(true);
       try {
-        const res = await admin<DeleterVerifyAnswer>("POST", `${DELETER_PATH}/verify`, { code });
+        const res = await admin<DeleterVerifyAnswer>("POST", `${DELETER_PATH}/verify`, { code }, AUTH_TIMEOUT_MS);
         if (res.connected) return finishConnected();
         phoneMask = res.phone_mask;
         expiresIn = res.expires_in;
@@ -224,7 +254,8 @@ export function openDeleterAuth(o: DeleterAuthOptions): void {
       } catch (e) {
         if (!isGone()) {
           const msg = wording(e);
-          await syncDroppedPending();
+          const s = await syncServerState();
+          if (s === "done" || s === "synced") return;
           if (!isGone()) err.show(msg);
         }
       } finally {
@@ -237,12 +268,13 @@ export function openDeleterAuth(o: DeleterAuthOptions): void {
     if (!password) return err.show(tk("editor.dlPasswordRequired"));
     setBusy(true);
     try {
-      await admin<ConnectedAnswer>("POST", `${DELETER_PATH}/password`, { password });
+      await admin<ConnectedAnswer>("POST", `${DELETER_PATH}/password`, { password }, AUTH_TIMEOUT_MS);
       finishConnected();
     } catch (e) {
       if (!isGone()) {
         const msg = wording(e);
-        await syncDroppedPending();
+        const s = await syncServerState();
+        if (s === "done" || s === "synced") return;
         if (!isGone()) err.show(msg);
       }
     } finally {

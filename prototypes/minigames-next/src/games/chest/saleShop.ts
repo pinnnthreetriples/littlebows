@@ -1,15 +1,27 @@
 // What the discount's page (sale.ts) asks of the game it was won in: the same page stands over the wheel, «Сапёр» and the reels, and only
-// this differs. `playShop`: the discount of the last play, for the wheel and «Сапёр»; the reels have their own (scenes/reels.ts).
+// this differs. `playShop`: the discount of the last play, for the wheel and «Сапёр»; the reels have their own (games/reels/saleOver.ts).
 import { openShop } from "../../screens/sheets";
-import { ApiError, isUndecided, type Sale } from "../../services/api";
-import { buySale, chooseSale, recount, triesCome, triesToPay } from "../../services/game";
+import { ApiError, isUndecided, type ChestChoice, type Chests, type Sale } from "../../services/api";
+import { buySale, chooseChests, chooseSale, recount, triesCome, triesToPay } from "../../services/game";
 import type { Key } from "../../services/i18n";
 import type { Purchase } from "../../services/reels";
 import { sayShort } from "./common";
 import { backWords } from "./from";
 
+/** One video won: any chest is free, the first one he takes; the others cost their price, and the video can be sold for a key instead. */
+export interface Gift {
+  sell: () => Promise<unknown>;
+  /** the way into the secret room is offered with the key */
+  rooms: boolean;
+  /** he sold it */
+  sold: boolean;
+  /** he goes on into the secret room with his key */
+  room: boolean;
+}
+
 export interface SaleShop {
   percent: number;
+  gift?: Gift;
   /** one video in tries, without the discount and with it */
   full: number; unit: number;
   count: number;
@@ -23,8 +35,45 @@ export interface SaleShop {
   buy: (chests: readonly number[]) => Promise<Purchase>;
   /** The shop of tries, `need` for what was chosen; true: they are here, and the purchase goes on by itself. `paid`: he has paid, they are on their way. */
   topup: (need: number, paid: () => void) => Promise<boolean>;
+  /** nothing more can be taken, though chests are left (a won video's others went back) */
+  over?: () => boolean;
   /** what he did not buy goes back */
   leave: () => void;
+}
+
+/** One video won (services/games/chests.py): the page of the discount with its first chest free. `play`: the one it was won with, if it is not the last. */
+export function giftShop(chests: Chests, { exit, rooms, play }: Pick<SaleShop, "exit"> & Pick<Gift, "rooms"> & { play?: number } = { exit: backWords().full, rooms: true }): SaleShop {
+  const unit = chests.price / (chests.count - 1); // the two others are what the server prices
+  let taken: readonly number[] = [], over = false;
+  // a choice whose answer was lost may be known only now: what the server says is what is shown
+  const say = (r: ChestChoice): void => {
+    taken = r.taken;
+    over = r.rest !== "held";
+    gift.sold = r.outcome === "sell";
+  };
+  const gift: Gift = { sold: false, room: false, rooms, sell: async () => say(await chooseChests("sell", { play })) };
+  return {
+    percent: 0, full: unit, unit, count: chests.count, peeks: chests.peeks, exit, taken: () => taken, topup: buyTries, gift,
+    over: () => over,
+    buy: async (want) => {
+      const cost = unit * (want.length - (taken.length ? 0 : 1));
+      try {
+        say(await chooseChests("some", { chests: want, price: cost, play }));
+      } catch (e) {
+        const code = e instanceof ApiError ? e.code : undefined;
+        if (code === "no_tries") {
+          await recount(cost);
+          return "short";
+        }
+        // his free chest was taken by a tap whose answer was lost, so these cost more than the page shows: asked for one again, the server only says what is his
+        if (code !== "price_changed" || taken.length) throw e;
+        say(await chooseChests("one", { chests: want, play }));
+      }
+      return want.every((c) => taken.includes(c)) ? "bought" : over ? "gone" : "changed";
+    },
+    // nothing taken yet: the chests wait on the server
+    leave: () => void (!taken.length || over || chooseChests("skip", { play }).catch(() => undefined)),
+  };
 }
 
 /** Tries bought in the shop of tries, for any of the games. */

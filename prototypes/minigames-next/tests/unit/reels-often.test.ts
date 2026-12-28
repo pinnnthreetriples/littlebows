@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/services/api", () => ({ ApiError: Error, DEMO: true, dev: () => null }));
-vi.mock("../../src/services/game", () => ({ getWallet: () => ({ tries: 5, stars: 0, keys: 0 }), inPractice: () => false, reelsHere: () => {}, spinsForNothing: () => false, videoUnit: () => 0 }));
+vi.mock("../../src/services/game", () => ({ chestsOf: () => ({ count: 3, price: 6, left: 900 }), getWallet: () => ({ tries: 5, stars: 0, keys: 0 }), inPractice: () => false, reelsHere: () => {}, spinsForNothing: () => false, videoUnit: () => 0 }));
 const { reelsGearsNext, reelsPlay } = await import("../../src/services/reels");
 
 describe("how often the gears come", () => {

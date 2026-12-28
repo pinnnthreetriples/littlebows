@@ -19,9 +19,9 @@ export class SaleSum extends Container {
   private owed = 0;
   /** sparks a second */
   sparks = 0;
-  constructor(text: string, zoom: number, fit: number, fire: { w: number; h: number; foot: number }, private readonly fx: Emitter) {
+  constructor(text: string, zoom: number, fire: { w: number; h: number; foot: number }, private readonly fx: Emitter) {
     super({ label: "saleSum" });
-    this.word = new Sticker({ text, role: "win", zoom, fit, letters: true });
+    this.word = new Sticker({ text, role: "win", zoom, letters: true });
     this.letters = new Burn(this.word);
     this.flames = new Flames(fire.w, fire.h);
     this.flames.y = fire.foot;

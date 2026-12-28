@@ -14,6 +14,7 @@ from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.reels import EMPTY, ReelConfig, ReelRefusal, ReelSpin
 from shop_bot.db.models.sale import SaleChest
+from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos import play_runs
 from shop_bot.repos.play_runs import total
@@ -57,6 +58,7 @@ class Videos:
     late: int
     sold: int
     burned: int
+    tries: int  # paid for the other chests of a won video (services/games/chests.py)
 
 
 def _won(kind: str) -> ColumnElement[int]:
@@ -155,8 +157,10 @@ class ReelStatsRepo:
                 total(case((ReelSpin.late.is_(True), kept), else_=0)),
                 total(GamePlay.deck_sold),
                 total(ReelSpin.burned),
+                total(NewbieChest.paid_tries),
             )
             .join(GamePlay, GamePlay.id == ReelSpin.play_id)
+            .outerjoin(NewbieChest, NewbieChest.play_id == ReelSpin.play_id)
             .where(
                 PLAYERS,
                 ReelSpin.kind == "videos",

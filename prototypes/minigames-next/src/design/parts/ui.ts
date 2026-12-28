@@ -155,13 +155,8 @@ export const uiLook = {
       luma: [0.213, 0.715, 0.072],
     },
   },
-  /** the tip (ui/pixi/bubble.ts: the chests' one calm line in the capsule) and the deck's hint nest: never wider than
-   *  `maxW` (the 390 phone less the grid's half margin each side); the tip's height, the room from its words to the
-   *  capsule's end and the room kept under it */
-  bubble: {
-    maxW: 382,
-    tip: { h: 34, padX: 22, below: 10 },
-  },
+  /** the deck's hint nest: never wider than `maxW` (the 390 phone less the grid's half margin each side) */
+  bubble: { maxW: 382 },
   /** the one back button (ui/pixi/back.ts): the arrow's size and the finger's hit box */
   back: { size: 40, hit: { x: -24, y: -24, w: 48, h: 48 } },
   /** a switch (ui/pixi/toggle.ts): the track and its knob; green when on; the knob goes over in `slide` s */

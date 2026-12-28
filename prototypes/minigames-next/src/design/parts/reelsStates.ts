@@ -23,8 +23,6 @@ export const statesLook = {
   /** the pictures of the rare shows did not come so many times while a prize waits for them, and the page itself answers: a new build has taken them
    *  away: the page starts over, not oftener than this, ms */
   lost: { times: 4, gapMs: 600_000 },
-  /** how long the film and the chests wait for the video's own pieces, s: then the reels' own pictures play */
-  piecesS: 1.5,
   /** the reels under a board */
   dusk: 0.6,
   /** the list of the prizes in «КАК ИГРАТЬ»: a row's height, its picture, from it to the words; `head`: under the ribbon's tail */

@@ -61,7 +61,7 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   await page.waitForTimeout(1500);
   await backHome(page);
   await home(page);
-  // the home comes back with its camera keys: the plate shows once that return has played (trio.spec.ts waits the same way)
+  // the home comes back with its camera keys: the plate shows once that return has played (gift.spec.ts waits the same way)
   await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["Скидка −30%"]);
 });
 

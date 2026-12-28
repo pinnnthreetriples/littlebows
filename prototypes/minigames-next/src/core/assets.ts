@@ -270,6 +270,13 @@ function sourcesOf(res: Record<string, unknown> | undefined, also: string[] | tr
 const bundleAliases = (bundle: string): string[] =>
   (manifest.bundles.find((b) => b.name === bundle)?.assets ?? []).map((a) => (Array.isArray(a.alias) ? a.alias[0] : a.alias) as string);
 
+// A spin can be preparing both its crystal ball and the chest page. They share one turn per frame.
+let lastPicture = Promise.resolve();
+function nextPicture(): Promise<void> {
+  lastPicture = lastPicture.then(nextFrame);
+  return lastPicture;
+}
+
 /** Uploads a built scene's textures before it is first shown (only what is shown: a hidden part goes up with its
  *  first draw, so the home does not carry the stand's pictures it never draws). `spread`: one picture a frame, for a scene made ready
  *  under a motion that goes on (the way into the room sent 7 megapixels in the frame of the tap); a change of scenes waits for
@@ -285,7 +292,7 @@ export async function upload(root: Container, spread = false): Promise<void> {
   walk(root);
   for (const src of seen) {
     // what was parked goes back one per frame: the screen before it still stands and must not stop
-    if (parked.delete(src) || (spread && !onGpu(src))) await nextFrame();
+    if (parked.delete(src) || (spread && !onGpu(src))) await nextPicture();
     putOnGpu(src);
   }
 }
@@ -352,7 +359,7 @@ export function warm(sources: TextureSource[]): void {
 export async function warmSpread(sources: TextureSource[], wanted = (): boolean => true): Promise<void> {
   for (const s of sources) {
     if (onGpu(s)) continue;
-    await nextFrame();
+    await nextPicture();
     if (!wanted()) return;
     putOnGpu(s);
   }

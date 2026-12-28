@@ -79,11 +79,11 @@ class ChannelDeleter:
         self._config = config
         self._api_id = config.tg_api_id
         self._api_hash = config.tg_api_hash.get_secret_value() if config.tg_api_hash else ""
-        self._env_session = (
-            config.tg_user_session.get_secret_value() if config.tg_user_session else ""
-        )
+        env = config.tg_user_session
+        self._env_session = env.get_secret_value() if env else ""
         self._db_session = ""
         self._db_decrypt_error = ""
+        self._db_load_error = ""
         self._session = self._env_session
         self._generation = 0
         self._factory = client_factory
@@ -107,12 +107,20 @@ class ChannelDeleter:
         return self._db_decrypt_error
 
     @property
+    def db_load_error(self) -> str:
+        return self._db_load_error
+
+    def mark_load_error(self, message: str = cdt.LOAD_FAILED) -> None:
+        self._db_load_error = message
+
+    @property
     def configured(self) -> bool:
         return bool(self.api_ready and self._session)
 
     def _apply_db(self, db_session: str, decrypt_error: str = "") -> None:
         self._db_session = db_session
         self._db_decrypt_error = decrypt_error
+        self._db_load_error = ""
         self._session = db_session or self._env_session
         self._generation += 1
 
@@ -125,6 +133,8 @@ class ChannelDeleter:
             if not token:
                 self._apply_db("")
                 return
+            if self._config.deleter_secret_key is None:
+                logger.warning("DELETER_SECRET_KEY unset; using TG_API_HASH fallback")
             try:
                 plain = secret_box.decrypt(token, secret_box.derive_key(self._config))
             except (secret_box.SecretKeyMissing, secret_box.DecryptError) as err:
@@ -183,12 +193,18 @@ class ChannelDeleter:
             logger.warning("Channel deleter warm-up failed: %s", type(err).__name__)
 
     async def _check_rights_locked(self, main_channel: int | str) -> RightsStatus:
-        client = await self._ensure_client()
-        entity = await _resolve_entity(client, main_channel)
-        perms = await client.get_permissions(entity, "me")
-        if getattr(perms, "is_creator", False) or getattr(perms, "delete_messages", False):
-            return RightsStatus(True, "ok", cdt.RIGHTS_OK)
-        return RightsStatus(False, "no_rights", cdt.NO_RIGHTS)
+        async with self._lock:
+            try:
+                client = await self._ensure_client()
+                entity = await _resolve_entity(client, main_channel)
+                perms = await client.get_permissions(entity, "me")
+                ok = getattr(perms, "is_creator", False) or getattr(perms, "delete_messages", False)
+                return RightsStatus(
+                    ok, "ok" if ok else "no_rights", cdt.RIGHTS_OK if ok else cdt.NO_RIGHTS
+                )
+            except (TimeoutError, OSError, asyncio.CancelledError):
+                await self._reset_client()
+                raise
 
     async def _rights_error(self, err: Exception) -> RightsStatus:
         if isinstance(err, Notice):
@@ -216,16 +232,12 @@ class ChannelDeleter:
             return RightsStatus(False, "bad_session", NOT_CONFIGURED)
         if not main_channel:
             return RightsStatus(False, "no_channel", cdt.NO_CHANNEL_CFG)
-        async with self._lock:
-            try:
-                return await asyncio.wait_for(
-                    self._check_rights_locked(main_channel), timeout=DELETE_TIMEOUT
-                )
-            except (Notice, RPCError, TimeoutError, OSError) as err:
-                return await self._rights_error(err)
-            except asyncio.CancelledError:
-                await self._reset_client()
-                raise
+        try:
+            return await asyncio.wait_for(
+                self._check_rights_locked(main_channel), timeout=DELETE_TIMEOUT
+            )
+        except (Notice, RPCError, TimeoutError, OSError) as err:
+            return await self._rights_error(err)
 
     async def disconnect_and_logout(self) -> None:
         """Best-effort Telegram `log_out()` and clears the DB-backed session under lock."""

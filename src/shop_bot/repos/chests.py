@@ -34,8 +34,7 @@ class ChestRepo:
         return await self.session.get(NewbieChest, play_id, populate_existing=True)
 
     async def rests_over(self, before: datetime) -> list[int]:
-        """The plays whose «Забрать оба» is still offered though the chest was opened before
-        `before`."""
+        """The plays whose chests left are still offered though the first was taken before `before`."""
         stmt = select(NewbieChest.play_id).where(
             NewbieChest.rest == "held", NewbieChest.settled_at < before
         )

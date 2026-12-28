@@ -1,41 +1,37 @@
-// The blurred preview on the newbie's three chests (games/chest/peek.ts, look: design/parts/peek.ts `trio`), «щёлка» (the
-// owner's choice, 18.12): after the free chest its own piece plays over it; then the two others crack open, each shows its
-// piece above it, and «ЗАБРАТЬ ВСЕ» takes them for the price of «ОТКРЫТЬ ВСЕ» (server: services/games/chest_rest.py).
+// The blurred preview over the three chests of the red page (games/chest/sale.ts; look: design/parts/peek.ts `trio`): a chest he looks into sends its window
+// out over itself, one that is taken plays its piece over the open heap.
 // A chest whose video has no piece shows nothing new. The server sends the pieces in the chests' order: `Chests.peeks`.
 import gsap from "gsap";
-import { Container, Sprite } from "pixi.js";
+import { Container } from "pixi.js";
 import { peekLook } from "../../design/parts/peek";
 import { trioLook } from "../../design/parts/trio";
-import { ease, palette, time } from "../../design/tokens";
+import { ease, time } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
-import { beam } from "../../fx/textures";
 import { PeekFilm, type Piece, popIn } from "../../ui/pixi/peekFilm";
 import { brief, piecesOf } from "./peek";
 import type { Chest } from "./trioParts";
-import type { TrioLayout } from "./trioLayout";
+import type { SaleLayout } from "./saleLayout";
 
 const P = peekLook.trio, L = trioLook.layout, IN = peekLook.film.in, OUT = peekLook.film.out;
 
 export class TrioPeek {
   readonly layer = new Container({ label: "trioPeek" });
   private pieces: (Piece | null)[] = [null, null, null];
-  /** the windows that belong to a chest (above it once cracked) */
+  /** the windows that belong to a chest */
   private at: (PeekFilm | null)[] = [null, null, null];
   private own: PeekFilm[] = [];
-  private leaks: Sprite[] = [];
   /** the chests he looks into now (the discount's page): their windows are out, or come out once the piece is here */
   private readonly looked = new Set<number>();
-  readonly ready: Promise<void>;
 
-  /** `lift` (the discount's page, where a chest is looked into): a window is made as its piece comes, not at the tap, and stands so high over its chest, its top never above `top` */
-  constructor(private row: Chest[], private lay: TrioLayout, info: { peeks?: string[] }, private lift = 0, private top = 0) {
+  /** A window is made as its piece comes, not at the tap; it stands `lift` of its chest's size over it, its top never above `top` */
+  constructor(private row: Chest[], private lay: SaleLayout, peeks: readonly (string | null)[] | undefined, private lift: number, private top: number) {
     // each piece counts as soon as it has come (a slow one does not hold the others back)
-    this.ready = piecesOf(row.map((_, i) => info.peeks?.[i] || null), (i, p) => {
+    void piecesOf(row.map((_, i) => peeks?.[i] || null), (i, p) => {
       this.pieces[i] = p;
-      const f = lift && !row[i].slot.destroyed ? this.chestFilm(i) : null;
+      const f = !row[i].slot.destroyed ? this.chestFilm(i) : null;
       if (f) f.visible = false;
       if (this.looked.has(i)) this.rise(i);
-    }).then(() => undefined);
+    });
   }
 
   /** a chest he looks into: its window leaps out and stays, or sinks back */
@@ -74,13 +70,6 @@ export class TrioPeek {
     return true;
   }
 
-  /** the pieces have all come, or `P.wait` s have passed (a tapped chest waits for them before it opens) */
-  settled(): Promise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<void>((r) => (timer = setTimeout(r, P.wait * 1000)));
-    return Promise.race([this.ready, late]).finally(() => clearTimeout(timer));
-  }
-
   has(i: number): boolean {
     return !!this.pieces[i];
   }
@@ -88,8 +77,6 @@ export class TrioPeek {
   update(t: number): void {
     for (const f of this.at) if (f?.visible) f.update(t);
     for (const f of this.own) if (f.visible) f.update(t);
-    const L2 = P.leak, u = 0.5 - 0.5 * Math.cos((t / L2.period) * Math.PI * 2);
-    for (const s of this.leaks) s.alpha = L2.alpha * (L2.lo + (L2.hi - L2.lo) * u);
   }
 
   /** a window above chest i, a child of its slot (it sways and dims with the chest) */
@@ -98,26 +85,16 @@ export class TrioPeek {
     if (!p) return null;
     this.at[i]?.destroy({ children: true });
     const f = new PeekFilm(c.size * L.chest.wK * P.k, p);
-    f.position.set(0, -c.size * P.lift);
     c.slot.addChild(f);
     this.at[i] = f;
     return f;
   }
 
-  /** the chests' own windows go (the chest opens or dims) */
-  hideChests(tl: gsap.core.Timeline, at: number, only?: number[]): void {
-    this.at.forEach((f, i) => {
-      if (!f || (only && !only.includes(i))) return;
-      tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: OUT.t, ease: ease.in }, at);
-      tl.to(f, { alpha: 0, duration: OUT.t, onComplete: () => void (f.visible = false) }, at);
-    });
-  }
-
   /** the player's own piece over the open chest i (`k`: the window's share of the row): it pops in at `at`, plays
-   *  (`show`…`showMax` s) and sinks into the chest (the video goes to the chat). Returns when it is gone (or `at` without a piece). */
-  ownShow(tl: gsap.core.Timeline, i: number, at: number, k: number = P.own): number {
+   *  (`show`…`showMax` s) and sinks into the chest (the video goes to the chat) */
+  ownShow(tl: gsap.core.Timeline, i: number, at: number, k: number = P.own): void {
     const whole = this.pieces[i], p = whole && brief(whole, P.showMax);
-    if (!p) return at;
+    if (!p) return;
     const c = this.row[i], f = new PeekFilm(Math.min(P.ownMax, this.lay.rowW * k), p);
     f.alpha = 0;
     this.own.push(f);
@@ -130,28 +107,5 @@ export class TrioPeek {
     const end = at + Math.max(P.show, p.duration);
     tl.to(f, { y: `+=${c.size * P.ownLift}`, alpha: 0, duration: time.long1, ease: ease.in }, end);
     tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: time.long1, ease: ease.in }, end);
-    return end + time.long1;
-  }
-
-  /** chest i cracks: it frets, a light leaks out of it, its window rises above it (none without a piece) */
-  crack(tl: gsap.core.Timeline, i: number, at: number): void {
-    const c = this.row[i];
-    tl.add(() => void (c.rig.s.tense = true), at);
-    tl.add(() => void (c.rig.s.tense = false), at + P.fret);
-    const s = new Sprite(beam()), L2 = P.leak;
-    s.anchor.set(0.5, 1);
-    s.blendMode = "add";
-    s.tint = palette.gold3;
-    s.width = c.size * L2.w;
-    s.height = c.size * L2.k;
-    s.y = -c.size * L2.seam;
-    s.alpha = 0;
-    c.slot.addChildAt(s, 1);
-    tl.add(() => void this.leaks.push(s), at + P.fret);
-    const f = this.chestFilm(i);
-    if (!f) return;
-    f.alpha = 0;
-    tl.add(() => f.start(), at + P.fret);
-    popIn(tl, f, at + P.fret);
   }
 }

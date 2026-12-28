@@ -2,7 +2,7 @@
 // very video the player won, strongly blurred (6 px on 160 × 160: the owner's choice), shown in a small film window. The
 // window is drawn in layers, each alive: its light behind, the gold rim, the dark film with the perforations that run as
 // the frames go, the picture, a vignette, the flicker of the lamp, a glint on the corner, the ▶ that breathes. Where it
-// stands: on the card of the deck (it turns over like the clapper and shows its back) and above the newbie's three
+// stands: on the card of the deck (it turns over like the clapper and shows its back) and above the three
 // chests. Every value of its look lives here. Sizes in px of the window's host; seconds.
 
 export const peekLook = {
@@ -38,29 +38,17 @@ export const peekLook = {
     /** it comes: from `from` of its size, `t` s; it goes: `out` s */
     in: { from: 0.3, t: 0.4, rot: -8 }, out: { t: 0.25, to: 0.4 },
   },
-  /** a video without a piece in «Барабаны»: `n` blurred pictures of their own, `s` seconds each */
-  stock: { n: 5, s: 0.95 },
   /** on a card of the deck: the clapper turns over (`turn` s each half), its back is the window `k` × the card's width,
    *  at the clapper's place; it shows the whole piece, `show` s at least, then turns back. A tap that moved less than `slop` px shows it again.
    *  The card's light flashes `flash` at each turn; `sparks` glints fly at the turn's middle */
   card: { turn: 0.2, show: 2.4, k: 0.66, slop: 8, flash: 0.75, sparks: { n: 6, k: 0.6 }, lift: 6, delay: 0.15 },
-  /** the newbie's three chests (games/chest/trio.ts) */
+  /** the three chests of the red page (games/chest/trioPeek.ts) */
   trio: {
-    /** a window above a chest: `k` × the chest's drawn width, its middle `lift` × the chest's size above the chest's
-     *  middle */
-    k: 0.8, lift: 0.74,
-    /** a chest tapped before the pieces have come waits for them at most `wait` s (they load as the chests come in; a
-     *  tap that did not wait had no preview and no «ЗАБРАТЬ ВСЕ»: owner 2026-12-20); a piece still missing then is none */
-    wait: 2.5,
+    /** a window above a chest: `k` × the chest's drawn width */
+    k: 0.8,
     /** the player's own video over the open chest: `own` × the row's width (at most `ownMax`), `ownLift` × the chest's
      *  size above it; it comes `ownAt` s after the burst, shows `show` s and sinks into the chest. A longer piece
-     *  shows for `showMax` s at most (the two others wait for it): a bit of each of its moments */
+     *  shows for `showMax` s at most: a bit of each of its moments */
     own: 0.4, ownMax: 150, ownLift: 0.3, ownAt: 0.35, show: 2.4, showMax: 4,
-    /** the two others crack open: `crackLap` s before the own piece is gone, one after another `lag` s; the
-     *  chest frets `fret` s; a light fans up out of the lid's seam (`seam` × the size above the chest's middle), `k` × the
-     *  size tall, `w` × wide, its alpha `alpha` breathing `lo`..`hi` every `period` */
-    crackLap: 1, lag: 0.25, fret: 0.45, leak: { k: 1.1, alpha: 0.55, lo: 0.7, hi: 1, period: 1.4, w: 0.7, seam: 0.12 },
-    /** the offer comes `offerAt` s after the crack */
-    offerAt: 0.6,
   },
 } as const;
