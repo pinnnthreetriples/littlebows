@@ -141,7 +141,7 @@ def picture(name):
 
 def alphabet():
     """rl_abc: every letter and digit in a box of its own, two px a unit, the middle of the room it takes in a line in the middle of the box; it prints the boxes for design/parts/reelsAbc.ts"""
-    text, across, top, tall, air = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789%!?:", 1340, 40, 176, 12  # the capital's top so far under the box's; clear round its ink
+    text, across, top, tall, air = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789%!?:", 1360, 35, 176, 15  # the capital's top so far under the box's; clear round its ink
     size, s, x, y, rows = 90 / L.CAP, 4, 0, 0, []
     for ch in text:
         (a, b), room = L.ink(ch, size), L.wide(ch, size)
@@ -157,8 +157,9 @@ def alphabet():
     for _, x, y, *_, im in rows:
         sheet.paste(im, (x * 2, y * 2))
     sheet.save(ART / "rl_abc.png", optimize=True)
+    print(f'  recipe: "{L.recipe_hash()}",')
     print("\n".join(f'  "{ch}": [{x}, {y}, {box}, {room}],' for ch, x, y, box, room, _ in rows))
-    print(f"rl_abc: [{sheet.width // 2}, {sheet.height // 2}]", flush=True)
+    print(f"rl_abc: [{sheet.width // 2}, {sheet.height // 2}] mid={top + 45}", flush=True)
 
 
 def save(a, name, tail):

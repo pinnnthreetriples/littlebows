@@ -222,6 +222,26 @@ def ticket():
     lined(im.crop(im.getchannel("A").point(lambda v: 255 * (v > 127)).getbbox()), 280, "rl_bw_ticket")
 
 
+def arch_win():
+    """«WIN» on the arch and its burning twin: exact boxes and pin offsets from design/parts/reelsArch.ts"""
+    text, size, pad = "WIN", 90, 2
+    row, _ = L.places(text, size)
+    a, b = L.ink("W", size)[0], row[-1][1] + L.ink("N", size)[1]
+    cx = -(a + b) / 2
+    edge, _ = L.outline(size)
+    win_w, win_h, win_pin = 301, 100, (0.5168 * 301, 0.7617 * 100)
+    lit_w, lit_h, lit_pin = 375, 165, (0.5 * 375, 0.7135 * 165)
+    base_win = pad + edge + L.CAP * size
+    base_lit = lit_pin[1] + (base_win - win_pin[1])
+    win_im = L.shrunk(L.image(L.paint([(ch, win_pin[0] + cx + x) for ch, x in row], size, (win_w, win_h), base_win, FINER)), win_w, win_h)
+    lit_im = L.shrunk(L.image(L.hot([(ch, lit_pin[0] + cx + x) for ch, x in row], size, (lit_w, lit_h), base_lit, FINER)), lit_w, lit_h)
+    home = ART / "home"
+    home.mkdir(exist_ok=True)
+    for im, name in ((win_im, "rl_ar_win"), (lit_im, "rl_ar_lit")):
+        im.save(home / f"{name}.png", optimize=True)
+        print(f"  {name}: [{im.width}, {im.height}],")
+
+
 def lined(im, w, name):
     """an icon of the app `w` units wide with the numbers' dark line round it; brought down once, softly, so that its edge is no saw"""
     im = im.convert("RGBa")
@@ -231,9 +251,10 @@ def lined(im, w, name):
     a = np.pad(np.asarray(big).astype(float), ((pad, pad), (pad, pad), (0, 0)))
     line_ = on(blur(far(a[..., 3] <= 127, 24) * -1.0, 0.8) + 7 * k)[..., None]
     drop = np.roll(line_, 3 * k, 0)
-    rgb = a[..., :3] + np.array([26, 12, 58]) * line_ * (1 - a[..., 3:4] / 255)
+    bronze = L.rgb(L.GOLD["under"])
+    rgb = a[..., :3] + bronze * line_ * (1 - a[..., 3:4] / 255)
     whole = on(np.maximum(line_, drop) + a[..., 3:4] / 255)
-    rgb += np.array([10, 4, 30]) * on(whole - np.maximum(line_, a[..., 3:4] / 255))
+    rgb += (bronze * 0.45) * on(whole - np.maximum(line_, a[..., 3:4] / 255))
     out = Image.fromarray(np.uint8(np.clip(np.dstack([rgb, whole * 255]), 0, 255)), "RGBa").convert("RGBA")
     save(small(out, w, w * out.height / out.width), name)
 
@@ -250,7 +271,7 @@ def near():
         save(small(out, out.width * 0.4, out.height * 0.4), f"rl_bw_n{i}")
 
 
-PARTS = {"star": star, "ticket": ticket, "words": words, "fans": fans, "cut": cut, "near": near}
+PARTS = {"star": star, "ticket": ticket, "words": words, "arch_win": arch_win, "fans": fans, "cut": cut, "near": near}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

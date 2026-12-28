@@ -23,7 +23,7 @@ export const digitsLook = {
   /** the light that runs over the row: how wide, how it leans, how bright, how long a run takes */
   sheen: { w: 120, lean: 90, a: 0.62, s: 0.62 },
   /** the star after them: how big, how much room it takes, how deep its side is and of what colour, as the digits' own, how it swings, its turn at a blow */
-  star: { k: 0.92, w: 152, y: 12, x: 6, back: 18, side: palette.violet14, sway: 0.06, hz: 3.4, spin: 0.7 },
+  star: { k: 0.92, w: 152, y: 12, x: 6, back: 18, side: palette.orange9, sway: 0.06, hz: 3.4, spin: 0.7 },
   /** they go up one after another: how much later each next one leaves (a share of the whole way), how far one draws itself back before, so much of its way, how small it arrives, how far to the side its way swings out */
   fly: { lag: 0.11, back: 70, crouch: 0.3, swell: 0.16, end: 0.3, pow: 2.3, bow: 90 },
 } as const;

@@ -27,7 +27,7 @@ export const couponLook = {
   /** paper in the reels' colours, thrown up from behind it: it falls down behind it too */
   paper: { n: 34, wide: 420, v: 760, up: 1500, g: 1700, drag: 0.9, size: 26, sizeMax: 48, life: 1.9, fade: 2.6, sway: 80, flip: 4, flipMax: 10, tints: [0xffcf4a, 0xff3e5c, 0x7a5cff, 0xffffff, 0x4a7cff], stars: 7, star: 44, starMax: 82 },
   /** «−20 %» in the figures of the discount: how big, where on the voucher's panel, how wide it may be; one after another: when after the blow, the next one's lag; how each comes down, s */
-  sum: { x: 76, k: 0.94, room: 612, w: { minus: 127, gap: 14, pct: 278 }, at: 0.24, lag: 0.085, s: 0.12, from: 2.1, inU: 0.25, over: 0.17, overS: 0.28, hot: 0.36, streaks: 6, last: 12, kick: 150, lean: 0.35, quake: 5 },
+  sum: { x: 76, k: 0.94, room: 612, w: { minus: 113, gap: 14, pct: 191 }, at: 0.24, lag: 0.085, s: 0.12, from: 2.1, inU: 0.25, over: 0.17, overS: 0.28, hot: 0.36, streaks: 6, last: 12, kick: 150, lean: 0.35, quake: 5 },
   /** the seal: where, how it lies; it hangs high for a breath, drops, turning, and drives the corner down; its light */
   seal: { x: 438, y: 150, k: 0.64, turn: 0.13, /** its picture hangs by the middle of the gear */ pin: 0.378, at: 0.2, s: 0.2, from: 2.5, spin: -1.5, squash: 0.2, squashS: 0.34, kick: 620, lean: 2.1, quake: 13, lamps: 0.9, streaks: 16, glow: { size: 760, grow: 0.7, life: 0.34, fade: 4 }, sway: 0.05, hz: 1.7 },
   /** It hangs in the air by springs: [pull, drag]: a blow drives it down (units a second) and leans it (rad a second); it breathes */
