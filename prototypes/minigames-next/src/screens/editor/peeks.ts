@@ -192,6 +192,8 @@ export function buildPeeks(width: number, host: Host): Tab {
       if (pending) {
         btn(tk("editor.dlResume"), "gold", resume);
         btn(tk("editor.dlCancel"), "cap", () => void cancelPending());
+      } else if (apiReady) {
+        btn(tk("editor.dlConnect"), "gold", () => openDeleterAuth({ step: "phone", onChanged: () => void load() }));
       }
     } else if (pending) {
       btn(tk("editor.dlResume"), "gold", resume);
