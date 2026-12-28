@@ -156,6 +156,32 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
 /** One of the wallet's two windows, the first thing a player taps on the home: made while the home rests (screens/atRest.ts). `later`: other
  *  numbers, which the page reads once the window was made for the first ones. */
 async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" | "withdraw", over: Parameters<typeof stateBody>[0] = {}, later?: typeof over): Promise<Cost> {
+  await walletMade(page, name, over, later);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapLabel(page, chip);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN, FRAMES);
+  return { open, over: (await draws(page)) - alone };
+}
+/** A page of the shop's panel, over the standing shop: how to pay for ten tries; `sure`: the one after it, which asks once more before the
+ *  account's stars are taken. Its draw calls are over the shop's own, which it covers. */
+async function payPage(page: Page, sure: boolean): Promise<Cost> {
+  await walletMade(page, "shop", { account: true, stars: 600 });
+  const steps = [/^×\s?10$/, ...(sure ? [/^Со счёта$/] : [])], last = steps.pop()!;
+  await tapLabel(page, "triesChip");
+  for (const step of steps) await tapText(page, step);
+  await expect.poll(async () => (await texts(page)).some((t) => !t.off && last.test(t.text.replace(/\s+/g, " "))), { timeout: 20_000 }).toBe(true);
+  await settle(page);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapText(page, last);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN, FRAMES);
+  return { open, over: (await draws(page)) - alone };
+}
+/** The home stands still with the wallet's window made ahead. */
+async function walletMade(page: Page, name: "shop" | "withdraw", over: Parameters<typeof stateBody>[0] = {}, later?: typeof over): Promise<void> {
   await install(page);
   await installTelegram(page);
   await mockServer(page, stateBody(over));
@@ -177,12 +203,6 @@ async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" 
   }
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
-  const alone = await draws(page);
-  await markAtOpening(page);
-  await tapLabel(page, chip);
-  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-  const open = await take(page, SPAN, FRAMES);
-  return { open, over: (await draws(page)) - alone };
 }
 
 /** What the game puts off for longer than SPAN is no part of a way in, though a slow machine draws its FRAMES longer than that: from here
@@ -505,6 +525,8 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "prize-super": (page) => prize(page, "superPrize"),
   "prize-full": (page) => prize(page, "fullAccess"),
   shop: (page) => wallet(page, "triesChip", "shop"),
+  "shop-pay": (page) => payPage(page, false),
+  "shop-sure": (page) => payPage(page, true),
   withdraw: (page) => wallet(page, "starsChip", "withdraw", { stars: 40, withdraw: withdrawBody({ state: "run", left: 12 * 86400, min: 500 }) }),
   // a win, or the window's first day: other sums, other lines
   "withdraw-later": (page) => wallet(page, "starsChip", "withdraw", { stars: 40 }, { stars: 165, withdraw: withdrawBody({ state: "run", left: 21 * 86400, min: 500 }) }),

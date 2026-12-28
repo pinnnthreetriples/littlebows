@@ -17,7 +17,7 @@ import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit"
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { num } from "../../services/i18n";
 import { smooth } from "../../ui/pixi/smooth";
-import { Price } from "../../ui/pixi/starLine";
+import { Price, StarLine } from "../../ui/pixi/starLine";
 import { uiLook } from "../../design/parts/ui";
 import { blit, Painter, pixelsOf } from "../../ui/pixi/painter";
 import { measure, Sticker } from "../../ui/pixi/sticker";
@@ -283,22 +283,24 @@ export function heroLight(): TextureSource[] {
   return t ? [t.source] : [];
 }
 
-/** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the two rows read as a
+/** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the rows read as a
  * column). Origin: its centre. */
 export interface PayRow extends Container { word: Sticker }
-/** `sum`: the stars this way takes, at the row's end. `size`: draw the word no bigger than this (the other row's word had to shrink: both words of the window stand at one size); `tight`: the
- *  narrow row */
-export interface RowOpts { sum?: number | null; size?: number; tight?: boolean }
-export function payRow(art: ArtName, word: string, w: number, onTap: () => void, { sum, size, tight }: RowOpts = {}): PayRow {
-  const R = tight ? { ...K.payChoice.row, ...K.payChoice.tight } : K.payChoice.row, row = new Container({ label: "payRow" }) as PayRow;
-  const price = sum == null ? null : new Price(num(sum), R.sum);
+/** `sum`: the stars this way takes, at the row's end. `size`: draw the word no bigger than this (another row's word had to shrink: all words of the window stand at one size); `tight`: the
+ *  narrow row; `low`: the lower one of a low screen; `under`: the sum goes under the word, there is no room beside it; `short`: this way
+ *  cannot pay now, the row is grey and says why under its word */
+export interface RowOpts { sum?: number | null; size?: number; tight?: boolean; low?: boolean; under?: boolean; short?: string }
+export function payRow(art: ArtName, word: string, w: number, onTap: () => void, { sum, size, tight, low, under, short }: RowOpts = {}): PayRow {
+  const P = K.payChoice, R = { ...P.row, ...(tight && P.tight), ...(low && P.low), ...(under && P.under) }, row = new Container({ label: "payRow" }) as PayRow;
+  const price = sum == null || under ? null : new Price(num(sum), R.sum), second = short ?? (under && sum != null ? `${num(sum)} ★` : null);
   const room = w - 2 * R.pad - R.icon - R.wordGap - R.slack - (price ? price.textWidth + R.sumGap : 0);
   const label = new Sticker({ text: word, role: "btn", fit: size ? Math.min(room, measure(word, "btn", size) + R.eps) : room, anchor: 0 });
   row.word = label;
   const icon = pic(art, R.icon);
   icon.position.set(R.pad + R.icon / 2, R.h / 2);
   label.position.set(R.pad + R.icon + R.wordGap, R.h / 2);
-  row.addChild(pill(w, R.h, "cap"), icon, label);
+  const glass = pill(w, R.h, "cap");
+  row.addChild(glass, icon, label);
   if (price) {
     // the word is at its smallest and still too long (a phone 320 wide): the sum gives it the last pixels
     const k = 1 - label.over / price.textWidth;
@@ -306,8 +308,16 @@ export function payRow(art: ArtName, word: string, w: number, onTap: () => void,
     price.position.set(w - R.pad - (price.textWidth * k) / 2, R.h / 2);
     row.addChild(price);
   }
+  if (short) for (const c of [glass, icon, label, price]) if (c) c.alpha = P.short.alpha;
+  if (second) {
+    label.y = R.h * P.two.word;
+    const line = new StarLine(second, "row"), end = price ? price.x - (price.textWidth * price.scale.x) / 2 - R.sumGap : w - R.pad;
+    line.scale.set(Math.min(1, (end - label.x) / line.textWidth));
+    line.position.set(label.x, R.h * P.two.line);
+    row.addChild(line);
+  }
   row.pivot.set(w / 2, R.h / 2);
-  pressable(row, onTap, { scale: R.press, hit: { x: 0, y: 0, w, h: R.h } });
+  pressable(row, onTap, { scale: short ? 1 : R.press, tone: short ? 0 : undefined, hit: { x: 0, y: 0, w, h: R.h } });
   screenHit(row, { x: 0, y: 0, w, h: R.h }, { y: touch.gap / 2 });
   return row;
 }

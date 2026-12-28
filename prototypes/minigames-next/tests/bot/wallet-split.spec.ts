@@ -1,5 +1,5 @@
 // The two accounts of the stars (services/games/wallet.py): once bought (or given by the older rule) ones are only to play with, won and
-// given ones only to be taken out. A play takes the first alone, a withdrawal the won ones alone. The answers of the actions tell the sum only
+// given ones are taken out or buy tries (shop-own.spec.ts). A play takes the first alone, a withdrawal the won ones alone. The answers of the actions tell the sum only
 // (`stars_balance`), so the page splits it by the same rule: the state is not answered again after the action, and what
 // the profile shows is the page's own split.
 import { test, expect, type Page } from "@playwright/test";
@@ -13,8 +13,8 @@ const has = (page: Page, re: RegExp, timeout = 20_000) => expect.poll(async () =
  *  chip «К выводу» with the same number again (owner 2026-12-25). */
 async function split(page: Page, play: number, out: number): Promise<void> {
   await has(page, new RegExp(`^${play + out}$`));
-  if (play) await has(page, new RegExp(`^на покупку попыток: ${play}\\b`));
-  else expect((await shown(page)).filter((t) => /^на покупку попыток/.test(t))).toEqual([]);
+  if (play) await has(page, new RegExp(`^только на попытки: ${play}\\b`));
+  else expect((await shown(page)).filter((t) => /^только на попытки/.test(t))).toEqual([]);
   expect((await shown(page)).filter((t) => /^к выводу$/i.test(t))).toEqual([]);
 }
 const noMoreState = (page: Page) => page.route("**/api/state", (r) => r.abort("internetdisconnected"));

@@ -208,6 +208,15 @@ const toProfile: Go = async (page, lang) => {
   await tapPart(page, "avatar");
   await shows(page, lang, "profile.title");
 };
+/** the shop, the pack of ten, how to pay for it (the pack's card is found by its count: the word of it is a picture's) */
+const toPay: Go = async (page, lang) => {
+  await tapPart(page, "triesChip");
+  await shows(page, lang, "shop.title");
+  const ten = async () => ((t) => (t ? { x: t.x + t.w / 2, y: t.y + t.h / 2 } : null))((await texts(page)).find((t) => !t.off && t.layer > 0 && /^[×x]\s?10$/.test(flat(t.text))));
+  await expect.poll(async () => !!(await ten()), { timeout: 30_000, message: "the pack of ten in the shop" }).toBe(true);
+  await click(page, await onScreen(page, ten, "the pack of ten"));
+  await shows(page, lang, "sheets.payWith");
+};
 const tutorial = (n: number): Go => async (page, lang) => {
   const step = (k: number) => expect.poll(async () => ((h) => h?.step === k && h.win === 1 && !!h.card)(await hook(page, "intro")), { timeout: 30_000, message: `the tutorial's step ${k}` }).toBe(true);
   await expect.poll(async () => (await hook(page, "intro"))?.step, { timeout: 30_000 }).toBe(1);
@@ -357,6 +366,10 @@ export const SCREENS: Screen[] = [
   }),
 
   at("pages", "shop", "bal=15&disc=50", async (page, lang) => { await tapPart(page, "triesChip"); await shows(page, lang, "shop.title"); }),
+  // how to pay for a pack: the account covers it, it does not, and the page that asks once more before it is taken
+  at("pages", "pay", "play=0&out=600", toPay),
+  at("pages", "pay-short", "play=0&out=100", toPay),
+  at("pages", "pay-sure", "play=0&out=600", async (page, lang) => { await toPay(page, lang); await tapWord(page, lang, "sheets.viaAccount"); await still(page, 2000); }),
   at("pages", "offer", "bal=15&disc=50", async (page, lang) => { await tapPart(page, "offer"); await shows(page, lang, "offer.title"); }),
   at("pages", "profile", "bal=15&disc=50", toProfile),
   at("pages", "profile-lower", "bal=15&disc=50", async (page, lang) => { await toProfile(page, lang); await toEnd(page); }),

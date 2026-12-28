@@ -53,7 +53,11 @@ export function aheadOf(dry: Sheet): Step[] {
   ];
 }
 
-/** the panel has just become another height for another page: its pieces, for who moves them; `back`: it is the first page again */
+/** A page in the panel over the sheet's lines, or over the page before it: `under` is the height the panel comes back to. The page has a ribbon
+ *  of its own: one laid again with new words drifts along its band. */
+interface Page { node: Container; ribbon: Ribbon; id: string; under: number; tick?: (t: number) => void }
+
+/** the panel has just become another height for another page: its pieces, for who moves them; `back`: it is the page before again */
 export interface Turned { back: boolean; from: number; to: number; body: Frame; ribbon: Container; cross: Container }
 
 export interface SheetOpts {
@@ -94,16 +98,12 @@ export class Sheet {
   private errBelow: Container[] = [];
   private errBox: Container | null = null;
   private errShift = 0;
-  /** a second page shown in the same panel (the pay window): what is on it, the panel's height and the ribbon's words before it, what Back does */
-  private pageNode: Container | null = null;
-  private pageWas: { h: number } | null = null;
-  /** the second page's own ribbon (the first one's words are never changed: a ribbon re-laid with new words drifts along its band) */
-  private pageRibbon: Ribbon | null = null;
-  private pageId = "";
+  /** the pages shown in the same panel (the pay window, then its confirmation), the one seen last */
+  private pages: Page[] = [];
   /** told of every turn of the page, in the frame it is made */
   onTurn: ((t: Turned) => void) | null = null;
   private fall: string;
-  private tone: RibbonTone;
+  readonly tone: RibbonTone;
   private restY = 0;
   private lifted = 0;
   private closed = false;
@@ -395,7 +395,6 @@ export class Sheet {
     this.stops.push(overDom(z.sheet, true));
 
     pushOverlay("sheet", this.id, () => this.close());
-    this.pageId = `${this.id}-page`;
     document.addEventListener("keydown", this.onKey, true);
     this.stops.push(onLayout(() => this.layoutAll()));
     this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)), keepDrawn());
@@ -429,49 +428,63 @@ export class Sheet {
     this.dismiss();
   };
 
-  /** The cross, the dim, Escape: from a second page one step back to the first, from the first the sheet closes. */
+  /** The cross, the dim, Escape: from a page one step back, from the sheet's lines the sheet closes. */
   private dismiss(): void {
-    if (this.pageNode) this.leavePage();
+    if (this.onPage) this.leavePage();
     else this.close();
   }
 
+  /** what the panel shows now: the last page, or the sheet's lines under their ribbon */
+  private seen(on: boolean): void {
+    const p = this.pages.at(-1);
+    (p?.node ?? this.content).visible = on;
+    (p?.ribbon ?? this.ribbon).visible = on;
+  }
+
   /** The panel shows `node` (origin: the panel's top-left) with `title` on its ribbon, `h` tall, instead of the sheet's lines;
-   * Back (Telegram's, the browser's, Escape, the cross, the dim) and `leavePage` bring the lines back, as they were. */
-  page(node: Container, h: number, title: string): void {
-    if (this.pageNode || this.closed) return;
-    const from = this.h;
+   * Back (Telegram's, the browser's, Escape, the cross, the dim) and `leavePage` bring the lines back, as they were. `next`: it is a page
+   * over the page that is there (without it a second page is not opened: a second tap); `tick`: called every frame while it is seen. */
+  page(node: Container, h: number, title: string, { next = false, tick }: { next?: boolean; tick?: (t: number) => void } = {}): void {
+    if (this.closed || this.onPage !== next) return;
+    const from = this.h, id = `${this.id}-page${this.pages.length}`;
     accent("page");
-    this.pageNode = node;
-    this.pageWas = { h: this.h };
-    this.content.visible = false;
-    this.box.addChildAt(node, this.box.getChildIndex(this.content) + 1);
-    const r = (this.pageRibbon = new Ribbon(title, this.tone));
+    this.seen(false);
+    this.box.addChildAt(node, this.box.getChildIndex(this.ribbon));
+    const r = new Ribbon(title, this.tone);
     r.pivot.copyFrom(this.ribbon.pivot);
     // its own place and size: after a quick tap the first ribbon is still on its way to them
     r.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
     r.scale.set(this.rk);
-    this.ribbon.visible = false;
     this.box.addChildAt(r, this.box.getChildIndex(this.cross));
+    this.pages.push({ node, ribbon: r, id, under: from, tick });
     this.resize(h);
-    pushOverlay("sheet", this.pageId, () => this.leavePage());
+    pushOverlay("sheet", id, () => this.leavePage());
     this.onTurn?.({ back: false, from, to: h, body: this.body!, ribbon: r, cross: this.cross });
   }
 
+  /** One page back. */
   leavePage(): void {
-    const node = this.pageNode, was = this.pageWas, from = this.h;
-    if (!node || !was) return;
+    const p = this.pages.pop(), from = this.h;
+    if (!p) return;
     accent("back");
-    this.pageNode = this.pageWas = null;
-    popOverlay(this.pageId);
-    stopTree(node);
-    node.destroy({ children: true });
-    this.content.visible = true;
-    if (this.pageRibbon) stopTree(this.pageRibbon);
-    this.pageRibbon?.destroy({ children: true });
-    this.pageRibbon = null;
-    this.ribbon.visible = true;
-    this.resize(was.h);
-    this.onTurn?.({ back: true, from, to: was.h, body: this.body!, ribbon: this.ribbon, cross: this.cross });
+    popOverlay(p.id);
+    for (const c of [p.node, p.ribbon]) {
+      stopTree(c);
+      c.destroy({ children: true });
+    }
+    this.seen(true);
+    this.resize(p.under);
+    this.onTurn?.({ back: true, from, to: p.under, body: this.body!, ribbon: this.pages.at(-1)?.ribbon ?? this.ribbon, cross: this.cross });
+  }
+  /** Back to the sheet's own lines, from any page. */
+  leavePages(): void {
+    while (this.onPage) this.leavePage();
+  }
+  /** The lines of the page `node` were laid out again: the panel becomes `h` tall, now or once the page over it is left. */
+  refitPage(node: Container, h: number): void {
+    const over = this.pages[this.pages.findIndex((p) => p.node === node) + 1];
+    if (over) over.under = h;
+    else this.refit(h);
   }
 
   /** The lines were laid out again (the sheet's state changed while it was open): the panel becomes `h` tall. */
@@ -479,21 +492,21 @@ export class Sheet {
     if (!this.closed) this.resize(h);
   }
 
-  /** the second page is on screen */
+  /** a page is on screen, not the sheet's own lines */
   get onPage(): boolean {
-    return !!this.pageNode;
+    return this.pages.length > 0;
   }
-
-
 
   private frame(t: number): void {
     const S = M.sway;
     const w = Math.sin((t / S.period) * Math.PI * 2);
     this.ribbon.rotation = w * S.deg * D2R;
     this.ribbon.update(t);
-    if (this.pageRibbon) {
-      this.pageRibbon.rotation = this.ribbon.rotation;
-      this.pageRibbon.update(t);
+    const over = this.pages.at(-1);
+    if (over) {
+      over.ribbon.rotation = this.ribbon.rotation;
+      over.ribbon.update(t);
+      over.tick?.(t);
     }
     const u = (t % M.flip.period) / M.flip.period;
     keyframesInto(FLIP, u, M.flip.frames);
@@ -521,7 +534,7 @@ export class Sheet {
     if (this.closed) return;
     accent("fall");
     this.closed = true;
-    if (this.pageNode) popOverlay(this.pageId);
+    for (const p of this.pages) popOverlay(p.id);
     popOverlay(this.id);
     document.removeEventListener("keydown", this.onKey, true);
     this.root.interactiveChildren = false;
@@ -549,7 +562,7 @@ export class Sheet {
   private dispose(): void {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
-    if (this.pageNode) stopTree(this.pageNode);
+    for (const p of this.pages) stopTree(p.node);
     stopTweens(this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale);
     for (const n of this.kept) {
       // a kept node may be on the next sheet already (the window opened again while this one was falling): it is that sheet's now,

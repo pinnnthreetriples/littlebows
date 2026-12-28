@@ -2,6 +2,7 @@
 // player's own stars of the game pay for it as money does (the purchase goes on by itself), a pack too small says how many are still
 // missing, and another price of the server's leaves the chests standing.
 import { test, expect, type Page } from "@playwright/test";
+import { LEFT, OWN, SURE } from "./shop";
 import { NO_TRIES, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch } from "./tg";
 
 const PRICE = 6, UNIT = 2, SALE = { percent: 20, price: 3, unit: UNIT, state: "held", chest: null, bought: 0, taken: [] as number[], count: 3, peeks: ["", "", ""] };
@@ -20,7 +21,7 @@ const marked = (page: Page) => page.evaluate(() => {
 
 /** A server with one try and `play` stars to play with, where a pack bought with them brings its tries at once. */
 async function server(page: Page, play: number) {
-  const w = watch(page), state = stateBody({ tries: 1, free: false, wallet: { play, out: 0 } });
+  const w = watch(page), state = stateBody({ tries: 1, free: false, wallet: { play, out: 0 }, account: true });
   const tier = state.games[0].tiers[0];
   state.games[0].tiers = [{ ...tier, sectors: tier.sectors.map((x) => (x.index === 2 ? { ...x, videos: 0, discount: 20 } : x)) }];
   await installTelegram(page);
@@ -37,9 +38,12 @@ async function server(page: Page, play: number) {
 }
 const buyOwn = async (page: Page, n: number) => {
   await tapText(page, pack(n));
-  await comes(page, /^Мои звёзды$/);
+  await comes(page, OWN);
   await settle(page);
-  await tapText(page, /^Мои звёзды$/);
+  await tapText(page, OWN);
+  await comes(page, LEFT);
+  await settle(page);
+  await tapText(page, SURE);
 };
 
 /** the three chests of a win, waiting for the choice; `answer`: what the server says to «ОТКРЫТЬ ВСЕ» */

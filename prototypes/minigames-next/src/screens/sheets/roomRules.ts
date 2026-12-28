@@ -6,7 +6,7 @@ import { drawAhead, type Step } from "../../core/ahead";
 import { roomLook } from "../../design/parts/room";
 import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
-import { getWithdraw, topupClosed } from "../../services/game";
+import { accountPays, getWithdraw, topupClosed } from "../../services/game";
 import { pic, warmWord } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -80,7 +80,7 @@ const once = (make: () => Container): Step => () => {
 const rules = new RulesWindow({
   title: () => tk("room.title"),
   tone: "epic",
-  lines: () => [[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, "room.rules.stars", { d: getWithdraw().days }]],
+  lines: () => [[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, accountPays() ? "room.rules.starsBuy" : "room.rules.stars", { d: getWithdraw().days }]],
   go: () => tk("intro.next"),
   more: (inner) => [
     ...pageTexts().flatMap((text, i) => [() => warmWord("hot", `${i + 1}.`), once(() => terms(inner, [text]).node)]),

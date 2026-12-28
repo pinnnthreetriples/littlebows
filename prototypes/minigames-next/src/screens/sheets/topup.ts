@@ -11,8 +11,7 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
-import { DEMO } from "../../services/api";
-import { getWallet, methods, topupMax, topupMin, topupPacks } from "../../services/game";
+import { getWallet, topupMax, topupMin, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
 import { screenHit } from "../../ui/pixi/hit";
 import { label } from "../../ui/pixi/kit";
@@ -20,7 +19,7 @@ import { LampButton } from "../../ui/pixi/lampButton";
 import { ease, touch } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
-import { payTap, type PayMethod } from "./payChoice";
+import { payTap, waysOf, type PayMethod } from "./payChoice";
 import { check, note, smallButton, type SmallButton } from "./parts";
 import { ownField, type Cell } from "./topupOwn";
 
@@ -42,9 +41,8 @@ export async function openTopup(need = 0, typing = false, from?: string): Promis
   const P = U.packs, O = U.own, prow = Math.ceil(list.length / P.cols);
   // «ОПЛАТИТЬ»: one button (no price tag under it, owner 2026-12-16: the chosen amount is the marked button above); with both
   // ways on (the bot's methods) it opens the pay window (payChoice.ts), with one it goes to it
-  const ms = methods();
-  const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
-  const buy = payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m, from).then((ok) => ok && (went = m)));
+  const ways = waysOf(), pays = ways.stars || ways.crypto;
+  const buy = payTap(s, () => ways, (m) => void runTopup(amount(), s, m, from).then((ok) => ok && (went = m)));
   const onBuy = (): void => {
     if (!field.corrected()) return buy();
     // this very tap changed the amount: it is shown, the next tap pays it
@@ -52,7 +50,7 @@ export async function openTopup(need = 0, typing = false, from?: string): Promis
     sfx("deny");
     gsap.fromTo(cells[pick].node.scale, { x: U.on.pop, y: U.on.pop }, { ...K.rest, duration: U.on.duration, ease: ease.pop, overwrite: true });
   };
-  const cta = wantStars || wantCrypto ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: onBuy }) : null;
+  const cta = pays ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: onBuy }) : null;
   // over the amounts: the note and the honest line (bought stars are to play with, what is won can be taken out)
   const nt = note(tk("topup.note"), cw), fair = note(tk("topup.play"), cw);
   // the whole sheet's height; on a screen lower than that the first note goes and the lines stand closer

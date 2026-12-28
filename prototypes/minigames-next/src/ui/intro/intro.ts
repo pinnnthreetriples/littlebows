@@ -15,7 +15,7 @@ import { freeRoom } from "../../core/layout";
 import { layout, onLayout } from "../../core/viewport";
 import { stopTweens } from "../../core/tweens";
 import { introLook } from "../../design/parts/intro";
-import { getRoom } from "../../services/game";
+import { accountPays, getRoom } from "../../services/game";
 import { markIntroDone } from "../../services/intro";
 import { t as tr } from "../../services/i18n";
 import { Card } from "./card";
@@ -72,7 +72,7 @@ export class Intro {
 
   constructor(private hooks: IntroHooks) {
     this.welcome = new Welcome(
-      { title: tr("intro.welcome"), big: tr("intro.big"), body: tr("intro.text"), go: tr("intro.go") },
+      { title: tr("intro.welcome"), big: tr("intro.big"), body: [tr("intro.text"), ...(accountPays() ? [tr("stars.buyToo")] : [])].join(" "), go: tr("intro.go") },
       () => void this.next(),
     );
     this.root.eventMode = "static";

@@ -54,6 +54,8 @@ export const OPENINGS = [
   { id: "prize-super", what: "Дом: окно «СУПЕР-ПРИЗ»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "prize-full", what: "Дом: окно «ПОЛНЫЙ ДОСТУП»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "shop", what: "Дом: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts", "screens/sheets/spare.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "shop-pay", what: "Магазин «ПОПЫТКИ»: «ОПЛАТА» по набору", src: ["screens/sheets/payChoice.ts"], budget: { ...ZERO, draws: 24 } },
+  { id: "shop-sure", what: "«ОПЛАТА»: «СО СЧЁТА», подтверждение покупки", src: ["screens/sheets/paySure.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "withdraw", what: "Дом: «ВЫВОД ЗВЁЗД» по звёздам", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "withdraw-later", what: "Дом: «ВЫВОД ЗВЁЗД», когда звёзды и окно изменились", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "sapper-shop", what: "«Сапёр»: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts", "scenes/sapper.ts"], budget: { ...ZERO, draws: 24 } },
@@ -70,5 +72,5 @@ export const UNCHECKED: readonly string[] = [
   "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts",
   "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts",
   "screens/sheets/stake.ts", "screens/sheets/stakeIntro.ts", "screens/sheets/telegramOnly.ts", "screens/sheets/topup.ts",
-  "screens/sheets/topupOwn.ts", "screens/sheets/payChoice.ts",
+  "screens/sheets/topupOwn.ts",
 ];

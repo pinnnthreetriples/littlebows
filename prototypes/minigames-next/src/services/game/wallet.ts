@@ -3,9 +3,9 @@
 import type { ServerState } from "../api";
 
 /** The player's stars on two accounts (owner 2026-12-19, the casino's rule): `play` — topped up, or given by the older
- * rule; it plays but is never staked or taken out; `out` — won in the games, given for days in a row, the staking's income and a stake come back; it plays, stakes and
- * is taken out by the withdrawal's window. `stars` is their sum. A bet takes from `play` first, then from `out`; a stake
- * from `out` alone. */
+ * rule; it plays but is never staked or taken out; `out` — won in the games, given for days in a row, the staking's income and a stake come back; it
+ * is taken out by the withdrawal's window. `stars` is their sum: tries are bought with both, from `play` first, then from `out`; a stake
+ * is from `out` alone. */
 export interface Wallet { tries: number; stars: number; play: number; out: number; keys: number; won: number; free: boolean; price: number }
 /** the account stars go to: `play` (top-ups) or `out` (wins, gifts, the staking's income, a stake's body) */
 export type Account = "play" | "out";

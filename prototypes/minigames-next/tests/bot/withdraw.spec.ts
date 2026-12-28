@@ -63,14 +63,14 @@ test("the window runs: days left from the server, no «ВЫВЕСТИ 600 ★»"
   expect(await shows(page, /^Вывести 600/)).toBe(false);
 });
 
-test("the terms under the button: the bought tries left for this player, «НАЗАД» to the window", async ({ page }) => {
+test("the terms under the button: the tries bought with money left for this player, «НАЗАД» to the window", async ({ page }) => {
   // 1 000 ★ still to play at 25 ★ a try
   await profile(page, withdrawBody({ state: "run", left: 14 * 86400, min: 500, need_deposit: true, wager_left: 1000 }), 180);
   await press(page, /^Условия$/);
   await expect.poll(() => shows(page, /^Накопи от 500/), { timeout: 15_000 }).toBe(true);
   // a line with words set apart is laid word by word
   const words = (await texts(page)).map((t) => t.text).join(" ").replace(/\s+/g, " ");
-  expect(words).toContain("Тебе осталось сыграть 40 купленных попыток");
+  expect(words).toContain("Тебе осталось сыграть 40 попыток, купленных за деньги");
   expect(words).not.toMatch(/отыгр/i);
   await press(page, /^Назад$/);
   await expect.poll(() => shows(page, /^14 ИЗ 21 ДНЯ$/), { timeout: 15_000 }).toBe(true);

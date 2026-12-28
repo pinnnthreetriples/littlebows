@@ -16,7 +16,10 @@ export const topupPacks = () => serverState()?.topup?.packs.slice(0, 6) ?? [50, 
 /** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; none while the game is switched off) */
 export const topupMin = () => serverState()?.topup?.min ?? 10;
 export const topupMax = () => serverState()?.topup?.max ?? 10_000;
+/** the ways to pay with money */
 export const methods = () => serverState()?.tries.methods ?? ["stars"];
+/** The stars of the player's account buy tries too (the bot's switch; never on the site). */
+export const accountPays = (): boolean => serverState()?.tries.account ?? DEMO;
 
 /** The shop's price of one video in stars for the discount window: the offer's, else in the owner's practice the shop's own
  * (a practice win reaches no server and brings no offer: the window had no price row and no struck-out price, owner
@@ -37,21 +40,25 @@ export const billPaid = (id: number | undefined): void => void (id !== undefined
 const seenPaid = (): { paid?: number[] } => (paidBills.length ? { paid: paidBills } : {});
 
 /** `place`, here and in `topup`: where the purchase is asked for, for the owner's statistics (the bot's services/places.py: a word it does
- *  not know is left out). `price`: what the page shows for them. `method` «wallet»: the game's own stars, the tries come with the answer. */
+ *  not know is left out). `price`: what the page shows for them. `method` «wallet»: the stars of the player's account, the tries come with
+ *  the answer. */
 export async function buyTries(count: number, method: string, price: number, place?: string): Promise<Partial<Bill>> {
   if (DEMO || inPractice()) return triesHere(count, method === "wallet" ? price : 0);
   try {
-    const r = await (method === "wallet" ? buyForOwn(count, price) : call<Bill>("/api/tries/buy", { count, method, price, ...(place && { place }), ...seenPaid() }));
+    const r = await (method === "wallet" ? buyFromAccount(count, price) : call<Bill>("/api/tries/buy", { count, method, price, ...(place && { place }), ...seenPaid() }));
     if (!r.url) await refresh().catch(() => undefined);
     return r;
   } catch (e) {
-    if (e instanceof ApiError && e.code === "price_changed") await refresh().catch(() => undefined); // the new price comes to the sheet with the state
+    // the new price, the stars spent meanwhile on another device, a way to pay switched off: it comes to the sheet with the state
+    if (e instanceof ApiError && STALE.has(e.code!)) await refresh().catch(() => undefined);
     throw e;
   }
 }
-/** The game's own stars are taken in the answer itself, so it is a paid request (requests.ts): the answer lost, the same one goes again, by
- *  itself once the server answers at all, else with the next tap, and the stars are taken once. */
-async function buyForOwn(count: number, price: number): Promise<Bill> {
+/** the refusals that say the page's numbers are old */
+const STALE: ReadonlySet<string> = new Set(["price_changed", "no_stars", "account_off"]);
+/** The stars of the account are taken in the answer itself, so it is a paid request (requests.ts): the answer lost, the same one goes again,
+ *  by itself once the server answers at all, else with the next tap, and the stars are taken once. */
+async function buyFromAccount(count: number, price: number): Promise<Bill> {
   const ask = (): Promise<Bill> => paid<Bill>("/api/tries/buy", () => ({ count, method: "wallet", price, request_id: requestId() }), `/api/tries/buy:${count}`);
   try {
     return await ask();

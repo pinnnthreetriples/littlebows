@@ -169,7 +169,9 @@ export interface EconomyPlays { plays: number; players: number; hit: number | nu
  *  `chest_tries` and the sale's `tries`: the videos of the chests are paid with tries; `return` is won / spent, `cash_out` is taken out / bought (null while there is nothing to divide by). */
 export interface EconomyReport {
   days: number;
+  /** `account_tries`, `account_stars`: tries bought with won stars and what they took; no money, `bought` is without them */
   money: {
+    account_tries: number; account_stars: number;
     bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chest_tries: number; won: number;
     return: number | null; taken: number; cash_out: number | null; waiting: number; held: number; held_out: number;
   };
