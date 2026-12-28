@@ -1,10 +1,11 @@
 // Gain, playback rate and minimum spacing in ms. A skipped scene can cross many marks at once.
 export const reelMix = {
-  quick: 0.7, repeat: 0.82, stage: 0.84, turbo: 0.78,
-  roll: { change: 0.012, level: 0.76, held: 0.19, left: 0.48, low: 0.56, high: 1.55, dark: 1200, bright: 3600 },
+  quick: 0.7, repeat: 0.82, stage: 0.65, turbo: 0.63,
+  roll: { change: 0.012, level: 0.76, held: 0.19, left: 0.48, low: 0.56, high: 1.76, dark: 1200, bright: 3600 },
   stop: { side: [-0.48, -0.16, 0.16, 0.48], rate: [0.9, 1, 1.12, 0.94], gain: [0.72, 0.8, 0.88, 1] },
-  tap: { low: 0.86, lift: 0.55, side: 0.22 },
+  tap: { low: 0.86, lift: 0.37, side: 0.22 },
   cues: {
+    contact: ["tooth", 0.42, 1.12, 75],
     switch: ["tooth", 0.75, 1.15, 40], off: ["tooth", 0.75, 0.86, 40],
     pulse: ["frame", 0.32, 0.61, 165], snap: ["brake", 0.48, 1.26, 90],
     wait: ["tongue1", 0.52, 0.94, 48], breath: ["swing", 0.49, 0.85, 150],

@@ -17,7 +17,7 @@ vi.mock("../../src/core/loop", () => ({ nextFrame: () => Promise.resolve(void ca
 vi.mock("../../src/core/quality", () => ({ current: () => "high" }));
 vi.mock("../../src/core/telemetry", () => ({ setScene: () => undefined }));
 vi.mock("../../src/core/telegram", () => ({ backButton: () => undefined, haptic: () => undefined }));
-vi.mock("../../src/core/sound", () => ({ sfx: () => undefined, musicAt: () => undefined, endShow: () => undefined }));
+vi.mock("../../src/core/sound", () => ({ sfx: () => undefined, musicAt: () => undefined, endShow: () => undefined, soundFor: () => undefined }));
 vi.mock("../../src/core/viewport", () => ({ layout: () => ({ width: 390, height: 844 }) }));
 
 const picture = (): Sprite => new Sprite(new Texture({ source: new TextureSource({ resource: {}, width: 64, height: 64 }) }));

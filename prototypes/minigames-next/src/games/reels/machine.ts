@@ -1,7 +1,7 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
 import { lock } from "../../core/quality";
-import { award, musicUnder, sfx } from "../../core/sound";
+import { award, clearAward, musicUnder, sfx } from "../../core/sound";
 import { accent } from "./sound";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
@@ -180,6 +180,7 @@ export class Machine {
       touch: () => {
         const { wind } = this.stage, G = R.console;
         this.asks?.kill();
+        if (!wind.on || (this.rowGoes() && !wind.brisk)) wind.sound.touch();
         // the last reel still rings after nothing: this press is for the next spin, which starts as soon as it stands
         if (wind.struckAll && !this.rowGoes()) {
           this.wish();
@@ -305,6 +306,7 @@ export class Machine {
     if (wind.drumming) return;
     if (this.skip) {
       this.wish();
+      clearAward();
       return this.skip();
     }
     if (this.rowGoes()) return this.endRow();
@@ -355,7 +357,10 @@ export class Machine {
     win.together();
     if (this.busy && !this.skip) this.wish(false);
     if (wind.drumming) return;
-    this.skip?.();
+    if (this.skip) {
+      clearAward();
+      this.skip();
+    }
     this.again = was;
   }
   /** `greeted`: the reels have just greeted him after a prize's own scene */

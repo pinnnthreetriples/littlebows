@@ -2,7 +2,7 @@
 // ?lock in the address makes it answer 403 (the «Только для владельца» plate); ?down makes the first answers fail (the retry screen).
 import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
-import type { EconomyReport, EditorState, Limit, Method, PeekItem, Pool, Prize, RoomState } from "../../services/admin";
+import type { DeleterState, EconomyReport, EditorState, Limit, Method, PeekItem, Pool, Prize, RoomState } from "../../services/admin";
 import { DEFAULT_LIMITS } from "../../services/peekClips";
 import type { EconomySet, SetAnswer } from "../../services/economySet";
 import { demoReels } from "./demoReels";
@@ -82,22 +82,28 @@ function wholeSet(method: Method, next: EconomySet): SetAnswer {
 }
 
 const DEMO_PEEKS: PeekItem[] = JSON.parse(
-  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":4,"frames":30,"error":"В демо-режиме видео с сервера недоступно."}]',
+  '[{"id":101,"role":"regular","state":"ready","manual":false,"duration":30,"size":4200000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[],"blur":3,"frames":24,"can_delete":true,"error":"В демо-режиме видео с сервера недоступно."},{"id":102,"role":"regular","state":"ready","manual":true,"duration":25,"size":3100000,"video_url":null,"strip_url":null,"peek_url":null,"clips":[{"start":2,"end":5,"frames":30}],"blur":4,"frames":30,"can_delete":true,"error":"В демо-режиме видео с сервера недоступно."}]',
 ) as PeekItem[];
 
 function demoPeeks(method: Method, path: string, b: Record<string, unknown>): unknown {
-  const counts = {
+  const counts = () => ({
     total: DEMO_PEEKS.length,
     manual: DEMO_PEEKS.filter((x) => x.state === "ready" && x.manual).length,
     auto: DEMO_PEEKS.filter((x) => x.state === "ready" && !x.manual).length,
     missing: DEMO_PEEKS.filter((x) => x.state !== "ready" && x.state !== "off").length,
     off: DEMO_PEEKS.filter((x) => x.state === "off").length,
-  };
+  });
   if (method === "GET" && (path.endsWith("/peeks") || path.includes("/peeks?"))) {
-    return { filter: "all", ids: DEMO_PEEKS.map((x) => x.id), counts, limits: DEFAULT_LIMITS };
+    return { filter: "all", ids: DEMO_PEEKS.map((x) => x.id), counts: counts(), limits: DEFAULT_LIMITS };
   }
   const id = Number(path.split("/")[4]);
-  const found = DEMO_PEEKS.find((x) => x.id === id) ?? DEMO_PEEKS[0];
+  const at = DEMO_PEEKS.findIndex((x) => x.id === id);
+  if (method === "DELETE") {
+    if (at >= 0) DEMO_PEEKS.splice(at, 1);
+    return { deleted: true, counts: counts() };
+  }
+  const found = DEMO_PEEKS[at >= 0 ? at : 0];
+  if (!found) throw new Error("Видео не найдено в архиве.");
   if (method === "POST") {
     const cut = path.endsWith("/cut");
     found.manual = cut;
@@ -106,7 +112,71 @@ function demoPeeks(method: Method, path: string, b: Record<string, unknown>): un
     found.clips = (b.clips as PeekItem["clips"]) ?? [];
     return { cutting: false };
   }
-  return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts };
+  return { ...copy(found), preparing: false, cutting: false, cut_error: "", counts: counts() };
+}
+
+const DEMO_DELETER = JSON.parse(
+  '{"main_admin":true,"api_ready":true,"source":"none","account":null,"pending":null,"channel_status":null,"expires":300,"uid":900123456}',
+) as DeleterState & { expires: number; uid: number };
+const demoAccount = () => ({
+  tg_user_id: DEMO_DELETER.uid,
+  username: "tech_deleter",
+  name: "Tech Account",
+  phone_mask: DEMO_DELETER.pending?.phone_mask || "+7 •••• 1234",
+  connected_at: "2026-12-28T01:00:00Z",
+  last_error: "",
+});
+const demoChannelOk = () => ({ ok: true, code: "ok" as const, message: "" });
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return `+${digits.slice(0, 1) || "7"} •••• ${digits.slice(-4) || "0000"}`; // not-look: phone mask format
+}
+function demoDeleter(method: Method, path: string, b: Record<string, unknown>): unknown {
+  if (method === "GET" && path.endsWith("/deleter")) {
+    const { main_admin, api_ready, source, account, pending, channel_status } = DEMO_DELETER;
+    return copy({ main_admin, api_ready, source, account, pending, channel_status });
+  }
+  if (method === "POST" && path.endsWith("/deleter/start")) {
+    const phone = String(b.phone ?? "").trim();
+    if (!phone) refuse("Введи номер телефона.");
+    DEMO_DELETER.pending = { step: "code", phone_mask: maskPhone(phone), expires_in: DEMO_DELETER.expires };
+    return copy(DEMO_DELETER.pending);
+  }
+  if (method === "POST" && path.endsWith("/deleter/verify")) {
+    const pending = DEMO_DELETER.pending;
+    if (!pending) return refuse("Нет активного входа.");
+    if (!String(b.code ?? "").trim()) refuse("Неверный код.");
+    const next = { ...pending, step: "password" as const };
+    DEMO_DELETER.pending = next;
+    return { connected: false, step: "password", phone_mask: next.phone_mask, expires_in: next.expires_in };
+  }
+  if (method === "POST" && path.endsWith("/deleter/password")) {
+    if (!DEMO_DELETER.pending) refuse("Нет активного входа.");
+    if (!String(b.password ?? "")) refuse("Неверный пароль.");
+    DEMO_DELETER.account = demoAccount();
+    DEMO_DELETER.source = "db";
+    DEMO_DELETER.pending = null;
+    DEMO_DELETER.channel_status = demoChannelOk();
+    return copy({ connected: true, account: DEMO_DELETER.account, channel_status: DEMO_DELETER.channel_status });
+  }
+  if (method === "POST" && path.endsWith("/deleter/cancel")) {
+    DEMO_DELETER.pending = null;
+    return { ok: true };
+  }
+  if (method === "POST" && path.endsWith("/deleter/check")) {
+    if (DEMO_DELETER.source === "none") {
+      return { channel_status: { ok: false, code: "bad_session", message: "Аккаунт для удаления из канала не настроен." }, account: null, source: "none" };
+    }
+    DEMO_DELETER.channel_status = demoChannelOk();
+    return copy({ channel_status: DEMO_DELETER.channel_status, account: DEMO_DELETER.account, source: DEMO_DELETER.source });
+  }
+  if (method === "DELETE" && path.endsWith("/deleter")) {
+    DEMO_DELETER.account = null;
+    DEMO_DELETER.source = "none";
+    DEMO_DELETER.channel_status = null;
+    return { ok: true, source: "none" };
+  }
+  return refuse("Неизвестный вызов");
 }
 
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {
@@ -124,6 +194,7 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (path.endsWith("/set")) return wholeSet(method, body as EconomySet) as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
   if (path.includes("/peeks")) return demoPeeks(method, path, (body ?? {}) as Record<string, unknown>) as T;
+  if (path.includes("/deleter")) return demoDeleter(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.endsWith("/settings")) return settings(b) as T;
   if (path.includes("/games/")) return { game: copy(Object.assign(REST.games[0], b)) } as T;
   if (method === "PUT" && path.endsWith("/room")) {

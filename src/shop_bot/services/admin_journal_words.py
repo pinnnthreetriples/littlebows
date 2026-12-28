@@ -52,6 +52,9 @@ ACTIONS = {
     "sample_edit": "изменён пробник",
     "sample_delete": "удалён пробник",
     "peek_edit": "изменено превью видео",
+    "video_delete": "удалено видео из канала",
+    "deleter_connect": "подключён аккаунт для удаления",
+    "deleter_disconnect": "отключён аккаунт для удаления",
 }
 
 Show = Callable[[str], str]
@@ -86,6 +89,7 @@ STARS_BOT = "Бот для оплаты звёздами"
 CLOUD = "Аккаунт Облака Mail.ru"
 SETTINGS: dict[str, tuple[str, Show | None]] = {
     "stars_bot_token": (STARS_BOT, HIDDEN),
+    "deleter_session": ("Сессия удаления видео", HIDDEN),
     "mailru_login": (CLOUD, HIDDEN),
     "mailru_app_password": (CLOUD, HIDDEN),
     "bot_description": ("Описание бота", HIDDEN),

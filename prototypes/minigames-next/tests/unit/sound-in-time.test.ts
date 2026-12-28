@@ -7,7 +7,7 @@ const LEAD = 0.3, asked: [string, number][] = [];
 /** the finger that is down has gone further than a tap goes */
 let drag = (): void => {};
 vi.mock("../../src/audio/engine", () => ({
-  startEngine: () => ({ at: () => {}, lead: () => LEAD, play: (name: string, hitIn: number) => void asked.push([name, hitIn]) }),
+  startEngine: () => ({ at: () => {}, need: () => {}, lead: () => LEAD, play: (name: string, hitIn: number) => void asked.push([name, hitIn]) }),
 }));
 vi.mock("../../src/core/telegram", () => ({ haptic: () => {} }));
 vi.mock("../../src/core/pointer", () => ({ onCancel: () => {}, onDrag: (_e: unknown, _slop: number, fn: () => void) => void (drag = fn) }));

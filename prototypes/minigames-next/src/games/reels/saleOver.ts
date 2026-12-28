@@ -4,6 +4,7 @@ import { Container, Rectangle } from "pixi.js";
 import type { Step } from "../../core/ahead";
 import { acquire, release, upload } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
+import { soundFor } from "../../core/sound";
 import { layout, onLayout } from "../../core/viewport";
 import { saleLook } from "../../design/parts/sale";
 import { reelsBuyChests, reelsSale, reelsSaleClosed, type ReelsPlay } from "../../services/reels";
@@ -94,6 +95,7 @@ export function openSaleOver(root: Container, sells: SaleShop, way: Way, covered
   };
 
   const run = async (): Promise<number | null> => {
+    soundFor("chest", true);
     try {
       const pictures = surely(() => dropped);
       await Promise.race([way.shut(), left]);
@@ -109,6 +111,7 @@ export function openSaleOver(root: Container, sells: SaleShop, way: Way, covered
     } finally {
       draw(true);
       stopFit();
+      soundFor("", true);
       page.destroy({ children: true, context: true });
       dropSalePictures();
       if (!dropped) way.part();

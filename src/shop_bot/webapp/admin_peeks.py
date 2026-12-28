@@ -9,6 +9,7 @@ the page asks for the video again until it is neither (services/peek_jobs.py).
 """
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from pathlib import Path
@@ -18,15 +19,17 @@ from aiohttp import web
 from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_peek import FILTERS
-from shop_bot.services import admins, peek_cache, peek_cut, peek_studio
+from shop_bot.services import admins, peek_cache, peek_cut, peek_studio, video_delete
+from shop_bot.services.channel_deleter import ChannelDeleter
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.peek import file_of
 from shop_bot.services.peek_jobs import PeekJobs
 from shop_bot.webapp import signed
 from shop_bot.webapp.admin_api import BAD, ID_DIGITS, _id, _known
 from shop_bot.webapp.api import body_of
-from shop_bot.webapp.keys import BOT, CONFIG, MAKER, PEEK_JOBS, UOW, USER_ID
+from shop_bot.webapp.keys import BOT, CHANNEL_DELETER, CONFIG, MAKER, PEEK_JOBS, UOW, USER_ID
 
+logger = logging.getLogger(__name__)
 MEDIA = "/media/peek-src/"
 MEDIA_TTL = 1800
 PURPOSE = b"peek-src:"
@@ -93,15 +96,36 @@ async def list_peeks(request: web.Request) -> web.Response:
 async def get_peek(request: web.Request) -> web.Response:
     uow, jobs = request[UOW], request.app[PEEK_JOBS]
     link = await peek_studio.active_link(uow, _id(request, "link_id"))
+    if jobs.deleting(link.id):
+        raise Notice(peek_studio.GONE)
     # looked at before the row is read: a cut that is over has written it by then
     cutting, cut_error = jobs.cutting(link.id), jobs.cut_error(link.id)
     prep = jobs.prepared(request[USER_ID], link.id)
     row = await uow.peeks.get(link.id)
+    configured = request.app[CHANNEL_DELETER].configured
+    deletable = await video_delete.can_delete(uow, link, configured=configured)
     return web.json_response(
-        peek_studio.item_json(link, row, prep, *_urls(request, link.id, prep, row))
+        peek_studio.item_json(
+            link, row, prep, *_urls(request, link.id, prep, row), can_delete=deletable
+        )
         | {"preparing": prep is None, "cutting": cutting, "cut_error": cut_error}
         | {"counts": await uow.peeks.editor_counts()}
     )
+
+
+async def delete_peek(request: web.Request) -> web.Response:
+    """Deletes a regular main-channel video from Telegram and deactivates it in the archive."""
+    counts = await video_delete.delete_video(
+        request[UOW],
+        request.app[MAKER],
+        request.app[CONFIG],
+        request.app[PEEK_JOBS],
+        request.app[CHANNEL_DELETER],
+        request[USER_ID],
+        _id(request, "link_id"),
+        bot=request.app[BOT],
+    )
+    return web.json_response({"deleted": True, "counts": counts})
 
 
 async def cut_peek(request: web.Request) -> web.Response:
@@ -111,6 +135,8 @@ async def cut_peek(request: web.Request) -> web.Response:
     if "clips" not in body:
         raise Notice(BAD)
     link = await peek_studio.active_link(request[UOW], _id(request, "link_id"))
+    if request.app[PEEK_JOBS].deleting(link.id):
+        raise Notice(peek_studio.GONE)
     wish = peek_studio.Wish(
         peek_studio.check_clips(body["clips"]),
         peek_studio.check_blur(body.get("blur", peek_cut.BLUR)),
@@ -125,6 +151,8 @@ async def action_peek(request: web.Request) -> web.Response:
     _known(body, "action")
     action = body.get("action")
     link = await peek_studio.active_link(uow, _id(request, "link_id"))
+    if jobs.deleting(link.id):
+        raise Notice(peek_studio.GONE)
     if action == "auto":
         jobs.start_cut(request[USER_ID], link.id, None)
     elif action != "off":
@@ -183,20 +211,33 @@ async def _lifecycle(app: web.Application) -> AsyncIterator[None]:
     """The source videos live only while the server runs: what a crash left goes at the start."""
     peek_cache.clear_cache(app[CONFIG].peeks_dir)
     sweeper = asyncio.create_task(app[PEEK_JOBS].sweep())
+    deleter = app[CHANNEL_DELETER]
+    try:
+        await deleter.load_from_db(app[MAKER])
+    except Exception as err:
+        logger.warning("Failed to load deleter session from DB at startup: %s", type(err).__name__)
+    warm_task = asyncio.create_task(deleter.warm()) if deleter.configured else None
     yield
+    if warm_task is not None:
+        warm_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await warm_task
     sweeper.cancel()
     with suppress(asyncio.CancelledError):
         await sweeper
     await app[PEEK_JOBS].stop()
+    await deleter.close()
     peek_cache.clear_cache(app[CONFIG].peeks_dir)
 
 
 def add_routes(app: web.Application) -> None:
     app[PEEK_JOBS] = PeekJobs(app[BOT], app[MAKER], app[CONFIG])
+    app[CHANNEL_DELETER] = ChannelDeleter(app[CONFIG])
     app.cleanup_ctx.append(_lifecycle)
     router = app.router
     router.add_get("/api/admin/peeks", list_peeks)
     router.add_get("/api/admin/peeks/{link_id}", get_peek)
     router.add_post("/api/admin/peeks/{link_id}/cut", cut_peek)
     router.add_post("/api/admin/peeks/{link_id}/action", action_peek)
+    router.add_delete("/api/admin/peeks/{link_id}", delete_peek)
     router.add_get(MEDIA + "{signed}/{link_id}/{kind}", media)

@@ -32,6 +32,12 @@ WITH_PRICES = {("PATCH", SETTINGS), ("PUT", ROOM)}
 MAIN_ONLY = {  # the whole of it (test_admin_reels.py); the second only judges a draft
     ("PUT", "/api/admin/reels"),
     ("POST", "/api/admin/reels/check"),
+    ("POST", "/api/admin/deleter/start"),
+    ("POST", "/api/admin/deleter/verify"),
+    ("POST", "/api/admin/deleter/password"),
+    ("POST", "/api/admin/deleter/cancel"),
+    ("POST", "/api/admin/deleter/check"),
+    ("DELETE", "/api/admin/deleter"),
 }
 FOR_ALL = {
     ("POST", "/api/admin/prizes"),
@@ -43,6 +49,7 @@ FOR_ALL = {
     ("PUT", "/api/admin/set"),  # chances and limits, no price (test_economy_set.py)
     ("POST", "/api/admin/peeks/{link_id}/cut"),
     ("POST", "/api/admin/peeks/{link_id}/action"),
+    ("DELETE", "/api/admin/peeks/{link_id}"),
     ("POST", "/api/admin/scenarios"),
     ("PATCH", "/api/admin/scenarios/{scenario_id}"),
     ("POST", "/api/admin/scenarios/{scenario_id}/copy"),

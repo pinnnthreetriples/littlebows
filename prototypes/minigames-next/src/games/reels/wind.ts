@@ -303,6 +303,7 @@ export class Wind {
     const next = Math.floor(this.level + W.perLamp), winds = !this.quick && !this.locked && !this.wound && !this.full;
     if (!winds || !(W.stages as readonly number[]).includes(next)) haptic(!winds || next < HARD ? "tap" : next < TOP ? "tapHard" : "tapTop");
     // nothing to wind in the quick mode: the reels brake as soon as it is known what they stand on
+    if (!winds) accent("contact");
     if (this.quick) this.asked = true;
     if (this.quick || this.locked || this.wound) this.fx.tap(x, y, true);
     else {
