@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import json
@@ -14,7 +15,11 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services import locks, user_admin
+from shop_bot.services import videos as video_service
+from shop_bot.services.games import play
 from shop_bot.services.games.new_game import SWITCH
+from shop_bot.services.games.reels import spin
 from shop_bot.services.games.streak import ENABLED
 from shop_bot.webapp import api
 from shop_bot.webapp.server import build_app
@@ -24,6 +29,15 @@ from tests.limits_off import limits_off
 PLAYER = 7001
 ADMIN = 9001
 LINKS = [f"https://mega.nz/{n}" for n in range(1, 11)]
+
+
+@pytest.fixture(autouse=True)
+def purchase_lock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Contention binds an asyncio.Lock to its loop. Share one real lock across all requests
+    and services in this test, never with a previous test's closed loop on the same worker."""
+    lock = asyncio.Lock()
+    for module in (locks, play, spin, user_admin, video_service):
+        monkeypatch.setattr(module, "buy_lock", lock)
 
 
 @pytest.fixture(autouse=True)
