@@ -3,7 +3,7 @@
 // is games/reels/stage.ts, how it is played games/reels/machine.ts, every number of the look design/parts/reels.ts.
 import { Container, Sprite, Texture } from "pixi.js";
 import { aheadAtRest, drawAhead, runAhead, type Step } from "../core/ahead";
-import { acquire, addLazyBundles, drop, park, warm } from "../core/assets";
+import { acquire, addLazyBundles, drop, park, warm, warmSpread } from "../core/assets";
 import { coolLater, dropLater, fetchLater, putLater, sizeLater, sourceOf } from "../core/later";
 import type { Layout } from "../core/layout";
 import { nextFrame, onFrame, quietFor, setIdle } from "../core/loop";
@@ -241,14 +241,9 @@ class Reels implements Scene {
     for (const steps = salePageAhead(shopOf(show)); steps.length && this.built && this.machine === machine; await nextFrame()) runAhead(steps, REHEARSE);
   }
   /** The pictures of the show that comes go to the graphics card, one a frame, while the reels still run or before its board opens. For every show at once they were 41 MiB of it all the visit. */
-  private async raise(): Promise<void> {
+  private raise(): Promise<void> {
     const { machine, art } = this;
-    for (const name of art) {
-      // nextFrame's 50 ms fallback can send two sheets in one slow frame. Hidden reels can wait.
-      await new Promise<number>((done) => requestAnimationFrame(done));
-      if (!this.made || this.machine !== machine) return;
-      warm([sourceOf(name)]);
-    }
+    return warmSpread(art.map((name) => sourceOf(name)), () => this.made && this.machine === machine);
   }
   /** their pictures are here, not yet on the graphics card; asked for until they come */
   private async sheets(gone: () => boolean): Promise<void> {
@@ -571,7 +566,7 @@ class Reels implements Scene {
     dropPieces();
     const mine = ++this.peeked, got = await piecesOf(urls);
     if (!this.built || this.machine !== machine || mine !== this.peeked) return;
-    warm(got.flatMap((p) => (p ? [p.frames[0].source] : [])));
+    await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
   }
   private failed(e: unknown): void {
     if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
