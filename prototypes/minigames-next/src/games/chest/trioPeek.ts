@@ -20,7 +20,6 @@ export class TrioPeek {
   private pieces: (Piece | null)[] = [null, null, null];
   /** the windows that belong to a chest */
   private readonly at: PeekFilm[];
-  private own: (PeekFilm | null)[] = [null, null, null];
   private closed = false;
 
   constructor(private row: Chest[], private lay: SaleLayout, private lift: number, private top: number) {
@@ -42,9 +41,8 @@ export class TrioPeek {
     await piecesOf(this.row.map((_, i) => peeks?.[i] || null), (i, p) => {
       if (!p || this.closed || this.at[i].destroyed) return;
       this.pieces[i] = p;
-      this.at[i].piece = p;
-      const own = this.own[i];
-      if (own && !own.destroyed) own.piece = brief(p, P.showMax);
+      const film = this.at[i];
+      film.piece = film.parent === this.layer ? brief(p, P.showMax) : p;
     });
   }
 
@@ -85,24 +83,30 @@ export class TrioPeek {
 
   update(t: number): void {
     for (const f of this.at) if (f.visible) f.update(t);
-    for (const f of this.own) if (f?.visible) f.update(t);
   }
 
   /** the player's own piece over the open chest i (`k`: the window's share of the row): it pops in at `at`, plays
    *  (`show`…`showMax` s) and sinks into the chest (the video goes to the chat) */
   ownShow(tl: gsap.core.Timeline, i: number, at: number, k: number = P.own): void {
     const whole = this.pieces[i], p = whole && brief(whole, P.showMax);
-    const c = this.row[i], f = new PeekFilm(Math.min(P.ownMax, this.lay.rowW * k), p);
+    // Move the prepared window above the heap. Baking another size here uploads the atlas on purchase.
+    const c = this.row[i], f = this.at[i], scale = Math.min(P.ownMax, this.lay.rowW * k) / f.size;
+    gsap.killTweensOf(f);
+    gsap.killTweensOf(f.scale);
+    if (p) f.piece = p;
+    // Keep all three windows in one batch, including their glows.
+    f.halo.blendMode = "normal";
+    f.visible = false;
     f.alpha = 0;
-    this.own[i] = f;
     this.layer.addChild(f);
     tl.add(() => {
       f.position.set(c.slot.x, c.slot.y - c.size * c.slot.scale.y * P.ownLift);
+      f.visible = true;
       f.start();
     }, at);
-    popIn(tl, f, at);
+    popIn(tl, f, at, scale);
     const end = at + Math.max(P.show, p?.duration ?? 0);
-    tl.to(f, { y: `+=${c.size * P.ownLift}`, alpha: 0, duration: time.long1, ease: ease.in }, end);
-    tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: time.long1, ease: ease.in }, end);
+    tl.to(f, { y: `+=${c.size * P.ownLift}`, alpha: 0, duration: time.long1, ease: ease.in, onComplete: () => void (f.visible = false) }, end);
+    tl.to(f.scale, { x: scale * OUT.to, y: scale * OUT.to, duration: time.long1, ease: ease.in }, end);
   }
 }
