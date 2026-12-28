@@ -30,9 +30,7 @@ class PlayerActivity:
     free_spins: int
     withdrawn_stars: int = 0
     chest_tries: int = 0  # the bought tries paid for the videos of chests
-    stray_tries: int = (
-        0  # the bought tries, played or paid for videos, that are of none of the packs
-    )
+    stray_tries: int = 0  # the bought tries spent that are of none of the packs (`_stray`)
 
     @property
     def deposited_stars(self) -> int:

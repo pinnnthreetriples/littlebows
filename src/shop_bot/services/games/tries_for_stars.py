@@ -71,10 +71,8 @@ async def buy(
         stars = own_price(await quote(uow, count)).stars
         if shown != stars:
             raise PriceChanged(t(PRICE_CHANGED))
-        if pause:
-            cooldown(
-                "web_buy", user_id
-            )  # after the price: the next press, at the new one, may come
+        if pause:  # after the price: the next press, at the new one, may come
+            cooldown("web_buy", user_id)
         paid = await uow.wallet.change(user_id, -stars, LEDGER, count, request_id=request_id)
         if paid is None:
             raise NoStars(t(NO_STARS))
