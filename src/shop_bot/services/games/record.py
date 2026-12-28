@@ -81,9 +81,15 @@ async def room_config(uow: Uow, sectors: Sequence[tuple[int, int, int]]) -> int:
     return await _config(uow, ROOM, {"sectors": [list(s) for s in sectors], "settings": settings})
 
 
-async def chosen(uow: Uow, play_id: int, at: datetime, *, late: bool) -> None:
-    """The player chose what becomes of the won videos; `late`: the time ran out instead."""
+async def chosen(uow: Uow, play_id: int, at: datetime, *, late: bool) -> bool:
+    """The player chose what becomes of the won videos; `late`: the time ran out instead. False: a
+    spin of «Барабаны», of which nothing is sent: the page tells of the whole visit."""
+    spun = await uow.reels.spins.of_play(play_id)
+    if spun is not None:
+        spun.late = late
+        return False
     await uow.play_draws.chosen(play_id, at, late)
+    return True
 
 
 async def hats_opened(uow: Uow, user_id: int, play_id: int, hats: object) -> None:

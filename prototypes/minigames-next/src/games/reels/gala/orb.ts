@@ -1,5 +1,5 @@
 // The crystal ball a won video is born from: it lights up in the middle of the dark hall, the clappers of the line leap out of their places and whirl into it one after another; with each it is bigger, its sky
-// turns faster and it shines more. It holds its breath, trembles, cracks with light, and bursts: what comes out of it is the film's (one video) or the cards' (several: it throws them out one after another first).
+// turns faster and it shines more. It holds its breath, trembles, cracks with light, and bursts: what comes out of it is the curtain's (one video) or the cards' (several: it throws them out one after another first).
 // Its sky and its glass: tools/make-gala.py; its rim is the watch's gold.
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";

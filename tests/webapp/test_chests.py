@@ -45,7 +45,7 @@ async def test_the_video_comes_as_three_closed_chests(
     assert last["chests"] == body["chests"] | {"left": last["chests"]["left"]}
 
 
-async def test_one_chest_is_free_and_the_others_go_back(
+async def test_one_chest_is_free_and_a_repeat_changes_nothing(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
     body = await to_the_video(web, sessionmaker)

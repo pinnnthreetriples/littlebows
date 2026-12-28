@@ -14,7 +14,7 @@ async function tapWord(page: Page, word: string): Promise<void> {
 }
 async function toTrio(page: Page, query = ""): Promise<void> {
   await open(page, `q=high&lang=ru&trio=1${query}`);
-  await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("sale"), null, { timeout: 30_000 });
   await expect.poll(async () => (await texts(page)).some((t) => !t.off && /^\d+$/.test(t.text.trim())), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(2500);
   await settle(page);
@@ -23,14 +23,14 @@ async function toTrio(page: Page, query = ""): Promise<void> {
 for (const [w, h] of SIZES) {
   test.describe(`${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
-    for (const [name, word] of [["choose", ""], ["one", ""], ["sell", "ПРОДАТЬ"], ["all", "Открыть все"]] as const)
+    for (const [name, word] of [["choose", ""], ["one", ""], ["sell", "ПРОДАТЬ"], ["all", "ЗАБРАТЬ ВСЕ"]] as const)
       test(`chests: ${name}`, async ({ page }) => {
         test.skip(!OUT);
         await toTrio(page, "&keys=0&tr=10");
         if (name === "choose") return snap(page, `trio-${w}x${h}-1-choose`);
         if (word) await tapWord(page, word);
         else {
-          const hk = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { chests: { x: number; y: number }[] } } }).__probe.hook("trio"));
+          const hk = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { chests: { x: number; y: number }[] } } }).__probe.hook("sale"));
           await page.mouse.click(hk.chests[1].x, hk.chests[1].y);
         }
         await page.waitForTimeout(4800);
@@ -49,7 +49,7 @@ for (const [w, h] of SIZES) {
       await settle(page);
       await snap(page, `pay-${w}x${h}-window`);
       await toTrio(page, "&tr=1");
-      await tapWord(page, "Открыть все");
+      await tapWord(page, "ЗАБРАТЬ ВСЕ");
       await page.waitForTimeout(1800);
       await settle(page);
       await snap(page, `pay-${w}x${h}-chests-shop`);

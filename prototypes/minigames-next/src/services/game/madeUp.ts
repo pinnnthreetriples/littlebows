@@ -105,28 +105,23 @@ function payTries(n: number): void {
   if (triesToPay() < n) throw new ApiError(t("trio.needTries", { n: n - triesToPay() }), "no_tries", 400);
   setCounts({ tries: wallet.tries - n });
 }
-/** What the choice costs or brings, counted on the page (the demo, a made-up player). */
-function chestsHere(action: string, price: number): void {
-  if (action === "all" || action === "rest") {
-    payTries(price);
+export type ChestAction = "one" | "some" | "sell" | "skip";
+/** the chests taken of the three on the screen: the first is free, the others one price each */
+let mine: number[] = [];
+/** The choice counted on the page (the demo, the practice); the owner himself pays and gets nothing. */
+export function choiceHere(action: ChestAction, chests: readonly number[]): ChestChoice {
+  const sell = action === "sell", own = spinsForNothing();
+  if (sell && !own) setCounts({ keys: wallet.keys + 1 });
+  if (!sell && action !== "skip") {
+    const want = chests.filter((i) => !mine.includes(i));
+    if (!own) payTries((chestsPrice() / 2) * (want.length - (mine.length ? 0 : 1)));
+    mine = [...mine, ...want].sort();
   }
-  if (action === "sell") setCounts({ keys: wallet.keys + 1 });
   emit();
-}
-type ChestAction = "one" | "all" | "sell" | "rest" | "skip";
-export function practiceChoice(action: ChestAction, chest: number | null): ChestChoice {
-  if (pretending()) chestsHere(action, chestsPrice());
-  // the owner himself pays nothing: «all» and «rest» open as if the stars were there; the two others wait when there are pieces
-  const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && practiceNow().peeks.length ? "held" : null;
-  return { outcome: action === "rest" || action === "skip" ? "one" : action, chest, keys: wallet.keys, tries: triesToPay(), rest };
-}
-export function demoChoice(action: ChestAction, chest: number | null): ChestChoice {
-  chestsHere(action, DEMO_CHESTS.price);
-  sessionStorage.setItem("lbDemoTrioDone", "1");
-  // the demo keeps the two others for «ЗАБРАТЬ ВСЕ» when it shows the preview (`&peek`)
-  const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && DEMO && dev("peek") !== null ? "held" : null;
-  const outcome = action === "rest" || action === "skip" ? "one" : action;
-  return { outcome, chest, keys: wallet.keys, tries: triesToPay(), rest };
+  if (DEMO) sessionStorage.setItem("lbDemoTrioDone", "1");
+  const taken = mine, rest = sell ? null : action === "skip" ? "gone" : taken.length === 3 ? "taken" : "held";
+  if (rest !== "held") mine = [];
+  return { outcome: sell ? action : "one", chest: taken[0] ?? null, keys: wallet.keys, tries: triesToPay(), rest, taken };
 }
 
 // ---- the chests of a «Скидка» sector (server: services/games/sale.py) ----

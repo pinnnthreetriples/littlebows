@@ -84,7 +84,7 @@ async def _sell_deck(maker: async_sessionmaker, play_id: int) -> None:
 
 async def _sell_chests(maker: async_sessionmaker, play_id: int) -> None:
     async with maker() as session:
-        await chests.choose(Uow(session), USER, play_id, "sell", None, None, NOW)
+        await chests.choose(Uow(session), USER, play_id, "sell", [], None, NOW)
 
 
 async def _spin(maker: async_sessionmaker, request: str) -> int:

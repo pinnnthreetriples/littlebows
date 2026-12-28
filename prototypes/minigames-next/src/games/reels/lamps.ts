@@ -24,8 +24,6 @@ export class Lamps {
   /** the wait for the last reel: how much of it has gone (0..1), below 0 there is none; how hard its heart beats now */
   wait = -1;
   beat = 0;
-  /** all of them are out for a moment: how far, 0..1 */
-  gloom = 0;
   private dark = 0;
   private runT = Infinity;
   private riseT = Infinity;
@@ -90,7 +88,7 @@ export class Lamps {
         a = Math.max(a * (1 - aside), k);
         b[i].scale.set(this.size[i] * (1 + R.grow * k));
       } else if (this.grown || big > 0) b[i].scale.set(this.size[i] * (1 + big));
-      b[i].alpha = Math.min(1, Math.max(a, flare)) * (1 - this.gloom);
+      b[i].alpha = Math.min(1, Math.max(a, flare));
     }
     this.grown = climbs || this.chase > 0.01; // not-look: as above
   }

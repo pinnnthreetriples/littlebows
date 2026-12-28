@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { reelsGears, reelsList, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal, saleBody } from "../bot/reels";
 import { bodies, playBody, server } from "./game-server";
-import { asked, CHOOSE, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, slow, SPIN, start, take } from "./reels-game";
+import { asked, game, LIST, lost, made, numbers, pass, player, reels, SALE, setUp, slow, SPIN, start, take } from "./reels-game";
 
 setUp();
 const offered = { gears: reelsGears({ offered: true }) }, all = { round: 500, all: 8, step: 5 };
@@ -23,9 +23,7 @@ describe("he left during a slow spin and is back before its answer", () => {
     expect(old).toMatchObject({ play: 500, stars: 0, video: false, sale: 0, catch: false, lines: [] });
     expect(take()).toMatchObject({ play: 500, video: true });
     reels.reelsKeep({ ...old, video: true });
-    server.answers[CHOOSE] = [{ body: { keys: 2, sold: 1, kept: 0 } }];
-    expect(await reels.reelsFate("sell")).toBe("sold");
-    expect(bodies(CHOOSE)).toEqual([{ play_id: 500, sell: [1], burn: [] }]);
+    reels.reelsChosen();
     expect(reels.reelsWaits()).toBeNull();
   });
   it("what he left before the answer is not put away over the same prize that has come to him since", async () => {
@@ -36,8 +34,8 @@ describe("he left during a slow spin and is back before its answer", () => {
     expect(take()).toMatchObject({ play: 500, video: true });
     reels.reelsKeep(left);
     expect(reels.reelsWaits(), "it does not come a second time").toBeNull();
-    server.answers[CHOOSE] = [{ body: { keys: 2, sold: 1, kept: 0 } }];
-    expect(await reels.reelsFate("sell")).toBe("sold");
+    reels.reelsChosen();
+    expect(reels.reelsWaits()).toBeNull();
   });
 });
 

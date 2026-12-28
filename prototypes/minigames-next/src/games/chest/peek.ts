@@ -34,7 +34,7 @@ export function brief(p: Piece, seconds: number): Piece {
 /** The piece of a sheet at `url` (loaded once; a failed load is no piece). The sheets load side by side: at most the three
  *  chests' (~50 KB each) — a deck of two and more videos asks for none — and one after another they came too late for a
  *  quick tap (owner 2026-12-20). */
-export function loadPiece(url: string | null | undefined): Promise<Piece | null> {
+function loadPiece(url: string | null | undefined): Promise<Piece | null> {
   if (!url) return Promise.resolve(null);
   let p = pieces.get(url);
   if (!p) {

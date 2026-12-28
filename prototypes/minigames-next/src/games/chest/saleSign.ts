@@ -33,6 +33,7 @@ export class SaleSign extends Container {
     plate.anchor.set(0.5, 0);
     plate.setSize(w, h);
     crown.y = L.seat * h + L.crown.sink * k;
+    crown.visible = lay.sign.crown;
     // one round of sockets: down the left half, back up the right one
     L.sockets.forEach(([x, y], i) => {
       this.bulbs.add((x - 0.5) * w, y * h, L.bulb.size * w, i);

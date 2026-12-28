@@ -2,7 +2,8 @@
 // holds it. And the failures around it: the last play not answering, the window's pictures not coming.
 import { test, expect, type Page } from "@playwright/test";
 import { backHome, home, openGame, spinOnce, tapText } from "./tg";
-import { LONG, OPEN_CHESTS, back, boot, closeSale, depth, fresh, hats, into, open, ready, sale, sapper, sapperServer, sees, tap, takeChest, trio, winUp, type Server } from "./sapperServer";
+import { LONG, OPEN_CHESTS, back, boot, closeSale, depth, fresh, hats, into, open, ready, sapper, sapperServer, sees, tap, takeChest, winUp, type Server } from "./sapperServer";
+import { sale, saleGone } from "./reelsPage";
 
 const reload = async (page: Page) => {
   await page.reload();
@@ -14,7 +15,7 @@ async function silent(page: Page): Promise<void> {
   await reload(page);
   await ready(page);
   await page.waitForTimeout(2500); // measures that nothing opens by itself
-  expect([await depth(page), !!(await sapper(page)), !!(await trio(page)), !!(await sale(page))]).toEqual([1, false, false, false]);
+  expect([await depth(page), !!(await sapper(page)), !!(await sale(page))]).toEqual([1, false, false]);
 }
 /** one hat of a game, then the page is gone */
 async function midRound(page: Page): Promise<void> {
@@ -125,10 +126,10 @@ test("the wheel's chests wait and /api/plays/last fails at the tap: they open, n
   await boot(page);
   await spinOnce(page, () => s.posts(1) > 0);
   await tapText(page, OPEN_CHESTS, 60_000);
-  await expect.poll(async () => !!(await trio(page)), LONG).toBe(true);
+  await expect.poll(async () => !!(await sale(page)), LONG).toBe(true);
   await page.waitForTimeout(800); // Back is passed over until they stand
   await back(page);
-  await expect.poll(async () => !!(await trio(page)), LONG).toBe(false);
+  await saleGone(page);
   await backHome(page);
   s.down = true;
   await page.mouse.click(195, 376);

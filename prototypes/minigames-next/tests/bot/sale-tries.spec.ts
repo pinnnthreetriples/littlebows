@@ -2,10 +2,8 @@
 // The server shows them late (the first read of the state after the payment is still the old one), as it does for real: the
 // demo gives them at once and hid that the page asked the wallet once, too early, and gave the purchase up.
 import { test, expect, type Page } from "@playwright/test";
-import sharp from "sharp";
-import { peekLook } from "../../src/design/parts/peek";
 import { saleLook } from "../../src/design/parts/sale";
-import { buyChest, openChest } from "./reelsPage";
+import { buyChest, openChest, videoChests } from "./reelsPage";
 import { BILL, INVOICE_URL, NO_TRIES, TEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch, type InvoiceOutcome } from "./tg";
 
 const SALE = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
@@ -341,33 +339,24 @@ test("the sale won in «Сапёр»: paid, the three are bought with no second 
   expect(asked(w)).toEqual([["all", null], ["all", null]]);
 });
 
-/** The newbie's chests on that server with the first one opened: «ЗАБРАТЬ ВСЕ» offers the two others. */
+/** One won video on that server with the free chest taken: «Забрать эти» offers the two others. */
 async function toRest(page: Page, invoice: InvoiceOutcome) {
   const { w, at } = await server(page, invoice);
-  const S = peekLook.sheet;
-  const sheet = await sharp({ create: { width: S.cell * S.cols, height: S.cell * Math.ceil(S.frames / S.cols), channels: 3, background: "#777" } }).webp().toBuffer();
-  await page.route("**/next/peek/**", (r) => r.fulfill({ status: 200, contentType: "image/webp", body: sheet }));
-  const PEEKS = [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`);
-  await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840, peeks: PEEKS } })));
-  await page.route("**/api/play/chest", (r) => {
-    const { action, chest } = r.request().postDataJSON() as { action: string; chest: number | null };
-    if (action === "one") return json(r, { outcome: "one", chest, keys: 0, stars_balance: 30, tries: 1, rest: "held" });
-    return at.paid ? json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, tries: 5, rest: "taken" }) : json(r, NO_TRIES, 400);
-  });
+  await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840 } })));
+  await page.route("**/api/play/chest", videoChests(() => (at.paid ? 11 : 1)));
   await openGame(page);
   await home(page);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Открыть все"), { timeout: 40_000 }).toBe(true);
-  await page.waitForTimeout(1500);
-  const first = (await hook<{ chests: { x: number; y: number }[] }>(page, "trio"))!.chests[0];
-  await page.mouse.click(first.x, first.y);
-  await tapText(page, /^Забрать все$/, 30_000);
-  return { w, at, asked: () => w.of("/api/play/chest").map((h) => h.body?.action) };
+  await buyChest(page, 0);
+  await page.waitForTimeout(1000); // the button hears nothing for a moment after a purchase
+  await tapText(page, /^Забрать эти$/, 30_000);
+  return { w, at, asked: () => w.of("/api/play/chest").map((h) => h.body?.chests) };
 }
 
-test("the newbie's two other chests with too few tries: paid, they are bought with no second tap", async ({ page }) => {
+test("a won video's two other chests with too few tries: paid, they are bought with no second tap", async ({ page }) => {
   const { asked } = await toRest(page, "paid");
   await tapText(page, TEN);
-  await expect.poll(asked, { timeout: 20_000 }).toEqual(["one", "rest", "rest"]);
+  await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
+  expect(asked()).toEqual([[0], [1, 2], [1, 2]]);
 });
 
 /** The invoice opened in the chat was not paid while the page waited, its button was tapped again and that shop closed: the
@@ -394,17 +383,17 @@ test("the sale: an earlier payment comes after the next shop was closed unpaid, 
   expect(asked(s.w)).toEqual([["all", null], ["all", null]]);
 });
 
-test("the newbie's two others: an earlier payment comes after the next shop was closed unpaid, and buys nothing by itself", async ({ page }) => {
+test("a won video's two others: an earlier payment comes after the next shop was closed unpaid, and buys nothing by itself", async ({ page }) => {
   const s = await toRest(page, "failed");
   s.at.hold = true;
   await tapText(page, TEN);
-  await earlierPayment(page, s, /^Забрать все$/);
-  expect(s.asked()).toEqual(["one", "rest", "rest"]);
+  await earlierPayment(page, s, /^Забрать эти$/);
+  expect(s.asked()).toEqual([[0], [1, 2], [1, 2]]);
 });
 
-/** The newbie's chests on a server that refuses «ОТКРЫТЬ ВСЕ» once, for a page that counts enough tries. */
+/** A won video on a server that refuses «Забрать все» once, for a page that counts enough tries. */
 async function toAll(page: Page, stateStatus: number) {
-  const w = watch(page);
+  const w = watch(page), choose = videoChests(() => 10);
   await installTelegram(page);
   await mockServer(page, stateBody({ tries: 10 }));
   await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840 } })));
@@ -412,19 +401,19 @@ async function toAll(page: Page, stateStatus: number) {
   await page.route("**/api/play/chest", async (r) => {
     if (++asks === 1) return json(r, NO_TRIES, 400);
     await new Promise((done) => setTimeout(done, 300));
-    return json(r, { outcome: "all", chest: null, keys: 0, stars_balance: 30, tries: 4, rest: null });
+    return choose(r);
   });
   await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, id: BILL, method: "stars" }));
   await openGame(page);
   await home(page);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "Открыть все"), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => shows(page, "Забрать все"), { timeout: 40_000 }).toBe(true);
   await page.route("**/api/state", (r) => json(r, stateBody({ tries: 10 }), stateStatus));
-  await tapText(page, /^Открыть все$/);
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
+  await tapText(page, /^Забрать все$/);
+  await expect.poll(() => shows(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(true);
   return w;
 }
 
-test("«ОТКРЫТЬ ВСЕ»: the tries came with the refusal, the shop is closed unpaid: nothing is bought by itself", async ({ page }) => {
+test("a won video: the tries came with the refusal, the shop is closed unpaid: nothing is bought by itself", async ({ page }) => {
   const w = await toAll(page, 200);
   await page.waitForTimeout(800);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
@@ -432,7 +421,7 @@ test("«ОТКРЫТЬ ВСЕ»: the tries came with the refusal, the shop is cl
   expect(w.count("/api/play/chest")).toBe(1);
 });
 
-test("«ОТКРЫТЬ ВСЕ»: paid while the page counts enough tries, and the three are asked for once", async ({ page }) => {
+test("a won video: paid while the page counts enough tries, and the three are asked for once", async ({ page }) => {
   const w = await toAll(page, 502);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/play/chest"), { timeout: 10_000 }).toBeGreaterThan(1);
@@ -440,49 +429,25 @@ test("«ОТКРЫТЬ ВСЕ»: paid while the page counts enough tries, and th
   expect(w.count("/api/play/chest"), "the refused request and the one after the payment").toBe(2);
 });
 
-/** «ОТКРЫТЬ ВСЕ» of the newbie's chests, paid, and the sheet gone while the server still shows no tries. */
-async function toAllWaiting(page: Page) {
-  const { w, at } = await server(page, "paid");
+test("a won video, the paid tries on their way: no tap sells it or buys again meanwhile, then the three are taken once", async ({ page }) => {
+  const { w, at } = await server(page, "paid"), asked = () => w.of("/api/play/chest").map((h) => h.body?.action);
   at.hold = true;
   await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 6, left: 840 } })));
-  await page.route("**/api/play/chest", (r) => {
-    const { action, chest } = r.request().postDataJSON() as { action: string; chest: number | null };
-    if (action === "one") return json(r, { outcome: "one", chest, keys: 0, stars_balance: 30, tries: 1, rest: null });
-    return at.paid && !at.hold ? json(r, { outcome: "all", chest: null, keys: 0, stars_balance: 30, tries: 5, rest: null }) : json(r, NO_TRIES, 400);
-  });
+  await page.route("**/api/play/chest", videoChests(() => (at.paid && !at.hold ? 11 : 1)));
   await openGame(page);
   await home(page);
-  const shows = async (word: string) => (await texts(page)).some((t) => t.text === word);
-  await expect.poll(() => shows("Открыть все"), { timeout: 40_000 }).toBe(true);
-  await page.waitForTimeout(1500);
-  await tapText(page, /^Открыть все$/);
+  await tapText(page, /^Забрать все$/, 60_000);
   await tapText(page, TEN);
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
-  await expect.poll(() => shows("ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
+  await expect.poll(() => shows(page, "ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
   await page.waitForTimeout(600);
-  return { w, at, shows, asked: () => w.of("/api/play/chest").map((h) => h.body?.action) };
-}
-
-test("«ОТКРЫТЬ ВСЕ»: tapped again while the paid tries are on their way: no second shop, the three are bought once", async ({ page }) => {
-  const s = await toAllWaiting(page);
-  await tapText(page, /^Открыть все$/);
+  await tapText(page, /^Забрать все$/);
+  await tapText(page, /^Продать$/);
   await page.waitForTimeout(1500);
-  expect(await s.shows("ПОПЫТКИ"), "no second shop").toBe(false);
-  expect(s.asked()).toEqual(["all"]);
-  await release(page, s);
-  await expect.poll(s.asked, { timeout: 20_000 }).toEqual(["all", "all"]);
+  expect(await shows(page, "ПОПЫТКИ"), "no second shop").toBe(false);
+  expect(asked()).toEqual(["some"]);
+  await release(page, { w, at });
+  await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
   await page.waitForTimeout(2500);
-  expect(s.asked()).toEqual(["all", "all"]);
-});
-
-test("«ОТКРЫТЬ ВСЕ»: one chest picked while the paid tries are on their way: the three are not bought after it", async ({ page }) => {
-  const s = await toAllWaiting(page), errs: string[] = [];
-  page.on("pageerror", (e) => errs.push(String(e)));
-  const first = (await hook<{ chests: { x: number; y: number }[] }>(page, "trio"))!.chests[0];
-  await page.mouse.click(first.x, first.y);
-  await expect.poll(s.asked, { timeout: 10_000 }).toEqual(["all", "one"]);
-  await release(page, s);
-  await page.waitForTimeout(3000);
-  expect(s.asked()).toEqual(["all", "one"]);
-  expect(errs).toEqual([]);
+  expect(asked()).toEqual(["some", "some"]);
 });

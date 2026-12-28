@@ -2,6 +2,7 @@
 // one after the choice. The chests stay standing or wait undecided, a discount's are never given up unseen, and a choice
 // already made never comes back as «not made».
 import { test, expect, type Page } from "@playwright/test";
+import { buyChest, sale } from "./reelsPage";
 import { errors, home, backHome, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, watch } from "./tg";
 
 type Probe = { __probe: { depth(): number; busy(): boolean; back(): void; hook(n: string): unknown } };
@@ -22,7 +23,6 @@ const start = async (page: Page) => {
 const sees = (page: Page, re: RegExp) => async () => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
 const depth = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.depth());
 const back = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.back());
-const trio = (page: Page) => page.evaluate(() => (window as unknown as Probe).__probe.hook("trio") as { chests: { x: number; y: number }[]; outcome: string | null } | undefined);
 
 /** The server: a play is the last one from its answer until its choice. */
 async function server(page: Page, play = VIDEO, state = stateBody({ tries: 1 })) {
@@ -32,7 +32,7 @@ async function server(page: Page, play = VIDEO, state = stateBody({ tries: 1 }))
   await page.route("**/api/plays/last", (r) => json(r, at.played ? { ...play, held: !at.chosen } : null));
   await page.route("**/api/play", (r) => ((at.played = true), json(r, play)));
   await page.route("**/api/play/choose", (r) => ((at.chosen = true), json(r, { keys: 2 })));
-  await page.route("**/api/play/chest", (r) => ((at.chosen = true), json(r, { outcome: "one", chest: 1, keys: 1, tries: 3, rest: "gone" })));
+  await page.route("**/api/play/chest", (r) => ((at.chosen = true), json(r, { outcome: "one", chest: 1, keys: 1, tries: 3, rest: "gone", taken: [1] })));
   return { w, at };
 }
 
@@ -151,18 +151,14 @@ test("Back after a chest was chosen: the home does not bring the chests again", 
   const { w, at } = await server(page, CHESTS), errs = errors(page);
   at.played = true;
   await start(page);
-  await expect.poll(async () => !!(await trio(page)), LONG).toBe(true);
-  await page.waitForTimeout(2000);
-  const chest = (await trio(page))!.chests[1];
-  await page.mouse.click(chest.x, chest.y);
-  await expect.poll(async () => (await trio(page))?.outcome, LONG).toBe("one");
+  await buyChest(page, 1);
   await back(page);
   await expect.poll(() => depth(page)).toBe(2);
   await backHome(page);
   await home(page);
   // measures that nothing opens by itself: a fixed wait on purpose
   await page.waitForTimeout(3000);
-  expect(await trio(page)).toBeUndefined();
+  expect(await sale(page)).toBeUndefined();
   expect(await sees(page, /^ПРИЗ ЖДЁТ$/)()).toBe(false);
   expect(w.count("/api/play/chest")).toBe(1);
   expect(errs).toEqual([]);

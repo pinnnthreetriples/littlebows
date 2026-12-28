@@ -2,7 +2,8 @@
 // nothing paid again. Back at the worst moments (the chests, the win window, the last hat) leaves the game whole.
 import { test, expect, type Page } from "@playwright/test";
 import { backHome, home, tapText, tgCalls, toasts } from "./tg";
-import { LONG, OPEN_CHESTS, SHOP, back, boot, closeSale, counters, depth, chooseChest, fresh, hats, into, nests, open, sale, sapper, sapperServer, sees, tap, takeChest, trio, winUp, type Server } from "./sapperServer";
+import { LONG, OPEN_CHESTS, SHOP, back, boot, closeSale, counters, depth, fresh, hats, into, nests, open, sapper, sapperServer, sees, tap, takeChest, winUp, type Server } from "./sapperServer";
+import { buyChest, sale, saleGone } from "./reelsPage";
 
 const leave = (page: Page) => backHome(page);
 const hub = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { wheel: { x: number; y: number } } | undefined } }).__probe.hook("spinShow")?.wheel);
@@ -51,7 +52,7 @@ test("two hats and a pair: home and back, the same round; the chests answer for 
   await tapText(page, OPEN_CHESTS, 40_000);
   await takeChest(page);
   await fresh(page);
-  expect(s.w.of("/api/play/chest").map((h) => h.body?.play_id)).toEqual([41]);
+  expect(s.w.of("/api/play/chest").map((h) => [h.body?.play_id, h.body?.action])).toEqual([[41, "some"], [41, "skip"]]);
   expect([s.posts(3), s.posts(1)]).toEqual([1, 1]);
   expect(s.errs).toEqual([]);
 });
@@ -77,7 +78,7 @@ for (const when of ["1.5 s after the home stands", "during the way out"])
       send();
     }
     await page.waitForTimeout(500); // measures that the answer brings nothing to the home
-    expect([await sees(page, /^ПРИЗ ЖДЁТ$/)(), !!(await trio(page)), await depth(page)]).toEqual([false, false, 1]);
+    expect([await sees(page, /^ПРИЗ ЖДЁТ$/)(), !!(await sale(page)), await depth(page)]).toEqual([false, false, 1]);
     await into(page);
     expect(await sees(page, /^25$/)(), "no price tag: the next hat is paid already").toBe(false);
     // (an answer that came while the scene was still going left its hat open: the player saw it)
@@ -165,7 +166,7 @@ for (const [prize, gap] of [["video", 60], ["video", 250], ["sale", 60], ["tries
       await page.waitForTimeout(1500); // measures that nothing goes on leaving
       if (prize === "video") {
         // the second Back came before the chests stood, or left them undecided: then they open at the next entry
-        if (!(await trio(page))) {
+        if (!(await sale(page))) {
           await leave(page);
           await into(page);
         }
@@ -219,13 +220,13 @@ test("Back on the chosen chest, then home: the chests do not come again", async 
   await into(page, true);
   for (const i of [4, 5, 3]) await open(page, i);
   await tapText(page, OPEN_CHESTS, 40_000);
-  await chooseChest(page);
+  await buyChest(page, 1);
   await back(page);
-  await expect.poll(async () => !!(await trio(page)), LONG).toBe(false);
+  await saleGone(page);
   await leave(page);
   await page.waitForTimeout(2000); // measures that nothing opens by itself
-  expect([!!(await trio(page)), await sees(page, /^ПРИЗ ЖДЁТ$/)()]).toEqual([false, false]);
-  expect([s.posts(3), s.w.count("/api/play/chest")]).toEqual([1, 1]);
+  expect([!!(await sale(page)), await sees(page, /^ПРИЗ ЖДЁТ$/)()]).toEqual([false, false]);
+  expect([s.posts(3), s.w.of("/api/play/chest").map((h) => h.body?.action)]).toEqual([1, ["some", "skip"]]);
   expect(s.errs).toEqual([]);
 });
 
@@ -235,10 +236,10 @@ async function leaveChests(page: Page): Promise<void> {
   await into(page, true);
   for (const i of [4, 5, 3]) await open(page, i);
   await tapText(page, OPEN_CHESTS, 40_000);
-  await expect.poll(async () => !!(await trio(page)), LONG).toBe(true);
+  await expect.poll(async () => !!(await sale(page)), LONG).toBe(true);
   await page.waitForTimeout(800); // Back is passed over until they stand
   await back(page);
-  await expect.poll(async () => !!(await trio(page)), LONG).toBe(false);
+  await saleGone(page);
   await fresh(page);
 }
 
@@ -248,7 +249,7 @@ test("chests left undecided: the home does not drag him, a tap on the wheel lead
   await leaveChests(page);
   await leave(page);
   await page.waitForTimeout(2000); // measures that nothing opens by itself
-  expect([!!(await sapper(page)), !!(await trio(page)), await depth(page)]).toEqual([false, false, 1]);
+  expect([!!(await sapper(page)), !!(await sale(page)), await depth(page)]).toEqual([false, false, 1]);
   expect([await sees(page, /^ПРИЗ ЖДЁТ$/)(), await sees(page, /^Открыть$/i)()]).toEqual([true, true]);
   await page.mouse.click(195, 376);
   await takeChest(page);

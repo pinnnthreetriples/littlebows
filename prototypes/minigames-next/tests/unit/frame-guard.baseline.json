@@ -9,9 +9,6 @@
   "games/chest/scenery.ts:update#1": {
    "closure": 1
   },
-  "games/chest/trio.ts:onFrame#1": {
-   "closure": 3
-  },
   "games/wheel/discount.ts:update#1": {
    "alloc": 1
   },

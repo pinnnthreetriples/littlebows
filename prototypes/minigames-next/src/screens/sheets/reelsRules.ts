@@ -5,7 +5,6 @@ import { Container, type TextureSource } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { reelsLook } from "../../design/parts/reels";
 import { statesLook } from "../../design/parts/reelsStates";
-import { videoLook } from "../../design/parts/reelsVideo";
 import { sapperLook } from "../../design/parts/sapper";
 import { sheetsLook } from "../../design/parts/sheets";
 import { prizeLine, prizesWord, rulesText, words } from "../../i18n/reels/ru";
@@ -98,7 +97,7 @@ let moves: RulesMoves | null = null;
 const rules = new RulesWindow({
   title: () => words.rules.title,
   tone: "legend",
-  lines: () => [[alikeIcon, () => words.rules.alike], [gearIcon, () => rulesText.gears(reelsLook.catch.percent, reelsLook.catch.n)], [videoIcon, () => rulesText.video(videoLook.think)]],
+  lines: () => [[alikeIcon, () => words.rules.alike], [gearIcon, () => rulesText.gears(reelsLook.catch.percent, reelsLook.catch.n)], [videoIcon, () => words.rules.video]],
   go: () => words.rules.next,
   moves: (s, lines, cta) => {
     moves?.drop();

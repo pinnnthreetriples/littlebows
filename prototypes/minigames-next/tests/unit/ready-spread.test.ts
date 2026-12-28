@@ -35,6 +35,14 @@ it("a scene made ready sends one picture a frame, and waits for none that is on 
   expect(card.sent.map((s) => s.frame)).toEqual([1, 2, 3]);
 });
 
+it("the crystal ball and the chest page of one spin share a single upload per frame", async () => {
+  const { upload, warmSpread } = await import("../../src/core/assets");
+  const root = new Container();
+  root.addChild(picture(), picture());
+  await Promise.all([warmSpread([picture().texture.source, picture().texture.source]), upload(root, true)]);
+  expect(card.sent.map((s) => s.frame)).toEqual([1, 2, 3, 4]);
+});
+
 it("a change of scenes, which waits for them under its cover, still sends them together", async () => {
   const { upload } = await import("../../src/core/assets");
   const root = new Container();
