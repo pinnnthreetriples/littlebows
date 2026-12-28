@@ -55,7 +55,7 @@ export class Scores extends Container {
     this.part(i, roof);
   }
   private write(p: Pop, v: number): void {
-    const { plus, nums, pct } = p, ten = v >= TEN, d = v % TEN, WIDE = reelsLook.digit.wide, tens = Math.floor(v / TEN), a = plus.width, b = ten ? WIDE[tens] + D.gap : 0, c = WIDE[d], e = pct.width, all = a + b + c + e + 2 * S.gap;
+    const { plus, nums, pct } = p, ten = v >= TEN, d = v % TEN, WIDE = reelsLook.digit.wide, tens = Math.floor(v / TEN), a = D.plus * S.plus, b = ten ? WIDE[tens] + D.gap : 0, c = WIDE[d], e = D.pct * S.pct, all = a + b + c + e + 2 * S.gap;
     p.v = v;
     p.half = all / 2;
     plus.x = -all / 2 + a / 2;

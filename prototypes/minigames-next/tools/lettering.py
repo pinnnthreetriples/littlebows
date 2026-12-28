@@ -25,7 +25,7 @@ registerHooks({ resolve: (s, c, next) => next(/^\\.\\.?\\/[^.]*$/.test(s) ? s + 
 const [{ typeSet }, { uiLook }, { palette }] = await Promise.all(["type-set", "parts/ui", "tokens"].map((f) => import(`${process.argv[1]}/${f}.ts`)));
 console.log(JSON.stringify({ gold: typeSet.win, rule: uiLook.sticker, inks: palette }));
 """
-_look = json.loads(subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", _ASK, (SRC / "design").as_uri()], check=True, capture_output=True, text=True).stdout)
+_look = json.loads(subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", _ASK, (SRC / "design").as_uri()], check=True, capture_output=True, text=True, encoding="utf-8").stdout)
 # the set's gold letters: every word and number that is no title of a ribbon; the shares of a letter's size
 GOLD, RULE, INKS = _look["gold"], _look["rule"], {k: f"#{v:06x}" for k, v in _look["inks"].items()}
 SOFT, TIGHT, GLYPH = RULE["shadow"], RULE["dressed"]["shadow"], RULE.get("glyph", {})
@@ -38,13 +38,21 @@ def _glyph(ch):
 
 def recipe_hash():
     """first 12 hex chars of SHA-256 over the app's display lettering recipe"""
+    color_names = sorted({*GOLD["fill"], GOLD["stroke"], GOLD["under"], "ink6", "gold3", "white"})
     payload = {
         "weight": GOLD["weight"],
+        "track": GOLD["track"],
         "fill": GOLD["fill"],
         "stroke": GOLD["stroke"],
         "under": GOLD["under"],
+        "colors": {name: INKS[name] for name in color_names},
         "dressed": RULE["dressed"],
         "glyph": GLYPH,
+        "fillTop": RULE["fillTop"],
+        "fillBottom": RULE["fillBottom"],
+        "wordGap": RULE["wordGap"],
+        "shadow": RULE["shadow"],
+        "hot": RULE["hot"],
     }
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()[:12]
@@ -74,13 +82,16 @@ CAP = (lambda b: (b[3] - b[1]) / 1000)(font("cyrillic", 1000).getbbox("Н"))  # 
 
 
 def places(text, size):
-    """every letter and where its own origin stands, units; how wide it all is. The letters of a word as the face sets them, two words `wordGap` of the size apart at the least"""
+    """every letter and where its own origin stands, units; how wide it all is. The letters of a word as the face sets them, two words `wordGap` of the size apart at the least.
+    Unlike sticker.ts (`hasGlyph` checks `t.length > 1`), standalone `%`, `×`, `−`, `+`, `:` are intentionally scaled/lifted here too because baked single-glyph sheets
+    (`rl_abc`, `rl_dw`, `rl_dl`, `rl_tag_*`, `rl_ct_*`) are composed next to digits at runtime."""
     big, x, out = 1000, 0.0, []
+    track = GOLD["track"] * (size / GOLD["size"])
     if any(ch in GLYPH for ch in text):
         space_w = max(font("latin", big).getlength(" ") / big, RULE["wordGap"]) * size
         for i, ch in enumerate(text):
             if ch == " ":
-                x += space_w
+                x += space_w + (track if i + 1 < len(text) else 0)
                 continue
             sc, _, gb, ga = _glyph(ch)
             prev = text[i - 1] if i > 0 else ""
@@ -92,17 +103,25 @@ def places(text, size):
             x += f.getlength(ch) / big * size * sc
             if len(text) > 1 and nxt.isascii() and nxt.isdigit():
                 x += ga * size
+            if i + 1 < len(text):
+                x += track
         return out, x
+    pos = 0
     for part in re.split(r"( +)", text):
         if not part:
             continue
         if part[0] == " ":
-            x += len(part) * max(font("latin", big).getlength(" ") / big, RULE["wordGap"]) * size
+            x += len(part) * (max(font("latin", big).getlength(" ") / big, RULE["wordGap"]) * size + track)
+            pos += len(part)
             continue
         for run in _runs(part):
             f = _font(run, big)
-            out += [(ch, x + (f.getlength(run[:i + 1]) - f.getlength(ch)) / big * size) for i, ch in enumerate(run)]
-            x += f.getlength(run) / big * size
+            for i, ch in enumerate(run):
+                out.append((ch, x + (f.getlength(run[:i + 1]) - f.getlength(ch)) / big * size + i * track))
+            x += f.getlength(run) / big * size + len(run) * track
+            pos += len(run)
+    if pos:
+        x -= track
     return out, x
 
 
@@ -142,7 +161,7 @@ def outline(size):
 
 
 def _stroked(row, size, box, base, s, edge):
-    """how much of each px the letters cover, let out by `edge` units with round corners"""
+    """how much of each px the letters cover, let out by `edge` units with round corners (applies optical glyph scale/lift to standalone signs too — see `places()`)"""
     m = np.zeros((round(box[1] * s), round(box[0] * s)), np.float32)
     for ch, x in row:
         sc, lift, _, _ = _glyph(ch)
@@ -184,7 +203,7 @@ def paint(row, size, box, base, s=4, soft=False):
         _over(out, rgb("ink6"), _shadow(line, deep, size, s, c, prop))
     _over(out, rgb(GOLD["under"]), side)
     _over(out, rgb(GOLD["stroke"]), line)
-    stops = [(i / (len(GOLD["fill"]) - 1), INKS[c]) for i, c in enumerate(GOLD["fill"])]
+    stops = [(i / max(1, len(GOLD["fill"]) - 1), INKS[c]) for i, c in enumerate(GOLD["fill"])]
     y = ((np.arange(len(fill)) + 0.5) / s - base) / size
     v = np.clip((y + RULE["fillTop"]) / (RULE["fillTop"] + RULE["fillBottom"]), 0, 1)
     _over(out, ramp(v, stops)[:, None], fill)

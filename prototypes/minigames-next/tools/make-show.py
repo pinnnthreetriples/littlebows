@@ -224,17 +224,67 @@ def ticket():
 
 def arch_win():
     """«WIN» on the arch and its burning twin: exact boxes and pin offsets from design/parts/reelsArch.ts"""
-    text, size, pad = "WIN", 90, 2
+    text, size, top_pad = "WIN", 104, 1.5
     row, _ = L.places(text, size)
     a, b = L.ink("W", size)[0], row[-1][1] + L.ink("N", size)[1]
     cx = -(a + b) / 2
-    edge, _ = L.outline(size)
+    edge, deep = L.outline(size)
     win_w, win_h, win_pin = 301, 100, (0.5168 * 301, 0.7617 * 100)
     lit_w, lit_h, lit_pin = 375, 165, (0.5 * 375, 0.7135 * 165)
-    base_win = pad + edge + L.CAP * size
+    base_win = top_pad + edge + L.CAP * size
     base_lit = lit_pin[1] + (base_win - win_pin[1])
-    win_im = L.shrunk(L.image(L.paint([(ch, win_pin[0] + cx + x) for ch, x in row], size, (win_w, win_h), base_win, FINER)), win_w, win_h)
-    lit_im = L.shrunk(L.image(L.hot([(ch, lit_pin[0] + cx + x) for ch, x in row], size, (lit_w, lit_h), base_lit, FINER)), lit_w, lit_h)
+
+    # Paint on a padded buffer so edge-mode shadow blur never clamps; then taper only the shadow before the 301x100 frame edge.
+    pe_w = 30
+    w_buf = (win_w + 2 * pe_w, win_h + 2 * pe_w)
+    w_row = [(ch, pe_w + win_pin[0] + cx + x) for ch, x in row]
+    w_fill = L._stroked(w_row, size, w_buf, pe_w + base_win, FINER, 0)
+    w_line = np.maximum(L._stroked(w_row, size, w_buf, pe_w + base_win, FINER, edge), w_fill)
+    w_side = w_line.copy()
+    for i in range(1, round(deep * FINER) + 1):
+        w_side[i:] = np.maximum(w_side[i:], w_line[:-i])
+    w_sh = L._shadow(w_line, deep, size, FINER, L.RULE["dressed"]["shadow"], proportional=True)
+    yy = np.arange(w_sh.shape[0])[:, None] - pe_w * FINER
+    xx = np.arange(w_sh.shape[1])[None, :] - pe_w * FINER
+    w_sh *= np.clip((win_h * FINER - 1 - yy) / (7 * FINER), 0, 1) * np.clip((win_w * FINER - 1 - xx) / (6 * FINER), 0, 1)
+    w_out = np.zeros((*w_fill.shape, 4), np.float32)
+    L._over(w_out, L.rgb("ink6"), w_sh)
+    L._over(w_out, L.rgb(L.GOLD["under"]), w_side)
+    L._over(w_out, L.rgb(L.GOLD["stroke"]), w_line)
+    w_stops = [(i / max(1, len(L.GOLD["fill"]) - 1), L.INKS[c]) for i, c in enumerate(L.GOLD["fill"])]
+    wy = ((np.arange(len(w_fill)) + 0.5) / FINER - (pe_w + base_win)) / size
+    wv = np.clip((wy + L.RULE["fillTop"]) / (L.RULE["fillTop"] + L.RULE["fillBottom"]), 0, 1)
+    L._over(w_out, ramp(wv, w_stops)[:, None], w_fill)
+    if len(L.GOLD["fill"]) > 1:
+        gl = L.RULE["dressed"]["gloss"]
+        gloss = np.clip((-gl["bottom"] - wy) / (L.RULE["fillTop"] - gl["bottom"]), 0, 1) * gl["alpha"]
+        L._over(w_out, L.rgb("white"), gloss[:, None] * w_fill)
+    w_out[..., 3] *= 255
+    win_im = L.shrunk(L.image(w_out[pe_w * FINER:(pe_w + win_h) * FINER, pe_w * FINER:(pe_w + win_w) * FINER]), win_w, win_h)
+
+    # Heated golden marquee glow covering the full 3D extrusion depth so no calm bronze rim peeks out underneath.
+    pe_l = 24
+    l_buf = (lit_w + 2 * pe_l, lit_h + 2 * pe_l)
+    l_row = [(ch, pe_l + lit_pin[0] + cx + x) for ch, x in row]
+    l_fill = L._stroked(l_row, size, l_buf, pe_l + base_lit, FINER, 0)
+    l_line = np.maximum(L._stroked(l_row, size, l_buf, pe_l + base_lit, FINER, edge * 1.12), l_fill)
+    l_side = l_line.copy()
+    for i in range(1, round(deep * FINER) + 1):
+        l_side[i:] = np.maximum(l_side[i:], l_line[:-i])
+    l_out = np.zeros((*l_fill.shape, 4), np.float32)
+    bloom = on(blur(l_side, 13.0 * FINER) * 0.85 + blur(l_side, 5.5 * FINER) * 0.72)
+    L._over(l_out, np.array([255, 110, 10], np.float32), bloom)
+    L._over(l_out, np.array([216, 74, 0], np.float32), l_side)
+    L._over(l_out, np.array([255, 140, 0], np.float32), l_line)
+    l_stops = [(0.0, "#fffce0"), (0.48, "#ffe26a"), (1.0, "#ff9e14")]
+    ly = ((np.arange(len(l_fill)) + 0.5) / FINER - (pe_l + base_lit)) / size
+    lv = np.clip((ly + L.RULE["fillTop"]) / (L.RULE["fillTop"] + L.RULE["fillBottom"]), 0, 1)
+    L._over(l_out, ramp(lv, l_stops)[:, None], l_fill)
+    l_gloss = np.clip((-0.42 - ly) / (L.RULE["fillTop"] - 0.42), 0, 1) * 0.32
+    L._over(l_out, np.array([255, 255, 240], np.float32), l_gloss[:, None] * l_fill)
+    l_out[..., 3] *= 255
+    lit_im = L.shrunk(L.image(l_out[pe_l * FINER:(pe_l + lit_h) * FINER, pe_l * FINER:(pe_l + lit_w) * FINER]), lit_w, lit_h)
+
     home = ART / "home"
     home.mkdir(exist_ok=True)
     for im, name in ((win_im, "rl_ar_win"), (lit_im, "rl_ar_lit")):

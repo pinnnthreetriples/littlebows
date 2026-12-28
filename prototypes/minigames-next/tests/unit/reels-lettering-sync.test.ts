@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { typeSet } from "../../src/design/type-set";
 import { uiLook } from "../../src/design/parts/ui";
+import { hex, type ColorName } from "../../src/design/tokens";
 import { abcLook } from "../../src/design/parts/reelsAbc";
 
 function canonical(v: unknown): unknown {
@@ -18,13 +19,22 @@ function canonical(v: unknown): unknown {
 }
 
 function recipeHash(): string {
+  const colorNames = [...new Set<ColorName>([...typeSet.win.fill, typeSet.win.stroke, typeSet.win.under, "ink6", "gold3", "white"])].sort();
+  const colors = Object.fromEntries(colorNames.map((name) => [name, hex(name)]));
   const payload = {
     weight: typeSet.win.weight,
+    track: typeSet.win.track,
     fill: typeSet.win.fill,
     stroke: typeSet.win.stroke,
     under: typeSet.win.under,
+    colors,
     dressed: uiLook.sticker.dressed,
     glyph: uiLook.sticker.glyph,
+    fillTop: uiLook.sticker.fillTop,
+    fillBottom: uiLook.sticker.fillBottom,
+    wordGap: uiLook.sticker.wordGap,
+    shadow: uiLook.sticker.shadow,
+    hot: uiLook.sticker.hot,
   };
   return createHash("sha256").update(JSON.stringify(canonical(payload)), "utf8").digest("hex").slice(0, 12);
 }
@@ -33,7 +43,7 @@ describe("reels baked lettering matches live recipe", () => {
   it("abcLook.recipe matches typeSet.win + uiLook.sticker", () => {
     const expected = recipeHash();
     expect(
-      (abcLook as { recipe?: string }).recipe,
+      abcLook.recipe,
       `Reels lettering is out of sync with src/design (expected recipe "${expected}"). Re-run tools/make-words.py, tools/make-sum.py, tools/make-show.py, and tools/home_theatre.py nought.`,
     ).toBe(expected);
   });

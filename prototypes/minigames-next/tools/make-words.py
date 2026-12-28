@@ -115,8 +115,9 @@ def thrown(name):
     print(f"  size {size:.0f}; cuts: {[round(e / a.shape[1], 4) for e in ends[1:-1]]}")
     im = L.image(a)
     box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
+    pad = 2 * S
     top, low = L.level(im, box, tail * S)
-    put(im.crop((0, top, im.width, low)), name)
+    put(im.crop((0, max(0, top - pad), im.width, min(im.height, low + pad))), name)
     if "_w" in name:
         shape(name)
 
@@ -167,8 +168,9 @@ def save(a, name, tail):
     box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
     # the middle of the letters stays the middle of the picture across
     side = min(box[0], im.width - box[2])
+    pad = 2 * S
     top, low = L.level(im, box, tail * S)
-    put(im.crop((side, top, im.width - side, low)), name)
+    put(im.crop((side, max(0, top - pad), im.width - side, min(im.height, low + pad))), name)
     if name.startswith("rl_ct_"):
         shape(name)
 

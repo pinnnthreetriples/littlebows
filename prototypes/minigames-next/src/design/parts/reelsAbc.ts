@@ -4,7 +4,7 @@
 export const abcLook = {
   /** the box's height, where the capitals' middle is under its top; the space between words */
   h: 176, mid: 80, space: 36, /** a number and the word after it */ after: 46, /** the ticket after a number of attempts: how big, its biggest place on the screen, px, the gap before it, how wide its picture is without the clear air, units; how many digits the number may have */ ticket: { k: 0.42, px: 36, gap: 42, wide: 221, y: 0, digits: 6 },
-  recipe: "3250cd4a532d",
+  recipe: "de292e5c1e09",
   glyphs: {
   "А": [0, 0, 146, 114.8],
   "Б": [146, 0, 124, 101.0],

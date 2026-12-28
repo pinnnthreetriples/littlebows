@@ -25,7 +25,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
-  rl_w_cool: [841, 190], rl_w_try0: [929, 155], rl_w_try1: [915, 154], rl_w_try2: [929, 154], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
+  rl_w_cool: [841, 192], rl_w_try0: [929, 157], rl_w_try1: [915, 156], rl_w_try2: [929, 156], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200], rl_wine: [1024, 1518],
   rl_clap_low: [216.6, 167.3], rl_clap_bar: [198.9, 97.3], rl_clap_play: [67.4, 70.4],
   rl_wa_rings: [2048, 1024],
@@ -46,7 +46,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_wa_star: [150, 150], rl_wa_moon: [150, 150], rl_wa_cog: [150, 150], rl_wa_ruby: [140, 140], rl_wa_loz: [150, 150], rl_wa_shard: [180, 180], rl_wa_half: [180, 180], rl_wa_screw: [150, 150], rl_wa_coil: [160, 160],
   rl_wa_chain: [67, 554], rl_wa_crown: [201, 151], rl_wa_n1: [128, 96], rl_wa_n2: [128, 96], rl_wa_n3: [128, 96], rl_wa_n4: [128, 96], rl_wa_n5: [128, 96], rl_wa_n6: [128, 96], rl_wa_n7: [128, 96], rl_wa_n8: [128, 96], rl_wa_n9: [128, 96], rl_wa_n10: [128, 96], rl_wa_n11: [128, 96], rl_wa_n12: [128, 96],
   rl_wa_fan1: [500, 500], rl_wa_sweep: [500, 500], rl_wa_disc: [500, 500], rl_wa_rim: [732, 732],
-  rl_ct_w0: [798, 224], rl_ct_h0: [1039, 465], rl_ct_w1: [1070, 154], rl_ct_h1: [1311, 395], rl_ct_w2: [1055, 156], rl_ct_h2: [1296, 397], rl_ct_w3: [988, 155], rl_ct_h3: [1229, 396], rl_ct_w4: [1067, 120], rl_ct_h4: [1308, 361], rl_ct_w5: [1066, 128], rl_ct_h5: [1307, 369],
+  rl_ct_w0: [798, 226], rl_ct_h0: [1039, 467], rl_ct_w1: [1070, 158], rl_ct_h1: [1311, 399], rl_ct_w2: [1055, 160], rl_ct_h2: [1296, 401], rl_ct_w3: [988, 157], rl_ct_h3: [1229, 398], rl_ct_w4: [1067, 124], rl_ct_h4: [1308, 365], rl_ct_w5: [1066, 132], rl_ct_h5: [1307, 373],
   ic_video: [260, 255], ic_ticket: [240, 240], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
