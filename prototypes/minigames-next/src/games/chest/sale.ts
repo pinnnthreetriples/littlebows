@@ -67,7 +67,6 @@ export async function openSale(host: Container, shop: SaleShop, size: Size, leav
     await nextFrame();
     since = performance.now();
   }
-  if (passage) await Promise.race([passage.ready(), leave]);
   return part.value.enter(host, leave);
 }
 /** Ahead of the discount: a page nobody sees is made, a part a step, and taken down. What its parts bake and write (pictures at their size, words, glass, rays) stays in the shared caches, and the
@@ -198,7 +197,6 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     if (passage) {
       hall.drawn = 1;
       tl.add(sign.enter(), passage.at.sign);
-      passage.enter(tl, { root, places: [...lay.at.map(({ x, y }, i) => ({ x, y, w: lay.sizes[i] * L.chest.wK })), { x: cx, y: lay.sum.y, w: lay.sign.w }] });
     } else {
       sign.enter();
       tl.add(hall.enter(), 0);
@@ -624,15 +622,29 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   let tell: (bought: number | null) => void = () => undefined;
   return {
     root,
-    enter: (host, leave) => {
+    enter: async (host, leave) => {
       host.addChild(root, fx);
       hall.place(layout());
+      if (passage) {
+        // Draw the first frame and prepare the moves under the closed curtain. Its rise used to do both at once.
+        root.interactiveChildren = false;
+        entrance = comeIn().pause();
+        const ready = await Promise.race([passage.ready().then(() => true), leave.then(() => false)]);
+        if (!ready) {
+          close();
+          return null;
+        }
+        root.interactiveChildren = true;
+        passage.enter(entrance, { root, places: [...lay.at.map(({ x, y }, i) => ({ x, y, w: lay.sizes[i] * L.chest.wK })), { x: cx, y: lay.sum.y, w: lay.sign.w }] });
+        entrance.play();
+      } else {
+        entrance = comeIn();
+      }
       if (shop.peeks?.some(Boolean) || demoPeek()) {
         peek = new TrioPeek(row, lay, shop.peeks, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
         root.addChildAt(peek.layer, root.getChildIndex(question ?? embers));
       }
       stops.push(onLayout((l) => hall.place(l)), onFrame(frame), setWaiting(still));
-      entrance = comeIn();
       arm();
       probeHook("sale", report);
       void leave.then(() => {
