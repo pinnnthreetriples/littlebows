@@ -68,12 +68,12 @@ def _add_screen(bind: sa.Connection) -> None:
     pay = _screen(bind, "pay")
     if pay is None or _screen(bind, SCREEN) is not None:
         return
-    copy = f'INSERT INTO screens ("key", title, {COPIED}) SELECT :k, :t, {COPIED} FROM screens WHERE id = :pay'  # noqa: S608
+    copy = f'INSERT INTO screens ("key", title, {COPIED}) SELECT :k, :t, {COPIED} FROM screens WHERE id = :pay'  # noqa: S608 - only fixed column names, all values are bound
     bind.execute(sa.text(copy), {"k": SCREEN, "t": TITLE, "pay": pay})
     screen = _screen(bind, SCREEN)
     if screen is None:
         return
-    buttons = f'INSERT INTO buttons (screen_id, "row", pos, {BUTTON}) SELECT :s, "row", pos, {BUTTON} FROM buttons WHERE screen_id = :pay'  # noqa: S608
+    buttons = f'INSERT INTO buttons (screen_id, "row", pos, {BUTTON}) SELECT :s, "row", pos, {BUTTON} FROM buttons WHERE screen_id = :pay'  # noqa: S608 - only fixed column names, all values are bound
     bind.execute(sa.text(buttons), {"s": screen, "pay": pay})
     _crypto_first(bind, screen)
     _account_on_top(bind, screen)

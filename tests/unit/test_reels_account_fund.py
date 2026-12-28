@@ -148,7 +148,7 @@ async def test_going_round_never_counts_more_than_was_spent(filedb: async_sessio
         for one in (prize("empty", 0, 5, 5), prize("tries", 1, 1, 1), prize("stars", 9, 2, 2)):
             uow.add(one)
         await uow.commit()
-    rng, money, account = Random(11), 0, 0  # noqa: S311
+    rng, money, account = Random(11), 0, 0  # noqa: S311 - deterministic test sequence
     for turn in range(25):
         if rng.random() < 0.4:
             money += (await _pack(filedb, rng.choice((1, 5)), f"charge-{turn}"))[1]
