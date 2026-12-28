@@ -78,6 +78,8 @@ export class Show extends Container {
   /** where the video comes to, on the ruby ribbon of the discount */
   private readonly chat = new Container({ label: "chat" });
   private frames = new Frames(null);
+  /** its first moment is still to come */
+  private fresh = true;
   private from: readonly Cell[] = [];
   /** where the winning clappers stood */
   private readonly at0 = Array.from({ length: C.most }, () => ({ x: 0, y: 0 }));
@@ -113,13 +115,16 @@ export class Show extends Container {
     for (const c of this.children) c.eventMode = "none";
     this.visible = false;
   }
-  begin(cells: readonly Cell[], piece: Piece | null): void {
+  /** `born`: it has leapt out of the crystal ball: the clappers have met, it only turns over */
+  begin(cells: readonly Cell[], piece: Piece | null, born = false): void {
     const { kit } = this;
     this.frames = new Frames(piece);
     this.from = cells;
     this.stand();
     this.visible = true;
-    this.t = this.was = this.clock = this.moment = this.counted = this.flown = 0;
+    this.t = this.was = born ? C.at : 0;
+    this.clock = this.moment = this.counted = this.flown = 0;
+    this.fresh = !born;
     this.pace = 1;
     this.passed = -1;
     this.hurried = this.wished = false;
@@ -182,6 +187,7 @@ export class Show extends Container {
   gloom = 0;
   leave(f: Fate): void {
     this.t = this.was = 0;
+    this.fresh = true;
     this.act = f;
     this.hurried = false;
     if (f !== "gone") this.kit.pick(f === "keep" ? -1 : 1);
@@ -191,7 +197,7 @@ export class Show extends Container {
   }
   /** What has come to its end in this frame: the way in ("show"), a way out, or nothing. */
   tick(dt: number): Act {
-    const { act } = this, first = this.t === 0;
+    const { act } = this, first = this.t === 0 && this.fresh;
     this.pace = lerp(this.pace, act !== "hold" && this.hurried ? V.quick : 1, 1 - Math.exp(-dt * V.ease));
     this.dt = dt * (this.kit.pace = this.pace);
     this.clock += dt;

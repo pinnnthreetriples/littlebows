@@ -99,6 +99,13 @@ export class Coupon {
     this.k = Math.min(1, (bottom - top - 2 * R.room) / R.tall);
     this.y = (top + bottom) / 2 - R.up * this.k;
   }
+  /** its middle, its upper edge */
+  get mid(): number {
+    return this.y;
+  }
+  get roof(): number {
+    return this.y - (L.h / 2) * this.k;
+  }
   /** the way back stands here */
   seat(x: number, y: number): void {
     this.toX = x;

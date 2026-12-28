@@ -221,8 +221,8 @@ class Reels implements Scene {
       if (!(await turn())) return;
       warm([putLater(name)]);
     }
-    const { reveal, film, big, gears, coupon } = machine.stage;
-    await this.warm([reveal.back, reveal.body, reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights], turn);
+    const { reveal, film, big, gears, coupon, gala } = machine.stage;
+    await this.warm([reveal.back, reveal.body, reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over, coupon.back, coupon.body, coupon.lights, gala.back, gala.body, gala.lights], turn);
     if (gone()) return;
     warm(openPages(PAGES)); // as in `prepare`
     this.due = false;
