@@ -8,10 +8,13 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games.reels import terms
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.seed_reels import PRIZES
 from tests.handlers.harness import TEST_TOKEN
 from tests.journal_rows import journal
+from tests.unit.test_reels_seed import PROD_PRICE, PROD_SECTORS
 from tests.webapp.conftest import ADMIN, PLAYER, auth
 from tests.webapp.reels_table_helpers import CHECK, GEARS, PATH, PCT, draft_of, put_of, row_of
 from tests.webapp.test_admin import _error, _send
@@ -19,6 +22,15 @@ from tests.webapp.test_admin import _error, _send
 SPINS, REPORT = f"{PATH}/spins", f"{PATH}/report"
 HELPER = 9002  # an admin who is not the main one
 MAIN_ONLY = "Барабаны меняет только главный админ."
+
+
+@pytest.fixture(autouse=True)
+async def _prod_terms(sessionmaker: async_sessionmaker) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.wallet.set_sectors(PROD_SECTORS)
+        await uow.settings.set(terms.PRICE, str(PROD_PRICE))
+        await uow.commit()
 
 
 @pytest.fixture
@@ -32,7 +44,7 @@ async def test_the_page_shows_the_table_and_what_it_gives(web: TestClient) -> No
     shown = await _send(web, "GET", PATH)
     assert shown["units"] == 100_000 and len(shown["prizes"]) == len(PRIZES)
     first = {"id": shown["prizes"][1]["id"], "kind": "stars", "amount": 5}
-    line = {"symbol": "🐴 Лошадь", "length": 3, "rows": 1, "free": 13_000, "bought": 13_000}
+    line = {"symbol": "🐴 Лошадь", "length": 3, "rows": 1, "free": 12_000, "bought": 12_000}
     assert shown["prizes"][1] == first | line
     assert shown["prizes"][0]["kind"] == "empty" and shown["prizes"][0]["symbol"] is None
     for side in ("free", "bought"):
@@ -44,15 +56,15 @@ async def test_the_page_shows_the_table_and_what_it_gives(web: TestClient) -> No
         "reels_week_video_cap": 3,
         "reels_day_tries_cap": 3,
         "reels_big_stars": 500,
-        "reels_fund_pct": 50,
+        "reels_fund_pct": 65,
     }
     assert shown["ranges"]["reels_fund_pct"] == [0, 100]
-    assert shown["terms"] == {"price": 25, "cents": 50, "key_stars": pytest.approx(120.9)}
+    assert shown["terms"] == {"price": PROD_PRICE, "cents": 50, "key_stars": pytest.approx(45.1)}
     sides, limits = shown["verdict"]["sides"], {"free": 0.25, "bought": 0.765}
-    for side, back, most in (("bought", 0.4309, 0.5475), ("free", 0.1337, 0.2248)):
+    for side, back, most in (("bought", 0.5760, 0.6887), ("free", 0.1505, 0.2225)):
         assert (sides[side]["limit"], sides[side]["over"]) == (limits[side], False)
         assert (sides[side]["back"], sides[side]["most"]) == pytest.approx((back, most), abs=1e-4)
-    assert sides["free"]["hit"] == pytest.approx(0.462)
+    assert sides["free"]["hit"] == pytest.approx(0.450)
     assert shown["verdict"]["refusal"] is None and shown["verdict"]["never"] == {}
     assert shown["fund"] == 0 and shown["main_admin"] is True
     assert shown["week"] == {"free": 0, "bought": 0, "income": 0, "given": 0}

@@ -1,8 +1,8 @@
-"""Merging a web guest preserves game wallet, keys and withdrawal window; guests get no scenario."""
+"""Merging a web guest preserves game wallet and keys; guests get no scenario."""
 
 import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -42,16 +42,13 @@ async def migrated(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
     await engine.dispose()
 
 
-async def test_merge_preserves_stars_keys_window_and_ledger(migrated: async_sessionmaker) -> None:
-    started = NOW - timedelta(days=5)
+async def test_merge_preserves_stars_keys_and_ledger(migrated: async_sessionmaker) -> None:
     async with migrated() as session:
         uow = Uow(session)
         guest_id = await web_guests.new_guest(uow)
         guest = await uow.users.get(guest_id)
         assert guest is not None
         guest.game_stars, guest.game_stars_out, guest.game_keys = 100, 60, 2
-        guest.withdraw_started_at = started
-        guest.withdraw_seen, guest.withdraw_notified = True, True
         uow.add(User(id=TG, first_name="Таня"))
         await session.flush()
         uow.add(StarMove(user_id=guest_id, amount=40, kind="topup", ref=1))
@@ -67,21 +64,16 @@ async def test_merge_preserves_stars_keys_window_and_ledger(migrated: async_sess
         )
         assert tg is not None
         assert (tg.game_stars, tg.game_stars_out, tg.game_keys) == (100, 60, 2)
-        assert tg.withdraw_started_at == started
-        assert tg.withdraw_seen and tg.withdraw_notified
         assert ledger == tg.game_stars
 
 
-async def test_merge_keeps_telegram_existing_withdraw_window(migrated: async_sessionmaker) -> None:
-    tg_started = NOW - timedelta(days=2)
-    guest_started = NOW - timedelta(days=20)
+async def test_merge_sums_existing_telegram_stars_and_keys(migrated: async_sessionmaker) -> None:
     async with migrated() as session:
         uow = Uow(session)
         guest_id = await web_guests.new_guest(uow)
         guest = await uow.users.get(guest_id)
         assert guest is not None
         guest.game_stars, guest.game_stars_out, guest.game_keys = 50, 20, 1
-        guest.withdraw_started_at = guest_started
         uow.add(
             User(
                 id=TG,
@@ -89,7 +81,6 @@ async def test_merge_keeps_telegram_existing_withdraw_window(migrated: async_ses
                 game_stars=30,
                 game_stars_out=10,
                 game_keys=3,
-                withdraw_started_at=tg_started,
             )
         )
         await uow.commit()
@@ -100,7 +91,6 @@ async def test_merge_keeps_telegram_existing_withdraw_window(migrated: async_ses
         tg = await uow.users.get(TG)
         assert tg is not None
         assert (tg.game_stars, tg.game_stars_out, tg.game_keys) == (80, 30, 4)
-        assert tg.withdraw_started_at == tg_started
 
 
 async def test_all_a_guest_paid_for_and_won_comes_along(migrated: async_sessionmaker) -> None:

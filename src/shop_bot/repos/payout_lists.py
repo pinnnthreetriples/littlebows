@@ -1,4 +1,4 @@
-"""The players' withdrawals as lists: who waits for the stars, who is to be told, who may ask."""
+"""The players' withdrawals as lists: who waits for the stars, who is to be told."""
 
 from datetime import datetime
 
@@ -66,32 +66,3 @@ class PayoutListRepo:
 
     async def waiting(self) -> int:
         return await self.count("new")
-
-    async def ready(
-        self, started_before: datetime, least: int, limit: int
-    ) -> list[tuple[int, str | None]]:
-        """Players whose window began before `started_before` (so its days are over), who have at
-        least `least` stars to take out and were not told yet: (user id, language), not
-        blocked, not banned."""
-        stmt = (
-            select(User.id, User.lang)
-            .where(
-                User.withdraw_started_at <= started_before,
-                User.game_stars_out >= least,
-                User.withdraw_notified.is_(False),
-                User.blocked.is_(False),
-                User.banned.is_(False),
-            )
-            .order_by(User.id)
-            .limit(limit)
-        )
-        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
-
-    async def mark_notified(self, user_id: int, started_before: datetime) -> None:
-        """The player was told of the window that began before `started_before` (as `ready`
-        found it); one that began meanwhile keeps its own message."""
-        await self.session.execute(
-            update(User)
-            .where(User.id == user_id, User.withdraw_started_at <= started_before)
-            .values(withdraw_notified=True)
-        )

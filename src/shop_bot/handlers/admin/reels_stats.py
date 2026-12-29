@@ -23,7 +23,12 @@ from shop_bot.services.render import Rendered, Rows
 DAY_NAMES = {1: "сутки", 7: "7 дней", 30: "30 дней"}
 SOURCES = {"bought": "Купленные", "free": "Бесплатные", "bonus": "Выигранные"}
 SHORT = {"bought": "купл.", "free": "беспл.", "bonus": "выигр."}
-SHUT = {"cap": "лимит игрока", "fund": "мало запаса", "archive": "мало видео в архиве"}
+SHUT = {
+    "cap": "лимит игрока",
+    "fund": "мало запаса",
+    "archive": "мало видео в архиве",
+    "coupon": "уже есть скидка",
+}
 REFUSALS = {
     "no_tries": "нет попыток",
     "nothing_to_win": "нечего выиграть",

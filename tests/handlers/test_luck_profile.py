@@ -24,7 +24,7 @@ URL = "https://games.test"
 GAME = f"{URL}/next/"
 PLAY, WITHDRAW, TRIES = "▶️ Играть", "💸 Вывести", "🎟 Купить попытки"
 TOP = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>0</b><br>🔑 Ключи — <b>0</b>"
-NOT_OPEN = "<blockquote>Войди в секретную комнату, чтобы открыть вывод звёзд</blockquote>"
+SHORT_DEFAULT = "<blockquote>До вывода не хватает <b>500</b> ★</blockquote>"
 
 
 @pytest.fixture
@@ -56,31 +56,20 @@ async def test_a_discount_ends_at_the_players_own_time(
     await _open(client, sessionmaker)
     unix = int(ends.replace(tzinfo=UTC).timestamp())
     time = f'<tg-time unix="{unix}" format="t">15:00</tg-time>'  # Moscow, for an old client
-    assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>{NOT_OPEN}"
-
-
-RULES_URL = "https://telegram.org/tos/content-creator-rewards#4-1-balance"
-# while the window runs, Telegram's rules on the 21 days are a link under the days
-RULES = f'📜 Почему столько ждать — <a href="{RULES_URL}">правила Telegram</a>'
+    assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>{SHORT_DEFAULT}"
 
 
 @pytest.mark.parametrize(
     ("found", "shown"),
     [
+        (Withdrawal(stars=600), "✅ Можно вывести <b>600</b> ★"),
+        (Withdrawal(short=40), "До вывода не хватает <b>40</b> ★"),
         (
-            Withdrawal(opened=False),
-            "Войди в секретную комнату, чтобы открыть вывод звёзд",
-        ),
-        (Withdrawal(opened=True, days_left=14), f"⏳ До вывода <b>14</b> дней<br>{RULES}"),
-        (Withdrawal(opened=True, days_left=1), f"⏳ До вывода <b>1</b> день<br>{RULES}"),
-        (Withdrawal(opened=True, stars=600), "✅ Можно вывести <b>600</b> ★"),
-        (Withdrawal(opened=True, short=40), "До вывода не хватает <b>40</b> ★"),
-        (
-            Withdrawal(opened=True, need_deposit=True, tries_left=1),
+            Withdrawal(need_deposit=True, tries_left=1),
             "Тебе осталось сыграть <b>1</b> попытку, купленную за деньги.",
         ),
         (
-            Withdrawal(opened=True, wager_left=1000, tries_left=40),
+            Withdrawal(wager_left=1000, tries_left=40),
             "Тебе осталось сыграть <b>40</b> попыток, купленных за деньги.",
         ),
     ],
@@ -120,8 +109,7 @@ async def test_a_refused_rich_message_leaves_the_plain_screen(
     monkeypatch.setattr(RecordingSession, "make_request", refusing)
     await _open(client, sessionmaker)
     assert client.text() == (
-        "🍀 Зона удачи\n\n⭐ Звёзды — 0\n🔑 Ключи — 0\n\n"
-        "Войди в секретную комнату, чтобы открыть вывод звёзд"
+        "🍀 Зона удачи\n\n⭐ Звёзды — 0\n🔑 Ключи — 0\n\nДо вывода не хватает 500 ★"
     )
     assert client.buttons() == [WITHDRAW, TRIES, PLAY, "Назад"]
     assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]

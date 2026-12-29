@@ -11,17 +11,14 @@ answers is kept in `tests/bot/server-shape.json`: a test here compares it with t
 import json
 import os
 from collections.abc import AsyncIterator
-from datetime import timedelta
 
 import pytest
 from aiogram import Bot
 from aiohttp.test_utils import TestClient, TestServer
-from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.room import StarMove
-from shop_bot.db.models.shop import User
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import personal_discount
@@ -125,17 +122,11 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=600)
-    opened = await web.post("/api/room/enter", headers=auth(), json={})
-    assert (await opened.json())["opened_now"] is True
-    check_answer(await opened.json(), "/api/room/enter")
     state = await (await web.get("/api/state", headers=auth())).json()
     check(state["withdraw"], "ServerWithdraw")
     async with sessionmaker() as session:
         session.add(StarMove(user_id=PLAYER, amount=50, kind="topup", ref=1))
         session.add(StarMove(user_id=PLAYER, amount=-1200, kind="spin", ref=1))  # wagered 2×
-        await session.execute(
-            update(User).values(withdraw_started_at=utc_now() - timedelta(days=30))
-        )
         await session.commit()
     taken = await web.post("/api/withdraw", headers=auth(), json={"request_id": "next-wd-000001"})
     body = await taken.json()

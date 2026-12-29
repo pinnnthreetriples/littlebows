@@ -119,7 +119,7 @@ for (const q of LEVELS) {
     await request.put("__mock", {
       data: {
         "/api/state": state, "/api/plays/last": null, "/api/wallet/history": { items: [], next: null }, "/api/play": playBody(),
-        "/api/play/shown": { ok: true }, "/api/room/spin": roomSpinBody, "/api/room/enter": { withdraw: state.withdraw, opened_now: false },
+        "/api/play/shown": { ok: true }, "/api/room/spin": roomSpinBody,
       },
     });
     await page.addInitScript(() => {

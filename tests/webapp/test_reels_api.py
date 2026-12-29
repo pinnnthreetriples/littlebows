@@ -95,11 +95,11 @@ async def test_a_star_win_shows_its_line_and_a_repeat_is_the_same_spin(
         and [shown["grid"][r][c] for c, r in enumerate(line["path"])][:3] == ["s1"] * 3
     )
     assert shown["gears"] == {"offered": False, "used": None, "added": False, "next": 3}
-    assert body["opened_now"] is True and body["withdraw"]["state"] == "run"
+    assert "opened_now" not in body and "withdraw" in body
     assert await spin(web, "reel-0001") == (200, body)  # the first answer may have been lost
     assert (shown["paid"], shown["ticket"], shown["cost"]) == (False, "free", 0)
     paid = (await spin(web, "reel-0002"))[1]  # the free try is gone: a bought one
-    assert (paid["tries"], paid["reels"]["paid"], paid["opened_now"]) == (4, True, False)
+    assert (paid["tries"], paid["reels"]["paid"]) == (4, True) and "opened_now" not in paid
     assert (paid["reels"]["ticket"], paid["reels"]["cost"]) == ("bought", 0)
     assert analytics_events.events == []  # the page tells of the whole visit instead
 

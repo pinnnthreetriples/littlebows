@@ -374,10 +374,6 @@
           "$ref": "#/$defs/ServerWithdraw",
           "description": "Only the answer to a spin of «Барабаны» that won stars (webapp/api_reels.py)."
         },
-        "opened_now": {
-          "description": "The same: these stars started the window of the withdrawal.",
-          "type": "boolean"
-        },
         "chests": {
           "$ref": "#/$defs/Chests",
           "description": "Only one held video, given as three closed chests instead of the cards."
@@ -681,28 +677,9 @@
       ],
       "type": "string"
     },
-    "RoomEntered": {
-      "additionalProperties": false,
-      "description": "POST /api/room/enter.",
-      "properties": {
-        "withdraw": {
-          "$ref": "#/$defs/ServerWithdraw"
-        },
-        "opened_now": {
-          "description": "This very entry started the window.",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "withdraw",
-        "opened_now"
-      ],
-      "title": "RoomEntered",
-      "type": "object"
-    },
     "RoomSpin": {
       "additionalProperties": false,
-      "description": "POST /api/room/spin (services/games/room.py). `withdraw` and `opened_now` are as\n/api/room/enter answers them: the spin starts the window when the entry's own request was lost.",
+      "description": "POST /api/room/spin (services/games/room.py).",
       "properties": {
         "spin_id": {
           "type": "integer"
@@ -726,9 +703,6 @@
         },
         "withdraw": {
           "$ref": "#/$defs/ServerWithdraw"
-        },
-        "opened_now": {
-          "type": "boolean"
         }
       },
       "required": [
@@ -738,8 +712,7 @@
         "stars",
         "keys",
         "stars_balance",
-        "withdraw",
-        "opened_now"
+        "withdraw"
       ],
       "title": "RoomSpin",
       "type": "object"
@@ -1657,7 +1630,7 @@
           "type": "integer"
         },
         "out": {
-          "description": "Won in the games or given by them: taken out by the withdrawal's window.",
+          "description": "Won in the games or given by them: eligible for withdrawal (services/games/withdraw.py).",
           "type": "integer"
         }
       },
@@ -1701,37 +1674,22 @@
     },
     "ServerWithdraw": {
       "additionalProperties": false,
-      "description": "The window of the withdrawal (services/games/withdraw.py).",
+      "description": "The player's withdrawal eligibility (services/games/withdraw.py).",
       "properties": {
-        "state": {
-          "$ref": "#/$defs/WithdrawState"
-        },
-        "left": {
-          "description": "Seconds until it opens; 0 unless \"run\".",
-          "type": "integer"
-        },
-        "days": {
-          "description": "The owner's setting.",
-          "type": "integer"
-        },
         "min": {
-          "description": "The owner's setting: the fewest stars that are taken out.",
+          "description": "The owner's setting: the fewest stars that can be withdrawn at once.",
           "type": "integer"
         },
         "available": {
-          "description": "The stars that can be taken out now: all the won and given ones (`ServerWallet.out`) when ready.",
+          "description": "The stars that can be withdrawn right now (partial up to the wagering cap if >= min, else 0).",
           "type": "integer"
         },
-        "ask": {
-          "description": "The last day's window is still to be shown.",
-          "type": "boolean"
-        },
         "need_deposit": {
-          "description": "A top-up is asked of the player first; told from the window's first day (antifraud.py).",
+          "description": "A top-up is asked of the player first (antifraud.py).",
           "type": "boolean"
         },
         "wager_left": {
-          "description": "The stars still to be played before; told from the window's first day (antifraud.py).",
+          "description": "The stars still to be played before the minimum withdrawal is unlocked (antifraud.py).",
           "type": "integer"
         },
         "pending": {
@@ -1740,12 +1698,8 @@
         }
       },
       "required": [
-        "state",
-        "left",
-        "days",
         "min",
         "available",
-        "ask",
         "need_deposit",
         "wager_left",
         "pending"
@@ -1772,17 +1726,9 @@
       "title": "TelegramOnly",
       "type": "object"
     },
-    "WithdrawState": {
-      "enum": [
-        "none",
-        "run",
-        "ready"
-      ],
-      "type": "string"
-    },
     "Withdrawn": {
       "additionalProperties": false,
-      "description": "POST /api/withdraw: all the won and given stars are taken out, the ones to play with stay; a repeat answers the\nsame.",
+      "description": "POST /api/withdraw: the eligible won/given stars are taken out, the rest stay; a repeat\nanswers the same.",
       "properties": {
         "amount": {
           "type": "integer"

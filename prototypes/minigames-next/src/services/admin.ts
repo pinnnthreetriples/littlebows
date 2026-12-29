@@ -142,14 +142,12 @@ export interface RoomLimits {
   packs_max: number;
   sectors_min: number;
   sectors_max: number;
-  withdraw_days_max: number;
   withdraw_min_max: number;
 }
 export interface RoomState extends Asker {
   sectors: { stars: number; weight: number }[];
   spin_price: number;
   packs: number[];
-  withdraw_days: number;
   withdraw_min: number;
   /** the stars a player must have bought in all to win the big sectors, and the biggest sector the others win (0: no limit) */
   top_deposit: number;

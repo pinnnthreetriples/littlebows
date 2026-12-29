@@ -356,9 +356,12 @@ export class Desk extends Container {
   get calls(): boolean {
     return this.ruby.now !== "none";
   }
+  /** no tickets: the plus beside them softly breathes */
+  invite(on: boolean): void {
+    this.knobs.invite(on);
+  }
   /** `n`: how many spins are still to come */
   mode(m: Mode, n = 0): void {
-    this.knobs.invite(m === "none");
     if (this.ruby.mode(m, n)) this.hop(this.ruby.number);
   }
   /** «no»: the ruby shakes its head */

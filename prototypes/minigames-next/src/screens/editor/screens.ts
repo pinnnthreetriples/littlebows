@@ -12,7 +12,7 @@ import { stage, type HomeStage } from "../../scenes/stage";
 import { alwaysNewcomer, getRoom, getSectors, getWallet, inPractice, methods, pretending, setAlwaysNewcomer, setPractice, setPretend, topupClosed, type Pretend } from "../../services/game";
 import { reloadNow } from "../../services/reload";
 import { sapperEnds } from "../../services/sapper";
-import { daysLeft, DECK_VIDEOS, NEXT_WEEK, SALE_PERCENT, SPARE, WEEK, WHO, wonInRoom } from "../../services/shots";
+import { DECK_VIDEOS, NEXT_WEEK, SALE_PERCENT, SPARE, WEEK, WHO, wonInRoom } from "../../services/shots";
 import { peekDown, type DownKind } from "../../ui/dom/down";
 import { notice, noticeError } from "../../ui/notice";
 import { plate } from "../../ui/pixi/frames";
@@ -68,9 +68,9 @@ const sapper = (who: Pretend, end: "win" | "bomb" | null) => async (): Promise<v
 const profile = (who: Pretend) => async (): Promise<void> => void (await arrive(who, "profile"));
 const down = (kind: DownKind) => home(null, () => peekDown(kind));
 /** The window's code comes first: late, it would open over the list the owner has gone back to. */
-const withdraw = (who: Pretend, festive = false) => async (): Promise<void> => {
+const withdraw = (who: Pretend) => async (): Promise<void> => {
   const { openWithdraw } = await import("../sheets/withdraw");
-  await home(who, () => openWithdraw({ festive }))();
+  await home(who, () => openWithdraw())();
 };
 const roomRules = async (): Promise<void> => {
   const { openRoomRules } = await import("../sheets/roomRules");
@@ -78,7 +78,7 @@ const roomRules = async (): Promise<void> => {
 };
 const streak = (ask: string, who: Pretend = WHO.tries) => home(who, (h) => toWheel(() => openStreak(ask, h.land))(h));
 
-/** The first key: its own scene over the home, then the room, where the window of the withdrawal opens. */
+/** The first key: its own scene over the home, then the room. */
 async function firstKey(): Promise<void> {
   const l = layout();
   await Promise.all([acquire("room", "home", undefined, true), acquire("night", "home"), acquire("portal", "home")]);
@@ -167,10 +167,6 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
       shot("win.tg.wallet", "editor.shTgWallet", home(WHO.tries, () => openTelegramOnly("wallet"))),
     ] },
     { title: "editor.shWithdraw", shots: [
-      shot("wd.none", "editor.shWdNone", withdraw(WHO.wdNone)),
-      { id: "wd.run", text: tk("editor.shWdRun", { n: daysLeft() }), open: withdraw(WHO.wdRun) },
-      shot("wd.last", "editor.shWdLast", withdraw(WHO.wdLast)),
-      shot("wd.festive", "editor.shWdFestive", withdraw(WHO.wdReady, true)),
       shot("wd.ready", "editor.shWdReady", withdraw(WHO.wdReady)),
       shot("wd.short", "editor.shWdShort", withdraw(WHO.wdShort)),
       shot("wd.deposit", "editor.shWdDeposit", withdraw(WHO.wdDeposit)),
@@ -179,7 +175,6 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
     { title: "editor.shRoom", shots: [
       shot("room.key", "editor.shRoomKey", room(WHO.key)),
       shot("room.none", "editor.shRoomNone", room(WHO.roomEmpty)),
-      shot("room.opens", "editor.shRoomOpens", room(WHO.roomOpens)),
       shot("room.rules", "editor.shRules", roomRules),
       ...roomPrizes().map(({ n, at }) => ({ id: `room.${n}`, text: tk("editor.shRoomWin", { n }), open: room(wonInRoom(n), () => stage.room?.win(at)) })),
     ] },
@@ -190,7 +185,7 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
       shot("sapper.bomb", "editor.shSapperBomb", sapper(WHO.tries, "bomb")),
     ] },
     { title: "editor.shProfile", hint: "editor.hintProfile", shots: [
-      shot("profile.full", "editor.shProfileFull", profile(WHO.wdRun)),
+      shot("profile.full", "editor.shProfileFull", profile(WHO.wdReady)),
       shot("profile.empty", "editor.shProfileEmpty", profile(WHO.newcomer)),
     ] },
     { title: "editor.shDown", hint: "editor.hintDown", shots: [

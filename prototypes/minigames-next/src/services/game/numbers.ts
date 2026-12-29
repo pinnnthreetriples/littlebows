@@ -1,6 +1,6 @@
 // The player's numbers beside the wallet and the discount, as the server's state said them last (or the demo and the practice made them
-// up): the gifts for the stars spent, the window of the withdrawal, the wheel's next free try. What is done with them: gifts.ts, withdraw.ts.
-import { ApiError, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, type WithdrawState } from "../api";
+// up): the gifts for the stars spent, the withdrawal eligibility, the wheel's next free try. What is done with them: gifts.ts, withdraw.ts.
+import { ApiError, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw } from "../api";
 import { t } from "../i18n";
 import { clock, offerOf, setOffer } from "./offer";
 import { forget } from "./requests";
@@ -29,22 +29,17 @@ export function tookGift(kind: GiftKind): ServerGift {
 }
 
 // ---- the withdrawal of stars (server: /api/state `withdraw`, /api/withdraw) ----
-/** The window of the withdrawal: «none» — not opened yet (or the stars were taken out), «run» — open, its days go by,
- *  «ready» — the days are over, the whole balance can be taken out. `end` is on this page's clock; `days` and `min` are
- *  the owner's settings; `ask`: the window of the last day is still to be shown; `needDeposit`, `wagerLeft`: what else is asked of the
- *  player, told while the window runs too; `pending`: the stars asked for that the owner has not sent yet. Time is the server's: it says seconds left. */
-export interface Withdraw { state: WithdrawState; end: number; days: number; min: number; ask: boolean; needDeposit: boolean; wagerLeft: number; pending: number }
-/** seconds in a day */
-export const DAY = 86400;
-let wd: Withdraw = { state: "none", end: 0, days: 21, min: 500, ask: false, needDeposit: false, wagerLeft: 0, pending: 0 };
-export const wdOf = (w: ServerWithdraw): Withdraw => ({ state: w.state, end: clock() + Math.max(0, w.left), days: w.days, min: w.min, ask: !!w.ask, needDeposit: !!w.need_deposit, wagerLeft: Math.max(0, w.wager_left ?? 0), pending: w.pending ?? 0 });
+/** Withdrawal eligibility: `min` is the owner's setting; `available` is the amount withdrawable right now (partial up to the
+ *  wagering cap if >= min, else 0); `needDeposit`, `wagerLeft`: what else is asked of the player; `pending`: the stars asked
+ *  for that the owner has not sent yet. */
+export interface Withdraw { min: number; available: number; needDeposit: boolean; wagerLeft: number; pending: number }
+let wd: Withdraw = { min: 500, available: 0, needDeposit: false, wagerLeft: 0, pending: 0 };
+export const wdOf = (w: ServerWithdraw): Withdraw => ({
+  min: w.min, available: Math.max(0, w.available ?? 0), needDeposit: !!w.need_deposit, wagerLeft: Math.max(0, w.wager_left ?? 0), pending: w.pending ?? 0,
+});
 /** Its fields told change, the others stay. */
 export const setWithdraw = (w: Partial<Withdraw>): void => void (wd = { ...wd, ...w });
-/** The window now: «run» whose time is over reads as «ready» until the server says it. */
-export function getWithdraw(): Withdraw & { left: number } {
-  const left = Math.max(0, Math.ceil(wd.end - clock()));
-  return { ...wd, state: wd.state === "run" && left === 0 ? "ready" : wd.state, left };
-}
+export const getWithdraw = (): Withdraw => ({ ...wd });
 
 export const WITHDRAW = "/api/withdraw";
 /** the stars asked for before the withdrawal under way */

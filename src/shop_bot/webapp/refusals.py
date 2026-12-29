@@ -17,7 +17,7 @@ from shop_bot.services.games.reels.spin import NothingToWin, ReelsOff
 from shop_bot.services.games.room import NoKeys
 from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
 from shop_bot.services.games.tries_for_stars import AccountOff
-from shop_bot.services.games.withdraw import BelowMin, NotReady
+from shop_bot.services.games.withdraw import BelowMin
 from shop_bot.services.throttle import TooOften
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, UOW
 
@@ -43,7 +43,6 @@ SPIN: Known = PLAY | {
 }
 ROOM: Known = {NoKeys: ("no_keys", 400)}  # the page tells to sell a video for a key
 WITHDRAW: Known = {
-    NotReady: ("not_ready", 400),
     BelowMin: ("below_min", 400),
     DepositRequired: ("deposit_required", 400),
     WagerRequired: ("wager_required", 400),

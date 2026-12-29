@@ -114,7 +114,7 @@ for (const wait of [350, 500, 650])
 test("the withdrawal made ahead: the bar fills up on the screen, the button takes the stars out", async ({ page }) => {
   const errs = errors(page), w = watch(page);
   await installTelegram(page);
-  await mockServer(page, stateBody({ wallet: { play: 0, out: 600 }, withdraw: withdrawBody({ state: "run", left: 12 * 86400, min: 1200 }) }));
+  await mockServer(page, stateBody({ wallet: { play: 0, out: 600 }, withdraw: withdrawBody({ min: 1200 }) }));
   await openGame(page);
   await homeAtRest(page);
   await ready(page, "withdraw");
@@ -124,8 +124,8 @@ test("the withdrawal made ahead: the bar fills up on the screen, the button take
   await settle(page);
   await back(page);
   await comes(page, /^НАКОПЛЕНО$/, false);
-  // the days are over: another sheet
-  await page.route("**/api/state", (r) => json(r, stateBody({ wallet: { play: 0, out: 600 }, withdraw: withdrawBody({ state: "ready", available: 600, min: 500 }) })));
+  // now eligible: another sheet
+  await page.route("**/api/state", (r) => json(r, stateBody({ wallet: { play: 0, out: 600 }, withdraw: withdrawBody({ available: 600, min: 500 }) })));
   await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() }));
   await returns(page);
   await ready(page, "withdraw");

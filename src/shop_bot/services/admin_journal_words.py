@@ -130,7 +130,6 @@ SETTINGS: dict[str, tuple[str, Show | None]] = {
     "sapper_enabled": ("Сапёр для игроков", _switch),
     "video_price_tries": ("Цена видео в сундуках, попыток", _plain),
     "game_topup_enabled": ("Пополнение звёзд в игре", _switch),
-    "withdraw_days": ("Дней до вывода звёзд", _plain),
     "withdraw_min": ("Наименьший вывод", _stars),
     "withdraw_require_deposit": ("Вывод только после покупки", _switch),
     "withdraw_wager_x": ("Множитель отыгрыша", _plain),

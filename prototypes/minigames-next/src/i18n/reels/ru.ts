@@ -6,6 +6,8 @@ export const words = {
   catchSure: "СЛЕДУЮЩАЯ ТОЧНО С ПРИЗОМ",
   big: ["ОТЛИЧНО!", "ВОТ ЭТО ДА!", "СУПЕРПРИЗ!"],
   // «ПОПЫТКА», «ПОПЫТКИ» and «ПОПЫТОК» are painted (rl_w_try*, tools/make-words.py): which of them, `triesForm`
+  /** calm top-bar pill when the player has 0 tries (scenes/reels.ts) */
+  buyTries: "Купить попытки",
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
   coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",
@@ -19,7 +21,6 @@ export const words = {
     many: { title: "5 ВИДЕО СРАЗУ!", line: "Выбери для всех, спешить не нужно", btns: ["ВСЕ В ЧАТ", "НА КЛЮЧИ"] },
     over: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, попытка осталась у тебя", btns: ["НА ГЛАВНУЮ"] },
     saved: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, шестерёнки сохранены", btns: ["НА ГЛАВНУЮ"] },
-    window: { title: "ОКНО ВЫВОДА ОТКРЫТО", line: "Вывод звёзд через {n}, условия внутри", btns: ["ПОДРОБНЕЕ"] },
   },
   /** «КАК ИГРАТЬ» (screens/sheets/reelsRules.ts); the lines with a number in them: `rulesText` */
   rules: {
@@ -49,8 +50,7 @@ const form = (n: number): 0 | 1 | 2 => { // not-look: the rule of the last two d
 };
 /** the board of a discount that waits: so many of its chests are still shut */
 export const chestsLine = (left: number): string => words.boards.sale.line.replace("Три сундука", ["Один сундук", "Два сундука", "Три сундука"][left - 1] ?? "Три сундука");
-/** «21 день», «3 попытки» */
-export const daysWord = (n: number): string => `${n} ${["день", "дня", "дней"][form(n)]}`;
+/** «3 попытки» */
 export const triesWord = (n: number): string => `${n} ${["попытка", "попытки", "попыток"][form(n)]}`;
 export const rulesText = {
   gears: (percent: number, all: number): string => `Лови *шестерёнки*: каждая прибавляет *${percent} %* к шансу следующего спина, а все ${all} — *точно приз*`,

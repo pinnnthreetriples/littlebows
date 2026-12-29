@@ -11,7 +11,7 @@ from shop_bot.services.games.antifraud import tries_left, tries_word
 from shop_bot.services.games.profile import Withdrawal, withdrawal_line
 from shop_bot.services.i18n import using
 from tests.webapp.conftest import PLAYER, open_game
-from tests.webapp.withdraw_helpers import DAYS, deposit, give, ready, take, window
+from tests.webapp.withdraw_helpers import deposit, give, take
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -70,7 +70,7 @@ WAGER = "Play games for {} ⭐ more to withdraw. Only tries bought with money co
 
 @pytest.mark.parametrize(
     ("bought", "error", "english"),
-    [(False, "deposit_required", DEPOSIT), (True, "wager_required", WAGER.format(1200))],
+    [(False, "deposit_required", DEPOSIT), (True, "wager_required", WAGER.format(1000))],
 )
 async def test_a_refusal_counts_tries_in_russian_only(
     web: TestClient, sessionmaker: async_sessionmaker, bought: bool, error: str, english: str
@@ -79,8 +79,7 @@ async def test_a_refusal_counts_tries_in_russian_only(
     await give(sessionmaker, keys=1, stars=600)
     if bought:
         await deposit(sessionmaker)
-    await window(sessionmaker, DAYS + 1)
-    assert await _refusal(web) == (error, "Тебе осталось сыграть 48 попыток, купленных за деньги.")
+    assert await _refusal(web) == (error, "Тебе осталось сыграть 40 попыток, купленных за деньги.")
     await _lang(sessionmaker, "en")
     assert await _refusal(web) == (error, english)
 
@@ -93,26 +92,16 @@ async def test_a_purchase_alone_is_one_try(
         await Uow(session).settings.set("withdraw_wager_x", "0")
         await session.commit()
     await give(sessionmaker, keys=1, stars=600)
-    await window(sessionmaker, DAYS + 1)
     assert await _refusal(web) == (
         "deposit_required",
         "Тебе осталось сыграть 1 попытку, купленную за деньги.",
     )
 
 
-async def test_a_window_still_running_is_not_open_yet(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await open_game(sessionmaker)
-    await ready(sessionmaker)
-    await window(sessionmaker, 1)
-    assert await _refusal(web) == ("not_ready", "Вывод ещё не открыт.")
-
-
 def test_the_bots_profile_still_counts_stars_in_english() -> None:
     with using("en"):
-        text, entities = withdrawal_line(Withdrawal(opened=True, wager_left=900, tries_left=36))
-        asked, _ = withdrawal_line(Withdrawal(opened=True, need_deposit=True, tries_left=1))
+        text, entities = withdrawal_line(Withdrawal(wager_left=900, tries_left=36))
+        asked, _ = withdrawal_line(Withdrawal(need_deposit=True, tries_left=1))
     assert text == WAGER.format(900)
     assert [(e.type, e.offset, e.length) for e in entities] == [("bold", 15, 3)]
     assert asked == DEPOSIT

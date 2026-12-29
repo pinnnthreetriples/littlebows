@@ -1,10 +1,10 @@
 // The game's animations play on every phone (owner 2026-12-22): on the weak quality levels, in a browser that has no WebGL2, and after
 // a Telegram that says «deactivated» and never «activated». The quality level may only thin the particles and lower the resolution.
 import { test, expect, type Page } from "@playwright/test";
-import { errors, go, HASH, home, homeAtRest, installTelegram, json, mockServer, openGame, QUERY, stateBody, withdrawBody } from "./tg";
+import { errors, go, HASH, home, homeAtRest, installTelegram, mockServer, openGame, QUERY, stateBody } from "./tg";
 
 interface Pic { visible: boolean; alpha: number; x: number; y: number }
-interface Node extends Pic { label?: string; children: Node[]; flies?: Pic[]; pBulbs?: Pic[]; lamps?: Pic[]; lit?: { v: number }[]; rays?: Pic & { rotation: number } }
+interface Node extends Pic { label?: string; children: Node[]; flies?: Pic[]; pBulbs?: Pic[] }
 
 const openAt = (page: Page, q: string) => page.goto(`next/${QUERY}&q=${q}${HASH}`);
 /** the home's motes and the portal's bulbs as they are now */
@@ -23,20 +23,22 @@ async function lightsMove(page: Page): Promise<void> {
 }
 
 for (const q of ["low", "lite"])
-  test(`the home's lights move and «ОКНО ОТКРЫТО» has its lamps and rays: ${q}`, async ({ page }) => {
+  test(`the home's lights move and the room's burst rays turn: ${q}`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page, stateBody({ keys: 2 }));
-    await page.route("**/api/room/enter", (r) => json(r, { withdraw: withdrawBody({ state: "run", left: 21 * 86400 }), opened_now: true }));
     await openAt(page, q);
     await home(page);
     await lightsMove(page);
     await go(page, "room");
-    // every lamp of the days has lit and shows it, over the rays
-    await expect.poll(() => page.evaluate(() => {
-      const find = (c: Node): Node | undefined => (c.label === "windowOpened" ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k), undefined));
-      const w = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
-      return w ? { lit: w.lamps!.filter((s, i) => w.lit![i].v === 1 && s.alpha > 0).length, all: w.lamps!.length, rays: w.rays!.alpha > 0 && w.rays!.rotation !== 0 } : null;
-    }), { timeout: 30_000, intervals: [100] }).toEqual({ lit: 21, all: 21, rays: true });
+    const angle = () => page.evaluate(() => {
+      const find = (c: Node): Node | undefined => (c.label === "burst" ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k), undefined));
+      const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
+      const ray = b?.children[1] as (Pic & { rotation: number }) | undefined;
+      return ray && ray.alpha > 0 ? ray.rotation : null;
+    });
+    let first: number | null = null;
+    await expect.poll(async () => (first = await angle()), { timeout: 20_000 }).not.toBeNull();
+    await expect.poll(async () => (await angle()) !== first, { timeout: 10_000, message: "the room's rays turn" }).toBe(true);
   });
 
 test("a browser without WebGL2: the game is drawn, nothing throws, the lights move", async ({ page }) => {

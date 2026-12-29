@@ -87,29 +87,29 @@ test("five videos at once: one choice for all of them, without a clock; the keys
   expect(wrong).toEqual([]);
 });
 
-test("his stars open the withdrawal: when they can be taken out, once, and the window that tells of it", async ({ page }) => {
-  const has = player();
-  await server(page, has);
-  let n = 0;
-  await page.route("**/api/reels/spin", (r) => {
-    n++;
-    has.tries--;
-    has.stars += 50;
-    return json(r, reelsStars(50, { play_id: 500 + n, tries: has.tries, stars_balance: has.stars, opened_now: n === 1 }));
-  });
+test("0 tries: neutral endless demo spin without prizes or forced shop, calm buy-attempts button opens shop", async ({ page }) => {
+  const w = watch(page), wrong = errors(page);
+  await server(page, { tries: 0, stars: 100, keys: 1 });
   await enter(page);
   await settle(page);
+  await says(page, "Купить попытки");
+  expect((await reels(page))!.buyBtn, "calm buy-attempts pill is visible").toBe(true);
+  expect((await texts(page)).some((t) => t.text === "ПОПЫТКИ"), "no shop sheet popped open").toBe(false);
   await tapLabel(page, "gem");
-  await until(page, (r) => r.board === "window", "it is said");
-  await says(page, "Вывод звёзд через 21 день, условия внутри");
-  await tapBoard(page);
-  await says(page, "ВЫВОД ЗВЁЗД");
-  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
-  await settle(page);
+  await until(page, (r) => r.busy, "first neutral demo spin starts");
+  await until(page, (r) => !r.busy, "first neutral demo spin rests");
   await tapLabel(page, "gem");
-  await until(page, (r) => !r.busy && r.wallet === 200, "the next win");
-  await page.waitForTimeout(3000);
-  expect((await reels(page))!.board, "never again").toBeNull();
+  await until(page, (r) => r.busy, "second neutral demo spin starts");
+  await until(page, (r) => !r.busy, "second neutral demo spin rests");
+  expect(w.count("/api/reels/spin"), "zero server spin requests").toBe(0);
+  const state = (await reels(page))!;
+  expect(state.wallet).toBe(100);
+  expect(state.tickets).toBe(0);
+  expect(state.board).toBeNull();
+  expect((await texts(page)).some((t) => t.text === "ПОПЫТКИ"), "still no forced shop sheet").toBe(false);
+  await tapText(page, /^Купить попытки$/);
+  await says(page, "ПОПЫТКИ");
+  expect(wrong).toEqual([]);
 });
 
 test("the first entry: how it is played, then the prize that waits; never by itself again", async ({ page }) => {
@@ -216,21 +216,6 @@ test("he has gone before the reels stood: the home tells what they brought", asy
   await backHome(page);
   answer();
   await told(page, "«Барабаны»: +50 ★");
-});
-
-test("he leaves while the reels still run: the home tells what they bring, and the days of the withdrawal wait for his next visit", async ({ page }) => {
-  const has = player();
-  await server(page, has);
-  await page.route("**/api/reels/spin", (r) => json(r, reelsStars(50, { tries: 5, stars_balance: (has.stars = 150) })));
-  await enter(page);
-  await settle(page);
-  const came = page.waitForResponse("**/api/reels/spin");
-  await tapLabel(page, "gem");
-  await came;
-  await backHome(page);
-  await told(page, "«Барабаны»: +50 ★");
-  await enterAgain(page);
-  await until(page, (r) => r.board === "window", "the days are told now");
 });
 
 test("won tickets are shown and counted into the console, a won coupon flies to the way back", async ({ page }) => {

@@ -59,7 +59,7 @@ test("won stars buy no spin, however many: the window of tries comes and nothing
 
 test("a withdrawal takes the won stars, the ones to play with stay", async ({ page }) => {
   await installTelegram(page);
-  await mockServer(page, stateBody({ wallet: { play: 40, out: 600 }, withdraw: withdrawBody({ state: "ready", available: 600 }) }));
+  await mockServer(page, stateBody({ wallet: { play: 40, out: 600 }, withdraw: withdrawBody({ available: 600 }) }));
   await page.route("**/api/withdraw", async (r) => {
     await noMoreState(page);
     await json(r, { amount: 600, stars_balance: 40, withdraw: withdrawBody() });

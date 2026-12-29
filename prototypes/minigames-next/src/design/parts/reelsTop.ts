@@ -22,6 +22,11 @@ export const topLook = {
   /** the way back (the app's own button, as big as everywhere): its middle from the corner, px of a screen 390 wide; under Telegram's buttons its middle is `under` px below them.
    *  It hangs clear of the arch and its lamps */
   back: { of: 390, x: 26, y: 26, under: 21, /** px left free at the screen's edge */ air: 4 },
+  /** calm top-center «Купить попытки» pill shown when the player has 0 tries (scenes/reels.ts) */
+  buy: {
+    w: 164, h: 34, padX: 16, gap: 8, minW: 80,
+    plate: { fill: "ink5", alpha: 0.84, rim: "gold7", rimAlpha: 0.55, rimW: 1.5 },
+  },
   /** specks of gold dust that hang in it: how far under the arch's crest they come */
   dust: { n: 9, sizeMin: 0.05, sizeMax: 0.12, sMin: 11, sMax: 19, a: 0.5, drift: 34, driftHz: 0.35, blink: 0.9, under: 90, tint: 0xffcf7a },
 } as const;

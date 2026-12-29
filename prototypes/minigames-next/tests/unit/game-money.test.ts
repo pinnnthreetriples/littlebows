@@ -301,23 +301,27 @@ describe("the chests of a discount", () => {
 });
 
 describe("the withdrawal", () => {
-  const run = { ...WITHDRAW, state: "run", left: 86_400 };
-  const ready = { ...WITHDRAW, state: "ready", ask: true };
-  it("its window is the server's: none, run until its time is over, ready", async () => {
-    expect(game.getWithdraw()).toMatchObject({ state: "none", left: 0, days: 21, min: 50, needDeposit: false, wagerLeft: 0 });
-    vi.useFakeTimers();
-    await start({ withdraw: { ...run, left: 10, need_deposit: true, wager_left: 40 } });
-    expect(game.getWithdraw()).toMatchObject({ state: "run", left: 10, needDeposit: true, wagerLeft: 40 });
-    vi.advanceTimersByTime(11_000);
-    expect(game.getWithdraw()).toMatchObject({ state: "ready", left: 0 });
+  const ready = { ...WITHDRAW, available: 70 };
+  it("reads eligibility fields from the server", async () => {
+    expect(game.getWithdraw()).toEqual({ min: 50, available: 0, needDeposit: false, wagerLeft: 0, pending: 0 });
+    await start({ withdraw: { min: 100, available: 60, need_deposit: true, wager_left: 40, pending: 25 } });
+    expect(game.getWithdraw()).toEqual({ min: 100, available: 60, needDeposit: true, wagerLeft: 40, pending: 25 });
   });
 
   it("takes out the won stars alone", async () => {
     await start({ withdraw: ready });
-    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW } }];
+    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 30, withdraw: { ...WITHDRAW, pending: 70 } } }];
     expect(await game.withdraw()).toBe(70);
     expect(accounts()).toEqual([30, 0, 30]);
-    expect(game.getWithdraw()).toMatchObject({ state: "none", ask: false });
+    expect(game.getWithdraw()).toMatchObject({ available: 0, pending: 70 });
+  });
+
+  it("partial withdrawal leaves the rest on the won balance", async () => {
+    await start({ withdraw: { ...WITHDRAW, available: 50 } });
+    server.answers["/api/withdraw"] = [{ body: { amount: 50, stars_balance: 50, withdraw: { ...WITHDRAW, available: 0, wager_left: 20, pending: 50 } } }];
+    expect(await game.withdraw()).toBe(50);
+    expect(accounts()).toEqual([30, 20, 50]);
+    expect(game.getWithdraw()).toMatchObject({ available: 0, wagerLeft: 20, pending: 50 });
   });
 
   it("stars won meanwhile stay his", async () => {
@@ -340,30 +344,12 @@ describe("the withdrawal", () => {
   });
 
   it("refused changes nothing, and the next one is new", async () => {
-    server.answers["/api/withdraw"] = [{ status: 400, body: { error: "not_ready", message: "Рано" } }, { status: 400, body: { error: "not_ready", message: "Рано" } }];
-    await expect(game.withdraw()).rejects.toMatchObject({ code: "not_ready", message: "Рано" });
-    await expect(game.withdraw()).rejects.toMatchObject({ code: "not_ready" });
+    server.answers["/api/withdraw"] = [{ status: 400, body: { error: "wager_required", message: "Рано" } }, { status: 400, body: { error: "wager_required", message: "Рано" } }];
+    await expect(game.withdraw()).rejects.toMatchObject({ code: "wager_required", message: "Рано" });
+    await expect(game.withdraw()).rejects.toMatchObject({ code: "wager_required" });
     const ids = bodies("/api/withdraw").map((b) => b.request_id);
     expect(ids[1]).not.toBe(ids[0]);
     expect(accounts()).toEqual([30, 70, 100]);
-  });
-
-  it("the room opens its window: said once, and never when the answer is lost", async () => {
-    server.answers["/api/room/enter"] = [{ status: 500 }, { body: { withdraw: run, opened_now: true } }, { body: { withdraw: run, opened_now: false } }];
-    expect(await game.enterRoom()).toBe(false);
-    expect(game.getWithdraw().state).toBe("none");
-    expect(await game.enterRoom()).toBe(true);
-    expect(game.getWithdraw()).toMatchObject({ state: "run", left: 86_400 });
-    expect(await game.enterRoom()).toBe(false);
-  });
-
-  it("the last day's window is told to the server once shown; a preview of the site tells and opens nothing", async () => {
-    await start({ withdraw: ready });
-    game.withdrawSeen();
-    expect([game.getWithdraw().ask, changing()]).toEqual([false, ["/api/withdraw/seen"]]);
-    await start({ withdraw: ready, telegram_only: { url: "https://t.me/x" } });
-    game.withdrawSeen();
-    expect([game.getWithdraw().ask, await game.enterRoom(), changing()]).toEqual([false, false, []]);
   });
 });
 

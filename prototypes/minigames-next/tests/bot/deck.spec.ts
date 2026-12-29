@@ -146,7 +146,7 @@ test("the gift of the day waits while the deck leads on into the room, and opens
   await tapText(page, /^Открыть( сундук)?$/i);
   await tapText(page, /^Продать$/i, 40_000);
   await tapText(page, /^В комнату$/i, 40_000);
-  await expect.poll(() => w.count("/api/room/enter"), { timeout: 40_000, message: "the room" }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("roomHub")), { timeout: 40_000, message: "the room" }).toBe(true);
   // measures that nothing opens over the room: a fixed wait on purpose
   await page.waitForTimeout(6000);
   expect(await sees(/^ДНИ ПОДРЯД$/)(), "the gift's window over the room").toBe(false);

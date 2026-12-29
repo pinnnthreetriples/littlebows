@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos.reel_stats import ReelStatsRepo
+from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import TEST_TOKEN
@@ -54,9 +55,10 @@ async def test_the_week_and_the_fund_count_the_players_alone(
     await _play(sessionmaker, cost=70, at=utc_now() - timedelta(days=8))
     shown = await _send(web, "GET", PATH)
     assert shown["week"] == {"free": 3, "bought": 2, "income": 50, "given": 181}  # 60 + 120.9
-    assert shown["fund"] == 1_120 // 2 - 60  # an admin made one later: his old spins stay paid
+    pct = int(DEFAULTS["reels_fund_pct"])
+    assert shown["fund"] == 1_120 * pct // 100 - 60  # an admin later: old spins stay paid
     await _play(sessionmaker, kind="stars", amount=1_000)
-    assert (await _send(web, "GET", PATH))["fund"] == 1_120 // 2 - 1_060  # below 0 as it is
+    assert (await _send(web, "GET", PATH))["fund"] == 1_120 * pct // 100 - 1_060  # below 0 as it is
 
 
 async def test_the_latest_spins_come_in_pages(
@@ -115,18 +117,18 @@ async def test_the_report_says_when_it_is_too_early_to_judge(
     assert (found["days"], found["players"], found["spins"], found["bought"]) == (30, 1, 12, 3)
     assert found["hits"] == {
         "fact": 0.25,
-        "plan": pytest.approx(0.462 * 9 / 12 + 0.591 / 4),
+        "plan": pytest.approx(0.450 * 9 / 12 + 0.605 / 4),
         "early": True,
     }
     assert found["back"]["fact"] == pytest.approx(0.2) and found["back"]["early"] is True
-    assert found["back"]["plan"] == pytest.approx(0.4309, abs=1e-4) and found["back"]["stray"] > 1
+    assert found["back"]["plan"] == pytest.approx(0.5601, abs=1e-4) and found["back"]["stray"] > 1
     named = {(row["kind"], row["amount"]): row for row in found["prizes"]}
     assert named["empty", 0]["came"] == 9 and named["empty", 0]["early"] is False
     assert named["stars", 5] == {
         "kind": "stars",
         "amount": 5,
         "came": 3,
-        "plan": pytest.approx(0.13 * 12),
+        "plan": pytest.approx(0.12 * 12),
         "early": True,
     }
     assert [row["kind"] for row in found["prizes"]][:2] == ["stars", "stars"]

@@ -10,10 +10,16 @@ from alembic import command
 from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI
-from shop_bot.services import seed_data
 from tests.unit.test_migrations import _migrate
 
 BEFORE, THIS = "z3luckprofile", "z4withdraw"
+HISTORICAL_WITHDRAW_READY = (
+    "Вывод звёзд: время пришло",
+    "✅ Звёзды можно вывести",
+    "💸 Вывести",
+    "sys:stars_withdraw",
+    "primary",
+)
 
 
 def _url(db: Path) -> str:
@@ -47,13 +53,11 @@ async def test_a_seeded_base_gets_the_columns_the_table_and_the_screen(tmp_path:
         db, "SELECT withdraw_started_at, withdraw_seen, withdraw_notified, game_stars FROM users"
     ) == [(None, 0, 0, 40)]
     assert _rows(db, "SELECT count(*) FROM payouts") == [(0,)]
-    spec = seed_data.SCREENS["withdraw_ready"]
-    button = spec["rows"][0][0]
     assert _rows(
         db,
         "SELECT screens.title, screens.text, buttons.text, buttons.action, buttons.style "
         "FROM screens JOIN buttons ON buttons.screen_id = screens.id WHERE screens.\"key\" = 'withdraw_ready'",
-    ) == [(spec["title"], spec["text"], button["text"], button["action"], button["style"])]
+    ) == [HISTORICAL_WITHDRAW_READY]
 
 
 async def test_an_empty_base_leaves_the_screen_to_the_seed(tmp_path: Path) -> None:

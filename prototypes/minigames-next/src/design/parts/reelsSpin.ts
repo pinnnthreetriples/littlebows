@@ -36,6 +36,8 @@ export const spinLook = /* @__PURE__ */ skinned({
   eye: { press: { k: 0.038, s: 0.05, backS: 0.12 }, run: { k: [0.012, 0.034], from: 14, to: 30, heat: 0.005, /** and it creeps nearer all the while: so much a s, for so long */ creep: [0.005, 2], /** how much of it is left as so many reels stand: it does not let go of them before the last one, and comes nearest to that; how far it leans to the reels that still run: 1: the screen's right edge stays where it is */ hold: [1, 0.96, 0.98, 1.16], lean: [0, 0, 0.3, 0.7], leanRate: 5 }, /** the wait for the last reel: as near at first and at the end, slower and slower to begin with; it holds its breath with the reel */ wait: { k: [0.006, 0.015], pow: 1.7, lean: 0.5 }, w: 26, damp: 0.42, kick: { y: [14, 18, 25, 40], x: 12, w: 34, damp: 0.3, rest: 0.4 }, recoil: 0.22, quick: 0.8, win: { k: [0.008, 0.032], leap: [0.35, 1.3] }, tall: 1150, rest: 0.0004 },
   /** seconds between the starts of neighbours */
   gap: { normal: 0.05, quick: 0.028 },
+  /** brief reel-spin beat before aiming a neutral 0-attempts demo spin, s */
+  demoSpinS: { normal: 0.22, quick: 0.08 },
 
   /** The press: the ruby is squeezed and bursts (the times and sizes of the stone), the console gives under it (units down, rad a s, how soon it is calm), light swells in the
    *  stone, two rings leave it, sparks of rose and gold; then its magic flies round (reelsMagic.ts) and lets the reels go one after another */

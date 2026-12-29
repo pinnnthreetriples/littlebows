@@ -1,5 +1,5 @@
 // The board: the machine's own words over the reels. A discount or gears that came by themselves wait here for one tap, its pictures are on their way, the prizes are
-// over, the days of the withdrawal have begun, several videos are chosen for at once. One panel, made ahead in steps with the words of every face, so
+// over, several videos are chosen for at once. One panel, made ahead in steps with the words of every face, so
 // nothing is made in the frame it opens.
 import { Container, Rectangle, RenderLayer } from "pixi.js";
 import { sfx } from "../../../core/sound";

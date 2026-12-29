@@ -1,13 +1,12 @@
 // What «Барабаны» say with a number in it (i18n/reels/ru.ts): the word's form, and what each prize is in the rules' list.
 import { describe, expect, it } from "vitest";
-import { daysWord, prizeLine, triesWord } from "../../src/i18n/reels/ru";
+import { prizeLine, triesWord } from "../../src/i18n/reels/ru";
 
 const plain = (s: string): string => s.replace(/\u00A0/g, " ");
 const prize = (kind: string, amount: number, length = 3, rows = 1) => ({ kind, amount, length, rows });
 
 describe("the words after a number", () => {
   it("1, 2 to 4, the others, 11 to 14", () => {
-    expect([1, 2, 5, 11, 14, 21, 22, 25, 111, 121].map(daysWord).map(plain)).toEqual(["1 день", "2 дня", "5 дней", "11 дней", "14 дней", "21 день", "22 дня", "25 дней", "111 дней", "121 день"]);
     expect([1, 3, 12].map(triesWord).map(plain)).toEqual(["1 попытка", "3 попытки", "12 попыток"]);
   });
 });

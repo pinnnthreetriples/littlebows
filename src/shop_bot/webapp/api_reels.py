@@ -27,8 +27,8 @@ POST /api/reels/spin  {request_id, round, caught (0 to 8): the round of gears th
                       stars paid for the pack; 0: a try nobody paid for with money),
                       gears: offered (after this spin), used (caught in the round it used, or null),
                       added (they brought the prize), next (`gears_next` as it is now, in every answer
-                      with a spin). Won stars add `withdraw` and `opened_now`, as a spin of
-                      the secret room does (withdraw.py); a repeat says `opened_now` as the first did.
+                      with a spin). Won stars add `withdraw`, as a spin of the secret room does
+                      (withdraw.py).
                       The page adds them up into one `reels_visit` (events.py). `sector` is null and
                       `product_name` says nothing of won stars. One request is one spin: ten in a row
                       are ten requests, each with its own id, and a repeated id answers the same spin
@@ -160,9 +160,8 @@ async def _answer(request: web.Request, result: SpinResult) -> dict[str, Any]:
     on = await playable(uow, request[IS_ADMIN])  # a repeat is answered while they are closed too
     left = await gears.spins_left(uow, user_id) if on else None
     body = await _play_body(request, play, left)
-    if result.kind == "stars":  # they can be taken out: the first ones start the window
+    if result.kind == "stars":  # they can be taken out: refresh withdrawal state
         body["withdraw"] = await withdraw_json(uow, await uow.users.get(user_id), utc_now())
-        body["opened_now"] = result.opened_now
     return body
 
 

@@ -1,11 +1,10 @@
 """The JSON API of the stars withdrawal (the contract is in services/games/withdraw.py).
 
-POST /api/room/enter     {} -> {withdraw, opened_now}: the room was opened; with a key and no window
-                          one starts (`opened_now` is true only then)
-POST /api/withdraw       {request_id} -> {amount, stars_balance, withdraw}: the whole balance is taken
-                          out; a repeat of the request_id answers the same and takes nothing more.
-                          A refusal is 400 {error: "not_ready" | "below_min", message}
-POST /api/withdraw/seen  {} -> {}: the window of the last day was shown in the game"""
+POST /api/withdraw  {request_id} -> {amount, stars_balance, withdraw}: withdraws the eligible won
+                    stars (partial up to the wagering cap if >= min); a repeat of the request_id
+                    answers the same and takes nothing more.
+                    A refusal is 400 {error: "below_min" | "deposit_required" | "wager_required",
+                    message}."""
 
 from aiohttp import web
 
@@ -18,12 +17,6 @@ from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, body_of
 from shop_bot.webapp.api_room import _open
 from shop_bot.webapp.keys import BOT, CONFIG, UOW, USER_ID
 from shop_bot.webapp.refusals import WITHDRAW, answer_refused
-
-
-async def post_enter(request: web.Request) -> web.Response:
-    await _open(request)
-    await body_of(request)
-    return web.json_response(await withdraw.enter(request[UOW], request[USER_ID], utc_now()))
 
 
 async def post_withdraw(request: web.Request) -> web.Response:
@@ -43,14 +36,5 @@ async def post_withdraw(request: web.Request) -> web.Response:
     return web.json_response(answer)
 
 
-async def post_seen(request: web.Request) -> web.Response:
-    await _open(request)
-    await body_of(request)
-    await withdraw.seen(request[UOW], request[USER_ID])
-    return web.json_response({})
-
-
 def add_routes(app: web.Application) -> None:
-    app.router.add_post("/api/room/enter", post_enter)
     app.router.add_post("/api/withdraw", post_withdraw)
-    app.router.add_post("/api/withdraw/seen", post_seen)

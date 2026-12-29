@@ -34,8 +34,8 @@ test("screens: the days in a row, a purchase and a withdrawal are seen and press
   await page.waitForTimeout(1500);
   await list(page);
 
-  await open(page, /^Окно открыто$/);
-  await sees(page, /^Поехали$/, "the withdrawal's window opens in the room");
+  await open(page, /^Надо доиграть$/);
+  await sees(page, /^ОСТАЛОСЬ СЫГРАТЬ$/, "the withdrawal's wagering screen opens");
   await list(page);
 
   expect(w.api.filter((h) => h.method !== "GET").map((h) => `${h.method} ${h.path}`), "no request that changes anything").toEqual([]);
@@ -193,12 +193,12 @@ test("screens: a window whose code comes late never lands on the list", async ({
   });
   await start(page, { lbPractice: "1" });
   await list(page);
-  await open(page, /^Осталось 14 дней$/);
+  await open(page, /^Меньше минимума$/);
   await page.waitForTimeout(1500);
   await page.mouse.click(14, 253); // the crown, if it is there already
   await page.waitForTimeout(2500);
   come();
-  await sees(page, /^Осталось$/, "the window itself");
+  await sees(page, /^НАКОПЛЕНО$/, "the window itself");
   expect(await shows(page, /^ЭКРАНЫ$/), "it stands over the home").toBe(false);
 });
 

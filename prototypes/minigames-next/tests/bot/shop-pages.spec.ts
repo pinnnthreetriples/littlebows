@@ -129,7 +129,7 @@ for (const [name, x, line] of WINDOWS)
   test(`${name} opened again 0, 50, 150 and 300 ms after it began to close stands whole each time`, async ({ page }) => {
     const errs = errors(page);
     await installTelegram(page);
-    await mockServer(page, stateBody({ tries: 2, free: false, wallet: { play: 0, out: 600 }, withdraw: withdrawBody({ state: "run", left: 12 * 86400, min: 500 }) }));
+    await mockServer(page, stateBody({ tries: 2, free: false, wallet: { play: 0, out: 180 }, withdraw: withdrawBody({ min: 500 }) }));
     await openGame(page);
     await homeAtRest(page);
     await page.mouse.click(x, 37);

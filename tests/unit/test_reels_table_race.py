@@ -7,11 +7,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.reels import editor, table
+from shop_bot.services.games.reels import editor, table, terms
 from shop_bot.services.games.reels.economics import FREE
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.seed_reels import PRIZES
 from tests.reels_setup import no_prizes
+from tests.unit.test_reels_seed import PROD_PRICE, PROD_SECTORS
 from tests.unit.test_reels_table import _id, _seen, _weights, _wins
 
 
@@ -50,11 +51,13 @@ async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker
                     paid_weight=paid,
                 )
             )
+        await uow.wallet.set_sectors(PROD_SECTORS)
+        await uow.settings.set(terms.PRICE, str(PROD_PRICE))
         await uow.settings.set(SWITCH, "1")
         await uow.commit()
     both = asyncio.Barrier(2)
     said = await asyncio.gather(
-        _page(both, filedb, "stars", 50, 1_500), _page(both, filedb, "stars", 100, 400)
+        _page(both, filedb, "stars", 50, 600), _page(both, filedb, "stars", 100, 300)
     )
     async with filedb() as session:
         uow = Uow(session)

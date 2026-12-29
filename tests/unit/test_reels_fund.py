@@ -69,12 +69,12 @@ def test_a_threshold_of_nought_turns_the_fuse_off() -> None:
 
 async def test_the_fund_is_a_share_of_the_paid_stars_less_the_stars_won(uow: Uow) -> None:
     await setup(uow)
-    await _fuse(uow, pct=50)
+    await _fuse(uow, pct=65)
     assert await fund.big_open(uow) == fund.BigPrizes(500, 0)
     await past(uow, cost=1001)
     await past(uow, "stars", 100)
     await past(uow, "videos", 3, cost=200)
-    assert (await fund.big_open(uow)).fund == 1201 * 50 // 100 - 100
+    assert (await fund.big_open(uow)).fund == 1201 * 65 // 100 - 100
     await past(uow, "stars", 10_000)
     assert (await fund.big_open(uow)).fund == 0
     await stored(uow, fund.FUND_PCT, "250")  # a damaged row: never more than was paid

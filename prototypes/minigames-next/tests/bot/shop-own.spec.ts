@@ -149,7 +149,7 @@ test("the connection is gone with the answer: the next tap sends the same reques
 test("a withdrawal that asks for a purchase: its shop takes money only, the player's own stars are no way to pay", async ({ page }) => {
   const w = watch(page);
   await installTelegram(page);
-  await mockServer(page, stateBody({ tries: 0, account: true, wallet: { play: 0, out: 5600 }, withdraw: withdrawBody({ state: "ready", available: 5600, wager_left: 40 }) }));
+  await mockServer(page, stateBody({ tries: 0, account: true, wallet: { play: 0, out: 5600 }, withdraw: withdrawBody({ available: 0, wager_left: 40 }) }));
   await page.route(`**${BUY}`, (r) => json(r, { url: "https://t.me/$own", id: 1, method: "stars" }));
   await openGame(page);
   await home(page);

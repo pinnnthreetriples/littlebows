@@ -3,8 +3,7 @@
 // The hero: the big star in its turning light and the number of stars that can be played; under it, while some of
 // them are only to play with (bought: never taken out), a quiet line with their number; then the card's only button: «ВЫВОД
 // ЗВЁЗД» (how far they are from being taken out), or «ПОПОЛНИТЬ» while the top-up is open. A way on is a gold chip of the wallet's look with its number, its word under it and, on its top
-// edge, a tag of what waits there. The chest of the wins: the stars that can be taken out; the days left while the
-// withdrawal window counts, the clock on its last day, then «ОТЫГРЫШ» while there are stars still to play, a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
+// edge, a tag of what waits there. The chest of the wins: the stars that can be taken out; a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
 // its income dripping, «+0,412», green once there is a whole star to take. A tap on a chip opens its window, where the
 // rest is said. Numbers count up or down to a new value.
 import gsap from "gsap";
@@ -14,8 +13,8 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { ease, legible, palette } from "../../design/tokens";
 import { BoxedLight } from "../../fx/boxedLight";
 import { glow, rays } from "../../fx/textures";
-import { DAY, getWithdraw, topupClosed, type Wallet } from "../../services/game";
-import { num, numParts, t as tr, time } from "../../services/i18n";
+import { getWithdraw, topupClosed, type Wallet } from "../../services/game";
+import { num, numParts, t as tr } from "../../services/i18n";
 import type { Totals } from "../../services/staking";
 import { ValueChip } from "../../ui/pixi/chip";
 import { capsule, jelly } from "../../ui/pixi/frames";
@@ -187,7 +186,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const height = (): number => (stake || !topupClosed() ? S.h : S.bare) + down;
   const place = (): void => {
     if (!W || !last) return;
-    const { w, s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2 + down, h = height();
+    const { s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2 + down, h = height();
     hero.x = total.x = play.x = W / 2;
     const ck = `${W}|${down}|${h}`;
     if (ck !== cutKey) {
@@ -209,11 +208,8 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
     btn!.position.set((W - bw) / 2, S.btn.y + down);
     out.root.visible = !topupClosed();
     if (out.root.visible) {
-      // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take: «ВЫВЕСТИ»
-      // (what else is asked is said by the window itself)
-      const wd = getWithdraw(), enough = wd.state === "ready" && w.out >= wd.min;
-      out.look(cw, wd.state === "run" ? { text: wd.left < DAY ? time(wd.left) : tr("wd.days", { n: Math.ceil(wd.left / DAY) }), go: false }
-        : enough && !wd.needDeposit && wd.wagerLeft <= 0 ? { text: tr("wd.go.short"), go: true } : null);
+      const wd = getWithdraw();
+      out.look(cw, wd.available >= wd.min ? { text: tr("wd.go.short"), go: true } : null);
       out.root.position.set(stake ? S.pad + cw / 2 : W / 2, cy);
     }
     if (!stake) return;

@@ -203,11 +203,11 @@ test("«НЕТ ПОПЫТОК» with a new price: the refusal stands over the bu
 });
 
 test("a withdrawal refused because the stars went elsewhere: the window has the new numbers and keeps the words", async ({ page }) => {
-  const state = stateBody({ stars: 600, withdraw: withdrawBody({ state: "ready", available: 600 }) });
+  const state = stateBody({ stars: 600, withdraw: withdrawBody({ available: 600 }) });
   await installTelegram(page);
   await mockServer(page, state);
   await page.route("**/api/withdraw", (r) => {
-    Object.assign(state, stateBody({ stars: 20, withdraw: withdrawBody({ state: "ready", available: 20 }) }));
+    Object.assign(state, stateBody({ stars: 20, withdraw: withdrawBody({ available: 0 }) }));
     return json(r, { error: "below_min", message: "Для вывода нужно не меньше 100 звёзд." }, 400);
   });
   await openGame(page);
@@ -226,7 +226,7 @@ test("a withdrawal refused because the stars went elsewhere: the window has the 
 test("a refusal over the tallest window of the withdrawal: its title stays on the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await installTelegram(page);
-  await mockServer(page, stateBody({ stars: 12700, withdraw: withdrawBody({ state: "ready", available: 12700, min: 500, pending: 12700 }) }));
+  await mockServer(page, stateBody({ stars: 12700, withdraw: withdrawBody({ available: 12700, min: 500, pending: 12700 }) }));
   await page.route("**/api/withdraw", (r) => json(r, { error: "notice", message: "Не сейчас" }, 400));
   await openGame(page);
   await home(page);

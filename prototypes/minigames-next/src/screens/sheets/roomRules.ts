@@ -1,12 +1,12 @@
 // The secret room's «?» (owner 2026-12-22): how the room works in three lines, each beside a living picture (the key, the
 // sapphire, the star), then on a second page taking the stars out in short numbered lines (the terms of
-// withdraw.ts, words and all; the days and the least withdrawal are the server's). One button leads through both. Its look: design/parts/room.ts `scene.rules`.
+// withdraw.ts, words and all; the least withdrawal is the server's). One button leads through both. Its look: design/parts/room.ts `scene.rules`.
 import { Container, type TextureSource } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { roomLook } from "../../design/parts/room";
 import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
-import { accountPays, getWithdraw, topupClosed } from "../../services/game";
+import { accountPays, topupClosed } from "../../services/game";
 import { pic, warmWord } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -80,7 +80,7 @@ const once = (make: () => Container): Step => () => {
 const rules = new RulesWindow({
   title: () => tk("room.title"),
   tone: "epic",
-  lines: () => [[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, accountPays() ? "room.rules.starsBuy" : "room.rules.stars", { d: getWithdraw().days }]],
+  lines: () => [[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, accountPays() ? "room.rules.starsBuy" : "room.rules.stars"]],
   go: () => tk("intro.next"),
   more: (inner) => [
     ...pageTexts().flatMap((text, i) => [() => warmWord("hot", `${i + 1}.`), once(() => terms(inner, [text]).node)]),

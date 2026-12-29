@@ -23,28 +23,17 @@ from shop_bot.services.lifetime import utc_now
 STARS = mark("⭐ Звёзды — {count}")
 KEYS = mark("🔑 Ключи — {count}")
 DISCOUNT = mark("🏷 Скидка на видео −{percent}% до {time}")
-NOT_OPEN = mark("Войди в секретную комнату, чтобы открыть вывод звёзд")
-WAIT = mark("⏳ До вывода {days} {word}")
 READY = mark("✅ Можно вывести {count} ★")
 SHORT = mark("До вывода не хватает {count} ★")
-RULES = mark("📜 Почему столько ждать — {rules}")
-RULES_LINK = mark("правила Telegram")
-# Telegram's own rules on the 21 days before earned stars can be withdrawn (section 4.1)
-RULES_URL = "https://telegram.org/tos/content-creator-rewards#4-1-balance"
 
-DAY = 86400
 Piece = tuple[str, list[MessageEntity]]
 
 
 @dataclass(frozen=True)
 class Withdrawal:
-    """The player's stars withdrawal: whether the window has opened (the first entry into the
-    secret room with a key), the days it still runs, the stars that can be taken now, the
-    stars missing to the minimum, and what else is asked: a deposit, the stars still to play
-    and the same in tries."""
+    """The player's stars withdrawal: the stars that can be taken now, the stars missing to the
+    minimum, and what else is asked: a deposit, the stars still to play and the same in tries."""
 
-    opened: bool
-    days_left: int = 0
     stars: int = 0
     short: int = 0
     need_deposit: bool = False
@@ -53,30 +42,17 @@ class Withdrawal:
 
 
 async def withdrawal(uow: Uow, user_id: int) -> Withdrawal | None:
-    """The player's withdrawal (services/games/withdraw.py): its window and the stars missing."""
+    """The player's withdrawal (services/games/withdraw.py): what can be taken and what is missing."""
     user = await uow.users.get(user_id)
     found = await withdraw_json(uow, user, utc_now())
-    if found["state"] == "none":
-        return Withdrawal(opened=False)
-    days_left = -(-found["left"] // DAY)  # whole days, rounded up
     stars = user.game_stars_out if user else 0
-    short = max(0, found["min"] - stars) if found["state"] == "ready" else 0
     return Withdrawal(
-        opened=True,
-        days_left=days_left,
         stars=found["available"],
-        short=short,
+        short=max(0, found["min"] - stars),
         need_deposit=found["need_deposit"],
         wager_left=found["wager_left"],
         tries_left=await tries_left(uow, found["need_deposit"], found["wager_left"]),
     )
-
-
-def days_word(n: int) -> str:
-    """The Russian plural of «день»; other languages write their own word in {word}'s place."""
-    if n % 100 in range(11, 15) or n % 10 in (0, 5, 6, 7, 8, 9):
-        return "дней"
-    return "день" if n % 10 == 1 else "дня"
 
 
 def line(template: str, special: dict[str, MessageEntity] | None = None, **values: object) -> Piece:
@@ -120,18 +96,12 @@ def discount_line(percent: int, ends_at: datetime, tz: tzinfo) -> Piece:
 
 
 def withdrawal_line(found: Withdrawal) -> Piece:
-    if not found.opened:
-        return line(NOT_OPEN)
-    if found.days_left > 0:
-        wait = line(WAIT, days=found.days_left, word=days_word(found.days_left))
-        link = MessageEntity(type="text_link", offset=0, length=0, url=RULES_URL)
-        return joined([wait, line(RULES, {"rules": link}, rules=t(RULES_LINK))], "\n")
+    if found.stars > 0:
+        return line(READY, count=found.stars)
     if found.short > 0:
         return line(SHORT, count=found.short)
-    if found.need_deposit or found.wager_left > 0:
-        template, values = still_asked(found.need_deposit, found.wager_left, found.tries_left)
-        return line(template, None, **values)
-    return line(READY, count=found.stars)
+    template, values = still_asked(found.need_deposit, found.wager_left, found.tries_left)
+    return line(template, None, **values)
 
 
 async def profile_tail(

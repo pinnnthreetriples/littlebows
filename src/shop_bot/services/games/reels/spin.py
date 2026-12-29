@@ -12,6 +12,7 @@ nothing, also while the reels are closed: the answer may have been lost on the w
 
 import random
 import secrets
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, tzinfo
 
@@ -30,11 +31,11 @@ from shop_bot.services.games.reels.draw import drawable, open_weights
 from shop_bot.services.games.reels.gears import Catch, Drawn
 from shop_bot.services.games.reels.givers import GIVERS, Win
 from shop_bot.services.games.reels.grid import grid
-from shop_bot.services.games.reels.shut import Shut, shut_now
+from shop_bot.services.games.reels.shut import COUPON_MIN, Shut, shut_now
 from shop_bot.services.games.reels.snapshot import config_of
 from shop_bot.services.games.reels.spent import Spent, choose, take
 from shop_bot.services.games.reels.terms import SWITCH
-from shop_bot.services.games.streak import columns, gift_for
+from shop_bot.services.games.streak import Gift, columns, coupon_of, gift_for
 from shop_bot.services.games.streak import give as give_streak
 from shop_bot.services.i18n import t
 from shop_bot.services.locks import buy_lock
@@ -52,8 +53,6 @@ class SpinResult:
     source: str
     streak: int  # bonus tries the daily streak gave with this spin
     held: bool  # the videos wait for the player's choice (deck.py)
-    # its stars started the withdrawal window; a repeat says so too: the first answer may be lost
-    opened_now: bool = False
     replayed: bool = field(default=False, compare=False)  # a repeat: nothing new happened
 
 
@@ -128,6 +127,31 @@ async def spin(
         raise
 
 
+def _draw(
+    prizes: Sequence[ReelPrize],
+    weights: Sequence[int],
+    caught: int,
+    shut: Shut,
+    rng: random.Random,
+) -> Drawn | None:
+    """Draws a prize with gears. When an active coupon closed coupon/discount and left no small
+    prize open for caught == ALL, falls back to any open non-empty prize (preferring non-big),
+    or empty if every win is closed, instead of deadlocking the round with NothingToWin."""
+    drawn = gears.draw(prizes, weights, caught, rng)
+    if drawn is not None or caught < gears.ALL or not shut.coupon:
+        return drawn
+    non_big = [
+        w if p.kind != EMPTY and not shut.rules.big(p.kind, p.amount) else 0
+        for p, w in zip(prizes, weights, strict=True)
+    ]
+    if any(non_big):
+        return Drawn(rng.choices(prizes, non_big)[0], True)
+    non_empty = [w if p.kind != EMPTY else 0 for p, w in zip(prizes, weights, strict=True)]
+    if any(non_empty):
+        return Drawn(rng.choices(prizes, non_empty)[0], True)
+    return Drawn(rng.choices(prizes, weights)[0], False)
+
+
 async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinResult:
     known = await uow.games.play_by_request(request.request_id)
     if known is not None:
@@ -136,15 +160,25 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
     await gears.check(uow, user.id, request.catch)
     prizes, gone = await _prizes(uow, user.id)
     spent = await choose(uow, user, day_of(request.now))
-    shut = await shut_now(uow, prizes, gone, user.id, spent.source, request.now, request.tz)
+    gift = await gift_for(uow, user.id, spent.free_day) if spent.free_day else None
+    shut = await shut_now(
+        uow,
+        prizes,
+        gone,
+        user.id,
+        spent.source,
+        request.now,
+        request.tz,
+        extra_coupon=coupon_of(gift) >= COUPON_MIN,
+    )
     weights = open_weights(prizes, spent.source, gone=gone, held=shut.held)
     caught = request.catch.count if request.catch else 0
-    drawn = gears.draw(prizes, weights, caught, rng) if weights else None
+    drawn = _draw(prizes, weights, caught, shut, rng) if weights else None
     if drawn is None:
         raise NothingToWin(str(sold_out()))  # nothing is spent yet, and the round stays
     draw = _Draw(drawn, shut, await config_of(uow, prizes))
     spent = await take(uow, user, spent)
-    return await _settle(uow, user, game, request, spent, draw, rng)
+    return await _settle(uow, user, game, request, spent, draw, gift, rng)
 
 
 async def _replay(uow: Uow, play: GamePlay, request: _Request) -> SpinResult:
@@ -156,7 +190,7 @@ async def _replay(uow: Uow, play: GamePlay, request: _Request) -> SpinResult:
     if made is None or user is None:
         raise Notice(_unavailable())
     await uow.refresh(user)  # the answer has the balances as they are now
-    return replace(_result(play, made, request.utc), opened_now=_opened(user, made), replayed=True)
+    return replace(_result(play, made, request.utc), replayed=True)
 
 
 async def _open(uow: Uow, request: _Request) -> tuple[Game, User]:
@@ -179,10 +213,10 @@ async def _prizes(uow: Uow, user_id: int) -> tuple[list[ReelPrize], list[ReelPri
     return prizes, [prize for prize in prizes if prize not in found]
 
 
-async def _journal(uow: Uow, user: User, game: Game, request: _Request, spent: Spent) -> GamePlay:
+async def _journal(
+    uow: Uow, user: User, game: Game, request: _Request, spent: Spent, gift: Gift | None
+) -> GamePlay:
     """The spin's row of `game_plays`; the giver fills in what was won."""
-    # before the row is added: the streak counts the days that had a free play already
-    gift = await gift_for(uow, user.id, spent.free_day) if spent.free_day else None
     row = GamePlay(
         user_id=user.id,
         game_id=game.id,
@@ -212,11 +246,12 @@ async def _settle(
     request: _Request,
     spent: Spent,
     draw: _Draw,
+    gift: Gift | None,
     rng: random.Random,
 ) -> SpinResult:
     """Records the spin, gives its prize and decides whether gears fly out after it."""
     held = user.tries_balance  # its own is taken; the day's gift and the prize are still to come
-    row = await _journal(uow, user, game, request, spent)
+    row = await _journal(uow, user, game, request, spent, gift)
     prize, catch = draw.drawn.prize, request.catch
     symbol = None if prize.kind == EMPTY else prize.symbol  # no line is ever shown for no win
     made = ReelSpin(
@@ -243,11 +278,7 @@ async def _settle(
         await GIVERS[prize.kind].give(won)
     made.offers = await gears.offer(uow, made, draw.shut.rules, held)
     await uow.flush()
-    return replace(_result(row, made, request.utc), opened_now=_opened(user, made))
-
-
-def _opened(user: User, made: ReelSpin) -> bool:
-    return made.kind == "stars" and user.withdraw_started_at == made.created_at
+    return _result(row, made, request.utc)
 
 
 def _result(play: GamePlay, made: ReelSpin, now: datetime) -> SpinResult:

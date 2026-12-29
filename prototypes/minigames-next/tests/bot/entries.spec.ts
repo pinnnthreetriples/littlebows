@@ -153,7 +153,7 @@ test("the wheel tab: a prize opens on a tap; a number saves once, a number past 
   expect(errs).toEqual([]);
 });
 
-test("the editor, room: the withdrawal's days and least balance are shown, bounded and saved with the rest", async ({ page }) => {
+test("the editor, room: the withdrawal's least balance is shown, bounded and saved with the rest", async ({ page }) => {
   const w = watch(page);
   const { room } = await adminServer(page);
   await openGame(page);
@@ -169,11 +169,9 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await tapText(page, /^СОХРАНИТЬ$/);
   await page.waitForTimeout(900);
   expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
-  await tapControl(page, /^Срок, дней$/);
-  await typeNumber(page, "0");
-  await expect.poll(() => shows(page, /^От 1 до 365$/), { timeout: 15_000, message: "out of bounds: the keys say the range and stay" }).toBe(true);
-  await typeNumber(page, "30");
   await tapControl(page, /^Минимум, звёзд$/);
+  await typeNumber(page, "0");
+  await expect.poll(() => shows(page, /^От 1 до 100000$/), { timeout: 15_000, message: "out of bounds: the keys say the range and stay" }).toBe(true);
   await typeNumber(page, "250");
   // «СОХРАНИТЬ» stands under the gifts' settings now
   await page.mouse.move(195, 500);
@@ -183,7 +181,7 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await tapText(page, /^СОХРАНИТЬ$/);
   await expect.poll(() => puts().length).toBe(1);
   const sent = puts()[0].body as Record<string, unknown>;
-  expect([sent.withdraw_days, sent.withdraw_min]).toEqual([30, 250]);
+  expect(sent.withdraw_min).toBe(250);
   expect(Object.keys(sent).filter((k) => k === "spin_price" || k === "packs"), "prices not touched here are not put back").toEqual([]);
   expect([sent.gift_super_stars, sent.gift_super_videos, sent.gift_full_stars, sent.gift_full_tariff], "the gifts go with the rest").toEqual([1000, 50, 3000, 0]);
 });
@@ -338,7 +336,7 @@ test("the editor, prices, gifts and withdrawal: another admin sees them and why 
   await still(/^25$/);
   await still(/^50 · 100$/);
   expect((await texts(page)).filter((t) => WHY.test(t.text)), "why, under the price and under the packs").toHaveLength(2);
-  await still(/^21$/); // the days of the withdrawal
+  await still(/^100$/); // the least withdrawal
   await still(/^1000$/); // the goal of «СУПЕР-ПРИЗ»
   expect((await texts(page)).filter((t) => WHY_TERMS.test(t.text)), "why, under the withdrawal and under the gifts").toHaveLength(2);
   await page.mouse.wheel(0, -4000);

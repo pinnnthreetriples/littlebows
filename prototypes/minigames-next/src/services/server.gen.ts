@@ -4,7 +4,6 @@
 export type GiftKind = "super" | "full";
 export type GiftState = "save" | "ready" | "taken";
 export type ReelsKind = "empty" | "stars" | "videos" | "tries" | "discount" | "coupon";
-export type WithdrawState = "none" | "run" | "ready";
 
 /**
  * The invoice of POST /api/tries/buy and /api/wallet/topup (webapp/api_pay.py).
@@ -296,10 +295,6 @@ export interface Play {
    */
   withdraw?: ServerWithdraw;
   /**
-   * The same: these stars started the window of the withdrawal.
-   */
-  opened_now?: boolean;
-  /**
    * Only one held video, given as three closed chests instead of the cards.
    */
   chests?: Chests;
@@ -455,36 +450,23 @@ export interface ReelGears {
   next: number | null;
 }
 /**
- * The window of the withdrawal (services/games/withdraw.py).
+ * The player's withdrawal eligibility (services/games/withdraw.py).
  */
 export interface ServerWithdraw {
-  state: WithdrawState;
   /**
-   * Seconds until it opens; 0 unless "run".
-   */
-  left: number;
-  /**
-   * The owner's setting.
-   */
-  days: number;
-  /**
-   * The owner's setting: the fewest stars that are taken out.
+   * The owner's setting: the fewest stars that can be withdrawn at once.
    */
   min: number;
   /**
-   * The stars that can be taken out now: all the won and given ones (`ServerWallet.out`) when ready.
+   * The stars that can be withdrawn right now (partial up to the wagering cap if >= min, else 0).
    */
   available: number;
   /**
-   * The last day's window is still to be shown.
-   */
-  ask: boolean;
-  /**
-   * A top-up is asked of the player first; told from the window's first day (antifraud.py).
+   * A top-up is asked of the player first (antifraud.py).
    */
   need_deposit: boolean;
   /**
-   * The stars still to be played before; told from the window's first day (antifraud.py).
+   * The stars still to be played before the minimum withdrawal is unlocked (antifraud.py).
    */
   wager_left: number;
   /**
@@ -542,18 +524,7 @@ export interface PrizeLook {
   rarity: number;
 }
 /**
- * POST /api/room/enter.
- */
-export interface RoomEntered {
-  withdraw: ServerWithdraw;
-  /**
-   * This very entry started the window.
-   */
-  opened_now: boolean;
-}
-/**
- * POST /api/room/spin (services/games/room.py). `withdraw` and `opened_now` are as
- * /api/room/enter answers them: the spin starts the window when the entry's own request was lost.
+ * POST /api/room/spin (services/games/room.py).
  */
 export interface RoomSpin {
   spin_id: number;
@@ -569,7 +540,6 @@ export interface RoomSpin {
   keys: number;
   stars_balance: number;
   withdraw: ServerWithdraw;
-  opened_now: boolean;
 }
 export interface ServerGame {
   id: number;
@@ -864,7 +834,7 @@ export interface ServerWallet {
    */
   play: number;
   /**
-   * Won in the games or given by them: taken out by the withdrawal's window.
+   * Won in the games or given by them: eligible for withdrawal (services/games/withdraw.py).
    */
   out: number;
 }
@@ -904,8 +874,8 @@ export interface TelegramOnly {
   support_url: string;
 }
 /**
- * POST /api/withdraw: all the won and given stars are taken out, the ones to play with stay; a repeat answers the
- * same.
+ * POST /api/withdraw: the eligible won/given stars are taken out, the rest stay; a repeat
+ * answers the same.
  */
 export interface Withdrawn {
   amount: number;

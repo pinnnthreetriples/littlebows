@@ -29,9 +29,7 @@ export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly 
   /** its answer had been lost, and was found again */
   found?: boolean;
   /** tickets won; the percent of the 24-hour coupon for a purchase of videos (a discount whose chests could not be made comes as one too) */
-  tries?: number; coupon?: number;
-  /** its stars opened the window of the withdrawal */
-  opened?: boolean }
+  tries?: number; coupon?: number }
 
 /** The names are the server's and never change; which picture stands for one is decided here and nowhere else. */
 export const PICTURES = { s1: "horse", s2: "heart", s3: "hat", s4: "seven", s5: "watch", s6: "cards", s7: "jester", s8: "orb" } as const satisfies Record<string, Sym>;
@@ -87,7 +85,7 @@ export function playOf(p: Play): ReelsPlay {
   return {
     // a line with nothing to pay would hold the machine for ever
     grid: drawable(r.grid.map((line) => line.map(picture))), lines: stars || won || chests || percent || tries || coupon ? r.lines : [], stars, video: !!chests, sale: percent,
-    catch: !!r.gears?.offered, ticket: r.ticket, cost: r.cost, play: p.play_id, kind, amount, late, opened: !!p.opened_now,
+    catch: !!r.gears?.offered, ticket: r.ticket, cost: r.cost, play: p.play_id, kind, amount, late,
     ...(tries ? { tries } : {}), ...(coupon ? { coupon } : {}), ...(won ? { videos: won } : {}), ...(other ? { other } : {}),
     ...(chests ? { chests, peeks: chests.peeks ?? [] } : percent ? { peeks: sale!.peeks ?? [] } : {}),
   };

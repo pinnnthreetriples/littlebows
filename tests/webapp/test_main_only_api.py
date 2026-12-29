@@ -198,7 +198,6 @@ async def test_another_admin_puts_no_discount_over_50_on_the_wheel(
 @pytest.mark.parametrize(
     "change",
     [
-        {"withdraw_days": 1},
         {"withdraw_min": 1},
         {"gift_super_stars": 1},
         {"gift_super_videos": 500},

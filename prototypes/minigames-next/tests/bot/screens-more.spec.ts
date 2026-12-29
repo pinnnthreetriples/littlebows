@@ -63,7 +63,7 @@ test("screens: one tap on the crown in the first key's scene brings the list whe
 
 test("screens: the made-up sums follow the owner's prices and limits", async ({ page }) => {
   test.slow();
-  const state = owners({ withdraw: withdrawBody({ min: 6000, days: 7 }) });
+  const state = owners({ withdraw: withdrawBody({ min: 6000 }) });
   state.tries.price_stars = 150;
   await start(page, { lbPractice: "1" }, state);
   await list(page);
@@ -71,8 +71,9 @@ test("screens: the made-up sums follow the owner's prices and limits", async ({ 
   await sees(page, /^Крутить$/, "he can pay for a spin");
   await sees(page, /^150$/, "his stars are enough for one");
   await list(page);
-  await open(page, /^Осталось 5 дней$/);
-  await sees(page, /^Осталось$/, "two thirds of the owner's own days");
+  await open(page, /^Меньше минимума$/);
+  await sees(page, /^НАКОПЛЕНО$/, "under the owner's least withdrawal");
+  await sees(page, /5.?960/, "missing stars follow the owner's limit");
   await list(page);
   await open(page, /^Можно вывести$/);
   await sees(page, /^Вывести(?:\s|$)/);

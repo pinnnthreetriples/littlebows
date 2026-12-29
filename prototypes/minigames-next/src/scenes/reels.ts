@@ -1,7 +1,7 @@
 // «БАРАБАНЫ»: the slot. The scene holds what is round the theatre (the page's colour, the way back) and its life: the theatre is built,
 // with every window it can open, before the scene comes in, and is taken down with its pictures when the player goes. The theatre itself
 // is games/reels/stage.ts, how it is played games/reels/machine.ts, every number of the look design/parts/reels.ts.
-import { Container, Sprite, Texture } from "pixi.js";
+import { Container, Sprite, Texture, type TextureSource } from "pixi.js";
 import { aheadAtRest, drawAhead, runAhead, type Step } from "../core/ahead";
 import { acquire, addLazyBundles, drop, park, warm, warmSpread } from "../core/assets";
 import { coolLater, dropLater, fetchLater, putLater, sizeLater, sourceOf } from "../core/later";
@@ -29,13 +29,13 @@ import { Machine, type Note } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
 import { programsAhead } from "../games/reels/programs";
 import { rehearsal } from "../games/reels/rehearsal";
-import { daysWord, triesWord, words } from "../i18n/reels/ru";
+import { triesWord, words } from "../i18n/reels/ru";
 import { openShop, openStars } from "../screens/sheets";
+import { stopTree } from "../screens/sheets/base";
 import { dropReelsRules, openReelsRules, reelsRulesAhead, reelsRulesSources } from "../screens/sheets/reelsRules";
-import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
-import { getWallet, getWithdraw, inPractice, onWallet, practicePeeks, practiceReady } from "../services/game";
+import { getWallet, inPractice, onWallet, practicePeeks, practiceReady } from "../services/game";
 import { REELS_START, reelsCaught, reelsChance, reelsChosen, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsTeasePeeks, reelsWaits, reelsWallet, reelsWant, renewTeasePeeks, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
@@ -44,8 +44,9 @@ import { notice, noticeError } from "../ui/notice";
 import { markIntroDone, markReelsIntroDone, reelsIntroWanted } from "../services/intro";
 import { openPages } from "../ui/pixi/atlas";
 import { ownArrow, type BackArrow } from "../ui/pixi/back";
-import { helpButton } from "../ui/pixi/help";
-import { pic } from "../ui/pixi/kit";
+import { plate } from "../ui/pixi/frames";
+import { HELP, helpButton } from "../ui/pixi/help";
+import { label, pic, pressable, sourcesOf } from "../ui/pixi/kit";
 
 const ID = "reels", S = reelsLook.stage;
 /** what one frame of the making gives to it, ms: `least`, and what the home under it has left of `frame`; one that is late already gives a part of the next one's time too: a step a frame made the way in longer */
@@ -93,6 +94,11 @@ class Reels implements Scene {
   /** «?», at the other end of the top */
   private help!: Container;
   private helpX = 0;
+  /** calm top-center «Купить попытки» pill shown when tries < 1 */
+  private buyBtn!: Container;
+  private buyPerch!: Container;
+  private buyX = 0;
+  private buyScale = 1;
   /** what keeps «?» and the arrow there: their own scale is the press of the finger */
   private readonly perches: Container[] = [];
   /** the light on it as a won coupon flies in (in the arrow's own batch: the clockwork of the next spin may be on already) */
@@ -164,7 +170,7 @@ class Reels implements Scene {
     made.unshift(...this.machine.stage.words(), ...this.machine.stage.first());
     while (!runAhead(made, slice())) await nextFrame();
     const { falling, wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
-    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board], undefined, slice);
+    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board, this.buyBtn], undefined, slice);
     // a small picture that is in none of these (a digit of the price, the edge of a card) may be the first on its page: the page goes now, not in the middle of a show
     warm(openPages(PAGES));
     // and what stands there from the first frame: that frame sends nothing
@@ -294,7 +300,7 @@ class Reels implements Scene {
     this.machine = new Machine({
       acts: this.acts, start: REELS_START, play: () => this.play(late), paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, gearsNext: reelsGearsNext, sale: reelsSale, page: (show, covered) => this.pageOf(show, covered),
       wallet: reelsWallet, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), comes: (show) => this.comes(show),
-      days: () => daysWord(getWithdraw().days), withdraw: () => void openWithdraw(), away: () => back(), failed: (e) => this.failed(e),
+      away: () => back(), failed: (e) => this.failed(e),
       shop: async (pressed) => void (await (pressed ? this.shop() : openShop())), topup: () => void openStars(), free: () => this.free() && this.rulesDue === false,
       scenery: (show) => {
         if (show && !(this.art = artOf(show)).length) return null;
@@ -306,6 +312,7 @@ class Reels implements Scene {
       // a discount, a won video and the gears are not left by a slip
       arrow: (on) => {
         this.kept = !on;
+        this.updateBuyBtn();
         if (this.arrow) this.arrow.interactiveChildren = on;
         // the discount's cross stands where the «?» was: unseen, it must not take the tap
         this.help.eventMode = on ? "static" : "none";
@@ -326,13 +333,25 @@ class Reels implements Scene {
     }
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
     this.help = helpButton(() => void (!this.machine.busy && this.free() && openReelsRules()));
+    const B = topLook.buy;
+    const buy = new Container({ label: "buyTries" });
+    const bg = plate(B.w, B.h, B.plate);
+    bg.anchor.set(0.5);
+    const txt = label(words.buyTries, "hot", { align: "center", fit: B.w - 2 * B.padX });
+    txt.y = -txt.drop;
+    buy.addChild(bg, txt);
+    pressable(buy, () => void (!this.kept && this.free() && this.shop()), { hit: { x: -B.w / 2, y: -B.h / 2, w: B.w, h: B.h } });
+    this.buyBtn = buy;
+    this.buyPerch = new Container({ label: "buyPerch" });
+    this.buyPerch.addChild(buy);
+    this.updateBuyBtn();
     this.perches.length = 0;
     for (const b of this.arrow ? [this.help, this.arrow] : [this.help]) {
       const perch = new Container({ label: "perch" });
       perch.addChild(b);
       this.perches.push(perch);
     }
-    this.machine.stage.root.addChild(...this.perches);
+    this.machine.stage.root.addChild(...this.perches, this.buyPerch);
     this.root.addChild(this.machine.stage.root, this.machine.stage.way.body);
     this.built = true;
     yield;
@@ -370,7 +389,10 @@ class Reels implements Scene {
       e.stopPropagation();
     };
     addEventListener("pointerdown", touch, true);
-    this.stops.push(() => removeEventListener("pointerdown", touch, true), onFrame(this.frame), onLayout((l) => this.place(l)), onWallet(() => this.machine.sync()), setIdle(this.quiet));
+    this.stops.push(() => removeEventListener("pointerdown", touch, true), onFrame(this.frame), onLayout((l) => this.place(l)), onWallet(() => {
+      this.machine.sync();
+      this.updateBuyBtn();
+    }), setIdle(this.quiet));
     if (DEMO) {
       // the demo page's own button
       const want = (): void => {
@@ -389,6 +411,7 @@ class Reels implements Scene {
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
+    this.updateBuyBtn();
     this.machine.stage.arrive(time.sceneOut);
     void this.teach();
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
@@ -481,6 +504,7 @@ class Reels implements Scene {
     this.machine.quit();
     reelsLeft();
     this.acts.kill();
+    stopTree(this.root);
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
     this.rulesQ.length = 0;
     this.rulesDue = false;
@@ -519,10 +543,14 @@ class Reels implements Scene {
         g.setSize(x > 0 ? BLEED - left : 0, to - from);
       }
     });
+    const B = topLook.buy;
     const side = Math.max(BK.x * one, uiLook.back.size / 2 + BK.air);
     this.arrowX = l.rtl ? l.width - side : side;
     this.helpX = l.width - this.arrowX;
     this.topY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
+    this.buyX = l.width / 2;
+    const avail = Math.max(B.minW, l.width - 2 * (side + Math.max(uiLook.back.size, HELP) / 2 + B.gap));
+    this.buyScale = Math.min(1, avail / B.w);
     this.still();
     // a won coupon flies into the way back: the arrow, or off the screen under Telegram's own Back
     const way = this.arrow ? { x: this.arrowX, y: this.topY } : backSpot();
@@ -530,13 +558,25 @@ class Reels implements Scene {
     if (this.arrow) this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }
 
-  /** «?» and the arrow keep their place and their size on the screen while the theatre shakes */
+  /** «?», the arrow and the calm buy-attempts pill keep their place and size on the screen while the theatre shakes */
   private still(): void {
     const { x, y, scale } = this.machine.stage.root;
     for (let i = 0; i < this.perches.length; i++) {
       this.perches[i].scale.set(1 / scale.x); // not-look: its own size
       this.perches[i].position.set(((i ? this.arrowX : this.helpX) - x) / scale.x, (this.topY - y) / scale.x);
     }
+    this.buyPerch.scale.set(this.buyScale / scale.x);
+    this.buyPerch.position.set((this.buyX - x) / scale.x, (this.topY - y) / scale.x);
+  }
+  private updateBuyBtn(): void {
+    const show = reelsWallet().tries < 1 && !this.kept;
+    this.buyBtn.visible = show;
+    this.buyBtn.eventMode = show ? "static" : "none";
+  }
+  private buySources(): TextureSource[] {
+    const out = new Set<TextureSource>();
+    sourcesOf(this.buyBtn, out);
+    return [...out];
   }
 
   // ---- what the machine asks for ----
@@ -563,10 +603,14 @@ class Reels implements Scene {
   }
   /** He came for a spin and has no tickets. */
   private async shop(): Promise<void> {
+    if (this.asked) return;
     this.asked = true;
     shortOpened("tries", 1);
-    await openShop();
-    this.asked = false;
+    try {
+      await openShop();
+    } finally {
+      this.asked = false;
+    }
   }
   /** The choice is made at once; the server says a moment later what has come of it. */
   private async chosen(f: Fate): Promise<Fated> {
@@ -619,7 +663,11 @@ class Reels implements Scene {
     await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
   }
   private failed(e: unknown): void {
-    if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
+    if (e instanceof ApiError && e.code === "no_tries") {
+      this.machine.sync();
+      this.updateBuyBtn();
+      return;
+    }
     if (e instanceof ApiError && e.code === "reels_off") return this.closed();
     if (e instanceof ApiError && e.code === "nothing_to_win") return this.machine.sleep();
     console.error(e);
@@ -674,14 +722,14 @@ class Reels implements Scene {
     // (who plays at once does not keep the home there for it)
     if (this.alone || navBusy() || (this.rulesQ.length && !this.machine.busy)) return;
     this.alone = true;
-    park(this.root, { sources: [...openPages(PAGES), ...reelsRulesSources()] }); // frame-ok: once, in the first frame after the way in
+    park(this.root, { sources: [...openPages(PAGES), ...reelsRulesSources(), ...this.buySources()] }); // frame-ok: once, in the first frame after the way in
   };
   /** for the checks (tests/) */
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
       s: this.s, made: this.made, staged: this.staged, busy: this.machine.busy, quiet: this.machine.quiet, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
-      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars,
+      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars, buyBtn: this.buyBtn.visible,
     };
   }
 }

@@ -32,6 +32,7 @@ SWITCH = "reels_gears_enabled"
 ALL, STEP = 8, 5  # the gears of a round; the percent points each adds (all of them: a sure prize)
 EVERY = 4  # the spins from one offer to the next
 SMALL_STARS = 10
+SMALL_DISCOUNT = 25
 GONE = mark("Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.")
 
 
@@ -55,10 +56,12 @@ class Drawn:
 
 
 def small(prize: ReelPrize) -> bool:
-    """A prize the gears may add: a few stars, one try, a coupon."""
+    """A prize the gears may add: up to 10 stars, chest discount up to 25%, or a coupon."""
     if prize.kind == "stars":
         return prize.amount <= SMALL_STARS
-    return prize.kind == "coupon" or (prize.kind == "tries" and prize.amount == 1)
+    if prize.kind == "discount":
+        return prize.amount <= SMALL_DISCOUNT
+    return prize.kind == "coupon"
 
 
 def draw(

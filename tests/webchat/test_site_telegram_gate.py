@@ -89,7 +89,6 @@ async def test_state_and_post_gate_for_site_sessions(
     for path in (
         "/api/play",
         "/api/room/spin",
-        "/api/room/enter",
         "/api/withdraw",
         "/api/wallet/topup",
         "/api/tries/buy",

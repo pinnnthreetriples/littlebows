@@ -10,12 +10,23 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import User
+from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.reels import editor, page, table
+from shop_bot.services.games.reels import editor, page, table, terms
 from tests.journal_rows import journal
+from tests.unit.test_reels_seed import PROD_PRICE, PROD_SECTORS
 from tests.webapp.conftest import ADMIN, PLAYER, auth
 from tests.webapp.reels_table_helpers import CHECK, PATH, PCT, chances_of, draft_of, put_of, row_of
 from tests.webapp.test_admin import _send
+
+
+@pytest.fixture(autouse=True)
+async def _prod_terms(sessionmaker: async_sessionmaker) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.wallet.set_sectors(PROD_SECTORS)
+        await uow.settings.set(terms.PRICE, str(PROD_PRICE))
+        await uow.commit()
 
 
 async def test_chances_changed_elsewhere_are_not_put_back(
@@ -24,7 +35,7 @@ async def test_chances_changed_elsewhere_are_not_put_back(
     """The sheet «было → станет» listed one prize; another was changed meanwhile, in the bot."""
     shown = await _send(web, "GET", PATH)
     body = draft_of(shown, **{PCT: 40})
-    row_of(body, shown, "stars", 5)["bought"] = 12_000
+    row_of(body, shown, "stars", 5)["bought"] = 11_000
     fifty = row_of(body, shown, "stars", 50)["id"]
     async with sessionmaker() as session:
         uow = Uow(session)
@@ -37,7 +48,7 @@ async def test_chances_changed_elsewhere_are_not_put_back(
     assert refused == {"error": "reels_changed", "message": table.OTHER_CHANCES}
     assert await _send(web, "GET", PATH) == there and await journal(sessionmaker) == []
     again = draft_of(there, **{PCT: 40})  # the page reads the table again and keeps the change
-    row_of(again, there, "stars", 5)["bought"] = 12_000
+    row_of(again, there, "stars", 5)["bought"] = 11_000
     saved = await _send(web, "PUT", PATH, put_of(there, again))
     assert (
         row_of(draft_of(saved), saved, "stars", 50)["bought"]
@@ -136,7 +147,7 @@ async def test_nobody_waits_while_the_answer_of_a_save_is_counted(
 async def test_of_two_saves_at_once_one_is_told_of_the_other(web: TestClient) -> None:
     shown = await _send(web, "GET", PATH)
     bodies = [draft_of(shown), draft_of(shown, **{PCT: 30})]
-    for body, stars, free in zip(bodies, (50, 100), (1_500, 400), strict=True):
+    for body, stars, free in zip(bodies, (50, 100), (600, 300), strict=True):
         row_of(body, shown, "stars", stars)["free"] = free
     answers = await asyncio.gather(
         *(
@@ -147,6 +158,6 @@ async def test_of_two_saves_at_once_one_is_told_of_the_other(web: TestClient) ->
     said = [answer.status for answer in answers]
     assert sorted(said) == [200, 409]
     saved, passed = await _send(web, "GET", PATH), said.index(200)
-    assert saved["settings"][PCT] == [50, 30][passed]
+    assert saved["settings"][PCT] == [int(DEFAULTS[PCT]), 30][passed]
     assert chances_of(saved) == bodies[passed]["prizes"]
     assert sum(prize["free"] for prize in saved["prizes"]) == saved["units"]

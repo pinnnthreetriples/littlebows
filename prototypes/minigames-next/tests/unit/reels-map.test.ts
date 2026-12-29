@@ -30,7 +30,7 @@ describe("a spin on the reels", () => {
   it("stars: the pictures, the line, the sum", () => {
     const s = show(reelsStars(25));
     expect(s.grid[1]).toEqual(["horse", "horse", "horse", "orb"]);
-    expect(s).toMatchObject({ lines: [{ path: [1, 1, 1, 1], n: 3 }], stars: 25, video: false, sale: 0, catch: false, ticket: "bonus", cost: 0, play: 500, kind: "stars", amount: 25, opened: true, late: false });
+    expect(s).toMatchObject({ lines: [{ path: [1, 1, 1, 1], n: 3 }], stars: 25, video: false, sale: 0, catch: false, ticket: "bonus", cost: 0, play: 500, kind: "stars", amount: 25, late: false });
   });
   it("a video that waits, a discount that is open", () => {
     expect(show(reelsVideos(1))).toMatchObject({ stars: 0, video: true, chests: { count: 3, price: 6 }, sale: 0, peeks: ["/api/peek/a.jpg", "", "/api/peek/c.jpg"], lines: [{ n: 3 }] });

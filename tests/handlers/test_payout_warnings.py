@@ -76,8 +76,11 @@ async def _payouts(
 async def test_the_day_is_when_one_large_payment_is_too_old(
     sessionmaker: async_sessionmaker,
 ) -> None:
+    assert BIG_TOPUP == 500
     now = datetime(2026, 12, 24, 12, 0)
-    await _topup(sessionmaker, BIG_TOPUP, now - DAY)
+    await _topup(sessionmaker, 499, now - DAY, user_id=OTHER)
+    assert await _until(sessionmaker, now) == {}
+    await _topup(sessionmaker, 500, now - DAY)
     assert await _until(sessionmaker, now) == {USER_ID: now - DAY + HOLD}
     assert await _until(sessionmaker, now - DAY + HOLD) == {}
 

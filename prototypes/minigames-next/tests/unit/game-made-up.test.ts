@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 const numbers = () => {
   const { tries, keys, play, out, stars, free } = game.getWallet();
-  return { tries, keys, play, out, stars, free, spent: game.giftsSpent(), withdraw: game.getWithdraw().state };
+  return { tries, keys, play, out, stars, free, spent: game.giftsSpent(), available: game.getWithdraw().available };
 };
 const refused = (p: Promise<unknown>): Promise<unknown> => p.catch((e: { code?: string }) => e.code);
 
@@ -32,9 +32,7 @@ async function everything(): Promise<void> {
   }
   await game.choose([1, 2]);
   await refused(game.roomSpin());
-  await game.enterRoom();
   await refused(game.withdraw());
-  game.withdrawSeen();
   await game.takeGift("super");
   await game.buyTries(5, "stars", 125);
   await game.topup(100, "stars");
@@ -46,11 +44,11 @@ async function everything(): Promise<void> {
 
 describe("the demo", () => {
   it("asks the server for nothing, whatever is pressed", async () => {
-    game = await open("?demo&owner&keys=1&play=500&out=700&wd=ready&held=2&wdnew=1&gift=1000");
+    game = await open("?demo&owner&keys=1&play=500&out=700&held=2&gift=1000");
     await everything();
     await game.setPractice(true);
     await everything();
-    await game.setPretend({ tries: 1, play: 500, out: 700, keys: 1, withdraw: { state: "ready" }, gifts: "ready" });
+    await game.setPretend({ tries: 1, play: 500, out: 700, keys: 1, withdraw: { available: 700 }, gifts: "ready" });
     await everything();
     await game.setPractice(false);
     await Promise.all([game.history(), game.playerPhoto(), game.refresh()]);
@@ -58,15 +56,15 @@ describe("the demo", () => {
   });
 
   it("its player is the address's", async () => {
-    game = await open("?demo&play=40&out=60&keys=2&tr=0&free=0&freeIn=30&disc=25&disct=90&wd=run&wdleft=3&gift=1200&gifttaken=full&gifthide=super&room=7,8&n=5");
-    expect(numbers()).toEqual({ tries: 0, keys: 2, play: 40, out: 60, stars: 100, free: false, spent: 1200, withdraw: "run" });
+    game = await open("?demo&play=40&out=60&keys=2&tr=0&free=0&freeIn=30&disc=25&disct=90&wdwag=120&gift=1200&gifttaken=full&gifthide=super&room=7,8&n=5");
+    expect(numbers()).toEqual({ tries: 0, keys: 2, play: 40, out: 60, stars: 100, free: false, spent: 1200, available: 0 });
     expect([game.freeLeft(), game.getOffer()?.pct, game.offerLeft(game.getOffer()!), game.videoUnit()]).toEqual([30, 25, 90, 80]);
     expect([game.giftOf("super"), game.giftOf("full")?.state, game.getRoom().map((p) => p.n), game.getSectors().length]).toEqual([null, "taken", [7, 8], 5]);
-    expect(game.getWithdraw()).toMatchObject({ days: 21, min: 500, left: 3 * game.DAY });
+    expect(game.getWithdraw()).toEqual({ min: 500, available: 0, needDeposit: false, wagerLeft: 120, pending: 0 });
   });
 
   it("takes and gives its numbers on the page: a play, the room, the chests, the sale, the payments, the withdrawal", async () => {
-    game = await open("?demo&play=30&out=600&keys=1&tr=0&free=0&to=1&wd=ready&gift=990");
+    game = await open("?demo&play=30&out=600&keys=1&tr=0&free=0&to=1&gift=990");
     const spun = await game.spin();
     expect(spun).toMatchObject({ index: 1, paid: true, play: null, prize: { kind: "ticket", n: 3 } });
     game.applyWin(spun);
@@ -89,7 +87,7 @@ describe("the demo", () => {
     expect(await refused(game.withdraw())).toBe("below_min");
     game.moveOut(107);
     expect(await game.withdraw()).toBe(600);
-    expect(numbers()).toMatchObject({ play: 105, out: 0, stars: 105, withdraw: "none" });
+    expect(numbers()).toMatchObject({ play: 105, out: 0, stars: 105, available: 0 });
     expect((await game.history()).items[0]).toMatchObject({ kind: "withdraw", amount: -600 });
     let told = 0;
     game.onWallet(() => told++);
@@ -127,7 +125,7 @@ describe("the demo", () => {
 describe("the owner's practice", () => {
   const info = { peeks: ["a", "b", "c"], chest_price: 8, video_stars: 60 };
   const owner = async (over: Record<string, unknown> = {}): Promise<void> => {
-    server.state = { admin: true, withdraw: { ...WITHDRAW, state: "ready" }, ...over };
+    server.state = { admin: true, withdraw: { ...WITHDRAW, available: 70 }, ...over };
     server.answers["/api/admin/practice"] = Array.from({ length: 60 }, () => ({ body: info }));
     game = await open();
     await game.setPractice(true);
@@ -140,12 +138,10 @@ describe("the owner's practice", () => {
     for (let i = 0; i < 2; i++) game.applyWin(await game.spin());
     await game.askPlay(2, 5);
     expect(await game.roomSpin()).toMatchObject({ res: null });
-    expect(await game.enterRoom()).toBe(false);
     for (const a of ["one", "some", "skip", "sell"] as const) await game.chooseChests(a, { chests: [1], price: 3 });
     game.saleOf(null, SALE);
     await game.chooseSale("all", null);
     await game.choose([1, 2]);
-    game.withdrawSeen();
     expect(numbers()).toEqual(before);
     await everything();
     expect(changing()).toEqual([]);
@@ -264,9 +260,9 @@ describe("a made-up player", () => {
     const own = numbers();
     const told: boolean[] = [];
     game.onPractice((on) => told.push(on));
-    await game.setPretend({ tries: 1, free: true, play: 30, out: 700, keys: 1, offer: 40, withdraw: { state: "ready" }, gifts: "save" });
+    await game.setPretend({ tries: 1, free: true, play: 30, out: 700, keys: 1, offer: 40, withdraw: { available: 700 }, gifts: "save" });
     expect([game.inPractice(), game.pretending(), game.spinsForNothing(), told]).toEqual([true, true, false, [true, true]]);
-    expect(numbers()).toEqual({ tries: 1, keys: 1, play: 30, out: 700, stars: 730, free: true, spent: 400, withdraw: "ready" });
+    expect(numbers()).toEqual({ tries: 1, keys: 1, play: 30, out: 700, stars: 730, free: true, spent: 400, available: 700 });
     expect(game.getOffer()?.pct).toBe(40);
     game.pickSector("wheel", 2);
     game.applyWin(await game.spin());
@@ -293,14 +289,6 @@ describe("a made-up player", () => {
     expect([game.streakGift()?.n, game.last()?.play_id]).toEqual([5, 7]);
     await game.setPretend({ play: 500 });
     expect([game.streakGift(), game.last(), game.takeHeld()]).toEqual([null, null, null]);
-  });
-
-  it("opens the room's window as the server would: with a key, once", async () => {
-    await owner();
-    await game.setPretend({ keys: 0 });
-    expect(await game.enterRoom()).toBe(false);
-    await game.setPretend({ keys: 1 });
-    expect([await game.enterRoom(), await game.enterRoom(), game.getWithdraw().state, changing()]).toEqual([true, false, "run", []]);
   });
 
   it("a newcomer stays on the device until switched off", async () => {

@@ -18,7 +18,7 @@ describe("a spin", () => {
     expect(game.getWallet().stars).toBe(100);
     reels.reelsPaid(50);
     expect(numbers()).toEqual({ tries: 4, stars: 150, play: 30, out: 120, keys: 1 });
-    expect(game.getWithdraw().state).toBe("run");
+    expect(game.getWithdraw()).toMatchObject({ min: 500, available: 0 });
   });
   it("the day's free try was spent on another device: a spin that was not free says that it is gone", async () => {
     player({ games: (stateBody().games as object[]).map((g) => ({ ...g, free_available: true })) });

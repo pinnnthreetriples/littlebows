@@ -18,7 +18,6 @@ from shop_bot.services.games import chests, sale
 from shop_bot.services.games.award import give_videos
 from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.withdraw import begin
 
 
 @dataclass(frozen=True)
@@ -41,14 +40,12 @@ class Giver:
 
 
 async def _stars(win: Win) -> None:
-    """Stars that can be taken out. No ledger row means no stars: never let that pass. They start
-    the withdrawal's window: the player may never have a key to open it in the room."""
+    """Stars that can be taken out. No ledger row means no stars: never let that pass."""
     if (
         await win.uow.wallet.change(win.user.id, win.amount, "reelwin", win.play.id, told=False)
         is None
     ):
         raise RuntimeError(f"Play {win.play.id}: {win.amount} stars were not credited")
-    begin(win.user, win.at)  # after `change`, which reads the user again
 
 
 async def _videos(win: Win) -> None:

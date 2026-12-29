@@ -239,7 +239,7 @@ test("back from the background and touched: the page waits until the player is s
 });
 
 test("opened by the bot's «Вывести»: the sheet it asked for does not open again after a new build", async ({ page }) => {
-  const g = await open(page, stateBody({ stars: 600, withdraw: withdrawBody({ state: "run", left: 14 * 86400 }) }), `${QUERY}&open=withdraw`);
+  const g = await open(page, stateBody({ stars: 600, withdraw: withdrawBody({ available: 600 }) }), `${QUERY}&open=withdraw`);
   await g.start();
   await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
   await rest(page);

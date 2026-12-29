@@ -22,7 +22,7 @@ from tests.webapp.account_helpers import (
 )
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give
-from tests.webapp.withdraw_helpers import DAYS, state, take, window
+from tests.webapp.withdraw_helpers import state, take
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -39,13 +39,12 @@ async def test_it_is_not_a_deposit_and_plays_nothing_off(
     """One try bought with money opened the way out by itself, once the won stars had bought tries."""
     await give(sessionmaker, stars=2000)
     await money_pack(sessionmaker, 1, 25)
-    await window(sessionmaker, DAYS + 1)
     before = await state(web)
     for _ in range(2):
         assert await buy(25, 588) == DONE
     assert await counted(sessionmaker) == (25, 0, 0)
     after = await state(web)
-    assert (before["wager_left"], after["wager_left"]) == (4000, 1648)  # 2 × what is on the account
+    assert (before["wager_left"], after["wager_left"]) == (1000, 1000)  # 2 × minimum withdrawal
     assert (await take(web)).status == 400
 
 

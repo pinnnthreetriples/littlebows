@@ -79,7 +79,7 @@ test("«СВОЯ СУММА»: a press that itself raised the typed number to th
 
 test("a withdrawal whose answer never came: once the server is back the window says it was taken", async ({ page }) => {
   test.slow();
-  const w = watch(page), state = stateBody({ stars: 600, withdraw: withdrawBody({ state: "ready", available: 600 }) });
+  const w = watch(page), state = stateBody({ stars: 600, withdraw: withdrawBody({ available: 600 }) });
   let away = false;
   await installTelegram(page);
   await mockServer(page, state);

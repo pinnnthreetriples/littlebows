@@ -3,8 +3,7 @@ for them to be sent, who got them, and which were rejected. Only the main admin 
 (services/main_only.py). The owner's message about a withdrawal
 offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban, after a
 second question). One stopped by a refund of the player's payment has «Уже отправил» instead of the
-first: for stars that had left before the refund came. Returned stars start no withdrawal window: the
-owner's rule is that the player's next entry into the secret room with a key does."""
+first: for stars that had left before the refund came. Returned stars go back to `game_stars_out`."""
 
 from datetime import UTC
 

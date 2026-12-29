@@ -5,7 +5,7 @@ import type { Prize } from "../../design/catalog";
 import { ApiError, DEMO, dev, type ChestChoice, type Chests, type GiftKind, type Sale, type SaleAction, type ServerGift } from "../api";
 import { t } from "../i18n";
 import { DEMO_CHESTS, DEMO_GIFTS, DEMO_HOURS, demoMoved, demoRefuse } from "./demo";
-import { countSpent, DAY, getWithdraw, giftsNow, setGifts, setWithdraw, tookGift } from "./numbers";
+import { countSpent, getWithdraw, giftsNow, setGifts, setWithdraw, tookGift } from "./numbers";
 import { better, clock, getOffer, setOffer } from "./offer";
 import { dropDeck, last, setLast, type SpinResult } from "./plays";
 import { inPractice, pickOf, practiceLoad, practiceNow, practicePeeks, practiceShuffle, pretending, spinsForNothing, videoStars } from "./practice";
@@ -203,28 +203,12 @@ export function giftHere(kind: GiftKind): ServerGift {
 export function withdrawHere(): number {
   const w = getWithdraw();
   demoRefuse();
-  if (w.state !== "ready") throw new ApiError(t("wd.notReady"), "not_ready", 400);
   if (wallet.out < w.min) throw new ApiError(t("wd.short", { n: w.min - wallet.out }), "below_min", 400);
-  const n = wallet.out;
-  setOut(0);
-  setWithdraw({ state: "none", ask: false, pending: w.pending + n });
-  if (DEMO) demoMoved(n);
+  const avail = Math.min(wallet.out, w.available);
+  if (avail < w.min) throw new ApiError(t("wd.spend"), w.needDeposit ? "deposit_required" : "wager_required", 400);
+  setOut(wallet.out - avail);
+  setWithdraw({ available: 0, pending: w.pending + avail });
+  if (DEMO) demoMoved(avail);
   emit();
-  return n;
-}
-/** The room's window opens for a made-up player, and in the demo. */
-export function pretendRoom(): boolean {
-  // the server's rule for the made-up player: a key and no window yet
-  if (getWithdraw().state !== "none" || wallet.keys <= 0) return false;
-  setWithdraw({ state: "run", end: clock() + getWithdraw().days * DAY, ask: false });
-  emit();
-  return true;
-}
-let demoOpened = false;
-export function demoRoom(): boolean {
-  if (dev("wdnew") !== "1" || demoOpened || getWithdraw().state !== "none" || wallet.keys <= 0) return false;
-  demoOpened = true;
-  setWithdraw({ state: "run", end: clock() + getWithdraw().days * DAY, ask: false });
-  emit();
-  return true;
+  return avail;
 }

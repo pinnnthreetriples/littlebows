@@ -3,16 +3,13 @@ won stars can be taken out): where a top-up and a win go, what a spend takes fir
 withdrawal takes the won stars alone (repos/wallet.py, services/games/withdraw.py)."""
 
 import pytest
-from aiogram import Bot
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.withdraw_notice import send_notices
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, play, user_row
-from tests.webapp.withdraw_helpers import DAYS, MIN, deposit, state, take, wager_once, window
+from tests.webapp.withdraw_helpers import MIN, deposit, state, take, wager_once
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -71,7 +68,6 @@ async def test_a_withdrawal_takes_the_won_stars_alone(
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=MIN + 300, out=MIN + 50)
     await deposit(sessionmaker, stars=50, wager=MIN + 50)
-    await window(sessionmaker, DAYS + 1)
     assert (await state(web))["available"] == MIN + 50
     resp = await take(web)
     body = await resp.json()
@@ -85,17 +81,14 @@ async def test_a_withdrawal_takes_the_won_stars_alone(
 
 
 async def test_bought_stars_do_not_reach_the_minimum(
-    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+    web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=MIN * 5, out=MIN - 1)
-    await window(sessionmaker, DAYS + 1)
     assert (await state(web))["available"] == 0
     resp = await take(web)
     assert resp.status == 400 and (await resp.json())["error"] == "below_min"
     assert await _accounts(sessionmaker) == (MIN * 4 + 1, MIN - 1)
-    async with sessionmaker() as session:  # and the bot does not call them to take stars out
-        assert await send_notices(Uow(session), bot, config) == 0
 
 
 @pytest.fixture(autouse=True)
@@ -110,7 +103,6 @@ async def test_a_gift_for_days_in_a_row_is_taken_out_with_the_won_stars(
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=MIN - 10, out=MIN - 10)
     await deposit(sessionmaker, stars=50, wager=MIN)
-    await window(sessionmaker, DAYS + 1)
     assert (await state(web))["available"] == 0
     assert await _change(sessionmaker, 10, "streak")
     assert (await state(web))["available"] == MIN

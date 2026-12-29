@@ -368,13 +368,13 @@ export function playBody(over: Record<string, unknown> = {}) {
   };
 }
 
-/** The withdrawal of stars in /api/state and the answers of /api/room/enter, /api/withdraw: no window by default. */
+/** The withdrawal of stars in /api/state and /api/withdraw. */
 export function withdrawBody(over: Record<string, unknown> = {}) {
-  return { state: "none", left: 0, days: 21, min: 100, available: 0, ask: false, need_deposit: false, wager_left: 0, pending: 0, ...over };
+  return { min: 100, available: 0, need_deposit: false, wager_left: 0, pending: 0, ...over };
 }
 
 /** POST /api/room/spin: the key paid sector 6 (10 stars). */
-export const roomSpinBody = { spin_id: 1, prize_id: 7, index: 6, stars: 10, keys: 0, stars_balance: 40, withdraw: withdrawBody(), opened_now: false };
+export const roomSpinBody = { spin_id: 1, prize_id: 7, index: 6, stars: 10, keys: 0, stars_balance: 40, withdraw: withdrawBody() };
 /** What middleware.api_guard answers to a bad or missing initData. */
 export const UNAUTHORIZED = { error: "unauthorized", message: "Откройте игры из бота." };
 /** The cooldown of services/throttle.py (a Notice: HTTP 400, error "notice"). */
@@ -397,7 +397,6 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/reels", (r) => json(r, state.reels ? reelsList() : reelsClosed()));
   await page.route("**/api/reels/spin", (r) => (state.reels ? json(r, reelsSpin({ gears: reelsGears({ used: (r.request().postDataJSON() as { caught?: number }).caught }) }, { keys: state.keys, stars_balance: state.stars, gifts_spent: state.gifts.spent })) : json(r, refusal("reels_off"), 409)));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
-  await page.route("**/api/room/enter", (r) => json(r, { withdraw: state.withdraw, opened_now: false }));
   await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администраторам." }, 403));
 }
 

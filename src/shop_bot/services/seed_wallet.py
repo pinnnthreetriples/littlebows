@@ -23,13 +23,6 @@ WALLET_SCREENS: dict[str, dict] = {
         "text": "⭐ Сколько звёзд пополнить?",
         "rows": [[b("Пакеты", "slot:star_packs")], [back("⬅️ Назад", "sys:games")]],
     },
-    # The bot's message once the stars withdrawal's days are over (services/games/withdraw_notice.py):
-    # the days passed are added above the text, the button opens the game at the withdrawal.
-    "withdraw_ready": {
-        "title": "Вывод звёзд: время пришло",
-        "text": "✅ Звёзды можно вывести",
-        "rows": [[b("💸 Вывести", "sys:stars_withdraw", "primary")]],
-    },
     # The tries' own payment screen: the account of won stars first (services/games/tries_for_stars.py),
     # then the two ways of «pay», which is the screen of everything else. The migration zu1payaccount
     # made it of the owner's «pay» for the databases that existed.

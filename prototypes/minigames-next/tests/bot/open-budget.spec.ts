@@ -17,7 +17,7 @@ import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** Drawn for real, with the real pictures: a window in each scene (the home's own are in the other tests with `allFrames`). In the rest
  *  the calls are only counted: drawing them by software was a third of what these tests cost. */
-const DRAWN: OpeningId[] = ["sapper-shop", "room-window", "reels-entry"];
+const DRAWN: OpeningId[] = ["sapper-shop", "room-rules-entry", "reels-entry"];
 test.beforeEach(({ page }, { title }) => allFrames(page, DRAWN.some((id) => title === opening(id))));
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
 const SPAN = 1500;
@@ -82,36 +82,16 @@ async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}, wa
   await wait(page);
   if (CPU) await slowCpu(page, CPU);
 }
-/** The home, on the way into the secret room. `first`: the player has never been there (its «?» opens by itself); `opens`: the
- *  server starts the withdrawal's window on this entry. */
-async function nearRoom(page: Page, first: boolean, opens = false): Promise<void> {
+/** The home, on the way into the secret room. `first`: the player has never been there (its «?» opens by itself). */
+async function nearRoom(page: Page, first: boolean): Promise<void> {
   await install(page);
   await installTelegram(page);
   await mockServer(page, stateBody({ keys: 1 }));
   if (first) await page.addInitScript(() => localStorage.removeItem("lbRoomIntro.done"));
-  if (opens) await page.route("**/api/room/enter", (r) => json(r, { withdraw: withdrawBody({ state: "run", left: 21 * 86400 }), opened_now: true }));
   await openGame(page);
   // the player goes in by the door: the home has made its night by then (it draws pictures of its own), and sent the win's pictures
   await homeAtRest(page);
   if (CPU) await slowCpu(page, CPU);
-}
-/** The show with this `label` is not taken for shown (its `resting`) until the function given back is called: what the scene goes on
- *  making after it is no part of the show, though a slow machine draws its FRAMES longer than the show lasts. */
-async function notAtRest(page: Page, label: string): Promise<() => Promise<void>> {
-  await page.evaluate((label) => {
-    const w = window as unknown as { __probe: Probe; __over(): void };
-    let over = false, rests = false;
-    w.__over = () => void (over = true);
-    const find = (n: Node): Node | undefined => (n.label === label ? n : (n.children ?? []).map(find).find(Boolean));
-    const look = (): void => {
-      const show = find(w.__probe.stage());
-      if (!show) return void requestAnimationFrame(look);
-      if (!("resting" in show)) throw new Error(`the show «${label}» has no «resting»`);
-      Object.defineProperty(show, "resting", { configurable: true, get: () => over && rests, set: (v: boolean) => (rests = v) });
-    };
-    requestAnimationFrame(look);
-  }, label);
-  return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 const roomMade = (page: Page) => expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: Probe }).__probe.hook("roomSpinShow") as { made?: boolean } | undefined)?.made === true), { timeout: 60_000, message: "the room's making ahead is over" }).toBe(true);
 /** in the room, all of it made, nothing open */
@@ -473,21 +453,6 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   // the pieces, the coupon, its flight to the way back
   "reels-coupon": (page) => reelsShow(page, 8, "coupon", 10),
-  "room-window": async (page) => {
-    await nearRoom(page, false, true);
-    await markAtOpening(page, 0, "windowOpened");
-    const over = await notAtRest(page, "windowOpened");
-    await go(page, "room");
-    await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
-    // its show up to the button (then the room goes on making «?», a step a frame)
-    const open = await take(page, SPAN * 2, FRAMES);
-    await over();
-    const withIt = await draws(page);
-    await tapText(page, /^Поехали$/);
-    await expect.poll(has(page, "Поехали"), { timeout: 15_000 }).toBe(false);
-    await settle(page);
-    return { open, over: withIt - (await draws(page)) };
-  },
   "room-rules-entry": async (page) => {
     await nearRoom(page, true);
     await markAtOpening(page, 2);
@@ -527,9 +492,9 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   shop: (page) => wallet(page, "triesChip", "shop"),
   "shop-pay": (page) => payPage(page, false),
   "shop-sure": (page) => payPage(page, true),
-  withdraw: (page) => wallet(page, "starsChip", "withdraw", { stars: 40, withdraw: withdrawBody({ state: "run", left: 12 * 86400, min: 500 }) }),
-  // a win, or the window's first day: other sums, other lines
-  "withdraw-later": (page) => wallet(page, "starsChip", "withdraw", { stars: 40 }, { stars: 165, withdraw: withdrawBody({ state: "run", left: 21 * 86400, min: 500 }) }),
+  withdraw: (page) => wallet(page, "starsChip", "withdraw", { stars: 40, withdraw: withdrawBody({ min: 500 }) }),
+  // a win: other sums, other lines
+  "withdraw-later": (page) => wallet(page, "starsChip", "withdraw", { stars: 40, withdraw: withdrawBody({ min: 500 }) }, { stars: 600, withdraw: withdrawBody({ min: 500, available: 600 }) }),
   "sapper-shop": async (page) => {
     await sapper(page);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("shop")?.made === true), { timeout: 60_000, message: "the shop is made ahead" }).toBe(true);

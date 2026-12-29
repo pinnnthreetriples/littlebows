@@ -20,7 +20,7 @@ from shop_bot.services.stars_refund import stars_refunded
 from tests.webapp.account_helpers import DONE, Buy, accounts, buyer, counted, money_pack, played
 from tests.webapp.conftest import PLAYER, open_game
 from tests.webapp.deck_helpers import give, moves, play, user_row
-from tests.webapp.withdraw_helpers import DAYS, take, wager_once, window
+from tests.webapp.withdraw_helpers import take, wager_once
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 TURNS = 6  # a race is not lost at the first try
@@ -87,7 +87,6 @@ async def test_a_purchase_and_the_way_out_at_once(
         await session.commit()
     for turn in range(TURNS):
         await give(sessionmaker, stars=510)
-        await window(sessionmaker, DAYS + 1)
         async with sessionmaker() as session:
             had = await session.scalar(select(func.coalesce(func.sum(Payout.amount), 0)))
         ways = [buy(1, 25), take(web, f"wd-req-{turn:05}")]
@@ -136,7 +135,6 @@ async def test_stars_back_from_a_rejected_withdrawal_buy_again_once(
         await session.commit()
     await give(sessionmaker, stars=622)
     assert await buy(5, 122) == DONE
-    await window(sessionmaker, DAYS + 1)
     assert (await take(web)).status == 200
     assert (await buy(1, 25))[1]["error"] == "no_stars"  # they are on their way out
     async with sessionmaker() as session:
@@ -231,6 +229,5 @@ async def test_the_way_out_opened_by_won_stars_alone_stays_shut(
         await uow.wallet.change(PLAYER, 1000, "reelwin", 1)
         await uow.session.execute(update(User).values(bonus_tries=0))
         await uow.commit()
-    await window(sessionmaker, DAYS + 1)
     answer = await take(web)
     assert (answer.status, (await answer.json())["error"]) == (400, "deposit_required")

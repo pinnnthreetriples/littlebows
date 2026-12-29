@@ -115,7 +115,7 @@ KNOWN = (
     Known("reels_day_tries_cap", NUMBER, "3", 0, 10_000),  # in a shop day
     # its big prizes (games/reels/fund.py): from this many stars a prize is big (0: none is) …
     Known("reels_big_stars", NUMBER, "500", 0, 100_000),
-    Known("reels_fund_pct", NUMBER, "50", 0, 100),  # … and the share of the stars spent they get
+    Known("reels_fund_pct", NUMBER, "65", 0, 100),  # … and the share of the stars spent they get
     Known("reels_gears_enabled", SWITCH, "1"),  # «Лови шестерёнки» (games/reels/gears.py)
     Known("game_try_price_cents", NUMBER, "50", 1, 10_000_000),
     # also what a play costs in game stars (the room's spin_price)
@@ -142,9 +142,8 @@ KNOWN = (
     Known("first_paid_plays", NUMBER, "0", 0, 10),  # how many; 0: off until the owner turns it on
     Known("first_paid_boost_pct", NUMBER, "180", 100, 300),  # their weights × this / 100
     Known("economy_set_before", JSON),  # the numbers the last whole set replaced (economy_set.py)
-    # the stars withdrawal (services/games/withdraw.py): its window in days, the least balance …
-    Known("withdraw_days", NUMBER, "21", 1, 365),
-    Known("withdraw_min", NUMBER, "500", 1, 100_000),  # … that can be withdrawn, in game stars
+    # the stars withdrawal (services/games/withdraw.py): the least balance that can be withdrawn
+    Known("withdraw_min", NUMBER, "500", 1, 100_000),  # in game stars
     # require at least one deposit/try purchase before withdrawal
     Known("withdraw_require_deposit", SWITCH, "1"),
     # wagering multiplier (0: off, N: wager >= N * withdrawal); no screen writes it

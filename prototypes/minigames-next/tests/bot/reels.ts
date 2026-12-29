@@ -26,7 +26,7 @@ export function reelsSpin(reels: Body = {}, over: Body = {}): Body {
   };
 }
 export const reelsStars = (n: number, over: Body = {}): Body =>
-  reelsSpin({ grid: three("s1"), lines: LINE, kind: "stars", amount: n }, { stars_balance: 100 + n, withdraw: { state: "run", left: 1_814_400, days: 21, min: 50, available: 0, ask: false, need_deposit: false, wager_left: 0, pending: 0 }, opened_now: true, ...over });
+  reelsSpin({ grid: three("s1"), lines: LINE, kind: "stars", amount: n }, { stars_balance: 100 + n, withdraw: { min: 500, available: 0, need_deposit: false, wager_left: 0, pending: 0 }, ...over });
 export const reelsTries = (n: number, over: Body = {}): Body => reelsSpin({ grid: three("s5"), lines: LINE, kind: "tries", amount: n }, { won_tries: n, tries: 4 + n, ...over });
 /** one video comes as three chests, several as the cards of one choice */
 export const reelsVideos = (n: number, over: Body = {}): Body =>

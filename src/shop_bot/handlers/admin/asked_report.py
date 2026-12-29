@@ -24,7 +24,6 @@ from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 SECTION = "st_ask"
 REFUSALS = {
-    "not_ready": "срок вывода не вышел",
     "below_min": "звёзд меньше минимума",
     "deposit_required": "ничего не покупал",
     "wager_required": "мало сыграл на купленное",
