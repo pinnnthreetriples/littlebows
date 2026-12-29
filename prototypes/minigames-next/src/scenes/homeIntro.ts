@@ -13,8 +13,8 @@ import type { Ticket } from "./homeTicket";
 export class HomeIntro {
   introTried = false;
 
-  /** `apart`: the ticket stands away from the wheel, in the panel at its side */
-  constructor(private now: HomeNow, private root: Container, private wheel: WheelView, private badge: Ticket, private apart: () => boolean, private room: HomeRoom) {}
+  /** `apart`: the ticket stands away from the wheel, in the panel at its side; `refit`: the lesson came or went, the home makes room for its card */
+  constructor(private now: HomeNow, private root: Container, private wheel: WheelView, private badge: Ticket, private apart: () => boolean, private room: HomeRoom, private refit: () => void) {}
 
   /** Opens the tutorial for a newcomer who has not seen it, once the home's entrance has played. */
   async maybeIntro(): Promise<void> {
@@ -46,10 +46,12 @@ export class HomeIntro {
       doorSpot: () => (this.room.night ? [lit.arch(this.room.night.doorSpot(), W.padDoor)] : null),
       closed: () => {
         this.now.intro = null;
+        this.refit();
         // the player starts at the wheel
         if (this.room.night && !this.room.night.atDay) void this.room.night.goTo(0);
       },
     });
+    this.refit();
     this.now.intro.open();
   }
 

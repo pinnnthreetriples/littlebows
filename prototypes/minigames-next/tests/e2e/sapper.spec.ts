@@ -96,7 +96,7 @@ test("the deck won here: its way out is «К САПЁРУ», and it comes back t
   await page.waitForTimeout(1500);
   await press(page, "Продать");
   await expect.poll(async () => (await words()).includes("К сапёру"), { timeout: 30_000 }).toBe(true);
-  expect(await words()).not.toContain("К колесу");
+  expect((await words()).filter((t) => /^к колесу$/i.test(t))).toEqual([]);
   await press(page, "К сапёру");
   await page.waitForFunction(() => ((s) => !!s && !s.deck)((window as unknown as Win).__probe.hook("sapper")), null, { timeout: 30_000 });
   expect(errors).toEqual([]);

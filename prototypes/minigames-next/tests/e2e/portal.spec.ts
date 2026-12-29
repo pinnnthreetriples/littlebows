@@ -154,14 +154,18 @@ for (const [w, h] of [...SIZES, [402, 780]] as [number, number][])
     expect(frames.length).toBeGreaterThan(5);
     const m = w < grid.narrowBelow ? grid.marginNarrow : grid.margin;
     // on its way from the home's small place (the tap's rebound may touch the edge there) it is on the screen; once it has come to its size it is inside the margin
-    const widest = Math.max(...frames.map((r) => r.w));
+    // (a low window's home has the door nearly as large as the scene: the scene itself begins where the door, let go by the tap, is the smallest)
+    const least = Math.min(...frames.map((r) => r.w)), staged = frames.slice(frames.findIndex((r) => r.w === least));
+    const widest = Math.max(...staged.map((r) => r.w));
     // a third of a phone's width; in a landscape window the door is as tall as the window lets it be, so half its height
     expect(widest).toBeGreaterThan(Math.min(w / 3, h / 2));
     for (const r of frames) {
       expect(r.x).toBeGreaterThanOrEqual(-2);
       expect(r.x + r.w).toBeLessThanOrEqual(w + 2);
+      expect(r.y).toBeGreaterThanOrEqual(-2);
+      expect(r.y + r.h).toBeLessThanOrEqual(h + 2);
     }
-    const settled = frames.filter((r) => r.w > widest * 0.97);
+    const settled = staged.filter((r) => r.w > widest * 0.97);
     expect(settled.length).toBeGreaterThan(3);
     for (const r of settled) {
       expect(r.x).toBeGreaterThanOrEqual(m - 0.5);
@@ -205,7 +209,7 @@ test("the key counter does not drop when the door opens: the key is spent in the
 test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, no leaves, and nothing is left behind", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=0&show=4&secret&cards=2");
-  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
+  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re, "i").test(t.text.replace(/\s+/g, " "))), re);
   await expect.poll(() => has("^Открыть сундук$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
   const open1 = (await texts(page)).find((t) => t.text === "Открыть сундук")!;
@@ -222,7 +226,7 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
   }
   await expect.poll(() => has("^В комнату$"), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
-  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В комнату")!;
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toLowerCase() === "в комнату")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the blue is on the screen, the door and its leaves are not
   await expect.poll(() => find(page, "portal"), { timeout: 20_000 }).not.toBeNull();
@@ -238,7 +242,7 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
 test("the first sale's «В КОМНАТУ»: the key comes together over the night, the summary is gone under it, the door opens, the room", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=0&show=4&first&cards=2");
-  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
+  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re, "i").test(t.text.replace(/\s+/g, " "))), re);
   await expect.poll(() => has("^Открыть сундук$"), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1500);
   const open1 = (await texts(page)).find((t) => t.text === "Открыть сундук")!;
@@ -255,7 +259,7 @@ test("the first sale's «В КОМНАТУ»: the key comes together over the ni
   }
   await expect.poll(() => has("^В комнату$"), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
-  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В комнату")!;
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toLowerCase() === "в комнату")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the key (in its four parts) is up, the room's name with it; the summary under the night is taken down
   await expect.poll(() => find(page, "portalKey"), { timeout: 20_000 }).not.toBeNull();
@@ -285,7 +289,7 @@ test("through the open door: the tunnel's arch mask actually draws, and the room
       renderGroup?: { instructionSet?: { instructionSize: number; instructions: { renderPipeId?: string; action?: string }[] } };
     };
     const find = (c: C, l: string): C | undefined => (c.label === l ? c : (c.children ?? []).map((k) => find(k, l)).find(Boolean));
-    const log: { maskBatches: number; emptyStencil: boolean; doorVis: boolean; homeAlpha: number; roomAlpha: number }[] = [];
+    const log: { drawn: boolean; maskBatches: number; emptyStencil: boolean; doorVis: boolean; homeAlpha: number; roomAlpha: number }[] = [];
     (window as unknown as { __portalCheck: typeof log }).__portalCheck = log;
     const tick = () => {
       const st = (window as unknown as Win).__probe.stage() as C;
@@ -306,6 +310,7 @@ test("through the open door: the tunnel's arch mask actually draws, and the room
           }
         }
         log.push({
+          drawn: instrs.some((i) => i?.renderPipeId === "stencilMask"),
           maskBatches,
           emptyStencil,
           doorVis: door.visible,
@@ -339,12 +344,16 @@ test("through the open door: the tunnel's arch mask actually draws, and the room
   const swaps = await page.evaluate(() => (window as unknown as { __portalSwaps: { doorVis: boolean; homeAlpha: number; roomAlpha: number }[] }).__portalSwaps);
   expect(swaps.some((s) => s.roomAlpha > 0), "saw the room come in").toBe(true);
   expect(swaps.filter((s) => s.doorVis && (s.roomAlpha > 0 || s.homeAlpha < 1)), "scene swapped while the door was still visible").toEqual([]);
-  const log = await page.evaluate(() => (window as unknown as { __portalCheck: { maskBatches: number; emptyStencil: boolean; doorVis: boolean; homeAlpha: number; roomAlpha: number }[] }).__portalCheck);
+  const log = await page.evaluate(() => (window as unknown as { __portalCheck: { drawn: boolean; maskBatches: number; emptyStencil: boolean; doorVis: boolean; homeAlpha: number; roomAlpha: number }[] }).__portalCheck);
   // the tunnel was shown behind the open door before the door left the screen
-  const withMask = log.filter((f) => f.doorVis && f.maskBatches >= 0);
+  // (looked at before the renderer came to it, in its first frame or two, the mask has no batches yet and nothing is drawn by it)
+  const firstDraw = log.findIndex((f) => f.doorVis && f.drawn);
+  expect(firstDraw, "the tunnel reached the stencil pass").toBeGreaterThanOrEqual(0);
+  const withMask = log.slice(firstDraw).filter((f) => f.doorVis);
+  expect(withMask.filter((f) => !f.drawn), "the stencil pass disappeared before the door").toEqual([]);
   expect(withMask.length, "saw frames with tunnel masked by the door arch").toBeGreaterThan(2);
   // the arch mask must draw into the stencil buffer on every masked frame (never 0 batches / empty pushMaskBegin→pushMaskEnd)
-  expect(withMask.filter((f) => f.maskBatches === 0), "arch mask had 0 GPU batches").toEqual([]);
+  expect(withMask.filter((f) => f.maskBatches <= 0), "arch mask had no GPU batches").toEqual([]);
   expect(withMask.filter((f) => f.emptyStencil), "empty stencil pass between pushMaskBegin and pushMaskEnd").toEqual([]);
   // the home must not vanish and the room must not appear while the door is still visible
   const earlySwap = log.filter((f) => f.doorVis && (f.roomAlpha > 0 || f.homeAlpha < 1));

@@ -47,7 +47,7 @@ const spinning = async (page: Page): Promise<string[]> => {
   const errors = await open(page, "q=low&lang=ru&tr=5&to=3");
   await press(page);
   // the home's cards are gone, the wheel stands in its game
-  await expect.poll(async () => (await texts(page)).some((t) => t.text === "СУПЕР-ПРИЗ" && !t.off), { timeout: 30_000 }).toBe(false);
+  await expect.poll(async () => (await texts(page)).some((t) => /^Супер-приз$/i.test(t.text) && !t.off), { timeout: 30_000 }).toBe(false);
   await page.waitForTimeout(2500);
   await press(page);
   await expect.poll(async () => ((s) => s.asked === 1 && s.camSettled && s.z > 0.9)(await show(page)), { timeout: 30_000, intervals: [100] }).toBe(true);
@@ -55,7 +55,7 @@ const spinning = async (page: Page): Promise<string[]> => {
 };
 /** the spin comes to the sector it was asked for, once */
 const lands = async (page: Page): Promise<void> => {
-  await expect.poll(async () => (await texts(page)).some((t) => /ЕЩЁ/.test(t.text)), { timeout: 60_000, message: "the win window" }).toBe(true);
+  await expect.poll(async () => (await texts(page)).some((t) => /^Крутить ещё$/.test(t.text)), { timeout: 60_000, message: "the win window" }).toBe(true);
   expect(await show(page)).toMatchObject({ asked: 1, under: 3 });
 };
 

@@ -247,7 +247,11 @@ class Home implements Scene {
     this.glide = new HomeGlide(this.heroHalo, this.badge, this.games, this.more, this.offer, this.bd);
     this.more.sync();
     this.uiGlow.attach(...this.sheens, ...this.tick.tickLampsOn);
-    this.lesson = new HomeIntro(this.now, this.root, this.wheel, this.badge, () => this.fit.ticket.stays, this.room);
+    this.lesson = new HomeIntro(this.now, this.root, this.wheel, this.badge, () => this.fit.ticket.stays, this.room, () => {
+      if (this.offer.has || this.L.arrange !== "stack") return;
+      this.offerMoved = true;
+      this.syncOffer();
+    });
     this.days = new HomeGifts({ now: this.now, wallet: this.wallet, gameWallet: this.gameWallet, gameBack: this.gameBack, room: this.room, offer: this.offer, syncOffer: () => this.syncOffer(true) });
     this.play = new HomePlay({
       now: this.now, wheel: this.wheel, late: this.late, days: this.days, fx: this.fx,
@@ -369,7 +373,7 @@ class Home implements Scene {
     // (beside a panel the wheel keeps its size, only the panel is laid out anew; a gift's plate is shown by the gift)
     if (this.L.arrange === "stack") this.glide.from(was, !had && this.offer.has && !atOnce);
   }
-  /** the plate came or went and the home is not laid out for it yet */
+  /** the plate (or the lesson, which takes its room) came or went and the home is not laid out for it yet */
   private offerMoved = false;
 
   /** The games' cards: built with the home, and anew when a game was opened to this player or closed meanwhile. */
@@ -453,7 +457,7 @@ class Home implements Scene {
     this.offerMoved = false;
     const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     const words = this.badge.ticketWords(), W = l.width, Hh = l.height;
-    const f = (this.fit = homeFit(l, { ticker: this.tick.tickOn || practice, plate: this.offer.has, gifts: this.more.count }, words, this.badge.everWords(getWallet())));
+    const f = (this.fit = homeFit(l, { ticker: this.tick.tickOn || practice, plate: this.offer.has, lesson: !!this.now.intro, gifts: this.more.count }, words, this.badge.everWords(getWallet())));
     const { top, hero, ticket, gifts, wheel } = f;
     this.window.width = W;
     this.window.height = Hh;
