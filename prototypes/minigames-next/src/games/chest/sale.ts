@@ -5,7 +5,7 @@
 // for a page that never says). The bought videos go to the chat and never into a deck: they cannot be sold for keys. The server decides, and its answer is what is shown.
 // What differs from game to game is asked of its shop (saleShop.ts). A won video comes to the same page: its first chest is free, and under the great button stands «Продать» (`gift`). Chests and moves: trioParts.ts, moves.ts; where all stands: saleLayout.ts; the rest: saleParts.ts.
 import gsap from "gsap";
-import { Container, RenderLayer } from "pixi.js";
+import { Container, RenderLayer, type TextureSource } from "pixi.js";
 import { layout, onLayout } from "../../core/viewport";
 import type { Step } from "../../core/ahead";
 import { nextFrame, onFrame, setWaiting } from "../../core/loop";
@@ -23,7 +23,7 @@ import { Emitter, sparks } from "../../fx/particles";
 import { isUndecided } from "../../services/api";
 import { triesToPay } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
-import { pressable } from "../../ui/pixi/kit";
+import { pressable, sourcesOf } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Sheen } from "../../ui/pixi/sheen";
@@ -70,19 +70,24 @@ export async function openSale(host: Container, shop: SaleShop, size: Size, leav
 }
 /** Ahead of the discount: a page nobody sees is made, a part a step, and taken down. What its parts bake and write (pictures at their size, words, glass, rays) stays in the shared caches, and the
  *  real page draws nothing when it opens. The bundles «win», «chest» and «sale» must be here. `made`: before it goes (its pictures can be sent to the graphics card). */
-export function saleAhead(shop: SaleShop, size: Size, made: (root: Container) => void = () => undefined): Step[] {
+export function saleAhead(shop: SaleShop, size: Size, made?: (pictures: TextureSource[]) => void): Step[] {
+  const pictures = made && new Set<TextureSource>();
   let parts: ReturnType<typeof makeSale> | null = null;
   const q: Step[] = [], step = (): void => {
-    const part = (parts ??= makeSale(shop, size)).next();
+    const part = (parts ??= makeSale(shop, size, undefined, pictures)).next();
     if (!part.done) return void q.unshift(step);
-    made(part.value.root);
+    if (pictures && made) {
+      // Include what only shows after a purchase (the open chests, «В чате» and the way out).
+      sourcesOf(part.value.root, pictures);
+      made([...pictures]);
+    }
     part.value.drop();
   };
   q.push(step);
   return q;
 }
 
-function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<void, SalePage, void> {
+function* makeSale(shop: SaleShop, size: Size, passage?: Passage, pictures?: Set<TextureSource>): Generator<void, SalePage, void> {
   const W = size.w, H = size.h, cx = W / 2, { count, full, unit, gift } = shop;
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
@@ -148,7 +153,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   // (its × turns from now on: no part is left after it, so a page given up half made leaves nothing running)
   const x = run(() => cross(W, () => ask()));
   // the words the ribbon will say are written once
-  title.ahead([[tk("trio.doneOne")], both("trio.doneAll"), gift ? both("trio.doneKey") : [tk("sale.burnt")]]);
+  title.ahead([[tk("trio.doneOne")], both("trio.doneAll"), gift ? both("trio.doneKey") : [tk("sale.burnt")]], pictures);
   const lamps = new Set<LampButton>([...start.lamps, ...(sell?.lamps ?? [])]);
   // the ribbon over the number: its flames rise behind the cloth
   sign.addChild(sum, title);
