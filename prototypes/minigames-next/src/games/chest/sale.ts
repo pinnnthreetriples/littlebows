@@ -1,7 +1,7 @@
 // The discount's page, one for the wheel, «Сапёр» and the reels: three ruby chests with videos at the won discount, here and now only. The great «−25%» hangs over them on a sign, under its ribbon. A tap on a
 // chest (or on its price) opens it and its blurred piece leaps out, another tap shuts it (nothing is paid to look; owner 2026-12-26: as the reels' own page had it). The great button takes the open
-// ones, «Забрать это», «эти», or all that are left while none is open. Each price shows the full one struck out and the discounted one landing. Too few tries: the shop of tries, and the purchase goes on once they are there. The cross
-// (and Back) asks «Скидка сгорит!» while nothing is bought (saleAsk.ts); closed, the discount burns before his eyes and the chests go back (no timer: the server only keeps them half an hour
+// ones, «Забрать это», «эти», or all that are left while none is open. Each price shows the full one struck out and the discounted one landing. Too few tries: the shop of tries, and the purchase goes on once they are there. Back
+// (and the cross, where Telegram has no Back) asks «Скидка сгорит!» while nothing is bought (saleAsk.ts); closed, the discount burns before his eyes and the chests go back (no timer: the server only keeps them half an hour
 // for a page that never says). The bought videos go to the chat and never into a deck: they cannot be sold for keys. The server decides, and its answer is what is shown.
 // What differs from game to game is asked of its shop (saleShop.ts). A won video comes to the same page: its first chest is free, and under the great button stands «Продать» (`gift`). Chests and moves: trioParts.ts, moves.ts; where all stands: saleLayout.ts; the rest: saleParts.ts.
 import gsap from "gsap";
@@ -93,7 +93,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   const root = new Container({ label: "sale" }), fx = new Emitter(), embers = new Emitter(true);
   const off = gift ? tk("feed.videos", { n: 1 }) : tk("sale.sum", { n: shop.percent }), lay = saleLayout(W, H, measure(off, "win"), !!gift);
 
-  // ---- the stage, the number and its ribbon, the ruby chests with their prices, the button, the cross ----
+  // ---- the stage, the number and its ribbon, the ruby chests with their prices, the button ----
   const hall = new SaleBack(lay, W, H), rays = raysBehind(lay, cx), sign = new SaleSign(cx, lay), podium = new Podium(cx, lay.podium.y, lay.podium.k, "sale_podium");
   rays.tint = palette[saleLook.back.rays];
   hall.place(layout());
@@ -156,13 +156,14 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   const every = [...gifts, ...bars, sell, away, out].flatMap((b) => (b ? [b.bar] : []));
   // all that shines under the buttons is drawn together, then all that shines over them: two buttons cost no more draw calls than one (games/reels/states/board.ts)
   const lowLight = new RenderLayer(), highLight = new RenderLayer(), buttons = [...gifts, ...bars, sell, away, out].flatMap((b) => b?.lamps ?? []);
-  root.addChild(...tags.map((g) => g.node), ...notes, sign, lowLight, ...every, highLight, x.node, ...(question ? [question] : []), embers);
+  root.addChild(...tags.map((g) => g.node), ...notes, sign, lowLight, ...every, highLight, ...(x ? [x] : []), ...(question ? [question] : []), embers);
   const shine = buttons.flatMap((b) => b.children.filter((c) => c.blendMode === "add")), lows = buttons.map((b) => b.children[0]);
   lowLight.attach(...lows);
   for (const run of [false, true]) highLight.attach(...shine.filter((c) => !lows.includes(c) && c instanceof Sheen === run));
   for (const c of [...notes, ...every]) c.visible = c === start.bar || c === sell?.bar;
   if (sell) sell.bar.alpha = 0;
-  start.bar.alpha = x.node.alpha = sum.alpha = 0;
+  start.bar.alpha = sum.alpha = 0;
+  if (x) x.alpha = 0;
   for (const g of tags) g.node.alpha = 0;
 
   /** the ways on after a sale */
@@ -205,7 +206,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       haptic("press");
       if (entrance === tl) accent("sign");
     }, S.at + S.s / 2);
-    tl.to(x.node, { alpha: 1, duration: time.medium3 }, SM.crossAt);
+    if (x) tl.to(x, { alpha: 1, duration: time.medium3 }, SM.crossAt);
     if (sell) tl.fromTo(sell.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.at.buttons + SM.tagStep);
     // the prices come under their chests with the button; then one at a time, left to right, each steps forward, is
     // struck and turns into the discounted one, and last the total on the button
@@ -249,7 +250,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
   const still = (): boolean => fx.count === 0 && !asking && !dark && row.every(settled);
   const stops: (() => void)[] = [];
 
-  // Back asks as the cross does: the screen keeps its own entry on the overlays while it can ask
+  // Back asks, and so does the cross where there is one: the screen keeps its own entry on the overlays while it can ask
   const arm = () => void (armed || ((armed = true), pushOverlay("modal", "sale", () => ((armed = false), ask()))));
   const disarm = () => void (armed && ((armed = false), popOverlay("sale")));
   const report = (): Record<string, unknown> => ({
@@ -258,7 +259,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     chests: row.map((c) => c.slot.getGlobalPosition()),
     tags: tags.map((g) => ({ ...g.node.getGlobalPosition(), shown: g.node.visible && g.node.alpha > 0 })),
     buttons: (asking && question ? question.lamps : [...(shown?.lamps ?? []), ...(under?.lamps ?? []), ...(ways?.lamps ?? [])]).map((b) => ({ ...b.getGlobalPosition(), w: b.w, h: b.h, word: b.word.text })),
-    cross: x.node.getGlobalPosition(),
+    cross: x?.getGlobalPosition() ?? null,
   });
 
   /** a tap on a chest or its price: it opens and its video leaps out, another tap shuts it. The button follows. */
@@ -338,7 +339,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     }
     // (the page may have been taken down while the server answered)
     if (!short || closed || dark) return;
-    // the shop of tries; the purchase goes on once they are there. Until then nothing else is bought (the button is dim), the cross still works
+    // the shop of tries; the purchase goes on once they are there. Until then nothing else is bought (the button is dim), the way out still works
     const pay = [...(shown?.prices ? shown.lamps : []), ...(under === sell ? (sell?.lamps ?? []) : [])], dim = (on: boolean): void => pay.forEach((l) => l.setOff(on));
     const come = await shop.topup(need, () => {
       waiting = true;
@@ -520,7 +521,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     show(out, gsap.timeline());
   }
 
-  // ---- «Скидка сгорит!» while nothing is bought; after a purchase the cross just closes ----
+  // ---- «Скидка сгорит!» while nothing is bought; after a purchase Back just closes ----
   function ask(): void {
     if (closed || asking || dark) return;
     if (busy) return arm();
@@ -566,7 +567,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       tl.add(() => void (sum.sparks = E.rate), BN.at);
       tl.to(sum, { heat: 0, duration: F.outS, ease: ease.in, overwrite: false }, BN.at + F.outAt);
       tl.add(() => void (sum.sparks = 0), BN.at + BN.s);
-      tl.to([x.node, shown!.bar], { alpha: 0, duration: BN.tags, ease: ease.in }, 0);
+      tl.to(x ? [x, shown!.bar] : shown!.bar, { alpha: 0, duration: BN.tags, ease: ease.in }, 0);
       tags.forEach((g, i) => tl.to(g.node, { alpha: 0, duration: BN.tags, ease: ease.in }, C.at + i * C.step));
       tl.to(peek.layer, { alpha: 0, duration: BN.tags }, 0);
       shutAll();
@@ -597,7 +598,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
     disarm();
     for (const stop of stops) stop();
     probeHook("sale", null);
-    x.flip.kill();
+    if (x) gsap.killTweensOf(x.sign.scale);
     killDeep(root, gsap);
     ctx.revert();
     peek.close();
@@ -657,7 +658,7 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage): Generator<voi
       return new Promise((resolve) => (tell = resolve));
     },
     drop: () => {
-      x.flip.kill();
+      if (x) gsap.killTweensOf(x.sign.scale);
       ctx.revert();
       root.destroy({ children: true, context: true });
       fx.destroy({ children: true });

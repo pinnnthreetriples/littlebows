@@ -22,7 +22,8 @@ import { runAhead, type Step } from "../../core/ahead";
 import { onFrame, setWaiting } from "../../core/loop";
 import { layout } from "../../core/viewport";
 import { priceLamp, type LampButton } from "../../ui/pixi/lampButton";
-import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
+import { type CloseCross, crossSteps, ownCross } from "../../ui/pixi/back";
+import { label, pic, pressable } from "../../ui/pixi/kit";
 import { slam, stamp } from "../../ui/pixi/letters";
 import { getOffer, getWallet, onWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
@@ -111,6 +112,7 @@ export class WinWindow {
   private tier: number;
   /** the ribbon's resting y on the stage (lower on a small screen: clear of the back arrow and the cross) */
   private ribbonY: number = W.layout.ribbon.y;
+  private cross: CloseCross | null = null;
   private miss: boolean;
   /** the prize's parts are baked this many times finer than the wheel's: at the size the window shows them */
   private fine = 1;
@@ -306,18 +308,16 @@ export class WinWindow {
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);
-    // close cross (top right of the stage)
+    // close cross (top right of the stage), where Telegram's Back does not close the window
     // (none over a video or the sale's chests: the way on is to open them)
-    if (p.kind !== "video" && !isSale(p)) {
-      const x = new Container({ label: "close" });
-      const base = sharpPic("cx_base", W.layout.close.base);
-      const cross = sharpPic("cx_x", W.layout.close.cross);
-      x.addChild(base, cross);
+    const x = p.kind === "video" || isSale(p) ? null : ownCross(W.layout.close.base, W.layout.close.cross, "close");
+    if (x) {
+      this.cross = x;
       x.position.set(W.layout.stageW - W.layout.close.inset - W.layout.close.half, W.layout.close.top + W.layout.close.half);
       x.alpha = 0;
       pressable(x, () => this.close("close"), { hit: { x: -W.layout.close.half, y: -W.layout.close.half, w: W.layout.close.hit, h: W.layout.close.hit }, tone: touch.tone.away });
       this.body.addChild(x);
-      this.loops.push(gsap.to(cross.scale, { x: -cross.scale.x, ...W.motion.close.flip, repeat: -1, yoyo: true }));
+      this.loops.push(gsap.to(x.sign.scale, { x: -x.sign.scale.x, ...W.motion.close.flip, repeat: -1, yoyo: true }));
     }
     (this.body as Container & { lines?: Container[] }).lines = lines;
   }
@@ -568,7 +568,7 @@ export class WinWindow {
       tl.fromTo(b, { alpha: 0 }, { alpha: 1, ...BT.fade }, tD + BT.at + i * BT.step);
       tl.fromTo(b.scale, { x: BT.pop.from, y: BT.pop.from }, { ...W.rest, duration: BT.pop.duration, ease: BT.pop.ease }, tD + BT.at + i * BT.step);
     });
-    const x = this.body.children.find((c) => c.label === "close");
+    const x = this.cross;
     if (x) {
       const X = M.close;
       tl.fromTo(x, { alpha: 0, rotation: X.from.rotation }, { alpha: 1, rotation: 0, duration: X.duration, ease: X.ease }, tD + X.at);
@@ -788,7 +788,7 @@ export function winAhead(info: WinInfo, stage: number): (() => void)[] {
     ...fineSteps(rigOf(p), heroFine(p, stage)),
     () => (keepWords(), gone(new Ribbon(titleOf(p), toneOf(p), 1, stage, true))), () => warm(wideSources()),
     ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ ...VALUE, ...valueAt(p, firstOf(p)), shown: stage })), () => warm(wideSources())]),
-    ...(p.kind === "video" || isSale(p) ? [() => gone(label(tr(p.kind === "video" ? "win.videosWait" : "win.saleWait"), "good", { shown: stage }))] : [() => gone(sharpPic("cx_base", W.layout.close.base)), () => gone(sharpPic("cx_x", W.layout.close.cross))]),
+    ...(p.kind === "video" || isSale(p) ? [() => gone(label(tr(p.kind === "video" ? "win.videosWait" : "win.saleWait"), "good", { shown: stage }))] : crossSteps(W.layout.close.base, W.layout.close.cross)),
     ...(p.kind === "ticket" || p.kind === "stars" ? [() => gone(totalRow(info, stage))] : []),
     ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),
     () => gone(mainButton(info, stage, () => {})), () => warm(wideSources()),

@@ -12,7 +12,7 @@ import { openStudio, peekServer } from "./peekServer";
 import { tapBoard } from "./reelsPage";
 import { sent, watchSent } from "./reelsSent";
 import { allFrames, homeAtRest } from "./tg";
-import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, withdrawBody } from "./tg";
+import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, tgBack, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** Drawn for real, with the real pictures: a window in each scene (the home's own are in the other tests with `allFrames`). In the rest
@@ -231,7 +231,7 @@ async function putOff(page: Page): Promise<() => Promise<void>> {
 interface ReelsReport { made: boolean; staged: boolean; still: boolean; quiet: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** the red page of the reels' discount, by what it says of itself (games/chest/sale.ts) */
-interface SalePage { asking: boolean; cross: { x: number; y: number }; buttons: { x: number; y: number; word: string }[] }
+interface SalePage { asking: boolean; buttons: { x: number; y: number; word: string }[] }
 const salePage = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): SalePage | undefined } }).__probe.hook("sale"));
 const saleStands = async (page: Page) => !!(await salePage(page));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
@@ -644,7 +644,7 @@ for (const [first, flag] of [[1, "video"], [2, "sale"]] as const)
   test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, DEMO, async ({ page }) => {
     await reelsScene(page, first);
     await tapLabel(page, "gem");
-    await tapLabel(page, "back");
+    await tgBack(page);
     await expect.poll(async () => !(await reels(page)) && (await quiet(page)), { timeout: 60_000, message: "the home is back" }).toBe(true);
     await settle(page);
     await tapLabel(page, "reels_sq");
@@ -664,16 +664,15 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await tapLabel(page, "auto");
   await expect.poll(() => saleStands(page), { timeout: 60_000, message: "the video opened" }).toBe(true);
   await expect(async () => {
-    const at = (await salePage(page))?.cross;
-    if (at) await page.mouse.click(at.x, at.y);
+    if (await saleStands(page)) await tgBack(page);
     await expect.poll(() => saleStands(page), { timeout: 3000, message: "it is left for later" }).toBe(false);
   }).toPass({ timeout: 60_000 });
   await expect.poll(() => saleStands(page), { timeout: 90_000, message: "the discount opened" }).toBe(true);
-  // its page stands: the cross asks, «Закрыть» gives it up
+  // its page stands: Back asks, «Закрыть» gives it up
   await page.waitForTimeout(4000);
   await expect(async () => {
     const at = (await salePage(page))!;
-    if (!at.asking) await page.mouse.click(at.cross.x, at.cross.y);
+    if (!at.asking) await tgBack(page);
     await expect.poll(async () => (await salePage(page))?.asking, { timeout: 3000 }).toBe(true);
   }).toPass({ timeout: 60_000 });
   await page.waitForTimeout(700);

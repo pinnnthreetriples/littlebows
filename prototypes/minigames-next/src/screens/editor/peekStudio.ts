@@ -5,7 +5,7 @@
 // or its piece is `cutting`.
 import { setRenderPaused } from "../../core/loop";
 import { popOverlay, pushOverlay, top as topmost } from "../../core/nav";
-import { haptic } from "../../core/telegram";
+import { haptic, hasBack } from "../../core/telegram";
 import { editorLook } from "../../design/parts/editor";
 import { peekLook } from "../../design/parts/peek";
 import {
@@ -85,15 +85,21 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
 
   // Top bar (fixed 3-column grid so title stays centered whether thumb is shown or hidden)
   const top = el("div", "pk-top");
-  const backBtn = el("button", "dm-icon", "←");
-  backBtn.type = "button";
-  backBtn.setAttribute("aria-label", tk("page.back"));
+  // the arrow only where Telegram has no Back of its own (ui/pixi/back.ts); its cell stays, it keeps the title in the middle
+  const backSlot = el("div", "pk-slot");
+  if (!hasBack()) {
+    const backBtn = el("button", "dm-icon", "←");
+    backBtn.type = "button";
+    backBtn.setAttribute("aria-label", tk("page.back"));
+    backBtn.addEventListener("click", () => leave(close));
+    backSlot.append(backBtn);
+  }
   const titleEl = el("div", "pk-title", tk("editor.pkStudioTitle"));
   const thumbSlot = el("div", "pk-slot");
   const savedThumb = el("div", "pk-saved-thumb");
   savedThumb.hidden = true;
   thumbSlot.append(savedThumb);
-  top.append(backBtn, titleEl, thumbSlot);
+  top.append(backSlot, titleEl, thumbSlot);
 
   // Filter chips
   const filterBar = el("div", "pk-filters");
@@ -699,7 +705,6 @@ export function openPeekStudio(initialFilter: PeekFilter, onCounts?: (c: PeekCou
   };
 
   activeClose = close;
-  backBtn.addEventListener("click", () => leave(close));
   document.addEventListener("keydown", onKey, true);
   window.addEventListener("resize", onResize);
   pushOverlay("modal", OVERLAY_ID, back);

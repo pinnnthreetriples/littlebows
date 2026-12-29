@@ -19,7 +19,7 @@ import { DEMO } from "../services/api";
 import { admin, EDITOR_PATH, notOwner, ROOM_PATH, SET_PATH, useTransport, type EditorState, type RoomState } from "../services/admin";
 import type { SetAnswer } from "../services/economySet";
 import { untilUp } from "../ui/dom/down";
-import { backArrow, type BackArrow } from "../ui/pixi/back";
+import { backArrow, ownArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { plate } from "../ui/pixi/frames";
 import { label } from "../ui/pixi/kit";
@@ -59,7 +59,7 @@ class Editor implements Scene {
   private head = new Container({ label: "header" });
   private strip = new Container({ label: "tabs" });
   private body = new Container({ label: "body" });
-  private backBtn!: BackArrow;
+  private backBtn: BackArrow | null = null;
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private built = false;
@@ -115,10 +115,12 @@ class Editor implements Scene {
   private build(): void {
     this.built = true;
     this.bd = new Backdrop();
-    this.backBtn = backArrow(() => !this.moved && this.exit(true));
+    // opened over an empty game it is the first in the history: Telegram shows no Back there, and the arrow is the one way out
+    const way = () => !this.moved && this.exit(true);
+    this.backBtn = depth() > 1 ? ownArrow(way) : backArrow(way);
     this.ribbon = new Ribbon(tk("editor.title"), "legend", L.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
-    this.head.addChild(this.backBtn, this.ribbonWrap);
+    this.head.addChild(...(this.backBtn ? [this.backBtn] : []), this.ribbonWrap);
     this.strip.y = E.tabsY;
     this.body.y = E.bodyY;
     this.col.addChild(this.head, this.strip, this.body);
@@ -147,8 +149,8 @@ class Editor implements Scene {
     this.bd.resize(l.width, l.height);
     this.root.hitArea = new Rectangle(0, 0, l.width, l.height);
     this.head.y = L.topPad;
-    this.backBtn.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
-    this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
+    this.backBtn?.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
+    if (this.backBtn) this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     // a narrow column: the ribbon is smaller, clear of the arrow and the gear
     const rk = Math.min(L.ribbon.scale, (cw - 2 * L.ribbon.free) / L.ribbon.w);
     this.ribbon.scale.set(rk);
@@ -359,7 +361,7 @@ class Editor implements Scene {
     this.vel = 0;
     this.tl?.kill();
     const tl = (this.tl = gsap.timeline());
-    [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + M.head.dy, alpha: 0, duration: M.head.duration, ease: ease.pop }, i * M.head.stagger));
+    this.head.children.forEach((c, i) => tl.from(c, { y: c.y + M.head.dy, alpha: 0, duration: M.head.duration, ease: ease.pop }, i * M.head.stagger));
     this.pick(this.first);
   }
 

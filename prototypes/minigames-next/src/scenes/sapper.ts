@@ -40,7 +40,7 @@ import { askRound, roundComing, sapperLost, sapperSeen, sapperWaits, type Sapper
 import { toChat } from "../services/session";
 import { noticeError } from "../ui/notice";
 import { openPages } from "../ui/pixi/atlas";
-import { backArrow } from "../ui/pixi/back";
+import { ownArrow, type BackArrow } from "../ui/pixi/back";
 import { HELP, helpButton } from "../ui/pixi/help";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { box, type Spot } from "../ui/intro/lit";
@@ -92,7 +92,7 @@ class Sapper implements Scene {
   private hud!: Container;
   private wallet!: WalletRow;
   private priceTag!: PriceTag;
-  private arrow!: ReturnType<typeof backArrow>;
+  private arrow: BackArrow | null = null;
   /** «?» at the wallet's outer end: «КАК ИГРАТЬ» */
   private help!: Container;
   /** the first-game lesson, for a player who never had it (it goes on its own layer, over the wallet, under the windows) */
@@ -194,10 +194,10 @@ class Sapper implements Scene {
     };
     this.wallet = new WalletRow({ stars: sells(openStars, "wallet"), tries: sells(openShop, "spin") });
     this.priceTag = new PriceTag();
-    this.arrow = backArrow(() => back(false, true));
+    this.arrow = ownArrow(() => back(false, true));
     this.hud = new Container({ label: "hud" });
     this.help = helpButton(() => this.rules());
-    this.hud.addChild(this.arrow, this.help, this.wallet);
+    this.hud.addChild(...(this.arrow ? [this.arrow] : []), this.help, this.wallet);
     this.L = layout();
     this.fit(this.L);
     this.under.addChild(this.board.field);
@@ -347,15 +347,15 @@ class Sapper implements Scene {
     this.bd.resize(W, H, l.zone.x + l.zone.w / 2, y + (L.frame.y + L.frame.h * L.room.focusY) * this.s);
     this.shade.resize(W, H);
     this.coach?.fit();
-    this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
+    if (this.arrow) this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
     this.placeWallet();
     const w = this.winFit();
     this.winLayer.position.set(w.x, w.y);
     this.winLayer.scale.set(w.s);
   }
   private placeWallet(): void {
-    const { back, wallet, help } = gameBar(this.L, this.wallet.start, HELP);
-    this.arrow.position.copyFrom(back);
+    const { back, wallet, help } = gameBar(this.L, this.wallet.start, HELP, !!this.arrow);
+    this.arrow?.position.copyFrom(back);
     this.wallet.fromStart = this.L.rtl;
     this.wallet.room = wallet.room;
     this.wallet.position.copyFrom(wallet);

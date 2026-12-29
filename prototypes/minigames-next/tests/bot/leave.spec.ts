@@ -3,7 +3,7 @@
 // the wheel does. The chests also believe the server when the tries were spent on another device.
 import { test, expect, type Page } from "@playwright/test";
 import { openChest, sale, saleGone } from "./reelsPage";
-import { allFrames, BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { allFrames, BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgBack, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 type Probe = { hook(n: string): unknown; back(): void; depth(): number; busy(): boolean };
 type Spot = { x: number; y: number };
@@ -12,10 +12,10 @@ const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.depth());
 const has = async (page: Page, word: string) => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ") === word && !t.off);
 
-/** the middle of the arrow that leads back, on the screen that stands */
-const arrow = (page: Page) => page.evaluate(() => {
+/** the middle of the home's avatar: a tap on it opens the profile */
+const avatar = (page: Page) => page.evaluate(() => {
   interface Node { label?: string; children?: Node[]; visible: boolean; getBounds(): Spot & { width: number; height: number } }
-  const find = (n: Node): Node | null => (!n.visible ? null : n.label === "back" ? n : (n.children ?? []).reduce<Node | null>((got, c) => got ?? find(c), null));
+  const find = (n: Node): Node | null => (!n.visible ? null : n.label === "avatar" ? n : (n.children ?? []).reduce<Node | null>((got, c) => got ?? find(c), null));
   const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())!.getBounds();
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 });
@@ -149,7 +149,7 @@ test("the room: Back waits for the spin to end; its window closes with Back, and
   expect(await depth(page), "nothing of the room is left over the home").toBe(1);
 });
 
-test("the room: a second tap on the arrow, while the way home covers the screen, does not reach the home's profile under it", async ({ page }) => {
+test("the room: taps while the way home covers the screen do not reach the home's profile under it", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ keys: 2 }));
   await openGame(page);
@@ -157,9 +157,9 @@ test("the room: a second tap on the arrow, while the way home covers the screen,
   // the way home covers the screen once the portal is in, and it is taken in on the home alone, before the room's door is there. A player
   // enters by that door; gone past it, a slow machine came home by the shared change, whose new screen rightly takes a tap (CI 2026-12-26)
   await expect.poll(async () => (await hook<{ locked: boolean }>(page, "homeSlide"))?.locked, { timeout: 60_000, message: "the room's door" }).toBe(false);
+  const at = await avatar(page);
   await go(page, "room");
   await page.waitForTimeout(2500);
-  const at = await arrow(page);
   // the home is put in at once, unseen: these fall on it. The page itself taps, for as long as the change goes on: six taps of the test
   // came after it on a busy machine, and the last did open the profile
   const taps = page.evaluate(({ x, y }) => new Promise<void>((done) => {
@@ -176,7 +176,7 @@ test("the room: a second tap on the arrow, while the way home covers the screen,
     };
     next();
   }), at);
-  await page.mouse.click(at.x, at.y);
+  await tgBack(page);
   await taps; // it ends only after one at least; some fifty here, but a machine busy with the other games had time for two (CI 2026-12-25)
   await expect.poll(() => has(page, "Сапёр"), { timeout: 20_000 }).toBe(true);
   await quiet(page);

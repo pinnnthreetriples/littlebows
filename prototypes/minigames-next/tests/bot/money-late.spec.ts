@@ -223,7 +223,7 @@ test("a withdrawal refused because the stars went elsewhere: the window has the 
   await sees(page, /Для вывода нужно не меньше/);
 });
 
-test("a refusal over the tallest window of the withdrawal: its title and cross stay on the screen", async ({ page }) => {
+test("a refusal over the tallest window of the withdrawal: its title stays on the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await installTelegram(page);
   await mockServer(page, stateBody({ stars: 12700, withdraw: withdrawBody({ state: "ready", available: 12700, min: 500, pending: 12700 }) }));

@@ -2,7 +2,7 @@
 // toast": no number in it).
 // No real payment: the invoice link is a fake one and openInvoice is the fake Telegram's.
 import { test, expect, type Page } from "@playwright/test";
-import { BILL, INVOICE_URL, TEN, TOPUP, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch, type TgOptions } from "./tg";
+import { BILL, INVOICE_URL, TEN, TOPUP, home, installTelegram, json, mockServer, openGame, ownWays, settle, stateBody, tapText, texts, tgBack, tgCalls, toasts, watch, type TgOptions } from "./tg";
 
 /** the top-up's pay button: the word «ОПЛАТИТЬ» (the chosen pack's amount hangs on a tag under it) */
 const PAY = /^Оплатить$/;
@@ -30,16 +30,6 @@ const WORDS = { stars: /^Звёздами$/, crypto: /^Крипто$/ };
 const shown = async (page: Page) => (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
 const visible = async (page: Page, re: RegExp) => (await shown(page)).some((t) => re.test(t));
 const goProfile = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
-const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
-
-/** where the open sheet's cross stands; null when it is not shown */
-const cross = (page: Page) => page.evaluate(() => {
-  type Node = { label?: string; visible: boolean; children?: Node[]; getGlobalPosition(): { x: number; y: number } };
-  const walk = (n: Node, l: string): Node | null => (!n.visible ? null : n.label === l ? n : (n.children ?? []).map((c) => walk(c, l)).find(Boolean) ?? null);
-  const sheets = walk((window as unknown as { __probe: { stage(): Node } }).__probe.stage(), "sheets");
-  const p = sheets && walk(sheets, "sheetClose")?.getGlobalPosition();
-  return p ? { x: p.x, y: p.y } : null;
-});
 
 /** the two screens that pay: «ПОПОЛНИТЬ» of the profile, while the owner has it open (its request, the amount it asks for, a pack picked and
  *  the button that pays), and «ПОПЫТКИ» of the tries chip, where a tap on a pack pays */
@@ -92,8 +82,8 @@ for (const screen of ["topup", "shop"] as const) {
     // The rows enter one after another. Check both together once the second has appeared.
     await expect.poll(() => visible(page, WORDS.stars), { timeout: 10_000 }).toBe(true);
     expect(await visible(page, WORDS.crypto)).toBe(true);
-    // the cross is the way back, there is no «НАЗАД» button (owner 2026-12-16)
-    expect(await cross(page)).not.toBeNull();
+    // Telegram owns Back on this page.
+    expect(await ownWays(page)).toEqual([]);
     expect(await visible(page, /^НАЗАД$/)).toBe(false);
     // stars only: no sum in money on the window
     expect((await shown(page)).filter((t) => /[₽$€]/.test(t))).toEqual([]);
@@ -115,19 +105,17 @@ for (const screen of ["topup", "shop"] as const) {
       expect(w.of(S.path)[0].body?.place).toBe(screen === "topup" ? "profile" : "home");
     });
 
-  for (const how of ["the cross", "Telegram's Back"] as const)
+  for (const how of ["a tap beside it", "Telegram's Back"] as const)
     test(`${screen}: ${how} returns to the same sheet with the pack still picked, and sends nothing`, async ({ page }) => {
       const w = await payScreen(page, screen, BOTH, true);
       await expect.poll(() => visible(page, WORDS.crypto), { timeout: 10_000 }).toBe(true);
-      if (how === "the cross") {
+      if (how === "a tap beside it") {
         await settle(page);
-        const b = (await cross(page))!;
-        await page.mouse.click(b.x, b.y);
-      } else await back(page);
+        await page.mouse.click(195, 40);
+      } else await tgBack(page);
       // the sheet's own button is on the screen again and the window is gone
       await expect.poll(() => visible(page, S.pay), { timeout: 10_000 }).toBe(true);
       expect(await visible(page, WORDS.crypto)).toBe(false);
-      expect(await cross(page), "the sheet has its cross").not.toBeNull();
       expect(w.count(S.path), "nothing is sent by going back").toBe(0);
       // the pack picked before the trip is the one asked for after it; the sheet grows back to its height first, its button moving with it
       await settle(page);

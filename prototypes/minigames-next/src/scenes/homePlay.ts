@@ -49,7 +49,8 @@ export interface PlayHost {
   page: Container;
   gameUI: Container;
   hud: Container;
-  gameBack: Container;
+  /** the back arrow, where the game draws its own (ui/pixi/back.ts) */
+  gameBack: Container | null;
   layout(): Layout;
   /** the whole window, and where the game's parts stand in it now */
   window: Rectangle;
@@ -157,9 +158,8 @@ export class HomePlay {
       flick = this.host.grab().release() || flick;
       setTeleScene("spin");
       // the wallet and the arrow step aside while the wheel turns and over the win window (owner 2026-12-16: «убери когда
-      // идёт прокрутка»); the window has its own cross, and Telegram's Back still closes it
-      gsap.to([this.host.hud, this.host.gameBack], { alpha: 0, ...playLook.hud });
-      this.host.gameBack.eventMode = "none";
+      // идёт прокрутка»); Back still closes the window
+      this.showBar(false);
       this.host.root.eventMode = "static";
       this.host.root.hitArea = this.host.window;
       const sp = startSpin(this.wheel, this.host.late.turbo, this.host.late.tapHint, this.host.fx, this.host.front, {
@@ -200,8 +200,7 @@ export class HomePlay {
         if (made !== undefined) missed = look;
       }
     } finally {
-      gsap.to([this.host.hud, this.host.gameBack], { alpha: 1, ...playLook.hud });
-      this.host.gameBack.eventMode = "static";
+      this.showBar(true);
       this.spinCtl = null;
       this.host.root.eventMode = "passive";
       this.host.root.hitArea = null;
@@ -367,7 +366,7 @@ export class HomePlay {
     if (r) applyWin(r);
     const win = new WinWindow(this.winInfo(p, r ? 0 : p.n), this.host.layout().width, this.host.layout().height, from, s.s);
     this.now.win = win;
-    // Back closes the window (as its cross does)
+    // Back closes the window
     pushOverlay("modal", "win", () => win.close("close"));
     setTeleScene("win");
     this.winLayer.addChild(win.dark, win.root);
@@ -385,7 +384,7 @@ export class HomePlay {
     // covers it
     let dropped = false;
     const drop = () => void (dropped || ((dropped = true), win.dispose()));
-    // a «Скидка» sector's chests (sale.ts) open the same way: their own cross asks before the discount burns
+    // a «Скидка» sector's chests (sale.ts) open the same way: Back asks before the discount burns
     if (p.kind === "video" || (p.kind === "discount" && saleOf(r?.play ?? null, p))) await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
     drop();
     if (act === "buy" && r?.play) {
@@ -404,6 +403,13 @@ export class HomePlay {
     }
   }
 
+  /** the game's top row: the wallet and, where there is one, the arrow */
+  private showBar(on: boolean): void {
+    const { hud, gameBack } = this.host;
+    gsap.to(gameBack ? [hud, gameBack] : hud, { alpha: on ? 1 : 0, ...playLook.hud });
+    if (gameBack) gameBack.eventMode = on ? "static" : "none";
+  }
+
   /** The owner's list of screens: the wheel stands on the prize (or on its first sector, when it has no such prize) and its window opens. */
   async stagedWin(prize: Prize): Promise<void> {
     await this.host.enterGame(true);
@@ -416,14 +422,12 @@ export class HomePlay {
     if (this.now.busy || this.now.mode !== "game") return;
     this.now.busy = true;
     // the wallet and the arrow are away, as after a spin
-    gsap.to([this.host.hud, this.host.gameBack], { alpha: 0, ...playLook.hud });
-    this.host.gameBack.eventMode = "none";
+    this.showBar(false);
     try {
       this.wheel.S.theta = r.index * this.wheel.g.step;
       await this.showWin(r.index, r);
     } finally {
-      gsap.to([this.host.hud, this.host.gameBack], { alpha: 1, ...playLook.hud });
-      this.host.gameBack.eventMode = "static";
+      this.showBar(true);
       this.now.busy = false;
     }
     await this.after(false);

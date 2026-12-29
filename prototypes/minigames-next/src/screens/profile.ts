@@ -35,7 +35,7 @@ import { pressable } from "../ui/pixi/kit";
 import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { openEditor } from "../services/owner";
-import { backArrow, type BackArrow } from "../ui/pixi/back";
+import { ownArrow, type BackArrow } from "../ui/pixi/back";
 import { go } from "../core/nav";
 import { stopTweens } from "../core/tweens";
 import { stakingLook } from "../design/parts/staking";
@@ -96,7 +96,7 @@ class Profile implements Scene {
   private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));
   private col = new Container({ label: "column" });
   private head = new Container({ label: "header" });
-  private backBtn!: BackArrow;
+  private backBtn: BackArrow | null = null;
   private gear: Container | null = null;
   /** the owner's editor: a screen of the app (its file is asked for when first opened), in the app's own history */
   private showGear(pop: boolean): void {
@@ -172,10 +172,10 @@ class Profile implements Scene {
     this.bd = new Backdrop();
     this.bd.sleeping = true;
     // header
-    this.backBtn = backArrow(() => !this.moved && back(false, true));
+    this.backBtn = ownArrow(() => !this.moved && back(false, true));
     this.ribbon = new Ribbon(tr("profile.title"), "legend", L.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
-    this.head.addChild(this.backBtn, this.ribbonWrap);
+    this.head.addChild(...(this.backBtn ? [this.backBtn] : []), this.ribbonWrap);
     // the owner's gear: at once if he was the owner last time, then confirmed (or taken away) by the server
     if (wasOwner()) this.showGear(false);
     void isOwner().then((yes) => (yes ? this.showGear(true) : this.gear?.destroy()));
@@ -261,9 +261,9 @@ class Profile implements Scene {
     this.histTitle.setFit(cw);
     this.histTitle.x = cw / 2;
     this.head.y = L.topPad;
-    // the arrow on the start side, the gear on the other; right-to-left swaps them and turns the arrow
-    this.backBtn.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
-    this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
+    // the arrow (where there is one) on the start side, the gear on the other; right-to-left swaps them and turns the arrow
+    this.backBtn?.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
+    if (this.backBtn) this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     if (this.gear) this.gear.x = l.rtl ? L.back.x : cw - L.back.x;
     // a narrow column: the ribbon is smaller, clear of the arrow and the gear
     const rk = Math.min(L.ribbon.scale, (cw - 2 * L.ribbon.free) / L.ribbon.w);
@@ -521,9 +521,12 @@ class Profile implements Scene {
     this.tl?.kill();
     this.tl = null;
     this.rowsIn?.kill();
-    stopTweens(this.backBtn, this.ribbonWrap, ...this.cards.map((c) => c.inner));
-    this.backBtn.y = L.back.y;
-    this.backBtn.alpha = 1;
+    stopTweens(this.ribbonWrap, ...this.cards.map((c) => c.inner));
+    if (this.backBtn) {
+      stopTweens(this.backBtn);
+      this.backBtn.y = L.back.y;
+      this.backBtn.alpha = 1;
+    }
     this.ribbonWrap.y = L.ribbon.top - L.topPad;
     this.ribbonWrap.alpha = 1;
     for (const c of this.cards) {
@@ -544,7 +547,7 @@ class Profile implements Scene {
     const tl = (this.tl = gsap.timeline());
     const E = M.head, C = M.cards;
     // explicit rest positions (fromTo, never relative from): rapid back-and-forth visits never drift cards downward
-    const head: [Container, number][] = [[this.backBtn, L.back.y], [this.ribbonWrap, L.ribbon.top - L.topPad]];
+    const head: [Container, number][] = [...(this.backBtn ? [[this.backBtn, L.back.y] as [Container, number]] : []), [this.ribbonWrap, L.ribbon.top - L.topPad]];
     head.forEach(([c, restY], i) => tl.fromTo(c, { y: restY + E.dy, alpha: 0 }, { y: restY, alpha: 1, duration: E.duration, ease: ease.pop }, i * E.stagger));
     // the history waits for its rows when there are none yet (an empty card first, then a jump as they came)
     const wait = !this.items.length;

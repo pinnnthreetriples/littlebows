@@ -2,7 +2,7 @@
 // tries at once, the last play (and a play by its id) follows the choices, a second paid play is one more in the list.
 import { expect, type Page } from "@playwright/test";
 import { buyChest, sale, saleGone, videoChests } from "./reelsPage";
-import { errors, installTelegram, json, mockServer, openGame, playBody, stateBody, stillness, tapText, texts, watch } from "./tg";
+import { errors, installTelegram, json, mockServer, openGame, playBody, stateBody, stillness, tapText, texts, tgBack, watch } from "./tg";
 
 export type Prize = "video" | "tries" | "sale" | "bomb" | "coupon";
 export const LONG = { timeout: 60_000 };
@@ -181,11 +181,10 @@ export async function takeChest(page: Page, out: RegExp = /^К сапёру$/): 
   await tapText(page, out, 40_000);
   await saleGone(page);
 }
-/** a sale's chests stand with their prices; its cross, then «ЗАКРЫТЬ» */
+/** a sale's chests stand with their prices; Back, then «ЗАКРЫТЬ» */
 export async function closeSale(page: Page): Promise<void> {
   await expect.poll(async () => (await sale(page))?.tags.every((t) => t.shown), LONG).toBe(true);
-  const c = (await sale(page))!.cross;
-  await page.mouse.click(c.x, c.y);
+  await tgBack(page);
   await tapText(page, /^Закрыть$/i);
   await saleGone(page);
 }

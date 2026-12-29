@@ -1,10 +1,10 @@
-// A generic bottom sheet: slides up (transform only), dim backdrop; closes by the cross, a backdrop tap, a drag
-// down, Escape or Telegram's Back (registered in the navigation history). One sheet at a time.
+// A generic bottom sheet: slides up (transform only), dim backdrop; closes by a backdrop tap, a drag down, Escape
+// or Back (registered in the navigation history); by its cross where Telegram has no Back of its own (ui/pixi/back.ts). One sheet at a time.
 import { shellLook } from "../../design/parts/shell";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { studio } from "../../design/parts/studio";
 import { accent, sfx } from "../../core/sound";
-import { haptic } from "../../core/telegram";
+import { hasBack, haptic } from "../../core/telegram";
 import { t as tr, type Key } from "../../services/i18n";
 import { installDomStyles } from "./styles";
 
@@ -59,12 +59,15 @@ export function openSheet(o: SheetOptions): SheetHandle {
   head.className = "dm-head";
   const h = document.createElement("h2");
   h.textContent = o.title;
-  const x = document.createElement("button");
-  x.type = "button";
-  x.className = "dm-icon";
-  x.setAttribute("aria-label", tk("sheet.close"));
-  x.innerHTML = CROSS;
-  head.append(h, x);
+  head.append(h);
+  const x = hasBack() ? null : document.createElement("button");
+  if (x) {
+    x.type = "button";
+    x.className = "dm-icon";
+    x.setAttribute("aria-label", tk("sheet.close"));
+    x.innerHTML = CROSS;
+    head.append(x);
+  }
   const body = document.createElement("div");
   body.className = "dm-body";
   body.appendChild(o.body);
@@ -127,7 +130,7 @@ export function openSheet(o: SheetOptions): SheetHandle {
   document.addEventListener("keydown", onKey, true);
 
   dim.addEventListener("click", close);
-  x.addEventListener("click", close);
+  x?.addEventListener("click", close);
   if (cta && o.cta) {
     const act = o.cta.onClick;
     cta.addEventListener("click", () => {
