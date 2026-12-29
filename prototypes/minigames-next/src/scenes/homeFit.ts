@@ -18,7 +18,7 @@ export const HOME_K = H.comp.homeK;
 /** The ticket as its words make it: the letters' size of the word («КРУТИТЬ») and of the tag, and the tag's width. */
 export interface TicketWords { word: number; tagWord: number; tagW: number }
 /** What the home has to show now: lines for the ticker, a discount, how many gifts to save for. */
-export interface HomeHas { ticker: boolean; plate: boolean; gifts: number }
+export interface HomeHas { ticker: boolean; plate: boolean; lesson?: boolean; gifts: number }
 
 type At = { x: number; y: number };
 export interface HomeFit {
@@ -80,7 +80,13 @@ function column(l: Layout, { bar }: Areas, has: HomeHas, words: TicketWords): Pl
   const tickY = bar.y + H.starsChip.h + C.gap, ticker = has.ticker && l.heightClass === "regular";
   const top = ticker ? tickY + H.tickerBar.h + C.gap : tickY;
   const gh = Math.max(Hh < C.shortH ? C.cardMinShort : C.cardMin, Math.min(C.cardMax, Hh * C.cardShare));
-  const { k, compTop, oy, gy } = stack(top, bottom, gh, w / C.refW, has.plate, words);
+  let fit = stack(top, bottom, gh, w / C.refW, has.plate, words);
+  // While the lesson is open, leave the discount's space for its card only if the wheel would otherwise grow into it.
+  if (has.lesson && !has.plate) {
+    const compact = stack(top, bottom, gh, w / C.refW, true, words);
+    if (compact.k < fit.k) fit = compact;
+  }
+  const { k, compTop, oy, gy } = fit;
   // out of the screen
   const travel = Math.max(w / 2, W - cx) + RO * HOME_K * k * slideLook.turn.rest;
   const comp = (px: number, py: number): At => ({ x: cx + (px - C.refMidX) * k, y: compTop + py * k });

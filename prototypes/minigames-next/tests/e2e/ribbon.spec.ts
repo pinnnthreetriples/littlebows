@@ -37,7 +37,7 @@ test("the profile ribbon keeps its title on every visit", async ({ page }) => {
 
 // The home and the secret room carry no title ribbon over their wheel (owner 2026-12-15: «ленту "колесо удачи" убрать и в
 // секретной комнате тоже»): the room it took is the wheel's. On every window size the pointer clears the ticker (or the
-// top row where there is no ticker) by a grid step and the rim stays inside the grid's side margins; on the 390 × 844 phone
+// top row where there is no ticker) by a grid step (in a window wider than tall the wheel stands between the avatar and the wallet and clears both) and the rim stays inside the grid's side margins; on the 390 × 844 phone
 // the rim is not smaller than it was made (358 px).
 interface Box { x: number; y: number; w: number; h: number }
 const MIN_RIM = 356;
@@ -46,9 +46,16 @@ for (const [w, h] of SIZES)
     await page.setViewportSize({ width: w, height: h });
     const errors = await open(page, "q=low&keys=2");
     const r = await probe<{ wheel: Box; pointer: Box; ticker: Box | null; top: Box }>(page, "hook", "homeRects");
-    expect((await texts(page)).filter((t) => /КОЛЕСО УДАЧИ/.test(t.text)), "a title ribbon over the home wheel").toEqual([]);
+    expect((await texts(page)).filter((t) => /Колесо удачи/i.test(t.text)), "a title ribbon over the home wheel").toEqual([]);
     const above = r.ticker ?? r.top;
-    expect(r.pointer.y - (above.y + above.h), "the pointer's room under the ticker / the top row").toBeGreaterThanOrEqual(grid.step);
+    if (w <= h) expect(r.pointer.y - (above.y + above.h), "the pointer's room under the ticker / the top row").toBeGreaterThanOrEqual(grid.step);
+    else {
+      expect(r.pointer.y, "the pointer is on the screen").toBeGreaterThanOrEqual(0);
+      const row = (await probe<{ label: string; drawn: Box }[]>(page, "taps")).filter((t) => /^(avatar|starsChip|triesChip)( |$)/.test(t.label));
+      expect(row.length, "the avatar and the two counters").toBe(3);
+      for (const { label, drawn: d } of row)
+        expect(Math.max(d.x - (r.wheel.x + r.wheel.w), r.wheel.x - (d.x + d.w)), `the wheel's room beside ${label}`).toBeGreaterThanOrEqual(grid.step);
+    }
     const margin = w < grid.narrowBelow ? grid.marginNarrow : grid.margin;
     // a wide window's column ends at its own width (landscape: the hero's half of it)
     if (w <= h) {
@@ -68,6 +75,6 @@ for (const [w, h] of [[390, 844], [402, 874]] as const)
     await expect.poll(() => probe<number>(page, "depth"), { timeout: 20_000 }).toBe(2);
     await expect.poll(async () => !!(await probe(page, "hook", "roomHub")), { timeout: 20_000 }).toBe(true);
     await page.waitForTimeout(3000);
-    expect((await texts(page)).filter((t) => /СЕКРЕТНАЯ КОМНАТА/.test(t.text) && !t.off), "a title ribbon over the room's wheel").toEqual([]);
+    expect((await texts(page)).filter((t) => /Секретная комната/i.test(t.text) && !t.off), "a title ribbon over the room's wheel").toEqual([]);
     expect(errors, "page errors").toEqual([]);
   });

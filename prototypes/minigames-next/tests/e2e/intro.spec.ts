@@ -135,7 +135,7 @@ test("nothing under the dim answers a tap", async ({ page }) => {
   expect(await has(page, /^ДОБРО ПОЖАЛОВАТЬ$/)).toBe(true);
 });
 
-const MAIN = /^(ДОБРО ПОЖАЛОВАТЬ|ВЫИГРЫВАЙ ВИДЕО|ПОЕХАЛИ|ДАЛЬШЕ|ПОНЯТНО)/;
+const MAIN = /^(Добро пожаловать|Выигрывай видео|Поехали|Дальше|Понятно)/i;
 for (const [w, h] of SIZES)
   test(`steps at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });

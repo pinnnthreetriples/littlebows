@@ -147,9 +147,9 @@ test("an unfinished chest comes back over the game: the ticket in the panel goes
     await cardUp(page);
     await press(/^Оставить$/i);
   }
-  await expect.poll(async () => !!(await word(/^К колесу$/)), { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => !!(await word(/^К колесу$/i)), { timeout: 60_000 }).toBe(true);
   await slow(page, 0.1);
-  await press(/^К колесу$/);
+  await press(/^К колесу$/i);
   await fades(1);
   expect(errors).toEqual([]);
 });

@@ -159,12 +159,12 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
     await drag(page, -150, 300);
     await page.waitForTimeout(500);
   }
-  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
+  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re, "i").test(t.text.replace(/\s+/g, " "))), re);
   await expect.poll(() => has("^В комнату$"), { timeout: 60_000 }).toBe(true);
   expect(await has("^ГОТОВО$")).toBe(true);
   expect(await has("^К колесу$")).toBe(true);
   await page.waitForTimeout(1200);
-  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В комнату")!;
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toLowerCase() === "в комнату")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
   // the first time the first-key scene plays (old room/reveal.js), then the room: its scene is up with its title (the
   // room has no spin button: its wheel is thrown by the finger)
@@ -185,7 +185,7 @@ test("after a sale the summary leads to the room (old deck-end.js), and Back com
     await still();
   }
   expect(await depth()).toBe(1);
-  await expect.poll(() => has("СКИДКА"), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => has("^Скидка"), { timeout: 30_000 }).toBe(true);
 });
 
 // ---- the key nest (src/games/chest/nest.ts): the one place for the keys, at every window size ----
@@ -246,7 +246,7 @@ test("the nest counts every sale, quick ones too, and none is lost in the air", 
   const all = await texts(page);
   expect(all.some((t) => t.text === "3")).toBe(true);
   const nest = (await hook<DeckHook>(page, "deck"))!.nest;
-  for (const t of all.filter((x) => /^(ПРОДАТЬ|ОСТАВИТЬ|\d+ \/ \d+)$/.test(x.text.replace(/\s+/g, " ")))) expect(meet(nest, box(t)), `the nest and ${t.text}`).toBe(false);
+  for (const t of all.filter((x) => /^(Продать|Оставить|\d+ \/ \d+)$/i.test(x.text.replace(/\s+/g, " ")))) expect(meet(nest, box(t)), `the nest and ${t.text}`).toBe(false);
   expect(await strays(page)).toBe(0);
 });
 
@@ -256,7 +256,7 @@ for (const [w, h] of SIZES)
     const quiet = async () => {
       const d = (await hook<DeckHook>(page, "deck"))!;
       const all = await texts(page);
-      for (const t of all.filter((x) => /^(ПРОДАТЬ|ОСТАВИТЬ|\d+ \/ \d+)$/.test(x.text.replace(/\s+/g, " ")))) expect(meet(d.nest, box(t)), `the nest and ${t.text}`).toBe(false);
+      for (const t of all.filter((x) => /^(Продать|Оставить|\d+ \/ \d+)$/i.test(x.text.replace(/\s+/g, " ")))) expect(meet(d.nest, box(t)), `the nest and ${t.text}`).toBe(false);
       expect(d.nest.x).toBeGreaterThanOrEqual(0);
       expect(d.nest.x + d.nest.w).toBeLessThanOrEqual(w);
     };
@@ -298,11 +298,11 @@ test("no sale: the summary has no key medal, the line says the videos come to th
     await tap(page, /^Оставить$/i);
     await page.waitForTimeout(700);
   }
-  await expect.poll(() => has(page, /^К колесу$/), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => has(page, /^К колесу$/i), { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1200);
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["ic_video"]);
-  expect(await has(page, /^В комнату$/)).toBe(false);
+  expect(await has(page, /^В комнату$/i)).toBe(false);
   expect(await has(page, /Видео придут в чат/)).toBe(true);
   expect(await strays(page)).toBe(0);
 });
@@ -322,7 +322,7 @@ test("before the room is found a sale shows a key: the nest counts, the summary'
   const s = (await hook<SummaryHook>(page, "summary"))!;
   expect(s.medals.map((m) => m.name)).toEqual(["nt_key"]);
   // the number stands on the ring; no «+3 ключа» line under it (owner 2026-12-18)
-  expect(await has(page, /^КЛЮЧ/)).toBe(false);
+  expect(await has(page, /^Ключ(?!и откроют)/i)).toBe(false);
   expect(await has(page, /^\+3$/)).toBe(true);
   expect(await has(page, /Ключи откроют секретную комнату/)).toBe(true);
   expect(await has(page, /сюрприз|^\?$/i)).toBe(false);
@@ -344,7 +344,7 @@ test("sold and kept: one line under the podium tells of both, no line of each me
   expect(s.medals.map((m) => m.name)).toEqual(["nt_key", "ic_video"]);
   expect(await has(page, /^\+2$/)).toBe(true);
   expect(await has(page, /^1$/)).toBe(true);
-  expect(await has(page, /^ВИДЕО В ЧАТ$/)).toBe(false);
+  expect(await has(page, /^Видео в чат$/i)).toBe(false);
   expect(await has(page, /Видео придут в\s?чат, ключи\s?откроют секретную комнату/)).toBe(true);
 });
 

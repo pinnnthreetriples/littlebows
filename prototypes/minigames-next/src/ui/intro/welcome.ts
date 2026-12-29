@@ -102,17 +102,21 @@ export class Welcome extends Container {
     // list under it says the same)
     let rk: number = V.ribbon.k, bk = 1, s = 1;
     for (let drop = 0; ; drop++) {
-      let colW: number = V.panelW;
+      // Before dropping the headline, use the spare width of a low landscape window to wrap the list into fewer lines.
+      let colW: number = wide ? V.colW : V.panelW;
+      if (wide && drop) colW = Math.max(colW, (availW / V.minScale - V.colGap) / 2);
+      let leftEnd = 0;
       rk = V.ribbon.k;
       bk = 1;
       for (let i = 0; i < V.fitPasses; i++) {
-        this.compose(wide, rk, bk, drop, colW);
+        leftEnd = this.compose(wide, rk, bk, drop, colW);
         s = Math.max(V.minScale, Math.min(1, availW / this.panelW, availH / this.bottom));
         if (!wide && s < 1) colW = Math.max(V.panelW, availW / s);
         rk = Math.max(V.ribbon.k, V.mainPx / (this.ribbon.title.style.size * s));
         bk = Math.max(1, V.mainPx / (letterSize("head") * s));
       }
-      if (this.bottom * s <= availH || drop === 2) break;
+      // In two columns dropping the headline cannot shorten the list on the right.
+      if (this.bottom * s <= availH || drop === 2 || (wide && drop === 1 && leftEnd * s <= availH)) break;
     }
     comp.scale.set(s);
     // the composition is symmetric about x = 0 and runs from y = 0 to its bottom edge: its middle lands on the free room's
@@ -135,19 +139,19 @@ export class Welcome extends Container {
   }
 
   /** drop: 0 all of it, 1 without the stars, 2 also without the big line */
-  private compose(wide: boolean, rk: number, bk: number, drop: number, oneW: number): void {
+  private compose(wide: boolean, rk: number, bk: number, drop: number, colW: number): number {
     const comp = this.comp;
     comp.removeChildren();
     for (const l of this.bigLines) l.destroy({ children: true });
     this.bigLines = [];
-    const colW = wide ? V.colW : oneW;
     const innerW = colW - V.padX * 2;
-    const xL = wide ? -(V.colW + V.colGap) / 2 : 0, xR = wide ? (V.colW + V.colGap) / 2 : 0;
-    const panelW = wide ? V.colW * 2 + V.colGap : oneW;
+    const xL = wide ? -(colW + V.colGap) / 2 : 0, xR = wide ? (colW + V.colGap) / 2 : 0;
+    const panelW = wide ? colW * 2 + V.colGap : colW;
     this.panelW = panelW;
     const ribbonTop = drop ? 0 : V.stars.h - V.stars.overlap;
     this.stars.visible = !drop;
-    const panelTop = ribbonTop + V.ribbon.panelDrop * rk;
+    // Without the stars, the ribbon can sit inside the left column. The list starts at the top of the right one.
+    const panelTop = wide && drop ? 0 : ribbonTop + V.ribbon.panelDrop * rk;
     // left (or the only) column: stars, ribbon, the big words
     this.stars.position.set(xL, V.stars.h);
     this.ribbon.scale.set(rk);
@@ -170,12 +174,18 @@ export class Welcome extends Container {
     this.arrow.position.copyFrom(this.button.position);
     const rightEnd = y + this.button.h;
     const bottom = Math.max(wide ? leftEnd : 0, rightEnd) + V.padB;
+    if (wide && drop) {
+      const offset = (bottom - leftEnd) / 2;
+      this.ribbon.y += offset;
+      for (const line of bigLines) line.y += offset;
+    }
     this.bottom = bottom;
     this.frame?.destroy({ children: true });
     this.frame = panel(panelW, bottom - panelTop);
     this.frame.position.set(-panelW / 2, panelTop);
     comp.addChild(this.frame, this.stars, this.ribbon, ...bigLines, this.body, this.button, this.arrow);
     this.shade();
+    return leftEnd;
   }
 
   update(dt: number, t: number): void {

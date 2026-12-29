@@ -8,8 +8,9 @@
 import gsap from "gsap";
 import { Container, Graphics } from "pixi.js";
 import { introLook } from "../../design/parts/intro";
-import { palette, touch } from "../../design/tokens";
+import { palette } from "../../design/tokens";
 import { lineOf, typeSet } from "../../design/type-set";
+import { screenHit } from "../pixi/hit";
 import { label, pressable, type Label } from "../pixi/kit";
 import { isRtlText } from "../pixi/sticker";
 
@@ -77,7 +78,7 @@ export class Words extends Container {
           if (p.link && onLink) {
             pressable(l, onLink, { scale: 1 });
             // the word's width is read at the tap: its letters may still be on their way when it is made
-            l.hitArea = { contains: (x, y) => x >= 0 && x <= l.textWidth && Math.abs(y) <= Math.max(LINE, touch.min) / 2 };
+            screenHit(l, { x: 0, y: -LINE / 2, get w() { return l.textWidth; }, h: LINE }, { x: 0 });
           }
           return l;
         });

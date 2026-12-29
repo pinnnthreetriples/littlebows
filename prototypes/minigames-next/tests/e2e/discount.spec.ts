@@ -49,8 +49,8 @@ for (const [w, h] of SIZES)
       expect(bad, "parts closer to the plate than comp.gap").toEqual([]);
     });
 
-/** the plate's title: «СКИДКА −50%», in the narrow panel beside the wheel «−50%» alone (its clock and arrow stay, the letters stay large) */
-const titleIn = (w: number, h: number, pct: number) => new RegExp(arrangeOf(w, h) === "split" ? `^(СКИДКА )?−${pct}%$` : `^СКИДКА −${pct}%$`);
+/** the plate's title: «Скидка −50%», in the narrow panel beside the wheel «−50%» alone (its clock and arrow stay, the letters stay large) */
+const titleIn = (w: number, h: number, pct: number) => new RegExp(arrangeOf(w, h) === "split" ? `^(Скидка )?−${pct}%$` : `^Скидка −${pct}%$`);
 const mid = (b: Box) => b.y + b.h / 2;
 for (const [w, h] of SIZES)
   test(`plate look ${w}x${h}`, async ({ page }) => {
@@ -124,7 +124,7 @@ for (const [w, h] of [[320, 480], [390, 844]] as const)
     await page.setViewportSize({ width: w, height: h });
     // ?show opens the window without a spin (no win is credited): the 25 % is given as held, so the window has its price
     expect(await open(page, "q=low&show=2&to=2&disc=25&coupon")).toEqual([]);
-    await expect.poll(async () => !!find(await texts(page), /^КУПИТЬ$/), { timeout: 30_000 }).toBe(true);
+    await expect.poll(async () => !!find(await texts(page), /^Купить$/), { timeout: 30_000 }).toBe(true);
     await page.waitForTimeout(3500);
     const t = (await texts(page)).filter((x) => !x.off);
     expect(find(t, /^240$/), "the old price, 3 × 80").toBeTruthy();
@@ -157,9 +157,9 @@ test("the plate shows the player's discount; none, no plate", async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   // without ?disc the demo player has no discount: no plate until one is won
   expect(await open(page, "q=low")).toEqual([]);
-  expect((await texts(page)).filter((x) => /^СКИДКА/.test(x.text)), "no plate by default").toEqual([]);
+  expect((await texts(page)).filter((x) => /^Скидка/.test(x.text)), "no plate by default").toEqual([]);
   await open(page, "q=low&disc=25");
-  await come(page, /^СКИДКА −25%$/, "the plate");
+  await come(page, /^Скидка −25%$/, "the plate");
   await settle(page);
   const t = await texts(page);
   // the title alone (the exact condition is in the «ЛИЧНАЯ СКИДКА» sheet)
@@ -167,7 +167,7 @@ test("the plate shows the player's discount; none, no plate", async ({ page }) =
   // (the winners ticker's «скидка 50%», its win apart from the name, is another player's win, not the player's own discount)
   expect(find(t.filter((x) => !/^скидка\s\d+%$/.test(x.text)), /50%/), "no other percent anywhere").toBeFalsy();
   await open(page, "q=low&disc=0");
-  expect((await texts(page)).filter((x) => /СКИДКА|покупк/.test(x.text)), "no plate without a discount").toEqual([]);
+  expect((await texts(page)).filter((x) => /Скидка|покупк/.test(x.text)), "no plate without a discount").toEqual([]);
 });
 
 for (const pct of [5, 25, 100])
@@ -175,11 +175,11 @@ for (const pct of [5, 25, 100])
     test(`-${pct}% fits the plate and the sheet's tag ${w}x${h}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       expect(await open(page, `q=low&disc=${pct}`)).toEqual([]);
-      const title = await come(page, new RegExp(`^СКИДКА −${pct}%$`), "the plate's title");
+      const title = await come(page, new RegExp(`^Скидка −${pct}%$`), "the plate's title");
       expect(title.squeeze, "the plate's title squeezed").toBeGreaterThanOrEqual(0.8);
       await settle(page);
-      await tapText(page, /^СКИДКА/);
-      await come(page, /^ЛИЧНАЯ СКИДКА$/, "the sheet");
+      await tapText(page, /^Скидка/);
+      await come(page, /^Личная скидка$/i, "the sheet");
       const tag = await come(page, new RegExp(`^[\u2212-]${pct}%$`), "the sheet's tag");
       expect(tag.squeeze, "the sheet's tag squeezed").toBeGreaterThanOrEqual(0.8);
     });
@@ -211,18 +211,22 @@ for (const [had, won, shown] of [[10, 25, 25], [50, 25, 50], [0, 25, 25]] as con
     // the demo's sector 2 gives 25 % off, here as the coupon: only that one is kept and shown on the plate
     const errors = await open(page, `q=low&tr=5&to=2&disc=${had}&coupon`);
     // the win window: with a bigger discount in hand the prices are that one's, and the row over the counts says so
-    const row = shown > won ? `ЦЕНЫ С ТВОЕЙ −${shown}%` : "СКОЛЬКО ВИДЕО?";
+    const row = shown > won ? `Цены с твоей −${shown}%` : "Сколько видео?";
     await spinHome(page, () => expect.poll(async () => !!(await texts(page)).find((x) => x.text === row), { timeout: 10_000 }).toBe(true));
-    await expect.poll(async () => find(await texts(page), /^СКИДКА −\d+%$/)?.text, { timeout: 10_000 }).toBe(`СКИДКА −${shown}%`);
+    await expect.poll(async () => find(await texts(page), /^Скидка −\d+%$/)?.text, { timeout: 10_000 }).toBe(`Скидка −${shown}%`);
     expect(errors).toEqual([]);
   });
 
 test("the plate goes when the discount's time runs out", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  // a minute on the game's clock (fast.ts runs it 8 times faster)
-  const errors = await open(page, "q=low&disc=30&disct=60");
-  expect(find(await texts(page), /^СКИДКА −30%$/), "the plate first").toBeTruthy();
-  await expect.poll(async () => !!find(await texts(page), /^СКИДКА −30%$/), { timeout: 30_000 }).toBe(false);
-  expect((await texts(page)).filter((x) => /СКИДКА/.test(x.text))).toEqual([]);
+  // Jump past expiry once the home is ready. Loading also consumes time on the accelerated clock.
+  const errors = await open(page, "q=low&disc=30&disct=3600");
+  await come(page, /^Скидка −30%$/, "the plate first");
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance);
+    performance.now = () => now() + 3_600_000;
+  });
+  await expect.poll(async () => !!find(await texts(page), /^Скидка −30%$/), { timeout: 10_000 }).toBe(false);
+  expect((await texts(page)).filter((x) => /Скидка/.test(x.text))).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -38,6 +38,19 @@ describe("the home on an upright phone", () => {
     });
 });
 
+it("the lesson leaves space below the wheel on a short phone and keeps the usual layout where it fits", () => {
+  for (const [width, height] of [[360, 640], [375, 667], [420, 600], [390, 844], [844, 390]]) {
+    const l = computeLayout({ width, height, safe: insets({}) });
+    const fit = (plate: boolean, lesson = false) => homeFit(l, { ticker: true, plate, lesson, gifts: 2 }, WORDS);
+    const usual = fit(false), compact = fit(true);
+    expect(fit(true, true)).toEqual(compact);
+    if (height <= 667 && width < height) {
+      expect(fit(false, true).hero.k).toBeLessThan(usual.hero.k);
+      expect(fit(false, true).hero.wheel).toEqual(compact.hero.wheel);
+    } else expect(fit(false, true)).toEqual(usual);
+  }
+});
+
 describe("the games' top row", () => {
   const HELP = 48, W = 96;
   it("on an upright phone: the arrow and the wallet at the margins, 12 px from the top", () => {
