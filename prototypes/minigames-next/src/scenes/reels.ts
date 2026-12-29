@@ -9,7 +9,7 @@ import type { Layout } from "../core/layout";
 import { nextFrame, onFrame, quietFor, setIdle } from "../core/loop";
 import { back, go, navBusy, register, top, type Scene, type Show } from "../core/nav";
 import { probeHook } from "../core/probe";
-import { on as tgOn } from "../core/telegram";
+import { backSpot, on as tgOn } from "../core/telegram";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS, SHOW_ART } from "../design/art";
 import { ease, time } from "../design/tokens";
@@ -43,7 +43,7 @@ import { reach } from "../ui/dom/down";
 import { notice, noticeError } from "../ui/notice";
 import { markIntroDone, markReelsIntroDone, reelsIntroWanted } from "../services/intro";
 import { openPages } from "../ui/pixi/atlas";
-import { backArrow } from "../ui/pixi/back";
+import { ownArrow, type BackArrow } from "../ui/pixi/back";
 import { helpButton } from "../ui/pixi/help";
 import { pic } from "../ui/pixi/kit";
 
@@ -87,18 +87,20 @@ class Reels implements Scene {
   private machine!: Machine;
   /** the page's colour round the reels, in the theatre: over them, under them, at both sides */
   private ground!: Sprite[];
-  /** the way back, in the theatre too (it shares a batch with what flies there), and where it stands on the screen: no blow moves it */
-  private arrow!: ReturnType<typeof backArrow>;
+  /** the way back where Telegram has none (ui/pixi/back.ts), in the theatre too (it shares a batch with what flies there), and where it stands on
+   *  the screen: no blow moves it */
+  private arrow: BackArrow | null = null;
   /** «?», at the other end of the top */
   private help!: Container;
   private helpX = 0;
-  /** what keeps the two there: their own scale is the press of the finger */
+  /** what keeps «?» and the arrow there: their own scale is the press of the finger */
   private readonly perches: Container[] = [];
   /** the light on it as a won coupon flies in (in the arrow's own batch: the clockwork of the next spin may be on already) */
   private glint!: Sprite;
   private glintK = 1;
   private arrowX = 0;
-  private arrowY = 0;
+  /** the middle of the two */
+  private topY = 0;
   private built = false;
   /** the theatre is as wide as the screen; what of the page's colour over and under it is drawn: nothing where the arch and the console hide it */
   private narrow = false;
@@ -304,10 +306,10 @@ class Reels implements Scene {
       // a discount, a won video and the gears are not left by a slip
       arrow: (on) => {
         this.kept = !on;
-        this.arrow.interactiveChildren = on;
+        if (this.arrow) this.arrow.interactiveChildren = on;
         // the discount's cross stands where the «?» was: unseen, it must not take the tap
         this.help.eventMode = on ? "static" : "none";
-        const k = on ? 1 : reelsLook.flow.arrowK, both = [this.arrow, this.help]; // not-look: its own size
+        const k = on ? 1 : reelsLook.flow.arrowK, both = this.arrow ? [this.arrow, this.help] : [this.help]; // not-look: its own size
         this.acts.to(both, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, ease: on ? ease.out : ease.in, overwrite: true });
         this.acts.to(both.map((b) => b.scale), { x: k, y: k, duration: reelsLook.flow.arrowS * (on ? 2 : 1), ease: on ? ease.popStrong : ease.out, overwrite: true });
       },
@@ -315,15 +317,17 @@ class Reels implements Scene {
     });
     yield;
     yield* this.machine.parts();
-    this.arrow = backArrow(() => back());
-    this.glint = pic("fx_glint", couponLook.taken.glint.size);
-    this.glintK = this.glint.scale.x;
-    this.glint.visible = false;
-    this.arrow.addChild(this.glint);
+    this.arrow = ownArrow(() => back());
+    if (this.arrow) {
+      this.glint = pic("fx_glint", couponLook.taken.glint.size);
+      this.glintK = this.glint.scale.x;
+      this.glint.visible = false;
+      this.arrow.addChild(this.glint);
+    }
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
     this.help = helpButton(() => void (!this.machine.busy && this.free() && openReelsRules()));
     this.perches.length = 0;
-    for (const b of [this.arrow, this.help]) {
+    for (const b of this.arrow ? [this.help, this.arrow] : [this.help]) {
       const perch = new Container({ label: "perch" });
       perch.addChild(b);
       this.perches.push(perch);
@@ -518,24 +522,27 @@ class Reels implements Scene {
     const side = Math.max(BK.x * one, uiLook.back.size / 2 + BK.air);
     this.arrowX = l.rtl ? l.width - side : side;
     this.helpX = l.width - this.arrowX;
-    this.arrowY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
+    this.topY = y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side));
     this.still();
-    this.machine.stage.coupon.seat((this.arrowX - x) / this.s, (this.arrowY - y) / this.s);
-    this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
+    // a won coupon flies into the way back: the arrow, or off the screen under Telegram's own Back
+    const way = this.arrow ? { x: this.arrowX, y: this.topY } : backSpot();
+    this.machine.stage.coupon.seat((way.x - x) / this.s, (way.y - y) / this.s);
+    if (this.arrow) this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }
 
-  /** the arrow keeps its place and its size on the screen while the theatre shakes */
+  /** «?» and the arrow keep their place and their size on the screen while the theatre shakes */
   private still(): void {
     const { x, y, scale } = this.machine.stage.root;
     for (let i = 0; i < this.perches.length; i++) {
       this.perches[i].scale.set(1 / scale.x); // not-look: its own size
-      this.perches[i].position.set(((i ? this.helpX : this.arrowX) - x) / scale.x, (this.arrowY - y) / scale.x);
+      this.perches[i].position.set(((i ? this.arrowX : this.helpX) - x) / scale.x, (this.topY - y) / scale.x);
     }
   }
 
   // ---- what the machine asks for ----
   /** a won coupon has flown into the way back: the arrow is struck, rings, and glints once and again: there it waits for him */
   private taken(): void {
+    if (!this.arrow) return;
     const { acts, glint, arrow: { arrow } } = this, T = couponLook.taken, G = T.glint, d = Math.sign(arrow.scale.x), k = this.glintK;
     acts.line().to(arrow.scale, { x: d * T.k, y: T.k, duration: T.downS, ease: ease.out }).to(arrow.scale, { x: d, y: 1, duration: T.s, ease: ease.spring }); // not-look: its own size
     acts.fromTo(arrow, { rotation: -T.turn }, { rotation: 0, duration: T.turnS, ease: ease.spring });

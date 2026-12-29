@@ -2,7 +2,7 @@
 // deck of videos is (games/chest/open.ts). What is under the page is not drawn; the curtain closes over it again, and opens on the reels as they stood.
 import { Container, Rectangle } from "pixi.js";
 import type { Step } from "../../core/ahead";
-import { acquire, release, upload } from "../../core/assets";
+import { acquire, release, warmSpread } from "../../core/assets";
 import { stageIn, type Layout } from "../../core/layout";
 import { soundFor } from "../../core/sound";
 import { layout, onLayout } from "../../core/viewport";
@@ -37,7 +37,7 @@ const GIFT = giftShop({ count: CHESTS, price: 2 * saleLook.sample.full, left: 0 
 export const samples = [SAMPLE, GIFT] as const;
 /** The page made ahead, a part a step (games/chest/sale.ts `saleAhead`), once `salePictures` are here. Without `real`, while the reels rest: a sample. With it, as the reels still run
  *  to what it sells: its own numbers are written, and all it is drawn with goes to the graphics card, a picture a frame. */
-export const salePageAhead = (shop: SaleShop, real = !samples.some((s) => s === shop)): Step[] => saleAhead(shop, stage(), real ? (root) => void upload(root, true) : undefined);
+export const salePageAhead = (shop: SaleShop, real = !samples.some((s) => s === shop)): Step[] => saleAhead(shop, stage(), real ? (pictures) => void warmSpread(pictures) : undefined);
 
 /** What the page asks for this win: the chests of one video, or those of a discount. */
 export function shopOf({ sale: percent, peeks, chests, play }: ReelsPlay): SaleShop {

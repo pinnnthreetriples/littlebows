@@ -65,6 +65,9 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
     return 0;
   };
+  // Telegram's Back, as the game has left it: what a press does, null while it is hidden
+  let pressed: (() => void) | null = null, there = false;
+  w.__tgBack = () => (there && pressed ? (pressed(), true) : false);
   const webApp: Record<string, unknown> = {
     initData: `query_id=AA&user=%7B%22id%22%3A1%7D&auth_date=${o.authDate}&hash=x`,
     initDataUnsafe: { user: { id: 1, language_code: "ru", ...(o.firstName === null ? {} : { first_name: o.firstName }) }, auth_date: o.authDate },
@@ -106,7 +109,12 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     openTelegramLink: fn("openTelegramLink"),
     openLink: fn("openLink"),
     close: fn("close"),
-    BackButton: { show: fn("BackButton.show"), hide: fn("BackButton.hide"), onClick: fn("BackButton.onClick"), offClick: fn("BackButton.offClick") },
+    BackButton: {
+      show: () => (rec("BackButton.show"), void (there = true)),
+      hide: () => (rec("BackButton.hide"), void (there = false)),
+      onClick: (f: () => void) => (rec("BackButton.onClick"), void (pressed = f)),
+      offClick: () => (rec("BackButton.offClick"), void (pressed = null)),
+    },
     HapticFeedback: { impactOccurred: fn("impactOccurred"), notificationOccurred: fn("notificationOccurred"), selectionChanged: fn("selectionChanged") },
   };
   if (o.invoice !== null) {
@@ -441,6 +449,22 @@ export const toasts = (page: Page) => page.evaluate(() => (window as unknown as 
 /** The plate of a short message (src/ui/notice.ts) on the screen now: its box, or null. */
 export const noticeBox = (page: Page) =>
   page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { x: number; y: number; w: number; h: number } | null } }).__probe.hook("notice") ?? null);
+
+/** A press on Telegram's own Back (the game draws no arrow and no cross inside Telegram); fails while Telegram does not show it. */
+export async function tgBack(page: Page): Promise<void> {
+  expect(await page.evaluate(() => (window as unknown as { __tgBack(): boolean }).__tgBack()), "Telegram shows its Back").toBe(true);
+}
+/** the game's own arrow and crosses that are on the screen now, by their labels */
+export const ownWays = (page: Page): Promise<string[]> => page.evaluate(() => {
+  interface Node { label?: string; visible: boolean; alpha: number; children?: Node[] }
+  const found: string[] = [], walk = (n: Node): void => {
+    if (!n.visible || !n.alpha) return;
+    if (["back", "close", "sheetClose", "saleClose"].includes(n.label ?? "")) found.push(n.label!);
+    n.children?.forEach(walk);
+  };
+  walk((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
+  return found;
+});
 
 /** Back to the home, one back at a time: each is taken only once no scene change runs (a back during one is dropped,
  *  core/nav.ts) and takes its entry at once; done when the home stands and its own entrance is over. No fixed waits: a

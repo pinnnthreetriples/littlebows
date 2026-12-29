@@ -113,7 +113,7 @@ export class RulesMoves {
     this.settle();
     this.turn = t;
     this.turnT = 0;
-    [this.ry, this.rs, this.cy] = [t.ribbon.y, t.ribbon.scale.y, t.cross.y];
+    [this.ry, this.rs, this.cy] = [t.ribbon.y, t.ribbon.scale.y, t.cross?.y ?? 0];
     if (t.back) {
       // its lines come again, at once
       this.rows.length = this.rowWays.length = 0;
@@ -128,7 +128,7 @@ export class RulesMoves {
     if (!turn || turn.ribbon.destroyed) return;
     turn.ribbon.y = this.ry;
     turn.ribbon.scale.y = this.rs;
-    turn.cross.y = this.cy;
+    if (turn.cross) turn.cross.y = this.cy;
   }
   private readonly tick = (now: number): void => {
     // a long frame is not jumped over
@@ -153,7 +153,7 @@ export class RulesMoves {
     const h = lerp(from, to, outCubic(t / T.s)) + over * bell((t - T.s * T.lands) / T.overS), up = to - h;
     body.resize(this.s.bw, h);
     body.y = up;
-    cross.y = this.cy + up;
+    if (cross) cross.y = this.cy + up;
     ribbon.y = this.ry + up;
     ribbon.scale.y = this.rs * Math.max(SHUT, outBack(t / T.flipS, T.flipOver));
     for (let i = 0; i < rows.length; i++) rowWays[i](rows[i], t);

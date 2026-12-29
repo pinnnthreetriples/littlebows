@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { adminServer, openEditor, shows } from "./owner";
 import { deleterServer, peekServer, type DeleterMockOptions } from "./peekServer";
-import { home, openGame, settle, tapText } from "./tg";
+import { home, openGame, settle, tapText, tgBack } from "./tg";
 
 async function openPeeksTab(page: Page, opts: DeleterMockOptions = {}) {
   await adminServer(page);
@@ -50,7 +50,7 @@ test("phone -> code -> 2FA password login flow connects the account", async ({ p
   expect(dl.calls.map((c) => `${c.method} ${new URL(`http://x${c.path}`).pathname}`)).toContain("POST /api/admin/deleter/password");
 });
 
-test("resuming a pending code step opens at code input and keeps pending when closed with X", async ({ page }) => {
+test("resuming a pending code step opens at code input and keeps pending when closed with Telegram's Back", async ({ page }) => {
   const dl = await openPeeksTab(page, {
     source: "none",
     pending: { step: "code", phone_mask: "+7 •••• 4567", expires_in: 240 },
@@ -63,8 +63,9 @@ test("resuming a pending code step opens at code input and keeps pending when cl
   await expect(codeInput).toBeVisible();
   await expect(page.getByRole("button", { name: "ОТМЕНИТЬ ВХОД" })).toBeVisible();
 
-  // Closing with X must NOT call /cancel
-  await page.locator(".dm-head .dm-icon").click();
+  // Leaving the sheet keeps the pending login.
+  await expect(page.locator(".dm-head .dm-icon")).toHaveCount(0);
+  await tgBack(page);
   await expect(page.locator(".dm-sheet")).toHaveCount(0);
   expect(dl.calls.some((c) => c.path.endsWith("/cancel"))).toBe(false);
 

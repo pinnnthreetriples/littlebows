@@ -9,7 +9,7 @@ import { sapperLook } from "../../design/parts/sapper";
 import { sheetsLook } from "../../design/parts/sheets";
 import { prizeLine, prizesWord, rulesText, words } from "../../i18n/reels/ru";
 import { type ReelsPrize, reelsPrizes, reelsPrizesAnew } from "../../services/reels";
-import { label, pic } from "../../ui/pixi/kit";
+import { label, pic, sourcesOf } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { starLines } from "../../ui/pixi/starLine";
@@ -86,10 +86,13 @@ function list(w: number): { node: Container; h: number; rows: Row[] } {
 }
 
 const stand = new Container({ label: "reelsRulesStand" });
+// The second page is drawn a row at a time and taken apart. Keep its letter and picture pages through park too.
+const prizeSources = new Set<TextureSource>();
 const once = (make: () => Container | null): Step => () => {
   const c = make();
   if (!c) return;
   drawAhead(c, stand);
+  sourcesOf(c, prizeSources);
   c.destroy({ children: true, context: true });
 };
 /** how the window that is open moves */
@@ -127,6 +130,7 @@ function prizesPage(s: Sheet): void {
 export const reelsRulesAhead = (q: Step[]): void => rules.ahead(q);
 export const dropReelsRules = (): void => {
   moves = null;
+  prizeSources.clear();
   rules.drop();
 };
 /** `shown`: they come by themselves on the first entry, right after the table was read. The server has not said what can be won: the lines alone. */
@@ -135,4 +139,4 @@ export function openReelsRules(shown?: () => void): Promise<void> {
   return rules.open(["reels"], (s) => (reelsPrizes().length ? prizesPage(s) : s.close()), shown);
 }
 /** what the window draws: the scene keeps it on the graphics card */
-export const reelsRulesSources = (): TextureSource[] => rules.sources();
+export const reelsRulesSources = (): TextureSource[] => [...rules.sources(), ...prizeSources];

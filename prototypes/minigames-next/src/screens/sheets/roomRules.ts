@@ -97,7 +97,7 @@ function outPage(s: Sheet): void {
   t.node.position.set(B, s.top);
   const b = new LampButton(tk("intro.ok"), ctaW(), { onTap: () => s.close() }), at = s.top + t.h + C.top, h = at + b.h + C.bottom + B;
   b.position.set(s.bw / 2, at + b.h / 2);
-  // a screen too low for the button (a phone on its side): the cross is enough there
+  // a screen too low for the button (a phone on its side): the ways out every sheet has are enough there
   b.visible = h <= s.maxH;
   page.addChild(t.node, b);
   s.tick((time) => {

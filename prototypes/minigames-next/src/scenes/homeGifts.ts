@@ -1,7 +1,8 @@
 // THE GIFTS OF «ДНИ ПОДРЯД» on the home: when the window of a gift opens (after all of a play, or once the home is free) and where the
 // gift lands. The window itself: screens/sheets/streakGift.ts.
 import gsap from "gsap";
-import type { Container, Point } from "pixi.js";
+import { Container, type Point } from "pixi.js";
+import { backSpot } from "../core/telegram";
 import { homeLook as H } from "../design/parts/home";
 import { ease, time } from "../design/tokens";
 import { openGift } from "../screens/sheets";
@@ -15,9 +16,9 @@ import type { OfferPlate } from "./offerPlate";
 export interface GiftHost {
   now: HomeNow;
   wallet: WalletRow;
-  /** the wheel's game has its own wallet, and the way home for what is not on its screen */
+  /** the wheel's game has its own wallet, and the way home for what is not on its screen (null: Telegram's own Back is that way) */
   gameWallet: WalletRow;
-  gameBack: Container;
+  gameBack: Container | null;
   room: HomeRoom;
   offer: OfferPlate;
   syncOffer(): void;
@@ -33,8 +34,14 @@ export class HomeGifts {
     const away = this.host.now.mode !== "home", row = away ? this.host.gameWallet : this.host.wallet;
     if (kind === "try") return row.tries.mark;
     if (kind === "stars") return row.stars.mark;
-    if (away) return this.host.gameBack;
+    if (away) return this.host.gameBack ?? this.tgBack();
     return kind === "key" ? this.host.room.edgeTab.mark : this.host.offer.mark;
+  }
+  /** the place of Telegram's Back: what flies to it leaves the game's screen under it */
+  private readonly spot = new Container({ label: "tgBack" });
+  private tgBack(): Container {
+    this.spot.position.copyFrom(backSpot());
+    return this.spot;
   }
   readonly gifts = {
     at: (g: { kind: string; n: number }): Point => {

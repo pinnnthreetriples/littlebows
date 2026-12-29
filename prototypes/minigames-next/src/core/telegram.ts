@@ -143,9 +143,12 @@ export function haptic(ev: HapticEvent): void {
 }
 
 let backFn: (() => void) | null = null;
+/** Telegram draws its own way back (from 6.1). False in a browser (the web version of the bot) and in an older client: there the game's
+ *  screens have the arrow and the cross (ui/pixi/back.ts). Known, as all here, once `arrived()` is over. */
+export const hasBack = (): boolean => !!tg?.BackButton && at("6.1");
 export function backButton(show: boolean, fn?: () => void): void {
-  const b = tg?.BackButton;
-  if (!b || !at("6.1")) return;
+  if (!hasBack()) return;
+  const b = tg!.BackButton!;
   safe(() => {
     if (backFn) b.offClick(backFn);
     backFn = null;
@@ -167,6 +170,14 @@ export function on(event: string, fn: (...a: unknown[]) => void): () => void {
 export function insets(): Insets {
   const a = tg?.safeAreaInset, b = tg?.contentSafeAreaInset, sum = (k: keyof Insets): number => (a?.[k] ?? 0) + (b?.[k] ?? 0);
   return { top: sum("top"), bottom: sum("bottom"), left: sum("left"), right: sum("right") };
+}
+
+const BACK_X = 48; // not-look: about the middle of its capsule on a phone
+/** The middle of Telegram's own Back over a page on the whole screen, CSS px (without such buttons over the page: at its top edge).
+ *  Telegram tells only how low its row of buttons reaches: the button is the row's first, at the left. */
+export function backSpot(): { x: number; y: number } {
+  const a = tg?.safeAreaInset, b = tg?.contentSafeAreaInset;
+  return { x: (a?.left ?? 0) + (b?.left ?? 0) + BACK_X, y: (a?.top ?? 0) + (b?.top ?? 0) / 2 };
 }
 
 /** A Telegram invoice: "paid", "pending", "cancelled", "failed", or "unsupported" (no openInvoice, or it threw). */

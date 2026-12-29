@@ -1,14 +1,14 @@
 // The sign over the discount's chests: a gilded cartouche on two chains, the crown on its seat, lights that run round its frame, its rubies that glow and fade. The ribbon lies across its
 // upper part and the great number under it: both are children of it (sale.ts), so the sign drops in and hangs as one thing. Origin: the middle of the picture's top. Look: design/parts/sale.ts.
 import gsap from "gsap";
-import { Container, Sprite } from "pixi.js";
+import { Container, Sprite, type TextureSource } from "pixi.js";
 import { tex } from "../../core/assets";
 import { ribbonTone, type RibbonTone } from "../../design/catalog";
 import { saleLook } from "../../design/parts/sale";
 import { palette } from "../../design/tokens";
 import { TAU } from "../../fx/curves";
 import { glow } from "../../fx/textures";
-import { pic } from "../../ui/pixi/kit";
+import { pic, sourcesOf } from "../../ui/pixi/kit";
 import { onArc } from "../../ui/pixi/ribbon";
 import { Sticker, type StickerOpts } from "../../ui/pixi/sticker";
 import { Bulbs } from "./bulbs";
@@ -31,8 +31,12 @@ export class SignTitle extends Container {
     this.addChild(this.title);
     this.layoutTitle();
   }
-  ahead(words: readonly (readonly [text: string, short?: string])[]): void {
-    for (const [text, short] of words) new Sticker({ text, short, ...this.look }).destroy();
+  ahead(words: readonly (readonly [text: string, short?: string])[], pictures?: Set<TextureSource>): void {
+    for (const [text, short] of words) {
+      const word = new Sticker({ text, short, ...this.look });
+      if (pictures) sourcesOf(word, pictures);
+      word.destroy();
+    }
   }
   setText(text: string, short?: string): void {
     if (text === this.said) return;

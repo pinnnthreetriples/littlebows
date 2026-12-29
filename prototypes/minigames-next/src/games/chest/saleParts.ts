@@ -7,7 +7,8 @@ import { legible } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 import { winLook } from "../../design/parts/win";
 import { plate } from "../../ui/pixi/frames";
-import { pressable, sharpPic } from "../../ui/pixi/kit";
+import { type CloseCross, ownCross } from "../../ui/pixi/back";
+import { pressable } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { num } from "../../services/i18n";
 import { Price } from "../../ui/pixi/starLine";
@@ -85,13 +86,12 @@ export function saidTag(text: string, { w, h }: Box): Container {
   return c;
 }
 
-/** the win window's cross at the top right of a screen `W` wide; its × flips now and then */
-export function cross(W: number, onTap: () => void): { node: Container; flip: gsap.core.Tween } {
-  const C = S.close, node = new Container({ label: "saleClose" });
-  const x = sharpPic("cx_x", C.cross);
-  node.addChild(sharpPic("cx_base", C.base), x);
+/** the win window's cross at the top right of a screen `W` wide, where Telegram's Back does not do its work; its × flips now and then */
+export function cross(W: number, onTap: () => void): CloseCross | null {
+  const C = S.close, node = ownCross(C.base, C.cross, "saleClose");
+  if (!node) return null;
   node.position.set(W - C.inset - C.half, C.top + C.half);
   pressable(node, onTap, { hit: { x: -C.hit / 2, y: -C.hit / 2, w: C.hit, h: C.hit } });
-  const flip = gsap.to(x.scale, { x: -x.scale.x, ...winLook.motion.close.flip, repeat: -1, yoyo: true });
-  return { node, flip };
+  gsap.to(node.sign.scale, { x: -node.sign.scale.x, ...winLook.motion.close.flip, repeat: -1, yoyo: true });
+  return node;
 }

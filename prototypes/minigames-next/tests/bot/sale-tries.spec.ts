@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { saleLook } from "../../src/design/parts/sale";
 import { buyChest, openChest, readyToBuy, videoChests } from "./reelsPage";
-import { BILL, INVOICE_URL, NO_TRIES, TEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch, type InvoiceOutcome } from "./tg";
+import { BILL, INVOICE_URL, NO_TRIES, TEN, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, tgBack, toasts, watch, type InvoiceOutcome } from "./tg";
 
 const SALE = { percent: 20, price: 3, unit: 2, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
 const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook(n), name) as Promise<T | undefined>;
@@ -64,12 +64,8 @@ async function toWaiting(page: Page, invoice: InvoiceOutcome = "paid") {
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПОПЫТКИ"), { timeout: 10_000 }).toBe(false);
   return s;
 }
-type SaleHook = { asking: boolean; looked: number[]; cross: { x: number; y: number }; chests: { x: number; y: number }[] };
+type SaleHook = { asking: boolean; looked: number[]; chests: { x: number; y: number }[] };
 const shows = async (page: Page, text: string) => (await texts(page)).some((t) => t.text === text);
-const cross = async (page: Page) => {
-  const c = (await hook<SaleHook>(page, "sale"))!.cross;
-  await page.mouse.click(c.x, c.y);
-};
 /** the tries show at last: the wallet's next read has them */
 async function release(page: Page, s: { w: ReturnType<typeof watch>; at: { hold: boolean; looks: number } }): Promise<void> {
   s.at.looks = 1;
@@ -155,7 +151,7 @@ test("«Забрать эти» after one chest with too few tries: paid, the tw
 
 test("closed while the tries are on their way: nothing is bought, the chests go back", async ({ page }) => {
   const s = await toWaiting(page);
-  await cross(page);
+  await tgBack(page);
   await tapText(page, /^Закрыть$/);
   await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 10_000 }).toBe(false);
   await release(page, s);
@@ -165,7 +161,7 @@ test("closed while the tries are on their way: nothing is bought, the chests go 
 
 test("the tries come while «точно закрыть?» is asked: nothing is bought under it; «ОСТАТЬСЯ», and the button works", async ({ page }) => {
   const s = await toWaiting(page);
-  await cross(page);
+  await tgBack(page);
   await expect.poll(async () => (await hook<SaleHook>(page, "sale"))?.asking).toBe(true);
   await release(page, s);
   expect(asked(s.w)).toEqual([["all", null]]);
@@ -177,7 +173,7 @@ test("the tries come while «точно закрыть?» is asked: nothing is b
 
 test("«ОСТАТЬСЯ» before the tries come: they come, and the three are bought by themselves", async ({ page }) => {
   const s = await toWaiting(page);
-  await cross(page);
+  await tgBack(page);
   await tapText(page, /^Остаться$/);
   await release(page, s);
   await expect.poll(() => bought(page), { timeout: 20_000 }).toBe(3);
@@ -189,7 +185,7 @@ test("«Скидка сгорит!»: Back and a tap beside the window both stay
   await page.waitForTimeout(3000); // the prices have come in under the chests
   const asking = async () => (await hook<SaleHook>(page, "sale"))?.asking;
   for (const stay of [() => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back()), () => page.mouse.click(20, 400)]) {
-    await cross(page);
+    await tgBack(page);
     await expect.poll(asking).toBe(true);
     await page.waitForTimeout(700); // the window has come in
     await stay();
@@ -252,7 +248,7 @@ test("a tap before the button is there buys nothing", async ({ page }) => {
 test("closed after one purchase, the chests left are given back", async ({ page }) => {
   const { w } = await toSale(page, "paid", "stars", 9);
   await buyChest(page, 2);
-  await cross(page);
+  await tgBack(page);
   await expect.poll(() => w.of("/api/play/sale").map((h) => (h.body as { action: string }).action), { timeout: 10_000 }).toEqual(["one", "skip"]);
   await expect.poll(async () => !!(await hook(page, "sale")), { timeout: 10_000 }).toBe(false);
 });
