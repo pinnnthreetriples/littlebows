@@ -31,8 +31,9 @@ for (const q of ["low", "lite"])
     await lightsMove(page);
     await go(page, "room");
     const angle = () => page.evaluate(() => {
-      const find = (c: Node): Node | undefined => (c.label === "burst" ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k), undefined));
-      const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
+      const find = (c: Node, label: string): Node | undefined => (c.label === label ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k, label), undefined));
+      const room = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage(), "room");
+      const b = room && find(room, "burst");
       const ray = b?.children[1] as (Pic & { rotation: number }) | undefined;
       return ray && ray.alpha > 0 ? ray.rotation : null;
     });
