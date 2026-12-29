@@ -198,7 +198,7 @@ function withdrawOn(s: Sheet): Laid {
     // only bought tries (or bought stars) count; `closed`: stars are not sold, so tries are bought
     const closed = topupClosed(), pays = mode === "blocked" && (closed || w.needDeposit || getWallet().play < w.wagerLeft);
     const b = mode === "ready" ? button(tk("wd.go", { n: num(w.available) }), tk("wd.go.short"), false, () => void take())
-      : pays ? button(tk(closed ? "wd.buyTries" : "wd.topup"), undefined, false, () => {
+      : pays ? button(tk(closed ? "wd.buyTries" : "wd.topup"), closed ? tk("win.buy") : undefined, false, () => {
         s.close();
         // paid: the window comes back and says what is left (its lines follow the numbers); only tries bought with money help here
         void (closed ? openShop({ money: true, from: "withdraw" }) : openTopup(0, false, "withdraw")).then((went) => went && void openWithdraw());
@@ -245,20 +245,23 @@ function withdrawOn(s: Sheet): Laid {
   const openTerms = (): void => {
     const texts = termTexts(), page = new Container({ label: "terms" }), P = W.terms.low;
     // on the lowest screens the plate is set smaller until the page fits (its ribbon and cross stood over the top)
-    let k = 1, t = terms(s.inner, texts), top = s.top;
+    let k = 1, tight = false, t = terms(s.inner, texts), top = s.top;
     const C = W.cta, back = (h?: number): LampButton => new LampButton(tk("page.back"), Math.min(C.w, s.inner), { violet: true, onTap: () => s.leavePage(), ...(h ? { h } : {}) });
     let b = back();
     const tall = (): number => top + t.h * k + W.terms.back + b.h + C.bottom + B;
     if (tall() > s.maxH) {
-      // a low screen: the lower button, and the plate starts clear of the ribbon's tails
+      // a low screen: the lower button, tighter padding, and the plate starts clear of the ribbon's tails
       b.destroy({ children: true });
       b = back(W.fold.btnH);
       top += P.top;
+      tight = true;
+      t.node.destroy({ children: true, context: true });
+      t = terms(s.inner, texts, true);
     }
     while (tall() > s.maxH && k > P.min) {
       t.node.destroy({ children: true, context: true });
       k = Math.max(P.min, k - P.step);
-      t = terms(s.inner / k, texts);
+      t = terms(s.inner / k, texts, tight);
     }
     t.node.scale.set(k);
     t.node.position.set(B, top);
@@ -394,31 +397,31 @@ export const termTexts = (): string[] => {
 
 /** The terms: a dark plate with numbered lines (the least withdrawal from the settings). A line
  *  with a link («_правилам Telegram_») or words set apart is laid by Words: its link opens Telegram's Stars rules. */
-export function terms(w: number, texts: readonly string[]): { node: Container; h: number } {
-  const T = W.terms, node = new Container({ label: "terms" }), rtl = isRtl();
-  const wrap = w - 2 * T.pad - T.num;
-  let y = T.pad;
+export function terms(w: number, texts: readonly string[], tight = false): { node: Container; h: number } {
+  const T = W.terms, pad = tight ? T.low.pad : T.pad, gap = tight ? T.low.gap : T.gap, node = new Container({ label: "terms" }), rtl = isRtl();
+  const wrap = w - 2 * pad - T.num;
+  let y = pad;
   const lines: Container[] = [];
   texts.forEach((text, i) => {
     const n = label(`${i + 1}.`, "hot", { align: rtl ? "right" : "left" });
     if (/[_*]/.test(text)) {
       const words = new Words(text, openStarsRules), b = words.layout(wrap);
-      n.position.set(rtl ? w - T.pad : T.pad, y + n.height / 2);
+      n.position.set(rtl ? w - pad : pad, y + n.height / 2);
       // Words centres its block on x = 0, its first line's middle at line / 2: the block's top is the line's top
-      words.position.set(rtl ? w - T.pad - T.num - b.w / 2 : T.pad + T.num + b.w / 2, y);
+      words.position.set(rtl ? w - pad - T.num - b.w / 2 : pad + T.num + b.w / 2, y);
       lines.push(n, words);
-      y += b.h + T.gap;
+      y += b.h + gap;
       return;
     }
     // a sum has the game's star, not the letters' one
     const starred = text.includes("★") ? starLines(text, "text", wrap, rtl ? 1 : 0) : null;
     const l = starred ?? label(text, "text", { align: rtl ? "right" : "left", wrap }), lh = l.height;
-    n.position.set(rtl ? w - T.pad : T.pad, y + n.height / 2);
-    l.position.set(rtl ? w - T.pad - T.num : T.pad + T.num, starred ? y : y + lh / 2);
+    n.position.set(rtl ? w - pad : pad, y + n.height / 2);
+    l.position.set(rtl ? w - pad - T.num : pad + T.num, starred ? y : y + lh / 2);
     lines.push(n, l);
-    y += lh + T.gap;
+    y += lh + gap;
   });
-  const h = y - T.gap + T.pad, P = T.plate;
+  const h = y - gap + pad, P = T.plate;
   node.addChild(plate(w, h, { r: P.r, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW }), ...lines);
   return { node, h };
 }

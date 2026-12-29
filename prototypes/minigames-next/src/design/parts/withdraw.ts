@@ -22,7 +22,7 @@ export const withdrawLook = {
       back: space[2],
       /** a page too tall for the screen: the plate `top` lower, clear of the ribbon's tails, and set smaller by `step`, its letters
        *  never under `legible.px` */
-      low: { top: space[3], step: 0.05, min: legible.px / typeSet.text.size },
+      low: { top: space[3], pad: space[2], gap: space[1], step: 0.05, min: legible.px / typeSet.text.size },
       plate: { r: 16, fill: "violet13", alpha: 0.6, rim: "gold5", rimAlpha: 0.55, rimW: 1.5 },
     },
     /** a low screen (the lines taller than the screen allows): the button `btnH` tall, the result's star `hero` its size; `refusal`: a refusal of one line, with its gap */
