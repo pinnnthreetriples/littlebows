@@ -35,7 +35,7 @@ import { DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { RO, RS } from "../games/wheel/geometry";
 import { overlayOpen, SwipeHint } from "../games/wheel/play";
-import { backArrow } from "../ui/pixi/back";
+import { ownArrow } from "../ui/pixi/back";
 import { jelly } from "../ui/pixi/frames";
 import { uiLook } from "../design/parts/ui";
 import { playLook } from "../design/parts/play";
@@ -120,7 +120,7 @@ class Home implements Scene {
   private priceTag = new PriceTag();
   /** made with the home, before the wheel: it paints its hand into the atlas first, and what is painted after keeps its place there */
   private swipeHint = new SwipeHint();
-  private gameBack = backArrow(() => back(false, true));
+  private gameBack = ownArrow(() => back(false, true));
   /** the ticket's tag, made with the home, before the wheel: what is painted into the atlas after it keeps its place there */
   private badgeTagBg = jelly(H.badge.tag.minW, uiLook.tag.h, "green");
   private backLayer = new Container({ label: "backLayer" });
@@ -148,7 +148,7 @@ class Home implements Scene {
   private lunging = false;
   private spread = 0;
   private placeWallet(): void {
-    this.bar = gameBar(this.L, this.gameWallet.start);
+    this.bar = gameBar(this.L, this.gameWallet.start, 0, !!this.gameBack);
     this.gameWallet.room = this.bar.wallet.room;
     this.placeSpread();
     // the home's own row: its right end on the column's, or over the panel on the left, where the game's stands too
@@ -162,7 +162,7 @@ class Home implements Scene {
     // Arabic: the arrow is on the right, the wallet on the left, its row growing away from there
     const side = this.L.rtl ? -1 : 1, { back, wallet } = this.bar;
     this.hud.position.set(wallet.x + CL.spread.hud[0] * sp * side, wallet.y + CL.spread.hud[1] * sp);
-    this.gameBack.position.set(back.x + CL.spread.back[0] * sp * side, back.y + CL.spread.back[1] * sp);
+    this.gameBack?.position.set(back.x + CL.spread.back[0] * sp * side, back.y + CL.spread.back[1] * sp);
   }
   private lastSec = 0;
   private room!: HomeRoom;
@@ -273,7 +273,7 @@ class Home implements Scene {
     for (const c of [this.burst, this.vig, this.fx, this.front]) c.eventMode = "none";
     this.pad = new HomePad(this.now, this.wheel, this.page, this.play, this.swipeHint, () => this.fit.wheel.u);
     this.gameUI.addChildAt(this.pad.grabPad, 0);
-    this.backLayer.addChild(this.gameBack);
+    if (this.gameBack) this.backLayer.addChild(this.gameBack);
     this.stopPractice = onPractice(() => {
       this.wheel.pick = -1;
       this.lesson.introTried = false; // another player may look at the home now: a newcomer has the lesson
@@ -494,7 +494,7 @@ class Home implements Scene {
     this.pad.grabPad.hitArea = new Rectangle(f.pad.x, f.pad.y, f.pad.w, f.pad.h);
     this.gameWallet.fromStart = l.rtl;
     this.placeWallet();
-    this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
+    if (this.gameBack) this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.late.placeTapHint();
     this.late.placeTurbo();
     if (f.price) {
@@ -621,7 +621,7 @@ class Home implements Scene {
       turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.fit.show);
       turbo.update(S, t, dt, this.L.width, this.L.height);
     }
-    this.gameBack.renderable = !this.late.turboMade?.plaqueUp;
+    if (this.gameBack) this.gameBack.renderable = !this.late.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
     const covered = this.now.chestOpen || !!this.now.win || overlayOpen(["wheelGame"]);
     const waiting = !covered && !wheelClosed() && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.pad.grab.held && z < playLook.swipe.zMax;
@@ -961,8 +961,8 @@ class Home implements Scene {
     // the game's UI comes right after the overshoot: the wallet drops in from above on a soft bounce, the arrow pops
     tl.to(this.gameUI, { alpha: 1, duration: time.medium3 }, peak + G.uiLag);
     tl.fromTo(this.hud.pivot, { y: G.hudDrop }, { y: 0, ...G.hudIn }, peak + G.uiLag);
-    const arrow = { k: 0 };
-    tl.to(arrow, { k: 1, ...G.hudIn, onUpdate: () => void this.gameBack.scale.set(arrow.k) }, peak + G.uiLag);
+    const arrow = { k: 0 }, { gameBack } = this;
+    if (gameBack) tl.to(arrow, { k: 1, ...G.hudIn, onUpdate: () => void gameBack.scale.set(arrow.k) }, peak + G.uiLag);
     await tl;
     this.ui.visible = false;
     this.now.busy = this.now.entering = false;

@@ -72,6 +72,14 @@ describe("the games' top row", () => {
       expect(b.wallet.x + W).toBe(w - (w < 360 ? 12 : 16) - (inRow ? HELP + 8 : 0));
     }
   });
+  it("where Telegram has its own Back there is no arrow: its room is the wallet's, and «?» stands in the row at 320 px too", () => {
+    for (const w of [320, 360, 390]) {
+      const m = w < 360 ? 12 : 16, l = computeLayout({ width: w, height: 800, safe: insets({}) }), b = gameBar(l, -118, HELP, false);
+      expect(b.help).toEqual({ x: w - m - HELP / 2, y: 36 });
+      expect(b.wallet).toEqual({ x: w - m - HELP - 8 - W, y: 12, room: w - 2 * m - HELP - 8 });
+      expect(gameBar(l, -118, 0, false).wallet).toEqual({ x: w - m - W, y: 12, room: w - 2 * m });
+    }
+  });
   it("in any window, with a notch on either side: in the safe zone, the three clear of each other", () => {
     for (const [w, h] of WINDOWS)
       for (const safe of [insets({}), insets({ left: 47, bottom: 21 }), insets({ right: 47, bottom: 21 })])

@@ -31,9 +31,9 @@ export const count = (page: Page, label: string) => page.evaluate((label) => {
 export type State = ReturnType<typeof stateBody>;
 type Over = NonNullable<Parameters<typeof stateBody>[0]>;
 /** The shop stands open over the home; the ways to pay: the account, crypto and Telegram's stars, unless `methods` says otherwise. */
-export async function shop(page: Page, wallet: { play: number; out: number }, { methods = ["cryptobot", "stars"], ...over }: Over & { methods?: string[] } = {}): Promise<{ w: ReturnType<typeof watch>; state: State }> {
+export async function shop(page: Page, wallet: { play: number; out: number }, { methods = ["cryptobot", "stars"], version, ...over }: Over & { methods?: string[]; version?: string } = {}): Promise<{ w: ReturnType<typeof watch>; state: State }> {
   const w = watch(page);
-  await installTelegram(page);
+  await installTelegram(page, { version });
   const state = stateBody({ tries: 2, free: false, wallet, account: true, ...over });
   state.tries.methods = methods;
   await mockServer(page, state);

@@ -1,13 +1,13 @@
 // The windows of the wallet under quick fingers, on a slow network, and when the numbers change under them (docs/CODE-RULES.md, rule 7): the shop,
 // the withdrawal, and the two pages of the shop's panel, «ОПЛАТА» and «СО СЧЁТА».
 import { test, expect } from "@playwright/test";
-import { errors, homeAtRest, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapLabel, tapText, texts, withdrawBody } from "./tg";
+import { errors, homeAtRest, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapLabel, tapText, texts, tgBack, withdrawBody } from "./tg";
 import { back, beside, BUY, comes, count, goes, HUNDRED, LEFT, OWN, PRICE, returned, seen, shop, sold, STARS, SURE, TEN, toSure } from "./shop";
 
-for (const [name, step] of [["Telegram's Back", "back"], ["the cross", "sheetClose"]] as const)
+for (const [name, step] of [["Telegram's Back", "back"], ["the cross in Telegram 6.0", "sheetClose"]] as const)
   test(`${name} goes one page back: from the question to the ways to pay, to the shop, out of it; nothing is bought`, async ({ page }) => {
-    const errs = errors(page), { w } = await shop(page, { play: 0, out: 600 });
-    const once = () => (step === "back" ? back(page) : tapLabel(page, step));
+    const errs = errors(page), { w } = await shop(page, { play: 0, out: 600 }, step === "back" ? {} : { version: "6.0" });
+    const once = () => (step === "back" ? tgBack(page) : tapLabel(page, step));
     await toSure(page);
     await once();
     await goes(page, LEFT);

@@ -23,7 +23,7 @@ import { ease } from "../design/tokens";
 import { getWallet, onWallet, telegramOnly, type Wallet } from "../services/game";
 import { num, onLang, t as tr } from "../services/i18n";
 import { claim, free, lockedList, onStaking, perDayOf, termIncome, totals } from "../services/staking";
-import { backArrow, type BackArrow } from "../ui/pixi/back";
+import { ownArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
 import { label, pic, pressable } from "../ui/pixi/kit";
@@ -66,7 +66,7 @@ class Staking implements Scene {
   private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));
   private col = new Container({ label: "column" });
   private head = new Container({ label: "header" });
-  private backBtn!: BackArrow;
+  private backBtn: BackArrow | null = null;
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private vaultCard!: Card;
@@ -108,10 +108,10 @@ class Staking implements Scene {
   private build(): void {
     this.built = true;
     this.bd = new Backdrop();
-    this.backBtn = backArrow(() => !this.moved && back(false, true));
+    this.backBtn = ownArrow(() => !this.moved && back(false, true));
     this.ribbon = new Ribbon(tr("stake.title"), "legend", PL.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
-    this.head.addChild(this.backBtn, this.ribbonWrap);
+    this.head.addChild(...(this.backBtn ? [this.backBtn] : []), this.ribbonWrap);
     // the vault
     this.vaultCard = card(L.vault.h, L.vault.border);
     this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.put("in"));
@@ -136,8 +136,8 @@ class Staking implements Scene {
     this.bd.resize(W, H);
     this.root.hitArea = new Rectangle(0, 0, W, H);
     this.head.y = PL.topPad;
-    this.backBtn.position.set(l.rtl ? cw - PL.back.x : PL.back.x, PL.back.y);
-    this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
+    this.backBtn?.position.set(l.rtl ? cw - PL.back.x : PL.back.x, PL.back.y);
+    if (this.backBtn) this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     const rk = Math.min(PL.ribbon.scale, (cw - 2 * PL.ribbon.free) / PL.ribbon.w);
     this.ribbon.scale.set(rk);
     this.ribbonWrap.position.set(cw / 2 - (PL.ribbon.w * rk) / 2, PL.ribbon.top - PL.topPad);
@@ -396,7 +396,7 @@ class Staking implements Scene {
     this.tl?.progress(1).kill();
     const tl = (this.tl = gsap.timeline());
     const E = PM.head, C = PM.cards;
-    [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
+    this.head.children.forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
     const parts = [this.vaultCard.inner, this.foot];
     parts.forEach((c, i) => tl.from(c, { y: c.y + C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
   }

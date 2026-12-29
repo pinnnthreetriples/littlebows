@@ -1,5 +1,5 @@
 // The sheet base (old ds sheet.css + funnel kit.js sheet()): a dim, a panel that rises from the bottom, the ribbon title
-// (with its tone) on the panel's top edge, the round cross in its corner. Pixi, on its own layer above every scene. One
+// (with its tone) on the panel's top edge; in its corner a round cross, only where Telegram has no Back (ui/pixi/back.ts). Pixi, on its own layer above every scene. One
 // sheet at a time; Back, Escape, the cross and a tap on the dim close it.
 import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Graphics, type TextureSource } from "pixi.js";
@@ -19,8 +19,9 @@ import { ease, grid, palette, time, touch, z } from "../../design/tokens";
 import { D2R, keyframesInto } from "../../fx/curves";
 import { DigitClock } from "../../ui/pixi/clock";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
+import { type CloseCross, crossSteps, ownCross } from "../../ui/pixi/back";
 import { screenHit } from "../../ui/pixi/hit";
-import { label, pressable, sharpPic, sourcesOf } from "../../ui/pixi/kit";
+import { label, pressable, sourcesOf } from "../../ui/pixi/kit";
 import { notice } from "../../ui/notice";
 import { Ribbon } from "../../ui/pixi/ribbon";
 
@@ -58,7 +59,7 @@ export function aheadOf(dry: Sheet): Step[] {
 interface Page { node: Container; ribbon: Ribbon; id: string; under: number; tick?: (t: number) => void }
 
 /** the panel has just become another height for another page: its pieces, for who moves them; `back`: it is the page before again */
-export interface Turned { back: boolean; from: number; to: number; body: Frame; ribbon: Container; cross: Container }
+export interface Turned { back: boolean; from: number; to: number; body: Frame; ribbon: Container; cross: Container | null }
 
 export interface SheetOpts {
   title: string;
@@ -87,8 +88,8 @@ export class Sheet {
   private dim = new Graphics();
   private box = new Container({ label: "sheetBox" });
   private ribbon: Ribbon;
-  private cross = new Container({ label: "sheetClose" });
-  private flip = new Container({ label: "closeX" });
+  /** none where Telegram's Back closes the sheet (ui/pixi/back.ts) */
+  private cross: CloseCross | null = null;
   private ticks: ((t: number) => void)[] = [];
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
@@ -174,8 +175,7 @@ export class Sheet {
   /** the same, a picture a step (core/ahead.ts) */
   frameSteps(): (() => void)[] {
     return [
-      () => sharpPic("cx_base", LY.close.size).destroy(),
-      () => sharpPic("cx_x", LY.close.inner).destroy(),
+      ...crossSteps(LY.close.size, LY.close.inner),
       () => panel(this.bw, 40, LY.border).destroy({ children: true }), // not-look: any height, the pieces are cut for the border alone
     ];
   }
@@ -184,7 +184,7 @@ export class Sheet {
    *  (core/assets.ts park): else the sheet's first frame sends them there, 10–40 ms on a slow phone. */
   frameSources(): TextureSource[] {
     const seen = new Set<TextureSource>();
-    const made = [sharpPic("cx_base", LY.close.size), sharpPic("cx_x", LY.close.inner), panel(this.bw, 40, LY.border)]; // not-look: any height
+    const cross = ownCross(LY.close.size, LY.close.inner, "sheetClose"), made = [...(cross ? [cross] : []), panel(this.bw, 40, LY.border)]; // not-look: any height
     for (const m of [this.ribbon, ...made]) sourcesOf(m, seen);
     for (const m of made) m.destroy({ children: true });
     return [...seen];
@@ -370,16 +370,16 @@ export class Sheet {
     this.ribbon.pivot.set(LY.ribbon.pivotX, LY.ribbon.pivotY);
     this.ribbon.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
     this.ribbon.scale.set(this.rk);
-    const base = sharpPic("cx_base", LY.close.size);
-    const x = sharpPic("cx_x", LY.close.inner);
-    this.flip.addChild(x);
-    this.cross.addChild(base, this.flip);
-    this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
-    const half = LY.close.size / 2;
-    pressable(this.cross, () => this.dismiss(), { surface: "close", hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size }, tone: touch.tone.away });
-    screenHit(this.cross, { x: -half, y: -half, w: LY.close.size, h: LY.close.size });
     this.body = panel(this.bw, h, LY.border);
-    inside.addChild(this.body, this.content, this.ribbon, this.cross);
+    inside.addChild(this.body, this.content, this.ribbon);
+    const cross = (this.cross = ownCross(LY.close.size, LY.close.inner, "sheetClose"));
+    if (cross) {
+      const half = LY.close.size / 2;
+      cross.position.set(this.bw - LY.border - LY.close.right - half, LY.border + LY.close.top + half);
+      pressable(cross, () => this.dismiss(), { surface: "close", hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size }, tone: touch.tone.away });
+      screenHit(cross, { x: -half, y: -half, w: LY.close.size, h: LY.close.size });
+      inside.addChild(cross);
+    }
     this.box.hitArea = this.solid(h);
     this.dim.eventMode = "static";
     this.dim.on("pointerdown", () => sfx("tap", 0, 1, touch.tone.away));
@@ -410,8 +410,10 @@ export class Sheet {
     const ry = this.ribbon.y, rs = this.rk;
     tl.fromTo(this.ribbon, { y: ry + M.ribbon.dy }, { y: ry, duration: time.long3, ease: ease.popStrong }, M.ribbon.at);
     tl.fromTo(this.ribbon.scale, { x: M.ribbon.from, y: M.ribbon.from }, { x: rs, y: rs, duration: time.long3, ease: ease.popStrong }, M.ribbon.at);
-    tl.fromTo(this.cross.scale, { x: 0, y: 0 }, { ...K.rest, duration: time.long1, ease: ease.pop }, M.cross.at);
-    tl.fromTo(this.cross, { rotation: M.cross.turn * D2R }, { rotation: 0, duration: time.long1, ease: ease.pop }, M.cross.at);
+    if (cross) {
+      tl.fromTo(cross.scale, { x: 0, y: 0 }, { ...K.rest, duration: time.long1, ease: ease.pop }, M.cross.at);
+      tl.fromTo(cross, { rotation: M.cross.turn * D2R }, { rotation: 0, duration: time.long1, ease: ease.pop }, M.cross.at);
+    }
     rows.forEach((r, i) => {
       const y = r.y;
       // lazy: false, the first place is written now: a put-off write (GSAP's default) is not stopped by `stopTree` and hits a line taken apart meanwhile
@@ -455,7 +457,7 @@ export class Sheet {
     // its own place and size: after a quick tap the first ribbon is still on its way to them
     r.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
     r.scale.set(this.rk);
-    this.box.addChildAt(r, this.box.getChildIndex(this.cross));
+    this.box.addChildAt(r, this.cross ? this.box.getChildIndex(this.cross) : this.box.children.length);
     this.pages.push({ node, ribbon: r, id, under: from, tick });
     this.resize(h);
     pushOverlay("sheet", id, () => this.leavePage());
@@ -508,10 +510,11 @@ export class Sheet {
       over.ribbon.update(t);
       over.tick?.(t);
     }
-    const u = (t % M.flip.period) / M.flip.period;
-    keyframesInto(FLIP, u, M.flip.frames);
-    this.flip.rotation = FLIP[0] * D2R;
-    this.flip.scale.set(FLIP[1]);
+    if (this.cross) {
+      keyframesInto(FLIP, (t % M.flip.period) / M.flip.period, M.flip.frames);
+      this.cross.sign.rotation = FLIP[0] * D2R;
+      this.cross.sign.scale.set(FLIP[1]);
+    }
     for (const fn of this.ticks) fn(t);
   }
 
@@ -553,7 +556,7 @@ export class Sheet {
   /** a sheet that never came up: taken apart as a closed one is */
   private skip(): void {
     this.closed = true;
-    this.box.addChild(this.content, this.ribbon, this.cross);
+    this.box.addChild(this.content, this.ribbon);
     this.root.addChild(this.dim, this.box);
     stopTree(this.root);
     this.dispose();
@@ -563,7 +566,8 @@ export class Sheet {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
     for (const p of this.pages) stopTree(p.node);
-    stopTweens(this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale);
+    stopTweens(this.box, this.dim, this.ribbon, this.ribbon.scale);
+    if (this.cross) stopTweens(this.cross, this.cross.scale);
     for (const n of this.kept) {
       // a kept node may be on the next sheet already (the window opened again while this one was falling): it is that sheet's now,
       // with its tweens; taken out here, the new window stood empty

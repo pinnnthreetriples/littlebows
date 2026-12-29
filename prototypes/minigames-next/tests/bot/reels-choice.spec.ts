@@ -3,7 +3,7 @@
 import { expect, test } from "@playwright/test";
 import { reelsClosed, reelsSale, reelsVideos, refusal, saleBody } from "./reels";
 import { answerCall, buyChest, enter, openChest, reels, sale, saleGone, saleStands, server, until, videoChests } from "./reelsPage";
-import { errors, home, json, NO_TRIES, settle, tapLabel, tapText, texts, watch } from "./tg";
+import { errors, home, json, NO_TRIES, settle, tapLabel, tapText, texts, tgBack, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
 
@@ -97,7 +97,7 @@ test("«Барабаны»: too few tries for the chests: the shop, and closed w
       await expect.poll(shop, { timeout: 3000, message: `the shop is open, time ${n + 1}` }).toBe(true);
     }).toPass({ timeout: 60_000 });
     await settle(page);
-    await tapLabel(page, "sheetClose");
+    await tgBack(page);
     await expect.poll(shop, { timeout: 30_000, message: "it is closed" }).toBe(false);
   }
   expect(await sale(page), "the discount stands").toBeDefined();
