@@ -55,14 +55,14 @@ const shows = (): string => {
 const sheetOf = (): SheetOpts => ({ title: tk("wd.title"), tone: "epic", home: true });
 
 /** Opens the sheet in the state the player's balance is in. */
-export async function openWithdraw(): Promise<void> {
-  return (await withdrawSpare.open()).show();
+export async function openWithdraw(automatic = false): Promise<void> {
+  return (await withdrawSpare.open()).show(automatic);
 }
 
 /** the lines on the sheet: which rise in, how tall the panel is */
 interface Lines { rows: Container[]; h: number }
 /** The sheet's lines on `s`: `lay` puts them there for the state now, `show` opens the sheet with them. */
-interface Laid { s: Sheet; lay: () => void; show: () => Promise<void> }
+interface Laid { s: Sheet; lay: () => void; show: (automatic: boolean) => Promise<void> }
 function withdrawOn(s: Sheet): Laid {
   const cx = s.bw / 2, cw = s.inner;
   let ticks: ((t: number) => void)[] = [];
@@ -201,7 +201,7 @@ function withdrawOn(s: Sheet): Laid {
       : pays ? button(tk(closed ? "wd.buyTries" : "wd.topup"), closed ? tk("win.buy") : undefined, false, () => {
         s.close();
         // paid: the window comes back and says what is left (its lines follow the numbers); only tries bought with money help here
-        void (closed ? openShop({ money: true, from: "withdraw" }) : openTopup(0, false, "withdraw")).then((went) => went && void openWithdraw());
+        void (closed ? openShop({ money: true, from: "withdraw" }) : openTopup(0, false, "withdraw")).then((went) => went && void openWithdraw(true));
       })
       : mode === "done" ? button(tk("deck.toWheel"), tk("deck.toWheel.short"), false, () => {
         if (performance.now() - doneAt < W.done.lock * 1000) return;
@@ -327,7 +327,7 @@ function withdrawOn(s: Sheet): Laid {
     was = shows();
     return (laid = lay());
   };
-  const show = (): Promise<void> => {
+  const show = (automatic: boolean): Promise<void> => {
     const stop = onWallet(() => {
       if (busy || done || shows() === was) return;
       was = shows();
@@ -343,7 +343,7 @@ function withdrawOn(s: Sheet): Laid {
     s.present(h, rows);
     for (const grow of grows) grow();
     // the numbers of now: stars won or given since the last look at the server ask for more play too (`wagerLeft`)
-    void refresh().catch(() => undefined);
+    void refresh(automatic ? undefined : "withdraw").catch(() => undefined);
     return s.done;
   };
   return { s, lay: layNow, show };

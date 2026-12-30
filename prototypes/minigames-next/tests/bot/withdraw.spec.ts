@@ -136,9 +136,14 @@ test("tries are still to play: uses exact server wager_tries over nominal divisi
 
 test("the bot's «Вывести» (?open=withdraw): opens the sheet in its current state", async ({ page }) => {
   await installTelegram(page);
-  await mockServer(page, stateBody({ stars: 600, withdraw: READY }));
+  const state = stateBody({ stars: 600, withdraw: READY, events: true });
+  await mockServer(page, state);
+  const opened = page.waitForRequest("**/api/state?open=withdraw");
+  await page.route("**/api/state?open=withdraw", (r) => json(r, state));
+  await page.route("**/api/events", (r) => r.fulfill({ status: 204 }));
   await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
   await home(page);
   await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
+  await opened;
   await expect.poll(() => shows(page, /^Можно вывести$/i), { timeout: 15_000 }).toBe(true);
 });

@@ -6,6 +6,7 @@ from datetime import timedelta
 from aiogram import Bot
 from sqlalchemy import select
 
+from shop_bot.anon import anon_id
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.newbie_pings import NewbiePing
@@ -15,6 +16,7 @@ from shop_bot.db.models.visits import SectionVisit
 from shop_bot.repos.uow import Uow
 from shop_bot.services.newbie_pings import REASON
 from shop_bot.services.personal_discount import SCENARIO, active, grant
+from tests.analytics_capture import SALT, Recorder
 from tests.unit.pings_fakes import NEWBIE, T0, Clock, first_button, newbie, play, sent, texts, tick
 from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import clock as clock
@@ -56,7 +58,7 @@ async def test_who_never_opened_the_luck_zone_gets_the_discount_5_minutes_after_
 
 
 async def test_who_opened_it_and_did_not_play_gets_the_free_try_then_the_discount(
-    uow: Uow, bot: Bot, config: Settings, clock: Clock
+    uow: Uow, bot: Bot, config: Settings, clock: Clock, analytics_events: Recorder
 ) -> None:
     await newbie(uow)
     await _opened(uow, 3)
@@ -78,6 +80,12 @@ async def test_who_opened_it_and_did_not_play_gets_the_free_try_then_the_discoun
     await tick(uow, bot, config)
     assert texts(bot)[1:] == [DISCOUNT]
     assert await _rows(uow) == [("free_try", "done"), ("luck_discount", "done")]
+    assert analytics_events.names() == ["ping_sent", "ping_sent"]
+    assert [event["properties"] for event in analytics_events.events] == [
+        {"source": "server", "kind": "free_try", "has_discount": False},
+        {"source": "server", "kind": "luck_discount", "has_discount": True},
+    ]
+    assert all(e["distinct_id"] == anon_id(SALT, NEWBIE) for e in analytics_events.events)
 
 
 async def test_who_played_gets_neither(uow: Uow, bot: Bot, config: Settings, clock: Clock) -> None:
@@ -103,7 +111,7 @@ async def test_a_play_after_the_free_try_message_stops_the_discount(
 
 
 async def test_who_had_a_discount_gets_no_discount_message(
-    uow: Uow, bot: Bot, config: Settings, clock: Clock
+    uow: Uow, bot: Bot, config: Settings, clock: Clock, analytics_events: Recorder
 ) -> None:
     await newbie(uow)
     uow.add(PromoCode(code="NEWAAA", percent=50, owner_id=NEWBIE, max_uses=1))  # the old rule's
@@ -111,6 +119,7 @@ async def test_who_had_a_discount_gets_no_discount_message(
     clock.at(10)
     await tick(uow, bot, config)
     assert sent(bot) == [] and await _rows(uow) == [("no_luck", "skipped")]
+    assert not analytics_events.events
     assert await uow.discounts.of(NEWBIE) is None
 
 
@@ -128,7 +137,7 @@ async def _left_halfway(uow: Uow, minutes: float, tries: int) -> None:
 
 
 async def test_a_scenario_left_with_tries_gets_one_reminder_5_minutes_after_the_last_spin(
-    uow: Uow, bot: Bot, config: Settings, clock: Clock
+    uow: Uow, bot: Bot, config: Settings, clock: Clock, analytics_events: Recorder
 ) -> None:
     await newbie(uow)
     await _left_halfway(uow, 5, tries=2)
@@ -141,6 +150,9 @@ async def test_a_scenario_left_with_tries_gets_one_reminder_5_minutes_after_the_
     clock.at(120)
     await tick(uow, bot, config)
     assert len(sent(bot)) == 1 and await uow.discounts.of(NEWBIE) is None  # no discount here
+    [event] = analytics_events.events
+    assert event["event"] == "ping_sent"
+    assert event["properties"] == {"source": "server", "kind": "left_try", "has_discount": False}
 
 
 async def test_no_tries_left_no_reminder(
@@ -154,7 +166,7 @@ async def test_no_tries_left_no_reminder(
 
 
 async def test_the_discount_reminds_3_hours_before_it_burns(
-    uow: Uow, bot: Bot, config: Settings, clock: Clock
+    uow: Uow, bot: Bot, config: Settings, clock: Clock, analytics_events: Recorder
 ) -> None:
     await newbie(uow)
     await play(uow, T0)  # played: no other message on the way
@@ -169,6 +181,9 @@ async def test_the_discount_reminds_3_hours_before_it_burns(
     clock.at(23 * 60)
     await tick(uow, bot, config)
     assert len(sent(bot)) == 1
+    [event] = analytics_events.events
+    assert event["event"] == "ping_sent"
+    assert event["properties"] == {"source": "server", "kind": "burns", "has_discount": True}
 
 
 async def test_a_used_discount_is_not_reminded(

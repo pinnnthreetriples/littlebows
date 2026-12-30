@@ -343,7 +343,7 @@ class Reels implements Scene {
     const txt = label(words.buyTries, "hot", { align: "center", fit: B.w - 2 * B.padX });
     txt.y = -txt.drop;
     buy.addChild(bg, txt);
-    pressable(buy, () => void (!this.kept && this.free() && this.shop()), { hit: { x: -B.w / 2, y: -B.h / 2, w: B.w, h: B.h } });
+    pressable(buy, () => void (!this.kept && this.free() && this.shop(true)), { hit: { x: -B.w / 2, y: -B.h / 2, w: B.w, h: B.h } });
     this.buyTxt = txt;
     this.buyBtn = buy;
     this.buyPerch = new Container({ label: "buyPerch" });
@@ -642,8 +642,9 @@ class Reels implements Scene {
     return show;
   }
   /** He came for a spin and has no tickets. */
-  private async shop(): Promise<void> {
+  private async shop(buyButton = false): Promise<void> {
     if (this.asked) return;
+    if (buyButton) this.machine.demoBuy();
     this.asked = true;
     shortOpened("tries", 1);
     try {

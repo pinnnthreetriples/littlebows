@@ -232,3 +232,25 @@ async def test_a_visit_of_the_reels_is_one_event_and_a_spin_none(
     [event] = analytics_events.events
     del props["spins"]  # not a number
     assert event["properties"] == props | {"source": "game", "lang": "ru"}
+
+
+def test_reels_demo_counts_and_duration_are_bounded_integers() -> None:
+    click = {"demo_spins": 2, "ms": 600_000}
+    junk = {"note": "x" * 1000, "source": "server", "player": 7}
+    for name, props in (("reels_demo_buy", click), ("reels_visit", click | {"spins": 0})):
+        assert events.clean({"name": name, "props": props | junk}) == (name, props, 0)
+        for bad in (True, -1, 1.5, "1" * 1000, 86_400_001):
+            raw = {"name": name, "props": {"demo_spins": bad, "ms": bad}}
+            assert events.clean(raw) == (name, {}, 0)
+    assert events.clean(
+        {"name": "reels_demo_buy", "props": {"demo_spins": 100_001, "ms": 600_001}}
+    ) == (
+        "reels_demo_buy",
+        {},
+        0,
+    )
+
+
+@pytest.mark.parametrize("name", ["withdraw_blocked", "withdraw_requested", "ping_sent"])
+def test_server_only_events_cannot_be_posted(name: str) -> None:
+    assert events.clean({"name": name, "props": {"source": "server"}}) is None

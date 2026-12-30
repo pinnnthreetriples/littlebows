@@ -22,6 +22,7 @@ from datetime import datetime
 
 from aiogram import Bot
 
+from shop_bot import analytics
 from shop_bot.config import Settings
 from shop_bot.db.models.newbie_pings import NewbiePing
 from shop_bot.repos.newbie_pings import BURNS, FREE_TRY, LEFT_TRY, LUCK_DISCOUNT, NO_LUCK
@@ -53,6 +54,11 @@ class Kind:
     title: str  # in the admin
     discount: bool = False  # gives the personal discount
     mini_app: bool = False  # its button opens the Mini App
+
+    @property
+    def has_discount(self) -> bool:
+        """Offers a new discount or reminds the player of an active one."""
+        return self.discount or self.key == BURNS
 
 
 KINDS = (
@@ -190,6 +196,12 @@ async def deliver(tick: Tick, kind: Kind, user_id: int, row: NewbiePing | None =
         return NOT
     row.status = "done"
     await uow.commit()
+    if kind.key in KIND:
+        analytics.capture(
+            user_id,
+            "ping_sent",
+            {"kind": kind.key, "has_discount": kind.has_discount, "source": "server"},
+        )
     return SENT
 
 
@@ -213,8 +225,7 @@ async def _again(tick: Tick, kind: Kind, row: NewbiePing) -> NewbiePing:
     about (given on the first try) can still be used."""
     uow, now = tick.uow, tick.now
     due = await uow.newbie_pings.due(kind.key, now, tick.start, user_id=row.user_id, again=True)
-    about_discount = kind.discount or kind.key == BURNS
     closed = kind.mini_app and not tick.url
-    if not due or closed or (about_discount and await active(uow, row.user_id, now) is None):
+    if not due or closed or (kind.has_discount and await active(uow, row.user_id, now) is None):
         row.status = "skipped"
     return row

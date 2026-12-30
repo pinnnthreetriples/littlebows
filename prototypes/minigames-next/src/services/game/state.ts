@@ -16,10 +16,11 @@ export const setState = (s: ServerState): void => void (state = s);
 
 let reads = 0;
 
-export async function refresh(): Promise<void> {
+export async function refresh(opened?: "withdraw"): Promise<void> {
   if (DEMO) return emit();
   const mine = ++reads, before = writesSoFar();
-  const s = await call<ServerState>("/api/state");
+  // Only the sheet's opening read carries this marker. Polls and retries are ordinary reads.
+  const s = await call<ServerState>(opened && state?.events ? "/api/state?open=withdraw" : "/api/state");
   // an answer older than what the page already knows never comes back over it: a later read is on its way (it will
   // tell), or an action's answer wrote the numbers since this was asked (the state is read once more)
   if (mine !== reads) return;

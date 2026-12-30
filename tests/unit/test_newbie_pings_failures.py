@@ -16,6 +16,7 @@ from shop_bot.db.models.visits import SectionVisit
 from shop_bot.repos.uow import Uow
 from shop_bot.services import messenger, newbie_pings
 from shop_bot.services.personal_discount import SCENARIO, grant
+from tests.analytics_capture import Recorder
 from tests.unit.pings_fakes import NEWBIE, T0, Clock, newbie, play, sent, texts, tick
 from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import clock as clock
@@ -85,7 +86,12 @@ async def test_a_refunded_purchase_still_counts(
 
 
 async def test_when_telegram_asks_to_wait_the_message_goes_on_a_later_tick(
-    uow: Uow, bot: Bot, config: Settings, clock: Clock, monkeypatch: pytest.MonkeyPatch
+    uow: Uow,
+    bot: Bot,
+    config: Settings,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+    analytics_events: Recorder,
 ) -> None:
     await newbie(uow)
     await newbie(uow, user_id=NEWBIE + 1)
@@ -97,6 +103,7 @@ async def test_when_telegram_asks_to_wait_the_message_goes_on_a_later_tick(
     monkeypatch.setattr(messenger, "send", slow)
     clock.at(10)
     await tick(uow, bot, config)
+    assert not analytics_events.events
     assert (await uow.newbie_pings.counts())["no_luck"] == {"retry": 1}  # the tick stopped there
     monkeypatch.setattr(messenger, "send", real)
     clock.at(11)
@@ -106,6 +113,7 @@ async def test_when_telegram_asks_to_wait_the_message_goes_on_a_later_tick(
     clock.at(30)
     await tick(uow, bot, config)
     assert len(sent(bot)) == 2
+    assert analytics_events.names() == ["ping_sent", "ping_sent"]
 
 
 async def test_a_message_made_to_wait_is_dropped_if_they_played_meanwhile(
@@ -150,7 +158,12 @@ async def test_a_try_message_made_to_wait_is_dropped_if_the_game_closed_meanwhil
 
 
 async def test_an_unexpected_error_fails_one_message_and_the_tick_goes_on(
-    uow: Uow, bot: Bot, config: Settings, clock: Clock, monkeypatch: pytest.MonkeyPatch
+    uow: Uow,
+    bot: Bot,
+    config: Settings,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+    analytics_events: Recorder,
 ) -> None:
     await newbie(uow)
     await newbie(uow, user_id=NEWBIE + 1)
@@ -166,3 +179,6 @@ async def test_an_unexpected_error_fails_one_message_and_the_tick_goes_on(
     await tick(uow, bot, config)
     assert texts(bot) == [DISCOUNT]
     assert (await uow.newbie_pings.counts())["no_luck"] == {"failed": 1, "done": 1}
+    [event] = analytics_events.events
+    assert event["event"] == "ping_sent"
+    assert event["properties"] == {"source": "server", "kind": "no_luck", "has_discount": True}
