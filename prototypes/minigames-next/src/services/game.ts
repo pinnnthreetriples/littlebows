@@ -26,6 +26,6 @@ export { accountPays, billPaid, buyTries, methods, packs, settled, topup, topupC
 export { gameOf, isNewcomer, isOwner, playerName, reelsOpen, reelsPreview, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
 export { streakCoupon, streakGift, streakLanded, takeStreakGift, unseenStreak, type StreakGift } from "./game/streak";
 export { load, netBack, onReturn, recount, resync, triesCome, unsettled, untilBack, watchWallet } from "./game/sync";
-export { getWallet, moveOut, onWallet, triesToPay, tryComing, type Account, type Wallet } from "./game/wallet";
+export { getWallet, moveOut, onWallet, triesToPay, triesZeroEpoch, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, wheelClosed, type Sector } from "./game/wheel";
 export { withdraw, withdrawFound } from "./game/withdraw";

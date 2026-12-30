@@ -5,7 +5,7 @@
 import { expect, test } from "@playwright/test";
 import { reelsSpin, reelsStars, reelsVideos } from "./reels";
 import { enter, enterAgain, reels, saleStands, server, until } from "./reelsPage";
-import { backHome, json, settle, stateBody, tapLabel, tapText, texts, watch } from "./tg";
+import { backHome, errors, json, settle, stateBody, tapLabel, tapText, texts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(180_000));
 
@@ -116,4 +116,73 @@ test("demo spin stays visually demo during mid-spin topup, and holding gem acros
   expect(hits).toBe(0);
   expect((await reels(page))?.demoBanner).toBe(false);
   expect((await reels(page))?.buyBtn).toBe(false);
+});
+
+test("re-entering reels after winning 10 stars on last try opens cleanly without destroyed-label crash", async ({ page }) => {
+  const wrong = errors(page), has = { tries: 1, stars: 100, keys: 1 };
+  await server(page, has);
+  await page.route("**/api/reels/spin", (r) => {
+    has.tries = 0;
+    has.stars = 110;
+    const win = reelsStars(10, { tries: 0 });
+    Object.assign(win.reels as Record<string, unknown>, { paid: true, cost: 20, ticket: "bought" });
+    return json(r, win);
+  });
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy && r.wallet === 110 && r.tickets === 0, "real win on last ticket");
+  expect((await texts(page)).some((t) => t.text === "Купить попытки")).toBe(true);
+  await backHome(page);
+  await enterAgain(page);
+  await settle(page);
+  const reopened = await reels(page);
+  expect(reopened).toBeTruthy();
+  expect(reopened?.tickets).toBe(0);
+  expect(reopened?.demoBanner).toBe(true);
+  expect((await texts(page)).some((t) => t.text === "Демо · Купить попытки")).toBe(true);
+  expect(wrong).toEqual([]);
+});
+
+test("selecting x5, leaving reels with positive tries, hitting 0 then refilling on home resets series to x1 on re-entry", async ({ page }) => {
+  const w = watch(page), wrong = errors(page), has = { tries: 6, stars: 100, keys: 1 };
+  let hits = 0;
+  await server(page, has);
+  await page.route("**/api/reels/spin", (r) => {
+    hits++;
+    has.tries = Math.max(0, has.tries - 1);
+    return json(r, reelsSpin({ ticket: "bought", cost: 20, paid: true }, { tries: has.tries, play_id: 900 + hits }));
+  });
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "fast");
+  await tapLabel(page, "plusB");
+  // Leave reels while positive tries remain (never reached 0 inside Reels)
+  await backHome(page);
+
+  // Shared balance drops to 0 outside Reels (on Home)
+  const beforeZero = w.count("/api/state");
+  has.tries = 0;
+  await expect.poll(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    return w.count("/api/state");
+  }, { timeout: 30_000, intervals: [3500], message: "home observes balance drop to 0" }).toBeGreaterThan(beforeZero);
+
+  // Shared balance refills to 5 outside Reels (still on Home)
+  const beforeRefill = w.count("/api/state");
+  has.tries = 5;
+  await expect.poll(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    return w.count("/api/state");
+  }, { timeout: 30_000, intervals: [3500], message: "home observes refill 0 -> 5" }).toBeGreaterThan(beforeRefill);
+
+  // Re-enter Reels and tap once -> must spend exactly 1 try, not 5
+  await enterAgain(page);
+  await settle(page);
+  await until(page, (r) => r.tickets === 5 && !r.busy, "re-entered reels with 5 tries");
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.tickets === 4 && !r.busy, "single tap after off-scene 0->5 spends 1 try");
+  await page.waitForTimeout(2000);
+  expect(hits).toBe(1);
+  expect(wrong).toEqual([]);
 });

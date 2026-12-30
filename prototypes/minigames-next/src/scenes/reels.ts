@@ -35,7 +35,7 @@ import { stopTree } from "../screens/sheets/base";
 import { dropReelsRules, openReelsRules, reelsRulesAhead, reelsRulesSources } from "../screens/sheets/reelsRules";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
-import { getWallet, inPractice, onWallet, practicePeeks, practiceReady } from "../services/game";
+import { getWallet, inPractice, onWallet, practicePeeks, practiceReady, triesZeroEpoch } from "../services/game";
 import { REELS_START, reelsCaught, reelsChance, reelsChosen, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPlay, reelsReturn, reelsSale, reelsSeen, reelsTeasePeeks, reelsWaits, reelsWallet, reelsWant, renewTeasePeeks, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
@@ -95,9 +95,9 @@ class Reels implements Scene {
   private help!: Container;
   private helpX = 0;
   /** calm top-center buy-attempts / demo pill (text switches without showing «Демо» over real spins or real wins) */
-  private buyBtn!: Container;
-  private buyTxt!: Label;
-  private buyPerch!: Container;
+  private buyBtn: Container | null = null;
+  private buyTxt: Label | null = null;
+  private buyPerch: Container | null = null;
   private buyX = 0;
   private buyScale = 1;
   /** what keeps «?» and the arrow there: their own scale is the press of the finger */
@@ -171,7 +171,7 @@ class Reels implements Scene {
     made.unshift(...this.machine.stage.words(), ...this.machine.stage.first());
     while (!runAhead(made, slice())) await nextFrame();
     const { falling, wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
-    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board, this.buyBtn], undefined, slice);
+    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board, ...(this.buyBtn ? [this.buyBtn] : [])], undefined, slice);
     // a small picture that is in none of these (a digit of the price, the edge of a card) may be the first on its page: the page goes now, not in the middle of a show
     warm(openPages(PAGES));
     // and what stands there from the first frame: that frame sends nothing
@@ -323,6 +323,7 @@ class Reels implements Scene {
       },
       home: () => this.taken(),
       state: () => this.updateBuyBtn(),
+      zeroEpoch: triesZeroEpoch,
     });
     yield;
     yield* this.machine.parts();
@@ -509,6 +510,10 @@ class Reels implements Scene {
     this.acts.kill();
     stopTree(this.root);
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
+    this.buyBtn = null;
+    this.buyTxt = null;
+    this.buyPerch = null;
+    this.arrow = null;
     this.rulesQ.length = 0;
     this.rulesDue = false;
     dropReelsRules();
@@ -568,8 +573,10 @@ class Reels implements Scene {
       this.perches[i].scale.set(1 / scale.x); // not-look: its own size
       this.perches[i].position.set(((i ? this.arrowX : this.helpX) - x) / scale.x, (this.topY - y) / scale.x);
     }
-    this.buyPerch.scale.set(this.buyScale / scale.x);
-    this.buyPerch.position.set((this.buyX - x) / scale.x, (this.topY - y) / scale.x);
+    if (this.buyPerch && !this.buyPerch.destroyed) {
+      this.buyPerch.scale.set(this.buyScale / scale.x);
+      this.buyPerch.position.set((this.buyX - x) / scale.x, (this.topY - y) / scale.x);
+    }
   }
   private nextAction(): "real" | "demo" {
     return reelsWallet().tries < 1 ? "demo" : "real";
@@ -584,7 +591,7 @@ class Reels implements Scene {
     return this.nextAction() === "demo";
   }
   private updateBuyBtn(): void {
-    if (!this.buyBtn) return;
+    if (!this.buyBtn || !this.buyTxt || this.buyBtn.destroyed || this.buyTxt.destroyed) return;
     const demo = this.demoBanner();
     const buyOnly =
       !demo &&
@@ -606,6 +613,7 @@ class Reels implements Scene {
     }
   }
   private buySources(): TextureSource[] {
+    if (!this.buyBtn || this.buyBtn.destroyed) return [];
     const out = new Set<TextureSource>();
     sourcesOf(this.buyBtn, out);
     return [...out];
@@ -763,7 +771,7 @@ class Reels implements Scene {
     const { stage } = this.machine;
     return {
       s: this.s, made: this.made, staged: this.staged, busy: this.machine.busy, quiet: this.machine.quiet, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
-      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars, buyBtn: this.buyBtn.visible, demoBanner: this.demoBanner(), spinMode: this.machine.spinMode, resultMode: this.machine.resultMode, nextAction: this.nextAction(),
+      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars, buyBtn: !!this.buyBtn?.visible, demoBanner: this.demoBanner(), spinMode: this.machine.spinMode, resultMode: this.machine.resultMode, nextAction: this.nextAction(),
     };
   }
 }

@@ -39,7 +39,7 @@ const TEASE_RANK: Partial<Record<Sym, number>> = { orb: 3, cards: 2, seven: 1 };
 
 /** What the player chose, what his last spin stands on and the stars it brought if he did not wait for them: it is all there when he comes back to
  *  the reels. (The chance the gears gave for the next spin is the host's: it outlives the page.) */
-const kept: { pack: number; quick: boolean; grid: ReelsPlay["grid"] | null; stars: number; dry: boolean } = { pack: 0, quick: false, grid: null, stars: 0, dry: false };
+const kept: { pack: number; quick: boolean; grid: ReelsPlay["grid"] | null; stars: number; dry: boolean; zeroEpoch: number } = { pack: 0, quick: false, grid: null, stars: 0, dry: false, zeroEpoch: -1 };
 
 export type Note = "late" | "saleOver" | "slow" | "found" | "other";
 export type SpinMode = "none" | "real" | "demo";
@@ -85,6 +85,8 @@ export interface MachineHost {
   home: () => void;
   /** spin, result or availability state changed: scene updates overlays such as the top pill */
   state?: () => void;
+  /** app-wide counter bumped whenever shared tries hit or leave 0, even while outside this scene */
+  zeroEpoch?: () => number;
 }
 
 export class Machine {
@@ -101,6 +103,8 @@ export class Machine {
   private demo = false;
   /** incremented whenever balance transitions 0 -> >0 so any gesture armed in demo/dry mode is invalidated */
   private spendEpoch = 0;
+  /** last observed app-wide tries zero-transition epoch */
+  private zeroEpoch = -1;
   /** what the reels currently display (separate from current spin and next available action) */
   private result: ResultMode = "none";
   private unlock: (() => void) | null = null;
@@ -242,14 +246,20 @@ export class Machine {
     yield* this.stage.parts();
     this.stage.field.addChild(pokes(this.stage, () => !this.busy && !this.left && this.stage.landed && this.dark === 0));
     const w = h.wallet();
+    const epoch = h.zeroEpoch?.() ?? kept.zeroEpoch;
     this.stars = w.stars;
     this.tries = this.told = w.tries;
+    this.zeroEpoch = epoch;
     if (w.tries < 1) {
       kept.dry = true;
       kept.pack = 0;
-    } else if (kept.dry) {
+      kept.zeroEpoch = epoch;
+    } else if (kept.dry || (kept.zeroEpoch !== -1 && kept.zeroEpoch !== epoch)) {
       kept.dry = false;
       kept.pack = 0;
+      kept.zeroEpoch = epoch;
+    } else if (kept.zeroEpoch === -1) {
+      kept.zeroEpoch = epoch;
     }
     this.stage.desk.show("stars", w.stars, true);
     this.stage.desk.show("tickets", w.tries, true);
@@ -273,7 +283,9 @@ export class Machine {
   /** the wallet has changed */
   sync(): void {
     const w = this.h.wallet(), { desk } = this.stage;
-    const refilled = (this.tries < 1 || kept.dry) && w.tries > 0;
+    const epoch = this.h.zeroEpoch?.() ?? this.zeroEpoch;
+    const crossedZero = epoch !== this.zeroEpoch;
+    const refilled = (this.tries < 1 || kept.dry || crossedZero) && w.tries > 0;
     if (w.stars !== this.stars && !this.flying) {
       // won ones: it runs until the last of them has come
       desk.show("stars", w.stars, false, this.stage.flock.left || undefined);
@@ -285,11 +297,14 @@ export class Machine {
     }
     if (!this.flying) this.stars = w.stars;
     this.tries = w.tries;
+    this.zeroEpoch = epoch;
     if (w.tries < 1) {
       kept.dry = true;
+      kept.zeroEpoch = epoch;
       this.pack = kept.pack = 0;
     } else if (refilled) {
       kept.dry = false;
+      kept.zeroEpoch = epoch;
       this.spendEpoch++;
       this.pack = kept.pack = 0;
       this.setAuto(false);
@@ -357,6 +372,7 @@ export class Machine {
       return;
     }
     this.pack = kept.pack = n;
+    kept.zeroEpoch = this.zeroEpoch;
     this.showPack();
   }
   private button(b: ButtonName): void {

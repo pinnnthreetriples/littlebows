@@ -678,6 +678,23 @@ describe("the gears", () => {
     await reels.reelsEnter();
     expect(reels.reelsWaits()).toMatchObject({ play: 500, catch: true });
   });
+  it("tracks shared tries zero-transitions across positive and zero refreshes", async () => {
+    const startEpoch = game.triesZeroEpoch();
+    // Positive-only changes keep the same epoch
+    player({}, 10);
+    await game.refresh();
+    player({}, 3);
+    await game.refresh();
+    expect(game.triesZeroEpoch()).toBe(startEpoch);
+    // Hitting 0 and refilling to 5 advances the epoch even outside Reels
+    player({}, 0);
+    await game.refresh();
+    const atZero = game.triesZeroEpoch();
+    expect(atZero).toBeGreaterThan(startEpoch);
+    player({}, 5);
+    await game.refresh();
+    expect(game.triesZeroEpoch()).toBeGreaterThan(atZero);
+  });
 });
 
 describe("the owner's practice", () => {
