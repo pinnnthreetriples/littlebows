@@ -6,7 +6,7 @@ import { fieldLook } from "../../design/parts/reelsField";
 import { reelsLook } from "../../design/parts/reels";
 import { mixTint } from "../../fx/curves";
 import type { Glint } from "./glint";
-import { bake, down, middle, part, spr } from "./parts";
+import { bake, down, middle, part, spr, swapArt } from "./parts";
 
 const C = fieldLook.column, X = reelsLook.edges, CORNERS = 8, SIDES = [0, 1, 2, 0, 2, 3]; // not-look: numbers of one quad's four corners; its two triangles
 
@@ -129,7 +129,7 @@ export class Columns {
   }
   /** the light runs down them, `at` s from now, the one in the middle first */
   sweep(g: Glint, at: number): void {
-    const S = C.sweep, links = part("rl_col"), joint = part("rl_col_joint"), cap = part("rl_col_cap"), late = (x: number, y: number): number => at + S.fall * ((y - this.top) / this.tall) + S.lag * Math.abs(x / X[X.length - 1] - 0.5) * 2;
+    const S = C.sweep, links = part(this.demo ? "rl_col_d" : "rl_col"), joint = part(this.demo ? "rl_col_joint_d" : "rl_col_joint"), cap = part(this.demo ? "rl_col_cap_d" : "rl_col_cap"), late = (x: number, y: number): number => at + S.fall * ((y - this.top) / this.tall) + S.lag * Math.abs(x / X[X.length - 1] - 0.5) * 2;
     for (const r of this.runs) for (let j = 0; j < r.n; j++) g.add(links, r.x, r.y + (j + 0.5) * r.h, 1, r.h / links.height, late(r.x, r.y + j * r.h), S.s, S.a);
     for (const c of this.joints) for (const s of c) g.add(joint, s.x, s.y, 1, 1, late(s.x, s.y), S.s, S.a);
     for (const s of this.caps) g.add(cap, s.x, s.y, 1, 1, late(s.x, s.y), S.s, S.a);
@@ -139,6 +139,18 @@ export class Columns {
     const c = this.joints[1 + Math.floor(Math.random() * (X.length - 2))], s = c[Math.floor(Math.random() * c.length)]; // not-look: one of the inner ones
     out.x = s.x;
     out.y = s.y;
+  }
+  private demo = false;
+  /** Switches the column shafts, joints, capitals and bases between warm gold and brushed demo silver. */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    this.demo = on;
+    swapArt(this.links, "rl_col", on);
+    for (let i = 0; i < this.caps.length; i++) {
+      swapArt(this.caps[i], "rl_col_cap", on);
+      swapArt(this.feet[i], "rl_col_base", on);
+      for (let k = 0; k < this.joints[i].length; k++) swapArt(this.joints[i][k], "rl_col_joint", on);
+    }
   }
   set tint(t: number) {
     this.body.tint = t;

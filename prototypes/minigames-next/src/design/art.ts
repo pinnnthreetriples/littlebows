@@ -6,7 +6,7 @@
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
 export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper" | "shop" | "reels" | "reelsTile" | "sale";
-export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
+export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean; silver?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
@@ -16,6 +16,9 @@ const DRUMS = { sheet: "drums" };
 const ACTS = { sheet: "acts" };
 /** the console, a page of its own: with the symbols beside it the two would not fit one */
 const DESK = { sheet: "desk" };
+/** 0-attempts demo mode: sculpted silver «ДЕМО» / curved «БЕЗ ПРИЗОВ» / smoky crystal + silver-graded frame copies */
+const DEMO_SHEET = { sheet: "demo" };
+const sil = (src: string, max: number): ArtDef => a(src, "reels", max, { ...DEMO_SHEET, silver: true });
 /** the way from the reels to the red page (the wine curtain, the clapper and the cards in parts), the coupon's figures and plate: a sheet of their own, so that the reels stay on one page */
 const STAGED = { sheet: "reveal" };
 /** the crystal ball and the video cards, shared by the single and multiple wins */
@@ -444,6 +447,29 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_wa_n1: a("rl_wa_n1.png", "reels", 58, GEARS), rl_wa_n2: a("rl_wa_n2.png", "reels", 58, GEARS), rl_wa_n3: a("rl_wa_n3.png", "reels", 58, GEARS), rl_wa_n4: a("rl_wa_n4.png", "reels", 58, GEARS), rl_wa_n5: a("rl_wa_n5.png", "reels", 58, GEARS), rl_wa_n6: a("rl_wa_n6.png", "reels", 58, GEARS), rl_wa_n7: a("rl_wa_n7.png", "reels", 58, GEARS), rl_wa_n8: a("rl_wa_n8.png", "reels", 58, GEARS), rl_wa_n9: a("rl_wa_n9.png", "reels", 58, GEARS), rl_wa_n10: a("rl_wa_n10.png", "reels", 58, GEARS), rl_wa_n11: a("rl_wa_n11.png", "reels", 58, GEARS), rl_wa_n12: a("rl_wa_n12.png", "reels", 58, GEARS),
   rl_wa_fan1: a("rl_wa_fan1.png", "reels", 84, GEARS), rl_wa_sweep: a("rl_wa_sweep.png", "reels", 110, GEARS), rl_wa_disc: a("rl_wa_disc.png", "reels", 110, GEARS), rl_wa_rim: a("rl_wa_rim.png", "reels", 140, GEARS),
   rl_wd_dim: a("rl_wd_dim.png", "reels", 13, GEARS), // a lamp of the gears' gauge
+  // ---- 0-attempts demo mode (tools/make-demo.py + build-time silver grading in design/demoSilver.ts) ----
+  rl_ar_demo: a("rl_ar_demo.png", "reels", 150.5, DEMO_SHEET),
+  rl_dk_demo_arch: a("rl_dk_demo_arch.png", "reels", 246, DEMO_SHEET),
+  rl_gem_demo: a("rl_gem_demo.png", "reels", 135, DEMO_SHEET),
+  rl_arrow_demo: a("rl_arrow_demo.png", "reels", 90, DEMO_SHEET),
+  rl_help_d: a("rl_help_d.png", "reels", 56, DEMO_SHEET),
+  rl_axle_d: sil("rl_axle.png", 44), rl_gear_g_d: sil("rl_gear_g.png", 44), rl_gear_c_d: sil("rl_gear_c.png", 19),
+  rl_cell_d: sil("rl_cell.png", 40), rl_cell_glass_d: sil("rl_cell_glass.png", 40), rl_nought_d: sil("rl_nought.png", 34),
+  rl_row_v_d: sil("rl_row_v.png", 130), rl_row_i_d: sil("rl_row_i.png", 130), rl_dl_d: sil("rl_dl.png", 320),
+  rl_ar_band_d: sil("rl_ar_band.png", 585), rl_ar_cloth_d: sil("rl_ar_cloth.png", 217), rl_ar_plate_d: sil("rl_ar_plate.png", 379.5), rl_ar_board_d: sil("rl_ar_board.png", 193),
+  rl_ar_swag_d: sil("rl_ar_swag.png", 150.5), rl_ar_wing_d: sil("rl_ar_wing.png", 149), rl_ar_palm_d: sil("rl_ar_palm.png", 47), rl_ar_side_d: sil("rl_ar_side.png", 83.5),
+  rl_ar_crown_d: sil("rl_ar_crown.png", 56.5), rl_ar_crest_d: sil("rl_ar_crest.png", 71.5), rl_ar_ruby_d: sil("rl_ar_ruby.png", 43.5),
+  rl_col_d: sil("rl_col.png", 42), rl_col_joint_d: sil("rl_col_joint.png", 23), rl_col_cap_d: sil("rl_col_cap.png", 29), rl_col_base_d: sil("rl_col_base.png", 26),
+  rl_base_d: sil("rl_base.png", 300), rl_dk_arch_d: sil("rl_dk_arch.png", 585), rl_dk_foot_d: sil("rl_dk_foot.png", 585), rl_dk_ring_d: sil("rl_dk_ring.png", 170),
+  rl_dk_num_d: sil("rl_dk_num.png", 190), rl_dk_drape_d: sil("rl_dk_drape.png", 165), rl_dk_gear_a_d: sil("rl_dk_gear_a.png", 86), rl_dk_gear_b_d: sil("rl_dk_gear_b.png", 44), rl_dk_gear_c_d: sil("rl_dk_gear_c.png", 27),
+  rl_dk_seat_top_d: sil("rl_dk_seat_top.png", 172), rl_dk_seat_bet_d: sil("rl_dk_seat_bet.png", 189), rl_dk_seat_key_d: sil("rl_dk_seat_key.png", 93),
+  rl_dk_scallop_d: sil("rl_dk_scallop.png", 30), rl_dk_tassel_d: sil("rl_dk_tassel.png", 19), rl_dk_orn_d: sil("rl_dk_orn.png", 20), rl_dk_rosette_d: sil("rl_dk_rosette.png", 20),
+  rl_dk_star_d: sil("rl_dk_star.png", 20), rl_dk_star_back_d: sil("rl_dk_star_back.png", 8), rl_dk_scroll_d: sil("rl_dk_scroll.png", 72), rl_dk_loz_d: sil("rl_dk_loz.png", 41),
+  rl_dk_stone_d: sil("rl_dk_stone.png", 17), rl_dk_ruby_d: sil("rl_dk_ruby.png", 13), rl_dk_rope_d: sil("rl_dk_rope.png", 14), rl_dk_bead_d: sil("rl_dk_bead.png", 8),
+  rl_dk_petal_d: sil("rl_dk_petal.png", 34), rl_dk_leaf_d: sil("rl_dk_leaf.png", 24),
+  rl_cap_l_d: sil("rl_cap_l.png", 135), rl_cap_b_d: sil("rl_cap_b.png", 150), rl_cap_s_d: sil("rl_cap_s.png", 73), rl_btn_minus_d: sil("rl_btn_minus.png", 36),
+  rl_i_minus_d: sil("rl_i_minus.png", 22), rl_i_plus_d: sil("rl_i_plus.png", 22), rl_i_fast_d: sil("rl_i_fast.png", 29), rl_i_auto_d: sil("rl_i_auto.png", 39), rl_i_play_d: sil("rl_i_play.png", 17),
+  rl_star_d: sil("rl_star.png", 72),
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 

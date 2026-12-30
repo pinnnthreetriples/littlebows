@@ -14,6 +14,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { art, LATER_SHEETS, reelsArt, starArt, SOURCE_DIR } from "../src/design/art.ts";
 import { brandPixel } from "../src/design/brand.ts";
+import { demoSilverPixel } from "../src/design/demoSilver.ts";
 import { reelsSkin } from "../src/design/reelsSkin.ts";
 import { packTight } from "./pack-tight.mjs";
 
@@ -63,6 +64,12 @@ for (const [name, def] of Object.entries({ ...art, ...reelsArt, ...starArt })) {
     // a UI picture drawn in the old violet: every pixel moved to the brand (design/brand.ts), alpha kept
     const { data, info } = await p.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     for (let i = 0; i < data.length; i += 4) [data[i], data[i + 1], data[i + 2]] = brandPixel(data[i], data[i + 1], data[i + 2]);
+    p = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
+  }
+  if (def.silver) {
+    // 0-attempts demo copy: cold brushed silver / muted slate (design/demoSilver.ts), alpha kept
+    const { data, info } = await p.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < data.length; i += 4) [data[i], data[i + 1], data[i + 2]] = demoSilverPixel(data[i], data[i + 1], data[i + 2]);
     p = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
   }
   p = isJpg ? p.jpeg({ quality: 92 }) : p.png();

@@ -21,11 +21,15 @@ const baked = new Map<string, Texture>();
 export function part(name: ArtName): Texture {
   let t = parts.get(name);
   if (t) return t;
-  const from = tex(name), s = R.size[name];
+  const from = tex(name), s = R.size[name] ?? (name.endsWith("_d") ? R.size[name.slice(0, -2) as ArtName] : undefined);
   if (!s) throw new Error(`no size of ${name} (design/parts/reels.ts)`);
   t = new Texture({ source: from.source, frame: from.frame, orig: new Rectangle(0, 0, s[0], s[1]) });
   parts.set(name, t);
   return t;
+}
+/** Swaps a sprite's or mesh's texture between its normal art and its 0-attempts demo silver twin (`_d` or explicit `alt`). */
+export function swapArt(target: { texture: Texture }, base: ArtName, demo: boolean, alt?: ArtName): void {
+  target.texture = part(demo ? (alt ?? (`${base}_d` as ArtName)) : base);
 }
 /** The pictures are leaving the memory. */
 export function dropParts(): void {

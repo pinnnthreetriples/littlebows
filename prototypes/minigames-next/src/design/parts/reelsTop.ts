@@ -22,7 +22,7 @@ export const topLook = {
   /** the way back (the app's own button, as big as everywhere): its middle from the corner, px of a screen 390 wide; under Telegram's buttons its middle is `under` px below them.
    *  It hangs clear of the arch and its lamps */
   back: { of: 390, x: 26, y: 26, under: 21, /** px left free at the screen's edge */ air: 4 },
-  /** calm top-center «Демо · Купить попытки» pill shown when the player has 0 tries (scenes/reels.ts) */
+  /** calm top-center «Купить попытки» pill shown only when a settled real win stands at 0 tries (scenes/reels.ts) */
   buy: {
     w: 204, h: 34, padX: 12, gap: 8, minW: 80,
     plate: { fill: "ink5", alpha: 0.84, rim: "gold7", rimAlpha: 0.55, rimW: 1.5 },

@@ -8,7 +8,7 @@ import { movesLook } from "../../design/parts/reelsDeskMoves";
 import { rigLook } from "../../design/parts/reelsDeskRig";
 import { clamp01, lerp, mixTint, TAU } from "../../fx/curves";
 import { DeskMoves } from "./deskMoves";
-import { part, spr } from "./parts";
+import { part, spr, swapArt } from "./parts";
 import { Curve, Strand } from "./strand";
 
 const L = rigLook, D = reelsLook.console, P = movesLook.petals, X = D.gem.x, Y = D.gem.y, NEAR = 0.01, ALL = reelsLook.cols.length; // not-look: a light nobody sees
@@ -46,8 +46,16 @@ export class DeskRig {
   readonly lights = new Container({ label: "rigLights" });
   readonly moves: DeskMoves;
   private readonly dial = spr("rl_dk_num", X, Y);
-  private readonly wheels: { s: Sprite; /** which reel turns it */ reel: number; /** rad a tooth of its train turns it by */ step: number }[];
+  private readonly wheels: { s: Sprite; art: ArtName; /** which reel turns it */ reel: number; /** rad a tooth of its train turns it by */ step: number }[];
   private readonly drapes: Piece[];
+  private readonly far: Piece[];
+  private readonly seats: { s: Sprite; art: ArtName }[];
+  private readonly leaves: Piece[];
+  private readonly knot: Sprite;
+  private readonly archImg: Sprite;
+  private readonly footImg: Sprite;
+  private readonly lozs: Piece[];
+  private readonly ringImg: Sprite;
   private readonly scallops = pair("rl_dk_scallop", L.scallops, 0.5, 0);
   private readonly rosettes = pair("rl_dk_rosette", L.rosettes, 0.5, L.hang);
   private readonly tassels = pair("rl_dk_tassel", L.tassels, 0.5, L.loop);
@@ -68,24 +76,31 @@ export class DeskRig {
   private readonly sparks: Spark[];
   /** those of the sparks that go round with the rubies: from this one on */
   private readonly round: number;
+  private demo = false;
   private readonly bow = (u: number): number => this.moves.string(u);
 
   constructor(/** the lights of the arch's lamps */ private readonly bulbs: readonly Sprite[]) {
-    const { works, arch, crown, ring, lights, halo } = this, Q = L.petals, R = L.lamps, U = L.rubies, S = L.spark, far = pair("rl_dk_star_back", L.far);
+    const { works, arch, crown, ring, lights, halo } = this, Q = L.petals, R = L.lamps, U = L.rubies, S = L.spark, far = (this.far = pair("rl_dk_star_back", L.far));
     this.wheels = [1, -1].flatMap((side) => L.wheels.map((w) => {
       const s = spr(w.art, mirror(w.x, side), w.y);
-      return { s, reel: side > 0 ? w.train : ALL - 1 - w.train, step: (side * w.dir * TAU) / w.teeth };
+      return { s, art: w.art, reel: side > 0 ? w.train : ALL - 1 - w.train, step: (side * w.dir * TAU) / w.teeth };
     }));
     this.drapes = pair("rl_dk_drape", [[L.drape.x, L.drape.y, 0]], 0, 0);
+    this.seats = L.seats.map(([art, x, y]) => ({ s: spr(art, x, y), art }));
+    this.leaves = pair("rl_dk_orn", L.leaves);
+    this.knot = spr("rl_dk_ruby", L.knot[0], L.knot[1]);
     works.addChild(
       this.dial, ...this.wheels.map((w) => w.s), ...sprites(far), ...sprites(this.drapes), flat("rl_dk_shade", L.shade.x, L.shade.y), ...sprites(this.scallops), ...sprites(this.tassels),
-      ...L.seats.map(([art, x, y]) => spr(art, x, y)), ...sprites(pair("rl_dk_orn", L.leaves)), spr("rl_dk_ruby", L.knot[0], L.knot[1]),
+      ...this.seats.map((q) => q.s), ...sprites(this.leaves), this.knot,
     );
     this.lit = this.bulbs.map((b) => spr("rl_dk_bulb", b.x, b.y));
+    this.archImg = flat("rl_dk_arch", 0, D.baseY);
+    this.lozs = pair("rl_dk_loz", L.stones);
+    this.footImg = flat("rl_dk_foot", 0, L.foot);
     // the middle star and the middle rosette stand on the ruby's own line: its petals cover them
     arch.addChild(
-      flat("rl_dk_arch", 0, D.baseY), this.beads, ...sprites(this.rosettes), this.rope, ...sprites(this.stars), ...sprites(this.scrolls), ...sprites(pair("rl_dk_loz", L.stones)), ...sprites(this.stones),
-      flat("rl_dk_shade2", L.shade2.x, L.shade2.y), ...this.lit, flat("rl_dk_foot", 0, L.foot),
+      this.archImg, this.beads, ...sprites(this.rosettes), this.rope, ...sprites(this.stars), ...sprites(this.scrolls), ...sprites(this.lozs), ...sprites(this.stones),
+      flat("rl_dk_shade2", L.shade2.x, L.shade2.y), ...this.lit, this.footImg,
     );
     this.petals = Array.from({ length: Q.n }, (_, i) => {
       const s = new Sprite(part(Q.art[i % 2]));
@@ -103,7 +118,8 @@ export class DeskRig {
     this.shine = about("rl_glow", R.glow);
     ring.position.set(X, Y);
     halo.position.set(X, Y);
-    ring.addChild(spr("rl_dk_ring"), ...this.lamps);
+    this.ringImg = spr("rl_dk_ring");
+    ring.addChild(this.ringImg, ...this.lamps);
     halo.addChild(...this.shine);
     for (const s of this.shine) {
       s.tint = R.tint;
@@ -125,6 +141,38 @@ export class DeskRig {
       x: X, reels: reelsLook.cols.map((x) => x / D.k), petals: Q.n, curls: xs(this.scrolls), tassels: xs(this.tassels), scallops: xs(this.scallops), coins: xs(this.coins), gems: this.sparks.map((k) => k.s.x), lamps: R.n,
     });
     this.pose(1);
+  }
+  /** Switches the console rig between warm gold and cold brushed-silver demo mode (leaving the right tickets seat warm gold). */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    this.demo = on;
+    swapArt(this.dial, "rl_dk_num", on);
+    for (let i = 0; i < this.wheels.length; i++) swapArt(this.wheels[i].s, this.wheels[i].art, on);
+    for (let i = 0; i < this.far.length; i++) swapArt(this.far[i].s, "rl_dk_star_back", on);
+    for (let i = 0; i < this.drapes.length; i++) swapArt(this.drapes[i].s, "rl_dk_drape", on);
+    for (let i = 0; i < this.scallops.length; i++) swapArt(this.scallops[i].s, "rl_dk_scallop", on);
+    for (let i = 0; i < this.tassels.length; i++) swapArt(this.tassels[i].s, "rl_dk_tassel", on);
+    // seats[1] is the right-side tickets cradle: keep it warm gold as the conversion focal point
+    for (let i = 0; i < this.seats.length; i++) if (i !== 1) swapArt(this.seats[i].s, this.seats[i].art, on);
+    for (let i = 0; i < this.leaves.length; i++) swapArt(this.leaves[i].s, "rl_dk_orn", on);
+    swapArt(this.knot, "rl_dk_ruby", on);
+    swapArt(this.archImg, "rl_dk_arch", on);
+    swapArt(this.footImg, "rl_dk_foot", on);
+    swapArt(this.ringImg, "rl_dk_ring", on);
+    swapArt(this.rope, "rl_dk_rope", on);
+    swapArt(this.beads, "rl_dk_bead", on);
+    for (let i = 0; i < this.rosettes.length; i++) swapArt(this.rosettes[i].s, "rl_dk_rosette", on);
+    for (let i = 0; i < this.stars.length; i++) swapArt(this.stars[i].s, "rl_dk_star", on);
+    for (let i = 0; i < this.scrolls.length; i++) swapArt(this.scrolls[i].s, "rl_dk_scroll", on);
+    for (let i = 0; i < this.lozs.length; i++) swapArt(this.lozs[i].s, "rl_dk_loz", on);
+    for (let i = 0; i < this.stones.length; i++) swapArt(this.stones[i].s, "rl_dk_stone", on);
+    for (let i = 0; i < this.petals.length; i++) swapArt(this.petals[i], L.petals.art[i % 2], on);
+    for (let i = 0; i < this.rubies.length; i++) swapArt(this.rubies[i], "rl_dk_ruby", on);
+    this.lights.visible = !on;
+    if (on) {
+      for (let i = 0; i < this.lit.length; i++) this.lit[i].visible = false;
+      for (let i = 0; i < this.lamps.length; i++) this.lamps[i].visible = false;
+    }
   }
   /** `dusk`: how dark the console is under what stands over the reels */
   step(dt: number, pace: number, hits: number, gone: number, dusk: number): void {
@@ -180,6 +228,11 @@ export class DeskRig {
   }
   private burn(light: number): void {
     const { sparks, stones, lit, bulbs, lamps, shine, moves: m } = this, first = this.stars.length;
+    if (this.demo) {
+      for (let i = 0; i < lit.length; i++) lit[i].visible = false;
+      for (let i = 0; i < lamps.length; i++) lamps[i].visible = false;
+      return;
+    }
     for (let i = 0; i < sparks.length; i++) {
       const { s, k } = sparks[i], a = m.glow(i) * light;
       s.visible = a > NEAR;

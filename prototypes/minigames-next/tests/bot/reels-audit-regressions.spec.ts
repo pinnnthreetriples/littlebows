@@ -82,7 +82,7 @@ test("demo spin stays visually demo during mid-spin topup, and holding gem acros
   });
   await enter(page);
   await settle(page);
-  await tapText(page, /^Демо · Купить попытки$/);
+  await tapLabel(page, "demoBadge");
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПОПЫТКИ")).toBe(true);
   await settle(page);
   await tapText(page, /^×\s?5$/);
@@ -147,7 +147,8 @@ test("re-entering after winning 10 stars on the last try opens the neutral demo 
   expect(reopened?.grid).toEqual(start);
   expect(reopened?.wallet).toBe(110);
   expect(w.count("/api/reels/spin")).toBe(1);
-  expect((await texts(page)).some((t) => t.text === "Демо · Купить попытки")).toBe(true);
+  expect(reopened?.buyBtn).toBe(true);
+  expect((await texts(page)).some((t) => t.text === "Купить попытки")).toBe(false);
   expect(wrong).toEqual([]);
 });
 

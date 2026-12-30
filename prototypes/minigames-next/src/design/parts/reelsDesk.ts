@@ -10,8 +10,8 @@ export const deskSize = {
   rl_dk_gear_a: [290, 290], rl_dk_gear_b: [150, 150], rl_dk_gear_c: [92, 92], rl_dk_seat_top: [588, 221], rl_dk_seat_bet: [647, 221], rl_dk_seat_key: [316, 221], rl_dk_scallop: [101, 71], rl_dk_tassel: [62, 126.8],
   rl_dk_orn: [54, 54.1], rl_dk_rosette: [34, 43.3], rl_dk_star: [43, 40.6], rl_dk_star_back: [24, 22.5], rl_dk_scroll: [246, 119.7], rl_dk_loz: [138, 154.5], rl_dk_stone: [58, 81.3], rl_dk_bulb: [70.4, 70.4],
   rl_dk_ruby: [44.8, 44.8], rl_dk_rope: [18.6, 19.6], rl_dk_bead: [13, 13], rl_dk_petal: [115.6, 97.6], rl_dk_leaf: [80, 116.4],
-  rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462],
-  rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_ticket: [172, 150],
+  rl_gem: [462, 462], rl_gem_demo: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462],
+  rl_arrow: [290, 290], rl_arrow_demo: [290, 290], rl_dk_demo_arch: [840, 250], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_ticket: [172, 150],
   rl_cap_l: [562, 195], rl_cap_b: [621, 195], rl_cap_s: [290, 195], rl_cap_on: [290, 195], rl_btn_minus: [138, 138], rl_btn_plus: [138, 138],
   rl_i_minus: [83, 83], rl_i_plus: [83, 83], rl_i_fast: [118, 156], rl_i_auto: [167, 167], rl_i_play: [68, 68], rl_dl: [1232, 130],
   // the words of «Завод», units of the stage
@@ -43,6 +43,8 @@ export const deskLook = {
   nay: { x: 22, glass: 0.45, s: 0.38, waves: 2.5, stop: { by: 0.27, up: 0.06, s: 0.42, hops: 2 }, ruby: 0.6, rate: 13, back: { k: 1.32, upS: 0.08, s: 0.42, lag: 0.08 } },
   /** off a key is calm violet glass with a gold sign; on its glass burns and the sign stands dark in the light */
   face: { sign: { off: 0xffffff, on: 0x5a1a7c }, rate: 14 },
+  /** 0-attempts demo curved «БЕЗ ПРИЗОВ» plaque fitted over the console arch hump */
+  demoArch: { x: 1000, y: 46, hit: { x: -385, y: 12, w: 770, h: 125 } },
   /** a plate goes down with the button on it: how far, how deep; the plate of the row leans to the side that is pressed, rad */
   plate: { down: 0.968, fall: 5, lean: 0.011, call: 1.07, /** the flash of one that is itself the button */ click: 0.45, /** the stars' plate as a volley strikes it */ blow: 0.04 },
   /** «fast» goes on: the bolt flares, jumps and throws sparks; while it is on it flickers now and then */

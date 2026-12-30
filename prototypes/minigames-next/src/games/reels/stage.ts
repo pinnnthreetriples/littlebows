@@ -649,6 +649,18 @@ export class Stage {
     this.field.scale.set(s);
     this.field.pivot.set(this.eyeX * d, this.eyeY * d);
   }
+  private demo = false;
+  /** Switches the theatre into 0-attempts cold-silver demo mode (and fires an ignition light wave when leaving demo back to real play). */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    const was = this.demo;
+    this.demo = on;
+    this.arch.setDemo(on);
+    this.counter.setDemo(on);
+    this.drums.setDemo(on);
+    this.desk.setDemo(on);
+    if (was && !on) this.lamps.run(0);
+  }
   /** where the wallet's star stands, where the ticket of the attempts */
   get wallet(): { x: number; y: number } {
     return this.icon("star");

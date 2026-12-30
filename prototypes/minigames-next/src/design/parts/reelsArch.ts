@@ -5,7 +5,7 @@ import type { ArtName } from "../art";
 /** how big each picture stands, units */
 export const archSize = {
   rl_ar_band: [1170, 204], rl_ar_shade: [1170, 278], rl_ar_cloth: [869, 106], rl_ar_plate: [759, 144], rl_ar_board: [386, 113], rl_ar_swag: [251, 99], rl_ar_wing: [248, 89], rl_ar_palm: [67, 65], rl_ar_side: [139, 114],
-  rl_ar_crown: [81, 42], rl_ar_crest: [119, 97], rl_ar_ruby: [60.9, 61.8], rl_ar_shade_front: [131, 84], rl_ar_win: [274, 91], rl_ar_lit: [341.2, 150.4],
+  rl_ar_crown: [81, 42], rl_ar_crest: [119, 97], rl_ar_ruby: [60.9, 61.8], rl_ar_shade_front: [131, 84], rl_ar_win: [274, 91], rl_ar_demo: [274, 91], rl_ar_lit: [341.2, 150.4],
   /** the capsules under the clockwork's words, their middle packed narrow; a bulb that is out, units of the console's drawing as the burning one */
   rl_cp_one: [490, 268], rl_cp_two: [562, 376], rl_dk_dark: [70.4, 70.4],
 } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;

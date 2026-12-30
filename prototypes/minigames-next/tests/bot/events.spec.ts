@@ -147,7 +147,7 @@ test("only neutral spins, then the demo buy button: one visit and one click", as
     await until(page, (r) => !r.busy, "demo stopped");
   }
   expect(w.count("/api/reels/spin")).toBe(0);
-  await tapLabel(page, "buyTries");
+  await tapLabel(page, "demoBadge");
   await hide(page);
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await expect.poll(() => names(sent).filter((n) => n.startsWith("reels_")).sort()).toEqual(["reels_demo_buy", "reels_visit"]);
