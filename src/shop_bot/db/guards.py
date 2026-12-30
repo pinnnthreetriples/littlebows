@@ -3,8 +3,8 @@ row that says what a person paid, won or was paid out.
 
 Triggers, not CHECK or RESTRICT: those need a rebuild of `users`. SQLite fires the triggers of a
 deletion for `ON DELETE CASCADE` too, so a person who has such a row cannot be deleted; it does not
-fire them for a row that `INSERT OR REPLACE` replaces. None may name another table: a later rebuild
-of that table would fail.
+fire them for a row that `INSERT OR REPLACE` replaces. Balance guards name only their own table. The reporting triggers
+refer to reel_fund and must be dropped before rebuilding it.
 
 A migrated database gets them from alembic/versions/zh1moneyguards (`try_key_moves`: from
 zn1trykeymoves), which keep their own copies: change them here together with a new migration.
@@ -51,7 +51,37 @@ def _triggers() -> list[tuple[str, str]]:
     return balances + money
 
 
+# Keep the reporting triggers in sync with zv1finance. Install after both tables exist.
+FUND_SQL = (
+    """INSERT OR IGNORE INTO reel_fund (id, spent, won)
+    SELECT 1, coalesce(sum(cost + returned), 0),
+           coalesce(sum(amount) FILTER (WHERE kind = 'stars'), 0)
+    FROM reel_spins WHERE source = 'bought' AND admin IS 0""",
+    """CREATE TRIGGER IF NOT EXISTS fund_add AFTER INSERT ON reel_spins
+    WHEN NEW.source = 'bought' AND NEW.admin = 0 BEGIN
+      UPDATE reel_fund SET spent = spent + NEW.cost + NEW.returned,
+        won = won + CASE WHEN NEW.kind = 'stars' THEN NEW.amount ELSE 0 END;
+    END""",
+    """CREATE TRIGGER IF NOT EXISTS fund_remove AFTER DELETE ON reel_spins
+    WHEN OLD.source = 'bought' AND OLD.admin = 0 BEGIN
+      UPDATE reel_fund SET spent = spent - OLD.cost - OLD.returned,
+        won = won - CASE WHEN OLD.kind = 'stars' THEN OLD.amount ELSE 0 END;
+    END""",
+    """CREATE TRIGGER IF NOT EXISTS fund_change AFTER UPDATE OF source, admin, cost, returned, kind, amount ON reel_spins
+    BEGIN
+      UPDATE reel_fund SET spent = spent - OLD.cost - OLD.returned,
+        won = won - CASE WHEN OLD.kind = 'stars' THEN OLD.amount ELSE 0 END
+        WHERE OLD.source = 'bought' AND OLD.admin = 0;
+      UPDATE reel_fund SET spent = spent + NEW.cost + NEW.returned,
+        won = won + CASE WHEN NEW.kind = 'stars' THEN NEW.amount ELSE 0 END
+        WHERE NEW.source = 'bought' AND NEW.admin = 0;
+    END""",
+)
+
+
 def attach(metadata: MetaData) -> None:
     """`create_all` makes the triggers with their tables: the tests' databases have them too."""
     for table, sql in _triggers():
         event.listen(metadata.tables[table], "after_create", DDL(sql))
+    for statement in FUND_SQL:
+        event.listen(metadata, "after_create", DDL(statement))

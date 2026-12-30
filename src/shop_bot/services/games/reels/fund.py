@@ -40,10 +40,15 @@ async def _threshold(uow: Uow) -> int:
     return max(await uow.settings.get_int(BIG_STARS), 0)
 
 
-async def raw(uow: Uow) -> int:
+async def raw(uow: Uow, without: frozenset[int] | None = None) -> int:
     """The fund as it adds up: below 0 while the bought tries have won more than their share."""
     pct = min(max(await uow.settings.get_int(FUND_PCT), 0), 100)
-    spent, paid_out = await uow.reels.spins.money(BOUGHT)
+    # Reporting can use the materialized totals. The prize gate always reads the journal.
+    spent, paid_out = (
+        await uow.reels.spins.money(BOUGHT)
+        if without is None
+        else await uow.finance.fund_totals(without)
+    )
     return spent * pct // 100 - paid_out
 
 

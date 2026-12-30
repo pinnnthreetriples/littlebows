@@ -120,3 +120,13 @@ class ReelSpin(Base):
     added: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     grid: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ReelFund(Base):
+    """One reporting row maintained by SQLite, including refunds. Draws still use the ledger."""
+
+    __tablename__ = "reel_fund"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    spent: Mapped[int] = mapped_column(Integer)
+    won: Mapped[int] = mapped_column(Integer)

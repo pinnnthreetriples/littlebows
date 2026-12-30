@@ -118,6 +118,7 @@ async def test_the_kind_choice_filters_the_list(
         "🎛 Тип: Все",
         "📅 Период: Сегодня",
         "📄 Текстом",
+        "💼 Касса и риски",
         "⬅️ Назад",
         "🏠 Админка",
     ]
@@ -183,3 +184,16 @@ async def test_no_payments_is_one_phrase(admin: Chatter) -> None:
     await open_money(admin)
     assert "0 оплат 👥 0 плательщиков" in admin.text()
     assert "👤 Пока никого за этот период" in admin.text() and "↩️" not in admin.text()
+
+
+async def test_finance_keeps_the_period_and_returns_to_the_list(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await seed_payments(sessionmaker)
+    await open_money(admin, "7 дней")
+    await admin.press("💼 Касса и риски")
+    assert "Игры $0.52" in admin.text() and "7 дней  Заявок 0" in admin.text()
+    assert "Возвраты за всё время 160 ★" in admin.text()
+    assert_short(admin)
+    await admin.press("⬅️ Назад")
+    assert "💰 Выручка 📅 7 дней" in admin.text()

@@ -22,6 +22,7 @@ from shop_bot.handlers.admin.admin_lists import (
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.handlers.admin.stats import GOODS, PERIODS, counted, money
+from shop_bot.handlers.admin.stats_finance import finance_text
 from shop_bot.handlers.admin.stats_money_card import money_card
 from shop_bot.handlers.admin.stats_picture import counted_frame, dress, look_of
 from shop_bot.handlers.context import Ctx
@@ -29,6 +30,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import PayRow, Totals
 from shop_bot.repos.stats import Money
+from shop_bot.services.games.finance_summary import summary
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
 SECTION = "st_cash"
@@ -121,6 +123,7 @@ async def _list(found: Listing, look: BtnSpec) -> Rendered:
     buttons: Rows = [
         *pager(lambda n: found.call("list", n), where),
         *pairs(filters),
+        [cb("💼 Касса и риски", found.call("finance"))],
         [cb("⬅️ Назад", adm("stats", value=found.period))],
     ]
     return panel("\n".join(head) + "\n\n" + body, buttons)
@@ -153,6 +156,13 @@ CHOICES = {"kind": _kind_choice, "per": _period_choice}
 async def money_section(ctx: Ctx, data: AdmCb) -> Rendered:
     """A choice of a filter, or the list with its picture (stats_money_card.py)."""
     found = Listing(ctx, data)
+    if data.action == "finance":
+        now = datetime.now(UTC)
+        span = await counted(ctx, found.period, now)
+        report = await summary(ctx.uow, span, now.replace(tzinfo=None))
+        return panel(
+            finance_text(report, PERIODS[found.period]), [[cb("⬅️ Назад", found.call("list"))]]
+        )
     if data.action in CHOICES:
         return await CHOICES[data.action](found)
     look = await look_of(ctx, data)
