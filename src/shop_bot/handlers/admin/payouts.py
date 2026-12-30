@@ -3,8 +3,7 @@ for them to be sent, who got them, and which were rejected. Only the main admin 
 (services/main_only.py). The owner's message about a withdrawal
 offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban, after a
 second question). One stopped by a refund of the player's payment has «Уже отправил» instead of the
-first: for stars that had left before the refund came. Returned stars start no withdrawal window: the
-owner's rule is that the player's next entry into the secret room with a key does."""
+first: for stars that had left before the refund came. Returned stars go back to `game_stars_out`."""
 
 from datetime import UTC
 
@@ -22,6 +21,10 @@ from shop_bot.services.render import BtnSpec, Rendered, Rows
 LIMIT = 20  # the latest payouts of one list
 HANDLED = "Эта выплата уже обработана другим админом."
 SURE = "⛔ Точно отклонить и забанить? Звёзды не вернутся игроку, а бот и игра закроются для него."
+CONFIRM_SENT = (
+    "⚠️ Крупное пополнение младше 21 дня — лучше не отправлять до указанной даты. "
+    "Точно отметить как отправленное сейчас?"
+)
 TITLES = {"new": "⏳ Ждут отправки", "sent": "✅ Отправлены", "rejected": "🚫 Отклонены"}
 
 
@@ -100,42 +103,57 @@ async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
     return "Выплата отклонена, аккаунт заблокирован"
 
 
-async def _request(ctx: Ctx, payout_id: int, *, ban: bool) -> Rendered:
-    """The withdrawal as the message about it shows it; `ban`: with the question before a ban."""
+async def _request(ctx: Ctx, payout_id: int, *, confirm: str | None = None) -> Rendered:
+    """The withdrawal as the message about it shows it; `confirm`: 'ban' or 'sent' question."""
     payout = await ctx.uow.wallet.payout(payout_id)
     if payout is None or payout.status != "new":
         screen = await payouts_panel(ctx, "new")
         screen.toast = HANDLED
         return screen
     text, rows = await request(ctx.uow, payout, ctx.config.tz)
-    if ban:
+    if confirm == "ban":
         text = f"{text}\n\n{SURE}"
         rows = [
             [cb("Да, отклонить и забанить", adm(SECTION, "banok", payout_id), "danger")],
             [cb("Нет", adm(SECTION, "item", payout_id))],
         ]
+    elif confirm == "sent" and payout.held_at is None:
+        text = f"{text}\n\n{CONFIRM_SENT}"
+        rows = [
+            [cb("✅ Да, отправить сейчас", adm(SECTION, "sentok", payout_id), "danger")],
+            [cb("⬅️ Назад", adm(SECTION, "item", payout_id))],
+        ]
     return panel(text, rows)
+
+
+async def _handle_claim(ctx: Ctx, payout_id: int, *, held: bool) -> Rendered:
+    done = await ctx.uow.wallet.claim_payout(payout_id, utc_now(), held=held)
+    payout = await ctx.uow.wallet.payout(payout_id)
+    if done and payout is not None:
+        await _note(ctx, "payout_sent", payout)
+        await ctx.uow.commit()
+        await notify_handled(ctx.uow, ctx.bot, payout_id)
+    elif payout is not None and payout.status == "new":  # it still waits: a refund stopped it
+        screen = await _request(ctx, payout_id)
+        screen.toast = HELD
+        return screen
+    screen = await payouts_panel(ctx, "new")
+    screen.toast = "Отмечено: отправлено" if done else HANDLED
+    return screen
 
 
 @section(SECTION)
 async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action in ("sent", "already"):
-        held = data.action == "already"
-        done = await ctx.uow.wallet.claim_payout(data.item_id, utc_now(), held=held)
+    if data.action == "sent":
         payout = await ctx.uow.wallet.payout(data.item_id)
-        if done and payout is not None:
-            await _note(ctx, "payout_sent", payout)
-            await ctx.uow.commit()
-            await notify_handled(ctx.uow, ctx.bot, data.item_id)
-        elif payout is not None and payout.status == "new":  # it still waits: a refund stopped it
-            screen = await _request(ctx, data.item_id, ban=False)
-            screen.toast = HELD
-            return screen
-        screen = await payouts_panel(ctx, "new")
-        screen.toast = "Отмечено: отправлено" if done else HANDLED
-        return screen
+        if payout is not None and payout.status == "new" and payout.held_at is None:
+            if payout.id in await warnings(ctx.uow, [payout], ctx.config.tz):
+                return await _request(ctx, data.item_id, confirm="sent")
+        return await _handle_claim(ctx, data.item_id, held=False)
+    if data.action in ("sentok", "already"):
+        return await _handle_claim(ctx, data.item_id, held=data.action == "already")
     if data.action in ("item", "ban"):
-        return await _request(ctx, data.item_id, ban=data.action == "ban")
+        return await _request(ctx, data.item_id, confirm="ban" if data.action == "ban" else None)
     if data.action in ("reject", "banok"):
         toast = await _handle_reject(ctx, data.item_id, ban=data.action == "banok")
         screen = await payouts_panel(ctx, "new")

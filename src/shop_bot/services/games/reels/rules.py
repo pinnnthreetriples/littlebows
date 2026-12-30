@@ -60,8 +60,8 @@ GEARS_COUPON = (
     "закрывают лимиты, и «поймал все — приз точно» остаётся правдой."
 )
 GEARS_SMALL = (
-    "Нельзя: пока включены шестерёнки, купленным попыткам нужен небольшой приз с шансом больше 0: "
-    f"до {gears.SMALL_STARS} ⭐, одна попытка или купон. Такие и добавляют шестерёнки."
+    "Нельзя: с шестерёнками купленным попыткам нужен небольшой приз кроме купона: "
+    f"до {gears.SMALL_STARS} ⭐ или скидка до {gears.SMALL_DISCOUNT}%."
 )
 WHOSE = {FREE: "попытки даром", BOUGHT: "купленные попытки"}
 
@@ -111,7 +111,7 @@ def _check_gears(prizes: Sequence[ReelPrize], dry: fund.BigPrizes) -> None:
             raise Notice(GEARS_EMPTY.format(**told))
     if not any(prize.kind == "coupon" and weight_of(prize, FREE) for prize in prizes):
         raise Notice(GEARS_COUPON)
-    small = [p for p in prizes if gears.small(p) and weight_of(p, BOUGHT)]
+    small = [p for p in prizes if gears.small(p) and p.kind != "coupon" and weight_of(p, BOUGHT)]
     if not any(dry.payable(p.kind, p.amount, BOUGHT) for p in small):
         raise Notice(GEARS_SMALL)
 

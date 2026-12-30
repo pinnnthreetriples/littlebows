@@ -2,18 +2,19 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, case, exists, func, select, tuple_
+from sqlalchemy import exists, func, select, tuple_
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.antifraud import UserSignal
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import BOUGHT, Payout, StarMove, TryKeyMove
+from shop_bot.db.models.room import Payout, StarMove
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.repos.stats import PAID_AT, refunded
+from shop_bot.repos.pack_history import DeliveredPack, packs_before
+from shop_bot.repos.stats import refunded
 from shop_bot.repos.wallet import PAID_WITH_STARS
 
 
@@ -38,17 +39,39 @@ class PlayerActivity:
 
     @property
     def wagered_stars(self) -> int:
-        """The stars played or paid for videos. A bought try counts as its price without the discount
-        (owner 2026-12-24: the cheaper tries of a big pack never closed the wager of an average win),
-        the one it was bought at: the owner may change today's. Pack after pack, so that a later one
-        takes nothing from what is played already; and never more tries than were bought."""
+        """The stars actually paid and played (or paid for videos). Each bought try counts strictly
+        as the Stars paid for its pack (`stars * used // count`), never inflated by pack discounts,
+        pack after pack so a later one takes nothing from what was played already, and never more
+        tries than were bought."""
         spent = self.paid_spins + self.chest_tries - self.star_spin_count - self.stray_tries
         played, tries = max(spent, 0), 0
-        for stars, count, off in self.packs:
+        for stars, count, _off in self.packs:
             used = min(played, count)
-            tries += stars * 100 * used // (count * (100 - off))
+            tries += stars * used // count
             played -= used
         return self.star_spend_stars + tries
+
+    def tries_for(self, need: int, unit_price: int) -> int:
+        """Exact bought tries still to play to add at least `need` wagered Stars: walks the
+        remaining unplayed tries of already-bought packs first, then new tries at `unit_price`."""
+        if need <= 0:
+            return 0
+        spent = max(self.paid_spins + self.chest_tries - self.star_spin_count - self.stray_tries, 0)
+        played, tries, left = spent, 0, need
+        for stars, count, _off in self.packs:
+            used = min(played, count)
+            played -= used
+            rem = count - used
+            if rem <= 0 or stars <= 0:
+                continue
+            base = stars * used // count
+            full_gain = stars - base
+            if full_gain < left:
+                tries += rem
+                left -= full_gain
+                continue
+            return tries + (-(-((base + left) * count) // stars) - used)
+        return tries + -(-left // max(unit_price, 1))
 
 
 @dataclass(frozen=True)
@@ -68,26 +91,6 @@ def _stray(packs: list[tuple[int, int]], spent: int) -> int:
         used = min(tries, max(spent - start, 0))
         end, belong = start + used, belong + used
     return spent - belong
-
-
-def _spent_before(user_id: int) -> ColumnElement[int]:
-    """The bought tries the player had spent when the invoice was paid, if he had bought some from the
-    account by then; else 0. Otherwise he could play those first and pay last: the pack would count
-    as played the moment it is paid, and could be taken back whole by a refund."""
-    plays = select(func.count(GamePlay.id)).where(
-        GamePlay.user_id == user_id, GamePlay.source == BOUGHT, GamePlay.created_at < PAID_AT
-    )
-    moves = StarMove.user_id == user_id, StarMove.created_at < PAID_AT
-    videos = select(func.coalesce(func.sum(-TryKeyMove.amount), 0)).where(
-        TryKeyMove.user_id == user_id,
-        TryKeyMove.what == BOUGHT,
-        TryKeyMove.kind == "video",
-        TryKeyMove.created_at < PAID_AT,
-    )
-    counts = (plays, videos, select(PAID_WITH_STARS).where(*moves))
-    played, paid, at_once = (one.correlate(Invoice).scalar_subquery() for one in counts)
-    from_account = exists().where(*moves, StarMove.kind == "tries").correlate(Invoice)
-    return case((from_account, played + paid - at_once), else_=0)
 
 
 class AntifraudRepo:
@@ -144,10 +147,17 @@ class AntifraudRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def _packs(self, user_id: int) -> list[tuple[int, int, int, int]]:
-        """(stars, tries, percent off, `_spent_before`) of every pack of tries paid for with money,
-        oldest first, without the refunded ones."""
-        columns = Invoice.stars, Invoice.item, Invoice.discount_pct, _spent_before(user_id)
-        stmt = select(*columns).where(
+        """(stars, tries, percent off, spent_before) of every pack of tries paid for with money,
+        in delivery order, without the refunded ones."""
+        stmt = select(
+            Invoice.id,
+            Invoice.stars,
+            Invoice.item,
+            Invoice.discount_pct,
+            Invoice.delivered_at,
+            Invoice.paid_at,
+            Invoice.created_at,
+        ).where(
             Invoice.user_id == user_id,
             Invoice.kind == "game_tries",
             Invoice.status == "delivered",
@@ -156,8 +166,12 @@ class AntifraudRepo:
             Invoice.discount_pct < 100,
             ~refunded(),
         )
-        packs = (await self.session.execute(stmt.order_by(PAID_AT, Invoice.id))).all()
-        return [(stars, tries, off, before) for stars, tries, off, before in packs]
+        rows = (await self.session.execute(stmt)).all()
+        delivered = [
+            DeliveredPack(inv_id, stars, tries, off, d_at or p_at or c_at)
+            for inv_id, stars, tries, off, d_at, p_at, c_at in rows
+        ]
+        return await packs_before(self.session, user_id, delivered, include_videos=True)
 
     async def from_account(self, user_id: int) -> tuple[int, int]:
         """(tries, stars) of all the packs the player bought from the account."""

@@ -30,7 +30,8 @@ def table() -> list[ReelPrize]:
     stars and a try of 25 they give 4% and 2.8%, the bought one with the gears 6%."""
     return [
         row("empty", 0, None, 700, 720),
-        row("coupon", 20, "s7", 100, 140),
+        row("coupon", 20, "s7", 100, 0),
+        row("discount", 25, "s6", 0, 140),
         row("videos", 1, "s8", 200, 100),
         row("stars", 5, "s1", 0, 40),
     ]
@@ -173,6 +174,11 @@ async def test_what_the_gears_need_is_kept_while_they_are_on(
 
 async def test_a_bought_try_needs_a_small_prize_that_is_always_open(uow: Uow) -> None:
     await _shop(uow)
+    await editor.edit_prize(uow, await _named(uow, "coupon"), paid_weight=140)
+    await editor.edit_prize(uow, await _named(uow, "discount"), paid_weight=0)
+    # coupon alone is not enough for bought tries (an active coupon closes it)
+    with pytest.raises(Notice, match="небольшой приз"):
+        await editor.edit_prize(uow, await _named(uow, "stars"), paid_weight=0)
     await editor.edit_prize(uow, await _named(uow, "coupon"), paid_weight=0)  # the stars are left
     with pytest.raises(Notice, match="небольшой приз"):
         await editor.edit_prize(uow, await _named(uow, "stars"), amount=11)
@@ -203,7 +209,8 @@ def bought_only() -> list[ReelPrize]:
     """A bought try wins a video in a tenth of the spins: each edit below is fine by itself."""
     return [
         row("empty", 0, None, 900, 850),
-        row("coupon", 20, "s7", 100, 50),
+        row("coupon", 20, "s7", 100, 0),
+        row("discount", 25, "s6", 0, 50),
         row("videos", 1, "s8", 0, 100),
     ]
 

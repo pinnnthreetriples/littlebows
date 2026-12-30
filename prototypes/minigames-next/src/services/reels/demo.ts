@@ -30,7 +30,7 @@ const MANY: readonly ReelsPlay[] = [
 const gives = (kind: string, symbol: ReelsPrize["symbol"], amount: number, length = 3, rows = 1, paid = false): ReelsPrize => ({ kind, amount, symbol, length, rows, paid });
 /** what the server starts with (services/seed_reels.py) */
 export const PRIZES: readonly ReelsPrize[] = [
-  gives("stars", "horse", 5), gives("stars", "horse", 25, 4), gives("stars", "heart", 15), gives("stars", "heart", 50, 4), gives("stars", "hat", 30), gives("stars", "hat", 100, 4, 1, true),
+  gives("stars", "horse", 5), gives("stars", "horse", 25, 4), gives("stars", "heart", 10), gives("stars", "heart", 50, 4), gives("stars", "hat", 30), gives("stars", "hat", 100, 4, 1, true),
   gives("stars", "seven", 250, 3, 1, true), gives("stars", "seven", 1000, 4, 1, true), gives("tries", "watch", 1), gives("tries", "watch", 3, 4, 1, true), gives("discount", "cards", 25), gives("discount", "cards", 50, 4),
   gives("coupon", "jester", 20), gives("videos", "orb", 1), gives("videos", "orb", 5, 4, 1, true), gives("videos", "orb", 10, 4, 2, true),
 ];

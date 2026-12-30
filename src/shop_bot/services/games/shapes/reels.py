@@ -37,6 +37,9 @@ class ServerReelsRound(TypedDict):
     """The gears in it."""
     step: int
     """The percent points each caught one adds."""
+    paused: NotRequired[bool]
+    """True while the round still belongs to the player and is unused, but temporary closures
+    suspended gears; omitted when active."""
 
 
 @with_config(STRICT)

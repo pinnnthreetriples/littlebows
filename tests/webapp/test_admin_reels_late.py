@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import User
+from shop_bot.repos.settings import DEFAULTS
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.reels import editor, page, table
 from tests.journal_rows import journal
@@ -147,6 +148,6 @@ async def test_of_two_saves_at_once_one_is_told_of_the_other(web: TestClient) ->
     said = [answer.status for answer in answers]
     assert sorted(said) == [200, 409]
     saved, passed = await _send(web, "GET", PATH), said.index(200)
-    assert saved["settings"][PCT] == [50, 30][passed]
+    assert saved["settings"][PCT] == [int(DEFAULTS[PCT]), 30][passed]
     assert chances_of(saved) == bodies[passed]["prizes"]
     assert sum(prize["free"] for prize in saved["prizes"]) == saved["units"]

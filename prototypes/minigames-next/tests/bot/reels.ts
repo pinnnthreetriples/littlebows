@@ -26,7 +26,7 @@ export function reelsSpin(reels: Body = {}, over: Body = {}): Body {
   };
 }
 export const reelsStars = (n: number, over: Body = {}): Body =>
-  reelsSpin({ grid: three("s1"), lines: LINE, kind: "stars", amount: n }, { stars_balance: 100 + n, withdraw: { state: "run", left: 1_814_400, days: 21, min: 50, available: 0, ask: false, need_deposit: false, wager_left: 0, pending: 0 }, opened_now: true, ...over });
+  reelsSpin({ grid: three("s1"), lines: LINE, kind: "stars", amount: n }, { stars_balance: 100 + n, withdraw: { min: 500, available: 0, need_deposit: false, wager_left: 0, wager_tries: 0, pending: 0 }, ...over });
 export const reelsTries = (n: number, over: Body = {}): Body => reelsSpin({ grid: three("s5"), lines: LINE, kind: "tries", amount: n }, { won_tries: n, tries: 4 + n, ...over });
 /** one video comes as three chests, several as the cards of one choice */
 export const reelsVideos = (n: number, over: Body = {}): Body =>
@@ -46,5 +46,5 @@ export function reelsList(over: Body = {}): Body {
 /** What stays of it when the game is closed to this player. */
 export const reelsClosed = (waits: Body[] = []): Body => reelsList({ open: false, prizes: [], waits, gears_next: null });
 /** A refusal of a spin, with its status. */
-export const REFUSED = { no_tries: 400, no_stars: 400, price_changed: 409, reels_off: 409, nothing_to_win: 409, too_often: 429, gears_gone: 409 } as const;
+export const REFUSED = { no_tries: 400, no_stars: 400, price_changed: 409, reels_off: 409, nothing_to_win: 409, too_often: 429, gears_gone: 409, gears_paused: 409 } as const;
 export const refusal = (error: string): Body => ({ error, message: `отказ: ${error}` });

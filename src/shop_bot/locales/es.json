@@ -46,7 +46,6 @@
     "game_prize": "🎁 El vídeo es tuyo: un premio del juego. Míralo:",
     "luck_profile": "🍀 Zona de suerte",
     "stars_topup": "⭐ ¿Cuántas estrellas recargar?",
-    "withdraw_ready": "✅ Ya puedes retirar tus estrellas",
     "web_play": "🎡 ¡Tu juego está listo!\n\nPulsa el botón de abajo para abrir la ruleta de la suerte directamente en Telegram.",
     "pay_tries": "Elige un método de pago. Tras el pago, la entrega comienza automáticamente.",
     "pay_account": "Los intentos llegan al instante."
@@ -218,6 +217,7 @@
     "Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.": "Estos engranajes ya no valen. No has gastado el intento, sigue girando.",
     "Нет ключей. Продай выигранное видео — каждое даёт ключ.": "No tienes llaves. Vende un vídeo ganado: cada uno da una llave.",
     "Этот запрос уже использован.": "Esta solicitud ya se ha utilizado.",
+    "Эта заявка уже отклонена.": "Esta solicitud ya fue rechazada.",
     "Этот выбор недоступен.": "Esta opción no está disponible.",
     "Время выбора вышло: видео уже отправлены в чат.": "Se acabó el tiempo para elegir: los vídeos ya se han enviado al chat.",
     "Такой карточки в этом выигрыше нет.": "Ese premio no tiene tal tarjeta.",
@@ -242,18 +242,11 @@
     "⭐ Звёзды — {count}": "⭐ Estrellas — {count}",
     "🔑 Ключи — {count}": "🔑 Llaves — {count}",
     "🏷 Скидка на видео −{percent}% до {time}": "🏷 Descuento en vídeos −{percent}% hasta las {time}",
-    "Войди в секретную комнату, чтобы открыть вывод звёзд": "La ventana de retiro se abre la primera vez que entras en la sala secreta con una llave",
-    "⏳ До вывода {days} {word}": "⏳ Retiro en {days} d.",
-    "📜 Почему столько ждать — {rules}": "📜 Por qué esperar — {rules}",
-    "правила Telegram": "reglas de Telegram",
     "✅ Можно вывести {count} ★": "✅ Puedes retirar {count} ★",
     "До вывода не хватает {count} ★": "Faltan {count} ★ para retirar",
-    "Окно вывода — целое число дней от 1 до {max}.": "La ventana de retiro es un número entero de días de 1 a {max}.",
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "El mínimo de retiro es un número entero de estrellas de 1 a {max}.",
     "Порог покупок и потолок без покупок — целые числа звёзд от 0 до {max}.": "El umbral de compras y el tope sin compras son números enteros de estrellas de 0 a {max}.",
-    "Вывод ещё не открыт.": "El retiro aún no está disponible: la ventana no ha terminado.",
     "Для вывода нужно не меньше {count} звёзд.": "Para retirar hacen falta al menos {count} estrellas.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ Han pasado {days} d.\n\n",
     "Играть можно только в Telegram.": "Solo se puede jugar en Telegram.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐. Считаются только попытки, купленные за деньги.": "Juega por {need} ⭐ más para poder retirar. Solo cuentan los intentos comprados con dinero.",
     "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Tu solicitud de retiro de {amount} ⭐ fue rechazada — las estrellas se devolvieron a tu saldo.",
@@ -272,6 +265,7 @@
     "Не хватает {count} ⭐. Выбери набор поменьше или другой способ оплаты.": "Te faltan {count} ⭐. Elige un paquete más pequeño u otro método de pago.",
     "Спишем со счёта: {count} ⭐": "Se descontará del saldo: {count} ⭐",
     "Останется: {count} ⭐": "Quedará: {count} ⭐",
-    "Скидка и промокод со счёта не действуют.": "El descuento y el código promocional no se aplican al saldo."
+    "Скидка и промокод со счёта не действуют.": "El descuento y el código promocional no se aplican al saldo.",
+    "Шестерёнки временно на паузе и сохранены. Попытка не потрачена, крути дальше.": "Los engranajes están en pausa temporal y guardados. No has gastado el intento, sigue girando."
   }
 }

@@ -27,7 +27,24 @@ export const NOTHING = { tries: 0, stars: 0, keys: 0 };
  *  there. Apart from `hidden`, which is the daily gift's. */
 const untold = { stars: 0, tries: 0 };
 
-export const emit = () => listeners.forEach((f) => f({ ...wallet }));
+/** Monotonic counter bumped whenever the shared tries balance hits 0 or leaves 0 anywhere in the app. */
+let zeroEpoch = 0;
+let wasZero = true;
+function trackTries(): void {
+  if (wallet.tries < 1) {
+    if (!wasZero) zeroEpoch++;
+    wasZero = true;
+  } else if (wasZero) {
+    wasZero = false;
+    zeroEpoch++;
+  }
+}
+export const triesZeroEpoch = (): number => zeroEpoch;
+
+export const emit = () => {
+  trackTries();
+  listeners.forEach((f) => f({ ...wallet }));
+};
 export const onWallet = (f: Listener): (() => void) => (listeners.add(f), () => listeners.delete(f));
 export const getWallet = (): Wallet => ({ ...wallet });
 /** `n` stars spent: from `play` first, then from `out` */
@@ -72,6 +89,7 @@ export function holdWon(stars: number, tries: number): void {
   wallet.tries -= n;
   untold.stars += s;
   untold.tries += n;
+  trackTries();
 }
 /** So many of them are seen. It says whether there were any. */
 export function tellWon(stars: number, tries: number): boolean {
@@ -81,6 +99,7 @@ export function tellWon(stars: number, tries: number): boolean {
   untold.tries -= n;
   wallet.tries += n;
   gain(s, "out");
+  trackTries();
   return true;
 }
 
@@ -101,6 +120,7 @@ export function countTries(): void {
   let waiting = hidden.tries + untold.tries;
   for (const n of pocket.values()) waiting += n;
   wallet.tries = Math.max(0, told - waiting) + (wallet.free ? 1 : 0);
+  trackTries();
 }
 /** A play's answer: the balance with what it won, which shows only once its window is up (`openPocket`). */
 export function playedTries(balance: number, playId: number, won: number): void {
@@ -122,11 +142,22 @@ export function walletFrom(s: ServerState, free: boolean): void {
   emit();
 }
 /** Tries, keys and the free try, as an answer tells them; the stars go through the functions above alone. */
-export const setCounts = (n: Partial<Pick<Wallet, "tries" | "keys" | "free">>): void => void Object.assign(wallet, n);
-/** The won stars after a withdrawal: only `out` is taken out. */
+export const setCounts = (n: Partial<Pick<Wallet, "tries" | "keys" | "free">>): void => {
+  Object.assign(wallet, n);
+  trackTries();
+};
+/** The topped-up stars after a withdrawal. */
+export function setPlay(n: number): void {
+  wallet.play = Math.max(0, n);
+  wallet.stars = wallet.play + wallet.out;
+}
+/** The won stars after a withdrawal. */
 export function setOut(n: number): void {
-  wallet.out = n;
+  wallet.out = Math.max(0, n);
   wallet.stars = wallet.play + wallet.out;
 }
 /** All the numbers of a made-up player (the demo's, the practice's). */
-export const setWallet = (n: Partial<Wallet>): void => void Object.assign(wallet, n);
+export const setWallet = (n: Partial<Wallet>): void => {
+  Object.assign(wallet, n);
+  trackTries();
+};

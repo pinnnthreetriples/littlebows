@@ -46,7 +46,6 @@ WRITERS: dict[str, tuple[int, int]] = {
     **dict.fromkeys(("room_top_deposit", "room_free_cap"), STARS_OR_NONE),
     "first_paid_plays": (0, first_paid.PLAYS_MAX),
     "first_paid_boost_pct": first_paid.BOOST_RANGE,
-    "withdraw_days": (1, withdraw.DAYS_MAX),
     "withdraw_min": (1, withdraw.MIN_MAX),
     **dict.fromkeys(("gift_super_stars", "gift_full_stars", "gift_full_tariff"), STARS_OR_NONE),
     "gift_super_videos": (1, room_editor.GIFT_VIDEOS_MAX),

@@ -183,7 +183,7 @@ async def test_without_the_empty_prize_the_wins_must_take_all(uow: Uow) -> None:
 async def test_only_the_end_is_judged_not_the_way_to_it(uow: Uow) -> None:
     """One prize made more frequent and the others rare: the first half alone would be refused."""
     await editor.set_switch(uow, True)
-    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 6_500)}
+    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 8_000)}
     assert "76%" in ((await table.judge(uow, alone, {})).refusal or "")
     both = alone | {await _id(uow, "stars", stars): (0, 0) for stars in (15, 25, 30, 50)}
     assert (await table.judge(uow, both, {})).refusal is None

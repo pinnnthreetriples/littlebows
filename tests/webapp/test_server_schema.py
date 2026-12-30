@@ -11,10 +11,23 @@ import pytest
 from shop_bot.services.games.shapes import STRICT
 from tests.webapp.contract_shapes import SCHEMA, SHAPES, check, check_answer, schema
 
-WINDOW = {"state": "none", "left": 0, "days": 21, "min": 100, "available": 0, "ask": False}
-WINDOW |= {"need_deposit": False, "wager_left": 0, "pending": 0}
-SPIN = {"spin_id": 1, "prize_id": 7, "index": 6, "stars": 10, "keys": 0, "stars_balance": 40}
-SPIN |= {"withdraw": WINDOW, "opened_now": False}
+WINDOW = {
+    "min": 100,
+    "available": 0,
+    "need_deposit": False,
+    "wager_left": 0,
+    "wager_tries": 0,
+    "pending": 0,
+}
+SPIN = {
+    "spin_id": 1,
+    "prize_id": 7,
+    "index": 6,
+    "stars": 10,
+    "keys": 0,
+    "stars_balance": 40,
+    "withdraw": WINDOW,
+}
 
 
 def test_the_schema_is_made_of_the_shapes() -> None:
@@ -45,8 +58,8 @@ def test_the_right_answer_fits() -> None:
         ({"stars": None}, r"RoomSpin\.stars: Input should be a valid integer"),
         ({"withdraw": WINDOW | {"extra": 1}}, r"RoomSpin\.withdraw\.extra: Extra inputs"),
         (
-            {"withdraw": WINDOW | {"state": "x"}},
-            r"RoomSpin\.withdraw\.state: Input should be 'none'",
+            {"withdraw": WINDOW | {"min": "100"}},
+            r"RoomSpin\.withdraw\.min: Input should be a valid integer",
         ),
     ],
 )
@@ -70,6 +83,12 @@ def test_an_item_of_a_list_is_named_by_its_place() -> None:
 
 
 def test_a_call_of_the_game_is_checked_by_the_shape_it_names() -> None:
-    check_answer({"withdraw": WINDOW, "opened_now": True}, "/api/room/enter")
+    check_answer(
+        {"amount": 500, "stars_balance": 0, "stars_out": 0, "withdraw": WINDOW}, "/api/withdraw"
+    )
+    check(
+        {"status": "new", "amount": 500, "stars_balance": 100, "stars_out": 0, "withdraw": WINDOW},
+        "WithdrawStatus",
+    )
     with pytest.raises(AssertionError, match="the game asks for no /api/none"):
         check_answer({}, "/api/none")

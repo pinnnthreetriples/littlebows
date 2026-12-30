@@ -1,11 +1,13 @@
 """The JSON API of the stars withdrawal (the contract is in services/games/withdraw.py).
 
-POST /api/room/enter     {} -> {withdraw, opened_now}: the room was opened; with a key and no window
-                          one starts (`opened_now` is true only then)
-POST /api/withdraw       {request_id} -> {amount, stars_balance, withdraw}: the whole balance is taken
-                          out; a repeat of the request_id answers the same and takes nothing more.
-                          A refusal is 400 {error: "not_ready" | "below_min", message}
-POST /api/withdraw/seen  {} -> {}: the window of the last day was shown in the game"""
+GET /api/withdraw?request_id=... -> {status, amount, stars_balance, stars_out, withdraw}: status of
+                    one withdrawal request («none» when unknown or belonging to another player).
+POST /api/withdraw  {request_id} -> {amount, stars_balance, stars_out, withdraw}: withdraws the
+                    eligible won stars (partial up to the wagering cap if >= min); a repeat of the
+                    request_id answers the same and takes nothing more, or 400 «rejected» if the
+                    payout was already rejected.
+                    A refusal is 400 {error: "below_min" | "deposit_required" | "wager_required"
+                    | "rejected", message}."""
 
 from aiohttp import web
 
@@ -20,18 +22,23 @@ from shop_bot.webapp.keys import BOT, CONFIG, UOW, USER_ID
 from shop_bot.webapp.refusals import WITHDRAW, answer_refused
 
 
-async def post_enter(request: web.Request) -> web.Response:
+def _request_id(raw: object) -> str:
+    if not isinstance(raw, str) or not REQUEST_ID.fullmatch(raw):
+        raise Notice(t(BAD_REQUEST))
+    return raw
+
+
+async def get_withdraw(request: web.Request) -> web.Response:
     await _open(request)
-    await body_of(request)
-    return web.json_response(await withdraw.enter(request[UOW], request[USER_ID], utc_now()))
+    request_id = _request_id(request.query.get("request_id"))
+    answer = await withdraw.status(request[UOW], request[USER_ID], request_id, utc_now())
+    return web.json_response(answer)
 
 
 async def post_withdraw(request: web.Request) -> web.Response:
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
-    request_id = body.get("request_id")
-    if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
-        raise Notice(t(BAD_REQUEST))
+    request_id = _request_id(body.get("request_id"))
     known = await uow.wallet.payout_by_request(request_id)
     if known is None or known.user_id != user_id:  # a replay is answered, never throttled
         cooldown("web_withdraw", user_id)
@@ -43,14 +50,6 @@ async def post_withdraw(request: web.Request) -> web.Response:
     return web.json_response(answer)
 
 
-async def post_seen(request: web.Request) -> web.Response:
-    await _open(request)
-    await body_of(request)
-    await withdraw.seen(request[UOW], request[USER_ID])
-    return web.json_response({})
-
-
 def add_routes(app: web.Application) -> None:
-    app.router.add_post("/api/room/enter", post_enter)
+    app.router.add_get("/api/withdraw", get_withdraw)
     app.router.add_post("/api/withdraw", post_withdraw)
-    app.router.add_post("/api/withdraw/seen", post_seen)

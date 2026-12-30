@@ -204,17 +204,10 @@ async def _settle_tries(uow: Uow, guest: User, user: User) -> None:
 
 
 def _settle_wallet(guest: User, user: User) -> None:
-    """Moves the guest's stars, keys and withdrawal window into the Telegram account.
-
-    An already running withdrawal window on the Telegram account stays intact so merging a guest
-    cannot shorten the waiting period."""
+    """Moves the guest's stars and keys into the Telegram account."""
     user.game_stars = (user.game_stars or 0) + (guest.game_stars or 0)
     user.game_stars_out = (user.game_stars_out or 0) + (guest.game_stars_out or 0)
     user.game_keys = (user.game_keys or 0) + (guest.game_keys or 0)
-    if user.withdraw_started_at is None and guest.withdraw_started_at is not None:
-        user.withdraw_started_at = guest.withdraw_started_at
-        user.withdraw_seen = guest.withdraw_seen
-        user.withdraw_notified = guest.withdraw_notified
 
 
 async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:

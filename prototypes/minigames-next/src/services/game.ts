@@ -13,7 +13,7 @@ export { takeGift } from "./game/gifts";
 export { history, playerPhoto } from "./game/history";
 export { freeVideoOpened, wantsFreeVideo, wantsWithdraw, withdrawOpened } from "./game/links";
 export { demoGift, reelsHere } from "./game/madeUp";
-export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
+export { freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { applyWin, askPlay, breakOff, nextSpin, playLost, roomSpin, roomSpinLost, spin, spinForStars } from "./game/play";
 export { deckChoices, last, prizeOfPlay, saveDeckChoice, type SpinResult } from "./game/plays";
@@ -26,6 +26,6 @@ export { accountPays, billPaid, buyTries, methods, packs, settled, topup, topupC
 export { gameOf, isNewcomer, isOwner, playerName, reelsOpen, reelsPreview, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
 export { streakCoupon, streakGift, streakLanded, takeStreakGift, unseenStreak, type StreakGift } from "./game/streak";
 export { load, netBack, onReturn, recount, resync, triesCome, unsettled, untilBack, watchWallet } from "./game/sync";
-export { getWallet, moveOut, onWallet, triesToPay, tryComing, type Account, type Wallet } from "./game/wallet";
+export { getWallet, moveOut, onWallet, triesToPay, triesZeroEpoch, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, wheelClosed, type Sector } from "./game/wheel";
-export { enterRoom, withdraw, withdrawFound, withdrawSeen } from "./game/withdraw";
+export { withdraw, withdrawFound } from "./game/withdraw";

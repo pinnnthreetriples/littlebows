@@ -44,7 +44,6 @@ STEPS = (
     "expire_rests",
     "expire_sales",
     "send_reminders",
-    "send_withdraw_notices",
     "start_repeats",
     "restore_menus",
     "check_payments",
@@ -75,7 +74,7 @@ def _fake_steps(monkeypatch: pytest.MonkeyPatch, broken: str, error: BaseExcepti
     return ran
 
 
-@pytest.mark.parametrize("broken", ["settle_stars", "send_videos", "send_withdraw_notices"])
+@pytest.mark.parametrize("broken", ["settle_stars", "send_videos", "send_reminders"])
 async def test_a_failing_step_does_not_stop_the_others(
     sessionmaker: async_sessionmaker,
     monkeypatch: pytest.MonkeyPatch,
@@ -101,7 +100,7 @@ async def test_a_cancelled_step_ends_the_tick(
 async def test_what_a_step_left_uncommitted_is_kept(
     sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The last player of the withdrawal notices who blocked the bot is marked with no commit."""
+    """A player who blocked the bot is marked with no explicit commit of the step."""
     async with sessionmaker() as session:
         session.add(User(id=OWNER, first_name="Анна"))
         await session.commit()
@@ -110,7 +109,7 @@ async def test_what_a_step_left_uncommitted_is_kept(
     async def mark(uow: Uow, *_: object) -> None:
         await uow.users.mark_blocked([OWNER])
 
-    monkeypatch.setattr(jobs, "send_withdraw_notices", mark)
+    monkeypatch.setattr(jobs, "send_reminders", mark)
     await jobs.tick(recording_bot(), sessionmaker, CONFIG)
     async with sessionmaker() as session:
         user = await session.get(User, OWNER)

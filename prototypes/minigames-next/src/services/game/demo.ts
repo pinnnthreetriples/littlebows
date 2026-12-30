@@ -1,9 +1,9 @@
 // The demo world (old game's demo values): a made-up player and what he has, as the address asks for them (`?demo&play=100&keys=1…`).
 // What his plays, choices and payments do to these numbers is in madeUp.ts. The bot's build has no demo at all (api.ts `DEMO`).
 import { prizeOf } from "../../design/catalog";
-import { ApiError, DEMO, dev, type Chests, type GiftKind, type HistoryItem, type HistoryPage, type Play, type ServerGift, type ServerGifts, type ServerPack, type ServerWin, type WithdrawState } from "../api";
+import { ApiError, DEMO, dev, type Chests, type GiftKind, type HistoryItem, type HistoryPage, type Play, type ServerGift, type ServerGifts, type ServerPack, type ServerWin } from "../api";
 import { t } from "../i18n";
-import { DAY, setFreeEnd, setGifts, setWithdraw, type Withdraw } from "./numbers";
+import { setFreeEnd, setGifts, setWithdraw, type Withdraw } from "./numbers";
 import { clock, setOffer, type Offer } from "./offer";
 import { emit, setCounts, setWallet, wallet } from "./wallet";
 import { setWheels, type Sector } from "./wheel";
@@ -102,14 +102,18 @@ function demoGifts(): ServerGifts {
   });
   return { spent, items };
 }
-/** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home), &wddep=1 (no top-up yet),
+/** the demo's withdrawal: &wdmin=<min>, &wdavail=<available> (defaults to out if >= min and not blocked), &wddep=1 (no top-up yet),
  *  &wdwag=<stars left to play>, &wdpend=<stars asked for> */
-const DEMO_WD = { days: 21, min: 500, left: 14 };
+const DEMO_WD = { min: 500 };
 function demoWithdraw(): Withdraw {
-  const st = dev("wd");
-  const state: WithdrawState = st === "run" || st === "ready" ? st : "none";
-  const left = state === "run" ? Number(dev("wdleft") ?? DEMO_WD.left) * DAY : 0;
-  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1", needDeposit: dev("wddep") === "1", wagerLeft: Math.max(0, Number(dev("wdwag") ?? 0)), pending: Math.max(0, Number(dev("wdpend") ?? 0)) };
+  const min = Math.max(1, Number(dev("wdmin") ?? DEMO_WD.min));
+  const needDeposit = dev("wddep") === "1";
+  const wagerLeft = Math.max(0, Number(dev("wdwag") ?? 0));
+  const pending = Math.max(0, Number(dev("wdpend") ?? 0));
+  const availParam = dev("wdavail");
+  const available = availParam !== null ? Math.max(0, Number(availParam))
+    : needDeposit || wagerLeft > 0 || wallet.out < min ? 0 : wallet.out;
+  return { min, available, needDeposit, wagerLeft, wagerTries: 0, pending };
 }
 
 /** The demo's moves of this page (a withdrawal), newest first: the history shows them over its own rows. */

@@ -9,8 +9,8 @@
 // shape the server's answers will take.
 //
 // The rate (2026-12-20, counted from the bot's own odds: a paid play gives back 10–24 % of its price in stars). Only
-// won stars are staked and their income is taken out, so the income is a payout on top of the wins: a star held the
-// 21 days of the withdrawal's window brings 4 % more, a year on the longest term over and over about 3.2 times the
+// won stars are staked and their income is taken out, so the income is a payout on top of the wins: a star held for
+// three weeks brings 4 % more, a year on the longest term over and over about 3.2 times the
 // stake, which keeps the whole return under 80 % even then. If the room's wheel is made to give back more than about
 // 30 %, count the rate again.
 import { DEMO, dev } from "./api";

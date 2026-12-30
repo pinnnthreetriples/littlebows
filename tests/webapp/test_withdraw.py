@@ -1,5 +1,5 @@
-"""The stars withdrawal: the window (none, run, ready), the entry into the room that starts it, taking
-the whole balance out once, and what the history shows (services/games/withdraw.py)."""
+"""The stars withdrawal: immediate eligibility (no 21-day lock), minimum threshold, partial
+withdrawal up to the wagering cap, idempotency, and wallet history (services/games/withdraw.py)."""
 
 import pytest
 from aiohttp.test_utils import TestClient
@@ -7,81 +7,60 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import profile
+from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, user_row
-from tests.webapp.withdraw_helpers import (
-    DAYS,
-    MIN,
-    deposit,
-    enter,
-    ready,
-    state,
-    take,
-    wager_once,
-    window,
-)
+from tests.webapp.withdraw_helpers import MIN, deposit, ready, state, take, wager_once
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
-DAY = 86400
 
 
-async def test_without_a_window_the_state_is_none(
+async def test_a_fresh_player_sees_withdrawal_requirements(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
     assert await state(web) == {
-        "state": "none",
-        "left": 0,
-        "days": DAYS,
         "min": MIN,
         "available": 0,
-        "ask": False,
-        "need_deposit": False,
-        "wager_left": 0,
+        "need_deposit": True,
+        "wager_left": MIN,
+        "wager_tries": MIN // 25,
         "pending": 0,
     }
 
 
-async def test_an_entry_without_a_key_opens_no_window(
+async def test_fresh_user_with_wager_withdraws_immediately_without_entering_room(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    body = await enter(web)
-    assert body["opened_now"] is False and body["withdraw"]["state"] == "none"
+    await give(sessionmaker, keys=0, stars=600)
+    await deposit(sessionmaker, stars=50, wager=600)
     assert (await user_row(sessionmaker)).withdraw_started_at is None
-
-
-async def test_the_first_entry_with_a_key_opens_it_once(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await open_game(sessionmaker)
-    await give(sessionmaker, keys=1)
-    first = await enter(web)
-    assert first["opened_now"] is True
-    assert (
-        first["withdraw"]["state"] == "run"
-        and DAYS * DAY - 5 <= first["withdraw"]["left"] <= DAYS * DAY
+    assert await state(web) == {
+        "min": MIN,
+        "available": 600,
+        "need_deposit": False,
+        "wager_left": 0,
+        "wager_tries": 0,
+        "pending": 0,
+    }
+    resp = await take(web)
+    body = await resp.json()
+    assert resp.status == 200 and (body["amount"], body["stars_balance"], body["stars_out"]) == (
+        600,
+        0,
+        0,
     )
-    started = (await user_row(sessionmaker)).withdraw_started_at
-    second = await enter(web)
-    assert second["opened_now"] is False and second["withdraw"]["state"] == "run"
-    assert (await user_row(sessionmaker)).withdraw_started_at == started
-    assert (await state(web))["state"] == "run"
+    assert body["withdraw"]["pending"] == 600 and body["withdraw"]["available"] == 0
 
 
-async def test_the_three_states_and_the_seconds_left(
+async def test_removed_window_endpoints_are_gone(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=MIN + 50)
-    await deposit(sessionmaker, stars=50, wager=MIN + 50)
-    await window(sessionmaker, 20)
-    run = await state(web)
-    assert run["state"] == "run" and DAY - 5 <= run["left"] <= DAY and run["available"] == 0
-    assert run["ask"] is False
-    await window(sessionmaker, DAYS)
-    done = await state(web)
-    assert done == {**done, "state": "ready", "left": 0, "available": MIN + 50, "ask": True}
+    for path in ("/api/room/enter", "/api/withdraw/seen"):
+        resp = await web.post(path, headers=auth(), json={})
+        assert resp.status == 404, path
 
 
 async def test_the_minimum_is_the_edge(web: TestClient, sessionmaker: async_sessionmaker) -> None:
@@ -98,18 +77,6 @@ async def test_the_minimum_is_the_edge(web: TestClient, sessionmaker: async_sess
     assert resp.status == 200 and (body["amount"], body["stars_balance"]) == (MIN, 0)
 
 
-async def test_no_window_or_a_running_one_is_not_ready(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=500)
-    for days_ago in (None, 3):
-        await window(sessionmaker, days_ago)
-        resp = await take(web)
-        assert resp.status == 400 and (await resp.json())["error"] == "not_ready"
-    assert (await user_row(sessionmaker)).game_stars == 500
-
-
 async def test_a_repeated_request_takes_nothing_more(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -117,7 +84,7 @@ async def test_a_repeated_request_takes_nothing_more(
     await ready(sessionmaker, stars=650)
     first = await (await take(web)).json()
     again = await (await take(web)).json()
-    assert first == again and first["amount"] == 650 and first["withdraw"]["state"] == "none"
+    assert first == again and first["amount"] == 650 and first["withdraw"]["available"] == 0
     await give(sessionmaker, keys=1, stars=40)  # the same id must not take these
     assert (await take(web)).status == 200
     assert (await user_row(sessionmaker)).game_stars == 40
@@ -143,35 +110,6 @@ async def test_another_players_request_id_is_refused(
     ]
 
 
-async def test_after_a_withdrawal_a_new_window_starts_at_the_next_entry(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await open_game(sessionmaker)
-    await ready(sessionmaker)
-    await take(web)
-    after = await state(web)
-    assert (after["state"], after["ask"]) == ("none", False)
-    row = await user_row(sessionmaker)
-    assert row.withdraw_started_at is None and row.game_stars == 0
-    again = await enter(web)  # still has the key
-    assert again["opened_now"] is True and again["withdraw"]["state"] == "run"
-
-
-async def test_seen_clears_the_ask_of_this_window(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    await open_game(sessionmaker)
-    await ready(sessionmaker)
-    assert (await state(web))["ask"] is True
-    resp = await web.post("/api/withdraw/seen", headers=auth(), json={})
-    assert resp.status == 200
-    assert (await state(web))["ask"] is False
-    await take(web)
-    await enter(web)
-    await window(sessionmaker, DAYS + 1)
-    assert (await state(web))["ask"] is True  # a new window asks again
-
-
 async def test_the_history_shows_the_withdrawal(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -194,7 +132,31 @@ async def test_a_bad_request_id_is_refused(
     assert resp.status == 400
 
 
-async def test_the_profile_line_follows_the_window(sessionmaker: async_sessionmaker) -> None:
+async def test_gates_disabled_lets_any_min_balance_out(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("withdraw_require_deposit", "0")
+        await uow.settings.set("withdraw_wager_x", "0")
+        await uow.commit()
+    await give(sessionmaker, stars=MIN + 20)
+    assert await state(web) == {
+        "min": MIN,
+        "available": MIN + 20,
+        "need_deposit": False,
+        "wager_left": 0,
+        "wager_tries": 0,
+        "pending": 0,
+    }
+    resp = await take(web)
+    assert resp.status == 200 and (await resp.json())["amount"] == MIN + 20
+
+
+async def test_the_profile_line_follows_balance_and_gates(
+    sessionmaker: async_sessionmaker,
+) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=70)
     await deposit(sessionmaker, stars=50, wager=MIN)
@@ -203,13 +165,89 @@ async def test_the_profile_line_follows_the_window(sessionmaker: async_sessionma
         async with sessionmaker() as session:
             return await profile.withdrawal(Uow(session), PLAYER)
 
-    assert await found() == profile.Withdrawal(opened=False)
-    await window(sessionmaker, 5)
-    assert await found() == profile.Withdrawal(opened=True, days_left=16)
-    await window(sessionmaker, DAYS + 1)
-    assert await found() == profile.Withdrawal(opened=True, short=MIN - 70)
+    assert await found() == profile.Withdrawal(short=MIN - 70)
     await give(sessionmaker, keys=1, stars=MIN)
-    assert await found() == profile.Withdrawal(opened=True, stars=MIN)
+    assert await found() == profile.Withdrawal(stars=MIN)
+
+
+async def test_post_withdraw_returns_exact_stars_out_and_rejects_rejected_replay(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=800, out=600)
+    await deposit(sessionmaker, stars=50, wager=600)
+    resp = await take(web, "wd-rej-00001")
+    body = await resp.json()
+    assert resp.status == 200 and (body["amount"], body["stars_balance"], body["stars_out"]) == (
+        600,
+        200,
+        0,
+    )
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        payout = await uow.wallet.payout_by_request("wd-rej-00001")
+        assert payout is not None
+        assert await uow.wallet.reject_payout(payout.id, utc_now(), refund=True) is not None
+        await uow.commit()
+    replay = await take(web, "wd-rej-00001")
+    assert replay.status == 400 and (await replay.json())["error"] == "rejected"
+
+
+async def test_get_withdraw_reports_status_without_leaking_other_users(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=800, out=600)
+    await deposit(sessionmaker, stars=50, wager=600)
+    assert (await web.get("/api/withdraw", headers=auth())).status == 400
+    assert (await web.get("/api/withdraw?request_id=bad", headers=auth())).status == 400
+    none = await (await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth())).json()
+    assert (none["status"], none["amount"], none["stars_balance"], none["stars_out"]) == (
+        "none",
+        0,
+        800,
+        600,
+    )
+    assert (await take(web, "wd-get-00001")).status == 200
+    other = await (
+        await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth(ADMIN))
+    ).json()
+    assert (other["status"], other["amount"]) == ("none", 0)
+    pending = await (await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth())).json()
+    assert (
+        pending["status"],
+        pending["amount"],
+        pending["stars_balance"],
+        pending["stars_out"],
+    ) == (
+        "new",
+        600,
+        200,
+        0,
+    )
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        payout = await uow.wallet.payout_by_request("wd-get-00001")
+        assert payout is not None and await uow.wallet.claim_payout(payout.id, utc_now())
+        await uow.commit()
+    sent = await (await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth())).json()
+    assert (sent["status"], sent["amount"], sent["withdraw"]["pending"]) == ("sent", 600, 0)
+    await give(sessionmaker, stars=550, out=550)
+    await deposit(sessionmaker, stars=50, wager=550)
+    assert (await take(web, "wd-get-00002")).status == 200
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        payout2 = await uow.wallet.payout_by_request("wd-get-00002")
+        assert payout2 is not None
+        assert await uow.wallet.reject_payout(payout2.id, utc_now(), refund=True) is not None
+        await uow.commit()
+    rej = await (await web.get("/api/withdraw?request_id=wd-get-00002", headers=auth())).json()
+    assert (rej["status"], rej["amount"], rej["stars_balance"], rej["stars_out"]) == (
+        "rejected",
+        550,
+        550,
+        550,
+    )
 
 
 @pytest.fixture(autouse=True)

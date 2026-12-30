@@ -21,7 +21,6 @@ from shop_bot.services.games.linked import announce as announce_linked
 from shop_bot.services.games.pay_out import tell_payouts
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.games.sale import expire as expire_sales
-from shop_bot.services.games.withdraw_notice import send_notices as send_withdraw_notices
 from shop_bot.services.lifetime import deadline, utc_now
 from shop_bot.services.menu_keys import restore as restore_menus
 from shop_bot.services.newbie_pings import run_pings
@@ -146,7 +145,6 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("expire_rests", lambda uow: expire_rests(uow, utc_now())),
         ("expire_sales", lambda uow: expire_sales(uow, utc_now())),
         ("send_reminders", lambda uow: send_reminders(uow, bot, config)),
-        ("send_withdraw_notices", lambda uow: send_withdraw_notices(uow, bot, config)),
         ("announce_linked", lambda uow: announce_linked(uow, bot, config)),
         ("report_suspicious", lambda uow: report_suspicious(uow, bot, config)),
         ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),

@@ -30,7 +30,6 @@ SIGNAL_PATHS = frozenset(
         "/api/state",
         "/api/play",
         "/api/reels/spin",
-        "/api/room/enter",
         "/api/room/spin",
         "/api/withdraw",
     }

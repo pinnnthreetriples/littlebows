@@ -16,8 +16,6 @@ export const statesLook = {
   },
   /** how it moves: reelsBoard.ts. A board that has just come hears no finger that was drumming on the reels, s */
   deafS: 0.45,
-  /** how long the words on the withdrawal's days stand by themselves, s */
-  windowS: 9,
   /** a spin that takes longer than this is told of, s */
   slowS: 10,
   /** the pictures of the rare shows did not come so many times while a prize waits for them, and the page itself answers: a new build has taken them

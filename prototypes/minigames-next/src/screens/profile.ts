@@ -497,7 +497,7 @@ class Profile implements Scene {
     this.page.y = -Math.round(this.scroll);
     this.ribbon.update(t);
     for (const a of this.anims) a(t, now);
-    // the staking's income and the window's clock, read a few times a second (a counter changes only when its digits do)
+    // the staking's income, read a few times a second (a counter changes only when its digits do)
     if (t - this.stakeAt >= SK.motion.read) {
       this.stakeAt = t;
       this.show(getWallet(), false);

@@ -1,8 +1,9 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 
 
@@ -95,18 +96,58 @@ class PromoRepo:
         await self.session.flush()
         return True
 
-    async def release(self, invoice_id: int) -> None:
-        """Gives back the use of a purchase that was refunded before the goods were given."""
-        found = await self.session.scalar(
-            select(PromoUse.promo_id).where(PromoUse.invoice_id == invoice_id)
+    async def _dedupe_won(self, user_id: int, now: datetime) -> None:
+        """Keeps at most one active usable won coupon for `user_id` (highest percent, then longest
+        remaining lifetime), deactivating all weaker or duplicate ones."""
+        used_by_me = exists().where(PromoUse.promo_id == PromoCode.id, PromoUse.user_id == user_id)
+        stmt = (
+            select(PromoCode)
+            .join(WonDiscount, WonDiscount.promo_id == PromoCode.id)
+            .where(
+                WonDiscount.user_id == user_id,
+                PromoCode.active.is_(True),
+                or_(PromoCode.expires_at.is_(None), PromoCode.expires_at > now),
+                or_(PromoCode.max_uses.is_(None), PromoCode.uses < PromoCode.max_uses),
+                or_(PromoCode.per_user.is_(None), ~used_by_me),
+            )
         )
-        if found is None:
+        usable = list((await self.session.scalars(stmt)).all())
+        if len(usable) <= 1:
             return
+        keep = max(usable, key=lambda p: (p.percent, p.expires_at or datetime.max, p.id))
+        for promo in usable:
+            if promo.id != keep.id:
+                await self.deactivate(promo, now)
+
+    async def release(self, invoice_id: int, now: datetime | None = None) -> None:
+        """Gives back the use of a purchase that was refunded before the goods were given.
+        If the released code is a won coupon, deduplicates active won coupons for that user so a
+        refund never leaves two usable won coupons active at once."""
+        row = (
+            await self.session.execute(
+                select(PromoUse.promo_id, PromoUse.user_id).where(PromoUse.invoice_id == invoice_id)
+            )
+        ).first()
+        if row is None:
+            return
+        promo_id, user_id = row
         await self.session.execute(delete(PromoUse).where(PromoUse.invoice_id == invoice_id))
-        stmt = update(PromoCode).where(PromoCode.id == found, PromoCode.uses > 0)
+        stmt = update(PromoCode).where(PromoCode.id == promo_id, PromoCode.uses > 0)
         await self.session.execute(
             stmt.values(uses=PromoCode.uses - 1).execution_options(synchronize_session=False)
         )
+        is_won = await self.session.scalar(
+            select(WonDiscount.id).where(WonDiscount.promo_id == promo_id)
+        )
+        if is_won is not None:
+            when = now if now is not None else datetime.now(UTC).replace(tzinfo=None)
+            await self._dedupe_won(user_id, when)
+
+    async def deactivate(self, promo: PromoCode, now: datetime) -> None:
+        """Ends a personal promo code immediately (e.g. superseded by a stronger won coupon)."""
+        promo.active = False
+        promo.expires_at = now
+        await self.session.flush()
 
     async def remove(self, promo: PromoCode) -> None:
         await self.session.execute(delete(PromoUse).where(PromoUse.promo_id == promo.id))

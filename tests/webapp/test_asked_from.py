@@ -12,7 +12,7 @@ from shop_bot.services.games import withdraw
 from tests.webapp.conftest import ADMIN, auth, open_game
 from tests.webapp.deck_helpers import give
 from tests.webapp.test_tries import paying, stars_bot
-from tests.webapp.withdraw_helpers import DAYS, MIN, ready, take, window
+from tests.webapp.withdraw_helpers import MIN, deposit, ready, take
 
 __all__ = ["paying", "stars_bot"]
 pytestmark = pytest.mark.usefixtures("new_game_on")
@@ -54,16 +54,16 @@ async def test_a_refused_withdrawal_is_counted_by_its_reason(
     web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await open_game(sessionmaker)
-    assert (await take(web)).status == 400
-    await window(sessionmaker, DAYS + 1)
     resp = await take(web)
     assert (resp.status, (await resp.json())["error"]) == (400, "below_min")
     await give(sessionmaker, keys=1, stars=MIN)
     assert (await (await take(web)).json())["error"] == "deposit_required"
+    await deposit(sessionmaker, stars=50)
+    assert (await (await take(web)).json())["error"] == "wager_required"
     counted = {
-        ("withdraw", "not_ready"): 1,
         ("withdraw", "below_min"): 1,
         ("withdraw", "deposit_required"): 1,
+        ("withdraw", "wager_required"): 1,
     }
     assert await _refusals(sessionmaker) == counted
     # An admin's own check is not counted.

@@ -44,12 +44,12 @@ async def test_the_page_shows_the_table_and_what_it_gives(web: TestClient) -> No
         "reels_week_video_cap": 3,
         "reels_day_tries_cap": 3,
         "reels_big_stars": 500,
-        "reels_fund_pct": 50,
+        "reels_fund_pct": 65,
     }
     assert shown["ranges"]["reels_fund_pct"] == [0, 100]
     assert shown["terms"] == {"price": 25, "cents": 50, "key_stars": pytest.approx(120.9)}
     sides, limits = shown["verdict"]["sides"], {"free": 0.25, "bought": 0.765}
-    for side, back, most in (("bought", 0.4309, 0.5475), ("free", 0.1337, 0.2248)):
+    for side, back, most in (("bought", 0.4309, 0.4844), ("free", 0.1337, 0.1991)):
         assert (sides[side]["limit"], sides[side]["over"]) == (limits[side], False)
         assert (sides[side]["back"], sides[side]["most"]) == pytest.approx((back, most), abs=1e-4)
     assert sides["free"]["hit"] == pytest.approx(0.462)

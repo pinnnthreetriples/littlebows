@@ -38,24 +38,15 @@ class Dice(random.Random):
         return self.throw
 
 
-TABLE = [prize("empty", 0), prize("stars", 5), prize("stars", 100), prize("tries", 1)]
+TABLE = [prize("empty", 0), prize("stars", 5), prize("stars", 100), prize("discount", 25)]
 
 
-@pytest.mark.parametrize(
-    ("kind", "amount", "small"),
-    [
-        ("stars", 10, True),
-        ("stars", 11, False),
-        ("tries", 1, True),
-        ("tries", 2, False),
-        ("coupon", 20, True),
-        ("discount", 25, False),
-        ("videos", 1, False),
-        ("empty", 0, False),
-    ],
-)
-def test_what_the_gears_may_add(kind: str, amount: int, small: bool) -> None:
-    assert gears.small(prize(kind, amount)) is small
+def test_what_the_gears_may_add() -> None:
+    allowed = [("stars", 5), ("stars", 10), ("coupon", 20), ("discount", 25)]
+    blocked = [("stars", 11), ("stars", 25), ("tries", 1), ("tries", 2)]
+    blocked += [("discount", 26), ("discount", 50), ("videos", 1), ("empty", 0)]
+    assert all(gears.small(prize(kind, amount)) for kind, amount in allowed)
+    assert not any(gears.small(prize(kind, amount)) for kind, amount in blocked)
 
 
 def test_each_gear_adds_five_points_and_only_to_an_empty_spin() -> None:
@@ -186,7 +177,9 @@ async def test_a_try_the_spin_itself_brought_brings_no_round(
 ) -> None:
     """The last try wins a try: by the tries he had the page has told the scene already that no
     gears come, so they come after a later spin."""
-    await _game(uow, prize("tries", 1), game_tries=bought)
+    await _game(
+        uow, prize("tries", 1, NEARLY_SURE, NEARLY_SURE), prize("coupon", 20), game_tries=bought
+    )
     results = [await run(uow, n) for n in ("a", "b", "c", "d")]  # the day's free one, then won ones
     assert {won.kind for won in results} == {"tries"}
     assert (await player(uow)).tries_balance == bought + 1
@@ -251,7 +244,7 @@ async def test_all_eight_never_end_with_nothing(uow: Uow, source: str) -> None:
         prize("empty", 0, NEARLY_SURE, NEARLY_SURE),
         prize("videos", 1, 99, 99),
         prize("stars", 7, 99, 99),
-        prize("tries", 1),
+        prize("coupon", 20),
         links=0,
         bonus_tries=9 if source == "bonus" else 0,
     )
@@ -261,7 +254,7 @@ async def test_all_eight_never_end_with_nothing(uow: Uow, source: str) -> None:
         await run(uow, "day")  # takes the day's free try
     offer = (await past(uow, offers=True)).play_id
     won = await run(uow, "a", catch=Catch(offer, 8))
-    assert (won.source, won.kind) == (source, "tries")
+    assert (won.source, won.kind) == (source, "coupon")
 
 
 async def test_a_promise_that_cannot_be_kept_spends_neither_the_try_nor_the_round(

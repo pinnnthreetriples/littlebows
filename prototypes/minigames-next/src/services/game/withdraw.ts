@@ -1,49 +1,50 @@
-// The withdrawal of the won stars: the whole of them at once, and its window, which the server starts when the room is opened.
-import { call, DEMO, requestId, type RoomEntered, type Withdrawn } from "../api";
-import { demoRoom, pretendRoom, withdrawHere } from "./madeUp";
-import { getWithdraw, setWithdraw, wdOf, WITHDRAW, withdrawAsked, withdrawTaken } from "./numbers";
-import { inPractice, pretending, spinsForNothing } from "./practice";
-import { isLost, paid, wrote } from "./requests";
-import { refresh, telegramOnly } from "./state";
-import { untilBack } from "./sync";
-import { emit, setOut, wallet } from "./wallet";
+// The withdrawal of the won stars (up to the wagering-eligible cap).
+import { call, DEMO, isUndecided, requestId, type Withdrawn, type WithdrawStatus } from "../api";
+import { withdrawHere } from "./madeUp";
+import { setWithdraw, wdOf } from "./numbers";
+import { inPractice } from "./practice";
+import { forget, lostId, paid, wrote } from "./requests";
+import { netBack } from "./sync";
+import { emit, setOut, setPlay } from "./wallet";
 
-/** Takes the whole balance out. Throws ApiError not_ready / below_min (the server's words). A second tap while the first
- *  is on its way waits for the same answer: one request_id, the server answers a repeat with what it already did. */
+const WITHDRAW = "/api/withdraw";
+
+/** Syncs both star accounts and withdrawal eligibility from the server's exact answer. */
+function apply(r: Pick<Withdrawn, "stars_balance" | "stars_out" | "withdraw">): void {
+  setOut(r.stars_out);
+  setPlay(Math.max(0, r.stars_balance - r.stars_out));
+  setWithdraw(wdOf(r.withdraw));
+  emit();
+}
+
+/** Takes the eligible balance out. Throws ApiError below_min / deposit_required / wager_required / rejected (the server's words).
+ *  A second tap while the first is on its way or undecided sends the same request_id, so the server answers a repeat with what it already did. */
 export async function withdraw(): Promise<number> {
   if (DEMO || inPractice()) return withdrawHere();
-  if (!isLost(WITHDRAW)) withdrawAsked();
   const r = await paid<Withdrawn>("/api/withdraw", () => ({ request_id: requestId() }));
   wrote();
-  // only `out` is taken out
-  setOut(Math.max(0, r.stars_balance - wallet.play));
-  setWithdraw(wdOf(r.withdraw));
-  emit();
+  apply(r);
   return r.amount;
 }
-/** After a withdrawal whose answer was lost: its sum once the server is back and says it has it; 0: it does not (or `stop`). */
+
+/** After a withdrawal whose answer was lost: polls GET /api/withdraw?request_id=... once the server is back; returns its
+ *  sum when accepted ("new" | "sent"), else 0 ("rejected" | "none" | `stop`) while syncing wallet and clearing the lost request. */
 export async function withdrawFound(stop: () => boolean): Promise<number> {
-  return (await untilBack(stop)) && !isLost(WITHDRAW) ? withdrawTaken() : 0;
-}
-/** The room was opened: the server starts a window when the player has a key and none runs. True only at that moment
- *  (the room shows «ОКНО ОТКРЫТО» once a window). Never throws. Demo: &wdnew=1, once a page. */
-export async function enterRoom(): Promise<boolean> {
-  if (spinsForNothing() || telegramOnly()) return false; // never start a withdrawal window in practice or site preview
-  if (pretending()) return pretendRoom();
-  if (DEMO) return demoRoom();
-  const before = getWithdraw().state;
-  const r = await call<RoomEntered>("/api/room/enter", {}).catch(() => null);
-  // the answer may be lost and the window started all the same: the state says it
-  if (!r) {
-    await refresh().catch(() => undefined);
-    return before === "none" && getWithdraw().state === "run";
+  if (DEMO || inPractice()) return 0;
+  while (!stop()) {
+    const id = lostId(WITHDRAW);
+    if (!id) return 0;
+    try {
+      const r = await call<WithdrawStatus>(`${WITHDRAW}?request_id=${encodeURIComponent(id)}`);
+      if (stop() || lostId(WITHDRAW) !== id) return 0;
+      forget(WITHDRAW);
+      wrote();
+      apply(r);
+      return r.status === "new" || r.status === "sent" ? r.amount : 0;
+    } catch (e) {
+      if (!isUndecided(e)) return 0;
+      await netBack();
+    }
   }
-  setWithdraw(wdOf(r.withdraw));
-  emit();
-  return r.opened_now;
-}
-/** The last day's window was shown: once a window (the server remembers it). */
-export function withdrawSeen(): void {
-  setWithdraw({ ask: false });
-  if (!DEMO && !inPractice() && !telegramOnly()) call("/api/withdraw/seen", {}).catch(() => undefined);
+  return 0;
 }

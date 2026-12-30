@@ -4,7 +4,7 @@
 // sector a wheel stops on (a tap on it; another tap: chance again). Only the owner may switch it on; the numbers the page
 // shows meanwhile are its own, and the server's come back when it is switched off.
 // Here: whether it is on, what it shows, the made-up player on the screen. It is switched in practiceSwitch.ts, what its plays do is in madeUp.ts.
-import { ApiError, call, DEMO, type GiftState, type WithdrawState } from "../api";
+import { ApiError, call, DEMO, type GiftState } from "../api";
 import { muteEvents } from "../events";
 import { t } from "../i18n";
 import { DEMO_VIDEO_STARS } from "./demo";
@@ -91,12 +91,12 @@ export function practiceCards(n: number): { id: number; name: string; peek: stri
 
 // ---- a made-up player: what the owner's list of screens (screens/editor/screens.ts) puts in place of his own numbers ----
 // Only in the practice, so nothing of it reaches the server; the server's numbers wait and come back with `ownNumbers`.
-/** What is not named is a player's zero. `left`: days to the end of the withdrawal's window; a gift not named is being saved for. */
+/** What is not named is a player's zero; a gift not named is being saved for. */
 export interface Pretend {
   tries?: number; free?: boolean; play?: number; out?: number; keys?: number;
   /** the percent of the player's discount */
   offer?: number;
-  withdraw?: { state: WithdrawState; left?: number; needDeposit?: boolean; wagerLeft?: number };
+  withdraw?: { available?: number; needDeposit?: boolean; wagerLeft?: number; wagerTries?: number; pending?: number };
   gifts?: GiftState;
   /** nobody has seen him yet: the lessons open, the room is not found, the history is empty */
   newcomer?: boolean;

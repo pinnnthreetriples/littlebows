@@ -3,7 +3,7 @@
 // the wheel does. The chests also believe the server when the tries were spent on another device.
 import { test, expect, type Page } from "@playwright/test";
 import { openChest, sale, saleGone } from "./reelsPage";
-import { allFrames, BILL, INVOICE_URL, NO_TRIES, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgBack, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { allFrames, BILL, HASH, INVOICE_URL, NO_TRIES, QUERY, TEN, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgBack, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 type Probe = { hook(n: string): unknown; back(): void; depth(): number; busy(): boolean };
 type Spot = { x: number; y: number };
@@ -189,10 +189,9 @@ test("the room: taps while the way home covers the screen do not reach the home'
 test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out once, no error", async ({ page }) => {
   const errs = errors(page), w = watch(page), answer = late();
   await installTelegram(page);
-  await page.route("**/api/withdraw/seen", (r) => json(r, { ok: true }));
-  await mockServer(page, stateBody({ stars: 600, withdraw: { ...withdrawBody({ state: "ready", available: 600 }), ask: true } }));
-  await page.route("**/api/withdraw", async (r) => (await answer.sent, json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() })));
-  await openGame(page);
+  await mockServer(page, stateBody({ stars: 600, withdraw: withdrawBody({ available: 600 }) }));
+  await page.route("**/api/withdraw", async (r) => (await answer.sent, json(r, { amount: 600, stars_balance: 0, stars_out: 0, withdraw: withdrawBody({ pending: 600 }) })));
+  await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
   await home(page);
   await tapText(page, /^Вывести 600/, 30_000);
   await expect.poll(() => w.count("/api/withdraw")).toBe(1);

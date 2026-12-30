@@ -1,5 +1,5 @@
 // The tab «КОМНАТА»: the star wheel of the secret room. The owner edits the sectors (a table: stars, weight, the chance it makes),
-// the price of a spin, the star packs and the stars withdrawal (window in days, least balance), sees the average win of a key, and
+// the price of a spin, the star packs and the stars withdrawal (least balance), sees the average win of a key, and
 // saves everything at once with «СОХРАНИТЬ» (PUT /api/admin/room). Until then the changes live in the tab only. The price, the
 // packs, the withdrawal and the gifts are the main admin's: another one reads them. A save carries the prices only when they were changed here.
 import { Container } from "pixi.js";
@@ -21,7 +21,6 @@ interface Draft {
   sectors: { stars: number; weight: number }[];
   spin_price: number;
   packs: number[];
-  withdraw_days: number;
   withdraw_min: number;
   top_deposit: number;
   free_cap: number;
@@ -31,12 +30,12 @@ interface Draft {
   gift_full_tariff: number;
 }
 const draftOf = (r: RoomState): Draft => ({
-  sectors: r.sectors.map((s) => ({ stars: s.stars, weight: s.weight })), spin_price: r.spin_price, packs: [...r.packs], withdraw_days: r.withdraw_days, withdraw_min: r.withdraw_min,
+  sectors: r.sectors.map((s) => ({ stars: s.stars, weight: s.weight })), spin_price: r.spin_price, packs: [...r.packs], withdraw_min: r.withdraw_min,
   top_deposit: r.top_deposit, free_cap: r.free_cap,
   gift_super_stars: r.gift_super_stars, gift_super_videos: r.gift_super_videos, gift_full_stars: r.gift_full_stars, gift_full_tariff: r.gift_full_tariff,
 });
 
-/** Builds the tab from the server's answer ({ sectors, spin_price, packs, withdraw_days, withdraw_min, limits }). */
+/** Builds the tab from the server's answer ({ sectors, spin_price, packs, withdraw_min, limits }). */
 export function buildRoom(state: RoomState, width: number, host: Host): Tab {
   const L = state.limits, main = setsPrices(state);
   let saved = JSON.stringify(draftOf(state));
@@ -74,7 +73,7 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     try {
       // prices go only when they were changed here (JSON drops what is undefined): since the tab was opened they may have changed in the bot
       const was = JSON.parse(saved) as Draft;
-      const theirs = main ? {} : { withdraw_days: undefined, withdraw_min: undefined, gift_super_stars: undefined, gift_super_videos: undefined, gift_full_stars: undefined, gift_full_tariff: undefined };
+      const theirs = main ? {} : { withdraw_min: undefined, gift_super_stars: undefined, gift_super_videos: undefined, gift_full_stars: undefined, gift_full_tariff: undefined };
       const body = { ...d, ...theirs, spin_price: d.spin_price === was.spin_price ? undefined : d.spin_price, packs: d.packs.join() === was.packs.join() ? undefined : d.packs };
       // the server's answer is the saved state (it may have normalised something)
       d = draftOf(await admin<RoomState>("PUT", ROOM_PATH, body));
@@ -168,11 +167,9 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     if (!topupClosed()) page.group(col, tk("editor.roomPacks"), main ? packs : packsRead, { hint: main ? tk("editor.hintPacks") : undefined });
     page.group(col, tk("editor.roomWithdraw"), (c, rw) => {
       if (!main) {
-        c.put(infoRow(rw, tk("editor.withdrawDays"), String(d.withdraw_days)));
         c.put(infoRow(rw, tk("editor.withdrawMin"), String(d.withdraw_min)));
         return void c.put(noteBlock(rw, tk("editor.termsMain")));
       }
-      page.number(c, rw, { id: "days", title: tk("editor.withdrawDays"), sheet: tk("editor.withdrawDaysShort"), hint: tk("editor.hintDays"), value: d.withdraw_days, min: 1, max: L.withdraw_days_max, set: (n) => ((d.withdraw_days = n), render()) });
       page.number(c, rw, { id: "least", title: tk("editor.withdrawMin"), sheet: tk("editor.withdrawMinShort"), hint: tk("editor.hintLeast"), value: d.withdraw_min, min: 1, max: L.withdraw_min_max, mid: true, set: (n) => ((d.withdraw_min = n), render()) });
     });
 

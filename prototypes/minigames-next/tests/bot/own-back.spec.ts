@@ -12,6 +12,12 @@ async function stands(page: Page, name: string): Promise<void> {
   await settle(page);
   await test.info().attach(name, { body: await page.screenshot(), contentType: "image/png" });
 }
+// back() pops the scene before backTo() finishes the transition. The wheel cannot take the tap yet.
+async function homeAfterBack(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy())).toBe(false);
+  await home(page);
+}
+
 async function start(page: Page): Promise<{ w: ReturnType<typeof watch>; errs: string[] }> {
   const w = watch(page), errs = errors(page);
   await mockServer(page, stateBody({ keys: 2, tries: 5 }));
@@ -30,7 +36,7 @@ test("inside Telegram no screen has an arrow or a cross, and Telegram's Back lea
     expect(await ownWays(page), id).toEqual([]);
     // «КАК ИГРАТЬ» of the first visit may stand over the room
     await expect.poll(async () => ((await depth(page)) > 1 && (await tgBack(page)), depth(page)), { intervals: [1500], timeout: 30_000 }).toBe(1);
-    await home(page);
+    await homeAfterBack(page);
   }
   await spinOnce(page, () => w.count("/api/play") > 0);
   await sees(page, /^Крутить ещё$/i);
@@ -61,7 +67,7 @@ test("the web version keeps the arrow and the crosses, and they lead back", asyn
   expect(await ownWays(page)).toEqual(["back"]);
   await tapLabel(page, "back");
   await expect.poll(() => depth(page)).toBe(1);
-  await home(page);
+  await homeAfterBack(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await sees(page, /^Крутить ещё$/i);
   await stands(page, "web-win");

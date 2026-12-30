@@ -38,7 +38,7 @@ test("practice: the owner picks a sector, the wheel stops on it, and no play, sp
   await page.mouse.click(s.wheel.x, s.wheel.y);
   await expect.poll(async () => (await texts(page)).some((t) => WIN.test(t.text)), { timeout: 30_000, message: "the win window" }).toBe(true);
   expect((await show(page))?.under, "the wheel stopped on the picked sector").toBe(picked);
-  for (const path of ["/api/play", "/api/play/shown", "/api/play/chest", "/api/play/choose", "/api/room/spin", "/api/room/enter"])
+  for (const path of ["/api/play", "/api/play/shown", "/api/play/chest", "/api/play/choose", "/api/room/spin"])
     expect(w.count(path), `${path} is never asked in practice`).toBe(0);
   expect(w.api.filter((h) => h.method !== "GET").map((h) => h.path), "no request that changes anything").toEqual([]);
 });

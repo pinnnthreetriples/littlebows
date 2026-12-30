@@ -7,20 +7,30 @@ spin wins (stars, videos) grows by 1 / (1 − tries); with `tries` ≥ 1 the cha
 is worth what a key of the secret room wins on average (economics.room_average); a discount and a
 coupon pay nothing out and count as 0.
 
-`gears`: as if every spin used a round (gears.py) with all of its gears caught, so none ends with
-nothing: the empty prize gives its whole chance to the small ones. A round comes once in gears.EVERY
-spins, but of whatever tries: the rounds free spins have earned may all go with bought ones, or the
-other way round, so each source is judged as if it got them all."""
+`gears`: as if every spin used a round (gears.py) with all of its gears caught, whenever gears are
+eligible for that state (gears.eligible). Uses the exact runtime functions `draw.open_weights`,
+`gears.eligible`, and `gears.extra_weights` so editor limits and runtime probabilities cannot drift."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from shop_bot.db.models.reels import ReelPrize
+from shop_bot.services.games.chest_rest import COUNT as CHEST_COUNT
 from shop_bot.services.games.economics import MAX_RTP
-from shop_bot.services.games.reels.draw import EMPTY, weight_of
-from shop_bot.services.games.reels.gears import small
+from shop_bot.services.games.reels.draw import EMPTY, open_weights, weight_of
+from shop_bot.services.games.reels.gears import eligible, extra_weights
 
-__all__ = ["FREE", "MAX_RTP", "Average", "average", "returned"]
+__all__ = [
+    "FREE",
+    "MAX_RTP",
+    "Average",
+    "Scenario",
+    "average",
+    "average_for",
+    "outcome_chances",
+    "returned",
+    "scenarios",
+]
 FREE = "free"  # the source that stands for the day's free try and the won ones
 
 
@@ -33,23 +43,59 @@ class Average:
     tries: float
 
 
-def _geared(prizes: Sequence[ReelPrize], chances: Sequence[float]) -> list[float]:
-    added = [chance if small(prize) else 0.0 for prize, chance in zip(prizes, chances, strict=True)]
-    if not any(added):
-        return list(chances)  # nothing for them to add
-    lost = [c if p.kind == EMPTY else 0.0 for p, c in zip(prizes, chances, strict=True)]
-    more = sum(lost) / sum(added)
-    return [c - less + a * more for c, less, a in zip(chances, lost, added, strict=True)]
+@dataclass(frozen=True)
+class Scenario:
+    """One reachable runtime closure state: archive `gone`, player `held`, and `coupon_closed`."""
+
+    gone: tuple[ReelPrize, ...] = ()
+    held: tuple[ReelPrize, ...] = ()
+    coupon_closed: tuple[ReelPrize, ...] = ()
 
 
-def average(prizes: Sequence[ReelPrize], source: str, *, gears: bool = False) -> Average:
-    """One spin of a try of this `source`. All zeros when no prize has a weight for it."""
-    weights = [weight_of(prize, source) for prize in prizes]
+def outcome_chances(
+    prizes: Sequence[ReelPrize],
+    source: str,
+    *,
+    gone: Collection[ReelPrize] = (),
+    held: Collection[ReelPrize] = (),
+    coupon_closed: Collection[ReelPrize] = (),
+    gears: bool = False,
+) -> tuple[float, ...]:
+    """Exact runtime prize probabilities for one spin of `source` with 8/8 gears when `gears` is
+    True and `gears.eligible` holds."""
+    weights = open_weights(prizes, source, gone=gone, held=held)
+    if not weights:
+        return (0.0,) * len(prizes)
     total = sum(weights)
-    if not total:
-        return Average((0.0,) * len(weights), 0.0, 0.0, 0.0, 0.0)
-    chances = tuple(weight / total for weight in weights)
-    chances = tuple(_geared(prizes, chances)) if gears else chances
+    chances = [w / total for w in weights]
+    if gears and eligible(prizes, weights, source):
+        closed_w = sum(weight_of(p, source) for p in coupon_closed if p.kind == "coupon")
+        extra = extra_weights(prizes, weights, closed_w)
+        extra_sum = sum(extra)
+        if extra_sum > 0:
+            empty_share = sum(c for p, c in zip(prizes, chances, strict=True) if p.kind == EMPTY)
+            chances = [
+                (0.0 if p.kind == EMPTY else c) + (e / extra_sum) * empty_share
+                for p, c, e in zip(prizes, chances, extra, strict=True)
+            ]
+    return tuple(chances)
+
+
+def average_for(
+    prizes: Sequence[ReelPrize],
+    source: str,
+    *,
+    gone: Collection[ReelPrize] = (),
+    held: Collection[ReelPrize] = (),
+    coupon_closed: Collection[ReelPrize] = (),
+    gears: bool = False,
+) -> Average:
+    """One spin of `source` under the given runtime closures (`gone`, `held`, `coupon_closed`)."""
+    chances = outcome_chances(
+        prizes, source, gone=gone, held=held, coupon_closed=coupon_closed, gears=gears
+    )
+    if not any(chances):
+        return Average(chances, 0.0, 0.0, 0.0, 0.0)
     paired = list(zip(chances, prizes, strict=True))
 
     def given(kind: str) -> float:
@@ -57,6 +103,50 @@ def average(prizes: Sequence[ReelPrize], source: str, *, gears: bool = False) ->
 
     hit = sum(chance for chance, prize in paired if prize.kind != EMPTY)
     return Average(chances, hit, given("stars"), given("videos"), given("tries"))
+
+
+def average(
+    prizes: Sequence[ReelPrize],
+    source: str,
+    *,
+    gears: bool = False,
+    coupon_closed: bool = False,
+    discount_closed: bool = False,
+) -> Average:
+    """One spin of a try of this `source`. All zeros when no prize has a weight for it."""
+    closed_kinds = ({"coupon"} if coupon_closed else set()) | (
+        {"discount"} if discount_closed else set()
+    )
+    closed = tuple(p for p in prizes if p.kind in closed_kinds)
+    return average_for(prizes, source, held=closed, coupon_closed=closed, gears=gears)
+
+
+def scenarios(prizes: Sequence[ReelPrize]) -> list[Scenario]:
+    """All relevant archive and repeat-coupon closure combinations:
+    - coupon open;
+    - coupon closed with small discount open (stock >= 3 from one pool);
+    - coupon and discounts both closed (stock < 3 or mixed starter/regular pools);
+    across full archive and every distinct insufficient-video stock threshold."""
+    video_amounts = sorted({p.amount for p in prizes if p.kind == "videos" and p.amount > 0})
+    full_stock = max(video_amounts, default=CHEST_COUNT)
+    thresholds = sorted({full_stock, 0, CHEST_COUNT - 1, *(amount - 1 for amount in video_amounts)})
+    coupons = tuple(p for p in prizes if p.kind == "coupon")
+    both = tuple(p for p in prizes if p.kind in ("coupon", "discount"))
+    found: list[Scenario] = []
+    seen: set[tuple[tuple[int, ...], tuple[int, ...]]] = set()
+    for stock in thresholds:
+        gone = tuple(p for p in prizes if p.kind == "videos" and p.amount > stock)
+        closure_sets: list[tuple[ReelPrize, ...]] = [()]
+        if coupons and stock >= CHEST_COUNT:
+            closure_sets.append(coupons)
+        if both:
+            closure_sets.append(both)
+        for closed in closure_sets:
+            key = (tuple(id(p) for p in gone), tuple(id(p) for p in closed))
+            if key not in seen:
+                seen.add(key)
+                found.append(Scenario(gone=gone, held=closed, coupon_closed=closed))
+    return found
 
 
 def returned(spin: Average, key_stars: float, price: int) -> float | None:

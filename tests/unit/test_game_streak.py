@@ -9,6 +9,7 @@ import pytest
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from shop_bot.services.game_discount import grant as grant_discount
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games import streak
 from shop_bot.services.games.history import history_json
@@ -192,3 +193,20 @@ async def test_the_owner_sees_active_streaks_and_the_tries_given(uow: Uow) -> No
     s = await streak.stats(uow, TODAY.isoformat(), datetime(2026, 11, 1))
     # USER and 7 (3 days up to yesterday); 8 has 2 days; 9 broke it yesterday.
     assert (s.active, s.tries) == (2, 1)
+
+
+async def test_day4_coupon_reports_existing_coupons_remaining_time(uow: Uow) -> None:
+    """When the player already has an active 25% coupon with 1 hour left, Day-4 streak keeps it
+    and reports its real remaining time (3600s), not a fresh 24 hours (86400s)."""
+    game_id, _tier = await _setup(uow, prizes=EMPTY_MOSTLY)
+    await _played_before(uow, game_id, 1, 2, 3)
+    prior = GamePlay(
+        user_id=USER, game_id=game_id, free=False, source="bonus", request_id="prior-c25"
+    )
+    uow.add(prior)
+    await uow.flush()
+    await grant_discount(uow, prior, 25, NOW - timedelta(hours=23), prize=False)
+    await uow.commit()
+    result = await _free_play(uow, game_id, "day4-existing")
+    body = await play_json(uow, result, new_game=True, now=NOW)
+    assert body["streak_gift"] == {"kind": "coupon", "amount": 25, "left": 3600}

@@ -11,8 +11,9 @@ GET  /api/reels       -> {open, prizes[]: kind, amount, symbol (s1 to s8), lengt
                       no answer (the app was closed): the same body as the spin's, shown on entry
                       with no new try, closed or not. Videos wait hold.HOLD_TIMEOUT and then go to
                       the chat, the chests sale.SALE_TIMEOUT. Won tries and stars are in the balance
-                      gears: {round, all, step} | null: a round of «Лови шестерёнки» offered and not used
-                      yet: the spin that offered it, the gears in it, the percent points each adds
+                      gears: {round, all, step, paused?} | null: a round of «Лови шестерёнки» offered and not used
+                      yet: the spin that offered it, the gears in it, the percent points each adds, and
+                      paused: true while temporary closures suspend gears without dropping the round
                       gears_next: how many spins at least until a round may be offered, 1 is the next
                       one; null while the gears are off or the reels closed
                       last: the request_id of his latest spin, closed or not (null: none), by which a
@@ -27,8 +28,8 @@ POST /api/reels/spin  {request_id, round, caught (0 to 8): the round of gears th
                       stars paid for the pack; 0: a try nobody paid for with money),
                       gears: offered (after this spin), used (caught in the round it used, or null),
                       added (they brought the prize), next (`gears_next` as it is now, in every answer
-                      with a spin). Won stars add `withdraw` and `opened_now`, as a spin of
-                      the secret room does (withdraw.py); a repeat says `opened_now` as the first did.
+                      with a spin). Won stars add `withdraw`, as a spin of the secret room does
+                      (withdraw.py).
                       The page adds them up into one `reels_visit` (events.py). `sector` is null and
                       `product_name` says nothing of won stars. One request is one spin: ten in a row
                       are ten requests, each with its own id, and a repeated id answers the same spin
@@ -54,7 +55,6 @@ from shop_bot.services.games.play import result_of
 from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels.spin import SpinResult, playable, spin
 from shop_bot.services.games.reels.view import gears_json, prizes_json, waits
-from shop_bot.services.games.streak import coupon_of
 from shop_bot.services.games.view import play_json
 from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import t
@@ -93,15 +93,17 @@ async def get_reels(request: web.Request) -> web.Response:
     uow, user_id = request[UOW], request[USER_ID]
     on = await playable(uow, request[IS_ADMIN])
     left = await gears.spins_left(uow, user_id) if on else None
-    waiting = await waits(uow, user_id, utc_now())
+    now = utc_now()
+    waiting = await waits(uow, user_id, now)
     pieces = await peek.reel_previews(uow, user_id) if on else []
+    day = day_of(local_now(request.app[CONFIG]))
     return web.json_response(
         {
             "open": on,
             "prizes": prizes_json(await uow.reels.prizes.all()) if on else [],
             "choice_seconds": int(BURN_AFTER.total_seconds()),
             "waits": [await _play_body(request, play, left) for play in waiting],
-            "gears": await gears_json(uow, user_id) if on else None,
+            "gears": await gears_json(uow, user_id, now, day=day) if on else None,
             "gears_next": left,
             "last": await uow.reels.spins.last_request(user_id),
             **({"tease_peeks": pieces} if pieces else {}),
@@ -160,9 +162,8 @@ async def _answer(request: web.Request, result: SpinResult) -> dict[str, Any]:
     on = await playable(uow, request[IS_ADMIN])  # a repeat is answered while they are closed too
     left = await gears.spins_left(uow, user_id) if on else None
     body = await _play_body(request, play, left)
-    if result.kind == "stars":  # they can be taken out: the first ones start the window
+    if result.kind == "stars":  # they can be taken out: refresh withdrawal state
         body["withdraw"] = await withdraw_json(uow, await uow.users.get(user_id), utc_now())
-        body["opened_now"] = result.opened_now
     return body
 
 
@@ -172,9 +173,8 @@ async def _play_body(request: web.Request, play: GamePlay, left: int | None) -> 
     made = await result_of(uow, play)
     body = await play_json(uow, made, new_game=True)
     body["reels"]["gears"]["next"] = left
-    coupon = (play.discount_pct if play.coupon else 0) or coupon_of(
-        made.gift
-    )  # the daily streak's gift may be one too
+    gift_left = (body.get("streak_gift") or {}).get("left", 0)
+    coupon = (play.discount_pct if play.coupon else 0) or gift_left
     body["offer"] = await _offer(request, play.id, coupon) if coupon else None
     return body
 

@@ -38,6 +38,7 @@ SECTION = "payouts"
 OTHERS = "Звёзды отправляет главный админ."  # what the other admins read instead of the buttons
 HELD = "⛔ Остановлено: Telegram вернул деньги за платёж игрока. Не отправляйте звёзды."
 WAIT = "⏳ Крупное пополнение: лучше отправить после {day:%d.%m}."
+DOSSIER_UNAVAILABLE = "⚠️ Досье антифрода недоступно — проверьте игрока вручную."
 REFUNDED_NOTICE = mark("Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.")
 SENT_NOTICE = mark("✅ Вывод {amount} ⭐ одобрен — звёзды отправлены.")
 _telling: set[int] = set()  # payouts whose player is being told right now
@@ -141,10 +142,14 @@ async def request(uow: Uow, payout: Payout, tz: ZoneInfo) -> tuple[str, Rows]:
     try:
         for warning in (await warnings(uow, [payout], tz)).values():
             text += f"\n{warning}"
+    except Exception as error:
+        logger.exception("Failed to build payout warnings for payout %s: %s", payout.id, error)
+    try:
         text += f"\n\n{format_dossier(await build_dossier(uow, payout.user_id))}"
         text += await linked_block(uow, payout.user_id)
     except Exception as error:
         logger.exception("Failed to build antifraud dossier for payout %s: %s", payout.id, error)
+        text += f"\n\n{DOSSIER_UNAVAILABLE}"
     return text, _request_buttons(payout)
 
 

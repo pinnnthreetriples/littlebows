@@ -16,7 +16,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import jobs
 from shop_bot.services.games import pay_out as pay_out_mod
-from shop_bot.services.games.pay_out import OTHERS, pay_out
+from shop_bot.services.games.pay_out import DOSSIER_UNAVAILABLE, OTHERS, pay_out
 from tests.flaky_telegram import Failure, FlakyTelegram, flaky, lost, server, wait
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 from tests.outbox import MINUTE, left, pass_time, told
@@ -111,7 +111,9 @@ async def test_a_dossier_that_fails_loses_no_request(
     telegram.failure = None
     await _ticks(sessionmaker, bot, config, monkeypatch)
     [main] = told(telegram)
-    assert main.text == f"💸 Вывод звёзд\n@anna (id {USER_ID})\nСумма: ⭐ 650"
+    assert (
+        main.text == f"💸 Вывод звёзд\n@anna (id {USER_ID})\nСумма: ⭐ 650\n\n{DOSSIER_UNAVAILABLE}"
+    )
     assert list(_buttons(telegram, ADMIN_ID)) == BUTTONS
 
 

@@ -130,8 +130,7 @@ let keysBefore = 0;
 /** A spin of the room whose answer was lost. «made»: the server took its key, so asked again it answers with that spin's prize;
  *  «asked»: it is not known to have taken it; null: there is none. */
 export const roomSpinLost = (): "made" | "asked" | null => (!isLost(ROOM_SPIN) ? null : wallet.keys < keysBefore ? "made" : "asked");
-/** `opened`: this spin started the window of the withdrawal (the entry's own request was lost) */
-export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null; opened?: boolean }> {
+export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null }> {
   if (spinsForNothing()) return roomForNothing();
   if (wallet.keys <= 0 && !isLost(ROOM_SPIN)) throw new ApiError("no keys", "no_keys", 400);
   if (DEMO || inPractice()) return roomHere();
@@ -147,7 +146,6 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
   const roomSectors = getRoom();
   const at = landOn(roomSectors.map((p) => p.n), res.index, res.stars);
   if (at !== res.index) noteEditedWheel();
-  const opened = !!res.opened_now;
-  if (at >= 0) return { index: at, prize: roomSectors[at], res, opened };
-  return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res, opened };
+  if (at >= 0) return { index: at, prize: roomSectors[at], res };
+  return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res };
 }

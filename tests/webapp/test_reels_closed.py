@@ -88,7 +88,7 @@ async def test_a_spin_whose_answer_was_lost_is_answered_after_the_closing(
     status, again = await spin(web, "reel-0001")
     assert status == 200
     assert again == _without_gears(first) | {"tries": first["tries"] + 10}
-    assert again["opened_now"] is True  # his first stars: he is told so now
+    assert "opened_now" not in again
     assert (await spin(web, "reel-0001", user_id=ADMIN))[0] == 400  # not his
     assert (await spin(web, "reel-0002"))[1]["error"] == "reels_off"
     assert await _count(sessionmaker) == before
@@ -160,7 +160,7 @@ async def test_the_page_learns_which_spin_was_the_last(
     web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
 ) -> None:
     """So that after a lost answer it asks again only for a spin that was made."""
-    await shop(sessionmaker, prize("coupon", 20), game_tries=1)
+    await shop(sessionmaker, prize("stars", 5), game_tries=1)
 
     async def last(user_id: int = PLAYER) -> str | None:
         return (await _get(web, "/api/reels", user_id))["last"]

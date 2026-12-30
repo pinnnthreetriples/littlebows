@@ -21,7 +21,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import MAX_RTP, room_average
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import fund, gears
-from shop_bot.services.games.reels.economics import FREE, average, returned
+from shop_bot.services.games.reels.economics import FREE, average_for, returned, scenarios
 from shop_bot.services.games.tries import BEST_OFF, cheapest
 
 SWITCH = "reels_enabled"
@@ -53,9 +53,24 @@ class Terms:
     gears: bool  # they are on
 
     def share(self, prizes: Sequence[ReelPrize], source: str) -> float | None:
-        """What a try of this `source` gives at most, of the price; None: won tries never end."""
-        spin = average(prizes, source, gears=self.gears)
-        return returned(spin, self.key_stars, self.price)
+        """What a try of this `source` gives at most, of the price; None: won tries never end.
+        Takes the maximum across all reachable runtime closure scenarios (coupon open, coupon
+        closed, coupon + discounts closed, insufficient videos, and mixed pools)."""
+        worst: float | None = None
+        for case in scenarios(prizes):
+            avg = average_for(
+                prizes,
+                source,
+                gone=case.gone,
+                held=case.held,
+                coupon_closed=case.coupon_closed,
+                gears=self.gears,
+            )
+            value = returned(avg, self.key_stars, self.price)
+            if value is None:
+                return None
+            worst = value if worst is None else max(worst, value)
+        return worst
 
 
 def cheap_dollars(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:

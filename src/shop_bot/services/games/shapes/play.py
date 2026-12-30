@@ -175,8 +175,6 @@ class Play(TypedDict):
     """Only a spin of «Барабаны» (GET /api/plays/last may return one)."""
     withdraw: NotRequired[ServerWithdraw]
     """Only the answer to a spin of «Барабаны» that won stars (webapp/api_reels.py)."""
-    opened_now: NotRequired[bool]
-    """The same: these stars started the window of the withdrawal."""
     chests: NotRequired[Chests]
     """Only one held video, given as three closed chests instead of the cards."""
     streak_bonus: int

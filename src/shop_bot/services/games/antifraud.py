@@ -7,6 +7,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
+from shop_bot.repos.antifraud import PlayerActivity
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -18,7 +19,7 @@ DEPOSIT_KEY = "withdraw_require_deposit"
 WAGER_KEY = "withdraw_wager_x"
 WAGER_MAX = 20
 HIGH_RATIO = 5  # flag a player whose payouts in all are over 5x their lifetime deposits
-BIG_TOPUP = 1000  # stars paid within HOLD in all: Telegram may still take them back, better to wait
+BIG_TOPUP = 500  # stars paid within HOLD in all: Telegram may still take them back, better to wait
 DEPOSIT_REQUIRED = mark(
     "Для вывода нужно хотя бы раз купить попытки за Telegram Stars или криптовалюту. "
     "Купленные со счёта не считаются."
@@ -73,24 +74,19 @@ async def gate_settings(uow: Uow) -> tuple[bool, int]:
     return require_deposit, wager_x
 
 
-async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
-    """Returns (need_deposit, wager_left) for a player planning to withdraw `amount` stars."""
-    require_deposit, wager_x = await gate_settings(uow)
-    if not require_deposit and wager_x <= 0:
-        return False, 0
-    act = await uow.antifraud.activity(user_id)
-    need_deposit = require_deposit and act.deposited_stars <= 0
-    wager_left = 0
-    if wager_x > 0 and amount > 0:
-        required = (act.withdrawn_stars + amount) * wager_x
-        wager_left = max(required - act.wagered_stars, 0)
-    return need_deposit, wager_left
-
-
-async def tries_left(uow: Uow, need_deposit: bool, wager_left: int) -> int:
-    """The same in tries, as the game's window counts it: a missing deposit alone is one try."""
+async def tries_left(
+    uow: Uow, need_deposit: bool, wager_left: int, activity: PlayerActivity | None = None
+) -> int:
+    """The same in tries, as the game's window counts it: walks remaining paid packs when
+    `activity` is given so discounted packs show exact required tries, else rounds up by base
+    try price; a missing deposit alone is one try."""
     _, stars = await price(uow)
-    return max(int(need_deposit), -(-wager_left // max(stars, 1)))  # rounded up
+    needed = (
+        activity.tries_for(wager_left, stars)
+        if activity is not None
+        else -(-wager_left // max(stars, 1))
+    )
+    return max(int(need_deposit), needed)
 
 
 def tries_word(n: int) -> str:
@@ -107,12 +103,54 @@ def still_asked(need_deposit: bool, wager_left: int, tries: int) -> tuple[str, d
     return (DEPOSIT_REQUIRED, {}) if need_deposit else (WAGER_REQUIRED, {"need": wager_left})
 
 
-async def check_eligible(uow: Uow, user_id: int, amount: int) -> None:
-    """Enforces deposit and wagering requirements before allowing a withdrawal."""
-    need_deposit, wager_left = await eligibility(uow, user_id, amount)
-    if not need_deposit and wager_left == 0:
-        return
-    tries = await tries_left(uow, need_deposit, wager_left)
+async def withdraw_gate(
+    uow: Uow, user_id: int, stars: int, least: int
+) -> tuple[int, bool, int, int]:
+    """Returns (available, need_deposit, wager_left, wager_tries) for a player with `stars`
+    withdrawable stars.
+
+    When `stars` exceeds the wagering-eligible cap, `available` is the eligible part if it is at
+    least `least` (leaving the rest on `game_stars_out`); `wager_left` is 0 whenever `available`
+    would meet `least` (even if a deposit is still missing), else the wagering needed to reach the
+    minimum withdrawal; `wager_tries` is the exact count of bought tries still to play."""
+    require_deposit, wager_x = await gate_settings(uow)
+    if not require_deposit and wager_x <= 0:
+        return (stars if stars >= least else 0), False, 0, 0
+    act = await uow.antifraud.activity(user_id)
+    need_deposit = require_deposit and act.deposited_stars <= 0
+    if wager_x <= 0:
+        return (
+            (stars if not need_deposit and stars >= least else 0),
+            need_deposit,
+            0,
+            int(need_deposit),
+        )
+    cap = max(0, act.wagered_stars // wager_x - act.withdrawn_stars)
+    take = min(stars, cap)
+    wager_left = (
+        0 if take >= least else max((act.withdrawn_stars + least) * wager_x - act.wagered_stars, 0)
+    )
+    available = take if not need_deposit and take >= least else 0
+    wager_tries = (
+        0 if available >= least else await tries_left(uow, need_deposit, wager_left, activity=act)
+    )
+    return available, need_deposit, wager_left, wager_tries
+
+
+async def available_to_withdraw(
+    uow: Uow, user_id: int, stars: int, least: int
+) -> tuple[int, bool, int]:
+    """Returns (available, need_deposit, wager_left) for a player with `stars` withdrawable stars."""
+    available, need_deposit, wager_left, _ = await withdraw_gate(uow, user_id, stars, least)
+    return available, need_deposit, wager_left
+
+
+async def check_take(uow: Uow, user_id: int, stars: int, least: int) -> int:
+    """Enforces deposit and wagering requirements; returns how many stars can be withdrawn now
+    (`least <= take <= stars`)."""
+    available, need_deposit, wager_left, tries = await withdraw_gate(uow, user_id, stars, least)
+    if available >= least:
+        return available
     template, values = still_asked(need_deposit, wager_left, tries)
     raise (DepositRequired if need_deposit else WagerRequired)(t(template, **values))
 

@@ -326,7 +326,7 @@ class Home implements Scene {
     const av = new Avatar();
     this.homeAnims.push({ el: av, fn: (t) => av.anim(t) });
     // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the stars open their withdrawal (how
-    // many are missing, when its window opens: owner 2026-12-24); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
+    // many are missing or available to withdraw: owner 2026-12-24); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
     // of tries, as the tickets did, and nothing led to the stars)
     const wallet = new WalletRow({ stars: () => this.openStars(), tries: () => this.openShop() });
     this.wallet = wallet;
@@ -718,7 +718,7 @@ class Home implements Scene {
       this.room.night?.jump(0);
       return;
     }
-    // the last day of the withdrawal window: after the tutorial, a deck or the three chests, never over a spin
+    // the bot's «Вывести» or «Пробники»: after the tutorial, a deck or the three chests, never over a spin
     void this.lesson.maybeIntro().then(() => this.ask.askWithdraw());
     const gift = streakGift();
     if (gift) {

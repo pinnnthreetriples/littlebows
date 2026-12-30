@@ -305,7 +305,6 @@ export const SCREENS: Screen[] = [
   }, true),
   at("room", "room-rules", "keys=2", async (page, lang) => { await toRoom(page, lang); await tapPart(page, "help"); await shows(page, lang, "intro.next"); }),
   at("room", "room-rules-2", "keys=2", async (page, lang) => { await toRoom(page, lang); await tapPart(page, "help"); await tapWord(page, lang, "intro.next"); await still(page, 2000); }),
-  at("room", "room-window", "wd=none&wdnew=1&keys=2&bal=600", async (page, lang) => { await probe(page, "go", "room"); await shows(page, lang, "wd.start"); }),
   at("room", "room-lure", "keys=0&secret", async (page, lang) => { await toDoor(page, lang); await shows(page, lang, "room.title", true); }),
   at("room", "room-no-key", "keys=0", async (page, lang) => {
     await page.evaluate(() => localStorage.removeItem("lbRoom.found"));
@@ -384,10 +383,10 @@ export const SCREENS: Screen[] = [
   at("pages", "profile-lower", "bal=15&disc=50", async (page, lang) => { await toProfile(page, lang); await toEnd(page); }),
   at("pages", "topup", "bal=15&disc=50&topup", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); }),
   at("pages", "topup-own", "bal=15&disc=50&topup", async (page, lang) => { await toProfile(page, lang); await tapWord(page, lang, "profile.topup"); await shows(page, lang, "topup.title", true); await tapWord(page, lang, "topup.own"); await still(page, 2500); }),
-  ...([["none", "wd=none"], ["run", "wd=run&wdleft=14"], ["ready", "wd=ready"]] as const).map(([id, wd]) =>
-    at("pages", `withdraw-${id}`, `${wd}&play=0&out=600`, async (page, lang) => { await probe(page, "go", "profile"); await tapWord(page, lang, "wd.title"); await shows(page, lang, "wd.title", true); })),
+  ...([["short", "play=0&out=60"], ["blocked", "play=0&out=600&wddep=1"], ["ready", "play=0&out=600"]] as const).map(([id, wd]) =>
+    at("pages", `withdraw-${id}`, wd, async (page, lang) => { await probe(page, "go", "profile"); await tapWord(page, lang, "wd.title"); await shows(page, lang, "wd.title", true); })),
   // the terms are a page of their own, opened by the link under the button (its words are laid one by one: a tap on the first)
-  at("pages", "withdraw-terms", "wd=run&wdleft=14&play=0&out=600", async (page, lang) => {
+  at("pages", "withdraw-terms", "play=0&out=600", async (page, lang) => {
     await probe(page, "go", "profile");
     await tapWord(page, lang, "wd.title");
     await shows(page, lang, "wd.title", true);

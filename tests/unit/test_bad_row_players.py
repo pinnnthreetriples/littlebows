@@ -1,19 +1,16 @@
 """Messages to the players from the background job: one player whose message breaks is passed over,
 the next one gets theirs in the same tick."""
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from aiogram import Bot
 
 from shop_bot.config import Settings
 from shop_bot.db.models.newbie_pings import NewbiePing
-from shop_bot.db.models.room import StarMove
-from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import newbie_pings
-from shop_bot.services.games import reminder, withdraw_notice
-from shop_bot.services.lifetime import utc_now
+from shop_bot.services.games import reminder
 from tests.unit.pings_fakes import NEWBIE, T0, Clock, newbie, sent, tick
 from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import clock as clock
@@ -94,38 +91,3 @@ async def test_a_waiting_message_that_breaks_is_given_up_and_the_next_one_goes(
     await tick(uow, bot, config)
     assert _to(bot) == [NEWBIE + 1] and tried == [NEWBIE]
     assert (await uow.newbie_pings.counts())["no_luck"] == {"done": 1, "failed": 1}
-
-
-async def test_a_broken_withdrawal_notice_does_not_stop_the_next_player(
-    uow: Uow, bot: Bot, config: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(withdraw_notice, "SEND_DELAY", 0.0)
-    await uow.settings.set("new_games_enabled", "1")
-    long_ago: datetime = utc_now() - timedelta(days=100)
-    for user_id, lang in ((FIRST, "en"), (SECOND, "ru")):
-        uow.add(
-            User(
-                id=user_id,
-                first_name="t",
-                lang=lang,
-                withdraw_started_at=long_ago,
-                game_stars=10_000,
-                game_stars_out=10_000,
-            )
-        )
-        # a top-up and the wager played: the message goes to those who may really take the stars out
-        uow.add(StarMove(user_id=user_id, amount=50, kind="topup", ref=1))
-        uow.add(StarMove(user_id=user_id, amount=-20_000, kind="spin", ref=1))
-    await uow.commit()
-    real, langs = withdraw_notice.using, []
-
-    def using(lang: str):
-        langs.append(lang)
-        if lang == "en":
-            raise RuntimeError("a bug")
-        return real(lang)
-
-    monkeypatch.setattr(withdraw_notice, "using", using)
-    assert await withdraw_notice.send_notices(uow, bot, config) == 2
-    assert await withdraw_notice.send_notices(uow, bot, config) == 0  # once per window
-    assert _to(bot) == [SECOND] and langs == ["en", "ru"]

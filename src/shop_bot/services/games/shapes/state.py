@@ -117,7 +117,7 @@ class ServerWallet(TypedDict):
     play: int
     """Topped up and free stars of old: they play, never staked or taken out."""
     out: int
-    """Won in the games or given by them: taken out by the withdrawal's window."""
+    """Won in the games or given by them: eligible for withdrawal (services/games/withdraw.py)."""
 
 
 @with_config(STRICT)

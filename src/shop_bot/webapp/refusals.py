@@ -12,12 +12,12 @@ from shop_bot.repos.games import POOL_KINDS
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import DepositRequired, WagerRequired
 from shop_bot.services.games.daily import day_of, local_now
-from shop_bot.services.games.reels.gears import GearsGone
+from shop_bot.services.games.reels.gears import GearsGone, GearsPaused
 from shop_bot.services.games.reels.spin import NothingToWin, ReelsOff
 from shop_bot.services.games.room import NoKeys
 from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
 from shop_bot.services.games.tries_for_stars import AccountOff
-from shop_bot.services.games.withdraw import BelowMin, NotReady
+from shop_bot.services.games.withdraw import BelowMin, Rejected
 from shop_bot.services.throttle import TooOften
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, UOW
 
@@ -39,14 +39,15 @@ SPIN: Known = PLAY | {
     ReelsOff: ("reels_off", 409),
     NothingToWin: ("nothing_to_win", 409),
     GearsGone: ("gears_gone", 409),
+    GearsPaused: ("gears_paused", 409),
     TooOften: ("too_often", 429),
 }
 ROOM: Known = {NoKeys: ("no_keys", 400)}  # the page tells to sell a video for a key
 WITHDRAW: Known = {
-    NotReady: ("not_ready", 400),
     BelowMin: ("below_min", 400),
     DepositRequired: ("deposit_required", 400),
     WagerRequired: ("wager_required", 400),
+    Rejected: ("rejected", 400),
 }
 
 

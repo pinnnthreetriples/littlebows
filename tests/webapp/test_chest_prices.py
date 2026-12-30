@@ -129,7 +129,7 @@ async def test_the_tries_of_a_wins_chests_are_in_the_wager_and_the_history(
     before = await _wagered(sessionmaker)
     await give(sessionmaker, tries=(2, 5))
     assert (await pick(web, body["play_id"], "all")).status == 200
-    assert await _wagered(sessionmaker) - before == 4 * 25
+    assert await _wagered(sessionmaker) - before == 115 * 4 // 5
     assert await _paid_items(web) == [-TWO]
 
 
@@ -142,7 +142,7 @@ async def test_the_tries_of_a_sales_chests_are_in_the_wager_and_the_history(
     assert await _paid_items(web) == []
     await give(sessionmaker, tries=(0, 5))
     assert (await _act(web, body["play_id"], "one", 1)).status == 200
-    assert await _wagered(sessionmaker) - before == UNIT * 25
+    assert await _wagered(sessionmaker) - before == 115 * UNIT // 5
     assert await _paid_items(web) == [-UNIT]
 
 

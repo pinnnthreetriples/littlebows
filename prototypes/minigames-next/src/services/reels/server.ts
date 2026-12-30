@@ -4,7 +4,7 @@ import { PREVIEW_COLS } from "../../design/parts/reels";
 import { ApiError, call, isUndecided, type Play, type ServerReels } from "../api";
 import { askReels, onReturn, reelsHold, reelsLost, reelsTold, refresh, netBack, streakGift, unseenStreak } from "../game";
 import { REELS_START } from "./demo";
-import { caughtNow, keepCaught, type Caught } from "./gears";
+import { activeCaught, caughtNow, keepCaught, type Caught } from "./gears";
 import { asks, fits, playOf, prizesOf, type ReelsPlay, type ReelsPrize } from "./map";
 import { answer, drop, fill, first, put, until, type Wait } from "./queue";
 
@@ -51,10 +51,10 @@ const PACE = { more: 2, ms: 1000 };
 /** the round that the request on its way names: a lost one is sent again as it was, whatever was caught since */
 let named: number | null = null;
 async function ask(): Promise<Play> {
-  if (!reelsLost()) named = caughtNow()?.round ?? null;
+  if (!reelsLost()) named = activeCaught()?.round ?? null;
   for (let n = 0; ; n++) {
     try {
-      const p = await askReels(caughtNow(), fits), { gears } = p.reels!, mine = caughtNow();
+      const p = await askReels(activeCaught(), fits), { gears } = p.reels!, mine = caughtNow();
       // not after every answer: that of a lost spin may be older than the gears that wait
       if (mine && mine.round === named && typeof gears?.used === "number") {
         answer(mine.round);
@@ -91,7 +91,7 @@ export async function spin(): Promise<ReelsPlay> {
     }
     // he has left and is back: the reels before him take it when they rest, and those he left have nothing to pay and nothing to put away
     found(w);
-    return { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, tries: 0, coupon: 0, catch: false, kind: "empty", amount: 0, late: false, opened: false };
+    return { ...w.show, lines: [], stars: 0, video: false, videos: 0, sale: 0, tries: 0, coupon: 0, catch: false, kind: "empty", amount: 0, late: false };
   } catch (e) {
     if (reelsLost()) void find();
     else await refused(codeOf(e));
@@ -122,9 +122,11 @@ export function left(): void {
 /** Nothing was spent. What the page believed is read anew before the player is told. */
 async function refused(code: string | undefined): Promise<void> {
   if (code === "busy" || code === "too_often") return;
-  const gone = code === "gears_gone";
-  if (gone && caughtNow()?.round === named) keepCaught(null);
-  await Promise.all([refresh().catch(quiet), gone && list().catch(quiet)]);
+  const gone = code === "gears_gone", paused = code === "gears_paused";
+  const mine = caughtNow();
+  if (gone && mine?.round === named) keepCaught(null);
+  else if (paused && mine?.round === named) keepCaught({ round: mine.round, caught: mine.caught, paused: true });
+  await Promise.all([refresh().catch(quiet), (gone || paused) && list().catch(quiet)]);
 }
 /** The player's last spin, once the server is back. The numbers are not read on the way: they would show the stars of the lost spin before the reels do. */
 async function lastSpin(stop: () => boolean): Promise<string | null | undefined> {
@@ -199,8 +201,13 @@ async function read(): Promise<{ open: boolean; plays: Play[] }> {
   }).filter((w) => asks(w.show));
   if (r.open) {
     const got = caughtNow();
-    if (got && !old && got.round !== r.gears?.round) keepCaught(null);
-    if (!caughtNow() && r.gears && r.gears.round !== shown?.id) all.push(gearsOf(r.gears.round));
+    if (!old) {
+      if (got && got.round !== r.gears?.round) keepCaught(null);
+      else if (got && r.gears && !!got.paused !== !!r.gears.paused) {
+        keepCaught(r.gears.paused ? { round: got.round, caught: got.caught, paused: true } : { round: got.round, caught: got.caught });
+      }
+    }
+    if (!caughtNow() && r.gears && !r.gears.paused && r.gears.round !== shown?.id) all.push(gearsOf(r.gears.round));
   }
   if (!old) soon = r.gears_next ?? null;
   fill(all, old);

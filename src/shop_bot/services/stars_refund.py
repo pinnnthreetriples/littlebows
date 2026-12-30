@@ -155,7 +155,9 @@ async def _close_invoice(
     if await uow.invoices.claim(invoice.id, ("paid", "delivering"), status="refunded"):
         if invoice.order_id:
             await uow.deliveries.cancel(invoice.order_id)
-        await uow.promos.release(invoice.id)  # a refunded purchase does not use up a promo code
+        await uow.promos.release(
+            invoice.id, utc_now()
+        )  # a refunded purchase does not use up a promo code
         release = KINDS[invoice.kind].release
         if release is not None:
             await release(uow, invoice)  # a limited copy goes back to its edition

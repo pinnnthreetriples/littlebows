@@ -44,12 +44,13 @@ def _more_big(add: int) -> list[ReelPrize]:
     return table
 
 
-def _more_from_tries(add: int) -> list[ReelPrize]:
-    """The gears give half of the empty spins as one more try, and each try wins the big prize."""
+def _more_from_small(add: int) -> list[ReelPrize]:
+    """The gears split the empty spins between small stars and discount, and bought spins add big stars."""
     return [
         prize(EMPTY, 0, weight=80_000, paid_weight=100_000 - 2_000 - add),
-        prize("coupon", 20, weight=20_000, paid_weight=1_000),
-        prize("tries", 1, weight=0, paid_weight=1_000),
+        prize("coupon", 20, weight=20_000, paid_weight=0),
+        prize("discount", 25, weight=0, paid_weight=1_000),
+        prize("stars", 10, weight=0, paid_weight=1_000),
         prize("stars", 499, weight=0, paid_weight=add),
     ]
 
@@ -76,7 +77,7 @@ def _given(prizes: list[ReelPrize]) -> float:
     return (plain.stars + stars + plain.videos * KEY) / (1 - plain.tries - won)
 
 
-@pytest.mark.parametrize("make", [_more_big, _more_from_tries])
+@pytest.mark.parametrize("make", [_more_big, _more_from_small])
 def test_the_richest_table_holds_the_limit_with_gears_in_every_bought_spin(
     make: Callable[[int], list[ReelPrize]],
 ) -> None:

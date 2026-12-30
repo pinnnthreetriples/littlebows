@@ -13,7 +13,6 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_alerts
 from shop_bot.services.games.pay_out import ban_button, pay_out, reject_button, sent_button
-from shop_bot.services.games.withdraw import enter
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import USER_ID, Chatter
 
@@ -154,27 +153,6 @@ async def test_admin_can_reject_and_refund_payout_notifying_player(
     assert user is not None and (user.game_stars, user.game_stars_out) == (250, 250)
     await admin.press("🚫 Отклонены")
     assert "@anna · ⭐ 250" in admin.text()
-
-
-async def test_returned_stars_wait_for_the_room_with_a_key(
-    admin: Chatter, sessionmaker: async_sessionmaker
-) -> None:
-    """The owner's rule (2026-12-25): «Вернуть ⭐» starts no window, the next entry with a key does."""
-    payout_id = await _payout(sessionmaker, 600, "new", "rej-req-0002")
-    await admin.say("/admin")
-    await admin.press_data(reject_button(payout_id))
-    now = utc_now()
-    async with sessionmaker() as session:
-        uow = Uow(session)
-        user = await session.get(User, USER_ID)
-        assert user is not None and user.withdraw_started_at is None
-        no_key = await enter(uow, USER_ID, now)
-        assert (no_key["opened_now"], no_key["withdraw"]["state"]) == (False, "none")
-        user.game_keys = 1
-        await session.commit()
-        with_key = await enter(uow, USER_ID, now)
-    assert (with_key["opened_now"], with_key["withdraw"]["state"]) == (True, "run")
-    assert with_key["withdraw"]["left"] == with_key["withdraw"]["days"] * 86400
 
 
 async def _outcome(maker: async_sessionmaker, payout_id: int) -> tuple[str, bool, int]:

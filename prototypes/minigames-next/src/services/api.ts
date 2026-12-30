@@ -160,5 +160,6 @@ export type ChestChoice = Omit<import("./server.gen").ChestAnswer, "stars_balanc
 /** What the player may ask of a sale's chests (POST /api/play/sale). «some»: several chests at once (`chests`), all of them or none. */
 export type SaleAction = "one" | "all" | "rest" | "skip" | "some";
 /** Why a spin of «Барабаны» was refused, nothing spent (`ApiError.code`): `reels_off` closed to this player, `nothing_to_win` no prize can be
- *  given now, `too_often` within half a second, `gears_gone` the round of the caught gears is not his to use any more. */
-export type ReelsRefusal = "no_tries" | "no_stars" | "price_changed" | "reels_off" | "nothing_to_win" | "too_often" | "gears_gone";
+ *  given now, `too_often` within half a second, `gears_gone` the round of the caught gears is not his to use any more, `gears_paused` the
+ *  round is still his and preserved, but gears are temporarily paused by closures. */
+export type ReelsRefusal = "no_tries" | "no_stars" | "price_changed" | "reels_off" | "nothing_to_win" | "too_often" | "gears_gone" | "gears_paused";

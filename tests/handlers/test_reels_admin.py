@@ -172,7 +172,7 @@ async def test_a_prize_is_deleted_after_a_confirmation(
 async def test_the_settings_are_typed(admin: Chatter, sessionmaker: async_sessionmaker) -> None:
     await _open(admin)
     assert "Берётся эта доля от звёзд, потраченных в барабанах" in admin.text()
-    await admin.press("🏦 Доля потраченного на крупные: 50%")
+    await admin.press("🏦 Доля потраченного на крупные: 65%")
     await admin.say("101")
     assert "от 0 до 100" in admin.text()
     await admin.say("40")

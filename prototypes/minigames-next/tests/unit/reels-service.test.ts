@@ -18,7 +18,7 @@ describe("a spin", () => {
     expect(game.getWallet().stars).toBe(100);
     reels.reelsPaid(50);
     expect(numbers()).toEqual({ tries: 4, stars: 150, play: 30, out: 120, keys: 1 });
-    expect(game.getWithdraw().state).toBe("run");
+    expect(game.getWithdraw()).toMatchObject({ min: 500, available: 0 });
   });
   it("the day's free try was spent on another device: a spin that was not free says that it is gone", async () => {
     player({ games: (stateBody().games as object[]).map((g) => ({ ...g, free_available: true })) });
@@ -610,6 +610,90 @@ describe("the gears", () => {
     server.usual[LIST] = reelsList();
     await reels.reelsEnter();
     expect(reels.reelsChance()).toBe(0);
+  });
+  it("a temporarily paused round keeps round id and caught count across reloads, skips ordinary spins, restores 100% without re-catching, and clears after use", async () => {
+    server.answers[SPIN] = [{ body: reelsSpin(offered) }, { body: reelsSpin({}, { play_id: 501 }) }, { body: reelsSpin(used(8), { play_id: 502 }) }];
+    await reels.reelsPlay();
+    reels.reelsCaught(8);
+    expect(reels.reelsChance()).toBe(100);
+
+    // Server reports the same round as paused: chance drops to 0, ordinary spin sends no gears, survives reload
+    server.usual[LIST] = reelsList({ gears: { round: 500, all: 8, step: 5, paused: true } });
+    await start();
+    await reels.reelsEnter();
+    expect(reels.reelsChance()).toBe(0);
+    expect(reels.reelsWaits()).toBeNull();
+    await reels.reelsPlay();
+    expect(bodies(SPIN).at(-1)).not.toHaveProperty("round");
+    expect(bodies(SPIN).at(-1)).not.toHaveProperty("caught");
+
+    // Second reload while still paused preserves round id & caught count
+    await start();
+    await reels.reelsEnter();
+    expect(reels.reelsChance()).toBe(0);
+
+    // Pause lifts: original 8/8 (100%) restores with no re-catching and is sent on the next spin
+    server.usual[LIST] = reelsList({ gears: { round: 500, all: 8, step: 5 } });
+    await start();
+    await reels.reelsEnter();
+    expect(reels.reelsChance()).toBe(100);
+    expect(reels.reelsWaits()).toBeNull();
+    await reels.reelsPlay();
+    expect(bodies(SPIN).at(-1)).toMatchObject({ round: 500, caught: 8 });
+    expect(reels.reelsChance()).toBe(0);
+
+    // Consumed round (server now returns gears: null) never comes back after reload
+    server.usual[LIST] = reelsList({ gears: null });
+    await start();
+    await reels.reelsEnter();
+    expect(reels.reelsChance()).toBe(0);
+  });
+  it("a gears_paused refusal preserves caught gears instead of dropping them and lets ordinary spins continue", async () => {
+    server.answers[SPIN] = [
+      { body: reelsSpin(offered) },
+      { status: REFUSED.gears_paused, body: refusal("gears_paused") },
+      { body: reelsSpin({}, { play_id: 501 }) },
+      { body: reelsSpin(used(8), { play_id: 502 }) },
+    ];
+    await reels.reelsPlay();
+    reels.reelsCaught(8);
+    server.usual[LIST] = reelsList({ gears: { round: 500, all: 8, step: 5, paused: true } });
+    await expect(reels.reelsPlay()).rejects.toMatchObject({ code: "gears_paused" });
+    expect(reels.reelsChance()).toBe(0);
+    // Ordinary spin runs without gears while paused
+    await reels.reelsPlay();
+    expect(bodies(SPIN).at(-1)).not.toHaveProperty("round");
+    // Unpause restores 100% without re-catching
+    server.usual[LIST] = reelsList({ gears: { round: 500, all: 8, step: 5 } });
+    await reels.reelsEnter();
+    expect(reels.reelsChance()).toBe(100);
+    await reels.reelsPlay();
+    expect(bodies(SPIN).at(-1)).toMatchObject({ round: 500, caught: 8 });
+  });
+  it("an uncaught paused round does not open the catch mini-game until unpaused", async () => {
+    server.usual[LIST] = reelsList({ gears: { round: 500, all: 8, step: 5, paused: true } });
+    await reels.reelsEnter();
+    expect(reels.reelsWaits()).toBeNull();
+    server.usual[LIST] = reelsList({ gears: { round: 500, all: 8, step: 5 } });
+    await reels.reelsEnter();
+    expect(reels.reelsWaits()).toMatchObject({ play: 500, catch: true });
+  });
+  it("tracks shared tries zero-transitions across positive and zero refreshes", async () => {
+    const startEpoch = game.triesZeroEpoch();
+    // Positive-only changes keep the same epoch
+    player({}, 10);
+    await game.refresh();
+    player({}, 3);
+    await game.refresh();
+    expect(game.triesZeroEpoch()).toBe(startEpoch);
+    // Hitting 0 and refilling to 5 advances the epoch even outside Reels
+    player({}, 0);
+    await game.refresh();
+    const atZero = game.triesZeroEpoch();
+    expect(atZero).toBeGreaterThan(startEpoch);
+    player({}, 5);
+    await game.refresh();
+    expect(game.triesZeroEpoch()).toBeGreaterThan(atZero);
   });
 });
 

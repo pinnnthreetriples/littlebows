@@ -3,8 +3,7 @@
 The wheel is the table `room_sectors`: 4 to 12 sectors in order (id 1..N is the place on the
 wheel), each with its stars and weight, which the owner edits (room_editor.py). A spin is
 idempotent by `request_id` (`room_spins`); the stars go to the player's wallet with a `win` row
-of the ledger (`star_moves`), in the same transaction as the key taken. A spin starts the window
-of the withdrawal too when the entry's own request was lost (withdraw.py): the answer tells it.
+of the ledger (`star_moves`), in the same transaction as the key taken.
 
 The big sectors are for the players who pay: one who paid fewer than `room_top_deposit` Stars in
 all (stars, tries or videos bought; won stars do not count) draws only from the sectors of
@@ -23,7 +22,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games import record
 from shop_bot.services.games.shapes.room import RoomSpin as SpinShape
 from shop_bot.services.games.shapes.state import ServerRoom
-from shop_bot.services.games.withdraw import begin, withdraw_json
+from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
 
@@ -68,9 +67,8 @@ async def room_json(uow: Uow) -> ServerRoom:
     }
 
 
-async def _body(uow: Uow, spin: RoomSpin, opened_now: bool = False) -> SpinShape:
-    """`index` is the sector's place on the wheel; `stars` what the spin paid when it was made;
-    `withdraw` and `opened_now` as an entry's answer has them (withdraw.py `enter`)."""
+async def _body(uow: Uow, spin: RoomSpin) -> SpinShape:
+    """`index` is the sector's place on the wheel; `stars` what the spin paid when it was made."""
     user = await uow.users.get(spin.user_id)
     ids = [sector_id for sector_id, _, _ in await wheel(uow)]
     return {
@@ -83,7 +81,6 @@ async def _body(uow: Uow, spin: RoomSpin, opened_now: bool = False) -> SpinShape
         "keys": user.game_keys if user else 0,
         "stars_balance": user.game_stars if user else 0,
         "withdraw": await withdraw_json(uow, user, utc_now()),
-        "opened_now": opened_now,
     }
 
 
@@ -125,11 +122,9 @@ async def spin(
         key.ref = made.id
         if stars > 0:
             await uow.wallet.change(user_id, stars, "win", made.id)
-        user = await uow.users.get(user_id)
-        opened = user is not None and begin(user, utc_now())
         analytics.on_commit(uow, user_id, "room_spin", {"stars": stars})  # one key spent
         await uow.commit()
-        return await _body(uow, made, opened)
+        return await _body(uow, made)
     except BaseException:  # Includes validation and cancellation: never leave a writer lock open.
         await uow.rollback()
         raise

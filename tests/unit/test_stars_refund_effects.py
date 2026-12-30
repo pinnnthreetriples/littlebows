@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.shop import StarsPayment, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import fulfil, stars_paid
-from shop_bot.services.games.antifraud import eligibility
+from shop_bot.services.games.antifraud import available_to_withdraw
 from shop_bot.services.stars_settle import settle
 from tests.unit.stars_fakes import CONFIG, OWNER, payment, recording_bot, row, saved, sent
 from tests.unit.test_stars_refund_wallet import _make_invoice, _pay, _refund
@@ -76,7 +76,7 @@ async def test_refunded_money_is_no_deposit(
         async with sessionmaker() as session:
             uow = Uow(session)
             found = await uow.antifraud.activity(OWNER)
-            need_deposit, _ = await eligibility(uow, OWNER, 100)
+            _, need_deposit, _ = await available_to_withdraw(uow, OWNER, 100, 100)
             return found.deposited_stars, await uow.wallet.paid_total(OWNER), need_deposit
 
     assert await deposits() == (2 * stars, 2 * stars, False)
