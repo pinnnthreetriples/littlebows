@@ -2,18 +2,19 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, case, exists, func, select, tuple_
+from sqlalchemy import exists, func, select, tuple_
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.antifraud import UserSignal
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import BOUGHT, Payout, StarMove, TryKeyMove
+from shop_bot.db.models.room import Payout, StarMove
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.repos.stats import PAID_AT, refunded
+from shop_bot.repos.pack_history import DeliveredPack, packs_before
+from shop_bot.repos.stats import refunded
 from shop_bot.repos.wallet import PAID_WITH_STARS
 
 
@@ -92,52 +93,6 @@ def _stray(packs: list[tuple[int, int]], spent: int) -> int:
     return spent - belong
 
 
-def _buy_move_id(user_id: int) -> ColumnElement[int]:
-    """Primary key of the TryKeyMove row that delivered this invoice's tries, if any."""
-    cond = (
-        TryKeyMove.user_id == user_id,
-        TryKeyMove.what == BOUGHT,
-        TryKeyMove.kind == "buy",
-        TryKeyMove.ref == Invoice.id,
-    )
-    return select(func.min(TryKeyMove.id)).where(*cond).correlate(Invoice).scalar_subquery()
-
-
-def _spent_before(user_id: int) -> ColumnElement[int]:
-    """Bought tries spent before this invoice's tries were actually delivered: anchors to the
-    delivery TryKeyMove (`id < buy_id`) when present so plays between payment and delivery never
-    count toward the pack, falling back to `coalesce(delivered_at, PAID_AT)` for legacy rows."""
-    buy_id, delivered_at = _buy_move_id(user_id), func.coalesce(Invoice.delivered_at, PAID_AT)
-    bought_move = (TryKeyMove.user_id == user_id, TryKeyMove.what == BOUGHT)
-    has_move = exists().where(
-        *bought_move, TryKeyMove.kind == "play", TryKeyMove.ref == GamePlay.id
-    )
-    bought_play = (
-        GamePlay.user_id == user_id,
-        GamePlay.source == BOUGHT,
-        GamePlay.created_at < delivered_at,
-    )
-    queries = (
-        select(func.coalesce(func.sum(-TryKeyMove.amount), 0)).where(
-            *bought_move, TryKeyMove.kind.in_(("play", "video")), TryKeyMove.id < buy_id
-        ),
-        select(func.count(GamePlay.id)).where(*bought_play, ~has_move),
-        select(func.count(GamePlay.id)).where(*bought_play),
-        select(func.coalesce(func.sum(-TryKeyMove.amount), 0)).where(
-            *bought_move, TryKeyMove.kind == "video", TryKeyMove.created_at < delivered_at
-        ),
-        select(PAID_WITH_STARS).where(
-            StarMove.user_id == user_id, StarMove.created_at < delivered_at
-        ),
-    )
-    ledger, unledgered, plays, videos, at_once = (
-        q.correlate(Invoice).scalar_subquery() for q in queries
-    )
-    return case(
-        (buy_id.is_not(None), ledger + unledgered - at_once), else_=plays + videos - at_once
-    )
-
-
 class AntifraudRepo:
     """Stores hashed client signals and aggregates activity for withdrawal fraud checks."""
 
@@ -192,10 +147,17 @@ class AntifraudRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def _packs(self, user_id: int) -> list[tuple[int, int, int, int]]:
-        """(stars, tries, percent off, `_spent_before`) of every pack of tries paid for with money,
-        oldest first, without the refunded ones."""
-        columns = Invoice.stars, Invoice.item, Invoice.discount_pct, _spent_before(user_id)
-        stmt = select(*columns).where(
+        """(stars, tries, percent off, spent_before) of every pack of tries paid for with money,
+        in delivery order, without the refunded ones."""
+        stmt = select(
+            Invoice.id,
+            Invoice.stars,
+            Invoice.item,
+            Invoice.discount_pct,
+            Invoice.delivered_at,
+            Invoice.paid_at,
+            Invoice.created_at,
+        ).where(
             Invoice.user_id == user_id,
             Invoice.kind == "game_tries",
             Invoice.status == "delivered",
@@ -204,10 +166,12 @@ class AntifraudRepo:
             Invoice.discount_pct < 100,
             ~refunded(),
         )
-        delivered_at = func.coalesce(Invoice.delivered_at, PAID_AT)
-        order = (delivered_at, _buy_move_id(user_id), Invoice.id)
-        packs = (await self.session.execute(stmt.order_by(*order))).all()
-        return [(stars, tries, off, before) for stars, tries, off, before in packs]
+        rows = (await self.session.execute(stmt)).all()
+        delivered = [
+            DeliveredPack(inv_id, stars, tries, off, d_at or p_at or c_at)
+            for inv_id, stars, tries, off, d_at, p_at, c_at in rows
+        ]
+        return await packs_before(self.session, user_id, delivered, include_videos=True)
 
     async def from_account(self, user_id: int) -> tuple[int, int]:
         """(tries, stars) of all the packs the player bought from the account."""

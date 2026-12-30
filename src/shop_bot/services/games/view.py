@@ -14,6 +14,7 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
+from shop_bot.services.game_discount import won as won_discount
 from shop_bot.services.games import gifts, sapper, tries, tries_for_stars, wallet
 from shop_bot.services.games import new_game as switch
 from shop_bot.services.games.chests import chests_json
@@ -29,7 +30,7 @@ from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
 from shop_bot.services.games.shapes.state import PrizeLook
-from shop_bot.services.games.streak import days_of, gift_json
+from shop_bot.services.games.streak import COUPON_GIFT, days_of, gift_json
 from shop_bot.services.games.tries import terms_for
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.services.games.withdraw import withdraw_json
@@ -240,12 +241,17 @@ async def play_json(
     }
     if not new_game:
         return body
-    body["streak_gift"] = gift_json(result.gift, play.created_at, utc_now())
+    now = now or utc_now()
+    coupon_ends = None
+    if result.gift is not None and result.gift.kind == COUPON_GIFT:
+        active_won = await won_discount(uow, play.user_id, now)
+        if active_won is not None:
+            coupon_ends = active_won.ends_at
+    body["streak_gift"] = gift_json(result.gift, play.created_at, now, ends_at=coupon_ends)
     body["sector"] = await sector_index(uow, play)  # won.SECTOR_GAMES
     body["stars_balance"], body["keys"] = (user.game_stars, user.game_keys) if user else (0, 0)
     body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)
     body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars
-    now = now or utc_now()
     body |= await reels_json(uow, play)
     body |= await sale_json(uow, play, now)  # a discount's chests while they are offered
     return body | (await _held_json(uow, play, now) if waiting(play, now) else {})

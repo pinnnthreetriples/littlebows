@@ -79,15 +79,17 @@ def columns(gift: Gift | None) -> dict[str, Any]:
     }
 
 
-def gift_json(gift: Gift | None, given: datetime, now: datetime) -> dict[str, Any] | None:
-    """The gift for the page; a coupon also tells the seconds `left` of its own day (the player
-    may have another discount too, with an end of its own). `given`, `now`: UTC."""
+def gift_json(
+    gift: Gift | None, given: datetime, now: datetime, *, ends_at: datetime | None = None
+) -> dict[str, Any] | None:
+    """The gift for the page; a coupon tells the actual seconds `left` (`ends_at` when known, e.g.
+    an existing equal/stronger coupon kept by `grant`, else `HOURS` from `given`). `given`, `now`: UTC."""
     if gift is None:
         return None
     body: dict[str, Any] = {"kind": gift.kind, "amount": gift.amount}
     if gift.kind == COUPON_GIFT:
-        left = given + timedelta(hours=HOURS) - now
-        body["left"] = max(0, int(left.total_seconds()))
+        end = ends_at if ends_at is not None else given + timedelta(hours=HOURS)
+        body["left"] = max(0, int((end - now).total_seconds()))
     return body
 
 
