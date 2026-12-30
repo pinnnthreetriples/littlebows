@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,7 +14,7 @@ from shop_bot.db.models.room import Payout, StarMove
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.repos.pack_history import DeliveredPack, packs_before
+from shop_bot.repos.pack_history import DeliveredPack, histories
 from shop_bot.repos.stats import refunded
 from shop_bot.repos.wallet import PAID_WITH_STARS
 
@@ -93,6 +94,17 @@ def _stray(packs: list[tuple[int, int]], spent: int) -> int:
     return spent - belong
 
 
+MONEY_PACK = (
+    Invoice.kind == "game_tries",
+    Invoice.status == "delivered",
+    Invoice.stars > 0,
+    Invoice.item > 0,
+    Invoice.discount_pct < 100,
+    ~refunded(),
+)
+TOPUP = (StarMove.kind == "topup", ~exists().where(Invoice.id == StarMove.ref, refunded()))
+
+
 class AntifraudRepo:
     """Stores hashed client signals and aggregates activity for withdrawal fraud checks."""
 
@@ -146,32 +158,19 @@ class AntifraudRepo:
     async def _scalar_int(self, stmt) -> int:
         return int(await self.session.scalar(stmt) or 0)
 
-    async def _packs(self, user_id: int) -> list[tuple[int, int, int, int]]:
-        """(stars, tries, percent off, spent_before) of every pack of tries paid for with money,
-        in delivery order, without the refunded ones."""
+    async def _packs(self, users: Collection[int]) -> dict[int, list[tuple[int, int, int, int]]]:
         stmt = select(
+            Invoice.user_id,
             Invoice.id,
             Invoice.stars,
             Invoice.item,
             Invoice.discount_pct,
-            Invoice.delivered_at,
-            Invoice.paid_at,
-            Invoice.created_at,
-        ).where(
-            Invoice.user_id == user_id,
-            Invoice.kind == "game_tries",
-            Invoice.status == "delivered",
-            Invoice.stars > 0,
-            Invoice.item > 0,
-            Invoice.discount_pct < 100,
-            ~refunded(),
-        )
-        rows = (await self.session.execute(stmt)).all()
-        delivered = [
-            DeliveredPack(inv_id, stars, tries, off, d_at or p_at or c_at)
-            for inv_id, stars, tries, off, d_at, p_at, c_at in rows
-        ]
-        return await packs_before(self.session, user_id, delivered, include_videos=True)
+            func.coalesce(Invoice.delivered_at, Invoice.paid_at, Invoice.created_at),
+        ).where(Invoice.user_id.in_(users), *MONEY_PACK)
+        delivered = defaultdict(list)
+        for uid, inv_id, stars, tries, off, at in await self.session.execute(stmt):
+            delivered[uid].append(DeliveredPack(inv_id, stars, tries, off, at))
+        return await histories(self.session, delivered, True)
 
     async def from_account(self, user_id: int) -> tuple[int, int]:
         """(tries, stars) of all the packs the player bought from the account."""
@@ -204,49 +203,72 @@ class AntifraudRepo:
         """Aggregates deposits (not the refunded ones), spends and spins for `user_id`. A pack bought
         from the account (a row «tries») is neither: its stars were won, and the same ones going
         round would open the way out by themselves (games/tries_for_stars.py)."""
-        taken_back = exists().where(Invoice.id == StarMove.ref, refunded())
-        topup = await self._scalar_int(
-            select(func.coalesce(func.sum(StarMove.amount), 0)).where(
-                StarMove.user_id == user_id, StarMove.kind == "topup", ~taken_back
+        return (await self.activities([user_id]))[user_id]
+
+    async def activities(self, users: Collection[int]) -> dict[int, PlayerActivity]:
+        """Use exactly the withdrawal gate's FIFO accounting for a batch of players."""
+        if not users:
+            return {}
+        topups = (
+            select(StarMove.user_id, func.sum(StarMove.amount))
+            .where(StarMove.user_id.in_(users), *TOPUP)
+            .group_by(StarMove.user_id)
+        )
+        spends = (
+            select(StarMove.user_id, func.sum(-StarMove.amount), PAID_WITH_STARS)
+            .where(StarMove.user_id.in_(users), StarMove.kind.in_(("spin", "chests")))
+            .group_by(StarMove.user_id)
+        )
+        payouts = (
+            select(Payout.user_id, func.sum(Payout.amount))
+            .where(Payout.user_id.in_(users), Payout.status != "rejected")
+            .group_by(Payout.user_id)
+        )
+        topup = dict((await self.session.execute(topups)).all())
+        spend = {uid: (stars, n) for uid, stars, n in await self.session.execute(spends)}
+        played = await self._plays(users)
+        withdrawn = dict((await self.session.execute(payouts)).all())
+        chests = await self._chests(users)
+        packs = await self._packs(users)
+        result = {}
+        for uid in users:
+            stars, spins = spend.get(uid, (0, 0))
+            bought, free = played.get(uid, (0, 0))
+            history = packs.get(uid, [])
+            spent = max(bought + chests[uid] - spins, 0)
+            result[uid] = PlayerActivity(
+                topup.get(uid, 0),
+                tuple((cost, n, off) for cost, n, off, _ in history),
+                stars,
+                spins,
+                bought,
+                free,
+                withdrawn.get(uid, 0),
+                chests[uid],
+                _stray([(n, before) for _, n, _, before in history], spent),
             )
-        )
-        spend = await self._scalar_int(
-            select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
-                StarMove.user_id == user_id, StarMove.kind.in_(("spin", "chests"))
-            )
-        )
-        star_spins = await self._scalar_int(
-            select(PAID_WITH_STARS).where(StarMove.user_id == user_id)
-        )
-        paid_spins = await self._scalar_int(
-            select(func.count(GamePlay.id)).where(
-                GamePlay.user_id == user_id, GamePlay.source == "bought"
-            )
-        )
-        free_spins = await self._scalar_int(
-            select(func.count(GamePlay.id)).where(
-                GamePlay.user_id == user_id, GamePlay.source.in_(("free", "bonus"))
-            )
-        )
-        withdrawn = await self._scalar_int(
-            select(func.coalesce(func.sum(Payout.amount), 0)).where(
-                Payout.user_id == user_id, Payout.status != "rejected"
-            )
-        )
-        chest_tries = 0
+        return result
+
+    async def _chests(self, users: Collection[int]) -> dict[int, int]:
+        chests = defaultdict(int)
         for table in (NewbieChest, SaleChest):
-            paid = select(func.coalesce(func.sum(table.paid_bought), 0))
-            chest_tries += await self._scalar_int(paid.where(table.user_id == user_id))
-        packs = await self._packs(user_id)
-        spent = max(paid_spins + chest_tries - star_spins, 0)
-        return PlayerActivity(
-            topup_stars=topup,
-            packs=tuple((stars, tries, off) for stars, tries, off, _ in packs),
-            star_spend_stars=spend,
-            star_spin_count=star_spins,
-            paid_spins=paid_spins,
-            free_spins=free_spins,
-            withdrawn_stars=withdrawn,
-            chest_tries=chest_tries,
-            stray_tries=_stray([(tries, before) for _, tries, _, before in packs], spent),
+            paid = (
+                select(table.user_id, func.sum(table.paid_bought))
+                .where(table.user_id.in_(users))
+                .group_by(table.user_id)
+            )
+            for uid, n in await self.session.execute(paid):
+                chests[uid] += n
+        return chests
+
+    async def _plays(self, users: Collection[int]) -> dict[int, tuple[int, int]]:
+        plays = (
+            select(
+                GamePlay.user_id,
+                func.count().filter(GamePlay.source == "bought"),
+                func.count().filter(GamePlay.source.in_(("free", "bonus"))),
+            )
+            .where(GamePlay.user_id.in_(users))
+            .group_by(GamePlay.user_id)
         )
+        return {uid: (paid, free) for uid, paid, free in await self.session.execute(plays)}

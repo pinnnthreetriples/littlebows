@@ -19,7 +19,10 @@ from shop_bot.db.base import Base
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (Index("ix_users_withdraw_started_at", "withdraw_started_at"),)
+    __table_args__ = (
+        Index("ix_users_withdraw_started_at", "withdraw_started_at"),
+        Index("ix_users_stars_out", "game_stars_out", "id"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     username: Mapped[str | None] = mapped_column(String(64))
@@ -110,6 +113,7 @@ class StarsPayment(Base):
     total_amount: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16), default="new")
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"))
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime)
     received_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

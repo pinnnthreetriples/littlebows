@@ -159,6 +159,7 @@ async def pay_out(
     """Writes the payout of `amount` stars with its request to the admins, commits first, then
     sends the request with a dossier."""
     payout = await uow.wallet.add_payout(user_id, amount, request_id)
+    await uow.finance.snapshot(payout)
     # Still without the dossier: that one may fail, and the player's writer lock is held here.
     text, buttons = await _request_text(uow, payout), _request_buttons(payout)
     alert = await admin_alerts.keep(uow, text, buttons, others=OTHERS)

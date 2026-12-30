@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -65,6 +65,7 @@ class StarMove(Base):
     __tablename__ = "star_moves"
     __table_args__ = (
         Index("ix_star_moves_user_id_id", "user_id", "id"),
+        Index("ix_topups", "user_id", "ref", "amount", sqlite_where=text("kind = 'topup'")),
         Index("uq_star_moves_request_id", "request_id", unique=True),
     )
 
@@ -122,3 +123,8 @@ class Payout(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
     notified_at: Mapped[datetime | None] = mapped_column(DateTime)
     held_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Values under the withdrawal lock. Older requests have only the two ledgers.
+    stars_left: Mapped[int | None] = mapped_column(Integer)
+    tries_left: Mapped[int | None] = mapped_column(Integer)
+    deposited: Mapped[int | None] = mapped_column(Integer)
+    try_move_id: Mapped[int | None] = mapped_column(Integer)

@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,5 +57,7 @@ class StarsPaymentRepo:
         stmt = update(StarsPayment).where(
             StarsPayment.id == payment_id, StarsPayment.status == status
         )
-        result = await self.session.execute(stmt.values(status="refunded"))
+        result = await self.session.execute(
+            stmt.values(status="refunded", refunded_at=datetime.now(UTC).replace(tzinfo=None))
+        )
         return bool(getattr(result, "rowcount", 0) == 1)

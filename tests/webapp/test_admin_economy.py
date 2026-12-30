@@ -130,6 +130,9 @@ async def test_the_week_is_counted_from_what_happened(
     await _seed(sessionmaker)
     body = await _send(web, "GET", PATH)
     assert body["days"] == 7
+    assert body["finance"]["pending"] == 700
+    assert body["finance"]["revenue"]["stars_in"] == 1800
+    assert body["finance"]["refunded_stars"] == 115
     assert body["money"] == {
         "bought": 2100,
         "payers": 3,

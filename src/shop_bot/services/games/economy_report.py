@@ -2,6 +2,7 @@
 N days, counted from what really happened (repos/economy.py), next to the plan the editor shows
 on its other tabs (economics.py).
 
+- `finance`: lifetime cash and current liabilities, withdrawal behaviour in the selected period.
 - `money`: `bought` is what the players paid for tries (the packs, at what they were sold for) and,
   while it was open, for the top-up; `payers` the players who paid. `account_tries` and
   `account_stars` are the tries bought with won stars and what they took: no money, in none of the
@@ -25,12 +26,14 @@ on its other tabs (economics.py).
 
 The admins' own plays, stars and payouts are in none of it: they only check the game."""
 
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any
 
 from shop_bot.repos.economy import Plays
 from shop_bot.repos.span import Span
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.finance_summary import summary
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels.report import money_of
 
@@ -105,6 +108,7 @@ async def report_json(
     sale = await uow.sale.totals(span)
     return {
         "days": days,
+        "finance": asdict(await summary(uow, span, now)),
         "money": {
             "bought": bought,
             "payers": payers.all,

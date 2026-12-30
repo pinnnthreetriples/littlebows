@@ -13,6 +13,7 @@ from shop_bot.repos.day_visits import DayVisitRepo
 from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.economy import EconomyRepo
+from shop_bot.repos.finance import FinanceRepo
 from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
 from shop_bot.repos.game_streak import GameStreakRepo
@@ -107,6 +108,10 @@ class Uow:
         self.web_chat = WebChatRepo(session)
         self.site = SiteFunnelRepo(session)
         self._after_commit: list[Callable[[], None]] = []
+
+    @property
+    def finance(self) -> FinanceRepo:
+        return FinanceRepo(self.session)
 
     def after_commit(self, action: Callable[[], None]) -> None:
         """Runs `action` once what this unit of work wrote is committed and visible to others."""

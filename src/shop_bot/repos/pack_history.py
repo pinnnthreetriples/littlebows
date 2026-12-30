@@ -6,8 +6,11 @@ instead of nested correlated subqueries so active payers with long histories sta
 spin's write lock."""
 
 from bisect import bisect_left
+from collections import defaultdict
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import groupby
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,10 +38,13 @@ class _MoveIndex:
     video_prefix: list[int]
 
 
-async def _load_moves(session: AsyncSession, user_id: int, include_videos: bool) -> _MoveIndex:
+async def _load_moves(
+    session: AsyncSession, users: Collection[int], include_videos: bool
+) -> dict[int, _MoveIndex]:
     kinds = ("buy", "play", "video") if include_videos else ("buy", "play")
     stmt = (
         select(
+            TryKeyMove.user_id,
             TryKeyMove.id,
             TryKeyMove.kind,
             TryKeyMove.amount,
@@ -46,18 +52,23 @@ async def _load_moves(session: AsyncSession, user_id: int, include_videos: bool)
             TryKeyMove.created_at,
         )
         .where(
-            TryKeyMove.user_id == user_id,
+            TryKeyMove.user_id.in_(users),
             TryKeyMove.what == BOUGHT,
             TryKeyMove.kind.in_(kinds),
         )
-        .order_by(TryKeyMove.id)
+        .order_by(TryKeyMove.user_id, TryKeyMove.id)
     )
+    rows = await session.execute(stmt)
+    return {uid: _index(group) for uid, group in groupby(rows, lambda row: row[0])}
+
+
+def _index(rows: Iterable) -> _MoveIndex:
     buy_ids: dict[int, int] = {}
     play_refs: set[int] = set()
     spend_ids: list[int] = []
     spend_prefix: list[int] = [0]
     videos: list[tuple[datetime, int]] = []
-    for mid, kind, amount, ref, created_at in (await session.execute(stmt)).all():
+    for _, mid, kind, amount, ref, created_at in rows:
         if kind == "buy":
             if ref is not None and ref not in buy_ids:
                 buy_ids[ref] = mid
@@ -112,22 +123,53 @@ async def packs_before(
     pre-ledger rows."""
     if not packs:
         return []
-    moves = await _load_moves(session, user_id, include_videos)
+    found = await histories(session, {user_id: packs}, include_videos, negative_spins_only)
+    return found[user_id]
+
+
+async def histories(
+    session: AsyncSession,
+    delivered: dict[int, list[DeliveredPack]],
+    include_videos: bool,
+    negative_spins_only: bool = False,
+) -> dict[int, list[tuple[int, int, int, int]]]:
+    """The same three indexed reads for one player or all candidates with packs."""
+    if not delivered:
+        return {}
+    users = list(delivered)
+    moves = await _load_moves(session, users, include_videos)
     plays = (
-        await session.execute(
-            select(GamePlay.id, GamePlay.created_at)
-            .where(GamePlay.user_id == user_id, GamePlay.source == BOUGHT)
-            .order_by(GamePlay.created_at)
-        )
-    ).all()
+        select(GamePlay.user_id, GamePlay.id, GamePlay.created_at)
+        .where(GamePlay.user_id.in_(users), GamePlay.source == BOUGHT)
+        .order_by(GamePlay.user_id, GamePlay.created_at)
+    )
+    played = defaultdict(list)
+    for uid, pid, at in await session.execute(plays):
+        played[uid].append((pid, at))
+    spins = select(StarMove.user_id, StarMove.created_at).where(
+        StarMove.user_id.in_(users), StarMove.kind == "spin"
+    )
+    if negative_spins_only:
+        spins = spins.where(StarMove.amount < 0)
+    stars = defaultdict(list)
+    for uid, at in await session.execute(spins):
+        stars[uid].append(at)
+    empty = _index([])
+    return {
+        uid: _before(packs, moves.get(uid, empty), played[uid], sorted(stars[uid]), include_videos)
+        for uid, packs in delivered.items()
+    }
+
+
+def _before(
+    packs: list[DeliveredPack],
+    moves: _MoveIndex,
+    plays: list[tuple[int, datetime]],
+    star_times: list[datetime],
+    include_videos: bool,
+) -> list[tuple[int, int, int, int]]:
     all_times = [at for _, at in plays]
     unledgered = [at for pid, at in plays if pid not in moves.play_refs]
-    star_cond = [StarMove.user_id == user_id, StarMove.kind == "spin"]
-    if negative_spins_only:
-        star_cond.append(StarMove.amount < 0)
-    star_times = sorted(
-        (await session.scalars(select(StarMove.created_at).where(*star_cond))).all()
-    )
     ordered = sorted(
         packs, key=lambda p: (p.delivered_at, moves.buy_ids.get(p.invoice_id, 10**18), p.invoice_id)
     )

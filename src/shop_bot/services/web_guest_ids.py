@@ -25,6 +25,7 @@ NOT_MOVED = {
     "web_guests.merged_into": "the Telegram account itself (merge refuses a guest)",
     "game_gifts.order_id": _NOT_A_PERSON,
     "game_plays.prize_id": _NOT_A_PERSON,
+    "payouts.try_move_id": _NOT_A_PERSON,  # last try ledger entry at withdrawal
     "promo_codes.per_user": _NOT_A_PERSON,  # a limit
     "reel_spins.prize_id": _NOT_A_PERSON,
     "room_spins.prize_id": _NOT_A_PERSON,
