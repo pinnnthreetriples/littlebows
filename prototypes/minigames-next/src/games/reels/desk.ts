@@ -14,7 +14,7 @@ import { DeskRig } from "./deskRig";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { type ButtonName, Knobs, type PressGuard, type PressHandle, pressing } from "./knobs";
 import { DrumStop } from "./nay";
-import { bake, middle, round, spr } from "./parts";
+import { bake, middle, part, round, spr, swapArt } from "./parts";
 import { type Mode, Ruby } from "./stone";
 
 const D = reelsLook.console, V = winLook.wallet, L = deskLook, M = movesLook, REELS = reelsLook.cols.length, NINE = 10, THREE = 3, STILL = 0.05, NEAR = 0.004, TIMES = 10; // not-look: ten digits; by thousands; a width that is as good as reached; a share that is; «×» stands after the 9
@@ -30,10 +30,16 @@ const bed = (r: number, rim: number, line: string, color: string): Texture => ba
 });
 /** the star at the size it stands here: from its big picture at once its edge is all steps */
 let small: Texture | null = null;
+let smallDemo: Texture | null = null;
 export const star = (): Texture => {
   if (small) return small;
   const w = reelsLook.size.rl_star![0], px = (w * D.icons.star.k * D.k) / reelsLook.stage.bake, t = smooth("rl_star", px, px);
   return (small = new Texture({ source: t.source, frame: t.frame, orig: new Rectangle(0, 0, w, w) }));
+};
+const starDemo = (): Texture => {
+  if (smallDemo) return smallDemo;
+  const w = reelsLook.size.rl_star![0], px = (w * D.icons.star.k * D.k) / reelsLook.stage.bake, t = smooth("rl_star_d", px, px);
+  return (smallDemo = new Texture({ source: t.source, frame: t.frame, orig: new Rectangle(0, 0, w, w) }));
 };
 /** the shade over the edge of a drum, dark at its top, soft at its ends: a digit goes into it, it is not cut */
 const lid = (): Texture => {
@@ -82,6 +88,10 @@ export class Desk extends Container {
   private readonly knobs: Knobs;
   private readonly spinHandle: PressHandle;
   readonly icons: Record<"star" | "ticket", Sprite>;
+  /** curved «БЕЗ ПРИЗОВ» plaque over the central arch hump in 0-attempts demo mode */
+  readonly demoArch = new Container({ label: "demoBadge" });
+  private readonly baseSprite: Sprite;
+  private demo = false;
   private readonly stop = new DrumStop();
   private readonly dirty: Record<NumName, boolean> = { stars: true, bet: true, tickets: true };
   constructor(private readonly acts: Acts, on: { /** true: it wound the reels and was felt so */ touch: () => boolean; press: () => void; button: (b: ButtonName) => void; guard?: (who: "gem" | ButtonName) => PressGuard | undefined }, /** made before it, in a frame of their own */ readonly bulbs: readonly Sprite[], private readonly rig: DeskRig) {
@@ -89,9 +99,15 @@ export class Desk extends Container {
     this.scale.set(D.k);
     this.lights.scale.set(D.k);
     this.lights.eventMode = "none";
-    const base = spr("rl_base"), { ruby, plates } = this, { star: S, ticket: T } = D.icons;
+    const base = (this.baseSprite = spr("rl_base")), { ruby, plates } = this, { star: S, ticket: T } = D.icons;
     base.anchor.set(0);
     base.y = D.baseY;
+    const plaque = spr("rl_dk_demo_arch");
+    plaque.anchor.set(0.5, 0);
+    this.demoArch.addChild(plaque);
+    this.demoArch.position.set(L.demoArch.x, L.demoArch.y);
+    this.demoArch.visible = false;
+    this.demoArch.eventMode = "none";
     this.icons = { star: middle(star(), S.x, S.y, S.k), ticket: spr("rl_ticket", T.x, T.y, T.k) };
     for (const k of NUMS) plates[k].addChild(this.digits[k], ...this.shades[k]);
     plates.stars.addChild(this.icons.star);
@@ -132,7 +148,7 @@ export class Desk extends Container {
       }
       return wound;
     }, on.press, undefined, on.guard?.("gem"));
-    this.addChild(this.knobs.all, hit);
+    this.addChild(this.knobs.all, hit, this.demoArch);
     for (const l of [this.flash, ...NUMS.map((k) => this.shines[k]), ...this.bulbs]) l.blendMode = "add";
   }
   /** it is pressed, leans and hops about its middle */
@@ -361,6 +377,25 @@ export class Desk extends Container {
   /** it may call «press me» */
   get calls(): boolean {
     return this.ruby.now !== "none";
+  }
+  /** Switches the console into 0-attempts cold-silver demo mode with curved «БЕЗ ПРИЗОВ» plaque while keeping the tickets capsule warm gold + vivid emerald. */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    this.demo = on;
+    this.demoArch.visible = on;
+    this.demoArch.eventMode = on ? "static" : "none";
+    this.rig.setDemo(on);
+    this.ruby.setDemo(on);
+    this.knobs.setDemo(on);
+    swapArt(this.baseSprite, "rl_base", on);
+    swapArt(this.plates.stars.children[0] as Sprite, "rl_cap_l", on);
+    swapArt(this.plates.bet.children[0] as Sprite, "rl_cap_b", on);
+    this.icons.star.texture = on ? starDemo() : star();
+    swapArt(this.digits.stars, "rl_dl", on);
+    swapArt(this.digits.bet, "rl_dl", on);
+    for (let i = 0; i < this.bulbs.length; i++) this.bulbs[i].visible = !on;
+    // keep part("rl_dk_demo_arch") referenced for cache consistency
+    void part("rl_dk_demo_arch");
   }
   /** no tickets: the plus beside them softly breathes */
   invite(on: boolean): void {

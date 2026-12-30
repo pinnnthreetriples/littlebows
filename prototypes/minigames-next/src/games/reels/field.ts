@@ -6,7 +6,7 @@ import { fieldLook } from "../../design/parts/reelsField";
 import { reelsLook } from "../../design/parts/reels";
 import { clamp01, lerp } from "../../fx/curves";
 import { Columns } from "./columns";
-import { bake, blink, down, middle, spr } from "./parts";
+import { bake, blink, down, middle, spr, swapArt } from "./parts";
 import { theme } from "./theme";
 
 const R = reelsLook, F = fieldLook, ROWS = 4, SEAMS = ROWS + 2;
@@ -121,6 +121,10 @@ export class Drum {
       this.rows[i].tint = bar;
     }
   }
+  /** Switches the horizontal gold dividers between rows to brushed demo silver. */
+  setDemo(on: boolean): void {
+    for (let i = 0; i < SEAMS; i++) swapArt(this.rows[i], theme.row, on);
+  }
 }
 
 /** `a`: from which share of its height on */
@@ -192,6 +196,10 @@ export class Field {
   rest(dt: number, calm: boolean): void {
     this.stood = calm ? this.stood + dt : 0;
     for (let i = 0; i < this.drums.length; i++) if (this.stood > F.change.wait + i * F.change.lag) this.drums[i].melt(dt / F.change.s);
+  }
+  setDemo(on: boolean): void {
+    this.columns.setDemo(on);
+    for (let i = 0; i < this.drums.length; i++) this.drums[i].setDemo(on);
   }
   /** they go dark round a win */
   set tint(t: number) {

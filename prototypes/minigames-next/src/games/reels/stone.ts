@@ -5,7 +5,7 @@ import { reelsLook } from "../../design/parts/reels";
 import { deskLook } from "../../design/parts/reelsDesk";
 import { approach, clamp01, lerp, mixTint, outBack, TAU } from "../../fx/curves";
 import { Digits, long } from "./digits";
-import { blink, spr } from "./parts";
+import { blink, spr, swapArt } from "./parts";
 
 const D = reelsLook.console, L = deskLook, F = L.fire, TEN = 10, NEAR = 0.004; // not-look: ten digits; a share that is as good as reached
 /** what the ruby does at a press, as it is seen on it (design/parts/reels.ts `modes`) */
@@ -41,6 +41,7 @@ export class Ruby {
   private pace = 0;
   private turned = 0;
   private lean = 0;
+  private demo = false;
 
   constructor() {
     const { gem, count, want } = this, Q = D.want, B = Q.plus;
@@ -53,6 +54,14 @@ export class Ruby {
     this.glints = F.glints.map((name) => blink(name));
     this.fire.addChild(this.hot, ...this.glints);
     for (const s of this.fire.children) s.blendMode = "add";
+  }
+  /** Switches the central spin button between blazing red ruby + gold arrow and smoky charcoal quartz + silver arrow. */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    this.demo = on;
+    swapArt(this.stone, "rl_gem", on, "rl_gem_demo");
+    swapArt(this.arrow, "rl_arrow", on, "rl_arrow_demo");
+    this.fire.visible = !on;
   }
   /** `n`: how many spins are still to come. True: the number in it is a new one */
   mode(m: Mode, n: number): boolean {

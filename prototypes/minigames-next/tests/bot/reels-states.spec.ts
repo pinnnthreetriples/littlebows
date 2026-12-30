@@ -101,22 +101,21 @@ test("0 tries: neutral endless demo spin without prizes or forced shop, explicit
   await page.setViewportSize({ width: 320, height: 640 });
   await enter(page);
   await settle(page);
-  await says(page, "Демо · Купить попытки");
-  expect((await reels(page))!.buyBtn, "explicit demo + buy-attempts pill is visible").toBe(true);
+  expect((await reels(page))!.demoBanner, "demo visual mode is active at 0 tries").toBe(true);
+  expect((await reels(page))!.buyBtn, "demo «БЕЗ ПРИЗОВ» plaque CTA is visible").toBe(true);
+  expect((await texts(page)).some((t) => t.text.includes("Демо")), "old top-bar demo pill is removed").toBe(false);
   const fit = await page.evaluate(() => {
     interface Node { label?: string; visible?: boolean; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
     const stage = (window as unknown as { __probe: { stage(): Node } }).__probe.stage();
     const find = (n: Node, lbl: string): Node | null => (n.label === lbl ? n : (n.children ?? []).reduce<Node | null>((r, c) => r ?? find(c, lbl), null));
     const box = (n: Node) => { const b = n.getBounds(); return { x: b.x, y: b.y, width: b.width, height: b.height }; };
-    const pill = box(find(stage, "buyTries")!), help = box(find(stage, "help")!);
-    const backNode = find(stage, "back");
-    return { pill, help, back: backNode?.visible ? box(backNode) : null };
+    const badge = find(stage, "demoBadge")!, topPill = find(stage, "buyTries")!;
+    return { badgeVisible: !!badge.visible, badge: box(badge), topPillVisible: !!topPill.visible };
   });
-  expect(fit.pill.x + fit.pill.width, "pill does not overlap help button on 320px").toBeLessThan(fit.help.x);
-  if (fit.back) expect(fit.pill.x, "pill does not overlap back arrow on 320px").toBeGreaterThan(fit.back.x + fit.back.width);
-  const pillText = (await texts(page)).find((t) => t.text === "Демо · Купить попытки")!;
-  expect(pillText.px, "demo pill text stays legible >= 12px on 320px").toBeGreaterThanOrEqual(12);
-  expect(pillText.squeeze, "demo pill text squeeze >= 0.78 on 320px").toBeGreaterThanOrEqual(0.78);
+  expect(fit.badgeVisible, "curved «БЕЗ ПРИЗОВ» demo plaque is visible").toBe(true);
+  expect(fit.topPillVisible, "top-bar pill is hidden in demo mode").toBe(false);
+  expect(fit.badge.x, "curved plaque stays inside 320px viewport left").toBeGreaterThanOrEqual(0);
+  expect(fit.badge.x + fit.badge.width, "curved plaque stays inside 320px viewport right").toBeLessThanOrEqual(320);
   expect((await texts(page)).some((t) => t.text === "ПОПЫТКИ"), "no shop sheet popped open").toBe(false);
 
   // Two consecutive neutral demo spins: zero server spin calls, zero prizes, no forced shop
@@ -133,8 +132,8 @@ test("0 tries: neutral endless demo spin without prizes or forced shop, explicit
   expect(state.board).toBeNull();
   expect((await texts(page)).some((t) => t.text === "ПОПЫТКИ"), "still no forced shop sheet").toBe(false);
 
-  // Tap demo pill -> shop opens -> buy pack while tries haven't settled yet -> start demo spin -> tries arrive mid-spin
-  await tapText(page, /^Демо · Купить попытки$/);
+  // Tap curved «БЕЗ ПРИЗОВ» demo plaque -> shop opens -> buy pack while tries haven't settled yet -> start demo spin -> tries arrive mid-spin
+  await tapLabel(page, "demoBadge");
   await says(page, "ПОПЫТКИ");
   await settle(page);
   await tapText(page, /^×\s?5$/);

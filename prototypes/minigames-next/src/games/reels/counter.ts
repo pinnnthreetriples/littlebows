@@ -8,7 +8,7 @@ import { winLook } from "../../design/parts/reelsWin";
 import { revueLook } from "../../design/parts/reelsRevue";
 import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, TAU } from "../../fx/curves";
 import { Digits, digitAt, long, Roll } from "./digits";
-import { bake, blink, middle, spr } from "./parts";
+import { bake, blink, middle, spr, swapArt } from "./parts";
 import { shock } from "./win/ring";
 
 const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10, QUIET = 3, OFF = -Infinity; // not-look: frames; it is not
@@ -48,8 +48,10 @@ export class Counter extends Container {
   private readonly roll = new Roll();
   private readonly slots: Slot[] = [];
   /** a gear at each end of the shaft, a small one that bites into it */
+  private readonly shafts: Sprite[];
   private readonly gears: Sprite[];
   private readonly pinions: Sprite[];
+  private demo = false;
   private readonly icons: Record<"video" | "key", Sprite>;
   private icon: { s: Sprite; slot: number; t: number; k: number } | null = null;
   private count = 0;
@@ -92,11 +94,11 @@ export class Counter extends Container {
   constructor() {
     super({ label: "counter" });
     this.position.set(C.x, C.y);
-    const shafts = [-1, 1].map((side) => {
+    const shafts = (this.shafts = [-1, 1].map((side) => {
       const a = spr("rl_axle", side * C.axle.x);
       a.scale.x = -side;
       return a;
-    });
+    }));
     this.gears = [0, 1].map(() => spr("rl_gear_g", 0, 0, C.gear));
     this.pinions = [0, 1].map(() => spr("rl_gear_c", 0, C.pinion.y, C.pinion.k));
     this.addChild(...shafts, ...this.pinions, ...this.gears);
@@ -126,6 +128,19 @@ export class Counter extends Container {
     }
     this.light.eventMode = "none";
     this.place();
+  }
+  /** Switches the counter's gears, axles, empty drum cells and stamped noughts between warm gold and brushed demo silver. */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    this.demo = on;
+    for (let i = 0; i < this.shafts.length; i++) swapArt(this.shafts[i], "rl_axle", on);
+    for (let i = 0; i < this.gears.length; i++) swapArt(this.gears[i], "rl_gear_g", on);
+    for (let i = 0; i < this.pinions.length; i++) swapArt(this.pinions[i], "rl_gear_c", on);
+    for (let i = 0; i < this.slots.length; i++) {
+      swapArt(this.slots[i].bg, "rl_cell", on);
+      swapArt(this.slots[i].glass, "rl_cell_glass", on);
+    }
+    swapArt(this.dim, "rl_nought", on);
   }
   get value(): number {
     return this.roll.goal;

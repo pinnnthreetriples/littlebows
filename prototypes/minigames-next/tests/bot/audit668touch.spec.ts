@@ -17,7 +17,7 @@ for(const target of ["gem","auto"])test("touch at zero across topup "+target,asy
    return json(r,reelsSpin({ticket:"bought",cost:20,paid:true},{tries:has.tries,play_id:500+hits}));
  });
  await enter(page); await settle(page);
- await tapText(page,/^Демо · Купить попытки$/);
+ await tapLabel(page,"demoBadge");
  await expect.poll(async()=>(await texts(page)).some(t=>t.text==="ПОПЫТКИ")).toBe(true);
  await settle(page);
  await tapText(page,/^×\s?5$/);
@@ -57,7 +57,7 @@ test("series after refill",async({page})=>{
  await enter(page); await settle(page);
  await tapLabel(page,"fast"); await tapLabel(page,"plusB"); await tapLabel(page,"gem");
  await until(page,r=>r.tickets===0&&!r.busy&&!!r.buyBtn,"initial batch used"); expect(hits).toBe(5);
- await tapText(page,/^Демо · Купить попытки$/);
+ await tapLabel(page,"demoBadge");
  await expect.poll(async()=>(await texts(page)).some(t=>t.text==="ПОПЫТКИ")).toBe(true);
  await settle(page);
  await tapText(page,/^×\s?5$/);

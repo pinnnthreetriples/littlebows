@@ -12,7 +12,7 @@ import { ease } from "../../design/tokens";
 import { approach, mixTint } from "../../fx/curves";
 import type { Acts } from "./acts";
 import { shake } from "./nay";
-import { spr } from "./parts";
+import { spr, swapArt } from "./parts";
 
 const D = reelsLook.console, B = D.button, L = deskLook, P = L.plate, Z = L.bolt, A = L.auto, N = L.nay, NEAR = 0.004; // not-look: a share that is as good as reached
 const ONE = { x: 1, y: 1 } as const; // not-look: its own size
@@ -192,6 +192,19 @@ export class Knobs {
   /** Cancels any in-flight button presses (e.g. when spend mode transitions from demo to real). */
   cancelPresses(): void {
     for (const h of this.handles) h.cancel();
+  }
+  private demo = false;
+  /** Switches non-CTA console buttons (minus, plusB, fast, auto) to brushed demo silver, leaving emerald `plusT` vivid. */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    this.demo = on;
+    for (const name of NAMES) {
+      if (name === "plusT" || name === "plusS") continue;
+      const K: Look = D.buttons[name], b = this.of[name];
+      if (K.art) swapArt(b.face, K.art, on);
+      if (K.sign && b.sign) swapArt(b.sign, K.sign, on);
+    }
+    swapArt(this.play, "rl_i_play", on);
   }
   /** it is let go: the light flashes over it and runs out from under its rim */
   private clicked(name: ButtonName): void {

@@ -15,6 +15,7 @@ import { LATER_SHEETS, SHOW_ART } from "../design/art";
 import { ease, time } from "../design/tokens";
 import { PREVIEW_COLS, reelsLook } from "../design/parts/reels";
 import { couponLook } from "../design/parts/reelsCoupon";
+import { deskLook } from "../design/parts/reelsDesk";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { uiLook } from "../design/parts/ui";
@@ -61,7 +62,7 @@ const SHOWS = 4; // not-look: a share of the 16.7 ms frame
 const REHEARSE = 2; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s; they leave the card once nothing was drawn with them for `idle` ms */
 const LATER = { rest: 1.8, again: 2, idle: 1000 }; // not-look: the network's times
-const SHOWS_ART: readonly string[] = [...new Set(Object.values(SHOW_ART).flat())], NONE: readonly string[] = [];
+const SHOWS_ART: readonly string[] = [...new Set(Object.values(SHOW_ART).flat())], DEMO_SHEETS: readonly string[] = ["demo"], NONE: readonly string[] = [];
 /** what this spin's shows are drawn with (`SHOW_ART`) */
 const artOf = (show: ReelsPlay): readonly string[] => {
   const big = show.stars >= reelsLook.flow.big;
@@ -91,13 +92,15 @@ class Reels implements Scene {
   /** the way back where Telegram has none (ui/pixi/back.ts), in the theatre too (it shares a batch with what flies there), and where it stands on
    *  the screen: no blow moves it */
   private arrow: BackArrow | null = null;
-  /** «?», at the other end of the top */
+  /** «?», at the other end of the top (and its brushed-silver twin in 0-attempts demo mode) */
   private help!: Container;
+  private helpDemo: Sprite | null = null;
   private helpX = 0;
   /** calm top-center buy-attempts / demo pill (text switches without showing «Демо» over real spins or real wins) */
   private buyBtn: Container | null = null;
   private buyTxt: Label | null = null;
   private buyPerch: Container | null = null;
+  private inDemo = false;
   private buyX = 0;
   private buyScale = 1;
   /** what keeps «?» and the arrow there: their own scale is the press of the finger */
@@ -170,8 +173,8 @@ class Reels implements Scene {
     this.more = more;
     made.unshift(...this.machine.stage.words(), ...this.machine.stage.first());
     while (!runAhead(made, slice())) await nextFrame();
-    const { falling, wind, spin, tense, magic, win, tally, tickets, life, board, root } = this.machine.stage;
-    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board, ...(this.buyBtn ? [this.buyBtn] : [])], undefined, slice);
+    const { falling, wind, spin, tense, magic, win, tally, tickets, life, board, desk, root } = this.machine.stage;
+    await this.warm([...falling, wind.words, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, tickets.body, tickets.shine, life.shine, board, ...(this.inDemo ? [desk.demoArch] : []), ...(this.buyBtn ? [this.buyBtn] : [])], undefined, slice);
     // a small picture that is in none of these (a digit of the price, the edge of a card) may be the first on its page: the page goes now, not in the middle of a show
     warm(openPages(PAGES));
     // and what stands there from the first frame: that frame sends nothing
@@ -336,14 +339,19 @@ class Reels implements Scene {
     }
     this.ground.forEach((g, i) => this.machine.stage.root.addChildAt(g, i));
     this.help = helpButton(() => void (!this.machine.busy && this.free() && openReelsRules()));
+    const hd = pic("rl_help_d", HELP);
+    hd.visible = false;
+    this.help.addChild(hd);
+    this.helpDemo = hd;
     const B = topLook.buy;
     const buy = new Container({ label: "buyTries" });
     const bg = plate(B.w, B.h, B.plate);
     bg.anchor.set(0.5);
-    const txt = label(words.buyTries, "hot", { align: "center", fit: B.w - 2 * B.padX });
+    const txt = label(words.buyTriesReal, "hot", { align: "center", fit: B.w - 2 * B.padX });
     txt.y = -txt.drop;
     buy.addChild(bg, txt);
     pressable(buy, () => void (!this.kept && this.free() && this.shop(true)), { hit: { x: -B.w / 2, y: -B.h / 2, w: B.w, h: B.h } });
+    pressable(this.machine.stage.desk.demoArch, () => void (!this.kept && this.free() && this.shop(true)), { hit: deskLook.demoArch.hit });
     this.buyTxt = txt;
     this.buyBtn = buy;
     this.buyPerch = new Container({ label: "buyPerch" });
@@ -513,6 +521,7 @@ class Reels implements Scene {
     this.buyBtn = null;
     this.buyTxt = null;
     this.buyPerch = null;
+    this.helpDemo = null;
     this.arrow = null;
     this.rulesQ.length = 0;
     this.rulesDue = false;
@@ -592,7 +601,7 @@ class Reels implements Scene {
   }
   private updateBuyBtn(): void {
     if (!this.buyBtn || !this.buyTxt || this.buyBtn.destroyed || this.buyTxt.destroyed) return;
-    const demo = this.demoBanner();
+    const demo = (this.inDemo = this.demoBanner());
     const buyOnly =
       !demo &&
       !this.kept &&
@@ -601,21 +610,25 @@ class Reels implements Scene {
       this.machine.spinMode === "none" &&
       reelsWaits() === null &&
       this.nextAction() === "demo";
-    const show = demo || buyOnly;
-    this.buyBtn.visible = show;
-    this.buyBtn.eventMode = show ? "static" : "none";
-    if (show) {
-      const nextText = demo ? words.buyTries : words.buyTriesReal;
-      if (this.buyTxt.text !== nextText) {
-        this.buyTxt.text = nextText;
-        this.buyTxt.y = -this.buyTxt.drop;
-      }
+    this.machine.stage.setDemo(demo);
+    if (this.helpDemo && !this.helpDemo.destroyed) {
+      this.helpDemo.visible = demo;
+      for (let i = 0; i < this.help.children.length; i++) if (this.help.children[i] !== this.helpDemo) this.help.children[i].visible = !demo;
+    }
+    // In demo mode, the sculpted silver arch («ДЕМО») and curved «БЕЗ ПРИЗОВ» plaque replace the top pill completely;
+    // keep the small top-center «Купить попытки» pill only when showing a settled real win at 0 tries.
+    this.buyBtn.visible = buyOnly;
+    this.buyBtn.eventMode = buyOnly ? "static" : "none";
+    if (buyOnly && this.buyTxt.text !== words.buyTriesReal) {
+      this.buyTxt.text = words.buyTriesReal;
+      this.buyTxt.y = -this.buyTxt.drop;
     }
   }
   private buySources(): TextureSource[] {
     if (!this.buyBtn || this.buyBtn.destroyed) return [];
     const out = new Set<TextureSource>();
     sourcesOf(this.buyBtn, out);
+    if (this.inDemo) sourcesOf(this.machine.stage.desk.demoArch, out);
     return [...out];
   }
 
@@ -753,6 +766,7 @@ class Reels implements Scene {
     this.machine.step(dt);
     if (!this.machine.busy) this.art = NONE;
     if (this.made) coolLater(SHOWS_ART, this.art, LATER.idle);
+    coolLater(DEMO_SHEETS, this.inDemo ? DEMO_SHEETS : NONE, LATER.idle);
     this.rules();
     this.still();
     this.show(0, !this.narrow || !stage.roofed);
@@ -772,7 +786,7 @@ class Reels implements Scene {
     const { stage } = this.machine;
     return {
       s: this.s, made: this.made, staged: this.staged, busy: this.machine.busy, quiet: this.machine.quiet, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
-      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars, buyBtn: !!this.buyBtn?.visible, demoBanner: this.demoBanner(), spinMode: this.machine.spinMode, resultMode: this.machine.resultMode, nextAction: this.nextAction(),
+      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars, buyBtn: !!this.buyBtn?.visible || stage.desk.demoArch.visible, demoBanner: this.demoBanner(), spinMode: this.machine.spinMode, resultMode: this.machine.resultMode, nextAction: this.nextAction(),
     };
   }
 }

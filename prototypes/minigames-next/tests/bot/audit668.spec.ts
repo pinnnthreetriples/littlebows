@@ -16,7 +16,7 @@ for(const target of ["gem","auto"])test("hold at zero across topup "+target,asyn
    return json(r,reelsSpin({ticket:"bought",cost:20,paid:true},{tries:has.tries,play_id:500+hits}));
  });
  await enter(page); await settle(page);
- await tapText(page,/^Демо · Купить попытки$/);
+ await tapLabel(page,"demoBadge");
  await expect.poll(async()=>(await texts(page)).some(t=>t.text==="ПОПЫТКИ")).toBe(true);
  await settle(page);
  await tapText(page,/^×\s?5$/);

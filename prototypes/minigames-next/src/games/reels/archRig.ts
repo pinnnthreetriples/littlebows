@@ -10,7 +10,7 @@ import type { Moment } from "../../design/parts/reelsDeskMoves";
 import { approach, clamp01, lerp, mixTint, mod } from "../../fx/curves";
 import { ArchMoves, type Limbs } from "./archMoves";
 import type { Glint } from "./glint";
-import { blink, spr } from "./parts";
+import { blink, spr, swapArt } from "./parts";
 import { Curve, Strand } from "./strand";
 
 const X = L.x, R = reelsLook.arch, S = L.spark, WIDE = reelsLook.stage.w, NEAR = 0.01, CON = L.con; // not-look: a light nobody sees
@@ -92,6 +92,8 @@ export class ArchRig {
   /** how much the word burns, 0..1 */
   private burnt = 0;
   private burnT = 0;
+  /** 0-attempts demo look: silver arch, «ДЕМО» instead of «WIN», lamps and ruby glow extinguished */
+  private demo = false;
   private readonly bow = (u: number): number => this.moves.string(u);
 
   constructor(counter: Container) {
@@ -126,9 +128,40 @@ export class ArchRig {
     });
     this.pose(1);
   }
+  /** Switches the arch between bright gold «WIN» and cold brushed-silver «ДЕМО» (0-attempts demo mode). */
+  setDemo(on: boolean): void {
+    if (this.demo === on) return;
+    this.demo = on;
+    swapArt(this.word, "rl_ar_win", on, "rl_ar_demo");
+    if (on) this.fire.visible = false;
+    swapArt(this.cloth, "rl_ar_cloth", on);
+    swapArt(this.band, "rl_ar_band", on);
+    swapArt(this.plate, "rl_ar_plate", on);
+    swapArt(this.board, "rl_ar_board", on);
+    swapArt(this.crown, "rl_ar_crown", on);
+    swapArt(this.crest, "rl_ar_crest", on);
+    swapArt(this.ruby, "rl_ar_ruby", on);
+    swapArt(this.rope, "rl_dk_rope", on);
+    swapArt(this.beads, "rl_dk_bead", on);
+    for (let i = 0; i < this.swags.length; i++) swapArt(this.swags[i].s, "rl_ar_swag", on);
+    for (let i = 0; i < this.stars.length; i++) swapArt(this.stars[i].s, "rl_dk_star", on);
+    for (let i = 0; i < this.drops.length; i++) swapArt(this.drops[i].s, "rl_dk_rosette", on);
+    for (let i = 0; i < this.scrolls.length; i++) swapArt(this.scrolls[i].s, "rl_dk_scroll", on);
+    for (let i = 0; i < this.palms.length; i++) swapArt(this.palms[i].s, "rl_ar_palm", on);
+    for (let i = 0; i < this.wings.length; i++) swapArt(this.wings[i].s, "rl_ar_wing", on);
+    for (let i = 0; i < this.orns.length; i++) swapArt(this.orns[i].s, "rl_dk_orn", on);
+    for (let i = 0; i < this.sides.length; i++) swapArt(this.sides[i].s, "rl_ar_side", on);
+    this.lamps.visible = !on;
+    this.lights.visible = !on;
+  }
   /** the word burns as much as there is a win, 0..1: it is slammed on its board as the win comes, trembles like a flame, and goes out slowly */
   burn(dt: number, to: number): void {
     const F = R.sign, { fire, moves } = this;
+    if (this.demo) {
+      this.burnt = 0;
+      fire.visible = false;
+      return;
+    }
     if (to > P.word.again && this.burnt < P.word.again && this.core.visible) moves.slam();
     this.burnT += dt;
     this.burnt = approach(this.burnt, to, to > this.burnt ? F.up : F.down, dt);
