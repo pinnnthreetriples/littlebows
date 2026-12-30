@@ -370,7 +370,7 @@ export function playBody(over: Record<string, unknown> = {}) {
 
 /** The withdrawal of stars in /api/state and /api/withdraw. */
 export function withdrawBody(over: Record<string, unknown> = {}) {
-  return { min: 100, available: 0, need_deposit: false, wager_left: 0, pending: 0, ...over };
+  return { min: 100, available: 0, need_deposit: false, wager_left: 0, wager_tries: 0, pending: 0, ...over };
 }
 
 /** POST /api/room/spin: the key paid sector 6 (10 stars). */

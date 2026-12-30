@@ -1692,6 +1692,10 @@
           "description": "The stars still to be played before the minimum withdrawal is unlocked (antifraud.py).",
           "type": "integer"
         },
+        "wager_tries": {
+          "description": "Exact bought tries still to play before the minimum withdrawal is unlocked (antifraud.py).",
+          "type": "integer"
+        },
         "pending": {
           "description": "The stars asked for and not sent yet.",
           "type": "integer"
@@ -1702,6 +1706,7 @@
         "available",
         "need_deposit",
         "wager_left",
+        "wager_tries",
         "pending"
       ],
       "title": "ServerWithdraw",

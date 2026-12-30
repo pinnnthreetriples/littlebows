@@ -24,6 +24,7 @@ async def test_a_fresh_player_sees_withdrawal_requirements(
         "available": 0,
         "need_deposit": True,
         "wager_left": MIN,
+        "wager_tries": MIN // 25,
         "pending": 0,
     }
 
@@ -40,6 +41,7 @@ async def test_fresh_user_with_wager_withdraws_immediately_without_entering_room
         "available": 600,
         "need_deposit": False,
         "wager_left": 0,
+        "wager_tries": 0,
         "pending": 0,
     }
     resp = await take(web)
@@ -145,6 +147,7 @@ async def test_gates_disabled_lets_any_min_balance_out(
         "available": MIN + 20,
         "need_deposit": False,
         "wager_left": 0,
+        "wager_tries": 0,
         "pending": 0,
     }
     resp = await take(web)

@@ -199,3 +199,39 @@ async def test_the_game_counts_what_it_gave_and_what_was_used(uow: Uow) -> None:
     assert await uow.discounts.won_totals() == {game_id: (1, 0)}
     await _win(uow, game_id, "d3", NOW + timedelta(hours=HOURS + 1))  # after expiry: new one
     assert await uow.discounts.won_totals() == {game_id: (2, 0)}
+
+
+async def test_refund_release_deduplicates_against_stronger_active_won_coupon(uow: Uow) -> None:
+    """Refunding a purchase that used a 20% won coupon while a 25% won coupon is active keeps
+    only the 25% coupon usable."""
+    game_id, tier_id = await _wheel(uow, percent=20, tries=2)
+    await _win(uow, game_id, "c20", NOW)
+    [promo20] = await uow.discounts.won_codes(USER, NOW)
+    assert await uow.promos.consume(promo20.id, USER, 701, NOW + timedelta(minutes=5))
+    for prize in await uow.games.prizes(tier_id):
+        if prize.discount_pct:
+            prize.discount_pct = 25
+    await uow.commit()
+    await _win(uow, game_id, "c25", NOW + timedelta(minutes=10))
+    await uow.promos.release(701, NOW + timedelta(minutes=15))
+    await uow.commit()
+    usable = await uow.discounts.won_codes(USER, NOW + timedelta(minutes=20))
+    assert [p.percent for p in usable] == [25]
+
+
+async def test_refund_release_upgrades_and_deactivates_weaker_active_won_coupon(uow: Uow) -> None:
+    """Refunding a purchase that used a 25% won coupon while a 20% won coupon is active restores
+    the 25% coupon and deactivates the weaker 20% one."""
+    game_id, tier_id = await _wheel(uow, percent=25, tries=2)
+    await _win(uow, game_id, "c25", NOW)
+    [promo25] = await uow.discounts.won_codes(USER, NOW)
+    assert await uow.promos.consume(promo25.id, USER, 702, NOW + timedelta(minutes=5))
+    for prize in await uow.games.prizes(tier_id):
+        if prize.discount_pct:
+            prize.discount_pct = 20
+    await uow.commit()
+    await _win(uow, game_id, "c20", NOW + timedelta(minutes=10))
+    await uow.promos.release(702, NOW + timedelta(minutes=15))
+    await uow.commit()
+    usable = await uow.discounts.won_codes(USER, NOW + timedelta(minutes=20))
+    assert [p.percent for p in usable] == [25]

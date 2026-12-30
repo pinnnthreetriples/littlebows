@@ -96,7 +96,7 @@ export interface Pretend {
   tries?: number; free?: boolean; play?: number; out?: number; keys?: number;
   /** the percent of the player's discount */
   offer?: number;
-  withdraw?: { available?: number; needDeposit?: boolean; wagerLeft?: number; pending?: number };
+  withdraw?: { available?: number; needDeposit?: boolean; wagerLeft?: number; wagerTries?: number; pending?: number };
   gifts?: GiftState;
   /** nobody has seen him yet: the lessons open, the room is not found, the history is empty */
   newcomer?: boolean;

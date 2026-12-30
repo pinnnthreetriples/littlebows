@@ -21,7 +21,7 @@ export const changing = (): string[] => server.sent.filter((x) => x.method !== "
 export const bodies = (path: string): Body[] => server.sent.filter((x) => x.path === path).map((x) => x.body!);
 
 const sector = (index: number, prize: Body): Body => ({ index, prize_ids: [index + 1], videos: 0, tries: 0, discount: 0, name: "", price_cents: 0, rarity: 0, ...prize });
-export const WITHDRAW = { min: 50, available: 0, need_deposit: false, wager_left: 0, pending: 0 };
+export const WITHDRAW = { min: 50, available: 0, need_deposit: false, wager_left: 0, wager_tries: 0, pending: 0 };
 export const GIFTS = { spent: 975, items: [{ kind: "super", goal: 1000, count: 50, state: "save", url: null }, { kind: "full", goal: 3000, count: 0, state: "save", url: null }] };
 /** the wheel; `free`: the day's free try is here */
 export const wheel = (free = false): Body => ({ id: 1, kind: "wheel", free_available: free, tiers: [{ id: 1, prizes: [], sectors: [

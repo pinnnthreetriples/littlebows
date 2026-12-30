@@ -60,7 +60,7 @@ describe("the demo", () => {
     expect(numbers()).toEqual({ tries: 0, keys: 2, play: 40, out: 60, stars: 100, free: false, spent: 1200, available: 0 });
     expect([game.freeLeft(), game.getOffer()?.pct, game.offerLeft(game.getOffer()!), game.videoUnit()]).toEqual([30, 25, 90, 80]);
     expect([game.giftOf("super"), game.giftOf("full")?.state, game.getRoom().map((p) => p.n), game.getSectors().length]).toEqual([null, "taken", [7, 8], 5]);
-    expect(game.getWithdraw()).toEqual({ min: 500, available: 0, needDeposit: false, wagerLeft: 120, pending: 0 });
+    expect(game.getWithdraw()).toEqual({ min: 500, available: 0, needDeposit: false, wagerLeft: 120, wagerTries: 0, pending: 0 });
   });
 
   it("takes and gives its numbers on the page: a play, the room, the chests, the sale, the payments, the withdrawal", async () => {

@@ -22,7 +22,7 @@ from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.antifraud import available_to_withdraw, check_take
+from shop_bot.services.games.antifraud import check_take, withdraw_gate
 from shop_bot.services.games.pay_out import pay_out
 from shop_bot.services.games.shapes.room import ServerWithdraw, Withdrawn, WithdrawStatus
 from shop_bot.services.i18n import mark, t
@@ -55,9 +55,9 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime | None = None
     del now  # unused since the timed window was removed; kept for existing callers
     least = await min_withdraw(uow)
     if user is None:
-        available, need_deposit, wager_left = 0, False, 0
+        available, need_deposit, wager_left, wager_tries = 0, False, 0, 0
     else:
-        available, need_deposit, wager_left = await available_to_withdraw(
+        available, need_deposit, wager_left, wager_tries = await withdraw_gate(
             uow, user.id, user.game_stars_out, least
         )
     return {
@@ -65,6 +65,7 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime | None = None
         "available": available,
         "need_deposit": need_deposit,
         "wager_left": wager_left,
+        "wager_tries": wager_tries,
         "pending": 0 if user is None else await uow.payout_lists.pending(user.id),
     }
 

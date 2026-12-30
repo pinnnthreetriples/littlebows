@@ -303,9 +303,9 @@ describe("the chests of a discount", () => {
 describe("the withdrawal", () => {
   const ready = { ...WITHDRAW, available: 70 };
   it("reads eligibility fields from the server", async () => {
-    expect(game.getWithdraw()).toEqual({ min: 50, available: 0, needDeposit: false, wagerLeft: 0, pending: 0 });
-    await start({ withdraw: { min: 100, available: 60, need_deposit: true, wager_left: 40, pending: 25 } });
-    expect(game.getWithdraw()).toEqual({ min: 100, available: 60, needDeposit: true, wagerLeft: 40, pending: 25 });
+    expect(game.getWithdraw()).toEqual({ min: 50, available: 0, needDeposit: false, wagerLeft: 0, wagerTries: 0, pending: 0 });
+    await start({ withdraw: { min: 100, available: 60, need_deposit: true, wager_left: 40, wager_tries: 3, pending: 25 } });
+    expect(game.getWithdraw()).toEqual({ min: 100, available: 60, needDeposit: true, wagerLeft: 40, wagerTries: 3, pending: 25 });
   });
 
   it("takes out the won stars alone", async () => {

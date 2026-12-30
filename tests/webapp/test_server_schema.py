@@ -11,7 +11,14 @@ import pytest
 from shop_bot.services.games.shapes import STRICT
 from tests.webapp.contract_shapes import SCHEMA, SHAPES, check, check_answer, schema
 
-WINDOW = {"min": 100, "available": 0, "need_deposit": False, "wager_left": 0, "pending": 0}
+WINDOW = {
+    "min": 100,
+    "available": 0,
+    "need_deposit": False,
+    "wager_left": 0,
+    "wager_tries": 0,
+    "pending": 0,
+}
 SPIN = {
     "spin_id": 1,
     "prize_id": 7,

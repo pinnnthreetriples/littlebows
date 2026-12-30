@@ -31,10 +31,10 @@ export function tookGift(kind: GiftKind): ServerGift {
 /** Withdrawal eligibility: `min` is the owner's setting; `available` is the amount withdrawable right now (partial up to the
  *  wagering cap if >= min, else 0); `needDeposit`, `wagerLeft`: what else is asked of the player; `pending`: the stars asked
  *  for that the owner has not sent yet. */
-export interface Withdraw { min: number; available: number; needDeposit: boolean; wagerLeft: number; pending: number }
-let wd: Withdraw = { min: 500, available: 0, needDeposit: false, wagerLeft: 0, pending: 0 };
+export interface Withdraw { min: number; available: number; needDeposit: boolean; wagerLeft: number; wagerTries: number; pending: number }
+let wd: Withdraw = { min: 500, available: 0, needDeposit: false, wagerLeft: 0, wagerTries: 0, pending: 0 };
 export const wdOf = (w: ServerWithdraw): Withdraw => ({
-  min: w.min, available: Math.max(0, w.available ?? 0), needDeposit: !!w.need_deposit, wagerLeft: Math.max(0, w.wager_left ?? 0), pending: w.pending ?? 0,
+  min: w.min, available: Math.max(0, w.available ?? 0), needDeposit: !!w.need_deposit, wagerLeft: Math.max(0, w.wager_left ?? 0), wagerTries: Math.max(0, w.wager_tries ?? 0), pending: w.pending ?? 0,
 });
 /** Its fields told change, the others stay. */
 export const setWithdraw = (w: Partial<Withdraw>): void => void (wd = { ...wd, ...w });

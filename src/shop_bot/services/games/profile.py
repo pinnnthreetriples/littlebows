@@ -15,7 +15,7 @@ from aiogram.types import MessageEntity
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.game_discount import own
-from shop_bot.services.games.antifraud import still_asked, tries_left
+from shop_bot.services.games.antifraud import still_asked
 from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
@@ -51,7 +51,7 @@ async def withdrawal(uow: Uow, user_id: int) -> Withdrawal | None:
         short=max(0, found["min"] - stars),
         need_deposit=found["need_deposit"],
         wager_left=found["wager_left"],
-        tries_left=await tries_left(uow, found["need_deposit"], found["wager_left"]),
+        tries_left=found["wager_tries"],
     )
 
 

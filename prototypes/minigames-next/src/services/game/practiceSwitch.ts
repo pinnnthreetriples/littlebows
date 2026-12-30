@@ -72,9 +72,9 @@ function wear(p: Pretend): void {
   setLast(null);
   setFreeEnd(p.free ? null : clock() + PRETEND_FREE_IN);
   setOffer(p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null);
-  const needDeposit = !!w?.needDeposit, wagerLeft = w?.wagerLeft ?? 0, min = getWithdraw().min;
+  const needDeposit = !!w?.needDeposit, wagerLeft = w?.wagerLeft ?? 0, wagerTries = w?.wagerTries ?? 0, min = getWithdraw().min;
   const available = w?.available ?? (needDeposit || wagerLeft > 0 || out < min ? 0 : out);
-  setWithdraw({ available, needDeposit, wagerLeft, pending: w?.pending ?? 0 });
+  setWithdraw({ available, needDeposit, wagerLeft, wagerTries, pending: w?.pending ?? 0 });
   const st = p.gifts ?? "save", own = giftsNow().items;
   // the owner's own goals; a gift he has not set up is shown only when its state is asked for
   const items = (["super", "full"] as const).flatMap((kind): ServerGift[] => {

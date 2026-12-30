@@ -19,6 +19,8 @@ class ServerWithdraw(TypedDict):
     """A top-up is asked of the player first (antifraud.py)."""
     wager_left: int
     """The stars still to be played before the minimum withdrawal is unlocked (antifraud.py)."""
+    wager_tries: int
+    """Exact bought tries still to play before the minimum withdrawal is unlocked (antifraud.py)."""
     pending: int
     """The stars asked for and not sent yet."""
 

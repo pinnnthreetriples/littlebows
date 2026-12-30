@@ -113,7 +113,7 @@ function demoWithdraw(): Withdraw {
   const availParam = dev("wdavail");
   const available = availParam !== null ? Math.max(0, Number(availParam))
     : needDeposit || wagerLeft > 0 || wallet.out < min ? 0 : wallet.out;
-  return { min, available, needDeposit, wagerLeft, pending };
+  return { min, available, needDeposit, wagerLeft, wagerTries: 0, pending };
 }
 
 /** The demo's moves of this page (a withdrawal), newest first: the history shows them over its own rows. */

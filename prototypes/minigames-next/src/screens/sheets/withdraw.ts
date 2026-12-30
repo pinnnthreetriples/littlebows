@@ -49,7 +49,7 @@ const modeOf = (): Mode => {
 /** what the sheet says: only a change of it lays the lines out again (the wallet is told of every refresh) */
 const shows = (): string => {
   const w = getWithdraw(), { out, play, price } = getWallet();
-  return `${modeOf()} ${out} ${play} ${price} ${w.min} ${w.available} ${w.needDeposit} ${w.wagerLeft} ${w.pending}`;
+  return `${modeOf()} ${out} ${play} ${price} ${w.min} ${w.available} ${w.needDeposit} ${w.wagerLeft} ${w.wagerTries} ${w.pending}`;
 };
 
 const sheetOf = (): SheetOpts => ({ title: tk("wd.title"), tone: "epic", home: true });
@@ -384,9 +384,10 @@ function warmParts(inner: number): Step[] {
   ];
 }
 
-/** the bought tries still to play: the server counts stars, a player counts tries (a purchase alone is asked for: one) */
+/** the bought tries still to play: uses the server's exact pack-aware `wagerTries` when provided, falling back to `wagerLeft / price` in demo/practice */
 const triesLeft = (): number => {
   const w = getWithdraw();
+  if (w.wagerTries > 0) return Math.max(w.needDeposit ? 1 : 0, w.wagerTries);
   return Math.max(w.needDeposit ? 1 : 0, Math.ceil(w.wagerLeft / Math.max(1, getWallet().price)));
 };
 /** what the withdrawal takes, in the order a player meets it (the secret room's rules say the same) */

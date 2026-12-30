@@ -9,8 +9,11 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import StarMove
 from shop_bot.repos.uow import Uow
+from shop_bot.services import fulfil
+from shop_bot.services.games import profile
 from tests.webapp.account_helpers import (
     DONE,
     Buy,
@@ -174,3 +177,68 @@ async def test_a_purchase_long_ago_counts_the_same(
     await played(sessionmaker, 5, minutes_ago=5)
     await money_pack(sessionmaker, 5, 125)
     assert await counted(sessionmaker) == (125, 0, 0)
+
+
+async def test_plays_between_mark_paid_and_deliver_do_not_count_toward_new_pack(
+    buy: Buy, sessionmaker: async_sessionmaker
+) -> None:
+    """A bought try played between fulfil.mark_paid() and fulfil.deliver() must not retroactively
+    count toward the newly delivered money pack."""
+    del buy
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.users.add_tries(PLAYER, 1, bonus=False, kind="prize", ref=1)
+        invoice = Invoice(
+            user_id=PLAYER,
+            kind="game_tries",
+            item=100,
+            method="stars",
+            status="pending",
+            cents=0,
+            stars=1800,
+            discount_pct=10,
+        )
+        uow.add(invoice)
+        await uow.flush()
+        assert await fulfil.mark_paid(uow, invoice.id, "ch-split")
+        await uow.commit()
+        invoice_id = invoice.id
+    await played(sessionmaker, 1)
+    async with sessionmaker() as session:
+        assert await fulfil.deliver(Uow(session), invoice_id) is not None
+    assert (await accounts(sessionmaker))[0] == 100
+    assert await counted(sessionmaker) == (1800, 0, 0)
+
+
+async def test_discounted_pack_reports_exact_remaining_tries_at_every_step(
+    buy: Buy, web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """100-pack for 1800 ★ (base price 20 ★, min 500 ★, ×2): reports exact 56 -> 6 -> 1 -> 0 tries
+    in /api/state, POST /api/withdraw refusal, and profile.withdrawal."""
+    del buy
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("game_try_price_stars", "20")
+        await uow.commit()
+    await give(sessionmaker, stars=1200)
+    await money_pack(sessionmaker, 100, 1800, off=10, charge="ch-exact")
+    for step, want_left, want_tries, want_avail in (
+        (0, 1000, 56, 0),
+        (50, 100, 6, 0),
+        (5, 10, 1, 0),
+        (1, 0, 0, 504),
+    ):
+        if step:
+            await played(sessionmaker, step)
+        wd = await state(web)
+        assert (wd["wager_left"], wd["wager_tries"], wd["available"]) == (
+            want_left,
+            want_tries,
+            want_avail,
+        )
+        async with sessionmaker() as session:
+            prof = await profile.withdrawal(Uow(session), PLAYER)
+        assert prof is not None and prof.tries_left == want_tries
+        if want_tries:
+            resp = await take(web, f"exact-step-{want_tries}")
+            assert resp.status == 400 and f" {want_tries} " in (await resp.json())["message"]

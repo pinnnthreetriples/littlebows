@@ -126,10 +126,10 @@ test("the terms under the button: four concise terms with clickable Telegram rul
   await expect.poll(() => shows(page, /^НАКОПЛЕНО$/), { timeout: 15_000 }).toBe(true);
 });
 
-test("tries are still to play: said in tries, the button buys them", async ({ page }) => {
-  await profile(page, withdrawBody({ min: 500, available: 0, wager_left: 60 }));
+test("tries are still to play: uses exact server wager_tries over nominal division, the button buys them", async ({ page }) => {
+  await profile(page, withdrawBody({ min: 500, available: 0, wager_left: 100, wager_tries: 6 }));
   await expect.poll(() => shows(page, /^ОСТАЛОСЬ СЫГРАТЬ$/), { timeout: 15_000 }).toBe(true);
-  expect(await shows(page, /^3$/), "60 ★ are three tries of 25 ★").toBe(true);
+  await expect.poll(() => shows(page, /^6$/), { timeout: 15_000 }).toBe(true);
   expect(await shows(page, /^Вывести/)).toBe(false);
   expect(await shows(page, /^Купить попытки$/)).toBe(true);
 });

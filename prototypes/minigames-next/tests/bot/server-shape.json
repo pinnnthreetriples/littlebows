@@ -93,6 +93,7 @@
   "state.withdraw.need_deposit": "boolean",
   "state.withdraw.pending": "number",
   "state.withdraw.wager_left": "number",
+  "state.withdraw.wager_tries": "number",
   "state.won_total": "number",
   "play": "object",
   "play.cards": "array",
@@ -244,5 +245,6 @@
   "spin.withdraw.need_deposit": "boolean",
   "spin.withdraw.pending": "number",
   "spin.withdraw.wager_left": "number",
+  "spin.withdraw.wager_tries": "number",
   "spin.won_tries": "number"
 }

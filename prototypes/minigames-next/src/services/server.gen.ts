@@ -470,6 +470,10 @@ export interface ServerWithdraw {
    */
   wager_left: number;
   /**
+   * Exact bought tries still to play before the minimum withdrawal is unlocked (antifraud.py).
+   */
+  wager_tries: number;
+  /**
    * The stars asked for and not sent yet.
    */
   pending: number;
