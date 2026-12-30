@@ -87,22 +87,42 @@ def test_coupon_closed_moves_coupon_to_empty_and_gears_redirect_to_small_discoun
     geared = average(prizes, "free", gears=True, coupon_closed=True)
     assert geared.chances == pytest.approx((0.0, 0.2 + 0.7 * 0.4, 0.1 + 0.7 * 0.6, 0.0))
     assert sum(geared.chances) == pytest.approx(1.0)
-    # Without an open small discount, stars absorbs the whole empty + closed-coupon share
+    # When coupon AND discounts are both closed (or no open small discount remains for a table with
+    # configured non-cash small prizes), gears are suspended so stars never inflate to 100%
+    both = average(prizes, "free", gears=True, coupon_closed=True, discount_closed=True)
+    assert both.chances == pytest.approx((0.8, 0.2, 0.0, 0.0))
     no_disc = [p for p in prizes if p.kind != "discount"]
-    inflated = average(no_disc, "free", gears=True, coupon_closed=True)
-    assert inflated.chances == pytest.approx((0.0, 1.0, 0.0))
+    suspended = average(no_disc, "free", gears=True, coupon_closed=True)
+    assert suspended.chances == pytest.approx((70 / 90, 20 / 90, 0.0))
 
 
-def test_terms_share_uses_worst_case_of_coupon_open_and_closed() -> None:
+def test_terms_share_uses_worst_case_across_all_closure_scenarios() -> None:
     from shop_bot.services.games.reels.terms import Terms
 
-    # Without discount 25, coupon open gives 2.5 stars/25 = 10%, coupon closed gives 5 stars/25 = 20%
-    prizes = [
+    # Coupon closed with small discount open raises EV slightly above coupon open
+    with_disc = [
+        prize("empty", 0, weight=50),
+        prize("stars", 5, weight=20),
+        prize("discount", 25, weight=10),
+        prize("coupon", 20, weight=20),
+    ]
+    t = Terms(key_stars=50.0, price=25, gears=True)
+    open_ev = 5 * (0.2 + 0.5 * (20 / 50)) / 25
+    closed_ev = 5 * (0.2 + 0.7 * (20 / 50)) / 25
+    assert closed_ev > open_ev
+    assert t.share(with_disc, "free") == pytest.approx(closed_ev)
+
+    # Stars-only table (no non-cash small prizes configured) keeps gears active and sees 100% stars
+    stars_only = [prize("empty", 0, weight=50), prize("stars", 5, weight=50)]
+    assert t.share(stars_only, "free") == pytest.approx(5 / 25)
+
+    # Insufficient videos (stock=0) when key_stars=0 moves 0-value videos to empty -> gears turn into stars
+    low_key = [
         prize("empty", 0, weight=50),
         prize("stars", 5, weight=25),
-        prize("coupon", 20, weight=25),
+        prize("videos", 1, weight=25),
     ]
-    terms = Terms(key_stars=50.0, price=25, gears=True)
-    assert terms.share(prizes, "free") == pytest.approx(0.20)
+    zero_key = Terms(key_stars=0.0, price=25, gears=True)
+    assert zero_key.share(low_key, "free") == pytest.approx(5 / 25)
     plain_terms = Terms(key_stars=50.0, price=25, gears=False)
-    assert plain_terms.share(prizes, "free") == pytest.approx(0.05)
+    assert plain_terms.share(with_disc, "free") == pytest.approx(5 * 0.2 / 25)

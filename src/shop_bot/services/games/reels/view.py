@@ -10,9 +10,15 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import gears
+from shop_bot.services.games.reels.draw import drawable
 from shop_bot.services.games.reels.economics import FREE, average
+from shop_bot.services.games.reels.givers import GIVERS
 from shop_bot.services.games.reels.grid import lines
+from shop_bot.services.games.reels.shut import coupon_closed_now
 from shop_bot.services.games.sale import SALE_TIMEOUT
+from shop_bot.services.games.streak import coupon_of, gift_for
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.video_starter import capacity
 
 
 async def reels_json(uow: Uow, play: GamePlay) -> dict[str, Any]:
@@ -58,10 +64,25 @@ def prizes_json(prizes: Sequence[ReelPrize]) -> list[dict[str, Any]]:
     ]
 
 
-async def gears_json(uow: Uow, user_id: int) -> dict[str, int] | None:
-    """The round of gears that waits for the player, if there is one."""
+async def gears_json(
+    uow: Uow, user_id: int, now: datetime | None = None, *, day: str | None = None
+) -> dict[str, int] | None:
+    """The round of gears that waits for the player, if there is one and gears are currently
+    eligible (paused while all configured non-cash small prizes are closed so normal spins keep
+    working)."""
     waiting = await gears.open_round(uow, user_id)
-    return None if waiting is None else {"round": waiting, "all": gears.ALL, "step": gears.STEP}
+    if waiting is None:
+        return None
+    prizes = await uow.reels.prizes.all()
+    if prizes:
+        videos = {kind for kind, giver in GIVERS.items() if giver.videos}
+        found = drawable(prizes, await capacity(uow, user_id), GIVERS.keys(), videos)
+        gone = [prize for prize in prizes if prize not in found]
+        extra = day is not None and coupon_of(await gift_for(uow, user_id, day)) > 0
+        closed = await coupon_closed_now(uow, prizes, user_id, now or utc_now(), extra_coupon=extra)
+        if not gears.can_offer(prizes, gone, closed):
+            return None
+    return {"round": waiting, "all": gears.ALL, "step": gears.STEP}
 
 
 async def waits(uow: Uow, user_id: int, now: datetime) -> list[GamePlay]:

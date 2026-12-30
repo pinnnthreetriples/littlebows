@@ -10,11 +10,15 @@ export interface StreakGift { days: number; kind: ServerStreakGift["kind"]; n: n
 let streak: StreakGift | null = null;
 let streakOffer: Offer | null = null;
 export const dropStreak = (): void => void (streak = streakOffer = null);
+/** An expired, used, or unavailable streak coupon (`left === 0`, or no `left` and no active offer) must not open a fake gift sheet. */
+function deadCoupon(res: Play, g: ServerStreakGift): boolean {
+  return g.kind === "coupon" && (g.left === 0 || (!g.left && !offerOf(res.offer)));
+}
 /** The gift of this play waits for its window. `hide`: the window opens right after the play, so the numbers wait for it; a gift of
  *  another game is shown on the home, and until then the player must be able to use it. */
 export function keepStreak(res: Play, hide: boolean): void {
   const g = res.streak_gift;
-  if (!g || seen(res)) return; // an answer sent again after its gift was shown: the numbers have it
+  if (!g || seen(res) || deadCoupon(res, g)) return; // an answer sent again after its gift was shown or expired: do not present
   presentStreak(res, g);
   if (hide) setHidden({ tries: g.kind === "try" ? g.amount : 0, stars: g.kind === "stars" ? g.amount : 0, keys: g.kind === "key" ? g.amount : 0 });
   else if (g.kind === "stars") gain(g.amount, "out"); // taken out like the won ones (owner 2026-12-25)
@@ -38,7 +42,7 @@ function presentStreak(res: Play, g: ServerStreakGift): void {
 }
 /** a gift whose window the player never saw (the app was closed before it): the numbers have it already */
 export function unseenStreak(res: Play | null): void {
-  if (res?.streak_gift && !streak && !seen(res)) presentStreak(res, res.streak_gift);
+  if (res?.streak_gift && !streak && !seen(res) && !deadCoupon(res, res.streak_gift)) presentStreak(res, res.streak_gift);
 }
 /** The gift waiting for its window (null: none). */
 export const streakGift = (): StreakGift | null => streak;

@@ -77,6 +77,26 @@ async def won(uow: Uow, user_id: int, now: datetime, kind: str = SCOPE) -> Activ
     return best(usable)
 
 
+async def streak_coupon_ends(uow: Uow, play: GamePlay, now: datetime) -> datetime | None:
+    """UTC expiry of the coupon belonging to Day-4 streak `play`, if still usable at `now`; else
+    None. Prefers the coupon created by `play` itself (and stops there if it was used, expired, or
+    deactivated); only when dedup kept a pre-existing coupon does it look at equal/stronger won
+    coupons from `<= play.created_at`. Never binds to a coupon won after `play`."""
+    own_rows, prior_rows = await uow.discounts.streak_coupons_for(
+        play.user_id, play.created_at, play.streak_amount
+    )
+    pool = own_rows if own_rows else prior_rows
+    usable = [
+        Active(promo.percent, promo.code, promo.expires_at, won=True)
+        for _entry, promo in pool
+        if promo.expires_at is not None
+        and promo.expires_at > now
+        and await refusal(uow, promo, play.user_id, SCOPE, now) is None
+    ]
+    picked = best(usable)
+    return picked.ends_at if picked is not None else None
+
+
 async def own(uow: Uow, user_id: int, now: datetime, kind: str = SCOPE) -> Active | None:
     """The buyer's own discount on goods of `kind`: the best of the newbie's and the won ones."""
     return best([await active(uow, user_id, now, kind), await won(uow, user_id, now, kind)])

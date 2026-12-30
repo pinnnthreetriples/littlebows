@@ -14,7 +14,7 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
-from shop_bot.services.game_discount import won as won_discount
+from shop_bot.services.game_discount import streak_coupon_ends
 from shop_bot.services.games import gifts, sapper, tries, tries_for_stars, wallet
 from shop_bot.services.games import new_game as switch
 from shop_bot.services.games.chests import chests_json
@@ -205,6 +205,15 @@ async def _held_json(uow: Uow, play: GamePlay, now: datetime) -> dict[str, Any]:
     return {"held": True, "cards": await cards_json(uow, play)}
 
 
+async def _streak_gift_json(
+    uow: Uow, play: GamePlay, result: PlayResult, now: datetime
+) -> dict[str, Any] | None:
+    if result.gift is not None and result.gift.kind == COUPON_GIFT:
+        ends = await streak_coupon_ends(uow, play, now)
+        return gift_json(result.gift, play.created_at, now, ends_at=ends, resolved=True)
+    return gift_json(result.gift, play.created_at, now)
+
+
 async def play_json(
     uow: Uow, result: PlayResult, now: datetime | None = None, new_game: bool = False
 ) -> dict[str, Any]:
@@ -242,12 +251,7 @@ async def play_json(
     if not new_game:
         return body
     now = now or utc_now()
-    coupon_ends = None
-    if result.gift is not None and result.gift.kind == COUPON_GIFT:
-        active_won = await won_discount(uow, play.user_id, now)
-        if active_won is not None:
-            coupon_ends = active_won.ends_at
-    body["streak_gift"] = gift_json(result.gift, play.created_at, now, ends_at=coupon_ends)
+    body["streak_gift"] = await _streak_gift_json(uow, play, result, now)
     body["sector"] = await sector_index(uow, play)  # won.SECTOR_GAMES
     body["stars_balance"], body["keys"] = (user.game_stars, user.game_keys) if user else (0, 0)
     body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)

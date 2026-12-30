@@ -19,12 +19,14 @@ may go with the other, so a try is judged as if its spin always had all the gear
 round offered before the owner switched the gears off is kept."""
 
 import random
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from shop_bot.db.models.reels import EMPTY, ReelPrize, ReelSpin
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.policy import BOUGHT
+from shop_bot.services.games.reels.draw import open_weights, weight_of
 from shop_bot.services.games.reels.fund import BigPrizes
 from shop_bot.services.i18n import mark, t
 
@@ -33,6 +35,7 @@ ALL, STEP = 8, 5  # the gears of a round; the percent points each adds (all of t
 EVERY = 4  # the spins from one offer to the next
 SMALL_STARS = 10
 SMALL_DISCOUNT = 25
+NON_CASH_SMALL = frozenset({"discount", "coupon"})
 GONE = mark("Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.")
 
 
@@ -64,8 +67,41 @@ def small(prize: ReelPrize) -> bool:
     return prize.kind == "coupon"
 
 
-def _extra_weights(
-    prizes: Sequence[ReelPrize], weights: Sequence[int], coupon_weight: int
+def non_cash_small(prize: ReelPrize) -> bool:
+    """A non-cash small prize (small chest discount or coupon)."""
+    return small(prize) and prize.kind in NON_CASH_SMALL
+
+
+def eligible(prizes: Sequence[ReelPrize], weights: Sequence[int], source: str) -> bool:
+    """Whether gears may run on `weights` for `source`.
+
+    When the table configures non-cash small prizes for `source`, at least one of them must remain
+    open so closing both coupon and discounts never collapses the entire empty weight onto stars.
+    Tables without configured non-cash small prizes only require any open small prize."""
+    configured_non_cash = any(weight_of(p, source) > 0 and non_cash_small(p) for p in prizes)
+    if configured_non_cash:
+        return any(w > 0 and non_cash_small(p) for p, w in zip(prizes, weights, strict=True))
+    return any(w > 0 and small(p) for p, w in zip(prizes, weights, strict=True))
+
+
+def can_offer(
+    prizes: Sequence[ReelPrize],
+    gone: Collection[ReelPrize],
+    held: Collection[ReelPrize],
+) -> bool:
+    """Whether a gears round may be offered or played given archive `gone` and `held` closures
+    across every active try source (bought and free)."""
+    for source in (BOUGHT, "free"):
+        if not any(weight_of(p, source) > 0 for p in prizes):
+            continue
+        weights = open_weights(prizes, source, gone=gone, held=held)
+        if weights is not None and not eligible(prizes, weights, source):
+            return False
+    return True
+
+
+def extra_weights(
+    prizes: Sequence[ReelPrize], weights: Sequence[int], coupon_weight: int = 0
 ) -> list[float]:
     extra: list[float] = [
         weight if small(p) else 0 for p, weight in zip(prizes, weights, strict=True)
@@ -79,6 +115,9 @@ def _extra_weights(
     return extra
 
 
+_extra_weights = extra_weights
+
+
 def draw(
     prizes: Sequence[ReelPrize],
     weights: Sequence[int],
@@ -86,12 +125,17 @@ def draw(
     rng: random.Random,
     *,
     coupon_weight: int = 0,
+    source: str | None = None,
 ) -> Drawn | None:
     """One prize by the `weights` left after the closures (draw.open_weights), with `caught` gears.
     `coupon_weight`: closed coupon weight redirected onto open small `discount` prize(s) so stars
     do not inflate when an active coupon blocks repeat coupons.
-    None: all are caught and no small prize is open, so the promise could not be kept."""
-    extra = _extra_weights(prizes, weights, coupon_weight)
+    None: all are caught and gears cannot honour the promise (no eligible small prize open)."""
+    extra = (
+        [0.0] * len(prizes)
+        if source is not None and not eligible(prizes, weights, source)
+        else extra_weights(prizes, weights, coupon_weight)
+    )
     if caught >= ALL and not any(extra):
         return None
     prize = rng.choices(prizes, weights)[0]

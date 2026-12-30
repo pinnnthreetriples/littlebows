@@ -68,7 +68,7 @@ async def _can_make_chests(uow: Uow, user_id: int) -> bool:
     return not (0 < starters < COUNT)
 
 
-async def _coupon_closed(
+async def coupon_closed_now(
     uow: Uow,
     prizes: Sequence[ReelPrize],
     user_id: int,
@@ -76,6 +76,8 @@ async def _coupon_closed(
     *,
     extra_coupon: bool = False,
 ) -> list[ReelPrize]:
+    """Prizes closed by the repeat-coupon rule at `utc` (coupon, and discount when 3 chests from
+    one pool cannot be built)."""
     if not any(prize.kind in ("coupon", "discount") for prize in prizes):
         return []
     if not extra_coupon and not await _has_coupon(uow, user_id, utc):
@@ -86,6 +88,9 @@ async def _coupon_closed(
     ):
         blocked.add("discount")
     return [prize for prize in prizes if prize.kind in blocked]
+
+
+_coupon_closed = coupon_closed_now
 
 
 async def shut_now(

@@ -80,16 +80,25 @@ def columns(gift: Gift | None) -> dict[str, Any]:
 
 
 def gift_json(
-    gift: Gift | None, given: datetime, now: datetime, *, ends_at: datetime | None = None
+    gift: Gift | None,
+    given: datetime,
+    now: datetime,
+    *,
+    ends_at: datetime | None = None,
+    resolved: bool = False,
 ) -> dict[str, Any] | None:
-    """The gift for the page; a coupon tells the actual seconds `left` (`ends_at` when known, e.g.
-    an existing equal/stronger coupon kept by `grant`, else `HOURS` from `given`). `given`, `now`: UTC."""
+    """The gift for the page; a coupon tells the actual seconds `left`. When `resolved` is True,
+    `ends_at is None` means no usable coupon remains for this gift (`left = 0`, never falling back
+    to `given + 24h`). `given`, `now`: UTC."""
     if gift is None:
         return None
     body: dict[str, Any] = {"kind": gift.kind, "amount": gift.amount}
     if gift.kind == COUPON_GIFT:
-        end = ends_at if ends_at is not None else given + timedelta(hours=HOURS)
-        body["left"] = max(0, int((end - now).total_seconds()))
+        if resolved:
+            body["left"] = 0 if ends_at is None else max(0, int((ends_at - now).total_seconds()))
+        else:
+            end = ends_at if ends_at is not None else given + timedelta(hours=HOURS)
+            body["left"] = max(0, int((end - now).total_seconds()))
     return body
 
 

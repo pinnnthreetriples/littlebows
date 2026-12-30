@@ -88,6 +88,36 @@ class DiscountRepo:
         found = (await self.session.execute(stmt)).first()
         return (found[0], found[1]) if found is not None else None
 
+    async def streak_coupons_for(
+        self, user_id: int, at: datetime, min_percent: int
+    ) -> tuple[list[tuple[WonDiscount, PromoCode]], list[tuple[WonDiscount, PromoCode]]]:
+        """(own, prior) won coupons for a Day-4 streak play created at `at` with `min_percent`:
+        `own` are rows created by that exact streak grant (`play_id/game_id` NULL, `won_at == at`);
+        `prior` are pre-existing equal/stronger won coupons (`won_at <= at`, `percent >= min_percent`)
+        that dedup may have kept instead of issuing a new row. Coupons created after `at` are excluded."""
+        base = (
+            select(WonDiscount, PromoCode)
+            .join(PromoCode, PromoCode.id == WonDiscount.promo_id)
+            .where(WonDiscount.user_id == user_id, PromoCode.owner_id == user_id)
+            .order_by(PromoCode.id)
+        )
+        own = (
+            await self.session.execute(
+                base.where(
+                    WonDiscount.play_id.is_(None),
+                    WonDiscount.game_id.is_(None),
+                    WonDiscount.won_at == at,
+                    WonDiscount.percent == min_percent,
+                )
+            )
+        ).all()
+        prior = (
+            await self.session.execute(
+                base.where(WonDiscount.won_at <= at, PromoCode.percent >= min_percent)
+            )
+        ).all()
+        return ([(r[0], r[1]) for r in own], [(r[0], r[1]) for r in prior])
+
     async def won_totals(self, without: frozenset[int] = frozenset()) -> dict[int, tuple[int, int]]:
         """Per game id: (discounts won, discounts used by a paid purchase); `without`: whose
         discounts to leave out."""

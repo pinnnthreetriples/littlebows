@@ -84,3 +84,89 @@ async def test_production_medium_profile_obeys_all_limits(uow: Uow) -> None:
     look = await editor.outlook(uow, await uow.reels.prizes.all())
     assert look.plain == pytest.approx({BOUGHT: 0.5760, FREE: 0.1505}, abs=1e-4)
     assert look.geared == pytest.approx({BOUGHT: 0.7029, FREE: 0.2356}, abs=1e-4)
+
+
+@pytest.mark.parametrize("prod", [False, True], ids=["fresh_PRIZES", "prod_PROD_PRIZES"])
+async def test_runtime_matches_economic_model_under_short_and_mixed_archives(
+    uow: Uow, prod: bool
+) -> None:
+    """For both PRIZES and PROD_PRIZES, when an active coupon coincides with <3 videos (or mixed
+    2 starter + 2 regular videos), runtime suspends gears cleanly (no star-only inflation, no
+    spent try on stale catch, normal spins keep working, paused round resumes after expiry) and
+    matches economics.outcome_chances / terms.share."""
+    from datetime import UTC, timedelta
+
+    from shop_bot.db.models.video_starter import VideoStarterSlot
+    from shop_bot.db.models.videos import VideoLink
+    from shop_bot.services import game_discount
+    from shop_bot.services.games.reels import draw, economics, gears, shut, view
+    from shop_bot.services.games.reels import spin as spin_mod
+    from shop_bot.services.games.reels.gears import Catch, GearsGone
+    from tests.reels_setup import NOW, USER, past, player, run, setup
+
+    rows = [
+        ReelPrize(**dict(zip(FIELDS, row, strict=True)))
+        for row in (PROD_PRIZES if prod else PRIZES)
+    ]
+    await setup(uow, *rows, links=2, game_tries=10)
+    if prod:
+        await uow.settings.set(terms.PRICE, str(PROD_PRICE))
+        await uow.wallet.set_sectors(PROD_SECTORS)
+    await uow.settings.set("reels_big_stars", "500")
+    await uow.settings.set("reels_fund_pct", "65")
+    await uow.settings.set("reels_gears_enabled", "1")
+    prev = await past(uow, cost=2000, offers=True, at=NOW - timedelta(minutes=1))
+    round_id = prev.play_id
+    play_row = await uow.games.play_by_id(round_id)
+    assert play_row is not None
+    await game_discount.grant(uow, play_row, 20, NOW - timedelta(minutes=1))
+    await uow.commit()
+
+    cur_terms = await terms.terms_now(uow)
+    # 1. Check short archive (links=2) AND mixed pool (2 starter + 2 regular = 4 total)
+    for stage in ("short2", "mixed2x2"):
+        if stage == "mixed2x2":
+            s1, s2 = (
+                VideoLink(url="https://t.me/v/s1", channel_role="starter"),
+                VideoLink(url="https://t.me/v/s2", channel_role="starter"),
+            )
+            uow.add(s1)
+            uow.add(s2)
+            await uow.flush()
+            uow.add(VideoStarterSlot(position=0, link_id=s1.id))
+            uow.add(VideoStarterSlot(position=1, link_id=s2.id))
+            await uow.commit()
+        prizes, gone = await spin_mod._prizes(uow, USER)
+        for source in (BOUGHT, FREE):
+            c = await shut.shut_now(uow, prizes, gone, USER, source, NOW, UTC)
+            w = draw.open_weights(prizes, source, gone=c.archive, held=c.held)
+            assert w is not None and not gears.eligible(prizes, w, source)
+            chances = economics.outcome_chances(
+                prizes, source, gone=c.archive, held=c.held, coupon_closed=c.coupon, gears=True
+            )
+            avg = economics.average_for(
+                prizes, source, gone=c.archive, held=c.held, coupon_closed=c.coupon, gears=True
+            )
+            share = economics.returned(avg, cur_terms.key_stars, cur_terms.price)
+            max_share = cur_terms.share(prizes, source)
+            assert share is not None and max_share is not None
+            assert share <= max_share + 1e-9
+            assert share <= terms.LIMITS[source] + 1e-9
+            assert sum(chances) == pytest.approx(1.0)
+        # Paused round is hidden from GET /api/reels so normal spins proceed without hanging
+        assert await view.gears_json(uow, USER, NOW) is None
+
+    # Stale catch=8 raises GearsGone without spending a try or dropping the round
+    tries_before = (await player(uow)).game_tries
+    with pytest.raises(GearsGone):
+        await run(uow, "stale-catch", catch=Catch(round_id, 8))
+    assert (await player(uow)).game_tries == tries_before
+    # Normal spin (no catch) succeeds and does NOT offer a new round while both are closed
+    normal = await run(uow, "normal-no-gears")
+    made = await uow.reels.spins.of_play(normal.play_id)
+    assert made is not None and not made.offers
+    # After the 24h coupon expires, the paused round resumes cleanly and 8/8 awards a small prize
+    after = NOW + timedelta(hours=25)
+    assert await view.gears_json(uow, USER, after) is not None
+    resumed = await run(uow, "resumed-gears", now=after, catch=Catch(round_id, 8))
+    assert resumed.kind != "empty"

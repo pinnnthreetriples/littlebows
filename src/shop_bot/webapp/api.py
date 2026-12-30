@@ -22,7 +22,6 @@ from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.record import hats_opened
 from shop_bot.services.games.reels.spin import playable
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
-from shop_bot.services.games.streak import coupon_of
 from shop_bot.services.games.unseen import unseen_play_json
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
@@ -249,8 +248,9 @@ async def post_play(request: web.Request) -> web.Response:
     if not result.replayed:
         await _after_play(request, game_id, result)
     body = await play_json(uow, result, new_game=new)
-    # a discount's chests offer no coupon; the daily streak's gift may be one
-    coupon = (result.discount if body["coupon"] else 0) or coupon_of(result.gift)
+    # a discount's chests offer no coupon; the daily streak's gift offers one only while its coupon lives
+    gift_left = (body.get("streak_gift") or {}).get("left", 0)
+    coupon = (result.discount if body["coupon"] else 0) or gift_left
     won = result.videos or coupon
     body["offer"] = await _offer(request, result.play_id, coupon) if won else None
     return web.json_response(body)

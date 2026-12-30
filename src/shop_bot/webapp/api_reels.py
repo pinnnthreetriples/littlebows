@@ -54,7 +54,6 @@ from shop_bot.services.games.play import result_of
 from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels.spin import SpinResult, playable, spin
 from shop_bot.services.games.reels.view import gears_json, prizes_json, waits
-from shop_bot.services.games.streak import coupon_of
 from shop_bot.services.games.view import play_json
 from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import t
@@ -93,15 +92,17 @@ async def get_reels(request: web.Request) -> web.Response:
     uow, user_id = request[UOW], request[USER_ID]
     on = await playable(uow, request[IS_ADMIN])
     left = await gears.spins_left(uow, user_id) if on else None
-    waiting = await waits(uow, user_id, utc_now())
+    now = utc_now()
+    waiting = await waits(uow, user_id, now)
     pieces = await peek.reel_previews(uow, user_id) if on else []
+    day = day_of(local_now(request.app[CONFIG]))
     return web.json_response(
         {
             "open": on,
             "prizes": prizes_json(await uow.reels.prizes.all()) if on else [],
             "choice_seconds": int(BURN_AFTER.total_seconds()),
             "waits": [await _play_body(request, play, left) for play in waiting],
-            "gears": await gears_json(uow, user_id) if on else None,
+            "gears": await gears_json(uow, user_id, now, day=day) if on else None,
             "gears_next": left,
             "last": await uow.reels.spins.last_request(user_id),
             **({"tease_peeks": pieces} if pieces else {}),
@@ -171,9 +172,8 @@ async def _play_body(request: web.Request, play: GamePlay, left: int | None) -> 
     made = await result_of(uow, play)
     body = await play_json(uow, made, new_game=True)
     body["reels"]["gears"]["next"] = left
-    coupon = (play.discount_pct if play.coupon else 0) or coupon_of(
-        made.gift
-    )  # the daily streak's gift may be one too
+    gift_left = (body.get("streak_gift") or {}).get("left", 0)
+    coupon = (play.discount_pct if play.coupon else 0) or gift_left
     body["offer"] = await _offer(request, play.id, coupon) if coupon else None
     return body
 

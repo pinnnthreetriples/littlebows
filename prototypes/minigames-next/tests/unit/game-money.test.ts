@@ -126,6 +126,15 @@ describe("the gift of days in a row", () => {
     game.streakCoupon();
     expect(game.getOffer()).toMatchObject({ pct: 30, scope: "video" });
   });
+
+  it("ignores an expired or unavailable streak coupon (left === 0) on play and reload", async () => {
+    const expired = playBody({ streak_days: 4, streak_gift: { kind: "coupon", amount: 25, left: 0 }, offer: null });
+    await play(expired);
+    expect([game.streakGift(), game.getOffer()]).toEqual([null, null]);
+    server.answers["/api/plays/last"] = [{ body: expired }];
+    await start();
+    expect([game.streakGift(), game.getOffer()]).toEqual([null, null]);
+  });
 });
 
 describe("a payment", () => {
