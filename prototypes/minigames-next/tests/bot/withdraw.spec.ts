@@ -39,8 +39,8 @@ test("«ВЫВЕСТИ 600 ★»: one request with a request_id, the result from
 test("partial withdrawal: shows available sum, button for available sum, and remaining balance notice", async ({ page }) => {
   const w = await profile(page, withdrawBody({ min: 100, available: 700 }), 1200);
   await expect.poll(() => shows(page, /^700$/), { timeout: 15_000 }).toBe(true);
-  expect(await shows(page, /^Вывести 700/)).toBe(true);
-  expect(await shows(page, /^Остаток 500.*останется на счёте/)).toBe(true);
+  await expect.poll(() => shows(page, /^Вывести 700/), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^Остаток 500.*останется на счёте/), { timeout: 15_000 }).toBe(true);
   await page.route("**/api/withdraw", (r) => json(r, { amount: 700, stars_balance: 500, stars_out: 500, withdraw: withdrawBody({ min: 100, available: 0, wager_left: 500, pending: 700 }) }));
   await press(page, /^Вывести 700/);
   await expect.poll(() => shows(page, /^ЗАЯВКА ПРИНЯТА$/), { timeout: 15_000 }).toBe(true);
