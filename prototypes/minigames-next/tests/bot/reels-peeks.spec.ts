@@ -30,7 +30,6 @@ const sheet = () => {
 test("practice: the reels open before a slow retry and use the owner's previews when they arrive", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("lbPractice", "1");
-    localStorage.setItem("lbReelsIntro.done", "1");
   });
   await adminServer(page, stateBody({ admin: true, reels: true }));
   const body = await sheet(), peeks = ["a", "b", "c"].map((x) => "/next/peek/" + x.repeat(22) + ".webp");

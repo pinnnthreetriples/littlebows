@@ -1,5 +1,5 @@
 // The lines of a rules window: a picture that lives beside each text, a small line under them, the main button. «КАК ИГРАТЬ» of «Сапёр»
-// (sapperRules.ts) and the secret room's «?» (roomRules.ts) are made of it. Its look: design/parts/sapper.ts `rules`.
+// (sapperRules.ts), «Барабаны» (reelsRules.ts) and the secret room's «?» (roomRules.ts) are made of it. Its look: design/parts/sapper.ts `rules`.
 import { Container, type TextureSource } from "pixi.js";
 import { drawAhead, type Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
@@ -53,10 +53,6 @@ export class Rules {
   button(): LampButton {
     if (!this.cta) this.rows.push((this.cta = new LampButton(this.go, ctaW(), { onTap: () => this.onGo?.() })));
     return this.cta;
-  }
-  /** the picture and the words of each line */
-  get parts(): { icon: Container; words: Container }[] {
-    return this.made.map(({ icon, words }) => ({ icon: icon.node, words }));
   }
   /** whatever of it is not made yet is made now, in one go */
   finish(): void {
@@ -158,9 +154,6 @@ export interface RulesOpts {
   cost?: () => string;
   /** what else the window shows later (a second page), made ahead in steps; `inner`: the panel's inside */
   more?: (inner: number) => Step[];
-  /** it moves in its own way (else its lines rise as every sheet's do), and falls so */
-  moves?: (s: Sheet, lines: { icon: Container; words: Container }[], cta: Container) => void;
-  fall?: string;
 }
 /** A rules window that is made ahead, in small steps, and kept for all its openings while its scene stands. */
 export class RulesWindow {
@@ -211,7 +204,7 @@ export class RulesWindow {
   }
   /** `go`: what the main button does; `shown`: the window is before the player */
   async open(bundles: string[], go: (s: Sheet) => void, shown?: () => void): Promise<void> {
-    const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles, fall: this.o.fall });
+    const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles });
     // the scene made the lines ahead; opened without it (or before it had the time), they are made here, in one go
     const r = (this.kept ??= this.make());
     r.finish();
@@ -220,8 +213,7 @@ export class RulesWindow {
     s.content.addChild(...r.rows);
     s.keep(...r.rows);
     s.tick(r.tick);
-    s.present(h, this.o.moves ? [] : r.rows);
-    this.o.moves?.(s, r.parts, r.button());
+    s.present(h, r.rows);
     shown?.();
     await s.done;
   }

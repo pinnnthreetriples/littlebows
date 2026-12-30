@@ -2,7 +2,8 @@
 // all of it, and the page can be left and come back to any number of times (docs/AUDIO-PERFORMANCE.md).
 import { readdirSync, statSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
-import { backHome, errors, go, home, homeAtRest, installTelegram, mockServer, openGame, stateBody, tapLabel } from "./tg";
+import { enterAgain } from "./reelsPage";
+import { backHome, errors, go, home, homeAtRest, installTelegram, mockServer, openGame, stateBody } from "./tg";
 
 interface Heard { decoded: { file: string; mib: number; alive: boolean }[]; files: string[]; state: string; time: number; made: number; started: number }
 declare global { interface Window { __sound: { look(): Heard; hide(on: boolean): void } } }
@@ -77,7 +78,6 @@ const touch = (page: Page): Promise<void> => page.mouse.click(4, 4);
 test("each screen holds its own sounds, the music goes on through all of them, and none of it is missed", async ({ page }) => {
   const bad = errors(page);
   await installTelegram(page);
-  await page.addInitScript(() => localStorage.setItem("lbReelsIntro.done", "1"));
   await mockServer(page, stateBody({ reels: true, keys: 2 }));
   await listen(page);
   await openGame(page);
@@ -92,7 +92,7 @@ test("each screen holds its own sounds, the music goes on through all of them, a
 
   for (const [id, own] of [["reels", ["reels", "spin", "show", "prize"]], ["room", ["room", "wheel", "chest"]], ["profile", []]] as const) {
     // (the reels have a tile; the others are known to the navigation)
-    if (id === "reels") await tapLabel(page, "reels_sq");
+    if (id === "reels") await enterAgain(page);
     else await go(page, id);
     await expect.poll(() => scene(page), { timeout: 60_000 }).toBe(id);
     const now = effects(await look(page));

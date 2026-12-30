@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from "@playwright/test";
 import { reelsList } from "./reels";
 import { home, installTelegram, json, mockServer, NO_TRIES, openGame, stateBody, tapLabel, tapText } from "./tg";
 
-export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; stars: number; tickets: number; wallet: number; grid: string[][]; buyBtn?: boolean; demoBanner?: boolean; spinMode?: string; resultMode?: string; nextAction?: string }
+export interface Report { playing: boolean; busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; stars: number; tickets: number; wallet: number; grid: string[][]; buyBtn?: boolean; demoBanner?: boolean; spinMode?: string; resultMode?: string; nextAction?: string }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
 /** what the scene says of itself; undefined: it is not there */
 export const reels = (page: Page): Promise<Report | undefined> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("reels"));
@@ -49,10 +49,8 @@ export function videoChests(tries: () => number, offer?: object): (r: Route) => 
 }
 /** The player's numbers as the server has them (`last`: the number of his newest spin), and what waits for him: a test changes both, the state and the list
  *  say the same. */
-export async function server(page: Page, has: { tries: number; stars: number; keys: number; last?: string }, waits: Record<string, unknown>[] = [], first = false): Promise<void> {
+export async function server(page: Page, has: { tries: number; stars: number; keys: number; last?: string }, waits: Record<string, unknown>[] = []): Promise<void> {
   await installTelegram(page);
-  // he has seen «КАК ИГРАТЬ» before, unless the test is about his first entry
-  if (!first) await page.addInitScript(() => localStorage.setItem("lbReelsIntro.done", "1"));
   await mockServer(page, stateBody({ reels: true }));
   await page.route("**/api/state", (r) => json(r, stateBody({ reels: true, reelsWaits: waits.length > 0, free: false, tries: has.tries, wallet: { play: 0, out: has.stars }, keys: has.keys })));
   await page.route("**/api/reels", (r) => json(r, reelsList({ waits, last: has.last ?? null })));
@@ -65,7 +63,11 @@ export async function enter(page: Page): Promise<void> {
 }
 export async function enterAgain(page: Page): Promise<void> {
   await tapLabel(page, "reels_sq");
-  await expect.poll(async () => !!(await reels(page)) && !(await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.busy())), { timeout: 60_000, message: "the reels are on the screen" }).toBe(true);
+  await playReels(page);
+}
+export async function playReels(page: Page): Promise<void> {
+  await tapText(page, /^Играть$/, 60_000);
+  await until(page, (r) => r.playing, "the rules closed");
 }
 /** The board that stands is answered by its button. It hears nothing in its first moments (design/parts/reelsStates.ts `deafS`), by the game's own clock,
  *  which a slow machine makes run behind: he taps again until it goes, as a player does. */

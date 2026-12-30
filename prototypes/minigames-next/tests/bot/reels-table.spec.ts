@@ -1,15 +1,18 @@
-// «Барабаны»: the owner changes the table of prizes while the player is before the reels, and «КАК ИГРАТЬ» says the new one.
+// A non-empty prize table must not add a second page to the rules.
 import { expect, test } from "@playwright/test";
 import { reelsList } from "./reels";
-import { enter, server } from "./reelsPage";
-import { json, settle, tapLabel, tapText, texts } from "./tg";
+import { playReels, server } from "./reelsPage";
+import { home, json, openGame, tapLabel, texts } from "./tg";
 
-test("«ПРИЗЫ» are as the owner has them now, not as when the player came", async ({ page }) => {
+test("«Играть» dismisses the rules in one tap even with a prize table", async ({ page }) => {
   await server(page, { tries: 6, stars: 100, keys: 1 });
-  await enter(page);
-  await settle(page);
+  await page.addInitScript(() => localStorage.setItem("lbReelsIntro.done", "1"));
   await page.route("**/api/reels", (r) => json(r, reelsList({ prizes: [{ kind: "stars", amount: 77, symbol: "s1", length: 3, rows: 1, free: 0.3, bought: 0.3 }] })));
-  await tapLabel(page, "help");
-  await tapText(page, /^Дальше$/);
-  await expect.poll(async () => (await texts(page)).some((t) => /77/.test(t.text)), { timeout: 30_000, message: "the new prize is in the list" }).toBe(true);
+  await openGame(page);
+  await home(page);
+  await tapLabel(page, "reels_sq");
+  await expect.poll(async () => (await texts(page)).map((t) => t.text), { timeout: 60_000 }).toContain("КАК ИГРАТЬ");
+  expect((await texts(page)).map((t) => t.text)).not.toContain("Дальше");
+  await playReels(page);
+  expect((await texts(page)).filter((t) => /^(КАК ИГРАТЬ|ПРИЗЫ)$|77 ★/.test(t.text))).toEqual([]);
 });

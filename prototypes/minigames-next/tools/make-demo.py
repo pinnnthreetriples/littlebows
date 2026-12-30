@@ -8,7 +8,6 @@ Generates into art/home/:
                           fitted mathematically to rl_dk_arch.png's central hump (840x250, console x=580..1420, y=46..296)
   - rl_gem_demo.png     : dimmed muted dark-garnet crystal matching rl_gem.png (580x580)
   - rl_arrow_demo.png   : dimmed muted-gold circular arrow matching rl_arrow.png (290x290)
-  - rl_help_d.png       : dimmed muted «?» button matching cx_base + Unbounded «?» (112x112)
 """
 import math
 import pathlib
@@ -359,51 +358,8 @@ def make_demo_arrow() -> None:
     print(f"rl_arrow_demo.png: {src.size}")
 
 
-def make_demo_help() -> None:
-    """Dimmed muted-gold & navy «?» button matching cx_base + Unbounded «?» (112x112)."""
-    art_dir = HERE.parent / "art"
-    src_path = art_dir / "cx_base.png"
-    if not src_path.exists():
-        src_path = art_dir / "cx_base.webp"
-    src = Image.open(src_path).convert("RGBA").resize((112, 112), Image.LANCZOS)
-    base = Image.fromarray(_dim_palette_rgba(np.asarray(src, np.float32)))
-
-    S = 4
-    W, H = 112, 112
-    size = 56.0
-    f_q = L.font("latin", round(size * S))
-    qw = f_q.getlength("?")
-    gx = (W * S - qw) / 2.0
-    cap_h = L.CAP * size
-    base_y = (H + cap_h) / 2.0 * S - 2.0 * S
-    edge = size * 0.075 * S
-    deep = round(size * 0.10 * S)
-    m_fill = Image.new("L", (W * S, H * S), 0)
-    ImageDraw.Draw(m_fill).text((gx, base_y), "?", font=f_q, fill=255, anchor="ls")
-    m_line = Image.new("L", (W * S, H * S), 0)
-    ImageDraw.Draw(m_line).text((gx, base_y), "?", font=f_q, fill=255, anchor="ls", stroke_width=edge)
-    fa = np.asarray(m_fill, np.float32) / 255.0
-    la = np.maximum(np.asarray(m_line, np.float32) / 255.0, fa)
-    sa = la.copy()
-    for i in range(1, deep + 1):
-        sa[i:] = np.maximum(sa[i:], la[:-i])
-    q_out = np.zeros((H * S, W * S, 4), np.float32)
-    _over(q_out, np.array([10.0, 9.0, 20.0], np.float32), blur(_down(sa, round(2.5 * S)), 2.5 * S) * 0.62)
-    _over(q_out, np.array([28.0, 22.0, 28.0], np.float32), sa)
-    _over(q_out, np.array([44.0, 36.0, 42.0], np.float32), la)
-    yv = ((np.arange(H * S) + 0.5) - base_y) / (size * S)
-    vn = np.clip((yv + 0.78) / 0.88, 0.0, 1.0)
-    _over(q_out, ramp(vn, DEMO_TEXT)[:, None, :], fa)
-    q_out[..., 3] *= 255.0
-    q_im = L.shrunk(L.image(q_out), W, H)
-    base.alpha_composite(q_im)
-    base.save(HOME / "rl_help_d.png", optimize=True)
-    print(f"rl_help_d.png: {base.size}")
-
-
 if __name__ == "__main__":
     make_arch_demo()
     make_curved_no_prizes_arch()
     make_demo_gem()
     make_demo_arrow()
-    make_demo_help()
