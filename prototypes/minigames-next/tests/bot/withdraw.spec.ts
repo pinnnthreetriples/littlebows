@@ -118,7 +118,8 @@ test("the terms under the button: four concise terms with clickable Telegram rul
   await expect.poll(() => joined(page), { timeout: 15_000 }).toContain("Вывести можно только выигранные звёзды");
   const words = await joined(page);
   expect(words).toContain("Telegram Stars или криптовалюту. Покупки со счёта не учитываются.");
-  expect(words).toContain("Используй купленные попытки в игре. Звёзды сверх лимита вывода останутся на счёте.");
+  expect(words).toContain("Используй купленные попытки в игре.");
+  expect(words).not.toContain("Звёзды сверх лимита вывода");
   expect(words).toContain("от 24ч до 21 дня по правилам Telegram");
   await press(page, /^правилам$/);
   expect((await tgCalls(page)).filter(([name]) => name === "openLink")).toContainEqual(["openLink", "https://telegram.org/tos/content-creator-rewards#4-1-balance"]);
