@@ -97,11 +97,10 @@ SCHEMA: dict[str, dict[str, Check]] = {
     "game_finish": {"game": GAME, "ms": MS, "prize": PRIZE},
     "game_abort": {"game": GAME, "ms": MS},
     # «Барабаны»: one for a whole visit, sent as the player leaves the screen or hides the page, and
-    # only if he spun. A spin sends nothing of its own (a visit is dozens of them); each is in
-    # the database (db/models/reels.py)
+    # only if he spun (including the neutral demo). Only real spins are in the database.
     "reels_visit": {
         "ms": whole(0, 86_400_000),
-        **dict.fromkeys(("spins", "runs", "fast", "auto", "taps"), COUNT),
+        **dict.fromkeys(("spins", "demo_spins", "runs", "fast", "auto", "taps"), COUNT),
         **dict.fromkeys(("free", "bonus", "bought"), COUNT),  # the tickets by where they came from
         # the spins by what they gave
         **dict.fromkeys(("n_empty", "n_stars", "n_videos", "n_tries"), COUNT),
@@ -111,6 +110,7 @@ SCHEMA: dict[str, dict[str, Check]] = {
         **dict.fromkeys(("kept", "sold", "burned"), COUNT),  # what became of the videos
         **dict.fromkeys(("bonus_offered", "bonus_done", "caught"), COUNT),  # the mini-game
     },
+    "reels_demo_buy": {"demo_spins": COUNT, "ms": MS},
     "short_open": {"what": one_of("stars", "tries", "keys"), "need": whole(0, 1_000_000)},
     "webgl_context_lost": {"scene": SCENE, "restored": yes_no},
     "perf_summary": {

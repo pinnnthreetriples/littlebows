@@ -132,6 +132,9 @@ export class Machine {
   }
   /** what is counted for the owner */
   private readonly visit = new Visit();
+  demoBuy(): void {
+    this.visit.demoBuy();
+  }
   private skip: (() => void) | null = null;
   /** the emerald was pressed while a win still stood: the next spin starts at once */
   private again = false;
@@ -552,6 +555,7 @@ export class Machine {
 
   /** Neutral endless demo spin at 0 attempts: full smooth reel animation, zero prizes, zero network calls, gears chance preserved. */
   private async demoSpin(): Promise<void> {
+    this.visit.demoSpin();
     this.demo = true;
     this.busy = true;
     this.result = "demo";

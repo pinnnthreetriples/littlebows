@@ -1,7 +1,8 @@
 // The analytics events (services/events.ts): sent only when the server takes them (/api/state `events`), in batches to
 // /api/events with Telegram's sign-in, when the page hides; the words and numbers the server's list knows (webapp/events.py).
 import { test, expect, type Page } from "@playwright/test";
-import { home, installTelegram, json, mockServer, openGame, spinOnce, stateBody, watch } from "./tg";
+import { enter, server, until } from "./reelsPage";
+import { home, installTelegram, json, mockServer, openGame, settle, spinOnce, stateBody, tapLabel, watch } from "./tg";
 
 interface Sent { auth: string; events: { name: string; props: Record<string, unknown>; ago: number }[] }
 
@@ -127,4 +128,32 @@ test("not enough stars for a spin: the sheet's opening is counted with what is m
     return names(sent);
   }, { timeout: 15_000 }).toContain("short_open");
   expect(find(sent, "short_open")!.props.what).toBe("stars");
+});
+
+test("only neutral spins, then the demo buy button: one visit and one click", async ({ page }) => {
+  const sent: Sent[] = [];
+  const w = watch(page);
+  await server(page, { tries: 0, stars: 0, keys: 0 });
+  await page.route("**/api/state", (r) => json(r, stateBody({ events: true, reels: true, free: false, tries: 0 })));
+  await page.route("**/api/events", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ status: 204 });
+  });
+  await enter(page);
+  await settle(page);
+  for (let i = 0; i < 2; i++) {
+    await tapLabel(page, "gem");
+    await until(page, (r) => r.spinMode === "demo", "demo started");
+    await until(page, (r) => !r.busy, "demo stopped");
+  }
+  expect(w.count("/api/reels/spin")).toBe(0);
+  await tapLabel(page, "buyTries");
+  await hide(page);
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect.poll(() => names(sent).filter((n) => n.startsWith("reels_")).sort()).toEqual(["reels_demo_buy", "reels_visit"]);
+  const visit = find(sent, "reels_visit")!, buy = find(sent, "reels_demo_buy")!;
+  expect(visit.props).toMatchObject({ spins: 0, demo_spins: 2, runs: 0, cost: 0, n_empty: 0 });
+  expect(buy.props).toEqual({ demo_spins: 2, ms: expect.any(Number) });
+  expect(buy.props.ms as number).toBeGreaterThan(0);
+  expect(visit.ago).toBeGreaterThan(buy.ago);
 });

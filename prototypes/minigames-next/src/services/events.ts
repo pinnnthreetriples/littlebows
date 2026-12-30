@@ -39,7 +39,7 @@ const SCENES = new Set(["home", "wheel", "profile", "staking", "room", "sapper",
 const able = (): boolean => BOT && !DEMO && inClient();
 // the bot build's own checks pick the sample (they set the flag before the page loads)
 const sampled = BOT && !DEMO && ((globalThis as { __lbSample?: unknown }).__lbSample === true || Math.random() < SAMPLE);
-const queue: { name: string; props: Record<string, Value>; at: number }[] = [];
+const queue: { name: string; props: Record<string, Value>; at: number; started?: number }[] = [];
 let taken: boolean | null = null;
 /** the owner looks at the screens as somebody else (services/game.ts, his practice): nothing of it is a player's, nor is his start
  *  with the practice on (what waits for the server's «yes» is dropped; what he did before it goes) */
@@ -77,11 +77,12 @@ function lookEnds(tell = true): void {
 
 export const ms = (): number => Math.round(performance.now());
 export const platform = (): string => (PLATFORMS.has(tg?.platform ?? "") ? tg!.platform : "unknown");
-const took = (since: number): number => Math.min(MAX_MS, Math.round(performance.now() - since));
+export const took = (since: number): number => Math.min(MAX_MS, Math.round(performance.now() - since));
 
-export function track(name: string, props: Record<string, Value> = {}): void {
+/** A summary can be dated at the start of what it counts. Its queue lifetime still starts now. */
+export function track(name: string, props: Record<string, Value> = {}, started?: number): void {
   if (!able() || muted || taken === false || queue.length >= KEEP || (renewed && OPENING.has(name))) return;
-  queue.push({ name, props, at: performance.now() });
+  queue.push({ name, props, at: performance.now(), started });
   if (taken && queue.length >= BATCH) flush();
 }
 
@@ -111,7 +112,7 @@ export function flush(): void {
   const now = performance.now();
   while (queue.length) {
     // what waited longer than the server dates (a phone asleep with the page open) is dropped, not dated «now»
-    const events = queue.splice(0, BATCH).filter((e) => now - e.at <= MAX_MS).map((e) => ({ name: e.name, props: e.props, ago: Math.round(now - e.at) }));
+    const events = queue.splice(0, BATCH).filter((e) => now - e.at <= MAX_MS).map((e) => ({ name: e.name, props: e.props, ago: Math.min(MAX_MS, Math.round(now - (e.started ?? e.at))) }));
     if (!events.length) continue;
     // keepalive: a batch sent as the page closes still arrives
     void fetch(apiUrl("/api/events"), {

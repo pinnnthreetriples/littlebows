@@ -15,7 +15,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import method_is_on
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount_offer import offer_json, send_discount
-from shop_bot.services.games import new_game
+from shop_bot.services.games import new_game, withdraw
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import PlayResult, play
@@ -85,6 +85,13 @@ async def get_state(request: web.Request) -> web.Response:
     payload["reports"] = bool(config.sentry_game_dsn.strip())
     # the game sends its analytics events (webapp/events.py) only when the server takes them
     payload["events"] = analytics.on()
+    if (
+        payload["events"]
+        and not request[ON_SITE]
+        and request.query.get("open") == "withdraw"
+        and "withdraw" in body
+    ):
+        withdraw.opened(request[USER_ID], body["wallet"]["out"], body["withdraw"])
     tg_only = await telegram_only(request)
     if tg_only is not None:
         payload["telegram_only"] = tg_only
