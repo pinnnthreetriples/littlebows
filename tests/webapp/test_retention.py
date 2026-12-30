@@ -72,7 +72,8 @@ async def test_a_coupon_of_the_fourth_day_comes_with_its_own_day_and_after_a_rel
             uow.add(
                 GamePlay(user_id=PLAYER, game_id=game_id, free=True, day=day, request_id=f"old-{n}")
             )
-        # an equal discount that ends sooner: the shop takes it first, the coupon keeps its own day
+        # an active equal won coupon ending sooner: dedup keeps it without creating a second one,
+        # so both `offer.left` and `streak_gift.left` report its true remaining time
         promo = PromoCode(
             code="SOON",
             percent=25,
@@ -94,5 +95,5 @@ async def test_a_coupon_of_the_fourth_day_comes_with_its_own_day_and_after_a_rel
         check(answer, "Play")
         gift = answer["streak_gift"]
         assert (gift["kind"], gift["amount"], answer["streak_days"]) == ("coupon", 25, 4)
-        assert 86_000 < gift["left"] <= 86_400
+        assert 7_000 < gift["left"] <= 7_200
         assert answer["offer"]["percent"] == 25 and answer["offer"]["left"] <= 7200
