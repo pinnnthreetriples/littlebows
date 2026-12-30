@@ -22,19 +22,88 @@ const NAMES = Object.keys(D.buttons) as ButtonName[];
 interface Look { art?: ArtName; lit?: ArtName; sign?: ArtName; plate?: keyof Plates; lean?: number; x: number; y: number; zone: readonly [number, number, number, number] }
 interface Knob { /** what goes down */ key: Container; face: Sprite; /** the same burning */ lit: Sprite | null; sign: Sprite | null; glow: Sprite; /** the flash of the click */ click: Sprite; able: boolean; held: boolean; /** how dull it is; what is left of its «no» */ dull: number; no: number }
 
-/** a press answers at the touch, the act comes with the lift; `look` says true if the hand has felt it already; `no`: it can do nothing now */
-export function pressing(c: Container, able: () => boolean, look: (down: boolean) => boolean | void, act: () => void, no?: () => void): void {
+export interface PressHandle {
+  cancel: () => void;
+}
+/** Called at pointerdown; returns a validator checked at pointertap, or null to refuse the press. */
+export type PressGuard = () => (() => boolean) | null;
+
+/** a press answers at the touch, the act comes with the lift; `look` says true if the hand has felt it already; `no`: it can do nothing now.
+ *  Tracks a single pointerId, captures intent at pointerdown, cancels on pointercancel / hide / blur / external invalidation, and ignores
+ *  pointertap if the button was disabled at pointerdown or spend conditions changed before lift. */
+export function pressing(
+  c: Container,
+  able: () => boolean,
+  look: (down: boolean) => boolean | void,
+  act: () => void,
+  no?: () => void,
+  guard?: PressGuard,
+): PressHandle {
+  let armed: { id: number; valid: (() => boolean) | null } | null = null;
+  let pending: { id: number; valid: (() => boolean) | null } | null = null;
+  let stopCancel: (() => void) | null = null;
+  const onHide = (): void => {
+    if (document.hidden) cancel();
+  };
+  const dropListeners = (): void => {
+    stopCancel?.();
+    stopCancel = null;
+    document.removeEventListener("visibilitychange", onHide);
+    removeEventListener("blur", cancel);
+  };
+  const cancel = (): void => {
+    const was = armed !== null;
+    armed = null;
+    pending = null;
+    dropListeners();
+    if (was && !c.destroyed) look(false);
+  };
   c.on("pointerdown", (e: FederatedPointerEvent) => {
+    pending = null;
+    if (armed !== null) return;
     if (!able()) {
       no?.();
       return haptic("tick");
     }
+    const valid = guard ? guard() : null;
+    if (guard && valid === null) {
+      no?.();
+      return haptic("tick");
+    }
+    armed = { id: e.pointerId, valid };
     if (!look(true)) haptic("press");
-    onCancel(e.pointerId, () => void (c.destroyed || look(false)));
+    stopCancel = onCancel(e.pointerId, cancel);
+    document.addEventListener("visibilitychange", onHide);
+    addEventListener("blur", cancel);
   });
-  c.on("pointerup", () => look(false));
-  c.on("pointerupoutside", () => look(false));
-  c.on("pointertap", act);
+  c.on("pointerup", (e: FederatedPointerEvent) => {
+    if (!armed || e.pointerId !== armed.id) return;
+    const g = armed;
+    armed = null;
+    dropListeners();
+    if (!c.destroyed) look(false);
+    pending = g;
+    queueMicrotask(() => {
+      if (pending === g) pending = null;
+    });
+  });
+  c.on("pointerupoutside", (e: FederatedPointerEvent) => {
+    if (!armed || e.pointerId !== armed.id) return;
+    armed = null;
+    pending = null;
+    dropListeners();
+    if (!c.destroyed) look(false);
+  });
+  c.on("pointertap", (e: FederatedPointerEvent) => {
+    const g = pending;
+    pending = null;
+    if (!g || g.id !== e.pointerId) return;
+    if (!able()) return;
+    if (g.valid && !g.valid()) return;
+    act();
+  });
+  c.once("destroyed", cancel);
+  return { cancel };
 }
 
 export class Knobs {
@@ -56,8 +125,9 @@ export class Knobs {
   private readonly bright = { fast: 0, auto: 0 };
   private readonly play = spr("rl_i_play");
   private readonly halt = spr("rl_stop_in", 0, 0, A.stop);
+  private readonly handles: PressHandle[] = [];
 
-  constructor(private readonly acts: Acts, private readonly plates: Plates, press: (b: ButtonName) => void) {
+  constructor(private readonly acts: Acts, private readonly plates: Plates, press: (b: ButtonName) => void, private readonly guard?: (b: ButtonName) => PressGuard | undefined) {
     for (const name of NAMES) this.button(name, () => press(name));
     const F = D.buttons.fast;
     this.flare = spr("rl_i_fast", F.x, F.y, Z.k);
@@ -97,7 +167,7 @@ export class Knobs {
     hit.eventMode = "static";
     hit.cursor = "pointer";
     hit.hitArea = new Rectangle(x0, y0, x1 - x0, y1 - y0);
-    pressing(hit, () => this.of[name].able, (down) => {
+    this.handles.push(pressing(hit, () => this.of[name].able, (down) => {
       const b = this.of[name], to = down ? low : 1, duration = down ? B.downS : B.upS, how = down ? ease.out : B.up;
       this.acts.to(key.scale, { x: to, y: to, duration, ease: how, overwrite: true });
       this.acts.to(key, { y: K.y + (down ? deep : 0), duration, ease: how, overwrite: true });
@@ -115,9 +185,13 @@ export class Knobs {
         this.answer(name, plus);
       }
       act();
-    }, () => void (this.of[name].no = 1));
+    }, () => void (this.of[name].no = 1), this.guard?.(name)));
     this.all.addChild(hit);
     this.of[name] = { key, face, lit, sign, glow, click, able: true, held: false, dull: 0, no: 0 };
+  }
+  /** Cancels any in-flight button presses (e.g. when spend mode transitions from demo to real). */
+  cancelPresses(): void {
+    for (const h of this.handles) h.cancel();
   }
   /** it is let go: the light flashes over it and runs out from under its rim */
   private clicked(name: ButtonName): void {

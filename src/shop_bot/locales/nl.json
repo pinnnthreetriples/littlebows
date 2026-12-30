@@ -265,6 +265,7 @@
     "Не хватает {count} ⭐. Выбери набор поменьше или другой способ оплаты.": "Je komt {count} ⭐ tekort. Kies een kleiner pakket of een andere betaalmethode.",
     "Спишем со счёта: {count} ⭐": "Van je saldo gaat af: {count} ⭐",
     "Останется: {count} ⭐": "Dan blijft over: {count} ⭐",
-    "Скидка и промокод со счёта не действуют.": "Korting en promocode gelden niet voor je saldo."
+    "Скидка и промокод со счёта не действуют.": "Korting en promocode gelden niet voor je saldo.",
+    "Шестерёнки временно на паузе и сохранены. Попытка не потрачена, крути дальше.": "De tandwielen staan tijdelijk op pauze en zijn bewaard. Je poging is niet gebruikt, draai verder."
   }
 }

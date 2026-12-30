@@ -46,7 +46,7 @@ import { openPages } from "../ui/pixi/atlas";
 import { ownArrow, type BackArrow } from "../ui/pixi/back";
 import { plate } from "../ui/pixi/frames";
 import { HELP, helpButton } from "../ui/pixi/help";
-import { label, pic, pressable, sourcesOf } from "../ui/pixi/kit";
+import { Label, label, pic, pressable, sourcesOf } from "../ui/pixi/kit";
 
 const ID = "reels", S = reelsLook.stage;
 /** what one frame of the making gives to it, ms: `least`, and what the home under it has left of `frame`; one that is late already gives a part of the next one's time too: a step a frame made the way in longer */
@@ -94,8 +94,9 @@ class Reels implements Scene {
   /** «?», at the other end of the top */
   private help!: Container;
   private helpX = 0;
-  /** calm top-center «Купить попытки» pill shown when tries < 1 */
+  /** calm top-center buy-attempts / demo pill (text switches without showing «Демо» over real spins or real wins) */
   private buyBtn!: Container;
+  private buyTxt!: Label;
   private buyPerch!: Container;
   private buyX = 0;
   private buyScale = 1;
@@ -321,6 +322,7 @@ class Reels implements Scene {
         this.acts.to(both.map((b) => b.scale), { x: k, y: k, duration: reelsLook.flow.arrowS * (on ? 2 : 1), ease: on ? ease.popStrong : ease.out, overwrite: true });
       },
       home: () => this.taken(),
+      state: () => this.updateBuyBtn(),
     });
     yield;
     yield* this.machine.parts();
@@ -341,6 +343,7 @@ class Reels implements Scene {
     txt.y = -txt.drop;
     buy.addChild(bg, txt);
     pressable(buy, () => void (!this.kept && this.free() && this.shop()), { hit: { x: -B.w / 2, y: -B.h / 2, w: B.w, h: B.h } });
+    this.buyTxt = txt;
     this.buyBtn = buy;
     this.buyPerch = new Container({ label: "buyPerch" });
     this.buyPerch.addChild(buy);
@@ -568,10 +571,39 @@ class Reels implements Scene {
     this.buyPerch.scale.set(this.buyScale / scale.x);
     this.buyPerch.position.set((this.buyX - x) / scale.x, (this.topY - y) / scale.x);
   }
+  private nextAction(): "real" | "demo" {
+    return reelsWallet().tries < 1 ? "demo" : "real";
+  }
+  private demoBanner(): boolean {
+    if (this.kept || this.machine.sleeping || this.machine.stage.board.says !== null) return false;
+    const spin = this.machine.spinMode;
+    if (spin === "demo") return true;
+    if (spin === "real") return false;
+    if (reelsWaits() !== null) return false;
+    if (this.machine.resultMode === "real") return false;
+    return this.nextAction() === "demo";
+  }
   private updateBuyBtn(): void {
-    const show = reelsWallet().tries < 1 && !this.kept;
+    if (!this.buyBtn) return;
+    const demo = this.demoBanner();
+    const buyOnly =
+      !demo &&
+      !this.kept &&
+      !this.machine.sleeping &&
+      this.machine.stage.board.says === null &&
+      this.machine.spinMode === "none" &&
+      reelsWaits() === null &&
+      this.nextAction() === "demo";
+    const show = demo || buyOnly;
     this.buyBtn.visible = show;
     this.buyBtn.eventMode = show ? "static" : "none";
+    if (show) {
+      const nextText = demo ? words.buyTries : words.buyTriesReal;
+      if (this.buyTxt.text !== nextText) {
+        this.buyTxt.text = nextText;
+        this.buyTxt.y = -this.buyTxt.drop;
+      }
+    }
   }
   private buySources(): TextureSource[] {
     const out = new Set<TextureSource>();
@@ -677,7 +709,9 @@ class Reels implements Scene {
   private async returned(): Promise<void> {
     if (document.hidden) return;
     this.machine.wake();
-    if ((await reelsReturn(() => this.machine.busy)) === "off") this.closed();
+    if ((await reelsReturn(() => this.machine.busy)) === "off") return this.closed();
+    this.machine.sync();
+    this.updateBuyBtn();
   }
   /** The reels were closed meanwhile: he is told so, and stands on the home again. */
   private closed(): void {
@@ -729,7 +763,7 @@ class Reels implements Scene {
     const { stage } = this.machine;
     return {
       s: this.s, made: this.made, staged: this.staged, busy: this.machine.busy, quiet: this.machine.quiet, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, coupon: stage.coupon.on, still: stage.reels.every((r) => r.still),
-      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars, buyBtn: this.buyBtn.visible,
+      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, tickets: stage.desk.tickets, wallet: getWallet().stars, buyBtn: this.buyBtn.visible, demoBanner: this.demoBanner(), spinMode: this.machine.spinMode, resultMode: this.machine.resultMode, nextAction: this.nextAction(),
     };
   }
 }

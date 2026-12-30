@@ -6,7 +6,7 @@ import { DEMO } from "./api";
 import { getWallet, inPractice, practicePeeks, practiceReady, reelsTold, spinsForNothing, triesToPay, type Wallet } from "./game";
 import * as answers from "./reels/answers";
 import * as demo from "./reels/demo";
-import { caughtNow, chanceOf } from "./reels/gears";
+import { activeCaught, chanceOf } from "./reels/gears";
 import type { ReelsPlay, ReelsPrize } from "./reels/map";
 import * as server from "./reels/server";
 
@@ -59,7 +59,7 @@ export const reelsOver = (): boolean => !here() && server.over();
 // ---- the gears ----
 export const reelsCaught = (n: number): void => (here() ? demo.caught(n) : server.caught(n));
 /** The chance that the caught gears add to the next spin, per cent (0: none wait for it). */
-export const reelsChance = (): number => (here() ? demo.chance() : chanceOf(caughtNow()?.caught ?? 0));
+export const reelsChance = (): number => (here() ? demo.chance() : chanceOf(activeCaught()?.caught ?? 0));
 
 /** How many spins until the gears may come: 1, the next one may bring them; null: they are switched off, or the server has not said. They come only to
  *  a player who has a ticket left, so the spin that takes the last one is not to be kept free for them. */

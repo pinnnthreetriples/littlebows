@@ -12,7 +12,7 @@ from shop_bot.repos.games import POOL_KINDS
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import DepositRequired, WagerRequired
 from shop_bot.services.games.daily import day_of, local_now
-from shop_bot.services.games.reels.gears import GearsGone
+from shop_bot.services.games.reels.gears import GearsGone, GearsPaused
 from shop_bot.services.games.reels.spin import NothingToWin, ReelsOff
 from shop_bot.services.games.room import NoKeys
 from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
@@ -39,6 +39,7 @@ SPIN: Known = PLAY | {
     ReelsOff: ("reels_off", 409),
     NothingToWin: ("nothing_to_win", 409),
     GearsGone: ("gears_gone", 409),
+    GearsPaused: ("gears_paused", 409),
     TooOften: ("too_often", 429),
 }
 ROOM: Known = {NoKeys: ("no_keys", 400)}  # the page tells to sell a video for a key

@@ -37,11 +37,18 @@ SMALL_STARS = 10
 SMALL_DISCOUNT = 25
 NON_CASH_SMALL = frozenset({"discount", "coupon"})
 GONE = mark("Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.")
+PAUSED = mark("Шестерёнки временно на паузе и сохранены. Попытка не потрачена, крути дальше.")
 
 
 class GearsGone(Notice):
     """The round the page names is not the player's, was used or never offered: nothing is spent,
     the page asks GET /api/reels again (it gets error "gears_gone")."""
+
+
+class GearsPaused(Notice):
+    """The round still belongs to the player and is not used, but temporary closures suspended
+    gears right now: nothing is spent, the round stays open, and the page keeps its caught count
+    and reads GET /api/reels again (it gets error "gears_paused")."""
 
 
 @dataclass(frozen=True)

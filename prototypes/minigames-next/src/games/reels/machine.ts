@@ -19,6 +19,7 @@ import { asks, type Fate, type Fated, type ReelsLine, type ReelsPlay, type SaleT
 import type { Acts } from "./acts";
 import { demoGrid, demoPlay, PATHS } from "./demoGrid";
 import type { ButtonName } from "./desk";
+import type { PressGuard } from "./knobs";
 import type { Cell } from "./reel";
 import { type Gala, grand } from "./gala/gala";
 import { greet } from "./greet";
@@ -38,9 +39,11 @@ const TEASE_RANK: Partial<Record<Sym, number>> = { orb: 3, cards: 2, seven: 1 };
 
 /** What the player chose, what his last spin stands on and the stars it brought if he did not wait for them: it is all there when he comes back to
  *  the reels. (The chance the gears gave for the next spin is the host's: it outlives the page.) */
-const kept: { pack: number; quick: boolean; grid: ReelsPlay["grid"] | null; stars: number } = { pack: 0, quick: false, grid: null, stars: 0 };
+const kept: { pack: number; quick: boolean; grid: ReelsPlay["grid"] | null; stars: number; dry: boolean } = { pack: 0, quick: false, grid: null, stars: 0, dry: false };
 
 export type Note = "late" | "saleOver" | "slow" | "found" | "other";
+export type SpinMode = "none" | "real" | "demo";
+export type ResultMode = "none" | "real" | "demo";
 
 export interface MachineHost {
   acts: Acts;
@@ -80,6 +83,8 @@ export interface MachineHost {
   arrow: (on: boolean) => void;
   /** a won coupon has flown into the way back: it waits on the main screen */
   home: () => void;
+  /** spin, result or availability state changed: scene updates overlays such as the top pill */
+  state?: () => void;
 }
 
 export class Machine {
@@ -94,7 +99,20 @@ export class Machine {
   private runs = false;
   /** neutral 0-attempts demo spin under way: no near-miss teases, no loss sigh/shrug, never auto-chains into a paid spin */
   private demo = false;
+  /** incremented whenever balance transitions 0 -> >0 so any gesture armed in demo/dry mode is invalidated */
+  private spendEpoch = 0;
+  /** what the reels currently display (separate from current spin and next available action) */
+  private result: ResultMode = "none";
   private unlock: (() => void) | null = null;
+  get spinMode(): SpinMode {
+    return this.demo ? "demo" : this.busy ? "real" : "none";
+  }
+  get resultMode(): ResultMode {
+    return this.result;
+  }
+  get sleeping(): boolean {
+    return this.asleep;
+  }
   /** from the press until the last of what it brought has been shown: the picture does not change its sharpness meanwhile (core/quality.ts) */
   get busy(): boolean {
     return this.runs;
@@ -178,7 +196,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), hit: (i) => this.struck(i), tense: () => this.strain(), pairTense: () => this.strainPair(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), guard: (who) => this.pressGuard(who), rowGoes: () => this.rowGoes(), hit: (i) => this.struck(i), tense: () => this.strain(), pairTense: () => this.strainPair(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
       coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => {
         this.stage.gala.close();
         this.fade(0, F.dawn);
@@ -189,12 +207,34 @@ export class Machine {
         if (!wind.on || (this.rowGoes() && !wind.brisk)) wind.sound.touch();
         // the last reel still rings after nothing: this press is for the next spin, which starts as soon as it stands
         if (wind.struckAll && !this.rowGoes()) {
-          this.wish();
+          if (!this.demo && this.tries >= 1) this.wish();
           return false;
         }
         return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
+  }
+  private pressGuard(who: "gem" | ButtonName): PressGuard {
+    return () => {
+      const dry = this.tries < 1;
+      if (who === "auto" && (this.asleep || (!this.auto && (dry || this.demo)))) return null;
+      const epoch = this.spendEpoch, demo = this.demo, chosen = this.chosen(), auto = this.auto, asleep = this.asleep, board = this.stage.board.says;
+      return () => {
+        if (epoch !== this.spendEpoch) return false;
+        const dryNow = this.tries < 1;
+        if (who === "gem") {
+          if (dry !== dryNow || demo !== this.demo || asleep !== this.asleep || board !== this.stage.board.says) return false;
+          if (!dry && chosen !== this.chosen()) return false;
+          return true;
+        }
+        if (who === "auto") return dry === dryNow && !demo && !this.demo && auto === this.auto && asleep === this.asleep;
+        if (who === "minus" || who === "plusB") return dry === dryNow && !demo && !this.demo && chosen === this.chosen();
+        return true;
+      };
+    };
+  }
+  private hasReward(show: ReelsPlay): boolean {
+    return Boolean(show.lines.length || show.stars || show.tries || show.coupon || show.video || show.videos || show.sale || show.catch || show.other);
   }
   /** The theatre is put together a part at a time (`Stage.parts`), then it takes what he left there the last time. */
   *parts(): Generator<void, void> {
@@ -204,6 +244,13 @@ export class Machine {
     const w = h.wallet();
     this.stars = w.stars;
     this.tries = this.told = w.tries;
+    if (w.tries < 1) {
+      kept.dry = true;
+      kept.pack = 0;
+    } else if (kept.dry) {
+      kept.dry = false;
+      kept.pack = 0;
+    }
     this.stage.desk.show("stars", w.stars, true);
     this.stage.desk.show("tickets", w.tries, true);
     this.pack = kept.pack;
@@ -211,8 +258,14 @@ export class Machine {
     const chance = h.chance();
     if (chance) {
       this.promised = true;
+      this.result = "real";
       this.stage.counter.say([...(chance < SURE ? ["+"] : []), ...String(chance), "%"]);
-    } else if (kept.stars) this.stage.counter.set(kept.stars);
+    } else if (kept.stars) {
+      this.result = "real";
+      this.stage.counter.set(kept.stars);
+    } else if (h.waits()) {
+      this.result = "real";
+    }
     kept.stars = 0;
     this.stage.desk.show("bet", this.chosen(), true);
     this.showPack();
@@ -220,6 +273,7 @@ export class Machine {
   /** the wallet has changed */
   sync(): void {
     const w = this.h.wallet(), { desk } = this.stage;
+    const refilled = (this.tries < 1 || kept.dry) && w.tries > 0;
     if (w.stars !== this.stars && !this.flying) {
       // won ones: it runs until the last of them has come
       desk.show("stars", w.stars, false, this.stage.flock.left || undefined);
@@ -231,8 +285,33 @@ export class Machine {
     }
     if (!this.flying) this.stars = w.stars;
     this.tries = w.tries;
-    if (!this.busy && !this.left) this.showPack();
-    else this.mark();
+    if (w.tries < 1) {
+      kept.dry = true;
+      this.pack = kept.pack = 0;
+    } else if (refilled) {
+      kept.dry = false;
+      this.spendEpoch++;
+      this.pack = kept.pack = 0;
+      this.setAuto(false);
+      this.left = 0;
+      this.again = false;
+      this.early = false;
+      this.ended = false;
+      desk.cancelPresses();
+    }
+    if (!this.busy && !this.left) {
+      const chance = this.h.chance();
+      if (chance > 0 && !this.promised) {
+        this.promised = true;
+        this.result = "real";
+        this.stage.counter.say([...(chance < SURE ? ["+"] : []), ...String(chance), "%"]);
+      } else if (chance === 0 && this.promised) {
+        this.promised = false;
+        this.stage.counter.set(0);
+        if (!this.shown || !this.hasReward(this.shown)) this.result = "none";
+      }
+      this.showPack();
+    } else this.mark();
   }
 
   // ---- the row ----
@@ -245,12 +324,13 @@ export class Machine {
   }
   /** the emerald and the row's buttons show what they do now */
   private mark(): void {
-    const { desk, wind, late } = this.stage, idle = !this.busy && !this.left, dry = this.told < 1, auto = this.auto && !dry, row = auto || this.more > 0;
+    const { desk, wind, late } = this.stage, idle = !this.busy && !this.left, dry = this.demo || this.told < 1, auto = this.auto && !dry, row = auto || this.more > 0;
     desk.mode(this.asleep || this.stage.board.calls ? "rest" : row ? (auto ? "auto" : "row") : idle || (this.stands && !dry) ? "rest" : !wind.on ? "show" : this.ended ? "last" : late ? "wait" : "run", this.more);
-    desk.invite(dry);
+    desk.invite(!this.busy && this.told < 1);
     desk.able("minus", idle && this.chosen(0) < this.chosen());
     desk.able("auto", !dry || this.auto);
     desk.able("plusB", idle && this.chosen(R.packs.length - 1) > this.chosen());
+    this.h.state?.();
   }
   /** how many spins the emerald starts: never more than there are tickets */
   private chosen(at = this.pack): number {
@@ -356,7 +436,7 @@ export class Machine {
       if (this.laid > 0 && !this.early) win.hurry();
       this.early = true;
     }
-    if (calls && onward(shown, this.quick)) this.again = true;
+    if (calls && !this.demo && this.tries >= 1 && onward(shown, this.quick)) this.again = true;
   }
   /** a tap on the reels hurries the win on them, but starts no spin; one that the emerald has asked for still comes */
   private nudge(): void {
@@ -433,6 +513,7 @@ export class Machine {
   }
   private async resume(show: ReelsPlay): Promise<void> {
     this.busy = true;
+    this.result = "real";
     this.shown = this.due = show;
     this.clear();
     this.mark();
@@ -455,6 +536,7 @@ export class Machine {
   private async demoSpin(): Promise<void> {
     this.demo = true;
     this.busy = true;
+    this.result = "demo";
     this.ended = this.stands = this.early = this.warned = false;
     this.waited = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
@@ -492,6 +574,7 @@ export class Machine {
     this.left = 0;
     this.again = false;
     this.setAuto(false);
+    desk.cancelPresses();
     wind.reset();
     this.showPack();
   }
@@ -576,6 +659,7 @@ export class Machine {
       // it was not spent: it is for the next one, unless the server knows nothing of it any more
       this.promised = charged && this.h.chance() > 0;
       if (charged && !this.promised) counter.set(0);
+      this.result = this.promised ? "real" : "none";
       this.busy = false;
       this.left = 0;
       this.setAuto(false);
@@ -613,6 +697,7 @@ export class Machine {
       await this.called(show, "gears");
       await this.gears();
     }
+    this.result = this.hasReward(show) || this.promised || this.h.chance() > 0 ? "real" : "none";
     this.busy = this.stands = this.waited = false;
     this.next(show.video || !!show.sale);
   }
@@ -1108,7 +1193,7 @@ export class Machine {
       stage.desk.doze();
       this.skip = () => {
         // it stood already: the emerald asked for the next spin
-        if (stage.big.hurry()) this.again = true;
+        if (stage.big.hurry() && !this.demo && this.tries >= 1) this.again = true;
       };
       await sum;
       this.cheer(1);
@@ -1240,7 +1325,7 @@ export class Machine {
     const { stage } = this, { tickets, tally, counter, win, pocket } = stage;
     tickets.landed = (got, last) => this.took(got, last);
     this.skip = () => {
-      this.again = true;
+      if (!this.demo && this.tries >= 1) this.again = true;
       tally.stop();
       tickets.hurry();
     };
@@ -1298,7 +1383,9 @@ export class Machine {
     counter.say([]);
     // its blow comes with its last place, not before it is there
     const late = tally.pop(stars, x, y, win.hue, win.ring);
-    this.skip = () => void (this.again = true);
+    this.skip = () => {
+      if (!this.demo && this.tries >= 1) this.again = true;
+    };
     await this.acts.wait(late);
     accent("gleam");
     haptic("land");
@@ -1319,7 +1406,7 @@ export class Machine {
     // the next spin is asked for, or it is on the way up: nobody waits for it; no spin comes to sweep it away before the gears
     if (!this.again || this.tries < 1 || this.shown?.catch) {
       this.skip = () => {
-        this.again = true;
+        if (!this.demo && this.tries >= 1) this.again = true;
         if (!this.shown?.catch) tally.stop();
       };
       stage.coins.hurry(winLook.air.go);
@@ -1368,7 +1455,7 @@ export class Machine {
       const end = this.acts.call(this.again ? Math.min(s, F.glance) : s, done);
       this.skip = () => {
         end.kill();
-        this.again = true;
+        if (!this.demo && this.tries >= 1) this.again = true;
         done();
       };
     });
@@ -1500,6 +1587,11 @@ export class Machine {
   quit(): void {
     this.dead = true;
     this.demo = false;
+    this.stage.desk.cancelPresses();
+    if (this.tries < 1) {
+      kept.dry = true;
+      kept.pack = 0;
+    }
     this.stage.wind.sound.stop();
     musicUnder("rest");
     this.loose();

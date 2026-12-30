@@ -12,7 +12,7 @@ import { smooth } from "../../ui/pixi/smooth";
 import type { Acts } from "./acts";
 import { DeskRig } from "./deskRig";
 import { Digits, digitAt, long, Roll } from "./digits";
-import { type ButtonName, Knobs, pressing } from "./knobs";
+import { type ButtonName, Knobs, type PressGuard, type PressHandle, pressing } from "./knobs";
 import { DrumStop } from "./nay";
 import { bake, middle, round, spr } from "./parts";
 import { type Mode, Ruby } from "./stone";
@@ -80,10 +80,11 @@ export class Desk extends Container {
   readonly ring: Container = this.rig.ring;
   readonly flash: Sprite;
   private readonly knobs: Knobs;
+  private readonly spinHandle: PressHandle;
   readonly icons: Record<"star" | "ticket", Sprite>;
   private readonly stop = new DrumStop();
   private readonly dirty: Record<NumName, boolean> = { stars: true, bet: true, tickets: true };
-  constructor(private readonly acts: Acts, on: { /** true: it wound the reels and was felt so */ touch: () => boolean; press: () => void; button: (b: ButtonName) => void }, /** made before it, in a frame of their own */ readonly bulbs: readonly Sprite[], private readonly rig: DeskRig) {
+  constructor(private readonly acts: Acts, on: { /** true: it wound the reels and was felt so */ touch: () => boolean; press: () => void; button: (b: ButtonName) => void; guard?: (who: "gem" | ButtonName) => PressGuard | undefined }, /** made before it, in a frame of their own */ readonly bulbs: readonly Sprite[], private readonly rig: DeskRig) {
     super({ label: "desk" });
     this.scale.set(D.k);
     this.lights.scale.set(D.k);
@@ -99,7 +100,7 @@ export class Desk extends Container {
       if (b === "plusS") this.hopIcon("star");
       else if (b === "plusT") this.hopIcon("ticket");
       on.button(b);
-    });
+    }, on.guard);
     this.flash = spr("rl_glow", D.flash.x, D.flash.y, D.flash.k);
     this.flash.tint = D.flash.tint;
     this.flash.alpha = 0;
@@ -121,7 +122,7 @@ export class Desk extends Container {
     hit.eventMode = "static";
     hit.cursor = "pointer";
     hit.hitArea = { contains: (x, y) => Math.hypot(x - D.gem.x, y - D.gem.hitY) < D.gem.r };
-    pressing(hit, () => true, (down) => {
+    this.spinHandle = pressing(hit, () => true, (down) => {
       ruby.held = down;
       this.moves.press(down);
       const wound = down && on.touch();
@@ -130,7 +131,7 @@ export class Desk extends Container {
         acts.to(o.scale, { x: to, y: to, duration: down ? D.gem.downS : D.gem.upS, ease: down ? ease.out : ease.popStrong, overwrite: true });
       }
       return wound;
-    }, on.press);
+    }, on.press, undefined, on.guard?.("gem"));
     this.addChild(this.knobs.all, hit);
     for (const l of [this.flash, ...NUMS.map((k) => this.shines[k]), ...this.bulbs]) l.blendMode = "add";
   }
@@ -336,6 +337,11 @@ export class Desk extends Container {
   /** «look here»: the button hops and its light fades */
   call(name: ButtonName): void {
     this.knobs.call(name);
+  }
+  /** Cancels any active held gesture on the ruby and console buttons so a fresh tap is required. */
+  cancelPresses(): void {
+    this.spinHandle.cancel();
+    this.knobs.cancelPresses();
   }
   /** a button that can do nothing now is dull and does not move under the finger */
   able(name: ButtonName, on: boolean): void {

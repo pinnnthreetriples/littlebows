@@ -11,8 +11,9 @@ GET  /api/reels       -> {open, prizes[]: kind, amount, symbol (s1 to s8), lengt
                       no answer (the app was closed): the same body as the spin's, shown on entry
                       with no new try, closed or not. Videos wait hold.HOLD_TIMEOUT and then go to
                       the chat, the chests sale.SALE_TIMEOUT. Won tries and stars are in the balance
-                      gears: {round, all, step} | null: a round of «Лови шестерёнки» offered and not used
-                      yet: the spin that offered it, the gears in it, the percent points each adds
+                      gears: {round, all, step, paused?} | null: a round of «Лови шестерёнки» offered and not used
+                      yet: the spin that offered it, the gears in it, the percent points each adds, and
+                      paused: true while temporary closures suspend gears without dropping the round
                       gears_next: how many spins at least until a round may be offered, 1 is the next
                       one; null while the gears are off or the reels closed
                       last: the request_id of his latest spin, closed or not (null: none), by which a

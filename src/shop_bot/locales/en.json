@@ -265,6 +265,7 @@
     "Не хватает {count} ⭐. Выбери набор поменьше или другой способ оплаты.": "You are {count} ⭐ short. Choose a smaller pack or another way to pay.",
     "Спишем со счёта: {count} ⭐": "We will take from the balance: {count} ⭐",
     "Останется: {count} ⭐": "Will be left: {count} ⭐",
-    "Скидка и промокод со счёта не действуют.": "Discounts and promo codes do not apply to the balance."
+    "Скидка и промокод со счёта не действуют.": "Discounts and promo codes do not apply to the balance.",
+    "Шестерёнки временно на паузе и сохранены. Попытка не потрачена, крути дальше.": "Gears are temporarily paused and saved. Your try was not spent, keep spinning."
   }
 }

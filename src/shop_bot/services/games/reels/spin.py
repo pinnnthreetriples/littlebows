@@ -27,7 +27,7 @@ from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import waiting
 from shop_bot.services.games.reels import gears
 from shop_bot.services.games.reels.draw import drawable, open_weights, weight_of
-from shop_bot.services.games.reels.gears import Catch, Drawn, GearsGone
+from shop_bot.services.games.reels.gears import Catch, Drawn, GearsPaused
 from shop_bot.services.games.reels.givers import GIVERS, Win
 from shop_bot.services.games.reels.grid import grid
 from shop_bot.services.games.reels.shut import Shut, coupon_closed_now, shut_now
@@ -152,7 +152,7 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
         w for p, w in zip(prizes, weights, strict=True) if gears.small(p)
     )
     if caught > 0 and weights and small_open and not gears.eligible(prizes, weights, spent.source):
-        raise GearsGone(t(gears.GONE))
+        raise GearsPaused(t(gears.PAUSED))
     closed_coupon_weight = sum(
         weight_of(p, spent.source) for p in shut.coupon if p.kind == "coupon"
     )

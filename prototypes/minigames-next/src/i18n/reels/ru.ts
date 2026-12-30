@@ -8,6 +8,8 @@ export const words = {
   // «ПОПЫТКА», «ПОПЫТКИ» and «ПОПЫТОК» are painted (rl_w_try*, tools/make-words.py): which of them, `triesForm`
   /** calm top-bar pill when the player has 0 tries: explicit demo mode + buy-attempts CTA (scenes/reels.ts) */
   buyTries: "Демо · Купить попытки",
+  /** calm top-bar pill when displaying a real win at 0 tries: keeps buy-attempts accessible without mislabeling real wins as demo */
+  buyTriesReal: "Купить попытки",
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
   coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",

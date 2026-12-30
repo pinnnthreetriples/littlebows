@@ -265,6 +265,7 @@
     "Не хватает {count} ⭐. Выбери набор поменьше или другой способ оплаты.": "{count} ⭐ eksik. Daha küçük bir paket veya başka bir ödeme yöntemi seç.",
     "Спишем со счёта: {count} ⭐": "Bakiyeden düşülecek: {count} ⭐",
     "Останется: {count} ⭐": "Kalacak: {count} ⭐",
-    "Скидка и промокод со счёта не действуют.": "İndirim ve promosyon kodu bakiyede geçerli değil."
+    "Скидка и промокод со счёта не действуют.": "İndirim ve promosyon kodu bakiyede geçerli değil.",
+    "Шестерёнки временно на паузе и сохранены. Попытка не потрачена, крути дальше.": "Dişliler geçici olarak duraklatıldı ve saklandı. Deneme hakkın harcanmadı, çevirmeye devam et."
   }
 }

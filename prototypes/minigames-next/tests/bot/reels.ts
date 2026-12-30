@@ -46,5 +46,5 @@ export function reelsList(over: Body = {}): Body {
 /** What stays of it when the game is closed to this player. */
 export const reelsClosed = (waits: Body[] = []): Body => reelsList({ open: false, prizes: [], waits, gears_next: null });
 /** A refusal of a spin, with its status. */
-export const REFUSED = { no_tries: 400, no_stars: 400, price_changed: 409, reels_off: 409, nothing_to_win: 409, too_often: 429, gears_gone: 409 } as const;
+export const REFUSED = { no_tries: 400, no_stars: 400, price_changed: 409, reels_off: 409, nothing_to_win: 409, too_often: 429, gears_gone: 409, gears_paused: 409 } as const;
 export const refusal = (error: string): Body => ({ error, message: `отказ: ${error}` });

@@ -25,6 +25,7 @@ import { Catch } from "./catch";
 import { Counter } from "./counter";
 import { Coupon, type CouponHost } from "./coupon";
 import { Desk, garland, star, type ButtonName } from "./desk";
+import type { PressGuard } from "./knobs";
 import { DeskRig } from "./deskRig";
 import { Endings } from "./endings";
 import { Eye } from "./eye";
@@ -56,6 +57,7 @@ const R = reelsLook, W = R.stage.w, ROWS = 4;
 
 export interface StageHost {
   press: () => void; touch: () => boolean; button: (b: ButtonName) => void;
+  guard?: (who: "gem" | ButtonName) => PressGuard | undefined;
   /** a row of spins that the emerald would end */
   rowGoes: () => boolean;
   /** the reel `i` has struck its place; three alike stand and the last one still runs; two gift symbols stand on reels 1–2 */

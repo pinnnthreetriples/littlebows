@@ -2,21 +2,27 @@
 // taken it, so neither a reload nor a lost answer takes the chance away.
 import { reelsLook } from "../../design/parts/reels";
 
-/** `round`: the spin the gears came after */
-export interface Caught { round: number; caught: number }
+/** `round`: the spin the gears came after; `paused`: temporarily suspended by server closures (preserved, not applied to ordinary spins) */
+export interface Caught { round: number; caught: number; paused?: boolean }
 const KEY = "lbReelsGears", { n: ALL, percent: STEP } = reelsLook.catch, SURE = 100;
 
 let mine: Caught | null | undefined;
 function read(): Caught | null {
   try {
     const c = JSON.parse(localStorage.getItem(KEY) ?? "null") as Caught | null;
-    return Number.isInteger(c?.round) && Number.isInteger(c?.caught) ? c : null;
+    if (!Number.isInteger(c?.round) || !Number.isInteger(c?.caught)) return null;
+    return c!.paused === true ? { round: c!.round, caught: c!.caught, paused: true } : { round: c!.round, caught: c!.caught };
   } catch {
     return null; // storage off, or something else in it
   }
 }
-/** What goes with the next spin (null: nothing). */
+/** Stored round on this device (may be temporarily paused; null: none). */
 export const caughtNow = (): Caught | null => (mine === undefined ? (mine = read()) : mine);
+/** What goes with the next spin (null when nothing is stored or the round is paused). */
+export const activeCaught = (): { round: number; caught: number } | null => {
+  const c = caughtNow();
+  return c && !c.paused ? { round: c.round, caught: c.caught } : null;
+};
 export function keepCaught(c: Caught | null): void {
   mine = c;
   try {

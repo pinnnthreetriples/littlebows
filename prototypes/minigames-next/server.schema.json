@@ -1215,6 +1215,10 @@
         "step": {
           "description": "The percent points each caught one adds.",
           "type": "integer"
+        },
+        "paused": {
+          "description": "True while the round still belongs to the player and is unused, but temporary closures\nsuspended gears; omitted when active.",
+          "type": "boolean"
         }
       },
       "required": [

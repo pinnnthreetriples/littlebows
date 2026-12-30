@@ -265,6 +265,7 @@
     "Не хватает {count} ⭐. Выбери набор поменьше или другой способ оплаты.": "Te faltan {count} ⭐. Elige un paquete más pequeño u otro método de pago.",
     "Спишем со счёта: {count} ⭐": "Se descontará del saldo: {count} ⭐",
     "Останется: {count} ⭐": "Quedará: {count} ⭐",
-    "Скидка и промокод со счёта не действуют.": "El descuento y el código promocional no se aplican al saldo."
+    "Скидка и промокод со счёта не действуют.": "El descuento y el código promocional no se aplican al saldo.",
+    "Шестерёнки временно на паузе и сохранены. Попытка не потрачена, крути дальше.": "Los engranajes están en pausa temporal y guardados. No has gastado el intento, sigue girando."
   }
 }

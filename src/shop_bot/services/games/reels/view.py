@@ -66,13 +66,14 @@ def prizes_json(prizes: Sequence[ReelPrize]) -> list[dict[str, Any]]:
 
 async def gears_json(
     uow: Uow, user_id: int, now: datetime | None = None, *, day: str | None = None
-) -> dict[str, int] | None:
-    """The round of gears that waits for the player, if there is one and gears are currently
-    eligible (paused while all configured non-cash small prizes are closed so normal spins keep
-    working)."""
+) -> dict[str, int | bool] | None:
+    """The round of gears that waits for the player, if there is one. When temporary closures
+    suspend gears, returns the same round with `paused=True` so the client preserves the caught
+    count without applying gears to ordinary spins until restrictions lift."""
     waiting = await gears.open_round(uow, user_id)
     if waiting is None:
         return None
+    paused = False
     prizes = await uow.reels.prizes.all()
     if prizes:
         videos = {kind for kind, giver in GIVERS.items() if giver.videos}
@@ -81,8 +82,11 @@ async def gears_json(
         extra = day is not None and coupon_of(await gift_for(uow, user_id, day)) > 0
         closed = await coupon_closed_now(uow, prizes, user_id, now or utc_now(), extra_coupon=extra)
         if gears.paused_by_closure(prizes, gone, closed):
-            return None
-    return {"round": waiting, "all": gears.ALL, "step": gears.STEP}
+            paused = True
+    result: dict[str, int | bool] = {"round": waiting, "all": gears.ALL, "step": gears.STEP}
+    if paused:
+        result["paused"] = True
+    return result
 
 
 async def waits(uow: Uow, user_id: int, now: datetime) -> list[GamePlay]:

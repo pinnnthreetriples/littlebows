@@ -101,7 +101,7 @@ async def test_runtime_matches_economic_model_under_short_and_mixed_archives(
     from shop_bot.services import game_discount
     from shop_bot.services.games.reels import draw, economics, gears, shut, view
     from shop_bot.services.games.reels import spin as spin_mod
-    from shop_bot.services.games.reels.gears import Catch, GearsGone
+    from shop_bot.services.games.reels.gears import Catch, GearsGone, GearsPaused
     from tests.reels_setup import NOW, USER, past, player, run, setup
 
     rows = [
@@ -153,12 +153,17 @@ async def test_runtime_matches_economic_model_under_short_and_mixed_archives(
             assert share <= max_share + 1e-9
             assert share <= terms.LIMITS[source] + 1e-9
             assert sum(chances) == pytest.approx(1.0)
-        # Paused round is hidden from GET /api/reels so normal spins proceed without hanging
-        assert await view.gears_json(uow, USER, NOW) is None
+        # Paused round is reported with paused=True so the client keeps caught gears without applying them
+        assert await view.gears_json(uow, USER, NOW) == {
+            "round": round_id,
+            "all": gears.ALL,
+            "step": gears.STEP,
+            "paused": True,
+        }
 
-    # Stale catch=8 raises GearsGone without spending a try or dropping the round
+    # Stale catch=8 raises GearsPaused (distinct from GearsGone) without spending a try or dropping the round
     tries_before = (await player(uow)).game_tries
-    with pytest.raises(GearsGone):
+    with pytest.raises(GearsPaused):
         await run(uow, "stale-catch", catch=Catch(round_id, 8))
     assert (await player(uow)).game_tries == tries_before
     # Normal spin (no catch) succeeds and does NOT offer a new round while both are closed
@@ -167,6 +172,14 @@ async def test_runtime_matches_economic_model_under_short_and_mixed_archives(
     assert made is not None and not made.offers
     # After the 24h coupon expires, the paused round resumes cleanly and 8/8 awards a small prize
     after = NOW + timedelta(hours=25)
-    assert await view.gears_json(uow, USER, after) is not None
+    assert await view.gears_json(uow, USER, after) == {
+        "round": round_id,
+        "all": gears.ALL,
+        "step": gears.STEP,
+    }
     resumed = await run(uow, "resumed-gears", now=after, catch=Catch(round_id, 8))
     assert resumed.kind != "empty"
+    # Once consumed, the round disappears (gears_json -> None) and cannot be reused
+    assert await view.gears_json(uow, USER, after) is None
+    with pytest.raises(GearsGone):
+        await run(uow, "reused-gears", now=after, catch=Catch(round_id, 8))

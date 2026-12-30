@@ -697,6 +697,11 @@ export interface ServerReelsRound {
    * The percent points each caught one adds.
    */
   step: number;
+  /**
+   * True while the round still belongs to the player and is unused, but temporary closures
+   * suspended gears; omitted when active.
+   */
+  paused?: boolean;
 }
 /**
  * The bot's message that the free try is back.
