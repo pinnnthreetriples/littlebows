@@ -18,10 +18,6 @@ const STEPS: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [1, 1], [
 const COL_ORDER = [1, 2, 3, 0] as const;
 const FILL_ORDER: readonly number[] = COL_ORDER.flatMap((col) => [0, 1, 2, 3].map((row) => row * SIDE + col));
 
-/** High-value symbols (video orb, discount cards, jackpot seven) that tease on reels 0–1 during some demo spins. */
-const TEASE_SYMBOLS: readonly Sym[] = ["orb", "orb", "cards", "seven"];
-const TEASE_CHANCE = 0.28; // not-look: matches services/games/reels/grid.py _TEASE_CHANCE
-
 /** All forbidden 3-cell triples (as sorted cell indices `row * 4 + col`): every straight/vertical/diagonal 3-in-a-row
  *  plus cols 0–1–2 and cols 1–2–3 of all 10 PATHS (services/games/reels/grid.py _THREES). */
 const THREES: readonly (readonly [number, number, number])[] = (() => {
@@ -75,16 +71,9 @@ const pick = <T>(list: readonly T[], rng: () => number): T =>
  *  payline 0–2 or 1–3, vertically, or diagonally) in O(1) time without retries. */
 export function demoGrid(rng: () => number = Math.random): Sym[][] {
   const cells = new Array<Sym | undefined>(SIDE * SIDE);
-  if (rng() < TEASE_CHANCE) {
-    const teasePath = pick(PATHS, rng);
-    const teaseSym = pick(TEASE_SYMBOLS, rng);
-    cells[teasePath[0] * SIDE + 0] = teaseSym;
-    cells[teasePath[1] * SIDE + 1] = teaseSym;
-  }
   const taken = new Set<Sym>();
   for (let i = 0; i < FILL_ORDER.length; i++) {
     const idx = FILL_ORDER[i];
-    if (cells[idx] !== undefined) continue;
     taken.clear();
     const pairs = THROUGH[idx];
     for (let j = 0; j < pairs.length; j++) {

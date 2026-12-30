@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import profile
+from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, user_row
 from tests.webapp.withdraw_helpers import MIN, deposit, ready, state, take, wager_once
@@ -43,7 +44,11 @@ async def test_fresh_user_with_wager_withdraws_immediately_without_entering_room
     }
     resp = await take(web)
     body = await resp.json()
-    assert resp.status == 200 and (body["amount"], body["stars_balance"]) == (600, 0)
+    assert resp.status == 200 and (body["amount"], body["stars_balance"], body["stars_out"]) == (
+        600,
+        0,
+        0,
+    )
     assert body["withdraw"]["pending"] == 600 and body["withdraw"]["available"] == 0
 
 
@@ -160,6 +165,86 @@ async def test_the_profile_line_follows_balance_and_gates(
     assert await found() == profile.Withdrawal(short=MIN - 70)
     await give(sessionmaker, keys=1, stars=MIN)
     assert await found() == profile.Withdrawal(stars=MIN)
+
+
+async def test_post_withdraw_returns_exact_stars_out_and_rejects_rejected_replay(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=800, out=600)
+    await deposit(sessionmaker, stars=50, wager=600)
+    resp = await take(web, "wd-rej-00001")
+    body = await resp.json()
+    assert resp.status == 200 and (body["amount"], body["stars_balance"], body["stars_out"]) == (
+        600,
+        200,
+        0,
+    )
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        payout = await uow.wallet.payout_by_request("wd-rej-00001")
+        assert payout is not None
+        assert await uow.wallet.reject_payout(payout.id, utc_now(), refund=True) is not None
+        await uow.commit()
+    replay = await take(web, "wd-rej-00001")
+    assert replay.status == 400 and (await replay.json())["error"] == "rejected"
+
+
+async def test_get_withdraw_reports_status_without_leaking_other_users(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=800, out=600)
+    await deposit(sessionmaker, stars=50, wager=600)
+    assert (await web.get("/api/withdraw", headers=auth())).status == 400
+    assert (await web.get("/api/withdraw?request_id=bad", headers=auth())).status == 400
+    none = await (await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth())).json()
+    assert (none["status"], none["amount"], none["stars_balance"], none["stars_out"]) == (
+        "none",
+        0,
+        800,
+        600,
+    )
+    assert (await take(web, "wd-get-00001")).status == 200
+    other = await (
+        await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth(ADMIN))
+    ).json()
+    assert (other["status"], other["amount"]) == ("none", 0)
+    pending = await (await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth())).json()
+    assert (
+        pending["status"],
+        pending["amount"],
+        pending["stars_balance"],
+        pending["stars_out"],
+    ) == (
+        "new",
+        600,
+        200,
+        0,
+    )
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        payout = await uow.wallet.payout_by_request("wd-get-00001")
+        assert payout is not None and await uow.wallet.claim_payout(payout.id, utc_now())
+        await uow.commit()
+    sent = await (await web.get("/api/withdraw?request_id=wd-get-00001", headers=auth())).json()
+    assert (sent["status"], sent["amount"], sent["withdraw"]["pending"]) == ("sent", 600, 0)
+    await give(sessionmaker, stars=550, out=550)
+    await deposit(sessionmaker, stars=50, wager=550)
+    assert (await take(web, "wd-get-00002")).status == 200
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        payout2 = await uow.wallet.payout_by_request("wd-get-00002")
+        assert payout2 is not None
+        assert await uow.wallet.reject_payout(payout2.id, utc_now(), refund=True) is not None
+        await uow.commit()
+    rej = await (await web.get("/api/withdraw?request_id=wd-get-00002", headers=auth())).json()
+    assert (rej["status"], rej["amount"], rej["stars_balance"], rej["stars_out"]) == (
+        "rejected",
+        550,
+        550,
+        550,
+    )
 
 
 @pytest.fixture(autouse=True)

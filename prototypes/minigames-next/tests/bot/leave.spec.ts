@@ -190,7 +190,7 @@ test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out onc
   const errs = errors(page), w = watch(page), answer = late();
   await installTelegram(page);
   await mockServer(page, stateBody({ stars: 600, withdraw: withdrawBody({ available: 600 }) }));
-  await page.route("**/api/withdraw", async (r) => (await answer.sent, json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody({ pending: 600 }) })));
+  await page.route("**/api/withdraw", async (r) => (await answer.sent, json(r, { amount: 600, stars_balance: 0, stars_out: 0, withdraw: withdrawBody({ pending: 600 }) })));
   await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
   await home(page);
   await tapText(page, /^Вывести 600/, 30_000);

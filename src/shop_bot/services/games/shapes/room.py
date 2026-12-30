@@ -1,6 +1,6 @@
 """The secret room: its spin, and the withdrawal of won game stars."""
 
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from pydantic import with_config
 
@@ -45,4 +45,18 @@ class Withdrawn(TypedDict):
 
     amount: int
     stars_balance: int
+    stars_out: int
+    """Exact won-stars balance remaining after the withdrawal."""
+    withdraw: ServerWithdraw
+
+
+@with_config(STRICT)
+class WithdrawStatus(TypedDict):
+    """Status of one withdrawal request (`GET /api/withdraw?request_id=...`)."""
+
+    status: Literal["none", "new", "sent", "rejected"]
+    amount: int
+    """Stars of that request (0 when status == "none")."""
+    stars_balance: int
+    stars_out: int
     withdraw: ServerWithdraw

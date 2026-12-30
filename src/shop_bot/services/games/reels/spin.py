@@ -12,7 +12,6 @@ nothing, also while the reels are closed: the answer may have been lost on the w
 
 import random
 import secrets
-from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, tzinfo
 
@@ -27,11 +26,11 @@ from shop_bot.services.games.award import sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import waiting
 from shop_bot.services.games.reels import gears
-from shop_bot.services.games.reels.draw import drawable, open_weights
+from shop_bot.services.games.reels.draw import drawable, open_weights, weight_of
 from shop_bot.services.games.reels.gears import Catch, Drawn
 from shop_bot.services.games.reels.givers import GIVERS, Win
 from shop_bot.services.games.reels.grid import grid
-from shop_bot.services.games.reels.shut import COUPON_MIN, Shut, shut_now
+from shop_bot.services.games.reels.shut import Shut, shut_now
 from shop_bot.services.games.reels.snapshot import config_of
 from shop_bot.services.games.reels.spent import Spent, choose, take
 from shop_bot.services.games.reels.terms import SWITCH
@@ -79,6 +78,7 @@ class _Draw:
     drawn: Drawn
     shut: Shut
     config_id: int
+    small_open: bool = True
 
 
 class NothingToWin(Notice):
@@ -127,31 +127,6 @@ async def spin(
         raise
 
 
-def _draw(
-    prizes: Sequence[ReelPrize],
-    weights: Sequence[int],
-    caught: int,
-    shut: Shut,
-    rng: random.Random,
-) -> Drawn | None:
-    """Draws a prize with gears. When an active coupon closed coupon/discount and left no small
-    prize open for caught == ALL, falls back to any open non-empty prize (preferring non-big),
-    or empty if every win is closed, instead of deadlocking the round with NothingToWin."""
-    drawn = gears.draw(prizes, weights, caught, rng)
-    if drawn is not None or caught < gears.ALL or not shut.coupon:
-        return drawn
-    non_big = [
-        w if p.kind != EMPTY and not shut.rules.big(p.kind, p.amount) else 0
-        for p, w in zip(prizes, weights, strict=True)
-    ]
-    if any(non_big):
-        return Drawn(rng.choices(prizes, non_big)[0], True)
-    non_empty = [w if p.kind != EMPTY else 0 for p, w in zip(prizes, weights, strict=True)]
-    if any(non_empty):
-        return Drawn(rng.choices(prizes, non_empty)[0], True)
-    return Drawn(rng.choices(prizes, weights)[0], False)
-
-
 async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinResult:
     known = await uow.games.play_by_request(request.request_id)
     if known is not None:
@@ -169,14 +144,24 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
         spent.source,
         request.now,
         request.tz,
-        extra_coupon=coupon_of(gift) >= COUPON_MIN,
+        extra_coupon=coupon_of(gift) > 0,
     )
     weights = open_weights(prizes, spent.source, gone=gone, held=shut.held)
     caught = request.catch.count if request.catch else 0
-    drawn = _draw(prizes, weights, caught, shut, rng) if weights else None
+    closed_coupon_weight = sum(
+        weight_of(p, spent.source) for p in shut.coupon if p.kind == "coupon"
+    )
+    drawn = (
+        gears.draw(prizes, weights, caught, rng, coupon_weight=closed_coupon_weight)
+        if weights
+        else None
+    )
     if drawn is None:
         raise NothingToWin(str(sold_out()))  # nothing is spent yet, and the round stays
-    draw = _Draw(drawn, shut, await config_of(uow, prizes))
+    small_open = bool(weights) and any(
+        w for p, w in zip(prizes, weights, strict=True) if gears.small(p)
+    )
+    draw = _Draw(drawn, shut, await config_of(uow, prizes), small_open=small_open)
     spent = await take(uow, user, spent)
     return await _settle(uow, user, game, request, spent, draw, gift, rng)
 
@@ -276,7 +261,7 @@ async def _settle(
     if prize.kind != EMPTY:
         won = Win(uow, user, row, prize.amount, request.utc, request.chests)
         await GIVERS[prize.kind].give(won)
-    made.offers = await gears.offer(uow, made, draw.shut.rules, held)
+    made.offers = await gears.offer(uow, made, draw.shut.rules, held, small_open=draw.small_open)
     await uow.flush()
     return _result(row, made, request.utc)
 

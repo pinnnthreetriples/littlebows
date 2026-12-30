@@ -71,3 +71,38 @@ def test_no_weight_no_prizes_give_nothing() -> None:
     assert average([], BOUGHT).hit == 0
     spin = average([prize("stars", 5, weight=1, paid_weight=0)], BOUGHT)
     assert spin.chances == (0.0,) and returned(spin, 5.0, 25) == 0
+
+
+def test_coupon_closed_moves_coupon_to_empty_and_gears_redirect_to_small_discount() -> None:
+    prizes = [
+        prize("empty", 0, weight=50),
+        prize("stars", 5, weight=20),
+        prize("discount", 25, weight=10),
+        prize("coupon", 20, weight=20),
+    ]
+    plain = average(prizes, "free", coupon_closed=True)
+    assert plain.chances == pytest.approx((0.7, 0.2, 0.1, 0.0))
+    assert plain.hit == pytest.approx(0.3)
+    # With gears: coupon share (0.2) goes to discount 25 inside extra -> 20:30 split of 0.7 empty
+    geared = average(prizes, "free", gears=True, coupon_closed=True)
+    assert geared.chances == pytest.approx((0.0, 0.2 + 0.7 * 0.4, 0.1 + 0.7 * 0.6, 0.0))
+    assert sum(geared.chances) == pytest.approx(1.0)
+    # Without an open small discount, stars absorbs the whole empty + closed-coupon share
+    no_disc = [p for p in prizes if p.kind != "discount"]
+    inflated = average(no_disc, "free", gears=True, coupon_closed=True)
+    assert inflated.chances == pytest.approx((0.0, 1.0, 0.0))
+
+
+def test_terms_share_uses_worst_case_of_coupon_open_and_closed() -> None:
+    from shop_bot.services.games.reels.terms import Terms
+
+    # Without discount 25, coupon open gives 2.5 stars/25 = 10%, coupon closed gives 5 stars/25 = 20%
+    prizes = [
+        prize("empty", 0, weight=50),
+        prize("stars", 5, weight=25),
+        prize("coupon", 20, weight=25),
+    ]
+    terms = Terms(key_stars=50.0, price=25, gears=True)
+    assert terms.share(prizes, "free") == pytest.approx(0.20)
+    plain_terms = Terms(key_stars=50.0, price=25, gears=False)
+    assert plain_terms.share(prizes, "free") == pytest.approx(0.05)

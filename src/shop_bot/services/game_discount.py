@@ -3,10 +3,10 @@ invoice), for 24 hours from the win. Not for premium videos, full access or trie
 
 Its money side is a personal promo code, like the newbie's discount (services/personal_discount.py):
 the invoice freezes the price, only a paid invoice uses the code up, a refund before the videos
-are given returns it, and the buyer never types it. A player wins as many as the games give, each
-with its own code and its own 24 hours. They never add up: one purchase takes the biggest discount
-the buyer has (`own`, asked by payables.discount_for) — of equal ones the one that ends first, so
-the other is still there for the next purchase.
+are given returns it, and the buyer never types it. A player holds at most one usable won coupon
+at a time: an equal or stronger active coupon prevents issuing a duplicate, and a stronger win
+upgrades by deactivating weaker active won coupons. They never add up with the newbie's discount:
+one purchase takes the biggest discount the buyer has (`own`, asked by payables.discount_for).
 
 A won discount is not the newbie's personal discount: it neither uses that one up nor takes the
 newbie's offer away (repos/discounts.py `owns_a_code` does not count its code)."""
@@ -28,7 +28,24 @@ async def grant(
 ) -> WonDiscount:
     """Gives the player of `play` the discount it won, ending HOURS after `now` (UTC). The caller
     commits: it is the play's own transaction. `prize` False: a gift that came with the play (the
-    daily streak's), not what the game gave, so it is recorded without the play and the game."""
+    daily streak's), not what the game gave, so it is recorded without the play and the game.
+
+    Deduplicates against active usable won coupons: if an equal or stronger one already exists,
+    returns it without issuing a duplicate; weaker usable ones are deactivated before issuing."""
+    usable = [
+        (entry, promo)
+        for entry, promo in await uow.discounts.won_with_codes(play.user_id, now)
+        if await refusal(uow, promo, play.user_id, SCOPE, now) is None
+    ]
+    stronger = [(entry, promo) for entry, promo in usable if promo.percent >= percent]
+    if stronger:
+        existing, _ = min(
+            stronger,
+            key=lambda pair: (-pair[1].percent, pair[1].expires_at or datetime.max),
+        )
+        return existing
+    for _entry, promo in usable:
+        await uow.promos.deactivate(promo, now)
     ends = now + timedelta(hours=HOURS)
     promo = await uow.promos.issue(play.user_id, await generate(uow), percent, [SCOPE], ends)
     return await uow.discounts.win(

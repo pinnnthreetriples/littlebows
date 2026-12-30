@@ -6,8 +6,8 @@ export const words = {
   catchSure: "СЛЕДУЮЩАЯ ТОЧНО С ПРИЗОМ",
   big: ["ОТЛИЧНО!", "ВОТ ЭТО ДА!", "СУПЕРПРИЗ!"],
   // «ПОПЫТКА», «ПОПЫТКИ» and «ПОПЫТОК» are painted (rl_w_try*, tools/make-words.py): which of them, `triesForm`
-  /** calm top-bar pill when the player has 0 tries (scenes/reels.ts) */
-  buyTries: "Купить попытки",
+  /** calm top-bar pill when the player has 0 tries: explicit demo mode + buy-attempts CTA (scenes/reels.ts) */
+  buyTries: "Демо · Купить попытки",
   // the capsules under a won coupon: what it is for, how long it waits on the main screen
   coupon: "СКИДКА НА ОДНУ ПОКУПКУ ВИДЕО",
   couponLives: "24 ЧАСА",

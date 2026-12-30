@@ -92,6 +92,8 @@ export class Machine {
   private quick = false;
   private auto = false;
   private runs = false;
+  /** neutral 0-attempts demo spin under way: no near-miss teases, no loss sigh/shrug, never auto-chains into a paid spin */
+  private demo = false;
   private unlock: (() => void) | null = null;
   /** from the press until the last of what it brought has been shown: the picture does not change its sharpness meanwhile (core/quality.ts) */
   get busy(): boolean {
@@ -451,6 +453,7 @@ export class Machine {
 
   /** Neutral endless demo spin at 0 attempts: full smooth reel animation, zero prizes, zero network calls, gears chance preserved. */
   private async demoSpin(): Promise<void> {
+    this.demo = true;
     this.busy = true;
     this.ended = this.stands = this.early = this.warned = false;
     this.waited = false;
@@ -474,19 +477,19 @@ export class Machine {
     this.shown = show;
     kept.grid = show.grid;
     this.waits = [];
-    this.pairWait = this.findPairWait(show);
-    if (this.pairWait) reels[2].tease(this.pairWait.sym, this.pairWait.path[2]);
+    this.pairWait = null;
     this.stage.pairWait = false;
     this.stage.peekTease.clear();
     this.left = 0;
     desk.row(1, 0);
     this.mark();
-    wind.aim(0, this.pairStrainS(show, quick));
+    wind.aim(0, 0);
     await over;
     this.pace = B.calm;
+    this.demo = false;
+    if (this.dead) return;
     this.busy = this.stands = this.waited = false;
     this.left = 0;
-    if (this.tries >= 1 && (this.auto || this.again)) return this.next();
     this.again = false;
     this.setAuto(false);
     wind.reset();
@@ -828,7 +831,7 @@ export class Machine {
         // not over a board that waits for his tap: they come after it
         if (!this.waited && !this.h.scenery()) this.stage.gears.summon(true);
       }
-      if (show && !show.lines.length && !show.catch) {
+      if (show && !show.lines.length && !show.catch && !this.demo) {
         if (!wind.brisk && !this.rowGoes()) accent("miss");
         this.stage.desk.moves.lose();
         this.sigh = -endingsLook.sigh;
@@ -836,6 +839,7 @@ export class Machine {
       }
       return;
     }
+    if (this.demo) return;
     if (i === last - 1 && this.stage.wind.stops.lags) this.stage.pulse();
     if (!show || this.stage.wind.brisk) return;
     const up = (c: number, r: number, more: number, held: boolean, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, held, wait);
@@ -1495,6 +1499,7 @@ export class Machine {
   /** the player has gone from the reels */
   quit(): void {
     this.dead = true;
+    this.demo = false;
     this.stage.wind.sound.stop();
     musicUnder("rest");
     this.loose();

@@ -123,9 +123,14 @@ export function walletFrom(s: ServerState, free: boolean): void {
 }
 /** Tries, keys and the free try, as an answer tells them; the stars go through the functions above alone. */
 export const setCounts = (n: Partial<Pick<Wallet, "tries" | "keys" | "free">>): void => void Object.assign(wallet, n);
-/** The won stars after a withdrawal: only `out` is taken out. */
+/** The topped-up stars after a withdrawal. */
+export function setPlay(n: number): void {
+  wallet.play = Math.max(0, n);
+  wallet.stars = wallet.play + wallet.out;
+}
+/** The won stars after a withdrawal. */
 export function setOut(n: number): void {
-  wallet.out = n;
+  wallet.out = Math.max(0, n);
   wallet.stars = wallet.play + wallet.out;
 }
 /** All the numbers of a made-up player (the demo's, the practice's). */

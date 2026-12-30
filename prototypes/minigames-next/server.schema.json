@@ -1726,6 +1726,43 @@
       "title": "TelegramOnly",
       "type": "object"
     },
+    "WithdrawStatus": {
+      "additionalProperties": false,
+      "description": "Status of one withdrawal request (`GET /api/withdraw?request_id=...`).",
+      "properties": {
+        "status": {
+          "enum": [
+            "none",
+            "new",
+            "sent",
+            "rejected"
+          ],
+          "type": "string"
+        },
+        "amount": {
+          "description": "Stars of that request (0 when status == \"none\").",
+          "type": "integer"
+        },
+        "stars_balance": {
+          "type": "integer"
+        },
+        "stars_out": {
+          "type": "integer"
+        },
+        "withdraw": {
+          "$ref": "#/$defs/ServerWithdraw"
+        }
+      },
+      "required": [
+        "status",
+        "amount",
+        "stars_balance",
+        "stars_out",
+        "withdraw"
+      ],
+      "title": "WithdrawStatus",
+      "type": "object"
+    },
     "Withdrawn": {
       "additionalProperties": false,
       "description": "POST /api/withdraw: the eligible won/given stars are taken out, the rest stay; a repeat\nanswers the same.",
@@ -1736,6 +1773,10 @@
         "stars_balance": {
           "type": "integer"
         },
+        "stars_out": {
+          "description": "Exact won-stars balance remaining after the withdrawal.",
+          "type": "integer"
+        },
         "withdraw": {
           "$ref": "#/$defs/ServerWithdraw"
         }
@@ -1743,6 +1784,7 @@
       "required": [
         "amount",
         "stars_balance",
+        "stars_out",
         "withdraw"
       ],
       "title": "Withdrawn",

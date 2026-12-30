@@ -126,7 +126,7 @@ test("the withdrawal made ahead: the bar fills up on the screen, the button take
   await comes(page, /^НАКОПЛЕНО$/, false);
   // now eligible: another sheet
   await page.route("**/api/state", (r) => json(r, stateBody({ wallet: { play: 0, out: 600 }, withdraw: withdrawBody({ available: 600, min: 500 }) })));
-  await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() }));
+  await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, stars_out: 0, withdraw: withdrawBody() }));
   await returns(page);
   await ready(page, "withdraw");
   await page.mouse.click(STARS, TOP);

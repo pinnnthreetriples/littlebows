@@ -58,11 +58,13 @@ class DiscountRepo:
         await self.session.flush()
         return won
 
-    async def won_codes(self, user_id: int, now: datetime) -> list[PromoCode]:
-        """The promo codes of the discounts the person won that have not ended by `now`."""
+    async def won_with_codes(
+        self, user_id: int, now: datetime
+    ) -> list[tuple[WonDiscount, PromoCode]]:
+        """The discounts the person won with their promo codes that have not ended by `now`."""
         stmt = (
-            select(PromoCode)
-            .join(WonDiscount, WonDiscount.promo_id == PromoCode.id)
+            select(WonDiscount, PromoCode)
+            .join(PromoCode, PromoCode.id == WonDiscount.promo_id)
             .where(
                 WonDiscount.user_id == user_id,
                 PromoCode.owner_id == user_id,
@@ -70,7 +72,11 @@ class DiscountRepo:
             )
             .order_by(PromoCode.id)
         )
-        return list((await self.session.scalars(stmt)).all())
+        return [(row[0], row[1]) for row in (await self.session.execute(stmt)).all()]
+
+    async def won_codes(self, user_id: int, now: datetime) -> list[PromoCode]:
+        """The promo codes of the discounts the person won that have not ended by `now`."""
+        return [promo for _won, promo in await self.won_with_codes(user_id, now)]
 
     async def won_of_play(self, play_id: int) -> tuple[WonDiscount, PromoCode] | None:
         """The discount the play gave, with its code; None when it gave none."""

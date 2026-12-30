@@ -3,6 +3,7 @@ and all the player's withdrawals against all the deposits."""
 
 from datetime import datetime, timedelta
 
+import pytest
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -11,8 +12,14 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, StarMove
 from shop_bot.db.models.shop import StarsPayment, User
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import pay_out as pay_out_mod
 from shop_bot.services.games.antifraud import BIG_TOPUP, HIGH_RATIO, build_dossier, wait_until
-from shop_bot.services.games.pay_out import pay_out, sent_button
+from shop_bot.services.games.pay_out import (
+    DOSSIER_UNAVAILABLE,
+    pay_out,
+    request,
+    sent_button,
+)
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.promo import localize
 from shop_bot.services.stars_pool import HOLD
@@ -113,9 +120,10 @@ async def test_what_telegram_cannot_take_back_does_not_count(
     assert await _until(sessionmaker, now) == {}
 
 
-async def test_the_list_and_the_request_show_the_day_and_sending_still_works(
+async def test_the_list_and_the_request_show_the_day_and_sending_asks_confirmation(
     admin: Chatter, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
 ) -> None:
+    del bot
     at = utc_now() - 3 * DAY
     await _topup(sessionmaker, BIG_TOPUP, at)
     await _payouts(sessionmaker, (600, "new"), user_id=OTHER)
@@ -123,16 +131,61 @@ async def test_the_list_and_the_request_show_the_day_and_sending_still_works(
     async with sessionmaker() as session:
         payout = await pay_out(Uow(session), shop, config, USER_ID, 600, "large-0001")
     line = f"{LARGE} {localize(at + HOLD, config.tz):%d.%m}."
-    [request] = sent(shop, ADMIN_ID)
-    assert line in request and "💳 Пополнил:" in request
+    [alert_text] = sent(shop, ADMIN_ID)
+    assert line in alert_text and "💳 Пополнил:" in alert_text
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
     await admin.press("💸 Выплаты звёзд: ждут 2")
     assert admin.text().count(LARGE) == 1 and line in admin.text()
     await admin.press_data(sent_button(payout.id))
+    assert "Точно отметить как отправленное сейчас?" in admin.text() and line in admin.text()
+    async with sessionmaker() as session:
+        still_new = await session.get(Payout, payout.id)
+    assert still_new is not None and still_new.status == "new"
+    await admin.press("⬅️ Назад")
+    assert "Точно отметить" not in admin.text() and line in admin.text()
+    await admin.press("✅ Отправил")
+    await admin.press("✅ Да, отправить сейчас")
     assert admin.alerts()[-1] == "Отмечено: отправлено" and LARGE not in admin.text()
+    async with sessionmaker() as session:
+        done = await session.get(Payout, payout.id)
+    assert done is not None and done.status == "sent" and done.notified_at is not None
     await admin.press("✅ Отправлены")
     assert LARGE not in admin.text()
+
+
+@pytest.mark.parametrize(("stars", "method"), [(BIG_TOPUP - 1, "stars"), (BIG_TOPUP, "cryptobot")])
+async def test_small_or_cryptobot_topup_claims_immediately_without_confirmation(
+    admin: Chatter, sessionmaker: async_sessionmaker, stars: int, method: str
+) -> None:
+    await _topup(sessionmaker, stars, utc_now() - DAY, method=method)
+    payout_id = await _payouts(sessionmaker, (600, "new"))
+    await admin.say("/admin")
+    await admin.press_data(sent_button(payout_id))
+    assert admin.alerts()[-1] == "Отмечено: отправлено"
+    assert "Точно отметить" not in admin.text()
+    async with sessionmaker() as session:
+        done = await session.get(Payout, payout_id)
+    assert done is not None and done.status == "sent"
+
+
+async def test_dossier_failure_still_shows_big_topup_warning_and_manual_check(
+    sessionmaker: async_sessionmaker, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def boom(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("dossier db hiccup")
+
+    monkeypatch.setattr(pay_out_mod, "build_dossier", boom)
+    at = utc_now() - 2 * DAY
+    await _topup(sessionmaker, BIG_TOPUP, at)
+    payout_id = await _payouts(sessionmaker, (600, "new"))
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        payout = await uow.wallet.payout(payout_id)
+        assert payout is not None
+        text, _ = await request(uow, payout, config.tz)
+    assert f"{LARGE} {localize(at + HOLD, config.tz):%d.%m}." in text
+    assert DOSSIER_UNAVAILABLE in text
 
 
 async def _reasons(maker: async_sessionmaker) -> str:

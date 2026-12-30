@@ -84,7 +84,13 @@ test("a withdrawal whose answer never came: once the server is back the window s
   await installTelegram(page);
   await mockServer(page, state);
   await page.route("**/api/state", (r) => (away ? r.abort("internetdisconnected") : json(r, state)));
-  await page.route("**/api/withdraw", (r) => ((away = true), r.abort("internetdisconnected")));
+  await page.route("**/api/withdraw**", (r) => {
+    if (r.request().method() === "GET") {
+      return away ? r.abort("internetdisconnected") : json(r, { status: "new", amount: 600, stars_balance: 0, stars_out: 0, withdraw: withdrawBody({ pending: 600 }) });
+    }
+    away = true;
+    return r.abort("internetdisconnected");
+  });
   await openGame(page);
   await home(page);
   await go(page, "profile");
@@ -95,12 +101,11 @@ test("a withdrawal whose answer never came: once the server is back the window s
   await settle(page);
   await tapText(page, /^Вывести 600/);
   // the first request and its two repeats, all lost on the way back; the server has taken the stars
-  await expect.poll(() => w.count("/api/withdraw"), LONG).toBe(3);
+  await expect.poll(() => w.of("/api/withdraw").filter((h) => h.method === "POST").length, LONG).toBe(3);
   Object.assign(state, stateBody({ stars: 0, withdraw: withdrawBody({ pending: 600 }) }));
   away = false;
-  await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody({ pending: 600 }) }));
   await sees(page, /^ЗАЯВКА ПРИНЯТА$/);
-  expect(new Set(w.of("/api/withdraw").map((h) => h.body?.request_id)).size, "one request").toBe(1);
+  expect(new Set(w.of("/api/withdraw").filter((h) => h.method === "POST").map((h) => h.body?.request_id)).size, "one request").toBe(1);
 });
 
 test("the history that did not come says so, and «ПОВТОРИТЬ» brings it", async ({ page }) => {

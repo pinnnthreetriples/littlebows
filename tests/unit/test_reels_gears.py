@@ -177,7 +177,9 @@ async def test_a_try_the_spin_itself_brought_brings_no_round(
 ) -> None:
     """The last try wins a try: by the tries he had the page has told the scene already that no
     gears come, so they come after a later spin."""
-    await _game(uow, prize("tries", 1), game_tries=bought)
+    await _game(
+        uow, prize("tries", 1, NEARLY_SURE, NEARLY_SURE), prize("coupon", 20), game_tries=bought
+    )
     results = [await run(uow, n) for n in ("a", "b", "c", "d")]  # the day's free one, then won ones
     assert {won.kind for won in results} == {"tries"}
     assert (await player(uow)).tries_balance == bought + 1

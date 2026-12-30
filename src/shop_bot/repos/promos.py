@@ -108,6 +108,12 @@ class PromoRepo:
             stmt.values(uses=PromoCode.uses - 1).execution_options(synchronize_session=False)
         )
 
+    async def deactivate(self, promo: PromoCode, now: datetime) -> None:
+        """Ends a personal promo code immediately (e.g. superseded by a stronger won coupon)."""
+        promo.active = False
+        promo.expires_at = now
+        await self.session.flush()
+
     async def remove(self, promo: PromoCode) -> None:
         await self.session.execute(delete(PromoUse).where(PromoUse.promo_id == promo.id))
         await self.session.delete(promo)

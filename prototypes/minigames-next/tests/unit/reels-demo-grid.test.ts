@@ -50,13 +50,16 @@ describe("demoGrid", () => {
     expect(seen.size).toBe(SYMBOLS.length);
   });
 
-  it("prevents visual fake wins even under worst-case constant RNG", () => {
+  it("prevents visual fake wins even under worst-case constant RNG and never forces near-miss tease symbols", () => {
     for (const v of [0, 0.27, 0.5, 0.9999]) {
       const g = demoGrid(() => v);
       expect(g).toHaveLength(4);
       expect(hasWinningLine(g)).toBe(false);
       expect(hasAnyVisualThree(g)).toBe(false);
     }
+    // Under rng = () => 0, neutral fill picks SYMBOLS[0] first rather than forcing a tease pair ("orb"/"cards"/"seven") on reels 0-1
+    const first = demoGrid(() => 0);
+    expect(first[0][1]).toBe(SYMBOLS[0]);
   });
 });
 

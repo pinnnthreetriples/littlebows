@@ -33,8 +33,29 @@ class Average:
     tries: float
 
 
-def _geared(prizes: Sequence[ReelPrize], chances: Sequence[float]) -> list[float]:
+def _close_coupon(
+    prizes: Sequence[ReelPrize], chances: Sequence[float]
+) -> tuple[list[float], float]:
+    """Moves `coupon` chances into `empty`, returning the adjusted chances and the moved share."""
+    moved = sum(c for p, c in zip(prizes, chances, strict=True) if p.kind == "coupon")
+    empty = next((i for i, p in enumerate(prizes) if p.kind == EMPTY), None)
+    if not moved or empty is None:
+        return list(chances), 0.0
+    out = [0.0 if p.kind == "coupon" else c for p, c in zip(prizes, chances, strict=True)]
+    out[empty] += moved
+    return out, moved
+
+
+def _geared(
+    prizes: Sequence[ReelPrize], chances: Sequence[float], coupon_share: float = 0.0
+) -> list[float]:
     added = [chance if small(prize) else 0.0 for prize, chance in zip(prizes, chances, strict=True)]
+    if coupon_share > 0:
+        disc = [i for i, p in enumerate(prizes) if p.kind == "discount" and added[i] > 0]
+        if disc:
+            total = sum(added[i] for i in disc)
+            for i in disc:
+                added[i] += coupon_share * added[i] / total
     if not any(added):
         return list(chances)  # nothing for them to add
     lost = [c if p.kind == EMPTY else 0.0 for p, c in zip(prizes, chances, strict=True)]
@@ -42,14 +63,23 @@ def _geared(prizes: Sequence[ReelPrize], chances: Sequence[float]) -> list[float
     return [c - less + a * more for c, less, a in zip(chances, lost, added, strict=True)]
 
 
-def average(prizes: Sequence[ReelPrize], source: str, *, gears: bool = False) -> Average:
+def average(
+    prizes: Sequence[ReelPrize],
+    source: str,
+    *,
+    gears: bool = False,
+    coupon_closed: bool = False,
+) -> Average:
     """One spin of a try of this `source`. All zeros when no prize has a weight for it."""
     weights = [weight_of(prize, source) for prize in prizes]
     total = sum(weights)
     if not total:
         return Average((0.0,) * len(weights), 0.0, 0.0, 0.0, 0.0)
-    chances = tuple(weight / total for weight in weights)
-    chances = tuple(_geared(prizes, chances)) if gears else chances
+    chances: Sequence[float] = tuple(weight / total for weight in weights)
+    coupon_share = 0.0
+    if coupon_closed:
+        chances, coupon_share = _close_coupon(prizes, chances)
+    chances = tuple(_geared(prizes, chances, coupon_share)) if gears else tuple(chances)
     paired = list(zip(chances, prizes, strict=True))
 
     def given(kind: str) -> float:

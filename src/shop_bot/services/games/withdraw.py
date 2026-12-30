@@ -12,6 +12,7 @@ sent yet). A refusal is a Notice: BelowMin («below_min»), DepositRequired («d
 WagerRequired («wager_required»)."""
 
 from datetime import datetime
+from typing import Literal
 
 from aiogram import Bot
 
@@ -23,17 +24,23 @@ from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import available_to_withdraw, check_take
 from shop_bot.services.games.pay_out import pay_out
-from shop_bot.services.games.shapes.room import ServerWithdraw, Withdrawn
+from shop_bot.services.games.shapes.room import ServerWithdraw, Withdrawn, WithdrawStatus
 from shop_bot.services.i18n import mark, t
 
 MIN_KEY = "withdraw_min"
 MIN_MAX = 100_000  # as the stars of one wheel sector
 BELOW_MIN = mark("Для вывода нужно не меньше {count} звёзд.")
 TAKEN = mark("Этот запрос уже использован.")
+REJECTED = mark("Эта заявка уже отклонена.")
+RequestStatus = Literal["none", "new", "sent", "rejected"]
 
 
 class BelowMin(Notice):
     """The stars to take out are under the minimum (the page gets error "below_min")."""
+
+
+class Rejected(Notice):
+    """The replayed withdrawal request was already rejected (the page gets error "rejected")."""
 
 
 async def min_withdraw(uow: Uow) -> int:
@@ -71,11 +78,37 @@ async def _locked(uow: Uow, user_id: int) -> User | None:
     return user
 
 
+def _status_of(raw: str) -> RequestStatus:
+    if raw == "new":
+        return "new"
+    if raw == "sent":
+        return "sent"
+    if raw == "rejected":
+        return "rejected"
+    return "none"
+
+
 async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> Withdrawn:
     user = await uow.users.get(user_id)
     return {
         "amount": amount,
         "stars_balance": user.game_stars if user else 0,
+        "stars_out": user.game_stars_out if user else 0,
+        "withdraw": await withdraw_json(uow, user, now),
+    }
+
+
+async def status(uow: Uow, user_id: int, request_id: str, now: datetime) -> WithdrawStatus:
+    """Status of one withdrawal request (`GET /api/withdraw?request_id=...`); unknown or another
+    player's `request_id` answers «none» without leaking anything."""
+    known = await uow.wallet.payout_by_request(request_id)
+    mine = known if known is not None and known.user_id == user_id else None
+    user = await uow.users.get(user_id)
+    return {
+        "status": _status_of(mine.status) if mine is not None else "none",
+        "amount": mine.amount if mine is not None else 0,
+        "stars_balance": user.game_stars if user else 0,
+        "stars_out": user.game_stars_out if user else 0,
         "withdraw": await withdraw_json(uow, user, now),
     }
 
@@ -84,7 +117,8 @@ async def withdraw(
     uow: Uow, bot: Bot, config: Settings, user_id: int, request_id: str, now: datetime
 ) -> Withdrawn:
     """Takes the stars eligible for withdrawal (`min_withdraw..game_stars_out`); a repeated
-    `request_id` returns what it did and takes nothing more. Commits."""
+    `request_id` returns what it did and takes nothing more, or refuses if already rejected.
+    Commits."""
     try:
         user = await _locked(uow, user_id)
         known = await uow.wallet.payout_by_request(request_id)
@@ -92,6 +126,8 @@ async def withdraw(
             if known.user_id != user_id:
                 suspicion.record(suspicion.FOREIGN, user_id)
                 raise Notice(t(TAKEN))
+            if known.status == "rejected":
+                raise Rejected(t(REJECTED))
             return await _answer(uow, user_id, known.amount, now)
         least = await min_withdraw(uow)
         if user is None or user.game_stars_out < least:

@@ -2,7 +2,6 @@
 and the way back leaves no play without its game."""
 
 import asyncio
-import importlib.util
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -11,14 +10,9 @@ from alembic import command
 from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI
+from shop_bot.services.seed_reels import FIELDS, PRIZES
 
 BEFORE, THIS = "zm1peekeditor", "ze1reels"
-_MOD_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "ze1reels_reels.py"
-_SPEC = importlib.util.spec_from_file_location("ze1reels_reels", _MOD_PATH)
-assert _SPEC is not None and _SPEC.loader is not None
-_ZE1 = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(_ZE1)
-FIELDS, PRIZES = _ZE1.FIELDS, _ZE1.PRIZES
 
 
 def _config(db: Path) -> Config:

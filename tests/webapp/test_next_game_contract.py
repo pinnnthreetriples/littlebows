@@ -130,8 +130,11 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
         await session.commit()
     taken = await web.post("/api/withdraw", headers=auth(), json={"request_id": "next-wd-000001"})
     body = await taken.json()
-    assert taken.status == 200 and body["amount"] == 600
+    assert taken.status == 200 and body["amount"] == 600 and body["stars_out"] == 0
     check_answer(body, "/api/withdraw")
+    status = await web.get("/api/withdraw?request_id=next-wd-000001", headers=auth())
+    assert status.status == 200
+    check(await status.json(), "WithdrawStatus")
 
 
 async def test_a_room_spin_and_the_history_fit_their_shapes(

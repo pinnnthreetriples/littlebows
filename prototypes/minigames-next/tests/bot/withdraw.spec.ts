@@ -27,7 +27,7 @@ async function profile(page: Page, withdraw: Record<string, unknown>, stars = 60
 
 test("«ВЫВЕСТИ 600 ★»: one request with a request_id, the result from the server's answer", async ({ page }) => {
   const w = await profile(page, READY);
-  await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody({ pending: 600 }) }));
+  await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, stars_out: 0, withdraw: withdrawBody({ pending: 600 }) }));
   await press(page, /^Вывести 600/);
   await expect.poll(() => shows(page, /^ЗАЯВКА ПРИНЯТА$/), { timeout: 15_000 }).toBe(true);
   const hits = w.of("/api/withdraw");
@@ -41,7 +41,7 @@ test("partial withdrawal: shows available sum, button for available sum, and rem
   await expect.poll(() => shows(page, /^700$/), { timeout: 15_000 }).toBe(true);
   expect(await shows(page, /^Вывести 700/)).toBe(true);
   expect(await shows(page, /^Остаток 500.*останется на счёте/)).toBe(true);
-  await page.route("**/api/withdraw", (r) => json(r, { amount: 700, stars_balance: 500, withdraw: withdrawBody({ min: 100, available: 0, wager_left: 500, pending: 700 }) }));
+  await page.route("**/api/withdraw", (r) => json(r, { amount: 700, stars_balance: 500, stars_out: 500, withdraw: withdrawBody({ min: 100, available: 0, wager_left: 500, pending: 700 }) }));
   await press(page, /^Вывести 700/);
   await expect.poll(() => shows(page, /^ЗАЯВКА ПРИНЯТА$/), { timeout: 15_000 }).toBe(true);
   expect(w.count("/api/withdraw")).toBe(1);
@@ -50,12 +50,48 @@ test("partial withdrawal: shows available sum, button for available sum, and rem
 test("a lost answer: resent with the same request_id, the stars are taken out once", async ({ page }) => {
   const w = await profile(page, READY);
   let n = 0;
-  await page.route("**/api/withdraw", (r) => (++n === 1 ? r.abort("internetdisconnected") : json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody({ pending: 600 }) })));
+  await page.route("**/api/withdraw", (r) => (++n === 1 ? r.abort("internetdisconnected") : json(r, { amount: 600, stars_balance: 0, stars_out: 0, withdraw: withdrawBody({ pending: 600 }) })));
   await press(page, /^Вывести 600/);
   await expect.poll(() => shows(page, /^ЗАЯВКА ПРИНЯТА$/), { timeout: 20_000 }).toBe(true);
   const ids = w.of("/api/withdraw").map((h) => h.body?.request_id);
   expect(ids.length).toBe(2);
   expect(new Set(ids).size, "one request_id for the resend").toBe(1);
+});
+
+test("lost answer recovery via GET /api/withdraw?request_id=...: new is accepted, rejected is not shown as accepted", async ({ page }) => {
+  test.slow();
+  // Case 1: POST fails with 500 (undecided), GET ?request_id=... returns "new" -> accepted
+  const w1 = await profile(page, READY);
+  let polledNew = "";
+  await page.route("**/api/withdraw**", (r) => {
+    if (r.request().method() === "GET") {
+      polledNew = new URL(r.request().url()).searchParams.get("request_id") ?? "";
+      return json(r, { status: "new", amount: 600, stars_balance: 0, stars_out: 0, withdraw: withdrawBody({ pending: 600 }) });
+    }
+    return json(r, { error: "server" }, 500);
+  });
+  await press(page, /^Вывести 600/);
+  await expect.poll(() => shows(page, /^ЗАЯВКА ПРИНЯТА$/), { timeout: 20_000 }).toBe(true);
+  const postId = String(w1.of("/api/withdraw").find((h) => h.method === "POST")?.body?.request_id ?? "");
+  expect(polledNew).toBe(postId);
+
+  // Case 2: POST fails with 500 (undecided), GET ?request_id=... returns "rejected" -> NOT shown as accepted
+  const w2 = await profile(page, READY);
+  let polledRejected = "";
+  await page.route("**/api/withdraw**", (r) => {
+    if (r.request().method() === "GET") {
+      polledRejected = new URL(r.request().url()).searchParams.get("request_id") ?? "";
+      return json(r, { status: "rejected", amount: 600, stars_balance: 600, stars_out: 600, withdraw: READY });
+    }
+    return json(r, { error: "server" }, 500);
+  });
+  await press(page, /^Вывести 600/);
+  await expect.poll(() => polledRejected, { timeout: 20_000 }).not.toBe("");
+  const postId2 = String(w2.of("/api/withdraw").find((h) => h.method === "POST")?.body?.request_id ?? "");
+  expect(polledRejected).toBe(postId2);
+  await page.waitForTimeout(1000);
+  expect(await shows(page, /^ЗАЯВКА ПРИНЯТА$/)).toBe(false);
+  expect(await shows(page, /^Вывести 600/)).toBe(true);
 });
 
 test("a refusal: the server's words in the sheet, nothing taken out", async ({ page }) => {

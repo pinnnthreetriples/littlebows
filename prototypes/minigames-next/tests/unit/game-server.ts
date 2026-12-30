@@ -44,7 +44,7 @@ async function fakeFetch(url: string, init?: { method?: string; body?: string })
   const path = url.replace(/\?.*$/, "");
   server.sent.push({ method: init?.method ?? "GET", path, url, body: init?.body ? (JSON.parse(init.body) as Body) : null });
   const usual = path === "/api/state" ? stateBody() : path === "/api/wallet/history" ? { items: [], next: null } : (server.usual[path] ?? null);
-  const a: Answer = server.answers[url.includes("?play=") ? url : path]?.shift() ?? { body: usual };
+  const a: Answer = (server.answers[url] ? server.answers[url] : server.answers[path])?.shift() ?? { body: usual };
   if (a.wait) await a.wait;
   const status = a.status ?? 200;
   return { ok: status < 400, status, headers: new Headers(), json: async () => a.body ?? null };

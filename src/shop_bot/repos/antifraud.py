@@ -2,7 +2,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, case, exists, func, select, tuple_
+from sqlalchemy import ColumnElement, exists, func, select, tuple_
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,15 +38,15 @@ class PlayerActivity:
 
     @property
     def wagered_stars(self) -> int:
-        """The stars played or paid for videos. A bought try counts as its price without the discount
-        (owner 2026-12-24: the cheaper tries of a big pack never closed the wager of an average win),
-        the one it was bought at: the owner may change today's. Pack after pack, so that a later one
-        takes nothing from what is played already; and never more tries than were bought."""
+        """The stars actually paid and played (or paid for videos). Each bought try counts strictly
+        as the Stars paid for its pack (`stars * used // count`), never inflated by pack discounts,
+        pack after pack so a later one takes nothing from what was played already, and never more
+        tries than were bought."""
         spent = self.paid_spins + self.chest_tries - self.star_spin_count - self.stray_tries
         played, tries = max(spent, 0), 0
-        for stars, count, off in self.packs:
+        for stars, count, _off in self.packs:
             used = min(played, count)
-            tries += stars * 100 * used // (count * (100 - off))
+            tries += stars * used // count
             played -= used
         return self.star_spend_stars + tries
 
@@ -71,9 +71,9 @@ def _stray(packs: list[tuple[int, int]], spent: int) -> int:
 
 
 def _spent_before(user_id: int) -> ColumnElement[int]:
-    """The bought tries the player had spent when the invoice was paid, if he had bought some from the
-    account by then; else 0. Otherwise he could play those first and pay last: the pack would count
-    as played the moment it is paid, and could be taken back whole by a refund."""
+    """The bought tries the player had already spent before this invoice was paid. Always subtracted
+    so earlier tries (from the account, prizes, or any prior source) never retroactively count
+    toward a pack bought later."""
     plays = select(func.count(GamePlay.id)).where(
         GamePlay.user_id == user_id, GamePlay.source == BOUGHT, GamePlay.created_at < PAID_AT
     )
@@ -86,8 +86,7 @@ def _spent_before(user_id: int) -> ColumnElement[int]:
     )
     counts = (plays, videos, select(PAID_WITH_STARS).where(*moves))
     played, paid, at_once = (one.correlate(Invoice).scalar_subquery() for one in counts)
-    from_account = exists().where(*moves, StarMove.kind == "tries").correlate(Invoice)
-    return case((from_account, played + paid - at_once), else_=0)
+    return played + paid - at_once
 
 
 class AntifraudRepo:

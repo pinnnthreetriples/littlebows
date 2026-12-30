@@ -53,9 +53,15 @@ class Terms:
     gears: bool  # they are on
 
     def share(self, prizes: Sequence[ReelPrize], source: str) -> float | None:
-        """What a try of this `source` gives at most, of the price; None: won tries never end."""
-        spin = average(prizes, source, gears=self.gears)
-        return returned(spin, self.key_stars, self.price)
+        """What a try of this `source` gives at most, of the price; None: won tries never end.
+        With gears on, takes the worst case of coupon open vs. coupon closed."""
+        base = returned(average(prizes, source, gears=self.gears), self.key_stars, self.price)
+        if not self.gears or base is None:
+            return base
+        closed = returned(
+            average(prizes, source, gears=True, coupon_closed=True), self.key_stars, self.price
+        )
+        return None if closed is None else max(base, closed)
 
 
 def cheap_dollars(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:

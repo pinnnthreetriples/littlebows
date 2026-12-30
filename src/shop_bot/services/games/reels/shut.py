@@ -51,9 +51,8 @@ class Shut:
 
 
 async def _has_coupon(uow: Uow, user_id: int, utc: datetime) -> bool:
-    """Whether the player already has an active won coupon or a newbie discount >= COUPON_MIN%."""
-    won = await game_discount.won(uow, user_id, utc)
-    if won is not None and won.percent >= COUPON_MIN:
+    """Whether the player already has any active won coupon or a newbie discount >= COUPON_MIN%."""
+    if await game_discount.won(uow, user_id, utc) is not None:
         return True
     newbie = await personal_discount.active(uow, user_id, utc)
     return newbie is not None and newbie.percent >= COUPON_MIN

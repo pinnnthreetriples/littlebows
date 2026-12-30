@@ -76,6 +76,12 @@ def test_an_item_of_a_list_is_named_by_its_place() -> None:
 
 
 def test_a_call_of_the_game_is_checked_by_the_shape_it_names() -> None:
-    check_answer({"amount": 500, "stars_balance": 0, "withdraw": WINDOW}, "/api/withdraw")
+    check_answer(
+        {"amount": 500, "stars_balance": 0, "stars_out": 0, "withdraw": WINDOW}, "/api/withdraw"
+    )
+    check(
+        {"status": "new", "amount": 500, "stars_balance": 100, "stars_out": 0, "withdraw": WINDOW},
+        "WithdrawStatus",
+    )
     with pytest.raises(AssertionError, match="the game asks for no /api/none"):
         check_answer({}, "/api/none")

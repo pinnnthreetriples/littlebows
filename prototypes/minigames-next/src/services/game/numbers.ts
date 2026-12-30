@@ -3,7 +3,6 @@
 import { ApiError, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw } from "../api";
 import { t } from "../i18n";
 import { clock, offerOf, setOffer } from "./offer";
-import { forget } from "./requests";
 import { roundHere } from "./round";
 import { emit, walletFrom } from "./wallet";
 
@@ -41,14 +40,6 @@ export const wdOf = (w: ServerWithdraw): Withdraw => ({
 export const setWithdraw = (w: Partial<Withdraw>): void => void (wd = { ...wd, ...w });
 export const getWithdraw = (): Withdraw => ({ ...wd });
 
-export const WITHDRAW = "/api/withdraw";
-/** the stars asked for before the withdrawal under way */
-let askedBefore = Infinity;
-/** A withdrawal is asked of the server for the first time (not again after its answer was lost). */
-export const withdrawAsked = (): void => void (askedBefore = wd.pending);
-/** What the server has taken of it by its own word; 0: nothing it tells of. */
-export const withdrawTaken = (): number => Math.max(0, wd.pending - askedBefore);
-
 // ---- the free try ----
 /** When the next free try comes, on this page's clock (null: it is here, or the server did not say). */
 let freeEnd: number | null = null;
@@ -62,8 +53,6 @@ export function fromState(s: ServerState): void {
   const round = roundHere()?.play.result;
   if (!(round?.play && round.prize.kind === "discount" && round.prize.coupon)) setOffer(offerOf(s.offer));
   if (s.withdraw) wd = wdOf(s.withdraw);
-  // a withdrawal whose answer was lost: the server has it
-  if (withdrawTaken() > 0) forget(WITHDRAW);
   gifts = s.gifts ?? NO_GIFTS;
   // one free try a day for all the games: any of them tells it, or the state itself when only «Барабаны» are open
   const { free_available: free = false, free_resets_in: resets } = s.games[0] ?? s;

@@ -117,18 +117,18 @@ async def test_the_report_says_when_it_is_too_early_to_judge(
     assert (found["days"], found["players"], found["spins"], found["bought"]) == (30, 1, 12, 3)
     assert found["hits"] == {
         "fact": 0.25,
-        "plan": pytest.approx(0.450 * 9 / 12 + 0.605 / 4),
+        "plan": pytest.approx(0.462 * 9 / 12 + 0.591 / 4),
         "early": True,
     }
     assert found["back"]["fact"] == pytest.approx(0.2) and found["back"]["early"] is True
-    assert found["back"]["plan"] == pytest.approx(0.5601, abs=1e-4) and found["back"]["stray"] > 1
+    assert found["back"]["plan"] == pytest.approx(0.4309, abs=1e-4) and found["back"]["stray"] > 1
     named = {(row["kind"], row["amount"]): row for row in found["prizes"]}
     assert named["empty", 0]["came"] == 9 and named["empty", 0]["early"] is False
     assert named["stars", 5] == {
         "kind": "stars",
         "amount": 5,
         "came": 3,
-        "plan": pytest.approx(0.12 * 12),
+        "plan": pytest.approx(0.13 * 12),
         "early": True,
     }
     assert [row["kind"] for row in found["prizes"]][:2] == ["stars", "stars"]

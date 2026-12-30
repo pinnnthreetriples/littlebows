@@ -271,10 +271,11 @@ def test_a_bought_try_counts_as_its_price_when_it_was_bought() -> None:
     assert _activity(paid_spins=3).wagered_stars == 0
 
 
-def test_the_packs_discount_takes_nothing_from_the_wager() -> None:
-    chest = _activity((2250, 100, 10), paid_spins=100)
-    assert (chest.wagered_stars, chest.deposited_stars) == (2500, 2250)
-    assert _activity((588, 25, 6), paid_spins=1).wagered_stars == 25
+def test_strict_paid_stars_wagering_for_discounted_packs() -> None:
+    chest = _activity((1800, 100, 10), paid_spins=100)
+    assert (chest.wagered_stars, chest.deposited_stars) == (1800, 1800)
+    assert _activity((2250, 100, 10), paid_spins=100).wagered_stars == 2250
+    assert _activity((588, 25, 6), paid_spins=1).wagered_stars == 23
 
 
 def test_a_later_cheaper_pack_takes_nothing_from_what_is_played() -> None:
@@ -284,6 +285,6 @@ def test_a_later_cheaper_pack_takes_nothing_from_what_is_played() -> None:
 
 
 def test_a_bought_try_paid_for_a_chests_video_counts_like_a_played_one() -> None:
-    assert _activity((115, 5, 8), paid_spins=2, chest_tries=3).wagered_stars == 125
-    assert _activity((115, 5, 8), chest_tries=1).wagered_stars == 25
+    assert _activity((115, 5, 8), paid_spins=2, chest_tries=3).wagered_stars == 115
+    assert _activity((115, 5, 8), chest_tries=1).wagered_stars == 23
     assert _activity(chest_tries=3, star_spend_stars=115).wagered_stars == 115

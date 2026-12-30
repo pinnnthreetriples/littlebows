@@ -874,11 +874,28 @@ export interface TelegramOnly {
   support_url: string;
 }
 /**
+ * Status of one withdrawal request (`GET /api/withdraw?request_id=...`).
+ */
+export interface WithdrawStatus {
+  status: "none" | "new" | "sent" | "rejected";
+  /**
+   * Stars of that request (0 when status == "none").
+   */
+  amount: number;
+  stars_balance: number;
+  stars_out: number;
+  withdraw: ServerWithdraw;
+}
+/**
  * POST /api/withdraw: the eligible won/given stars are taken out, the rest stay; a repeat
  * answers the same.
  */
 export interface Withdrawn {
   amount: number;
   stars_balance: number;
+  /**
+   * Exact won-stars balance remaining after the withdrawal.
+   */
+  stars_out: number;
   withdraw: ServerWithdraw;
 }

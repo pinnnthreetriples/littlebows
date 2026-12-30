@@ -9,22 +9,14 @@ import pytest
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.reels import editor, table, terms
+from shop_bot.services.games.reels import editor, table
 from shop_bot.services.games.reels.economics import FREE
 from shop_bot.services.games.reels.terms import LIMITS, SWITCH
 from tests.reels_setup import no_prizes, prize
-from tests.unit.test_reels_seed import PROD_PRICE, PROD_SECTORS
 
 GEARS = "reels_gears_enabled"
 BIG, WEEK, VIDEOS = "reels_big_stars", "reels_week_stars_cap", "reels_week_video_cap"
 Wins = dict[int, tuple[int, int]]
-
-
-@pytest.fixture(autouse=True)
-async def _prod_terms(uow: Uow) -> None:
-    await uow.wallet.set_sectors(PROD_SECTORS)
-    await uow.settings.set(terms.PRICE, str(PROD_PRICE))
-    await uow.commit()
 
 
 async def _wins(uow: Uow) -> Wins:
@@ -108,10 +100,10 @@ REFUSED: list[Change] = [
     ({("stars", 100): (0, 30_000)}, {}, "купленная.* 76%"),
     (
         {
-            ("coupon", 20): (0, 5_000),
-            ("tries", 1): (0, 6_000),
-            ("stars", 10): (0, 11_500),
-            ("stars", 25): (0, 7_500),
+            ("coupon", 20): (0, 10_000),
+            ("tries", 1): (0, 9_000),
+            ("stars", 15): (0, 8_000),
+            ("stars", 25): (0, 4_000),
         },
         {},
         "нужен купон с шансом",
@@ -141,7 +133,7 @@ async def test_a_refusal_writes_nothing_and_the_dry_run_says_the_same(
 
 async def _lean(uow: Uow) -> None:
     """So little for free tries that the gears would keep the limit without the coupon too."""
-    for kind, amount in (("tries", 1), ("stars", 5), ("stars", 10), ("stars", 25)):
+    for kind, amount in (("tries", 1), ("stars", 15), ("stars", 25)):
         one = await uow.reels.prizes.get(await _id(uow, kind, amount))
         assert one is not None
         one.weight = 0
@@ -191,9 +183,9 @@ async def test_without_the_empty_prize_the_wins_must_take_all(uow: Uow) -> None:
 async def test_only_the_end_is_judged_not_the_way_to_it(uow: Uow) -> None:
     """One prize made more frequent and the others rare: the first half alone would be refused."""
     await editor.set_switch(uow, True)
-    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 6_500)}
+    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 8_000)}
     assert "76%" in ((await table.judge(uow, alone, {})).refusal or "")
-    both = alone | {await _id(uow, "stars", stars): (0, 0) for stars in (10, 25, 30, 50)}
+    both = alone | {await _id(uow, "stars", stars): (0, 0) for stars in (15, 25, 30, 50)}
     assert (await table.judge(uow, both, {})).refusal is None
     await _save(uow, both, {})
 
@@ -203,7 +195,7 @@ async def test_a_too_generous_table_may_come_down_but_not_be_turned_on(uow: Uow)
     one = await uow.reels.prizes.get(hundred)
     assert one is not None
     await uow.settings.set(SWITCH, "1")
-    one.paid_weight = 10_000  # as if the price of a try had fallen since
+    one.paid_weight = 18_000  # as if the price of a try had fallen since
     await uow.commit()
     wins = await _wins(uow)
     down = wins | {hundred: (wins[hundred][0], wins[hundred][1] - 100)}
@@ -272,5 +264,5 @@ async def test_a_dollar_price_too_low_is_told_and_not_refused(uow: Uow) -> None:
     await uow.settings.set("game_try_price_cents", "10")
     verdict = await table.judge(uow, wins, {})
     assert verdict.refusal is None and verdict.look is not None
-    # 20 stars at 2 cents are 40 cents: a try for 10 gives back 4 times the share in stars
-    assert verdict.dollars == pytest.approx((verdict.look.most[BOUGHT] or 0) * 4)
+    # 25 stars at 2 cents are 50 cents: a try for 10 gives back 5 times the share in stars
+    assert verdict.dollars == pytest.approx((verdict.look.most[BOUGHT] or 0) * 5)

@@ -101,10 +101,10 @@ async def test_tries_paid_for_videos_before_a_pack_do_not_pay_it_off_either(
     assert (await counted(sessionmaker))[1] == 0
 
 
-async def test_a_player_who_never_paid_from_the_account_is_counted_as_before(
+async def test_earlier_prize_tries_do_not_retroactively_count_toward_a_later_pack(
     buy: Buy, sessionmaker: async_sessionmaker
 ) -> None:
-    """Five tries are played with three more, won on them; a new pack is paid off by those three."""
+    """Three prize tries played before a new money pack never retroactively count toward its wager."""
     del buy
     await money_pack(sessionmaker, 5, 125)
     async with sessionmaker() as session:
@@ -113,7 +113,24 @@ async def test_a_player_who_never_paid_from_the_account_is_counted_as_before(
         await uow.commit()
     await played(sessionmaker, 8)
     await money_pack(sessionmaker, 5, 125, charge="ch-2")
-    assert await counted(sessionmaker) == (250, 200, 125)
+    assert await counted(sessionmaker) == (250, 125, 125)
+    await played(sessionmaker, 5)
+    assert await counted(sessionmaker) == (250, 250, 250)
+
+
+async def test_discounted_pack_counts_strictly_paid_stars_for_wager_and_withdrawal(
+    buy: Buy, web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """100-pack paid 1800 ★ (off=10) wagered 100 tries gives 1800 ★ wagered and 900 ★ max at ×2."""
+    del buy
+    await give(sessionmaker, stars=1200)
+    await money_pack(sessionmaker, 100, 1800, off=10)
+    await played(sessionmaker, 100)
+    assert await counted(sessionmaker) == (1800, 1800, 1800)
+    assert (await state(web))["available"] == 900
+    resp = await take(web, "disc-pack-001")
+    body = await resp.json()
+    assert resp.status == 200 and (body["amount"], body["stars_out"]) == (900, 300)
 
 
 async def test_going_round_changes_nothing(buy: Buy, sessionmaker: async_sessionmaker) -> None:

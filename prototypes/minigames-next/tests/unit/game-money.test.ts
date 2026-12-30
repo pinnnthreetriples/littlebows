@@ -88,7 +88,7 @@ describe("the gift of days in a row", () => {
 
   it("taken out while it flies to the counter, it is not counted once more", async () => {
     await play(gift("stars", 10, { stars_balance: 85 }));
-    server.answers["/api/withdraw"] = [{ body: { amount: 80, stars_balance: 5, withdraw: WITHDRAW } }];
+    server.answers["/api/withdraw"] = [{ body: { amount: 80, stars_balance: 5, stars_out: 0, withdraw: WITHDRAW } }];
     expect(await game.withdraw()).toBe(80);
     server.state = { stars: 5, wallet: { play: 5, out: 0 } };
     game.streakLanded();
@@ -194,7 +194,7 @@ describe("a read of the state asked before a change and answered after it", () =
     "the sale's choice": { path: "/api/play/sale", body: { percent: 20, price: 3, unit: 2, state: "done", chest: 1, bought: 1, tries: 1 }, ask: () => game.chooseSale("one", 1, 2), won: { discount: 20 } },
     "the deck's choice": { path: "/api/play/choose", body: { keys: 3 }, ask: () => game.choose([1, 2]), won: { held: true, cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] } },
     "the gift": { path: "/api/gift", body: { gifts: { ...GIFTS, spent: 1000 } }, ask: () => game.takeGift("super") },
-    "the withdrawal": { path: "/api/withdraw", body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW }, ask: () => game.withdraw() },
+    "the withdrawal": { path: "/api/withdraw", body: { amount: 70, stars_balance: 30, stars_out: 0, withdraw: WITHDRAW }, ask: () => game.withdraw() },
   };
   it.each(Object.keys(actions))("never comes back over %s", async (name) => {
     const a = actions[name];
@@ -310,7 +310,7 @@ describe("the withdrawal", () => {
 
   it("takes out the won stars alone", async () => {
     await start({ withdraw: ready });
-    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 30, withdraw: { ...WITHDRAW, pending: 70 } } }];
+    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 30, stars_out: 0, withdraw: { ...WITHDRAW, pending: 70 } } }];
     expect(await game.withdraw()).toBe(70);
     expect(accounts()).toEqual([30, 0, 30]);
     expect(game.getWithdraw()).toMatchObject({ available: 0, pending: 70 });
@@ -318,22 +318,22 @@ describe("the withdrawal", () => {
 
   it("partial withdrawal leaves the rest on the won balance", async () => {
     await start({ withdraw: { ...WITHDRAW, available: 50 } });
-    server.answers["/api/withdraw"] = [{ body: { amount: 50, stars_balance: 50, withdraw: { ...WITHDRAW, available: 0, wager_left: 20, pending: 50 } } }];
+    server.answers["/api/withdraw"] = [{ body: { amount: 50, stars_balance: 50, stars_out: 20, withdraw: { ...WITHDRAW, available: 0, wager_left: 20, pending: 50 } } }];
     expect(await game.withdraw()).toBe(50);
     expect(accounts()).toEqual([30, 20, 50]);
     expect(game.getWithdraw()).toMatchObject({ available: 0, wagerLeft: 20, pending: 50 });
   });
 
-  it("stars won meanwhile stay his", async () => {
+  it("stars won or topped up elsewhere are synced from exact stars_out and stars_balance", async () => {
     await start({ withdraw: ready });
-    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 45, withdraw: WITHDRAW } }];
+    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 65, stars_out: 15, withdraw: WITHDRAW } }];
     await game.withdraw();
-    expect(accounts()).toEqual([30, 15, 45]);
+    expect(accounts()).toEqual([50, 15, 65]);
   });
 
   it("without an answer is asked again as it was: one withdrawal", async () => {
     await start({ withdraw: ready });
-    server.answers["/api/withdraw"] = [{ status: 500 }, { body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW } }];
+    server.answers["/api/withdraw"] = [{ status: 500 }, { body: { amount: 70, stars_balance: 30, stars_out: 0, withdraw: WITHDRAW } }];
     await expect(game.withdraw()).rejects.toMatchObject({ status: 500 });
     expect([game.unsettled(), ...accounts()]).toEqual([true, 30, 70, 100]);
     await game.withdraw();
@@ -341,6 +341,53 @@ describe("the withdrawal", () => {
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(ids[0]);
     expect(game.unsettled()).toBe(false);
+  });
+
+  it("lost answer recovery polls GET /api/withdraw?request_id=... and accepts new or sent regardless of pending delta", async () => {
+    await start({ withdraw: { ...ready, pending: 100 } });
+    server.answers["/api/withdraw"] = [{ status: 500 }];
+    await expect(game.withdraw()).rejects.toMatchObject({ status: 500 });
+    const [reqId] = bodies("/api/withdraw").map((b) => String(b.request_id));
+    expect(game.unsettled()).toBe(true);
+    // Another payout completed concurrently so total pending actually dropped from 100 to 70: request_id lookup still finds our request
+    server.answers[`/api/withdraw?request_id=${encodeURIComponent(reqId)}`] = [
+      { body: { status: "new", amount: 70, stars_balance: 30, stars_out: 0, withdraw: { ...WITHDRAW, pending: 70 } } },
+    ];
+    expect(await game.withdrawFound(() => false)).toBe(70);
+    expect(game.unsettled()).toBe(false);
+    expect(accounts()).toEqual([30, 0, 30]);
+    expect(game.getWithdraw()).toMatchObject({ available: 0, pending: 70 });
+  });
+
+  it("lost answer recovery treats rejected and none as not accepted, syncs wallet, and clears pending request", async () => {
+    await start({ withdraw: ready });
+    server.answers["/api/withdraw"] = [{ status: 500 }];
+    await expect(game.withdraw()).rejects.toMatchObject({ status: 500 });
+    const firstId = String(bodies("/api/withdraw")[0].request_id);
+    server.answers[`/api/withdraw?request_id=${encodeURIComponent(firstId)}`] = [
+      { body: { status: "rejected", amount: 70, stars_balance: 100, stars_out: 70, withdraw: ready } },
+    ];
+    expect(await game.withdrawFound(() => false)).toBe(0);
+    expect(game.unsettled()).toBe(false);
+    expect(accounts()).toEqual([30, 70, 100]);
+
+    // Next withdrawal uses a brand new request_id, and status "none" also clears it cleanly
+    server.answers["/api/withdraw"] = [{ status: 500 }];
+    await expect(game.withdraw()).rejects.toMatchObject({ status: 500 });
+    const secondId = String(bodies("/api/withdraw").filter(Boolean)[1].request_id);
+    expect(secondId).not.toBe(firstId);
+    server.answers[`/api/withdraw?request_id=${encodeURIComponent(secondId)}`] = [
+      { body: { status: "none", amount: 0, stars_balance: 100, stars_out: 70, withdraw: ready } },
+    ];
+    expect(await game.withdrawFound(() => false)).toBe(0);
+    expect(game.unsettled()).toBe(false);
+  });
+
+  it("withdrawFound returns 0 cleanly in demo mode without hitting the network", async () => {
+    const demoGame = await open("?demo");
+    server.sent.length = 0;
+    expect(await demoGame.withdrawFound(() => false)).toBe(0);
+    expect(server.sent).toEqual([]);
   });
 
   it("refused changes nothing, and the next one is new", async () => {

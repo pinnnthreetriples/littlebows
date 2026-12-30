@@ -87,14 +87,39 @@ test("five videos at once: one choice for all of them, without a clock; the keys
   expect(wrong).toEqual([]);
 });
 
-test("0 tries: neutral endless demo spin without prizes or forced shop, calm buy-attempts button opens shop", async ({ page }) => {
-  const w = watch(page), wrong = errors(page);
-  await server(page, { tries: 0, stars: 100, keys: 1 });
+test("0 tries: neutral endless demo spin without prizes or forced shop, explicit demo pill opens shop and never auto-spends arriving tries", async ({ page }) => {
+  const w = watch(page), wrong = errors(page), has = { tries: 0, stars: 100, keys: 1 };
+  let settled: number[] = [];
+  await server(page, has);
+  await page.route("**/api/state", (r) => json(r, { ...stateBody({ reels: true, free: false, tries: has.tries, wallet: { play: 0, out: has.stars }, keys: has.keys }), settled }));
+  await page.route("**/api/tries/buy", (r) => json(r, { url: "https://t.me/$demo-bill", id: 99, method: "stars" }));
+  await page.route("**/api/reels/spin", (r) => {
+    has.tries = Math.max(0, has.tries - 1);
+    return json(r, reelsSpin({}, { tries: has.tries }));
+  });
+  // Verify pill fits cleanly without overlap even on 320px narrow screens
+  await page.setViewportSize({ width: 320, height: 640 });
   await enter(page);
   await settle(page);
-  await says(page, "Купить попытки");
-  expect((await reels(page))!.buyBtn, "calm buy-attempts pill is visible").toBe(true);
+  await says(page, "Демо · Купить попытки");
+  expect((await reels(page))!.buyBtn, "explicit demo + buy-attempts pill is visible").toBe(true);
+  const fit = await page.evaluate(() => {
+    interface Node { label?: string; visible?: boolean; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
+    const stage = (window as unknown as { __probe: { stage(): Node } }).__probe.stage();
+    const find = (n: Node, lbl: string): Node | null => (n.label === lbl ? n : (n.children ?? []).reduce<Node | null>((r, c) => r ?? find(c, lbl), null));
+    const box = (n: Node) => { const b = n.getBounds(); return { x: b.x, y: b.y, width: b.width, height: b.height }; };
+    const pill = box(find(stage, "buyTries")!), help = box(find(stage, "help")!);
+    const backNode = find(stage, "back");
+    return { pill, help, back: backNode?.visible ? box(backNode) : null };
+  });
+  expect(fit.pill.x + fit.pill.width, "pill does not overlap help button on 320px").toBeLessThan(fit.help.x);
+  if (fit.back) expect(fit.pill.x, "pill does not overlap back arrow on 320px").toBeGreaterThan(fit.back.x + fit.back.width);
+  const pillText = (await texts(page)).find((t) => t.text === "Демо · Купить попытки")!;
+  expect(pillText.px, "demo pill text stays legible >= 12px on 320px").toBeGreaterThanOrEqual(12);
+  expect(pillText.squeeze, "demo pill text squeeze >= 0.78 on 320px").toBeGreaterThanOrEqual(0.78);
   expect((await texts(page)).some((t) => t.text === "ПОПЫТКИ"), "no shop sheet popped open").toBe(false);
+
+  // Two consecutive neutral demo spins: zero server spin calls, zero prizes, no forced shop
   await tapLabel(page, "gem");
   await until(page, (r) => r.busy, "first neutral demo spin starts");
   await until(page, (r) => !r.busy, "first neutral demo spin rests");
@@ -107,8 +132,30 @@ test("0 tries: neutral endless demo spin without prizes or forced shop, calm buy
   expect(state.tickets).toBe(0);
   expect(state.board).toBeNull();
   expect((await texts(page)).some((t) => t.text === "ПОПЫТКИ"), "still no forced shop sheet").toBe(false);
-  await tapText(page, /^Купить попытки$/);
+
+  // Tap demo pill -> shop opens -> buy pack while tries haven't settled yet -> start demo spin -> tries arrive mid-spin
+  await tapText(page, /^Демо · Купить попытки$/);
   await says(page, "ПОПЫТКИ");
+  await settle(page);
+  await tapText(page, /^×\s?5$/);
+  await expect.poll(() => w.count("/api/tries/buy"), { timeout: 15_000 }).toBe(1);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПОПЫТКИ"), { timeout: 15_000 }).toBe(false);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await until(page, (r) => r.busy, "demo spin starts while tries are still 0");
+  // Tries arrive mid-demo-spin and player even taps during spin
+  has.tries = 5;
+  settled = [99];
+  await expect.poll(async () => (await reels(page))?.tickets, { timeout: 15_000, message: "wallet updates to 5 mid-demo-spin" }).toBe(5);
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy, "demo spin finishes neutrally");
+  await page.waitForTimeout(1000);
+  expect(w.count("/api/reels/spin"), "never auto-spends a real try after demo spin").toBe(0);
+  expect((await reels(page))!.buyBtn, "demo pill hides once tries arrive").toBe(false);
+  // Fresh conscious tap spends 1 real try
+  await tapLabel(page, "gem");
+  await expect.poll(() => w.count("/api/reels/spin"), { timeout: 15_000 }).toBe(1);
+  await until(page, (r) => !r.busy, "real spin finishes");
   expect(wrong).toEqual([]);
 });
 

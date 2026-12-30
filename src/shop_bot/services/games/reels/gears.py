@@ -64,12 +64,34 @@ def small(prize: ReelPrize) -> bool:
     return prize.kind == "coupon"
 
 
+def _extra_weights(
+    prizes: Sequence[ReelPrize], weights: Sequence[int], coupon_weight: int
+) -> list[float]:
+    extra: list[float] = [
+        weight if small(p) else 0 for p, weight in zip(prizes, weights, strict=True)
+    ]
+    if coupon_weight > 0:
+        disc = [i for i, p in enumerate(prizes) if p.kind == "discount" and extra[i] > 0]
+        if disc:
+            total = sum(extra[i] for i in disc)
+            for i in disc:
+                extra[i] += coupon_weight * extra[i] / total
+    return extra
+
+
 def draw(
-    prizes: Sequence[ReelPrize], weights: Sequence[int], caught: int, rng: random.Random
+    prizes: Sequence[ReelPrize],
+    weights: Sequence[int],
+    caught: int,
+    rng: random.Random,
+    *,
+    coupon_weight: int = 0,
 ) -> Drawn | None:
     """One prize by the `weights` left after the closures (draw.open_weights), with `caught` gears.
+    `coupon_weight`: closed coupon weight redirected onto open small `discount` prize(s) so stars
+    do not inflate when an active coupon blocks repeat coupons.
     None: all are caught and no small prize is open, so the promise could not be kept."""
-    extra = [weight if small(p) else 0 for p, weight in zip(prizes, weights, strict=True)]
+    extra = _extra_weights(prizes, weights, coupon_weight)
     if caught >= ALL and not any(extra):
         return None
     prize = rng.choices(prizes, weights)[0]
@@ -104,12 +126,14 @@ async def spins_left(uow: Uow, user_id: int) -> int | None:
     return max(EVERY - await uow.reels.spins.since_offer(user_id, EVERY), 1)
 
 
-async def offer(uow: Uow, made: ReelSpin, big: BigPrizes, held: int) -> bool:
+async def offer(
+    uow: Uow, made: ReelSpin, big: BigPrizes, held: int, *, small_open: bool = True
+) -> bool:
     """Whether a round is offered after the spin just `made` (flushed). `held`: the tries the player
     had left once it took its own, before its prize and the day's gift. The day's free try is not
-    among them: a spin takes it first."""
+    among them: a spin takes it first. `small_open`: at least one small prize was open."""
     quiet = made.kind in (EMPTY, "tries", "coupon", "stars") and not big.big(made.kind, made.amount)
-    if not quiet or held <= 0 or not await uow.settings.get_bool(SWITCH):
+    if not small_open or not quiet or held <= 0 or not await uow.settings.get_bool(SWITCH):
         return False
     if await uow.reels.spins.since_offer(made.user_id, EVERY) < EVERY:
         return False
