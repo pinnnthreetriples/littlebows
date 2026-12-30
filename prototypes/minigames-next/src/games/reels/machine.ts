@@ -199,6 +199,8 @@ export class Machine {
   private held = false;
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
+    // A settled win must not reappear under the demo label. Keep the field for a real result still due.
+    if (kept.grid && h.wallet().tries < 1 && !kept.stars && !h.chance() && !h.waits()) kept.grid = null;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
       press: () => this.press(), button: (b) => this.button(b), guard: (who) => this.pressGuard(who), rowGoes: () => this.rowGoes(), hit: (i) => this.struck(i), tense: () => this.strain(), pairTense: () => this.strainPair(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
       coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => {

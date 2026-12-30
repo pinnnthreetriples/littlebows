@@ -118,8 +118,8 @@ test("demo spin stays visually demo during mid-spin topup, and holding gem acros
   expect((await reels(page))?.buyBtn).toBe(false);
 });
 
-test("re-entering reels after winning 10 stars on last try opens cleanly without destroyed-label crash", async ({ page }) => {
-  const wrong = errors(page), has = { tries: 1, stars: 100, keys: 1 };
+test("re-entering after winning 10 stars on the last try opens the neutral demo without a second spin", async ({ page }) => {
+  const w = watch(page), wrong = errors(page), has = { tries: 1, stars: 100, keys: 1 };
   await server(page, has);
   await page.route("**/api/reels/spin", (r) => {
     has.tries = 0;
@@ -130,8 +130,11 @@ test("re-entering reels after winning 10 stars on last try opens cleanly without
   });
   await enter(page);
   await settle(page);
+  const start = (await reels(page))!.grid;
   await tapLabel(page, "gem");
   await until(page, (r) => !r.busy && r.wallet === 110 && r.tickets === 0, "real win on last ticket");
+  const win = (await reels(page))!.grid;
+  expect(new Set(win[1].slice(0, 3)).size).toBe(1);
   expect((await texts(page)).some((t) => t.text === "Купить попытки")).toBe(true);
   await backHome(page);
   await enterAgain(page);
@@ -140,6 +143,10 @@ test("re-entering reels after winning 10 stars on last try opens cleanly without
   expect(reopened).toBeTruthy();
   expect(reopened?.tickets).toBe(0);
   expect(reopened?.demoBanner).toBe(true);
+  expect(reopened?.grid).not.toEqual(win);
+  expect(reopened?.grid).toEqual(start);
+  expect(reopened?.wallet).toBe(110);
+  expect(w.count("/api/reels/spin")).toBe(1);
   expect((await texts(page)).some((t) => t.text === "Демо · Купить попытки")).toBe(true);
   expect(wrong).toEqual([]);
 });
