@@ -115,11 +115,11 @@ test("under minimum: shows progress toward min and no «ВЫВЕСТИ» button"
 test("the terms under the button: four concise terms with clickable Telegram rules, «НАЗАД» to the window", async ({ page }) => {
   await profile(page, withdrawBody({ min: 500, available: 0 }), 180);
   await press(page, /^Условия$/);
-  await expect.poll(() => joined(page), { timeout: 15_000 }).toContain("Выводятся только выигранные звёзды");
+  await expect.poll(() => joined(page), { timeout: 15_000 }).toContain("Вывести можно только выигранные звёзды");
   const words = await joined(page);
-  expect(words).toContain("Telegram Stars или криптовалюту");
-  expect(words).toContain("выведем доступную часть, остаток останется на счёте");
-  expect(words).toContain("от 24 часов до 21 дня по правилам Telegram");
+  expect(words).toContain("Telegram Stars или криптовалюту. Покупки со счёта не учитываются.");
+  expect(words).toContain("Используй купленные попытки в игре. Звёзды сверх лимита вывода останутся на счёте.");
+  expect(words).toContain("от 24ч до 21 дня по правилам Telegram");
   await press(page, /^правилам$/);
   expect((await tgCalls(page)).filter(([name]) => name === "openLink")).toContainEqual(["openLink", "https://telegram.org/tos/content-creator-rewards#4-1-balance"]);
   await press(page, /^Назад$/);
