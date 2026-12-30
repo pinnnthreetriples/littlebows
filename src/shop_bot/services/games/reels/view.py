@@ -80,7 +80,7 @@ async def gears_json(
         gone = [prize for prize in prizes if prize not in found]
         extra = day is not None and coupon_of(await gift_for(uow, user_id, day)) > 0
         closed = await coupon_closed_now(uow, prizes, user_id, now or utc_now(), extra_coupon=extra)
-        if not gears.can_offer(prizes, gone, closed):
+        if gears.paused_by_closure(prizes, gone, closed):
             return None
     return {"round": waiting, "all": gears.ALL, "step": gears.STEP}
 

@@ -87,13 +87,15 @@ def test_coupon_closed_moves_coupon_to_empty_and_gears_redirect_to_small_discoun
     geared = average(prizes, "free", gears=True, coupon_closed=True)
     assert geared.chances == pytest.approx((0.0, 0.2 + 0.7 * 0.4, 0.1 + 0.7 * 0.6, 0.0))
     assert sum(geared.chances) == pytest.approx(1.0)
-    # When coupon AND discounts are both closed (or no open small discount remains for a table with
-    # configured non-cash small prizes), gears are suspended so stars never inflate to 100%
+    # When coupon AND discounts are both closed on a table with a configured small discount,
+    # gears are suspended so stars never inflate to 100%
     both = average(prizes, "free", gears=True, coupon_closed=True, discount_closed=True)
     assert both.chances == pytest.approx((0.8, 0.2, 0.0, 0.0))
+    # A table with NO small discount configured falls back to stars in both runtime and economics,
+    # so the editor sees the true 100% star share if an owner tries to build such a table
     no_disc = [p for p in prizes if p.kind != "discount"]
-    suspended = average(no_disc, "free", gears=True, coupon_closed=True)
-    assert suspended.chances == pytest.approx((70 / 90, 20 / 90, 0.0))
+    stars_only = average(no_disc, "free", gears=True, coupon_closed=True)
+    assert stars_only.chances == pytest.approx((0.0, 1.0, 0.0))
 
 
 def test_terms_share_uses_worst_case_across_all_closure_scenarios() -> None:

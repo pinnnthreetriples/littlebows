@@ -72,14 +72,20 @@ def non_cash_small(prize: ReelPrize) -> bool:
     return small(prize) and prize.kind in NON_CASH_SMALL
 
 
+def _needs_non_cash(prizes: Sequence[ReelPrize], source: str) -> bool:
+    """Whether `source` configures a small chest discount (the non-cash sink used when coupons are
+    blocked), so simultaneous closure of coupon and discount must pause gears instead of collapsing
+    the entire empty weight onto stars."""
+    return any(weight_of(p, source) > 0 and p.kind == "discount" and small(p) for p in prizes)
+
+
 def eligible(prizes: Sequence[ReelPrize], weights: Sequence[int], source: str) -> bool:
     """Whether gears may run on `weights` for `source`.
 
-    When the table configures non-cash small prizes for `source`, at least one of them must remain
-    open so closing both coupon and discounts never collapses the entire empty weight onto stars.
-    Tables without configured non-cash small prizes only require any open small prize."""
-    configured_non_cash = any(weight_of(p, source) > 0 and non_cash_small(p) for p in prizes)
-    if configured_non_cash:
+    When `source` configures a small chest discount, at least one non-cash small prize (discount or
+    coupon) must remain open so simultaneous closure of coupon and discount never collapses the
+    entire empty weight onto stars. Other tables only require any open small prize."""
+    if _needs_non_cash(prizes, source):
         return any(w > 0 and non_cash_small(p) for p, w in zip(prizes, weights, strict=True))
     return any(w > 0 and small(p) for p, w in zip(prizes, weights, strict=True))
 
@@ -89,8 +95,8 @@ def can_offer(
     gone: Collection[ReelPrize],
     held: Collection[ReelPrize],
 ) -> bool:
-    """Whether a gears round may be offered or played given archive `gone` and `held` closures
-    across every active try source (bought and free)."""
+    """Whether a gears round may be offered given archive `gone` and `held` closures across every
+    active try source (bought and free)."""
     for source in (BOUGHT, "free"):
         if not any(weight_of(p, source) > 0 for p in prizes):
             continue
@@ -98,6 +104,24 @@ def can_offer(
         if weights is not None and not eligible(prizes, weights, source):
             return False
     return True
+
+
+def paused_by_closure(
+    prizes: Sequence[ReelPrize],
+    gone: Collection[ReelPrize],
+    held: Collection[ReelPrize],
+) -> bool:
+    """Whether a waiting gears round is temporarily paused because `held` closed all non-cash small
+    prizes required by `eligible` (distinct from a table that configures no small prizes)."""
+    if not held:
+        return False
+    for source in (BOUGHT, "free"):
+        if not _needs_non_cash(prizes, source):
+            continue
+        weights = open_weights(prizes, source, gone=gone, held=held)
+        if weights is not None and not eligible(prizes, weights, source):
+            return True
+    return False
 
 
 def extra_weights(
