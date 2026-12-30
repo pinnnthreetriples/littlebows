@@ -61,6 +61,8 @@ test("the web version keeps the arrow and the crosses, and they lead back", asyn
   expect(await ownWays(page)).toEqual(["back"]);
   await tapLabel(page, "back");
   await expect.poll(() => depth(page)).toBe(1);
+  // back() pops the profile before backTo() finishes the transition. The wheel cannot take the tap yet.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy())).toBe(false);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
   await sees(page, /^Крутить ещё$/i);
