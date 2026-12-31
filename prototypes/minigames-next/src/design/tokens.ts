@@ -171,7 +171,9 @@ export const quality = {
   // Low is a 4 GB phone's level (Telegram's LOW and AVERAGE classes, a 720p Realme C51): the stage and the art as sharp as
   // High (1x art on its 2x screen smeared every gold edge, 2026-12-20); it saves on effects and on the big soft pictures
   low: { resolution: 2, particles: 0.35, artRes: 2, lampsLit: 1, ghosts: 1, rays: 2, soft: ["bg_far", "bg_frame", "bg_curtain", "nb_bg", "winrays", "rays_common", "rays_rare", "rays_epic"] as readonly string[] },
-  lite: { resolution: 1, particles: 0.25, artRes: 1, lampsLit: 1, ghosts: 1, rays: 2, soft: [] as readonly string[] },
+  // Lite (<= 2 GB or no WebGL2) keeps 1x art to stay inside the 32 MiB texture budget, while keeping stage and text
+  // resolution at 2 so letters, vectors and UI edges stay sharp instead of upscaling a 1x canvas on 2x screens.
+  lite: { resolution: 2, particles: 0.25, artRes: 1, lampsLit: 1, ghosts: 1, rays: 2, soft: [] as readonly string[] },
 } as const;
 export type Quality = keyof typeof quality;
 

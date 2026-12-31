@@ -37,9 +37,9 @@ function pickInitial(): Quality {
       return false;
     }
   })();
-  // Lite draws the stage at 1 px per CSS px: only for a phone that cannot do better (no WebGL2, 2 GB or less). Telegram's
-  // LOW class alone is not that: a 4 GB phone with a 720p screen (Realme C51) has room for a sharp stage, and at Lite
-  // every picture on its 2x screen was smeared (owner's tester, 2026-12-20)
+  // Lite keeps 1x art to stay inside the 32 MiB texture budget (only for phones without WebGL2 or with 2 GB or less),
+  // while keeping stage/text resolution at 2 so letters stay sharp. Telegram's LOW class alone is not that: a 4 GB
+  // phone with a 720p screen (Realme C51) has room for Low's sharp 2x art (owner's tester, 2026-12-20).
   if (!gl2 || (mem !== undefined && mem <= 2)) return "lite";
   if (cls === "LOW" || cls === "AVERAGE" || (mem !== undefined && mem <= 4)) return "low";
   if (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH") return "high";
@@ -98,12 +98,13 @@ const HOT_MS = 24;
 
 /** Adaptive step: 3 s windows of full-pace frames (the idle and resting paces are the game's choice, not the phone's
  *  trouble); two bad windows in a row step down, ten good ones step up (not above the start). A window is bad when 10 %
- *  of its frames are janky, or when its usual frame is slow (a hot phone): that one steps down only to Low, which keeps
- *  the stage sharp and spends less on effects. */
+ *  of its frames are janky, or when its usual frame is slow (a hot phone). Stepping down never goes below Low: Lite is
+ *  only a boot-time choice for <= 2 GB / no-WebGL2 devices, never a runtime fallback from jank. */
 export function startAdaptive(start: Quality): void {
   level = start;
   if (fixed) return;
   const ceiling = ORDER.indexOf(start);
+  const floor = Math.min(ceiling, ORDER.indexOf("low"));
   let acc = 0, bad = 0, good = 0, was = false;
   const win: number[] = [];
   // from the level it stands at now, once nothing decisive runs
@@ -128,7 +129,7 @@ export function startAdaptive(start: Quality): void {
     if (acc < 3000) return;
     const share = jankShare(win);
     const slow = medianMs(win) > HOT_MS;
-    const hot = slow && ORDER.indexOf(level) > ORDER.indexOf("low");
+    const hot = slow && ORDER.indexOf(level) > floor;
     acc = 0;
     win.length = 0;
     if (locks > heeded || document.hidden) return;
@@ -136,7 +137,7 @@ export function startAdaptive(start: Quality): void {
       good = 0;
       if (++bad >= 2) {
         bad = 0;
-        if (ORDER.indexOf(level) > 0) step(-1);
+        if (ORDER.indexOf(level) > floor) step(-1);
       }
     } else if (share < 0.01 && !slow) {
       bad = 0;
