@@ -62,8 +62,8 @@ export class Engine {
   private early: { name: Sfx; level: number; rate: number; side: number; at: number } | null = null;
   /** asked for before their part of the effects had come: played as it does, if their blow (`at`, ms) is not long past by then */
   private coming: { name: Sfx; level: number; rate: number; side: number; at: number; as?: Role }[] = [];
-  private bank = new Bank(() => this.on.effects, () => this.ctx, () => this.came());
-  private tunes = new Tunes(() => this.on.music, () => this.ctx, () => this.music);
+  private bank = new Bank(() => this.on.effects, () => this.ctx, () => this.came(), () => this.what === "spin");
+  private tunes = new Tunes(() => this.on.music, () => this.ctx, () => this.music, () => this.what === "spin");
   private voices = new Set<Voice>();
   private lastSpin = -Infinity;
   private strain = 0;
@@ -585,8 +585,12 @@ export class Engine {
   /** "rest": what the place the player is in has while nothing happens (`at`). `wait`: not before so many seconds, and not at all if
    *  something else comes first */
   under(what: MusicUnder, wait = 0): void {
-    const c = this.ctx, k = what === "rest" ? this.place : what;
+    const c = this.ctx, k = what === "rest" ? this.place : what, was = this.what;
     this.what = what;
+    if (was === "spin" && what !== "spin") {
+      void this.bank.fill();
+      if (c?.state === "running") this.tunes.turn();
+    }
     if (!c) return;
     const g = this.music.gain, t = c.currentTime;
     // (what was asked for at this very moment goes on until then)

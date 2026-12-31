@@ -108,6 +108,12 @@ export class PeekFilm extends Container {
   private hk: number;
   private inH: number;
 
+  /** Pre-bakes the static chrome (gold rim, perforated film strip, plate) for `size` into the shared atlas ahead of any preview load. */
+  static warm(size: number): void {
+    filmParts(size);
+    plate(size, size, { fill: F.fill, alpha: F.fillAlpha, r: size * F.rK }).destroy();
+  }
+
   constructor(readonly size: number, private shown: Piece | null) {
     super({ label: shown ? "peek" : "peekCover" });
     const s = size, { rim, strips: holes, w: sw, h: inner } = filmParts(s);
@@ -169,6 +175,13 @@ export class PeekFilm extends Container {
     this.label = "peek";
     this.start();
     this.frame(0);
+  }
+
+  /** Releases the bound preview piece so the container can be parked in a pool without referencing unloaded textures. */
+  clear(): void {
+    this.shown = null;
+    this.label = "peekCover";
+    this.pic.texture = Texture.EMPTY;
   }
 
   /** the piece's loop duration in seconds */

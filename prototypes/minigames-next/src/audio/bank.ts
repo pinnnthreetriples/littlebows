@@ -64,7 +64,7 @@ export class Bank {
   /** the parts no place needs yet may be downloaded too (after the first tune) */
   ahead = false;
 
-  constructor(private readonly on: () => boolean, private readonly ctx: () => AudioContext | null, private readonly came: () => void) {}
+  constructor(private readonly on: () => boolean, private readonly ctx: () => AudioContext | null, private readonly came: () => void, private readonly spinning: () => boolean = () => false) {}
 
   /** The part `name` is in. One that is not here is on its way from now on. */
   find(name: Sfx | Bed): Open | null {
@@ -139,7 +139,8 @@ export class Bank {
     if (!this.on()) return this.scene === "profile" && !this.raw.has("core") && this.due("core") ? "core" : undefined;
     for (const p of this.needed) if (!this.open.has(p) && this.due(p)) return p;
     for (const p of ALL) if (!this.open.has(p) && this.wants(p) && this.due(p)) return p;
-    if (this.ahead) for (const p of ALL) if (!this.raw.has(p) && this.due(p)) return p;
+    // Defer speculative prefetch of other games' packs while reels/wheel are actively spinning.
+    if (this.ahead && !this.spinning()) for (const p of ALL) if (!this.raw.has(p) && this.due(p)) return p;
     return undefined;
   }
   private async read(p: Pack, raw: Raw): Promise<true | undefined> {

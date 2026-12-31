@@ -2,6 +2,7 @@
 import { Container } from "pixi.js";
 import { runAhead, type Step } from "../core/ahead";
 import { acquire } from "../core/assets";
+import { nextFrame } from "../core/loop";
 import { TapHint } from "../games/wheel/play";
 import type { TurboFx } from "../games/wheel/turbo";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
@@ -10,6 +11,7 @@ import { ApiError } from "../services/api";
 import type { HomeFit } from "./homeFit";
 
 const TURBO_WAIT_MS = 10_000; // not-look: as long as a request to the server may take (services/api.ts)
+const SLICE_MS = 6; // not-look: ms budget per frame when spreading turbo build across frames
 
 export class HomeTurbo {
   /** the turbo's show and the «tap here» hint. Nothing of them is seen before the first spin, so the start does not make them (0.15 s of
@@ -61,11 +63,20 @@ export class HomeTurbo {
     m?.position.set(x, y);
     m?.scale.set(k);
   }
+  private spreading: Promise<void> | null = null;
   /** what the first spin shows, made now if it is not yet (the turbo is in: `turboPiece`); `ahead`: a piece a step */
-  readyGame(ahead?: Step[]): void {
+  readyGame(ahead?: Step[]): Promise<void> {
+    if (this.turboMade && this.tapMade) return Promise.resolve();
     const steps: Step[] = [...turboPiece()!.turboAhead(), () => void this.tapHint, () => void this.turbo];
-    if (ahead) ahead.push(...steps);
-    else if (!this.turboMade || !this.tapMade) runAhead(steps, Infinity);
+    if (ahead) {
+      ahead.push(...steps);
+      return Promise.resolve();
+    }
+    return (this.spreading ??= (async () => {
+      while (!runAhead(steps, SLICE_MS)) await nextFrame();
+    })().finally(() => {
+      this.spreading = null;
+    }));
   }
 
   /** The first press of a player quicker than the turbo's pictures and code waits for them here, before the play is asked for: the wheel
@@ -73,6 +84,6 @@ export class HomeTurbo {
   async turboReady(): Promise<void> {
     if (this.turboMade) return;
     await Promise.race([fetchTurbo(acquire("turbo", "home")), new Promise((_, no) => setTimeout(() => no(new ApiError("network", "network")), TURBO_WAIT_MS))]);
-    this.readyGame();
+    await this.readyGame();
   }
 }

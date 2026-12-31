@@ -20,7 +20,7 @@ const score: Partial<Record<string, Track["name"]>> = {
   wheel: "golden-carousel", reels: "clockwork-fortune", room: "golden-carousel",
 };
 /** s: a piece, how early it begins inside itself, and the packets with the mark before that (11 of Opus, 10 of AAC) */
-const SEG = 8, PRE = 0.32, HEAD = { ogg: 0.22, m4a: 10240 / 48000 }; // not-look: written by tools/cut-sound.py
+const SEG = 8, PRE = 0.32, HEAD = { ogg: 0.22, m4a: 10240 / 48000 }, SPIN_SAFE = 2; // not-look: written by tools/cut-sound.py; minimum buffered seconds before decoding mid-spin
 
 /** A piece as it was decoded; `from`: where its own part of the tune begins in it, s. */
 interface Piece { buffer: AudioBuffer; from: number }
@@ -47,7 +47,7 @@ export class Tunes {
   private notBefore = 0;
 
   /** `out`: where the music goes, once there is a context */
-  constructor(private readonly on: () => boolean, private readonly ctx: () => AudioContext | null, private readonly out: () => GainNode) {}
+  constructor(private readonly on: () => boolean, private readonly ctx: () => AudioContext | null, private readonly out: () => GainNode, private readonly spinning: () => boolean = () => false) {}
 
   /** A prewarmed scene is immediately restored. Only act if the player actually stays there. */
   need(where: string, over: boolean): void {
@@ -164,8 +164,8 @@ export class Tunes {
     const settled = was && !this.leaving && t >= this.readyAt && t - was.at >= M.stay;
     const changing = settled && this.next && this.next.track.name === this.wanted && t < due;
     if (changing) due = t;
-    else if (settled && !this.reading && t < due - M.readAhead) this.requestScene();
-    if (!this.next && due - t < M.readAhead) void this.read();
+    else if (settled && !this.reading && !this.spinning() && t < due - M.readAhead) this.requestScene();
+    if (!this.next && due - t < M.readAhead && (!this.spinning() || due - t <= M.sure + SPIN_SAFE)) void this.read();
     if (due - t > M.sure) return;
     // no next one in time: this one again, from its first piece
     if (!this.next && was && !was.first) this.rewind(was);
@@ -215,10 +215,10 @@ export class Tunes {
       this.turn();
     }, (e) => console.warn("sound:", was.track.name, e));
   }
-  /** The next piece of a tune that plays, in good time. */
+  /** The next piece of a tune that plays, in good time. Defers decode during an active spin while > SPIN_SAFE s remain buffered. */
   private feed(tune: Tune): void {
-    const k = tune.given, starts = tune.at + k * SEG;
-    if (tune.reading || starts >= tune.ends || starts - this.ctx()!.currentTime > M.lead) return;
+    const k = tune.given, starts = tune.at + k * SEG, left = starts - this.ctx()!.currentTime;
+    if (tune.reading || starts >= tune.ends || left > M.lead || (this.spinning() && left > SPIN_SAFE)) return;
     tune.reading = true;
     void this.piece(tune, k).then((p) => {
       if (this.tune === tune || this.leaving === tune) this.give(tune, p);
