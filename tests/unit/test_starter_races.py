@@ -12,6 +12,8 @@ from shop_bot.services.fulfil import deliver
 from tests.unit.starter_fakes import BUYER, STARTER, paid, setup
 from tests.unit.starter_game_fakes import award, game, reset_locks
 
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
+
 
 @pytest.fixture(autouse=True)
 def locks(monkeypatch):

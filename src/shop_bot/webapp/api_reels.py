@@ -162,6 +162,8 @@ async def _answer(request: web.Request, result: SpinResult) -> dict[str, Any]:
     on = await playable(uow, request[IS_ADMIN])  # a repeat is answered while they are closed too
     left = await gears.spins_left(uow, user_id) if on else None
     body = await _play_body(request, play, left)
+    if on and await peek.on(uow):
+        body["reels"]["tease_peeks"] = await peek.reel_previews(uow, user_id)
     if result.kind == "stars":  # they can be taken out: refresh withdrawal state
         body["withdraw"] = await withdraw_json(uow, await uow.users.get(user_id), utc_now())
     return body

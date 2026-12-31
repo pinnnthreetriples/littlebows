@@ -7,13 +7,14 @@ from shop_bot.services.games.play import play
 from shop_bot.services.lifetime import utc_now
 from tests.unit.test_games_play import USER, _setup
 from tests.unit.video_delivery_fakes import FlakySession, bot_with, deliveries
+from tests.video_stock import stock
 
 
 async def won(maker):
     async with maker() as db:
         uow = Uow(db)
         game_id, tier_id = await _setup(uow, links=0, prizes=((1, 1),))
-        await uow.videos.add_links(["https://t.me/c/1234567890/1"])
+        await stock(uow, ["https://t.me/c/1234567890/1"])
         await uow.commit()
         result = await play(
             uow, USER, game_id, "reveal-probe-01", utc_now(), tz=UTC, tier_id=tier_id

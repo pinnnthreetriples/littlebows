@@ -15,6 +15,7 @@ from shop_bot.services.games.reels.fund import BIG_STARS
 from shop_bot.services.games.reels.limits import KEYS as LIMIT_KEYS
 from shop_bot.services.games.reels.snapshot import config_of
 from shop_bot.services.games.reels.spin import SpinResult, spin
+from tests.video_stock import stock
 
 NEARLY_SURE = 10**9  # against a win of weight 1
 NOW = datetime(2026, 11, 6, 12, 0)
@@ -65,7 +66,7 @@ async def setup(
         await uow.settings.set(key, "0")
     await uow.settings.set("game_streak_bonus_enabled", "0")  # its stars are not counted here
     if links:
-        await uow.videos.add_links(LINKS[:links])
+        await stock(uow, LINKS[:links])
     for one in prizes:
         uow.add(one)
     await uow.commit()

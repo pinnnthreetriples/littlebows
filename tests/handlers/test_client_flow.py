@@ -3,6 +3,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.commands import setup_commands
 from shop_bot.services.fulfil import complete
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter
+from tests.video_stock import stock
 
 
 def _sent_to(chatter: Chatter, chat_id: int) -> list[str]:
@@ -65,7 +66,7 @@ async def test_many_videos_that_do_not_fit_a_message_are_sent_as_a_file(
     ]  # about 7 000 characters
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(links)
+        await stock(uow, links)
         await uow.users.touch(USER_ID, "tester", "Тест", None)
         invoice = Invoice(
             user_id=USER_ID, kind="video", item=100, method="stars", status="paid", cents=1, stars=1

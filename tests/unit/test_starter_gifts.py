@@ -15,6 +15,9 @@ from shop_bot.services.games.play import play
 from shop_bot.services.user_admin import give_videos
 from tests.unit.starter_fakes import BUYER, ORDINARY, STARTER, buy, setup
 from tests.unit.starter_game_fakes import NOW, award, expected, game, reset_locks
+from tests.video_stock import delivered
+
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +46,7 @@ async def test_gifts_and_purchases_share_one_ordered_prefix_and_cross_its_bounda
     async with sessionmaker() as session:
         plan = await session.get(VideoStarterPlan, BUYER)
         assert (plan.target_count, plan.next_position) == (count, count)
+    await delivered(sessionmaker, BUYER)
     assert set(await buy(sessionmaker, count=8)) == set(ORDINARY)
 
 

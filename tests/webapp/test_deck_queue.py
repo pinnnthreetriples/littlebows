@@ -22,6 +22,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games import deck, peek
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.keys import TASKS
+from tests.video_stock import stock
 from tests.webapp.chest_helpers import pick, to_the_video
 from tests.webapp.conftest import PLAYER, open_game
 from tests.webapp.deck_helpers import age_play, give, play, sent
@@ -55,7 +56,7 @@ async def test_a_held_deck_does_not_hold_back_what_the_player_buys(
 ) -> None:
     game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((2, 1),))
     async with sessionmaker() as session:  # channel posts: they go through the queue
-        await Uow(session).videos.add_links(POSTS)
+        await stock(Uow(session), POSTS)
         await session.commit()
     held = await _deck(web, game_id, tier_id)
     await _starter_buyer(sessionmaker)
@@ -98,7 +99,7 @@ async def _offered(web: TestClient, maker: async_sessionmaker) -> int:
     """A buyer with a starter plan is offered three chests; the play's id."""
     game_id, tier_id = await _game(maker, links=0)
     async with maker() as session:  # channel posts: they go through the queue
-        await Uow(session).videos.add_links([*POSTS, "https://t.me/c/1234567890/44"])
+        await stock(Uow(session), [*POSTS, "https://t.me/c/1234567890/44"])
         await session.commit()
     body = await (await play(web, game_id, tier_id, "sale-queue-0001", deck=True)).json()
     assert body["sale"]["state"] == "held" and await _kept(maker) == 3
@@ -195,7 +196,7 @@ async def test_a_banned_players_won_channel_posts_wait_in_the_queue(
     """They leave by the queue, not by the tick that settles expired decks."""
     game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((2, 1),))
     async with sessionmaker() as session:
-        await Uow(session).videos.add_links(POSTS)
+        await stock(Uow(session), POSTS)
         await session.commit()
     await _deck(web, game_id, tier_id)
     later = utc_now() + timedelta(minutes=16)
@@ -247,7 +248,7 @@ async def test_a_deck_whose_videos_started_going_out_can_no_longer_be_sold(
     player gets anyway."""
     game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((2, 1),))
     async with sessionmaker() as session:  # channel posts: they go through the queue
-        await Uow(session).videos.add_links(POSTS)
+        await stock(Uow(session), POSTS)
         await session.commit()
     held = await _deck(web, game_id, tier_id)
     async with sessionmaker() as session:  # the hold is over for the dispatcher

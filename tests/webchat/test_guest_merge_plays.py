@@ -25,6 +25,7 @@ from tests.limits_off import limits_off
 from tests.unit.stars_fakes import CONFIG, recording_bot
 from tests.unit.starter_game_fakes import reset_locks
 from tests.unit.test_games_roll import seeded
+from tests.video_stock import stock
 
 TG = 777
 NOW = utc_now() - timedelta(hours=1)  # every hold made now is over for the background job
@@ -78,7 +79,7 @@ async def _won(uow: Uow, game: str, prize: dict[str, int], held: bool = True) ->
     """The guest wins `prize` on the wheel, the account has played `game` today, the guest moves:
     the id of the guest's play."""
     await limits_off(uow)
-    await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(1, 11)])
+    await stock(uow, [f"https://mega.nz/{n}" for n in range(1, 11)])
     tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)

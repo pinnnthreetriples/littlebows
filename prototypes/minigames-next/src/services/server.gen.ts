@@ -413,6 +413,10 @@ export interface PlayReels {
    */
   cost: number;
   gears: ReelGears;
+  /**
+   * POST /api/reels/spin only. Independent previews for the reels, empty to clear them.
+   */
+  tease_peeks?: string[];
 }
 /**
  * A line that won.

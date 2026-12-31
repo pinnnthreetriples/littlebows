@@ -1,12 +1,13 @@
 import logging
 from dataclasses import dataclass
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.premium import PremiumOffer
 from shop_bot.db.models.shop import User
 from shop_bot.db.models.video_delivery import VideoDelivery
+from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterSlot
 from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
 from shop_bot.repos.premium_merge import conflict
@@ -71,6 +72,8 @@ async def capture_post(session: AsyncSession, post: ChannelVideo) -> CaptureResu
     await session.flush()
     if normalize(link.url) in {normalize(alias) for alias in aliases}:
         link.url = url
+    if matches and link.file_id != post.file_id:
+        await _retry_preview(session, link.id)
     link.active, link.file_id = True, post.file_id
     link.file_unique_id, link.media_kind = post.unique_id, post.kind
     await session.flush()
@@ -83,6 +86,19 @@ async def capture_post(session: AsyncSession, post: ChannelVideo) -> CaptureResu
         promoted=bool(matches) and before != PREMIUM and role_of(link) == PREMIUM,
         blocked=link.id in outcome.blocked,
         conflict=bool(kept_apart),
+    )
+
+
+async def _retry_preview(session: AsyncSession, link_id: int) -> None:
+    # A previously inaccessible post now has a usable Telegram source.
+    await session.execute(
+        update(VideoPeek)
+        .where(
+            VideoPeek.link_id == link_id,
+            VideoPeek.manual.is_(False),
+            VideoPeek.state.in_(("none", "failed")),
+        )
+        .values(file_id=None, attempts=0, state="failed", next_at=func.now())
     )
 
 

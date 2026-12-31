@@ -24,6 +24,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_pool import sheets
 from shop_bot.services import bot_api
 from shop_bot.services.channel_posts import parse_post
 from shop_bot.services.games.peek import file_of
@@ -124,6 +125,10 @@ async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:
         uow = Uow(session)
         link = await uow.peeks.next_link(utc_now())
         if link is None:
+            tokens = await asyncio.to_thread(sheets, config.peeks_dir)
+            if await uow.peeks.requeue_missing(tokens, utc_now()):
+                await uow.commit()
+                return True
             return False
         fresh = await session.get(VideoLink, link.id, populate_existing=True)
         if fresh is None or not fresh.active:

@@ -14,6 +14,9 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import deliver, mark_paid
 from shop_bot.services.purchases import quote_for
 from tests.unit.starter_fakes import BUYER, ORDINARY, STARTER, buy, paid, setup
+from tests.video_stock import delivered, stock
+
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
 
 
 async def test_bulk_order_crosses_the_boundary_and_starter_never_enters_random_pool(sessionmaker):
@@ -22,7 +25,9 @@ async def test_bulk_order_crosses_the_boundary_and_starter_never_enters_random_p
     assert links[:5] == STARTER[:5]
     assert len(set(links)) == 7
     assert set(links[5:]) <= set(ORDINARY)
+    await delivered(sessionmaker, BUYER)
     assert set(await buy(sessionmaker, count=8)) == set(ORDINARY)
+    await delivered(sessionmaker, BUYER)
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.videos.count() == 8
@@ -110,13 +115,13 @@ async def test_only_starter_stock_can_be_bought_and_quote_does_not_freeze_a_plan
 async def test_missing_slot_never_falls_back_to_random_and_paid_retry_is_atomic(sessionmaker):
     await setup(sessionmaker)
     await buy(sessionmaker)
-    invoice_id = await paid(sessionmaker, count=3)
+    invoice_id = await paid(sessionmaker, count=4)
     async with sessionmaker() as session:
         uow = Uow(session)
         link = (await uow.video_starter.resolve([STARTER[2]]))[0]
         link.active = False
         await uow.commit()
-        with pytest.raises(Notice, match="нет в наличии"):
+        with pytest.raises(Notice, match="доступно 3 видео"):
             await deliver(uow, invoice_id)
         assert (await uow.invoices.get(invoice_id)).status == "paid"
         assert (await session.get(VideoStarterPlan, BUYER)).next_position == 1
@@ -125,9 +130,9 @@ async def test_missing_slot_never_falls_back_to_random_and_paid_retry_is_atomic(
         )
         await uow.commit()
         result = await deliver(uow, invoice_id)
-        assert (await uow.orders.get(result.order_id)).content.splitlines() == STARTER[1:4]
+        assert (await uow.orders.get(result.order_id)).content.splitlines() == STARTER[1:5]
         assert await deliver(uow, invoice_id) is None
-        assert (await session.get(VideoStarterPlan, BUYER)).next_position == 4
+        assert (await session.get(VideoStarterPlan, BUYER)).next_position == 5
 
 
 async def test_concurrent_paid_orders_reserve_distinct_successive_slots(filedb, monkeypatch):
@@ -224,7 +229,7 @@ async def test_first_payment_freezes_the_offer_before_delayed_fulfilment(session
         await uow.commit()
         with pytest.raises(Notice):
             await deliver(uow, invoice_id)
-        await uow.videos.add_links(ORDINARY[:1])
+        await stock(uow, ORDINARY[:1])
         await uow.commit()
         result = await deliver(uow, invoice_id)
         order = await uow.orders.get(result.order_id)

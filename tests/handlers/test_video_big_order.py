@@ -15,6 +15,7 @@ from shop_bot.services.videos import order_screen
 from tests.handlers.archive_helpers import counts, media_calls
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.video_stock import stock
 
 POSTS = [f"https://t.me/c/1234567890/{n}" for n in range(1, 9)]
 CRYPTO = "💲 Оплатить CryptoBot"
@@ -36,7 +37,7 @@ async def _buy(client: Chatter, maker: async_sessionmaker, count: int, links: li
     fake = FakeCryptoBot()
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(links)
+        await stock(uow, links)
         await uow.users.touch(USER_ID, "tester", "Тест", None)
         await uow.commit()
     await client.say("/start")

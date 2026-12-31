@@ -15,6 +15,8 @@ from shop_bot.services.video_starter import capacity, pick
 from tests.unit.stars_fakes import CONFIG, recording_bot
 from tests.unit.starter_fakes import BUYER, ORDINARY, STARTER, setup
 
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
+
 
 async def items(session):
     return list(await session.scalars(select(VideoStarterItem).order_by(VideoStarterItem.position)))

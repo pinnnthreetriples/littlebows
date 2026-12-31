@@ -13,6 +13,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from tests.handlers.direct_messaging import Panel, labels, packed
 from tests.handlers.video_helpers import give_links
+from tests.video_stock import stock
 
 GUEST = 5001
 
@@ -129,7 +130,7 @@ async def test_tries_are_given_and_the_user_is_told(panel: Panel) -> None:
 
 async def test_videos_are_given_and_sent_to_the_chat(panel: Panel) -> None:
     await _guest(panel)
-    await panel.ctx.uow.videos.add_links([f"https://mega.nz/file/g{n}#key" for n in range(3)])
+    await stock(panel.ctx.uow, [f"https://mega.nz/file/g{n}#key" for n in range(3)])
     await panel.ctx.uow.commit()
     await users_section(panel.ctx, packed("users", "videos", GUEST))
     with pytest.raises(Notice, match="Нужно целое число видео"):

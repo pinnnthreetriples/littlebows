@@ -19,6 +19,7 @@ from shop_bot.services.game_discount import grant
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.video_stock import stock
 
 
 @pytest.fixture
@@ -35,7 +36,7 @@ def config() -> Settings:
 @pytest.fixture(autouse=True)
 async def _archive(sessionmaker: async_sessionmaker) -> None:
     async with sessionmaker() as session:
-        await Uow(session).videos.add_links([f"https://mega.nz/{n}" for n in range(10)])
+        await stock(Uow(session), [f"https://mega.nz/{n}" for n in range(10)])
         await session.commit()
 
 

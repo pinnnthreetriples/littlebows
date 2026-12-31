@@ -24,6 +24,9 @@ from tests.handlers.harness import RecordingSession
 from tests.unit.starter_fakes import buy
 from tests.unit.test_video_alias_migration import PRIVATE, PUBLIC, _legacy
 from tests.unit.video_delivery_fakes import bot_with
+from tests.video_stock import delivered, ready, stock
+
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
 
 OLD, OTHER = "-1001234567890", "-1002222222222"
 PREFIX = [f"https://t.me/c/1234567890/{n}" for n in range(2, 7)]
@@ -75,6 +78,7 @@ async def test_verified_legacy_source_cannot_supply_a_sixth_starter_video(legacy
                 ChannelVideo(int(OLD), number, "oldchannel", f"file{number}", f"u{number}", "video")
             )
         await uow.video_starter.set_sequence(await uow.video_starter.resolve(PREFIX))
+        await ready(uow)
         await uow.settings.set(COUNT, "5")
         await uow.settings.set(ENABLED, "1")
         await uow.users.touch(6789, None, "Buyer", None)
@@ -95,6 +99,7 @@ async def test_verified_legacy_source_cannot_supply_a_sixth_starter_video(legacy
         await uow.commit()
         assert await uow.videos.count() == 6
     assert await buy(legacy_maker, user_id=6789) == [PUBLIC]
+    await delivered(legacy_maker, 6789)
     assert len(await buy(legacy_maker, user_id=6789)) == 1
 
 
@@ -125,7 +130,7 @@ async def test_verified_binding_merges_legacy_duplicates_and_keeps_history_and_p
         for model in (VideoIssue, VideoDelivery, VideoStarterItem, VideoStarterSlot):
             assert set(await session.scalars(select(model.link_id))) == {1}
         assert [(row.url, row.file_id, row.status) for row in queued] == snapshots
-        assert await uow.videos.add_links([PRIVATE, PUBLIC]) == 0
+        assert await stock(uow, [PRIVATE, PUBLIC]) == 0
         assert await uow.videos.count() == 0
 
 

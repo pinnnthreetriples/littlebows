@@ -10,6 +10,7 @@ from shop_bot.handlers.ui import MENU_NOTE
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 from tests.handlers.harness_calls import screen_text
+from tests.video_stock import stock
 
 URL = "https://games.test"
 GREETING = "👋 Привет, Тест!"
@@ -33,7 +34,7 @@ async def _start(client: Chatter, language: str = "🇷🇺 Русский") -> 
 async def _make_playable(maker: async_sessionmaker) -> None:
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(3)])
+        await stock(uow, [f"https://mega.nz/{n}" for n in range(3)])
         for game in await uow.games.games():
             game.enabled = game.kind == "wheel"
         wheel = await uow.games.game_by_kind("wheel")

@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
+from tests.video_stock import stock
 
 CHOOSER = "Какое видео хочешь?"
 EMPTY = "Премиум-видео раскуплены. Жди пополнения эксклюзива."
@@ -15,7 +16,7 @@ CATALOG = (
 
 async def _stock(maker: async_sessionmaker) -> None:
     async with maker() as session:
-        await Uow(session).videos.add_links([f"https://mega.nz/file/v{n}#key" for n in range(3)])
+        await stock(Uow(session), [f"https://mega.nz/file/v{n}#key" for n in range(3)])
         await session.commit()
 
 

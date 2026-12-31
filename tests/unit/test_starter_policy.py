@@ -10,6 +10,8 @@ from shop_bot.services.video_starter import available, capacity, pick
 from tests.unit.starter_fakes import BUYER, STARTER, paid, setup
 from tests.unit.starter_game_fakes import award, game, reset_locks
 
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
+
 
 @pytest.fixture(autouse=True)
 def locks(monkeypatch):
@@ -34,7 +36,7 @@ async def test_cached_settings_cannot_freeze_an_outdated_count_at_first_payment(
 
 
 async def test_disabled_next_slot_caps_the_gift_before_spending_a_try(sessionmaker):
-    await setup(sessionmaker, ordinary=8)
+    await setup(sessionmaker, count=2, ordinary=8)
     game_id, tier_id, _ = await game(sessionmaker, count=3)
     async with sessionmaker() as session:
         uow = Uow(session)

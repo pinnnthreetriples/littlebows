@@ -14,6 +14,7 @@ from shop_bot.db.models.shop import Order, StarsPayment, User
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
 from tests.handlers.harness_calls import as_plain
+from tests.video_stock import stock
 
 CONFIG = Settings(bot_token=TEST_TOKEN, admin_ids=frozenset({ADMIN_ID}))
 OWNER, PAYER = 77, 88
@@ -49,7 +50,7 @@ def sent(bot: Bot, chat_id: int) -> list[str]:
 async def archive(maker: async_sessionmaker, links: list[str] | None = None) -> None:
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(LINKS if links is None else links)
+        await stock(uow, LINKS if links is None else links)
         await uow.commit()
 
 

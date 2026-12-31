@@ -23,6 +23,7 @@ from shop_bot.services.seed_data import SCREENS
 from shop_bot.services.stars_bot import StarsBot
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
+from tests.video_stock import stock
 
 ACCOUNT, CRYPTO, STARS = "💰 Оплатить со счёта", "💲 Оплатить CryptoBot", "⭐ Оплатить звёздами"
 PROMO, BACK, OTHER, BUY = "🏷 Ввести промокод", "Назад", "Другой способ", "✅ Купить"
@@ -242,7 +243,7 @@ async def test_other_goods_keep_their_screen(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     async with sessionmaker() as session:
-        await Uow(session).videos.add_links([f"https://mega.nz/{n}" for n in range(9)])
+        await stock(Uow(session), [f"https://mega.nz/{n}" for n in range(9)])
         await session.commit()
     await _ready(client, sessionmaker, 2000)
     await client.press_data(f"s:pay_methods:{1 * 10**12 + 1}")

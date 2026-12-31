@@ -15,6 +15,7 @@ from shop_bot.services.videos import more_rows, order_screen
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 from tests.stored_setting import stored
+from tests.video_stock import stock
 
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
 CRYPTO = "💲 Оплатить CryptoBot"
@@ -43,7 +44,7 @@ async def _set(maker: async_sessionmaker, **values: str) -> None:
 async def _buy_one(client: Chatter, maker: async_sessionmaker, fake: FakeCryptoBot) -> None:
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(LINKS)
+        await stock(uow, LINKS)
         await uow.users.touch(USER_ID, "tester", "Тест", None)
         await uow.commit()
     await client.say("/start")

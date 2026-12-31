@@ -535,6 +535,13 @@
         },
         "gears": {
           "$ref": "#/$defs/ReelGears"
+        },
+        "tease_peeks": {
+          "description": "POST /api/reels/spin only. Independent previews for the reels, empty to clear them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [

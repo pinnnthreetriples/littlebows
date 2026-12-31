@@ -4,6 +4,7 @@ from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services.channel_posts import CHANNEL_KEY, PREMIUM_CHANNEL, ChannelVideo
+from tests.video_stock import ready
 
 MAIN = "-1001111111111"
 START = "-1005555555555"
@@ -32,6 +33,7 @@ async def three_channels(maker, *, starter_count: int = 1) -> None:
         for channel in (MAIN, START, PREMIUM):
             await uow.videos.capture(post(channel, 1))
         await uow.video_starter.set_sequence(await uow.video_starter.resolve([url(START, 1)]))
+        await ready(uow)
         await uow.commit()
 
 

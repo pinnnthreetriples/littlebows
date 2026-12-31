@@ -128,6 +128,8 @@ class PlayReels(TypedDict):
     cost: int
     """Its share of the stars paid for the pack; 0: a try nobody paid for with money."""
     gears: ReelGears
+    tease_peeks: NotRequired[list[str]]
+    """POST /api/reels/spin only. Independent previews for the reels, empty to clear them."""
 
 
 @with_config(STRICT)

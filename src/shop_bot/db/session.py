@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 from typing import Any
 from weakref import WeakSet
 
@@ -45,5 +46,5 @@ def _sqlite_pragmas(dbapi_conn: Any, _record: Any) -> None:
     cursor.close()
 
 
-def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker:
-    return async_sessionmaker(engine, expire_on_commit=False)
+def make_sessionmaker(engine: AsyncEngine, *, peeks_dir: Path | None = None) -> async_sessionmaker:
+    return async_sessionmaker(engine, expire_on_commit=False, info={"peeks_dir": peeks_dir})

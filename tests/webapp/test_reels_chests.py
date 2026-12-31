@@ -116,7 +116,7 @@ async def test_get_reels_returns_tease_peeks_when_previews_are_ready(
     sessionmaker: async_sessionmaker,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await shop(sessionmaker, prize("stars", 7))
+    await shop(sessionmaker, prize("stars", 7), links=0)
     monkeypatch.setitem(settings.DEFAULTS, peek.SWITCH, "1")
     async with sessionmaker() as session:
         link = VideoLink(url="https://t.me/c/123456/99")

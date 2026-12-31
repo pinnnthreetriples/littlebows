@@ -18,6 +18,7 @@ from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.webapp import api_reels
 from tests.reels_setup import no_prizes, prize
+from tests.video_stock import stock
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import play
 from tests.webapp.reels_helpers import shop, spin
@@ -48,7 +49,7 @@ async def test_the_wheel_plays_the_same_after_the_reels(
     async with sessionmaker() as session:
         uow = Uow(session)
         uow.add(User(id=OTHER, first_name="Борис", game_tries=10))
-        await uow.videos.add_links([f"https://mega.nz/x{n}" for n in range(60)])
+        await stock(uow, [f"https://mega.nz/x{n}" for n in range(60)])
         await no_prizes(uow)
         uow.session.add_all([prize("empty", 0, 3, 3), prize("stars", 7), prize("tries", 1)])
         await uow.settings.set(SWITCH, "1")

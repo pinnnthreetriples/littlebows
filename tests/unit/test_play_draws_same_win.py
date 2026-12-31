@@ -24,6 +24,7 @@ from shop_bot.services.games.play import play
 from shop_bot.services.games.stoploss import ENABLED, MIN_PLAYS
 from tests import db_template
 from tests.sapper_on import sapper_on
+from tests.video_stock import stock
 
 NOW = datetime(2026, 11, 2, 12, 0)
 PLAYERS = (81, 82, 83)
@@ -35,7 +36,7 @@ async def _shop(uow: Uow) -> list[int]:
     correction and the kinder first plays."""
     for n, user_id in enumerate(PLAYERS):
         uow.add(User(id=user_id, first_name="а", game_tries=40, bonus_tries=n, game_keys=9))
-    await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(200)])
+    await stock(uow, [f"https://mega.nz/{n}" for n in range(200)])
     for key, value in zip(KEYS.values(), ("3", "2", "9"), strict=True):
         await uow.settings.set(key, value)
     for key, value in ((ENABLED, "1"), (MIN_PLAYS, "2"), (first_paid.PLAYS, "3")):

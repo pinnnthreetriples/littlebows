@@ -251,11 +251,9 @@ async def _settle(
     uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent, step: Scripted | None
 ) -> PlayResult:
     """Gives the prize and records the play with the try it spent (and the scenario's step)."""
-    trio = await chests.pick(uow, user.id, step, spent.deck, draw.prize)
+    trio = await chests.pick(uow, user.id, spent.deck, draw.prize)
     hold = spent.at + HOLD_TIMEOUT if spent.deck and draw.prize.videos_count > 0 else None
-    order, first_video = await give_videos(
-        uow, user, draw.prize.videos_count, step is not None, hold, trio
-    )
+    order, first_video = await give_videos(uow, user, draw.prize.videos_count, hold, trio)
     gift = await gift_for(uow, user.id, spent.free_day) if spent.free_day else None
     row = GamePlay(
         user_id=user.id,

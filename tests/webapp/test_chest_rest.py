@@ -50,9 +50,10 @@ async def pieces(maker: async_sessionmaker, folder: Path, skip: str = "") -> dic
     async with maker() as session:
         for n, link in enumerate(await session.scalars(select(VideoLink).order_by(VideoLink.id))):
             if link.url == skip:
+                await session.delete(await session.get(VideoPeek, link.id))
                 continue
             token = TOKEN.format(chr(ord("a") + n % 26))
-            session.add(VideoPeek(link_id=link.id, state="ready", token=token))
+            await session.merge(VideoPeek(link_id=link.id, state="ready", token=token))
             (folder / f"{token}.webp").write_bytes(b"RIFF....WEBP")
             made[link.url] = peek.address(token)
         await session.commit()
@@ -207,7 +208,7 @@ async def test_a_one_video_deck_carries_its_piece(
     # one video as a card: only an archive of fewer than three gives it (chests.py)
     game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),), links=2)
     body = await (await play(web, game_id, tier_id, deck=True)).json()
-    assert [card["peek"] for card in body["cards"]] == [None]  # cut after the play
+    assert body["cards"][0]["peek"].startswith(peek.PATH)
     lines, _, _ = await owned(sessionmaker, body["order_id"])
     made = await pieces(sessionmaker, config.peeks_dir)
     last = await (await web.get("/api/plays/last", headers=auth())).json()

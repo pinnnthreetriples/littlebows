@@ -11,11 +11,12 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.span import ALL_TIME
 from shop_bot.repos.stats import Money
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_pool import Pool
 from shop_bot.services import fulfil, promo, stars_paid
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_counts import regular_parts
-from shop_bot.services.video_starter import pick, pick_gifts
+from shop_bot.services.video_starter import pick, pick_choices
 from tests.handlers.harness import ADMIN_ID
 from tests.outbox import left
 from tests.unit.promo_fakes import NOW, add_user, make_code
@@ -127,27 +128,25 @@ async def test_a_pick_that_finds_fewer_videos_than_were_in_stock_says_so(
         async def sold_out(*_args: object, **_kwargs: object) -> list:
             return []
 
-        monkeypatch.setattr(uow.videos, "pick", sold_out)
+        monkeypatch.setattr(Pool, "draw", sold_out)
         with pytest.raises(Notice, match="нет в наличии"):
             await pick(uow, BUYER, 7)
 
 
-async def test_chests_need_enough_marked_videos_of_different_files(
+async def test_chests_ignore_marks_but_still_require_distinct_files(
     sessionmaker: async_sessionmaker,
 ) -> None:
     await setup(sessionmaker)
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.users.touch(BUYER, None, "Buyer", None)
-        assert await pick_gifts(uow, BUYER, 1) == []  # nothing is marked 🎁
-        first, second = (await uow.video_starter.gifts() or (await uow.video_starter.sequence()))[
-            :2
-        ]
+        assert await pick_choices(uow, BUYER, 1)  # marks are optional
+        first, second = (await uow.video_starter.candidate(BUYER))[0][:2]
         for link in (first, second):
             await uow.video_starter.toggle_gift(link.id)
         second.file_unique_id = first.file_unique_id  # two marks on one file
         await uow.flush()
-        assert await pick_gifts(uow, BUYER, 2) == []
+        assert await pick_choices(uow, BUYER, 2) is None
 
 
 async def test_an_invoice_that_is_gone_is_neither_announced_nor_reported(

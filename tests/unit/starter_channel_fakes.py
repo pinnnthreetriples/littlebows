@@ -1,6 +1,7 @@
 from shop_bot.repos.uow import Uow
 from shop_bot.services.channel_posts import CHANNEL_KEY, ChannelVideo
 from tests.unit.starter_fakes import setup
+from tests.video_stock import ready
 
 MAIN = "-1001111111111"
 START = "-1005555555555"
@@ -16,4 +17,5 @@ async def channels(maker):
             await uow.videos.capture(
                 ChannelVideo(int(MAIN), n, None, f"main{n}", f"main-unique{n}", "video")
             )
+        await ready(uow)
         await uow.commit()

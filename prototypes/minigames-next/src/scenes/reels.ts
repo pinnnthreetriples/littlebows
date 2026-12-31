@@ -661,7 +661,7 @@ class Reels implements Scene {
   private async comes(show: ReelsPlay): Promise<void> {
     if (!show.sale && !show.video) return;
     this.prizePeeks = true;
-    const mine = ++this.peeked;
+    const mine = this.peeked;
     void this.pageComes(show);
     // the demo has no videos: `&peek` shows its drawn ones over the chests too
     const { machine } = this;
@@ -672,12 +672,10 @@ class Reels implements Scene {
       urls = practicePeeks(PREVIEW_COLS);
     }
     if (demoPeek()) urls = new Array<null>(PREVIEW_COLS).fill(null);
-    machine.stage.peekTease.setPieces([]);
-    dropPieces(urls ?? []);
+    // Warm the real chest previews separately. Only the random teasers go on the reels.
     if (!urls?.length) return;
     const got = await piecesOf(urls);
     if (!this.built || this.machine !== machine || mine !== this.peeked) return;
-    machine.stage.peekTease.setPieces(got);
     await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
   }
   private failed(e: unknown): void {

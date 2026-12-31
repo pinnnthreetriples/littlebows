@@ -16,6 +16,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import mark_paid
 from shop_bot.services.lifetime import utc_now
 from tests.unit.promo_fakes import NOW, make_code, paid_invoice
+from tests.video_stock import stock
 
 
 async def _paid_at_once(maker: async_sessionmaker, user_ids: list[int], code: str) -> list[bool]:
@@ -144,7 +145,7 @@ async def test_the_users_of_a_code_come_latest_first_with_their_time(uow: Uow) -
 async def _with_applied_code(maker: async_sessionmaker, user_ids: list[int], **changes: object):
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links([f"https://mega.nz/file/v{n}#key" for n in range(5)])
+        await stock(uow, [f"https://mega.nz/file/v{n}#key" for n in range(5)])
         session.add(make_code(percent=100, **changes))
         for user_id in user_ids:
             session.add(User(id=user_id, first_name="t", promo_code="SALE"))

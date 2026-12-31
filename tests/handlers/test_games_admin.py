@@ -4,13 +4,14 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services import translate
 from tests.handlers.harness import Chatter
+from tests.video_stock import stock
 
 
 @pytest.fixture(autouse=True)
 async def _archive(sessionmaker: async_sessionmaker) -> None:
     """Enough videos for every prize to be drawable: the chances then count all the sectors."""
     async with sessionmaker() as session:
-        await Uow(session).videos.add_links([f"https://mega.nz/{n}" for n in range(10)])
+        await stock(Uow(session), [f"https://mega.nz/{n}" for n in range(10)])
         await session.commit()
 
 

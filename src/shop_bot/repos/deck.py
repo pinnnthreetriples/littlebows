@@ -34,12 +34,19 @@ class DeckRepo:
         )
         return await self.session.scalar(stmt.limit(1)) is not None
 
+    async def _positions(
+        self, order: Order, picked: list[tuple[VideoIssue, VideoLink]]
+    ) -> set[int]:
+        # A channel migration can change a link's URL after the draw. Issue order is stable.
+        ids = {issue.id for issue, _ in picked}
+        return {i for i, (issue, _) in enumerate(await self.cards(order.id)) if issue.id in ids}
+
     async def take_out(self, order: Order, sold: list[tuple[VideoIssue, VideoLink]]) -> list[str]:
         """The sold videos leave the order: their issues are deleted (so the player does not own
         them and the next pick may give them again, as for any unsent video) and so are their
         places in the delivery queue; the kept ones move up to close the gaps, as the queue's
         positions are the lines of `order.content`. Returns the lines that stay."""
-        urls = {link.url for _, link in sold}
+        removed = await self._positions(order, sold)
         await self.session.execute(
             delete(VideoIssue).where(VideoIssue.id.in_([issue.id for issue, _ in sold]))
         )
@@ -47,8 +54,8 @@ class DeckRepo:
         await VideoStarterRepo(self.session).give_back(order.user_id, {link.id for _, link in sold})
         lines = order.content.splitlines()
         moved: dict[int, int] = {}
-        for index, line in enumerate(lines):
-            if line.strip() not in urls:
+        for index in range(len(lines)):
+            if index not in removed:
                 moved[index] = len(moved)
         rows = await self.session.scalars(
             select(VideoDelivery)
@@ -69,7 +76,7 @@ class DeckRepo:
         """The `moved` videos leave `order` for `rest` (an order added just before): their issues
         (the player still holds them) and their places in the queue, which wait until `until`. The
         videos that stay move up, as in `take_out`."""
-        urls = {link.url for _, link in moved}
+        removed = await self._positions(order, moved)
         for issue, _ in moved:
             issue.order_id = rest.id
         lines = order.content.splitlines()
@@ -78,13 +85,17 @@ class DeckRepo:
             .where(VideoDelivery.order_id == order.id)
             .order_by(VideoDelivery.position)
         )
-        kept = gone = 0
+        kept = [i for i in range(len(lines)) if i not in removed]
+        gone = sorted(removed)
         for row in list(rows):
-            if row.position < len(lines) and lines[row.position].strip() in urls:
-                row.order_id, row.position, row.next_attempt_at = rest.id, gone, until
-                gone += 1
+            if row.position in removed:
+                row.order_id, row.position, row.next_attempt_at = (
+                    rest.id,
+                    gone.index(row.position),
+                    until,
+                )
             else:
-                row.position, kept = kept, kept + 1
+                row.position = kept.index(row.position)
             await self.session.flush()  # one by one: (order, position) is unique
-        order.content = "\n".join(line for line in lines if line.strip() not in urls)
-        rest.content = "\n".join(line for line in lines if line.strip() in urls)
+        order.content = "\n".join(lines[i] for i in kept)
+        rest.content = "\n".join(lines[i] for i in gone)

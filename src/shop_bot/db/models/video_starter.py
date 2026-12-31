@@ -1,4 +1,4 @@
-"""The editable starter sequence and an immutable copy for each first-time buyer."""
+"""The configured starter set and each buyer’s frozen membership with a consumed prefix."""
 
 from sqlalchemy import BigInteger, Boolean, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
@@ -11,7 +11,7 @@ class VideoStarterSlot(Base):
 
     position: Mapped[int] = mapped_column(primary_key=True)
     link_id: Mapped[int] = mapped_column(ForeignKey("video_links.id"), index=True)
-    # 🎁: a newbie's scenario ends with a random one of the marked videos (services/video_starter.py)
+    # Legacy marks are retained but have no effect on random draws.
     gift: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 

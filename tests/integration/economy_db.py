@@ -21,6 +21,7 @@ from shop_bot.services.games import new_game, room, sapper, tries
 from shop_bot.services.games.reels import fund, gears, terms
 from shop_bot.services.payables import own_price
 from tests.reels_setup import USER, prize, setup
+from tests.video_stock import stock
 
 NOW = datetime(2030, 1, 2, 12)
 MINIMUM, WAGER = 10, 2
@@ -56,7 +57,7 @@ async def prepare(uow: Uow) -> dict[str, int]:
     await uow.wallet.set_sectors([(stars, w) for _, stars, w in SECTORS])
     await uow.wallet.change(USER, 600, "win")
     await uow.users.add_tries(USER, 1, bonus=True, kind="admin")
-    await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(11, 41)])
+    await stock(uow, [f"https://mega.nz/{n}" for n in range(11, 41)])
     # Two videos make a deck, bypassing the one-video chest. Sell both for keys.
     await uow.session.execute(update(GamePrize).values(weight=0, paid_weight=0))
     await uow.session.execute(

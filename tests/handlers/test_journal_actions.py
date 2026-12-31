@@ -18,6 +18,7 @@ from shop_bot.services.repeat import manage, runner
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter, RecordingSession
 from tests.journal_rows import journal
 from tests.unit.stars_fakes import LINKS
+from tests.video_stock import stock
 
 HELPER = 77  # an admin who is not the main one
 ITEM = 901  # the id of the payout, the tariff, the code and the prize
@@ -175,7 +176,7 @@ async def goods(sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatc
         prize = GamePrize(tier_id=tier.id, videos_count=3, weight=5, paid_weight=5, title="Подарок")
         prize.id = ITEM
         uow.add(prize)
-        await uow.videos.add_links(LINKS)
+        await stock(uow, LINKS)
         content = {"kind": "text", "file_id": None, "text": "Акция", "entities": []}
         (await manage.create(uow, content)).step = 0  # type: ignore[arg-type]
         await rules.create(uow)

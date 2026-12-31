@@ -8,6 +8,7 @@ from shop_bot.services import video_dispatch
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import api
 from shop_bot.webapp.server import _finish_deliveries
+from tests.video_stock import stock
 from tests.webapp.conftest import auth, open_game
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
@@ -19,7 +20,7 @@ async def test_server_cleanup_preserves_unrevealed_prize_until_durable_deadline(
     monkeypatch.setattr(api, "REVEAL_WAIT", 30.0)
     game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((1, 1),))
     async with sessionmaker() as db:
-        await Uow(db).videos.add_links(["https://t.me/c/1234567890/42"])
+        await stock(Uow(db), ["https://t.me/c/1234567890/42"])
         await db.commit()
     response = await web.post(
         "/api/play",

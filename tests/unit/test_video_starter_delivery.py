@@ -1,6 +1,7 @@
 from datetime import timedelta
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import select, update
 
 from shop_bot.db.models.video_delivery import VideoDelivery
@@ -9,6 +10,8 @@ from shop_bot.services import video_delivery, video_dispatch
 from shop_bot.services.lifetime import utc_now
 from tests.unit.starter_fakes import BUYER, STARTER, buy, setup
 from tests.unit.video_delivery_fakes import FlakySession, bot_with
+
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
 
 
 async def test_pending_predecessor_blocks_later_slots_even_after_new_purchase(sessionmaker):

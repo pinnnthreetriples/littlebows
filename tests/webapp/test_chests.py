@@ -37,7 +37,7 @@ async def test_the_video_comes_as_three_closed_chests(
     assert 0 < body["chests"]["left"] <= 15 * 60
     assert not any(url in json.dumps(body) for url in STARTER)  # the page cannot peek
     lines, status, mine = await owned(sessionmaker, body["order_id"])
-    assert len(set(lines)) == 3 and set(lines) <= set(STARTER[:3]) and status == "delivering"
+    assert len(set(lines)) == 3 and set(lines) <= set(STARTER[:5]) and status == "delivering"
     shown = {"order_id": body["order_id"], "play_id": body["play_id"]}
     assert (await web.post("/api/play/shown", headers=auth(), json=shown)).status == 200
     assert await sent(web, bot) == []  # nothing leaves before the choice

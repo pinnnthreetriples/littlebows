@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services import translate
+from tests.video_stock import stock
 from tests.webapp.conftest import ADMIN, LINKS, PLAYER, auth, init_data
 
 WHEEL = (0, 1, 1, 2, 2, 3, 5, 10, 0, 0)  # the last two give 1 and 3 tries (TRY_PRIZES)
@@ -21,7 +22,7 @@ async def _editor(web: TestClient) -> dict:
 async def _fill_archive(maker: async_sessionmaker, links: int = len(LINKS)) -> None:
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(LINKS[:links])
+        await stock(uow, LINKS[:links])
         await uow.commit()
 
 
@@ -163,7 +164,7 @@ async def test_the_players_wheel_follows_an_edit(
 ) -> None:
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(LINKS)
+        await stock(uow, LINKS)
         await uow.commit()
     game = await _pool(web)
     big = game["prizes"][-1]

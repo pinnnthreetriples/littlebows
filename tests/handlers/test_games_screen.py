@@ -13,6 +13,7 @@ from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.payables import pay_arg
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.video_stock import stock
 
 URL = "https://games.test"
 GAME = f"{URL}/next/"
@@ -39,7 +40,7 @@ async def _only_wheel(
     game is open to the players."""
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(links)])
+        await stock(uow, [f"https://mega.nz/{n}" for n in range(links)])
         for game in await uow.games.games():
             game.enabled = game.kind == "wheel"
         wheel = await uow.games.game_by_kind("wheel")

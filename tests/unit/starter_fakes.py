@@ -4,6 +4,7 @@ from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services.channel_posts import ChannelVideo
 from shop_bot.services.fulfil import deliver
 from shop_bot.services.lifetime import utc_now
+from tests.video_stock import ready
 
 CHANNEL_ID = -1005555555555
 STARTER = [f"https://t.me/c/5555555555/{n}" for n in (3, 1, 5, 2, 6, 4)]
@@ -11,7 +12,7 @@ ORDINARY = [f"https://mega.nz/file/ordinary{n}#key" for n in range(8)]
 BUYER = 1001
 
 
-async def setup(maker, count=5, ordinary=8):
+async def setup(maker, count=5, ordinary=8, *, previews=True):
     async with maker() as session:
         uow = Uow(session)
         await uow.settings.set(CHANNEL, str(CHANNEL_ID))
@@ -27,6 +28,8 @@ async def setup(maker, count=5, ordinary=8):
             )
         )
         await uow.videos.add_links(ORDINARY[:ordinary])
+        if previews:
+            await ready(uow)
         await uow.commit()
 
 
