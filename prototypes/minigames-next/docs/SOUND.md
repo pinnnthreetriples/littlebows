@@ -11,19 +11,21 @@ Each piece is there twice: Opus in `.ogg`, and AAC in `.m4a` for what cannot dec
 ## Music
 
 The soundtrack was generated for LittleBows with OpenAI Sound. The numbered WAV masters stay outside git.
-`tools/soundtrack.json` maps the four playlist files to those masters.
+`tools/soundtrack.json` maps the two playlist files to those masters.
 
 | Screen | Preferred music | Master |
 | --- | --- | --- |
 | Opening and reels | Clockwork Fortune | 04 |
-| Wheel | Golden Carousel B | 03B |
-| Secret room, chest and daily streak | LittleBows Theme C | 02C |
-| Shop and profile | Midnight Boutique | 05 |
+| Wheel and secret room | Golden Carousel B, game edit | 03B |
 
-Clockwork Fortune opens the first round. Entering the reels directly keeps that phrase playing. The rest of the round is shuffled. A screen held for 2 s can bring its
-track forward once per round. An open sheet takes priority. Returning home lets the current music play on.
-The old track plays until the first piece of the new one is ready. A late response after leaving a screen
-can wait in the queue. The remaining rounds shuffle all four tracks and avoid consecutive repeats.
+Clockwork Fortune opens the playlist. Entering the reels directly keeps the opening phrase playing.
+The wheel and secret room can bring the carousel forward after 2 s. Other screens keep the current music.
+The two tracks alternate, with the old one playing until the first piece of the new one is ready.
+A late response after leaving a screen can wait in the queue for the next transition.
+
+The 62.73 s carousel edit opens at 0:25 of the master. The original opening returns at 0:22 for about
+nine seconds. The second half keeps the F major passage and a short closing cadence. The cuts in
+`tools/build-sound.py` happen before levelling and encoding, so both codecs use the same phrasing.
 
 - Target -20 LUFS before encoding, with gain capped at -2 dBTP. Use stereo Opus at 96 kb/s and AAC at 128 kb/s.
   Check the whole encodes with FFmpeg `ebur128=peak=true`.

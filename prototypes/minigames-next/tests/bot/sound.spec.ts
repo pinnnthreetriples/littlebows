@@ -100,7 +100,7 @@ test("each screen holds its own sounds, the music goes on through all of them, a
     // (they were asked for before the scene was built: they are here as it opens)
     for (const p of own) expect(now, `${p} in ${id}`).toContain(p);
     if (id === "room") {
-      await expect.poll(async () => (await look(page)).decoded.map((d) => d.file)).toContain("littlebows-theme");
+      await expect.poll(async () => (await look(page)).decoded.map((d) => d.file)).toContain("golden-carousel");
     }
     expect(await held(page), `in ${id}, MiB`).toBeLessThan(45);
     await backHome(page);

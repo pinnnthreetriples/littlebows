@@ -5,26 +5,19 @@
 import { playback as K } from "../design/parts/audioGraph";
 import { decode, type File, load, zero } from "./files";
 import told from "./tunes.json";
-import themeOgg from "./files/littlebows-theme.ogg?url";
-import themeM4a from "./files/littlebows-theme.m4a?url";
 import carouselOgg from "./files/golden-carousel.ogg?url";
 import carouselM4a from "./files/golden-carousel.m4a?url";
 import fortuneOgg from "./files/clockwork-fortune.ogg?url";
 import fortuneM4a from "./files/clockwork-fortune.m4a?url";
-import boutiqueOgg from "./files/midnight-boutique.ogg?url";
-import boutiqueM4a from "./files/midnight-boutique.m4a?url";
 
 const M = K.music;
 interface Track { name: keyof typeof told; file: File }
 const TUNES: readonly Track[] = [
   { name: "clockwork-fortune", file: [fortuneOgg, fortuneM4a] },
-  { name: "littlebows-theme", file: [themeOgg, themeM4a] },
   { name: "golden-carousel", file: [carouselOgg, carouselM4a] },
-  { name: "midnight-boutique", file: [boutiqueOgg, boutiqueM4a] },
 ];
 const score: Partial<Record<string, Track["name"]>> = {
-  wheel: "golden-carousel", reels: "clockwork-fortune", room: "littlebows-theme",
-  shop: "midnight-boutique", chest: "littlebows-theme", streak: "littlebows-theme", profile: "midnight-boutique",
+  wheel: "golden-carousel", reels: "clockwork-fortune", room: "golden-carousel",
 };
 /** s: a piece, how early it begins inside itself, and the packets with the mark before that (11 of Opus, 10 of AAC) */
 const SEG = 8, PRE = 0.32, HEAD = { ogg: 0.22, m4a: 10240 / 48000 }; // not-look: written by tools/cut-sound.py
