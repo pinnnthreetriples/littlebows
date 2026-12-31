@@ -177,6 +177,13 @@ export class PeekFilm extends Container {
     this.frame(0);
   }
 
+  /** Releases the bound preview piece so the container can be parked in a pool without referencing unloaded textures. */
+  clear(): void {
+    this.shown = null;
+    this.label = "peekCover";
+    this.pic.texture = Texture.EMPTY;
+  }
+
   /** the piece's loop duration in seconds */
   get duration(): number {
     return this.shown?.duration ?? S.frames / S.fps;

@@ -14,7 +14,7 @@ afterEach(() => {
 describe("PeekTease film pooling", () => {
   it("reuses PeekFilm instances in place across piece updates and destroys them on clear", async () => {
     vi.resetModules();
-    let created = 0, destroyed = 0, swapped = 0;
+    let created = 0, destroyed = 0, swapped = 0, cleared = 0;
     class FakeFilm extends Container {
       shown: Piece | null;
       constructor(readonly size: number, p: Piece | null) {
@@ -25,6 +25,10 @@ describe("PeekTease film pooling", () => {
       set piece(p: Piece) {
         swapped++;
         this.shown = p;
+      }
+      clear(): void {
+        cleared++;
+        this.shown = null;
       }
       override destroy(): void {
         destroyed++;
@@ -44,15 +48,22 @@ describe("PeekTease film pooling", () => {
     const piece = (): Piece => ({ frames: [Texture.WHITE], jumps: new Uint8Array([0]), duration: 2 });
 
     tease.setPieces([piece(), piece(), piece()]);
-    expect([created, swapped, destroyed]).toEqual([3, 0, 0]);
+    expect([created, swapped, cleared, destroyed]).toEqual([3, 0, 0, 0]);
 
-    // Refreshing previews on the next spin must reuse the 3 films in place.
+    // Clearing detaches films into pool immediately (badge shown, zero destroy) and re-binding reuses them in place.
+    tease.clearSlot(1);
+    expect([created, swapped, cleared, destroyed]).toEqual([3, 0, 1, 0]);
+    expect(tease.body.children[1].children).toHaveLength(1); // only badge remains
+
     tease.setPieces([piece(), piece(), piece()]);
-    expect([created, swapped, destroyed]).toEqual([3, 3, 0]);
+    expect([created, swapped, cleared, destroyed]).toEqual([3, 3, 1, 0]);
+    expect(tease.body.children[1].children).toHaveLength(2); // pooled film re-attached
 
-    // Empty sample tears down all 3 films cleanly.
+    // Empty sample parks all 3 films in pool; tearing down body destroys all pooled films.
     tease.setPieces([]);
-    expect([created, swapped, destroyed]).toEqual([3, 3, 3]);
+    expect([created, swapped, cleared, destroyed]).toEqual([3, 3, 4, 0]);
+    tease.body.destroy({ children: true });
+    expect(destroyed).toBe(3);
   });
 });
 

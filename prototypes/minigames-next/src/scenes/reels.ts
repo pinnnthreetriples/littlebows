@@ -419,33 +419,60 @@ class Reels implements Scene {
     this.stops.push(reelsTeasePeeks(this.loadTeasePeeks));
   }
   private prizePeeks = false;
-  private peekUrls: readonly string[] = [];
+  private prizePeekUrls: readonly (string | null)[] = [];
+  private peekUrls: string[] = Array.from({ length: PREVIEW_COLS }, () => "");
+  private peekDemo = false;
   /** Loads blurred video previews for the reels' near-miss video card flip (lazy, after enter, never during prepare/open-budget).
-   *  Pre-warms textures 1 per frame before binding so orb landings never stall on synchronous GPU uploads. */
+   *  Detaches changed/removed slots synchronously so withdrawn videos are never shown, invalidates earlier loads up front,
+   *  and pre-warms textures 1 per frame before binding while preserving winning chest previews. */
   private loadTeasePeeks = async (urls: readonly string[]): Promise<void> => {
     if (this.prizePeeks) return;
-    const { machine } = this, next = urls.slice(0, PREVIEW_COLS);
-    const list = next.some(Boolean) ? next : demoPeek() ? new Array<null>(PREVIEW_COLS).fill(null) : null;
-    if (list && list.length === this.peekUrls.length && list.every((u, i) => u === this.peekUrls[i])) return;
-    const mine = ++this.peeked;
-    if (!list) {
-      this.peekUrls = [];
+    const { machine } = this, mine = ++this.peeked;
+    const next = Array.from({ length: PREVIEW_COLS }, (_, i) => urls[i] || "");
+    const hasUrls = next.some(Boolean), isDemo = !hasUrls && demoPeek();
+    if (!hasUrls && !isDemo) {
+      this.peekDemo = false;
+      this.peekUrls.fill("");
       machine.stage.peekTease.setPieces([]);
-      dropPieces([]);
+      dropPieces(this.prizePeekUrls);
       return;
     }
-    const got = await piecesOf(list).catch(() => null);
-    if (!got || !this.built || this.machine !== machine || mine !== this.peeked) return;
-    await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
-    if (!this.built || this.machine !== machine || mine !== this.peeked) return;
+    if (isDemo) {
+      if (this.peekDemo) return;
+      this.peekUrls.fill("");
+      machine.stage.peekTease.setPieces([]);
+      dropPieces(this.prizePeekUrls);
+      const got = await piecesOf(new Array<null>(PREVIEW_COLS).fill(null)).catch(() => null);
+      if (!got || this.prizePeeks || !this.built || this.machine !== machine || mine !== this.peeked) return;
+      await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => !this.prizePeeks && this.built && this.machine === machine && mine === this.peeked);
+      if (this.prizePeeks || !this.built || this.machine !== machine || mine !== this.peeked) return;
+      machine.stage.peekTease.setPieces(got);
+      this.peekDemo = true;
+      return;
+    }
+    this.peekDemo = false;
+    let needLoad = false;
+    for (let i = 0; i < PREVIEW_COLS; i++) {
+      if (next[i] === this.peekUrls[i]) continue;
+      machine.stage.peekTease.clearSlot(i);
+      this.peekUrls[i] = "";
+      if (next[i]) needLoad = true;
+    }
+    dropPieces([...next, ...this.prizePeekUrls]);
+    if (!needLoad) return;
+    const got = await piecesOf(next).catch(() => null);
+    if (!got || this.prizePeeks || !this.built || this.machine !== machine || mine !== this.peeked) return;
+    await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => !this.prizePeeks && this.built && this.machine === machine && mine === this.peeked);
+    if (this.prizePeeks || !this.built || this.machine !== machine || mine !== this.peeked) return;
     machine.stage.peekTease.setPieces(got);
-    this.peekUrls = next;
-    dropPieces(list);
+    for (let i = 0; i < PREVIEW_COLS; i++) this.peekUrls[i] = got[i] ? next[i] : "";
   };
   private async renewPeeks(released?: void | Promise<unknown>): Promise<void> {
     const mine = ++this.peeked;
     this.prizePeeks = true;
-    this.peekUrls = [];
+    this.prizePeekUrls = [];
+    this.peekDemo = false;
+    this.peekUrls.fill("");
     this.machine.stage.peekTease.setPieces([]);
     await released;
     if (!this.built || mine !== this.peeked) return;
@@ -495,7 +522,9 @@ class Reels implements Scene {
   private tearDown(): void {
     if (!this.built) return;
     this.peeked++;
-    this.peekUrls = [];
+    this.prizePeekUrls = [];
+    this.peekDemo = false;
+    this.peekUrls.fill("");
     this.built = false;
     this.first = [];
     this.more = [];
@@ -680,7 +709,7 @@ class Reels implements Scene {
   private async comes(show: ReelsPlay): Promise<void> {
     if (!show.sale && !show.video) return;
     this.prizePeeks = true;
-    const mine = this.peeked;
+    const mine = ++this.peeked;
     void this.pageComes(show);
     // the demo has no videos: `&peek` shows its drawn ones over the chests too
     const { machine } = this;
@@ -693,6 +722,7 @@ class Reels implements Scene {
     if (demoPeek()) urls = new Array<null>(PREVIEW_COLS).fill(null);
     // Warm the real chest previews separately. Only the random teasers go on the reels.
     if (!urls?.length) return;
+    this.prizePeekUrls = urls;
     const got = await piecesOf(urls);
     if (!this.built || this.machine !== machine || mine !== this.peeked) return;
     await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
@@ -727,7 +757,8 @@ class Reels implements Scene {
   private async pageOf(show: ReelsPlay, covered: () => void): Promise<{ taken: number; sold: boolean }> {
     // The page unloads its sheets on close. Detach the films before that can happen.
     this.peeked++;
-    this.peekUrls = [];
+    this.peekDemo = false;
+    this.peekUrls.fill("");
     this.machine.stage.peekTease.setPieces([]);
     const shop = shopOf(show), page = (this.page = openSaleOver(this.root, shop, this.machine.stage.way, covered)), taken = await page.bought, sold = !!shop.gift?.sold;
     // (closed without a choice, a won video waits on the server: it is here again at his next way in)

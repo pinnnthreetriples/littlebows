@@ -18,6 +18,7 @@ type Phase = "off" | "in" | "play" | "miss" | "back";
 interface Slot {
   card: Container;
   film: PeekFilm | null;
+  pool: PeekFilm | null;
   badge: Sprite;
   cell: Cell | null;
   phase: Phase;
@@ -50,7 +51,13 @@ export class PeekTease {
       card.addChild(badge);
       card.visible = false;
       this.body.addChild(card);
-      return { card, film: null, badge, cell: null, phase: "off", t: OFF, x: 0, y: 0, restored: false, sparked: false, started: false, queuedMiss: false };
+      return { card, film: null, pool: null, badge, cell: null, phase: "off", t: OFF, x: 0, y: 0, restored: false, sparked: false, started: false, queuedMiss: false };
+    });
+    this.body.once("destroyed", () => {
+      for (const s of this.slots) {
+        if (s.pool && !s.pool.destroyed) s.pool.destroy({ children: true });
+        s.pool = null;
+      }
     });
   }
 
@@ -78,9 +85,27 @@ export class PeekTease {
     }
   }
 
+  /** Clears a single slot immediately (detaching its film into the pool and showing the badge placeholder). */
+  clearSlot(i: number): void {
+    if (i < 0 || i >= COLS || this.pieces[i] === null) return;
+    this.pieces[i] = null;
+    this.mountFilm(i, null);
+  }
+
   private mountFilm(i: number, piece: Piece | null): void {
     const s = this.slots[i];
-    if (piece && s.film && !s.film.destroyed && s.film.size === this.cardSize) {
+    if (!piece) {
+      if (s.film) {
+        s.card.removeChild(s.film);
+        s.film.clear?.();
+        if (s.pool && s.pool !== s.film && !s.pool.destroyed) s.pool.destroy({ children: true });
+        s.pool = s.film;
+        s.film = null;
+      }
+      s.badge.visible = true;
+      return;
+    }
+    if (s.film && !s.film.destroyed && s.film.size === this.cardSize) {
       s.badge.visible = false;
       s.film.piece = piece;
       return;
@@ -90,8 +115,17 @@ export class PeekTease {
       s.film.destroy({ children: true });
       s.film = null;
     }
-    s.badge.visible = !piece;
-    if (!piece) return;
+    s.badge.visible = false;
+    if (s.pool && !s.pool.destroyed && s.pool.size === this.cardSize) {
+      const film = s.pool;
+      s.pool = null;
+      film.piece = piece;
+      s.card.addChild(film);
+      s.film = film;
+      return;
+    }
+    if (s.pool && !s.pool.destroyed) s.pool.destroy({ children: true });
+    s.pool = null;
     const film = new PeekFilm(this.cardSize, piece);
     s.card.addChild(film);
     s.film = film;

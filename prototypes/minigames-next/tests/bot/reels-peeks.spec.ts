@@ -117,3 +117,107 @@ test("an ordinary spin loads a new sample and an empty sample clears it", async 
   await until(page, (r) => !r.busy, "second spin ends");
   expect(wrong).toEqual([]);
 });
+
+test("stale slow tease_peeks B cannot overwrite newer A in A -> B -> A sequence", async ({ page }) => {
+  test.setTimeout(150_000);
+  const wrong = errors(page);
+  await server(page, { tries: 5, stars: 100, keys: 1 });
+  const body = await sheet();
+  const a = ["a", "b", "c"].map((x) => "/next/peek/" + x.repeat(22) + ".webp");
+  const b = ["d", "e", "f"].map((x) => "/next/peek/" + x.repeat(22) + ".webp");
+  let releaseB = (): void => undefined;
+  const holdB = new Promise<void>((r) => (releaseB = r));
+  let spins = 0;
+  await page.route("**/api/reels", (r) => json(r, reelsList({ tease_peeks: a })));
+  await page.route("**/next/peek/**", async (r) => {
+    if (b.some((u) => r.request().url().endsWith(u))) await holdB;
+    return r.fulfill({ status: 200, contentType: "image/webp", body });
+  });
+  await page.route("**/api/reels/spin", (r) => {
+    const n = ++spins;
+    return json(r, reelsSpin({ tease_peeks: n === 1 ? b : a }, { play_id: 900 + n, tries: 5 - n }));
+  });
+  await enter(page);
+  await settle(page);
+  await expect.poll(() => liveFilm(page, false)).toBe(true);
+  // Spin 1 returns slow B
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy, "first spin ends");
+  // Spin 2 returns A while B is still pending
+  await tapLabel(page, "gem");
+  await until(page, (r) => !r.busy, "second spin ends");
+  await expect.poll(() => liveFilm(page, false)).toBe(true);
+  // Now slow B arrives — it must NOT replace A
+  releaseB();
+  await page.waitForTimeout(400);
+  const slot0Url = await page.evaluate(() => {
+    interface Node { label?: string; children?: Node[]; shown?: { frames: { source: { label?: string; resource?: { src?: string } } }[] } }
+    const find = (n: Node): Node | undefined => n.label === "peekTease" ? n : n.children?.map(find).find(Boolean);
+    const slot = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())?.children?.[0];
+    const src = slot?.children?.[1]?.shown?.frames[0]?.source;
+    return src?.label ?? src?.resource?.src ?? "";
+  });
+  expect(slot0Url).toContain("a".repeat(22));
+  expect(wrong).toEqual([]);
+});
+
+test("shrinking tease_peeks from 3 to 1 hides removed slots immediately without stale frames", async ({ page }) => {
+  test.setTimeout(150_000);
+  const wrong = errors(page);
+  await server(page, { tries: 5, stars: 100, keys: 1 });
+  const body = await sheet();
+  const initial = ["a", "b", "c"].map((x) => "/next/peek/" + x.repeat(22) + ".webp");
+  const shrunk = ["/next/peek/" + "x".repeat(22) + ".webp"];
+  let releaseNew = (): void => undefined;
+  const holdNew = new Promise<void>((r) => (releaseNew = r));
+  const grid = [["s1", "s2", "s3", "s4"], ["s8", "s8", "s7", "s1"], ["s2", "s1", "s4", "s3"], ["s6", "s5", "s8", "s7"]];
+  await page.route("**/api/reels", (r) => json(r, reelsList({ tease_peeks: initial })));
+  await page.route("**/next/peek/**", async (r) => {
+    if (r.request().url().endsWith(shrunk[0])) await holdNew;
+    return r.fulfill({ status: 200, contentType: "image/webp", body });
+  });
+  await page.route("**/api/reels/spin", (r) => json(r, reelsSpin({ grid, tease_peeks: shrunk }, { play_id: 950, tries: 4 })));
+  await enter(page);
+  await settle(page);
+  await expect.poll(() => liveFilm(page, false)).toBe(true);
+  await tapLabel(page, "gem");
+  // While the 1 new preview is still loading, slot 1 (removed) must already be cleared to placeholder badge.
+  await expect.poll(() => liveFilm(page, false), { timeout: 10_000 }).toBe(false);
+  await until(page, (r) => !r.busy, "spin ends");
+  releaseNew();
+  expect(wrong).toEqual([]);
+});
+
+test("winning video chests do not re-fetch previews when spin also carries tease_peeks", async ({ page }) => {
+  test.setTimeout(150_000);
+  const wrong = errors(page);
+  await server(page, { tries: 5, stars: 100, keys: 1 });
+  const body = await sheet();
+  const tease0 = ["a", "b", "c"].map((x) => "/next/peek/" + x.repeat(22) + ".webp");
+  const tease1 = ["d", "e", "f"].map((x) => "/next/peek/" + x.repeat(22) + ".webp");
+  const chests = ["m", "n", "o"].map((x) => "/next/peek/" + x.repeat(22) + ".webp");
+  let chestFetches = 0;
+  await page.route("**/api/reels", (r) => json(r, reelsList({ tease_peeks: tease0 })));
+  await page.route("**/next/peek/**", async (r) => {
+    const p = new URL(r.request().url()).pathname;
+    if (chests.includes(p)) chestFetches++;
+    if (tease1.includes(p)) await new Promise((res) => setTimeout(res, 150));
+    return r.fulfill({ status: 200, contentType: "image/webp", body });
+  });
+  await page.route("**/api/reels/spin", (r) => json(r, reelsVideos(1, {
+    play_id: 960, tries: 4,
+    chests: { count: 3, price: 6, left: 900, peeks: chests },
+    reels: {
+      grid: [["s1", "s2", "s3", "s4"], ["s8", "s8", "s8", "s1"], ["s2", "s1", "s4", "s3"], ["s6", "s5", "s2", "s7"]],
+      lines: [{ path: [1, 1, 1, 1], n: 3 }], kind: "videos", amount: 1, paid: false, ticket: "bonus", cost: 0,
+      gears: { offered: false, used: null, added: false, next: 3 },
+      tease_peeks: tease1,
+    },
+  })));
+  await enter(page);
+  await settle(page);
+  await tapLabel(page, "gem");
+  await openChest(page, 0);
+  expect(chestFetches).toBe(3);
+  expect(wrong).toEqual([]);
+});
