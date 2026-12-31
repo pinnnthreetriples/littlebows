@@ -24,7 +24,6 @@ STARS = mark("⭐ Звёзды — {count}")
 KEYS = mark("🔑 Ключи — {count}")
 DISCOUNT = mark("🏷 Скидка на видео −{percent}% до {time}")
 READY = mark("✅ Можно вывести {count} ★")
-SHORT = mark("До вывода не хватает {count} ★")
 
 Piece = tuple[str, list[MessageEntity]]
 
@@ -98,8 +97,6 @@ def discount_line(percent: int, ends_at: datetime, tz: tzinfo) -> Piece:
 def withdrawal_line(found: Withdrawal) -> Piece:
     if found.stars > 0:
         return line(READY, count=found.stars)
-    if found.short > 0:
-        return line(SHORT, count=found.short)
     template, values = still_asked(found.need_deposit, found.wager_left, found.tries_left)
     return line(template, None, **values)
 
@@ -117,6 +114,6 @@ async def profile_tail(
     if discount is not None:
         lines.append(discount_line(discount.percent, discount.ends_at, tz))
     blocks = [joined(lines, "\n")]
-    if found is not None:
+    if found is not None and not found.short:
         blocks.append(withdrawal_line(found))
     return joined(blocks, "\n\n")

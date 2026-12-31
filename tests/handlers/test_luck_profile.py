@@ -24,7 +24,6 @@ URL = "https://games.test"
 GAME = f"{URL}/next/"
 PLAY, WITHDRAW, TRIES = "▶️ Играть", "💸 Вывести", "🎟 Купить попытки"
 TOP = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>0</b><br>🔑 Ключи — <b>0</b>"
-SHORT_DEFAULT = "<blockquote>До вывода не хватает <b>500</b> ★</blockquote>"
 
 
 @pytest.fixture
@@ -56,14 +55,14 @@ async def test_a_discount_ends_at_the_players_own_time(
     await _open(client, sessionmaker)
     unix = int(ends.replace(tzinfo=UTC).timestamp())
     time = f'<tg-time unix="{unix}" format="t">15:00</tg-time>'  # Moscow, for an old client
-    assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>{SHORT_DEFAULT}"
+    assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>"
 
 
 @pytest.mark.parametrize(
     ("found", "shown"),
     [
         (Withdrawal(stars=600), "✅ Можно вывести <b>600</b> ★"),
-        (Withdrawal(short=40), "До вывода не хватает <b>40</b> ★"),
+        (Withdrawal(short=40), ""),
         (
             Withdrawal(need_deposit=True, tries_left=1),
             "Тебе осталось сыграть <b>1</b> попытку, купленную за деньги.",
@@ -87,7 +86,8 @@ async def test_the_withdrawal_line_and_button_come_with_the_withdrawal(
     monkeypatch.setattr(games_handler, "withdrawal", withdrawal)
     await _open(client, sessionmaker)
     tag = "blockquote" if shown[:1].isalpha() else "p"  # a sentence is a note, a number line not
-    assert client.rich() == f"{TOP}</p><{tag}>{shown}</{tag}>"
+    status = f"<{tag}>{shown}</{tag}>" if shown else ""
+    assert client.rich() == f"{TOP}</p>{status}"
     assert client.buttons() == [WITHDRAW, TRIES, PLAY, "Назад"]
     assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]
 
@@ -108,9 +108,7 @@ async def test_a_refused_rich_message_leaves_the_plain_screen(
 
     monkeypatch.setattr(RecordingSession, "make_request", refusing)
     await _open(client, sessionmaker)
-    assert client.text() == (
-        "🍀 Зона удачи\n\n⭐ Звёзды — 0\n🔑 Ключи — 0\n\nДо вывода не хватает 500 ★"
-    )
+    assert client.text() == ("🍀 Зона удачи\n\n⭐ Звёзды — 0\n🔑 Ключи — 0")
     assert client.buttons() == [WITHDRAW, TRIES, PLAY, "Назад"]
     assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]
 
