@@ -143,6 +143,7 @@ describe("on a sound card", () => {
     for (const where of ["sapper", "reels", "room"]) e.need(where, false);
     const { open } = (e as unknown as { bank: { open: Map<string, unknown> } }).bank;
     await vi.waitFor(() => expect(open.size).toBe(Object.keys(parts).length));
+    e.need("home", false); // End the warmup in the lobby so the card follows the natural playlist.
     await vi.waitFor(() => expect(card.srcs.some((s) => s.buffer?.tune)).toBe(true));
     await vi.waitFor(() => expect(e.play("tap")).not.toBeNull());
     return { e, card };

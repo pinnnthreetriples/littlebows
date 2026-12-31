@@ -29,7 +29,7 @@ HEAD = {OPUS: 11, AAC: 10}
 LEAD, REST = 2, 2
 LOOP_PAD = 0.1
 SEG, PRE = 8.0, 0.32
-TUNES = ("black-waltz", "show-must-be-go", "one-eyed-maestro", "magic-escape-room", "snow-queen", "carnivale-intrigue")
+TUNES = json.loads(Path(__file__).with_name("soundtrack.json").read_text())
 
 
 def ff(*args: str, data: bytes | None = None) -> bytes:
@@ -150,7 +150,8 @@ def effects(whole: Path) -> None:
 
 
 def tunes(whole: Path) -> None:
-    marks = {OPUS: Opus(whole / "effects.ogg"), AAC: Aac(whole / "effects.m4a")}
+    # Every shipped part retains the bank's leading timing packets.
+    marks = {OPUS: Opus(OUT / "core.ogg"), AAC: Aac(OUT / "core.m4a")}
     index: dict[str, dict] = {}
     for name in TUNES:
         o = Opus(whole / f"{name}.ogg")

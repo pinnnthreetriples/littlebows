@@ -308,6 +308,72 @@ describe("the effects in parts", () => {
   });
 });
 
+describe("the LittleBows score", () => {
+  it("opens with the theme, ignores prewarming and visits each track once per round", async () => {
+    const e = await b.start({ lbSoundOff: "1" });
+    expect(tunes(e).tune!.track.name).toBe("littlebows-theme");
+    e.need("room", false);
+    e.need("home", false);
+    await b.pass(4);
+    expect(b.asked).toEqual(["littlebows-theme.m4a"]);
+    const heard = new Set<string>();
+    for (let i = 0; i < Object.keys(told).length; i++) {
+      const now = tunes(e).tune!;
+      heard.add(now.track.name);
+      await b.pass(now.ends - b.t);
+      expect(tunes(e).tune!.track.name).not.toBe(now.track.name);
+    }
+    expect([...heard].sort()).toEqual(Object.keys(told).sort());
+  });
+  it.each([
+    ["wheel", false, "golden-carousel"], ["reels", false, "clockwork-fortune"],
+    ["shop", true, "midnight-boutique"], ["chest", true, "crystal-wishes"],
+    ["room", false, "grand-masquerade"], ["profile", false, "velvet-dreams"],
+  ] as const)("crossfades once into %s and releases all of the old pieces", async (where, above, name) => {
+    const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
+    e.need(where, above);
+    await b.pass(M.stay + 1);
+    const next = tunes(e).tune!;
+    expect(next.track.name).toBe(name);
+    expect(first.ends).toBeCloseTo(next.at + M.over);
+    expect(tunes(e).leaving).toBe(first);
+    await b.pass(M.over + 1);
+    expect(tunes(e).leaving).toBeNull();
+    expect(first.srcs.size).toBe(0);
+    expect(first.gain.links).toBe(0);
+    e.need("home", above);
+    e.need(where, above);
+    await b.pass(M.stay + 1);
+    expect(tunes(e).tune).toBe(next);
+    // Profile also preloads the button sounds for the effects switch.
+    expect(b.asked).toEqual(["littlebows-theme.m4a", ...(where === "profile" ? ["core.m4a"] : []), name + ".m4a"]);
+  });
+  it("a late carousel cannot interrupt the theme once the player has left", async () => {
+    const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
+    let finish!: () => void;
+    b.holds["golden-carousel"] = new Promise<void>((r) => (finish = r));
+    e.need("wheel", false);
+    await b.pass(M.stay + 1);
+    expect(b.asked).toContain("golden-carousel.m4a");
+    e.need("home", false);
+    finish();
+    await b.pass(4);
+    expect(tunes(e).tune).toBe(first);
+    expect(tunes(e).leaving).toBeNull();
+    e.need("reels", false);
+    await b.pass(M.stay + 1);
+    expect(tunes(e).tune!.track.name).toBe("clockwork-fortune");
+  });
+  it("a broken scene file does not prevent the next normal join", async () => {
+    const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
+    b.broken = (file) => file.startsWith("golden-carousel.");
+    e.need("wheel", false);
+    await b.pass(first.ends - b.t);
+    expect(tunes(e).tune).not.toBe(first);
+    expect(b.asked.filter((f) => f.startsWith("golden-carousel."))).toHaveLength(1);
+  });
+});
+
 describe("a tune piece by piece", () => {
   it("every piece begins where the one before has got to, for all of the tune, and two or three at most are held", async () => {
     const e = await b.start({ lbSoundOff: "1" });

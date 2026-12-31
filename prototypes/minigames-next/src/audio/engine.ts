@@ -190,6 +190,7 @@ export class Engine {
   /** The player is on his way to a place with sounds of its own (bank.ts). */
   need(where: string, over: boolean): void {
     this.bank.need(where, over);
+    this.tunes.need(where, over);
   }
 
   private open(): void {

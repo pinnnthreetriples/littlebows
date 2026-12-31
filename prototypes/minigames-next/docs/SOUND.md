@@ -10,18 +10,28 @@ Each piece is there twice: Opus in `.ogg`, and AAC in `.m4a` for what cannot dec
 
 ## Music
 
-All under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: an excerpt of each, levelled.
+The soundtrack was generated for LittleBows with OpenAI Sound. The numbered WAV masters stay outside git.
+`tools/soundtrack.json` maps the seven playlist files to those masters. Use the full 03A take for the wheel.
 
-- 'The Black Waltz' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
-- "The Show Must Be Go", "One-eyed Maestro", "Magic Escape Room", "The Snow Queen", "Carnivale Intrigue" Kevin MacLeod (incompetech.com),
-  Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+| Screen | Preferred music | Master |
+| --- | --- | --- |
+| Opening | LittleBows Theme | 02A |
+| Wheel | Golden Carousel | 03A |
+| Reels | Clockwork Fortune | 04 |
+| Shop | Midnight Boutique | 05 |
+| Chest and daily streak | Crystal Wishes | 06 |
+| Secret room | The Grand Masquerade | 07A |
+| Profile | Velvet Dreams | 08 |
 
-How it goes on without a seam (the owner, 2026-12-25: the music must never vanish for a moment, and every change must be smooth):
+The theme opens the first round. The rest of the round is shuffled. A screen held for 2 s can bring its
+track forward once per round. An open sheet takes priority. Returning home lets the current music play on.
+The old track plays until the first piece of the new one is ready. A late response after leaving a screen
+can wait in the queue. The remaining rounds shuffle all seven tracks and avoid consecutive repeats.
 
-- Let the last chord decay under the next entrance. Schedule the new source 2.25 s before the old one ends. Its exponential rise reaches
-  95% after 1.1 s. Dampen the outgoing tail after 0.85 s, or 0.38 s for Carnivale, which holds its level longer.
-- The shipped Magic Escape Room excerpt measures -15 LUFS integrated. The other five are near -20 LUFS.
-  The playback trim in `playback.music.magicGain` offsets that difference. Check both formats with FFmpeg `ebur128=peak=true` after replacing any files.
+- Target -20 LUFS before encoding, with gain capped at -2 dBTP. Use stereo Opus at 96 kb/s and AAC at 128 kb/s.
+  Check the whole encodes with FFmpeg `ebur128=peak=true`.
+- Crossfade over 2.25 s. At a natural join the incoming track reaches 95% after 1.1 s and the outgoing tail
+  starts fading after 0.85 s. For a screen change, fade the outgoing phrase immediately and stop its scheduled pieces at the new end.
 - Prefetch 18 s before the transition and normally schedule it 3 s ahead. If the next recording is missing 1.1 s before the join,
   repeat the current tune. A failed file moves to the end of the queue.
 - A tune is decoded in pieces of 8 s, each about 6 s before it is heard (`src/audio/tunes.ts`), and joined by 10 ms of the same samples on
@@ -30,12 +40,20 @@ How it goes on without a seam (the owner, 2026-12-25: the music must never vanis
 - Under a show the music steps back (`music.under`), to half at the least, and no step is quicker than `music.move`. No silence before a blow.
 - The page left and come back to: all the sound goes and comes softly (`sleep`, `wake`).
 
+### Credits for earlier builds
+
+All under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: an excerpt of each, levelled.
+
+- 'The Black Waltz' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+- "The Show Must Be Go", "One-eyed Maestro", "Magic Escape Room", "The Snow Queen", "Carnivale Intrigue" Kevin MacLeod (incompetech.com),
+  Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+
 ## Effects
 
 The effects combine original foley and musical cues with BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into nine files (`src/audio/parts.json`). The
 BOOM licence allows sounds inside a game and forbids handing them out as sounds: never commit the packs' own files or a sound on its own.
 
-`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <folder of the tunes> --whole <empty folder>` makes every file again
+`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <Masters> --whole <empty folder>` makes every file again
 and cuts it (`--only effects`: the effects alone). Keep the whole files: a new cut starts from them. Each sound's recipe (which take, from where, how loud, in how many layers) is in it.
 
 The effects bus runs at 0.82 before the shared limiter. Encoded bursts can overshoot full scale on decode.
@@ -77,10 +95,15 @@ The last slow symbols and the pulse come from the picture itself. A hand stop pl
 
 Keep the ten original WAV takes together outside git. The effects-only command is
 `python tools/build-sound.py --packs <packs> --studio <takes> --whole <folder of the whole files> --only effects` with NumPy and FFmpeg installed.
-For music alone use `--only music --music <tunes> --whole <folder>`. Keep `effects.ogg` and `effects.m4a` in that folder for the timing marks.
+For music alone use `--only music --music <Masters> --whole <folder>`. The cutter reads timing marks from the shipped core bank.
+Add `--only music` to the check below if the folder contains only music.
 Run `python tools/cut-sound.py <folder> --check` to verify both formats without overwriting the game files.
-The recordings are pawl, latch, reel, glass and paper. The musical cues are tiny, gift, large, grand and jackpot.
-The builder writes both codecs and a timing index. All nine parts decoded take about 30 MiB; the home holds 3.5 of them.
+The studio folder holds pawl, latch, reel, glass, paper, tiny, gift and large, plus two files from Masters.
+For award3 use the first 4.2 s of LittleBows Magic (`01A.wav`). For award4 use 10.9 s from 2.72 s into
+Diamond Destiny (`09C.wav`), skipping the quiet lead-in and keeping the Magic ending.
+The current prize bank retains the previous encoded packets through award2. A fresh full build can change
+packet offsets, so always ship both formats with their matching `places.json`.
+The builder writes both codecs and a timing index. All nine parts decoded take about 33 MiB; the home holds 3.5 of them.
 
 `src/audio/mix.ts` routes every sample to UI, mechanics, ambience, rewards, cinema or stingers.
 Music retains its scene fader. Four separate gain nodes dip music, mechanics, ambience and reward impacts under a stinger.

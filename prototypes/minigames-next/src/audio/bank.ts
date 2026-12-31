@@ -1,4 +1,4 @@
-// The effects, in the parts they are played together in (parts.json). A second of sound takes 375 KiB once it is decoded, 29 MiB for all of
+// The effects, in the parts they are played together in (parts.json). A second of sound takes 375 KiB once it is decoded, 33 MiB for all of
 // them: only what the place the player is in can play is decoded, the rest waits as it was downloaded (1 MB in all) and is there
 // some tens of ms after it is asked for. A part left behind stays for `grace`: from one game to another and back nothing is decoded again.
 import { playback as K } from "../design/parts/audioGraph";
