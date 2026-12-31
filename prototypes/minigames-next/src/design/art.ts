@@ -452,7 +452,6 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_dk_demo_arch: a("rl_dk_demo_arch.png", "reels", 246, DEMO_SHEET),
   rl_gem_demo: a("rl_gem_demo.png", "reels", 135, DEMO_SHEET),
   rl_arrow_demo: a("rl_arrow_demo.png", "reels", 90, DEMO_SHEET),
-  rl_help_d: a("rl_help_d.png", "reels", 56, DEMO_SHEET),
   rl_axle_d: sil("rl_axle.png", 44), rl_gear_g_d: sil("rl_gear_g.png", 44), rl_gear_c_d: sil("rl_gear_c.png", 19),
   rl_cell_d: sil("rl_cell.png", 40), rl_cell_glass_d: sil("rl_cell_glass.png", 40), rl_nought_d: sil("rl_nought.png", 34),
   rl_row_v_d: sil("rl_row_v.png", 130), rl_row_i_d: sil("rl_row_i.png", 130), rl_dl_d: sil("rl_dl.png", 320),

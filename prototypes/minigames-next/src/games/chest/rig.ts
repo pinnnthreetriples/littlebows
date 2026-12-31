@@ -1,14 +1,14 @@
 // The chest rig (old RIG.chest, rigs.css + rig-chest.css): lid, box, front wall, crown, padlock, ruby glow, seam light
 // for the closed (and frantic) state; light column, heap, three clappers, coins, stars, sparks for the open state.
 // Drawn by a Painter in rig units (the rig box in chestLook.rig) scaled by K = size / box. Time based: update(dtMs, nowMs) each frame.
-import { Container, Sprite } from "pixi.js";
+import { Container, Sprite, type TextureSource } from "pixi.js";
 import { palette, time } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
 import { skipWhenClear } from "../../ui/pixi/clear";
 import { bakeParts, Painter, type Part } from "../../ui/pixi/painter";
 import { beam, glow, rays } from "../../fx/textures";
 import { D2R, outBack, TAU } from "../../fx/curves";
-import { drawRig } from "../wheel/rigs";
+import { baseRigParts, drawRig } from "../wheel/rigs";
 
 const R = chestLook.rig;
 
@@ -105,6 +105,12 @@ export class ChestRig extends Container {
     this.ruby.tint = palette.red5;
     this.ruby.position.set(0, R.ruby.y * k);
     this.addChild(this.rays, this.column, this.norm, this.add, this.seam, this.ruby);
+  }
+
+  /** The painter attaches these textures only as the lid, heap and clappers move. */
+  collectSources(pictures: Set<TextureSource>): void {
+    for (const part of Object.values(this.p)) pictures.add(part.tex.source);
+    for (const part of baseRigParts("clapper")) pictures.add(part.tex.source);
   }
 
   /** closed, or open with its lid, heap, clappers and crown (the last of them) in their places: only its loops move */

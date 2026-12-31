@@ -2,7 +2,7 @@
 // there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
 import { expect, type Page, test } from "@playwright/test";
 import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
-import { answerCall, buyChest, enter, enterAgain, openChest, reels, sale, saleGone, saleStands, server, tapBoard, until } from "./reelsPage";
+import { answerCall, buyChest, enter, enterAgain, playReels, openChest, reels, sale, saleGone, saleStands, server, tapBoard, until } from "./reelsPage";
 import { backHome, downShown, errors, home, json, openGame, settle, stateBody, tapLabel, tapText, texts, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
@@ -110,8 +110,9 @@ test("0 tries: neutral endless demo spin without prizes or forced shop, explicit
     const find = (n: Node, lbl: string): Node | null => (n.label === lbl ? n : (n.children ?? []).reduce<Node | null>((r, c) => r ?? find(c, lbl), null));
     const box = (n: Node) => { const b = n.getBounds(); return { x: b.x, y: b.y, width: b.width, height: b.height }; };
     const badge = find(stage, "demoBadge")!, topPill = find(stage, "buyTries")!;
-    return { badgeVisible: !!badge.visible, badge: box(badge), topPillVisible: !!topPill.visible };
+    return { help: !!find(stage, "help"), badgeVisible: !!badge.visible, badge: box(badge), topPillVisible: !!topPill.visible };
   });
+  expect(fit.help).toBe(false);
   expect(fit.badgeVisible, "curved «БЕЗ ПРИЗОВ» demo plaque is visible").toBe(true);
   expect(fit.topPillVisible, "top-bar pill is hidden in demo mode").toBe(false);
   expect(fit.badge.x, "curved plaque stays inside 320px viewport left").toBeGreaterThanOrEqual(0);
@@ -158,28 +159,28 @@ test("0 tries: neutral endless demo spin without prizes or forced shop, explicit
   expect(wrong).toEqual([]);
 });
 
-test("the first entry: how it is played, then the prize that waits; never by itself again", async ({ page }) => {
+test("every entry shows the rules before a waiting prize", async ({ page }) => {
   const waits = [reelsVideos(1, { play_id: 490 })];
-  await server(page, player(), waits, true);
+  await server(page, player(), waits);
   await page.route("**/api/play/chest", (r) => {
     waits.length = 0;
     return json(r, { outcome: "one", chest: 0, keys: 1, tries: 6, rest: "gone", taken: [0] });
   });
-  await enter(page);
+  await openGame(page);
+  await home(page);
+  await tapLabel(page, "reels_sq");
   await says(page, "КАК ИГРАТЬ");
   await page.waitForTimeout(3000);
   expect((await reels(page))!.board, "the prize waits under it").toBeNull();
-  await tapText(page, /^Дальше$/);
-  await says(page, "ПРИЗЫ");
   await tapText(page, /^Играть$/);
   await buyChest(page, 0);
   await tapText(page, /^К барабанам$/, 60_000);
   await saleGone(page);
   await until(page, (r) => !r.busy, "the reels rest");
   await backHome(page);
-  await enterAgain(page);
-  await page.waitForTimeout(3000);
-  expect((await texts(page)).some((t) => t.text === "КАК ИГРАТЬ")).toBe(false);
+  await tapLabel(page, "reels_sq");
+  await says(page, "КАК ИГРАТЬ");
+  await playReels(page);
 });
 
 test("too late: a video and a discount whose time is over are told of, each in its words", async ({ page }) => {

@@ -9,7 +9,7 @@ import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { DEMO, demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
-import { tapBoard, until } from "./reelsPage";
+import { playReels, tapBoard, until } from "./reelsPage";
 import { sent, watchSent } from "./reelsSent";
 import { allFrames, homeAtRest } from "./tg";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, tgBack, withdrawBody } from "./tg";
@@ -208,7 +208,7 @@ async function putOff(page: Page): Promise<() => Promise<void>> {
   return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 
-interface ReelsReport { made: boolean; staged: boolean; still: boolean; quiet: boolean; catch: boolean; storm: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
+interface ReelsReport { made: boolean; staged: boolean; still: boolean; quiet: boolean; catch: boolean; storm: boolean; big: boolean; board: string | null; playing: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** the red page of the reels' discount, by what it says of itself (games/chest/sale.ts) */
 interface SalePage { asking: boolean; buttons: { x: number; y: number; word: string }[] }
@@ -224,17 +224,38 @@ async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
 }
+async function measureReelsRules(page: Page, again: boolean, back: boolean): Promise<Cost> {
+  await reelsHome(page, 0);
+  if (again) {
+    await tapLabel(page, "reels_sq");
+    await playReels(page);
+    await backHome(page);
+    await settle(page);
+  }
+  await markAtOpening(page, 2);
+  await tapLabel(page, "reels_sq");
+  await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+  const open = await take(page, SPAN, FRAMES);
+  await settle(page);
+  const withIt = await draws(page);
+  if (back) await tgBack(page);
+  else await tapText(page, /^Играть$/);
+  await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
+  await settle(page);
+  return { open, over: withIt - (await draws(page)) };
+}
 /** The scene stands, and what comes after the way in (the rare shows' pictures) is there. */
 async function reelsReady(page: Page): Promise<void> {
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
   await expect.poll(async () => (await reels(page))!.made, { timeout: 60_000, message: "the pictures of the rare shows have come" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.staged, { timeout: 60_000, message: "the page of a discount is made ahead" }).toBe(true);
-  await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the rules are made ahead" }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.playing, { timeout: 60_000, message: "the rules have closed" }).toBe(true);
   await settle(page);
 }
 async function reelsScene(page: Page, first: number, more = ""): Promise<void> {
   await reelsHome(page, first, more);
   await tapLabel(page, "reels_sq");
+  await playReels(page);
   await reelsReady(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
@@ -393,6 +414,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN, FRAMES);
     await over();
+    await playReels(page);
     await reelsReady(page);
     return { open, over: await draws(page) };
   },
@@ -415,42 +437,9 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "reels-big": (page) => reelsShow(page, 5, "big", 4),
   // the results of the demo behind its usual ones: five videos at once
   "reels-board": (page) => reelsShow(page, 10, "board", 2),
-  "reels-rules-entry": async (page) => {
-    await reelsHome(page, 0, "&reelsIntro=1");
-    await markAtOpening(page, 2);
-    await tapLabel(page, "reels_sq");
-    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
-    await settle(page);
-    const withIt = await draws(page);
-    await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
-    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
-    await settle(page);
-    return { open, over: withIt - (await draws(page)) };
-  },
-  "reels-rules-help": async (page) => {
-    await reelsScene(page, 0);
-    await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
-    const alone = await draws(page);
-    await markAtOpening(page);
-    await tapLabel(page, "help");
-    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
-    return { open, over: (await draws(page)) - alone };
-  },
-  "reels-rules-page": async (page) => {
-    await reelsScene(page, 0);
-    await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
-    await tapLabel(page, "help");
-    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(true);
-    await settle(page);
-    const alone = await draws(page);
-    await markAtOpening(page, 0, "prizesPage");
-    await tapText(page, /^Дальше$/);
-    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
-    return { open, over: (await draws(page)) - alone };
-  },
+  "reels-rules-entry": (page) => measureReelsRules(page, false, false),
+  "reels-rules-return": (page) => measureReelsRules(page, true, false),
+  "reels-rules-back": (page) => measureReelsRules(page, false, true),
   // the pieces, the coupon, its flight to the way back
   "reels-coupon": (page) => reelsShow(page, 8, "coupon", 10),
   "room-rules-entry": async (page) => {
@@ -594,6 +583,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
   });
   await reelsHome(page, 5);
   await tapLabel(page, "reels_sq");
+  await playReels(page);
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
   await tapLabel(page, "gem");
   await page.waitForTimeout(6000);
@@ -613,6 +603,7 @@ for (const [first, flag] of [[1, "video"], [2, "sale"]] as const)
     await expect.poll(async () => !(await reels(page)) && (await quiet(page)), { timeout: 60_000, message: "the home is back" }).toBe(true);
     await settle(page);
     await tapLabel(page, "reels_sq");
+    await playReels(page);
     await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it waits for no press" }).toBe(flag === "video" ? null : "sale");
     if (flag === "sale") await tapBoard(page);
     await expect.poll(() => saleStands(page), { timeout: 60_000, message: "it came" }).toBe(true);

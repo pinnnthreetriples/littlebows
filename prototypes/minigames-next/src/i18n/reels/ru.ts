@@ -24,10 +24,9 @@ export const words = {
   },
   /** «КАК ИГРАТЬ» (screens/sheets/reelsRules.ts); the lines with a number in them: `rulesText` */
   rules: {
-    title: "КАК ИГРАТЬ", next: "Дальше", go: "Играть", prizes: "ПРИЗЫ",
+    title: "КАК ИГРАТЬ", go: "Играть",
     alike: "Три или четыре *одинаковые картинки* подряд от первого барабана — *приз*",
     video: "Выпало видео — *сундук на выбор бесплатно*, или обменяй видео на ключ",
-    paid: "Самые крупные призы выпадают только с купленных попыток",
   },
   /** the board of several videos, when there is but one */
   one: { title: "ТВОЁ ВИДЕО!", line: "Забери его в чат или обменяй на ключ", btns: ["В ЧАТ", "НА КЛЮЧ"] },
@@ -55,7 +54,6 @@ export const triesWord = (n: number): string => `${n} ${["попытка", "по
 export const rulesText = {
   gears: (percent: number, all: number): string => `Лови *шестерёнки*: каждая прибавляет *${percent} %* к шансу следующего спина, а все ${all} — *точно приз*`,
 };
-export const prizesWord = words.rules.prizes;
 interface Given { kind: string; amount: number; length: number; rows: number }
 const GIVES: Readonly<Record<string, (n: number) => string>> = {
   stars: (n) => `${n.toLocaleString("ru-RU")} ★`, tries: (n) => triesWord(n).replace(" ", " "), videos: (n) => (n > 1 ? `${n} видео` : "видео"), discount: (n) => `видео со скидкой ${n} %`, coupon: (n) => `скидка ${n} % на покупку видео`,
