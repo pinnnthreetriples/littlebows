@@ -219,12 +219,12 @@ def cylinders(packs: Path) -> np.ndarray:
 
 
 def finales(studio: Path, put) -> None:
-    """The two biggest reveals. Start Diamond Destiny at its piano pickup, keep Magic at the end."""
-    for key, master, start, length in (("award3", "01A", 0, 4.2), ("award4", "09C", 2.72, 10.9)):
-        x = read(studio / f"{master}.wav", start, length)
-        if len(x) != round(length * SR):
-            raise ValueError(f"{master} is shorter than the reveal")
-        put(key, fades(x, 0.006, 0.35), 0)
+    """Playful's first cadence for a big win, with the delayed answer for the jackpot."""
+    x = read(studio / "01C.wav", 0, 5.95)
+    if len(x) != round(5.95 * SR):
+        raise ValueError("01C is shorter than the reveal")
+    put("award3", fades(x[:round(2.8 * SR)], 0.006, 0.3), 0)
+    put("award4", fades(x, 0.006, 0.35), 0)
 
 
 def studio_cuts(studio: Path, put) -> None:
@@ -355,13 +355,36 @@ def ride(x: np.ndarray) -> np.ndarray:
     end = len(g) - int(RIDE["rest"] * 20)
     g[end:] = g[end]
     g = np.convolve(np.pad(g, len(w) // 2, "edge"), w / w.sum(), "same")[len(w) // 2 :][: len(g)]
+    # A single accent in a quiet passage used to turn the entire track down at mastering.
+    # Reserve headroom around each peak, easing the boost in and out over half a second.
+    peak = np.maximum.reduceat(np.abs(x).max(axis=1), np.arange(0, len(x), step))
+    room = np.pad(-1.5 - 20 * np.log10(peak + 1e-9), 10, "edge")
+    for offset in range(-10, 11):
+        nearby = room[10 + offset : 10 + offset + len(g)]
+        g = np.minimum(g, nearby + max(0, abs(offset) - 1) * 0.8)
     return 10 ** (np.interp(np.arange(len(x)) / step - 0.5, np.arange(len(g)), g) / 20)
 
 
+def carousel(x: np.ndarray) -> np.ndarray:
+    """Open 03B on its second section. The old pickup returns between the two dancing phrases."""
+    if len(x) < round(92.4 * SR):
+        raise ValueError("Golden Carousel B is shorter than the game edit")
+    # Splice just before matching downbeats, keeping only one bass attack at each join.
+    out = x[25 * SR : round(47.02 * SR)].copy()
+    for start, end, overlap in ((0, 9.42, 0.04), (48.40, 75.14, 0.14), (87.55, 92.4, 0.12)):
+        phrase = x[round(start * SR) : round(end * SR)]
+        n = round(overlap * SR)
+        mix = np.sin(np.linspace(0, np.pi / 2, n))[:, None] ** 2
+        out[-n:] = out[-n:] * (1 - mix) + phrase[:n] * mix
+        out = np.concatenate((out, phrase[n:]))
+    return fades(out, 0.03, 1.45)
+
+
 def tune(folder: Path, name: str) -> None:
-    # The WAV masters already have their opening and closing fades.
     samples = ff("-i", str(folder / f"{TUNES[name]}.wav"), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-")
     x = np.frombuffer(samples, np.float32).reshape(-1, 2)
+    if TUNES[name] == "03B":
+        x = carousel(x)
     x = x * ride(x)[:, None]
     raw, src = x.astype(np.float32).tobytes(), ["-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-"]
     said = subprocess.run(["ffmpeg", "-hide_banner", *src, "-af", f"loudnorm=I={MUSIC_LUFS}:TP=-2:LRA=20:print_format=json", "-f", "null", "-"], input=raw, capture_output=True, check=True).stderr.decode(errors="replace")

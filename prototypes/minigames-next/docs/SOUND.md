@@ -11,22 +11,21 @@ Each piece is there twice: Opus in `.ogg`, and AAC in `.m4a` for what cannot dec
 ## Music
 
 The soundtrack was generated for LittleBows with OpenAI Sound. The numbered WAV masters stay outside git.
-`tools/soundtrack.json` maps the seven playlist files to those masters. Use the full 03A take for the wheel.
+`tools/soundtrack.json` maps the two playlist files to those masters.
 
 | Screen | Preferred music | Master |
 | --- | --- | --- |
-| Opening | LittleBows Theme | 02A |
-| Wheel | Golden Carousel | 03A |
-| Reels | Clockwork Fortune | 04 |
-| Shop | Midnight Boutique | 05 |
-| Chest and daily streak | Crystal Wishes | 06 |
-| Secret room | The Grand Masquerade | 07A |
-| Profile | Velvet Dreams | 08 |
+| Opening and reels | Clockwork Fortune | 04 |
+| Wheel and secret room | Golden Carousel B, game edit | 03B |
 
-The theme opens the first round. The rest of the round is shuffled. A screen held for 2 s can bring its
-track forward once per round. An open sheet takes priority. Returning home lets the current music play on.
-The old track plays until the first piece of the new one is ready. A late response after leaving a screen
-can wait in the queue. The remaining rounds shuffle all seven tracks and avoid consecutive repeats.
+Clockwork Fortune opens the playlist. Entering the reels directly keeps the opening phrase playing.
+The wheel and secret room can bring the carousel forward after 2 s. Other screens keep the current music.
+The two tracks alternate, with the old one playing until the first piece of the new one is ready.
+A late response after leaving a screen can wait in the queue for the next transition.
+
+The 62.73 s carousel edit opens at 0:25 of the master. The original opening returns at 0:22 for about
+nine seconds. The second half keeps the F major passage and a short closing cadence. The cuts in
+`tools/build-sound.py` happen before levelling and encoding, so both codecs use the same phrasing.
 
 - Target -20 LUFS before encoding, with gain capped at -2 dBTP. Use stereo Opus at 96 kb/s and AAC at 128 kb/s.
   Check the whole encodes with FFmpeg `ebur128=peak=true`.
@@ -36,7 +35,7 @@ can wait in the queue. The remaining rounds shuffle all seven tracks and avoid c
   repeat the current tune. A failed file moves to the end of the queue.
 - A tune is decoded in pieces of 8 s, each about 6 s before it is heard (`src/audio/tunes.ts`), and joined by 10 ms of the same samples on
   both sides. A piece is let go when it has sounded. The outgoing tune keeps only what is left of it.
-- A tune's own quiet passages are lifted (`RIDE`): on a phone, under the game's sounds, 10 dB down is no music at all.
+- Lift quiet passages with `RIDE`. Ease the boost around isolated accents so that a single peak does not lower the whole track.
 - Under a show the music steps back (`music.under`), to half at the least, and no step is quicker than `music.move`. No silence before a blow.
 - The page left and come back to: all the sound goes and comes softly (`sleep`, `wake`).
 
@@ -93,17 +92,17 @@ The last slow symbols and the pulse come from the picture itself. A hand stop pl
 
 ## Studio sources and mix
 
-Keep the ten original WAV takes together outside git. The effects-only command is
+Keep the nine original WAV takes together outside git. The effects-only command is
 `python tools/build-sound.py --packs <packs> --studio <takes> --whole <folder of the whole files> --only effects` with NumPy and FFmpeg installed.
 For music alone use `--only music --music <Masters> --whole <folder>`. The cutter reads timing marks from the shipped core bank.
 Add `--only music` to the check below if the folder contains only music.
 Run `python tools/cut-sound.py <folder> --check` to verify both formats without overwriting the game files.
-The studio folder holds pawl, latch, reel, glass, paper, tiny, gift and large, plus two files from Masters.
-For award3 use the first 4.2 s of LittleBows Magic (`01A.wav`). For award4 use 10.9 s from 2.72 s into
-Diamond Destiny (`09C.wav`), skipping the quiet lead-in and keeping the Magic ending.
+The studio folder holds pawl, latch, reel, glass, paper, tiny, gift and large, plus LittleBows Playful C
+(`01C.wav` from Masters). Award3 uses the opening 2.8 s through the first cadence. Award4 uses the
+full 5.95 s, including the delayed answer at 3.3 s.
 The current prize bank retains the previous encoded packets through award2. A fresh full build can change
 packet offsets, so always ship both formats with their matching `places.json`.
-The builder writes both codecs and a timing index. All nine parts decoded take about 33 MiB; the home holds 3.5 of them.
+The builder writes both codecs and a timing index. All nine parts decoded take about 31 MiB; the home holds 3.5 of them.
 
 `src/audio/mix.ts` routes every sample to UI, mechanics, ambience, rewards, cinema or stingers.
 Music retains its scene fader. Four separate gain nodes dip music, mechanics, ambience and reward impacts under a stinger.

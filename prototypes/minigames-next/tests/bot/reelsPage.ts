@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from "@playwright/test";
 import { reelsList } from "./reels";
 import { home, installTelegram, json, mockServer, NO_TRIES, openGame, stateBody, tapLabel, tapText } from "./tg";
 
-export interface Report { playing: boolean; busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; stars: number; tickets: number; wallet: number; grid: string[][]; buyBtn?: boolean; demoBanner?: boolean; spinMode?: string; resultMode?: string; nextAction?: string }
+export interface Report { playing: boolean; busy: boolean; still: boolean; made: boolean; staged: boolean; board: string | null; coupon: boolean; stars: number; tickets: number; wallet: number; grid: string[][]; buyBtn?: boolean; demoBanner?: boolean; spinMode?: string; resultMode?: string; nextAction?: string }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
 /** what the scene says of itself; undefined: it is not there */
 export const reels = (page: Page): Promise<Report | undefined> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("reels"));
