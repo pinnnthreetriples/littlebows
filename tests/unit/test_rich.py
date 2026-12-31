@@ -2,12 +2,18 @@
 
 from aiogram.types import MessageEntity
 
+from shop_bot.services.entities import utf16_len
 from shop_bot.services.games.profile import joined, line
 from shop_bot.services.rich import Parts, rich_body, rich_html
 
 
 def _body(text: str, entities: list[MessageEntity] | None = None) -> Parts:
     return Parts(body=(text, entities or []))
+
+
+def _ent(kind: str, text: str, piece: str, **extra: object) -> MessageEntity:
+    at = text.index(piece)
+    return MessageEntity(type=kind, offset=utf16_len(text[:at]), length=utf16_len(piece), **extra)
 
 
 def test_a_title_then_the_description_in_a_quote() -> None:
@@ -82,8 +88,69 @@ def test_head_title_turns_greeting_into_heading_and_strips_nested_blockquotes() 
     quoted = (
         "🎁 ХАЛЯВА В БОТЕ\n\nТеперь ты можешь забрать топовые видео из архива абсолютно бесплатно!"
     )
-    bq = MessageEntity(type="blockquote", offset=0, length=len(quoted.encode("utf-16-le")) // 2)
-    assert rich_body(quoted, [bq]) == (
+    bq = MessageEntity(type="blockquote", offset=0, length=utf16_len(quoted))
+    assert rich_html(_body(quoted, [bq]), quoted) == (
         "<h3>🎁 ХАЛЯВА В БОТЕ</h3>"
         "<blockquote>Теперь ты можешь забрать топовые видео из архива абсолютно бесплатно!</blockquote>"
     )
+
+
+def test_broadcast_body_does_not_force_blockquote_under_title() -> None:
+    text = (
+        "🎁 ХАЛЯВА В БОТЕ\n\n"
+        "Теперь ты можешь забрать топовые видео абсолютно бесплатно!\n\n"
+        "Жми кнопку ниже 👇"
+    )
+    assert rich_body(text, []) == (
+        "<h3>🎁 ХАЛЯВА В БОТЕ</h3>"
+        "<p>Теперь ты можешь забрать топовые видео абсолютно бесплатно!</p>"
+        "<p>Жми кнопку ниже 👇</p>"
+    )
+    sentence = "Есть вопрос или проблема? Напиши нашему менеджеру."
+    assert rich_body(sentence, []) == f"<p>{sentence}</p>"
+    assert rich_body("   \n\n  ", []) is None
+
+
+def test_broadcast_body_preserves_manual_quotes_and_inline_formatting() -> None:
+    text = (
+        "🔥 Новая акция\n\n"
+        "Обычный абзац с жирным.\n\n"
+        "Важная цитата\nс курсивом\n\n"
+        "Скрытая цитата\n\nВторой абзац скрытой\n\n"
+        "Обычное завершение."
+    )
+    entities = [
+        _ent("custom_emoji", text, "🔥", custom_emoji_id="99"),
+        _ent("bold", text, "жирным"),
+        _ent("blockquote", text, "Важная цитата\nс курсивом"),
+        _ent("italic", text, "курсивом"),
+        _ent("expandable_blockquote", text, "Скрытая цитата\n\nВторой абзац скрытой"),
+    ]
+    assert rich_body(text, entities) == (
+        '<h3><tg-emoji emoji-id="99">🔥</tg-emoji> Новая акция</h3>'
+        "<p>Обычный абзац с <b>жирным</b>.</p>"
+        "<blockquote>Важная цитата<br>с <i>курсивом</i></blockquote>"
+        "<blockquote expandable>Скрытая цитата<br><br>Второй абзац скрытой</blockquote>"
+        "<p>Обычное завершение.</p>"
+    )
+
+
+def test_broadcast_body_handles_adjacent_quote_multiline_inline_and_pre() -> None:
+    text = "🔥 Акция\n\nСтрока до\nЦитата рядом\nСтрока после"
+    entities = [_ent("blockquote", text, "Цитата рядом")]
+    assert rich_body(text, entities) == (
+        "<h3>🔥 Акция</h3><p>Строка до</p><blockquote>Цитата рядом</blockquote><p>Строка после</p>"
+    )
+    spanned = "Абзац первый.\n\nАбзац второй."
+    assert rich_body(spanned, [_ent("bold", spanned, spanned)]) == (
+        "<p><b>Абзац первый.</b></p><p><b>Абзац второй.</b></p>"
+    )
+    whole_quoted = "🎁 ХАЛЯВА В БОТЕ\n\nВсё сообщение в цитате."
+    assert rich_body(whole_quoted, [_ent("blockquote", whole_quoted, whole_quoted)]) == (
+        "<blockquote>🎁 ХАЛЯВА В БОТЕ<br><br>Всё сообщение в цитате.</blockquote>"
+    )
+    code_msg = "Код\n\nx < 1\ny > 0"
+    assert rich_body(code_msg, [_ent("pre", code_msg, "x < 1\ny > 0", language="python")]) == (
+        '<h3>Код</h3><pre><code class="language-python">x &lt; 1\ny &gt; 0</code></pre>'
+    )
+    assert rich_body("x < 1", [_ent("pre", "x < 1", "x < 1")]) == "<pre>x &lt; 1</pre>"

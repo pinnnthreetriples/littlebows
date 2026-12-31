@@ -11,7 +11,7 @@ from aiogram import Bot
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import Chat, Message, User
+from aiogram.types import Chat, Message, MessageEntity, User
 
 from shop_bot.config import Settings
 from shop_bot.handlers.context import Ctx
@@ -43,13 +43,14 @@ class Panel:
     async def close(self) -> None:
         await self.bot.session.close()
 
-    def message(self, text: str) -> Message:
+    def message(self, text: str, entities: list[MessageEntity] | None = None) -> Message:
         message = Message(
             message_id=5,
             date=datetime.now(),
             chat=Chat(id=ADMIN_ID, type="private"),
             from_user=User(id=ADMIN_ID, is_bot=False, first_name="Админ"),
             text=text,
+            entities=entities,
         )
         return message.as_(self.bot)
 
