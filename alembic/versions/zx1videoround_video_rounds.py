@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "zx1videoround"
-down_revision = "zw1fullgift"
+down_revision = "zx1playicon"
 branch_labels = None
 depends_on = None
 
