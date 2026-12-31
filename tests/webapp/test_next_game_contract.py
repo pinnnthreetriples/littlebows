@@ -204,7 +204,7 @@ async def test_a_taken_gift_fits(web: TestClient, sessionmaker: async_sessionmak
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.settings.set("gift_super_videos", "2")
-        uow.add(StarMove(user_id=PLAYER, amount=-1000, kind="spin", ref=1))
+        uow.add(StarMove(user_id=PLAYER, amount=-1500, kind="spin", ref=1))
         await uow.commit()
     resp = await web.post("/api/gift", headers=auth(), json={"kind": "super"})
     assert resp.status == 200, await resp.text()

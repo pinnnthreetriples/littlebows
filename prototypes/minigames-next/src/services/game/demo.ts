@@ -93,7 +93,7 @@ export const demoRefuse = () => {
 
 /** The demo's gifts: &gift=<stars spent>, &gifttaken=super,full, &gifthide=super,full (not set up by the owner),
  *  &gifterr=1 (the hand-out is refused), &giftslow=1 (its answer comes late) */
-export const DEMO_GIFTS = { super: 1000, full: 3000, count: 50, url: "https://example.com/", slow: 2500 };
+export const DEMO_GIFTS = { super: 1500, full: 3000, count: 50, url: "https://example.com/", slow: 2500 };
 function demoGifts(): ServerGifts {
   const spent = Number(dev("gift") ?? 0), has = (key: string, k: GiftKind): boolean => (dev(key) ?? "").split(",").includes(k);
   const items = (["super", "full"] as const).filter((k) => !has("gifthide", k)).map((kind): ServerGift => {

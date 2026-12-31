@@ -44,7 +44,7 @@ async function everything(): Promise<void> {
 
 describe("the demo", () => {
   it("asks the server for nothing, whatever is pressed", async () => {
-    game = await open("?demo&owner&keys=1&play=500&out=700&held=2&gift=1000");
+    game = await open("?demo&owner&keys=1&play=500&out=700&held=2&gift=1500");
     await everything();
     await game.setPractice(true);
     await everything();
@@ -64,11 +64,11 @@ describe("the demo", () => {
   });
 
   it("takes and gives its numbers on the page: a play, the room, the chests, the sale, the payments, the withdrawal", async () => {
-    game = await open("?demo&play=30&out=600&keys=1&tr=0&free=0&to=1&gift=990");
+    game = await open("?demo&play=30&out=600&keys=1&tr=0&free=0&to=1&gift=1490");
     const spun = await game.spin();
     expect(spun).toMatchObject({ index: 1, paid: true, play: null, prize: { kind: "ticket", n: 3 } });
     game.applyWin(spun);
-    expect(numbers()).toMatchObject({ tries: 3, play: 5, out: 600, spent: 1015 });
+    expect(numbers()).toMatchObject({ tries: 3, play: 5, out: 600, spent: 1515 });
     expect(game.giftOf("super")?.state).toBe("ready");
     expect(await game.roomSpin()).toMatchObject({ index: 1, res: null });
     expect(await refused(game.roomSpin())).toBe("no_keys");
