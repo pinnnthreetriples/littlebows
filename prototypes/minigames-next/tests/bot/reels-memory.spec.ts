@@ -39,6 +39,12 @@ test("«Барабаны»: the pictures of the rare shows are on the graphics c
   await page.goto(`${await demo()}?demo&tr=20&bal=1240&q=low&reels=4`);
   await home(page);
   await settle(page);
+  // The shop light stays on the card. Include it in the baseline before comparing visits.
+  await expect.poll(() => page.evaluate(() => {
+    type Probe = { hook(n: string): { made?: boolean; left?: number } | undefined };
+    const { __probe } = window as unknown as { __probe: Probe };
+    return __probe.hook("shop")?.made === true && __probe.hook("ahead")?.left === 0;
+  }), { timeout: 60_000, message: "the home has finished preparing its windows" }).toBe(true);
   const rest: number[] = [];
   for (let visit = 0; visit < 4; visit++) {
     await enterAgain(page);
@@ -58,6 +64,10 @@ test("«Барабаны»: the pictures of the rare shows are on the graphics c
     }, { timeout: 90_000, intervals: [100], message: "the spin and its show are over" }).toBe(false);
     return most;
   };
+  // As in open-budget, wait for the discount page to finish painting its atlas before counting spin uploads.
+  await until(page, (r) => r.staged, "the discount page is ready");
+  await settle(page);
+  await light(page);
   await watchSent(page);
   const plain = [await spin()], big = await spin(), after = [await light(page)];
   plain.push(await spin());
