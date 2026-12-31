@@ -41,17 +41,16 @@ export const playback = {
   /** Even a decoded silent boundary can have a few samples of pre-echo. */
   boundary: 0.0006,
   music: {
-    level: 0.85,
-    /** the first tune, and one that came late, comes in over `first`. Every tune comes to a rest of its own about `over` s before its end
-     *  (tools/build-sound.py): the next one comes in there, over `change`, under the last chord. It is read `readAhead` s before its
-     *  moment and given to the phone `sure` s before it */
-    first: 0.3, change: 1.1, over: 2.25, readAhead: 18, sure: 3,
+    level: 0.85 * 10 ** (-4 / 20),
+    /** The legacy room mix measures -15 LUFS, the rest -20. */
+    roomTrim: 10 ** (-5 / 20),
+    /** Start the next tune before the recorded tail fades out. Maestro decays earlier. */
+    first: 0.3, change: 1.65, short: 1.1, over: 2.25, maestroOver: 3.15, readAhead: 18, sure: 3,
     /** A tune is decoded piece by piece (tools/cut-sound.py), each `lead` s before it is heard; over `join` one gives way to the next, both
      *  playing the same music. `soon`: what is to start at once is asked for this much later */
     lead: 6, join: 0.01, soon: 0.01,
     /** Ignore brief visits. During a scene change fade the still-playing phrase from the entrance of its replacement. */
-    stay: 2, sceneFade: 0.35,
-    tail: { normal: 0.85, fall: 0.72 },
+    stay: 2,
     /** If the next file is still unavailable, reuse the current buffer before its tail runs out. */
     fallback: 1.1,
     /** how loud it stays under what happens over it, and how fast it goes there. It steps back and never goes: over the game's sounds a

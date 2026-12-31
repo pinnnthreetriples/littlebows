@@ -1,13 +1,13 @@
 """The game's sounds: cuts, levels and packs them into src/audio/files (run by hand, after a recipe below changes).
 
-  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <soundtrack Masters folder> --whole <folder> [--only effects,music]
+  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <music sources> --whole <folder> [--only effects,music]
 
 `--whole` keeps the whole files (the bank, the tunes, places.json) between runs outside the repository. tools/cut-sound.py cuts the
 selected group into what the game loads. Music-only builds can use the timing marks in the shipped core bank.
 
 The recordings are not in the repository, which is public: the BOOM Library licence lets them sound inside the game and forbids handing
 them out as sounds. So the effects go cut and mixed into ONE file, and only the parts of it, each of many sounds, are committed.
-Music: original LittleBows score (docs/SOUND.md).
+Music: original LittleBows score and CC BY 4.0 game excerpts (credits and sources in docs/SOUND.md).
 
 Every file is written twice, .ogg (Opus) and .m4a (AAC): iPhones before iOS 18.4 cannot decode Ogg.
 A decoder may add or cut some silence at the start (AAC does): each file of effects starts with a mark at MARK s, and the game counts
@@ -16,6 +16,7 @@ its times from where it finds it (src/audio/files.ts).
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -365,27 +366,27 @@ def ride(x: np.ndarray) -> np.ndarray:
     return 10 ** (np.interp(np.arange(len(x)) / step - 0.5, np.arange(len(g)), g) / 20)
 
 
-def carousel(x: np.ndarray) -> np.ndarray:
-    """Open 03B on its second section. The old pickup returns between the two dancing phrases."""
-    if len(x) < round(92.4 * SR):
-        raise ValueError("Golden Carousel B is shorter than the game edit")
-    # Splice just before matching downbeats, keeping only one bass attack at each join.
-    out = x[25 * SR : round(47.02 * SR)].copy()
-    for start, end, overlap in ((0, 9.42, 0.04), (48.40, 75.14, 0.14), (87.55, 92.4, 0.12)):
-        phrase = x[round(start * SR) : round(end * SR)]
-        n = round(overlap * SR)
-        mix = np.sin(np.linspace(0, np.pi / 2, n))[:, None] ** 2
-        out[-n:] = out[-n:] * (1 - mix) + phrase[:n] * mix
-        out = np.concatenate((out, phrase[n:]))
-    return fades(out, 0.03, 1.45)
-
-
 def tune(folder: Path, name: str) -> None:
-    samples = ff("-i", str(folder / f"{TUNES[name]}.wav"), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-")
+    spec = TUNES[name]
+    if spec.get("copy"):
+        # These complete game excerpts have already been mastered in both codecs.
+        for ext in ("ogg", "m4a"):
+            file = f"{name}.{ext}"
+            shutil.copyfile(folder / file, OUT / file)
+        return
+
+    source = folder / spec["source"]
+    samples = ff("-i", str(source), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-")
     x = np.frombuffer(samples, np.float32).reshape(-1, 2)
-    if TUNES[name] == "03B":
-        x = carousel(x)
-    x = x * ride(x)[:, None]
+    if source.suffix == ".wav":
+        x = x * ride(x)[:, None]
+    else:
+        # Times refer to the old game edits, before the preview MP3 conversion.
+        end = round(spec["end"] * SR) if "end" in spec else len(x)
+        start = round(spec.get("start", 0) * SR)
+        if not 0 <= start < end <= len(x):
+            raise ValueError(f"Cut outside {source.name}")
+        x = fades(x[start:end], spec.get("fadeIn", 0), spec.get("fadeOut", 0))
     raw, src = x.astype(np.float32).tobytes(), ["-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-"]
     said = subprocess.run(["ffmpeg", "-hide_banner", *src, "-af", f"loudnorm=I={MUSIC_LUFS}:TP=-2:LRA=20:print_format=json", "-f", "null", "-"], input=raw, capture_output=True, check=True).stderr.decode(errors="replace")
     m = json.JSONDecoder().raw_decode(said[said.rindex("{") :])[0]

@@ -5,20 +5,46 @@
 import { playback as K } from "../design/parts/audioGraph";
 import { decode, type File, load, zero } from "./files";
 import told from "./tunes.json";
-import carouselOgg from "./files/golden-carousel.ogg?url";
-import carouselM4a from "./files/golden-carousel.m4a?url";
-import fortuneOgg from "./files/clockwork-fortune.ogg?url";
-import fortuneM4a from "./files/clockwork-fortune.m4a?url";
+import clockworkOgg from "./files/clockwork-fortune.ogg?url";
+import clockworkM4a from "./files/clockwork-fortune.m4a?url";
+import carnivaleOgg from "./files/carnivale-intrigue.ogg?url";
+import carnivaleM4a from "./files/carnivale-intrigue.m4a?url";
+import showOgg from "./files/show-must-be-go.ogg?url";
+import showM4a from "./files/show-must-be-go.m4a?url";
+import blackOgg from "./files/black-waltz.ogg?url";
+import blackM4a from "./files/black-waltz.m4a?url";
+import oneOgg from "./files/one-eyed-maestro.ogg?url";
+import oneM4a from "./files/one-eyed-maestro.m4a?url";
+import magicOgg from "./files/magic-escape-room.ogg?url";
+import magicM4a from "./files/magic-escape-room.m4a?url";
+import snowOgg from "./files/snow-queen.ogg?url";
+import snowM4a from "./files/snow-queen.m4a?url";
 
 const M = K.music;
-interface Track { name: keyof typeof told; file: File }
+interface Track { name: keyof typeof told; file: File; trim?: number; over?: number; change?: number }
 const TUNES: readonly Track[] = [
-  { name: "clockwork-fortune", file: [fortuneOgg, fortuneM4a] },
-  { name: "golden-carousel", file: [carouselOgg, carouselM4a] },
+  { name: "clockwork-fortune", file: [clockworkOgg, clockworkM4a], change: M.short },
+  { name: "carnivale-intrigue", file: [carnivaleOgg, carnivaleM4a] },
+  { name: "show-must-be-go", file: [showOgg, showM4a] },
+  { name: "black-waltz", file: [blackOgg, blackM4a] },
+  { name: "one-eyed-maestro", file: [oneOgg, oneM4a], over: M.maestroOver, change: M.short },
+  { name: "magic-escape-room", file: [magicOgg, magicM4a], trim: M.roomTrim },
+  { name: "snow-queen", file: [snowOgg, snowM4a] },
 ];
 const score: Partial<Record<string, Track["name"]>> = {
-  wheel: "golden-carousel", reels: "clockwork-fortune", room: "golden-carousel",
+  wheel: "carnivale-intrigue", reels: "clockwork-fortune", room: "magic-escape-room",
 };
+
+/** Approximate a quarter sine with simultaneous ramps. The squared gains sum to one before track trims. */
+function fade(param: AudioParam, track: Track, at: number, seconds: number, rising: boolean): void {
+  const level = M.level * (track.trim ?? 1), steps = 16; // not-look: interpolation resolution
+  param.setValueAtTime(rising ? 0 : level, at);
+  for (let i = 1; i <= steps; i++) {
+    const phase = (rising ? i : steps - i) / steps;
+    param.linearRampToValueAtTime(level * Math.sin(phase * Math.PI / 2), at + seconds * i / steps);
+  }
+}
+
 /** s: a piece, how early it begins inside itself, and the packets with the mark before that (11 of Opus, 10 of AAC) */
 const SEG = 8, PRE = 0.32, HEAD = { ogg: 0.22, m4a: 10240 / 48000 }, SPIN_SAFE = 2; // not-look: written by tools/cut-sound.py; minimum buffered seconds before decoding mid-spin
 
@@ -71,8 +97,10 @@ export class Tunes {
         was.gain.disconnect();
         continue;
       }
-      was.gain.gain.cancelScheduledValues(c.currentTime);
-      was.gain.gain.setTargetAtTime(0, c.currentTime, K.out);
+      const param = was.gain.gain, held = param.value, now = c.currentTime;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(held, now);
+      param.setTargetAtTime(0, now, K.out);
       for (const src of was.srcs) src.stop(c.currentTime + K.out * 6); // not-look: it is silent by then
     }
     this.tune = this.leaving = this.next = null;
@@ -158,7 +186,7 @@ export class Tunes {
     const t = c.currentTime;
     if (this.leaving) this.feed(this.leaving);
     if (was) this.feed(was);
-    let due = was ? was.ends - M.over : t;
+    let due = was ? was.ends - (was.track.over ?? M.over) : t;
     // A scene can bring its tune forward once per round. Keep playing until the first piece
     // has decoded. A slow response for a scene we left stays queued for the normal join.
     const settled = was && !this.leaving && t >= this.readyAt && t - was.at >= M.stay;
@@ -179,18 +207,18 @@ export class Tunes {
     const at = Math.round(Math.max(t + M.soon, due) * c.sampleRate) / c.sampleRate, gain = c.createGain();
     gain.connect(this.out());
     gain.gain.value = 0;
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.setTargetAtTime(M.level, at, (was && was.ends > t ? M.change : M.first) / 3);
     if (was) was.first = null;
     if (was && was.ends > at) {
+      const seconds = Math.min(was.ends - at, changing ? M.over : (was.track.change ?? M.change));
+      fade(was.gain.gain, was.track, at, seconds, false);
+      fade(gain.gain, track, at, seconds, true);
       if (changing) {
         // Already scheduled pieces may extend well beyond the new end.
-        was.ends = at + M.over;
-        was.gain.gain.setTargetAtTime(0, at, M.sceneFade);
+        was.ends = at + seconds;
         for (const src of was.srcs) src.stop(was.ends);
-      } else was.gain.gain.setTargetAtTime(0, at + M.tail.normal, M.tail.fall);
+      }
       this.leaving = was;
-    }
+    } else fade(gain.gain, track, at, M.first, true);
     if (was) this.over(was);
     this.tune = { track, data, aac, first: null, gain, at, ends: at + told[track.name].seconds, given: 0, reading: false, rewound: false, srcs: new Set() };
     this.give(this.tune, first!);
