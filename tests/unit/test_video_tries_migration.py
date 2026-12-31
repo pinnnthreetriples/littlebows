@@ -83,8 +83,9 @@ async def test_the_profile_gets_the_tries_button_as_the_seed_has_it(tmp_path: Pa
     before = _profile(db)
     await asyncio.to_thread(command.upgrade, config, THIS)
     seed = seed_data.SCREENS["luck_profile"]["rows"]
+    # zx1playicon (a later revision) renames «Играть»; this revision still has the old label
     assert _profile(db) == [
-        (r, p, b["text"], b["action"], b["style"])
+        (r, p, b["text"].replace("🎡 Играть", "▶️ Играть"), b["action"], b["style"])
         for r, row in enumerate(seed)
         for p, b in enumerate(row)
     ]
