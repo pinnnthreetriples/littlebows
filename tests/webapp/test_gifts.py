@@ -119,13 +119,13 @@ async def test_the_videos_open_at_the_goal_and_come_once(
 ) -> None:
     await open_game(sessionmaker)
     await _set(sessionmaker, gift_super_videos=3)
-    await _spend(sessionmaker, 999)
+    await _spend(sessionmaker, 1499)
     early = await _take(web, "super")
     assert early.status == 400 and (await early.json())["error"] == "not_yet"
     assert (await _item(web, "super"))["state"] == "save"
 
     await _spend(sessionmaker, 1)
-    ready = {"kind": "super", "goal": 1000, "count": 3, "state": "ready", "url": None}
+    ready = {"kind": "super", "goal": 1500, "count": 3, "state": "ready", "url": None}
     assert await _item(web, "super") == ready
     before = await moves(sessionmaker)
     answers = await asyncio.gather(*(_take(web, "super") for _ in range(3)))
@@ -144,7 +144,7 @@ async def test_a_short_archive_keeps_the_gift_for_later(
 ) -> None:
     await open_game(sessionmaker, links=2)
     await _set(sessionmaker, gift_super_videos=3)
-    await _spend(sessionmaker, 1000)
+    await _spend(sessionmaker, 1500)
     refused = await _take(web, "super")
     assert refused.status == 400 and "никуда не денется" in (await refused.json())["message"]
     assert await _count(sessionmaker, GameGift) == 0 and await _count(sessionmaker, Order) == 0

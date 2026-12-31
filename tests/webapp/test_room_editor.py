@@ -240,7 +240,7 @@ async def test_the_gifts_are_saved_together_and_checked(
     shipped = await (await web.get(PATH, headers=auth(ADMIN))).json()
     assert shipped["gift_tariffs"] == [{"id": tariff, "name": "Архив"}]
     keys = ("gift_super_stars", "gift_super_videos", "gift_full_stars", "gift_full_tariff")
-    assert [shipped[key] for key in keys] == [1000, 50, 3000, 0]
+    assert [shipped[key] for key in keys] == [1500, 50, 3000, 0]
     good = dict(zip(keys, (800, 40, 2500, tariff), strict=True))
     saved = await _put(web, _body() | good)
     assert saved.status == 200

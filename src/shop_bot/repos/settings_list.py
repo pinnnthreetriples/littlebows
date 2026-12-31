@@ -149,7 +149,7 @@ KNOWN = (
     # wagering multiplier (0: off, N: wager >= N * withdrawal); no screen writes it
     Known("withdraw_wager_x", NUMBER, "2", 0, 20),
     # the gifts for the stars spent in the games (services/games/gifts.py); a goal of 0: no such gift
-    Known("gift_super_stars", NUMBER, "1000", 0, 100_000),
+    Known("gift_super_stars", NUMBER, "1500", 0, 100_000),
     Known("gift_super_videos", NUMBER, "50", 1, 500),
     Known("gift_full_stars", NUMBER, "3000", 0, 100_000),
     # the tariff of «Полный доступ» it gives; 0: the owner chose none

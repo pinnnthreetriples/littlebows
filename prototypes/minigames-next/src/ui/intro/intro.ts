@@ -72,7 +72,7 @@ export class Intro {
 
   constructor(private hooks: IntroHooks) {
     this.welcome = new Welcome(
-      { title: tr("intro.welcome"), big: tr("intro.big"), body: [tr("intro.text"), ...(accountPays() ? [tr("stars.buyToo")] : [])].join(" "), go: tr("intro.go") },
+      { title: tr("intro.welcome"), big: tr("intro.big"), body: tr(accountPays() ? "intro.textBuy" : "intro.text"), go: tr("intro.go") },
       () => void this.next(),
     );
     this.root.eventMode = "static";
