@@ -22,7 +22,7 @@ from tests.handlers.test_games_screen import _only_wheel, _web_apps
 
 URL = "https://games.test"
 GAME = f"{URL}/next/"
-PLAY, WITHDRAW, TRIES = "▶️ Играть", "💸 Вывести", "🎟 Купить попытки"
+PLAY, WITHDRAW, TRIES = "🎡 Играть", "💸 Вывести", "🎟 Купить попытки"
 TOP = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>0</b><br>🔑 Ключи — <b>0</b>"
 
 
