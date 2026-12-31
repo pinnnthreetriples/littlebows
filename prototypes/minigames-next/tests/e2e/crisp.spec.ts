@@ -32,3 +32,18 @@ test("the check can fail: letters moved off the grid are named", async ({ page }
   });
   expect((await probe<string[]>(page, "soft")).length).toBeGreaterThan(0);
 });
+
+test.describe("2x phone screen (720x1600): neither Low nor Lite drops the canvas to 1x", () => {
+  test.use({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2 });
+  for (const q of ["low", "lite"])
+    test(`${q} renders at native 2x (720x1600) with crisp letters`, async ({ page }) => {
+      const errors = await open(page, `q=${q}&disc=50`);
+      const stage = await page.evaluate(() => {
+        const c = document.getElementById("stage") as HTMLCanvasElement | null;
+        return { w: c?.width ?? 0, h: c?.height ?? 0, res: (window as unknown as { __probe: { res(): number } }).__probe.res() };
+      });
+      expect(stage).toEqual({ w: 720, h: 1600, res: 2 });
+      expect(await probe<string[]>(page, "soft")).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+});
