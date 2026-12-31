@@ -4,6 +4,7 @@ update arrived and never sends it again, so the handler is waited for, but not f
 import asyncio
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -263,11 +264,15 @@ async def test_the_shop_bot_is_closed_after_the_stars_bot(
     async def nothing(*_args: Any, **_kwargs: Any) -> None:
         return None
 
+    def stars_sessions(_engine, *, peeks_dir: Path):
+        assert peeks_dir == CONFIG.peeks_dir
+        return sessionmaker
+
     monkeypatch.setattr(main, "setup_logging", lambda: None)
     monkeypatch.setattr(main, "Settings", lambda: CONFIG)
     monkeypatch.setattr(main, "open_database", database)
     monkeypatch.setattr(main, "make_engine", lambda _url: Engine())
-    monkeypatch.setattr(main, "make_sessionmaker", lambda _engine: sessionmaker)
+    monkeypatch.setattr(main, "make_sessionmaker", stars_sessions)
     monkeypatch.setattr(main, "make_bot", made)
     monkeypatch.setattr(main, "build_stars", lambda *_args: Stars())
     for name in ("start_webapp", "refresh_menus", "run_forever", "run_ticker", "run_peeks"):

@@ -6,6 +6,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 from aiogram import Bot, Dispatcher
@@ -124,11 +125,15 @@ async def test_a_visit_being_written_is_finished_before_the_database_closes(
     async def polling(_dp, *_bots, **_kwargs):
         day_visits.came(slow, config.tz, USER_ID, BOT)  # and the bot is stopped at once
 
+    def stars_sessions(_engine, *, peeks_dir: Path):
+        assert peeks_dir == config.peeks_dir
+        return sessionmaker
+
     monkeypatch.setattr(main, "setup_logging", lambda: None)
     monkeypatch.setattr(main, "Settings", lambda: config)
     monkeypatch.setattr(main, "open_database", database)
     monkeypatch.setattr(main, "make_engine", lambda _url: Closing())
-    monkeypatch.setattr(main, "make_sessionmaker", lambda _engine: sessionmaker)
+    monkeypatch.setattr(main, "make_sessionmaker", stars_sessions)
     for name in ("start_webapp", "refresh_menus", "run_forever", "run_ticker", "run_peeks"):
         monkeypatch.setattr(main, name, nothing)
     monkeypatch.setattr(main, "dispatch_videos", nothing)

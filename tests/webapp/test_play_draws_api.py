@@ -23,6 +23,7 @@ from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import api, api_room
 from tests.sapper_on import sapper_on
+from tests.video_stock import stock
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import choose, give, play
 
@@ -153,7 +154,11 @@ async def test_a_counter_that_fails_changes_no_answer(
 async def test_plays_at_once_write_the_settings_once(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    wheel, tier = await open_game(sessionmaker, tries=5)
+    wheel, tier = await open_game(sessionmaker, tries=5, links=0)
+    # Five simultaneous plays can each hold three chests until the player chooses.
+    async with sessionmaker() as session:
+        await stock(Uow(session), [f"https://mega.nz/concurrent-{n}" for n in range(5 * 3)])
+        await session.commit()
     await give(sessionmaker, keys=3, tries=(0, 5))
     plays = [play(web, wheel, tier, f"many-req-000{n}", deck=True) for n in range(5)]
     spins = [
