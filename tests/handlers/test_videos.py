@@ -22,6 +22,7 @@ from tests.handlers.harness import (
     RecordingSession,
 )
 from tests.unit.stars_fakes import orders, row
+from tests.video_stock import stock
 
 STARS_TOKEN = "2:stars"  # noqa: S105 - fake test token
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
@@ -68,7 +69,7 @@ def _links_in(text: str) -> list[str]:
 async def _archive(maker: async_sessionmaker, links: list[str]) -> None:
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(links)
+        await stock(uow, links)
         await uow.users.touch(USER_ID, "tester", "Тест", None)
         await uow.commit()
 

@@ -12,6 +12,7 @@ from shop_bot.services import fulfil
 from shop_bot.services.channel_posts import ChannelVideo
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 from tests.unit.stars_fakes import CONFIG, OWNER, archive, invoice, orders
+from tests.video_stock import ready
 
 
 def post(number=42):
@@ -57,6 +58,7 @@ async def test_capture_merges_public_alias_and_preserves_seen_history(sessionmak
         uow = Uow(db)
         await uow.users.touch(OWNER, None, "Buyer", None)
         await uow.videos.add_links(["https://t.me/test_channel/42", "https://t.me/c/1234567890/42"])
+        await ready(uow)
         before = await uow.videos.pick(OWNER, 2)
         await uow.videos.issue(OWNER, None, before)
         await uow.commit()
@@ -98,6 +100,7 @@ async def test_delete_and_reimport_keeps_per_user_history(sessionmaker):
         uow = Uow(db)
         await uow.users.touch(OWNER, None, "Buyer", None)
         await uow.videos.add_links(["https://mega.nz/seen", "https://mega.nz/fresh"])
+        await ready(uow)
         links = await uow.videos.pick(OWNER, 2)
         seen = next(link for link in links if link.url.endswith("seen"))
         await uow.videos.issue(OWNER, None, [seen])

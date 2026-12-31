@@ -7,6 +7,7 @@ from shop_bot.db.models.shop import PromoCode, PromoUse
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import USER_ID, Chatter
 from tests.handlers.harness_calls import as_plain
+from tests.video_stock import stock
 
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
 STARS, CRYPTO = "⭐ Оплатить звёздами", "💲 Оплатить CryptoBot"
@@ -64,7 +65,7 @@ async def archive(maker: async_sessionmaker, count: int = 3) -> None:
     """The requested stock and both test buyers known to the bot."""
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links([f"https://mega.nz/file/v{n}#key" for n in range(1, count + 1)])
+        await stock(uow, [f"https://mega.nz/file/v{n}#key" for n in range(1, count + 1)])
         for user_id in (USER_ID, OTHER_ID):
             await uow.users.touch(user_id, "tester", "Тест", None)
         await uow.commit()

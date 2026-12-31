@@ -84,6 +84,7 @@ export async function spin(): Promise<ReelsPlay> {
   try {
     const p = await asking(), w = waitOf(p, true);
     if (visit === visits) {
+      showPeeks(p.reels?.tease_peeks ?? []);
       hand(w);
       reelsHold(w.show.stars, p.won_tries);
       if (w.show.other) void refresh().catch(quiet);
@@ -170,6 +171,10 @@ export const prizes = (): readonly ReelsPrize[] => table;
 /** blurred preview addresses for the reels' near-miss video flip (empty when video previews are off) */
 let peeks: string[] = [];
 let notifyPeeks: ((urls: readonly string[]) => void) | null = null;
+function showPeeks(urls: string[]): void {
+  peeks = urls.slice(0, PREVIEW_COLS);
+  notifyPeeks?.(peeks);
+}
 /** The first list may arrive after entry. Later lists can withdraw the previous previews. */
 export function watchPeeks(show: (urls: readonly string[]) => void): () => void {
   notifyPeeks = show;
@@ -188,8 +193,7 @@ async function read(): Promise<{ open: boolean; plays: Play[] }> {
   if (r.prizes.length) table = prizesOf(r.prizes);
   if (!old) {
     // Older servers can still send a fourth sheet. Discard it before any image is loaded.
-    peeks = r.tease_peeks?.slice(0, PREVIEW_COLS) ?? [];
-    notifyPeeks?.(peeks);
+    showPeeks(r.tease_peeks ?? []);
   }
   const all = r.waits.flatMap((p) => {
     try {

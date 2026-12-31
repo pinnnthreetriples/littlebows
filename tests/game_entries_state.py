@@ -5,6 +5,7 @@ import pytest
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.new_game import SWITCH
+from tests.video_stock import stock
 
 URL = "https://games.test"
 NEW = f"{URL}/next/"
@@ -20,7 +21,7 @@ STATES = pytest.mark.parametrize(
 async def set_games(uow: Uow, switch: bool, wheel: bool) -> None:
     """Something to win (three videos, a prize of one) and the state: with the wheel off another
     game is on, so there is still something to play."""
-    await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(3)])
+    await stock(uow, [f"https://mega.nz/{n}" for n in range(3)])
     for game in await uow.games.games():
         game.enabled = (game.kind == "wheel") == wheel
     tier = await uow.games.main_tier()

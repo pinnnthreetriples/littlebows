@@ -24,6 +24,8 @@ from tests.unit.promo_fakes import add_user, make_code, paid_invoice
 from tests.unit.stars_fakes import CONFIG, payment, recording_bot, row, saved
 from tests.unit.starter_fakes import BUYER, STARTER, setup
 
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
+
 WAYS = ["crypto", "stars", "free"]
 CHARGE = "ch-1"
 

@@ -22,7 +22,7 @@ from tests.unit.video_delivery_fakes import FlakySession, bot_with
 
 
 @pytest.fixture(autouse=True)
-def locks(monkeypatch):
+def locks(monkeypatch, fixed_starter_draw):
     reset_locks(monkeypatch)
 
 

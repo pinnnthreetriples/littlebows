@@ -54,7 +54,7 @@ class VideoStarterRepo:
         await self.session.flush()
 
     async def gift_ids(self) -> set[int]:
-        """The videos of the order marked 🎁 (a newbie's scenario ends with one of them)."""
+        """Legacy marks retained for compatibility. They no longer affect draws."""
         stmt = select(VideoStarterSlot.link_id).where(VideoStarterSlot.gift.is_(True))
         return set(await self.session.scalars(stmt))
 
@@ -213,10 +213,16 @@ class VideoStarterRepo:
             self.session.add(plan)
             await self.session.flush()
             self._snapshot(user_id, links)
-        elif links and await self._waiting(plan):
-            if len(links) != plan.target_count:
+        elif links and consumed:
+            if len(links) != plan.target_count - plan.next_position:
                 raise ValueError("Cannot restore an incomplete starter plan")
-            self._snapshot(user_id, links)
+            await self.session.execute(
+                delete(VideoStarterItem).where(
+                    VideoStarterItem.user_id == user_id,
+                    VideoStarterItem.position >= plan.next_position,
+                )
+            )
+            self._snapshot(user_id, links, plan.next_position)
         plan.next_position += consumed
         await self.session.flush()
 
@@ -244,8 +250,8 @@ class VideoStarterRepo:
         plan.next_position = len(done)
         await self.session.flush()
 
-    def _snapshot(self, user_id: int, links: list[VideoLink]) -> None:
+    def _snapshot(self, user_id: int, links: list[VideoLink], start: int = 0) -> None:
         self.session.add_all(
             VideoStarterItem(user_id=user_id, position=n, link_id=link.id)
-            for n, link in enumerate(links)
+            for n, link in enumerate(links, start)
         )

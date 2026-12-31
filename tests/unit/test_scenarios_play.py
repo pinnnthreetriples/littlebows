@@ -18,6 +18,7 @@ from shop_bot.services.games.spend import NoTries
 from tests.limits_off import set_enabled
 from tests.sapper_on import sapper_on
 from tests.unit.test_games_roll import seeded
+from tests.video_stock import stock
 
 NOW = datetime(2026, 11, 6, 12, 0)
 USER = 91
@@ -33,7 +34,7 @@ async def setup(uow: Uow, only: tuple[str, ...] = ("Сценарий А",), trie
     """The seeded wheel and mines on, 10 videos in the archive, a new player with `tries` bought
     tries; of the scenarios only `only` are on."""
     uow.add(User(id=USER, game_tries=tries))
-    await uow.videos.add_links(LINKS)
+    await stock(uow, LINKS)
     for kind in ("wheel", "mines"):
         game = await uow.games.game_by_kind(kind)
         assert game is not None

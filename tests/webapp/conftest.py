@@ -25,6 +25,7 @@ from shop_bot.webapp import api
 from shop_bot.webapp.server import build_app
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 from tests.limits_off import limits_off
+from tests.video_stock import stock
 
 PLAYER = 7001
 ADMIN = 9001
@@ -121,7 +122,7 @@ async def open_game(
         game = await uow.games.game_by_kind(kind)
         assert game is not None
         game.enabled = True
-        await uow.videos.add_links(LINKS[:links])
+        await stock(uow, LINKS[:links])
         tier = await uow.games.main_tier()
         for old in await uow.games.prizes(tier.id):
             await uow.games.delete_prize(old.id)

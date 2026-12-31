@@ -13,6 +13,7 @@ from shop_bot.services import throttle
 from shop_bot.services.jobs import tick
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.video_stock import stock
 
 
 @pytest.fixture
@@ -33,7 +34,7 @@ async def _open_count(maker) -> int:
 
 async def _archive(maker) -> None:
     async with maker() as session:
-        await Uow(session).videos.add_links([f"https://mega.nz/file/{n}" for n in range(60)])
+        await stock(Uow(session), [f"https://mega.nz/file/{n}" for n in range(60)])
         await session.commit()
 
 

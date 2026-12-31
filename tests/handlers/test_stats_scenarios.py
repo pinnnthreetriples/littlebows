@@ -10,7 +10,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import ago, assert_short
-from tests.unit.starter_fakes import STARTER, setup
+from tests.unit.starter_fakes import setup
 
 A_BLOCK = """🅰 Сценарий А · включён
 +1 → +3 → пусто → пусто → 🎬
@@ -79,7 +79,7 @@ async def test_the_screen_shows_each_scenario_and_switches_it(
     assert "👇 Подробности 📅 Вчера" in admin.text()
 
 
-async def test_the_gift_marks_are_set_from_the_order(
+async def test_the_order_no_longer_offers_legacy_gift_marks(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await setup(sessionmaker)
@@ -87,16 +87,6 @@ async def test_the_gift_marks_are_set_from_the_order(
     await admin.press("🎬 Видео")
     await admin.press("🌱 Новичкам")
     await admin.press("📋 Порядок")
-    await admin.press("🎁 Видео за сценарий новичка")
-    assert "Отмечено: 0 из 6" in admin.text()
-    first = rows(admin)[0][0]
-    assert first.startswith("▫️ 1. Пост №3")
-    await admin.press(first)
-    assert "Отмечено: 1 из 6" in admin.text() and rows(admin)[0][0].startswith("🎁 1.")
-    async with sessionmaker() as session:
-        assert [v.url for v in await Uow(session).video_starter.gifts()] == STARTER[:1]
-    await admin.press(rows(admin)[0][0])
-    assert "Отмечено: 0 из 6" in admin.text()
+    assert "🎁 Видео за сценарий новичка" not in [label for row in rows(admin) for label in row]
     assert_short(admin)
-    await admin.press("⬅️ К порядку")
     assert "📋 Порядок выдачи" in admin.text()

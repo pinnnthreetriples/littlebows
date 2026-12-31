@@ -8,6 +8,7 @@ from shop_bot.db.models.videos import VideoAlias, VideoIssue, VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_aliases import normalize, targets
 from shop_bot.services.channel_posts import ChannelVideo
+from tests.video_stock import ready
 
 USER, OTHER = 77, 88
 FIRST = "https://t.me/c/1234567890/1"
@@ -26,6 +27,7 @@ async def test_identical_post_reimport_keeps_seen_history_after_restart(sessionm
         uow.add(User(id=OTHER))
         await uow.flush()
         assert await uow.videos.capture(post())
+        await ready(uow)
         seen = (await uow.videos.pick(USER, 1))[0]
         await uow.videos.issue(USER, None, [seen])
         assert not await uow.videos.capture(post(2))
@@ -39,6 +41,7 @@ async def test_identical_post_reimport_keeps_seen_history_after_restart(sessionm
             seen_id
         }
         await uow.videos.add_links(["https://mega.nz/fresh"])
+        await ready(uow)
         assert (await uow.videos.pick(USER, 1))[0].url == "https://mega.nz/fresh"
         assert await uow.videos.issued_count(USER) == 1
         assert await uow.videos.issued_count(OTHER) == 0
@@ -81,6 +84,7 @@ async def test_soft_delete_and_reimport_through_another_alias_preserves_history(
     uow.add(User(id=USER))
     await uow.flush()
     await uow.videos.capture(post())
+    await ready(uow)
     seen = (await uow.videos.pick(USER, 1))[0]
     await uow.videos.issue(USER, None, [seen])
     await uow.videos.capture(post(2))

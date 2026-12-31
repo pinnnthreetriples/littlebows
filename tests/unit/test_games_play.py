@@ -17,6 +17,7 @@ from shop_bot.services.games.spend import NoTries
 from tests.limits_off import limits_off
 from tests.sapper_on import sapper_on
 from tests.unit.test_games_roll import seeded
+from tests.video_stock import stock
 
 NOW = datetime(2026, 11, 6, 12, 0)
 USER = 91
@@ -38,7 +39,7 @@ async def _setup(
     uow.add(User(id=USER, game_tries=tries))
     if not limits:
         await limits_off(uow)
-    await uow.videos.add_links(LINKS[:links])
+    await stock(uow, LINKS[:links])
     game = await uow.games.game_by_kind(kind)
     assert game is not None
     game.enabled = enabled
@@ -179,9 +180,10 @@ async def test_the_next_game_gives_videos_the_player_has_not_had(uow: Uow) -> No
     second = await play(uow, USER, other.id, "r2", NOW, _rng(), tz=UTC)
     order = await uow.orders.get(second.order_id or 0)
     assert order is not None
-    # The one unseen link first, then the one seen longest ago.
+    # The one unseen link first, then a random one from the new round.
     [unseen] = set(LINKS[:3]) - set(had)
-    assert order.content.splitlines() == [unseen, had[0]]
+    last, repeat = order.content.splitlines()
+    assert last == unseen and repeat in had
 
 
 async def test_an_empty_prize_sends_nothing_but_uses_the_try(uow: Uow) -> None:

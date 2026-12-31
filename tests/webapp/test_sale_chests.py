@@ -19,6 +19,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import sale
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.keys import TASKS
+from tests.video_stock import stock
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import choose, give, moves, play, user_row
 
@@ -280,7 +281,7 @@ async def test_the_offered_videos_stay_until_bought(
     game_id, tier_id = await _game(sessionmaker, links=0)
     async with sessionmaker() as session:  # the channel's videos: only they go through the queue
         links = [f"https://t.me/c/1234567890/{n}" for n in range(40, 50)]
-        await Uow(session).videos.add_links(links)
+        await stock(Uow(session), links)
         await session.commit()
     resp = await play(web, game_id, tier_id, "sale-req-0001", deck=True)
     body = await resp.json()

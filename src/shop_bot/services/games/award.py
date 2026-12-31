@@ -8,7 +8,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.reveal import deadline
 from shop_bot.services.i18n import t
-from shop_bot.services.video_starter import pick, pick_gift
+from shop_bot.services.video_starter import pick
 from shop_bot.services.videos import order_name
 
 SOURCE = "game"
@@ -22,12 +22,10 @@ async def give_videos(
     uow: Uow,
     user: User,
     videos: int,
-    gift: bool = False,
     hold_until: datetime | None = None,
     chosen: list[VideoLink] | None = None,
 ) -> tuple[Order | None, int | None]:
-    """The order with the videos the player gets (None for an empty prize) and its first video. A
-    `gift` (the scenario's video) starts with a 🎁 video of the beginners' archive (pick_gift).
+    """The order with the videos the player gets (None for an empty prize) and its first video.
     The videos go to the chat once the page has shown the prize; a deck (`hold_until`) waits for
     the player's choice instead, and its queue rows not before that time (deck.py). A held order is
     not the player's until it is released, so no history counts it as received
@@ -36,9 +34,7 @@ async def give_videos(
     videos, already picked (the newbie's chests), instead of `videos` new ones."""
     if not chosen and videos <= 0:
         return None, None
-    links = chosen or await (
-        pick_gift(uow, user.id, videos) if gift else pick(uow, user.id, videos)
-    )
+    links = chosen or await pick(uow, user.id, videos)
     videos = len(chosen) if chosen else videos
     if len(links) < videos:
         raise sold_out()

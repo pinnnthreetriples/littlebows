@@ -1,11 +1,16 @@
 import asyncio
 
+import pytest
+
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services.channel_posts import CHANNEL_KEY, ChannelVideo
 from tests.unit.starter_channel_fakes import MAIN, MAIN_URLS, START, channels
 from tests.unit.starter_fakes import BUYER, STARTER, buy
 from tests.unit.starter_game_fakes import award, game
+from tests.video_stock import delivered
+
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
 
 
 async def test_swapping_preserves_the_plan_and_repeats_main_only_after_all_fresh_videos(
@@ -13,6 +18,7 @@ async def test_swapping_preserves_the_plan_and_repeats_main_only_after_all_fresh
 ):
     await channels(sessionmaker)
     assert await buy(sessionmaker, count=2) == STARTER[:2]
+    await delivered(sessionmaker, BUYER)
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.video_channels.swap((MAIN, START), (MAIN, START))
@@ -26,6 +32,7 @@ async def test_swapping_preserves_the_plan_and_repeats_main_only_after_all_fresh
     game_id, _, _ = await game(sessionmaker, count=3)
     assert (await award(sessionmaker, game_id, "after-swap"))[1] == STARTER[2:5]
     assert await buy(sessionmaker) == STARTER[5:6]
+    await delivered(sessionmaker, BUYER)
     assert set(await buy(sessionmaker, count=6)) == set(STARTER)
     async with sessionmaker() as session:
         uow = Uow(session)
@@ -138,11 +145,12 @@ async def test_boundary_gift_can_repeat_promoted_starter_assets_only_after_the_p
 ):
     await channels(sessionmaker)
     assert await buy(sessionmaker, count=2) == STARTER[:2]
+    await delivered(sessionmaker, BUYER)
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.video_channels.swap((MAIN, START), (MAIN, START))
         await uow.commit()
     game_id, _, _ = await game(sessionmaker, count=6)
     _, links = await award(sessionmaker, game_id, "boundary")
-    assert links == STARTER[2:5] + STARTER[5:6] + STARTER[:2]
+    assert links[:4] == STARTER[2:6] and set(links[4:]) == set(STARTER[:2])
     assert len(set(links)) == 6

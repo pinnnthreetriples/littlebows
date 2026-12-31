@@ -202,3 +202,11 @@ def sentry_events(monkeypatch: pytest.MonkeyPatch) -> Iterator[Capture]:
 def analytics_events(monkeypatch: pytest.MonkeyPatch) -> Iterator[Recorder]:
     """Analytics on, its events kept here instead of sent (tests/analytics_capture.py); off again after the test."""
     yield from recording(monkeypatch)
+
+
+@pytest.fixture
+def fixed_starter_draw(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A predictable draw for tests of plan storage, delivery, and concurrency."""
+    from shop_bot.services import video_starter
+
+    monkeypatch.setattr(video_starter, "shuffle", lambda links: None)

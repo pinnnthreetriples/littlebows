@@ -15,6 +15,7 @@ from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.services.games.reels.gears import ALL, EVERY, Catch
 from shop_bot.services.games.reels.spin import spin
 from tests.reels_setup import NOW, USER, player, prize, setup
+from tests.video_stock import stock
 
 SPINS = 120
 SOURCES = ("free", "bonus", "bought")
@@ -33,6 +34,8 @@ async def _users_of_rounds(
     the way that a round comes only when `spins_left` had said the next spin may bring one."""
     rng = random.Random(7)  # noqa: S311 - repeatable
     await setup(uow, *prizes)
+    # No chest is settled during this simulation. Each spin may reserve another three.
+    await stock(uow, [f"https://mega.nz/round-{i}" for i in range(SPINS * 3)])
     used: list[str | None] = []
     day = 0
     for n in range(SPINS):

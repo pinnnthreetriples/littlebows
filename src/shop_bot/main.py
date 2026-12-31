@@ -180,7 +180,7 @@ async def open_database(config: Settings, clock: Clock):
     await upgrade(config.database_url)
     clock.lap("migrations")
     engine = make_engine(config.database_url)
-    sessionmaker = make_sessionmaker(engine)
+    sessionmaker = make_sessionmaker(engine, peeks_dir=config.peeks_dir)
     async with sessionmaker() as session:
         await seed(session)
         await admins.own(Uow(session), config)  # remembered: analytics.py asks who the admins are
@@ -220,11 +220,11 @@ async def run() -> None:
     bot = await make_bot(config, sessionmaker)
     # Telegram waits 10 s for a payment check: a crowd holding the shop's connections must not delay it.
     stars_engine = make_engine(config.database_url)
-    stars = build_stars(config, sessionmaker, make_sessionmaker(stars_engine), bot)
+    stars_db = make_sessionmaker(stars_engine, peeks_dir=config.peeks_dir)
+    stars = build_stars(config, sessionmaker, stars_db, bot)
     dp = build_dispatcher(config, sessionmaker, stars, DbStorage())
     await attach_stars(config, sessionmaker, stars)
     clock.lap("dispatcher and Stars bot")
-    # The site first: the command menus (a dozen calls to Telegram) are sent beside the bot.
     webapp = await start_webapp(config, sessionmaker, bot, stars, dp)
     clock.lap("web server")
     menus = asyncio.create_task(refresh_menus(bot, config, sessionmaker))

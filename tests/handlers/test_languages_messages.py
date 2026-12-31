@@ -8,6 +8,7 @@ from shop_bot.services import fulfil
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, Chatter
 from tests.handlers.video_helpers import LINK
+from tests.video_stock import stock
 
 
 @pytest.fixture
@@ -65,7 +66,7 @@ async def test_the_payment_screen_speaks_the_language(
 ) -> None:
     await _german(client)
     async with sessionmaker() as session:
-        await Uow(session).videos.add_links([LINK])
+        await stock(Uow(session), [LINK])
         await session.commit()
     await client.tap("🎬 Videos kaufen")
     await client.press("Normales Video")
@@ -79,7 +80,7 @@ async def test_the_goods_reach_the_buyer_in_the_buyer_language(
 ) -> None:
     await _german(client)
     async with sessionmaker() as session:
-        await Uow(session).videos.add_links([LINK])
+        await stock(Uow(session), [LINK])
         await session.commit()
     invoice_id = await _paid_invoice(sessionmaker, client.user_id)
     async with sessionmaker() as session:

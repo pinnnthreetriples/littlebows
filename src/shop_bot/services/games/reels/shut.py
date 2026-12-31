@@ -59,13 +59,13 @@ async def _has_coupon(uow: Uow, user_id: int, utc: datetime) -> bool:
 
 
 async def _can_make_chests(uow: Uow, user_id: int) -> bool:
-    """Whether `sale.start` can pick COUNT videos from one pool (otherwise `_discount` falls back
+    """Whether `sale.start` can pick COUNT videos for the chests (otherwise `_discount` falls back
     to `_coupon`)."""
     try:
-        _links, starters = await selection(uow, user_id, COUNT)
+        await selection(uow, user_id, COUNT, choices=True)
     except Notice:
         return False
-    return not (0 < starters < COUNT)
+    return True
 
 
 async def coupon_closed_now(

@@ -21,6 +21,7 @@ from shop_bot.services.games.reminder import send_reminders
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 from tests.handlers.harness_calls import as_plain
 from tests.stored_setting import stored
+from tests.video_stock import stock
 
 DAY_ONE = datetime(2026, 11, 6, 11, 5)  # the default hour is 11:00 shop time
 DAY_TWO = datetime(2026, 11, 7, 11, 5)
@@ -71,7 +72,7 @@ async def _player(
 
 async def _links(uow: Uow) -> None:
     """Something to win, and the game open to the players."""
-    await uow.videos.add_links(["https://mega.nz/1", "https://mega.nz/2"])
+    await stock(uow, ["https://mega.nz/1", "https://mega.nz/2"])
     await uow.settings.set("new_games_enabled", "1")
     await uow.commit()
 

@@ -27,7 +27,7 @@ async def test_delete_warns_about_enabled_offer_and_preserves_the_entire_batch(a
 
 
 async def test_disabled_offer_explains_frozen_customer_plan_and_keeps_delivery_working(
-    admin, sessionmaker
+    admin, fixed_starter_draw, sessionmaker
 ):
     await setup(sessionmaker)
     await buy(sessionmaker)

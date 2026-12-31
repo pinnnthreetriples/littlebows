@@ -5,13 +5,13 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.shop import Order, User
-from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.span import others
 from shop_bot.repos.video_aliases import normalize, remember, targets
 from shop_bot.repos.video_capture import CaptureResult, capture, capture_post
 from shop_bot.repos.video_channel_sources import classify_sources
 from shop_bot.repos.video_history import received
+from shop_bot.repos.video_pool import pool, record
 from shop_bot.repos.video_removal import protect_starter_items
 from shop_bot.repos.video_roles import PremiumRemovalBlocked, premium, regular
 from shop_bot.services.channel_posts import ChannelVideo
@@ -36,7 +36,7 @@ class VideoRepo:
             select(func.count()).select_from(VideoLink).where(VideoLink.active.is_(True), regular())
         )
         if user_id is not None:
-            stmt = stmt.where(VideoLink.id.not_in(_pending_starter_ids(user_id)))
+            return (await pool(self.session, user_id)).size()
         return int(await self.session.scalar(stmt) or 0)
 
     async def premium_count(self) -> int:
@@ -125,48 +125,11 @@ class VideoRepo:
         return int(getattr(result, "rowcount", 0) or 0)
 
     async def pick(self, user_id: int, count: int) -> list[VideoLink]:
-        """`count` videos for the buyer: random ones they never got; when the archive runs
-        short, the ones they got longest ago."""
-        # Take SQLite's writer lock before reading history, including across bot processes.
         await self.session.execute(update(User).where(User.id == user_id).values(id=User.id))
-        had = select(VideoIssue.link_id).where(VideoIssue.user_id == user_id)
-        fresh = (
-            select(VideoLink)
-            .where(
-                VideoLink.active.is_(True),
-                regular(),
-                VideoLink.id.not_in(had),
-                VideoLink.id.not_in(_pending_starter_ids(user_id)),
-            )
-            .order_by(func.random())
-        )
-        picked = list((await self.session.scalars(fresh.limit(count))).all())
-        if len(picked) < count:
-            last = func.max(VideoIssue.id).label("last")
-            seen = (
-                select(VideoIssue.link_id, last)
-                .where(VideoIssue.user_id == user_id)
-                .group_by(VideoIssue.link_id)
-                .subquery()
-            )
-            again = (
-                select(VideoLink)
-                .join(seen, seen.c.link_id == VideoLink.id)
-                .where(
-                    VideoLink.active.is_(True),
-                    regular(),
-                    VideoLink.id.not_in(_pending_starter_ids(user_id)),
-                )
-                .order_by(seen.c.last)
-            )
-            picked += (await self.session.scalars(again.limit(count - len(picked)))).all()
-        return picked
+        return await (await pool(self.session, user_id)).draw(self.session, count)
 
     async def issue(self, user_id: int, order_id: int | None, links: list[VideoLink]) -> None:
-        self.session.add_all(
-            VideoIssue(user_id=user_id, link_id=link.id, order_id=order_id) for link in links
-        )
-        await self.session.flush()
+        await record(self.session, user_id, order_id, links)
 
     async def sold(self, without: frozenset[int] = frozenset()) -> tuple[int, int]:
         """(orders, revenue in cents) of «🎬 Купить видео», refunds and the orders of `without`
@@ -199,14 +162,3 @@ class VideoRepo:
             .order_by(VideoIssue.id.desc())
         )
         return [(url, at) for url, at in (await self.session.execute(stmt)).all()]
-
-
-def _pending_starter_ids(user_id: int):
-    return (
-        select(VideoStarterItem.link_id)
-        .join(VideoStarterPlan)
-        .where(
-            VideoStarterItem.user_id == user_id,
-            VideoStarterItem.position >= VideoStarterPlan.next_position,
-        )
-    )

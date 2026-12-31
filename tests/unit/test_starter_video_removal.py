@@ -14,6 +14,8 @@ from shop_bot.services.video_starter import capacity, pick
 from tests.unit.starter_fakes import BUYER, ORDINARY, STARTER, buy, setup
 from tests.unit.test_starter_plan_repair import items, open_then_pay_broken
 
+pytestmark = pytest.mark.usefixtures("fixed_starter_draw")
+
 
 async def test_enabled_offer_blocks_entire_batch_including_an_alias(sessionmaker):
     await setup(sessionmaker)

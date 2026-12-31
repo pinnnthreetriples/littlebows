@@ -9,6 +9,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from tests.handlers.harness import RecordingSession
 from tests.unit.stars_fakes import CONFIG, TEST_TOKEN
+from tests.video_stock import ready
 
 
 def _make_msg(
@@ -49,6 +50,7 @@ async def test_channel_post_auto_captures_video(sessionmaker: async_sessionmaker
     async with sessionmaker() as db_session:
         uow = Uow(db_session)
         assert await uow.videos.count() == 1
+        await ready(uow)
         paths = await uow.videos.pick(999, 1)
         assert paths[0].url == "https://t.me/c/1234567890/42"
         assert await uow.settings.get(CHANNEL_KEY) == "1234567890"

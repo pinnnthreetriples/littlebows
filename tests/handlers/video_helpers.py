@@ -7,6 +7,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services.fulfil import deliver
+from tests.video_stock import stock
 
 LINK = "https://mega.nz/file/video1#key"
 
@@ -16,7 +17,7 @@ async def buy_video(maker: async_sessionmaker, user_id: int) -> int:
     delivered). Returns the order id; the video's link is LINK."""
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links([LINK])
+        await stock(uow, [LINK])
         if await uow.users.get(user_id) is None:
             await uow.users.touch(user_id, None, "Тест", None)
         invoice = Invoice(
@@ -40,7 +41,7 @@ async def give_links(maker: async_sessionmaker, user_id: int, urls: list[str]) -
     """Puts the links into the archive and hands them to the user one after another, as if won."""
     async with maker() as session:
         uow = Uow(session)
-        await uow.videos.add_links(urls)
+        await stock(uow, urls)
         if await uow.users.get(user_id) is None:
             await uow.users.touch(user_id, None, "Тест", None)
         for url in urls:

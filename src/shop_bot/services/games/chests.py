@@ -4,10 +4,8 @@ not only the newbie's scenario video; 2026-12-20: always, the switch and the one
 Every play in the new game (a deck play, play.py) whose prize is one video, and every such spin of
 «Барабаны» (reels/givers.py), gives three different videos in one held order (hold.py), with a
 `newbie_chests` row; the page shows three closed chests and learns nothing of the videos before the
-choice. A newbie's video step (scenarios.py) takes three 🎁 videos of the beginners' archive
-(video_starter.pick_gifts); any other play, or a step with fewer than three of them, takes three
-videos as a purchase would (video_starter.pick: when the player has had every video, the ones he got longest ago come
-again). Fewer than three videos in the current pool give one video as a card.
+choice. The same draw serves every scenario, topping up the last starters from the regular
+archive. Fewer than three available choices give one video as a card.
 
 `choose` settles the choice in one transaction, once (a repeat returns the answer given):
 «one» — the chest's video is the player's for free;
@@ -36,10 +34,9 @@ from shop_bot.services.games import chest_rest, record, video_price
 from shop_bot.services.games.chest_rest import COUNT, SOME, bits, check
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.peek import addresses, on
-from shop_bot.services.games.scenarios import VIDEO, Scripted
 from shop_bot.services.games.shapes.play import Chests
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.video_starter import pick_choices, pick_gifts
+from shop_bot.services.video_starter import pick_choices
 from shop_bot.services.videos import order_name
 
 ONE, ALL, SELL, LATE = "one", "all", "sell", "late"
@@ -54,14 +51,10 @@ async def price(uow: Uow) -> int:
     return (COUNT - 1) * await video_price.price(uow)
 
 
-async def pick(
-    uow: Uow, user_id: int, step: Scripted | None, deck: bool, prize: GamePrize
-) -> list[VideoLink] | None:
+async def pick(uow: Uow, user_id: int, deck: bool, prize: GamePrize) -> list[VideoLink] | None:
     """The three videos of the chests, when this play gives them; None: the play as before."""
     if not deck or prize.videos_count != 1:
         return None
-    if step is not None and step.step == VIDEO and (gifts := await pick_gifts(uow, user_id, COUNT)):
-        return gifts
     return await three(uow, user_id)
 
 

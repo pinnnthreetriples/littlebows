@@ -72,7 +72,7 @@ def channel_block(offer: Offer) -> list[str]:
 
 
 def order_lines(offer: Offer) -> list[str]:
-    lines = [f"🔢 Выдаём: {offer.count} первых видео"]
+    lines = [f"🔢 Выдаём: {offer.count} первых видео в случайном порядке"]
     if offer.order:
         first = [post_number(v, offer.numbers) for v in offer.order[:5]]
         lines.append(f"📋 Порядок: {len(offer.order)} поз. · начало: {posts(first)}")
@@ -96,9 +96,9 @@ def overview_text(offer: Offer, note: str = "") -> str:
         [
             verdict,
             "",
-            "Только для тех, кто ещё не получал видео: количество и порядок закрепляются "
+            "Только для тех, кто ещё не получал видео: состав подборки закрепляется "
             "за человеком при первой оплате или подарке. Покупки, выигрыши и подарки "
-            "расходуют одну подборку, дальше — обычный архив. Покупатель не видит ни названия "
+            "случайно выбирают видео без повторов, дальше — обычный архив. Покупатель не видит ни названия "
             "подборки, ни канала.",
         ],
     ]
@@ -192,7 +192,7 @@ def orders(offer: Offer, note: str = "") -> Rendered:
         "📋 Порядок выдачи",
         "",
         f"Нужно позиций: {offer.count} · задано: {len(offer.order)}",
-        "Проще всего взять все видео канала по номерам постов.",
+        "Первые позиции задают состав подборки. Выдача случайная, только с готовым превью.",
         "",
     ]
     lines += [position_line(n, v, offer) for n, v in enumerate(offer.order[:LISTED], 1)]
@@ -205,7 +205,6 @@ def orders(offer: Offer, note: str = "") -> Rendered:
         rows.append([cb("➕ Добавить новые в конец", route("extend"))])
     rows += [
         [cb("↕️ Ввести вручную", route("order")), cb("📋 Выбрать по одному", route("inventory"))],
-        [cb("🎁 Видео за сценарий новичка", adm("vs_gift"))],
         [cb("🗑 Очистить порядок", route("clear"))],
         [cb("⬅️ Назад", route())],
     ]

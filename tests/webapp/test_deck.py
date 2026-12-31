@@ -14,6 +14,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import video_dispatch
 from shop_bot.services.games.deck import settle_expired
 from shop_bot.services.lifetime import utc_now
+from tests.video_stock import stock
 from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import age_play, choose, issues, play, sent, user_row
 
@@ -106,7 +107,7 @@ async def test_a_held_deck_stays_in_the_queue_until_its_time_is_up(
 ) -> None:
     game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((1, 1),))
     async with sessionmaker() as db:
-        await Uow(db).videos.add_links(["https://t.me/c/1234567890/42"])
+        await stock(Uow(db), ["https://t.me/c/1234567890/42"])
         await db.commit()
     body = await (await play(web, game_id, tier_id, deck=True)).json()
     shown = {"order_id": body["order_id"]}

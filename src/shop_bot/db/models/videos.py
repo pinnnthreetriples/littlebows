@@ -58,6 +58,7 @@ class VideoIssue(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    round_number: Mapped[int] = mapped_column(default=1, server_default="1")
     link_id: Mapped[int] = mapped_column(ForeignKey("video_links.id", ondelete="CASCADE"))
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

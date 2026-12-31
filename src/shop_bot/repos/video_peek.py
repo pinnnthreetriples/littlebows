@@ -22,6 +22,27 @@ class VideoPeekRepo:
     async def get(self, link_id: int) -> VideoPeek | None:
         return await self.session.get(VideoPeek, link_id)
 
+    async def requeue_missing(self, tokens: set[str], now: datetime) -> int:
+        """Repair lost automatic sheets only. Never override a concurrent manual edit."""
+        rows = await self.session.execute(
+            select(VideoPeek.link_id, VideoPeek.token)
+            .join(VideoLink)
+            .where(VideoLink.active, VideoPeek.state == "ready", VideoPeek.manual.is_(False))
+        )
+        missing = [i for i, token in rows if not token or token not in tokens]
+        if not missing:
+            return 0
+        result = await self.session.execute(
+            update(VideoPeek)
+            .where(
+                VideoPeek.link_id.in_(missing),
+                VideoPeek.state == "ready",
+                VideoPeek.manual.is_(False),
+            )
+            .values(state="failed", attempts=0, token=None, next_at=now, error="missing WebP")
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
     async def next_link(self, now: datetime) -> VideoLink | None:
         """The next active video to cut: one never tried first (the newest of them), then one
         that failed and whose wait is over. Manual cuts are never queued."""

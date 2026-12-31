@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import view
 from tests.handlers.harness import Chatter
+from tests.video_stock import stock
 
 STOCK = 2
 
@@ -29,7 +30,7 @@ async def _prizes(maker: async_sessionmaker) -> list:
 
 async def _stock(maker: async_sessionmaker) -> None:
     async with maker() as session:
-        await Uow(session).videos.add_links([f"https://mega.nz/{n}" for n in range(STOCK)])
+        await stock(Uow(session), [f"https://mega.nz/{n}" for n in range(STOCK)])
         await session.commit()
 
 

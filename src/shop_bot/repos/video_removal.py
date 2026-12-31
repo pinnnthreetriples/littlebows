@@ -3,8 +3,9 @@
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.shop import Order
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan, VideoStarterSlot
-from shop_bot.db.models.videos import VideoLink
+from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.settings import SettingsRepo
 from shop_bot.repos.video_starter import COUNT, ENABLED
 
@@ -63,4 +64,19 @@ def _buyers(link_ids: set[int]):
         )
         .exists(),
     )
-    return frozen.union(waiting).subquery()
+    # A chest or card can still return to a frozen plan after the global offer is disabled.
+    held = (
+        select(VideoStarterItem.user_id)
+        .join(
+            VideoIssue,
+            (VideoIssue.user_id == VideoStarterItem.user_id)
+            & (VideoIssue.link_id == VideoStarterItem.link_id),
+        )
+        .join(Order, Order.id == VideoIssue.order_id)
+        .where(
+            VideoStarterItem.link_id.in_(active),
+            Order.source == "game",
+            Order.status.in_(("pending", "delivering")),
+        )
+    )
+    return frozen.union(waiting, held).subquery()

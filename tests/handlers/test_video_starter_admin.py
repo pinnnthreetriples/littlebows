@@ -126,7 +126,7 @@ async def test_inventory_builds_manual_order_and_rejects_insufficient_activation
 
 
 async def test_channel_change_preserves_started_plan_and_rejects_main_channel(
-    admin, bot, monkeypatch, sessionmaker
+    admin, fixed_starter_draw, bot, monkeypatch, sessionmaker
 ):
     await setup(sessionmaker)
     await buy(sessionmaker)

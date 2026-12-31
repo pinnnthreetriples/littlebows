@@ -16,6 +16,7 @@ from shop_bot.services.games import first_paid, record, room, stoploss
 from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.spend import NoTries
 from tests.limits_off import limits_off
+from tests.video_stock import stock
 
 NOW = datetime(2026, 11, 6, 12, 0)
 USER = 91
@@ -28,7 +29,7 @@ async def _shop(uow: Uow, *prizes: GamePrize, links: int = 10, **user: int) -> N
     for scenario in await uow.scenarios.scenarios():
         scenario.enabled = False
     await uow.settings.set("game_streak_bonus_enabled", "0")
-    await uow.videos.add_links([f"https://mega.nz/{n}" for n in range(links)])
+    await stock(uow, [f"https://mega.nz/{n}" for n in range(links)])
     tier = await uow.games.main_tier()
     for old in await uow.games.prizes(tier.id):
         await uow.games.delete_prize(old.id)

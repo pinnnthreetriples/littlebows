@@ -69,9 +69,8 @@ export class PeekTease {
 
   /** Binds loaded blurred video preview pieces (lazy — never runs during open-budget without peeks). */
   setPieces(list: readonly (Piece | null)[]): void {
-    const ready = list.filter((p): p is Piece => p !== null);
     for (let i = 0; i < COLS; i++) {
-      const piece = list[i] ?? (ready.length ? ready[i % ready.length] : null);
+      const piece = list[i] ?? null;
       if (piece === this.pieces[i]) continue;
       this.pieces[i] = piece;
       this.mountFilm(i, piece);

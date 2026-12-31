@@ -23,6 +23,7 @@ from shop_bot.services.games.play import play
 from shop_bot.services.seed import seed
 from shop_bot.services.web_guests import Merged
 from tests.limits_off import set_enabled
+from tests.video_stock import stock
 
 TG = 888
 NOW = datetime(2026, 12, 20, 12, 0)
@@ -126,7 +127,7 @@ async def test_all_a_guest_paid_for_and_won_comes_along(migrated: async_sessionm
 async def test_web_guest_gets_no_newbie_scenario(migrated: async_sessionmaker) -> None:
     async with migrated() as session:
         uow = Uow(session)
-        await uow.videos.add_links([f"https://mega.nz/g-{n}" for n in range(1, 6)])
+        await stock(uow, [f"https://mega.nz/g-{n}" for n in range(1, 6)])
         wheel = await uow.games.game_by_kind("wheel")
         assert wheel is not None
         wheel.enabled = True

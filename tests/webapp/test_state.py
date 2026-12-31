@@ -10,6 +10,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games.new_game import SWITCH
 from shop_bot.webapp import api
 from tests.sapper_on import sapper_on
+from tests.video_stock import stock
 from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
 
 
@@ -78,7 +79,7 @@ async def test_every_game_shows_the_default_pool_with_rare_ten_videos_and_rare_t
 ) -> None:
     async with sessionmaker() as session:  # the seeded prizes, untouched
         uow = Uow(session)
-        await uow.videos.add_links(LINKS)
+        await stock(uow, LINKS)
         await sapper_on(uow)
         await uow.commit()
     body = await _state(web)
