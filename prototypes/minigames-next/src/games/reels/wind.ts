@@ -101,9 +101,8 @@ export class Wind {
   private stopped = 0;
   /** the player's taps on the turning reels in this spin */
   taps = 0;
-  /** in this spin the clockwork comes by itself, if nobody taps; it has come */
+  /** The watch is scheduled and has not opened yet. */
   private calls = false;
-  private hinting = false;
   private told = false;
   private later = false;
   private beat = 0;
@@ -218,7 +217,8 @@ export class Wind {
 
   // ---- a spin ----
   /** `next`: it is a later spin of a row; `gears`: they may jump out after it */
-  start(quick: boolean, next: boolean, gears: boolean): Promise<void> {
+  start(quick: boolean, spin: "demo" | { next: boolean; gears: boolean }): Promise<void> {
+    const demo = spin === "demo", next = !demo && spin.next;
     this.later = next || this.h.rowGoes();
     if (!next && !this.wound) this.level = this.seen = 0;
     this.on = true;
@@ -227,7 +227,7 @@ export class Wind {
     this.gauge = !quick;
     this.t = this.taps = this.beat = this.stopped = 0;
     this.since = W.latest;
-    this.full = this.locked = this.back = this.dimmed = this.asked = this.hinting = false;
+    this.full = this.locked = this.back = this.dimmed = this.asked = false;
     this.fx.fresh();
     // the press throws the clockwork on: it leaps two teeth and settles on its spring
     this.gear = this.h.desk.ring.rotation + TOOTH * W.throws;
@@ -236,10 +236,10 @@ export class Wind {
     this.base = this.v = quick || wound ? W.wound : W.base;
     this.stops.start(quick ? W.quickGap : wound ? W.woundGap : W.gap, !quick && !wound);
     this.aimed = false;
-    // it comes by itself again and again, whatever he did the last time; where there is nothing to wind it waits for the next spin
-    const due = ++turns >= W.every && !quick && !wound;
+    // Demo spins leave the watch's count alone. Quick and wound spins count but defer the watch.
+    const due = !demo && ++turns >= W.every && !quick && !wound;
     // one spin has one scene of its own: the gears go first, and the clockwork comes in the next one
-    this.calls = due && !gears;
+    this.calls = due && !spin.gears;
     if (this.calls) [turns, gave] = [gave, 0];
     else if (due) gave = 1;
     this.brake = quick ? W.quickFirst : wound ? W.woundFirst : this.calls ? W.first : this.later ? W.plain : W.ready;
@@ -292,8 +292,9 @@ export class Wind {
   }
   /** `finger`: which one (the browser's number of it). False: it was not felt as a tap */
   tap(x: number, y: number, finger = 0): boolean {
+    // A tap can stop a quick spin or finish braking. Only the open watch can be wound.
+    if (!this.on || (!this.quick && !this.locked && !this.fx.holds)) return false;
     const at = performance.now() / 1000;
-    if (!this.on) return false;
     // one finger that bounced: it is seen, not counted
     if (at - this.tapAt < W.minTap && finger === this.finger) {
       this.fx.touch(x, y);
@@ -307,17 +308,12 @@ export class Wind {
     // nothing to wind in the quick mode: the reels brake as soon as it is known what they stand on
     if (!winds) accent("contact");
     if (this.quick) this.asked = true;
-    if (this.quick || this.locked || this.wound) this.fx.tap(x, y, true);
-    else {
-      this.fx.open(false);
-      this.fx.tap(x, y, this.full);
-    }
+    this.fx.tap(x, y, !winds);
     if (this.locked && !this.quick && !this.drum.on) this.slam();
     if (this.quick || this.locked) return true;
     this.since = 0;
     this.drum.wound(this.clock);
     this.taps++;
-    this.hinting = false;
     const share = Math.min(1, (this.level + W.perLamp) / W.full);
     this.h.shake(lerp(W.tap.y[0], W.tap.y[1], share), W.tap.s);
     this.h.quake(lerp(BLOW.tap[0], BLOW.tap[1], share));
@@ -426,7 +422,10 @@ export class Wind {
     // the watch holds the time back until it is wound; without it the reels run as they were thrown
     const run = this.quick || this.wound ? this.base : ladder(this.level), goal = this.back ? W.sink : this.full ? W.peak : this.fx.holds ? run : Math.max(this.base, run);
     this.v = approach(this.v, goal, this.back ? W.sinkRate : this.taps ? SURGE.settle : goal < this.v ? SURGE.lose : W.follow, dt);
-    if (this.calls && !this.taps && !this.locked && this.t > W.hintAt) this.hintOn();
+    if (this.calls && !this.locked && this.t > W.hintAt) {
+      this.calls = false;
+      this.fx.open();
+    }
     if (!this.aimed) this.brake = Math.max(this.brake, this.t + W.grace);
     else if (this.asked) {
       this.brake = Math.min(this.brake, Math.max(this.t, W.quickLeast));
@@ -518,12 +517,5 @@ export class Wind {
       this.gauge = this.watched = false;
       this.done?.();
     });
-  }
-
-  /** nobody taps: the clockwork comes by itself and says what to do */
-  private hintOn(): void {
-    if (this.hinting) return;
-    this.hinting = true;
-    this.fx.open(true);
   }
 }
