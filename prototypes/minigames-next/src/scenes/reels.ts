@@ -202,7 +202,7 @@ class Reels implements Scene {
     this.due = true;
     const steps = machine.stage.steps();
     do if (!(await turn())) return;
-    while (!runAhead(steps, this.urgent ? slice() : SHOWS));
+    while (!runAhead(steps, this.urgent ? SLICE.least : SHOWS));
     // on a slow net the rehearsal has the frames until the pictures are here
     this.due = false;
     await come;
@@ -254,12 +254,18 @@ class Reels implements Scene {
       await new Promise((done) => setTimeout(done, LATER.again * 1000));
     }
   }
-  /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts), a little a frame once the way in is over. What his first win needs is played under his first spin too, the rest only as the reels rest. */
+  /** The code of a spin and of a win runs once before the player's own needs it (games/reels/rehearsal.ts), a little a frame once the way in is over.
+   *  `first` creates no canvases and uploads nothing, so it warms cleanly while «КАК ИГРАТЬ» rests and avoids competing with the spin launch. */
   private async rehearse(): Promise<void> {
     const { machine, first, more } = this;
     // (the frame that takes the home off the graphics card is full without it)
     for (let alone = this.alone; this.built && this.machine === machine && first.length + more.length; alone = this.alone, await nextFrame()) {
-      if (alone === this.alone && !navBusy() && !this.turn && this.intro === "done" && (first.length || this.calm)) runAhead(first.length ? first : more, REHEARSE);
+      if (alone !== this.alone || navBusy() || this.turn) continue;
+      if (first.length) {
+        const rulesIdle = this.intro === "open" && quietFor(0);
+        const playReady = this.intro === "done" && (this.calm || !machine.stage.wind.slipped);
+        if (rulesIdle || playReady) runAhead(first, REHEARSE);
+      } else if (this.calm) runAhead(more, REHEARSE);
     }
   }
   /** A prize waits for pictures that this page cannot get any more: with the page it comes again, the server keeps it. */
@@ -413,21 +419,33 @@ class Reels implements Scene {
     this.stops.push(reelsTeasePeeks(this.loadTeasePeeks));
   }
   private prizePeeks = false;
-  /** Loads blurred video previews for the reels' near-miss video card flip (lazy, after enter, never during prepare/open-budget). */
+  private peekUrls: readonly string[] = [];
+  /** Loads blurred video previews for the reels' near-miss video card flip (lazy, after enter, never during prepare/open-budget).
+   *  Pre-warms textures 1 per frame before binding so orb landings never stall on synchronous GPU uploads. */
   private loadTeasePeeks = async (urls: readonly string[]): Promise<void> => {
     if (this.prizePeeks) return;
-    const { machine } = this, mine = ++this.peeked;
-    const list = urls.some(Boolean) ? urls : demoPeek() ? new Array<null>(PREVIEW_COLS).fill(null) : null;
-    machine.stage.peekTease.setPieces([]);
-    dropPieces(list ?? []);
-    if (!list) return;
+    const { machine } = this, next = urls.slice(0, PREVIEW_COLS);
+    const list = next.some(Boolean) ? next : demoPeek() ? new Array<null>(PREVIEW_COLS).fill(null) : null;
+    if (list && list.length === this.peekUrls.length && list.every((u, i) => u === this.peekUrls[i])) return;
+    const mine = ++this.peeked;
+    if (!list) {
+      this.peekUrls = [];
+      machine.stage.peekTease.setPieces([]);
+      dropPieces([]);
+      return;
+    }
     const got = await piecesOf(list).catch(() => null);
     if (!got || !this.built || this.machine !== machine || mine !== this.peeked) return;
+    await warmSpread(got.flatMap((p) => (p ? [p.frames[0].source] : [])), () => this.built && this.machine === machine && mine === this.peeked);
+    if (!this.built || this.machine !== machine || mine !== this.peeked) return;
     machine.stage.peekTease.setPieces(got);
+    this.peekUrls = next;
+    dropPieces(list);
   };
   private async renewPeeks(released?: void | Promise<unknown>): Promise<void> {
     const mine = ++this.peeked;
     this.prizePeeks = true;
+    this.peekUrls = [];
     this.machine.stage.peekTease.setPieces([]);
     await released;
     if (!this.built || mine !== this.peeked) return;
@@ -477,6 +495,7 @@ class Reels implements Scene {
   private tearDown(): void {
     if (!this.built) return;
     this.peeked++;
+    this.peekUrls = [];
     this.built = false;
     this.first = [];
     this.more = [];
@@ -708,6 +727,7 @@ class Reels implements Scene {
   private async pageOf(show: ReelsPlay, covered: () => void): Promise<{ taken: number; sold: boolean }> {
     // The page unloads its sheets on close. Detach the films before that can happen.
     this.peeked++;
+    this.peekUrls = [];
     this.machine.stage.peekTease.setPieces([]);
     const shop = shopOf(show), page = (this.page = openSaleOver(this.root, shop, this.machine.stage.way, covered)), taken = await page.bought, sold = !!shop.gift?.sold;
     // (closed without a choice, a won video waits on the server: it is here again at his next way in)
@@ -723,8 +743,8 @@ class Reels implements Scene {
   }
   private frame = (dt: number): void => {
     const { stage } = this.machine;
-    // counted in frames, not by the clock: a phone that draws few of them is still on its way in
-    if (this.rested < LATER.rest && (this.rested += dt / 1000) >= LATER.rest) this.hurry?.();
+    // counted in frames after the rules close, not under «КАК ИГРАТЬ»: prevents bring() from ambushing the first tap on «Играть» / «Крутить»
+    if (this.intro === "done" && this.rested < LATER.rest && (this.rested += dt / 1000) >= LATER.rest) this.hurry?.();
     // The theatre has landed. Only the rules animate until the sheet closes.
     if (this.intro !== "open") this.machine.step(dt);
     if (!this.machine.busy) this.art = NONE;

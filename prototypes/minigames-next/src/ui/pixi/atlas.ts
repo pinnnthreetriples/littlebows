@@ -94,6 +94,11 @@ function put(p: Page, at: { i: number; x: number; y: number }, W: number, H: num
 // A new piece goes to the GPU alone (texSubImage2D of its rectangle) instead of the whole page: re-sending a
 // 1024² page with its mip levels for one new label took 10–30 ms on a phone. A page not on the GPU yet is skipped:
 // its first use uploads the whole canvas anyway.
+function onGpu(pg: Page): boolean {
+  const r = app?.renderer as unknown as { uid: number } | undefined;
+  const src = pg.source as unknown as { _gpuData?: Record<number, unknown> };
+  return !!(r && src._gpuData?.[r.uid]);
+}
 const scratch = document.createElement("canvas");
 function flush(pg: Page): void {
   const rects = pg.rects;
@@ -102,7 +107,7 @@ function flush(pg: Page): void {
   const r = app?.renderer as unknown as { uid: number; gl?: WebGL2RenderingContext; texture: TexSys } | undefined;
   const src = pg.source as unknown as { _gpuData: Record<number, { texture: WebGLTexture } | undefined> };
   const glTex = r ? src._gpuData[r.uid] : undefined;
-  if (!r || !glTex) return;
+  if (!r || !glTex || !rects.length) return;
   const gl = r.gl;
   if (!gl) {
     pg.source.update();
@@ -117,9 +122,22 @@ function flush(pg: Page): void {
   r.texture._premultiplyAlpha = true;
   // (a browser without WebGL2 has no such name at all: asking for it threw here, and the piece never reached the card)
   if (typeof WebGL2RenderingContext !== "undefined" && (gl as unknown) instanceof WebGL2RenderingContext) {
+    // Coalesce many dirty rects into one bounding sub-upload when compact, avoiding dozens of driver calls per frame.
+    let batch = rects;
+    if (rects.length > 4) {
+      let x0 = pg.size, y0 = pg.size, x1 = 0, y1 = 0, area = 0;
+      for (const q of rects) {
+        if (q.x < x0) x0 = q.x;
+        if (q.y < y0) y0 = q.y;
+        if (q.x + q.w > x1) x1 = q.x + q.w;
+        if (q.y + q.h > y1) y1 = q.y + q.h;
+        area += q.w * q.h;
+      }
+      if ((x1 - x0) * (y1 - y0) <= area * 2) batch = [{ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }];
+    }
     // WebGL2 copies the rectangle straight out of the page canvas: reading it back first (getImageData) stalled the
     // frame for 200 ms when the secret room drew its pieces at the door's tap
-    for (const q of rects) {
+    for (const q of batch) {
       gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, q.x);
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, q.y);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, q.w, q.h, gl.RGBA, gl.UNSIGNED_BYTE, pg.cv);
@@ -199,8 +217,11 @@ export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingConte
   c.scale(res, res);
   paint(c);
   c.restore();
-  p.dirty = true;
-  p.rects.push({ x, y, w: W, h: H });
+  // Only queue dirty rects when the page is already resident on the GPU; off-GPU pages upload whole on first bind.
+  if (onGpu(p)) {
+    p.dirty = true;
+    p.rects.push({ x, y, w: W, h: H });
+  }
   return new Texture({ source: p.source, frame: new Rectangle(x / res, y / res, W / res, H / res) });
 }
 

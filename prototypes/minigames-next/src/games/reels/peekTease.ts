@@ -59,6 +59,7 @@ export class PeekTease {
     const next = Math.max(1, Math.round(Math.min((EDGES[1] - EDGES[0]) * PT.sizeK, cellH * PT.sizeK)));
     if (next === this.cardSize) return;
     this.cardSize = next;
+    PeekFilm.warm?.(this.cardSize);
     for (let i = 0; i < COLS; i++) {
       const s = this.slots[i];
       const bk = (this.cardSize * PT.badgeK) / Math.max(1, s.badge.texture.width);
@@ -79,6 +80,11 @@ export class PeekTease {
 
   private mountFilm(i: number, piece: Piece | null): void {
     const s = this.slots[i];
+    if (piece && s.film && !s.film.destroyed && s.film.size === this.cardSize) {
+      s.badge.visible = false;
+      s.film.piece = piece;
+      return;
+    }
     if (s.film) {
       s.card.removeChild(s.film);
       s.film.destroy({ children: true });

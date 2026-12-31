@@ -108,6 +108,12 @@ export class PeekFilm extends Container {
   private hk: number;
   private inH: number;
 
+  /** Pre-bakes the static chrome (gold rim, perforated film strip, plate) for `size` into the shared atlas ahead of any preview load. */
+  static warm(size: number): void {
+    filmParts(size);
+    plate(size, size, { fill: F.fill, alpha: F.fillAlpha, r: size * F.rK }).destroy();
+  }
+
   constructor(readonly size: number, private shown: Piece | null) {
     super({ label: shown ? "peek" : "peekCover" });
     const s = size, { rim, strips: holes, w: sw, h: inner } = filmParts(s);
