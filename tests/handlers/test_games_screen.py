@@ -16,7 +16,7 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 URL = "https://games.test"
 GAME = f"{URL}/next/"
-PLAY, WITHDRAW, TRIES = "▶️ Играть", "💸 Вывести", "🎟 Купить попытки"
+PLAY, WITHDRAW, TRIES = "🎡 Играть", "💸 Вывести", "🎟 Купить попытки"
 PROFILE = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>{stars}</b><br>🔑 Ключи — <b>{keys}</b></p>"
 OPEN_WITHDRAW = (WITHDRAW, f"{GAME}?open=withdraw")
 
