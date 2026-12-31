@@ -13,27 +13,18 @@ import fortuneOgg from "./files/clockwork-fortune.ogg?url";
 import fortuneM4a from "./files/clockwork-fortune.m4a?url";
 import boutiqueOgg from "./files/midnight-boutique.ogg?url";
 import boutiqueM4a from "./files/midnight-boutique.m4a?url";
-import crystalOgg from "./files/crystal-wishes.ogg?url";
-import crystalM4a from "./files/crystal-wishes.m4a?url";
-import masqueradeOgg from "./files/grand-masquerade.ogg?url";
-import masqueradeM4a from "./files/grand-masquerade.m4a?url";
-import velvetOgg from "./files/velvet-dreams.ogg?url";
-import velvetM4a from "./files/velvet-dreams.m4a?url";
 
 const M = K.music;
 interface Track { name: keyof typeof told; file: File }
 const TUNES: readonly Track[] = [
+  { name: "clockwork-fortune", file: [fortuneOgg, fortuneM4a] },
   { name: "littlebows-theme", file: [themeOgg, themeM4a] },
   { name: "golden-carousel", file: [carouselOgg, carouselM4a] },
-  { name: "clockwork-fortune", file: [fortuneOgg, fortuneM4a] },
   { name: "midnight-boutique", file: [boutiqueOgg, boutiqueM4a] },
-  { name: "crystal-wishes", file: [crystalOgg, crystalM4a] },
-  { name: "grand-masquerade", file: [masqueradeOgg, masqueradeM4a] },
-  { name: "velvet-dreams", file: [velvetOgg, velvetM4a] },
 ];
 const score: Partial<Record<string, Track["name"]>> = {
-  wheel: "golden-carousel", reels: "clockwork-fortune", room: "grand-masquerade",
-  shop: "midnight-boutique", chest: "crystal-wishes", streak: "crystal-wishes", profile: "velvet-dreams",
+  wheel: "golden-carousel", reels: "clockwork-fortune", room: "littlebows-theme",
+  shop: "midnight-boutique", chest: "littlebows-theme", streak: "littlebows-theme", profile: "midnight-boutique",
 };
 /** s: a piece, how early it begins inside itself, and the packets with the mark before that (11 of Opus, 10 of AAC) */
 const SEG = 8, PRE = 0.32, HEAD = { ogg: 0.22, m4a: 10240 / 48000 }; // not-look: written by tools/cut-sound.py
@@ -118,7 +109,7 @@ export class Tunes {
     try {
       if (!this.order.length) {
         this.order = [...TUNES];
-        // The first visit always opens with the signature. Later rounds shuffle all seven.
+        // Open with Clockwork Fortune. Later rounds shuffle the whole playlist.
         const first = this.tune ? 0 : 1;
         for (let i = this.order.length - 1; i > first; i--) {
           const j = first + Math.floor(Math.random() * (i + 1 - first));

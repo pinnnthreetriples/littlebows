@@ -86,7 +86,7 @@ test("each screen holds its own sounds, the music goes on through all of them, a
   await expect.poll(async () => new Set((await look(page)).files).size, { timeout: 60_000 }).toBeGreaterThanOrEqual(EFFECTS.length + 1);
   expect((await look(page)).decoded.map((d) => d.file)).not.toContain("?");
   expect(effects(await look(page))).toEqual(["core"]);
-  expect((await look(page)).decoded.map((d) => d.file)).toContain("littlebows-theme");
+  expect((await look(page)).decoded.map((d) => d.file)).toContain("clockwork-fortune");
   await touch(page);
   await expect.poll(async () => (await look(page)).state).toBe("running");
   expect(await held(page), "at the home, MiB").toBeLessThan(16);
@@ -99,8 +99,8 @@ test("each screen holds its own sounds, the music goes on through all of them, a
     const now = effects(await look(page));
     // (they were asked for before the scene was built: they are here as it opens)
     for (const p of own) expect(now, `${p} in ${id}`).toContain(p);
-    if (id === "reels") {
-      await expect.poll(async () => (await look(page)).decoded.map((d) => d.file)).toContain("clockwork-fortune");
+    if (id === "room") {
+      await expect.poll(async () => (await look(page)).decoded.map((d) => d.file)).toContain("littlebows-theme");
     }
     expect(await held(page), `in ${id}, MiB`).toBeLessThan(45);
     await backHome(page);

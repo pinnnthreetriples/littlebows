@@ -309,13 +309,13 @@ describe("the effects in parts", () => {
 });
 
 describe("the LittleBows score", () => {
-  it("opens with the theme, ignores prewarming and visits each track once per round", async () => {
+  it("opens with Clockwork Fortune, ignores prewarming and visits each track once per round", async () => {
     const e = await b.start({ lbSoundOff: "1" });
-    expect(tunes(e).tune!.track.name).toBe("littlebows-theme");
+    expect(tunes(e).tune!.track.name).toBe("clockwork-fortune");
     e.need("room", false);
     e.need("home", false);
     await b.pass(4);
-    expect(b.asked).toEqual(["littlebows-theme.m4a"]);
+    expect(b.asked).toEqual(["clockwork-fortune.m4a"]);
     const heard = new Set<string>();
     for (let i = 0; i < Object.keys(told).length; i++) {
       const now = tunes(e).tune!;
@@ -325,10 +325,17 @@ describe("the LittleBows score", () => {
     }
     expect([...heard].sort()).toEqual(Object.keys(told).sort());
   });
+  it("keeps the opening phrase playing when the player goes straight to the reels", async () => {
+    const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
+    e.need("reels", false);
+    await b.pass(M.stay + M.over + 1);
+    expect(tunes(e).tune).toBe(first);
+    expect(b.asked).toEqual(["clockwork-fortune.m4a"]);
+  });
   it.each([
-    ["wheel", false, "golden-carousel"], ["reels", false, "clockwork-fortune"],
-    ["shop", true, "midnight-boutique"], ["chest", true, "crystal-wishes"],
-    ["room", false, "grand-masquerade"], ["profile", false, "velvet-dreams"],
+    ["wheel", false, "golden-carousel"], ["streak", true, "littlebows-theme"],
+    ["shop", true, "midnight-boutique"], ["chest", true, "littlebows-theme"],
+    ["room", false, "littlebows-theme"], ["profile", false, "midnight-boutique"],
   ] as const)("crossfades once into %s and releases all of the old pieces", async (where, above, name) => {
     const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
     e.need(where, above);
@@ -346,9 +353,9 @@ describe("the LittleBows score", () => {
     await b.pass(M.stay + 1);
     expect(tunes(e).tune).toBe(next);
     // Profile also preloads the button sounds for the effects switch.
-    expect(b.asked).toEqual(["littlebows-theme.m4a", ...(where === "profile" ? ["core.m4a"] : []), name + ".m4a"]);
+    expect(b.asked).toEqual(["clockwork-fortune.m4a", ...(where === "profile" ? ["core.m4a"] : []), name + ".m4a"]);
   });
-  it("a late carousel cannot interrupt the theme once the player has left", async () => {
+  it("a late carousel cannot interrupt Clockwork Fortune once the player has left", async () => {
     const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
     let finish!: () => void;
     b.holds["golden-carousel"] = new Promise<void>((r) => (finish = r));
@@ -360,9 +367,9 @@ describe("the LittleBows score", () => {
     await b.pass(4);
     expect(tunes(e).tune).toBe(first);
     expect(tunes(e).leaving).toBeNull();
-    e.need("reels", false);
+    e.need("room", false);
     await b.pass(M.stay + 1);
-    expect(tunes(e).tune!.track.name).toBe("clockwork-fortune");
+    expect(tunes(e).tune!.track.name).toBe("littlebows-theme");
   });
   it("a broken scene file does not prevent the next normal join", async () => {
     const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;

@@ -209,7 +209,7 @@ export const scenarios: Record<string, Scenario> = {
     ...Array.from({ length: 20 }, (_, i): [number, () => void] => [14 + i * 0.1, () => r.sound.turnSound(i % 4 < 2 ? "music" : "effects", i % 2 === 1)]),
   ])) },
   // every tune and every join between them
-  tunes: { seconds: 780, play: () => () => {} },
+  tunes: { seconds: 420, play: () => () => {} },
   // (a spin of the wheel needs up to 2.3 s to land: one cut short never lets its beds go, which the game cannot do)
   cycles1000: cycles(1000, 2.4),
   // Twenty real minutes, including a rest at home every minute and changes of both switches.
