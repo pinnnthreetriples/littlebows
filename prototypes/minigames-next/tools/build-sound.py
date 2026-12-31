@@ -1,13 +1,13 @@
 """The game's sounds: cuts, levels and packs them into src/audio/files (run by hand, after a recipe below changes).
 
-  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <folder of the six mp3> --whole <folder> [--only effects,music]
+  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <original takes> --music <soundtrack Masters folder> --whole <folder> [--only effects,music]
 
 `--whole` keeps the whole files (the bank, the tunes, places.json) between runs outside the repository. tools/cut-sound.py cuts the
-selected group into what the game loads. For --only music, keep effects.ogg and effects.m4a in that folder for the timing marks.
+selected group into what the game loads. Music-only builds can use the timing marks in the shipped core bank.
 
 The recordings are not in the repository, which is public: the BOOM Library licence lets them sound inside the game and forbids handing
 them out as sounds. So the effects go cut and mixed into ONE file, and only the parts of it, each of many sounds, are committed.
-Music: CC BY 4.0, credits in docs/SOUND.md.
+Music: original LittleBows score (docs/SOUND.md).
 
 Every file is written twice, .ogg (Opus) and .m4a (AAC): iPhones before iOS 18.4 cannot decode Ogg.
 A decoder may add or cut some silence at the start (AAC does): each file of effects starts with a mark at MARK s, and the game counts
@@ -86,19 +86,8 @@ LOWS, LOWS_HZ = -6, 260
 WIND = (WISP, "MAGMisc_BED NEUTRAL-Fujin", 14.0, 5.0, -17.0)
 LOOP_MIX = 0.8
 
-# file, the pieces of it that are played one after another [from s, to s], the fade at the end s, and how much its lows go down, dB
-# (then how much louder it is made, its peaks held): all of them are equally loud on a phone, not only in headphones.
-# Every tune comes to a rest of its own about 2 s before its end: there the next one comes in (`over` in src/design/parts/sound.ts), so
-# two tunes never play over each other. A second piece goes on where the same bars come again: the join is on a strike both have.
-TUNES = {
-    "black-waltz": ("The Black Waltz", [(23.0, 85.0)], 2.6, -2),
-    "show-must-be-go": ("The Show Must Be Go", [(0.0, 40.376), (180.013, 211.8)], 1.0, -5),
-    "one-eyed-maestro": ("One-eyed Maestro", [(18.0, 115.9)], 1.0, 0),
-    "magic-escape-room": ("Magic Escape Room", [(0.0, 80.95)], 2.5, -12, 5),
-    "snow-queen": ("The Snow Queen", [(0.0, 51.9)], 1.6, -3),
-    "carnivale-intrigue": ("Carnivale Intrigue", [(0.0, 37.909), (159.173, 197.4)], 0.6, -8),
-}
-MUSIC_LUFS, JOIN = -20, 0.03
+TUNES = json.loads(Path(__file__).with_name("soundtrack.json").read_text())
+MUSIC_LUFS = -20
 # A tune's own quiet places are lifted and its loud ones held, slowly: under the game's sounds a passage 10 dB down is not heard at all, as if
 # the music had gone. `share` of the way to its usual loudness, by no more than `up` and `down` dB, looked at over `over` s; from `rest` s
 # before its end it falls as it was played
@@ -229,6 +218,15 @@ def cylinders(packs: Path) -> np.ndarray:
     return x * 10 ** ((-23 - heard(x)) / 20)
 
 
+def finales(studio: Path, put) -> None:
+    """The two biggest reveals. Start Diamond Destiny at its piano pickup, keep Magic at the end."""
+    for key, master, start, length in (("award3", "01A", 0, 4.2), ("award4", "09C", 2.72, 10.9)):
+        x = read(studio / f"{master}.wav", start, length)
+        if len(x) != round(length * SR):
+            raise ValueError(f"{master} is shorter than the reveal")
+        put(key, fades(x, 0.006, 0.35), 0)
+
+
 def studio_cuts(studio: Path, put) -> None:
     """Original stereo foley takes and reward cues. Time marks below in ms."""
     def sample(key, start, length, level, attack=0.001, tail=0.025):
@@ -276,16 +274,9 @@ def studio_cuts(studio: Path, put) -> None:
     ring = sample("glass", 1650, 880, -35, attack=0.09, tail=0.44)
     put("glow", hall(layer(air, ring, 125), -12), 0)
 
-    # Leave the cadence intact. Remove only silence, then roll off the tail into the gap.
-    for i, (key, length, db) in enumerate((
-        ("tiny", 1080, -22), ("gift", 1420, -23), ("large", 2260, -17),
-        ("grand", 3460, -18), ("jackpot", 5150, -17),
-    )):
-        x = sample(key, 0, length, db, attack=0.004, tail=length / 5000)
-        # Narrow only the very wide finales. Preserve centre energy on a mono phone.
-        if i >= 3:
-            x = 0.8 * x + 0.2 * x.mean(axis=1, keepdims=True)
-        put(f"award{i}", x, 0)
+    for i, (key, length, db) in enumerate((("tiny", 1080, -22), ("gift", 1420, -23), ("large", 2260, -17))):
+        put(f"award{i}", sample(key, 0, length, db, attack=0.004, tail=length / 5000), 0)
+    finales(studio, put)
 
     # Four separate loops: neither the teeth nor the low bearing follow the paper exactly.
     paper = read(studio / "reel.wav", 0.38, 4.3)
@@ -368,26 +359,17 @@ def ride(x: np.ndarray) -> np.ndarray:
 
 
 def tune(folder: Path, name: str) -> None:
-    file, pieces, fade, lows, *more = TUNES[name]
-    n, x = int(JOIN * SR), np.zeros((0, 2))
-    for a, b in pieces:
-        # (the piece before is read `JOIN` s longer, and goes over into this one on the strike)
-        y = read(folder / f"{file}.mp3", a, b - a + (JOIN if (a, b) != pieces[-1] else 0))
-        if len(x):
-            t = np.linspace(0, np.pi / 2, n)[:, None]
-            y[:n] = x[-n:] * np.cos(t) ** 2 + y[:n] * np.sin(t) ** 2
-            x = x[:-n]
-        x = np.vstack([x, y])
-    x = fades(x * ride(x)[:, None], 0.005, fade)
+    # The WAV masters already have their opening and closing fades.
+    samples = ff("-i", str(folder / f"{TUNES[name]}.wav"), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-")
+    x = np.frombuffer(samples, np.float32).reshape(-1, 2)
+    x = x * ride(x)[:, None]
     raw, src = x.astype(np.float32).tobytes(), ["-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-"]
-    shelf = f"bass=g={lows}:f=350:w=0.5"
-    said = subprocess.run(["ffmpeg", "-hide_banner", *src, "-af", f"{shelf},loudnorm=I={MUSIC_LUFS}:TP=-2:LRA=20:print_format=json", "-f", "null", "-"], input=raw, capture_output=True, check=True).stderr.decode(errors="replace")
+    said = subprocess.run(["ffmpeg", "-hide_banner", *src, "-af", f"loudnorm=I={MUSIC_LUFS}:TP=-2:LRA=20:print_format=json", "-f", "null", "-"], input=raw, capture_output=True, check=True).stderr.decode(errors="replace")
     m = json.JSONDecoder().raw_decode(said[said.rindex("{") :])[0]
-    gain = min(MUSIC_LUFS - float(m["input_i"]), -1 - float(m["input_tp"]))
-    more_db = f",volume={more[0]}dB,alimiter=limit=0.89:level=false" if more else ""
-    common = ["-af", f"{shelf},volume={gain:.2f}dB{more_db}", "-ar", str(SR), "-ac", "2", "-map_metadata", "-1", "-vn", "-fflags", "+bitexact"]
-    ff(*src, *common, "-c:a", "libopus", "-b:a", "64k", str(OUT / f"{name}.ogg"), data=raw)
-    ff(*src, *common, "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(OUT / f"{name}.m4a"), data=raw)
+    gain = min(MUSIC_LUFS - float(m["input_i"]), -2 - float(m["input_tp"]))
+    common = ["-af", f"volume={gain:.2f}dB", "-ar", str(SR), "-ac", "2", "-map_metadata", "-1", "-vn", "-fflags", "+bitexact"]
+    ff(*src, *common, "-c:a", "libopus", "-b:a", "96k", "-vbr", "constrained", str(OUT / f"{name}.ogg"), data=raw)
+    ff(*src, *common, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(OUT / f"{name}.m4a"), data=raw)
     print(f"{name}: {len(x) / SR:.1f} s, {m['input_i']} LUFS, {gain:+.1f} dB")
 
 
@@ -406,8 +388,6 @@ def main() -> None:
         p.error("building effects requires --packs")
     if "music" in only and not a.music:
         p.error("building music requires --music")
-    if a.only == "music" and not all((OUT / name).is_file() for name in ("effects.ogg", "effects.m4a")):
-        p.error("--only music requires effects.ogg and effects.m4a in --whole for the timing marks")
     OUT.mkdir(parents=True, exist_ok=True)
     places = OUT / "places.json"
     with ThreadPoolExecutor(4) as ex:

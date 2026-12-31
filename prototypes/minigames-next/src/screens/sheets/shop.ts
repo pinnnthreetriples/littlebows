@@ -4,6 +4,7 @@
 import type { Container } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
+import { soundFor } from "../../core/sound";
 import { probeHook } from "../../core/probe";
 import type { ServerPack } from "../../services/api";
 import { accountPays, onWallet, packs, refresh, triesToPay } from "../../services/game";
@@ -136,7 +137,8 @@ export async function openShop(o: ShopOpts = {}): Promise<PayMethod | null> {
     }
     dim();
   });
-  void s.done.then(stop);
+  const previous = soundFor("shop", true);
+  void s.done.then(() => { stop(); soundFor(previous, true); });
   void refresh().catch(() => undefined);
   if (o.ways) cards[0]?.tap();
   await s.done;

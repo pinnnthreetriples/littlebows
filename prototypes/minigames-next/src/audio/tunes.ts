@@ -5,29 +5,36 @@
 import { playback as K } from "../design/parts/audioGraph";
 import { decode, type File, load, zero } from "./files";
 import told from "./tunes.json";
-import blackWaltzM4a from "./files/black-waltz.m4a?url";
-import blackWaltzOgg from "./files/black-waltz.ogg?url";
-import carnivaleIntrigueM4a from "./files/carnivale-intrigue.m4a?url";
-import carnivaleIntrigueOgg from "./files/carnivale-intrigue.ogg?url";
-import magicEscapeRoomM4a from "./files/magic-escape-room.m4a?url";
-import magicEscapeRoomOgg from "./files/magic-escape-room.ogg?url";
-import oneEyedMaestroM4a from "./files/one-eyed-maestro.m4a?url";
-import oneEyedMaestroOgg from "./files/one-eyed-maestro.ogg?url";
-import showMustBeGoM4a from "./files/show-must-be-go.m4a?url";
-import showMustBeGoOgg from "./files/show-must-be-go.ogg?url";
-import snowQueenM4a from "./files/snow-queen.m4a?url";
-import snowQueenOgg from "./files/snow-queen.ogg?url";
+import themeOgg from "./files/littlebows-theme.ogg?url";
+import themeM4a from "./files/littlebows-theme.m4a?url";
+import carouselOgg from "./files/golden-carousel.ogg?url";
+import carouselM4a from "./files/golden-carousel.m4a?url";
+import fortuneOgg from "./files/clockwork-fortune.ogg?url";
+import fortuneM4a from "./files/clockwork-fortune.m4a?url";
+import boutiqueOgg from "./files/midnight-boutique.ogg?url";
+import boutiqueM4a from "./files/midnight-boutique.m4a?url";
+import crystalOgg from "./files/crystal-wishes.ogg?url";
+import crystalM4a from "./files/crystal-wishes.m4a?url";
+import masqueradeOgg from "./files/grand-masquerade.ogg?url";
+import masqueradeM4a from "./files/grand-masquerade.m4a?url";
+import velvetOgg from "./files/velvet-dreams.ogg?url";
+import velvetM4a from "./files/velvet-dreams.m4a?url";
 
 const M = K.music;
-interface Track { name: keyof typeof told; file: File; trim?: number; held?: boolean }
+interface Track { name: keyof typeof told; file: File }
 const TUNES: readonly Track[] = [
-  { name: "black-waltz", file: [blackWaltzOgg, blackWaltzM4a] },
-  { name: "show-must-be-go", file: [showMustBeGoOgg, showMustBeGoM4a] },
-  { name: "one-eyed-maestro", file: [oneEyedMaestroOgg, oneEyedMaestroM4a] },
-  { name: "magic-escape-room", file: [magicEscapeRoomOgg, magicEscapeRoomM4a], trim: M.magicGain },
-  { name: "snow-queen", file: [snowQueenOgg, snowQueenM4a] },
-  { name: "carnivale-intrigue", file: [carnivaleIntrigueOgg, carnivaleIntrigueM4a], held: true },
+  { name: "littlebows-theme", file: [themeOgg, themeM4a] },
+  { name: "golden-carousel", file: [carouselOgg, carouselM4a] },
+  { name: "clockwork-fortune", file: [fortuneOgg, fortuneM4a] },
+  { name: "midnight-boutique", file: [boutiqueOgg, boutiqueM4a] },
+  { name: "crystal-wishes", file: [crystalOgg, crystalM4a] },
+  { name: "grand-masquerade", file: [masqueradeOgg, masqueradeM4a] },
+  { name: "velvet-dreams", file: [velvetOgg, velvetM4a] },
 ];
+const score: Partial<Record<string, Track["name"]>> = {
+  wheel: "golden-carousel", reels: "clockwork-fortune", room: "grand-masquerade",
+  shop: "midnight-boutique", chest: "crystal-wishes", streak: "crystal-wishes", profile: "velvet-dreams",
+};
 /** s: a piece, how early it begins inside itself, and the packets with the mark before that (11 of Opus, 10 of AAC) */
 const SEG = 8, PRE = 0.32, HEAD = { ogg: 0.22, m4a: 10240 / 48000 }; // not-look: written by tools/cut-sound.py
 
@@ -39,7 +46,12 @@ interface Recording { track: Track; data: ArrayBuffer; aac: boolean; first: Piec
 interface Tune extends Recording { gain: GainNode; at: number; ends: number; given: number; reading: boolean; rewound: boolean; srcs: Set<AudioBufferSourceNode> }
 
 export class Tunes {
-  private order: number[] = [];
+  private order: Track[] = [];
+  private scene = "home";
+  private sheet = "";
+  private readyAt = Infinity;
+  private wanted?: Track["name"];
+
   private tune: Tune | null = null;
   /** the one before it, until it has rung out */
   private leaving: Tune | null = null;
@@ -52,6 +64,16 @@ export class Tunes {
 
   /** `out`: where the music goes, once there is a context */
   constructor(private readonly on: () => boolean, private readonly ctx: () => AudioContext | null, private readonly out: () => GainNode) {}
+
+  /** A prewarmed scene is immediately restored. Only act if the player actually stays there. */
+  need(where: string, over: boolean): void {
+    if (over) this.sheet = where;
+    else this.scene = where;
+    const name = score[this.sheet] ?? score[this.scene];
+    if (name === this.wanted) return;
+    this.wanted = name;
+    this.readyAt = name ? (this.ctx()?.currentTime ?? 0) + M.stay : Infinity;
+  }
 
   /** The music is off: no tune is fetched or held. */
   stop(): void {
@@ -94,15 +116,17 @@ export class Tunes {
   }
   private async fetch(signal: AbortSignal): Promise<void> {
     try {
-      if (this.order.length < 2) {
-        const rest = TUNES.map((_, i) => i).filter((i) => !this.order.includes(i));
-        for (let i = rest.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [rest[i], rest[j]] = [rest[j], rest[i]];
+      if (!this.order.length) {
+        this.order = [...TUNES];
+        // The first visit always opens with the signature. Later rounds shuffle all seven.
+        const first = this.tune ? 0 : 1;
+        for (let i = this.order.length - 1; i > first; i--) {
+          const j = first + Math.floor(Math.random() * (i + 1 - first));
+          [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
         }
-        this.order.push(...rest);
+        if (this.order[0] === this.tune?.track) this.order.push(this.order.shift()!);
       }
-      const track = TUNES[this.order[0]];
+      const track = this.order[0];
       const got = await load(track.file, async (data, aac) => {
         const r: Recording = { track, data, aac, first: null };
         r.first = await this.piece(r, 0);
@@ -118,11 +142,28 @@ export class Tunes {
     } catch (e) {
       if (signal.aborted) return;
       // One broken file must not block the rest of the playlist.
+      if (this.order[0].name === this.wanted) this.readyAt = Infinity;
       this.order.push(this.order.shift()!);
       this.miss(e);
     } finally {
       if (!signal.aborted) this.request = this.reading = null;
     }
+  }
+
+  private requestScene(): void {
+    if (performance.now() < this.notBefore) return;
+    const i = this.order.findIndex((track) => track.name === this.wanted);
+    if (i < 0) {
+      this.readyAt = Infinity;
+      return;
+    }
+    // A track loaded for an earlier visit can wait its turn without holding a decoded piece.
+    if (this.next) {
+      this.order.push(this.next.track);
+      this.next = null;
+    }
+    this.order.unshift(...this.order.splice(i, 1));
+    void this.read();
   }
 
   /** Now and then: is the next tune due, or the next piece of this one? Both are given to the phone ahead, to the sample. A tune comes in as
@@ -133,7 +174,13 @@ export class Tunes {
     const t = c.currentTime;
     if (this.leaving) this.feed(this.leaving);
     if (was) this.feed(was);
-    const due = was ? was.ends - M.over : t;
+    let due = was ? was.ends - M.over : t;
+    // A scene can bring its tune forward once per round. Keep playing until the first piece
+    // has decoded. A slow response for a scene we left stays queued for the normal join.
+    const settled = was && !this.leaving && t >= this.readyAt && t - was.at >= M.stay;
+    const changing = settled && this.next && this.next.track.name === this.wanted && t < due;
+    if (changing) due = t;
+    else if (settled && !this.reading && t < due - M.readAhead) this.requestScene();
     if (!this.next && due - t < M.readAhead) void this.read();
     if (due - t > M.sure) return;
     // no next one in time: this one again, from its first piece
@@ -142,17 +189,22 @@ export class Tunes {
     if (!incoming) return;
     this.next = null;
     const { track, data, aac, first } = incoming;
+    if (track.name === this.wanted) this.readyAt = Infinity;
     // (what is asked for at this very moment begins a little later than it says, and the pieces after it would not fit)
     // (and on a whole sample: between two the browser would work out every one anew from its neighbours, and the highs go)
     const at = Math.round(Math.max(t + M.soon, due) * c.sampleRate) / c.sampleRate, gain = c.createGain();
     gain.connect(this.out());
     gain.gain.value = 0;
     gain.gain.setValueAtTime(0, at);
-    gain.gain.setTargetAtTime(M.level * (track.trim ?? 1), at, (was && was.ends > t ? M.change : M.first) / 3);
+    gain.gain.setTargetAtTime(M.level, at, (was && was.ends > t ? M.change : M.first) / 3);
     if (was) was.first = null;
     if (was && was.ends > at) {
-      const tail = was.track.held ? M.tail.held : M.tail.normal;
-      was.gain.gain.setTargetAtTime(0, at + tail, M.tail.fall);
+      if (changing) {
+        // Already scheduled pieces may extend well beyond the new end.
+        was.ends = at + M.over;
+        was.gain.gain.setTargetAtTime(0, at, M.sceneFade);
+        for (const src of was.srcs) src.stop(was.ends);
+      } else was.gain.gain.setTargetAtTime(0, at + M.tail.normal, M.tail.fall);
       this.leaving = was;
     }
     if (was) this.over(was);

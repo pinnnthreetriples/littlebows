@@ -45,15 +45,13 @@ export const playback = {
     /** the first tune, and one that came late, comes in over `first`. Every tune comes to a rest of its own about `over` s before its end
      *  (tools/build-sound.py): the next one comes in there, over `change`, under the last chord. It is read `readAhead` s before its
      *  moment and given to the phone `sure` s before it */
-    first: 2.5, change: 1.1, over: 2.25, readAhead: 18, sure: 3,
+    first: 0.3, change: 1.1, over: 2.25, readAhead: 18, sure: 3,
     /** A tune is decoded piece by piece (tools/cut-sound.py), each `lead` s before it is heard; over `join` one gives way to the next, both
      *  playing the same music. `soon`: what is to start at once is asked for this much later */
     lead: 6, join: 0.01, soon: 0.01,
-    /** Integrated level of Magic Escape Room is -15 LUFS, the others -20. */
-    magicGain: 10 ** (-5 / 20),
-    /** Seconds after the incoming cue before damping the previous tail, then its time constant.
-     *  Maestro already falls away very quickly. Carnivale holds almost to the cut. */
-    tail: { normal: 0.85, held: 0.38, fall: 0.72 },
+    /** Ignore brief visits. During a scene change fade the still-playing phrase from the entrance of its replacement. */
+    stay: 2, sceneFade: 0.35,
+    tail: { normal: 0.85, fall: 0.72 },
     /** If the next file is still unavailable, reuse the current buffer before its tail runs out. */
     fallback: 1.1,
     /** how loud it stays under what happens over it, and how fast it goes there. It steps back and never goes: over the game's sounds a
