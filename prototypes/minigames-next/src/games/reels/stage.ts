@@ -211,7 +211,8 @@ export class Stage {
     this.desk = new Desk(acts, on, lamps, rig);
     yield;
     this.foot.width = W;
-    this.low.addChild(this.foot, this.desk);
+    // The dial and gears extend past the gold trim. Cover them in the bottom safe area.
+    this.low.addChild(this.desk, this.foot);
     this.desk.moves.mate = this.arch.moves;
     this.bulbs = [...this.arch.bulbs, ...this.desk.bulbs];
     this.marquee = new Marquee(R.arch.bulbs.length, this.bulbs.length);
@@ -355,7 +356,7 @@ export class Stage {
     this.quake.tall = h;
     this.room = quakeLook.foot.room + foot;
     this.settle();
-    this.foot.y = C.h * C.k - 1;
+    this.foot.y = C.h * C.k;
     this.foot.height = foot + quakeLook.foot.more;
     yield;
     this.wind.place(top, this.deskY + C.over - top);
