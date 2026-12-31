@@ -42,17 +42,25 @@ async def to_admins(
     rows: Rows | None = None,
     *,
     others: str | None = None,
+    replace: str | None = None,
 ) -> bool:
     """Commits before it sends, so call it with nothing of yours unfinished: the admins are told
     in turn, and no connection waits for Telegram's answers. With `others` the buttons are the
     main admin's: the rest read that line instead (a group of admins gets both, and a press of
     anybody else is refused there). False: nobody was told. What is said once and must not be lost
-    goes through services/admin_alerts.py."""
-    return (await attempt(uow, bot, config, text, rows, others))[0]
+    goes through services/admin_alerts.py. With `replace` (a name of the kind of notice) the previous
+    notice of that kind is deleted from each chat once the new one is there."""
+    return (await attempt(uow, bot, config, text, rows, others, replace))[0]
 
 
 async def attempt(
-    uow: Uow, bot: Bot, config: Settings, text: str, rows: Rows | None, others: str | None
+    uow: Uow,
+    bot: Bot,
+    config: Settings,
+    text: str,
+    rows: Rows | None,
+    others: str | None,
+    replace: str | None = None,
 ) -> tuple[bool, list[TelegramAPIError]]:
     """`to_admins`, and why some of them were not told."""
     targets = await admin_targets(uow, config)
@@ -70,12 +78,27 @@ async def attempt(
             body = f"{text}\n\n{others}"
             buttons = buttons if chat_id < 0 else []  # a group's id is negative
         try:
-            await bot.send_message(chat_id, body, reply_markup=to_markup(buttons))
+            sent = await bot.send_message(chat_id, body, reply_markup=to_markup(buttons))
             delivered = True
+            if replace:
+                await _replace_last(bot, replace, chat_id, sent.message_id)
         except TelegramAPIError as error:
             logger.warning("Admin notification to %s failed: %s", chat_id, error)
             failures.append(error)
     return delivered, failures
+
+
+# The last notice of each kind in each chat (`to_admins(replace=...)`). Only in memory: after a
+# restart the notices already in the chats simply stay.
+_LAST: dict[tuple[str, int], int] = {}
+
+
+async def _replace_last(bot: Bot, kind: str, chat_id: int, message_id: int) -> None:
+    old = _LAST.get((kind, chat_id))
+    _LAST[kind, chat_id] = message_id
+    if old is not None and old != message_id:
+        with suppress(TelegramAPIError):  # a notice older than 48 hours cannot be deleted
+            await bot.delete_message(chat_id, old)
 
 
 async def to_client(bot: Bot, uow: Uow, user_id: int, text: str, /, **values: object) -> bool:
