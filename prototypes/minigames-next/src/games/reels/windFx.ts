@@ -248,8 +248,8 @@ export class WindFx {
   get holds(): boolean {
     return this.watch.on && !this.leaving;
   }
-  /** the clockwork comes; `hint`: it says what to do, and the glove shows it */
-  open(hint: boolean): void {
+  /** The watch comes with the instruction and the glove. */
+  open(): void {
     if (this.leaving || this.full) return;
     if (!this.watch.on) {
       const S = L.rise;
@@ -257,7 +257,7 @@ export class WindFx {
       this.punch = 0;
     }
     this.watch.open();
-    this.asks = hint;
+    this.asks = true;
   }
   /** what to do is said and shown once the clockwork stands: they never cross its way up */
   private ask(): void {
@@ -374,7 +374,6 @@ export class WindFx {
     this.eyeV += E.eye;
     this.words.hush();
     this.hand.hide();
-    this.watch.open();
     this.finale.strike();
   }
   /** time is let go: the watch opens its dial and draws the screen in */

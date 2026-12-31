@@ -571,7 +571,7 @@ export class Machine {
     this.stage.launch(quick, quick, gap, false);
     this.shown = null;
     this.asking = Infinity;
-    const over = wind.start(quick, false, false);
+    const over = wind.start(quick, "demo");
     this.mark();
     reels.forEach((r, i) => r.start(i * gap));
     await this.acts.wait(quick ? spinLook.demoSpinS.quick : spinLook.demoSpinS.normal);
@@ -625,7 +625,7 @@ export class Machine {
     counter.burns = charged ? spinLook.charged.heat : 0;
     this.shown = null;
     this.asking = 0;
-    const over = wind.start(quick, next, gears);
+    const over = wind.start(quick, { next, gears });
     this.mark();
     reels.forEach((r, i) => r.start(i * gap));
     let show: ReelsPlay | null = null, wrong: unknown = null;

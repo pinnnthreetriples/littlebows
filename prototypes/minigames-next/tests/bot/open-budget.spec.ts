@@ -9,7 +9,7 @@ import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { DEMO, demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
-import { tapBoard } from "./reelsPage";
+import { tapBoard, until } from "./reelsPage";
 import { sent, watchSent } from "./reelsSent";
 import { allFrames, homeAtRest } from "./tg";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, tgBack, withdrawBody } from "./tg";
@@ -208,7 +208,7 @@ async function putOff(page: Page): Promise<() => Promise<void>> {
   return () => page.evaluate(() => (window as unknown as { __over(): void }).__over());
 }
 
-interface ReelsReport { made: boolean; staged: boolean; still: boolean; quiet: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
+interface ReelsReport { made: boolean; staged: boolean; still: boolean; quiet: boolean; catch: boolean; storm: boolean; big: boolean; board: string | null; ruled: boolean; coupon: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** the red page of the reels' discount, by what it says of itself (games/chest/sale.ts) */
 interface SalePage { asking: boolean; buttons: { x: number; y: number; word: string }[] }
@@ -662,16 +662,26 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
 
 // «Тапай, заводи»: tapped to the top, the storm, the dive into the stone. All of it is made with the scene.
 test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", DEMO, async ({ page }) => {
-  await reelsScene(page, 4);
+  // Two spins before the automatic watch. Keep the second win small and the third spin empty.
+  await reelsScene(page, 4, "&stars=5");
+  for (let n = 1; n <= 2; n++) {
+    await tapLabel(page, "gem");
+    await until(page, (r) => r.busy, `spin ${n} starts`);
+    await until(page, (r) => !r.busy, `spin ${n} ends`);
+  }
   await mark(page);
   const from = Date.now();
   await tapLabel(page, "gem");
   const { width, height } = page.viewportSize()!;
+  let storm = false;
   // a finger that drums on the reels until they stand
   await expect.poll(async () => {
     await page.mouse.click(width / 2, height * 0.4);
-    return (await reels(page))!.still && Date.now() - from > 3000;
+    const state = (await reels(page))!;
+    storm ||= state.storm;
+    return state.still && Date.now() - from > 3000;
   }, { timeout: 60_000, intervals: [100], message: "the reels stand" }).toBe(true);
+  expect(storm, "the player wound the automatic watch to the top").toBe(true);
   const all = await take(page, Date.now() - from);
   const line = `canvases ${all.canvases}, sent ${all.uploads} (${all.uploadList.join(" ")}), draw calls at most ${all.drawsMax}`;
   console.log(`${line}; frames ${all.frames}, longest work ${all.jsMax} ms, over 16.7 ms ${all.jsOver16}`);
