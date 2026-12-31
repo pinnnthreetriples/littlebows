@@ -4,11 +4,13 @@ from collections.abc import AsyncIterator
 
 import pytest
 from aiogram.methods import SendMessage, SendRichMessage
+from aiogram.types import MessageEntity
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.handlers.admin.repeat import repeat_section
 from shop_bot.handlers.admin.repeat_inputs import on_links, on_message
 from shop_bot.repos.uow import Uow
+from shop_bot.services.entities import utf16_len
 from shop_bot.services.errors import Notice
 from tests.handlers.direct_messaging import Panel, calls, labels, packed, repeat_made
 from tests.handlers.harness import ADMIN_ID, RecordingSession
@@ -133,6 +135,34 @@ async def test_the_example_sends_every_message_to_the_admin_and_the_screen_goes_
         (ADMIN_ID, "Первое"),
         (ADMIN_ID, "Второе"),
     ]
+
+
+async def test_preview_keeps_plain_body_and_manual_blockquote(panel: Panel) -> None:
+    broadcast = await repeat_made(panel, "Черновик")
+    first = (await panel.ctx.uow.repeat.messages(broadcast.id))[0]
+    await _go(panel, "replace", broadcast.id, str(first.id))
+    text = "🎁 Акция дня\n\nОбычный текст с жирным.\n\nВыделенная цитата"
+    entities = [
+        MessageEntity(
+            type="bold",
+            offset=utf16_len(text[: text.index("жирным")]),
+            length=utf16_len("жирным"),
+        ),
+        MessageEntity(
+            type="blockquote",
+            offset=utf16_len(text[: text.index("Выделенная цитата")]),
+            length=utf16_len("Выделенная цитата"),
+        ),
+    ]
+    await on_message(panel.message(text, entities), panel.ctx, await panel.input_payload())
+    await _go(panel, "test", broadcast.id)
+    assert isinstance(panel.bot.session, RecordingSession)
+    rich_calls = [c for c in panel.bot.session.calls if isinstance(c, SendRichMessage)]
+    assert rich_calls and rich_calls[-1].rich_message.html == (
+        "<h3>🎁 Акция дня</h3>"
+        "<p>Обычный текст с <b>жирным</b>.</p>"
+        "<blockquote>Выделенная цитата</blockquote>"
+    )
 
 
 async def test_link_buttons_are_picked_removed_and_an_own_one_is_added(panel: Panel) -> None:

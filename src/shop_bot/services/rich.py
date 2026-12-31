@@ -23,6 +23,7 @@ SENTENCE_ENDS = (".", "!", "?", ":", "…", ";", ",")
 
 
 BLOCKQUOTE_TYPES = frozenset({"blockquote", "expandable_blockquote"})
+BLOCK_ENTITY_TYPES = BLOCKQUOTE_TYPES | {"pre"}
 
 
 @dataclass(frozen=True)
@@ -97,9 +98,98 @@ def rich_html(parts: Parts, text: str) -> str | None:
     return "".join(_html(b) for b in found)
 
 
+def _decode_utf16(raw: bytes, start: int, end: int) -> str:
+    return raw[start * 2 : end * 2].decode("utf-16-le")
+
+
+def _slice_entities(entities: list[MessageEntity], start: int, end: int) -> list[MessageEntity]:
+    out: list[MessageEntity] = []
+    for entity in entities:
+        lo, hi = max(entity.offset, start), min(entity.offset + entity.length, end)
+        if hi > lo:
+            out.append(entity.model_copy(update={"offset": lo - start, "length": hi - lo}))
+    return out
+
+
+def _trim_newlines(raw: bytes, start: int, end: int) -> tuple[str, int, int]:
+    text = _decode_utf16(raw, start, end)
+    lead = len(text) - len(text.lstrip("\n"))
+    trail = len(text) - len(text.rstrip("\n"))
+    new_start = start + lead
+    new_end = max(new_start, end - trail)
+    return _decode_utf16(raw, new_start, new_end), new_start, new_end
+
+
+def _render_block_entity(
+    raw: bytes, entity: MessageEntity, start: int, end: int, inline: list[MessageEntity]
+) -> str | None:
+    text, trimmed_start, trimmed_end = _trim_newlines(raw, start, end)
+    if not text.strip():
+        return None
+    if entity.type == "pre":
+        escaped = html_decoration.quote(text)
+        if entity.language:
+            return html_decoration.pre_language(escaped, entity.language)
+        return html_decoration.pre(escaped)
+    inner = html_decoration.unparse(
+        text, _slice_entities(inline, trimmed_start, trimmed_end)
+    ).replace("\n", "<br>")
+    if entity.type == "expandable_blockquote":
+        return f"<blockquote expandable>{inner}</blockquote>"
+    return f"<blockquote>{inner}</blockquote>"
+
+
+def _render_plain_segment(
+    raw: bytes, start: int, end: int, inline: list[MessageEntity], *, allow_title: bool
+) -> list[str]:
+    out: list[str] = []
+    pos = start
+    for part in _decode_utf16(raw, start, end).split("\n\n"):
+        part_len = len(part.encode("utf-16-le")) // 2
+        part_start, part_end = pos, pos + part_len
+        pos = part_end + 2  # "\n\n" is two UTF-16 code units
+        chunk, trimmed_start, trimmed_end = _trim_newlines(raw, part_start, part_end)
+        if not chunk.strip():
+            continue
+        inner = html_decoration.unparse(
+            chunk, _slice_entities(inline, trimmed_start, trimmed_end)
+        ).replace("\n", "<br>")
+        tag = "h3" if allow_title and not out and is_title(chunk) else "p"
+        out.append(f"<{tag}>{inner}</{tag}>")
+    return out
+
+
 def rich_body(text: str, entities: list[MessageEntity]) -> str | None:
-    """Rich markup for a standalone text message (e.g. a repeating broadcast)."""
-    return rich_html(Parts(body=(text, entities)), text)
+    """Rich markup for a standalone broadcast message: keeps the admin's Telegram formatting
+    (manual blockquotes, expandable blockquotes, preformatted blocks and inline styles) without
+    wrapping the rest of the body in a forced blockquote."""
+    if not text.strip():
+        return None
+    raw = text.encode("utf-16-le")
+    total = len(raw) // 2
+    inline = [e for e in entities if e.type not in BLOCK_ENTITY_TYPES]
+    block_entities = sorted(
+        (e for e in entities if e.type in BLOCK_ENTITY_TYPES),
+        key=lambda e: (e.offset, -e.length),
+    )
+    rendered: list[str] = []
+    cursor = 0
+    for entity in block_entities:
+        start = max(cursor, min(entity.offset, total))
+        end = max(start, min(entity.offset + entity.length, total))
+        if end <= start:
+            continue
+        if start > cursor:
+            rendered.extend(
+                _render_plain_segment(raw, cursor, start, inline, allow_title=not rendered)
+            )
+        block_html = _render_block_entity(raw, entity, start, end, inline)
+        if block_html is not None:
+            rendered.append(block_html)
+        cursor = end
+    if cursor < total:
+        rendered.extend(_render_plain_segment(raw, cursor, total, inline, allow_title=not rendered))
+    return "".join(rendered) or None
 
 
 def rich_message(html: str) -> InputRichMessage:

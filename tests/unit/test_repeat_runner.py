@@ -7,16 +7,19 @@ import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import SendMessage, SendPhoto, SendRichMessage
+from aiogram.types import MessageEntity
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.repeat import RepeatDelivery
 from shop_bot.repos.uow import Uow
 from shop_bot.services import broadcast as pacing
+from shop_bot.services.entities import dump_entities, utf16_len
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.repeat import runner
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 from tests.unit.repeat_helpers import (
+    calls,
     deleted,
     make,
     make_due,
@@ -28,6 +31,7 @@ from tests.unit.repeat_helpers import (
     tick,
     users,
 )
+from tests.unit.repeat_helpers import text as repeat_text
 
 ONE, TWO, THREE = 101, 102, 103
 
@@ -208,3 +212,30 @@ async def test_a_run_still_going_makes_the_next_one_skip(sessionmaker, bot) -> N
     await make_due(sessionmaker, bid, utc_now() - timedelta(seconds=1))
     await tick(sessionmaker, bot)
     assert texts_to(bot, ONE) == ["Долго"]
+
+
+async def test_broadcast_send_keeps_plain_paragraphs_and_manual_quotes(
+    sessionmaker: async_sessionmaker, bot: Bot
+) -> None:
+    await users(sessionmaker, {ONE: "ru"})
+    body = "🎁 ХАЛЯВА В БОТЕ\n\nОбычный текст под заголовком.\n\nРучная цитата\n\nИ снова обычный."
+    entities = dump_entities(
+        [
+            MessageEntity(
+                type="blockquote",
+                offset=utf16_len(body[: body.index("Ручная цитата")]),
+                length=utf16_len("Ручная цитата"),
+            )
+        ]
+    )
+    bid = await make(sessionmaker, repeat_text(body, entities=entities), interval_minutes=60)
+    await switch_on(sessionmaker, bid)
+    await tick(sessionmaker, bot)
+    (sent,) = calls(bot, SendRichMessage)
+    assert sent.chat_id == ONE
+    assert sent.rich_message.html == (
+        "<h3>🎁 ХАЛЯВА В БОТЕ</h3>"
+        "<p>Обычный текст под заголовком.</p>"
+        "<blockquote>Ручная цитата</blockquote>"
+        "<p>И снова обычный.</p>"
+    )
