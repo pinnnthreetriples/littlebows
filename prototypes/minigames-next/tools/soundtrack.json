@@ -1,4 +1,9 @@
 {
-  "clockwork-fortune": "04",
-  "golden-carousel": "03B"
+  "clockwork-fortune": {"source": "04.wav"},
+  "carnivale-intrigue": {"source": "carnivale-intrigue.m4a", "start": 30, "fadeIn": 0.035},
+  "show-must-be-go": {"source": "show-must-be-go.m4a", "end": 40, "fadeOut": 0.78},
+  "black-waltz": {"source": "black-waltz.m4a", "start": 43, "fadeIn": 0.035},
+  "one-eyed-maestro": {"copy": true},
+  "magic-escape-room": {"copy": true},
+  "snow-queen": {"copy": true}
 }

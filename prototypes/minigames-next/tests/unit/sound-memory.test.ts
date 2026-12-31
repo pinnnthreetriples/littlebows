@@ -323,7 +323,13 @@ describe("the LittleBows score", () => {
       await b.pass(now.ends - b.t);
       expect(tunes(e).tune!.track.name).not.toBe(now.track.name);
     }
-    expect([...heard].sort()).toEqual(Object.keys(told).sort());
+    expect([...heard].sort()).toEqual([
+      "black-waltz", "carnivale-intrigue", "clockwork-fortune", "magic-escape-room", "one-eyed-maestro", "show-must-be-go", "snow-queen",
+    ]);
+    expect(told["black-waltz"].seconds).toBeCloseTo(19);
+    expect(told["show-must-be-go"].seconds).toBeCloseTo(40);
+    expect(told["carnivale-intrigue"].seconds).toBeCloseTo(46.136);
+    expect(M.level / 0.85).toBeCloseTo(10 ** (-4 / 20), 5);
   });
   it.each([
     ["reels", false], ["streak", true], ["shop", true], ["chest", true], ["profile", false],
@@ -335,12 +341,22 @@ describe("the LittleBows score", () => {
     // Profile also preloads the button sounds for the effects switch.
     expect(b.asked).toEqual(["clockwork-fortune.m4a", ...(where === "profile" ? ["core.m4a"] : [])]);
   });
-  it.each(["wheel", "room"])("crossfades once into %s and releases all of the old pieces", async (where) => {
+  it.each([
+    ["wheel", "carnivale-intrigue", 1], ["room", "magic-escape-room", M.roomTrim],
+  ] as const)("crossfades once into %s and releases all of the old pieces", async (where, track, trim) => {
     const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
     e.need(where, false);
     await b.pass(M.stay + 1);
     const next = tunes(e).tune!;
-    expect(next.track.name).toBe("golden-carousel");
+    expect(next.track.name).toBe(track);
+    const into = next.gain.gain.log, out = first.gain.gain.log.slice(-into.length);
+    expect(into.length).toBeGreaterThan(2);
+    expect(into[0][1]).toBe(0);
+    expect(out.at(-1)![1]).toBe(0);
+    for (const [i, [, level, at]] of into.entries()) {
+      expect(out[i][2]).toBe(at);
+      expect(Math.hypot(level / trim, out[i][1])).toBeCloseTo(M.level, 6);
+    }
     expect(first.ends).toBeCloseTo(next.at + M.over);
     expect(tunes(e).leaving).toBe(first);
     await b.pass(M.over + 1);
@@ -351,15 +367,15 @@ describe("the LittleBows score", () => {
     e.need(where, false);
     await b.pass(M.stay + 1);
     expect(tunes(e).tune).toBe(next);
-    expect(b.asked).toEqual(["clockwork-fortune.m4a", "golden-carousel.m4a"]);
+    expect(b.asked).toEqual(["clockwork-fortune.m4a", `${track}.m4a`]);
   });
-  it("a late carousel cannot interrupt Clockwork Fortune once the player has left", async () => {
+  it("a late wheel track cannot interrupt Clockwork Fortune once the player has left", async () => {
     const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
     let finish!: () => void;
-    b.holds["golden-carousel"] = new Promise<void>((r) => (finish = r));
+    b.holds["carnivale-intrigue"] = new Promise<void>((r) => (finish = r));
     e.need("wheel", false);
     await b.pass(M.stay + 1);
-    expect(b.asked).toContain("golden-carousel.m4a");
+    expect(b.asked).toContain("carnivale-intrigue.m4a");
     e.need("home", false);
     finish();
     await b.pass(4);
@@ -367,15 +383,15 @@ describe("the LittleBows score", () => {
     expect(tunes(e).leaving).toBeNull();
     e.need("room", false);
     await b.pass(M.stay + 1);
-    expect(tunes(e).tune!.track.name).toBe("golden-carousel");
-    expect(b.asked).toEqual(["clockwork-fortune.m4a", "golden-carousel.m4a"]);
+    expect(tunes(e).tune!.track.name).toBe("magic-escape-room");
+    expect(b.asked).toEqual(["clockwork-fortune.m4a", "carnivale-intrigue.m4a", "magic-escape-room.m4a"]);
   });
-  it("a missing carousel retries only at the normal join and Clockwork continues from its buffer", async () => {
+  it("reuses Clockwork from memory if every other file is missing", async () => {
     const e = await b.start({ lbSoundOff: "1" }), first = tunes(e).tune!;
-    b.broken = (file) => file.startsWith("golden-carousel.");
+    b.broken = (file) => !file.startsWith("clockwork-fortune.");
     e.need("wheel", false);
     await b.pass(first.ends - M.over - M.readAhead - b.t - 1);
-    expect(b.asked).toEqual(["clockwork-fortune.m4a", "golden-carousel.m4a"]);
+    expect(b.asked).toEqual(["clockwork-fortune.m4a", "carnivale-intrigue.m4a"]);
     await b.pass(first.ends - b.t);
     const repeated = tunes(e).tune!;
     expect(repeated).not.toBe(first);

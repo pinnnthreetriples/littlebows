@@ -10,36 +10,41 @@ Each piece is there twice: Opus in `.ogg`, and AAC in `.m4a` for what cannot dec
 
 ## Music
 
-The soundtrack was generated for LittleBows with OpenAI Sound. The numbered WAV masters stay outside git.
-`tools/soundtrack.json` maps the two playlist files to those masters.
+Clockwork Fortune (OpenAI Sound, LittleBows master 04) opens the first round. Shuffle the other six,
+then shuffle all seven for each new round, avoiding an immediate repeat. After a two-second visit,
+a screen can bring a track forward once in that round. Other screens leave the music alone. A late
+response after leaving the screen can wait in the queue for a normal transition.
 
-| Screen | Preferred music | Master |
-| --- | --- | --- |
-| Opening and reels | Clockwork Fortune | 04 |
-| Wheel and secret room | Golden Carousel B, game edit | 03B |
+| Track | Preferred screen | Source or edit | Seconds |
+| --- | --- | --- | ---: |
+| Clockwork Fortune | Opening and reels | 04.wav | 95.47 |
+| The Black Waltz | Rotation | From 0:43 | 19 |
+| The Show Must Be Go | Rotation | First 40 s, fade last 780 ms | 40 |
+| One-eyed Maestro | Rotation | Existing game excerpt | 97.9 |
+| Magic Escape Room | Secret room | Existing game excerpt | 80.95 |
+| The Snow Queen | Rotation | Existing game excerpt | 51.9 |
+| Carnivale Intrigue | Wheel | From 0:30 | 46.136 |
 
-Clockwork Fortune opens the playlist. Entering the reels directly keeps the opening phrase playing.
-The wheel and secret room can bring the carousel forward after 2 s. Other screens keep the current music.
-The two tracks alternate, with the old one playing until the first piece of the new one is ready.
-A late response after leaving a screen can wait in the queue for the next transition.
+`tools/soundtrack.json` refers to the old game excerpts, before segmentation. In the music source folder
+put 04.wav from the external masters alongside the six legacy .m4a and .ogg pairs from
+`4d641490a:prototypes/minigames-next/src/audio/files/`. Reuse unchanged pairs directly. For the three
+edits decode AAC once, cut and fade at 48 kHz, then level and encode both formats.
 
-The 62.73 s carousel edit opens at 0:25 of the master. The original opening returns at 0:22 for about
-nine seconds. The second half keeps the F major passage and a short closing cadence. The cuts in
-`tools/build-sound.py` happen before levelling and encoding, so both codecs use the same phrasing.
-
-- Target -20 LUFS before encoding, with gain capped at -2 dBTP. Use stereo Opus at 96 kb/s and AAC at 128 kb/s.
-  Check the whole encodes with FFmpeg `ebur128=peak=true`.
-- Crossfade over 2.25 s. At a natural join the incoming track reaches 95% after 1.1 s and the outgoing tail
-  starts fading after 0.85 s. For a screen change, fade the outgoing phrase immediately and stop its scheduled pieces at the new end.
+- Target -20 LUFS before encoding, with gain capped at -2 dBTP on new encodes. Check the whole encodes
+  with FFmpeg `ebur128=peak=true`. Apply -5 dB to the older -15 LUFS room mix at playback.
+  Lower the entire background playlist by 4 dB relative to the previous 0.85 gain. Effects and stingers keep their levels.
+- Sine/cosine crossfades use a common audio clock. Scene changes take 2.25 s. At natural joins start
+  2.25 s before the end (3.15 s for Maestro), reaching full level in 1.65 s (1.1 s for Maestro and Clockwork).
+  Shorten both envelopes together if decoding finishes late.
 - Prefetch 18 s before the transition and normally schedule it 3 s ahead. If the next recording is missing 1.1 s before the join,
   repeat the current tune. A failed file moves to the end of the queue.
 - A tune is decoded in pieces of 8 s, each about 6 s before it is heard (`src/audio/tunes.ts`), and joined by 10 ms of the same samples on
   both sides. A piece is let go when it has sounded. The outgoing tune keeps only what is left of it.
-- Lift quiet passages with `RIDE`. Ease the boost around isolated accents so that a single peak does not lower the whole track.
+- For Clockwork Fortune lift quiet passages with `RIDE`. Ease the boost around isolated accents so that a single peak does not lower the whole track.
 - Under a show the music steps back (`music.under`), to half at the least, and no step is quicker than `music.move`. No silence before a blow.
 - The page left and come back to: all the sound goes and comes softly (`sleep`, `wake`).
 
-### Credits for earlier builds
+### Credits for the six returning tracks
 
 All under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: an excerpt of each, levelled.
 
@@ -52,7 +57,7 @@ All under [Creative Commons: By Attribution 4.0](https://creativecommons.org/lic
 The effects combine original foley and musical cues with BOOM Library's «Magic Wisp» and «Casual UI»: cut, levelled and packed into nine files (`src/audio/parts.json`). The
 BOOM licence allows sounds inside a game and forbids handing them out as sounds: never commit the packs' own files or a sound on its own.
 
-`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <Masters> --whole <empty folder>` makes every file again
+`uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --studio <folder of original takes> --music <music-sources> --whole <empty folder>` makes every file again
 and cuts it (`--only effects`: the effects alone). Keep the whole files: a new cut starts from them. Each sound's recipe (which take, from where, how loud, in how many layers) is in it.
 
 The effects bus runs at 0.82 before the shared limiter. Encoded bursts can overshoot full scale on decode.
@@ -94,7 +99,7 @@ The last slow symbols and the pulse come from the picture itself. A hand stop pl
 
 Keep the nine original WAV takes together outside git. The effects-only command is
 `python tools/build-sound.py --packs <packs> --studio <takes> --whole <folder of the whole files> --only effects` with NumPy and FFmpeg installed.
-For music alone use `--only music --music <Masters> --whole <folder>`. The cutter reads timing marks from the shipped core bank.
+For music alone use `--only music --music <music-sources> --whole <folder>`. The cutter reads timing marks from the shipped core bank.
 Add `--only music` to the check below if the folder contains only music.
 Run `python tools/cut-sound.py <folder> --check` to verify both formats without overwriting the game files.
 The studio folder holds pawl, latch, reel, glass, paper, tiny, gift and large, plus LittleBows Playful C
