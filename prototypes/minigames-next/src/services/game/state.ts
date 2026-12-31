@@ -43,7 +43,7 @@ export const gameOf = (kind: string): ServerState["games"][number] | null => sta
 export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!gameOf("mines")?.tiers.length);
 
 /** «Барабаны» are open to this player, or a prize he won there waits for his answer. */
-export const reelsOpen = (): boolean => DEMO || !!(state?.reels || state?.reels_waits);
+export const reelsOpen = (s = state): boolean => DEMO || !!(s?.reels || s?.reels_waits);
 /** … to this admin alone: the players do not see them yet. */
 export const reelsPreview = (): boolean => state?.reels_preview === true;
 /** A game beside the wheel is open to this player: the home has something to stand for without it. */

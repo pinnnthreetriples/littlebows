@@ -9,7 +9,8 @@ const ID = "virtual:lb-assets";
 /** Bundles of a scene the start knows nothing of: their list is a piece of its own ("virtual:lb-assets-lazy", core/assets.ts `lazyBundles`),
  *  so that it adds nothing to the start of those who never open it. */
 const LAZY_ID = "virtual:lb-assets-lazy";
-const LAZY = ["reels", "reelsTile", "sale"];
+// The home can request its card directly, without first loading the list of the game’s pictures.
+const LAZY = ["reels", "sale"];
 const FILE = path.resolve(import.meta.dirname, "../asset-list.json");
 
 export interface AssetList { bundles: { name: string; assets: { alias: string | string[]; src: string | string[] }[] }[] }

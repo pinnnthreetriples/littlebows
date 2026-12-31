@@ -49,7 +49,7 @@ import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
 import { Avatar } from "./homeAvatar";
-import { bringTile, buildGames, cardsFor, layoutGames, type HomeAnim } from "./homeGames";
+import { buildGames, cardsFor, layoutGames, syncTile, type HomeAnim } from "./homeGames";
 import { bodyOutline, HOME_K, homeFit, tagEnds, tagK, type HomeFit } from "./homeFit";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
@@ -389,7 +389,7 @@ class Home implements Scene {
   }
   private cards = "";
   private syncCards(): void {
-    void bringTile();
+    void syncTile(this.games);
     const were = this.games.children.length;
     if (!this.L || this.now.mode !== "home" || this.now.busy || !this.buildCards()) return;
     this.layoutAll(this.L);
@@ -706,7 +706,7 @@ class Home implements Scene {
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
     if (!this.entered) {
-      // from here on the home hears that the picture of the reels' card has come: the start did not wait for it
+      // Show a late picture on the card without restarting the entrance.
       this.syncCards();
       this.entrance();
     }
