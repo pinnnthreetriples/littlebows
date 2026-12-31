@@ -118,4 +118,5 @@ async def _archive_post(uow: Uow, bot: Bot, config: Settings, chat: Chat, messag
         config,
         f"🎬 Новое видео из канала «{title}» добавлено в архив (пост №{message_id}). "
         f"Обычный архив: {count}. Первые видео настраиваются отдельно в админке.",
+        replace="archive_post",  # only the newest notice stays in the chat
     )
