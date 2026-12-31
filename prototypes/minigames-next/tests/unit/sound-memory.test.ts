@@ -138,7 +138,7 @@ class Bench {
 }
 const held = (e: Engine): Pack[] => [...(e as unknown as { bank: { open: Map<Pack, unknown> } }).bank.open.keys()].sort();
 interface Tune { track: { name: keyof typeof told }; at: number; ends: number; given: number; srcs: Set<Node>; gain: Node }
-const tunes = (e: Engine) => (e as unknown as { tunes: { tune: Tune | null; leaving: Tune | null; next: unknown } }).tunes;
+const tunes = (e: Engine) => (e as unknown as { tunes: { tune: Tune | null; leaving: Tune | null; next: unknown; order: Tune["track"][] } }).tunes;
 
 let b: Bench;
 beforeEach(() => void (b = new Bench()));
@@ -457,18 +457,24 @@ describe("a tune piece by piece", () => {
     const first = b.nodes.find((n) => n.kind === "source")!;
     expect(s.offset - first.offset).toBeCloseTo(s.at - (tune.at + SEG), 6);
   });
-  it("a broken piece ends the tune there, and another comes in", async () => {
-    const e = await b.start({ lbSoundOff: "1" });
-    const tune = tunes(e).tune!;
-    const file = `${tune.track.name}.m4a`;
-    b.undecodable = (f) => f === file;
-    await b.pass(SEG * 2 + 5);
-    const now = tunes(e).tune!;
-    expect(now).not.toBe(tune);
-    expect(now.track).not.toBe(tune.track);
-    expect(now.at).toBeLessThan(tune.at + SEG * 2 + 5);
-    expect(tune.gain.links).toBe(0);
-  });
+  it.each(Object.keys(told).filter((name) => name !== "clockwork-fortune"))(
+    "a broken second piece gives way to %s before the first piece ends", async (name) => {
+      const e = await b.start({ lbSoundOff: "1" });
+      const { tune, order } = tunes(e);
+      const first = tune!;
+      order.unshift(...order.splice(order.findIndex((track) => track.name === name), 1));
+      b.undecodable = (f) => f === `${first.track.name}.m4a`;
+      // Observe the first replacement before a short track can schedule its own successor.
+      await b.pass(SEG + 1);
+      const replacement = tunes(e).tune!;
+      expect(replacement.track.name).toBe(name);
+      expect(replacement.at).toBeCloseTo(first.at + SEG - M.over, 5);
+      expect(first.gain.links).toBe(0);
+      await b.pass(SEG + 4);
+      expect(replacement.srcs.size).toBeGreaterThan(0);
+      expect(replacement.ends).toBeGreaterThan(b.t);
+    },
+  );
   it("the music switched fifty times: one tune plays, nothing of the others is left", async () => {
     const e = await b.start({ lbSoundOff: "1" });
     const base = b.linked;
