@@ -8,7 +8,7 @@ import { fromState } from "./numbers";
 import { isAsking, setPast } from "./plays";
 import { practiceRestore } from "./practiceSwitch";
 import { requestsOpen } from "./requests";
-import { othersOpen, refresh, remember, setState } from "./state";
+import { othersOpen, reelsOpen, refresh, remember, setState } from "./state";
 import { streakGift } from "./streak";
 import { anyUnderWay } from "./unseen";
 import { emit, triesToPay } from "./wallet";
@@ -16,8 +16,9 @@ import { buildWheels } from "./wheel";
 
 let lastWake = 0;
 
-export async function load(): Promise<void> {
+export async function load(onReelsOpen?: () => void): Promise<void> {
   if (DEMO) {
+    onReelsOpen?.();
     demoWorld();
     practiceRestore(dev("owner") !== null);
     emit();
@@ -28,7 +29,11 @@ export async function load(): Promise<void> {
   const lastAsked = askLast(), owedAsked = askOwed();
   // the owner's switch is asked at once too: its gated endpoint answers 404 while the new game is off for this player
   const [s, hist] = await Promise.all([
-    call<ServerState>("/api/state"),
+    call<ServerState>("/api/state").then((answer) => {
+      // The card need not wait for history or unfinished plays. Apply the state together with history below.
+      if (reelsOpen(answer)) onReelsOpen?.();
+      return answer;
+    }),
     call<HistoryPage>("/api/wallet/history").catch((e) => {
       if (e instanceof ApiError && e.status === 404) throw e;
       return null;

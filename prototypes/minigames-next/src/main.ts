@@ -76,9 +76,10 @@ async function main(): Promise<void> {
     },
   });
   // the server is asked at once, while the pictures and fonts load
-  const loaded = untilUp(load);
-  // The card has its final place and a local cover even if the picture arrives after boot.
-  void Promise.all([listed, loaded]).then(() => bringTile(), () => false);
+  const loaded = untilUp(() => load(() => {
+    // The optional card starts as soon as access is known. Only the required pictures hold up boot.
+    void listed.then(bringTile, () => undefined);
+  }));
   bootStep("gl");
   await bootNap();
   initViewport();

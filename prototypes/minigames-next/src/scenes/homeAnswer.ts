@@ -36,9 +36,12 @@ export class CardAnswer {
   /** the card is `w` by `h` and stands at `x`, `y` */
   place(w: number, h: number, x: number, y: number): void {
     Object.assign(this, { w, h, x, y });
+    this.syncPicture();
+    this.lamps.forEach((s, i) => s.position.set(i === 0 || i === 3 ? L.inset : w - L.inset, i < 2 ? L.inset : h - L.inset)); // not-look: clockwise from the left upper one
+  }
+  syncPicture(): void {
     this.flash.texture = this.pic.texture;
     this.flash.position.copyFrom(this.pic.position);
-    this.lamps.forEach((s, i) => s.position.set(i === 0 || i === 3 ? L.inset : w - L.inset, i < 2 ? L.inset : h - L.inset)); // not-look: clockwise from the left upper one
   }
   /** about its middle, wherever its own point is */
   get size(): number {

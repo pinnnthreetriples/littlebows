@@ -1,10 +1,10 @@
 // The home gives «Сапёр» the whole row only when «Барабаны» is closed to this player.
 import gsap from "gsap";
 import { Container, type RenderLayer, Sprite } from "pixi.js";
-import { acquire, addLazyBundles, tex } from "../core/assets";
+import { acquire, tex } from "../core/assets";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
-import { palette, rgba } from "../design/tokens";
+import { ease, palette, rgba, time } from "../design/tokens";
 import { reelsOpen, reelsPreview, sapperOpen } from "../services/game";
 import { t as tr } from "../services/i18n";
 import { notice } from "../ui/notice";
@@ -23,27 +23,26 @@ export interface HomeAnim { el: Container; fn: (t: number) => void }
 /** the admin's own tag on a game the players do not see yet: Russian, as everything that is for him alone */
 const PREVIEW = "видишь только ты";
 /** The local cover is already tappable while the picture loads. */
-let tile: Promise<boolean> | null = null, tileHere = false;
-async function fetchTile(): Promise<boolean> {
+let tile: Promise<void> | null = null, tileHere = false;
+async function fetchTile(): Promise<void> {
   try {
-    await addLazyBundles();
     // «quiet»: a card is no reason to start the page over, let alone to stop the game
     await acquire("reelsTile", "app", undefined, false, "quiet");
     tileHere = true;
-    arts.get("reels_sq")?.repaint();
-    return true;
   } catch {
     // the next look at the cards asks for it again
     tile = null;
-    return false;
   }
 }
 /** Asked for once a page, and again only after it failed. */
-export function bringTile(): Promise<boolean> {
-  if (tileHere) return Promise.resolve(true);
-  if (!reelsOpen()) return Promise.resolve(false);
-  tile ??= fetchTile();
-  return tile;
+export const bringTile = (): Promise<void> => tile ??= fetchTile();
+
+export async function syncTile(games: Container): Promise<void> {
+  if (!reelsOpen()) return;
+  if (!tileHere) await bringTile();
+  // The home may have been rebuilt, closed or resized while the request was in flight.
+  const card = games.children[0] as (Container & { p: Card }) | undefined;
+  if (tileHere && card?.label === "reels_sq" && card.p.pending) reveal(card, card.p);
 }
 /** what the cards were built for: another answer, and they are built anew */
 export const cardsFor = (): string => [reelsOpen(), reelsOpen() && reelsPreview(), sapperOpen()].join();
@@ -56,11 +55,11 @@ type CardArt = "mines_sq" | "reels_sq";
 /** the card laid out now has the row to itself */
 let alone = false;
 const arts = new Map<CardArt, SizedPic>();
-const paintArt = (art: CardArt) => (c: CanvasRenderingContext2D, w: number, h: number): void => {
+const paintArt = (art: CardArt | "pending") => (c: CanvasRenderingContext2D, w: number, h: number): void => {
   c.beginPath();
   c.roundRect(0, 0, w, h, H.card.radius);
   c.clip();
-  if (art === "reels_sq" && !tileHere) {
+  if (art === "pending") {
     const p = H.card.pending, g = c.createLinearGradient(0, 0, 0, h), size = Math.min(w * p.gap, h * p.icon);
     g.addColorStop(0, rgba(p.top));
     g.addColorStop(1, rgba(p.bottom));
@@ -98,7 +97,27 @@ function cardArt(art: CardArt): SizedPic {
   if (!pic) arts.set(art, (pic = new SizedPic(paintArt(art))));
   return pic;
 }
-interface Card { fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; nm: Sticker; soon: Container; answer: CardAnswer | null }
+interface Card { pending: boolean; cover?: Sprite; fr: ReturnType<typeof panel>; pic0: Sprite; art: SizedPic; nm: Sticker; soon: Container; answer: CardAnswer | null }
+
+/** Crossfade only the artwork. The title, hit area and entrance keep their current positions. */
+function reveal(card: Container, p: Card): void {
+  p.pending = false;
+  const pic = p.pic0, cover = new Sprite(pic.texture);
+  p.cover = cover;
+  cover.label = "reelsCover";
+  cover.position.copyFrom(pic.position);
+  card.addChildAt(cover, card.getChildIndex(pic));
+  p.art = cardArt("reels_sq");
+  pic.texture = p.art.at(cover.texture.width, cover.texture.height, ATLAS_RES);
+  p.answer?.syncPicture();
+  // The cover now owns the temporary texture, including when the card is removed mid-fade.
+  const fade = gsap.from(pic, { alpha: 0, duration: time.medium2, ease: ease.out, onComplete: () => cover.destroy() });
+  cover.once("destroyed", () => {
+    p.cover = undefined;
+    fade.kill();
+    cover.texture.destroy(true);
+  });
+}
 
 /** What a tap on a tile opens; `free`: nothing else opens now; `waits`: something of the player's waits in «Сапёр» */
 type Opens = { free: () => boolean; sapper: () => Promise<void>; reels: () => Promise<void>; waits: () => boolean };
@@ -132,7 +151,13 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     c.addChild(fr, pic0, nm, soon);
     const answer = into ? new CardAnswer(c, pic0) : null;
     if (answer) c.addChild(answer.lights);
-    (c as Container & { p?: Card }).p = { fr, pic0, art: cardArt(art), nm, soon, answer };
+    const pending = art === "reels_sq" && !tileHere;
+    const picture = pending ? new SizedPic(paintArt("pending")) : cardArt(art);
+    const parts: Card = { pending, fr, pic0, art: picture, nm, soon, answer };
+    (c as Container & { p?: Card }).p = parts;
+    if (pending) pic0.once("destroyed", () => {
+      if (parts.pending) pic0.texture.destroy(true);
+    });
     pressable(c, into ? () => {
       // a second tap while the scene loads opens nothing, and must not put out the answer to the first
       if (!open.free()) return;
@@ -162,6 +187,7 @@ export function layoutGames(games: Container, { x, y, w, h: gh, mirror }: HomeFi
     p.fr.resize(gw, gh);
     p.pic0.texture = p.art.at(gw - H.card.inset * 2, gh - H.card.inset * 2, ATLAS_RES);
     p.pic0.position.set(H.card.inset, H.card.inset);
+    p.cover?.setSize(p.pic0.texture.width, p.pic0.texture.height);
     p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
     const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
     p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
