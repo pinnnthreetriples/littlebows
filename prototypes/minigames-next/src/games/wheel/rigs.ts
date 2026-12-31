@@ -46,6 +46,12 @@ const RIG_PARTS: Record<Exclude<Rig, StarRig>, readonly K[]> = {
   stars3: ["bstar", "spark"],
   heap: ["sheap", "bstar", "scoin", "spark"],
 };
+/** The regular-size parts, including the ones a closed chest has not drawn yet. */
+export function baseRigParts(rig: Exclude<Rig, StarRig>): Part[] {
+  const parts = rigParts();
+  return RIG_PARTS[rig].map((key) => parts[key]);
+}
+
 /** The star prizes' own code and data come with the secret room's script, not with the start (`plugStars` in
  *  scenes/room.ts): until then, and until their pictures are here, such a prize stands as the plain heap. */
 let stars: StarRigs | null = null;

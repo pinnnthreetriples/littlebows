@@ -70,9 +70,13 @@ export interface SheetOpts {
   dim?: number;
   /** picture bundles the sheet needs besides the ribbon's (released when it closes) */
   bundles?: string[];
+  /** The red ribbon and the rest of this sheet use only core and the named bundles. */
+  coreRibbon?: boolean;
   /** how it falls when it closes, if not as every sheet does */
   fall?: string;
 }
+
+const sheetBundles = (o: SheetOpts): string[] => o.coreRibbon ? o.bundles ?? [] : ["win", ...(o.bundles ?? [])];
 
 export class Sheet {
   /** the panel's width; the content is laid out inside the border */
@@ -141,7 +145,7 @@ export class Sheet {
     this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
     this.top = LY.border + (tight ? LY.tight.padTop : LY.padTop);
     this.dimA = o.dim ?? (o.home ? LY.dim.home : LY.dim.funnel);
-    this.bundles = ["win", ...(o.bundles ?? [])];
+    this.bundles = sheetBundles(o);
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
     this.tone = o.tone;
@@ -152,7 +156,7 @@ export class Sheet {
   static async open(o: SheetOpts): Promise<Sheet> {
     current?.close();
     const turn = ++seq, id = `sheet-${turn}`;
-    await Promise.all(["win", ...(o.bundles ?? [])].map((b) => acquire(b, id, undefined, true)));
+    await Promise.all(sheetBundles(o).map((b) => acquire(b, id, undefined, true)));
     return new Sheet(o, id, turn);
   }
 

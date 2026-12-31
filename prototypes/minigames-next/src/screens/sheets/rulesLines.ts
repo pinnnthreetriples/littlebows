@@ -204,7 +204,7 @@ export class RulesWindow {
   }
   /** `go`: what the main button does; `shown`: the window is before the player */
   async open(bundles: string[], go: (s: Sheet) => void, shown?: () => void): Promise<void> {
-    const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles });
+    const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles, coreRibbon: this.o.tone === "legend" });
     // the scene made the lines ahead; opened without it (or before it had the time), they are made here, in one go
     const r = (this.kept ??= this.make());
     r.finish();

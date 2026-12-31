@@ -113,7 +113,10 @@ function* makeSale(shop: SaleShop, size: Size, passage?: Passage, pictures?: Set
   sum.scale.set(lay.sum.k);
   yield;
   const row = makeChests(lay, (i) => look(i), (c, fn, hit) => pressable(c, fn, { hit, surface: "paper" }));
-  for (const c of row) c.light.tint = palette[SL.chest.light];
+  for (const c of row) {
+    c.light.tint = palette[SL.chest.light];
+    if (pictures) c.rig.collectSources(pictures);
+  }
   for (const c of row) c.rig.s.bare = c.rig.s.calm = true;
   yield;
   const peek = new TrioPeek(row, lay, SM.look.lift, lay.sign.y + lay.sign.h + SM.look.clear);
