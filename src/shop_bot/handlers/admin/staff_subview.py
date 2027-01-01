@@ -121,6 +121,11 @@ def reviews_panel(
         prev_cb = stf("review", staff.id, max(1, page - 1))
         next_cb = stf("review", staff.id, min(pages, page + 1))
         rows.append(nav_row(page, pages, prev_cb, next_cb))
+    if any(entry.review_flag == "guest_existing" for entry in rows_data):
+        lines.append(
+            "\nℹ️ Одобрение «старый клиент с сайта» засчитывает только эту покупку "
+            "(с вычетом её игровых выводов), без передачи будущих."
+        )
     rows.append([cb("⬅️ К карточке", stf("card", staff.id, value="pay"))])
     return panel("\n".join(lines), rows)
 

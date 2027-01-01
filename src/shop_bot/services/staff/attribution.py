@@ -90,13 +90,34 @@ async def attribute_entry(
         return None
     link, staff = found
     moment = now or utc_now()
-    attributed = False
-    if is_new_user:
-        attributed = await uow.staff.attribute_if_absent(
-            user_id, staff.id, link.id, channel, moment, _expiry(staff, moment)
-        )
-    kind = "new" if attributed else "returning"
-    await uow.staff.record_click(link.id, channel, kind, moment)
+    attributed = is_new_user and await uow.staff.attribute_if_absent(
+        user_id, staff.id, link.id, channel, moment, _expiry(staff, moment)
+    )
+    await uow.staff.record_click(link.id, channel, "new" if attributed else "returning", moment)
+    return link
+
+
+async def attribute_launch(
+    uow: Uow,
+    user_id: int,
+    raw_code: str,
+    *,
+    is_new_user: bool,
+    dedup_key: str,
+    now: datetime | None = None,
+) -> StaffLink | None:
+    """Mini App launch attribution with atomic DB-level click deduplication on `dedup_key`."""
+    found = await _resolve_active(uow, raw_code)
+    if found is None:
+        return None
+    link, staff = found
+    moment = now or utc_now()
+    attributed = is_new_user and await uow.staff.attribute_if_absent(
+        user_id, staff.id, link.id, "webapp", moment, _expiry(staff, moment)
+    )
+    await uow.staff.record_dedup_click(
+        link.id, "webapp", "new" if attributed else "returning", moment, dedup_key
+    )
     return link
 
 

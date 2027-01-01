@@ -131,10 +131,14 @@ class StaffReportsRepo:
         since: datetime | None = None,
         until: datetime | None = None,
     ) -> dict[str, tuple[int, int]]:
-        """goods_kind -> (net_usd_micros, commission_usd_micros) including game payout deducts."""
+        """goods_kind -> (net_usd_micros, commission_usd_micros); payouts grouped separately."""
         cleared = or_(StaffLedger.review_flag == "", StaffLedger.review_state == "approved")
+        bucket = case(
+            (StaffLedger.event_type == "payout_deduct", "game_payout"),
+            else_=StaffLedger.goods_kind,
+        )
         stmt = select(
-            StaffLedger.goods_kind,
+            bucket,
             func.coalesce(func.sum(StaffLedger.net_usd_micros), 0),
             func.coalesce(func.sum(StaffLedger.commission_usd_micros), 0),
         ).where(
@@ -148,8 +152,12 @@ class StaffReportsRepo:
             stmt = stmt.where(StaffLedger.created_at >= since)
         if until is not None:
             stmt = stmt.where(StaffLedger.created_at < until)
-        rows = (await self.session.execute(stmt.group_by(StaffLedger.goods_kind))).all()
-        return {str(k): (int(net), int(comm)) for k, net, comm in rows if k}
+        rows = (await self.session.execute(stmt.group_by(bucket))).all()
+        return {
+            str(k): (int(net), int(comm))
+            for k, net, comm in rows
+            if k and (int(net) != 0 or int(comm) != 0)
+        }
 
     async def entries_for_csv(
         self, staff_id: int, *, since: datetime | None = None, limit: int = CSV_LIMIT
@@ -202,12 +210,11 @@ class StaffReportsRepo:
         )
         return list((await self.session.scalars(stmt)).all())
 
-    async def payout_rates_for_buyers(self, staff_id: int, buyer_ids: list[int]) -> dict[int, int]:
-        """Earliest frozen `stars_rate_micros` recorded per `payout_id` for `(staff_id, buyers)`."""
+    async def payout_rates_by_staff(self, buyer_ids: list[int]) -> dict[int, dict[int, int]]:
+        """Earliest frozen `stars_rate_micros` per `(staff_id, payout_id)` for a buyer family."""
         stmt = (
-            select(StaffLedger.payout_id, StaffLedger.stars_rate_micros)
+            select(StaffLedger.staff_id, StaffLedger.payout_id, StaffLedger.stars_rate_micros)
             .where(
-                StaffLedger.staff_id == staff_id,
                 StaffLedger.buyer_id.in_(buyer_ids),
                 StaffLedger.event_type == "payout_deduct",
                 StaffLedger.payout_id.is_not(None),
@@ -215,11 +222,34 @@ class StaffReportsRepo:
             )
             .order_by(StaffLedger.id.asc())
         )
-        rates: dict[int, int] = {}
-        for pid, rate in (await self.session.execute(stmt)).all():
+        rates: dict[int, dict[int, int]] = {}
+        for sid, pid, rate in (await self.session.execute(stmt)).all():
             if pid is not None:
-                rates.setdefault(int(pid), int(rate))
+                rates.setdefault(int(sid), {}).setdefault(int(pid), int(rate))
         return rates
+
+    async def game_staff_ids_for_buyers(self, buyer_ids: list[int]) -> list[int]:
+        """All staff with a non-rejected unrefunded game sale or payout deduction for buyers."""
+        child = aliased(StaffLedger)
+        has_refund = exists(
+            select(1).where(child.parent_entry_id == StaffLedger.id, child.event_type == "refund")
+        )
+        live_game_sale = (
+            (StaffLedger.event_type == "sale")
+            & StaffLedger.goods_kind.in_(GAME_GOODS)
+            & (StaffLedger.review_state != "rejected")
+            & ~has_refund
+        )
+        stmt = (
+            select(StaffLedger.staff_id)
+            .where(
+                StaffLedger.buyer_id.in_(buyer_ids),
+                or_(live_game_sale, StaffLedger.event_type == "payout_deduct"),
+            )
+            .distinct()
+            .order_by(StaffLedger.staff_id.asc())
+        )
+        return [int(sid) for sid in (await self.session.scalars(stmt)).all()]
 
     async def has_flagged_game_deposit(self, staff_id: int, buyer_ids: list[int]) -> bool:
         """True if the buyer family has an unrefunded game deposit still awaiting review."""

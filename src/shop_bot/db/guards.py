@@ -42,6 +42,19 @@ STAFF_LEDGER_IMMUTABLE = (
     "stars_rate_micros",
     "net_usd_micros",
     "commission_usd_micros",
+    "hold_until",
+    "note",
+    "created_at",
+)
+STAFF_LEDGER_REVIEW_GUARD = (
+    "CREATE TRIGGER staff_ledger_review_guard BEFORE UPDATE OF review_flag, review_state"
+    " ON staff_ledger BEGIN"
+    " SELECT RAISE(ABORT, 'invalid staff_ledger review transition') WHERE NOT ("
+    "(OLD.review_flag = '' AND NEW.review_flag != '' AND OLD.review_state = ''"
+    " AND NEW.review_state = '' AND OLD.event_type = 'sale')"
+    " OR (OLD.review_flag != '' AND NEW.review_flag = OLD.review_flag"
+    " AND OLD.review_state = '' AND NEW.review_state IN ('approved', 'rejected'))"
+    "); END"
 )
 # Only the balance columns: any other change of a row works, even of one that is wrong already.
 _WRITES = {"insert": "INSERT", "update": f"UPDATE OF {', '.join(BALANCES)}"}
@@ -74,7 +87,8 @@ def _triggers() -> list[tuple[str, str]]:
             f"CREATE TRIGGER staff_ledger_immutable BEFORE UPDATE OF {', '.join(STAFF_LEDGER_IMMUTABLE)}"
             " ON staff_ledger BEGIN"
             " SELECT RAISE(ABORT, 'staff_ledger financial columns are immutable'); END",
-        )
+        ),
+        ("staff_ledger", STAFF_LEDGER_REVIEW_GUARD),
     ]
     return balances + money + immutable
 

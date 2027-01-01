@@ -47,6 +47,16 @@ class Balances:
     paid_out_micros: int = 0
 
 
+@dataclass(frozen=True)
+class GameDeposit:
+    staff_id: int
+    link_id: int | None
+    created_at: datetime
+    net_usd_micros: int
+    commission_usd_micros: int
+    hold_until: datetime | None
+
+
 def _balance_cols(now: datetime) -> tuple[ColumnElement[int], ...]:
     cleared = or_(StaffLedger.review_flag == "", StaffLedger.review_state == "approved")
     flagged_cond = (StaffLedger.review_flag != "") & (StaffLedger.review_state == "")
@@ -174,10 +184,8 @@ class StaffLedgerRepo:
         )
         return await self.session.scalar(stmt)
 
-    async def cleared_game_deposits(
-        self, staff_id: int, buyer_ids: list[int]
-    ) -> list[tuple[datetime, int, int, datetime | None]]:
-        """Chronological cleared unrefunded game sales: (created_at, net, comm, hold_until)."""
+    async def cleared_game_deposits(self, buyer_ids: list[int]) -> list[GameDeposit]:
+        """Chronological cleared unrefunded game sales across all staff for a buyer family."""
         child = aliased(StaffLedger)
         has_refund = exists(
             select(1).where(child.parent_entry_id == StaffLedger.id, child.event_type == "refund")
@@ -185,13 +193,14 @@ class StaffLedgerRepo:
         cleared = or_(StaffLedger.review_flag == "", StaffLedger.review_state == "approved")
         stmt = (
             select(
+                StaffLedger.staff_id,
+                StaffLedger.link_id,
                 StaffLedger.created_at,
                 StaffLedger.net_usd_micros,
                 StaffLedger.commission_usd_micros,
                 StaffLedger.hold_until,
             )
             .where(
-                StaffLedger.staff_id == staff_id,
                 StaffLedger.buyer_id.in_(buyer_ids),
                 StaffLedger.event_type == "sale",
                 StaffLedger.goods_kind.in_(GAME_GOODS),
@@ -201,13 +210,14 @@ class StaffLedgerRepo:
             .order_by(StaffLedger.created_at.asc(), StaffLedger.id.asc())
         )
         return [
-            (r[0], int(r[1]), int(r[2]), r[3]) for r in (await self.session.execute(stmt)).all()
+            GameDeposit(int(r[0]), r[1], r[2], int(r[3]), int(r[4]), r[5])
+            for r in (await self.session.execute(stmt)).all()
         ]
 
     async def payout_deduct_buckets(
         self, staff_id: int, buyer_ids: list[int], now: datetime
-    ) -> tuple[list[tuple[datetime, int, int]], tuple[int, int]]:
-        """Held `(hold_until, net, comm)` buckets (latest first) + available `(net, comm)` sum."""
+    ) -> dict[datetime | None, tuple[int, int]]:
+        """Current `(net, comm)` sums by maturity bucket (`None` = available, else `hold_until`)."""
         stmt = (
             select(
                 StaffLedger.hold_until,
@@ -221,16 +231,12 @@ class StaffLedgerRepo:
             )
             .group_by(StaffLedger.hold_until)
         )
-        held: list[tuple[datetime, int, int]] = []
-        avail_net, avail_comm = 0, 0
+        buckets: dict[datetime | None, tuple[int, int]] = {}
         for h_until, net, comm in (await self.session.execute(stmt)).all():
-            if h_until is not None and h_until > now:
-                held.append((h_until, int(net), int(comm)))
-            else:
-                avail_net += int(net)
-                avail_comm += int(comm)
-        held.sort(key=lambda item: item[0], reverse=True)
-        return held, (avail_net, avail_comm)
+            key = h_until if (h_until is not None and h_until > now) else None
+            prev_n, prev_c = buckets.get(key, (0, 0))
+            buckets[key] = (prev_n + int(net), prev_c + int(comm))
+        return {k: v for k, v in buckets.items() if v != (0, 0)}
 
     async def pending_reviews_count(self, staff_id: int) -> int:
         stmt = (

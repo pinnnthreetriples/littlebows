@@ -146,28 +146,24 @@ class StaffRepo:
 
     async def bump_payout_version(self, staff_id: int, expected: int) -> bool:
         """Atomically claims the employee's payout lock for one salary payout."""
-        result = await self.session.execute(
+        stmt = (
             update(StaffMember)
             .where(StaffMember.id == staff_id, StaffMember.payout_version == expected)
             .values(payout_version=expected + 1)
             .execution_options(synchronize_session=False)
         )
-        return getattr(result, "rowcount", 0) == 1
+        return getattr(await self.session.execute(stmt), "rowcount", 0) == 1
 
     async def get_link(self, link_id: int) -> StaffLink | None:
         return await self.session.get(StaffLink, link_id)
 
     async def link_by_code(self, code: str) -> StaffLink | None:
-        stmt = select(StaffLink).where(StaffLink.code == code.lower())
-        return await self.session.scalar(stmt)
+        return await self.session.scalar(select(StaffLink).where(StaffLink.code == code.lower()))
 
     async def links_of(self, staff_id: int) -> list[StaffLink]:
-        stmt = (
-            select(StaffLink)
-            .where(StaffLink.staff_id == staff_id)
-            .order_by(StaffLink.active.desc(), StaffLink.id.asc())
-        )
-        return list((await self.session.scalars(stmt)).all())
+        q = select(StaffLink).where(StaffLink.staff_id == staff_id)
+        q = q.order_by(StaffLink.active.desc(), StaffLink.id.asc())
+        return list((await self.session.scalars(q)).all())
 
     async def create_link(self, staff_id: int, code: str, title: str = "") -> StaffLink:
         link = StaffLink(staff_id=staff_id, code=code.lower(), title=title[:64])
@@ -176,7 +172,8 @@ class StaffRepo:
         return link
 
     async def attribution(self, user_id: int) -> UserAttribution | None:
-        return await self.session.get(UserAttribution, user_id)
+        q = select(UserAttribution).where(UserAttribution.user_id == user_id)
+        return await self.session.scalar(q.execution_options(populate_existing=True))
 
     async def attribute_if_absent(
         self,
@@ -200,8 +197,7 @@ class StaffRepo:
             )
             .on_conflict_do_nothing(index_elements=["user_id"])
         )
-        result = await self.session.execute(stmt)
-        return getattr(result, "rowcount", 0) == 1
+        return getattr(await self.session.execute(stmt), "rowcount", 0) == 1
 
     async def record_click(
         self,
@@ -221,21 +217,30 @@ class StaffRepo:
             )
         )
 
+    async def record_dedup_click(
+        self, link_id: int, channel: str, kind: str, created_at: datetime, dedup_key: str
+    ) -> bool:
+        """Atomically records a click once per `dedup_key` inside the caller's transaction."""
+        stmt = (
+            sqlite_insert(LinkClick)
+            .values(
+                link_id=link_id,
+                channel=channel,
+                kind=kind,
+                dedup_key=dedup_key,
+                created_at=created_at,
+            )
+            .on_conflict_do_nothing(index_elements=["dedup_key"])
+        )
+        return getattr(await self.session.execute(stmt), "rowcount", 0) == 1
+
     async def buyer_family_ids(self, user_id: int) -> tuple[int, list[int]]:
         """Returns (canonical_id, all_ids) linking a TG user with any web guests merged into it."""
-        guest_row = await self.session.get(WebGuest, user_id)
-        canonical = (
-            int(guest_row.merged_into)
-            if guest_row is not None and guest_row.merged_into is not None
-            else user_id
-        )
-        merged = list(
-            (
-                await self.session.scalars(
-                    select(WebGuest.id).where(WebGuest.merged_into == canonical)
-                )
-            ).all()
-        )
+        guest = await self.session.get(WebGuest, user_id)
+        canonical = int(guest.merged_into) if guest and guest.merged_into is not None else user_id
+        merged = (
+            await self.session.scalars(select(WebGuest.id).where(WebGuest.merged_into == canonical))
+        ).all()
         return canonical, sorted({canonical, user_id, *(int(g) for g in merged)})
 
     async def traffic_counts(
@@ -257,12 +262,7 @@ class StaffRepo:
         )
 
     async def recent_buyers(
-        self,
-        staff_id: int,
-        limit: int,
-        offset: int,
-        *,
-        link_id: int | None = None,
+        self, staff_id: int, limit: int, offset: int, *, link_id: int | None = None
     ) -> tuple[int, list[AttributedBuyer]]:
         base = (
             select(
@@ -284,13 +284,8 @@ class StaffRepo:
         total = int(
             await self.session.scalar(select(func.count()).select_from(base.subquery())) or 0
         )
-        rows = (
-            await self.session.execute(
-                base.order_by(UserAttribution.attributed_at.desc(), UserAttribution.user_id.desc())
-                .limit(limit)
-                .offset(offset)
-            )
-        ).all()
+        q = base.order_by(UserAttribution.attributed_at.desc(), UserAttribution.user_id.desc())
+        rows = (await self.session.execute(q.limit(limit).offset(offset))).all()
         return total, [
             AttributedBuyer(
                 int(r[0]), r[1], str(r[2] or ""), str(r[3]), str(r[4]), r[5], bool(r[6]), bool(r[7])

@@ -80,7 +80,10 @@ class LinkClick(Base):
     """Click/entry log for staff links: distinguishes new signups, returning taps, and web visits."""
 
     __tablename__ = "link_clicks"
-    __table_args__ = (Index("ix_link_clicks_link_at", "link_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_link_clicks_link_at", "link_id", "created_at"),
+        Index("ix_link_clicks_dedup_key", "dedup_key", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     link_id: Mapped[int] = mapped_column(
@@ -89,6 +92,7 @@ class LinkClick(Base):
     channel: Mapped[str] = mapped_column(String(8))  # "bot", "web", "webapp"
     kind: Mapped[str] = mapped_column(String(12))  # "new", "returning", "visit"
     visitor_hash: Mapped[str | None] = mapped_column(String(32))
+    dedup_key: Mapped[str | None] = mapped_column(String(96))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

@@ -16,7 +16,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.staff.attribution import attribute_entry
+from shop_bot.services.staff.attribution import attribute_launch
 from shop_bot.webapp.auth import BadSignature, InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.events import PATH as EVENTS_PATH
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, UOW, USER_ID
@@ -115,6 +115,10 @@ def _launch_key(who: WebUser, param: str) -> tuple[int, str, int]:
     return (who.id, param.lower(), who.auth_date)
 
 
+def _launch_dedup_key(who: WebUser, param: str) -> str:
+    return f"tma:{who.id}:{param.lower()}:{who.auth_date}"
+
+
 def _mark_launch_seen(who: WebUser, param: str) -> None:
     if len(_LAUNCH_SEEN) >= SIGNAL_CACHE_MAX:
         _LAUNCH_SEEN.clear()
@@ -125,18 +129,19 @@ async def _newcomer(uow: Uow, who: WebUser) -> User:
     """The game's first requests come together: each finds no record, and only one can add it."""
     param = who.start_param
     need_attr = bool(param and _launch_key(who, param) not in _LAUNCH_SEEN)
+    dedup = _launch_dedup_key(who, param) if param else None
     try:
         record, new = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
-        if param and need_attr:
-            await attribute_entry(uow, who.id, param, is_new_user=new, channel="webapp")
+        if param and need_attr and dedup:
+            await attribute_launch(uow, who.id, param, is_new_user=new, dedup_key=dedup)
         await uow.commit()
     except IntegrityError:
         await uow.rollback()
         record = await uow.users.get(who.id)
         if record is None:
             raise
-        if param and need_attr and await uow.staff.attribution(who.id) is None:
-            await attribute_entry(uow, who.id, param, is_new_user=True, channel="webapp")
+        if param and need_attr and dedup and await uow.staff.attribution(who.id) is None:
+            await attribute_launch(uow, who.id, param, is_new_user=True, dedup_key=dedup)
             await uow.commit()
             _mark_launch_seen(who, param)
         return record
@@ -149,7 +154,9 @@ async def _returning_launch(uow: Uow, who: WebUser) -> None:
     param = who.start_param
     if not param or _launch_key(who, param) in _LAUNCH_SEEN:
         return
-    await attribute_entry(uow, who.id, param, is_new_user=False, channel="webapp")
+    await attribute_launch(
+        uow, who.id, param, is_new_user=False, dedup_key=_launch_dedup_key(who, param)
+    )
     await uow.commit()
     _mark_launch_seen(who, param)
 

@@ -17,7 +17,7 @@ from shop_bot.services.staff.reports import (
 SECTION = "staff"
 LINK_SECTION = "staff_lnk"
 STATUS_BADGE = {"active": "🟢", "paused": "⏸", "archived": "🗄"}
-GOODS_LABELS = dict(GOODS)
+GOODS_LABELS = {**dict(GOODS), "game_payout": "💸 Выводы игр"}
 
 
 def stf(action: str = "list", item_id: int = 0, page: int = 1, value: str = "") -> str:
@@ -192,6 +192,7 @@ def staff_cfg_panel(m: StaffMember, *, note: str = "") -> Rendered:
         f"Магазин: {fmt_bps(m.rate_shop_bps)} · Игры: {fmt_bps(m.rate_games_bps)}",
         f"Холд Stars: {m.stars_hold_days} дн. · Crypto: {m.crypto_hold_hours} ч",
         f"Окно атрибуции: {f'{m.window_days} дн.' if m.window_days else 'пожизненно'}",
+        "Вычет игр влияет только на будущие выводы; возврат всегда снимает прежний вычет.",
     ]
     if note:
         lines += ["", note]
